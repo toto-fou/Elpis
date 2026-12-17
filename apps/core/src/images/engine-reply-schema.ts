@@ -13,8 +13,8 @@ type Rec = z.infer<typeof record>;
 const finiteNumber = z.number().refine(Number.isFinite);
 const wholeLimit = finiteNumber.transform(Math.trunc);
 
-/** What a sd-server says of its model: the first non-empty name, the mode it runs in, its limits and the defaults of the image mode (`limits` and `defaults` are handed on as the service sent them). */
-type SdcppCapabilities = { model: string; mode: string; limits: Rec; defaults: Rec };
+/** What a sd-server says of its model: the first non-empty name, the mode it runs in, its limits, the defaults and the features of the image mode (`limits`, `defaults` and `features` are handed on as the service sent them; `features` only when it announces them). */
+type SdcppCapabilities = { model: string; mode: string; limits: Rec; defaults: Rec; features?: Rec };
 
 const capabilitiesSchema = z.object({
   model: lenient(
@@ -31,6 +31,10 @@ const capabilitiesSchema = z.object({
     z.object({ img_gen: lenient(record, "[images] capabilities img_gen defaults") }),
     "[images] capabilities defaults_by_mode",
   ),
+  features_by_mode: lenient(
+    z.object({ img_gen: lenient(record, "[images] capabilities img_gen features") }),
+    "[images] capabilities features_by_mode",
+  ),
 });
 
 /** `null` when the reply is not an object: the service is not a sd-server. */
@@ -39,12 +43,28 @@ export function parseSdcppCapabilities(decoded: unknown): SdcppCapabilities | nu
   if (!parsed.success) return null;
   const c = parsed.data;
   const names = [c.model?.stem, c.model?.name, c.model_name];
+  const features = c.features_by_mode?.img_gen;
   return {
     model: names.find((name) => name !== undefined && name !== "") ?? "",
     mode: c.current_mode ?? "",
     limits: c.limits ?? {},
     defaults: c.defaults_by_mode?.img_gen ?? {},
+    ...(features === undefined ? {} : { features }),
   };
+}
+
+/** The edit features a sd-server announces for its image mode; false when absent or not a boolean. */
+type EngineFeatures = { ref_images: boolean; mask_image: boolean };
+
+const featuresSchema = z.object({
+  ref_images: lenient(z.boolean(), "[images] features ref_images"),
+  mask_image: lenient(z.boolean(), "[images] features mask_image"),
+});
+
+/** The edit features of the capabilities a call carries (`caps.features`). */
+export function readEngineFeatures(caps: Readonly<Rec> | null): EngineFeatures {
+  const f = readOne(featuresSchema, caps?.["features"] ?? {}, "[images] capabilities features");
+  return { ref_images: f?.ref_images === true, mask_image: f?.mask_image === true };
 }
 
 /** The bounds a sd-server announces; 0 is no bound (absent or unreadable). */

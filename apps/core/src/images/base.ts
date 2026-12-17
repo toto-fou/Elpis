@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/base.ts — types communs aux moteurs d'images : erreur à code stable, demande, résultat, base64 et signatures. */
+import { HttpError } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { dimensionsImage, IMAGE_FORMATS, ImageError, sniffMime } from "@elpis/images";
 import type { Dimensions } from "@elpis/images";
-import type { Dict } from "@elpis/common";
 
 export { ImageError, sniffMime };
 export type { OptionsErreurImage } from "@elpis/images";
@@ -11,7 +12,7 @@ export const HINT_ADMIN = "Vérifiez Administration › Modèles et services ›
 /** Attente maximale en file (sd-server) ou d'un créneau (service OpenAI), en plus du délai de calcul. */
 export const QUEUE_MAX_S = 3600.0;
 
-/** Demande validée ; `initImage` : PNG déjà recadré, « init » = img2img, « ref » = image de référence. */
+/** A validated request; `initImage`: PNG already fitted to the size ("init" = img2img, "ref" = reference image); `maskImage`: the zone to repaint at the same size, white = repaint. */
 export interface ImageRequest {
   prompt: string;
   width: number;
@@ -21,6 +22,7 @@ export interface ImageRequest {
   negativePrompt: string;
   steps: number;
   initImage: Uint8Array | null;
+  maskImage: Uint8Array | null;
   strength: number;
   editMode: string;
 }
@@ -34,6 +36,7 @@ export function imageRequest(
     negativePrompt: "",
     steps: 0,
     initImage: null,
+    maskImage: null,
     strength: 0,
     editMode: "init",
     ...champs,
@@ -55,12 +58,13 @@ export type InfoProgres = { started_at?: number; pct?: number; preview?: string 
 /** `on_progress(state, queue_position, info)`. */
 export type SuiviProgres = (state: string, queuePosition?: unknown, info?: InfoProgres | null) => unknown;
 
-/** What an engine announces: model, mode, limits and defaults as the service sent them (`models`: the list of an OpenAI service). */
+/** What an engine announces: model, mode, limits, defaults and image mode features as the service sent them (`models`: the list of an OpenAI service). */
 export type ImageCapabilities = {
   model: string;
   mode: string;
   limits: Dict;
   defaults: Dict;
+  features?: Dict;
   models?: string[];
 };
 
@@ -124,6 +128,27 @@ export function unreadableImage(detail: string, cause?: unknown): ImageError {
     detail,
     ...(cause === undefined ? {} : { cause }),
   });
+}
+
+const DATA_URL = /^data:image\/[a-z0-9.+-]+;base64,/iu;
+
+/** The bytes of an image data URL the browser sent, its type left to the decoder; `ImageError` invalid (400, 413 beyond `maxBytes`) when it is not standard base64. */
+export function dataUrlBytes(url: string, maxBytes: number, what: string): Buffer {
+  const head = DATA_URL.exec(url);
+  if (head === null)
+    throw new ImageError(`${what}: an image data URL is expected.`, { code: "invalid", status: 400 });
+  const b64 = url.slice(head[0].length);
+  if (b64.length > Math.ceil(maxBytes / 3) * 4)
+    throw new ImageError(`${what}: too large.`, { code: "invalid", status: 413 });
+  if (b64.length % 4 !== 0 || !BASE64_CANONIQUE.test(b64))
+    throw new ImageError(`${what}: invalid base64.`, { code: "invalid", status: 400 });
+  return Buffer.from(b64, "base64");
+}
+
+/** The HTTP refusal of an image error: its own status, else 503 when the engine is away or busy, else 400; never its detail. */
+export function httpErrorOf(e: ImageError): HttpError {
+  const status = e.status ?? (["unavailable", "timeout", "busy"].includes(e.code) ? 503 : 400);
+  return new HttpError(status, { code: e.code, message: e.message });
 }
 
 /** Base64 brut ou data URL → octets ; `ImageError` (engine) si illisible ou non ASCII. */

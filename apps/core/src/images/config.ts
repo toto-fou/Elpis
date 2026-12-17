@@ -23,6 +23,8 @@ import {
 import type { ConfigFile } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
+import { readEngineFeatures } from "./engine-reply-schema";
+
 export const PROVIDERS = ["sdcpp", "openai"] as const;
 
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -173,16 +175,53 @@ export function imageReady(cfg?: Pick<ConfigImage, "enabled" | "url">): boolean 
   return c.enabled && c.url !== "";
 }
 
-/** Ce que le moteur configuré comprend : l'interface n'offre que ça. */
-export function features(cfg: Pick<ConfigImage, "provider" | "edit_mode">): {
+/** What the configured engine understands, the interface offers only that: `edit` (from an instruction) when sd-server announces reference images or is set to them, or for an OpenAI service but dall-e-3 (no edit endpoint); `mask` when sd-server announces masks, or with `edit` for an OpenAI service. */
+export function features(
+  cfg: Pick<ConfigImage, "provider" | "edit_mode" | "model">,
+  caps: Readonly<Dict> | null,
+): {
   seed: boolean;
   negative: boolean;
   steps: boolean;
   strength: boolean;
   edit: boolean;
+  mask: boolean;
 } {
   const sd = cfg.provider === "sdcpp";
-  return { seed: sd, negative: sd, steps: sd, strength: sd && cfg.edit_mode === "init", edit: true };
+  const announced = readEngineFeatures(caps);
+  const edit = sd ? announced.ref_images || cfg.edit_mode === "ref" : !DALLE3.test(cfg.model);
+  return {
+    seed: sd,
+    negative: sd,
+    steps: sd,
+    strength: sd && cfg.edit_mode === "init",
+    edit,
+    mask: sd ? announced.mask_image : edit,
+  };
+}
+
+/** Size of an edit of a `width × height` image: a fixed size of the closest ratio, or the image's size within the largest side and the engine's limits, each side rounded down to the step. */
+export function sizeForSource(
+  cfg: Pick<ConfigImage, "size_policy" | "sizes" | "max_side">,
+  limits: Readonly<{ max_width: number; max_height: number }>,
+  width: number,
+  height: number,
+): [number, number] {
+  if (cfg.size_policy === "fixed") {
+    const ratio = width / height;
+    const fixed = cfg.sizes.map((s) => parseSize(s)).filter((wh) => wh !== null);
+    const distance = ([w, h]: [number, number]): number => Math.abs(Math.log(w / h / ratio));
+    const best = fixed.reduce<[number, number] | null>(
+      (b, wh) => (b === null || distance(wh) < distance(b) ? wh : b),
+      null,
+    );
+    if (best !== null) return best;
+  }
+  const maxW = Math.min(cfg.max_side, limits.max_width || cfg.max_side);
+  const maxH = Math.min(cfg.max_side, limits.max_height || cfg.max_side);
+  const scale = Math.min(1, maxW / width, maxH / height);
+  const down = (v: number): number => Math.max(SIZE_STEP, Math.floor((v * scale) / SIZE_STEP) * SIZE_STEP);
+  return [down(width), down(height)];
 }
 
 /** Images par demande : borne de l'administrateur, 1 pour dall-e-3. */
@@ -195,8 +234,8 @@ export function sidesFor(cfg: ConfigImage): number[] {
   return cotes.length > 0 ? cotes : [cfg.max_side];
 }
 
-/** Ce que le navigateur a le droit de savoir : ni adresse, ni clé. */
-export function publicStatus(cfg: ConfigImage): Dict {
+/** What the browser may know, never the address nor the key; `caps`: what the engine announced, `null` when unknown. */
+export function publicStatus(cfg: ConfigImage, caps: Readonly<Dict> | null): Dict {
   return {
     provider: cfg.provider,
     model: cfg.model,
@@ -208,7 +247,7 @@ export function publicStatus(cfg: ConfigImage): Dict {
     max_n: effectiveMaxN(cfg),
     size_policy: cfg.size_policy,
     sizes: cfg.size_policy === "fixed" ? [...cfg.sizes] : [],
-    features: features(cfg),
+    features: features(cfg, caps),
     enhance_enabled: cfg.enhance_enabled,
     keep_per_user: cfg.keep_per_user,
   };

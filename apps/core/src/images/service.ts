@@ -18,7 +18,7 @@ import { effectiveMaxN, features, parseSize, roundStep } from "./config";
 import type { ConfigImage, EngineConfig } from "./config";
 import { readEngineLimits } from "./engine-reply-schema";
 import { recentTimings, saveImages } from "./magasin";
-import type { RefImage } from "./magasin";
+import type { ImageLineage, RefImage } from "./magasin";
 import { OpenAIProvider } from "./openai";
 import { fileImages, PREFIXE_SERVEUR_IMAGES, reglerCapacite } from "./ports";
 import { SdcppProvider } from "./sdcpp";
@@ -147,7 +147,7 @@ export async function buildRequest(
   if (lot) maxN = Math.min(maxN, lot);
   if (!(1 <= n && n <= maxN)) throw refus(`Nombre d'images entre 1 et ${maxN}.`);
   const req = imageRequest({ prompt: texte, width: w, height: h, n });
-  const traits = features(cfg);
+  const traits = features(cfg, caps);
   if (source !== null && source.length > 0) {
     req.initImage = await prepareSource(source, w, h);
     req.editMode = cfg.edit_mode;
@@ -392,6 +392,8 @@ type OptionsStockage = {
   extra?: Dict | null;
   priorite?: Priorite;
   base?: Base;
+  /** Where the images go: generated originals when absent. */
+  lineage?: ImageLineage;
 };
 
 /** Génère puis range les images du compte (même moteur, même magasin, même rétention pour le tour « Images » et l'outil) ; l'écriture finit même après un Stop. */
@@ -429,6 +431,7 @@ export async function generateAndStore(
     keep,
     steps: req.steps,
     durationS: duree,
+    ...(o.lineage === undefined ? {} : { lineage: o.lineage }),
   });
   const meta: Dict = { model };
   if (duree !== null) meta["duration_s"] = Number(fixedText(duree, 1));

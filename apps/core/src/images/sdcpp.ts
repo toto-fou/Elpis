@@ -126,7 +126,7 @@ export class SdcppProvider implements ImageProvider {
     return [{ id: nom, label: nom || "(modèle chargé)" }];
   }
 
-  /** Charge utile `img_gen` : étapes et cfg restent les défauts du modèle tant que l'utilisateur ne les change pas. */
+  /** `img_gen` payload: steps and cfg stay the model's defaults unless the user changes them; a zone edit sends the source as init and reference image with its mask. */
   buildPayload(req: ImageRequest): Record<string, unknown> {
     const p: Record<string, unknown> = {
       prompt: req.prompt,
@@ -139,9 +139,15 @@ export class SdcppProvider implements ImageProvider {
     if (req.negativePrompt) p["negative_prompt"] = req.negativePrompt;
     if (req.steps > 0) p["sample_params"] = { sample_steps: Math.min(req.steps, 200) };
     if (req.initImage && req.initImage.length > 0) {
-      if (req.editMode === "ref") p["ref_images"] = [dataUrl(req.initImage)];
+      const source = dataUrl(req.initImage);
+      if (req.maskImage !== null) {
+        p["init_image"] = source;
+        p["ref_images"] = [source];
+        p["mask_image"] = dataUrl(req.maskImage);
+        p["strength"] = req.strength;
+      } else if (req.editMode === "ref") p["ref_images"] = [source];
       else {
-        p["init_image"] = dataUrl(req.initImage);
+        p["init_image"] = source;
         p["strength"] = Number(
           fixedText(Math.min(Math.max(req.strength !== 0 ? req.strength : 0.75, 0.05), 1.0), 2),
         );

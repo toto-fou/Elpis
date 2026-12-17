@@ -85,14 +85,6 @@ chunks (editor, language workers) imported only when the editor opens. License t
 | Apache ECharts (chat charts) | 6.1.0 | Apache-2.0 (NOTICE and embedded d3.js BSD-3-Clause parts in `THIRD_PARTY_LICENSES/echarts.txt`) | `dist/echarts.min.js`, `i18n/langFR.js` (`echarts`) | https://github.com/apache/echarts |
 | ZRender (bundled in `echarts.min.js`) | 6.1.0 | BSD-3-Clause | `dist/echarts.min.js` (`echarts`) | https://github.com/ecomfe/zrender |
 | Chart.js (admin dashboard) | 4.6.2 | MIT | `dist/chart.umd.js` (`chart.js`) | https://github.com/chartjs/Chart.js |
-| chartjs-adapter-date-fns (bundle, includes date-fns) | 3.0.0 | MIT | `dist/chartjs-adapter-date-fns.bundle.min.js` | https://github.com/chartjs/chartjs-adapter-date-fns |
-| chartjs-chart-boxplot (@sgratzl) | 4.4.5 | MIT | `build/index.umd.min.js` (`@sgratzl/chartjs-chart-boxplot`) | https://github.com/sgratzl/chartjs-chart-boxplot |
-| chartjs-chart-financial | 0.2.1 | MIT | `dist/chartjs-chart-financial.js` | https://github.com/chartjs/chartjs-chart-financial |
-| chartjs-chart-matrix | 3.1.0 | MIT | `dist/chartjs-chart-matrix.min.js` | https://github.com/kurkle/chartjs-chart-matrix |
-| chartjs-chart-sankey | 0.25.1 | MIT | `dist/chartjs-chart-sankey.min.js` | https://github.com/kurkle/chartjs-chart-sankey |
-| chartjs-chart-treemap | 5.0.2 | MIT | `dist/chartjs-chart-treemap.min.js` | https://github.com/kurkle/chartjs-chart-treemap |
-| chartjs-plugin-annotation | 3.0.1 | MIT | `dist/chartjs-plugin-annotation.min.js` | https://github.com/chartjs/chartjs-plugin-annotation |
-| chartjs-plugin-datalabels | 2.2.0 | MIT | `dist/chartjs-plugin-datalabels.min.js` | https://github.com/chartjs/chartjs-plugin-datalabels |
 | xterm.js | 6.0.0 | MIT | `lib/xterm.js`, `css/xterm.css` (`@xterm/xterm`) | https://github.com/xtermjs/xterm.js |
 | xterm addon-fit | 0.11.0 | MIT | `lib/addon-fit.js` (`@xterm/addon-fit`) | https://github.com/xtermjs/xterm.js |
 | Monaco Editor (ESM build, its workers and CSS; loaded on demand when the editor opens) | 0.58.0 | MIT | `esm/vs/` (`monaco-editor`): chunks `monaco-*.js`, `editor.api-*.js`, `*.worker-*.js`, `editorWebWorkerMain-*.js`, `monaco-*.css`; its bundled DOMPurify copy is replaced at build time by the `dompurify` package above (own instance) | https://github.com/microsoft/monaco-editor |
@@ -113,8 +105,6 @@ installed by the lock file; same licenses and copyright holders).
 | `editor.api-*.js` (Monaco) | marked | 14.0.0 | MIT — text in `THIRD_PARTY_LICENSES/marked.txt` |
 | `editor.api-*.js`, `editor.worker-*.js` (Monaco) | @vscode/diff | 0.0.2-145 | MIT — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
 | `chart.umd.js` | @kurkle/color | ^0.3.0 | MIT |
-| `index.umd.min.js` (boxplot) | @sgratzl/boxplots | ^2.0.0 | MIT |
-| `chartjs-adapter-date-fns.bundle.min.js` | date-fns | bundled by the adapter 3.0.0 | MIT — text in `THIRD_PARTY_LICENSES/date-fns.txt` |
 | `mermaid.min.js` | DOMPurify | 3.4.12 (banner) | Apache-2.0 OR MPL-2.0 (Apache-2.0 retained) — text in `THIRD_PARTY_LICENSES/dompurify.txt` |
 | `mermaid.min.js` | js-yaml | 4.x (no version banner) | MIT — text in `THIRD_PARTY_LICENSES/js-yaml.txt` (copied from https://github.com/nodeca/js-yaml; not shipped by an installed package) |
 | `mermaid.min.js` | marked | ^16.3.0 | MIT — text in `THIRD_PARTY_LICENSES/marked.txt` |

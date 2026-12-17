@@ -344,7 +344,7 @@
     {
       "name": "desktop_wait",
       "title": "Desktop Wait",
-      "description": "Wait until a UI condition holds before continuing \u2014 reliable sync for\nlong automations (same staged waits as scenario replay: dHash \u2192 a11y \u2192\nOCR \u2192 UIA). Prefer this over a blind sleep or re-screenshot loop.\n\nkind:\n  stable          screen stopped changing (default; e.g. after a click)\n  element         an element matching `query` (label) is present\n  element_gone    it has disappeared (spinner/dialog closed)\n  text            on-screen text contains `text` (OCR-backed)\n  text_gone       that text is gone\n  value           the field `query` has value `value` (substring; regex if match=true)\n  value_gone      that value is gone\n  state           element `query` has a11y `state` (checked/enabled/selected\u2026)\n  count           number of elements matching `query`/`role` satisfies `op count`\n  window_ready    a window matching `title_re`/`auto_id` is open AND ready (UIA)\n\nExamples:\n  desktop_wait(kind=\"window_ready\", title_re=\"Notepad\")\n  desktop_wait(kind=\"element\", query=\"Save\", timeout_ms=10000)\n  desktop_wait(kind=\"text_gone\", text=\"Loading\")\n  desktop_wait(kind=\"value\", query=\"Total\", value=\"42\")\nReturns {satisfied, waited_ms, detail} + a fresh frame.",
+      "description": "Wait until a UI condition holds before continuing \u2014 reliable sync for\nlong automations (staged waits: dHash \u2192 a11y \u2192 OCR \u2192 UIA). Prefer this over a blind sleep or re-screenshot loop.\n\nkind:\n  stable          screen stopped changing (default; e.g. after a click)\n  element         an element matching `query` (label) is present\n  element_gone    it has disappeared (spinner/dialog closed)\n  text            on-screen text contains `text` (OCR-backed)\n  text_gone       that text is gone\n  value           the field `query` has value `value` (substring; regex if match=true)\n  value_gone      that value is gone\n  state           element `query` has a11y `state` (checked/enabled/selected\u2026)\n  count           number of elements matching `query`/`role` satisfies `op count`\n  window_ready    a window matching `title_re`/`auto_id` is open AND ready (UIA)\n\nExamples:\n  desktop_wait(kind=\"window_ready\", title_re=\"Notepad\")\n  desktop_wait(kind=\"element\", query=\"Save\", timeout_ms=10000)\n  desktop_wait(kind=\"text_gone\", text=\"Loading\")\n  desktop_wait(kind=\"value\", query=\"Total\", value=\"42\")\nReturns {satisfied, waited_ms, detail} + a fresh frame.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -473,72 +473,6 @@
           "serial": true,
           "prune": "desktop",
           "replay_safe": false
-        },
-        "fastmcp": {
-          "tags": [
-            "desktop"
-          ]
-        }
-      }
-    },
-    {
-      "name": "desktop_run_automation",
-      "title": "Desktop Run Automation",
-      "description": "Run an elpis_auto automation script (written in the Studio) ON one or\nseveral target machines, sequentially, and return the aggregated results\n(per target: ok, code, summary, steps ok/failed, healed targets). The\nscript is pushed to each agent (which runs inside the user's interactive\nsession) and executed there with ``python -m elpis_auto``.\n\nname       script name (slug) \u2014 used as the file name on the target.\ncode       the full Python script (from the Studio). If empty, the script\n           saved as automations/<name>.py in the user's sandbox is used.\ntargets    comma-separated target names (\"\" = the active/default target).\ndry_run    resolve every target without sending any input (pr\u00e9flight).\ntrace      screenshot + tree excerpt per step (viewer in rapport.html).\ntimeout_s  per-target bound, 30..3600 (default 600 s); lowered so that all\n           targets fit in the tool's one-hour ceiling (see ``note``).\nA notification summarises the run when it ends \u2014 usable from a routine.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "code": {
-            "default": "",
-            "type": "string"
-          },
-          "targets": {
-            "default": "",
-            "type": "string"
-          },
-          "dry_run": {
-            "default": false,
-            "type": "boolean"
-          },
-          "trace": {
-            "default": false,
-            "type": "boolean"
-          },
-          "timeout_s": {
-            "default": 600,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "additionalProperties": true,
-        "type": "object"
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false,
-        "idempotentHint": false,
-        "openWorldHint": true
-      },
-      "_meta": {
-        "category": {
-          "name": "desktop",
-          "label": "Contr\u00f4le d'\u00e9cran",
-          "icon": "ph-desktop",
-          "color": "teal"
-        },
-        "policy": {
-          "serial": true,
-          "prune": "desktop",
-          "replay_safe": false,
-          "timeout_s": 3700.0
         },
         "fastmcp": {
           "tags": [
@@ -972,46 +906,6 @@
           "annotation": "int",
           "requis": false,
           "defaut": 15000
-        }
-      ]
-    },
-    "desktop_run_automation": {
-      "fonction": "run_automation",
-      "parametres": [
-        {
-          "nom": "name",
-          "annotation": "str",
-          "requis": true
-        },
-        {
-          "nom": "code",
-          "annotation": "str",
-          "requis": false,
-          "defaut": ""
-        },
-        {
-          "nom": "targets",
-          "annotation": "str",
-          "requis": false,
-          "defaut": ""
-        },
-        {
-          "nom": "dry_run",
-          "annotation": "bool",
-          "requis": false,
-          "defaut": false
-        },
-        {
-          "nom": "trace",
-          "annotation": "bool",
-          "requis": false,
-          "defaut": false
-        },
-        {
-          "nom": "timeout_s",
-          "annotation": "int",
-          "requis": false,
-          "defaut": 600
         }
       ]
     },

@@ -44,11 +44,6 @@
       "count": 3
     }
   },
-  "packages/bureau/src/gestionnaires.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "packages/bureau/src/outils.ts": {
     "elpis/no-silent-failure": {
       "count": 2

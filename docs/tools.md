@@ -199,7 +199,7 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   and no explicit grounding is requested, the (expensive) visual detection is
   **skipped**. It remains the safety net for surfaces without a11y (canvas, games).
 - **`desktop_shell`** runs on the target VM, which has **no isolation** and
-  whose agent has no auth (LAN) → full privilege. Operator kill switch:
+  whose agent only checks a shared token (LAN) → full privilege. Operator kill switch:
   `APP_DESKTOP_DISABLE_SHELL=1` on the app side (hides the tool) **and**
   `DESKTOP_DISABLE_SHELL=1` in the agent's env (blocks execution, 501).
 - **Mutating** endpoints are never replayed on a network error (risk of a

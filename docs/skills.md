@@ -70,7 +70,7 @@ serve them. In the core, `routine_save` and `ask_user` are **built-in tools of t
 shared validation `routines/validation.ts` (the form's), with only the known local categories and
 no external server; `tools/builtin/question.ts` shows the questionnaire. `routine_save` is offered when
 tools are active, outside plan mode, and the `routine_tool_enabled` setting is not unchecked; `ask_user` as soon as
-tools are active, plan mode included. Neither is offered to an ephemeral turn (Studio). They are
+tools are active, plan mode included. Neither is offered to an ephemeral turn. They are
 hard-refused, whatever the registry: `deniedForRoutine` adds them to the `deny_for` policy, and
 `OUTILS_JAMAIS_SOUS_AGENT` as well as the subagents' deny list rule them out.
 

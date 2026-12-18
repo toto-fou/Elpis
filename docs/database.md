@@ -92,7 +92,7 @@ erDiagram
 | **Telemetry** | `usage_events` (consumption ledger, 1 row/turn), `metric_events` (counters), `tool_call_metrics`, `llm_calls` |
 | **Memory** | `session_messages` + `session_messages_fts*` (FTS5) |
 | **Routines** | `editor_routines`, `editor_routine_runs`, `editor_webhook_deliveries` |
-| **Studio** | `editor_action_cache` (memory of live-targeting anchors) — automation scripts are sandbox files (`automations/`), not database rows |
+| **Desktop** | `editor_action_cache` (memory of live-targeting anchors) |
 | **Connectors** | `git_connectors`, `llm_connectors`, `llm_engine_policies`, `mcp_shared_servers` |
 | **Secrets** | `vault_secrets` (one row per secret of an account, or of the instance when `user_id` is `NULL`; value encrypted, see [Secrets vault](secrets.md#secrets-vault)) |
 | **Images** | `generated_images` (one row per image: account, conversation, model, relative path of the file and its thumbnail, duration measurements) |

@@ -30,8 +30,7 @@ try {
     ok('app montée (v-cloak levé)', true);
 
     // ════ 1 — Conversation impossible à ouvrir (500) ════════════════════
-    // Avant : `soft:true` désarme le toast de fetchAuth, `if (res.ok)` sans
-    // else, `catch` muet → le clic ne produisait STRICTEMENT rien.
+    // A chat that fails to open shows an explicit message, never a silent click.
     await page.locator('#app aside, #app nav').first().waitFor({ state: 'visible' }).catch(() => {});
     const entry = page.locator('#app').getByText('Chat qui casse').first();
     if (await entry.count()) {

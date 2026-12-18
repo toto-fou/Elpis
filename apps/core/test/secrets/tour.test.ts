@@ -175,14 +175,11 @@ describe("secrets attachés par le corps du tour", () => {
     ]);
   });
 
-  it("identifiant d'un secret attaché changé : nouvelle annonce ; tour éphémère : rien de créé ni annoncé", async () => {
+  it("a changed username of an attached secret is announced again", async () => {
     const web = await secret({ name: "intranet" });
     await tour("c-b", "Un.", { secrets: [web.id] });
     await t.base.run("UPDATE vault_secrets SET username = 'root' WHERE id = ?", [web.id]);
     expect(texteDe(derniereQuestion(await tour("c-b", "Deux.")))).toContain("user=root");
-    const e = await tour("c-eph", "Éphémère.", { secrets: [web.id], ephemeral: true });
-    expect(texteDe(derniereQuestion(e))).not.toContain("<secrets");
-    expect(await getChat(t.base, 1, "c-eph")).toBeNull();
   });
 });
 

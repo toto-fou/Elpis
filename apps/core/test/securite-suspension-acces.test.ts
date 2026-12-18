@@ -128,7 +128,7 @@ describe.each(MOTEURS)("suspension : accès non interactifs révoqués (%s)", (m
     const paireAlice = await paireOauth(alice);
     const paireBob = await paireOauth(bob);
     const ok = async (jeton: string): Promise<boolean> =>
-      (await resoudreJeton(auth(), jeton, ["tools"], false)) !== null;
+      (await resoudreJeton(auth(), jeton, false)) !== null;
     expect(await ok(jetonAlice)).toBe(true);
     const bilan = await suspendre(depEtat(), alice, "admin");
     expect(bilan.change).toBe(true);

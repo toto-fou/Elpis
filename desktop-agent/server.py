@@ -214,11 +214,9 @@ async def _body(request: Request) -> dict:
 # qui ne répond pas, p99 observe ≈ 121 s) gelait alors uvicorn ENTIER : plus
 # aucune requête acceptée, /health muet, arrêt impossible.
 #
-# Le backend force l'APARTMENT COM **MTA** (``coinit_flags = 0`` dans
-# backends/windows.py) : en MTA, les objets COM sont accessibles depuis N'IMPORTE
-# quel thread (contrairement à STA). Le vieux commentaire « affinité de thread /
-# non marshalable » décrivait STA et était PÉRIMÉ — la preuve : /health, /monitors,
-# /screenshot… (``def`` synchrones) tournent DÉJÀ sur le threadpool anyio.
+# The backend forces the **MTA** COM apartment (``coinit_flags = 0`` in
+# backends/windows.py): MTA COM objects are reachable from any thread, as the
+# synchronous ``def`` endpoints (/health, /screenshot…) on the anyio threadpool show.
 #
 # On route donc toutes les ops UIA vers UN thread worker unique (``_UIAWorker``) :
 #   • préserve la SÉRIALISATION historique (une op UIA à la fois, pas de course) ;
@@ -395,29 +393,6 @@ def health():
         return {"ok": True, "worker": worker, **backend.health()}
     except Exception as e:
         return {"ok": False, "error": str(e), "worker": worker}
-
-
-@app.get("/monitors")
-def monitors():
-    """Lists the screens (mss) and the screen currently captured."""
-    if backend is None:
-        return {"ok": False, "error": "backend unavailable"}
-    try:
-        return {"ok": True, **backend.list_monitors()}
-    except Exception as e:
-        return {"ok": False, "error": str(e)}
-
-
-@app.post("/select_monitor")
-async def select_monitor(request: Request):
-    """Choisit l'écran capturé/piloté (0=tous, 1=primaire, N=écran N). Persistant."""
-    b = await _body(request)
-    try:
-        idx = int(b.get("monitor", 1))
-    except (TypeError, ValueError):
-        idx = 1
-    return await _run_uia("select_monitor",
-                          lambda: {"ok": True, "selected": _backend().set_monitor(idx)})
 
 
 @app.post("/screenshot")
@@ -605,7 +580,7 @@ async def launch(request: Request):
     try:
         to_ms = int(b.get("timeout_ms", 15000) or 15000)
     except (TypeError, ValueError):
-        to_ms = 15000      # parse défensif (cohérent avec /select_monitor, /ui_tree)
+        to_ms = 15000      # defensive parse, as in /ui_tree
     return await _run_uia("launch", lambda: _ret(
         _backend().launch, target=str(b.get("target", "") or b.get("path", "")),
         args=str(b.get("args", "")), timeout_ms=to_ms),
@@ -621,18 +596,6 @@ async def wait_window(request: Request):
     return await _run_uia("wait_window", lambda: _ret(
         _backend().wait_window, title_re=str(b.get("title_re", "")), auto_id=str(b.get("auto_id", "")),
         class_name=str(b.get("class_name", "")), ready=bool(b.get("ready", True)),
-        timeout_ms=to_ms),
-        timeout_s=to_ms / 1000.0 + _WAIT_SLACK_SEC)
-
-
-@app.post("/wait_element")
-async def wait_element(request: Request):
-    """Attend qu'un contrôle atteigne un état (exists|visible|enabled|ready)."""
-    b = await _body(request)
-    to_ms = _int(b.get("timeout_ms"), 15000) or 15000
-    return await _run_uia("wait_element", lambda: _ret(
-        _backend().wait_element, auto_id=str(b.get("auto_id", "")), name=str(b.get("name", "")),
-        control_type=str(b.get("control_type", "")), state=str(b.get("state", "exists")),
         timeout_ms=to_ms),
         timeout_s=to_ms / 1000.0 + _WAIT_SLACK_SEC)
 

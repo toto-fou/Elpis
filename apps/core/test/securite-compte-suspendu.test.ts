@@ -138,20 +138,16 @@ describe.each(MOTEURS)("compte suspendu : chemins d'accès (%s)", (moteur) => {
     expect(await encore(alice)).toBe(true);
   });
 
-  it("4. jeton d'API : refusé tant que l'état est suspendu (outils comme vision), l'autre compte passe, l'état levé à la main sans passer par suspendre le rend", async () => {
+  it("4. API token: refused while the state is suspended, the other account passes, a state lifted by hand gives it back", async () => {
     const [jetonAlice] = await creerJeton(dep, alice, "tools", "t", ["fs"], 5);
-    const [visionAlice] = await creerJeton(dep, alice, "vision");
     const [jetonBob] = await creerJeton(dep, bob, "tools", "t", ["fs"], 5);
-    const ok = async (jeton: string, type: "tools" | "vision"): Promise<boolean> =>
-      (await resoudreJeton(dep, jeton, [type], false)) !== null;
-    expect(await ok(jetonAlice, "tools")).toBe(true);
+    const ok = async (jeton: string): Promise<boolean> => (await resoudreJeton(dep, jeton, false)) !== null;
+    expect(await ok(jetonAlice)).toBe(true);
     await suspendreSql(alice);
-    expect(await ok(jetonAlice, "tools")).toBe(false);
-    expect(await ok(visionAlice, "vision")).toBe(false);
-    expect(await ok(jetonBob, "tools")).toBe(true);
+    expect(await ok(jetonAlice)).toBe(false);
+    expect(await ok(jetonBob)).toBe(true);
     await reactiverSql(alice);
-    expect(await ok(jetonAlice, "tools")).toBe(true);
-    expect(await ok(visionAlice, "vision")).toBe(true);
+    expect(await ok(jetonAlice)).toBe(true);
   });
 
   it("5. OAuth MCP : échange du code, rafraîchissement et jeton d'accès refusés (invalid_grant, null), jetons non touchés par l'état seul", async () => {

@@ -1412,32 +1412,19 @@
       [true, true, true, true]
     ],
     "plans": [
-      [true, true, false, null],
+      [true, true, null],
       [
         true,
         true,
-        false,
         {
           "truncated": 1
         }
       ],
-      [false, true, false, null],
-      [
-        true,
-        false,
-        false,
-        {}
-      ],
+      [false, true, null],
+      [true, false, {}],
       [
         true,
         true,
-        true,
-        {}
-      ],
-      [
-        true,
-        true,
-        false,
         {
           "tool_limit_reached": true
         }
@@ -2951,7 +2938,7 @@
     ],
     "jauges": [0, 0, 300, 40, 0, 0, 0, 1, 0],
     "detaches": [false, true, false, false, false, false, false, false, true, true, false, false, false, false, false, false],
-    "plans": [true, false, false, false, false, false],
+    "plans": [true, false, false, false, false],
     "metriques_continuer": [
       {
         "input_tokens": 3

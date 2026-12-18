@@ -112,7 +112,7 @@ From top to bottom:
 - **MCP**: opens on the right the panel of the tools the assistant can use. See [Tools and the MCP panel](#tools-and-the-mcp-panel).
 - **Sandbox**: opens on the right your file space, with the code editor and the terminal. See [The sandbox and the code editor](#the-sandbox-and-the-code-editor).
 - **Routines**: your scheduled tasks. See [Routines](#routines).
-- **Plus**: a submenu to **Bibliothèque** (Library, your generated images) and **Agents**.
+- **Plus**: a submenu to **Studio** (your images) and **Agents**.
 - **Conversations**: your conversations, from the most recent to the oldest. The magnifying glass searches for a conversation; the neighboring icon lets you tick several. See [Conversations](#conversations).
 - **At the bottom**: your name (the account menu), the bell for [Notifications](#notifications), the gear icon for [Settings](#settings). A shield is added if you are an administrator or a moderator.
 
@@ -462,7 +462,7 @@ Image generation appears only if the administrator has connected an image engine
 
 In the Images mode bar, **Portrait / paysage** (Portrait / landscape) flips the format, **Enrichir** (Enrich) has the chat model rewrite your description before sending, and **Options avancées** (Advanced options) gives, depending on the engine, **Dimensions libres** (Free dimensions), **Graine** (Seed), **Étapes** (Steps) and **À éviter** (To avoid). The cross on the **Images** chip, or `Esc` on an empty field, leaves the mode.
 
-**Bibliothèque** (Library), in the same bar or through **Plus** › **Bibliothèque**, gathers your images: **Toutes** (All) or **Cette conversation** (This conversation); on hover, **Télécharger** or **Supprimer** (Delete).
+The **Studio** button of the same bar opens the page of all your images. See [The Studio](#the-studio).
 
 What to know:
 
@@ -473,6 +473,44 @@ What to know:
 - A deletion can be undone for 5 seconds.
 - The assistant can create an image itself during an answer if **Par le modèle** (By the model) is on in Paramètres › **Fonctionnalités** (Features) › **Images**. Your format, size and number preferences are also set there.
 - Only your most recent images are kept; the administrator sets the number. A removed image shows "Expirée" (Expired).
+
+### The Studio
+
+**Plus** › **Studio** gathers your images: those created in the chat, by you or by the assistant, and those you import from your computer.
+
+1. **Tout** (All) shows every image, **Ce chat** (This chat) those of the open conversation.
+2. Click an image: the panel on the right shows it, with its description, its details and its versions.
+3. **Éditer** (Edit) opens the editing space. **Modifier dans le chat** (Edit in chat) opens the chat with this image as the reference.
+
+**Importer** (Import), or dropping files on the page, adds PNG, JPEG or WebP images. The **⋯** button of an image gives the same actions without opening it.
+
+In the editing space, the tools are on the left and their settings on the right:
+
+| Tool | What it does |
+|---|---|
+| **Recadrer** (Crop) | Keeps part of the image, freely or in a format |
+| **Pivoter** (Rotate) | Quarter turns, mirror, straightening |
+| **Ajuster** (Adjust) | Brightness, contrast, saturation |
+| **Taille** (Size) | Makes the image smaller |
+| **Consigne** (Instruction) | The engine changes the image from your description |
+| **Zone** | The engine redraws only the part you select |
+
+To change one element with **Zone**:
+
+1. Select the element with **Rectangle**, **Lasso** or **Pinceau** (Brush); **Gomme** (Eraser) removes part of the selection.
+2. Describe what you want under **À la place** (Instead), choose the number of variants, then click **Créer** (Create).
+3. Choose a variant, then **Garder** (Keep): it becomes a version of the image.
+
+What to know:
+
+- The original never changes. **Enregistrer une version** (Save a version) and **Garder** each add a version, listed in the panel under **Versions**.
+- Select the whole element and a little around it: what is outside the zone is not redrawn.
+- **Consigne** and **Zone** appear only if the image engine can do it.
+- An edit by the engine starts from a saved image: your retouches are first saved as a version, after your agreement.
+- A variant that you do not keep is deleted.
+- Deleting an original also deletes its versions; the button says how many.
+- Versions count among the images kept. Beyond the limit, the oldest original goes with its versions.
+- `Ctrl+Z` undoes, `Ctrl+Shift+Z` redoes, **Comparer** (Compare) shows the starting image.
 
 ### Charts
 

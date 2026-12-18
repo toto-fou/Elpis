@@ -76,7 +76,7 @@ export async function ouvrirTour(
   try {
     const passation: boolean[] = [];
     const jeton = await acquireGenPresence(uid, plan.chatId, passation);
-    if (passation.length && !plan.ephemeral && !plan.chatReadFailed) {
+    if (passation.length && !plan.chatReadFailed) {
       try {
         const frais = await getChat(dep.base, uid, plan.chatId);
         if (frais && handoverRebaselineOk(base.messages, frais.messages)) {

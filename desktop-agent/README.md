@@ -70,8 +70,8 @@ scheduled task → `run.ps1 -Background`).
 | `DESKTOP_AGENT_EXIT_ON_HANG_SEC` | `0` (off) | if set, the agent process `exit(1)`s when an op stays stuck this long — see the warning below |
 
 **UIA worker & hangs.** All UI Automation endpoints run on a single dedicated
-worker thread (serialized, MTA-safe). This keeps `/health`, `/screenshot`,
-`/monitors`, `/windows` responsive **even if a UIA op hangs** (an unresponsive
+worker thread (serialized, MTA-safe). This keeps `/health`, `/screenshot` and
+`/windows` responsive **even if a UIA op hangs** (an unresponsive
 target app can block a UIA call for a long time). While an op is stuck, further
 UIA calls return `503 agent occupé` ("agent busy", the message as the agent prints it); `GET /health` reports
 `worker: {busy, op, busy_for_s, queue}` so you can see what's wedged.
@@ -96,7 +96,7 @@ target `{ name, os, agent_url: http://<vm-ip>:8765 }`. Verify with
 coords fallback) · `POST /set_value {auto_id,text}` (ValuePattern) ·
 `POST /launch {target,args,timeout_ms}` (ShellExecute + **WaitForInputIdle**) ·
 `POST /wait_window {title_re|auto_id|class_name,ready,timeout_ms}` (waits for
-**ReadyForUserInteraction**) · `POST /wait_element {auto_id|name,state,timeout_ms}`.
+**ReadyForUserInteraction**).
 
 Coordinates are native screen pixels. Unsupported ops (e.g. Wayland input
 blocked, or AT-SPI lacking a pattern) return `501`.

@@ -162,7 +162,7 @@ describe("rows read for an access decision", () => {
         maintenant: () => NOW,
         revoquerOauth: async () => 0,
       };
-      const r = await resoudreJeton(dep, token, ["tools"], false);
+      const r = await resoudreJeton(dep, token, false);
       if (r === null) continue;
       resolved++;
       expect(Number.isSafeInteger(r.id) && Number.isSafeInteger(r.user_id)).toBe(true);

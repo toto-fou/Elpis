@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/auth/test/jetons.test.ts — jetons personnels : enregistrements (préfixes, noms, demandes, politique) et cycle de vie sur SQLite et PostgreSQL. */
+/** packages/auth/test/jetons.test.ts — personal tokens: recordings (names, requests, policy) and life cycle on SQLite and PostgreSQL. */
 import { readFileSync } from "node:fs";
 
 import { initialiserBase } from "@elpis/db";
@@ -15,23 +15,18 @@ import {
   lireJeton,
   listerJetons,
   nomPropre,
-  PREFIXES,
   politique,
   regenererJeton,
   resoudreJeton,
   revoquerJeton,
   revoquerTousAcces,
   supprimerJetonsCompte,
-  typeDe,
   validerDemandeOutils,
-  VISION_TTL_S,
 } from "../src/jetons";
 import type { DependancesJetons, Politique } from "../src/jetons";
 
 interface VecteursJetons {
-  prefixes: Record<string, string>;
   familles_externes: string[];
-  kind_of: { jeton: string; type: string | null }[];
   noms: { nom: string | null; propre: string }[];
   demandes: {
     familles: unknown;
@@ -61,14 +56,9 @@ function imbriquer(plat: Record<string, unknown>): Record<string, unknown> {
   return racine;
 }
 
-describe("enregistrements (préfixes, noms, demandes, politique)", () => {
-  it("préfixes et familles externes", () => {
-    expect(PREFIXES).toEqual(J.prefixes);
+describe("recordings (names, requests, policy)", () => {
+  it("external families", () => {
     expect(FAMILLES_EXTERNES).toEqual(J.familles_externes);
-  });
-
-  it.each(J.kind_of.map((c) => [c.jeton, c] as const))("kind_of(%j)", (_n, c) => {
-    expect(typeDe(c.jeton)).toBe(c.type);
   });
 
   // An absent name (`null`) reaches the reader as the empty text, as the route hands it.
@@ -168,7 +158,6 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
     };
     expect(await resoudreJeton(dep, jeton)).toEqual(attendu);
     expect(await resoudreJeton(dep, ` ${jeton}\n`)).toEqual(attendu);
-    expect(await resoudreJeton(dep, jeton, ["vision"])).toBeNull();
     expect(await resoudreJeton(dep, jeton.slice(0, -1) + (jeton.endsWith("A") ? "B" : "A"))).toBeNull();
     expect(await resoudreJeton(dep, "ept_court")).toBeNull();
     expect(await lireJeton(t.base, alice, l.id)).toEqual({ ...l, last_used_at: horloge });
@@ -193,15 +182,14 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
   });
 
   it("respecte les interrupteurs de l'administrateur et les types ; un ancien jeton `pcr_` ne résout plus rien", async () => {
-    for (const type of ["autre", "opencode"])
+    for (const type of ["autre", "opencode", "vision"])
       await expect(creerJeton(dep, alice, type)).rejects.toThrow("Type de jeton inconnu.");
     const ancien = `pcr_${"a".repeat(40)}`;
     await t.base.run(
       "INSERT INTO tool_tokens(user_id, kind, name, token_hash, hint, families, created_at) VALUES(?,?,?,?,?,?,?)",
       [alice, "opencode", "opencode", tokenDigest(ancien), "aaaa", "", horloge],
     );
-    for (const types of [undefined, ["opencode"], ["tools", "vision"]])
-      expect(await resoudreJeton(dep, ancien, types)).toBeNull();
+    expect(await resoudreJeton(dep, ancien)).toBeNull();
     config = { mcp: { tokens: { tools_enabled: false } } };
     await expect(creerJeton(dep, alice, "tools", "", ["fs"])).rejects.toThrow(
       "Les jetons d'outils sont désactivés par l'administrateur.",
@@ -213,39 +201,32 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
     expect((await creerJeton(dep, alice, "tools", "", ["fs"]))[1].expires_at).toBe(horloge + 10 * 86400);
   });
 
-  it("plafonne les jetons valides par compte, hors vision et expirés", async () => {
+  it("caps the valid tokens of an account, expired ones left out", async () => {
     config = { mcp: { tokens: { max_per_user: 2 } } };
     await creerJeton(dep, alice, "tools", "", ["fs"], 1);
     await creerJeton(dep, alice, "tools", "", ["git"]);
-    await creerJeton(dep, alice, "vision");
     await expect(creerJeton(dep, alice, "tools", "", ["fs"])).rejects.toThrow(
       "Nombre maximal de jetons atteint (2). Révoquez-en un d'abord.",
     );
     await creerJeton(dep, bob, "tools", "", ["fs"]);
     horloge += 86400;
     await creerJeton(dep, alice, "tools", "", ["fs"]);
-    expect(await t.base.all("SELECT id FROM tool_tokens WHERE user_id=?", [alice])).toHaveLength(4);
+    expect(await t.base.all("SELECT id FROM tool_tokens WHERE user_id=?", [alice])).toHaveLength(3);
   });
 
-  it("vision : 12 h, vingt par compte au plus, masqués de la liste", async () => {
-    const [ancien] = await creerJeton(dep, bob, "vision");
-    horloge += VISION_TTL_S + 1;
-    const vus: string[] = [];
-    for (let i = 0; i < 21; i++) {
-      horloge += 1;
-      vus.push((await creerJeton(dep, alice, "vision"))[0]);
-    }
-    expect(await t.base.all("SELECT id FROM tool_tokens WHERE user_id=?", [bob])).toHaveLength(0);
+  it("a stored `evt_` token is refused like an unknown one, neither listed nor counted", async () => {
+    const stored = `evt_${"a".repeat(40)}`;
+    const id = await t.base.insertId(
+      "INSERT INTO tool_tokens(user_id, kind, name, token_hash, hint, families, created_at) VALUES(?,?,?,?,?,?,?)",
+      [alice, "vision", "vision", tokenDigest(stored), "aaaa", "fs", horloge],
+    );
+    expect(await resoudreJeton(dep, stored)).toBeNull();
+    expect(await resoudreJeton(dep, `evt_${"b".repeat(40)}`)).toBeNull();
     expect(await listerJetons(t.base, alice)).toEqual([]);
-    const caches = await listerJetons(t.base, alice, true);
-    expect(caches).toHaveLength(20);
-    expect(await lireJeton(t.base, alice, caches[0]?.id ?? 0)).toBeNull();
-    expect(await resoudreJeton(dep, vus[0] ?? "", ["vision"])).toBeNull();
-    expect((await resoudreJeton(dep, vus[20] ?? "", ["vision"]))?.kind).toBe("vision");
-    expect(await resoudreJeton(dep, vus[20] ?? "")).toBeNull();
-    expect(await resoudreJeton(dep, ancien, ["vision"])).toBeNull();
-    horloge += VISION_TTL_S;
-    expect(await resoudreJeton(dep, vus[20] ?? "", ["vision"])).toBeNull();
+    expect(await lireJeton(t.base, alice, id)).toBeNull();
+    config = { mcp: { tokens: { max_per_user: 1 } } };
+    const [jeton] = await creerJeton(dep, alice, "tools", "", ["fs"]);
+    expect(await resoudreJeton(dep, jeton)).not.toBeNull();
   });
 
   it("liste, révoque un jeton, purge un compte", async () => {
@@ -297,7 +278,7 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
     const vu = async (): Promise<unknown> =>
       (await t.base.get<{ v: number | null }>("SELECT last_used_at AS v FROM tool_tokens WHERE id=?", [l.id]))
         ?.v;
-    await resoudreJeton(dep, jeton, ["tools"], false);
+    await resoudreJeton(dep, jeton, false);
     expect(await vu()).toBeNull();
     await resoudreJeton(dep, jeton);
     const premier = horloge;
@@ -313,14 +294,13 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
   it("révoque tous les accès non interactifs d'un compte", async () => {
     await creerJeton(dep, alice, "tools", "", ["git"]);
     await creerJeton(dep, alice, "tools", "", ["fs"]);
-    await creerJeton(dep, alice, "vision");
     await creerJeton(dep, bob, "tools", "", ["fs"]);
     const oauth: number[] = [];
     dep.revoquerOauth = async (uid) => {
       oauth.push(uid);
       return 2;
     };
-    expect(await revoquerTousAcces(dep, alice)).toEqual({ tokens: 3, oauth: 2 });
+    expect(await revoquerTousAcces(dep, alice)).toEqual({ tokens: 2, oauth: 2 });
     expect(oauth).toEqual([alice]);
     const avis: string[] = [];
     dep.revoquerOauth = () => Promise.reject(new Error("oauth indisponible"));
@@ -338,7 +318,7 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
     await creerJeton(dep, alice, "tools", "", ["git"]);
     const seen: string[] = [];
     dep.revoquerOauth = async () => {
-      seen.push(`tool tokens left: ${(await listerJetons(t.base, alice, true)).length}`);
+      seen.push(`tool tokens left: ${(await listerJetons(t.base, alice)).length}`);
       throw new Error("oauth store unavailable");
     };
     dep.avertir = (m, e) => seen.push(`warn ${m}: ${e instanceof Error ? e.message : String(e)}`);

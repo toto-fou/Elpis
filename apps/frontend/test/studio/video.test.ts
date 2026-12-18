@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import StudioPage from "../../src/components/studio/StudioPage.vue";
 import { STUDIO_KEY } from "../../src/features/studio/domain";
-import { clock } from "../../src/features/studio/video";
+import { clock, createVideoJob } from "../../src/features/studio/video";
 import { json } from "../aides";
 import { demonter, monter } from "../chat/page/montage";
 import { bench, image, page, readyStatus } from "./fixtures";
@@ -96,6 +96,21 @@ describe("a video from the bar", () => {
     expect(sent(s, "GET")).toHaveLength(polls);
   });
 
+  it("seed, steps and what to avoid are the video engine's, whatever the image engine takes", async () => {
+    const none = { seed: false, negative: false, steps: false, strength: false, edit: true, mask: true };
+    const s = await open({
+      "/api/image/status": json({ ...readyStatus(), features: none, video: ENGINE }),
+      "POST /api/images/video": job(RUNNING),
+    });
+    s.bar.seed = 7;
+    s.bar.steps = 20;
+    s.bar.negative = "blur";
+    s.bar.chooseKind("video");
+    s.bar.text = "waves";
+    await s.bar.start();
+    expect(sent(s, "POST")).toMatchObject([{ seed: 7, steps: 20, negative_prompt: "blur" }]);
+  });
+
   it("images can be created while it runs, and its side does not become the preference of images", async () => {
     const s = await open({
       "POST /api/images/video": job(RUNNING),
@@ -146,6 +161,29 @@ describe("a video from the bar", () => {
     const polls = sent(s, "GET").length;
     await tick(10_000);
     expect(sent(s, "GET")).toHaveLength(polls);
+  });
+
+  it("stopped before the server answered the start: the stop waits for it, and a new start waits for the stop", async () => {
+    const order: string[] = [];
+    let answer = (): void => undefined;
+    const held = new Promise<void>((r) => (answer = r));
+    const http = {
+      request: async (_url: string, init: { method: string }) => {
+        order.push(init.method);
+        if (order.length === 1) await held;
+        return { type: "ok", value: { job: null } };
+      },
+    } as unknown as Parameters<typeof createVideoJob>[0]["http"];
+    const video = createVideoJob({ http, onDone: () => undefined, onFailed: () => undefined });
+    const body = { prompt: "waves", size: "512x512", seconds: 2 };
+    void video.start(body);
+    void video.stop();
+    void video.start(body);
+    await flush();
+    expect(order).toEqual(["POST"]);
+    answer();
+    await flush();
+    expect(order).toEqual(["POST", "DELETE", "POST"]);
   });
 
   it("a refusal, an engine failure and a server restart are told, the text kept", async () => {

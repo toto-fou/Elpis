@@ -266,7 +266,7 @@ function modelLoaded(state: RenderState): RenderState {
 function apply(state: RenderState, ev: EvenementFlux): RenderState {
   switch (ev.type) {
     case "mode":
-      return { ...state, mode: ev.text, image: state.image || ev.kind === "image" };
+      return { ...state, mode: ev.text };
     case "iteration":
       return { ...state, iteration: { n: ev.n, max: ev.max } };
     case "thinking":

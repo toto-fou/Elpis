@@ -56,7 +56,8 @@
     "sent_as_typed": "Description non enrichie : envoyée telle quelle.",
     "ready_one": "{{count}} image créée dans le Studio",
     "ready_many": "{{count}} images créées dans le Studio",
-    "ready_other": "{{count}} images créées dans le Studio"
+    "ready_other": "{{count}} images créées dans le Studio",
+    "prefs_not_saved": "Préférences d'images non enregistrées : demandez à votre administrateur."
   },
   "video": {
     "kind": "Type",

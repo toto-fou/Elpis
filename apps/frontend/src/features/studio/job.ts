@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/studio/job.ts — a creation or an AI edit followed line by line (NDJSON): its phase, its label and how it ended. */
-import { imageJobEventSchema } from "@elpis/contracts";
+import { imageJobEventSchema, schemaErreurApi } from "@elpis/contracts";
 import type { ImageJobEvent, StoredImage } from "@elpis/contracts";
 
 import type { HttpClient } from "../../platform/http/client";
 import { failureMessage } from "../../platform/http/result";
+import type { ApiResult } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import { readNdjson } from "../../platform/streams/ndjson";
+import { isObject } from "../../utils/json-read";
 
 type JobProgress = Extract<ImageJobEvent, { event: "queued" | "progress" }>;
 
@@ -43,6 +45,14 @@ export function jobLabel(p: JobPhase): string {
     : t("studio:job.queued_position", { position: p.position });
 }
 
+/** Why a request of the Studio failed, in the server's words when it gives a reason; `null` when there is nothing to say (session ended, request dropped). */
+export function refusalMessage(r: ApiResult<unknown>, fallback: string): string | null {
+  const error = r.type === "forbidden" || r.type === "conflict" || r.type === "rejected" ? r.error.raw : null;
+  const detail = schemaErreurApi.safeParse(error).data?.detail;
+  const reason = isObject(detail) ? detail["message"] : null;
+  return failureMessage(r, typeof reason === "string" && reason ? reason : fallback, { detail: true });
+}
+
 /** Posts a job and follows it; every line is checked against the contract, and an unreadable one ends it as an error. */
 export async function runImageJob(
   http: HttpClient,
@@ -54,7 +64,7 @@ export async function runImageJob(
   const r = await http.response(url, { method: "POST", signal }, { json: body });
   if (r.type === "aborted") return { type: "stopped" };
   if (r.type !== "ok") {
-    const message = failureMessage(r, t("studio:job.failed"), { detail: true });
+    const message = refusalMessage(r, t("studio:job.failed"));
     return message === null ? { type: "silent" } : failed(message);
   }
   const stream = r.value.body;

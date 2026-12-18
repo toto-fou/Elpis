@@ -44,7 +44,7 @@ describe("Studio gallery", () => {
 
   it("filters on the open chat only, and drops the answer of the previous filter", async () => {
     const none = bench({ "GET /api/images": page([B]) }, { chatId: null });
-    none.studio.openStudio();
+    void none.studio.openStudio();
     none.studio.setStudioFilter("chat");
     expect(none.studio.studioFilter.value).toBe("all");
 

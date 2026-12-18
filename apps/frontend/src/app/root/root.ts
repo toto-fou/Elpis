@@ -114,6 +114,7 @@ type RootSettings = Required<
   Pick<UserSettings, "enable_editor" | "enable_preview" | "editor_ratio" | "skin" | "system_prompt">
 > & {
   chat_width: number;
+  image_prefs?: unknown;
   enable_model_selector: boolean;
   assistant_name: string;
   mcp_servers: unknown[];

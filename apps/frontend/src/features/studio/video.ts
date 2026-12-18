@@ -6,9 +6,8 @@ import type { StoredImage, VideoJobResponse, videoGenerateBodySchema } from "@el
 import type { z } from "zod";
 
 import type { HttpClient } from "../../platform/http/client";
-import { failureMessage } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
-import { JOB_SENT, phaseOf } from "./job";
+import { JOB_SENT, phaseOf, refusalMessage } from "./job";
 import type { JobPhase } from "./job";
 
 export type VideoBody = z.input<typeof videoGenerateBodySchema>;
@@ -43,6 +42,14 @@ export function createVideoJob(deps: VideoDeps) {
       { method },
       { schema: videoJobResponseSchema, ...(body === undefined ? {} : { json: body }) },
     );
+
+  let last: Promise<unknown> = Promise.resolve();
+  /** A start and a stop reach the server in the order they were asked: a stop never comes before the job it stops. */
+  function inOrder(method: "POST" | "DELETE", body?: VideoBody): ReturnType<typeof call> {
+    const answer = last.then(() => call(method, body));
+    last = answer;
+    return answer;
+  }
 
   function end(): void {
     clearTimeout(timer);
@@ -83,14 +90,14 @@ export function createVideoJob(deps: VideoDeps) {
     const mine = ++turn;
     elapsed.value = 0;
     phase.value = JOB_SENT;
-    const r = await call("POST", body);
+    const r = await inOrder("POST", body);
     if (mine !== turn) return;
     if (r.type === "ok") {
       follow(r.value.job);
       return;
     }
     end();
-    const message = failureMessage(r, t("studio:job.failed"), { detail: true });
+    const message = refusalMessage(r, t("studio:job.failed"));
     if (message !== null) deps.onFailed(message);
   }
 
@@ -106,8 +113,8 @@ export function createVideoJob(deps: VideoDeps) {
 
   async function stop(): Promise<void> {
     end();
-    const r = await call("DELETE");
-    const message = failureMessage(r, t("studio:video.not_stopped"));
+    const r = await inOrder("DELETE");
+    const message = refusalMessage(r, t("studio:video.not_stopped"));
     if (message !== null) deps.onFailed(message);
   }
 

@@ -96,20 +96,21 @@ describe("images", () => {
     expect(readCursor(null)).toBeNull();
   });
 
-  it("params_json: seed and revised prompt when they read; anything else has neither", () => {
+  it("params_json: each field when it reads; anything else has none", () => {
+    const none = { seed: null, revisedPrompt: "", requests: [], seconds: null, startImage: null };
     expect(readParams('{"seed": 7, "revised_prompt": "p"}')).toEqual({
+      ...none,
       seed: 7,
       revisedPrompt: "p",
-      requests: [],
+    });
+    expect(readParams('{"seconds": 2.04, "start_image": "i"}')).toEqual({
+      ...none,
+      seconds: 2.04,
+      startImage: "i",
     });
     expect(readParams('{"requests": ["a", "b"]}').requests).toEqual(["a", "b"]);
-    expect(readParams('{"seed": "7", "revised_prompt": 5}')).toEqual({
-      seed: null,
-      revisedPrompt: "",
-      requests: [],
-    });
-    for (const text of ["[1]", "5", "{", ""])
-      expect(readParams(text)).toEqual({ seed: null, revisedPrompt: "", requests: [] });
+    expect(readParams('{"seed": "7", "revised_prompt": 5, "seconds": "2", "start_image": 1}')).toEqual(none);
+    for (const text of ["[1]", "5", "{", ""]) expect(readParams(text)).toEqual(none);
   });
 
   it("engine limits: each limit that reads, its integer part; anything but an object of limits is no limit", () => {

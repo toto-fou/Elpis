@@ -106,6 +106,7 @@ const status = () => ({
   features: { seed: true, negative: true, steps: true, strength: true, edit: true, mask: true },
   prefs: state.prefs,
   enhance_enabled: true,
+  video: { ratios: ["1:1", "16:9", "9:16"], sides: [512, 768, 1024], default_side: 768, max_side: 1024, step: 64, max_seconds: 5, start_image: true },
   tool_enabled: true,
   keep_per_user: 50,
   stored: 37,
@@ -247,6 +248,7 @@ async function route(req, res) {
     calls.creations.push(body);
     return creation(res, body);
   }
+  if (pathname === "/api/images/video") return json(res, { job: null });
   if (pathname === "/api/images") return json(res, galleryPage(searchParams));
   const image = /^\/api\/images\/([A-Za-z0-9]+)(?:\/(versions))?$/.exec(pathname);
   if (image) return imageRoute(req, res, image[1], image[2], searchParams.has("thumb"));

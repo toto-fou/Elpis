@@ -12,6 +12,7 @@ import { log } from "../../platform/log";
 import { createImageCreation } from "./creation";
 import type { ImageEditorHost } from "./editor/domain";
 import type { EditorTool, ReadyImageStatus } from "./editor/editor";
+import { refusalMessage } from "./job";
 import { isVideo } from "./video";
 
 type StudioFilter = "all" | "chat";
@@ -388,7 +389,7 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
       addImported(r.value);
       return true;
     }
-    const message = failureMessage(r, t("studio:page.import_refused"), { detail: true });
+    const message = refusalMessage(r, t("studio:page.import_refused"));
     if (message === null) {
       studioImports.value = studioImports.value.filter((e) => e.key !== entry.key);
       return false;

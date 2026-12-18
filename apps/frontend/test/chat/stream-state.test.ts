@@ -109,11 +109,11 @@ describe("reducer du flux", () => {
     expect(avant.modelLoading).not.toBeNull();
   });
 
-  it("un tour dont un outil a pu agir, ou un tour image, n'est jamais rejoué", () => {
+  it("a turn whose tool may have acted, or that drew an image, is never replayed", () => {
     const e0 = initialState(1, null);
     expect(canReplay(suite(e0, [{ type: "content_token", text: "a" }]))).toBe(true);
     expect(canReplay(suite(e0, [{ type: "tool_call", name: "w", args: {}, call_id: "c" }]))).toBe(false);
-    expect(canReplay(suite(e0, [{ type: "mode", text: "Image", kind: "image" }]))).toBe(false);
+    expect(canReplay(suite(e0, [{ type: "image", items: [], prompt: "a fox", source: "tool" }]))).toBe(false);
   });
 
   it("progression et journaux d'un outil : par call_id (A fini ne passe pas sous B), par nom sans call_id", () => {

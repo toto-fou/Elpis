@@ -149,6 +149,11 @@ try {
   await cells.first().waitFor({ state: "visible" });
   const waiting = page.locator("[data-studio-creating]");
   ok("nothing to create from an empty description", await bar("start").isDisabled());
+  const pressed = () => page.locator("[data-studio-kind]").evaluateAll((all) => all.map((b) => [b.dataset.studioKind, b.getAttribute("aria-pressed"), getComputedStyle(b).backgroundColor !== "rgba(0, 0, 0, 0)"].join()).join(" "));
+  await page.locator('[data-studio-kind="video"]').click();
+  ok("video chosen, shown as such, with a duration", await until(async () => (await pressed()) === "image,false,false video,true,true") && (await bar("seconds").count()) === 1 && (await bar("count").count()) === 0, await pressed());
+  await page.locator('[data-studio-kind="image"]').click();
+  ok("back to images", await until(async () => (await pressed()) === "image,true,true video,false,false"), await pressed());
   ok("format of the account", /16:9/.test(await textOf(bar("format"))));
   await bar("format").click();
   const popover = page.locator('[data-studio-ratio="4:3"]');

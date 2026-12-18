@@ -49,6 +49,8 @@ interface CreationDeps {
 
 const PREFERENCES_DELAY_MS = 600;
 const VIDEO_SECONDS = 2;
+/** What every sd-server video model understands. */
+const VIDEO_FEATURES = { seed: true, steps: true, negative: true } as const;
 
 /** The whole number typed in an option, or `undefined` when the field holds none from `min` up. */
 function typedNumber(v: unknown, min: number): number | undefined {
@@ -93,7 +95,7 @@ export function createImageCreation(deps: CreationDeps) {
   const maxSide = computed(() => limits.value?.max_side || 2048);
   const step = computed(() => limits.value?.step || 64);
   const maxCount = computed(() => Math.max(1, engine.value?.max_n ?? 1));
-  const features = computed(() => engine.value?.features ?? null);
+  const features = computed(() => (ofVideo.value ? VIDEO_FEATURES : (engine.value?.features ?? null)));
   const canEnhance = computed(() => engine.value?.enhance_enabled === true);
   const sides = computed(() => (limits.value?.sides ?? []).filter((s) => s <= maxSide.value));
   const fixedSizes = computed(() =>
@@ -165,7 +167,7 @@ export function createImageCreation(deps: CreationDeps) {
       saveTimer = null;
       deps.savePreferences(prefs).catch((err: unknown) => {
         log.warn("[studio] image preferences not saved", err);
-        deps.showToast(t("images:toasts.prefs_not_saved"), "error");
+        deps.showToast(t("studio:create.prefs_not_saved"), "error");
       });
     }, PREFERENCES_DELAY_MS);
   }

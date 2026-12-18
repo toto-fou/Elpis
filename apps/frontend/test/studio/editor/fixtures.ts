@@ -37,6 +37,7 @@ export function readyStatus(
       mask: features.mask ?? false,
     },
     enhance_enabled: false,
+    video: null,
     keep_per_user: 50,
     prefs: { ratio: "1:1", side: 1024, n: preferred, enhance: false },
     stored: 3,

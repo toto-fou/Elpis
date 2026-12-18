@@ -54,7 +54,8 @@
     "stop": "Stop",
     "sent_as_typed": "Description not enhanced: sent as typed.",
     "ready_one": "{{count}} image created in the Studio",
-    "ready_other": "{{count}} images created in the Studio"
+    "ready_other": "{{count}} images created in the Studio",
+    "prefs_not_saved": "Image preferences not saved: ask your administrator."
   },
   "video": {
     "kind": "Type",

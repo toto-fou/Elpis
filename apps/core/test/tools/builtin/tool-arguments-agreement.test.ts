@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { definitionOutilAgent } from "../../../src/tools/builtin/agent-save";
 import { agentSaveArgumentsSchema } from "../../../src/tools/builtin/agent-save-arguments-schema";
-import { definitionOutilImage } from "../../../src/tools/builtin/image";
+import { imageToolDefinition } from "../../../src/tools/builtin/image";
 import { generateImageArgumentsSchema } from "../../../src/tools/builtin/image-arguments-schema";
 import { definitionOutilQuestion } from "../../../src/tools/builtin/question";
 import { askUserArgumentsSchema } from "../../../src/tools/builtin/question-arguments-schema";
@@ -39,10 +39,10 @@ describe("built-in tools: argument schemas agree with their published definition
   const tools: readonly (readonly [string, Readonly<Dict>, ToolArgumentsSchema, readonly string[]])[] = [
     [
       "generate_image",
-      definitionOutilImage(4),
+      imageToolDefinition(4),
       generateImageArgumentsSchema,
       [
-        ...nullAsAbsent("aspect_ratio", "n"),
+        ...nullAsAbsent("n"),
         // Published 1..maxN, read unbounded and clamped by the handler to the turn's remaining images.
         "n: 0 accepted, not published",
         "n: 5 accepted, not published",

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/turn/securite-flux-chat-session-perdue.test.ts — session perdue en plein tour : le tour est abandonné d'abord, `session_expired` est le dernier événement du flux et la réponse se ferme (tour texte comme tour « Images »). */
+/** apps/core/test/turn/securite-flux-chat-session-perdue.test.ts — session perdue en plein tour : le tour est abandonné d'abord, `session_expired` est le dernier événement du flux et la réponse se ferme. */
 import "../moteur-environnement";
 
 import { chmodSync, mkdtempSync, rmSync } from "node:fs";
@@ -19,7 +19,6 @@ import { viderAdmissionPourTests } from "../../src/turn/admission";
 import { viderEtatPourTests } from "../../src/turn/etat";
 import { reglerExecutionPourTests } from "../../src/turn/execution";
 import { reglerJournalPourTests } from "../../src/turn/journal-run";
-import { reglerTourImagePourTests } from "../../src/turn/image";
 import { appTest } from "../aides";
 
 let t: BaseDeTest;
@@ -71,7 +70,6 @@ afterEach(async () => {
   await t.fermer();
   reglerExecutionPourTests(null);
   reglerJournalPourTests(null);
-  reglerTourImagePourTests(null);
   viderEtatPourTests();
   viderAdmissionPourTests();
   rmSync(dossier, { recursive: true, force: true });

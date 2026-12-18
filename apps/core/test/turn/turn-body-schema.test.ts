@@ -26,7 +26,6 @@ const KEYS = [
   "ephemeral",
   "resumable",
   "sampling_override",
-  "image_gen",
   "secrets",
   "ctx_size",
   "__proto__",

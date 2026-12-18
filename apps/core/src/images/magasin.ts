@@ -55,7 +55,7 @@ const EXT: Readonly<Record<string, string>> = {
   "image/webp": "webp",
 };
 const ID_RE = /^[0-9a-f]{32}$/;
-/** Image d'une conversation inconnue de la base : ramassée au-delà de ce délai (la question d'un chat neuf peut suivre l'image). */
+/** Image of a conversation unknown to the database: collected after this delay (the question of a new chat may follow the image). */
 export const ORPHAN_GRACE_S = 2 * 3600.0;
 const MISSING_GRACE_S = 24 * 3600.0;
 const MODEL_MAX = 191;
@@ -69,7 +69,7 @@ const ROW_COLUMNS = COLONNES.split(", ")
   .map((c) => `g.${c}`)
   .join(", ");
 
-/** Référence portée par un message (`ref_for`) : jamais d'URL arbitraire. */
+/** Reference carried by a message: never an arbitrary URL. */
 export type RefImage = {
   id: string;
   url: string;
@@ -108,7 +108,7 @@ export function absolu(rel: string): string | null {
   return chemin === racine || chemin.startsWith(prefixe) ? chemin : null;
 }
 
-/** `_unlink` : hors magasin ou impossible, journalisé ; un fichier déjà absent ne compte pas. */
+/** Outside the store or impossible: logged; a file already missing does not count. */
 export function effacer(rels: Iterable<string>): void {
   for (const rel of rels) {
     if (!rel) continue;
@@ -147,7 +147,7 @@ export function refFor(row: Pick<StoredImage, "id" | "width" | "height" | "mime"
   return ref;
 }
 
-/** `_delete_ids` : dédoublonnées et triées (ordre de verrous stable), un `DELETE … IN` par tranche. */
+/** Without duplicates and sorted (stable lock order), one `DELETE … IN` per slice. */
 export async function supprimerIds(tx: Executeur, ids: Iterable<string>): Promise<void> {
   const uniques = [...new Set([...ids].filter((i) => i !== ""))].sort();
   for (let k = 0; k < uniques.length; k += DELETE_CHUNK) {
@@ -297,7 +297,7 @@ function estDossier(chemin: string): boolean {
   return bestEffort("[images] stat", () => statSync(chemin), estAbsent)?.isDirectory() ?? false;
 }
 
-/** La ligne si elle appartient au compte ET si son fichier existe, avec `path` et `thumb_path` absolus (`null` sans vignette). */
+/** The row if it belongs to the account AND its file exists, with absolute `path` and `thumb_path` (`null` without a thumbnail). */
 export async function getImage(
   base: Executeur,
   userId: number,
@@ -333,14 +333,20 @@ export function requestsAfter(earlier: readonly string[], request: string): stri
   return all.length <= REQUESTS_MAX ? all : [...all.slice(0, 1), ...all.slice(1 - REQUESTS_MAX)];
 }
 
-/** An image of the account to edit: its bytes, and what it was asked to be so far. */
+/** An image of the account to edit: its bytes and size, and what it was asked to be so far. */
 export async function readSource(
   base: Executeur,
   userId: number,
   imageId: unknown,
-): Promise<{ bytes: Buffer; requests: string[] } | null> {
+): Promise<{ bytes: Buffer; width: number; height: number; requests: string[] } | null> {
   const row = await getImage(base, userId, imageId);
-  return row ? { bytes: readFileSync(row.path), requests: requestsOf(row) } : null;
+  if (row === null) return null;
+  return {
+    bytes: readFileSync(row.path),
+    width: row.width,
+    height: row.height,
+    requests: requestsOf(row),
+  };
 }
 
 /** Deletes an image of the account; an original goes with its versions and pending variants, files and thumbnails included. */
@@ -387,7 +393,7 @@ export async function deleteForChats(base: Base, uid: number, chatIds: Iterable<
   return rows.length;
 }
 
-/** Dossier d'un compte supprimé (les lignes partent avec le compte). */
+/** Folder of a deleted account (the rows go with the account). */
 export async function deleteUserDir(userId: number): Promise<void> {
   const p = absolu(String(Math.trunc(userId)));
   if (p !== null && estDossier(p)) await rmtree(p, true);
@@ -543,7 +549,7 @@ export async function purgePending(base: Base, userId: number): Promise<number> 
   return stale.length;
 }
 
-/** `[(secondes de calcul, mégapixels du lot)]` des derniers lots du même modèle à ce nombre d'étapes, tous comptes confondus. */
+/** `[(seconds of computation, megapixels of the batch)]` of the last batches of the same model at this number of steps, all accounts together. */
 export async function recentTimings(
   base: Executeur,
   model: string,

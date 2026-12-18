@@ -2,16 +2,7 @@
 /** apps/core/src/images/config.ts — the `image` section of config.json read at each call through its schema (bounds applied); the API key is in the vault (`images/cle.ts`), the legacy `api_key_enc` is only reported, then removed. */
 import { readFileSync, statSync } from "node:fs";
 
-import {
-  estDict,
-  hostname,
-  isErrno,
-  port,
-  trimEndChars,
-  urlsplit,
-  decimalFromText,
-  fixedText,
-} from "@elpis/common";
+import { estDict, hostname, isErrno, port, trimEndChars, urlsplit, fixedText } from "@elpis/common";
 import {
   cheminCopieConfigJson,
   config,
@@ -44,7 +35,6 @@ const SIZE_MIN = 64;
 const SIZE_MAX = 4096;
 const SIZE_STEP = 64;
 export const RATIOS = ["1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9", "9:21"] as const;
-const ALIAS: Readonly<Record<string, string>> = { square: "1:1", portrait: "2:3", landscape: "3:2" };
 const SIDES = [512, 768, 1024, 1280, 1536, 2048] as const;
 const FIXED_SIZES_DEFAUT = ["1024x1024", "1536x1024", "1024x1536"];
 /** `^dall-e-3` sous `re.I`. */
@@ -91,23 +81,6 @@ export function parseSize(size: unknown): [number, number] | null {
 
 export function roundStep(v: number): number {
   return Math.max(SIZE_STEP, Number(fixedText(v / SIZE_STEP, 0)) * SIZE_STEP);
-}
-
-/** Two positive numbers around the first ":", else `(1, 1)`. */
-function ratioSides(r: string): [number, number] {
-  const colon = r.indexOf(":");
-  if (colon < 0) return [1, 1];
-  const [a, b] = [decimalFromText(r.slice(0, colon)), decimalFromText(r.slice(colon + 1))];
-  return a === undefined || b === undefined || a <= 0 || b <= 0 ? [1, 1] : [a, b];
-}
-
-/** `("16:9", 1024)` → `[1024, 576]`; an unknown ratio is a square. */
-export function sizeForRatio(ratio: string, longSide: number): [number, number] {
-  const raw = ratio.trim();
-  const r = Object.hasOwn(ALIAS, raw.toLowerCase()) ? (ALIAS[raw.toLowerCase()] ?? raw) : raw;
-  const [a, b] = ratioSides(r);
-  if (a >= b) return [roundStep(longSide), roundStep((longSide * b) / a)];
-  return [roundStep((longSide * a) / b), roundStep(longSide)];
 }
 
 /** The first 20 sizes, each read as `WxH`, once. */
@@ -224,7 +197,7 @@ export function sizeForSource(
   return [down(width), down(height)];
 }
 
-/** Images par demande : borne de l'administrateur, 1 pour dall-e-3. */
+/** Images per request: the administrator's bound, 1 for dall-e-3. */
 export function effectiveMaxN(cfg: Pick<ConfigImage, "provider" | "model" | "max_n">): number {
   return cfg.provider === "openai" && DALLE3.test(cfg.model) ? 1 : cfg.max_n;
 }
@@ -253,7 +226,7 @@ export function publicStatus(cfg: ConfigImage, caps: Readonly<Dict> | null): Dic
   };
 }
 
-/** Retire l'ancienne `image.api_key_enc` de config.json et de sa copie config.json.bak (console, assistant), sous le verrou de config.json, une fois la clé dans le coffre ; rend les fichiers réécrits. */
+/** Removes the former `image.api_key_enc` from config.json and its copy config.json.bak (console, assistant), under the lock of config.json, once the key is in the vault; gives the rewritten files. */
 export async function retirerCleHeritee(): Promise<string[]> {
   return sousVerrouConfigJson(() =>
     [config.CONFIG_JSON_PATH, cheminCopieConfigJson()].filter((chemin) => retirerDe(chemin)),

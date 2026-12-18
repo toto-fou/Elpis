@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/chat/routes.ts — génération d'un tour de chat en flux NDJSON : ouverture commune au tour « Images » et au réveilleur des jobs (`turn/ouverture.ts`), puis le tour (chatbot_app/routes/chats.py). */
+/** apps/core/src/chat/routes.ts — generation of a chat turn as an NDJSON stream: the opening shared with the waker of background jobs (`turn/ouverture.ts`), then the turn. */
 import { metaSession, revaliderFlux } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
 import { estDict, estErreurAnnulation, HttpError, warnThrottled } from "@elpis/common";
@@ -10,10 +10,8 @@ import { guardRevalidation } from "../relay/revalidation-guard";
 import type { DefinitionRoute, Famille } from "../routes";
 import { runTurn } from "../turn/execution";
 import { ligneNdjson } from "../turn/ndjson";
-import { imageTurn } from "../turn/image";
-import { admettreTour, ouvrirTour } from "../turn/ouverture";
+import { ouvrirTour } from "../turn/ouverture";
 import type { DependancesOuverture } from "../turn/ouverture";
-import { parseTurnBody } from "../turn/turn-body-schema";
 import { utilisateur } from "../accounts/routes";
 import { ouvrirFlux, readJsonBody } from "@elpis/http";
 import type { CoreModule } from "../core-module";
@@ -41,12 +39,6 @@ export function corpsDuTour(req: Pick<FastifyRequest, "corpsBrut">): Dict {
 async function streamer(dep: DependancesChat, req: FastifyRequest, rep: FastifyReply): Promise<void> {
   const uid = utilisateur(req);
   const data = corpsDuTour(req);
-  if (data["image_gen"] !== null && data["image_gen"] !== undefined) {
-    const turnBody = parseTurnBody(data);
-    return imageTurn(dep, rep, turnBody, uid, await admettreTour(dep, uid, turnBody), (surPerte) =>
-      surveillerSession(dep, uid, req, surPerte),
-    );
-  }
   const tour = await ouvrirTour(dep, uid, data);
   const sortie = ouvrirFlux(rep, { "content-type": "application/x-ndjson; charset=utf-8" }, dep.arret);
   const coupure = new AbortController();
@@ -79,7 +71,7 @@ async function streamer(dep: DependancesChat, req: FastifyRequest, rep: FastifyR
   }
 }
 
-/** Revalide la session toutes les `revalidationMs` ; session perdue → `surPerte` une fois ; panne transitoire tolérée par `guardRevalidation` ; renvoie l'arrêt de la minuterie. */
+/** Checks the session again every `revalidationMs`; session lost → `surPerte` once; a passing failure is tolerated by `guardRevalidation`; returns what stops the timer. */
 export function surveillerSession(
   dep: DependancesChat,
   uid: number,

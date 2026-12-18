@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/routes.ts — the account's image routes: status offered to the account, gallery of originals, versions, upload, AI edit (NDJSON), keep, file (thumbnail), deletion; another account's image answers 404. */
+/** apps/core/src/images/routes.ts — the account's image routes: status offered to the account, gallery of originals, versions, upload, creation and AI edit (NDJSON), keep, file (thumbnail), deletion; another account's image answers 404. */
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { imageEditBodySchema, imageUploadBodySchema } from "@elpis/contracts";
+import { imageEditBodySchema, imageGenerateBodySchema, imageUploadBodySchema } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import type { FastifyReply } from "fastify";
 
@@ -10,7 +10,9 @@ import { ImageError } from "./base";
 import { cleanPrefs, enabledIn, readSettings, readyFor, toolEnabledIn } from "./acces";
 import { getImageConfig, publicStatus } from "./config";
 import type { ConfigImage } from "./config";
-import { prepareEdit, streamEdit } from "./edit";
+import { prepareCreation } from "./create";
+import { prepareEdit } from "./edit";
+import { streamJob } from "./job";
 import { countForUser, deleteImage, getImage, keepVariant, listImages, listVersions } from "./magasin";
 import { capabilities, modelName } from "./service";
 import { storeUpload, UPLOAD_BODY_MAX } from "./upload";
@@ -21,7 +23,7 @@ import type { CoreModule } from "../core-module";
 
 interface DependancesImages {
   readonly base: Base;
-  /** Stops the edit streams when the process stops. */
+  /** Stops the job streams when the process stops. */
   readonly stop?: AbortSignal;
 }
 
@@ -30,12 +32,12 @@ const EXT: Readonly<Record<string, string>> = {
   "image/jpeg": "jpg",
   "image/webp": "webp",
 };
-/** Attente maximale de la sonde de sd-server par la route d'état (secondes). */
+/** Longest wait of the status route for the sd-server probe (seconds). */
 const STATUS_PROBE_S = 3.0;
 const INTROUVABLE = "Image introuvable ou expirée.";
 const LETTER_OR_DIGIT = /^[\p{L}\p{N}]$/u;
 
-/** Nom proposé au téléchargement, celui de l'interface : `<description>-<graine>.<ext>`, les 8 premiers caractères de l'id à défaut de graine. */
+/** Name offered for the download, the interface's: `<description>-<seed>.<ext>`, the first 8 characters of the id without a seed. */
 export function downloadName(prompt: string, seed: number | null, mime: string, imageId = ""): string {
   let slug = "";
   let tiret = false;
@@ -112,7 +114,7 @@ function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Tra
   return { methode, chemin, processus: ["main"], acces: "session", traiter };
 }
 
-/** Reading, keeping and deleting the account's images only needs owning them; another account's image answers 404, like a missing one; sending or editing one needs the engine open to the account. */
+/** Reading, keeping and deleting the account's images only needs owning them; another account's image answers 404, like a missing one; sending, creating or editing one needs the engine open to the account. */
 export function creerFamilleImages(dep: DependancesImages): Famille {
   const base = dep.base;
   return {
@@ -147,6 +149,10 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
         }),
         corps: { limite: UPLOAD_BODY_MAX, message: "Image too large." },
       },
+      route("POST", "/api/images/generate", async (req, rep) => {
+        const job = await prepareCreation(base, utilisateur(req), parseBody(req, imageGenerateBodySchema));
+        await streamJob(job, rep, dep.stop);
+      }),
       route("GET", "/api/images/:image_id/versions", async (req) => {
         const uid = utilisateur(req);
         const { path } = parseParams(req, { path: { image_id: textParam() } });
@@ -159,7 +165,7 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
         const { path } = parseParams(req, { path: { image_id: textParam() } });
         const job = await prepareEdit(base, uid, path.image_id, parseBody(req, imageEditBodySchema));
         if (job === null) throw new HttpError(404, INTROUVABLE);
-        await streamEdit(job, rep, dep.stop);
+        await streamJob(job, rep, dep.stop);
       }),
       route("POST", "/api/images/:image_id/keep", async (req) => {
         const uid = utilisateur(req);

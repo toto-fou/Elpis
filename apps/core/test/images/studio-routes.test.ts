@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/images/studio-routes.test.ts — Studio routes against a fake sd-server: status features, versions, upload (decoded, bounded, re-encoded), AI edit (payload sent, instruction rewritten by the main model, NDJSON events, pending then kept, refusals, cancel when the client leaves). */
+/** apps/core/test/images/studio-routes.test.ts — Studio routes against a fake sd-server: status features, versions, upload (decoded, bounded, re-encoded), creation, AI edit (payload sent, instruction rewritten by the main model, NDJSON events, pending then kept, refusals, cancel when the client leaves). */
 import { once } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
@@ -157,8 +157,13 @@ const call = (method: "GET" | "POST" | "DELETE", url: string, payload?: unknown,
     ...(payload === undefined ? {} : { payload: payload as Dict }),
   });
 
-async function edit(id: string, body: Dict, uid = 1): Promise<{ status: number; events: ImageJobEvent[] }> {
-  const r = await call("POST", `/api/images/${id}/edit`, body, uid);
+/** Runs a job of the Studio and reads its NDJSON lines. */
+async function job(
+  url: string,
+  body: Dict,
+  uid: number,
+): Promise<{ status: number; events: ImageJobEvent[] }> {
+  const r = await call("POST", url, body, uid);
   if (r.statusCode !== 200) return { status: r.statusCode, events: [] };
   expect(r.headers["content-type"]).toContain("application/x-ndjson");
   const events = r.body
@@ -167,6 +172,8 @@ async function edit(id: string, body: Dict, uid = 1): Promise<{ status: number; 
     .map((l) => imageJobEventSchema.parse(JSON.parse(l)));
   return { status: 200, events };
 }
+const edit = (id: string, body: Dict, uid = 1) => job(`/api/images/${id}/edit`, body, uid);
+const generate = (body: Dict, uid = 1) => job("/api/images/generate", body, uid);
 
 describe("status", () => {
   it("features read from the sd-server's capabilities", async () => {
@@ -282,6 +289,67 @@ describe("upload", () => {
     writeConfig({ enabled: false, url: sd.url });
     expect(await status(dataUrl(png(8, 8, [0, 0, 0, 255])))).toBe(403);
     expect(UPLOAD_BODY_MAX).toBeLessThan(100 * 1024 * 1024);
+  });
+});
+
+describe("creation", () => {
+  it("size, count and options sent; the images are originals of the account, without a conversation", async () => {
+    engine.states = [{ status: "queued", queue_position: 1 }, { status: "generating" }];
+    const { events } = await generate({ prompt: " a lighthouse ", size: "1024x576", n: 2, seed: 7 });
+    expect(submissions()).toHaveLength(1);
+    expect(submissions()[0]).toMatchObject({
+      prompt: "a lighthouse",
+      width: 1024,
+      height: 576,
+      batch_count: 2,
+      seed: 7,
+    });
+    expect(submissions()[0]).not.toHaveProperty("ref_images");
+    expect(events.map((e) => e.event)).toEqual(["queued", "queued", "progress", "done"]);
+    const done = events.at(-1);
+    if (done?.event !== "done") throw new Error("no images");
+    expect(done.images).toHaveLength(2);
+    for (const i of done.images)
+      expect(i).toMatchObject({
+        prompt: "a lighthouse",
+        source: "generated",
+        parent_id: null,
+        chat_id: null,
+        versions: 0,
+      });
+    expect((await call("GET", "/api/images")).json()).toMatchObject({ total: 2 });
+  });
+
+  it("enhance: the main model reads the description alone and its text is kept with the image", async () => {
+    const read: (readonly MessageLlm[])[] = [];
+    installerAppelEnrichissement((messages) => {
+      read.push(messages);
+      return Promise.resolve("A lighthouse in a storm, engraving");
+    });
+    onTestFinished(() => installerAppelEnrichissement(null));
+    const enhance = { model: null, connector_id: null };
+    const { events } = await generate({ prompt: "un phare", size: "512x512", enhance });
+    expect(read[0]?.[1]?.content).toBe("un phare");
+    expect(submissions()[0]?.["prompt"]).toBe("A lighthouse in a storm, engraving");
+    const done = events.at(-1);
+    const image = done?.event === "done" ? done.images[0] : undefined;
+    expect(image).toMatchObject({
+      prompt: "un phare",
+      revised_prompt: "A lighthouse in a storm, engraving",
+    });
+    expect((await readSource(t.base, 1, image?.id))?.requests).toEqual([
+      "A lighthouse in a storm, engraving",
+    ]);
+  });
+
+  it("refused before any job: no description, a size out of bounds, too many images, no engine", async () => {
+    expect((await generate({ prompt: " ", size: "512x512" })).status).toBe(422);
+    expect((await generate({ prompt: "x", size: "wide" })).status).toBe(422);
+    expect((await generate({ prompt: "x", size: "9000x512" })).status).toBe(400);
+    expect((await generate({ prompt: "x", size: "512x512", n: 3 })).status).toBe(400);
+    writeConfig({ enabled: false, url: sd.url });
+    expect((await generate({ prompt: "x", size: "512x512" })).status).toBe(503);
+    expect(submissions()).toHaveLength(0);
   });
 });
 

@@ -59,7 +59,6 @@ const turnBodySchema = z.object({
     .unknown()
     .optional()
     .transform((v): Dict | null => (estDict(v) ? v : null)),
-  image_gen: z.unknown().optional(),
   secrets: z.unknown().optional(),
 });
 

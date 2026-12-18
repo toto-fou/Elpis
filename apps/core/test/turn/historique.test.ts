@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { StoredChat } from "../../src/chat/stockage";
 import { PRUNE_CLEARED_MARKER, userSuffixSig } from "../../src/context/elagage";
-import { caption } from "../../src/images/messages";
 import { LlmTarget } from "../../src/llm/cible";
 import { handoverRebaselineOk } from "../../src/turn/admission";
 import { drainCoalesced, FileEvenements } from "../../src/turn/evenements";
@@ -374,9 +373,5 @@ describe("admission, drain, légendes", () => {
     }
     expect(sortie).toStrictEqual(["thinking_token:p1", "content_token:ab", "content_token:dc"]);
     expect(attentes).toStrictEqual(["content_token:ab"]);
-  });
-
-  it("légende d'une image générée", () => {
-    expect((E["legendes"] as [string, number][]).map(([p, n]) => caption(p, n))).toStrictEqual(S["legendes"]);
   });
 });

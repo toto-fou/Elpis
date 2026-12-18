@@ -704,7 +704,7 @@
   "reponses": [
     {
       "statut": 200,
-      "corps": "{\"generation_running\":true,\"run_id\":\"r1\",\"resumable\":true,\"started_at\":1700000000,\"server_now\":1700000100,\"base_count\":4,\"is_continue\":true,\"user_message\":\"Salut\",\"engine_key\":\"builtin\",\"image_request\":{\"prompt\":\"chat\",\"n\":2}}",
+      "corps": "{\"generation_running\":true,\"run_id\":\"r1\",\"resumable\":true,\"started_at\":1700000000,\"server_now\":1700000100,\"base_count\":4,\"is_continue\":true,\"user_message\":\"Salut\",\"engine_key\":\"builtin\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,

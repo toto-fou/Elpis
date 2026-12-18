@@ -664,6 +664,7 @@ describe("sonde du modèle et montage", () => {
       "GET /api/image/status",
       "GET /api/images",
       "POST /api/images",
+      "POST /api/images/generate",
       "GET /api/images/:image_id/versions",
       "POST /api/images/:image_id/edit",
       "POST /api/images/:image_id/keep",

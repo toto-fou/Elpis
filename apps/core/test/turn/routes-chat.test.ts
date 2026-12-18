@@ -138,18 +138,6 @@ describe("gardes avant le flux", () => {
     expect(r.statusCode).toBe(200);
   });
 
-  it("tour « Images » : mêmes gardes que le tour texte, puis 503 sans moteur d'images", async () => {
-    const corps = '{"chat_id": "c1", "image_gen": {}, "messages": []}';
-    manualCompressionBegin(1, "c1");
-    expect((await poster(corps)).json()).toEqual({ detail: "compression_running" });
-    manualCompressionEnd(1, "c1");
-    const r = await poster(corps);
-    expect([r.statusCode, r.json()]).toEqual([
-      503,
-      { detail: { code: "unavailable", message: "Aucun moteur d'images n'est configuré." } },
-    ]);
-  });
-
   it("tour complet par HTTP : verrou rendu à la fin, réponse en base", async () => {
     const r = await poster('{"chat_id": "c1", "messages": [{"role": "user", "content": "q"}]}');
     expect(r.statusCode).toBe(200);

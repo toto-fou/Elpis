@@ -59,7 +59,7 @@ vi.mock("../../../src/images/magasin", async (original) => {
   return {
     ...m,
     readSource: async (_b: unknown, _u: unknown, id: unknown) =>
-      id === known ? { bytes: Buffer.from("png"), requests: ["a red car"] } : null,
+      id === known ? { bytes: Buffer.from("png"), width: 1024, height: 1024, requests: ["a red car"] } : null,
   };
 });
 vi.mock("../../../src/images/config", async (original) => {
@@ -190,7 +190,6 @@ describe("generate_image", () => {
       chatId: "c1",
       onEvent: null,
       sink: {},
-      prefs: {},
     });
     const r = await dispatch(tools, "generate_image", json);
     if (JSON.stringify(r) !== JSON.stringify(OK_IMAGE)) return r;
@@ -217,6 +216,7 @@ describe("generate_image", () => {
       ['{"prompt": null}', fix("prompt: expected text, got null")],
       ["{}", fix("prompt: required")],
       ['{"prompt": "x", "extra": 1}', asked("x")],
+      ['{"prompt": "x", "aspect_ratio": "16:9"}', asked("x")],
     ];
     for (const [json, expected] of table) expect(await image(json), json).toStrictEqual(expected);
   });
@@ -247,28 +247,6 @@ describe("generate_image", () => {
     for (const [form, n] of table) {
       const json = form === null ? '{"prompt": "x"}' : `{"prompt": "x", "n": ${form}}`;
       expect(await image(json), json).toStrictEqual(typeof n === "number" ? asked("x", { n }) : n);
-    }
-  });
-
-  it("aspect_ratio: one of the listed ratios exactly, null or absent 1:1, anything else refused", async () => {
-    const notRatio = (got: string): Dict =>
-      fix(
-        `aspect_ratio: expected one of "1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9", "9:21", got ${got}`,
-      );
-    const table: readonly (readonly [string | null, string | Dict])[] = [
-      [null, "1024x1024"],
-      ['"1:1"', "1024x1024"],
-      ['"16:9"', "1024x576"],
-      ['"16/9"', notRatio('"16/9"')],
-      ['"landscape"', notRatio('"landscape"')],
-      ['" 16:9"', notRatio('" 16:9"')],
-      ['""', notRatio('""')],
-      ["null", "1024x1024"],
-      ["5", notRatio("5")],
-    ];
-    for (const [form, size] of table) {
-      const json = form === null ? '{"prompt": "x"}' : `{"prompt": "x", "aspect_ratio": ${form}}`;
-      expect(await image(json), json).toStrictEqual(typeof size === "string" ? asked("x", { size }) : size);
     }
   });
 

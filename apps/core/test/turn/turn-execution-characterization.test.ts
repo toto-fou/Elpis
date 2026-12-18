@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/turn/turn-execution-characterization.test.ts — how a turn reads its metrics, the image parts of a message, the run journal and its pointer, step events and the gates a stored chat opens, form by form. */
+/** apps/core/test/turn/turn-execution-characterization.test.ts — how a turn reads its metrics, the run journal and its pointer, step events and the gates a stored chat opens, form by form. */
 import "../moteur-environnement";
 
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -23,7 +23,6 @@ import { metaDe, upsertChat } from "../../src/chat/stockage";
 import { brancherLlm } from "../../src/llm/branchement";
 import { drainCoalesced, FileEvenements } from "../../src/turn/evenements";
 import { kvGaugeUsedTokens, payloadFinal } from "../../src/turn/execution";
-import { sourceFromMessage } from "../../src/turn/image";
 import { erreurPropre, JournalEtapes } from "../../src/turn/journal-etapes";
 import {
   journalCapBytes,
@@ -241,42 +240,6 @@ describe("metrics of a finished turn", () => {
   });
 });
 
-describe("image parts of a message", () => {
-  it("the first data URL of an image part, form by form", () => {
-    const part = (image_url: unknown): Dict => ({ type: "image_url", image_url });
-    const forms: unknown[] = [
-      [part({ url: "data:image/png;base64,AAAA" })],
-      [part({ url: "data:image/gif;base64,AAAA" })],
-      [part({ url: "https://x/y.png" }), part({ url: "data:image/webp;base64,AAAA" })],
-      [part({ url: 5 })],
-      [part({})],
-      [part(null)],
-      [part("")],
-      [part("data:image/png;base64,AAAA")],
-      [part(["x"])],
-      [{ type: "text", text: "data:image/png;base64,AAAA" }],
-      "text",
-      null,
-    ];
-    expect(forms.map((f) => outcome(() => sourceFromMessage(f)))).toMatchInlineSnapshot(`
-      [
-        "{"type":"Buffer","data":[0,0,0]}",
-        "ImageError: Image jointe : PNG, JPEG ou WEBP seulement.",
-        "{"type":"Buffer","data":[0,0,0]}",
-        "null",
-        "null",
-        "null",
-        "null",
-        "null",
-        "null",
-        "null",
-        "null",
-        "null",
-      ]
-    `);
-  });
-});
-
 describe("step journal and errors", () => {
   it("errors kept on a message and the thinking noted for a step, form by form", () => {
     const out = [
@@ -410,7 +373,6 @@ describe("run journal", () => {
       is_continue: "false",
       base_count: "2",
       user_message: '"q"',
-      image_request: '{"n": 1}',
     };
     const fields: [string, string[]][] = [
       ["is_continue", ["true", ...ODD_TEXT]],
@@ -449,51 +411,51 @@ describe("run journal", () => {
       }
     expect(out).toMatchInlineSnapshot(`
       [
-        "is_continue=true -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":true,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "is_continue=true -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":true,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "is_continue=1 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "is_continue=0 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "is_continue="" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "is_continue="12" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "is_continue=[] -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "is_continue=null -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "is_continue=1.5 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
+        "is_continue=true -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":true,"user_message":"q","engine_key":"builtin"} active=true",
+        "is_continue=true -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":true,"user_message":"q","engine_key":"builtin"} active=true",
+        "is_continue=1 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
+        "is_continue=0 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
+        "is_continue="" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
+        "is_continue="12" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
+        "is_continue=[] -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
+        "is_continue=null -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
+        "is_continue=1.5 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
         "is_continue=NaN -> 200 {"generation_running":true,"run_id":null,"resumable":false} active=false",
-        "is_continue=12345678901234567890 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "user_message="question" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"question","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "user_message=true -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "user_message=1 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "user_message=0 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "user_message="" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "user_message="12" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"12","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "user_message=[] -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "user_message=null -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "user_message=1.5 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"","engine_key":"builtin","image_request":{"n":1}} active=true",
+        "is_continue=12345678901234567890 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
+        "user_message="question" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"question","engine_key":"builtin"} active=true",
+        "user_message=true -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"","engine_key":"builtin"} active=true",
+        "user_message=1 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"","engine_key":"builtin"} active=true",
+        "user_message=0 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"","engine_key":"builtin"} active=true",
+        "user_message="" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"","engine_key":"builtin"} active=true",
+        "user_message="12" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"12","engine_key":"builtin"} active=true",
+        "user_message=[] -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"","engine_key":"builtin"} active=true",
+        "user_message=null -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"","engine_key":"builtin"} active=true",
+        "user_message=1.5 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"","engine_key":"builtin"} active=true",
         "user_message=NaN -> 200 {"generation_running":true,"run_id":null,"resumable":false} active=false",
-        "user_message=12345678901234567890 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "engine_key="conn:3" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"conn:3","image_request":{"n":1}} active=true",
-        "engine_key=true -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "engine_key=1 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "engine_key=0 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "engine_key="" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "engine_key="12" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"12","image_request":{"n":1}} active=true",
-        "engine_key=[] -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "engine_key=null -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "engine_key=1.5 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
+        "user_message=12345678901234567890 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"","engine_key":"builtin"} active=true",
+        "engine_key="conn:3" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"conn:3"} active=true",
+        "engine_key=true -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
+        "engine_key=1 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
+        "engine_key=0 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
+        "engine_key="" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
+        "engine_key="12" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"12"} active=true",
+        "engine_key=[] -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
+        "engine_key=null -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
+        "engine_key=1.5 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
         "engine_key=NaN -> 200 {"generation_running":true,"run_id":null,"resumable":false} active=false",
-        "engine_key=12345678901234567890 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "chat_id="CHAT" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
-        "chat_id=true -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=false",
-        "chat_id=1 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=false",
-        "chat_id=0 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=false",
-        "chat_id="" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=false",
-        "chat_id="12" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=false",
-        "chat_id=[] -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=false",
-        "chat_id=null -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=false",
-        "chat_id=1.5 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=false",
+        "engine_key=12345678901234567890 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
+        "chat_id="CHAT" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
+        "chat_id=true -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=false",
+        "chat_id=1 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=false",
+        "chat_id=0 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=false",
+        "chat_id="" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=false",
+        "chat_id="12" -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=false",
+        "chat_id=[] -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=false",
+        "chat_id=null -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=false",
+        "chat_id=1.5 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=false",
         "chat_id=NaN -> 200 {"generation_running":true,"run_id":null,"resumable":false} active=false",
-        "chat_id=12345678901234567890 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=false",
-        "run_id="r9" -> 200 {"generation_running":true,"run_id":"r9","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin","image_request":{"n":1}} active=true",
+        "chat_id=12345678901234567890 -> 200 {"generation_running":true,"run_id":"r1","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=false",
+        "run_id="r9" -> 200 {"generation_running":true,"run_id":"r9","resumable":true,"started_at":1700000000,"server_now":1700000000.5,"base_count":2,"is_continue":false,"user_message":"q","engine_key":"builtin"} active=true",
         "  follow "r9"",
         "run_id=5 -> 200 {"generation_running":true,"run_id":null,"resumable":false} active=false",
         "  follow HttpError: run_not_found",

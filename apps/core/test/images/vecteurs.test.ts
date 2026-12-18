@@ -35,7 +35,6 @@ import {
   publicStatus,
   roundStep,
   sidesFor,
-  sizeForRatio,
 } from "../../src/images/config";
 import { COFFRE_DU_CORE, FERNET_SANS_CREATION } from "../../src/secrets/reprise";
 import { clean, FALLBACK, PROMPT_NAME } from "../../src/images/enhance";
@@ -135,13 +134,6 @@ describe("configuration (shared_infra/image/config.py)", () => {
         String(c["entree"]),
       ).toEqual("erreur" in c ? { erreur: c["erreur"] } : { valeur: c["valeur"] });
     for (const c of sous<V[]>("config.pas")) expect(roundStep(c["entree"] as number)).toBe(c["valeur"]);
-    for (const c of sous<V[]>("config.ratios")) {
-      const attendu = "erreur" in c ? { erreur: c["erreur"] } : { valeur: c["valeur"] };
-      expect(
-        issue(() => sizeForRatio(c["ratio"] as string, c["cote"] as number)),
-        `${String(c["ratio"])} ${String(c["cote"])}`,
-      ).toEqual(attendu);
-    }
     for (const c of sous<V[]>("config.origines"))
       expect(engineOrigin(c["entree"] as string), String(c["entree"])).toBe(c["valeur"]);
   });

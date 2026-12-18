@@ -136,7 +136,7 @@ export function reglerExecutionPourTests(r: Partial<ReglagesExecution> | null): 
   reglages = r === null ? { ...DEFAUTS } : { ...reglages, ...r };
 }
 
-/** Détacher le run plutôt que l'arrêter à la fermeture du flux : déconnexion subie d'un tour reprenable, ou qui a déjà fait tourner un outil ; jamais sur un Stop ni un tour fini. */
+/** Detach the run rather than stop it when the stream closes: connection lost on a resumable turn, or one that already ran a tool; never on a Stop nor a finished turn. */
 export function shouldDetachRun(o: {
   detachEnabled: boolean;
   taskDone: boolean;
@@ -147,7 +147,7 @@ export function shouldDetachRun(o: {
   return o.detachEnabled || Boolean(o.toolsRan);
 }
 
-/** Occupation du contexte à pousser dans la jauge : le dernier prompt envoyé, sinon l'entrée d'un appel unique ; 0 = rien de fiable. */
+/** Context occupancy to push to the gauge: the last prompt sent, else the input of a single call; 0 = nothing reliable. */
 export function kvGaugeUsedTokens(metrics: unknown): number {
   if (!estDict(metrics)) return 0;
   const last = wholeNumber(metrics["last_prompt_tokens"]);
@@ -156,7 +156,7 @@ export function kvGaugeUsedTokens(metrics: unknown): number {
   return Math.max(0, wholeNumber(metrics["input_tokens"]) ?? 0);
 }
 
-/** Occupation RÉELLE du contexte en fin de tour (`{used, total, pct, model, ts}`), sur un moteur qui annonce sa fenêtre ; seul `pct` est borné. */
+/** REAL context occupancy at the end of the turn (`{used, total, pct, model, ts}`), on an engine that announces its window; only `pct` is bounded. */
 export async function ctxUsageSnapshot(
   metrics: unknown,
   model: string | null,
@@ -181,7 +181,7 @@ export async function ctxUsageSnapshot(
   };
 }
 
-/** Événement `final` du tour complet ; `title` seulement si le titre vient d'être (re)généré. */
+/** `final` event of the complete turn; `title` only if the title has just been (re)generated. */
 export function payloadFinal(
   assistant: string,
   msg: Dict,
@@ -247,7 +247,7 @@ function stateMessage(st: Readonly<Dict>): Dict | null {
   );
 }
 
-/** `p` borné à `s` secondes : `undefined` à l'échéance ; la minuterie tombe avec la course. */
+/** `p` bounded to `s` seconds: `undefined` at the deadline; the timer falls with the race. */
 async function auPlus<T>(p: Promise<T>, s: number): Promise<T | undefined> {
   const fin = new AbortController();
   try {
@@ -257,7 +257,7 @@ async function auPlus<T>(p: Promise<T>, s: number): Promise<T | undefined> {
   }
 }
 
-/** Clôture du run sans détachement : déconnexion en plein travail (Stop, attente de l'unwind) ou fin normale (verrou rendu). */
+/** Closes the run without detaching it: connection lost at work (Stop, wait for the unwinding) or normal end (lock released). */
 async function cloturerRun(
   tache: Promise<void>,
   etat: { fini: boolean },
@@ -290,7 +290,7 @@ interface DependancesExecution {
   readonly base: Base;
 }
 
-/** Événements du tour pour le client : réclame le verrou réservé, lance le worker et draine sa file ; à la fermeture (fin, ou `signal` : client parti), détache ou clôt le run. */
+/** Events of the turn for the client: claims the reserved lock, starts the worker and drains its queue; on closing (end, or `signal`: client gone), detaches or closes the run. */
 export async function* runTurn(
   dep: DependancesExecution,
   plan: TurnPlan,
@@ -417,7 +417,7 @@ export async function* runTurn(
     await q.put(ev);
   };
 
-  /** Préfixe l'état de compression (nouveau, sinon reporté) à la liste persistée ; jamais bloquant. */
+  /** Puts the compression state (new, else carried over) at the head of the stored list; never blocking. */
   const avecEtatCompression = async (full: Dict[]): Promise<Dict[]> => {
     try {
       if (plan.chatReadFailed && comprPrevState === null) {
@@ -442,7 +442,7 @@ export async function* runTurn(
     }
   };
 
-  /** Question écrite dès le début d'un tour reprenable (sous la garde optimiste), base recalée. */
+  /** Question written at the very start of a resumable turn (under the optimistic guard), database realigned. */
   const persisterQuestion = async (): Promise<void> => {
     if (!plan.resumable || plan.chatReadFailed || plan.isContinue) return;
     try {
@@ -477,7 +477,7 @@ export async function* runTurn(
     const imageSink: Dict = {};
     let titre: { fini: boolean; valeur: string | null } | null = null;
     let fluxOuvert = true;
-    /** Titre du modèle demandé dès le début du tour au moteur du tour, posé et diffusé à son arrivée, même après un arrêt. */
+    /** Title by the model asked of the turn's engine at the very start, set and sent as it arrives, even after a stop. */
     const lancerTitre = (): { fini: boolean; valeur: string | null } => {
       const t = { fini: false, valeur: null as string | null };
       void bestEffortUnlessAborted("[turn] title generation", () =>
@@ -498,7 +498,7 @@ export async function* runTurn(
       });
       return t;
     };
-    /** Titre arrivé pendant l'écriture du tour, qui a pu garder le provisoire : reposé, sauf renommage entre-temps. */
+    /** Title arrived while the turn was being written, which may have kept the provisional one: set again, unless renamed meanwhile. */
     const rattraperTitre = async (ecrit: string, id: string): Promise<string> => {
       const t = titre as { fini: boolean; valeur: string | null } | null;
       if (!t?.fini || !t.valeur || ecrit !== plan.title) return ecrit;
@@ -558,7 +558,6 @@ export async function* runTurn(
               onEvent,
               signal: controleur.signal,
               sink: imageSink,
-              prefs: plan.userSettings.image_prefs,
             })
           : {};
         const routineBuiltin: Record<string, OutilIntegre> = plan.routineToolOn

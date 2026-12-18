@@ -40,7 +40,6 @@ vi.mock("node:fs", async (importOriginal) => {
 });
 
 import { FALLBACK, systemPrompt } from "../../src/images/enhance";
-import { sizeForRatio } from "../../src/images/config";
 import { tls } from "../../src/images/http";
 
 afterEach(() => {
@@ -57,9 +56,5 @@ describe("images error paths", () => {
   it("warns when the prompt fragment cannot be inspected and falls back to the bundled text", () => {
     expect(systemPrompt()).toBe(FALLBACK);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("[images] prompt fragment stat: Error EACCES"));
-  });
-  it("a malformed ratio still yields a square", () => {
-    expect(sizeForRatio("a:b", 1024)).toEqual([1024, 1024]);
-    expect(warn).not.toHaveBeenCalled();
   });
 });

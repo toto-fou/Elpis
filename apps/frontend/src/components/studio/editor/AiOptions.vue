@@ -86,7 +86,7 @@ const PRIMARY =
             "
             :aria-pressed="editor.zoneMode === m ? 'true' : 'false'"
             :data-zone-mode="m"
-            @click="editor.zoneMode = m"
+            @click="editor.chooseZoneMode(m)"
           >
             <i class="ph" :class="MODES[m].icon" aria-hidden="true"></i>{{ t(MODES[m].label) }}
           </button>
@@ -108,7 +108,7 @@ const PRIMARY =
           class="self-start"
           :disabled="!editor.zone.length"
           data-zone-clear
-          @click="editor.zone = []"
+          @click="editor.clearZone()"
         >
           <i class="ph ph-selection-all" aria-hidden="true"></i>{{ t("studio:editor.zone.clear") }}
         </button>
@@ -210,12 +210,20 @@ const PRIMARY =
               :aria-pressed="run.selected === i ? 'true' : 'false'"
               :aria-label="t('studio:editor.ai.variant', { index: i + 1 })"
               :data-variant="i"
-              @click="editor.ai.pick(i)"
+              @click="editor.view.pick(i)"
             >
               <img :src="v.thumb_url" alt="" class="w-full h-full object-cover" loading="lazy" />
             </button>
           </div>
           <p class="mt-1.5 text-[12.5px] text-slate-500">{{ t("studio:editor.ai.pick") }}</p>
+          <p
+            v-if="editor.view.error"
+            role="alert"
+            class="mt-1.5 text-[12.5px] text-red-700"
+            data-variant-error
+          >
+            {{ editor.view.error }}
+          </p>
           <p v-if="editor.ai.keepError" role="alert" class="mt-1.5 text-[12.5px] text-red-700">
             {{ editor.ai.keepError }}
           </p>

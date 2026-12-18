@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/studio/editor/EditorScene.vue — the editor's canvas: the image with the open tool's preview, crop frame or zone on top, zoom control; the original while comparing. -->
+<!-- apps/frontend/src/components/studio/editor/EditorScene.vue — the editor's canvas: the image with the open tool's preview, crop frame or zone on top, zoom control; the picked AI variant while results are shown, the original while comparing. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
@@ -29,9 +29,19 @@ const available = ref<Dimensions>({ width: 0, height: 0 });
 const zoom = ref<number | null>(null);
 
 const ready = computed(() => editor.load.state === "ready");
-const source = computed(() => (editor.compare ? editor.base : editor.committed));
-const sourceSize = computed(() => (editor.compare ? editor.baseSize : editor.size));
-const preview = computed(() => (editor.compare ? null : editor.preview));
+const variant = computed(() => (editor.compare ? null : editor.view.shown));
+const source = computed(() =>
+  editor.compare ? editor.base : (variant.value?.picture.source ?? editor.committed),
+);
+const sourceSize = computed(() =>
+  editor.compare ? editor.baseSize : (variant.value?.picture.dimensions ?? editor.size),
+);
+const preview = computed(() => (editor.compare || variant.value ? null : editor.preview));
+const label = computed(() =>
+  variant.value
+    ? t("studio:editor.ai.variant", { index: variant.value.index + 1 })
+    : editor.image.prompt || t("studio:editor.title"),
+);
 const shownSize = computed(() =>
   preview.value?.kind === "straighten"
     ? straightenedSize(sourceSize.value, preview.value.degrees)
@@ -51,8 +61,10 @@ const backing = computed(() => {
   };
 });
 const percent = computed(() => Math.round(scale.value * 100));
-const showCrop = computed(() => ready.value && !editor.compare && editor.tool === "crop");
-const showZone = computed(() => ready.value && !editor.compare && editor.tool === "zone");
+/** The current image is the one on the canvas: the crop frame and the zone apply to it alone. */
+const onCurrent = computed(() => ready.value && !editor.compare && !variant.value);
+const showCrop = computed(() => onCurrent.value && editor.tool === "crop");
+const showZone = computed(() => onCurrent.value && editor.tool === "zone");
 const showGrid = computed(() => preview.value?.kind === "straighten");
 
 let cancelDraw: (() => void) | null = null;
@@ -174,12 +186,7 @@ const ICON =
           @pointerup="endCrop"
           @pointercancel="endCrop"
         >
-          <canvas
-            ref="display"
-            class="block w-full h-full"
-            role="img"
-            :aria-label="editor.image.prompt || t('studio:editor.title')"
-          ></canvas>
+          <canvas ref="display" class="block w-full h-full" role="img" :aria-label="label"></canvas>
           <div v-if="showGrid" class="absolute inset-0 pointer-events-none" aria-hidden="true">
             <span class="absolute inset-y-0 left-1/3 border-l border-white/60"></span>
             <span class="absolute inset-y-0 left-2/3 border-l border-white/60"></span>

@@ -112,7 +112,7 @@ De haut en bas :
 - **MCP** : ouvre à droite le panneau des outils que l'assistant peut utiliser. Voir [Les outils et le panneau MCP](#les-outils-et-le-panneau-mcp).
 - **Sandbox** : ouvre à droite votre espace de fichiers, avec l'éditeur de code et le terminal. Voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code).
 - **Routines** : vos tâches planifiées. Voir [Les routines](#les-routines).
-- **Plus** : un sous-menu vers **Bibliothèque** (vos images générées) et **Agents**.
+- **Plus** : un sous-menu vers **Studio** (vos images) et **Agents**.
 - **Conversations** : vos conversations, de la plus récente à la plus ancienne. La loupe cherche une conversation ; l'icône voisine permet d'en cocher plusieurs. Voir [Les conversations](#les-conversations).
 - **En bas** : votre nom (le menu du compte), la cloche des [Notifications](#notifications), la roue dentée des [Paramètres](#paramètres). Un bouclier s'ajoute si vous êtes administrateur ou modérateur.
 
@@ -462,7 +462,7 @@ La génération d'images n'apparaît que si l'administrateur a relié un moteur 
 
 Dans la barre du mode Images, **Portrait / paysage** retourne le format, **Enrichir** fait réécrire votre description par le modèle du chat avant l'envoi, et **Options avancées** donne, selon le moteur, **Dimensions libres**, **Graine**, **Étapes** et **À éviter**. La croix de la puce **Images**, ou `Échap` sur un champ vide, quitte le mode.
 
-**Bibliothèque**, dans la même barre ou par **Plus** › **Bibliothèque**, réunit vos images : **Toutes** ou **Cette conversation** ; au survol, **Télécharger** ou **Supprimer**.
+Le bouton **Studio** de la même barre ouvre la page de toutes vos images. Voir [Le Studio](#le-studio).
 
 À savoir :
 
@@ -473,6 +473,44 @@ Dans la barre du mode Images, **Portrait / paysage** retourne le format, **Enric
 - Une suppression s'annule pendant 5 secondes.
 - L'assistant peut créer lui-même une image pendant une réponse si **Par le modèle** est activé dans Paramètres › **Fonctionnalités** › **Images**. Vos préférences de format, de taille et de nombre s'y règlent aussi.
 - Seules vos images les plus récentes sont gardées ; l'administrateur en fixe le nombre. Une image retirée affiche « Expirée ».
+
+### Le Studio
+
+**Plus** › **Studio** réunit vos images : celles créées dans le chat, par vous ou par l'assistant, et celles que vous importez de votre ordinateur.
+
+1. **Tout** montre toutes les images, **Ce chat** celles de la conversation ouverte.
+2. Cliquez sur une image : le panneau de droite la montre, avec sa description, ses détails et ses versions.
+3. **Éditer** ouvre l'espace d'édition. **Modifier dans le chat** ouvre le chat avec cette image comme référence.
+
+**Importer**, ou un dépôt de fichiers sur la page, ajoute des images PNG, JPEG ou WebP. Le bouton **⋯** d'une image donne les mêmes actions sans l'ouvrir.
+
+Dans l'espace d'édition, les outils sont à gauche et leurs réglages à droite :
+
+| Outil | Effet |
+|---|---|
+| **Recadrer** | Garde une partie de l'image, librement ou dans un format |
+| **Pivoter** | Quarts de tour, miroir, redressement |
+| **Ajuster** | Luminosité, contraste, saturation |
+| **Taille** | Réduit l'image |
+| **Consigne** | Le moteur modifie l'image d'après votre description |
+| **Zone** | Le moteur ne redessine que la partie sélectionnée |
+
+Pour changer un élément avec **Zone** :
+
+1. Sélectionnez l'élément avec **Rectangle**, **Lasso** ou **Pinceau** ; **Gomme** retire une partie de la sélection.
+2. Décrivez ce que vous voulez sous **À la place**, choisissez le nombre de variantes, puis cliquez sur **Créer**.
+3. Choisissez une variante, puis **Garder** : elle devient une version de l'image.
+
+À savoir :
+
+- L'originale ne change jamais. **Enregistrer une version** et **Garder** ajoutent chacun une version, listée dans le panneau sous **Versions**.
+- Sélectionnez l'élément entier et un peu autour : ce qui est hors de la zone n'est pas redessiné.
+- **Consigne** et **Zone** n'apparaissent que si le moteur d'images sait le faire.
+- Une modification par le moteur part d'une image enregistrée : vos retouches sont d'abord enregistrées comme version, après votre accord.
+- Une variante que vous ne gardez pas est supprimée.
+- Supprimer une originale supprime aussi ses versions ; le bouton dit combien.
+- Les versions comptent dans les images gardées. Au-delà de la limite, l'originale la plus ancienne part avec ses versions.
+- `Ctrl+Z` annule, `Ctrl+Maj+Z` rétablit, **Comparer** montre l'image de départ.
 
 ### Les graphiques
 

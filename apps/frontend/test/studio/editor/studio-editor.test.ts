@@ -10,7 +10,15 @@ import { provideImageEditorHost } from "../../../src/features/studio/editor/doma
 import type { EditorTool } from "../../../src/features/studio/editor/editor";
 import type * as CropDom from "../../../src/features/common/crop-dom";
 import { faireClient, json, vider } from "../../aides";
-import { decodedImage, fakeHost, imageBytes, installCanvas, readyStatus, storedImage } from "./fixtures";
+import {
+  decodedImage,
+  fakeHost,
+  imageBytes,
+  installCanvas,
+  ndjson,
+  readyStatus,
+  storedImage,
+} from "./fixtures";
 
 vi.mock("../../../src/features/common/crop-dom", async (original) => ({
   ...(await original<typeof CropDom>()),
@@ -31,11 +39,18 @@ afterEach(() => {
 });
 
 async function mount(
-  opts: { edit?: boolean; mask?: boolean; tool?: EditorTool; confirm?: () => boolean } = {},
+  opts: {
+    edit?: boolean;
+    mask?: boolean;
+    tool?: EditorTool;
+    confirm?: () => boolean;
+    routes?: Parameters<typeof faireClient>[0];
+  } = {},
 ) {
   const client = faireClient({
     "GET /api/images/img": imageBytes(),
     "POST /api/images": json(storedImage("v-new", { width: 20, height: 40, parent_id: "img" })),
+    ...opts.routes,
   });
   const kit = fakeHost(client.http, opts.confirm);
   const closed = vi.fn();
@@ -57,7 +72,7 @@ async function mount(
   });
   app.mount(el);
   await vider();
-  return { el, closed, saved, ...kit };
+  return { el, closed, saved, calls: client.appels, ...kit };
 }
 
 const tools = (el: HTMLElement): (string | null)[] =>
@@ -67,6 +82,18 @@ function click(el: HTMLElement, selector: string): void {
   const b = el.querySelector<HTMLElement>(selector);
   if (!b) throw new Error(`missing ${selector}`);
   b.click();
+}
+
+/** A pointer event at a screen position, on the first element matching the selector. */
+function point(el: HTMLElement, selector: string, type: string, clientX: number, clientY: number): void {
+  const target = el.querySelector(selector);
+  if (!target) throw new Error(`missing ${selector}`);
+  target.dispatchEvent(new PointerEvent(type, { clientX, clientY, button: 0, pointerId: 1, bubbles: true }));
+}
+
+/** The 40 × 20 image shown at 200 %: two screen pixels per image pixel. */
+function showAtDouble(): void {
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 80, 40));
 }
 
 describe("StudioEditor", () => {
@@ -141,5 +168,50 @@ describe("StudioEditor", () => {
     await vider();
     expect(saved.map((i) => i.id)).toEqual(["v-new"]);
     expect(el.querySelector("[data-editor-notice]")?.textContent).toContain("Version enregistrée");
+  });
+
+  it("dragging a crop corner frames the image in its own pixels", async () => {
+    showAtDouble();
+    const { el } = await mount();
+    point(el, "[data-crop-handle='se']", "pointerdown", 80, 40);
+    point(el, "[data-editor-stage]", "pointermove", 40, 20);
+    point(el, "[data-editor-stage]", "pointerup", 40, 20);
+    point(el, "[data-editor-stage]", "pointermove", 10, 10);
+    await vider();
+    expect(el.querySelector<HTMLInputElement>("#editor-crop-width")?.value).toBe("20");
+    click(el, "[data-editor-apply]");
+    await vider();
+    expect(el.querySelector("[data-editor-changes]")?.textContent).toContain("Recadrée en 20 × 10");
+  });
+
+  it("a drawn zone and a text enable Create, which sends the mask drawn", async () => {
+    showAtDouble();
+    const done = JSON.stringify({ event: "done", variants: [storedImage("v1")] });
+    const { el, calls } = await mount({
+      mask: true,
+      tool: "zone",
+      routes: {
+        "POST /api/images/img/edit": ndjson([done]),
+        "DELETE /api/images/v1": json({ ok: true }),
+      },
+    });
+    click(el, "[data-zone-mode='rectangle']");
+    point(el, "[data-zone-layer]", "pointerdown", 20, 10);
+    point(el, "[data-zone-layer]", "pointermove", 40, 30);
+    point(el, "[data-zone-layer]", "pointerup", 40, 30);
+    const text = el.querySelector<HTMLTextAreaElement>("[data-editor-ai-text]");
+    if (!text) throw new Error("missing text field");
+    text.value = "a fountain";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    await vider();
+    expect(el.querySelector("[data-zone-needed]")).toBeNull();
+    click(el, "[data-editor-ai-create]");
+    await vider();
+    expect(calls.some((c) => c.url === "/api/images/img/edit")).toBe(true);
+    const mask = canvas.record.written.at(-1);
+    // Drawn from (10, 5) to (20, 15) in image pixels, one pixel of margin.
+    expect([mask?.[(10 * 40 + 15) * 4], mask?.[(10 * 40 + 21) * 4]]).toEqual([255, 0]);
+    await vi.waitFor(() => expect(el.querySelectorAll("[data-variant]")).toHaveLength(1));
+    expect(el.querySelector<HTMLButtonElement>("[data-editor-ai-retry]")?.disabled).toBe(false);
   });
 });

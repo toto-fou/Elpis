@@ -336,7 +336,7 @@ describe("AI edit", () => {
     expect(editor.dirty.value).toBe(false);
   });
 
-  it("run again: the variants not kept are deleted, the same request is sent again", async () => {
+  it("run again: the variants not kept are deleted, the instruction is sent as it reads", async () => {
     const { editor, calls } = await open({
       "POST /api/images/img/edit": [ndjson([DONE(["v1"])]), ndjson([DONE(["v9"])])],
       "DELETE /api/images/v1": json({ ok: true }),
@@ -344,7 +344,9 @@ describe("AI edit", () => {
     editor.selectTool("instruction");
     editor.instruction.value = "add lanterns";
     await editor.createVariants();
-    await editor.ai.retry();
+    editor.instruction.value = "add red lanterns";
+    await editor.createVariants();
+    expect(JSON.parse(String(calls.at(-1)?.init?.body))).toMatchObject({ prompt: "add red lanterns" });
     expect(sent(calls).slice(1)).toEqual([
       "POST /api/images/img/edit",
       "DELETE /api/images/v1",
@@ -352,6 +354,41 @@ describe("AI edit", () => {
     ]);
     const run = editor.ai.run.value;
     expect(run.phase === "done" && run.variants[0]?.id).toBe("v9");
+  });
+
+  it("run again after a retouch: saved first, then run on that version", async () => {
+    const { editor, calls, confirmations } = await open({
+      "POST /api/images/img/edit": ndjson([DONE(["v1"])]),
+      "POST /api/images": json(storedImage("v-new", { width: 20, height: 40 })),
+      "POST /api/images/v-new/edit": ndjson([DONE(["v9"])]),
+      "DELETE /api/images/v1": json({ ok: true }),
+    });
+    editor.selectTool("instruction");
+    editor.instruction.value = "add lanterns";
+    await editor.createVariants();
+    editor.rotate(1);
+    await editor.createVariants();
+    expect(confirmations).toEqual(["Enregistrer d’abord ?"]);
+    expect(sent(calls).slice(2)).toEqual([
+      "POST /api/images",
+      "DELETE /api/images/v1",
+      "POST /api/images/v-new/edit",
+    ]);
+  });
+
+  it("running the other AI tool deletes the variants left in the first", async () => {
+    const { editor, calls } = await open({
+      "POST /api/images/img/edit": [ndjson([DONE(["v1"])]), ndjson([DONE(["v9"])])],
+      "DELETE /api/images/v1": json({ ok: true }),
+    });
+    editor.selectTool("instruction");
+    editor.instruction.value = "add lanterns";
+    await editor.createVariants();
+    editor.selectTool("zone");
+    editor.zonePrompt.value = "a fountain";
+    editor.zone.value = [{ kind: "rectangle", rect: { x: 10, y: 5, width: 10, height: 10 } }];
+    await editor.createVariants();
+    expect(sent(calls)).toContain("DELETE /api/images/v1");
   });
 
   it("leaving with variants not kept deletes them", async () => {

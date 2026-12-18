@@ -37,19 +37,7 @@ function modules(api: ReturnType<typeof fauxServeur>["api"]): ChatModules {
       onAssistantToolStream: () => undefined,
       onAssistantFinal: () => undefined,
     }),
-    images: () => ({
-      imageMode: Vue.ref(false),
-      imageAvailable: Vue.ref(false),
-      imageViewer: Vue.ref(null),
-      imagePop: Vue.ref(null),
-      imageEscape: () => false,
-      closeImageViewer: () => undefined,
-      toggleImageMode: async () => false,
-      closeImageMode: () => undefined,
-      buildImageRequest: () => ({}),
-      clearImageEditRef: () => undefined,
-      loadImageStatus: async () => null,
-    }),
+    images: () => ({}),
     secrets: () => api,
   } as unknown as ChatModules;
 }

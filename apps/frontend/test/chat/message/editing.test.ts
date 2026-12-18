@@ -56,7 +56,7 @@ describe("édition d'un message", () => {
     expect(gen).toHaveLength(1);
   });
 
-  it("premier message : confirmation, puis pièces jointes et demande d'image gardées", async () => {
+  it("first message: confirmation, then attachments kept and a past image request dropped", async () => {
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     const { e, liste, confirmations } = monter([
       { role: "user", content: "q1", images: [{ dataUrl: "d" }], image_request: { n: 2 } },
@@ -71,7 +71,6 @@ describe("édition d'un message", () => {
       role: "user",
       content: "q1 bis",
       images: [{ dataUrl: "d" }],
-      image_request: { n: 2 },
     });
   });
 

@@ -50,7 +50,6 @@ function monter(
     {
       closeMentionDropdown: () => undefined,
       pinnedSkills,
-      images: { imageMode: ref(false) },
       ensureServerChat: () => Promise.resolve("c1"),
       startNewChat,
     } as never,

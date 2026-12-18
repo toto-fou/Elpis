@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/page/keys.ts — keys of each chat domain, complete at compile time (Record over keyof), checked against the root at mounttage. */
 import type { ListContext, MessageContext } from "../message/types";
-import type {
-  ComposerDomain,
-  ChatDomain,
-  HeaderDomain,
-  ImageDomain,
-  BarDomain,
-  ModelsDomain,
-  PageDomain,
-} from "./types";
+import type { ComposerDomain, ChatDomain, HeaderDomain, BarDomain, ModelsDomain, PageDomain } from "./types";
 
 type Keys<T> = Readonly<Record<keyof T, true>>;
 
@@ -57,7 +49,6 @@ const THREAD: Keys<MessageContext> = {
   statusPhase: true,
   isImageMessage: true,
   imagePromptFor: true,
-  imageVariants: true,
   imageReqDims: true,
   imageRequestFor: true,
   imageRequestLabel: true,
@@ -190,8 +181,6 @@ const COMPOSER: Keys<ComposerDomain> = {
   sharedSelectMode: true,
   sharedSelected: true,
   inboxCount: true,
-  imageAvailable: true,
-  imageMode: true,
   secretsAttaches: true,
   detachSecret: true,
   secretsMenu: true,
@@ -200,7 +189,6 @@ const COMPOSER: Keys<ComposerDomain> = {
   sharedPromptsList: true,
   refreshInboxCount: true,
   triggerFileUpload: true,
-  toggleImageMode: true,
   loadSharedPrompts: true,
   deleteSelectedSharedPrompts: true,
   clearAllSharedPrompts: true,
@@ -223,7 +211,6 @@ const COMPOSER: Keys<ComposerDomain> = {
 };
 
 const MODELS: Keys<ModelsDomain> = {
-  imageMode: true,
   showModelManager: true,
   selectedModel: true,
   selectedModelLabel: true,
@@ -272,40 +259,6 @@ const MODELS: Keys<ModelsDomain> = {
   ctxUsage: true,
   cacheConversation: true,
   fmtCtxUsage: true,
-};
-
-const IMAGE: Keys<ImageDomain> = {
-  imageMode: true,
-  imageEditRef: true,
-  imageOpts: true,
-  imagePop: true,
-  imageStatus: true,
-  imageFeatures: true,
-  imageFixedSizes: true,
-  imageSides: true,
-  imageBaseRatios: true,
-  imageMaxN: true,
-  imageSeedSet: true,
-  attachedFiles: true,
-  clearImageEditRef: true,
-  closeImageMode: true,
-  setImageFixed: true,
-  toggleImagePop: true,
-  imageSize: true,
-  ratioBox: true,
-  imageFormatLabel: true,
-  imageBaseRatio: true,
-  imageIsPortrait: true,
-  imageFlipRatio: true,
-  setImageRatio: true,
-  flipImageRatio: true,
-  setImageSide: true,
-  setImageN: true,
-  imageSizeLabel: true,
-  toggleImageEnhance: true,
-  clearImageSeed: true,
-  openStudio: true,
-  setImageCustom: true,
 };
 
 const BAR: Keys<BarDomain> = {
@@ -390,7 +343,6 @@ const PAGE: Keys<PageDomain> = {
   handleFileUpload: true,
   handleInputInput: true,
   handleInputKeydown: true,
-  imageMode: true,
   isMentionLoading: true,
   mentionFiles: true,
   mentionHasMore: true,
@@ -450,7 +402,6 @@ export const DOMAIN_KEYS: Readonly<Record<string, Readonly<Record<string, true>>
   conversation: CONVERSATION,
   composer: COMPOSER,
   models: MODELS,
-  image: IMAGE,
   bar: BAR,
   page: PAGE,
 };

@@ -43,9 +43,7 @@ function onPaste(e: ClipboardEvent): void {
         ? t('chat:page.composer_input.other_answer_placeholder')
         : p.isStreaming
           ? t('chat:page.composer_input.streaming_placeholder')
-          : p.imageMode
-            ? t('chat:page.composer_input.image_placeholder')
-            : p.composerPlaceholder
+          : p.composerPlaceholder
     "
     @element="p.inputRef = $event"
     @key="p.handleInputKeydown"

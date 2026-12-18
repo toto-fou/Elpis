@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/images/formats.ts — pure image helpers: message fields, ratios, sizes, /image command, progress and error labels. */
+/** apps/frontend/src/features/images/formats.ts — pure image helpers: message fields, ratios, sizes, preferences, progress and error labels. */
 
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
@@ -57,13 +57,6 @@ interface ReferenceImage {
   [key: string]: unknown;
 }
 
-interface ImageCommand {
-  prompt: string;
-  ratio: string | null;
-  n: number | null;
-  error: string;
-}
-
 /** Image fields of a message: one list for persistence, rehydration and the session snapshot. */
 export const IMAGE_MSG_KEYS: readonly string[] = Object.freeze([
   "image_request",
@@ -86,18 +79,8 @@ export const IMAGE_RATIOS_ALL: readonly string[] = Object.freeze([
   "9:21",
 ]);
 
-/** The five composer ratios; orientation is toggled separately. */
+/** The five base ratios; orientation is toggled separately. */
 export const IMAGE_BASE_RATIOS: readonly string[] = Object.freeze(["1:1", "4:3", "3:2", "16:9", "21:9"]);
-
-/** Words accepted in `/image` for a ratio: French aliases users type (carré, paysage) and English. */
-const ALIAS_RATIOS: Readonly<Record<string, string>> = Object.freeze({
-  carré: "1:1",
-  carre: "1:1",
-  square: "1:1",
-  portrait: "2:3",
-  paysage: "3:2",
-  landscape: "3:2",
-});
 
 const ERROR_KEYS = {
   unavailable: "images:errors.unavailable",
@@ -128,17 +111,15 @@ export function copyImageFields(src: unknown, dst?: Record<string, unknown>): Re
   return out;
 }
 
-/** Message produced (or being produced) by the image engine. */
+/** Message produced by the image engine (a past image turn). */
 export function isImageMessage(msg: unknown): boolean {
   if (!msg || typeof msg !== "object") return false;
   const m = msg as MessageImage & {
-    _imageTurn?: unknown;
     generated_images?: unknown[];
     image_error?: unknown;
     tool_images?: unknown[];
   };
   return !!(
-    m._imageTurn ||
     (m.generated_images && m.generated_images.length) ||
     (m.image_error && m.role === "assistant" && !(m.tool_images && m.tool_images.length))
   );
@@ -258,38 +239,6 @@ export function normalizeImagePrefs(
   return { ratio, side, n, enhance };
 }
 
-/** `/image [ratio] [xN] description` → prompt, ratio, count and error if any. */
-export function parseImageCommand(raw: unknown, status?: ImageStatus | null): ImageCommand {
-  const st = status || {};
-  const ratios = st.ratios && st.ratios.length ? st.ratios : IMAGE_RATIOS_ALL;
-  const out: ImageCommand = { prompt: "", ratio: null, n: null, error: "" };
-  let rest = String(raw || "").replace(/^\s+/, "");
-  for (let k = 0; k < 2; k++) {
-    let m = /^(\d{1,2}:\d{1,2}|carr[ée]|square|portrait|paysage|landscape)(?=\s|$)\s*/i.exec(rest);
-    if (m && !out.ratio) {
-      const raw = (m[1] ?? "").toLowerCase();
-      const r = ALIAS_RATIOS[raw] || raw;
-      if (ratios.indexOf(r) < 0) {
-        out.error = t("images:command.format_unavailable", { format: m[1] ?? "" });
-        return out;
-      }
-      out.ratio = r;
-      rest = rest.slice(m[0].length);
-      continue;
-    }
-    m = /^[x×](\d{1,2})(?=\s|$)\s*/i.exec(rest);
-    if (m && out.n === null) {
-      const cap = Math.max(1, Number(st.max_n) || 8);
-      out.n = Math.max(1, Math.min(parseInt(m[1] ?? "", 10) || 1, cap));
-      rest = rest.slice(m[0].length);
-      continue;
-    }
-    break;
-  }
-  out.prompt = rest.trim();
-  return out;
-}
-
 /** Common file name: `<prompt>-<seed>.<ext>`, the short id when there is no seed. */
 export function imageFileName(ref: ReferenceImage | null | undefined, prompt: unknown): string {
   const r = ref || {};
@@ -311,13 +260,6 @@ export function imageFileName(ref: ReferenceImage | null | undefined, prompt: un
         ? "webp"
         : "png";
   return `${base}${label ? `-${label}` : ""}.${ext}`;
-}
-
-/** "Variants": same request, seed drawn again by the engine. */
-export function imageVariantRequest(req: ImageRequest | null | undefined): ImageRequest {
-  const r: ImageRequest = Object.assign({}, req || {});
-  delete r.seed;
-  return r;
 }
 
 /** `"1024x576"` → `"16:9 · 1024×576"` (ratio name when one is offered). */
@@ -400,20 +342,4 @@ export function imageErrorText(err: unknown): string {
     e.message ||
       t(Object.hasOwn(ERROR_KEYS, code) ? ERROR_KEYS[code as keyof typeof ERROR_KEYS] : ERROR_KEYS.engine),
   );
-}
-
-/** Tile shown as soon as the request is sent, in the requested format (before the first event). */
-export function imageInitialProgress(req: ImageRequest | null | undefined): ImageProgress {
-  const d = parseSize(req && req.size) || { w: 1024, h: 1024 };
-  return {
-    state: "queued",
-    queue_position: null,
-    elapsed_s: 0,
-    eta_s: null,
-    pct: null,
-    pct_real: false,
-    width: d.w,
-    height: d.h,
-    n: Math.max(1, Number(req && req.n) || 1),
-  };
 }

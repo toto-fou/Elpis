@@ -334,26 +334,13 @@ export function createRuns(c: ChatCore, session: SessionManager) {
       else msgs.push(bubble());
       return;
     }
-    const ireq = st.image_request && typeof st.image_request === "object" ? st.image_request : null;
-    const q = ireq && base > 0 ? msgs[base - 1] : null;
-    if (q && q.role === "user") {
-      if (msgs.length > base) msgs.splice(base);
-      if (!q.image_request) msgs[base - 1] = Object.assign({}, q, { image_request: ireq });
-    } else {
-      const keep = base > 0 ? base - 1 : msgs.length;
-      if (msgs.length > keep) msgs.splice(keep);
-      if (st.user_message)
-        msgs.push(
-          Object.assign(
-            { role: "user", content: st.user_message },
-            ireq ? { image_request: ireq } : {},
-            wake ? { origin: "job_wake", wake } : {},
-          ),
-        );
-    }
-    msgs.push(
-      Object.assign(bubble(), ireq ? { _imageTurn: true, _imageProgress: l.imageInitialProgress(ireq) } : {}),
-    );
+    const keep = base > 0 ? base - 1 : msgs.length;
+    if (msgs.length > keep) msgs.splice(keep);
+    if (st.user_message)
+      msgs.push(
+        Object.assign({ role: "user", content: st.user_message }, wake ? { origin: "job_wake", wake } : {}),
+      );
+    msgs.push(bubble());
   }
 
   /** Wake turn: the question asked in place of the user becomes a wake line. */

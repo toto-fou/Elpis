@@ -23,7 +23,7 @@ const MODULES = {
     cancelVoice: () => undefined,
     stopDictation: () => undefined,
   }),
-  images: () => ({ imageMode: Vue.ref(false), imageAvailable: Vue.ref(false), imageEscape: () => false }),
+  images: () => ({}),
 } as unknown as ChatModules;
 
 const scopes: Vue.EffectScope[] = [];

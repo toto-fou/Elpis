@@ -1,12 +1,11 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/page/ComposerPins.vue — attached secrets, skills pinned by /skill and image to edit, above the input. -->
+<!-- apps/frontend/src/components/chat/page/ComposerPins.vue — attached secrets and skills pinned by /skill, above the input. -->
 <script setup lang="ts">
-import { COMPOSER_DOMAIN_KEY, IMAGE_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
+import { COMPOSER_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
 import { secretSummary } from "../../../features/secrets/format";
 import { t } from "../../../platform/i18n";
 
 const comp = useDomain(COMPOSER_DOMAIN_KEY);
-const img = useDomain(IMAGE_DOMAIN_KEY);
 </script>
 
 <template>
@@ -57,25 +56,5 @@ const img = useDomain(IMAGE_DOMAIN_KEY);
         <i class="ph ph-x" style="font-size: 11px" aria-hidden="true"></i>
       </button>
     </span>
-  </div>
-  <div v-if="img.imageMode && img.imageEditRef" class="flex flex-wrap gap-2 px-3 pt-3 pb-1" data-image-ref>
-    <div class="relative group/file">
-      <div class="elpis-img-refchip">
-        <img
-          :src="img.imageEditRef.thumb_url || img.imageEditRef.url"
-          :alt="t('chat:page.composer_pins.image_alt')"
-        />
-        <span class="elpis-img-refchip__label">{{ t("chat:page.composer_pins.image_label") }}</span>
-      </div>
-      <button
-        type="button"
-        :title="t('common:actions.remove')"
-        :aria-label="t('chat:page.composer_pins.remove_image')"
-        class="absolute -top-1.5 -right-1.5 w-5 h-5 flex items-center justify-center rounded-full opacity-0 group-hover/file:opacity-100 focus-visible:opacity-100 transition-all z-20 bg-slate-700 text-white hover:bg-slate-900 shadow-md"
-        @click="img.clearImageEditRef()"
-      >
-        <i class="ph ph-x text-[10px]" aria-hidden="true"></i>
-      </button>
-    </div>
   </div>
 </template>

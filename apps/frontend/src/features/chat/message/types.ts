@@ -86,8 +86,6 @@ export interface DisplayedMessage extends MessageMarkdown, MessageNarration, Too
   revised_prompt?: string | null;
   image_meta?: unknown;
   image_error?: unknown;
-  _imageProgress?: ImageProgress | null;
-  _imageErrorLive?: boolean;
   _toolImageProgress?: ImageProgress | null;
   tool_images?: readonly DisplayedImage[] | null;
   tool_history?: readonly unknown[] | null;
@@ -235,7 +233,6 @@ export interface MessageContext {
   statusPhase(msg: DisplayedMessage): PhaseStatus | null;
   isImageMessage(msg: DisplayedMessage): boolean;
   imagePromptFor(idx: number): string;
-  imageVariants(idx: number): unknown;
   imageReqDims(req: ImageRequestInfo | null): { w: number; h: number; n: number };
   imageRequestFor(idx: number): ImageRequestInfo | null;
   imageRequestLabel(req: ImageRequestInfo): string;

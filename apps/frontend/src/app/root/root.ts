@@ -157,7 +157,7 @@ interface OptionalModules {
   editor?(c: ModuleContext): NonNullable<Modules["editor"]>;
   skills?(c: ModuleContext): NonNullable<Modules["skills"]>;
   routines?(c: ModuleContext): NonNullable<Modules["routines"]>;
-  /** The Studio reads the chat when it acts (new chat in Images mode, image sent to the composer). */
+  /** The Studio reads the chat when it acts (conversation of an image, shared image actions). */
   studio?(c: ModuleContext, chat: () => Modules["chat"]): NonNullable<Modules["studio"]>;
   mascot?(c: ModuleContext): NonNullable<Modules["mascot"]>;
 }
@@ -256,6 +256,10 @@ function createCtx(l: CtxLinks) {
     },
     openInEditor(path: string, line?: number, column?: number): unknown {
       return m.editor?.openPathFromChat(path, line, column);
+    },
+    /** Image shown in a chat, opened in the Studio's editor. */
+    openInStudio(id: string): Promise<void> {
+      return m.studio?.openStudioImage(id) ?? Promise.resolve();
     },
     get user() {
       return refs.user;
@@ -846,8 +850,6 @@ export function createRoot(options: RootOptions = {}) {
     showNotifPanel: n.showNotifPanel,
     pagesMenuOpen,
     currentView,
-    inputMessage,
-    inputRef,
     handleModalCancel: modal.handleModalCancel,
     closeContextMenu: menu.closeContextMenu,
   });

@@ -122,8 +122,6 @@ describe("quick open closed by Échap from anywhere", () => {
       showNotifPanel: ref(false),
       pagesMenuOpen: ref(false),
       currentView: ref("editor"),
-      inputMessage: ref(""),
-      inputRef: ref(null),
       handleModalCancel: () => undefined,
       closeContextMenu: () => undefined,
     } as unknown as KeyboardState;

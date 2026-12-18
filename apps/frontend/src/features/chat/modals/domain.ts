@@ -121,7 +121,7 @@ export type ChatModalsDomain = CommonModalsDomain &
     | "imageViewerKeydown"
     | "closeImageViewer"
     | "imageCanEdit"
-    | "editGeneratedImage"
+    | "openImageInStudio"
     | "downloadImage"
     | "copyImageText"
     | "removeImage"
@@ -182,7 +182,7 @@ const CHAT_KEYS: Readonly<Record<Exclude<keyof ChatModalsDomain, keyof CommonMod
   imageViewerKeydown: true,
   closeImageViewer: true,
   imageCanEdit: true,
-  editGeneratedImage: true,
+  openImageInStudio: true,
   downloadImage: true,
   copyImageText: true,
   removeImage: true,

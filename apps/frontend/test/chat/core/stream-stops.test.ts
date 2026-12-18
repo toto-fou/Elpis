@@ -38,19 +38,7 @@ const MODULES = {
     onAssistantToolStream: () => undefined,
     onAssistantFinal: () => undefined,
   }),
-  images: () => ({
-    imageMode: Vue.ref(false),
-    imageAvailable: Vue.ref(false),
-    imageViewer: Vue.ref(null),
-    imagePop: Vue.ref(null),
-    imageEscape: () => false,
-    closeImageViewer: () => undefined,
-    toggleImageMode: async () => false,
-    closeImageMode: () => undefined,
-    buildImageRequest: () => ({}),
-    clearImageEditRef: () => undefined,
-    loadImageStatus: async () => null,
-  }),
+  images: () => ({}),
 } as unknown as ChatModules;
 
 function refs(messages: ChatMessageData[]): ChatRootRefs {

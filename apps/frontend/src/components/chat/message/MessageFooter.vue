@@ -152,12 +152,8 @@ onBeforeUnmount(() => globalThis.clearTimeout(timer));
         <i class="ph ph-list-magnifying-glass text-[14px]"></i>
       </button>
       <button
-        v-if="!thread.isStreaming"
-        :title="
-          thread.isImageMessage(entry.msg)
-            ? t('chat:message.footer.regenerate_images')
-            : t('chat:message.footer.regenerate')
-        "
+        v-if="!thread.isStreaming && !thread.isImageMessage(entry.msg)"
+        :title="t('chat:message.footer.regenerate')"
         class="text-slate-400 hover:text-blue-600 hover:bg-slate-100 rounded-md p-1 transition-colors"
         @click="thread.retryGeneration(entry.idx)"
       >

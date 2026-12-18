@@ -83,7 +83,6 @@ function page(extra: Record<string, unknown> = {}) {
     planMode: false,
     todoList: [],
     todoPanelOpen: false,
-    imageMode: false,
     ...extra,
   });
 }

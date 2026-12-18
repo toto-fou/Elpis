@@ -1,18 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/page/plus-catalog.test.ts — « + » en catalogue : entrées et raccourcis « / », sous-menus Skills, Prompts et Gabarits (préparés à l'ouverture, squelettes avant la première lecture), Secrets attachés sous « Conversation », mode plan, compactage, puce Images ; l'alerte de contexte propose Compacter d'abord. */
+/** apps/frontend/test/chat/page/plus-catalog.test.ts — « + » en catalogue : entrées et raccourcis « / », sous-menus Skills, Prompts et Gabarits (préparés à l'ouverture, squelettes avant la première lecture), Secrets attachés sous « Conversation », mode plan, compactage ; l'alerte de contexte propose Compacter d'abord. */
 import { nextTick } from "vue";
 import type { InjectionKey } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
 import ContextAlert from "../../../src/components/chat/page/ContextAlert.vue";
 import PlusCatalog from "../../../src/components/chat/page/PlusCatalog.vue";
-import ComposerChips from "../../../src/components/chat/page/ComposerChips.vue";
-import {
-  COMPOSER_DOMAIN_KEY,
-  IMAGE_DOMAIN_KEY,
-  MODELS_DOMAIN_KEY,
-  PAGE_DOMAIN_KEY,
-} from "../../../src/features/chat/page/domains";
+import { COMPOSER_DOMAIN_KEY, PAGE_DOMAIN_KEY } from "../../../src/features/chat/page/domains";
 import { secret } from "../../secrets/helpers";
 import { appelsDe, demonter, etat, monter, noms } from "./montage";
 
@@ -25,8 +19,6 @@ function composeur(extra: Record<string, unknown> = {}) {
     showComposerPlus: true,
     showSharedPrompts: false,
     inboxCount: 2,
-    imageAvailable: true,
-    imageMode: false,
     isStreaming: false,
     currentChatId: "c1",
     planMode: false,
@@ -208,29 +200,6 @@ describe("catalogue du « + »", () => {
     await nextTick();
     expect(noms()).toContain("triggerFileUpload");
     expect(document.activeElement).not.toBe(hote.querySelector("[data-catalogue-plus]"));
-  });
-
-  it("mode Images actif : puce « Images » refermable dans la rangée de puces", () => {
-    const p = etat({ planMode: false, imageMode: true, todoPanelOpen: false, todoList: [] });
-    const hote = monter(ComposerChips, [
-      [cle(PAGE_DOMAIN_KEY), p],
-      [cle(MODELS_DOMAIN_KEY), etat({ imageMode: true, liveGen: null, ctxUsage: null })],
-      [
-        cle(IMAGE_DOMAIN_KEY),
-        etat({
-          imageMode: true,
-          imageOpts: { fixed: "", n: 1 },
-          imageFixedSizes: [],
-          imageSides: [],
-          imageMaxN: 1,
-          imageSize: () => ({ w: 1024, h: 1024 }),
-        }),
-      ],
-    ]);
-    const puce = hote.querySelector('button[aria-label="Quitter le mode Images"]') as HTMLElement;
-    expect(puce.closest("[data-puces-composeur]")).not.toBeNull();
-    puce.click();
-    expect(noms()).toContain("closeImageMode");
   });
 });
 

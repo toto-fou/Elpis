@@ -157,7 +157,7 @@ function tourImage(req, res, body) {
     res.on('close', () => { annule = true; });
     if (etat.scenario === 'error') {
         suite.push({ type: 'image_error', code: 'timeout', message: 'Délai dépassé', retryable: true });
-        suite.push({ type: 'final', image: true, chat_id: 'cnew', persisted: true,
+        suite.push({ type: 'final', run_ids: [], metrics: {}, image: true, chat_id: 'cnew', persisted: true,
                      assistant: '[Échec de la génération d’image : délai dépassé]',
                      generated_images: [], image_error: { code: 'timeout', message: 'Délai dépassé', retryable: true } });
     } else if (etat.scenario !== 'slow') {
@@ -191,12 +191,12 @@ function tourTexte(req, res) {
         prog({ source: 'tool', state: 'queued', queue_position: 1, elapsed_s: 0, width: 1024, height: 1024, n: 1 }),
         prog({ source: 'tool', state: 'generating', elapsed_s: 0, eta_s: 20, width: 1024, height: 1024, n: 1 }),
         prog({ source: 'tool', state: 'generating', elapsed_s: 1, eta_s: 20, width: 1024, height: 1024, n: 1 }),
-        { type: 'image', source: 'tool', items: [ref('tool' + (++compteur), 1024, 1024, 5)] },
+        { type: 'image', prompt: 'x', source: 'tool', items: [ref('tool' + (++compteur), 1024, 1024, 5)] },
         { type: 'content_token', text: 'Voilà.' },
-        { type: 'final', chat_id: 'cnew', persisted: true, assistant: 'Je dessine. Voilà.' },
+        { type: 'final', run_ids: [], metrics: {}, chat_id: 'cnew', persisted: true, assistant: 'Je dessine. Voilà.' },
     ] : [
         { type: 'content_token', text: 'Réponse du modèle.' },
-        { type: 'final', chat_id: 'cnew', persisted: true, assistant: 'Réponse du modèle.' },
+        { type: 'final', run_ids: [], metrics: {}, chat_id: 'cnew', persisted: true, assistant: 'Réponse du modèle.' },
     ];
     let i = 0;
     const tick = () => {

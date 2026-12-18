@@ -102,7 +102,9 @@ describe("contrats REST : images (core réel)", () => {
     const url = "/api/images/video";
     expect(await core.appeler("GET", url, { cookie })).toEqual({ job: null });
     const corps = { prompt: "waves", size: "512x512", seconds: 2 };
-    expect(await core.appeler("POST", url, { cookie, corps })).toMatchObject({ detail: { code: "unavailable" } });
+    expect(await core.appeler("POST", url, { cookie, corps })).toMatchObject({
+      detail: { code: "unavailable" },
+    });
     expect(await core.appeler("DELETE", url, { cookie })).toEqual({ job: null });
   });
 

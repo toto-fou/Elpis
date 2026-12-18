@@ -102,7 +102,7 @@ async function elagageFinDeTour(ctx: RunContext, rec: RunRecord, workingMessages
       signal,
     );
     const fraiches = nouvelles.filter((k) => !rec.runPruneKeys.has(k));
-    if (fraiches.length && !ctx.c.ephemeral)
+    if (fraiches.length)
       await rec.guardCancel(
         onEvent,
         indexPrunedToolOutputs(workingMessages, fraiches, ctx.c.username, ctx.c.chatId),

@@ -77,7 +77,7 @@ export function tailleOutil(cfg: ConfigImage, ratio: string, side: number): stri
 interface OptionsOutilImage {
   readonly base: Base;
   readonly userId: number;
-  readonly chatId: string | null;
+  readonly chatId: string;
   readonly onEvent: SurEvenement;
   readonly signal?: AbortSignal;
   readonly sink: Dict;

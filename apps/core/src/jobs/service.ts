@@ -320,12 +320,12 @@ export class ServiceJobs {
   async enregistrer(uid: number, c: CorpsEnregistrement, hote: string): Promise<Dict> {
     const conv = await lireConversation(this.base, uid, c.chat_id);
     const inst = instantaneTour(uid, c.chat_id);
-    if (conv === null || inst === null || inst["ephemeral"] === true)
+    if (conv === null || inst === null)
       return {
         ok: false,
         error: "not_available_here",
         message:
-          "Background jobs need a saved conversation with an active top-level turn (not a sub-agent, routine, webhook or ephemeral chat).",
+          "Background jobs need a saved conversation with an active top-level turn (not a sub-agent, routine or webhook).",
       };
     const r = this.reglages();
     const depth = Math.max(0, Math.trunc(nombre(inst["depth"]) ?? 0));
@@ -1063,12 +1063,12 @@ export class ServiceJobs {
   ): Promise<InscriptionFond> {
     const conv = await lireConversation(this.base, uid, chatId);
     const inst = instantaneTour(uid, chatId);
-    if (conv === null || inst === null || inst["ephemeral"] === true)
+    if (conv === null || inst === null)
       return {
         ok: false,
         error: "not_available_here",
         message:
-          "A background sub-agent needs a saved conversation with an active top-level turn (not a routine, webhook or ephemeral chat).",
+          "A background sub-agent needs a saved conversation with an active top-level turn (not a routine or webhook).",
         fix: "run the agent without background=true",
       };
     const r = this.reglages();

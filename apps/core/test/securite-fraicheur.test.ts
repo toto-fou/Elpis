@@ -160,8 +160,7 @@ describe.each(MOTEURS)("fraîcheur des accès non interactifs (%s)", (moteur) =>
   });
 
   describe("jetons d'API", () => {
-    const ok = async (jeton: string, type: "tools" | "vision" = "tools"): Promise<boolean> =>
-      (await resoudreJeton(dep, jeton, [type], false)) !== null;
+    const ok = async (jeton: string): Promise<boolean> => (await resoudreJeton(dep, jeton, false)) !== null;
 
     it("compte externe frais : accepté ; périmé : refusé ; local : jamais concerné", async () => {
       const frais = await externe("frais", 1, maintenant - JOUR);
@@ -171,11 +170,9 @@ describe.each(MOTEURS)("fraîcheur des accès non interactifs (%s)", (moteur) =>
       });
       const [jf] = await creerJeton(dep, frais, "tools", "t", ["fs"], 5);
       const [jp] = await creerJeton(dep, perime, "tools", "t", ["fs"], 5);
-      const [vp] = await creerJeton(dep, perime, "vision");
       const [jl] = await creerJeton(dep, local, "tools", "t", ["fs"], 5);
       expect(await ok(jf as string)).toBe(true);
       expect(await ok(jp as string)).toBe(false);
-      expect(await ok(vp as string, "vision")).toBe(false);
       expect(await ok(jl as string)).toBe(true);
     });
 

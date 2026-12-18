@@ -196,7 +196,6 @@ export function tourActif(uid: number, chatId: string, profondeur = 0, extra: Di
       sampling_override: null,
       plan_mode: false,
       depth: profondeur,
-      ephemeral: false,
       ...extra,
     },
   });

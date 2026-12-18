@@ -99,7 +99,7 @@ function lignesJournal(): Dict[] {
 }
 
 describe("enregistrement d'un job", () => {
-  it("not_available_here : conversation absente, aucun tour actif, sous-agent, routine, conversation éphémère", async () => {
+  it("not_available_here: no stored conversation, no active turn, sub-agent, routine, another account", async () => {
     const refus = async (uid: number, chatId: string, avant?: () => () => void): Promise<unknown> => {
       const fin = avant?.();
       try {
@@ -114,7 +114,6 @@ describe("enregistrement d'un job", () => {
     expect(await refus(1, "routine:3:run:9", () => tourActif(1, "routine:3:run:9"))).toBe(
       "not_available_here",
     );
-    expect(await refus(1, "c1", () => tourActif(1, "c1", 0, { ephemeral: true }))).toBe("not_available_here");
     expect(await refus(2, "c1", () => tourActif(2, "c1"))).toBe("not_available_here");
     expect(await listerJobs(b.t.base, 1, null)).toEqual([]);
   });

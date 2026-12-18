@@ -64,7 +64,7 @@ describe("memoireDuTour", () => {
     });
   });
 
-  it("not kept (ephemeral chat, unreadable chat): the memory read now, nothing written", () => {
+  it("not kept (unreadable chat): the memory read now, nothing written", () => {
     expect(memoireDuTour(B, figee(A), { ...TOUR, garder: false })).toEqual({ bloc: B, annonce: null });
   });
 

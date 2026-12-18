@@ -87,11 +87,9 @@ def encode_screenshot(img, fmt=None, quality=None) -> bytes:
 class DesktopBackend:
     name = "base"
 
-    # ── écran(s) capturé(s) (multi-moniteur OPTIONNEL) ───────────────────────
-    # ``monitor_index`` = écran capturé/piloté : 1 = PRIMAIRE (défaut, origine
-    # (0,0) → aucune translation), 0 = tous (union), N = écran N. La capture, l'arbre
-    # (rects translatés par l'origine) et les clics (coords + origine) partagent
-    # CE repère → l'overlay s'aligne et les clics tombent juste, quel que soit l'écran.
+    # ── captured screen ──────────────────────────────────────────────────────
+    # ``monitor_index`` = mss index of the captured screen (1 = primary): the capture,
+    # the tree rects and the clicks share its origin.
     monitor_index = 1
 
     def _mss_monitors(self) -> List[Dict[str, Any]]:
@@ -101,26 +99,6 @@ class DesktopBackend:
                 return [dict(m) for m in sct.monitors]
         except Exception:
             return []
-
-    def set_monitor(self, index: Any) -> int:
-        try:
-            self.monitor_index = max(0, int(index))
-        except (TypeError, ValueError):
-            self.monitor_index = 1
-        return int(self.monitor_index)
-
-    def list_monitors(self) -> Dict[str, Any]:
-        mons = self._mss_monitors()
-        out: List[Dict[str, Any]] = []
-        for i, m in enumerate(mons):
-            out.append({
-                "index": i,
-                "left": int(m.get("left", 0)), "top": int(m.get("top", 0)),
-                "width": int(m.get("width", 0)), "height": int(m.get("height", 0)),
-                "label": ("Tous les écrans" if i == 0
-                          else ("Écran %d%s" % (i, " (primaire)" if i == 1 else ""))),
-            })
-        return {"monitors": out, "selected": int(self.monitor_index)}
 
     def _monitor_region(self) -> Optional[Dict[str, Any]]:
         """Région mss de l'écran sélectionné (repli : primaire, sinon union)."""
@@ -219,11 +197,6 @@ class DesktopBackend:
         """Attend qu'une fenêtre matche (et soit PRÊTE à l'interaction si
         ``ready``). Retourne ``{found, interaction_state, title, ...}``."""
         raise NotSupported("wait_window not available on this session")
-
-    def wait_element(self, *, auto_id: str = "", name: str = "", control_type: str = "",
-                     state: str = "exists", timeout_ms: int = 15000) -> Dict[str, Any]:
-        """Attend qu'un contrôle atteigne ``state`` (exists|visible|enabled|ready)."""
-        raise NotSupported("wait_element not available on this session")
 
     # ── gestion de fenêtres (top-level) ──────────────────────────────────────
     # Surface LÉGÈRE : lister/atteindre les AUTRES applis sans payer leur sous-arbre.

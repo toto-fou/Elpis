@@ -245,7 +245,7 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   output is saved whole under `/work/.tool-output/` and shown as its head and tail). **Hidden** category: skills are
   native, offered to every conversation, routine and subagent whatever the ticked categories; with MCP
   off, `skill_run_script` is refused; `skill_save` and `skill_delete` stay in the chat (denied to
-  routines, subagents and ephemeral chats). `ask_user` (non-blocking question; **refused** to subagents) is a
+  routines and subagents). `ask_user` (non-blocking question; **refused** to subagents) is a
   built-in core tool, outside this family.
 - **`todo`** (main) — `todowrite`: session todo list, **hidden** category, always included while MCP
   is on. An ephemeral `<todo_status>` is re-injected each turn while tasks are open.

@@ -133,23 +133,4 @@ describe("H-02 : index de session avant l'effacement d'une sortie", () => {
     );
     expect(Number(appels?.n)).toBeGreaterThan(0);
   });
-
-  it("tour éphémère (ftsIndexer: false) : la compression n'indexe rien", async () => {
-    const compresseur = new ConversationCompressor(
-      async () => ["## Contexte\n- analyse des journaux\n## Fait\n- premier journal lu", { model: "m" }],
-      { keepRecentTurns: 1, keepBridgeTurns: 0 },
-    );
-    const [, stats] = await compresseur.compress(conversation(), {
-      userId: "alice",
-      ftsSessionId: "chat-ephemere",
-      force: true,
-      ftsIndexer: false,
-    });
-    expect(stats["compressed"], JSON.stringify(stats)).toBe(true);
-    const n = await t.base.get<{ n: number }>(
-      "SELECT COUNT(*) AS n FROM session_messages WHERE session_id = ?",
-      ["chat-ephemere"],
-    );
-    expect(Number(n?.n)).toBe(0);
-  });
 });

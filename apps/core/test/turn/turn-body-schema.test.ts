@@ -11,7 +11,6 @@ const REFUSALS = new Set([
   "messages doit être une liste",
   "thinking_mode doit être un booléen",
   "is_continue doit être un booléen",
-  "ephemeral doit être un booléen",
   "resumable doit être un booléen",
 ]);
 const KEYS = [
@@ -90,8 +89,8 @@ describe("the turn body reader", () => {
       expect(Array.isArray(r.messages)).toBe(true);
       for (const l of [r.active_mcp_servers, r.excluded_tools, r.pinned_skills])
         expect(Array.isArray(l)).toBe(true);
-      for (const f of [r.thinking_mode, r.is_continue, r.ephemeral, r.resumable])
-        expect(typeof f).toBe("boolean");
+      for (const f of [r.thinking_mode, r.is_continue, r.resumable]) expect(typeof f).toBe("boolean");
+      for (const k of ["ephemeral", "ctx_size"]) expect(Object.hasOwn(r, k)).toBe(false);
       expect(r.model === null || typeof r.model === "string").toBe(true);
       expect(r.connector_id === null || (Number.isSafeInteger(r.connector_id) && r.connector_id !== 0)).toBe(
         true,
@@ -103,5 +102,10 @@ describe("the turn body reader", () => {
     }
     expect(refused).toBeGreaterThan(1000);
     expect(refused).toBeLessThan(9500);
+  });
+
+  it("an unknown field such as ephemeral is dropped, never refused", () => {
+    for (const v of [true, false, null, "yes", 3, {}])
+      expect(Object.hasOwn(parseTurnBody({ ephemeral: v }), "ephemeral")).toBe(false);
   });
 });

@@ -85,12 +85,11 @@ describe("élagage d'un tour interrompu (index session_search sans doublon)", ()
     const r = await poster({ chat_id: "c1", messages: [{ role: "user", content: "q" }] });
     expect(r.body).toContain('"cancelled":true');
     expect((await getChat(t.base, 1, "c1"))?.["ctx_pruned_keys"]).toEqual(["c1|9|abc|abc"]);
-    expect(vues[0]?.ephemeral).toBe(false);
   });
 
-  it("tour éphémère : la boucle le sait (aucune indexation), rien n'est enregistré", async () => {
+  it("a body with an ephemeral field is an ordinary turn: the partial and its keys are saved", async () => {
     await poster({ chat_id: "c2", ephemeral: true, messages: [{ role: "user", content: "q" }] });
-    expect(vues[0]?.ephemeral).toBe(true);
-    expect(await getChat(t.base, 1, "c2")).toBeNull();
+    expect(vues).toHaveLength(1);
+    expect((await getChat(t.base, 1, "c2"))?.["ctx_pruned_keys"]).toEqual(["c1|9|abc|abc"]);
   });
 });

@@ -83,10 +83,6 @@ class _FakeBackend:
         self._record("ui_tree")
         return ([], 100, 100)
 
-    def set_monitor(self, idx):
-        self._record("select_monitor")
-        return idx
-
     def invoke(self, **kw):
         self._record("invoke")
         raise self._NotSupported("invoke indisponible")

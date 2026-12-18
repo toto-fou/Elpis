@@ -45,22 +45,25 @@ export function createAiEdits(deps: AiDeps) {
   /** A refused keep, shown under the variants. */
   const keepError = ref("");
   let aborter: AbortController | null = null;
-  let last: { tool: AiTool; body: EditBody } | null = null;
   let disposed = false;
 
   const running = computed(() => run.value.phase === "queued" || run.value.phase === "running");
   const hasVariants = computed(() => run.value.phase === "done");
 
+  /** Runs an edit of the current image; the variants of the previous run, not kept, are deleted. */
   async function start(tool: AiTool, body: EditBody): Promise<void> {
-    if (running.value || disposed) return;
-    last = { tool, body };
+    const previous = run.value;
+    if (running.value || keeping.value || disposed) return;
     keepError.value = "";
     const controller = new AbortController();
     aborter = controller;
     run.value = { phase: "queued", tool, position: null };
-    const outcome = await streamImageEdit(deps.http, deps.image().id, body, controller.signal, (e) => {
-      if (!controller.signal.aborted) run.value = progressRun(tool, e);
-    });
+    const [, outcome] = await Promise.all([
+      discardVariants(deps.http, previous.phase === "done" ? previous.variants : []),
+      streamImageEdit(deps.http, deps.image().id, body, controller.signal, (e) => {
+        if (!controller.signal.aborted) run.value = progressRun(tool, e);
+      }),
+    ]);
     if (aborter === controller) aborter = null;
     if (disposed) {
       if (outcome.type === "done") await discardVariants(deps.http, outcome.variants);
@@ -84,16 +87,6 @@ export function createAiEdits(deps: AiDeps) {
     if (r.phase === "done" && index >= 0 && index < r.variants.length) run.value = { ...r, selected: index };
   }
 
-  /** Runs the last request again; the variants not kept are deleted. */
-  async function retry(): Promise<void> {
-    const r = run.value;
-    if (!last || running.value || keeping.value) return;
-    await Promise.all([
-      discardVariants(deps.http, r.phase === "done" ? r.variants : []),
-      start(last.tool, last.body),
-    ]);
-  }
-
   async function keep(): Promise<void> {
     const r = run.value;
     const chosen = r.phase === "done" ? r.variants[r.selected] : undefined;
@@ -107,7 +100,6 @@ export function createAiEdits(deps: AiDeps) {
         return;
       }
       run.value = IDLE;
-      last = null;
       const others = r.variants.filter((v) => v.id !== chosen.id);
       await Promise.all([discardVariants(deps.http, others), deps.adopt(kept.value)]);
     } finally {
@@ -124,5 +116,5 @@ export function createAiEdits(deps: AiDeps) {
     if (r.phase === "done") await discardVariants(deps.http, r.variants);
   }
 
-  return { run, running, hasVariants, keeping, keepError, start, stop, pick, retry, keep, dispose };
+  return { run, running, hasVariants, keeping, keepError, start, stop, pick, keep, dispose };
 }

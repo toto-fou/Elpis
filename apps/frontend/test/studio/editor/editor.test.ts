@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/test/studio/editor/editor.test.ts — editor state: tools per engine, undo and redo, apply, save a version, leave with changes, AI edit by instruction and zone, keep and run again. */
 import type { StoredImage } from "@elpis/contracts";
-import { effectScope } from "vue";
+import { effectScope, watch } from "vue";
 import type { EffectScope } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -24,10 +24,10 @@ import {
   storedImage,
 } from "./fixtures";
 
-let decode: () => ReturnType<typeof decodedImage> = decodedImage;
+let decode: typeof decodedImage = decodedImage;
 vi.mock("../../../src/features/common/crop-dom", async (original) => ({
   ...(await original<typeof CropDom>()),
-  decodeImage: () => decode(),
+  decodeImage: (file: Blob) => decode(file),
 }));
 
 type Routes = Parameters<typeof faireClient>[0];
@@ -55,7 +55,13 @@ async function open(
   routes: Routes = {},
   opts: { tool?: EditorTool; edit?: boolean; mask?: boolean; confirm?: (title: string) => boolean } = {},
 ) {
-  const client = faireClient({ "GET /api/images/img": imageBytes(), ...routes });
+  const client = faireClient({
+    "GET /api/images/img": imageBytes(),
+    "GET /api/images/v1": imageBytes("v1"),
+    "GET /api/images/v2": imageBytes("v2"),
+    "GET /api/images/v9": imageBytes("v9"),
+    ...routes,
+  });
   const kit = fakeHost(client.http, opts.confirm);
   const closed = vi.fn();
   const saved: StoredImage[] = [];
@@ -76,6 +82,9 @@ async function open(
 
 const sent = (calls: { url: string; init: RequestInit | undefined }[]): string[] =>
   calls.map((c) => `${c.init?.method ?? "GET"} ${c.url}`);
+/** The calls that change something: what a test of a run or a keep is about. */
+const writes = (calls: Parameters<typeof sent>[0]): string[] =>
+  sent(calls).filter((c) => !c.startsWith("GET "));
 
 describe("tools", () => {
   it("retouches always, AI tools only when the engine announces them", () => {
@@ -271,11 +280,7 @@ describe("AI edit", () => {
     accepted.editor.selectTool("instruction");
     accepted.editor.instruction.value = "add lanterns";
     await accepted.editor.createVariants();
-    expect(sent(accepted.calls)).toEqual([
-      "GET /api/images/img",
-      "POST /api/images",
-      "POST /api/images/v-new/edit",
-    ]);
+    expect(writes(accepted.calls)).toEqual(["POST /api/images", "POST /api/images/v-new/edit"]);
   });
 
   it("zone: sends a mask at the image's resolution; nothing without a zone", async () => {
@@ -315,28 +320,44 @@ describe("AI edit", () => {
     const { editor, calls, saved } = await open({
       "POST /api/images/img/edit": ndjson([DONE(["v1", "v2", "v3"])]),
       "POST /api/images/v2/keep": json(kept),
-      "GET /api/images/v2": imageBytes(),
       "DELETE /api/images/v1": json({ ok: true }),
       "DELETE /api/images/v3": json({ ok: true }),
     });
     editor.selectTool("instruction");
     editor.instruction.value = "add lanterns";
     await editor.createVariants();
-    editor.ai.pick(1);
+    editor.view.pick(1);
     await editor.keepVariant();
-    expect(sent(calls).slice(2).sort()).toEqual([
+    expect(writes(calls).slice(1).sort()).toEqual([
       "DELETE /api/images/v1",
       "DELETE /api/images/v3",
-      "GET /api/images/v2",
       "POST /api/images/v2/keep",
     ]);
+    // Kept before its picture was shown: the bytes asked for the scene serve the editor too.
+    expect(sent(calls).filter((c) => c === "GET /api/images/v2")).toHaveLength(1);
     expect(saved.map((i) => i.id)).toEqual(["v2"]);
     expect(editor.image.value.id).toBe("v2");
     expect(editor.ai.run.value).toEqual({ phase: "idle" });
     expect(editor.dirty.value).toBe(false);
   });
 
-  it("run again: the variants not kept are deleted, the same request is sent again", async () => {
+  it("keeping the variant on the scene takes its picture as it is, with no loading state between", async () => {
+    const { editor } = await open({
+      "POST /api/images/img/edit": ndjson([DONE(["v1"])]),
+      "POST /api/images/v1/keep": json(storedImage("v1", { source: "edited", parent_id: "img" })),
+    });
+    editor.selectTool("instruction");
+    editor.instruction.value = "add lanterns";
+    await editor.createVariants();
+    await vider();
+    const states: string[] = [];
+    scope?.run(() => watch(editor.load, (l) => states.push(l.state), { flush: "sync" }));
+    await editor.keepVariant();
+    expect(editor.image.value.id).toBe("v1");
+    expect(states).toEqual(["ready"]);
+  });
+
+  it("run again: the variants not kept are deleted, the instruction is sent as it reads", async () => {
     const { editor, calls } = await open({
       "POST /api/images/img/edit": [ndjson([DONE(["v1"])]), ndjson([DONE(["v9"])])],
       "DELETE /api/images/v1": json({ ok: true }),
@@ -344,14 +365,75 @@ describe("AI edit", () => {
     editor.selectTool("instruction");
     editor.instruction.value = "add lanterns";
     await editor.createVariants();
-    await editor.ai.retry();
-    expect(sent(calls).slice(1)).toEqual([
+    editor.instruction.value = "add red lanterns";
+    await editor.createVariants();
+    const runs = calls.filter((c) => c.url.endsWith("/edit"));
+    expect(JSON.parse(String(runs[1]?.init?.body))).toMatchObject({ prompt: "add red lanterns" });
+    expect(writes(calls)).toEqual([
       "POST /api/images/img/edit",
       "DELETE /api/images/v1",
       "POST /api/images/img/edit",
     ]);
     const run = editor.ai.run.value;
     expect(run.phase === "done" && run.variants[0]?.id).toBe("v9");
+  });
+
+  it("run again after a retouch: saved first, then run on that version", async () => {
+    const { editor, calls, confirmations } = await open({
+      "POST /api/images/img/edit": ndjson([DONE(["v1"])]),
+      "POST /api/images": json(storedImage("v-new", { width: 20, height: 40 })),
+      "POST /api/images/v-new/edit": ndjson([DONE(["v9"])]),
+      "DELETE /api/images/v1": json({ ok: true }),
+    });
+    editor.selectTool("instruction");
+    editor.instruction.value = "add lanterns";
+    await editor.createVariants();
+    editor.rotate(1);
+    await editor.createVariants();
+    expect(confirmations).toEqual(["Enregistrer d’abord ?"]);
+    expect(writes(calls).slice(1)).toEqual([
+      "POST /api/images",
+      "DELETE /api/images/v1",
+      "POST /api/images/v-new/edit",
+    ]);
+  });
+
+  it("running the other AI tool deletes the variants left in the first", async () => {
+    const { editor, calls } = await open({
+      "POST /api/images/img/edit": [ndjson([DONE(["v1"])]), ndjson([DONE(["v9"])])],
+      "DELETE /api/images/v1": json({ ok: true }),
+    });
+    editor.selectTool("instruction");
+    editor.instruction.value = "add lanterns";
+    await editor.createVariants();
+    editor.selectTool("zone");
+    editor.zonePrompt.value = "a fountain";
+    editor.zone.value = [{ kind: "rectangle", rect: { x: 10, y: 5, width: 10, height: 10 } }];
+    await editor.createVariants();
+    expect(sent(calls)).toContain("DELETE /api/images/v1");
+  });
+
+  it("a slow variant does not take the scene back from the one picked after it", async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    decode = async (file) => {
+      const picture = await decodedImage(file);
+      if ((await file.text()).startsWith("v1")) await held;
+      return picture;
+    };
+    const { editor } = await open({ "POST /api/images/img/edit": ndjson([DONE(["v1", "v2"])]) });
+    editor.selectTool("instruction");
+    editor.instruction.value = "add lanterns";
+    await editor.createVariants();
+    await vider();
+    editor.view.pick(1);
+    await vider();
+    expect(editor.view.shown.value?.id).toBe("v2");
+    release();
+    await vider();
+    expect(editor.view.shown.value?.id).toBe("v2");
   });
 
   it("leaving with variants not kept deletes them", async () => {
@@ -367,6 +449,6 @@ describe("AI edit", () => {
     await editor.createVariants();
     await editor.requestLeave();
     expect(closed).toHaveBeenCalledTimes(1);
-    expect(sent(calls).at(-1)).toBe("DELETE /api/images/v1");
+    expect(writes(calls).at(-1)).toBe("DELETE /api/images/v1");
   });
 });

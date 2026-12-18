@@ -7,8 +7,6 @@ import { failureMessage } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
 import type { Dimensions } from "../../common/crop";
-import { CropError, decodeImage } from "../../common/crop-dom";
-import type { DecodedImage } from "../../common/crop-dom";
 import { createAiEdits } from "./ai";
 import type { AiTool } from "./ai";
 import { fetchImageBytes, saveVersion } from "./api";
@@ -18,8 +16,10 @@ import { sameDimensions } from "./geometry";
 import { emptyHistory, record, redo, undo } from "./history";
 import { sizeAfter } from "./operations";
 import type { EditOperation } from "./operations";
+import { loadPicture } from "./picture";
 import { RETOUCH_TOOLS, changeLabel, createRetouchDraft } from "./retouch";
 import type { RetouchTool } from "./retouch";
+import { createVariantView } from "./variant-view";
 import { hasZone, scaleZone, zoneMaskPixels } from "./zone";
 import type { ZoneMode, ZoneShape } from "./zone";
 
@@ -124,36 +124,27 @@ export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
     afterHistory();
   }
 
-  async function adopt(next: StoredImage): Promise<void> {
+  async function adopt(next: StoredImage, bytes = fetchImageBytes(host.http, next)): Promise<void> {
     load.value = { state: "loading" };
-    const bytes = await fetchImageBytes(host.http, next);
+    const loaded = await loadPicture(next, bytes);
     if (disposed) return;
-    if (bytes.type !== "ok") {
-      const message = failureMessage(bytes, t("studio:editor.load_failed"));
-      if (message !== null) load.value = { state: "failed", message };
-      return;
-    }
-    let decoded: DecodedImage;
-    try {
-      decoded = await decodeImage(bytes.value);
-    } catch (e) {
-      if (!(e instanceof CropError)) throw e;
-      log.warn("[studio] image not decodable:", next.id, e.message);
-      load.value = { state: "failed", message: t("studio:editor.load_failed") };
-      return;
-    }
-    if (!disposed) setImage(next, decoded.source, decoded.dimensions);
+    if (loaded.type === "ok") setImage(next, loaded.picture.source, loaded.picture.dimensions);
+    else if (loaded.type === "failed") load.value = { state: "failed", message: loaded.message };
   }
 
   const ai = createAiEdits({
     http: host.http,
     image: () => image.value,
     adopt: async (kept) => {
-      await adopt(kept);
+      const seen = view.shown.value;
+      if (seen?.id === kept.id) setImage(kept, seen.picture.source, seen.picture.dimensions);
+      else await adopt(kept, view.fetched(kept));
       opts.onSaved(kept);
       notice.value = { kind: "info", text: t("studio:editor.ai.kept") };
     },
   });
+
+  const view = createVariantView({ http: host.http, ai, tool });
 
   function commit(op: EditOperation): void {
     history.value = record(history.value, op);
@@ -205,6 +196,17 @@ export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
     commit({ kind: "flip", axis });
   }
 
+  /** A zone tool or "Clear all": the zone is drawn on the current image, so the results step aside. */
+  function chooseZoneMode(mode: ZoneMode): void {
+    zoneMode.value = mode;
+    view.setAside();
+  }
+
+  function clearZone(): void {
+    zone.value = [];
+    view.setAside();
+  }
+
   /** "Reset": the open retouch's settings back to no change. */
   function resetTool(): void {
     const open = tool.value;
@@ -245,7 +247,7 @@ export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
     }
   }
 
-  /** "Create": the edit starts from a saved image, so unsaved retouches are saved as a version first. */
+  /** "Create" and "Run again": the edit starts from a saved image, so unsaved retouches are saved as a version first. */
   async function createVariants(): Promise<void> {
     const aiTool = tool.value;
     if ((aiTool !== "instruction" && aiTool !== "zone") || !canEdit.value || ai.running.value) return;
@@ -363,7 +365,10 @@ export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
     dirty,
     canEdit,
     ai,
+    view,
     selectTool,
+    chooseZoneMode,
+    clearZone,
     undoStep,
     redoStep,
     rotate,

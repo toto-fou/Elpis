@@ -157,7 +157,7 @@ interface OptionalModules {
   editor?(c: ModuleContext): NonNullable<Modules["editor"]>;
   skills?(c: ModuleContext): NonNullable<Modules["skills"]>;
   routines?(c: ModuleContext): NonNullable<Modules["routines"]>;
-  /** The Studio reads the chat when it acts (new chat in Images mode, image sent to the composer). */
+  /** The Studio reads the chat when it acts (its picked model, a conversation to open). */
   studio?(c: ModuleContext, chat: () => Modules["chat"]): NonNullable<Modules["studio"]>;
   mascot?(c: ModuleContext): NonNullable<Modules["mascot"]>;
 }
@@ -949,6 +949,7 @@ export function createRoot(options: RootOptions = {}) {
     }
     attempt(() => ctx.resetChatOnLogout());
     attempt(() => ctx.resetEditorOnLogout());
+    attempt(() => m.studio?.resetStudioOnLogout());
     isStreaming.value = false;
     attempt(() => m.admin?.stopDashboardPolling());
     attempt(() => m.admin?.stopOverviewPolling());

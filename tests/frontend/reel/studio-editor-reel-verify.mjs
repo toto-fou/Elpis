@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { apparait, attendreMontage, contexteConnecte, demarrerCoreReel, lancerNavigateur, verifications } from "../lib/core-reel.mjs";
 import { makePng, startFakeSdServer } from "../lib/fake-sd-server.mjs";
+import { openStudio } from "../lib/studio.mjs";
 
 const RED = [200, 40, 40];
 const BLUE = [40, 60, 200];
@@ -57,10 +58,9 @@ try {
 
   await page.goto(core.urlMain + "/");
   await attendreMontage(page);
-  await page.locator("#app textarea").first().focus();
-  await page.keyboard.press("Alt+i");
-  await page.locator("[data-image-studio-open]").click();
-  v.ok("empty Studio offers to create an image", await apparait(page.locator("[data-studio-empty]")));
+  await openStudio(page);
+  v.ok("empty Studio, under its creation bar", await apparait(page.locator("[data-studio-empty]")));
+  v.ok("creation bar shown", (await page.locator("[data-studio-create]").count()) === 1);
 
   const source = makePng(512, 384, (x) => (x < 256 ? RED : BLUE));
   await page.locator('[data-studio] input[type="file"]').setInputFiles({ name: "halves.png", mimeType: "image/png", buffer: source });

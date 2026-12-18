@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/studio/StudioPanel.vue — open image of the Studio: preview (full screen on click), edit, edit in the chat, prompt, details, versions, download, copy, delete confirmed in place, previous and next. -->
+<!-- apps/frontend/src/components/studio/StudioPanel.vue — open image of the Studio: preview (full screen on click), edit, reuse of its prompt, prompt typed and sent, details, versions, download, copy, delete confirmed in place, previous and next. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from "vue";
 
@@ -112,19 +112,23 @@ const ICON =
             >{{ t("studio:panel.edit") }}
           </button>
           <button
+            v-if="shown.prompt && d.studioEngine?.available"
             type="button"
             :class="[BUTTON, SECONDARY]"
-            :title="t('studio:panel.edit_in_chat_title')"
-            data-studio-edit-in-chat
-            @click="d.editStudioImageInChat(shown)"
+            :title="t('studio:panel.reuse_title')"
+            data-studio-reuse
+            @click="d.studioCreation.reuse(shown)"
           >
-            <i class="ph ph-chat-centered-text text-[15px]" aria-hidden="true"></i
-            >{{ t("studio:panel.edit_in_chat") }}
+            <i class="ph ph-arrow-u-up-left text-[15px]" aria-hidden="true"></i>{{ t("studio:panel.reuse") }}
           </button>
         </div>
         <p v-if="shown.prompt" class="text-sm leading-relaxed text-slate-800 break-words" data-studio-prompt>
           {{ shown.prompt }}
         </p>
+        <details v-if="shown.revised_prompt" class="text-[13px] text-slate-600" data-studio-sent-prompt>
+          <summary class="cursor-pointer">{{ t("studio:panel.sent_prompt") }}</summary>
+          <p class="mt-1 leading-relaxed break-words">{{ shown.revised_prompt }}</p>
+        </details>
         <dl class="grid grid-cols-[110px_1fr] gap-x-2.5 gap-y-1.5 text-[13px]" data-studio-details>
           <dt class="text-slate-500">{{ t("studio:panel.created") }}</dt>
           <dd class="text-slate-800">

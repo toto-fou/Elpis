@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/studio/studio.ts — Studio page: the account's originals by pages, the open image and its versions, the tile menu, deletion confirmed in place, imports, the editing space and the links to the chat. */
-import { computed, markRaw, ref, shallowRef } from "vue";
+/** apps/frontend/src/features/studio/studio.ts — Studio page: the creation bar, the account's originals by pages, the open image and its versions, the tile menu, deletion confirmed in place, imports, the editing space and the links to the chat. */
+import { computed, markRaw, reactive, ref, shallowRef } from "vue";
 import type { Ref } from "vue";
 import type { StoredImage } from "@elpis/contracts";
 
@@ -9,6 +9,7 @@ import type { DisplayedImage } from "../images/sharing";
 import { failureMessage } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
+import { createImageCreation } from "./creation";
 import type { ImageEditorHost } from "./editor/domain";
 import type { EditorTool, ReadyImageStatus } from "./editor/editor";
 
@@ -16,13 +17,11 @@ type StudioFilter = "all" | "chat";
 /** Where a deletion is confirmed: the panel's button or the tile menu's entry. */
 type DeletePlace = "panel" | "menu";
 
-/** What the Studio uses of the chat: its picked model, a new chat, the composer's Images mode and the shared image actions. */
+/** What the Studio uses of the chat: its picked model, opening a conversation, and the shared image actions. */
 export interface StudioChat {
   readonly selectedModel: Readonly<Ref<string | null>>;
+  readonly selectedModelLabel: Readonly<Ref<string>>;
   readonly selectedConnector: Readonly<Ref<string | number | null>>;
-  startNewChat(): Promise<void>;
-  toggleImageMode(on?: boolean): Promise<boolean>;
-  editGeneratedImage(image: DisplayedImage): Promise<void>;
   loadChat(id: string): Promise<void>;
   copyImageText(value: unknown): Promise<void>;
   downloadImage(image: DisplayedImage, prompt?: string): void;
@@ -34,6 +33,7 @@ export interface StudioChat {
 interface StudioRefs {
   currentView: Ref<string>;
   currentChatId: Ref<string | null>;
+  settings: Ref<{ image_prefs?: unknown }>;
 }
 
 interface StudioContext extends Pick<ImageEditorHost, "http" | "openConfirm"> {
@@ -41,7 +41,7 @@ interface StudioContext extends Pick<ImageEditorHost, "http" | "openConfirm"> {
   chat(): StudioChat | null;
 }
 
-type StudioApi = Pick<ApiImages, "status" | "gallery" | "versions" | "upload" | "delete">;
+type StudioApi = Pick<ApiImages, "status" | "gallery" | "versions" | "upload" | "delete" | "savePreferences">;
 
 /** One file of an import: waiting, being sent, or failed with its reason. */
 interface ImportEntry {
@@ -52,6 +52,7 @@ interface ImportEntry {
 }
 
 const PAGE_SIZE = 48;
+const RECENT_PROMPTS = 12;
 const IMPORT_TYPES: readonly string[] = ["image/png", "image/jpeg", "image/webp"];
 
 function readDataUrl(file: File): Promise<string> {
@@ -111,6 +112,23 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     },
   });
 
+  const studioCreation = reactive(
+    createImageCreation({
+      http: ctx.http,
+      engine: studioEngine,
+      settings: refs.settings,
+      mainModel: () => studioEditorHost.mainModel(),
+      savePreferences: (prefs) => api.savePreferences(prefs),
+      onStart: () => setStudioFilter("all"),
+      onCreated: addCreated,
+      showToast: ctx.showToast,
+    }),
+  );
+  const studioModelLabel = computed(() => ctx.chat()?.selectedModelLabel.value ?? "");
+  const studioRecentPrompts = computed(() =>
+    [...new Set(studioItems.value.map((it) => it.prompt).filter(Boolean))].slice(0, RECENT_PROMPTS),
+  );
+
   const studioImports = ref<ImportEntry[]>([]);
   const studioImporting = ref(false);
   const importQueue: { file: File; key: number }[] = [];
@@ -135,7 +153,9 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
 
   async function loadEngine(): Promise<ReadyImageStatus | null> {
     const st = await api.status();
-    return (studioEngine.value = st && st.ready ? st : null);
+    studioEngine.value = st && st.ready ? st : null;
+    studioCreation.applyPreferences();
+    return studioEngine.value;
   }
 
   /** Keeps the open image if it is still listed, otherwise opens the first one shown. */
@@ -329,6 +349,17 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     ensureSelection();
   }
 
+  /** New images first in the gallery, the first one opened; said by a toast when the page is closed. */
+  function addCreated(images: readonly StoredImage[]): void {
+    const known = new Set(studioItems.value.map((it) => it.id));
+    const added = images.filter((it) => !known.has(it.id));
+    studioItems.value = [...added, ...studioItems.value];
+    studioTotal.value += added.length;
+    const [first] = images;
+    if (currentView.value !== "studio") ctx.showToast(t("studio:create.ready", { count: images.length }));
+    else if (first && !studioEditing.value) selectStudioImage(first.id);
+  }
+
   async function sendImport(entry: ImportEntry, file: File): Promise<boolean> {
     if (!IMPORT_TYPES.includes(file.type)) {
       entry.state = "failed";
@@ -419,8 +450,25 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     currentView.value = "chat";
   }
 
-  /** Escape on the page: menu, then armed deletion, then the editing space, then back to the chat. */
+  /** The account signs out: nothing of its images, texts or running creation stays for the next one. */
+  function resetStudioOnLogout(): void {
+    gallerySeq++;
+    studioCreation.reset();
+    studioMenuFor.value = null;
+    studioArmed.value = null;
+    studioEditing.value = null;
+    studioItems.value = [];
+    studioTotal.value = 0;
+    studioImports.value = [];
+    studioEngine.value = null;
+  }
+
+  /** Escape on the page: menus, then armed deletion, then the editing space, then back to the chat. */
   function studioEscape(): boolean {
+    if (studioCreation.menu) {
+      studioCreation.closeMenu();
+      return true;
+    }
     if (studioMenuFor.value) {
       closeStudioMenu();
       return true;
@@ -432,21 +480,6 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     if (studioEditing.value) return editorEscape?.() ?? false;
     closeStudio();
     return true;
-  }
-
-  async function createStudioImage(): Promise<void> {
-    const chat = ctx.chat();
-    if (!chat) return;
-    closeStudio();
-    await chat.startNewChat();
-    await chat.toggleImageMode(true);
-  }
-
-  function editStudioImageInChat(image: StoredImage): void {
-    const chat = ctx.chat();
-    if (!chat) return;
-    closeStudio();
-    void chat.editGeneratedImage(image);
   }
 
   function openStudioConversation(chatId: string): void {
@@ -468,6 +501,7 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     openStudio,
     openStudioImage,
     closeStudio,
+    resetStudioOnLogout,
     studioEscape,
     studioFilter,
     setStudioFilter,
@@ -508,8 +542,9 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     studioImporting,
     importStudioFiles,
     dismissStudioImports,
-    createStudioImage,
-    editStudioImageInChat,
+    studioCreation,
+    studioModelLabel,
+    studioRecentPrompts,
     openStudioConversation,
     copyStudioPrompt,
     downloadStudioImage,

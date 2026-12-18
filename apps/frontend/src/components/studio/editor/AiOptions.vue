@@ -6,6 +6,7 @@ import { computed } from "vue";
 import { useImageEditor } from "../../../features/studio/editor/domain";
 import { ZONE_MODES, hasZone } from "../../../features/studio/editor/zone";
 import type { ZoneMode } from "../../../features/studio/editor/zone";
+import { jobLabel } from "../../../features/studio/job";
 import { t } from "../../../platform/i18n";
 import type { TextKey } from "../../../platform/i18n";
 import EditorSlider from "./EditorSlider.vue";
@@ -37,13 +38,7 @@ const MODES: Readonly<Record<ZoneMode, { readonly icon: string; readonly label: 
 
 const status = computed(() => {
   const r = run.value;
-  if (r.phase === "queued")
-    return r.position === null
-      ? t("studio:editor.ai.queued")
-      : t("studio:editor.ai.queued_position", { position: r.position });
-  if (r.phase === "enhancing") return t("studio:editor.ai.enhancing");
-  if (r.phase === "running") return t("studio:editor.ai.running");
-  return "";
+  return r.phase === "queued" || r.phase === "enhancing" || r.phase === "running" ? jobLabel(r) : "";
 });
 /** The instruction the engine got for the picked variant, when the main model rewrote it. */
 const used = computed(() =>
@@ -183,7 +178,7 @@ const PRIMARY =
             <i class="ph ph-circle-notch animate-spin motion-reduce:animate-none" aria-hidden="true"></i>
             <span class="flex-1">{{ status }}</span>
             <span v-if="percent !== null" class="tabular-nums">{{
-              t("studio:editor.ai.percent", { value: Math.round(percent) })
+              t("studio:job.percent", { value: Math.round(percent) })
             }}</span>
             <button
               type="button"

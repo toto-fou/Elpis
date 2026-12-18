@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/studio/StudioPage.vue — Studio page ("More" menu): header (back, count, filter, import, create), imports in progress, gallery and open-image panel, or the editing space. -->
+<!-- apps/frontend/src/components/studio/StudioPage.vue — Studio page ("More" menu): header (back, count, filter, import), imports in progress, creation bar, gallery and open-image panel, or the editing space. -->
 <script setup lang="ts">
 import { computed, useTemplateRef } from "vue";
 
@@ -122,15 +122,6 @@ const SEGMENT = "h-[26px] px-3 rounded-[7px] text-[12.5px] transition-colors";
             data-studio-picker
             @change="onPicked"
           />
-          <button
-            type="button"
-            :class="[BUTTON, 'bg-blue-600 text-white hover:bg-blue-700']"
-            :title="t('studio:page.create_title')"
-            data-studio-create
-            @click="d.createStudioImage()"
-          >
-            <i class="ph ph-sparkle text-[15px]" aria-hidden="true"></i>{{ t("studio:page.create") }}
-          </button>
         </div>
       </header>
       <StudioImports />

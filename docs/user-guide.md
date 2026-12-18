@@ -284,7 +284,6 @@ The files you mentioned recently come first, under **Récents** (Recent). You ca
 | `/agents` | Turns subagents on or off (`on`, `off`), or opens their page (`open`) |
 | `/compact` | Summarizes the beginning of the conversation to free up space |
 | `/help` | Opens this help |
-| `/image` | Generates an image: `/image 16:9 x2 description` |
 | `/jobs` | Opens the activity list (`/jobs all` counts the tasks of your whole account, `/jobs stop` stops one) |
 | `/memory` | Opens the long-term memory |
 | `/plan` | Turns plan mode on or off (`/plan on`, `/plan off`) |
@@ -296,7 +295,7 @@ The files you mentioned recently come first, under **Récents** (Recent). You ca
 | `/template` | Inserts a prompt template, after you fill in its variables |
 | `/usage` | Opens the tracking of your consumption |
 
-The menu shows only the commands available to you: `/image`, `/secret` and `/agents` depend on what the administrator has opened. A grayed-out command cannot be used at this moment: `/compact` needs a conversation that has already started, and several commands wait for the answer in progress to finish.
+The menu shows only the commands available to you: `/secret` and `/agents` depend on what the administrator has opened. A grayed-out command cannot be used at this moment: `/compact` needs a conversation that has already started, and several commands wait for the answer in progress to finish.
 
 For details: [Subagents](#subagents), [The conversation context](#the-conversation-context), [When the assistant acts](#when-the-assistant-acts), [Memory](#memory), [Prompts](#prompts), [Routines](#routines), [Secrets and Git accounts](#secrets-and-git-accounts), [Skills](#skills).
 
@@ -451,36 +450,36 @@ What to know:
 
 ### Generating an image
 
-[Opening Images mode, describing the image and generating it](media/aide/chat-images.webm)
-
 Image generation appears only if the administrator has connected an image engine and your account is entitled to it.
 
-1. In the composer, type `/image` then `Enter`, or press `Alt+I`. The bar switches to **Images** mode.
-2. Set the format (**Carré** Square, **16:9**…), the size and the number of images if needed.
-3. Describe the image, then click **Générer** (Generate).
-4. A box holds the place of the image ("Génération · 12 s", Generating), then the image arrives in the thread.
-
-In the Images mode bar, **Portrait / paysage** (Portrait / landscape) flips the format, **Enrichir** (Enrich) has the chat model rewrite your description before sending, and **Options avancées** (Advanced options) gives, depending on the engine, **Dimensions libres** (Free dimensions), **Graine** (Seed), **Étapes** (Steps) and **À éviter** (To avoid). The cross on the **Images** chip, or `Esc` on an empty field, leaves the mode.
-
-The **Studio** button of the same bar opens the page of all your images. See [The Studio](#the-studio).
+In the chat, ask the assistant for the image: "Draw a lighthouse at sunset". A box holds the place of the image during computation, then the image arrives under the answer.
 
 What to know:
 
-- During computation, the box shows "En file · 2e" (Queued, 2nd) or "Génération · 12 s / ≈30 s" (≈ means estimated duration). Its square button cancels the request.
-- Under the image: the model, the format, the size, the duration, and the seed when the engine provides it. **Copier** (Copy) copies the description. **Variantes** (Variants) relaunches the same request without erasing the images. **Régénérer les images** (Regenerate the images) replaces them.
-- On hovering over an image: **Modifier** (Edit), **Télécharger**, **Supprimer**. A click opens the viewer; `←` and `→` move from one image to another.
-- **Modifier** takes the image as the reference of the next request. You can also attach an image.
+- An image created in the chat is always square. To choose the format, the size or the number of images, create it in [the Studio](#the-studio).
+- To change an image of the chat, ask the assistant (it keeps its format), or click **Modifier** (Edit): it opens in the Studio.
+- On hovering over an image: **Modifier**, **Télécharger** (Download), **Supprimer** (Delete). A click opens the viewer; `←` and `→` move from one image to another.
 - A deletion can be undone for 5 seconds.
-- The assistant can create an image itself during an answer if **Par le modèle** (By the model) is on in Paramètres › **Fonctionnalités** (Features) › **Images**. Your format, size and number preferences are also set there.
+- If the assistant does not create images, check that **Par le modèle** (By the model) is on in Paramètres › **Fonctionnalités** (Features) › **Images**.
 - Only your most recent images are kept; the administrator sets the number. A removed image shows "Expirée" (Expired).
 
 ### The Studio
 
-**Plus** › **Studio** gathers your images: those created in the chat, by you or by the assistant, and those you import from your computer.
+**Plus** › **Studio** creates, edits and keeps your images: those of the Studio, those the assistant created in the chat, and those you import from your computer.
+
+To create an image:
+
+1. Describe it in the bar, above the gallery.
+2. Set the format, the size and the number of images if needed. **Options avancées** (Advanced options) gives, depending on the engine, **Dimensions libres** (Free dimensions), **Graine** (Seed), **Étapes** (Steps) and **À éviter** (Avoid).
+3. Click **Créer** (Create) or press `Enter` (`Shift+Enter` starts a new line). The image arrives at the top of the gallery.
+
+**Enrichir** (Enhance) has the chat model rewrite your description before sending; **Prompt envoyé** (Prompt sent), in the panel on the right, shows the text it wrote. **Récents** (Recent) takes up one of your latest prompts. **Reprendre** (Reuse), on an image, puts its prompt and format back in the bar. Your settings are kept from one time to the next.
+
+To find an image:
 
 1. **Tout** (All) shows every image, **Ce chat** (This chat) those of the open conversation.
 2. Click an image: the panel on the right shows it, with its description, its details and its versions.
-3. **Éditer** (Edit) opens the editing space. **Modifier dans le chat** (Edit in chat) opens the chat with this image as the reference.
+3. **Éditer** (Edit) opens the editing space.
 
 **Importer** (Import), or dropping files on the page, adds PNG, JPEG or WebP images. The **⋯** button of an image gives the same actions without opening it.
 
@@ -528,7 +527,6 @@ The assistant chooses among about thirty types: bars, lines, pies, funnel, Gantt
 ### Getting the most out of it
 
 - For delicate work, ask for a plan first with `/plan`, read it over, then answer "vas-y" (go ahead): that message runs with all the tools.
-- `/image 16:9 x2 un phare au soleil couchant` (a lighthouse at sunset) generates two images directly, without opening Images mode. The format can also be written `carré`, `portrait` or `paysage`.
 - `/jobs all` lists the background tasks of the whole account. `/jobs stop all` stops those of the conversation, `/jobs stop` followed by an identifier stops one.
 - To see each step without unfolding anything, switch the **Déroulé** to **Chronologie** or **Journal**.
 - When an answer was slow to come, **Détails** shows where the time went.
@@ -1927,7 +1925,6 @@ These keys work everywhere in the application.
 | `Shift+Enter` | Insert a line break |
 | `/` at the start of the input | Open the command menu |
 | `@` | Choose a file from the sandbox |
-| `Alt+I` | Switch to Images mode, on the chat screen, if image generation is available |
 | `↑` `↓` | Move through the `/` command menu or the `@` file list |
 | `Enter` | Confirm the chosen line |
 | `Tab` | Confirm the chosen command (`/` menu) |

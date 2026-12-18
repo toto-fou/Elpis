@@ -29,13 +29,20 @@ A single engine, set in Admin console › Models & services › Images
   administrators always allowed) is checked on every turn and on every
   call of the `generate_image` tool. Each account can then turn off
   "Images" and "Images by the model" in its Settings.
+- **Creation** (Studio): `POST /api/images/generate` takes the description, the size and the
+  options, and streams NDJSON events. The images belong to no conversation.
 - **Editing** (Studio): `POST /api/images/:id/edit` streams NDJSON events. What the
   interface offers follows the engine: sd-server announces it in `capabilities`
   (`ref_images` for an instruction, `mask_image` for a zone); an OpenAI service has both,
   except `dall-e-3`. The result has the size of the source image, within `max_side` and
   the engine's limits, or the closest of the fixed `sizes`.
-- **Model tool**: at most `tool_max_calls` calls and `max_n` images per
-  turn, refused in plan mode.
+- **Rewriting** (`enhance_enabled`): the model picked in the chat can rewrite a description or
+  an edit instruction before the engine gets it. It reads the earlier requests of an edited
+  image. Its two prompts, `IMAGE_PROMPT_ENHANCE` and `IMAGE_EDIT_ENHANCE`, are editable in
+  the console.
+- **Model tool** (`generate_image`): new images are square, `default_side` pixels wide (or the
+  closest to a square of the fixed `sizes`); an edit keeps the format of its source. At most
+  `tool_max_calls` calls and `max_n` images per turn, refused in plan mode.
 - **Storage**: `user_db/generated_images/<account>/` (database folder),
   relative paths in the database, WebP thumbnails; the `keep_per_user` most
   recent images of each account are kept (never fewer than the batch just

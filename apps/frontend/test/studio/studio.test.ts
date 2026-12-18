@@ -26,7 +26,7 @@ describe("Studio gallery", () => {
       "GET /api/images": [page([A, B], 900.5, 7), page([C], null, 7)],
       "/api/images/a/versions": VERSIONS,
     });
-    s.studio.openStudio();
+    void s.studio.openStudio();
     await settle();
     expect(s.currentView.value).toBe("studio");
     expect(s.studio.studioItems.value.map((it) => it.id)).toEqual(["a", "b"]);
@@ -52,7 +52,7 @@ describe("Studio gallery", () => {
       { "GET /api/images": (url: string) => (url.includes("chat_id=c1") ? page([image("c1")]) : page([A])) },
       { chatId: "c1" },
     );
-    s.studio.openStudio();
+    void s.studio.openStudio();
     s.studio.setStudioFilter("chat");
     await settle();
     expect(galleryUrls(s.calls)).toEqual(["/api/images?limit=48", "/api/images?limit=48&chat_id=c1"]);
@@ -62,7 +62,7 @@ describe("Studio gallery", () => {
 
   it("shows a gallery failure and loads again on retry", async () => {
     const s = bench({ "GET /api/images": [json({ detail: "x" }, 500), page([B])] });
-    s.studio.openStudio();
+    void s.studio.openStudio();
     await settle();
     expect(s.studio.studioError.value).toBe(t("studio:gallery.unavailable"));
     expect(s.studio.studioItems.value).toEqual([]);
@@ -73,7 +73,7 @@ describe("Studio gallery", () => {
 
   it("skips expired and deleted images when stepping", async () => {
     const s = bench({ "GET /api/images": page([B, C, image("d")]) });
-    s.studio.openStudio();
+    void s.studio.openStudio();
     await settle();
     s.cells["c"] = "expired";
     s.studio.stepStudio(1);
@@ -93,7 +93,7 @@ describe("Studio deletion", () => {
       "/api/images/a/versions": VERSIONS,
       "DELETE /api/images/a": json({ ok: true }),
     });
-    s.studio.openStudio();
+    void s.studio.openStudio();
     await settle();
     s.studio.requestStudioDelete(A, "panel");
     expect(s.studio.isStudioArmed("panel", "a")).toBe(true);
@@ -110,7 +110,7 @@ describe("Studio deletion", () => {
 
   it("keeps the image and says so when the deletion fails", async () => {
     const s = bench({ "GET /api/images": page([B]), "DELETE /api/images/b": json({ detail: "x" }, 500) });
-    s.studio.openStudio();
+    void s.studio.openStudio();
     await settle();
     s.studio.requestStudioDelete(B, "menu");
     s.studio.requestStudioDelete(B, "menu");
@@ -125,7 +125,7 @@ describe("Studio deletion", () => {
       "/api/images/a/versions": VERSIONS,
       "DELETE /api/images/a1": json({ ok: true }),
     });
-    s.studio.openStudio();
+    void s.studio.openStudio();
     await settle();
     s.studio.showStudioVersion("a1");
     const version = s.studio.studioShown.value;
@@ -148,7 +148,7 @@ describe("Studio imports", () => {
       "GET /api/images": page([B], null, 1),
       "POST /api/images": [json(imported), json({ detail: "Image too large" }, 413)],
     });
-    s.studio.openStudio();
+    void s.studio.openStudio();
     await settle();
     await s.studio.importStudioFiles([
       new File(["gif"], "anim.gif", { type: "image/gif" }),
@@ -176,7 +176,7 @@ describe("Studio editing space", () => {
       "/api/image/status": json({ ready: false, available: false }),
       "GET /api/images": page([B]),
     });
-    s.studio.openStudio();
+    void s.studio.openStudio();
     await settle();
     s.studio.openStudioEditor(B);
     expect(s.studio.studioEditing.value).toBeNull();
@@ -185,7 +185,7 @@ describe("Studio editing space", () => {
 
   it("hides the AI edit when the engine cannot edit", async () => {
     const s = bench({ "/api/image/status": json(readyStatus(false)), "GET /api/images": page([B]) });
-    s.studio.openStudio();
+    void s.studio.openStudio();
     await settle();
     expect([s.studio.studioCanEdit.value, s.studio.studioCanEditWithAi.value]).toEqual([true, false]);
   });
@@ -199,7 +199,7 @@ describe("Studio editing space", () => {
         versions: [image("a1"), image("a2"), saved],
       }),
     });
-    s.studio.openStudio();
+    void s.studio.openStudio();
     await settle();
     s.studio.openStudioEditor(A, "instruction");
     expect(s.studio.studioEditing.value).toEqual({ image: A, tool: "instruction" });
@@ -217,7 +217,7 @@ describe("Studio editing space", () => {
 describe("Studio Escape and chat links", () => {
   it("closes the menu, then disarms, leaves the editing space to itself, then returns to the chat", async () => {
     const s = bench({ "GET /api/images": page([A, B]), "/api/images/a/versions": VERSIONS });
-    s.studio.openStudio();
+    void s.studio.openStudio();
     await settle();
     s.studio.toggleStudioMenu("b");
     expect([s.studio.studioMenuFor.value, s.studio.studioSelected.value?.id]).toEqual(["b", "b"]);
@@ -240,23 +240,35 @@ describe("Studio Escape and chat links", () => {
     expect(s.currentView.value).toBe("chat");
   });
 
-  it("creates in a new chat, edits in the chat, opens the conversation, copies and downloads", async () => {
+  it("opens the conversation, copies and downloads", async () => {
     const s = bench({ "GET /api/images": page([B]) });
-    s.studio.openStudio();
+    void s.studio.openStudio();
     await settle();
-    await s.studio.createStudioImage();
-    expect(s.chatCalls).toEqual([["startNewChat"], ["toggleImageMode", true]]);
-    s.studio.openStudio();
-    s.studio.editStudioImageInChat(B);
-    expect(s.currentView.value).toBe("chat");
     s.studio.openStudioConversation("c9");
+    expect(s.currentView.value).toBe("chat");
     s.studio.copyStudioPrompt(B);
     s.studio.downloadStudioImage(B);
-    expect(s.chatCalls.slice(2)).toEqual([
-      ["editGeneratedImage", "b"],
+    expect(s.chatCalls).toEqual([
       ["loadChat", "c9"],
       ["copyImageText", "Prompt b"],
       ["downloadImage", "b", "Prompt b"],
     ]);
+  });
+
+  it("an image of a chat opens in the editor; one that is gone is said so, on the gallery", async () => {
+    const original = image("o", { versions: 1 });
+    const version = image("v", { parent_id: "o" });
+    const s = bench({
+      "GET /api/images": page([B]),
+      "/api/images/v/versions": json({ original, versions: [version] }),
+      "/api/images/gone/versions": json({ detail: "x" }, 404),
+    });
+    await s.studio.openStudioImage("v");
+    expect(s.currentView.value).toBe("studio");
+    expect(s.studio.studioEditing.value).toMatchObject({ image: { id: "v" }, tool: "instruction" });
+    s.studio.closeStudio();
+    await s.studio.openStudioImage("gone");
+    expect([s.currentView.value, s.studio.studioEditing.value]).toEqual(["studio", null]);
+    expect(s.toasts.at(-1)?.[1]).toBe("error");
   });
 });

@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { discardVariants, saveVersion, streamImageEdit } from "../../../src/features/studio/editor/api";
-import type { EditProgress } from "../../../src/features/studio/editor/api";
+import type { JobPhase } from "../../../src/features/studio/job";
 import { clientSurFetch, faireClient, json } from "../../aides";
 import { ndjson, storedImage } from "./fixtures";
 
@@ -16,7 +16,7 @@ async function run(lines: readonly string[], signal = new AbortController().sign
     calls.push({ url, init });
     return ndjson(lines);
   });
-  const progress: EditProgress[] = [];
+  const progress: JobPhase[] = [];
   const outcome = await streamImageEdit(http, "img 1", BODY, signal, (e) => progress.push(e));
   return { outcome, progress, calls };
 }
@@ -36,11 +36,11 @@ describe("AI edit stream", () => {
     expect(calls[0]?.init?.method).toBe("POST");
     expect(JSON.parse(String(calls[0]?.init?.body))).toEqual(BODY);
     expect(progress).toEqual([
-      { event: "queued", position: 2 },
-      { event: "progress", status: "started", pct: 40 },
+      { phase: "queued", position: 2 },
+      { phase: "running", percent: 40 },
     ]);
     expect(outcome.type).toBe("done");
-    expect(outcome.type === "done" && outcome.variants.map((v) => v.id)).toEqual(["v1", "v2"]);
+    expect(outcome.type === "done" && outcome.images.map((v) => v.id)).toEqual(["v1", "v2"]);
   });
 
   it("an error event ends the run with the server's message", async () => {

@@ -58,29 +58,22 @@ type Routes = Parameters<typeof faireClient>[0];
 
 /** The Studio module over `routes`; the fake chat records its calls and holds the shared cell states. */
 export function bench(routes: Routes, options: { chatId?: string | null; confirm?: boolean } = {}) {
-  const client = faireClient({ "/api/image/status": json(readyStatus()), ...routes });
+  const client = faireClient({
+    "/api/image/status": json(readyStatus()),
+    "PUT /api/settings": json({ ok: true }),
+    ...routes,
+  });
   const currentView = ref("chat");
   const currentChatId = ref<string | null>(options.chatId ?? null);
+  const settings = ref<{ image_prefs?: unknown }>({});
   const toasts: Array<[string, string | undefined]> = [];
   const confirmations: string[] = [];
   const calls: unknown[][] = [];
   const cells = reactive<Record<string, string>>({});
   const chat: StudioChat = {
     selectedModel: ref("qwen"),
+    selectedModelLabel: ref("Qwen 4"),
     selectedConnector: ref("7"),
-    startNewChat: () => {
-      calls.push(["startNewChat"]);
-      currentView.value = "chat";
-      return Promise.resolve();
-    },
-    toggleImageMode: (on) => {
-      calls.push(["toggleImageMode", on]);
-      return Promise.resolve(true);
-    },
-    editGeneratedImage: (img) => {
-      calls.push(["editGeneratedImage", img.id]);
-      return Promise.resolve();
-    },
     loadChat: (id) => {
       calls.push(["loadChat", id]);
       return Promise.resolve();
@@ -97,7 +90,7 @@ export function bench(routes: Routes, options: { chatId?: string | null; confirm
   };
   const studio = createStudio(
     createImagesApi(client.http),
-    { currentView, currentChatId },
+    { currentView, currentChatId, settings },
     {
       http: client.http,
       openConfirm: (title) => {
@@ -110,6 +103,7 @@ export function bench(routes: Routes, options: { chatId?: string | null; confirm
   );
   return {
     studio,
+    settings,
     calls: client.appels,
     chatCalls: calls,
     currentView,

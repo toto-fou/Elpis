@@ -47,7 +47,7 @@ async function mount(s: ReturnType<typeof bench>, chatTitle = "Affiche du villag
     chats: ref([{ id: "c1", title: "Affiche du village" }]),
     imgZoom: ref<string | null>(null),
   }) as unknown as StudioDomain;
-  s.studio.openStudio();
+  void s.studio.openStudio();
   const host = monter(StudioPage, [[STUDIO_KEY as InjectionKey<object>, d]]);
   await settle();
   await nextTick();
@@ -59,14 +59,20 @@ const deletes = (s: ReturnType<typeof bench>): string[] =>
   s.calls.filter((c) => c.init?.method === "DELETE").map((c) => c.url);
 
 describe("Studio page: gallery", () => {
-  it("offers to create an image when there is none", async () => {
+  it("says how to create an image when there is none, under the creation bar", async () => {
     const s = bench({ "GET /api/images": page([]) });
     const { host } = await mount(s);
     expect(text(host.querySelector("[data-studio-empty] h3"))).toBe("Aucune image");
     expect(host.querySelector("[data-studio-panel-empty]")).not.toBeNull();
-    host.querySelector<HTMLButtonElement>("[data-studio-empty-create]")?.click();
-    await settle();
-    expect(s.chatCalls).toEqual([["startNewChat"], ["toggleImageMode", true]]);
+    expect(host.querySelector("[data-studio-create]")).not.toBeNull();
+  });
+
+  it("no creation bar without an engine open to the account", async () => {
+    const closed = json({ ...readyStatus(), available: false });
+    const s = bench({ "GET /api/images": page([B]), "/api/image/status": closed });
+    const { host } = await mount(s);
+    expect(host.querySelector("[data-studio-create]")).toBeNull();
+    expect(host.querySelector("[data-studio-reuse]")).toBeNull();
   });
 
   it("shows the count, the versions badge, and the expired or deleted cells", async () => {
@@ -130,9 +136,11 @@ describe("Studio page: side panel", () => {
     expect(host.querySelector("[data-studio-shown]")?.getAttribute("data-studio-shown")).toBe("b");
     expect(host.querySelector("[data-studio-conversation]")).toBeNull();
     expect(host.querySelector<HTMLButtonElement>("[data-studio-next]")?.disabled).toBe(true);
-    host.querySelector<HTMLButtonElement>("[data-studio-edit-in-chat]")?.click();
-    expect(s.chatCalls.at(-1)).toEqual(["editGeneratedImage", "b"]);
-    expect(s.currentView.value).toBe("chat");
+    host.querySelector<HTMLButtonElement>("[data-studio-reuse]")?.click();
+    await settle();
+    const field = host.querySelector<HTMLTextAreaElement>("[data-studio-create-text]");
+    expect([field?.value, field === document.activeElement]).toEqual(["Prompt b", true]);
+    expect(s.currentView.value).toBe("studio");
   });
 
   it("turns the same delete button into Confirm, says the versions go too, and disarms on a press elsewhere", async () => {
@@ -178,7 +186,7 @@ describe("Studio page: tile menu", () => {
       [...(menu?.querySelectorAll("[data-menu-action]") ?? [])].map((e) =>
         e.getAttribute("data-menu-action"),
       ),
-    ).toEqual(["open", "edit", "edit-in-chat", "edit-ai", "download", "copy-prompt", "open-chat", "delete"]);
+    ).toEqual(["open", "edit", "edit-ai", "reuse", "download", "copy-prompt", "open-chat", "delete"]);
     expect(text(menu)).not.toContain("Agrandir");
     expect(host.querySelector('[data-studio-menu-button="c"]')?.getAttribute("aria-expanded")).toBe("true");
     menu?.querySelector<HTMLButtonElement>('[data-menu-action="edit-ai"]')?.click();
@@ -301,7 +309,7 @@ function rootKeyboard(s: ReturnType<typeof bench>) {
 describe("Studio page: root keyboard", () => {
   it("Escape on the Studio closes its menu first, then goes back to the chat", async () => {
     const s = bench({ "GET /api/images": page([C]) });
-    s.studio.openStudio();
+    void s.studio.openStudio();
     await settle();
     s.studio.toggleStudioMenu("c");
     const { onGlobalKeydown } = rootKeyboard(s);

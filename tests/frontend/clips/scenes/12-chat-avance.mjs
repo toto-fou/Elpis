@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** tests/frontend/clips/scenes/12-chat-avance.mjs — clips du bloc « Le chat quand l'assistant agit » : outils et leur détail, liste de tâches, questionnaire, contexte et compaction, images, mode plan, tâches de fond, sous-agents, graphique */
-import http from 'node:http';
+/** tests/frontend/clips/scenes/12-chat-avance.mjs — clips du bloc « Le chat quand l'assistant agit » : outils et leur détail, liste de tâches, questionnaire, contexte et compaction, mode plan, tâches de fond, sous-agents, graphique */
 import { demarrerFauxMcp } from '../../lib/faux-mcp.mjs';
 import { demarrerFauxHote, Interne, JETON_SERVICE } from '../../lib/jobs-reel.mjs';
 import { Client, attendreMontage } from '../../lib/core-reel.mjs';
@@ -15,53 +14,6 @@ const HAUT = [264, 0, 1016, 635];
 const FIL = [264, 45, 1016, 635];
 const BAS = [304, 190, 960, 600];
 const PAGE = [0, 0, VUE.width, VUE.height];
-const MODELE_IMAGES = 'images-local';
-
-// Affiche dessinée rendue par le moteur d'images simulé : un phare au couchant, en aplats, cadrée selon le format demandé.
-function affiche(l, h) {
-    const vue = l >= h ? `0 ${Math.min(180, 1024 - Math.round(1024 * h / l))} 1024 ${Math.round(1024 * h / l)}` : `0 0 ${Math.round(1024 * l / h)} 1024`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${l}" height="${h}" viewBox="${vue}">
-<rect width="1024" height="1024" fill="#f6c28b"/><rect width="1024" height="330" fill="#e9967a"/><rect width="1024" height="170" fill="#c76b6b"/>
-<circle cx="640" cy="560" r="150" fill="#fbe3b0"/><rect y="640" width="1024" height="384" fill="#2f5d73"/>
-<rect y="700" width="1024" height="14" fill="#3f7389"/><rect x="520" y="760" width="300" height="12" fill="#3f7389"/><rect x="120" y="820" width="380" height="12" fill="#3f7389"/>
-<path d="M0 1024 L0 760 Q160 660 330 720 Q430 760 470 1024 Z" fill="#1f2f3a"/>
-<path d="M232 700 L250 330 L318 330 L336 700 Z" fill="#f4efe6"/><path d="M243 470 L325 470 L329 560 L239 560 Z" fill="#b5433c"/>
-<rect x="238" y="300" width="92" height="34" fill="#1f2f3a"/><rect x="254" y="250" width="60" height="52" fill="#fbe3b0"/><path d="M246 252 L284 206 L322 252 Z" fill="#b5433c"/>
-<path d="M314 262 L1024 150 L1024 300 Z" fill="#fbe3b0" opacity="0.45"/>
-<path d="M760 250 q18 -18 36 0 q18 -18 36 0" fill="none" stroke="#1f2f3a" stroke-width="6"/><path d="M850 330 q14 -14 28 0 q14 -14 28 0" fill="none" stroke="#1f2f3a" stroke-width="5"/>
-</svg>`;
-}
-
-function lireCorps(req) {
-    return new Promise((resolve) => {
-        let b = '';
-        req.on('data', (c) => { b += c; });
-        req.on('end', () => resolve(b));
-    });
-}
-
-// Moteur d'images simulé (« OpenAI-compatible ») : `rendre(largeur, hauteur)` fournit le PNG, `delaiMs` tient la génération à l'écran.
-async function demarrerMoteurImages(rendre, { delaiMs = 1400 } = {}) {
-    const serveur = http.createServer(async (req, res) => {
-        const chemin = req.url.split('?')[0];
-        const json = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
-        if (req.method === 'GET' && chemin.endsWith('/models')) return json({ data: [{ id: MODELE_IMAGES, object: 'model' }] });
-        if (req.method === 'POST' && chemin.endsWith('/images/generations')) {
-            let corps = {};
-            try { corps = JSON.parse(await lireCorps(req)); } catch { corps = {}; }
-            const [l, h] = String(corps.size || '1024x1024').split('x').map(Number);
-            const png = await rendre(l || 1024, h || 1024);
-            await new Promise((r) => setTimeout(r, delaiMs));
-            return json({ created: 1, data: Array.from({ length: Math.max(1, Number(corps.n) || 1) }, () => ({ b64_json: png.toString('base64') })) });
-        }
-        res.writeHead(404); res.end();
-    });
-    await new Promise((resolve) => serveur.listen(0, '127.0.0.1', resolve));
-    return {
-        url: `http://127.0.0.1:${serveur.address().port}/v1`,
-        arreter() { return new Promise((resolve) => { serveur.closeAllConnections(); serveur.close(() => resolve()); }); },
-    };
-}
 
 // Pages du wiki servies par le serveur MCP externe simulé.
 const WIKI = {
@@ -76,39 +28,24 @@ const OUTILS_WIKI = [
 // Agent personnel d'alice : il cherche dans le wiki interne.
 const DOCUMENTALISTE = { name: 'documentaliste', description: 'cherche une règle dans le wiki interne et la résume', prompt: 'You search the internal wiki and report what the pages say, with the page title.' };
 
-// Plateau du bloc : familles en processus, serveur MCP « Wiki interne » publié par l'administrateur, moteur d'images (affiche du format filmé rendue d'avance) et hôte d'outils simulé qui confirme les arrêts demandés.
+// Plateau du bloc : familles en processus, serveur MCP « Wiki interne » publié par l'administrateur et hôte d'outils simulé qui confirme les arrêts demandés.
 async function ouvrir() {
     const wiki = await demarrerFauxMcp({ nom: 'wiki-interne', outils: OUTILS_WIKI });
     let interne = null;
     const hote = await demarrerFauxHote({ surKill: async (ids, par, purge) => { if (!purge && interne) for (const id of ids) await interne.evenement(id, { trigger: 'killed', spec: 'killed', state: 'killed', exit_code: null, signal: 'SIGTERM', by: par, tail: [], log_lines: 0, log_bytes: 0 }); } });
-    const rendus = new Map();
+    const arreterServices = () => Promise.all([wiki.arreter(), hote.arreter()]);
     let plateau = null;
-    const rendre = async (l, h) => {
-        const cle = `${l}x${h}`;
-        if (!rendus.has(cle)) {
-            const p = await plateau.ctx.newPage();
-            await p.setViewportSize({ width: l, height: h });
-            await p.setContent(`<body style="margin:0">${affiche(l, h)}</body>`);
-            rendus.set(cle, await p.screenshot({ type: 'png' }));
-            await p.close();
-        }
-        return rendus.get(cle);
-    };
-    const images = await demarrerMoteurImages(rendre);
-    const arreterServices = () => Promise.all([wiki.arreter(), hote.arreter(), images.arreter()]);
     try {
         plateau = await ouvrirPlateau({
             outilsEnProcessus: true,
             hotesOutils: hote,
             envSup: { LOCAL_MCP_TOKEN: JETON_SERVICE },
-            configSup: { image: { enabled: true, provider: 'openai', url: images.url, model: MODELE_IMAGES } },
         });
         const admin = new Client(plateau.core.urlMain);
         await admin.req('POST', '/api/login-lite', plateau.core.comptes.admin);
         const { server } = await admin.req('POST', '/api/mcp/shared-servers', { name: 'Wiki interne', type: 'http', url: wiki.url, auth_mode: '', enabled: true });
         await plateau.api.req('PUT', '/api/settings', { shared_mcp_visible: [server.id], custom_agents: [{ ...DOCUMENTALISTE, mcp_server_ids: [server.id] }] });
         plateau.wikiId = server.id;
-        await rendre(1024, 576);
         interne = new Interne(plateau.core.urlMain, 2, plateau.core.comptes.user.username);
     } catch (e) {
         if (plateau) await plateau.fermer();
@@ -320,28 +257,6 @@ export default {
                 await page.locator('[data-compaction-marker].is-running').waitFor();
                 await page.locator('.elpis-msg-notice [data-compaction-marker]').waitFor({ timeout: 20000 });
                 await page.locator('[data-alerte-contexte]').waitFor({ state: 'detached' });
-                await pause(300);
-            },
-        },
-        {
-            nom: 'chat-images',
-            cadre: FIL,
-            max: 9,
-            async preparer(plateau) {
-                await ouvrirChat(plateau);
-            },
-            async jouer({ page }, { pause }) {
-                const saisie = page.locator(SAISIE).last();
-                await saisie.click();
-                await saisie.pressSequentially('/image 16:9', { delay: 20 });
-                await pause(350);
-                await page.keyboard.press('Enter');
-                await page.locator('[data-image-bar]').waitFor();
-                await pause(250);
-                await saisie.pressSequentially('Un phare au soleil couchant en affiche minimaliste', { delay: 20 });
-                await pause(250);
-                await page.locator('[data-image-send]').click();
-                await page.locator('[data-image-grid] .elpis-img-cell img').first().waitFor({ state: 'visible', timeout: 30000 });
                 await pause(300);
             },
         },

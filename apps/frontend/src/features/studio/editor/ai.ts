@@ -6,16 +6,16 @@ import { computed, ref, shallowRef } from "vue";
 import type { HttpClient } from "../../../platform/http/client";
 import { failureMessage } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
+import { JOB_SENT } from "../job";
+import type { JobPhase } from "../job";
 import { discardVariants, keepVariant, streamImageEdit } from "./api";
-import type { EditBody, EditProgress } from "./api";
+import type { EditBody } from "./api";
 
 export type AiTool = "instruction" | "zone";
 
 type AiRun =
   | { readonly phase: "idle" }
-  | { readonly phase: "queued"; readonly tool: AiTool; readonly position: number | null }
-  | { readonly phase: "enhancing"; readonly tool: AiTool }
-  | { readonly phase: "running"; readonly tool: AiTool; readonly percent: number | null }
+  | (JobPhase & { readonly tool: AiTool })
   | {
       readonly phase: "done";
       readonly tool: AiTool;
@@ -36,12 +36,6 @@ interface AiDeps {
 
 const IDLE: AiRun = { phase: "idle" };
 
-function progressRun(tool: AiTool, e: EditProgress): AiRun {
-  if (e.event === "queued") return { phase: "queued", tool, position: e.position };
-  if (e.status === "enhancing") return { phase: "enhancing", tool };
-  return { phase: "running", tool, percent: e.pct };
-}
-
 export function createAiEdits(deps: AiDeps) {
   const run = shallowRef<AiRun>(IDLE);
   const keeping = ref(false);
@@ -60,28 +54,26 @@ export function createAiEdits(deps: AiDeps) {
     keepError.value = "";
     const controller = new AbortController();
     aborter = controller;
-    run.value = { phase: "queued", tool, position: null };
+    run.value = { ...JOB_SENT, tool };
     const [, outcome] = await Promise.all([
       discardVariants(deps.http, previous.phase === "done" ? previous.variants : []),
-      streamImageEdit(deps.http, deps.image().id, body, controller.signal, (e) => {
-        if (!controller.signal.aborted) run.value = progressRun(tool, e);
+      streamImageEdit(deps.http, deps.image().id, body, controller.signal, (phase) => {
+        run.value = { ...phase, tool };
       }),
     ]);
     if (aborter === controller) aborter = null;
     if (disposed) {
-      if (outcome.type === "done") await discardVariants(deps.http, outcome.variants);
+      if (outcome.type === "done") await discardVariants(deps.http, outcome.images);
       return;
     }
     if (outcome.type === "done")
-      run.value = outcome.variants.length
-        ? {
-            phase: "done",
-            tool,
-            variants: outcome.variants,
-            selected: 0,
-            sentAsTyped: body.enhance !== undefined && !outcome.variants[0]?.revised_prompt,
-          }
-        : { phase: "failed", tool, message: t("studio:editor.ai.no_variant") };
+      run.value = {
+        phase: "done",
+        tool,
+        variants: outcome.images,
+        selected: 0,
+        sentAsTyped: body.enhance !== undefined && !outcome.images[0]?.revised_prompt,
+      };
     else if (outcome.type === "failed") run.value = { phase: "failed", tool, message: outcome.message };
     else run.value = IDLE;
   }

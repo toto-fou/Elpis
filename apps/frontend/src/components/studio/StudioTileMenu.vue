@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/studio/StudioTileMenu.vue — "⋯" menu of a Studio tile: open, edit, edit in the chat, AI edit, download, copy the prompt, open the conversation, delete confirmed in place; arrows, outside press, focus back on its button. -->
+<!-- apps/frontend/src/components/studio/StudioTileMenu.vue — "⋯" menu of a Studio tile: open, edit, AI edit, reuse of its prompt, download, copy the prompt, open the conversation, delete confirmed in place; arrows, outside press, focus back on its button. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import type { StoredImage } from "@elpis/contracts";
@@ -103,16 +103,6 @@ const ITEM =
       >{{ t("studio:panel.edit") }}
     </button>
     <button
-      type="button"
-      role="menuitem"
-      :class="ITEM"
-      data-menu-action="edit-in-chat"
-      @click="run(() => d.editStudioImageInChat(props.image))"
-    >
-      <i class="ph ph-chat-centered-text text-[17px] text-slate-500" aria-hidden="true"></i
-      >{{ t("studio:panel.edit_in_chat") }}
-    </button>
-    <button
       v-if="d.studioCanEditWithAi"
       type="button"
       role="menuitem"
@@ -122,6 +112,17 @@ const ITEM =
     >
       <i class="ph ph-magic-wand text-[17px] text-slate-500" aria-hidden="true"></i
       >{{ t("studio:menu.edit_ai") }}
+    </button>
+    <button
+      v-if="props.image.prompt && d.studioEngine?.available"
+      type="button"
+      role="menuitem"
+      :class="ITEM"
+      data-menu-action="reuse"
+      @click="run(() => d.studioCreation.reuse(props.image))"
+    >
+      <i class="ph ph-arrow-u-up-left text-[17px] text-slate-500" aria-hidden="true"></i
+      >{{ t("studio:panel.reuse") }}
     </button>
     <hr class="my-1 mx-1 border-slate-100" />
     <button

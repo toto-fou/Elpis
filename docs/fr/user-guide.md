@@ -284,7 +284,6 @@ Les fichiers que vous avez mentionnés récemment sont en tête, sous **Récents
 | `/agents` | Active ou coupe les sous-agents (`on`, `off`), ou ouvre leur page (`open`) |
 | `/compact` | Résume le début de la conversation pour libérer de la place |
 | `/help` | Ouvre cette aide |
-| `/image` | Génère une image : `/image 16:9 x2 description` |
 | `/jobs` | Ouvre la liste d'activité (`/jobs all` compte les tâches de tout votre compte, `/jobs stop` en arrête une) |
 | `/memory` | Ouvre la mémoire à long terme |
 | `/plan` | Active ou coupe le mode plan (`/plan on`, `/plan off`) |
@@ -296,7 +295,7 @@ Les fichiers que vous avez mentionnés récemment sont en tête, sous **Récents
 | `/template` | Insère un gabarit de prompt, après avoir rempli ses variables |
 | `/usage` | Ouvre le suivi de votre consommation |
 
-Le menu ne montre que les commandes disponibles chez vous : `/image`, `/secret` et `/agents` dépendent de ce que l'administrateur a ouvert. Une commande grisée n'est pas utilisable à cet instant : `/compact` demande une conversation déjà commencée, et plusieurs commandes attendent la fin de la réponse en cours.
+Le menu ne montre que les commandes disponibles chez vous : `/secret` et `/agents` dépendent de ce que l'administrateur a ouvert. Une commande grisée n'est pas utilisable à cet instant : `/compact` demande une conversation déjà commencée, et plusieurs commandes attendent la fin de la réponse en cours.
 
 Pour le détail : [Les sous-agents](#les-sous-agents), [Le contexte de la conversation](#le-contexte-de-la-conversation), [Quand l'assistant agit](#quand-lassistant-agit), [La mémoire](#la-mémoire), [Les prompts](#les-prompts), [Les routines](#les-routines), [Secrets et comptes Git](#secrets-et-comptes-git), [Les skills](#les-skills).
 
@@ -451,36 +450,36 @@ Une commande longue (une suite de tests, un serveur de développement) peut tour
 
 ### Générer une image
 
-[Ouvrir le mode Images, décrire l'image et la générer](../media/aide/chat-images.webm)
-
 La génération d'images n'apparaît que si l'administrateur a relié un moteur d'images et que votre compte y a droit.
 
-1. Dans la barre de saisie, tapez `/image` puis `Entrée`, ou appuyez sur `Alt+I`. La barre passe en mode **Images**.
-2. Réglez au besoin le format (**Carré**, **16:9**…), la taille et le nombre d'images.
-3. Décrivez l'image, puis cliquez sur **Générer**.
-4. Une case tient la place de l'image (« Génération · 12 s »), puis l'image arrive dans le fil.
-
-Dans la barre du mode Images, **Portrait / paysage** retourne le format, **Enrichir** fait réécrire votre description par le modèle du chat avant l'envoi, et **Options avancées** donne, selon le moteur, **Dimensions libres**, **Graine**, **Étapes** et **À éviter**. La croix de la puce **Images**, ou `Échap` sur un champ vide, quitte le mode.
-
-Le bouton **Studio** de la même barre ouvre la page de toutes vos images. Voir [Le Studio](#le-studio).
+Dans le chat, demandez l'image à l'assistant : « Dessine un phare au soleil couchant ». Une case tient la place de l'image pendant le calcul, puis l'image arrive sous la réponse.
 
 À savoir :
 
-- Pendant le calcul, la case affiche « En file · 2e » ou « Génération · 12 s / ≈30 s » (≈ : durée estimée). Son bouton carré arrête la demande.
-- Sous l'image : le modèle, le format, la taille, la durée, et la graine quand le moteur la donne. **Copier** copie la description. **Variantes** relance la même demande sans effacer les images. **Régénérer les images** les remplace.
+- Une image créée dans le chat est toujours carrée. Pour choisir le format, la taille ou le nombre d'images, créez-la dans [le Studio](#le-studio).
+- Pour modifier une image du chat, demandez-le à l'assistant (elle garde son format), ou cliquez sur **Modifier** : elle s'ouvre dans le Studio.
 - Au survol d'une image : **Modifier**, **Télécharger**, **Supprimer**. Un clic ouvre la visionneuse ; `←` et `→` passent d'une image à l'autre.
-- **Modifier** prend l'image comme référence de la prochaine demande. Vous pouvez aussi joindre une image.
 - Une suppression s'annule pendant 5 secondes.
-- L'assistant peut créer lui-même une image pendant une réponse si **Par le modèle** est activé dans Paramètres › **Fonctionnalités** › **Images**. Vos préférences de format, de taille et de nombre s'y règlent aussi.
+- Si l'assistant ne crée pas d'image, vérifiez que **Par le modèle** est activé dans Paramètres › **Fonctionnalités** › **Images**.
 - Seules vos images les plus récentes sont gardées ; l'administrateur en fixe le nombre. Une image retirée affiche « Expirée ».
 
 ### Le Studio
 
-**Plus** › **Studio** réunit vos images : celles créées dans le chat, par vous ou par l'assistant, et celles que vous importez de votre ordinateur.
+**Plus** › **Studio** crée, modifie et range vos images : celles du Studio, celles que l'assistant a créées dans le chat, et celles que vous importez de votre ordinateur.
+
+Pour créer une image :
+
+1. Décrivez-la dans la barre, en haut de la galerie.
+2. Réglez au besoin le format, la taille et le nombre d'images. **Options avancées** donne, selon le moteur, **Dimensions libres**, **Graine**, **Étapes** et **À éviter**.
+3. Cliquez sur **Créer** ou appuyez sur `Entrée` (`Maj+Entrée` passe à la ligne). L'image arrive en tête de la galerie.
+
+**Enrichir** fait réécrire votre description par le modèle du chat avant l'envoi ; **Prompt envoyé**, dans le panneau de droite, montre le texte obtenu. **Récents** reprend un de vos derniers prompts. **Reprendre**, sur une image, remet son prompt et son format dans la barre. Vos réglages sont gardés d'une fois à l'autre.
+
+Pour retrouver une image :
 
 1. **Tout** montre toutes les images, **Ce chat** celles de la conversation ouverte.
 2. Cliquez sur une image : le panneau de droite la montre, avec sa description, ses détails et ses versions.
-3. **Éditer** ouvre l'espace d'édition. **Modifier dans le chat** ouvre le chat avec cette image comme référence.
+3. **Éditer** ouvre l'espace d'édition.
 
 **Importer**, ou un dépôt de fichiers sur la page, ajoute des images PNG, JPEG ou WebP. Le bouton **⋯** d'une image donne les mêmes actions sans l'ouvrir.
 
@@ -528,7 +527,6 @@ L'assistant choisit parmi une trentaine de types : barres, courbes, secteurs, en
 ### Pour en tirer le maximum
 
 - Sur un travail délicat, demandez d'abord un plan avec `/plan`, relisez-le, puis répondez « vas-y » : ce message s'exécute avec tous les outils.
-- `/image 16:9 x2 un phare au soleil couchant` génère directement deux images, sans ouvrir le mode Images. Le format s'écrit aussi `carré`, `portrait` ou `paysage`.
 - `/jobs all` liste les tâches de fond de tout le compte. `/jobs stop all` arrête celles de la conversation, `/jobs stop` suivi d'un identifiant en arrête une.
 - Pour voir chaque étape sans rien déplier, passez le **Déroulé** sur **Chronologie** ou **Journal**.
 - Quand une réponse a été longue à venir, **Détails** montre où le temps est passé.
@@ -1927,7 +1925,6 @@ Ces touches valent partout dans l'application.
 | `Maj+Entrée` | Passer à la ligne |
 | `/` au début de la saisie | Ouvrir le menu des commandes |
 | `@` | Choisir un fichier de la sandbox |
-| `Alt+I` | Passer en mode Images, sur l'écran du chat, si la génération d'images est disponible |
 | `↑` `↓` | Parcourir le menu des commandes `/` ou la liste des fichiers `@` |
 | `Entrée` | Valider la ligne choisie |
 | `Tab` | Valider la commande choisie (menu `/`) |

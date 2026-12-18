@@ -81,7 +81,7 @@ routines…) and `src/entries/admin.ts` (console), preceded by
   (sign-in, purge on sign-out, tab resume). The returned object is
   provided to the injected domains. Common parts: `chrome.ts` (toasts,
   announcements, confirmation, input and choice windows, context menu),
-  `keyboard.ts` (Esc cascade, Tab trap of large windows, Alt+I,
+  `keyboard.ts` (Esc cascade, Tab trap of large windows,
   Ctrl+Shift+O), `outside-click.ts`, `notifications.ts`,
   `scroll.ts`, `tab-session.ts`. No global is published for other
   scripts; only page flags (`window.__ADMIN_ONLY_MODE__`, addresses

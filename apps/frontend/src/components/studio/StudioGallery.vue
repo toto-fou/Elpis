@@ -1,12 +1,14 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/studio/StudioGallery.vue — Studio gallery: originals grid with versions badge and "⋯" menu, expired or deleted cells, pages on scroll, empty state, files dropped to import. -->
+<!-- apps/frontend/src/components/studio/StudioGallery.vue — Studio gallery under its creation bar: images being created, originals grid with versions badge and "⋯" menu, expired or deleted cells, pages on scroll, empty state, files dropped to import. -->
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import type { StoredImage } from "@elpis/contracts";
 
 import { useStudioDomain } from "../../features/studio/domain";
+import { jobLabel } from "../../features/studio/job";
 import { t } from "../../platform/i18n";
 import TransitionMenu from "../common/TransitionMenu.vue";
+import StudioCreate from "./StudioCreate.vue";
 import StudioTileMenu from "./StudioTileMenu.vue";
 
 const d = useStudioDomain();
@@ -14,6 +16,20 @@ const scroller = useTemplateRef<HTMLElement>("scroller");
 const dropping = ref(false);
 const anchor = ref<HTMLElement | null>(null);
 const menuImage = computed(() => d.studioItems.find((it) => it.id === d.studioMenuFor) ?? null);
+
+/** The running creation: one waiting cell per image it will give. */
+const creating = computed(() => {
+  const { phase, expected } = d.studioCreation;
+  return phase === null
+    ? null
+    : { count: expected, label: jobLabel(phase), percent: phase.phase === "running" ? phase.percent : null };
+});
+watch(
+  () => creating.value !== null,
+  (started) => {
+    if (started) scroller.value?.scrollTo({ top: 0 });
+  },
+);
 
 const label = (it: StoredImage): string => it.prompt || t("studio:gallery.untitled");
 
@@ -56,18 +72,43 @@ function onDrop(e: DragEvent): void {
 
 <template>
   <div
-    class="relative flex-1 min-w-0 flex"
+    class="relative flex-1 min-w-0 flex flex-col"
     data-studio-gallery
     @dragover="onDragOver"
     @dragleave="onDragLeave"
     @drop="onDrop"
   >
-    <div ref="scroller" class="flex-1 min-w-0 overflow-y-auto custom-scrollbar" @scroll="loadIfNearEnd">
+    <StudioCreate v-if="d.studioEngine?.available" class="relative z-10" />
+    <div ref="scroller" class="flex-1 min-h-0 overflow-y-auto custom-scrollbar" @scroll="loadIfNearEnd">
       <div
-        v-if="d.studioItems.length"
+        v-if="d.studioItems.length || creating"
         class="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2.5 p-4"
         data-studio-grid
       >
+        <template v-if="creating">
+          <div
+            v-for="k in creating.count"
+            :key="`creating-${k}`"
+            class="aspect-square rounded-xl bg-slate-100 flex flex-col items-center justify-center gap-2 px-2 text-center text-[12.5px] text-slate-600"
+            :role="k === 1 ? 'status' : undefined"
+            data-studio-creating
+          >
+            <i
+              class="ph ph-circle-notch text-[22px] animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            ></i>
+            <span>{{ creating.label }}</span>
+            <span
+              v-if="creating.percent !== null"
+              class="w-24 h-1 rounded-full bg-slate-200 overflow-hidden"
+              aria-hidden="true"
+              ><span
+                class="block h-full bg-blue-600 transition-[width] motion-reduce:transition-none"
+                :style="{ width: `${creating.percent}%` }"
+              ></span
+            ></span>
+          </div>
+        </template>
         <div
           v-for="it in d.studioItems"
           :key="it.id"
@@ -144,15 +185,7 @@ function onDrop(e: DragEvent): void {
         <h3 class="mt-2.5 mb-1 text-[15px] font-semibold text-slate-800">
           {{ d.studioFilter === "chat" ? t("studio:gallery.empty_chat") : t("studio:gallery.empty") }}
         </h3>
-        <p class="mb-3.5 text-[13px]">{{ t("studio:gallery.empty_hint") }}</p>
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[13px] font-medium bg-blue-600 text-white hover:bg-blue-700 transition-colors"
-          data-studio-empty-create
-          @click="d.createStudioImage()"
-        >
-          <i class="ph ph-sparkle text-[15px]" aria-hidden="true"></i>{{ t("studio:gallery.create_image") }}
-        </button>
+        <p class="text-[13px]">{{ t("studio:gallery.empty_hint") }}</p>
       </div>
 
       <p

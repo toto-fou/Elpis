@@ -3,6 +3,8 @@
 import type { StoredImage } from "@elpis/contracts";
 import { vi } from "vitest";
 
+import { CropError } from "../../../src/features/common/crop-dom";
+import type { DecodedImage } from "../../../src/features/common/crop-dom";
 import type { ImageEditorHost } from "../../../src/features/studio/editor/domain";
 import type { ReadyImageStatus } from "../../../src/features/studio/editor/editor";
 import type { HttpClient } from "../../../src/platform/http/client";
@@ -60,14 +62,18 @@ export function storedImage(id: string, over: Partial<StoredImage> = {}): Stored
   };
 }
 
-/** What the stubbed decoder gives for any image: a 40 × 20 picture. */
-export function decodedImage() {
-  return Promise.resolve({ source: document.createElement("canvas"), dimensions: { width: 40, height: 20 } });
+/** The bytes of an image as the stubbed decoder reads them: its name and size; the name `broken` does not decode. */
+export function imageBytes(name = "img", width = 40, height = 20): Response {
+  return new Response(new Blob([`${name} ${width} ${height}`], { type: "image/png" }), { status: 200 });
 }
 
-/** The bytes of an image: the decoder is stubbed, only the route matters. */
-export function imageBytes(): Response {
-  return new Response(new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" }), { status: 200 });
+/** The stubbed decoder: a picture whose `id` is the name in the bytes. */
+export async function decodedImage(file: Blob): Promise<DecodedImage> {
+  const [name = "", width, height] = (await file.text()).split(" ");
+  if (name === "broken") throw new CropError("Image illisible.");
+  const source = document.createElement("canvas");
+  source.id = name;
+  return { source, dimensions: { width: Number(width), height: Number(height) } };
 }
 
 /** An NDJSON answer, line by line; `open` keeps it waiting after the last line, an abort errors it as fetch does. */
@@ -119,13 +125,13 @@ export function fakeHost(
 interface CanvasRecord {
   /** Pixels written by `putImageData`, per canvas. */
   readonly written: Uint8ClampedArray[];
-  /** `drawImage` calls. */
-  draws: number;
+  /** `drawImage` calls: the canvas, and the `id` of the picture (empty for a rendered result). */
+  readonly drawn: { readonly canvas: HTMLCanvasElement; readonly name: string }[];
 }
 
 /** A recording 2D context on every canvas and `toDataURL` returning a marker. */
 export function installCanvas(): { record: CanvasRecord; restore: () => void } {
-  const record: CanvasRecord = { written: [], draws: 0 };
+  const record: CanvasRecord = { written: [], drawn: [] };
   const proto = HTMLCanvasElement.prototype;
   const saved = {
     getContext: Object.getOwnPropertyDescriptor(proto, "getContext"),
@@ -148,8 +154,8 @@ export function installCanvas(): { record: CanvasRecord; restore: () => void } {
         fill: noop,
         stroke: noop,
         arc: noop,
-        drawImage: () => {
-          record.draws += 1;
+        drawImage: (source: CanvasImageSource) => {
+          record.drawn.push({ canvas: this, name: source instanceof Element ? source.id : "" });
         },
         getImageData: (_x: number, _y: number, w: number, h: number) => ({
           data: new Uint8ClampedArray(w * h * 4),

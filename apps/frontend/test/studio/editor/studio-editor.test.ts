@@ -22,7 +22,7 @@ import {
 
 vi.mock("../../../src/features/common/crop-dom", async (original) => ({
   ...(await original<typeof CropDom>()),
-  decodeImage: () => decodedImage(),
+  decodeImage: (file: Blob) => decodedImage(file),
 }));
 
 let app: App | null = null;
@@ -94,6 +94,44 @@ function point(el: HTMLElement, selector: string, type: string, clientX: number,
 /** The 40 × 20 image shown at 200 %: two screen pixels per image pixel. */
 function showAtDouble(): void {
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 80, 40));
+}
+
+/** Id of the picture last drawn in the scene; empty for the current image, rendered with its retouches. */
+function onScene(el: HTMLElement): string | undefined {
+  const shown = el.querySelector("[data-editor-stage] canvas");
+  return canvas.record.drawn.filter((d) => d.canvas === shown).at(-1)?.name;
+}
+
+function stageSize(el: HTMLElement): (string | undefined)[] {
+  const style = el.querySelector<HTMLElement>("[data-editor-stage]")?.style;
+  return [style?.width, style?.height];
+}
+
+function typeInstruction(el: HTMLElement, value: string): void {
+  const field = el.querySelector<HTMLTextAreaElement>("[data-editor-ai-text]");
+  if (!field) throw new Error("missing text field");
+  field.value = value;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+const doneWith = (...ids: string[]): Response =>
+  ndjson([JSON.stringify({ event: "done", variants: ids.map((id) => storedImage(id)) })]);
+
+/** An instruction run to its results, shown as thumbnails. */
+async function results(ids: string[], routes: Parameters<typeof faireClient>[0]) {
+  const deletions = Object.fromEntries(ids.map((id) => [`DELETE /api/images/${id}`, json({ ok: true })]));
+  const m = await mount({
+    edit: true,
+    tool: "instruction",
+    routes: { "POST /api/images/img/edit": doneWith(...ids), ...deletions, ...routes },
+  });
+  typeInstruction(m.el, "add lanterns");
+  await vider();
+  click(m.el, "[data-editor-ai-create]");
+  await vi.waitFor(() => expect(m.el.querySelectorAll("[data-variant]")).toHaveLength(ids.length));
+  const asked = (id: string): number =>
+    m.calls.filter((c) => !c.init?.method && c.url === `/api/images/${id}`).length;
+  return { ...m, asked };
 }
 
 describe("StudioEditor", () => {
@@ -186,12 +224,12 @@ describe("StudioEditor", () => {
 
   it("a drawn zone and a text enable Create, which sends the mask drawn", async () => {
     showAtDouble();
-    const done = JSON.stringify({ event: "done", variants: [storedImage("v1")] });
     const { el, calls } = await mount({
       mask: true,
       tool: "zone",
       routes: {
-        "POST /api/images/img/edit": ndjson([done]),
+        "POST /api/images/img/edit": doneWith("v1"),
+        "GET /api/images/v1": imageBytes("v1"),
         "DELETE /api/images/v1": json({ ok: true }),
       },
     });
@@ -199,10 +237,7 @@ describe("StudioEditor", () => {
     point(el, "[data-zone-layer]", "pointerdown", 20, 10);
     point(el, "[data-zone-layer]", "pointermove", 40, 30);
     point(el, "[data-zone-layer]", "pointerup", 40, 30);
-    const text = el.querySelector<HTMLTextAreaElement>("[data-editor-ai-text]");
-    if (!text) throw new Error("missing text field");
-    text.value = "a fountain";
-    text.dispatchEvent(new Event("input", { bubbles: true }));
+    typeInstruction(el, "a fountain");
     await vider();
     expect(el.querySelector("[data-zone-needed]")).toBeNull();
     click(el, "[data-editor-ai-create]");
@@ -213,5 +248,93 @@ describe("StudioEditor", () => {
     expect([mask?.[(10 * 40 + 15) * 4], mask?.[(10 * 40 + 21) * 4]]).toEqual([255, 0]);
     await vi.waitFor(() => expect(el.querySelectorAll("[data-variant]")).toHaveLength(1));
     expect(el.querySelector<HTMLButtonElement>("[data-editor-ai-retry]")?.disabled).toBe(false);
+    await vi.waitFor(() => expect(onScene(el)).toBe("v1"));
+    expect(el.querySelector("[data-zone-layer]")).toBeNull();
+    // A zone tool brings the current image back to redraw the zone; a thumbnail brings the variant back.
+    click(el, "[data-zone-mode='brush']");
+    await vi.waitFor(() => expect(onScene(el)).toBe(""));
+    expect(el.querySelector("[data-zone-layer]")).not.toBeNull();
+    click(el, "[data-variant='0']");
+    await vi.waitFor(() => expect(onScene(el)).toBe("v1"));
+  });
+});
+
+describe("the picked variant in the scene", () => {
+  it("the first result is shown large, another pick replaces it, each at its own size and fetched once", async () => {
+    const { el, asked } = await results(["v1", "v2"], {
+      "GET /api/images/v1": imageBytes("v1", 60, 30),
+      "GET /api/images/v2": imageBytes("v2", 20, 50),
+    });
+    await vi.waitFor(() => expect(onScene(el)).toBe("v1"));
+    expect(stageSize(el)).toEqual(["60px", "30px"]);
+    expect(el.querySelector("[data-editor-stage] canvas")?.getAttribute("aria-label")).toBe("Variante 1");
+    click(el, "[data-variant='1']");
+    await vi.waitFor(() => expect(onScene(el)).toBe("v2"));
+    expect(stageSize(el)).toEqual(["20px", "50px"]);
+    click(el, "[data-variant='0']");
+    await vi.waitFor(() => expect(onScene(el)).toBe("v1"));
+    expect([asked("v1"), asked("v2")]).toEqual([1, 1]);
+  });
+
+  it("Compare shows the starting image, then the variant again", async () => {
+    const { el } = await results(["v1"], { "GET /api/images/v1": imageBytes("v1", 60, 30) });
+    await vi.waitFor(() => expect(onScene(el)).toBe("v1"));
+    click(el, "[data-editor-compare]");
+    await vi.waitFor(() => expect(onScene(el)).toBe("img"));
+    expect(el.querySelector("[data-editor-stage] canvas")?.getAttribute("aria-label")).toBe(
+      "a lantern square",
+    );
+    expect(stageSize(el)).toEqual(["40px", "20px"]);
+    click(el, "[data-editor-compare]");
+    await vi.waitFor(() => expect(onScene(el)).toBe("v1"));
+  });
+
+  it("a retouch tool shows the current image with its crop frame; the AI tool brings the variant back", async () => {
+    const { el, asked } = await results(["v1"], { "GET /api/images/v1": imageBytes("v1", 60, 30) });
+    await vi.waitFor(() => expect(onScene(el)).toBe("v1"));
+    expect(el.querySelector("[data-crop-frame]")).toBeNull();
+    click(el, "[data-editor-tool='crop']");
+    await vi.waitFor(() => expect(onScene(el)).toBe(""));
+    expect(el.querySelector("[data-crop-frame]")).not.toBeNull();
+    expect(stageSize(el)).toEqual(["40px", "20px"]);
+    click(el, "[data-editor-tool='instruction']");
+    await vi.waitFor(() => expect(onScene(el)).toBe("v1"));
+    expect(asked("v1")).toBe(1);
+  });
+
+  it("Keep makes the variant seen the edited image, without fetching it again", async () => {
+    const kept = storedImage("v2", { width: 20, height: 50, parent_id: "img" });
+    const { el, asked, saved } = await results(["v1", "v2"], {
+      "GET /api/images/v1": imageBytes("v1", 60, 30),
+      "GET /api/images/v2": imageBytes("v2", 20, 50),
+      "POST /api/images/v2/keep": json(kept),
+    });
+    click(el, "[data-variant='1']");
+    await vi.waitFor(() => expect(onScene(el)).toBe("v2"));
+    click(el, "[data-editor-ai-keep]");
+    await vi.waitFor(() => expect(saved.map((i) => i.id)).toEqual(["v2"]));
+    await vi.waitFor(() => expect(onScene(el)).toBe(""));
+    expect(stageSize(el)).toEqual(["20px", "50px"]);
+    click(el, "[data-editor-compare]");
+    await vi.waitFor(() => expect(onScene(el)).toBe("v2"));
+    expect(asked("v2")).toBe(1);
+  });
+
+  it("a variant that cannot be read says so and leaves the current image; the next pick is shown", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { el } = await results(["v1", "v2", "v3"], {
+      "GET /api/images/v1": imageBytes("broken"),
+      "GET /api/images/v2": imageBytes("v2", 20, 50),
+      "GET /api/images/v3": json({ detail: "gone" }, 404),
+    });
+    const error = (): string | undefined => el.querySelector("[data-variant-error]")?.textContent?.trim();
+    await vi.waitFor(() => expect(error()).toBe("Image impossible à ouvrir"));
+    expect(onScene(el)).toBe("");
+    click(el, "[data-variant='1']");
+    await vi.waitFor(() => expect(onScene(el)).toBe("v2"));
+    expect(error()).toBeUndefined();
+    click(el, "[data-variant='2']");
+    await vi.waitFor(() => expect(error()).toBe("Image impossible à ouvrir"));
+    await vi.waitFor(() => expect(onScene(el)).toBe(""));
   });
 });

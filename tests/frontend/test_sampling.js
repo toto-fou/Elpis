@@ -45,7 +45,7 @@
 
 const { t, fin, assert } = require("./lib/harnais.js");
 const { charger, depuisBac } = require("./lib/charger.js");
-const { vueMini, refsDeclares, ctxMuet, stockageLocal, reponseJson } = require("./lib/stubs.js");
+const { vueMini, refsDeclares, ctxMuet, stockageLocal } = require("./lib/stubs.js");
 
 const CLE_LS = "sampling_override";
 const DEFAUT_THINKING = 8192;
@@ -65,11 +65,7 @@ function monter(options) {
     selectedConnector: o.connecteur || "",
     selectedEngineMeta: o.moteur || { key: "builtin", llamacpp: true, loaded: ["m1"] },
   });
-  const ctx = ctxMuet({
-    // Une réponse réelle : sans elle, loadEffectiveParams (déclenché par
-    // le watch immediate) produirait un rejet non géré qui tuerait node.
-    fetchAuth: async () => reponseJson(o.effectifs || { model_id: "m1", degraded: false }),
-  });
+  const ctx = ctxMuet();
   const api = c.fabrique("setupChatSampling", [vue, refs, ctx]);
   return { api, vue, refs, ctx, stockage, bac: c.bac };
 }

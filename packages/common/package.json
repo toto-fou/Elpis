@@ -10,7 +10,6 @@
     "./empreinte": "./src/empreinte.ts",
     "./couleurs": "./src/couleurs.ts",
     "./cron": "./src/cron.ts",
-    "./csv": "./src/csv.ts",
     "./marqueurs-tour": "./src/marqueurs-tour.ts",
     "./legacy": "./src/legacy/index.ts",
     "./text-slicing": "./src/text-slicing.ts"

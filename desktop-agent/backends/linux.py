@@ -487,21 +487,6 @@ class LinuxBackend(DesktopBackend):
                 return {"found": False}
             time.sleep(0.15)
 
-    def wait_element(self, *, auto_id="", name="", control_type="", state="exists",
-                     timeout_ms=15000) -> Dict[str, Any]:
-        import time
-        deadline = time.time() + max(0.0, timeout_ms / 1000.0)
-        want_enabled = state in ("enabled", "ready")
-        while True:
-            els, _, _ = self.ui_tree(max_nodes=400)
-            for e in els:
-                hit = (auto_id and e.get("auto_id") == auto_id) or (name and (e.get("name") or "") == name)
-                if hit and ((not want_enabled) or ("enabled" in (e.get("states") or []))):
-                    return {"found": True}
-            if time.time() >= deadline:
-                return {"found": False}
-            time.sleep(0.15)
-
     def _all_window_nodes(self) -> List[Dict[str, Any]]:
         """TOUTES les fenêtres top-level du bureau (toutes apps), à plat — pour la
         DÉTECTION de fenêtres (launch / wait_window), indépendamment du scoping de

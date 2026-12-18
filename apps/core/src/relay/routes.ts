@@ -121,7 +121,7 @@ async function verifierClient(
 ): Promise<ClientPont | null> {
   const verificateurs: (() => Promise<ClientPont | null>)[] = [
     async () => {
-      const d = await resoudreJeton(dep.jetons, jeton, ["tools"]);
+      const d = await resoudreJeton(dep.jetons, jeton);
       if (!d) return null;
       return {
         user_id: d.user_id,

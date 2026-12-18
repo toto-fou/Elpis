@@ -149,8 +149,6 @@ export interface OptionsRun {
   compactionThreshold?: CompactionThreshold | null;
   compactionMaxRounds?: number | null;
   pruneKeys?: readonly unknown[] | null;
-  /** Tour éphémère (rien n'est persisté) : ni l'élagage ni la compression n'indexent pour session_search. */
-  ephemeral?: boolean;
   readOnly?: boolean;
   userId?: number | null;
   /** Périmètre d'un sous-agent (`task`) : manifeste filtré, porté au `_meta` des appels locaux, sans alerte disque. */
@@ -387,7 +385,6 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
     isCancelled: o.isCancelled ?? null,
     signal,
     compressionEnabled: o.compressionEnabled ?? null,
-    ephemeral: o.ephemeral ?? false,
     compactionMaxRounds: o.compactionMaxRounds ?? null,
     priority: o.priority ?? "high",
     liveShell: o.liveShell ?? false,

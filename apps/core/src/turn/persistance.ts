@@ -56,7 +56,7 @@ export function mergeContinueMetrics(prev: unknown, cur: Dict): Dict {
   return out;
 }
 
-/** Écriture d'un chat : vrai si écrit, faux sur conflit de la garde optimiste, `null` en session éphémère. */
+/** Chat write: true if written, false on an optimistic-guard conflict. */
 export type Persister = (
   uid: number,
   chatId: string,
@@ -64,7 +64,7 @@ export type Persister = (
   messages: unknown[],
   updatedAt: number,
   expectedUpdatedAt: number | null,
-) => Promise<boolean | null>;
+) => Promise<boolean>;
 
 interface BaseOptimiste {
   /** `updated_at` of the chat as last read or written by this turn; `null` for a chat not yet stored. */
@@ -82,7 +82,7 @@ export async function persistTurn(
   title: string,
   messages: unknown[],
   b: BaseOptimiste,
-): Promise<[boolean | null, string]> {
+): Promise<[boolean, string]> {
   let ret = await persist(uid, chatId, title, messages, Date.now() / 1000, b.baselineUpdatedAt);
   if (ret !== false || b.baselineUpdatedAt === null) return [ret, title];
   let current: StoredChat | null;
@@ -113,14 +113,13 @@ export async function persistTurn(
 /** A loop flag that keeps plan mode on: `true` or 1 set it; absent, `false`, 0 and `null` clear it; any other value keeps plan mode. */
 const keepsPlanMode = (v: unknown): boolean => !(v === undefined || v === null || v === false || v === 0);
 
-/** Mode plan ONE-SHOT : le tour abouti, persisté, hors session éphémère et non tronqué coupe le mode. */
+/** One-shot plan mode: a completed, stored, untruncated turn ends it. */
 export function planModeShouldEnd(
   planMode: boolean,
   persisted: boolean,
-  ephemeral: boolean,
   metrics: Dict | null | undefined,
 ): boolean {
-  if (!planMode || !persisted || ephemeral) return false;
+  if (!planMode || !persisted) return false;
   if (metrics && (keepsPlanMode(metrics["truncated"]) || keepsPlanMode(metrics["tool_limit_reached"])))
     return false;
   return true;

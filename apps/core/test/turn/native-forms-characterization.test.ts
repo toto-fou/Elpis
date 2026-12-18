@@ -122,20 +122,20 @@ describe("the request body of a turn", () => {
     }
   };
 
-  it("thinking_mode, is_continue and ephemeral, then resumable, in each form", async () => {
+  it("thinking_mode and is_continue, then resumable, in each form", async () => {
     // a flag is a JSON boolean, absent or null; any other form is refused (400).
     const rows: string[] = [];
     for (const [l, v] of FORMS) {
       const data: Dict = {};
-      for (const k of ["thinking_mode", "is_continue", "ephemeral"]) Object.assign(data, withKey({}, k, v));
-      const flags = await plan(data, (p) => [p.thinkingMode, p.isContinue, p.ephemeral]);
+      for (const k of ["thinking_mode", "is_continue"]) Object.assign(data, withKey({}, k, v));
+      const flags = await plan(data, (p) => [p.thinkingMode, p.isContinue]);
       rows.push(`${l} -> ${flags} resumable=${await plan(withKey({}, "resumable", v), (p) => p.resumable)}`);
     }
     expect(rows).toStrictEqual([
-      "absent -> [false,false,false] resumable=false",
-      "null -> [false,false,false] resumable=false",
-      "true -> [true,true,true] resumable=true",
-      "false -> [false,false,false] resumable=false",
+      "absent -> [false,false] resumable=false",
+      "null -> [false,false] resumable=false",
+      "true -> [true,true] resumable=true",
+      "false -> [false,false] resumable=false",
       '0 -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
       '1 -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
       '1.5 -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',

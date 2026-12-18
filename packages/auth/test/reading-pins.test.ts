@@ -573,7 +573,7 @@ describe("token row: form → resolved token", () => {
         maintenant: () => NOW,
         revoquerOauth: async () => 0,
       };
-      const r = await resoudreJeton(dep, TOKEN, ["tools", "vision"], false);
+      const r = await resoudreJeton(dep, TOKEN, false);
       return r === null
         ? "refused"
         : {

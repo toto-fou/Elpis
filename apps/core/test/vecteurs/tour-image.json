@@ -678,29 +678,6 @@
         }
       },
       {
-        "nom": "ephemere",
-        "corps": {
-          "chat_id": "",
-          "messages": [
-            {
-              "role": "user",
-              "content": "Un phare sous l'orage",
-              "image_request": {
-                "size": "1024x576"
-              }
-            }
-          ],
-          "image_gen": {
-            "size": "1024x576",
-            "n": 1,
-            "ratio": "16:9",
-            "side": 1024
-          },
-          "resumable": true,
-          "ephemeral": true
-        }
-      },
-      {
         "nom": "enrichi",
         "config": {
           "enhance_enabled": true
@@ -2204,100 +2181,6 @@
             "n": 1
           },
           {
-            "type": "image",
-            "items": [
-              {
-                "id": "<img5>",
-                "url": "/api/images/<img5>",
-                "thumb_url": "/api/images/<img5>?thumb=1",
-                "width": 64,
-                "height": 48,
-                "mime": "image/png",
-                "seed": "<seed>"
-              }
-            ],
-            "prompt": "Un phare sous l'orage"
-          },
-          {
-            "type": "final",
-            "assistant": "[Image générée : « Un phare sous l'orage »]",
-            "chat_id": "<chat>",
-            "run_ids": ["<run>"],
-            "generated_images": [
-              {
-                "id": "<img5>",
-                "url": "/api/images/<img5>",
-                "thumb_url": "/api/images/<img5>?thumb=1",
-                "width": 64,
-                "height": 48,
-                "mime": "image/png",
-                "seed": "<seed>"
-              }
-            ],
-            "image": true,
-            "revised_prompt": "",
-            "image_meta": {
-              "model": "qwen-image"
-            },
-            "persisted": true,
-            "metrics": {
-              "model": "qwen-image"
-            },
-            "title": "Un phare sous l'orage"
-          }
-        ],
-        "chat": null,
-        "soumissions": [
-          {
-            "prompt": "Un phare sous l'orage",
-            "width": 1024,
-            "height": 576,
-            "seed": "<seed>",
-            "batch_count": 1,
-            "output_format": "png"
-          }
-        ],
-        "annule": false,
-        "run": ["image", "ok", "", "<chat>", "qwen-image"],
-        "verrou": false,
-        "images": [
-          [
-            null,
-            "Un phare sous l'orage",
-            "qwen-image",
-            {
-              "size": "1024x576",
-              "provider": "sdcpp",
-              "negative_prompt": "",
-              "steps": 0,
-              "edit": false,
-              "seed": "<seed>"
-            }
-          ]
-        ]
-      },
-      {
-        "statut": 200,
-        "corps": null,
-        "evenements": [
-          {
-            "type": "mode",
-            "kind": "image",
-            "text": "Génération d'image…"
-          },
-          {
-            "type": "image_progress",
-            "state": "queued",
-            "queue_position": null,
-            "elapsed_s": "<t>",
-            "eta_s": "<t>",
-            "pct": null,
-            "pct_real": false,
-            "width": 1024,
-            "height": 576,
-            "n": 1
-          },
-          {
             "type": "image_progress",
             "state": "enhancing",
             "queue_position": null,
@@ -2317,9 +2200,9 @@
             "type": "image",
             "items": [
               {
-                "id": "<img6>",
-                "url": "/api/images/<img6>",
-                "thumb_url": "/api/images/<img6>?thumb=1",
+                "id": "<img5>",
+                "url": "/api/images/<img5>",
+                "thumb_url": "/api/images/<img5>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -2335,9 +2218,9 @@
             "run_ids": ["<run>"],
             "generated_images": [
               {
-                "id": "<img6>",
-                "url": "/api/images/<img6>",
-                "thumb_url": "/api/images/<img6>?thumb=1",
+                "id": "<img5>",
+                "url": "/api/images/<img5>",
+                "thumb_url": "/api/images/<img5>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -2377,9 +2260,9 @@
               "content": "[Image générée : « Un phare sous l'orage »]",
               "generated_images": [
                 {
-                  "id": "<img6>",
-                  "url": "/api/images/<img6>",
-                  "thumb_url": "/api/images/<img6>?thumb=1",
+                  "id": "<img5>",
+                  "url": "/api/images/<img5>",
+                  "thumb_url": "/api/images/<img5>?thumb=1",
                   "width": 64,
                   "height": 48,
                   "mime": "image/png",
@@ -2464,9 +2347,9 @@
             "type": "image",
             "items": [
               {
-                "id": "<img7>",
-                "url": "/api/images/<img7>",
-                "thumb_url": "/api/images/<img7>?thumb=1",
+                "id": "<img6>",
+                "url": "/api/images/<img6>",
+                "thumb_url": "/api/images/<img6>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -2482,9 +2365,9 @@
             "run_ids": ["<run>"],
             "generated_images": [
               {
-                "id": "<img7>",
-                "url": "/api/images/<img7>",
-                "thumb_url": "/api/images/<img7>?thumb=1",
+                "id": "<img6>",
+                "url": "/api/images/<img6>",
+                "thumb_url": "/api/images/<img6>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -2524,9 +2407,9 @@
               "content": "[Image générée : « Un phare sous l'orage »]",
               "generated_images": [
                 {
-                  "id": "<img7>",
-                  "url": "/api/images/<img7>",
-                  "thumb_url": "/api/images/<img7>?thumb=1",
+                  "id": "<img6>",
+                  "url": "/api/images/<img6>",
+                  "thumb_url": "/api/images/<img6>?thumb=1",
                   "width": 64,
                   "height": 48,
                   "mime": "image/png",
@@ -2593,9 +2476,9 @@
             "type": "image",
             "items": [
               {
-                "id": "<img8>",
-                "url": "/api/images/<img8>",
-                "thumb_url": "/api/images/<img8>?thumb=1",
+                "id": "<img7>",
+                "url": "/api/images/<img7>",
+                "thumb_url": "/api/images/<img7>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -2611,9 +2494,9 @@
             "run_ids": ["<run>"],
             "generated_images": [
               {
-                "id": "<img8>",
-                "url": "/api/images/<img8>",
-                "thumb_url": "/api/images/<img8>?thumb=1",
+                "id": "<img7>",
+                "url": "/api/images/<img7>",
+                "thumb_url": "/api/images/<img7>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -2669,9 +2552,9 @@
               "content": "[Image générée : « Un phare sous l'orage »]",
               "generated_images": [
                 {
-                  "id": "<img8>",
-                  "url": "/api/images/<img8>",
-                  "thumb_url": "/api/images/<img8>?thumb=1",
+                  "id": "<img7>",
+                  "url": "/api/images/<img7>",
+                  "thumb_url": "/api/images/<img7>?thumb=1",
                   "width": 64,
                   "height": 48,
                   "mime": "image/png",
@@ -2738,9 +2621,9 @@
             "type": "image",
             "items": [
               {
-                "id": "<img9>",
-                "url": "/api/images/<img9>",
-                "thumb_url": "/api/images/<img9>?thumb=1",
+                "id": "<img8>",
+                "url": "/api/images/<img8>",
+                "thumb_url": "/api/images/<img8>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -2756,9 +2639,9 @@
             "run_ids": ["<run>"],
             "generated_images": [
               {
-                "id": "<img9>",
-                "url": "/api/images/<img9>",
-                "thumb_url": "/api/images/<img9>?thumb=1",
+                "id": "<img8>",
+                "url": "/api/images/<img8>",
+                "thumb_url": "/api/images/<img8>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -2808,9 +2691,9 @@
               "content": "[Image générée : « Un phare sous l'orage »]",
               "generated_images": [
                 {
-                  "id": "<img9>",
-                  "url": "/api/images/<img9>",
-                  "thumb_url": "/api/images/<img9>?thumb=1",
+                  "id": "<img8>",
+                  "url": "/api/images/<img8>",
+                  "thumb_url": "/api/images/<img8>?thumb=1",
                   "width": 64,
                   "height": 48,
                   "mime": "image/png",
@@ -2877,9 +2760,9 @@
             "type": "image",
             "items": [
               {
-                "id": "<img10>",
-                "url": "/api/images/<img10>",
-                "thumb_url": "/api/images/<img10>?thumb=1",
+                "id": "<img9>",
+                "url": "/api/images/<img9>",
+                "thumb_url": "/api/images/<img9>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -2895,9 +2778,9 @@
             "run_ids": ["<run>"],
             "generated_images": [
               {
-                "id": "<img10>",
-                "url": "/api/images/<img10>",
-                "thumb_url": "/api/images/<img10>?thumb=1",
+                "id": "<img9>",
+                "url": "/api/images/<img9>",
+                "thumb_url": "/api/images/<img9>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -2939,9 +2822,9 @@
               "content": "[Image générée : « Un phare sous l'orage »]",
               "generated_images": [
                 {
-                  "id": "<img10>",
-                  "url": "/api/images/<img10>",
-                  "thumb_url": "/api/images/<img10>?thumb=1",
+                  "id": "<img9>",
+                  "url": "/api/images/<img9>",
+                  "thumb_url": "/api/images/<img9>?thumb=1",
                   "width": 64,
                   "height": 48,
                   "mime": "image/png",
@@ -3012,9 +2895,9 @@
             "type": "image",
             "items": [
               {
-                "id": "<img11>",
-                "url": "/api/images/<img11>",
-                "thumb_url": "/api/images/<img11>?thumb=1",
+                "id": "<img10>",
+                "url": "/api/images/<img10>",
+                "thumb_url": "/api/images/<img10>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -3030,9 +2913,9 @@
             "run_ids": ["<run>"],
             "generated_images": [
               {
-                "id": "<img11>",
-                "url": "/api/images/<img11>",
-                "thumb_url": "/api/images/<img11>?thumb=1",
+                "id": "<img10>",
+                "url": "/api/images/<img10>",
+                "thumb_url": "/api/images/<img10>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -3115,9 +2998,9 @@
             "type": "image",
             "items": [
               {
-                "id": "<img12>",
-                "url": "/api/images/<img12>",
-                "thumb_url": "/api/images/<img12>?thumb=1",
+                "id": "<img11>",
+                "url": "/api/images/<img11>",
+                "thumb_url": "/api/images/<img11>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -3133,9 +3016,9 @@
             "run_ids": ["<run>"],
             "generated_images": [
               {
-                "id": "<img12>",
-                "url": "/api/images/<img12>",
-                "thumb_url": "/api/images/<img12>?thumb=1",
+                "id": "<img11>",
+                "url": "/api/images/<img11>",
+                "thumb_url": "/api/images/<img11>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -3182,9 +3065,9 @@
               "content": "[Image générée : « Un chat roux sur un toit de Paris »]",
               "generated_images": [
                 {
-                  "id": "<img12>",
-                  "url": "/api/images/<img12>",
-                  "thumb_url": "/api/images/<img12>?thumb=1",
+                  "id": "<img11>",
+                  "url": "/api/images/<img11>",
+                  "thumb_url": "/api/images/<img11>?thumb=1",
                   "width": 64,
                   "height": 48,
                   "mime": "image/png",
@@ -3262,8 +3145,8 @@
           }
         },
         "resultats": [
+          "{\"ok\":true,\"images\":[{\"id\":\"<img12>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}",
           "{\"ok\":true,\"images\":[{\"id\":\"<img13>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}",
-          "{\"ok\":true,\"images\":[{\"id\":\"<img14>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}",
           "{\"ok\":false,\"error\":\"Limit reached: at most 2 image generations per turn. Show the user what you have.\"}"
         ],
         "evenements": [
@@ -3285,9 +3168,9 @@
             "source": "tool",
             "items": [
               {
-                "id": "<img13>",
-                "url": "/api/images/<img13>",
-                "thumb_url": "/api/images/<img13>?thumb=1",
+                "id": "<img12>",
+                "url": "/api/images/<img12>",
+                "thumb_url": "/api/images/<img12>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -3314,9 +3197,9 @@
             "source": "tool",
             "items": [
               {
-                "id": "<img14>",
-                "url": "/api/images/<img14>",
-                "thumb_url": "/api/images/<img14>?thumb=1",
+                "id": "<img13>",
+                "url": "/api/images/<img13>",
+                "thumb_url": "/api/images/<img13>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -3329,18 +3212,18 @@
         "sink": {
           "images": [
             {
-              "id": "<img13>",
-              "url": "/api/images/<img13>",
-              "thumb_url": "/api/images/<img13>?thumb=1",
+              "id": "<img12>",
+              "url": "/api/images/<img12>",
+              "thumb_url": "/api/images/<img12>?thumb=1",
               "width": 64,
               "height": 48,
               "mime": "image/png",
               "seed": "<seed>"
             },
             {
-              "id": "<img14>",
-              "url": "/api/images/<img14>",
-              "thumb_url": "/api/images/<img14>?thumb=1",
+              "id": "<img13>",
+              "url": "/api/images/<img13>",
+              "thumb_url": "/api/images/<img13>?thumb=1",
               "width": 64,
               "height": 48,
               "mime": "image/png",
@@ -3434,7 +3317,7 @@
           }
         },
         "resultats": [
-          "{\"ok\":true,\"images\":[{\"id\":\"<img15>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}",
+          "{\"ok\":true,\"images\":[{\"id\":\"<img14>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}",
           "{\"ok\":false,\"error\":\"Limit reached: at most 2 images per turn. Show the user what you have.\"}"
         ],
         "evenements": [
@@ -3456,9 +3339,9 @@
             "source": "tool",
             "items": [
               {
-                "id": "<img15>",
-                "url": "/api/images/<img15>",
-                "thumb_url": "/api/images/<img15>?thumb=1",
+                "id": "<img14>",
+                "url": "/api/images/<img14>",
+                "thumb_url": "/api/images/<img14>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -3471,9 +3354,9 @@
         "sink": {
           "images": [
             {
-              "id": "<img15>",
-              "url": "/api/images/<img15>",
-              "thumb_url": "/api/images/<img15>?thumb=1",
+              "id": "<img14>",
+              "url": "/api/images/<img14>",
+              "thumb_url": "/api/images/<img14>?thumb=1",
               "width": 64,
               "height": 48,
               "mime": "image/png",
@@ -3547,7 +3430,7 @@
         "resultats": [
           "{\"ok\":false,\"error\":\"Unknown ref_image_id.\"}",
           "{\"ok\":false,\"error\":\"Image to modify not found or expired.\"}",
-          "{\"ok\":true,\"images\":[{\"id\":\"<img16>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}"
+          "{\"ok\":true,\"images\":[{\"id\":\"<img15>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}"
         ],
         "evenements": [
           {
@@ -3582,9 +3465,9 @@
             "source": "tool",
             "items": [
               {
-                "id": "<img16>",
-                "url": "/api/images/<img16>",
-                "thumb_url": "/api/images/<img16>?thumb=1",
+                "id": "<img15>",
+                "url": "/api/images/<img15>",
+                "thumb_url": "/api/images/<img15>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -3597,9 +3480,9 @@
         "sink": {
           "images": [
             {
-              "id": "<img16>",
-              "url": "/api/images/<img16>",
-              "thumb_url": "/api/images/<img16>?thumb=1",
+              "id": "<img15>",
+              "url": "/api/images/<img15>",
+              "thumb_url": "/api/images/<img15>?thumb=1",
               "width": 64,
               "height": 48,
               "mime": "image/png",
@@ -3673,7 +3556,7 @@
         "resultats": [
           "{\"ok\":false,\"error\":\"Décrivez l'image à générer.\"}",
           "{\"ok\":false,\"error\":\"Décrivez l'image à générer.\"}",
-          "{\"ok\":true,\"images\":[{\"id\":\"<img17>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}"
+          "{\"ok\":true,\"images\":[{\"id\":\"<img16>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}"
         ],
         "evenements": [
           {
@@ -3708,9 +3591,9 @@
             "source": "tool",
             "items": [
               {
-                "id": "<img17>",
-                "url": "/api/images/<img17>",
-                "thumb_url": "/api/images/<img17>?thumb=1",
+                "id": "<img16>",
+                "url": "/api/images/<img16>",
+                "thumb_url": "/api/images/<img16>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -3723,9 +3606,9 @@
         "sink": {
           "images": [
             {
-              "id": "<img17>",
-              "url": "/api/images/<img17>",
-              "thumb_url": "/api/images/<img17>?thumb=1",
+              "id": "<img16>",
+              "url": "/api/images/<img16>",
+              "thumb_url": "/api/images/<img16>?thumb=1",
               "width": 64,
               "height": 48,
               "mime": "image/png",
@@ -3797,8 +3680,8 @@
           }
         },
         "resultats": [
-          "{\"ok\":true,\"images\":[{\"id\":\"<img18>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}",
-          "{\"ok\":true,\"images\":[{\"id\":\"<img19>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}"
+          "{\"ok\":true,\"images\":[{\"id\":\"<img17>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}",
+          "{\"ok\":true,\"images\":[{\"id\":\"<img18>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}"
         ],
         "evenements": [
           {
@@ -3819,9 +3702,9 @@
             "source": "tool",
             "items": [
               {
-                "id": "<img18>",
-                "url": "/api/images/<img18>",
-                "thumb_url": "/api/images/<img18>?thumb=1",
+                "id": "<img17>",
+                "url": "/api/images/<img17>",
+                "thumb_url": "/api/images/<img17>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -3848,9 +3731,9 @@
             "source": "tool",
             "items": [
               {
-                "id": "<img19>",
-                "url": "/api/images/<img19>",
-                "thumb_url": "/api/images/<img19>?thumb=1",
+                "id": "<img18>",
+                "url": "/api/images/<img18>",
+                "thumb_url": "/api/images/<img18>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -3863,18 +3746,18 @@
         "sink": {
           "images": [
             {
-              "id": "<img18>",
-              "url": "/api/images/<img18>",
-              "thumb_url": "/api/images/<img18>?thumb=1",
+              "id": "<img17>",
+              "url": "/api/images/<img17>",
+              "thumb_url": "/api/images/<img17>?thumb=1",
               "width": 64,
               "height": 48,
               "mime": "image/png",
               "seed": "<seed>"
             },
             {
-              "id": "<img19>",
-              "url": "/api/images/<img19>",
-              "thumb_url": "/api/images/<img19>?thumb=1",
+              "id": "<img18>",
+              "url": "/api/images/<img18>",
+              "thumb_url": "/api/images/<img18>?thumb=1",
               "width": 64,
               "height": 48,
               "mime": "image/png",
@@ -3969,7 +3852,7 @@
         },
         "resultats": [
           "{\"ok\":false,\"error\":\"Décrivez l'image à générer.\"}",
-          "{\"ok\":true,\"images\":[{\"id\":\"<img20>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}"
+          "{\"ok\":true,\"images\":[{\"id\":\"<img19>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}"
         ],
         "evenements": [
           {
@@ -3997,9 +3880,9 @@
             "source": "tool",
             "items": [
               {
-                "id": "<img20>",
-                "url": "/api/images/<img20>",
-                "thumb_url": "/api/images/<img20>?thumb=1",
+                "id": "<img19>",
+                "url": "/api/images/<img19>",
+                "thumb_url": "/api/images/<img19>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -4012,9 +3895,9 @@
         "sink": {
           "images": [
             {
-              "id": "<img20>",
-              "url": "/api/images/<img20>",
-              "thumb_url": "/api/images/<img20>?thumb=1",
+              "id": "<img19>",
+              "url": "/api/images/<img19>",
+              "thumb_url": "/api/images/<img19>?thumb=1",
               "width": 64,
               "height": 48,
               "mime": "image/png",
@@ -4086,7 +3969,7 @@
           }
         },
         "resultats": [
-          "{\"ok\":true,\"images\":[{\"id\":\"<img21>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}",
+          "{\"ok\":true,\"images\":[{\"id\":\"<img20>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}",
           "{\"ok\":false,\"error\":\"Image engine disabled.\"}"
         ],
         "evenements": [
@@ -4108,9 +3991,9 @@
             "source": "tool",
             "items": [
               {
-                "id": "<img21>",
-                "url": "/api/images/<img21>",
-                "thumb_url": "/api/images/<img21>?thumb=1",
+                "id": "<img20>",
+                "url": "/api/images/<img20>",
+                "thumb_url": "/api/images/<img20>?thumb=1",
                 "width": 64,
                 "height": 48,
                 "mime": "image/png",
@@ -4123,9 +4006,9 @@
         "sink": {
           "images": [
             {
-              "id": "<img21>",
-              "url": "/api/images/<img21>",
-              "thumb_url": "/api/images/<img21>?thumb=1",
+              "id": "<img20>",
+              "url": "/api/images/<img20>",
+              "thumb_url": "/api/images/<img20>?thumb=1",
               "width": 64,
               "height": 48,
               "mime": "image/png",

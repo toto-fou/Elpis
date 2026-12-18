@@ -883,7 +883,7 @@ describe("persisted messages", () => {
       { truncated: "" },
       { tool_limit_reached: "x" },
     ])
-      out.push(`plan ${dump(metrics)} -> ${String(planModeShouldEnd(true, true, false, metrics))}`);
+      out.push(`plan ${dump(metrics)} -> ${String(planModeShouldEnd(true, true, metrics))}`);
     expect(out).toMatchInlineSnapshot(`
       [
         "null {"text":"S"} -> [{"1:f237cb031ca6df0f":"S"},1]",
@@ -927,9 +927,8 @@ describe("persistTurn", () => {
   it("decisions of the optimistic write and its benign-conflict retry", async () => {
     // the stored and baseline messages compare with isDeepStrictEqual, so `true` differs from 1 (both sides come from the same store).
     const stored = [{ role: "user", content: "q", metrics: { d: decoded("1.0") } }];
-    const cases: [string, (boolean | null)[], number | null, unknown, () => Promise<StoredChat | null>][] = [
+    const cases: [string, boolean[], number | null, unknown, () => Promise<StoredChat | null>][] = [
       ["written", [true], 100.5, stored, async () => null],
-      ["ephemeral", [null], 100.5, stored, async () => null],
       ["conflict, new chat", [false], null, null, async () => null],
       ["conflict, deleted", [false], 100.5, stored, async () => null],
       ["conflict, read fails", [false], 100.5, stored, async () => Promise.reject(new Error("db"))],
@@ -991,7 +990,6 @@ describe("persistTurn", () => {
     expect(out).toMatchInlineSnapshot(`
       [
         "written: [true,"Title"] calls=[["Title",100.5]]",
-        "ephemeral: [true,"Title"] calls=[["Title",100.5]]",
         "conflict, new chat: [false,"Title"] calls=[["Title",null]]",
         "conflict, deleted: [false,"Title"] calls=[["Title",100.5]]",
         "conflict, read fails: [false,"Title"] calls=[["Title",100.5]]",

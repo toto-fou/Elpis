@@ -276,7 +276,7 @@ describe("messages persistés", () => {
       ),
     ).toStrictEqual(S["suffixes"]);
     expect(
-      (E["plans"] as [boolean, boolean, boolean, Dict | null][]).map((p) => planModeShouldEnd(...p)),
+      (E["plans"] as [boolean, boolean, Dict | null][]).map((p) => planModeShouldEnd(...p)),
     ).toStrictEqual(S["plans"]);
   });
 

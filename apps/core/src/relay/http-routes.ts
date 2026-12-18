@@ -133,7 +133,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         traiter: async (req) => {
           const jeton = parseBody(req, introspectRequestSchema).token.trim();
           if (!jeton) throw new HttpError(400, "token requis");
-          const d = await resoudreJeton(dep.auth, jeton, ["tools"]);
+          const d = await resoudreJeton(dep.auth, jeton);
           if (!d) return { ok: false };
           const ident = await identite(dep, d.user_id);
           if (!ident) return { ok: false };

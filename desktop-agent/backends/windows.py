@@ -2503,30 +2503,6 @@ class WindowsBackend(DesktopBackend):
                 return {"found": False, "degraded": True}
             time.sleep(0.25)
 
-    def wait_element(self, *, auto_id="", name="", control_type="", state="exists",
-                     timeout_ms=15000) -> Dict[str, Any]:
-        try:
-            dlg = self._foreground_dialog()
-        except Exception:
-            return {"found": False}
-        kw = {}
-        if auto_id:
-            kw["auto_id"] = auto_id
-        if name:
-            kw["title"] = name
-        if control_type:
-            kw["control_type"] = control_type
-        if not kw:
-            raise NotSupported("wait_element: specify auto_id/name/control_type")
-        crit = {"exists": "exists", "visible": "exists visible",
-                "enabled": "exists visible enabled",
-                "ready": "exists visible enabled ready"}.get(state, "exists")
-        try:
-            dlg.child_window(**kw).wait(crit, timeout=max(0.1, timeout_ms / 1000.0))
-            return {"found": True}
-        except Exception:
-            return {"found": False}
-
     def _launch_wait_win32(self, info, before, timeout_ms) -> Dict[str, Any]:
         """Attente d'une NOUVELLE fenêtre visible sans pywinauto (EnumWindows)."""
         deadline = time.monotonic() + max(0.0, timeout_ms / 1000.0)

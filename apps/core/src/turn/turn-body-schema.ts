@@ -54,7 +54,6 @@ const turnBodySchema = z.object({
   connector_id: z.unknown().optional().transform(connectorIdOf),
   thinking_mode: flag("thinking_mode"),
   is_continue: flag("is_continue"),
-  ephemeral: flag("ephemeral"),
   resumable: flag("resumable"),
   sampling_override: z
     .unknown()

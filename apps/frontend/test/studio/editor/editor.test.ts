@@ -10,7 +10,7 @@ import {
   createImageEditor,
   variantChoices,
 } from "../../../src/features/studio/editor/editor";
-import type { EditorTool } from "../../../src/features/studio/editor/editor";
+import type { EditorTool, ReadyImageStatus } from "../../../src/features/studio/editor/editor";
 import { CropError } from "../../../src/features/common/crop-dom";
 import type * as CropDom from "../../../src/features/common/crop-dom";
 import { faireClient, json, vider } from "../../aides";
@@ -53,7 +53,13 @@ const DONE = (ids: readonly string[]): string =>
 
 async function open(
   routes: Routes = {},
-  opts: { tool?: EditorTool; edit?: boolean; mask?: boolean; confirm?: (title: string) => boolean } = {},
+  opts: {
+    tool?: EditorTool;
+    edit?: boolean;
+    mask?: boolean;
+    status?: ReadyImageStatus;
+    confirm?: (title: string) => boolean;
+  } = {},
 ) {
   const client = faireClient({
     "GET /api/images/img": imageBytes(),
@@ -69,7 +75,7 @@ async function open(
   const editor = scope.run(() =>
     createImageEditor(kit.host, {
       image: storedImage("img"),
-      status: readyStatus({ edit: opts.edit ?? true, mask: opts.mask ?? true }),
+      status: opts.status ?? readyStatus({ edit: opts.edit ?? true, mask: opts.mask ?? true }),
       initialTool: opts.tool,
       onClose: closed,
       onSaved: (i) => saved.push(i),
@@ -259,6 +265,33 @@ describe("AI edit", () => {
     const run = editor.ai.run.value;
     expect(run.phase === "done" && run.variants.map((v) => v.id)).toEqual(["v1", "v2"]);
     expect(editor.dirty.value).toBe(true);
+  });
+
+  it("enhance: sent with the chat's model, on when the account asks for it; an instruction not rewritten is said so", async () => {
+    const enhancing = readyStatus({ edit: true });
+    const status = { ...enhancing, enhance_enabled: true, prefs: { ...enhancing.prefs, enhance: true } };
+    const { editor, calls } = await open(
+      {
+        "POST /api/images/img/edit": ndjson([
+          JSON.stringify({ event: "progress", status: "enhancing", pct: null }),
+          DONE(["v1"]),
+        ]),
+      },
+      { status },
+    );
+    editor.selectTool("instruction");
+    editor.instruction.value = "add lanterns";
+    expect(editor.enhance.value).toBe(true);
+    const phases: string[] = [];
+    const stop = watch(editor.ai.run, (r) => void phases.push(r.phase), { flush: "sync" });
+    await editor.createVariants();
+    stop();
+    const post = calls.find((c) => c.url.endsWith("/edit"));
+    expect(JSON.parse(String(post?.init?.body))).toMatchObject({
+      enhance: { model: "qwen", connector_id: "7" },
+    });
+    expect(phases).toEqual(["queued", "enhancing", "done"]);
+    expect(editor.ai.run.value).toMatchObject({ phase: "done", sentAsTyped: true });
   });
 
   it("unsaved retouches are saved as a version first, once confirmed; declined, nothing is sent", async () => {

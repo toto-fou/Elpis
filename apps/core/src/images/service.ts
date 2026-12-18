@@ -17,7 +17,7 @@ import { cleImages } from "./cle";
 import { effectiveMaxN, features, parseSize, roundStep } from "./config";
 import type { ConfigImage, EngineConfig } from "./config";
 import { readEngineLimits } from "./engine-reply-schema";
-import { recentTimings, saveImages } from "./magasin";
+import { recentTimings, requestsAfter, saveImages } from "./magasin";
 import type { ImageLineage, RefImage } from "./magasin";
 import { OpenAIProvider } from "./openai";
 import { fileImages, PREFIXE_SERVEUR_IMAGES, reglerCapacite } from "./ports";
@@ -394,6 +394,8 @@ type OptionsStockage = {
   base?: Base;
   /** Where the images go: generated originals when absent. */
   lineage?: ImageLineage;
+  /** The requests of the image being edited; absent for a new image. */
+  earlier?: readonly string[] | null;
 };
 
 /** Génère puis range les images du compte (même moteur, même magasin, même rétention pour le tour « Images » et l'outil) ; l'écriture finit même après un Stop. */
@@ -423,6 +425,7 @@ export async function generateAndStore(
     edit: req.initImage !== null && req.initImage.length > 0,
   };
   if (o.extra) Object.assign(params, { ...o.extra });
+  if (o.earlier) params["requests"] = requestsAfter(o.earlier, String(params["revised_prompt"] ?? o.prompt));
   const keep = cfg.keep_per_user;
   const refs = await saveImages(base, o.userId, o.chatId, o.prompt, {
     model,

@@ -2,7 +2,7 @@
 /** apps/core/test/images/text-forms-characterization.test.ts — how image download names, captions and enriched prompts read letters, digits and blanks: one `form → outcome` table per reader. */
 import { describe, expect, it } from "vitest";
 
-import { clean } from "../../src/images/enrichissement";
+import { clean } from "../../src/images/enhance";
 import { caption } from "../../src/images/messages";
 import { downloadName } from "../../src/images/routes";
 

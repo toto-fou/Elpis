@@ -16,8 +16,10 @@ type StudioFilter = "all" | "chat";
 /** Where a deletion is confirmed: the panel's button or the tile menu's entry. */
 type DeletePlace = "panel" | "menu";
 
-/** What the Studio uses of the chat: a new chat, the composer's Images mode and the shared image actions. */
+/** What the Studio uses of the chat: its picked model, a new chat, the composer's Images mode and the shared image actions. */
 export interface StudioChat {
+  readonly selectedModel: Readonly<Ref<string | null>>;
+  readonly selectedConnector: Readonly<Ref<string | number | null>>;
   startNewChat(): Promise<void>;
   toggleImageMode(on?: boolean): Promise<boolean>;
   editGeneratedImage(image: DisplayedImage): Promise<void>;
@@ -94,6 +96,13 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
   const studioEditorHost: ImageEditorHost = markRaw({
     http: ctx.http,
     openConfirm: ctx.openConfirm,
+    mainModel() {
+      const chat = ctx.chat();
+      return {
+        model: chat?.selectedModel.value || null,
+        connector_id: chat?.selectedConnector.value || null,
+      };
+    },
     onEscape(handler) {
       editorEscape = handler;
       return () => {

@@ -92,14 +92,21 @@ export const imageUploadBodySchema = z.object({
   prompt: z.string().max(4000).optional(),
 });
 
-/** `POST /api/images/:image_id/edit`: an instruction, an optional zone mask (PNG data URL, white = repaint) and the number of variants. */
+/** The model picked in the chat: its id, and the connector's as the selector holds it (digits; empty, 0 or null for the built-in engine). */
+const pickedModelSchema = z.object({
+  model: z.string().nullable(),
+  connector_id: z.union([z.string().regex(/^[0-9]*$/), entier.min(0), z.null()]),
+});
+
+/** `POST /api/images/:image_id/edit`: an instruction, an optional zone mask (PNG data URL, white = repaint), the number of variants, and the main model that rewrites the instruction first (absent: sent as typed). */
 export const imageEditBodySchema = z.object({
   prompt: z.string().trim().min(1).max(4000),
   mask: z.string().min(1).optional(),
   n: entier.min(1).max(8).default(1),
+  enhance: pickedModelSchema.optional(),
 });
 
-/** One NDJSON line of an AI edit; `done` carries the variants, pending until kept. */
+/** One NDJSON line of an AI edit, its first `progress` being `enhancing` while the main model writes; `done` carries the variants, pending until kept (their `revised_prompt` absent when the instruction was sent as typed). */
 export const imageEditEventSchema = z.discriminatedUnion("event", [
   z.object({ event: z.literal("queued"), position: entier.nullable() }),
   z.object({ event: z.literal("progress"), status: z.string(), pct: z.number().nullable() }),

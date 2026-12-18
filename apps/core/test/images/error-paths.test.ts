@@ -39,7 +39,7 @@ vi.mock("node:fs", async (importOriginal) => {
   };
 });
 
-import { FALLBACK, systemPrompt } from "../../src/images/enrichissement";
+import { FALLBACK, systemPrompt } from "../../src/images/enhance";
 import { sizeForRatio } from "../../src/images/config";
 import { tls } from "../../src/images/http";
 

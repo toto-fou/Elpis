@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/images/studio-routes.test.ts — Studio routes against a fake sd-server: status features, versions, upload (decoded, bounded, re-encoded), AI edit (payload sent, NDJSON events, pending then kept, refusals, cancel when the client leaves). */
+/** apps/core/test/images/studio-routes.test.ts — Studio routes against a fake sd-server: status features, versions, upload (decoded, bounded, re-encoded), AI edit (payload sent, instruction rewritten by the main model, NDJSON events, pending then kept, refusals, cancel when the client leaves). */
 import { once } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { crc32 } from "node:zlib";
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { createUser } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
@@ -22,7 +22,9 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 
-import { getImage, root, saveImages } from "../../src/images/magasin";
+import { getImage, readSource, root, saveImages } from "../../src/images/magasin";
+import { installerAppelEnrichissement } from "../../src/images/ports";
+import type { MessageLlm } from "../../src/images/ports";
 import { creerFamilleImages } from "../../src/images/routes";
 import { forgetCapabilities } from "../../src/images/service";
 import { UPLOAD_BODY_MAX } from "../../src/images/upload";
@@ -336,6 +338,48 @@ describe("AI edit", () => {
     const other = done.variants[1]?.id ?? "";
     expect((await call("DELETE", `/api/images/${other}`)).statusCode).toBe(200);
     expect(await getImage(t.base, 1, other)).toBeNull();
+  });
+
+  it("enhance: the main model rewrites the instruction from the image's requests; a crop and the next edit keep them", async () => {
+    const id = await original();
+    const read: (readonly MessageLlm[])[] = [];
+    const answers = ["Put a yellow helmet on the red car", "Paint the helmet of the red car blue"];
+    installerAppelEnrichissement((messages) => {
+      read.push(messages);
+      return Promise.resolve(answers.shift() ?? "");
+    });
+    onTestFinished(() => installerAppelEnrichissement(null));
+    const enhance = { model: null, connector_id: "" };
+    const first = await edit(id, { prompt: "ajoute un casque", enhance });
+    expect(first.events.map((e) => e.event)).toEqual(["queued", "progress", "done"]);
+    expect(first.events[1]).toEqual({ event: "progress", status: "enhancing", pct: null });
+    expect(submissions().at(-1)?.["prompt"]).toBe("Put a yellow helmet on the red car");
+    expect(read[0]?.[1]?.content).toContain("1. a red car\n\nChange to make:\najoute un casque");
+    const done = first.events.at(-1);
+    const helmet = done?.event === "done" ? done.variants[0] : undefined;
+    expect(helmet).toMatchObject({
+      prompt: "ajoute un casque",
+      revised_prompt: "Put a yellow helmet on the red car",
+    });
+    const crop = await call("POST", "/api/images", {
+      image: dataUrl(png(80, 80, [1, 2, 3, 255])),
+      parent_id: helmet?.id,
+    });
+    const requests = ["a red car", "Put a yellow helmet on the red car"];
+    const cropId = storedImageSchema.parse(crop.json()).id;
+    expect((await readSource(t.base, 1, cropId))?.requests).toEqual(requests);
+    await edit(cropId, { prompt: "en bleu", enhance });
+    expect(read[1]?.[1]?.content).toContain(`1. ${requests[0]}\n2. ${requests[1]}\n`);
+  });
+
+  it("enhance: the main model failing leaves the instruction as typed", async () => {
+    const id = await original();
+    installerAppelEnrichissement(() => Promise.reject(new Error("engine off")));
+    onTestFinished(() => installerAppelEnrichissement(null));
+    const { events } = await edit(id, { prompt: "add a hat", enhance: { model: null, connector_id: null } });
+    expect(submissions().at(-1)?.["prompt"]).toBe("add a hat");
+    const done = events.at(-1);
+    expect(done?.event === "done" ? done.variants[0]?.revised_prompt : "no variants").toBeUndefined();
   });
 
   it("zone: source as init and reference image, mask one channel at the source size, strength 0.95; a version edits its original", async () => {

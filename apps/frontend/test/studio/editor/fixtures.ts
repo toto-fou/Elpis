@@ -103,6 +103,7 @@ export function fakeHost(
   let escape: (() => boolean) | null = null;
   const host: ImageEditorHost = {
     http,
+    mainModel: () => ({ model: "qwen", connector_id: "7" }),
     openConfirm: vi.fn(async (title: string) => {
       confirmations.push(title);
       return confirm(title);

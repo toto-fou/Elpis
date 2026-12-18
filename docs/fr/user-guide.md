@@ -506,6 +506,7 @@ Pour changer un élément avec **Zone** :
 - L'originale ne change jamais. **Enregistrer une version** et **Garder** ajoutent chacun une version, listée dans le panneau sous **Versions**.
 - Sélectionnez l'élément entier et un peu autour : ce qui est hors de la zone n'est pas redessiné.
 - **Consigne** et **Zone** n'apparaissent que si le moteur d'images sait le faire.
+- **Enrichir** fait réécrire la consigne par le modèle du chat, qui tient compte des demandes précédentes sur cette image. **Consigne utilisée** montre le texte envoyé au moteur.
 - Une modification par le moteur part d'une image enregistrée : vos retouches sont d'abord enregistrées comme version, après votre accord.
 - Une variante que vous ne gardez pas est supprimée.
 - Supprimer une originale supprime aussi ses versions ; le bouton dit combien.

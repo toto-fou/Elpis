@@ -27,16 +27,16 @@ import { decodeB64, ImageError } from "../images/base";
 import type { ImageRequest } from "../images/base";
 import { getImageConfig, imageReady } from "../images/config";
 import type { ConfigImage } from "../images/config";
-import { enhancePrompt } from "../images/enrichissement";
-import { readBytes, validId } from "../images/magasin";
+import { enhancePrompt } from "../images/enhance";
+import type { EnhanceFailure } from "../images/enhance";
+import { resolveEnhanceTarget } from "../images/enhance-target";
+import { readSource, UNDESCRIBED, validId } from "../images/magasin";
 import type { RefImage } from "../images/magasin";
 import { caption, failureCaption, sanitizeRequest } from "../images/messages";
 import { buildRequest, capabilities, generateAndStore, modelName, ProgressTracker } from "../images/service";
 import { journal } from "../journal";
-import { canUseEngine } from "../llm/acces-moteurs";
-import { EngineUnavailable, resolveLlmTarget, useLlmTarget } from "../llm/cible";
+import { useLlmTarget } from "../llm/cible";
 import type { LlmTarget } from "../llm/cible";
-import { BUILTIN_KEY, connectorKey } from "../llm/moteurs";
 import { usageScope } from "../observability/usage-contexte";
 import { acquireGenPresence, handoverRebaselineOk, reclamerVerrou, reserverVerrou } from "./admission";
 import {
@@ -61,6 +61,11 @@ const log = journal("image");
 const QUEUE_MAX = 200;
 const STOPPED = "Génération arrêtée.";
 const CHAT_ID_MAX = 191;
+const NOT_ENHANCED: Readonly<Record<EnhanceFailure, string>> = {
+  timeout: "délai dépassé",
+  unavailable: "modèle indisponible",
+  unusable: "réponse inutilisable",
+};
 /** Images jointes acceptées comme source d'une édition. */
 const SOURCE_URL = /^data:image\/(png|jpeg|jpg|webp)[;,]/iu;
 
@@ -119,37 +124,6 @@ function erreurHttp(exc: ImageError): HttpError {
   return new HttpError(status, { code: exc.code, message: exc.message });
 }
 
-/** Cible du modèle qui enrichit la description : celle du chat, avec les mêmes droits qu'un tour texte (409 sinon). */
-async function resolveEnhanceTarget(base: Base, uid: number, data: TurnBody): Promise<LlmTarget> {
-  const cid = data.connector_id;
-  let cible: LlmTarget;
-  try {
-    cible = await resolveLlmTarget(uid, cid, data.model, { strict: true });
-  } catch (e) {
-    if (e instanceof EngineUnavailable)
-      throw new HttpError(409, { code: "engine_unavailable", reason: e.reason, message: e.message });
-    throw e;
-  }
-  let autorise: boolean;
-  try {
-    autorise = await canUseEngine(base, uid, cid ? connectorKey(cid) : BUILTIN_KEY);
-  } catch (e) {
-    log.warn(`[image.engine_access] contrôle d'accès au moteur impossible (${String(e)}) — refus`);
-    throw new HttpError(503, {
-      code: "engine_unavailable",
-      reason: "access_check_failed",
-      message: "Contrôle d'accès au serveur indisponible, réessayez.",
-    });
-  }
-  if (!autorise)
-    throw new HttpError(409, {
-      code: "engine_unavailable",
-      reason: "forbidden",
-      message: "Ce serveur ne vous est pas ouvert.",
-    });
-  return cible;
-}
-
 /** Surveillance de la session du tour : appelle `surPerte` si elle est perdue ; rend l'arrêt de la surveillance. */
 type SurveillanceSession = (surPerte: () => Promise<void>) => () => void;
 
@@ -183,6 +157,8 @@ interface ContexteTourImage {
   readonly base: BaseTour;
   readonly carry: Dict[];
   readonly enhanceTarget: LlmTarget | null;
+  /** Requests of the image being modified; `null` for a new image. */
+  readonly earlier: readonly string[] | null;
 }
 
 /** Gardes communes déjà passées (`admettreTour`) : pré-vol, verrou de présence réservé, puis le flux NDJSON. */
@@ -211,13 +187,19 @@ export async function imageTurn(
   const refId = validId(opts["ref_image_id"]) ? opts["ref_image_id"] : "";
   let caps: Dict;
   let req: ImageRequest;
+  let earlier: readonly string[] | null = null;
   try {
     let source: Uint8Array | null;
     if (refId) {
-      source = await readBytes(dep.base, uid, refId);
-      if (source === null)
+      const edited = await readSource(dep.base, uid, refId);
+      if (edited === null)
         throw new HttpError(404, { code: "invalid", message: "Image à modifier introuvable ou expirée." });
-    } else source = sourceFromMessage(messages.at(-1)!["content"]);
+      source = edited.bytes;
+      earlier = edited.requests;
+    } else {
+      source = sourceFromMessage(messages.at(-1)!["content"]);
+      if (source !== null) earlier = [UNDESCRIBED];
+    }
     caps = await capabilities(cfg);
     req = await buildRequest(cfg, prompt, opts, caps, source);
   } catch (e) {
@@ -310,6 +292,7 @@ export async function imageTurn(
     base,
     carry: compressionCarry(existing),
     enhanceTarget,
+    earlier,
   });
   await tour.diffuser(rep, dep.arret, surveiller);
 }
@@ -420,6 +403,7 @@ class TourImage {
         signal: this.controleur.signal,
         tracker: this.tracker,
         extra: revised ? { revised_prompt: revised } : null,
+        earlier: this.c.earlier,
         base: this.c.db,
       }));
       log.info(
@@ -487,20 +471,24 @@ class TourImage {
   private async enrichir(): Promise<string> {
     this.tracker.update("enhancing");
     await this.emit(this.tracker.event());
-    const { prompt: revised, raison } = await useLlmTarget(this.c.enhanceTarget, () =>
+    const { prompt: revised, failure } = await useLlmTarget(this.c.enhanceTarget, () =>
       enhancePrompt(this.c.prompt, {
         model: this.c.data.model || null,
         chatId: this.c.chatId,
+        edited: this.c.earlier && { requests: this.c.earlier, zone: false },
         signal: this.controleur.signal,
       }),
     );
     this.tracker.update("queued");
-    if (revised) {
+    if (revised !== null) {
       this.c.req.prompt = revised;
       await this.emit({ type: "image_prompt", text: revised });
       return revised;
     }
-    await this.emit({ type: "info", text: `Description non enrichie (${raison}) : envoyée telle quelle.` });
+    await this.emit({
+      type: "info",
+      text: `Description non enrichie (${NOT_ENHANCED[failure]}) : envoyée telle quelle.`,
+    });
     return "";
   }
 

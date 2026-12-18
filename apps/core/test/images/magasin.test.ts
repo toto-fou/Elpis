@@ -45,7 +45,7 @@ import {
   getImage,
   listImages,
   ORPHAN_GRACE_S,
-  readBytes,
+  readSource,
   recentTimings,
   refFor,
   root,
@@ -243,7 +243,7 @@ describe.each(MOTEURS)("magasin rejoué (%s)", (moteur) => {
     const num = (v: unknown): number => Number(v);
     const operations: Record<string, (uid: number | null, a: unknown[] | Dict) => Promise<unknown>> = {
       get_image: (u, a) => getImage(b, u ?? 0, (a as unknown[])[0]),
-      read_bytes: (u, a) => readBytes(b, u ?? 0, (a as unknown[])[0]),
+      read_bytes: async (u, a) => (await readSource(b, u ?? 0, (a as unknown[])[0]))?.bytes ?? null,
       list_images: (u, a) => {
         const o = a as Dict;
         return listImages(b, u ?? 0, {
@@ -346,7 +346,7 @@ describe("magasin : comportement (test_images_magasin)", () => {
     expect(row?.rel_path).toBe(`1/${r.id}.png`);
     expect(statSync(row?.path ?? "").isFile()).toBe(true);
     expect(row?.thumb_path?.endsWith(".thumb.webp")).toBe(true);
-    expect((await readBytes(base, 1, r.id))?.subarray(0, 4).toString("latin1")).toBe("\x89PNG");
+    expect((await readSource(base, 1, r.id))?.bytes.subarray(0, 4).toString("latin1")).toBe("\x89PNG");
   });
 
   it("image d'un autre compte inexistante ; chemin hors magasin refusé", async () => {

@@ -58,7 +58,8 @@ vi.mock("../../../src/images/magasin", async (original) => {
   const known = "a".repeat(32);
   return {
     ...m,
-    readBytes: async (_b: unknown, _u: unknown, id: unknown) => (id === known ? Buffer.from("png") : null),
+    readSource: async (_b: unknown, _u: unknown, id: unknown) =>
+      id === known ? { bytes: Buffer.from("png"), requests: ["a red car"] } : null,
   };
 });
 vi.mock("../../../src/images/config", async (original) => {

@@ -506,6 +506,7 @@ What to know:
 - The original never changes. **Enregistrer une version** (Save a version) and **Garder** each add a version, listed in the panel under **Versions**.
 - Select the whole element and a little around it: what is outside the zone is not redrawn.
 - **Consigne** and **Zone** appear only if the image engine can do it.
+- **Enrichir** (Enhance) has the chat model rewrite the instruction, knowing the earlier requests on this image. **Consigne utilisée** (Instruction used) shows the text sent to the engine.
 - An edit by the engine starts from a saved image: your retouches are first saved as a version, after your agreement.
 - A variant that you do not keep is deleted.
 - Deleting an original also deletes its versions; the button says how many.

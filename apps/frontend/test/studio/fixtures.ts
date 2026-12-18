@@ -66,6 +66,8 @@ export function bench(routes: Routes, options: { chatId?: string | null; confirm
   const calls: unknown[][] = [];
   const cells = reactive<Record<string, string>>({});
   const chat: StudioChat = {
+    selectedModel: ref("qwen"),
+    selectedConnector: ref("7"),
     startNewChat: () => {
       calls.push(["startNewChat"]);
       currentView.value = "chat";

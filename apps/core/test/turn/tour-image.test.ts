@@ -24,8 +24,9 @@ import { getRun, installerBaseExecutions } from "../../src/executions/registre";
 import { creerFamilleChat, ouvrirTour } from "../../src/chat/routes";
 import { creerFamilleChatControle } from "../../src/chat/routes-controle";
 import { getImageConfig } from "../../src/images/config";
-import { getImage } from "../../src/images/magasin";
+import { getImage, readSource } from "../../src/images/magasin";
 import { installerAppelEnrichissement } from "../../src/images/ports";
+import type { MessageLlm } from "../../src/images/ports";
 import { forgetCapabilities } from "../../src/images/service";
 import { brancherLlm } from "../../src/llm/branchement";
 import { buildImageBuiltinTool, tailleOutil } from "../../src/tools/builtin/image";
@@ -117,7 +118,11 @@ const etat = {
   demande: null as unknown,
   pendant: null as [string, Dict[]] | null,
 };
-const enrichi = { sortie: null as string | null, contexte: null as UsageContext | null };
+const enrichi = {
+  sortie: null as string | null,
+  contexte: null as UsageContext | null,
+  messages: [] as readonly MessageLlm[],
+};
 let url = "";
 
 function ecrireConfig(bloc: Dict): void {
@@ -159,8 +164,9 @@ beforeAll(async () => {
       [nom, "s", "h", 0, admin],
     );
   await mergeUserSettings(t.base, 2, (r) => void (r["image_enabled"] = false));
-  installerAppelEnrichissement(async () => {
+  installerAppelEnrichissement(async (messages) => {
     enrichi.contexte = currentUsageCtx();
+    enrichi.messages = messages;
     if (enrichi.sortie === null) throw new Error("modèle éteint");
     return enrichi.sortie;
   });
@@ -537,6 +543,44 @@ describe("au-delà des vecteurs", () => {
     expect(r.statusCode).toBe(200);
     expect(r.body).toContain('"type":"image_prompt"');
     expect(enrichi.contexte).toEqual({ source: "chat", userId: 1, originId: "usage", parentId: "" });
+  });
+
+  it("image modified from the chat: the main model reads what it was made from, and the new image keeps it", async () => {
+    url = sd.url;
+    ecrireConfig({ enhance_enabled: true });
+    Object.assign(etat, { etats: [], stop: null, chat: "modify", demande: null });
+    const turn = async (content: string, imageGen: Dict, answer: string): Promise<string> => {
+      enrichi.sortie = answer;
+      const r = await app.inject({
+        method: "POST",
+        url: "/api/chat-saved-stream3",
+        headers: { "x-uid": "1", "content-type": "application/json" },
+        payload: JSON.stringify({
+          chat_id: "modify",
+          messages: [{ role: "user", content }],
+          image_gen: { enhance: true, ...imageGen },
+        }),
+      });
+      enrichi.sortie = null;
+      expect(r.statusCode).toBe(200);
+      const row = await t.base.get(
+        "SELECT id FROM generated_images WHERE chat_id='modify' ORDER BY created_at DESC LIMIT 1",
+      );
+      return String((row as { id: string }).id);
+    };
+    const icon = await turn("une icône d'Athéna", {}, "App icon of the goddess Athena holding a sword");
+    expect(enrichi.messages[1]?.content).toBe("une icône d'Athéna");
+    const photo = await turn(
+      "in photorealiste",
+      { ref_image_id: icon },
+      "Turn the icon of Athena into a photorealistic picture",
+    );
+    expect(enrichi.messages[1]?.content).toContain("1. App icon of the goddess Athena holding a sword");
+    expect(enrichi.messages[1]?.content).toContain("Change to make:\nin photorealiste");
+    expect((await readSource(t.base, 1, photo))?.requests).toEqual([
+      "App icon of the goddess Athena holding a sword",
+      "Turn the icon of Athena into a photorealistic picture",
+    ]);
   });
 
   it("rattachement : le journal du run porte la demande du message", async () => {

@@ -15,9 +15,10 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { imageRequest } from "../../src/images/base";
 import { getImageConfig } from "../../src/images/config";
 import type { ImageError } from "../../src/images/base";
-import { enhancePrompt, systemPrompt } from "../../src/images/enrichissement";
+import { editSystemPrompt, enhancePrompt, systemPrompt } from "../../src/images/enhance";
 import { recentTimings, root, saveImages } from "../../src/images/magasin";
 import { fileImages, installerFileImages } from "../../src/images/ports";
+import type { MessageLlm } from "../../src/images/ports";
 import {
   capabilities,
   estimateSeconds,
@@ -362,7 +363,7 @@ describe("enrichissement de la description", () => {
         return Promise.resolve('<think>…</think> Prompt: "A lighthouse in a storm, engraving style"');
       },
     });
-    expect(ok).toEqual({ prompt: "A lighthouse in a storm, engraving style", raison: "" });
+    expect(ok).toEqual({ prompt: "A lighthouse in a storm, engraving style", failure: null });
     expect(vus).toEqual([["system", "user"]]);
     expect(
       await enhancePrompt("un phare", {
@@ -371,17 +372,17 @@ describe("enrichissement de la description", () => {
       }),
     ).toEqual({
       prompt: null,
-      raison: "modèle indisponible",
+      failure: "unavailable",
     });
     expect(
       await enhancePrompt("un phare de bretagne", { model: null, llmCall: () => Promise.resolve("court") }),
     ).toEqual({
       prompt: null,
-      raison: "réponse inutilisable",
+      failure: "unusable",
     });
     expect(await enhancePrompt("x", { model: null })).toEqual({
       prompt: null,
-      raison: "modèle indisponible",
+      failure: "unavailable",
     });
     const stop = new AbortController();
     const p = enhancePrompt("x", {
@@ -391,6 +392,23 @@ describe("enrichissement de la description", () => {
     });
     stop.abort();
     await expect(p).rejects.toBeDefined();
+  });
+
+  it("change to an image: its own instructions, the image's requests in order, then the change", async () => {
+    let sent: readonly MessageLlm[] = [];
+    const llmCall = (messages: readonly MessageLlm[]) => {
+      sent = messages;
+      return Promise.resolve("Turn the icon of Athena into a photorealistic picture.");
+    };
+    const requests = ["App icon of the goddess Athena holding a sword", "Make the sword golden"];
+    await enhancePrompt("in photorealiste", { model: null, llmCall, edited: { requests, zone: false } });
+    expect(sent[0]?.content).toBe(editSystemPrompt());
+    expect(editSystemPrompt()).toContain("Never replace the subject");
+    expect(sent[1]?.content).toBe(
+      "What the image was made from:\n1. App icon of the goddess Athena holding a sword\n2. Make the sword golden\n\nChange to make:\nin photorealiste",
+    );
+    await enhancePrompt("a helmet", { model: null, llmCall, edited: { requests, zone: true } });
+    expect(sent[1]?.content).toContain("in the painted zone only:\na helmet");
   });
 
   it("console version in user_db/systems replaces the shipped enhancement prompt", () => {

@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/studio/editor/AiOptions.vue — AI edit by instruction or by zone: the zone tools, the text, the number of variants, progress and stop, then the variants to keep or run again. -->
+<!-- apps/frontend/src/components/studio/editor/AiOptions.vue — AI edit by instruction or by zone: the zone tools, the text and its rewriting by the main model, the number of variants, progress and stop, then the variants to keep or run again. -->
 <script setup lang="ts">
 import { computed } from "vue";
 
@@ -41,9 +41,14 @@ const status = computed(() => {
     return r.position === null
       ? t("studio:editor.ai.queued")
       : t("studio:editor.ai.queued_position", { position: r.position });
+  if (r.phase === "enhancing") return t("studio:editor.ai.enhancing");
   if (r.phase === "running") return t("studio:editor.ai.running");
   return "";
 });
+/** The instruction the engine got for the picked variant, when the main model rewrote it. */
+const used = computed(() =>
+  run.value.phase === "done" ? run.value.variants[run.value.selected]?.revised_prompt : undefined,
+);
 const percent = computed(() => (run.value.phase === "running" ? run.value.percent : null));
 
 const CHIP =
@@ -131,6 +136,18 @@ const PRIMARY =
           "
           data-editor-ai-text
         ></textarea>
+        <button
+          v-if="editor.canEnhance"
+          type="button"
+          :class="[CHIP, editor.enhance ? CHIP_ON : CHIP_OFF]"
+          class="mt-1.5 inline-flex items-center gap-1.5"
+          :aria-pressed="editor.enhance ? 'true' : 'false'"
+          :title="t('studio:editor.ai.enhance_title')"
+          data-editor-ai-enhance
+          @click="editor.enhance = !editor.enhance"
+        >
+          <i class="ph ph-magic-wand" aria-hidden="true"></i>{{ t("studio:editor.ai.enhance") }}
+        </button>
       </div>
 
       <div v-if="editor.choices.length > 1">
@@ -156,7 +173,7 @@ const PRIMARY =
 
       <Transition name="fade" mode="out-in">
         <div
-          v-if="mine && (run.phase === 'queued' || run.phase === 'running')"
+          v-if="mine && editor.ai.running"
           key="busy"
           role="status"
           class="flex flex-col gap-2 px-3 py-2.5 rounded-xl bg-slate-100 text-[13px] text-slate-700"
@@ -216,6 +233,13 @@ const PRIMARY =
             </button>
           </div>
           <p class="mt-1.5 text-[12.5px] text-slate-500">{{ t("studio:editor.ai.pick") }}</p>
+          <details v-if="used" class="mt-1.5 text-[12.5px] text-slate-600" data-editor-ai-used>
+            <summary class="cursor-pointer">{{ t("studio:editor.ai.used") }}</summary>
+            <p class="mt-1 leading-normal">{{ used }}</p>
+          </details>
+          <p v-else-if="run.sentAsTyped" class="mt-1.5 text-[12.5px] text-amber-700" data-editor-ai-as-typed>
+            {{ t("studio:editor.ai.sent_as_typed") }}
+          </p>
           <p
             v-if="editor.view.error"
             role="alert"

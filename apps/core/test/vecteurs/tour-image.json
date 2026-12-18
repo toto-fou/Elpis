@@ -1821,6 +1821,10 @@
               "negative_prompt": "",
               "steps": 0,
               "edit": true,
+              "requests": [
+                "Un phare sous l'orage",
+                "Plus sombre"
+              ],
               "seed": "<seed>"
             }
           ]
@@ -2154,6 +2158,10 @@
               "negative_prompt": "",
               "steps": 0,
               "edit": true,
+              "requests": [
+                "An image provided by the user, not described.",
+                "La même en bleu"
+              ],
               "seed": "<seed>"
             }
           ]

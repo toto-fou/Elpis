@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/studio/editor/ai.ts — one AI edit at a time: queue and progress, stop, variants to choose from, keep one (the others deleted) or run again. */
+/** apps/frontend/src/features/studio/editor/ai.ts — one AI edit at a time: instruction rewritten by the main model, queue and progress, stop, variants to choose from, keep one (the others deleted) or run again. */
 import type { StoredImage } from "@elpis/contracts";
 import { computed, ref, shallowRef } from "vue";
 
@@ -14,12 +14,15 @@ export type AiTool = "instruction" | "zone";
 type AiRun =
   | { readonly phase: "idle" }
   | { readonly phase: "queued"; readonly tool: AiTool; readonly position: number | null }
+  | { readonly phase: "enhancing"; readonly tool: AiTool }
   | { readonly phase: "running"; readonly tool: AiTool; readonly percent: number | null }
   | {
       readonly phase: "done";
       readonly tool: AiTool;
       readonly variants: readonly StoredImage[];
       readonly selected: number;
+      /** The main model was asked to rewrite the instruction and did not: it was sent as typed. */
+      readonly sentAsTyped: boolean;
     }
   | { readonly phase: "failed"; readonly tool: AiTool; readonly message: string };
 
@@ -34,9 +37,9 @@ interface AiDeps {
 const IDLE: AiRun = { phase: "idle" };
 
 function progressRun(tool: AiTool, e: EditProgress): AiRun {
-  return e.event === "queued"
-    ? { phase: "queued", tool, position: e.position }
-    : { phase: "running", tool, percent: e.pct };
+  if (e.event === "queued") return { phase: "queued", tool, position: e.position };
+  if (e.status === "enhancing") return { phase: "enhancing", tool };
+  return { phase: "running", tool, percent: e.pct };
 }
 
 export function createAiEdits(deps: AiDeps) {
@@ -47,7 +50,7 @@ export function createAiEdits(deps: AiDeps) {
   let aborter: AbortController | null = null;
   let disposed = false;
 
-  const running = computed(() => run.value.phase === "queued" || run.value.phase === "running");
+  const running = computed(() => ["queued", "enhancing", "running"].includes(run.value.phase));
   const hasVariants = computed(() => run.value.phase === "done");
 
   /** Runs an edit of the current image; the variants of the previous run, not kept, are deleted. */
@@ -71,7 +74,13 @@ export function createAiEdits(deps: AiDeps) {
     }
     if (outcome.type === "done")
       run.value = outcome.variants.length
-        ? { phase: "done", tool, variants: outcome.variants, selected: 0 }
+        ? {
+            phase: "done",
+            tool,
+            variants: outcome.variants,
+            selected: 0,
+            sentAsTyped: body.enhance !== undefined && !outcome.variants[0]?.revised_prompt,
+          }
         : { phase: "failed", tool, message: t("studio:editor.ai.no_variant") };
     else if (outcome.type === "failed") run.value = { phase: "failed", tool, message: outcome.message };
     else run.value = IDLE;

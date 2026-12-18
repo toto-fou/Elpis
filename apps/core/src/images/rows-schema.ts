@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/rows-schema.ts — the rows of `generated_images` as the code reads them, on both database engines (STORE): a row that does not read is skipped with one throttled warning and is never repaired, rewritten or deleted for that; `params_json` is read apart, its seed and revised prompt being all the code uses of it. */
+/** apps/core/src/images/rows-schema.ts — the rows of `generated_images` as the code reads them, on both database engines (STORE): a row that does not read is skipped with one throttled warning and is never repaired, rewritten or deleted for that; `params_json` is read apart, its seed, revised prompt and earlier requests being all the code uses of it. */
 import { imageSourceSchema } from "@elpis/contracts";
 import { z } from "zod";
 
@@ -107,11 +107,12 @@ export function readCount(row: unknown): number {
 const paramsSchema = z.object({
   seed: lenient(z.number().int(), "[images] image params seed"),
   revised_prompt: lenient(z.string(), "[images] image params revised_prompt"),
+  requests: lenient(z.array(z.string()), "[images] image params requests"),
 });
 
-type StoredParams = { seed: number | null; revisedPrompt: string };
+type StoredParams = { seed: number | null; revisedPrompt: string; requests: string[] };
 
-/** What a row's `params_json` says of its seed and revised prompt; text that is not a JSON object has neither. */
+/** What a row's `params_json` says of its seed, revised prompt and requests; text that is not a JSON object has none. */
 export function readParams(text: string): StoredParams {
   let decoded: unknown = {};
   if (text !== "")
@@ -122,6 +123,10 @@ export function readParams(text: string): StoredParams {
       warnThrottled("[images] image params_json", new Error("unreadable: not JSON"));
     }
   const parsed = readOne(paramsSchema, decoded, "[images] image params_json");
-  if (parsed === null) return { seed: null, revisedPrompt: "" };
-  return { seed: parsed.seed ?? null, revisedPrompt: parsed.revised_prompt ?? "" };
+  if (parsed === null) return { seed: null, revisedPrompt: "", requests: [] };
+  return {
+    seed: parsed.seed ?? null,
+    revisedPrompt: parsed.revised_prompt ?? "",
+    requests: parsed.requests ?? [],
+  };
 }

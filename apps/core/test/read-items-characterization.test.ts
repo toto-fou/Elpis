@@ -97,10 +97,19 @@ describe("images", () => {
   });
 
   it("params_json: seed and revised prompt when they read; anything else has neither", () => {
-    expect(readParams('{"seed": 7, "revised_prompt": "p"}')).toEqual({ seed: 7, revisedPrompt: "p" });
-    expect(readParams('{"seed": "7", "revised_prompt": 5}')).toEqual({ seed: null, revisedPrompt: "" });
+    expect(readParams('{"seed": 7, "revised_prompt": "p"}')).toEqual({
+      seed: 7,
+      revisedPrompt: "p",
+      requests: [],
+    });
+    expect(readParams('{"requests": ["a", "b"]}').requests).toEqual(["a", "b"]);
+    expect(readParams('{"seed": "7", "revised_prompt": 5}')).toEqual({
+      seed: null,
+      revisedPrompt: "",
+      requests: [],
+    });
     for (const text of ["[1]", "5", "{", ""])
-      expect(readParams(text)).toEqual({ seed: null, revisedPrompt: "" });
+      expect(readParams(text)).toEqual({ seed: null, revisedPrompt: "", requests: [] });
   });
 
   it("engine limits: each limit that reads, its integer part; anything but an object of limits is no limit", () => {

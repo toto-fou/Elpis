@@ -80,6 +80,8 @@ export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
   const zonePrompt = ref("");
   const preferred = opts.status.prefs.n;
   const variantCount = ref(choices.filter((n) => n <= preferred).pop() ?? 1);
+  const canEnhance = opts.status.enhance_enabled;
+  const enhance = ref(canEnhance && opts.status.prefs.enhance);
   let disposed = false;
   let leaving = false;
 
@@ -274,10 +276,12 @@ export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
       }
       mask = encodePixels(pixels, size.value);
     }
-    await ai.start(
-      aiTool,
-      mask === undefined ? { prompt, n: variantCount.value } : { prompt, n: variantCount.value, mask },
-    );
+    await ai.start(aiTool, {
+      prompt,
+      n: variantCount.value,
+      ...(mask === undefined ? {} : { mask }),
+      ...(enhance.value ? { enhance: host.mainModel() } : {}),
+    });
   }
 
   /** "Keep": the variant replaces the image being edited; unsaved retouches are lost, so it asks first. */
@@ -358,6 +362,8 @@ export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
     instruction,
     zonePrompt,
     variantCount,
+    canEnhance,
+    enhance,
     pending,
     preview,
     localChanges,

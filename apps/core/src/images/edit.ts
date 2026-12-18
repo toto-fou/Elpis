@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/edit.ts — AI edit of an image of the account (an instruction, alone or on a painted zone): checks first, then the shared generation service (queue, slots, cancellation), the variants stored as pending versions of the original, the progress as NDJSON lines; the client leaving cancels the job. */
+/** apps/core/src/images/edit.ts — AI edit of an image of the account (an instruction, alone or on a painted zone): checks first, then the instruction rewritten by the main model when asked, then the shared generation service (queue, slots, cancellation), the variants stored as pending versions of the original, the progress as NDJSON lines; the client leaving cancels the job. */
 import { readFileSync } from "node:fs";
 
 import { bestEffortDetached, HttpError } from "@elpis/common";
@@ -12,6 +12,9 @@ import type { FastifyReply } from "fastify";
 import type { z } from "zod";
 
 import { journal } from "../journal";
+import { useLlmTarget } from "../llm/cible";
+import type { LlmTarget } from "../llm/cible";
+import { usageScope } from "../observability/usage-contexte";
 import { ENTETES_NDJSON } from "../turn/ndjson";
 import { userAllowed } from "./acces";
 import { dataUrlBytes, httpErrorOf, ImageError } from "./base";
@@ -19,7 +22,9 @@ import type { ImageRequest, InfoProgres } from "./base";
 import { effectiveMaxN, features, getImageConfig, imageReady, sizeForSource } from "./config";
 import type { ConfigImage } from "./config";
 import { readEngineLimits } from "./engine-reply-schema";
-import { getImage, itemsByIds, purgePending, rootOf } from "./magasin";
+import { enhancePrompt } from "./enhance";
+import { resolveEnhanceTarget } from "./enhance-target";
+import { getImage, itemsByIds, purgePending, requestsOf, rootOf } from "./magasin";
 import type { StoredImage } from "./rows-schema";
 import { buildRequest, capabilities, generateAndStore, ProgressTracker } from "./service";
 
@@ -41,7 +46,26 @@ type EditJob = {
   readonly req: ImageRequest;
   readonly root: StoredImage;
   readonly prompt: string;
+  /** Requests of the edited image, oldest first. */
+  readonly earlier: readonly string[];
+  /** The main model that rewrites the instruction; `null`: sent as typed. */
+  readonly enhancer: { readonly target: LlmTarget; readonly model: string | null } | null;
 };
+
+/** The main model asked to rewrite the instruction, once the account is known to have access to it. */
+async function enhancerOf(
+  base: Base,
+  uid: number,
+  cfg: ConfigImage,
+  body: EditBody,
+): Promise<EditJob["enhancer"]> {
+  if (body.enhance === undefined || !cfg.enhance_enabled) return null;
+  const picked = {
+    model: body.enhance.model || null,
+    connector_id: Number(body.enhance.connector_id) || null,
+  };
+  return { target: await resolveEnhanceTarget(base, uid, picked), model: picked.model };
+}
 
 /** The checks of an edit (engine ready, account allowed, image of the account, feature announced, mask readable) and its request; `null` when the account has no such image; an `HttpError` otherwise. */
 export async function prepareEdit(
@@ -86,12 +110,33 @@ export async function prepareEdit(
       );
       req.strength = MASK_STRENGTH;
     }
-    return { base, uid, cfg, caps, req, root, prompt: body.prompt };
+    const enhancer = await enhancerOf(base, uid, cfg, body);
+    return { base, uid, cfg, caps, req, root, prompt: body.prompt, earlier: requestsOf(image), enhancer };
   } catch (e) {
     if (!(e instanceof ImageError)) throw e;
     if (e.detail) log.info(`[images] edit refused: ${e.message} (${e.detail})`);
     throw httpErrorOf(e);
   }
+}
+
+/** The instruction rewritten by the main model, which knows what the image was made from; `""` when it stays as typed. */
+async function rewrite(
+  job: EditJob,
+  enhancer: NonNullable<EditJob["enhancer"]>,
+  signal: AbortSignal,
+): Promise<string> {
+  const chatId = job.root.chat_id ?? "";
+  const { prompt } = await usageScope("chat", { userId: job.uid, originId: chatId }, () =>
+    useLlmTarget(enhancer.target, () =>
+      enhancePrompt(job.prompt, {
+        model: enhancer.model,
+        chatId,
+        edited: { requests: job.earlier, zone: job.req.maskImage !== null },
+        signal,
+      }),
+    ),
+  );
+  return prompt ?? "";
 }
 
 /** `queued` while the engine or a slot makes the job wait, `progress` otherwise. */
@@ -133,6 +178,12 @@ export async function streamEdit(job: EditJob, rep: FastifyReply, stop?: AbortSi
   );
   try {
     await send(last);
+    let revised = "";
+    if (job.enhancer !== null) {
+      await send({ event: "progress", status: "enhancing", pct: null });
+      revised = await rewrite(job, job.enhancer, cancel.signal);
+      if (revised) job.req.prompt = revised;
+    }
     const { refs } = await generateAndStore(job.cfg, job.req, {
       userId: job.uid,
       chatId: job.root.chat_id,
@@ -142,6 +193,8 @@ export async function streamEdit(job: EditJob, rep: FastifyReply, stop?: AbortSi
       signal: cancel.signal,
       tracker: new ProgressTracker(job.req),
       base: job.base,
+      extra: revised ? { revised_prompt: revised } : null,
+      earlier: job.earlier,
       lineage: { parentId: job.root.id, source: "edited", pending: true },
     });
     const variants = await itemsByIds(
@@ -151,7 +204,7 @@ export async function streamEdit(job: EditJob, rep: FastifyReply, stop?: AbortSi
     );
     await send({ event: "done", variants });
   } catch (e) {
-    await send({ event: "error", message: errorMessage(e) });
+    if (!cancel.signal.aborted) await send({ event: "error", message: errorMessage(e) });
   } finally {
     clearInterval(heartbeat);
     out.signal.removeEventListener("abort", onClose);

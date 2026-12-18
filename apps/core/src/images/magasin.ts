@@ -316,10 +316,31 @@ export async function getImage(
   };
 }
 
-/** Octets d'une image du compte (édition à partir d'une image générée). */
-export async function readBytes(base: Executeur, userId: number, imageId: unknown): Promise<Buffer | null> {
+/** What an image without a request of its own is called in front of the main model. */
+export const UNDESCRIBED = "An image provided by the user, not described.";
+const REQUESTS_MAX = 6;
+const REQUEST_CHARS = 1500;
+
+/** What an image was asked to be, oldest request first. */
+export function requestsOf(row: Pick<StoredImage, "prompt" | "params_json">): string[] {
+  const { requests, revisedPrompt } = readParams(row.params_json);
+  return requests.length ? requests : [revisedPrompt || row.prompt || UNDESCRIBED];
+}
+
+/** The requests of an image edited from another: the first one always kept, then the latest. */
+export function requestsAfter(earlier: readonly string[], request: string): string[] {
+  const all = [...earlier, request].map((r) => safeSlice(r, 0, REQUEST_CHARS));
+  return all.length <= REQUESTS_MAX ? all : [...all.slice(0, 1), ...all.slice(1 - REQUESTS_MAX)];
+}
+
+/** An image of the account to edit: its bytes, and what it was asked to be so far. */
+export async function readSource(
+  base: Executeur,
+  userId: number,
+  imageId: unknown,
+): Promise<{ bytes: Buffer; requests: string[] } | null> {
   const row = await getImage(base, userId, imageId);
-  return row ? readFileSync(row.path) : null;
+  return row ? { bytes: readFileSync(row.path), requests: requestsOf(row) } : null;
 }
 
 /** Deletes an image of the account; an original goes with its versions and pending variants, files and thumbnails included. */

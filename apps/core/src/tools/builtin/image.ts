@@ -17,7 +17,7 @@ import {
   sizeForRatio,
 } from "../../images/config";
 import type { ConfigImage } from "../../images/config";
-import { readBytes, validId } from "../../images/magasin";
+import { readSource, validId } from "../../images/magasin";
 import type { RefImage } from "../../images/magasin";
 import { buildRequest, capabilities, generateAndStore, ProgressTracker } from "../../images/service";
 import type { OutilIntegre } from "../catalogue";
@@ -117,15 +117,21 @@ export function buildImageBuiltinTool(o: OptionsOutilImage): Record<string, Outi
     let refs: RefImage[];
     let meta: Dict;
     try {
-      let source: Uint8Array | null = null;
+      let source: Awaited<ReturnType<typeof readSource>> = null;
       if (ref) {
         if (!validId(ref)) throw new ImageError("Unknown ref_image_id.", { code: "invalid" });
-        source = await readBytes(o.base, o.userId, ref);
+        source = await readSource(o.base, o.userId, ref);
         if (source === null)
           throw new ImageError("Image to modify not found or expired.", { code: "invalid" });
       }
       const caps = await capabilities(live, o.signal);
-      const req = await buildRequest(live, prompt, { size: tailleOutil(live, ratio, side), n }, caps, source);
+      const req = await buildRequest(
+        live,
+        prompt,
+        { size: tailleOutil(live, ratio, side), n },
+        caps,
+        source?.bytes ?? null,
+      );
       const suivi = new ProgressTracker(req);
       await emettre(suivi.event("tool"));
       ({ refs, meta } = await generateAndStore(live, req, {
@@ -137,6 +143,7 @@ export function buildImageBuiltinTool(o: OptionsOutilImage): Record<string, Outi
         ...(o.signal ? { signal: o.signal } : {}),
         tracker: suivi,
         extra: { source: "tool" },
+        earlier: source?.requests ?? null,
         base: o.base,
       }));
     } catch (e) {

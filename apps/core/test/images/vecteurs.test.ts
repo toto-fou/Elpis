@@ -38,7 +38,7 @@ import {
   sizeForRatio,
 } from "../../src/images/config";
 import { COFFRE_DU_CORE, FERNET_SANS_CREATION } from "../../src/secrets/reprise";
-import { clean, FALLBACK, PROMPT_NAME } from "../../src/images/enrichissement";
+import { clean, FALLBACK, PROMPT_NAME } from "../../src/images/enhance";
 import {
   errorExcerpt,
   jsonBody,

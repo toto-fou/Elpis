@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** tests/frontend/reel/studio-editor-reel-verify.mjs — the Studio's editing space against the real TS core and a fake sd-server: import, crop with the mouse, undo and redo, saved version, zone edit (mask sent, variants shown large, one kept), stop, back to the gallery. */
+/** tests/frontend/reel/studio-editor-reel-verify.mjs — the Studio's editing space against the real TS core and a fake sd-server: import, crop with the mouse, undo and redo, saved version, zone edit (mask sent, variants shown large, one kept), stop, instruction rewritten by the main model, back to the gallery. */
 // Run: ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=…] [SHOTS_DIR=…] node tests/frontend/reel/studio-editor-reel-verify.mjs
 import fs from "node:fs";
 import path from "node:path";
@@ -159,6 +159,19 @@ try {
   release();
   v.ok("Stop cancels the job on the engine", engine.state.cancelled[0] === "job-2", JSON.stringify(engine.state.cancelled));
   v.ok("Create offered again", await apparait(page.locator("[data-editor-ai-create]")));
+
+  const asked = core.llm.completions().length;
+  core.llm.scripter("Hang string lights above the two coloured halves, keep everything else.");
+  await page.locator("[data-editor-ai-enhance]").click();
+  await page.locator("[data-editor-ai-text]").fill("des guirlandes");
+  await page.locator("[data-editor-ai-create]").click();
+  v.ok("instruction used shown under the variants", await apparait(page.locator("[data-editor-ai-used]")));
+  const rewriting = JSON.stringify(core.llm.completions().slice(asked));
+  v.ok("main model reads the zone edit kept before, then the change", rewriting.includes("A stone fountain") && rewriting.includes("des guirlandes"), rewriting.slice(0, 400));
+  v.ok("engine gets the rewritten instruction", engine.state.requests.at(-1)?.prompt.startsWith("Hang string lights"), engine.state.requests.at(-1)?.prompt);
+  await shot("6-enhanced");
+  await page.locator("[data-editor-ai-keep]").click();
+  await page.waitForFunction(() => !document.querySelector("[data-editor-ai-results]"));
 
   await page.keyboard.press("Escape");
   v.ok("Escape goes back to the gallery", await apparait(page.locator("[data-studio-gallery]")));

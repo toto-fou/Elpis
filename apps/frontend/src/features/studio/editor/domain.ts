@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/studio/editor/domain.ts — what the Studio page gives the editor (REST client, confirmation window, Escape), and the editor's state injected into its components. */
+/** apps/frontend/src/features/studio/editor/domain.ts — what the Studio page gives the editor (REST client, main model, confirmation window, Escape), and the editor's state injected into its components. */
 import { inject, provide } from "vue";
 import type { InjectionKey, UnwrapNestedRefs } from "vue";
 
 import type { HttpClient } from "../../../platform/http/client";
+import type { EditBody } from "./api";
 import type { ImageEditor } from "./editor";
 
 export interface ImageEditorHost {
   readonly http: HttpClient;
+  /** The model picked in the chat, which rewrites an instruction before the engine gets it. */
+  mainModel(): NonNullable<EditBody["enhance"]>;
   /** The root's confirmation window; resolves `true` when confirmed. */
   openConfirm(title: string, message: string, isDanger: boolean, confirmLabel: string): Promise<boolean>;
   /** While the editor is open, the root's Escape cascade hands Escape to `handler` first; returns the release. */

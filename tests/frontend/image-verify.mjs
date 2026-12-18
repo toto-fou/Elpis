@@ -339,11 +339,13 @@ try {
        await page.locator('[data-pref-ratio] button[aria-pressed="true"][title="16:9"]').count() === 1);
     await page.locator('[data-pref-ratio] button[title="3:2"]').click();
     await page.screenshot({ path: SHOTS + '/s17-parametres.png' });
-    await page.locator('button:has-text("Enregistrer")').last().click();
-    await page.waitForTimeout(800);
-    a = await appels();
-    const putPrefs = a.settingsPut.find((b) => b.image_prefs && b.image_prefs.ratio === '3:2');
-    ok('S17 préférences enregistrées avec les Paramètres', !!putPrefs);
+    // Settings save each change on their own: wait for the request itself.
+    let putPrefs;
+    for (let i = 0; i < 50 && !putPrefs; i++) {
+        putPrefs = (await appels()).settingsPut.find((b) => b.image_prefs && b.image_prefs.ratio === '3:2');
+        if (!putPrefs) await page.waitForTimeout(100);
+    }
+    ok('S17 preference saved as soon as it changes', !!putPrefs);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
     await nouveauChat();

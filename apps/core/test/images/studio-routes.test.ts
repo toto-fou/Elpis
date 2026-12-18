@@ -362,6 +362,8 @@ describe("videos", () => {
   const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(60, 7)]);
   /** What the fake video engine announces, received and answers to its polls (the last answer stays). */
   const wan = { mode: "vid_gen", startImage: true, sent: [] as Dict[], polls: [] as Dict[], cancelled: 0 };
+  /** Holds the engine's answer to a submission. */
+  let accepted: Promise<void> = Promise.resolve();
   const finished = (result: Dict = {}): Dict => ({
     status: "completed",
     result: {
@@ -387,7 +389,7 @@ describe("videos", () => {
     );
     wanEngine.route("POST /sdcpp/v1/vid_gen", (r, rep) => {
       wan.sent.push(JSON.parse(r.corps.toString()) as Dict);
-      reply(rep, 202, { id: "v1", status: "queued" });
+      void accepted.then(() => reply(rep, 202, { id: "v1", status: "queued" }));
     });
     wanEngine.route("*", (r, rep) => {
       if (r.chemin.endsWith("/cancel")) wan.cancelled += 1;
@@ -499,6 +501,19 @@ describe("videos", () => {
       revised_prompt: "The red car drives off, the camera follows",
       start_image: id,
     });
+  });
+
+  it("stopped while the engine takes the job in: the job is cancelled as soon as it has a name", async () => {
+    let accept = (): void => undefined;
+    accepted = new Promise((resolve) => (accept = resolve));
+    wan.polls = [{ status: "queued", queue_position: 1 }];
+    await call("POST", "/api/images/video", body());
+    for (let i = 0; i < 100 && wan.sent.length === 0; i++) await sleep(20);
+    await call("DELETE", "/api/images/video");
+    expect([wan.sent.length, wan.cancelled]).toEqual([1, 0]);
+    accept();
+    for (let i = 0; i < 100 && wan.cancelled === 0; i++) await sleep(20);
+    expect(wan.cancelled).toBe(1);
   });
 
   it("stopped: the engine's job is cancelled, nothing is stored, another one can start", async () => {

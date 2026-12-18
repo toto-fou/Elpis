@@ -183,7 +183,12 @@ export class SdcppProvider implements ImageProvider {
     const kind = req.video === null ? "img_gen" : "vid_gen";
     const submittedAt = h.monotone();
     return this.withClient(this.timeouts.sondage, async (c) => {
-      const r = await this.request(c, "POST", `/sdcpp/v1/${kind}`, { json: this.buildPayload(req) }, signal);
+      if (signal?.aborted) throw cancelled();
+      // Never cut by a Stop: only the answer names the job to cancel.
+      const r = await fetch(c, "POST", this.address(`/sdcpp/v1/${kind}`), {
+        json: this.buildPayload(req),
+        headers: this.headers,
+      });
       raiseForStatus(r, kind);
       const jobId = parseJobId(jsonBody(r, kind));
       if (jobId === null) throw new ImageError("Réponse de soumission illisible.", { code: "engine" });

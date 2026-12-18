@@ -122,8 +122,10 @@ try {
   );
 
   const hold = videos.hold();
+  const before = videos.state.requests.length;
   await bar("start").click();
   await page.locator("[data-studio-creating]").waitFor({ state: "visible" });
+  for (let i = 0; i < 50 && videos.state.requests.length === before; i++) await page.waitForTimeout(100);
   await bar("stop").click();
   for (let i = 0; i < 50 && videos.state.cancelled.length === 0; i++) await page.waitForTimeout(100);
   v.ok("stopped: the engine's job is cancelled", videos.state.cancelled.length === 1);

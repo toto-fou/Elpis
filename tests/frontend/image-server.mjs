@@ -128,14 +128,13 @@ async function stream(res, events, open = false) {
   let closed = false;
   const drop = new Promise((resolve) => res.on("close", () => resolve((closed = true))));
   for (const event of events) {
-    if (closed) return;
+    if (closed) break;
     res.write(`${JSON.stringify(event)}\n`);
     await new Promise((resolve) => setTimeout(resolve, state.delay));
   }
-  if (open) {
-    await drop;
-    calls.dropped += 1;
-  } else res.end();
+  if (open) await drop;
+  if (closed) calls.dropped += 1;
+  else res.end();
 }
 
 /** A turn whose model calls the image tool. */

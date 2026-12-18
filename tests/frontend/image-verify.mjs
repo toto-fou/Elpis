@@ -219,8 +219,8 @@ try {
 
   console.log("Studio: dark mode and narrow window");
   await page.evaluate(() => document.body.classList.add("elpis-app-dark", "elpis-dark-surface"));
-  const surface = await page.locator("[data-studio-create]").evaluate((el) => getComputedStyle(el).backgroundColor);
-  ok("bar on a dark surface", surface !== "rgb(255, 255, 255)", surface);
+  const surface = () => page.locator("[data-studio-create]").evaluate((el) => getComputedStyle(el).backgroundColor);
+  ok("bar on a dark surface", await until(async () => /^rgba?\((\d|[1-5]\d), /.test(await surface())), await surface());
   await shot("studio-dark");
   await page.evaluate(() => document.body.classList.remove("elpis-app-dark", "elpis-dark-surface"));
   await page.setViewportSize({ width: 900, height: 700 });

@@ -403,7 +403,6 @@ dependencies, and uuid; their license texts are written next to it in
 | colorama (Windows) | BSD-3-Clause |
 | pywinauto (Windows) | BSD-3-Clause |
 | comtypes (Windows) | MIT |
-| numpy | BSD-3-Clause |
 | python-xlib (Linux, installed explicitly in place of python3-Xlib, GPL-2.0, declared by pyautogui) | **LGPL-2.1-or-later** — see § 3 |
 | PyGObject (Linux, optional) | **LGPL-2.1-or-later** — see § 3 |
 
@@ -440,7 +439,7 @@ dependencies, and uuid; their license texts are written next to it in
 | bubblewrap (isolation of Office previews; installed from the OS repositories, never redistributed) | LGPL-2.0-or-later |
 | Sandbox image (`deploy/docker/sandbox/Dockerfile`) | built from Debian packages, each under its own license, plus binaries fetched by `build_offline.sh`: Firefox ESR and geckodriver (MPL-2.0), yq, gh, duckdb, delta (MIT), shfmt (BSD-3-Clause), hadolint (GPL-3.0), upx (GPL-2.0-or-later), radare2 (LGPL-3.0) |
 | Voice engine, speech-to-text (`deploy/voice/`) | whisper.cpp and Whisper ggml models: MIT |
-| Voice engine, text-to-speech (`deploy/voice/tts/`) | piper-tts: **GPL-3.0-or-later** (see § 3); onnxruntime: MIT; Piper voices: license per voice, see each voice's `MODEL_CARD` |
+| Voice engine, text-to-speech (`deploy/voice/tts/`) | piper-tts: **GPL-3.0-or-later** (see § 3); onnxruntime: MIT; numpy: BSD-3-Clause; Piper voices: license per voice, see each voice's `MODEL_CARD` |
 | Python runtime for the Windows desktop-agent bundle (`desktop-agent/fetch_offline_deps.sh`) | python-build-standalone: PSF License, plus the licenses of the libraries it bundles |
 
 The LLM **models** you connect to Elpis have their own licenses, distinct

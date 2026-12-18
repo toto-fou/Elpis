@@ -144,8 +144,8 @@ below. No service writes into a code folder.
   (the list of features, in boot and mount order; each feature is a
   `CoreModule`, `core-module.ts`), `mode.ts` (`APP_MODE`: `main` or `admin`).
   Each feature folder holds its HTTP routes (`routes.ts`, sometimes
-  `http-routes.ts` or `routes-<topic>.ts`). `familles/` only holds the frozen
-  `bureau.ts` (screen-control routes).
+  `http-routes.ts` or `routes-<topic>.ts`); `desktop/` holds the routes of the
+  desktop machines and of the desktop agent's installers.
 - Chat: `turn/` (admission, preparation, execution, NDJSON pump, persistence,
   a turn's history), `loop/` (agent loop: tool dispatch, calls written in text,
   stream tags, result contract), `chat/` (conversation storage, prompts,
@@ -194,8 +194,8 @@ below. No service writes into a code folder.
   `<!-- @entree … -->` (manifest read by `apps/core/src/web/pages.ts`).
 - `src/platform/` (HTTP client, `ApiResult`, NDJSON reader),
   `src/features/<domain>/` (typed logic: auth, chat, editor, terminal,
-  admin, agents, settings, routines, studio, images, voice, mascot, skills, secrets),
-  `src/components/<domain>/` (SFCs), `src/utils/`, `src/models/`; network
+  admin, agents, settings, routines, images, voice, mascot, skills, secrets),
+  `src/components/<domain>/` (SFCs), `src/utils/`; network
   contracts validated by `@elpis/contracts` (Zod). Console: registry
   `features/admin/registry.ts`, Ctrl+K index = Vite virtual module `virtual:admin-fields`
   (built from the pages by `apps/frontend/admin-fields.mts`, nothing committed).

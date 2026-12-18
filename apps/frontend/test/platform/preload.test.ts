@@ -15,10 +15,10 @@ afterEach(() => {
 describe("préchargement à l'intention", () => {
   it("survol, focus et appui d'un descendant lancent chaque clé nommée une seule fois", async () => {
     const editeur = vi.fn();
-    const studio = vi.fn();
+    const skills = vi.fn();
     registerPreloader("editeur-t", editeur);
-    registerPreloader("studio-t", studio);
-    document.body.innerHTML = '<button data-precharge="editeur-t studio-t"><i></i></button><p>autre</p>';
+    registerPreloader("skills-t", skills);
+    document.body.innerHTML = '<button data-precharge="editeur-t skills-t"><i></i></button><p>autre</p>';
     retirer = listenForIntent();
     const icone = document.querySelector("i") as HTMLElement;
     icone.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
@@ -31,7 +31,7 @@ describe("préchargement à l'intention", () => {
     );
     await attendre();
     expect(editeur).toHaveBeenCalledTimes(1);
-    expect(studio).toHaveBeenCalledTimes(1);
+    expect(skills).toHaveBeenCalledTimes(1);
   });
 
   it("rien pendant un flux ; la clé reste relançable après", async () => {

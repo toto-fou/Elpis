@@ -12,7 +12,6 @@ const VERROUS = ["package-lock.json", "services/browser/package-lock.json", "too
 /** Fichiers hors npm qui portent la version : un seul motif chacun, capture = la version. */
 const TEXTES: readonly (readonly [string, RegExp])[] = [
   ["pyproject.toml", new RegExp(String.raw`^version = "${NOMBRE}"$`, "m")],
-  ["desktop-agent/elpis_auto/session.py", new RegExp(String.raw`^__version__ = "${NOMBRE}"$`, "m")],
 ];
 
 const TYPES = ["added", "changed", "fixed", "removed", "security"] as const;

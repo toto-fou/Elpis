@@ -42,8 +42,6 @@ function globalsChat() {
     parseImageCommand: images.parseImageCommand,
     imageVariantRequest: images.imageVariantRequest,
     imageInitialProgress: images.imageInitialProgress,
-    ...src("models/scenario-model.ts"),
-    ...src("models/automation-model.ts"),
   };
 }
 

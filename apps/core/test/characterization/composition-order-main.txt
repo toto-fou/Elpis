@@ -18,7 +18,7 @@ startup: purge des révocations de session modes=main background
 startup: découvertes des fournisseurs SSO background
 abort listener: abort
 stop: relais vers l'hôte d'outils
-stop: connexions aux agents bureau
+stop: desktop agent connections
 abort listener: abort
 stop: journal commun
 abort listener: abort

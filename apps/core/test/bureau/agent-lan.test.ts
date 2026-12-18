@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/bureau/agent-lan.test.ts — agent bureau hors vecteurs : rejeu borné des seules lectures, délais, mémos dHash, stabilisation, suivi de la matrice, accès par compte, jetons jamais journalisés. */
+/** apps/core/test/bureau/agent-lan.test.ts — the desktop agent outside the vectors: bounded retry of reads only, timeouts, dHash memos, settling, access per account, the anchor store. */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -13,12 +13,10 @@ import {
   actCore,
   agentReq,
   ATTENTE_AGENT,
-  b64decodeStrict,
   fermerAgentsBureau,
-  HORLOGE_AUTOMATISATION,
   installerComptesBureau,
-  installerHorlogeRejeu,
   installerPrimitivesBureau,
+  installWaitClock,
   invalidateA11yMemo,
   lookupActionAnchor,
   memoPut,
@@ -30,12 +28,9 @@ import {
   REGLAGES_BUREAU,
   reinitialiserMemosBureau,
   resolveTarget,
-  resolveTargetStrict,
-  runAutomationCore,
   targetAllowed,
 } from "../../src/bureau";
 import type { Cible } from "../../src/bureau";
-import { installerCrochetJournal } from "../../src/journal";
 import { FauxLan } from "../faux-lan";
 import type { ReponseScriptee } from "../faux-lan";
 
@@ -50,7 +45,7 @@ const ok = (champs: Record<string, unknown> = {}): ReponseScriptee => ({
   json: { ok: true, ...champs },
 });
 
-describe("agent bureau : transport, mémos, stabilisation, matrice", () => {
+describe("desktop agent: transport, memos, settling", () => {
   let lan: FauxLan;
   let dossier: string;
   let cible: Cible;
@@ -98,7 +93,7 @@ describe("agent bureau : transport, mémos, stabilisation, matrice", () => {
     Object.assign(REGLAGES_BUREAU, ttlAvant);
     installerPrimitivesBureau(null);
     installerComptesBureau(null);
-    installerHorlogeRejeu(null);
+    installWaitClock(null);
     await fermerAgentsBureau();
     await lan.arreter();
     for (const r of restaurer.reverse()) r();
@@ -161,7 +156,6 @@ describe("agent bureau : transport, mémos, stabilisation, matrice", () => {
     });
     expect(await targetAllowed(liste, "alice")).toBe(false);
     expect((await resolveTarget("liste", "bob"))?.name).toBe("vm1");
-    expect(await resolveTargetStrict("liste", "bob")).toBeNull();
     installerComptesBureau(null);
   });
 
@@ -197,119 +191,12 @@ describe("agent bureau : transport, mémos, stabilisation, matrice", () => {
 
   it("stabilisation après action : bornée, rend la main dès que l'écran est figé (horloge simulée)", async () => {
     let t = 0;
-    installerHorlogeRejeu({ monotone: () => t, dormir: async (s) => void (t += s) });
+    installWaitClock({ monotonic: () => t, sleep: async (s) => void (t += s) });
     lan.reponses = [ok(), shot(), shot(), shot(), shot(), shot()];
     const r = await actCore("alice", "vm1", { op: "key", keys: "a", settle_ms: 1000, observe_after: false });
     expect(r["settle_ms"]).toBe(400);
     expect(lan.vues.map((v) => v.p)).toEqual(["/a/key", "/a/screenshot", "/a/screenshot", "/a/screenshot"]);
-    installerHorlogeRejeu(null);
-  });
-
-  it("matrice : sondage tant que le script tourne, recul exponentiel borné sur erreurs, suivi perdu après 8 échecs, échéance", async () => {
-    const horlogeAvant = { ...HORLOGE_AUTOMATISATION };
-    let t = 0;
-    const sommes: number[] = [];
-    Object.assign(HORLOGE_AUTOMATISATION, {
-      maintenant: () => t,
-      dormir: async (s: number) => {
-        sommes.push(s);
-        t += s;
-      },
-    });
-    try {
-      lan.reponses = [
-        ok(),
-        ok({ run_id: "r" }),
-        ok({ running: true }),
-        ok({ running: true }),
-        ok({ running: false, code: 0 }),
-      ];
-      let doc = await runAutomationCore("alice", ["vm1"], "x", "code");
-      expect(sommes).toEqual([1.5, 1.5]);
-      expect(doc["ok_count"]).toBe(1);
-      sommes.length = 0;
-      lan.reponses = [
-        ok(),
-        ok({ run_id: "r" }),
-        ...Array.from({ length: 8 }, () => ({ statut: 500, json: {} })),
-        ok(),
-      ];
-      doc = await runAutomationCore("alice", ["vm1"], "x", "code");
-      expect(sommes).toEqual([1.5, 3, 6, 12, 15, 15, 15]);
-      expect((doc["results"] as Record<string, unknown>[])[0]).toMatchObject({
-        error: "status_lost",
-        ok: false,
-      });
-      expect(lan.vues.at(-1)?.p).toBe("/a/run_stop");
-      sommes.length = 0;
-      lan.reponses = [ok(), ok({ run_id: "r" }), ok({ running: true }), ok()];
-      HORLOGE_AUTOMATISATION.dormir = async (s: number) => void (t += s * 1000);
-      doc = await runAutomationCore("alice", ["vm1"], "x", "code", { timeout_s: 30 });
-      expect((doc["results"] as Record<string, unknown>[])[0]).toMatchObject({
-        error: "timeout",
-        summary: "exécution interrompue après 30 s",
-      });
-    } finally {
-      Object.assign(HORLOGE_AUTOMATISATION, horlogeAvant);
-    }
-  });
-
-  it("matrice : compte suspendu relu avant chaque cible (cibles suivantes sautées) et pendant le sondage (script arrêté)", async () => {
-    const horlogeAvant = { ...HORLOGE_AUTOMATISATION };
-    let t = 0;
-    Object.assign(HORLOGE_AUTOMATISATION, {
-      maintenant: () => t,
-      dormir: async (s: number) => void (t += s),
-    });
-    try {
-      lan.reponses = [ok(), ok({ run_id: "r" }), ok({ running: false, code: 0 })];
-      const vuesAvant = lan.vues.length;
-      let lectures = 0;
-      let doc = await runAutomationCore("alice", ["vm1", "vm2", "vm3"], "x", "code", {
-        compte_actif: async () => ++lectures <= 2,
-      });
-      const resultats = doc["results"] as Record<string, unknown>[];
-      expect(resultats.map((r) => r["ok"])).toEqual([true, false, false]);
-      expect(resultats[1]).toMatchObject({ error: "skipped", message: "compte suspendu" });
-      expect(resultats[2]).toMatchObject({ error: "skipped", message: "compte suspendu" });
-      expect(lan.vues).toHaveLength(vuesAvant + 3);
-      lan.reponses = [ok(), ok({ run_id: "r" }), ok({ running: true }), ok()];
-      lectures = 0;
-      doc = await runAutomationCore("alice", ["vm1"], "x", "code", {
-        compte_actif: async () => ++lectures <= 2,
-      });
-      expect((doc["results"] as Record<string, unknown>[])[0]).toMatchObject({
-        error: "account_suspended",
-        ok: false,
-      });
-      expect(lan.vues.at(-1)?.p).toBe("/a/run_stop");
-    } finally {
-      Object.assign(HORLOGE_AUTOMATISATION, horlogeAvant);
-    }
-  });
-
-  it("aucun jeton de vision dans le journal : il ne part que vers l'agent qui lance le script", async () => {
-    const lignes: string[] = [];
-    installerCrochetJournal((_n, m) => void lignes.push(m));
-    try {
-      lan.reponses = [ok(), { statut: 500, json: { detail: "panne" } }];
-      const jeton = "evt_" + "s".repeat(40);
-      const doc = await runAutomationCore("alice", ["vm1", "absente"], "x", "code", {
-        elpis_url: "http://elpis.lan",
-        elpis_token: jeton,
-      });
-      expect(JSON.stringify(doc)).not.toContain("evt_");
-      expect(lignes.join("\n")).not.toContain("evt_");
-      expect(Buffer.from(lan.vues[1]?.corps ?? "", "base64").toString()).toContain(jeton);
-    } finally {
-      installerCrochetJournal(null);
-    }
-  });
-
-  it("base64 strict : linéaire sur une image de plusieurs Mo", () => {
-    const gros = Buffer.alloc(12 * 1024 * 1024, 7).toString("base64");
-    expect(b64decodeStrict(gros)).toHaveLength(12 * 1024 * 1024);
-    expect(() => b64decodeStrict(gros + "\n")).toThrow();
+    installWaitClock(null);
   });
 });
 

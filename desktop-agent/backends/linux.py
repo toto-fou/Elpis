@@ -172,8 +172,7 @@ class LinuxBackend(DesktopBackend):
             # scope=focus (défaut) → fenêtre(s) active(s) ; monitor/desktop → bureau entier.
             roots = self._atspi_active_roots(desktop, Atspi) if scope == "focus" else []
             if roots:
-                # Arbre SCOPÉ sur la (les) fenêtre(s) ACTIVE(s) → petit, rapide et
-                # pertinent (moins de bruit pour la résolution d'ancre au rejeu).
+                # Tree scoped to the ACTIVE window(s): small, fast and relevant (less noise).
                 for win in roots:
                     stack.append((win, 0))
             else:

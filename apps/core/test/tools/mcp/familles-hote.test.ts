@@ -101,7 +101,7 @@ describe("entrée de l'hôte d'outils à plusieurs familles", () => {
     const [client, outils] = await pool().getOrConnect(SENTINELLE, resoudreClientMcp);
     expect(client).toBeInstanceOf(ClientMcpParFamille);
     expect(outils).toEqual(AGREGE);
-    expect(outils).toHaveLength(89);
+    expect(outils).toHaveLength(88);
     const chemins = new Set(hote.chemins.map((c) => c.split("?")[0]));
     expect([...chemins].sort()).toEqual(FAMILY_NAMES.map((f) => `/mcp/${f}`).sort());
 
@@ -206,7 +206,7 @@ describe("entrée de l'hôte d'outils à plusieurs familles", () => {
     hote.enPanne.clear();
     await new Promise((fin) => setTimeout(fin, 80));
     expect((await p.getOrConnect(SENTINELLE, resoudreClientMcp))[1]).toEqual(AGREGE);
-    expect(ingestions).toEqual([78, 89]);
+    expect(ingestions).toEqual([78, 88]);
     expect((client as ClientMcpParFamille).incomplet()).toBe(false);
     expect(
       JSON.parse(await executerOutilMcp(carte, "desktop_session", {}, { timeoutS: 5, pool: p })),

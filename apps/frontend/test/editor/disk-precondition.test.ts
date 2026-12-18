@@ -69,7 +69,6 @@ function world(respond: (url: string, init?: RequestInit) => Reply) {
   let invalid = 0;
   const ctx = {
     showToast: (m: string, t?: string) => toasts.push([m, t]),
-    fetchAuth: f,
     http: clientSurFetch(f),
     openChoice: (title: string) => {
       choices.push(title);

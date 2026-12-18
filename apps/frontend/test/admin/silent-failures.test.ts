@@ -21,7 +21,7 @@ afterEach(() => {
   loadSucceeded("loadAdminConfig");
 });
 
-function mount(fetchAuth: Reponse) {
+function mount(fakeFetch: Reponse) {
   const toasts: { message: string; type?: string }[] = [];
   const refs: RefsAdmin = {
     user: ref({ id: 1, username: "root", role: "admin", is_admin: 1 }),
@@ -35,7 +35,7 @@ function mount(fetchAuth: Reponse) {
     loadPublicConfig: () => undefined,
     systemAlert: ref(""),
   };
-  const A = setupAdmin(Vue, refs, ctx, clientSurFetch(fetchAuth));
+  const A = setupAdmin(Vue, refs, ctx, clientSurFetch(fakeFetch));
   return { A, toasts };
 }
 

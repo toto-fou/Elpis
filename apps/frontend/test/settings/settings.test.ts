@@ -250,7 +250,7 @@ function monter(route: (url: string, init?: RequestInit) => Response) {
     openPrompt: () => Promise.resolve(null),
   };
   const R = setupSettings(Vue, refs, ctx, http);
-  return { R, appels, toasts, settings };
+  return { R, appels, toasts, settings, user: refs.user };
 }
 
 /** Champ fichier portant `fichier`, comme le `<input type="file">` de Paramètres › Profil. */
@@ -266,6 +266,19 @@ describe("setupSettings", () => {
     const { R } = monter(() => json({}));
     const absentes = CLES_ANCIENNE_SURFACE.filter((k) => !(k in R));
     expect(absentes).toEqual([]);
+  });
+
+  it("desktop machines: on the surface, forgotten when the account changes", async () => {
+    const { R, user } = monter((url) =>
+      url === "/api/desktop/targets"
+        ? json({ targets: [{ name: "vm1", os: "linux", default: true }], count: 1 })
+        : json({ target: "vm1" }),
+    );
+    await R.ensureDesktopTargets();
+    expect([R.desktopTargets.value.length, R.desktopActiveTarget.value]).toEqual([1, "vm1"]);
+    user.value = { username: "bob" };
+    await nextTick();
+    expect([R.desktopTargets.value.length, R.desktopActiveTarget.value]).toEqual([0, ""]);
   });
 
   it("complète les défauts au chargement et leur applique le défaut serveur", async () => {

@@ -111,6 +111,23 @@ const CAPABILITY_ROUTES: readonly string[] = [
 const BACKUP_DOWNLOAD_ROUTES: readonly string[] = ["GET /api/admin/backup"];
 /** The sandbox's multi-file zip, replaced by a download job that keeps folders whole (`/api/sandbox/download/job`). */
 const MULTI_DOWNLOAD_ROUTES: readonly string[] = ["POST /api/sandbox/download-multi"];
+/** Routes of the desktop Studio (capture, inspector, automations, vision for scripts), retired after the inventory was recorded: their recorded state stays "ts". */
+const DESKTOP_STUDIO_ROUTES: readonly string[] = [
+  "POST /api/desktop/act",
+  "POST /api/desktop/automation-bundle",
+  "POST /api/desktop/capture",
+  "POST /api/desktop/launch",
+  "POST /api/desktop/locate",
+  "GET /api/desktop/monitors",
+  "POST /api/desktop/read",
+  "POST /api/desktop/run-automation",
+  "POST /api/desktop/run-automation-matrix",
+  "GET /api/desktop/run-automation/status",
+  "POST /api/desktop/run-automation/stop",
+  "GET /api/desktop/run-file",
+  "POST /api/desktop/select-monitor",
+  "POST /api/desktop/wait-window",
+];
 const RETIRED_AFTER_RECORDING: readonly string[] = [
   ...RAG_ROUTES,
   ...DAILY_REPORT_ROUTES,
@@ -118,6 +135,7 @@ const RETIRED_AFTER_RECORDING: readonly string[] = [
   ...CAPABILITY_ROUTES,
   ...BACKUP_DOWNLOAD_ROUTES,
   ...MULTI_DOWNLOAD_ROUTES,
+  ...DESKTOP_STUDIO_ROUTES,
 ];
 
 /** Routes du Python non portées, avec leur raison (une ligne par route). */
@@ -142,6 +160,7 @@ const RETIREES: Readonly<Record<string, string>> = {
   ...Object.fromEntries(
     MULTI_DOWNLOAD_ROUTES.map((k) => [k, "a selection downloads as one job, its folders kept whole"]),
   ),
+  ...Object.fromEntries(DESKTOP_STUDIO_ROUTES.map((k) => [k, "the desktop Studio is removed"])),
   ...Object.fromEntries(REMOTE_CODE.map((k) => [k, "Remote code et distribution d'opencode retirés"])),
 };
 

@@ -328,7 +328,7 @@ export function elementCenter(e: unknown): [number, number] | null {
   return null;
 }
 
-export type Proche = readonly [number, number] | null | undefined;
+type Proche = readonly [number, number] | null | undefined;
 
 /** Départage : même rôle, libellé égal ou préfixe, proximité de `near`, actionnable ; à égalité le premier gagne. */
 export function pickBest(

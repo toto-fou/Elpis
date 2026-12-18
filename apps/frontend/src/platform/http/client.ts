@@ -8,7 +8,7 @@ import { log } from "../log";
 import { decodeError } from "./result";
 import type { ApiResult } from "./result";
 
-export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
+type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 interface CallOptions {
   /** A 401 does not end the session (sign-in: credentials refused). */
@@ -29,7 +29,7 @@ function pathOf(url: string): string {
   return url.split(/[?#]/)[0] ?? "";
 }
 
-export function isAbortError(e: unknown): boolean {
+function isAbortError(e: unknown): boolean {
   return typeof e === "object" && e !== null && (e as { name?: unknown }).name === "AbortError";
 }
 

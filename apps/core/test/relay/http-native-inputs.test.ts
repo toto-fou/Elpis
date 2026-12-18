@@ -20,7 +20,6 @@ import {
   anchorRequestSchema,
   introspectRequestSchema,
   legacyCredentialsRequestSchema,
-  notificationRequestSchema,
   pullRequestRequestSchema,
   typedCredentialRequestSchema,
 } from "../../src/relay/internal-requests-schema";
@@ -79,7 +78,6 @@ describe("internal relay routes on the native HTTP layer", () => {
   it("consumer keys: every key a handler reads is in its schema", () => {
     const keys = (schema: { readonly shape: object }) => Object.keys(schema.shape);
     expect(keys(introspectRequestSchema)).toEqual(["token"]);
-    expect(keys(notificationRequestSchema)).toEqual(["title", "body", "kind", "ref_type"]);
     expect(keys(pullRequestRequestSchema)).toEqual(["remote_url", "head", "base", "title", "body", "draft"]);
     expect(keys(anchorRequestSchema)).toEqual(["target", "query", "auto_id", "role", "center"]);
     expect(keys(typedCredentialRequestSchema)).toEqual([
@@ -94,23 +92,6 @@ describe("internal relay routes on the native HTTP layer", () => {
   });
 
   it("the tool host's fields reach the handlers; an unknown key is dropped", async () => {
-    const notification = await send("POST", "/api/internal/notifications", {
-      title: "Fin",
-      body: "vm1 : OK",
-      user_id: 999,
-    });
-    expect(notification.status).toBe(200);
-    expect(
-      await t.base.get("SELECT owner_user_id, kind, title, body, ref_type FROM notifications WHERE id=?", [
-        (notification.body as { id: number }).id,
-      ]),
-    ).toEqual({
-      owner_user_id: uid,
-      kind: "automation",
-      title: "Fin",
-      body: "vm1 : OK",
-      ref_type: "automation",
-    });
     expect(
       await send("POST", "/api/internal/desktop/anchor", {
         target: "vm1",
@@ -118,6 +99,7 @@ describe("internal relay routes on the native HTTP layer", () => {
         auto_id: "saveBtn",
         role: "button",
         center: [3, 4],
+        user_id: 999,
       }),
     ).toEqual({ status: 200, body: { ok: true } });
     expect(await send("GET", "/api/internal/desktop/anchor?target=vm1&query=enregistrer")).toEqual({
@@ -156,8 +138,8 @@ describe("internal relay routes on the native HTTP layer", () => {
         { type: "invalid_type", loc: ["body", "token"], msg: "type invalide (texte attendu)", input: null },
       ],
     });
-    for (const unreadable of ['{"title":', '{"title":NaN}', '{"title":"\\ud800"}'])
-      expect(await send("POST", "/api/internal/notifications", unreadable)).toEqual({
+    for (const unreadable of ['{"target":', '{"target":NaN}', '{"target":"\\ud800"}'])
+      expect(await send("POST", "/api/internal/desktop/anchor", unreadable)).toEqual({
         status: 400,
         body: { detail: "Corps JSON invalide." },
       });

@@ -21,14 +21,14 @@ function monter(reponseListe: () => Promise<Response | null>, connecteurs: unkno
     selectedConnector: ref(""),
     selectedEngineMeta: ref({ key: "builtin", llamacpp: true, loaded: [] }),
   };
-  const fetchAuth = (url: string): Promise<Response | null> =>
+  const fakeFetch = (url: string): Promise<Response | null> =>
     url === "/api/llm/models" ? reponseListe() : Promise.resolve(json(connecteurs));
   const modeles = setupChatModels(
     Vue as never,
     refs as never,
     {
       showToast: () => {},
-      http: clientSurFetch(fetchAuth),
+      http: clientSurFetch(fakeFetch),
       openConfirm: () => Promise.resolve(true),
     } as never,
   );

@@ -15,8 +15,6 @@ const COMPOSABLES = [
   "features/auth/auth.ts",
   "features/routines/routines.ts",
   "features/skills/skills.ts",
-  "features/studio/menu.ts",
-  "features/studio/automation.ts",
   "features/mascot/mascot.ts",
 ];
 

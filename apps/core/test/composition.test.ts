@@ -651,11 +651,11 @@ describe("composition du core", () => {
     }
   });
 
-  it("voix et bureau dans main seulement ; publics : archive, installeurs, CA locale et vision des scripts", async () => {
+  it("voice and desktop in main only; public: the agent archive, the installers and the local CA", async () => {
     for (const mode of ["main", "admin"] as const) {
       const c = await composer(mode, t.base, journalMuet, dep);
       const app = await appTest({ ...c, mode });
-      expect([...routesDe(app, "voix"), ...routesDe(app, "bureau")], mode).toEqual(
+      expect([...routesDe(app, "voix"), ...routesDe(app, "desktop")], mode).toEqual(
         mode === "main"
           ? [
               "GET /api/voice/status session",
@@ -664,21 +664,7 @@ describe("composition du core", () => {
               "GET /api/desktop/targets session",
               "GET /api/desktop/active-target session",
               "POST /api/desktop/active-target session",
-              "GET /api/desktop/monitors session",
-              "POST /api/desktop/select-monitor session",
-              "POST /api/desktop/capture session",
-              "POST /api/desktop/read session",
-              "POST /api/desktop/act session",
-              "POST /api/desktop/launch session",
-              "POST /api/desktop/wait-window session",
               "GET /api/desktop/agent-bundle public",
-              "POST /api/desktop/run-automation session",
-              "GET /api/desktop/run-automation/status session",
-              "POST /api/desktop/run-automation/stop session",
-              "GET /api/desktop/run-file session",
-              "POST /api/desktop/run-automation-matrix session",
-              "POST /api/desktop/locate public",
-              "POST /api/desktop/automation-bundle session",
               "GET /api/desktop/install.sh public",
               "GET /api/desktop/install.ps1 public",
               "GET /api/desktop/ca.crt public",

@@ -6,12 +6,12 @@ import { activeMorePage, morePages, moreMenuPosition } from "../../../src/featur
 import { t } from "../../../src/platform/i18n";
 
 describe("sous-menu « Plus »", () => {
-  it("Library with images, Agents with sub-agents, Studio always, in this order", () => {
+  it("Library with images, Agents with sub-agents, in this order; nothing without either", () => {
     const views = (images: boolean, agents = false) => morePages({ images, agents }).map((p) => p.view);
-    expect(views(true, true)).toEqual(["bibliotheque", "studio", "agents"]);
-    expect(views(true)).toEqual(["bibliotheque", "studio"]);
-    expect(views(false, true)).toEqual(["studio", "agents"]);
-    expect(views(false)).toEqual(["studio"]);
+    expect(views(true, true)).toEqual(["bibliotheque", "agents"]);
+    expect(views(true)).toEqual(["bibliotheque"]);
+    expect(views(false, true)).toEqual(["agents"]);
+    expect(views(false)).toEqual([]);
   });
 
   it("page active : seulement une page visible du sous-menu", () => {

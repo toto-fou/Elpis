@@ -10,9 +10,6 @@ import type { MascotSurface } from "../../features/mascot/mascot";
 import type { SettingsSurface } from "../../features/settings/settings";
 import type { RoutinesSurface } from "../../features/routines/routines";
 import type { SkillsSurface } from "../../features/skills/skills";
-import type { StudioAutomationSurface } from "../../features/studio/automation";
-import type { StudioChatSurface } from "../../features/studio/mini-chat";
-import type { StudioMenuSurface } from "../../features/studio/menu";
 
 type ModuleAuth = ReturnType<typeof setupAuth>;
 type ModuleChat = ReturnType<typeof setupChat>;
@@ -30,8 +27,5 @@ export interface Modules {
   settings: SettingsSurface | null;
   skills: SkillsSurface | null;
   routines: RoutinesSurface | null;
-  studio: StudioMenuSurface | null;
-  studioChat: StudioChatSurface | null;
-  studioAuto: StudioAutomationSurface | null;
   mascot: MascotSurface | null;
 }

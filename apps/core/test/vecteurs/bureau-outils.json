@@ -7,11 +7,6 @@
     "E4": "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",
     "E5": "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"
   },
-  "sandbox": {
-    "alice": {
-      "automations/demo-rapport.py": "from elpis_auto import *\nclick('OK')\n"
-    }
-  },
   "etapes": [
     {
       "config": {
@@ -197,13 +192,6 @@
       "outil": "desktop_wait",
       "u": "bob",
       "args": {}
-    },
-    {
-      "outil": "desktop_run_automation",
-      "u": "alice",
-      "args": {
-        "name": "D\u00e9mo Rapport"
-      }
     },
     {
       "config": {
@@ -1725,177 +1713,6 @@
       }
     },
     {
-      "outil": "desktop_run_automation",
-      "u": "alice",
-      "args": {
-        "name": "D\u00e9mo Rapport",
-        "code": "from elpis_auto import *\nclick('OK')\n",
-        "targets": " vm1 , vm2 ,",
-        "timeout_s": 3600
-      },
-      "services": [
-        {
-          "statut": 200,
-          "json": {
-            "ok": true
-          }
-        },
-        {
-          "statut": 200,
-          "json": {
-            "ok": true,
-            "run_id": "r1"
-          }
-        },
-        {
-          "statut": 200,
-          "json": {
-            "ok": true,
-            "running": false,
-            "code": 0,
-            "report_dir": "C:/rep/r1/"
-          }
-        },
-        {
-          "statut": 200,
-          "json": {
-            "ok": true,
-            "content_b64": "eyJzdW1tYXJ5IjogIjIvMiDDqXRhcGVzIiwgIm9rIjogMiwgImZhaWxlZCI6IDAsICJoZWFsZWQiOiBbImEiXX0="
-          }
-        },
-        {
-          "statut": 200,
-          "json": {
-            "ok": true
-          }
-        },
-        {
-          "statut": 200,
-          "json": {
-            "ok": true,
-            "run_id": "r2"
-          }
-        },
-        {
-          "statut": 200,
-          "json": {
-            "ok": true,
-            "running": false,
-            "code": 1,
-            "summary": "\u00e9chec",
-            "report_dir": ""
-          }
-        }
-      ]
-    },
-    {
-      "outil": "desktop_run_automation",
-      "u": "bob",
-      "args": {
-        "name": "vide",
-        "code": "  "
-      }
-    },
-    {
-      "outil": "desktop_run_automation",
-      "u": "alice",
-      "args": {
-        "name": "D\u00e9mo Rapport",
-        "targets": "vm2",
-        "dry_run": true,
-        "trace": true,
-        "timeout_s": 10
-      },
-      "services": [
-        {
-          "statut": 200,
-          "json": {
-            "ok": true
-          }
-        },
-        {
-          "statut": 501,
-          "json": {
-            "detail": "trop vieux"
-          }
-        }
-      ]
-    },
-    {
-      "outil": "desktop_run_automation",
-      "u": "bob",
-      "args": {
-        "name": "x",
-        "code": "print()",
-        "targets": "inconnue,privee"
-      }
-    },
-    {
-      "outil": "desktop_run_automation",
-      "u": "alice",
-      "args": {
-        "name": "D\u00e9mo Rapport"
-      },
-      "services": [
-        {
-          "statut": 200,
-          "json": {
-            "ok": true
-          }
-        },
-        {
-          "statut": 200,
-          "json": {
-            "ok": true,
-            "run_id": "r3"
-          }
-        },
-        {
-          "statut": 200,
-          "json": {
-            "ok": true,
-            "running": false,
-            "code": 0,
-            "report_dir": ""
-          }
-        }
-      ]
-    },
-    {
-      "outil": "desktop_run_automation",
-      "u": "bob",
-      "args": {
-        "name": "\u00c9cart avec code",
-        "code": "from elpis_auto import *\nclick('OK')\n",
-        "targets": " , "
-      },
-      "services": [
-        {
-          "statut": 200,
-          "json": {
-            "ok": true
-          }
-        },
-        {
-          "statut": 200,
-          "json": {
-            "ok": true,
-            "run_id": "r4"
-          }
-        },
-        {
-          "statut": 200,
-          "json": {
-            "ok": true,
-            "running": false,
-            "code": 2,
-            "summary": "rat\u00e9",
-            "report_dir": ""
-          }
-        }
-      ]
-    },
-    {
       "outil": "desktop_shell",
       "u": "bob",
       "args": {
@@ -2228,26 +2045,22 @@
           "corps": ""
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"targets\": [{\"name\": \"vm1\", \"os\": \"windows\", \"default\": true}, {\"name\": \"vm2\", \"os\": \"linux\", \"default\": false}, {\"name\": \"morte\", \"os\": \"linux\", \"default\": false}], \"count\": 3}",
       "vues": [],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"targets\": [{\"name\": \"vm1\", \"os\": \"windows\", \"default\": true}, {\"name\": \"vm2\", \"os\": \"linux\", \"default\": false}, {\"name\": \"privee\", \"os\": \"windows\", \"default\": false}, {\"name\": \"morte\", \"os\": \"linux\", \"default\": false}], \"count\": 4}",
       "vues": [],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"targets\": [{\"name\": \"vm1\", \"os\": \"windows\", \"default\": true}, {\"name\": \"vm2\", \"os\": \"linux\", \"default\": false}, {\"name\": \"privee\", \"os\": \"windows\", \"default\": false}, {\"name\": \"morte\", \"os\": \"linux\", \"default\": false}], \"count\": 4}",
       "vues": [],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"agent_down\", \"message\": \"'vm1' did not answer\", \"target\": \"vm1\", \"detail\": \"busy\"}",
@@ -2262,8 +2075,7 @@
           "corps": ""
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"agent_down\", \"message\": \"'vm1' did not answer\", \"target\": \"vm1\", \"detail\": \"boom\"}",
@@ -2278,8 +2090,7 @@
           "corps": ""
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     null,
     {
@@ -2295,68 +2106,45 @@
           "corps": ""
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     null,
     {
       "resultat": "{\"ok\": false, \"error\": \"agent_down\", \"message\": \"'morte' did not answer\", \"target\": \"morte\", \"detail\": \"control-agent for 'morte' is unreachable at <FERME>\"}",
       "vues": [],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     null,
     null,
     {
       "resultat": "{\"ok\": false, \"error\": \"no_target\", \"message\": \"no desktop control target is configured\", \"fix\": \"add one in Admin \u2192 Vision & Desktop (name, OS, agent URL)\", \"next_action\": \"ask the user to configure a target, then retry\"}",
       "vues": [],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"no_target\", \"message\": \"no desktop control target is configured\", \"fix\": \"add one in Admin \u2192 Vision & Desktop (name, OS, agent URL)\", \"next_action\": \"ask the user to configure a target, then retry\"}",
       "vues": [],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"no_target\", \"message\": \"no desktop control target is configured\", \"fix\": \"add one in Admin \u2192 Vision & Desktop (name, OS, agent URL)\", \"next_action\": \"ask the user to configure a target, then retry\"}",
       "vues": [],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"no_target\", \"message\": \"no desktop control target is configured\", \"fix\": \"add one in Admin \u2192 Vision & Desktop (name, OS, agent URL)\", \"next_action\": \"ask the user to configure a target, then retry\"}",
       "vues": [],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"no_target\", \"message\": \"no desktop control target is configured\", \"fix\": \"add one in Admin \u2192 Vision & Desktop (name, OS, agent URL)\", \"next_action\": \"ask the user to configure a target, then retry\"}",
       "vues": [],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"no_target\", \"message\": \"no desktop control target is configured\", \"fix\": \"add one in Admin \u2192 Vision & Desktop (name, OS, agent URL)\", \"next_action\": \"ask the user to configure a target, then retry\"}",
       "vues": [],
-      "restantes": 0,
-      "notifs": []
-    },
-    {
-      "resultat": "{\"ok\": true, \"name\": \"demo-rapport\", \"targets\": 0, \"ok_count\": 0, \"results\": [], \"timeout_s\": 600, \"summary\": \"0/0 cible(s) r\u00e9ussie(s)\"}",
-      "vues": [],
-      "restantes": 0,
-      "notifs": [
-        [
-          1,
-          "automation",
-          "Automatisation \u00ab demo-rapport \u00bb : 0/0 cible(s) r\u00e9ussie(s)",
-          "",
-          "automation",
-          null
-        ]
-      ]
+      "restantes": 0
     },
     null,
     {
@@ -2372,8 +2160,7 @@
           "corps": "{\"format\": \"png\", \"quality\": 85}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"agent_http_error\", \"message\": \"capture impossible\", \"status\": 500}",
@@ -2388,8 +2175,7 @@
           "corps": "{\"format\": \"png\", \"quality\": 85}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"img_w\": 32, \"img_h\": 24, \"sig\": \"b4ede33468536b96\", \"count\": 4, \"total\": 4, \"truncated\": false, \"elements\": [{\"id\": \"el_1\", \"label\": \"Enregistrer\", \"role\": \"button\", \"auto_id\": \"saveBtn\", \"runtime_id\": \"1.1\", \"class_name\": \"\", \"depth\": 0, \"box\": [2, 2, 14, 8], \"center\": [8, 5], \"value\": null, \"states\": [], \"patterns\": [\"Invoke\"], \"do\": \"\", \"source\": \"a11y\", \"confidence\": 1.0}, {\"id\": \"el_2\", \"label\": \"edit\", \"role\": \"edit\", \"auto_id\": \"\", \"runtime_id\": \"\", \"class_name\": \"\", \"depth\": 0, \"box\": [16, 2, 28, 8], \"center\": [22, 5], \"value\": \"abc\", \"states\": [], \"patterns\": [\"Value\"], \"do\": \"set\", \"source\": \"a11y\", \"confidence\": 1.0, \"unnamed\": true}, {\"id\": \"el_3\", \"label\": \"Option\", \"role\": \"checkbox\", \"auto_id\": \"opt\", \"runtime_id\": \"\", \"class_name\": \"\", \"depth\": 0, \"box\": [2, 12, 14, 18], \"center\": [8, 15], \"value\": null, \"states\": [\"checked\"], \"patterns\": [], \"do\": \"toggle\", \"source\": \"a11y\", \"confidence\": 1.0}, {\"id\": \"el_4\", \"label\": \"Enregistrer\", \"role\": \"button\", \"auto_id\": \"save2\", \"runtime_id\": \"\", \"class_name\": \"Btn\", \"depth\": 0, \"box\": [16, 12, 28, 18], \"center\": [22, 15], \"value\": null, \"states\": [], \"patterns\": [], \"do\": \"\", \"source\": \"a11y\", \"confidence\": 1.0}], \"frame_token\": \"<J>\", \"vision_used\": false, \"tree_used\": true, \"note\": null, \"tree_nodes\": 4, \"tree_capped\": false}",
@@ -2413,8 +2199,7 @@
           "corps": "{\"max_nodes\": 400, \"scope\": \"focus\"}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     null,
     null,
@@ -2440,8 +2225,7 @@
           "corps": "{\"max_nodes\": 400, \"scope\": \"focus\"}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"img_w\": 32, \"img_h\": 24, \"sig\": \"9508a9ad9356b244\", \"count\": 4, \"total\": 4, \"truncated\": false, \"elements\": [{\"id\": \"el_1\", \"label\": \"Enregistrer\", \"role\": \"button\", \"auto_id\": \"saveBtn\", \"runtime_id\": \"1.1\", \"class_name\": \"\", \"depth\": 0, \"box\": [2, 2, 14, 8], \"center\": [8, 5], \"value\": null, \"states\": [], \"patterns\": [\"Invoke\"], \"do\": \"\", \"source\": \"a11y\", \"confidence\": 1.0}, {\"id\": \"el_5\", \"label\": \"edit\", \"role\": \"edit\", \"auto_id\": \"\", \"runtime_id\": \"\", \"class_name\": \"\", \"depth\": 0, \"box\": [16, 2, 28, 8], \"center\": [22, 5], \"value\": \"abc\", \"states\": [], \"patterns\": [\"Value\"], \"do\": \"set\", \"source\": \"a11y\", \"confidence\": 1.0, \"unnamed\": true}, {\"id\": \"el_3\", \"label\": \"Option\", \"role\": \"checkbox\", \"auto_id\": \"opt\", \"runtime_id\": \"\", \"class_name\": \"\", \"depth\": 0, \"box\": [2, 12, 14, 18], \"center\": [8, 15], \"value\": null, \"states\": [\"checked\"], \"patterns\": [], \"do\": \"toggle\", \"source\": \"a11y\", \"confidence\": 1.0}, {\"id\": \"el_6\", \"label\": \"Enregistrer\", \"role\": \"button\", \"auto_id\": \"save2\", \"runtime_id\": \"\", \"class_name\": \"Btn\", \"depth\": 0, \"box\": [16, 12, 28, 18], \"center\": [22, 15], \"value\": null, \"states\": [], \"patterns\": [], \"do\": \"\", \"source\": \"a11y\", \"confidence\": 1.0}], \"frame_token\": \"<J>\", \"vision_used\": false, \"tree_used\": true, \"note\": null, \"tree_nodes\": 4, \"tree_capped\": false}",
@@ -2465,8 +2249,7 @@
           "corps": "{\"max_nodes\": 400, \"scope\": \"monitor\"}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"img_w\": 32, \"img_h\": 24, \"sig\": \"99a83638ac5a6e63\", \"count\": 1, \"total\": 4, \"truncated\": true, \"elements\": [{\"id\": \"el_1\", \"label\": \"Enregistrer\", \"role\": \"button\", \"auto_id\": \"saveBtn\", \"runtime_id\": \"1.1\", \"class_name\": \"\", \"depth\": 0, \"box\": [2, 2, 14, 8], \"center\": [8, 5], \"value\": null, \"states\": [], \"patterns\": [\"Invoke\"], \"do\": \"\", \"source\": \"a11y\", \"confidence\": 1.0}], \"frame_token\": \"<J>\", \"vision_used\": false, \"tree_used\": true, \"note\": \"4 elements detected, 1 shown (most actionable) \u2014 narrow with prompt= or scroll\", \"tree_nodes\": 4, \"tree_capped\": false}",
@@ -2490,8 +2273,7 @@
           "corps": "{\"max_nodes\": 400, \"scope\": \"focus\"}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     null,
     {
@@ -2507,8 +2289,7 @@
           "corps": "{\"max_nodes\": 300}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"count\": 3, \"elements\": \"abc\", \"width\": null, \"height\": null}",
@@ -2523,8 +2304,7 @@
           "corps": "{\"max_nodes\": 300}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"count\": 1, \"elements\": {\"a\": 1}, \"width\": 3, \"height\": null}",
@@ -2539,8 +2319,7 @@
           "corps": "{\"max_nodes\": 7}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"count\": 0, \"elements\": [], \"width\": null, \"height\": null}",
@@ -2555,8 +2334,7 @@
           "corps": "{\"max_nodes\": 300}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"agent_unsupported\", \"message\": \"pas d'arbre\", \"fix\": \"this op may be unavailable on the target's session (e.g. Wayland input blocked), OR the control-agent on the VM is OUTDATED and does not implement this op yet \u2014 redeploy desktop-agent and restart it\", \"endpoint\": \"/ui_tree\"}",
@@ -2571,14 +2349,12 @@
           "corps": "{\"max_nodes\": 300}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"no_vision_endpoint\", \"message\": \"no annotation/vision endpoint configured\", \"fix\": \"set a multimodal LLM endpoint in Admin \u2192 Vision & Desktop\"}",
       "vues": [],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"text\": \"h\u00e9llo \ud83d\ude00\", \"chars\": 7}",
@@ -2593,8 +2369,7 @@
           "corps": "{}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"chars\": 4}",
@@ -2609,8 +2384,7 @@
           "corps": "{\"text\": \"abc\\ud83d\\ude00\"}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"agent_busy\", \"message\": \"the control-agent is busy or an operation is stuck\", \"fix\": \"wait for the current op to finish, or restart the agent on the VM (run.bat)\", \"endpoint\": \"/clipboard_set\"}",
@@ -2625,8 +2399,7 @@
           "corps": "{\"text\": \"\"}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"text\": \"\", \"chars\": 0}",
@@ -2641,8 +2414,7 @@
           "corps": "{}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "exception": "TypeError",
@@ -2658,8 +2430,7 @@
           "corps": "{}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"text\": [\"a\", \"b\"], \"chars\": 2}",
@@ -2674,8 +2445,7 @@
           "corps": "{}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"op\": \"key\", \"target\": \"vm1\"}",
@@ -2690,8 +2460,7 @@
           "corps": "{\"keys\": \"ctrl+s\"}"
         }
       ],
-      "restantes": 1,
-      "notifs": []
+      "restantes": 1
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"img_w\": 32, \"img_h\": 24, \"sig\": \"55abbb8b5995baa3\", \"count\": 2, \"total\": 4, \"truncated\": true, \"elements\": [{\"id\": \"el_1\", \"label\": \"Enregistrer\", \"role\": \"button\", \"auto_id\": \"saveBtn\", \"runtime_id\": \"1.1\", \"class_name\": \"\", \"depth\": 0, \"box\": [2, 2, 14, 8], \"center\": [8, 5], \"value\": null, \"states\": [], \"patterns\": [\"Invoke\"], \"do\": \"\", \"source\": \"a11y\", \"confidence\": 1.0}, {\"id\": \"el_7\", \"label\": \"Option\", \"role\": \"checkbox\", \"auto_id\": \"opt\", \"runtime_id\": \"\", \"class_name\": \"\", \"depth\": 0, \"box\": [2, 12, 14, 18], \"center\": [8, 15], \"value\": null, \"states\": [\"checked\"], \"patterns\": [], \"do\": \"toggle\", \"source\": \"a11y\", \"confidence\": 1.0}], \"frame_token\": \"<J>\", \"vision_used\": false, \"tree_used\": true, \"note\": \"4 elements detected, 2 shown (most actionable) \u2014 narrow with prompt= or scroll\", \"tree_nodes\": 4, \"tree_capped\": false}",
@@ -2715,14 +2484,12 @@
           "corps": "{\"max_nodes\": 400, \"scope\": \"focus\"}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"element_not_found\", \"message\": \"no observed element matches id='el_3' query=''\", \"fix\": \"call desktop_observe first, then pass an id from its result\", \"next_action\": \"desktop_observe(target=...)\"}",
       "vues": [],
-      "restantes": 3,
-      "notifs": []
+      "restantes": 3
     },
     {
       "resultat": "{\"ok\": true, \"op\": \"click\", \"target\": \"vm1\", \"point\": [8, 5], \"resolved_by\": \"element_id\", \"elements\": [{\"id\": \"el_1\", \"label\": \"Enregistrer\", \"role\": \"button\", \"auto_id\": \"saveBtn\", \"runtime_id\": \"1.1\", \"class_name\": \"\", \"depth\": 0, \"box\": [2, 2, 14, 8], \"center\": [8, 5], \"value\": null, \"states\": [], \"patterns\": [\"Invoke\"], \"do\": \"\", \"source\": \"a11y\", \"confidence\": 1.0}, {\"id\": \"el_7\", \"label\": \"Option\", \"role\": \"checkbox\", \"auto_id\": \"opt\", \"runtime_id\": \"\", \"class_name\": \"\", \"depth\": 0, \"box\": [2, 12, 14, 18], \"center\": [8, 15], \"value\": null, \"states\": [\"checked\"], \"patterns\": [], \"do\": \"toggle\", \"source\": \"a11y\", \"confidence\": 1.0}], \"count\": 2, \"total\": 4, \"truncated\": true, \"frame_token\": \"<J>\", \"img_w\": 32, \"img_h\": 24, \"sig\": \"4d6d5a0f599991e3\"}",
@@ -2755,8 +2522,7 @@
           "corps": "{\"max_nodes\": 400, \"scope\": \"focus\"}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"op\": \"click\", \"target\": \"vm1\", \"point\": [8, 5], \"resolved_by\": \"exact_label\"}",
@@ -2771,8 +2537,7 @@
           "corps": "{\"action\": \"click\", \"auto_id\": \"saveBtn\", \"name\": \"Enregistrer\", \"control_type\": \"button\", \"button\": \"left\", \"clicks\": 1, \"x\": 8, \"y\": 5}"
         }
       ],
-      "restantes": 1,
-      "notifs": []
+      "restantes": 1
     },
     {
       "resultat": "{\"ok\": true, \"op\": \"type\", \"target\": \"vm1\", \"point\": [5, 6], \"resolved_by\": \"coords\"}",
@@ -2787,8 +2552,7 @@
           "corps": "{\"text\": \"bonjour\"}"
         }
       ],
-      "restantes": 1,
-      "notifs": []
+      "restantes": 1
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"kind\": \"window_ready\", \"satisfied\": true, \"waited_ms\": 0, \"detail\": \"window_ready \u00abBloc-notes (x)\u00bb\", \"frame_token\": \"<J>\", \"img_w\": 32, \"img_h\": 24, \"sig\": \"b4ede33468536b96\"}",
@@ -2812,8 +2576,7 @@
           "corps": "{\"format\": \"png\", \"quality\": 85}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"kind\": \"window_ready\", \"satisfied\": false, \"waited_ms\": 0, \"detail\": \"window_ready \u00abmain\u00bb\"}",
@@ -2837,8 +2600,7 @@
           "corps": "{\"format\": \"png\", \"quality\": 85}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"kind\": \"element\", \"satisfied\": true, \"waited_ms\": 0, \"detail\": \"element \u00abOption\u00bb\", \"frame_token\": \"<J>\", \"img_w\": 32, \"img_h\": 24, \"sig\": \"9508a9ad9356b244\"}",
@@ -2862,8 +2624,7 @@
           "corps": "{\"format\": \"png\", \"quality\": 85}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"kind\": \"element_gone\", \"satisfied\": true, \"waited_ms\": 0, \"detail\": \"element_gone \u00abIntrouvable\u00bb\", \"frame_token\": \"<J>\", \"img_w\": 32, \"img_h\": 24, \"sig\": \"9508a9ad9356b244\"}",
@@ -2887,8 +2648,7 @@
           "corps": "{\"format\": \"png\", \"quality\": 85}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"kind\": \"element\", \"satisfied\": true, \"waited_ms\": 0, \"detail\": \"element \u00ab\u00bb\", \"frame_token\": \"<J>\", \"img_w\": 32, \"img_h\": 24, \"sig\": \"9508a9ad9356b244\"}",
@@ -2903,8 +2663,7 @@
           "corps": "{\"format\": \"png\", \"quality\": 85}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"kind\": \"count\", \"satisfied\": true, \"waited_ms\": 0, \"detail\": \"count \u00abEnregistrer\u00bb >=2\", \"frame_token\": \"<J>\", \"img_w\": 32, \"img_h\": 24, \"sig\": \"9508a9ad9356b244\"}",
@@ -2928,8 +2687,7 @@
           "corps": "{\"format\": \"png\", \"quality\": 85}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"kind\": \"state\", \"satisfied\": true, \"waited_ms\": 0, \"detail\": \"state \u00abOption\u00bb checked\", \"frame_token\": \"<J>\", \"img_w\": 32, \"img_h\": 24, \"sig\": \"9508a9ad9356b244\"}",
@@ -2953,8 +2711,7 @@
           "corps": "{\"format\": \"png\", \"quality\": 85}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"wait_failed\", \"message\": \"wait 'element' failed: invalid literal for int() with base 10: 'abc'\"}",
@@ -2969,8 +2726,7 @@
           "corps": "{\"max_nodes\": 400, \"scope\": \"focus\"}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"requested_app\": \"calculatrice\", \"resolved\": \"calc.exe\", \"launched\": true, \"found\": true, \"title\": \"Calculatrice\", \"auto_id\": \"calc\", \"interaction_state\": \"ready\", \"frame_token\": \"<J>\", \"img_w\": 32, \"img_h\": 24, \"sig\": \"4d6d5a0f599991e3\"}",
@@ -2994,8 +2750,7 @@
           "corps": "{\"format\": \"png\", \"quality\": 85}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"requested_app\": \"notepad.exe\", \"launched\": true, \"found\": false, \"error_detail\": \"d\u00e9j\u00e0 ouvert\", \"hint\": \"lanc\u00e9 mais aucune nouvelle fen\u00eatre d\u00e9tect\u00e9e dans 1000 ms \u2014 l'appli est peut-\u00eatre d\u00e9j\u00e0 ouverte ou son activation est lente ; confirme avec desktop_wait(kind=\\\"window_ready\\\", title_re=\u2026) ou desktop_observe.\"}",
@@ -3019,178 +2774,12 @@
           "corps": "{\"format\": \"png\", \"quality\": 85}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"need_app\", \"message\": \"launch needs `app` (chemin/raccourci/uri)\"}",
       "vues": [],
-      "restantes": 0,
-      "notifs": []
-    },
-    {
-      "resultat": "{\"ok\": true, \"name\": \"demo-rapport\", \"targets\": 2, \"ok_count\": 1, \"results\": [{\"target\": \"vm1\", \"run_id\": \"r1\", \"ok\": true, \"code\": 0, \"summary\": \"2/2 \u00e9tapes\", \"steps_ok\": 2, \"steps_failed\": 0, \"healed\": 1, \"report_dir\": \"C:/rep/r1/\", \"duration_s\": 0, \"error\": null, \"push_errors\": []}, {\"target\": \"vm2\", \"run_id\": \"r2\", \"ok\": false, \"code\": 1, \"summary\": \"\u00e9chec\", \"steps_ok\": null, \"steps_failed\": null, \"healed\": 0, \"report_dir\": \"\", \"duration_s\": 0, \"error\": null, \"push_errors\": []}], \"timeout_s\": 1800, \"summary\": \"1/2 cible(s) r\u00e9ussie(s)\", \"note\": \"budget par cible ramen\u00e9 de 3600 s \u00e0 1800 s (plafond de l'outil 3600 s pour 2 cible(s))\"}",
-      "vues": [
-        {
-          "m": "POST",
-          "p": "/agent1/put_file",
-          "type": "application/json",
-          "auth": null,
-          "accept": "*/*",
-          "to": "30",
-          "corps": "{\"path\": \"demo-rapport.py\", \"content\": \"from elpis_auto import *\\nclick('OK')\\n\"}"
-        },
-        {
-          "m": "POST",
-          "p": "/agent1/run_script",
-          "type": "application/json",
-          "auth": null,
-          "accept": "*/*",
-          "to": "30",
-          "corps": "{\"name\": \"demo-rapport\", \"dry_run\": false, \"trace\": false, \"repeat\": 0, \"args\": []}"
-        },
-        {
-          "m": "GET",
-          "p": "/agent1/run_status?run_id=r1&log_tail=80",
-          "type": "",
-          "auth": null,
-          "accept": "*/*",
-          "to": "30",
-          "corps": ""
-        },
-        {
-          "m": "GET",
-          "p": "/agent1/get_file?path=C%3A/rep/r1/rapport.json",
-          "type": "",
-          "auth": null,
-          "accept": "*/*",
-          "to": "30",
-          "corps": ""
-        },
-        {
-          "m": "POST",
-          "p": "/agent2/put_file",
-          "type": "application/json",
-          "auth": null,
-          "accept": "*/*",
-          "to": "30",
-          "corps": "{\"path\": \"demo-rapport.py\", \"content\": \"from elpis_auto import *\\nclick('OK')\\n\"}"
-        },
-        {
-          "m": "POST",
-          "p": "/agent2/run_script",
-          "type": "application/json",
-          "auth": null,
-          "accept": "*/*",
-          "to": "30",
-          "corps": "{\"name\": \"demo-rapport\", \"dry_run\": false, \"trace\": false, \"repeat\": 0, \"args\": []}"
-        },
-        {
-          "m": "GET",
-          "p": "/agent2/run_status?run_id=r2&log_tail=80",
-          "type": "",
-          "auth": null,
-          "accept": "*/*",
-          "to": "30",
-          "corps": ""
-        }
-      ],
-      "restantes": 0,
-      "notifs": [
-        [
-          1,
-          "automation",
-          "Automatisation \u00ab demo-rapport \u00bb : 1/2 cible(s) r\u00e9ussie(s)",
-          "vm1 : OK \u2014 2/2 \u00e9tapes\nvm2 : \u00c9CHEC \u2014 \u00e9chec",
-          "automation",
-          null
-        ]
-      ]
-    },
-    {
-      "resultat": "{\"ok\": false, \"error\": \"no_code\", \"message\": \"script vide : passe ``code`` ou enregistre automations/vide.py dans la sandbox\"}",
-      "vues": [],
-      "restantes": 0,
-      "notifs": []
-    },
-    {
-      "resultat": "{\"ok\": true, \"name\": \"demo-rapport\", \"targets\": 1, \"ok_count\": 0, \"results\": [{\"target\": \"vm2\", \"ok\": false, \"error\": \"agent_unsupported\", \"message\": \"trop vieux\", \"push_errors\": []}], \"timeout_s\": 30, \"summary\": \"0/1 cible(s) r\u00e9ussie(s)\"}",
-      "vues": [
-        {
-          "m": "POST",
-          "p": "/agent2/put_file",
-          "type": "application/json",
-          "auth": null,
-          "accept": "*/*",
-          "to": "30",
-          "corps": "{\"path\": \"demo-rapport.py\", \"content\": \"from elpis_auto import *\\nclick('OK')\\n\"}"
-        },
-        {
-          "m": "POST",
-          "p": "/agent2/run_script",
-          "type": "application/json",
-          "auth": null,
-          "accept": "*/*",
-          "to": "30",
-          "corps": "{\"name\": \"demo-rapport\", \"dry_run\": true, \"trace\": true, \"repeat\": 0, \"args\": []}"
-        }
-      ],
-      "restantes": 0,
-      "notifs": [
-        [
-          1,
-          "automation",
-          "Automatisation \u00ab demo-rapport \u00bb : 0/1 cible(s) r\u00e9ussie(s)",
-          "vm2 : \u00c9CHEC \u2014 trop vieux",
-          "automation",
-          null
-        ]
-      ]
-    },
-    {
-      "resultat": "{\"ok\": true, \"name\": \"x\", \"targets\": 2, \"ok_count\": 0, \"results\": [{\"target\": \"inconnue\", \"ok\": false, \"error\": \"no_target\", \"message\": \"cible inconnue : \u00ab inconnue \u00bb\"}, {\"target\": \"privee\", \"ok\": false, \"error\": \"no_target\", \"message\": \"cible inconnue : \u00ab privee \u00bb\"}], \"timeout_s\": 600, \"summary\": \"0/2 cible(s) r\u00e9ussie(s)\"}",
-      "vues": [],
-      "restantes": 0,
-      "notifs": [
-        [
-          2,
-          "automation",
-          "Automatisation \u00ab x \u00bb : 0/2 cible(s) r\u00e9ussie(s)",
-          "inconnue : \u00c9CHEC \u2014 cible inconnue : \u00ab inconnue \u00bb\nprivee : \u00c9CHEC \u2014 cible inconnue : \u00ab privee \u00bb",
-          "automation",
-          null
-        ]
-      ]
-    },
-    {
-      "resultat": "{\"ok\": true, \"name\": \"demo-rapport\", \"targets\": 0, \"ok_count\": 0, \"results\": [], \"timeout_s\": 600, \"summary\": \"0/0 cible(s) r\u00e9ussie(s)\"}",
-      "vues": [],
-      "restantes": 3,
-      "notifs": [
-        [
-          1,
-          "automation",
-          "Automatisation \u00ab demo-rapport \u00bb : 0/0 cible(s) r\u00e9ussie(s)",
-          "",
-          "automation",
-          null
-        ]
-      ]
-    },
-    {
-      "resultat": "{\"ok\": true, \"name\": \"ecart-avec-code\", \"targets\": 0, \"ok_count\": 0, \"results\": [], \"timeout_s\": 600, \"summary\": \"0/0 cible(s) r\u00e9ussie(s)\"}",
-      "vues": [],
-      "restantes": 3,
-      "notifs": [
-        [
-          2,
-          "automation",
-          "Automatisation \u00ab ecart-avec-code \u00bb : 0/0 cible(s) r\u00e9ussie(s)",
-          "",
-          "automation",
-          null
-        ]
-      ]
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"cmd\": \"Get-Process\", \"cwd\": \"\", \"returncode\": 0, \"truncated\": false, \"duration_ms\": 12, \"executor\": \"desktop.vm1.powershell\", \"stdout\": \"a\\nb\", \"stderr\": \"\"}",
@@ -3205,8 +2794,7 @@
           "corps": "{\"command\": \"Get-Process\", \"shell\": \"powershell\", \"cwd\": \"\", \"timeout_ms\": 120000, \"max_output\": 20000}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"cmd\": \"sleep 999\", \"cwd\": \"/tmp\", \"returncode\": 124, \"truncated\": true, \"duration_ms\": 0, \"executor\": \"desktop.vm1.bash\", \"error\": \"timeout\", \"hint\": \"exceeded timeout_sec=600s on vm1; narrow the command or raise timeout_sec\", \"stdout\": \"xxx\", \"stderr\": \"\"}",
@@ -3221,8 +2809,7 @@
           "corps": "{\"command\": \"sleep 999\", \"shell\": \"bash\", \"cwd\": \"/tmp\", \"timeout_ms\": 600000, \"max_output\": 0}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"cmd\": \"ls\", \"cwd\": \"\", \"returncode\": 2, \"truncated\": false, \"duration_ms\": 0, \"executor\": \"desktop.vm1.powershell\", \"stdout\": \"None\", \"stderr\": \"\"}",
@@ -3237,8 +2824,7 @@
           "corps": "{\"command\": \"ls\", \"shell\": \"powershell\", \"cwd\": \"\", \"timeout_ms\": 120000, \"max_output\": 0}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "exception": "TypeError",
@@ -3254,8 +2840,7 @@
           "corps": "{\"command\": \"ls\", \"shell\": \"powershell\", \"cwd\": \"\", \"timeout_ms\": 120000, \"max_output\": 20000}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"agent_unsupported\", \"message\": \"shell d\u00e9sactiv\u00e9\", \"fix\": \"this op may be unavailable on the target's session (e.g. Wayland input blocked), OR the control-agent on the VM is OUTDATED and does not implement this op yet \u2014 redeploy desktop-agent and restart it\", \"endpoint\": \"/run_command\"}",
@@ -3270,8 +2855,7 @@
           "corps": "{\"command\": \"ls\", \"shell\": \"powershell\", \"cwd\": \"\", \"timeout_ms\": 120000, \"max_output\": 20000}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"windows\": [{\"id\": \"131\", \"title\": \"Bloc-notes\", \"state\": \"maximized\", \"is_foreground\": true}, {\"id\": \"None\", \"title\": \"\", \"state\": \"normal\", \"is_foreground\": false}, {\"id\": \"None\", \"title\": \"\", \"state\": \"normal\", \"is_foreground\": false}], \"count\": 3}",
@@ -3286,8 +2870,7 @@
           "corps": ""
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"windows\": [], \"count\": 0}",
@@ -3302,8 +2885,7 @@
           "corps": ""
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "exception": "TypeError",
@@ -3319,8 +2901,7 @@
           "corps": ""
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"agent_busy\", \"message\": \"occup\u00e9\", \"fix\": \"wait for the current op to finish, or restart the agent on the VM (run.bat)\", \"endpoint\": \"/windows\"}",
@@ -3335,8 +2916,7 @@
           "corps": ""
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"action\": \"activate\", \"window_id\": \"131\", \"method\": \"uia\", \"foregrounded\": true}",
@@ -3351,20 +2931,17 @@
           "corps": "{\"action\": \"activate\", \"hwnd\": 131}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"bad_window\", \"message\": \"window_id (hwnd) requis \u2014 lister via desktop_windows\"}",
       "vues": [],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"bad_window\", \"message\": \"window_id (hwnd) requis \u2014 lister via desktop_windows\"}",
       "vues": [],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm1\", \"action\": \"activate\", \"window_id\": \"-7\", \"note\": \"\"}",
@@ -3379,8 +2956,7 @@
           "corps": "{\"action\": \"activate\", \"hwnd\": -7}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"error\": \"agent_http_error\", \"message\": \"control-agent returned 500\", \"status\": 500}",
@@ -3395,8 +2971,7 @@
           "corps": "{\"action\": \"close\", \"hwnd\": 1000}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"cmd\": \"uname -a\", \"cwd\": \"\", \"returncode\": 0, \"truncated\": false, \"duration_ms\": 0, \"executor\": \"desktop.vm2.bash\", \"stdout\": \"Linux\", \"stderr\": \"\"}",
@@ -3411,8 +2986,7 @@
           "corps": "{\"command\": \"uname -a\", \"shell\": \"powershell\", \"cwd\": \"\", \"timeout_ms\": 120000, \"max_output\": 20000}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": false, \"cmd\": \"id\", \"cwd\": \"\", \"returncode\": 1, \"truncated\": false, \"duration_ms\": 0, \"executor\": \"desktop.vm1.powershell\", \"stdout\": \"\", \"stderr\": \"\"}",
@@ -3427,8 +3001,7 @@
           "corps": "{\"command\": \"id\", \"shell\": \"powershell\", \"cwd\": \"\", \"timeout_ms\": 120000, \"max_output\": 20000}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"privee\", \"windows\": [], \"count\": 0}",
@@ -3443,8 +3016,7 @@
           "corps": ""
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm2\", \"action\": \"maximize\", \"window_id\": \"42\", \"method\": \"x11\"}",
@@ -3459,8 +3031,7 @@
           "corps": "{\"action\": \"maximize\", \"hwnd\": 42}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     },
     {
       "resultat": "{\"ok\": true, \"target\": \"vm2\", \"kind\": \"window_ready\", \"satisfied\": true, \"waited_ms\": 0, \"detail\": \"window_ready \u00abx\u00bb\", \"frame_token\": \"<J>\", \"img_w\": 32, \"img_h\": 24, \"sig\": \"4d6d5a0f599991e3\"}",
@@ -3484,8 +3055,7 @@
           "corps": "{\"format\": \"png\", \"quality\": 85}"
         }
       ],
-      "restantes": 0,
-      "notifs": []
+      "restantes": 0
     }
   ],
   "exposition": [
@@ -3829,7 +3399,7 @@
         },
         {
           "name": "desktop_wait",
-          "description": "Wait until a UI condition holds before continuing \u2014 reliable sync for\nlong automations (same staged waits as scenario replay: dHash \u2192 a11y \u2192\nOCR \u2192 UIA). Prefer this over a blind sleep or re-screenshot loop.\n\nkind:\n  stable          screen stopped changing (default; e.g. after a click)\n  element         an element matching `query` (label) is present\n  element_gone    it has disappeared (spinner/dialog closed)\n  text            on-screen text contains `text` (OCR-backed)\n  text_gone       that text is gone\n  value           the field `query` has value `value` (substring; regex if match=true)\n  value_gone      that value is gone\n  state           element `query` has a11y `state` (checked/enabled/selected\u2026)\n  count           number of elements matching `query`/`role` satisfies `op count`\n  window_ready    a window matching `title_re`/`auto_id` is open AND ready (UIA)\n\nExamples:\n  desktop_wait(kind=\"window_ready\", title_re=\"Notepad\")\n  desktop_wait(kind=\"element\", query=\"Save\", timeout_ms=10000)\n  desktop_wait(kind=\"text_gone\", text=\"Loading\")\n  desktop_wait(kind=\"value\", query=\"Total\", value=\"42\")\nReturns {satisfied, waited_ms, detail} + a fresh frame.",
+          "description": "Wait until a UI condition holds before continuing \u2014 reliable sync for\nlong automations (staged waits: dHash \u2192 a11y \u2192 OCR \u2192 UIA). Prefer this over a blind sleep or re-screenshot loop.\n\nkind:\n  stable          screen stopped changing (default; e.g. after a click)\n  element         an element matching `query` (label) is present\n  element_gone    it has disappeared (spinner/dialog closed)\n  text            on-screen text contains `text` (OCR-backed)\n  text_gone       that text is gone\n  value           the field `query` has value `value` (substring; regex if match=true)\n  value_gone      that value is gone\n  state           element `query` has a11y `state` (checked/enabled/selected\u2026)\n  count           number of elements matching `query`/`role` satisfies `op count`\n  window_ready    a window matching `title_re`/`auto_id` is open AND ready (UIA)\n\nExamples:\n  desktop_wait(kind=\"window_ready\", title_re=\"Notepad\")\n  desktop_wait(kind=\"element\", query=\"Save\", timeout_ms=10000)\n  desktop_wait(kind=\"text_gone\", text=\"Loading\")\n  desktop_wait(kind=\"value\", query=\"Total\", value=\"42\")\nReturns {satisfied, waited_ms, detail} + a fresh frame.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -3957,71 +3527,6 @@
               "serial": true,
               "prune": "desktop",
               "replay_safe": false
-            },
-            "fastmcp": {
-              "tags": [
-                "desktop"
-              ]
-            }
-          }
-        },
-        {
-          "name": "desktop_run_automation",
-          "description": "Run an elpis_auto automation script (written in the Studio) ON one or\nseveral target machines, sequentially, and return the aggregated results\n(per target: ok, code, summary, steps ok/failed, healed targets). The\nscript is pushed to each agent (which runs inside the user's interactive\nsession) and executed there with ``python -m elpis_auto``.\n\nname       script name (slug) \u2014 used as the file name on the target.\ncode       the full Python script (from the Studio). If empty, the script\n           saved as automations/<name>.py in the user's sandbox is used.\ntargets    comma-separated target names (\"\" = the active/default target).\ndry_run    resolve every target without sending any input (pr\u00e9flight).\ntrace      screenshot + tree excerpt per step (viewer in rapport.html).\ntimeout_s  per-target bound, 30..3600 (default 600 s); lowered so that all\n           targets fit in the tool's one-hour ceiling (see ``note``).\nA notification summarises the run when it ends \u2014 usable from a routine.",
-          "inputSchema": {
-            "additionalProperties": false,
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "code": {
-                "default": "",
-                "type": "string"
-              },
-              "targets": {
-                "default": "",
-                "type": "string"
-              },
-              "dry_run": {
-                "default": false,
-                "type": "boolean"
-              },
-              "trace": {
-                "default": false,
-                "type": "boolean"
-              },
-              "timeout_s": {
-                "default": 600,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "name"
-            ],
-            "type": "object"
-          },
-          "outputSchema": {
-            "additionalProperties": true,
-            "type": "object"
-          },
-          "annotations": {
-            "readOnlyHint": false,
-            "destructiveHint": false,
-            "idempotentHint": false,
-            "openWorldHint": true
-          },
-          "_meta": {
-            "category": {
-              "name": "desktop",
-              "label": "Contr\u00f4le d'\u00e9cran",
-              "icon": "ph-desktop",
-              "color": "teal"
-            },
-            "policy": {
-              "serial": true,
-              "prune": "desktop",
-              "replay_safe": false,
-              "timeout_s": 3700.0
             },
             "fastmcp": {
               "tags": [
@@ -4516,7 +4021,7 @@
         },
         {
           "name": "desktop_wait",
-          "description": "Wait until a UI condition holds before continuing \u2014 reliable sync for\nlong automations (same staged waits as scenario replay: dHash \u2192 a11y \u2192\nOCR \u2192 UIA). Prefer this over a blind sleep or re-screenshot loop.\n\nkind:\n  stable          screen stopped changing (default; e.g. after a click)\n  element         an element matching `query` (label) is present\n  element_gone    it has disappeared (spinner/dialog closed)\n  text            on-screen text contains `text` (OCR-backed)\n  text_gone       that text is gone\n  value           the field `query` has value `value` (substring; regex if match=true)\n  value_gone      that value is gone\n  state           element `query` has a11y `state` (checked/enabled/selected\u2026)\n  count           number of elements matching `query`/`role` satisfies `op count`\n  window_ready    a window matching `title_re`/`auto_id` is open AND ready (UIA)\n\nExamples:\n  desktop_wait(kind=\"window_ready\", title_re=\"Notepad\")\n  desktop_wait(kind=\"element\", query=\"Save\", timeout_ms=10000)\n  desktop_wait(kind=\"text_gone\", text=\"Loading\")\n  desktop_wait(kind=\"value\", query=\"Total\", value=\"42\")\nReturns {satisfied, waited_ms, detail} + a fresh frame.",
+          "description": "Wait until a UI condition holds before continuing \u2014 reliable sync for\nlong automations (staged waits: dHash \u2192 a11y \u2192 OCR \u2192 UIA). Prefer this over a blind sleep or re-screenshot loop.\n\nkind:\n  stable          screen stopped changing (default; e.g. after a click)\n  element         an element matching `query` (label) is present\n  element_gone    it has disappeared (spinner/dialog closed)\n  text            on-screen text contains `text` (OCR-backed)\n  text_gone       that text is gone\n  value           the field `query` has value `value` (substring; regex if match=true)\n  value_gone      that value is gone\n  state           element `query` has a11y `state` (checked/enabled/selected\u2026)\n  count           number of elements matching `query`/`role` satisfies `op count`\n  window_ready    a window matching `title_re`/`auto_id` is open AND ready (UIA)\n\nExamples:\n  desktop_wait(kind=\"window_ready\", title_re=\"Notepad\")\n  desktop_wait(kind=\"element\", query=\"Save\", timeout_ms=10000)\n  desktop_wait(kind=\"text_gone\", text=\"Loading\")\n  desktop_wait(kind=\"value\", query=\"Total\", value=\"42\")\nReturns {satisfied, waited_ms, detail} + a fresh frame.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -4644,71 +4149,6 @@
               "serial": true,
               "prune": "desktop",
               "replay_safe": false
-            },
-            "fastmcp": {
-              "tags": [
-                "desktop"
-              ]
-            }
-          }
-        },
-        {
-          "name": "desktop_run_automation",
-          "description": "Run an elpis_auto automation script (written in the Studio) ON one or\nseveral target machines, sequentially, and return the aggregated results\n(per target: ok, code, summary, steps ok/failed, healed targets). The\nscript is pushed to each agent (which runs inside the user's interactive\nsession) and executed there with ``python -m elpis_auto``.\n\nname       script name (slug) \u2014 used as the file name on the target.\ncode       the full Python script (from the Studio). If empty, the script\n           saved as automations/<name>.py in the user's sandbox is used.\ntargets    comma-separated target names (\"\" = the active/default target).\ndry_run    resolve every target without sending any input (pr\u00e9flight).\ntrace      screenshot + tree excerpt per step (viewer in rapport.html).\ntimeout_s  per-target bound, 30..3600 (default 600 s); lowered so that all\n           targets fit in the tool's one-hour ceiling (see ``note``).\nA notification summarises the run when it ends \u2014 usable from a routine.",
-          "inputSchema": {
-            "additionalProperties": false,
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "code": {
-                "default": "",
-                "type": "string"
-              },
-              "targets": {
-                "default": "",
-                "type": "string"
-              },
-              "dry_run": {
-                "default": false,
-                "type": "boolean"
-              },
-              "trace": {
-                "default": false,
-                "type": "boolean"
-              },
-              "timeout_s": {
-                "default": 600,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "name"
-            ],
-            "type": "object"
-          },
-          "outputSchema": {
-            "additionalProperties": true,
-            "type": "object"
-          },
-          "annotations": {
-            "readOnlyHint": false,
-            "destructiveHint": false,
-            "idempotentHint": false,
-            "openWorldHint": true
-          },
-          "_meta": {
-            "category": {
-              "name": "desktop",
-              "label": "Contr\u00f4le d'\u00e9cran",
-              "icon": "ph-desktop",
-              "color": "teal"
-            },
-            "policy": {
-              "serial": true,
-              "prune": "desktop",
-              "replay_safe": false,
-              "timeout_s": 3700.0
             },
             "fastmcp": {
               "tags": [
@@ -4863,7 +4303,7 @@
         },
         {
           "name": "desktop_screenshot",
-          "description": "Capture the current screen of the active target (no analysis).\n\nUse for a quick look. To get clickable element ids, use desktop_observe\ninstead. The image streams to the Annotation Studio; you get a token,\nnot the raw bytes.",
+          "description": "Capture the current screen of the active target (no analysis).\n\nUse for a quick look. To get clickable element ids, use desktop_observe\ninstead. The image is shown in the chat; you get a token,\nnot the raw bytes.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {},
@@ -5282,7 +4722,7 @@
         },
         {
           "name": "desktop_wait",
-          "description": "Wait until a UI condition holds before continuing \u2014 reliable sync for\nlong automations (same staged waits as scenario replay: dHash \u2192 a11y \u2192\nOCR \u2192 UIA). Prefer this over a blind sleep or re-screenshot loop.\n\nkind:\n  stable          screen stopped changing (default; e.g. after a click)\n  element         an element matching `query` (label) is present\n  element_gone    it has disappeared (spinner/dialog closed)\n  text            on-screen text contains `text` (OCR-backed)\n  text_gone       that text is gone\n  value           the field `query` has value `value` (substring; regex if match=true)\n  value_gone      that value is gone\n  state           element `query` has a11y `state` (checked/enabled/selected\u2026)\n  count           number of elements matching `query`/`role` satisfies `op count`\n  window_ready    a window matching `title_re`/`auto_id` is open AND ready (UIA)\n\nExamples:\n  desktop_wait(kind=\"window_ready\", title_re=\"Notepad\")\n  desktop_wait(kind=\"element\", query=\"Save\", timeout_ms=10000)\n  desktop_wait(kind=\"text_gone\", text=\"Loading\")\n  desktop_wait(kind=\"value\", query=\"Total\", value=\"42\")\nReturns {satisfied, waited_ms, detail} + a fresh frame.",
+          "description": "Wait until a UI condition holds before continuing \u2014 reliable sync for\nlong automations (staged waits: dHash \u2192 a11y \u2192 OCR \u2192 UIA). Prefer this over a blind sleep or re-screenshot loop.\n\nkind:\n  stable          screen stopped changing (default; e.g. after a click)\n  element         an element matching `query` (label) is present\n  element_gone    it has disappeared (spinner/dialog closed)\n  text            on-screen text contains `text` (OCR-backed)\n  text_gone       that text is gone\n  value           the field `query` has value `value` (substring; regex if match=true)\n  value_gone      that value is gone\n  state           element `query` has a11y `state` (checked/enabled/selected\u2026)\n  count           number of elements matching `query`/`role` satisfies `op count`\n  window_ready    a window matching `title_re`/`auto_id` is open AND ready (UIA)\n\nExamples:\n  desktop_wait(kind=\"window_ready\", title_re=\"Notepad\")\n  desktop_wait(kind=\"element\", query=\"Save\", timeout_ms=10000)\n  desktop_wait(kind=\"text_gone\", text=\"Loading\")\n  desktop_wait(kind=\"value\", query=\"Total\", value=\"42\")\nReturns {satisfied, waited_ms, detail} + a fresh frame.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -5410,71 +4850,6 @@
               "serial": true,
               "prune": "desktop",
               "replay_safe": false
-            },
-            "fastmcp": {
-              "tags": [
-                "desktop"
-              ]
-            }
-          }
-        },
-        {
-          "name": "desktop_run_automation",
-          "description": "Run an elpis_auto automation script (written in the Studio) ON one or\nseveral target machines, sequentially, and return the aggregated results\n(per target: ok, code, summary, steps ok/failed, healed targets). The\nscript is pushed to each agent (which runs inside the user's interactive\nsession) and executed there with ``python -m elpis_auto``.\n\nname       script name (slug) \u2014 used as the file name on the target.\ncode       the full Python script (from the Studio). If empty, the script\n           saved as automations/<name>.py in the user's sandbox is used.\ntargets    comma-separated target names (\"\" = the active/default target).\ndry_run    resolve every target without sending any input (pr\u00e9flight).\ntrace      screenshot + tree excerpt per step (viewer in rapport.html).\ntimeout_s  per-target bound, 30..3600 (default 600 s); lowered so that all\n           targets fit in the tool's one-hour ceiling (see ``note``).\nA notification summarises the run when it ends \u2014 usable from a routine.",
-          "inputSchema": {
-            "additionalProperties": false,
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "code": {
-                "default": "",
-                "type": "string"
-              },
-              "targets": {
-                "default": "",
-                "type": "string"
-              },
-              "dry_run": {
-                "default": false,
-                "type": "boolean"
-              },
-              "trace": {
-                "default": false,
-                "type": "boolean"
-              },
-              "timeout_s": {
-                "default": 600,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "name"
-            ],
-            "type": "object"
-          },
-          "outputSchema": {
-            "additionalProperties": true,
-            "type": "object"
-          },
-          "annotations": {
-            "readOnlyHint": false,
-            "destructiveHint": false,
-            "idempotentHint": false,
-            "openWorldHint": true
-          },
-          "_meta": {
-            "category": {
-              "name": "desktop",
-              "label": "Contr\u00f4le d'\u00e9cran",
-              "icon": "ph-desktop",
-              "color": "teal"
-            },
-            "policy": {
-              "serial": true,
-              "prune": "desktop",
-              "replay_safe": false,
-              "timeout_s": 3700.0
             },
             "fastmcp": {
               "tags": [
@@ -5908,7 +5283,7 @@
         },
         {
           "name": "desktop_wait",
-          "description": "Wait until a UI condition holds before continuing \u2014 reliable sync for\nlong automations (same staged waits as scenario replay: dHash \u2192 a11y \u2192\nOCR \u2192 UIA). Prefer this over a blind sleep or re-screenshot loop.\n\nkind:\n  stable          screen stopped changing (default; e.g. after a click)\n  element         an element matching `query` (label) is present\n  element_gone    it has disappeared (spinner/dialog closed)\n  text            on-screen text contains `text` (OCR-backed)\n  text_gone       that text is gone\n  value           the field `query` has value `value` (substring; regex if match=true)\n  value_gone      that value is gone\n  state           element `query` has a11y `state` (checked/enabled/selected\u2026)\n  count           number of elements matching `query`/`role` satisfies `op count`\n  window_ready    a window matching `title_re`/`auto_id` is open AND ready (UIA)\n\nExamples:\n  desktop_wait(kind=\"window_ready\", title_re=\"Notepad\")\n  desktop_wait(kind=\"element\", query=\"Save\", timeout_ms=10000)\n  desktop_wait(kind=\"text_gone\", text=\"Loading\")\n  desktop_wait(kind=\"value\", query=\"Total\", value=\"42\")\nReturns {satisfied, waited_ms, detail} + a fresh frame.",
+          "description": "Wait until a UI condition holds before continuing \u2014 reliable sync for\nlong automations (staged waits: dHash \u2192 a11y \u2192 OCR \u2192 UIA). Prefer this over a blind sleep or re-screenshot loop.\n\nkind:\n  stable          screen stopped changing (default; e.g. after a click)\n  element         an element matching `query` (label) is present\n  element_gone    it has disappeared (spinner/dialog closed)\n  text            on-screen text contains `text` (OCR-backed)\n  text_gone       that text is gone\n  value           the field `query` has value `value` (substring; regex if match=true)\n  value_gone      that value is gone\n  state           element `query` has a11y `state` (checked/enabled/selected\u2026)\n  count           number of elements matching `query`/`role` satisfies `op count`\n  window_ready    a window matching `title_re`/`auto_id` is open AND ready (UIA)\n\nExamples:\n  desktop_wait(kind=\"window_ready\", title_re=\"Notepad\")\n  desktop_wait(kind=\"element\", query=\"Save\", timeout_ms=10000)\n  desktop_wait(kind=\"text_gone\", text=\"Loading\")\n  desktop_wait(kind=\"value\", query=\"Total\", value=\"42\")\nReturns {satisfied, waited_ms, detail} + a fresh frame.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -6045,71 +5420,6 @@
           }
         },
         {
-          "name": "desktop_run_automation",
-          "description": "Run an elpis_auto automation script (written in the Studio) ON one or\nseveral target machines, sequentially, and return the aggregated results\n(per target: ok, code, summary, steps ok/failed, healed targets). The\nscript is pushed to each agent (which runs inside the user's interactive\nsession) and executed there with ``python -m elpis_auto``.\n\nname       script name (slug) \u2014 used as the file name on the target.\ncode       the full Python script (from the Studio). If empty, the script\n           saved as automations/<name>.py in the user's sandbox is used.\ntargets    comma-separated target names (\"\" = the active/default target).\ndry_run    resolve every target without sending any input (pr\u00e9flight).\ntrace      screenshot + tree excerpt per step (viewer in rapport.html).\ntimeout_s  per-target bound, 30..3600 (default 600 s); lowered so that all\n           targets fit in the tool's one-hour ceiling (see ``note``).\nA notification summarises the run when it ends \u2014 usable from a routine.",
-          "inputSchema": {
-            "additionalProperties": false,
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "code": {
-                "default": "",
-                "type": "string"
-              },
-              "targets": {
-                "default": "",
-                "type": "string"
-              },
-              "dry_run": {
-                "default": false,
-                "type": "boolean"
-              },
-              "trace": {
-                "default": false,
-                "type": "boolean"
-              },
-              "timeout_s": {
-                "default": 600,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "name"
-            ],
-            "type": "object"
-          },
-          "outputSchema": {
-            "additionalProperties": true,
-            "type": "object"
-          },
-          "annotations": {
-            "readOnlyHint": false,
-            "destructiveHint": false,
-            "idempotentHint": false,
-            "openWorldHint": true
-          },
-          "_meta": {
-            "category": {
-              "name": "desktop",
-              "label": "Contr\u00f4le d'\u00e9cran",
-              "icon": "ph-desktop",
-              "color": "teal"
-            },
-            "policy": {
-              "serial": true,
-              "prune": "desktop",
-              "replay_safe": false,
-              "timeout_s": 3700.0
-            },
-            "fastmcp": {
-              "tags": [
-                "desktop"
-              ]
-            }
-          }
-        },
-        {
           "name": "desktop_windows",
           "description": "List the OPEN top-level windows on the active target \u2014 title, state\n(normal|minimized|maximized) and which one is in front. Cheap: no subtree.\n\ndesktop_observe shows ONLY the foreground window. To reach another app:\nlist windows here, then desktop_focus(action=\"activate\", window_id=\u2026) to\nbring it to the front (or minimize/maximize/restore/close it); or\ndesktop_launch to start a new one.\n\nReturns {windows:[{id, title, state, is_foreground}], count}.",
           "inputSchema": {
@@ -6194,7 +5504,7 @@
         },
         {
           "name": "desktop_screenshot",
-          "description": "Capture the current screen of the active target (no analysis).\n\nUse for a quick look. To get clickable element ids, use desktop_observe\ninstead. The image streams to the Annotation Studio; you get a token,\nnot the raw bytes.",
+          "description": "Capture the current screen of the active target (no analysis).\n\nUse for a quick look. To get clickable element ids, use desktop_observe\ninstead. The image is shown in the chat; you get a token,\nnot the raw bytes.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {},

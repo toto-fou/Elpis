@@ -27,7 +27,7 @@ function ctxHttp(respond: Responder) {
     calls.push({ url, init });
     return Promise.resolve(respond(url, init));
   };
-  return { calls, fetchAuth: f, http: clientSurFetch(f) };
+  return { calls, http: clientSurFetch(f) };
 }
 
 function disk(respond: Responder) {

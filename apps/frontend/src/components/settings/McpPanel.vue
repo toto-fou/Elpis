@@ -158,7 +158,7 @@ const { hooks: hooks } = useSlidePanel(() => settings.showMcpPanel);
                     @change="settings.setDesktopActiveTarget(settings.desktopActiveTarget)"
                   >
                     <option value="">{{ t("settings:mcp.panel.default_target") }}</option>
-                    <option v-for="target in settings.studioTargets" :key="target.name" :value="target.name">
+                    <option v-for="target in settings.desktopTargets" :key="target.name" :value="target.name">
                       {{ target.name }} ({{ target.os }})
                     </option>
                   </select>

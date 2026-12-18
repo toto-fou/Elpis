@@ -16,7 +16,6 @@ import type { EditorDomain } from "../../features/editor/domain";
 import type { RoutinesDomain } from "../../features/routines/domain";
 import type { SettingsDomain } from "../../features/settings/domain";
 import type { SkillsDomain } from "../../features/skills/domain";
-import type { StudioDomain } from "../../features/studio/domain";
 import type { ChromeDomain, LoginDomain } from "./domain";
 import type { createRoot } from "./root";
 
@@ -38,6 +37,5 @@ export type RootCarriesItsDomains = [
   None<Missing<EditorDomain>>,
   None<Missing<RoutinesDomain>>,
   None<Missing<SkillsDomain>>,
-  None<Missing<StudioDomain>>,
   None<Missing<AdminDomain>>,
 ];

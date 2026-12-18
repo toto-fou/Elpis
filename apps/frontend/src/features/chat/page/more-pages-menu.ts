@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/page/more-pages-menu.ts — "More" submenu of the side panel: secondary pages (image Library, Studio, Agents) per account rights, and its position to the right of the panel. */
+/** apps/frontend/src/features/chat/page/more-pages-menu.ts — "More" submenu of the side panel: secondary pages (image Library, Agents) per account rights, and its position to the right of the panel. */
 import type { TextKey } from "../../../platform/i18n";
 
 /** Page listed under "More". */
 export interface MorePage {
-  readonly view: "bibliotheque" | "studio" | "agents";
+  readonly view: "bibliotheque" | "agents";
   readonly label: TextKey;
   readonly title: TextKey;
   readonly icon: string;
@@ -27,12 +27,6 @@ export const MORE_PAGES: readonly MorePage[] = [
     icon: "ph-images",
   },
   {
-    view: "studio",
-    label: "chat:page.more_pages.studio",
-    title: "chat:page.more_pages.studio_title",
-    icon: "ph-bounding-box",
-  },
-  {
     view: "agents",
     label: "chat:page.more_pages.agents",
     title: "chat:page.more_pages.agents_title",
@@ -40,11 +34,10 @@ export const MORE_PAGES: readonly MorePage[] = [
   },
 ];
 
-/** Pages visible for this account: Library with images, Agents if sub-agents are allowed, Studio always. */
+/** Pages visible for this account: Library with images, Agents if sub-agents are allowed. */
 export function morePages(d: MoreRights): MorePage[] {
   const visible: Record<MorePage["view"], boolean> = {
     bibliotheque: d.images,
-    studio: true,
     agents: d.agents,
   };
   return MORE_PAGES.filter((p) => visible[p.view]);

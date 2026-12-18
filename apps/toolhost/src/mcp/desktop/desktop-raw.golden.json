@@ -5,7 +5,7 @@
     {
       "name": "desktop_screenshot",
       "title": "Desktop Screenshot",
-      "description": "Capture the current screen of the active target (no analysis).\n\nUse for a quick look. To get clickable element ids, use desktop_observe\ninstead. The image streams to the Annotation Studio; you get a token,\nnot the raw bytes.",
+      "description": "Capture the current screen of the active target (no analysis).\n\nUse for a quick look. To get clickable element ids, use desktop_observe\ninstead. The image is shown in the chat; you get a token,\nnot the raw bytes.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},

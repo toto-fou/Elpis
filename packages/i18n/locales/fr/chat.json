@@ -158,7 +158,7 @@
       "clear_title": "Effacer toutes les notifications (Annuler possible)",
       "clear": "Effacer",
       "load_failed": "Chargement impossible.",
-      "empty": "Vos routines et scénarios du Studio apparaîtront ici.",
+      "empty": "Vos routines apparaîtront ici.",
       "unread_prefix": "Non lue :",
       "mark_unread": "Marquer comme non lu",
       "mark_read": "Marquer comme lu",
@@ -167,8 +167,6 @@
     "more_pages": {
       "library": "Bibliothèque",
       "library_title": "Bibliothèque — images générées",
-      "studio": "Studio",
-      "studio_title": "Studio d'annotation — captures d'écran et annotation (vision)",
       "agents": "Agents",
       "agents_title": "Agents — sous-missions confiées par l'assistant"
     },

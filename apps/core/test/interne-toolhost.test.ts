@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/interne-toolhost.test.ts — `/api/internal/*` de l'hôte d'outils rejouées (vecteurs) : gardes du jeton de service, refus, introspection, identité, identifiants git ; notification, ancres et PR du compte signé. */
+/** apps/core/test/interne-toolhost.test.ts — the tool host's `/api/internal/*` replayed (vectors): service token guards, refusals, introspection, identity, git credentials; anchors and pull requests of the signed account. */
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -119,7 +119,7 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
     }
   });
 
-  it("notification et ancres du bureau : compte de l'enveloppe signée seulement, genre « automation », tailles bornées", async () => {
+  it("desktop anchors: the signed envelope's account only, bounded sizes", async () => {
     const restaurer = surchargerConfig({ LOCAL_MCP_TOKEN: V.svc });
     jeton = V.svc;
     try {
@@ -142,48 +142,6 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
           ...(corps === undefined ? {} : { payload: JSON.stringify(corps) }),
         });
       const bob = V.ids["bob"] ?? 0;
-      const notif = {
-        title: "Automatisation « x » : 1/1 cible(s) réussie(s)",
-        body: "vm1 : OK — fait",
-        user_id: 1,
-      };
-      expect((await appel("POST", "/api/internal/notifications", notif, null)).statusCode).toBe(401);
-      expect(
-        (await appel("POST", "/api/internal/notifications", notif, env(bob, "bob", "autre"))).statusCode,
-      ).toBe(401);
-      expect((await appel("POST", "/api/internal/notifications", notif, env(bob, "alice"))).statusCode).toBe(
-        403,
-      );
-      expect((await appel("POST", "/api/internal/notifications", notif, env(999, "bob"))).statusCode).toBe(
-        403,
-      );
-      for (const mauvais of [
-        { ...notif, kind: "security" },
-        { ...notif, ref_type: "chat" },
-        { ...notif, title: "" },
-        { ...notif, title: "t".repeat(501) },
-        { ...notif, body: "b".repeat(4001) },
-      ])
-        expect(
-          (await appel("POST", "/api/internal/notifications", mauvais, env(bob, "bob"))).statusCode,
-        ).toBe(422);
-      const r = await appel("POST", "/api/internal/notifications", notif, env(bob, "bob"));
-      expect(r.statusCode).toBe(200);
-      const id = (r.json() as { id: number }).id;
-      expect(
-        await t.base.get(
-          "SELECT owner_user_id, kind, title, body, ref_type, ref_id FROM notifications WHERE id=?",
-          [id],
-        ),
-      ).toMatchObject({
-        owner_user_id: bob,
-        kind: "automation",
-        title: notif.title,
-        body: notif.body,
-        ref_type: "automation",
-        ref_id: null,
-      });
-
       const ancre = {
         target: "vm1",
         query: "enregistrer",
@@ -199,6 +157,15 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
           env(uid, nom),
         ).then((x) => x.json());
       expect((await appel("POST", "/api/internal/desktop/anchor", ancre, null)).statusCode).toBe(401);
+      expect(
+        (await appel("POST", "/api/internal/desktop/anchor", ancre, env(bob, "bob", "autre"))).statusCode,
+      ).toBe(401);
+      expect((await appel("POST", "/api/internal/desktop/anchor", ancre, env(bob, "alice"))).statusCode).toBe(
+        403,
+      );
+      expect((await appel("POST", "/api/internal/desktop/anchor", ancre, env(999, "bob"))).statusCode).toBe(
+        403,
+      );
       expect(
         (await appel("POST", "/api/internal/desktop/anchor", { ...ancre, auto_id: "" }, env(bob, "bob")))
           .statusCode,
@@ -458,7 +425,7 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
     expect(await lire("username=jeandupont&canonical=1")).toEqual({ ok: false });
     const r = await app.inject({
       method: "POST",
-      url: "/api/internal/notifications",
+      url: "/api/internal/desktop/anchor",
       headers: { authorization: `Bearer ${V.svc}`, "content-type": "application/json" },
       payload: "{}",
     });

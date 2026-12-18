@@ -73,7 +73,7 @@ function monter(payload: unknown, o: Options = {}) {
     attachedFiles: ref<unknown[]>([]),
     user: ref<unknown>({ id: 1 }),
   } satisfies HistoryRefs;
-  const fetchAuth = async (url: string, init?: RequestInit): Promise<Response | null> => {
+  const fakeFetch = async (url: string, init?: RequestInit): Promise<Response | null> => {
     journal.push(((init?.method as string) || "GET") + " " + url);
     if (o.fetch) return o.fetch(url, init);
     if (url.includes("generation-status")) return json({ generation_running: false });
@@ -94,7 +94,7 @@ function monter(payload: unknown, o: Options = {}) {
     Vue,
     refs,
     {
-      http: clientSurFetch(fetchAuth, o.session ?? sessionDeTest()),
+      http: clientSurFetch(fakeFetch, o.session ?? sessionDeTest()),
       showToast: (message, _type, options) => toasts.push({ message, options }),
       openConfirm: (...args) => {
         confirmations.push(args);
@@ -714,11 +714,11 @@ describe("historique : lecture lancée à l'appui", () => {
       courant: "c1",
       session,
     });
-    const fetchAuth = async (url: string): Promise<Response> => {
+    const fakeFetch = async (url: string): Promise<Response> => {
       journal.push("GET " + url);
       return json(conv([{ role: "user", content: "x" }], { id: "c2" }));
     };
-    preload(clientSurFetch(fetchAuth, session), "c2", session.generation);
+    preload(clientSurFetch(fakeFetch, session), "c2", session.generation);
     await api.loadChat("c2");
     expect(journal.filter((j) => j === "GET /api/saved/chats/c2")).toHaveLength(1);
     expect(refs.currentChatId.value).toBe("c2");
@@ -727,11 +727,11 @@ describe("historique : lecture lancée à l'appui", () => {
   it("la lecture n'est reprise qu'une fois, et seulement pour la même conversation", async () => {
     const session = sessionDeTest();
     const { api, journal } = monter(conv([], { id: "c2" }), { courant: "c1", session });
-    const fetchAuth = async (url: string): Promise<Response> => {
+    const fakeFetch = async (url: string): Promise<Response> => {
       journal.push("préchargé " + url);
       return json(conv([], { id: "c2" }));
     };
-    preload(clientSurFetch(fetchAuth, session), "c3", session.generation);
+    preload(clientSurFetch(fakeFetch, session), "c3", session.generation);
     await api.loadChat("c2");
     expect(journal).toContain("GET /api/saved/chats/c2");
     await api.loadChat("c3", { force: true });
@@ -1375,10 +1375,10 @@ describe("visible failures", () => {
 
 describe("recherche", () => {
   const monterRecherche = (
-    fetchAuth: (url: string) => Promise<Response | null>,
+    fakeFetch: (url: string) => Promise<Response | null>,
     showToast: (message: string, type?: string) => void = () => undefined,
     session: SessionManager = sessionDeTest(),
-  ) => createChatSearch(Vue, null, { http: clientSurFetch(fetchAuth, session), showToast });
+  ) => createChatSearch(Vue, null, { http: clientSurFetch(fakeFetch, session), showToast });
 
   it("search: a refused or failed request shows a message", async () => {
     vi.useFakeTimers();

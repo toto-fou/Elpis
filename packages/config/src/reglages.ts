@@ -485,15 +485,6 @@ export function desktopHotSettings(env: Env, file: ConfigFile) {
       300,
       envInt(env, "APP_DESKTOP_AGENT_TIMEOUT_SEC") ?? desktop.agent_timeout_sec,
     ),
-    DESKTOP_REPLAY_SELF_HEAL_MAX: Math.max(
-      0,
-      envInt(env, "APP_REPLAY_SELF_HEAL_MAX") ?? desktop.replay_self_heal_max,
-    ),
-    DESKTOP_STALE_FRAME_HAM: clamp(
-      0,
-      64,
-      envInt(env, "APP_DESKTOP_STALE_FRAME_HAM") ?? desktop.stale_frame_ham,
-    ),
     DESKTOP_SCREENSHOT_FORMAT:
       trimWhiteSpace(
         envText(env, "APP_DESKTOP_SCREENSHOT_FORMAT") ?? desktop.screenshot_format,
@@ -661,16 +652,6 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     envInt(env, "APP_CTX_IMAGE_TOKEN_COST") ?? llm.ctx_image_token_cost,
   );
   const DESKTOP_MAX_ELEMENTS = clamp(0, 400, envInt(env, "APP_DESKTOP_MAX_ELEMENTS") ?? desktop.max_elements);
-  const DESKTOP_STUDIO_MAX_NODES = clamp(
-    100,
-    5000,
-    envInt(env, "APP_DESKTOP_STUDIO_MAX_NODES") ?? desktop.studio_max_nodes,
-  );
-  const DESKTOP_STUDIO_ACT_SETTLE_MS = clamp(
-    0,
-    10000,
-    envInt(env, "APP_DESKTOP_STUDIO_ACT_SETTLE_MS") ?? desktop.studio_act_settle_ms,
-  );
   let DESKTOP_OBSERVE_SCOPE = trimWhiteSpace(
     envText(env, "APP_DESKTOP_OBSERVE_SCOPE") ?? desktop.observe_scope,
   ).toLowerCase();
@@ -936,8 +917,6 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     DESKTOP_ACT_SETTLE_POLL_MS,
     CTX_IMAGE_TOKEN_COST,
     DESKTOP_MAX_ELEMENTS,
-    DESKTOP_STUDIO_MAX_NODES,
-    DESKTOP_STUDIO_ACT_SETTLE_MS,
     DESKTOP_OBSERVE_SCOPE,
     DESKTOP_TOOL_RESULT_MAX_TOKENS,
     DESKTOP_EXPOSE_RAW_TOOLS,

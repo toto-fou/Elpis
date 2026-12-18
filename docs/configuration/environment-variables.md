@@ -240,10 +240,8 @@ service diagnostic goes to `stderr`.
 
 **Personal tokens.** Each account creates its tokens in Settings ›
 Secrets › Jetons MCP; only their SHA-256 fingerprint is kept (token shown once,
-regenerable). Two types: `ept_` (tools: MCP relay and OpenAPI facade, checked families ∩
-policy, expiry) and `evt_` (vision for a desktop automation, 12 h,
-`/api/desktop/locate` only, created automatically, 20 at most per account,
-hidden from the list). `mcp.tokens.*` policy, re-read live: `tools_enabled`
+regenerable). They are `ept_` tokens (tools: MCP relay and OpenAPI facade, checked families ∩
+policy, expiry). `mcp.tokens.*` policy, re-read live: `tools_enabled`
 (true), `tools_families` (`fs,shell,git,desktop,browser,skill_run`),
 `max_days` (90; 0 = no limit), `max_per_user` (20, valid tool tokens).
 Revoking an account's sessions, resetting or changing
@@ -343,7 +341,7 @@ opens the file-history session at sign-in (``POST /internal/file-history/session
 With a ``toolhost.json`` (remote host), the host does not open ``app.db``: identity by envelope/``_meta``
 (``IdentityCapture``), ``/api/internal/*`` callbacks (introspection of ``ept_``
 tokens, identity, git credentials; for the ``desktop`` family served by the TS host:
-automation-finished notification and anchor memory, account taken from
+anchor memory, account taken from
 the signed identity envelope) with the service token, LOCAL database
 (``toolhost.json › db_path``) for its terminal sessions and the AX memory. The site
 passwords of that memory are encrypted there with the host's master key, the only reader:

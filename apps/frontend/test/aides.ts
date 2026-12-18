@@ -66,7 +66,7 @@ export function faireClient(
   return { http: new HttpClient(session, fetch), session, appels, sansReponse };
 }
 
-/** `ClientHttp` sur une fonction qui rend la réponse, ou `null` pour une coupure réseau (anciens faux `fetchAuth` des tests). */
+/** `HttpClient` over a function that returns the response, or `null` for a network drop. */
 export function clientSurFetch(
   f: (url: string, init?: RequestInit) => Promise<Response | null> | Response | null,
   session: SessionManager = sessionDeTest(),

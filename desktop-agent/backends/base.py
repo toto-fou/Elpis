@@ -227,11 +227,6 @@ class DesktopBackend:
 
     # ── gestion de fenêtres (top-level) ──────────────────────────────────────
     # Surface LÉGÈRE : lister/atteindre les AUTRES applis sans payer leur sous-arbre.
-    def element_text(self, *, auto_id: str = "", name: str = "", control_type: str = "",
-                     x: Optional[int] = None, y: Optional[int] = None) -> Dict[str, Any]:
-        """Texte d'un document / champ (TextPattern) : ``{text}`` ou NotSupported."""
-        raise NotSupported("element_text not available on this session")
-
     def list_windows(self, max_items: int = 60, include_desktop: bool = False) -> Dict[str, Any]:
         """Liste légère des fenêtres top-level visibles :
         ``{windows:[{hwnd,title,state,is_foreground}]}`` — ~0 token.

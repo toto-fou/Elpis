@@ -285,8 +285,7 @@ sequenceDiagram
   still refuse (400, 409): nothing has gone out to the client yet.
 - **`TurnPlan`**: everything the preparation decided — identity, target and
   model, tools and denials, compaction and pruning marks, history, title.
-- **`TurnResources`**: persistence function (empty in an ephemeral session),
-  memory manager.
+- **`TurnResources`**: persistence function, memory manager.
 - **`PersistBaseline`**: basis of the optimistic save (`updated_at`,
   `messages`, `title`) and previous compression state. The route rebases it
   after a handover (Stop then regenerate).

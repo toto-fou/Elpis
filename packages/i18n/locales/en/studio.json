@@ -10,6 +10,7 @@
     "filter_chat_title": "Open chat: {{title}}",
     "filter_chat_none": "No chat open",
     "untitled_chat": "New chat",
+    "image_gone": "Image not found or expired",
     "import": "Import",
     "import_title": "Add images from your computer (PNG, JPEG or WebP)",
     "create": "Create",

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/studio/editor/api.ts — the editor's server calls: image bytes, saved version, AI edit stream (NDJSON), kept variant, discarded variants. */
-import { imageEditEventSchema, storedImageSchema } from "@elpis/contracts";
+import { imageJobEventSchema, storedImageSchema } from "@elpis/contracts";
 import type {
-  ImageEditEvent,
+  ImageJobEvent,
   StoredImage,
   imageEditBodySchema,
   imageUploadBodySchema,
@@ -18,7 +18,7 @@ import { readNdjson } from "../../../platform/streams/ndjson";
 import { createImagesApi } from "../../images/api";
 
 export type EditBody = z.input<typeof imageEditBodySchema>;
-export type EditProgress = Extract<ImageEditEvent, { event: "queued" | "progress" }>;
+export type EditProgress = Extract<ImageJobEvent, { event: "queued" | "progress" }>;
 
 /** How an AI edit ended: variants to choose from, a message to show, a stop asked by the user, or nothing to say (session ended). */
 type EditOutcome =
@@ -58,13 +58,13 @@ export async function streamImageEdit(
       },
     });
     for await (const raw of lines) {
-      const parsed = imageEditEventSchema.safeParse(raw);
+      const parsed = imageJobEventSchema.safeParse(raw);
       if (!parsed.success) {
         log.warn("[studio] AI edit event off contract:", parsed.error.message);
         return failed(t("studio:editor.ai.unreadable_reply"));
       }
       const event = parsed.data;
-      if (event.event === "done") return { type: "done", variants: event.variants };
+      if (event.event === "done") return { type: "done", variants: event.images };
       if (event.event === "error") return failed(event.message);
       onProgress(event);
     }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/images.ts — the account's images: engine status, gallery of originals, versions, upload, AI edit stream, keep, deletion; an image file (`GET /api/images/:id`) is not JSON. */
+/** packages/contracts/src/rest/images.ts — the account's images: engine status, gallery of originals, versions, upload, creation and AI edit streams, keep, deletion; an image file (`GET /api/images/:id`) is not JSON. */
 import { z } from "zod";
 
 import { entier, horodatage } from "./commun";
@@ -106,11 +106,22 @@ export const imageEditBodySchema = z.object({
   enhance: pickedModelSchema.optional(),
 });
 
-/** One NDJSON line of an AI edit, its first `progress` being `enhancing` while the main model writes; `done` carries the variants, pending until kept (their `revised_prompt` absent when the instruction was sent as typed). */
-export const imageEditEventSchema = z.discriminatedUnion("event", [
+/** `POST /api/images/generate`: a description, the size, the number of images, the engine's options, and the main model that rewrites the description first (absent: sent as typed). */
+export const imageGenerateBodySchema = z.object({
+  prompt: z.string().trim().min(1).max(4000),
+  size: z.string().regex(/^[0-9]{1,5}x[0-9]{1,5}$/),
+  n: entier.min(1).max(8).default(1),
+  seed: entier.min(0).optional(),
+  steps: entier.min(1).max(200).optional(),
+  negative_prompt: z.string().max(2000).optional(),
+  enhance: pickedModelSchema.optional(),
+});
+
+/** One NDJSON line of a creation or an AI edit, `progress` being `enhancing` while the main model writes; `done` carries the images (an edit's are pending until kept), their `revised_prompt` absent when the text was sent as typed. */
+export const imageJobEventSchema = z.discriminatedUnion("event", [
   z.object({ event: z.literal("queued"), position: entier.nullable() }),
   z.object({ event: z.literal("progress"), status: z.string(), pct: z.number().nullable() }),
-  z.object({ event: z.literal("done"), variants: z.array(storedImageSchema) }),
+  z.object({ event: z.literal("done"), images: z.array(storedImageSchema) }),
   z.object({ event: z.literal("error"), message: z.string() }),
 ]);
-export type ImageEditEvent = z.infer<typeof imageEditEventSchema>;
+export type ImageJobEvent = z.infer<typeof imageJobEventSchema>;

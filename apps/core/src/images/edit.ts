@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { bestEffortDetached, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import type { ImageEditEvent, imageEditBodySchema } from "@elpis/contracts";
+import type { ImageJobEvent, imageEditBodySchema } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import { ouvrirFlux } from "@elpis/http";
 import { prepareMask, prepareSource, SOURCE_MAX_BYTES, UPLOAD_MAX_BYTES } from "@elpis/images";
@@ -144,7 +144,7 @@ function progressEvent(
   state: string,
   position: unknown,
   info: InfoProgres | null | undefined,
-): ImageEditEvent {
+): ImageJobEvent {
   if (state === "queued" || state === "waiting")
     return { event: "queued", position: Number.isSafeInteger(position) ? Number(position) : null };
   return { event: "progress", status: state, pct: info?.pct ?? null };
@@ -167,8 +167,8 @@ export async function streamEdit(job: EditJob, rep: FastifyReply, stop?: AbortSi
   const onClose = (): void => cancel.abort();
   out.signal.addEventListener("abort", onClose, { once: true });
   if (out.signal.aborted) cancel.abort();
-  let last: ImageEditEvent = { event: "queued", position: null };
-  const send = (ev: ImageEditEvent): Promise<void> => {
+  let last: ImageJobEvent = { event: "queued", position: null };
+  const send = (ev: ImageJobEvent): Promise<void> => {
     last = ev;
     return out.ecrire(JSON.stringify(ev) + "\n");
   };
@@ -197,12 +197,12 @@ export async function streamEdit(job: EditJob, rep: FastifyReply, stop?: AbortSi
       earlier: job.earlier,
       lineage: { parentId: job.root.id, source: "edited", pending: true },
     });
-    const variants = await itemsByIds(
+    const images = await itemsByIds(
       job.base,
       job.uid,
       refs.map((r) => r.id),
     );
-    await send({ event: "done", variants });
+    await send({ event: "done", images });
   } catch (e) {
     if (!cancel.signal.aborted) await send({ event: "error", message: errorMessage(e) });
   } finally {

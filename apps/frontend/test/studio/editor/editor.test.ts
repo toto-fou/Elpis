@@ -48,7 +48,7 @@ afterEach(() => {
 const DONE = (ids: readonly string[]): string =>
   JSON.stringify({
     event: "done",
-    variants: ids.map((id) => storedImage(id, { source: "edited", parent_id: "img" })),
+    images: ids.map((id) => storedImage(id, { source: "edited", parent_id: "img" })),
   });
 
 async function open(

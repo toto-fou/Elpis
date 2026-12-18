@@ -115,7 +115,7 @@ function typeInstruction(el: HTMLElement, value: string): void {
 }
 
 const doneWith = (...ids: string[]): Response =>
-  ndjson([JSON.stringify({ event: "done", variants: ids.map((id) => storedImage(id)) })]);
+  ndjson([JSON.stringify({ event: "done", images: ids.map((id) => storedImage(id)) })]);
 
 /** An instruction run to its results, shown as thumbnails. */
 async function results(ids: string[], routes: Parameters<typeof faireClient>[0]) {

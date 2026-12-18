@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/routes/images.ts — REST route contracts of the images domain; `POST /api/images/:image_id/edit` streams NDJSON and stays out of this list (`imageEditBodySchema`, `imageEditEventSchema`). */
+/** packages/contracts/src/rest/routes/images.ts — REST route contracts of the images domain; `POST /api/images/generate` and `POST /api/images/:image_id/edit` stream NDJSON and stay out of this list (`imageGenerateBodySchema`, `imageEditBodySchema`, `imageJobEventSchema`). */
 import * as images from "../images";
 import { schemaOk } from "../commun";
 import { c } from "../contrat";

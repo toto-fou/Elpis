@@ -133,9 +133,9 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     ctx.chat()?.markImageExpired(id);
   }
 
-  async function loadEngine(): Promise<void> {
+  async function loadEngine(): Promise<ReadyImageStatus | null> {
     const st = await api.status();
-    studioEngine.value = st && st.ready ? st : null;
+    return (studioEngine.value = st && st.ready ? st : null);
   }
 
   /** Keeps the open image if it is still listed, otherwise opens the first one shown. */
@@ -387,14 +387,29 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     studioImports.value = studioImports.value.filter((e) => e.state !== "failed");
   }
 
-  function openStudio(): void {
+  function openStudio(): Promise<ReadyImageStatus | null> {
     currentView.value = "studio";
     studioFilter.value = "all";
     studioMenuFor.value = null;
     studioArmed.value = null;
     studioEditing.value = null;
-    void loadEngine();
     void reloadStudio();
+    return loadEngine();
+  }
+
+  /** Opens an image shown in a chat in the editing space; the page stays on the gallery when the image is gone. */
+  async function openStudioImage(id: string): Promise<void> {
+    const ready = openStudio();
+    const opening = gallerySeq;
+    const [engine, r] = await Promise.all([ready, api.versions(id)]);
+    if (opening !== gallerySeq || currentView.value !== "studio" || studioEditing.value) return;
+    if (r.type !== "ok") {
+      const message = failureMessage(r, t("studio:page.image_gone"));
+      if (message !== null) ctx.showToast(message, "error");
+      return;
+    }
+    const image = [r.value.original, ...r.value.versions].find((v) => v.id === id) ?? r.value.original;
+    if (engine) openStudioEditor(image, engine.features.edit ? "instruction" : undefined);
   }
 
   function closeStudio(): void {
@@ -451,6 +466,7 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
 
   return {
     openStudio,
+    openStudioImage,
     closeStudio,
     studioEscape,
     studioFilter,

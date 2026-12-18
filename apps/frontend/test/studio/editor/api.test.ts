@@ -8,7 +8,7 @@ import { clientSurFetch, faireClient, json } from "../../aides";
 import { ndjson, storedImage } from "./fixtures";
 
 const BODY = { prompt: "add lanterns", n: 2 };
-const DONE = JSON.stringify({ event: "done", variants: [storedImage("v1"), storedImage("v2")] });
+const DONE = JSON.stringify({ event: "done", images: [storedImage("v1"), storedImage("v2")] });
 
 async function run(lines: readonly string[], signal = new AbortController().signal) {
   const calls: { url: string; init: RequestInit | undefined }[] = [];

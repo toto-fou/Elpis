@@ -15,8 +15,8 @@ import { createUser } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { imageEditEventSchema, imageStatusResponseSchema, storedImageSchema } from "@elpis/contracts";
-import type { ImageEditEvent } from "@elpis/contracts";
+import { imageJobEventSchema, imageStatusResponseSchema, storedImageSchema } from "@elpis/contracts";
+import type { ImageJobEvent } from "@elpis/contracts";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -157,14 +157,14 @@ const call = (method: "GET" | "POST" | "DELETE", url: string, payload?: unknown,
     ...(payload === undefined ? {} : { payload: payload as Dict }),
   });
 
-async function edit(id: string, body: Dict, uid = 1): Promise<{ status: number; events: ImageEditEvent[] }> {
+async function edit(id: string, body: Dict, uid = 1): Promise<{ status: number; events: ImageJobEvent[] }> {
   const r = await call("POST", `/api/images/${id}/edit`, body, uid);
   if (r.statusCode !== 200) return { status: r.statusCode, events: [] };
   expect(r.headers["content-type"]).toContain("application/x-ndjson");
   const events = r.body
     .split("\n")
     .filter((l) => l !== "")
-    .map((l) => imageEditEventSchema.parse(JSON.parse(l)));
+    .map((l) => imageJobEventSchema.parse(JSON.parse(l)));
   return { status: 200, events };
 }
 
@@ -316,8 +316,8 @@ describe("AI edit", () => {
     expect(events[2]).toEqual({ event: "progress", status: "generating", pct: null });
     const done = events.at(-1);
     if (done?.event !== "done") throw new Error("no variants");
-    expect(done.variants).toHaveLength(2);
-    for (const v of done.variants)
+    expect(done.images).toHaveLength(2);
+    for (const v of done.images)
       expect(v).toMatchObject({
         parent_id: id,
         source: "edited",
@@ -328,14 +328,14 @@ describe("AI edit", () => {
     const gallery = () =>
       call("GET", "/api/images").then((r) => r.json() as { items: Dict[]; total: number });
     expect(await gallery()).toMatchObject({ items: [{ id, versions: 0 }], total: 1 });
-    const variant = done.variants[0]?.id ?? "";
+    const variant = done.images[0]?.id ?? "";
     expect((await call("GET", `/api/images/${variant}`)).statusCode).toBe(200);
     expect((await call("POST", `/api/images/${variant}/keep`, undefined, 2)).statusCode).toBe(404);
     const kept = await call("POST", `/api/images/${variant}/keep`);
     expect(storedImageSchema.parse(kept.json())).toMatchObject({ id: variant, parent_id: id });
     expect(await gallery()).toMatchObject({ items: [{ id, versions: 1 }], total: 2 });
     expect((await call("POST", `/api/images/${id}/keep`)).statusCode).toBe(404);
-    const other = done.variants[1]?.id ?? "";
+    const other = done.images[1]?.id ?? "";
     expect((await call("DELETE", `/api/images/${other}`)).statusCode).toBe(200);
     expect(await getImage(t.base, 1, other)).toBeNull();
   });
@@ -356,7 +356,7 @@ describe("AI edit", () => {
     expect(submissions().at(-1)?.["prompt"]).toBe("Put a yellow helmet on the red car");
     expect(read[0]?.[1]?.content).toContain("1. a red car\n\nChange to make:\najoute un casque");
     const done = first.events.at(-1);
-    const helmet = done?.event === "done" ? done.variants[0] : undefined;
+    const helmet = done?.event === "done" ? done.images[0] : undefined;
     expect(helmet).toMatchObject({
       prompt: "ajoute un casque",
       revised_prompt: "Put a yellow helmet on the red car",
@@ -379,7 +379,7 @@ describe("AI edit", () => {
     const { events } = await edit(id, { prompt: "add a hat", enhance: { model: null, connector_id: null } });
     expect(submissions().at(-1)?.["prompt"]).toBe("add a hat");
     const done = events.at(-1);
-    expect(done?.event === "done" ? done.variants[0]?.revised_prompt : "no variants").toBeUndefined();
+    expect(done?.event === "done" ? done.images[0]?.revised_prompt : "no variants").toBeUndefined();
   });
 
   it("zone: source as init and reference image, mask one channel at the source size, strength 0.95; a version edits its original", async () => {
@@ -410,7 +410,7 @@ describe("AI edit", () => {
     expect([m.largeur, m.hauteur, m.type]).toEqual([192, 64, 0]);
     expect([m.pixel(10, 30)[0], m.pixel(180, 30)[0]]).toEqual([0, 255]);
     const done = events.at(-1);
-    expect(done?.event === "done" ? done.variants.map((v) => v.parent_id) : null).toEqual([id]);
+    expect(done?.event === "done" ? done.images.map((v) => v.parent_id) : null).toEqual([id]);
   });
 
   it("OpenAI-compatible service: source and mask sent to its edit endpoint, the zone transparent", async () => {

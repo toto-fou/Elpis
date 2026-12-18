@@ -208,6 +208,27 @@ describe("StudioEditor", () => {
     expect(el.querySelector("[data-editor-notice]")?.textContent).toContain("Version enregistrée");
   });
 
+  it("Ctrl+Z still undoes when the pressed button left the focus on the body, not from a window above", async () => {
+    const { el } = await mount({ tool: "rotate" });
+    const changes = (): Element | null => el.querySelector("[data-editor-changes]");
+    const undo = (target: Element): boolean =>
+      target.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
+    const above = document.body.appendChild(document.createElement("button"));
+    click(el, "[data-rotate='1']");
+    await vider();
+    undo(above);
+    await vider();
+    expect(changes()).not.toBeNull();
+    undo(document.body);
+    await vider();
+    expect(changes()).toBeNull();
+    click(el, "[data-rotate='1']");
+    await vider();
+    app?.unmount();
+    app = null;
+    expect(undo(document.body)).toBe(true);
+  });
+
   it("dragging a crop corner frames the image in its own pixels", async () => {
     showAtDouble();
     const { el } = await mount();

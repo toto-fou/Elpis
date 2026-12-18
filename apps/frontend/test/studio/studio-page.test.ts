@@ -17,7 +17,7 @@ import { bench, image, page, readyStatus, settle } from "./fixtures";
 
 vi.mock("../../src/features/common/crop-dom", async (original) => ({
   ...(await original<typeof CropDom>()),
-  decodeImage: () => decodedImage(),
+  decodeImage: (file: Blob) => decodedImage(file),
 }));
 
 let canvas: ReturnType<typeof installCanvas>;

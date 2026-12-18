@@ -162,7 +162,7 @@ const ICON =
           <p v-else-if="d.studioVersionsLoading" role="status" class="text-[12.5px] text-slate-500">
             {{ t("common:states.loading") }}
           </p>
-          <div v-else class="flex gap-2 overflow-x-auto pb-0.5 custom-scrollbar">
+          <div v-else class="flex gap-2 overflow-x-auto p-1 -mx-1 custom-scrollbar">
             <button
               v-for="(v, i) in d.studioVersions"
               :key="v.id"

@@ -32,6 +32,7 @@ const root = ref<HTMLElement | null>(null);
 let releaseEscape: (() => void) | null = null;
 onMounted(() => {
   releaseEscape = host.onEscape(() => editor.escape());
+  globalThis.document.addEventListener("keydown", onKeydown);
   // The gallery that opened the editor is gone: the focus starts on the open tool.
   void nextTick(() =>
     root.value?.querySelector<HTMLElement>("[data-editor-tool][aria-pressed='true']")?.focus(),
@@ -39,13 +40,17 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   releaseEscape?.();
+  globalThis.document.removeEventListener("keydown", onKeydown);
   void editor.dispose();
 });
 
-/** Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes, except while typing. */
+/** Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes, except while typing or in a window above; a button disabled by its own press leaves the focus on the body. */
 function onKeydown(e: KeyboardEvent): void {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
   const target = e.target;
+  const here =
+    target === globalThis.document.body || (target instanceof Node && !!root.value?.contains(target));
+  if (!here) return;
   if (
     target instanceof HTMLTextAreaElement ||
     (target instanceof HTMLInputElement && target.type !== "range")
@@ -74,7 +79,6 @@ const PRIMARY =
     role="region"
     :aria-label="t('studio:editor.region')"
     data-studio-editor
-    @keydown="onKeydown"
   >
     <header class="h-14 shrink-0 flex items-center gap-3 px-4 border-b border-slate-200">
       <button

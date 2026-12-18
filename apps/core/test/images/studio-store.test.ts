@@ -85,12 +85,21 @@ describe.each(ENGINES)("versions and pending variants in the store (%s)", (engin
     base.run("UPDATE generated_images SET created_at=created_at-? WHERE id=?", [seconds, id]);
   const fileOf = (id: string): string => join(root(), "1", `${id}.png`);
 
-  it("a row written without the new columns reads as a generated original", async () => {
+  it("a table from an earlier version gains the columns and their index; its rows read as generated originals", async () => {
+    await base.run("DROP INDEX idx_generated_images_parent");
+    for (const column of ["parent_id", "source", "pending"])
+      await base.run(`ALTER TABLE generated_images DROP COLUMN ${column}`);
     await base.run(
       "INSERT INTO generated_images (id, user_id, chat_id, prompt, params_json, model, mime, width, height, " +
         "bytes, rel_path, thumb_rel_path, created_at) VALUES (?,?,NULL,'p','{}','m','image/png',64,48,10,'1/x.png','',?)",
       ["a".repeat(32), 1, 1_700_000_000],
     );
+    expect((await initialiserBase(base)).colonnesAjoutees).toEqual([
+      "generated_images.parent_id",
+      "generated_images.source",
+      "generated_images.pending",
+    ]);
+    await base.run("DROP INDEX idx_generated_images_parent");
     const [items, , total] = await listImages(base, 1);
     expect(items).toEqual([
       expect.objectContaining({ id: "a".repeat(32), source: "generated", parent_id: null, versions: 0 }),

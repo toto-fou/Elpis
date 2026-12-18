@@ -98,6 +98,14 @@ describe("contrats REST : images (core réel)", () => {
     await core.appeler("POST", `/api/images/${version.id}/keep`, { cookie: cookieLou });
   });
 
+  it("video: none without an engine, a creation refused, nothing to stop", async () => {
+    const url = "/api/images/video";
+    expect(await core.appeler("GET", url, { cookie })).toEqual({ job: null });
+    const corps = { prompt: "waves", size: "512x512", seconds: 2 };
+    expect(await core.appeler("POST", url, { cookie, corps })).toMatchObject({ detail: { code: "unavailable" } });
+    expect(await core.appeler("DELETE", url, { cookie })).toEqual({ job: null });
+  });
+
   it("voix : état du compte, transcription refusée sans moteur, formes de réponse", async () => {
     expect(await core.appeler("GET", "/api/voice/status", { cookie })).toMatchObject({
       stt: false,

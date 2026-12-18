@@ -87,6 +87,15 @@ describe("contrats REST : moteur d'images de la console (core réel)", () => {
       corps: { provider: "openai", url: "http://127.0.0.1:1" },
     });
     await core.appeler("POST", "/api/admin/image/test", { cookie: cookieLou, corps: {} });
+    expect(await core.appeler("POST", "/api/admin/video/test", { cookie, corps: {} })).toMatchObject({
+      ok: false,
+      error: "Aucune adresse renseignée.",
+    });
+    await core.appeler("POST", "/api/admin/video/test", {
+      cookie,
+      corps: { url: "http://127.0.0.1:1" },
+    });
+    await core.appeler("POST", "/api/admin/video/test", { cookie: cookieLou, corps: {} });
   });
 
   it("toutes les routes du domaine admin-images ont été interrogées", () => {

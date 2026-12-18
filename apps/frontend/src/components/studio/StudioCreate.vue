@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/studio/StudioCreate.vue — creation bar of the Studio: the description, format, size, count, rewriting by the main model, recent prompts, advanced options, create or stop. -->
+<!-- apps/frontend/src/components/studio/StudioCreate.vue — creation bar of the Studio: image or video, the description, the image a video starts from, format, size, count or duration, rewriting by the main model, recent prompts, advanced options, create or stop. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, useTemplateRef, watch } from "vue";
 
@@ -39,6 +39,14 @@ function onEnter(e: KeyboardEvent): void {
   void c.value.start();
 }
 
+const KINDS = [
+  { id: "image", label: "studio:video.kind_image", icon: "ph-image" },
+  { id: "video", label: "studio:video.kind_video", icon: "ph-film-strip" },
+] as const;
+
+/** A video started from an image has its format. */
+const fromImage = computed(() => c.value.ofVideo && c.value.startImage !== null);
+
 const valueOf = (e: Event): string => (e.target as HTMLSelectElement).value;
 
 /** Thumbnail of a ratio, in a 14 px box. */
@@ -62,12 +70,58 @@ function ratioBox(ratio: string): { width: string; height: string } {
       rows="2"
       maxlength="4000"
       class="block w-full px-3.5 pt-3 pb-1 bg-transparent border-0 resize-none text-sm leading-relaxed text-slate-800 placeholder:text-slate-400 focus:outline-none"
-      :placeholder="t('studio:create.placeholder')"
+      :placeholder="
+        c.ofVideo
+          ? c.startImage
+            ? t('studio:video.placeholder_movement')
+            : t('studio:video.placeholder')
+          : t('studio:create.placeholder')
+      "
       :aria-label="t('studio:create.description')"
       data-studio-create-text
       @keydown.enter="onEnter"
     ></textarea>
     <div class="flex flex-wrap items-center gap-1.5 px-2.5 pb-2.5 pt-1">
+      <div
+        v-if="c.video"
+        class="inline-flex p-0.5 rounded-lg bg-slate-100"
+        role="group"
+        :aria-label="t('studio:video.kind')"
+        data-studio-create-kind
+      >
+        <button
+          v-for="k in KINDS"
+          :key="k.id"
+          type="button"
+          class="inline-flex items-center gap-1.5 h-[26px] px-2.5 rounded-md text-xs font-medium transition-colors"
+          :class="
+            c.kind === k.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+          "
+          :aria-pressed="c.kind === k.id ? 'true' : 'false'"
+          :data-studio-kind="k.id"
+          @click="c.chooseKind(k.id)"
+        >
+          <i class="ph" :class="k.icon" aria-hidden="true"></i>{{ t(k.label) }}
+        </button>
+      </div>
+      <span
+        v-if="c.ofVideo && c.startImage"
+        class="elpis-img-chip !cursor-default pl-1"
+        :title="t('studio:video.start_image_title')"
+        data-studio-create-start-image
+      >
+        <img :src="c.startImage.thumb_url" alt="" class="w-[22px] h-[22px] rounded object-cover" />
+        <span>{{ t("studio:video.start_image") }}</span>
+        <button
+          type="button"
+          class="w-5 h-5 rounded flex items-center justify-center hover:bg-slate-200 transition-colors"
+          :aria-label="t('studio:video.remove_start_image')"
+          data-studio-create-start-image-remove
+          @click="c.startImage = null"
+        >
+          <i class="ph ph-x !text-[11px]" aria-hidden="true"></i>
+        </button>
+      </span>
       <select
         v-if="c.fixedSizes.length"
         class="elpis-img-chip elpis-img-select"
@@ -80,7 +134,7 @@ function ratioBox(ratio: string): { width: string; height: string } {
         <option v-for="s in c.fixedSizes" :key="s" :value="s">{{ s.replace("x", " × ") }}</option>
       </select>
       <template v-else>
-        <div class="relative" data-studio-create-menu>
+        <div v-if="!fromImage" class="relative" data-studio-create-menu>
           <button
             type="button"
             class="elpis-img-chip"
@@ -124,6 +178,7 @@ function ratioBox(ratio: string): { width: string; height: string } {
           </TransitionMenu>
         </div>
         <button
+          v-if="!fromImage"
           type="button"
           class="elpis-img-chip elpis-img-chip--icon"
           :disabled="c.size.w === c.size.h"
@@ -150,7 +205,19 @@ function ratioBox(ratio: string): { width: string; height: string } {
         </select>
       </template>
       <select
-        v-if="c.maxCount > 1"
+        v-if="c.ofVideo"
+        v-model.number="c.seconds"
+        class="elpis-img-chip elpis-img-select"
+        :aria-label="t('studio:video.duration')"
+        :title="t('studio:video.duration')"
+        data-studio-create-seconds
+      >
+        <option v-for="s in c.video?.max_seconds" :key="s" :value="s">
+          {{ t("studio:video.seconds", { value: s }) }}
+        </option>
+      </select>
+      <select
+        v-else-if="c.maxCount > 1"
         class="elpis-img-chip elpis-img-select"
         :value="c.count"
         :aria-label="t('studio:create.count')"
@@ -229,7 +296,7 @@ function ratioBox(ratio: string): { width: string; height: string } {
             role="group"
             :aria-label="t('studio:create.advanced')"
           >
-            <template v-if="!c.fixedSizes.length">
+            <template v-if="!c.fixedSizes.length && !fromImage">
               <button
                 type="button"
                 class="elpis-img-opt elpis-img-opt--row"
@@ -246,8 +313,8 @@ function ratioBox(ratio: string): { width: string; height: string } {
                   v-model.number="c.custom.w"
                   type="number"
                   min="64"
-                  :max="d.studioEngine?.max_side"
-                  :step="d.studioEngine?.step"
+                  :max="c.maxSide"
+                  :step="c.step"
                   :aria-label="t('studio:create.width')"
                   class="elpis-img-input"
                 />
@@ -256,8 +323,8 @@ function ratioBox(ratio: string): { width: string; height: string } {
                   v-model.number="c.custom.h"
                   type="number"
                   min="64"
-                  :max="d.studioEngine?.max_side"
-                  :step="d.studioEngine?.step"
+                  :max="c.maxSide"
+                  :step="c.step"
                   :aria-label="t('studio:create.height')"
                   class="elpis-img-input"
                 />

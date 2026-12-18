@@ -223,13 +223,13 @@ async function disque(b: Base): Promise<unknown> {
   return JSON.parse(inverse(JSON.stringify(image)));
 }
 
-/** The recorded replies predate versions and AI edits: a gallery item is a generated original without versions, and the status says what the engine edits (the fake sd-server announces neither reference images nor masks; dall-e-3 has no edit endpoint). */
+/** The recorded replies predate versions, AI edits and videos: no video engine, a gallery item is a generated original without versions, and the status says what the engine edits (the fake sd-server announces neither reference images nor masks; dall-e-3 has no edit endpoint). */
 function withStudioFields(method: string, url: string, reply: unknown): unknown {
   const path = url.split("?")[0];
   const recorded = reply as Reponse;
   if (method !== "GET" || recorded.statut !== 200 || (path !== "/api/images" && path !== "/api/image/status"))
     return reply;
-  const body = JSON.parse(Buffer.from(recorded.corps, "base64").toString("utf-8")) as Dict;
+  let body = JSON.parse(Buffer.from(recorded.corps, "base64").toString("utf-8")) as Dict;
   if (path === "/api/images")
     body["items"] = (body["items"] as Dict[]).map((i) => ({
       ...i,
@@ -239,7 +239,9 @@ function withStudioFields(method: string, url: string, reply: unknown): unknown 
     }));
   else if (body["features"] !== undefined) {
     const editable = body["provider"] === "openai" && body["model"] !== "dall-e-3";
-    body["features"] = { ...(body["features"] as Dict), edit: editable, mask: editable };
+    const { prefs, stored, ...engine } = body;
+    const features = { ...(body["features"] as Dict), edit: editable, mask: editable };
+    body = { ...engine, features, video: null, prefs, stored };
   }
   const text = JSON.stringify(body);
   return {
@@ -665,6 +667,9 @@ describe("sonde du modèle et montage", () => {
       "GET /api/images",
       "POST /api/images",
       "POST /api/images/generate",
+      "GET /api/images/video",
+      "POST /api/images/video",
+      "DELETE /api/images/video",
       "GET /api/images/:image_id/versions",
       "POST /api/images/:image_id/edit",
       "POST /api/images/:image_id/keep",
@@ -673,6 +678,7 @@ describe("sonde du modèle et montage", () => {
     ];
     const console = [
       "POST /api/admin/image/test admin",
+      "POST /api/admin/video/test admin",
       "POST /api/admin/image/models admin",
       "GET /api/admin/image/key admin",
       "PUT /api/admin/image/key admin",

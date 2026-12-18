@@ -12,6 +12,12 @@ export const HINT_ADMIN = "Vérifiez Administration › Modèles et services ›
 /** Attente maximale en file (sd-server) ou d'un créneau (service OpenAI), en plus du délai de calcul. */
 export const QUEUE_MAX_S = 3600.0;
 
+/** Length of a video to make: its number of images and how many play per second. */
+export interface VideoLength {
+  readonly frames: number;
+  readonly fps: number;
+}
+
 /** A validated request; `initImage`: PNG already fitted to the size ("init" = img2img, "ref" = reference image); `maskImage`: the zone to repaint at the same size, white = repaint. */
 export interface ImageRequest {
   prompt: string;
@@ -25,6 +31,8 @@ export interface ImageRequest {
   maskImage: Uint8Array | null;
   strength: number;
   editMode: string;
+  /** `null`: images. */
+  video: VideoLength | null;
 }
 
 export function imageRequest(
@@ -39,6 +47,7 @@ export function imageRequest(
     maskImage: null,
     strength: 0,
     editMode: "init",
+    video: null,
     ...champs,
   };
 }

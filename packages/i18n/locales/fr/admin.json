@@ -1856,7 +1856,7 @@
     "images": {
       "title": "Images",
       "help": "Moteur de génération d'images du chat et de l'outil du modèle.",
-      "enable_help": "Propose « Images » dans le menu + du chat. Chaque compte peut ensuite couper l'entrée dans ses Paramètres.",
+      "enable_help": "Ouvre le Studio et l'outil d'images du modèle. Chaque compte peut ensuite les couper dans ses Paramètres.",
       "settings_label": "Réglages des images",
       "connection": "Connexion",
       "engine": "Moteur",
@@ -1912,6 +1912,16 @@
       "per_account": "par compte",
       "absent_from_server": "{{name}} (absent du serveur)",
       "side_px": "{{value}} px"
+    },
+    "video": {
+      "title": "Vidéo",
+      "help": "Moteur de vidéos du Studio.",
+      "enable_help": "Propose « Vidéo » dans le Studio, aux comptes qui ont les images.",
+      "url": "Adresse",
+      "url_help": "sd-server lancé avec un modèle de vidéo. Vide : vidéo désactivée.",
+      "verify": "Certificat",
+      "max_seconds": "Durée max",
+      "max_side_help": "Plus grand côté qu'un compte peut demander. Le temps de calcul augmente plus vite que la taille."
     },
     "desktop": {
       "title": "Agents de contrôle",

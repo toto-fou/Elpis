@@ -12,6 +12,7 @@ import { log } from "../../platform/log";
 import { createImageCreation } from "./creation";
 import type { ImageEditorHost } from "./editor/domain";
 import type { EditorTool, ReadyImageStatus } from "./editor/editor";
+import { isVideo } from "./video";
 
 type StudioFilter = "all" | "chat";
 /** Where a deletion is confirmed: the panel's button or the tile menu's entry. */
@@ -121,6 +122,7 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
       savePreferences: (prefs) => api.savePreferences(prefs),
       onStart: () => setStudioFilter("all"),
       onCreated: addCreated,
+      findImage: (id) => studioItems.value.find((it) => it.id === id),
       showToast: ctx.showToast,
     }),
   );
@@ -155,6 +157,7 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     const st = await api.status();
     studioEngine.value = st && st.ready ? st : null;
     studioCreation.applyPreferences();
+    if (studioEngine.value?.video) void studioCreation.videoJob.resume();
     return studioEngine.value;
   }
 
@@ -356,7 +359,12 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     studioItems.value = [...added, ...studioItems.value];
     studioTotal.value += added.length;
     const [first] = images;
-    if (currentView.value !== "studio") ctx.showToast(t("studio:create.ready", { count: images.length }));
+    if (currentView.value !== "studio")
+      ctx.showToast(
+        first && isVideo(first)
+          ? t("studio:video.ready")
+          : t("studio:create.ready", { count: images.length }),
+      );
     else if (first && !studioEditing.value) selectStudioImage(first.id);
   }
 

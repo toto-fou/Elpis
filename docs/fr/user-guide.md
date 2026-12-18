@@ -475,7 +475,15 @@ Pour créer une image :
 
 **Enrichir** fait réécrire votre description par le modèle du chat avant l'envoi ; **Prompt envoyé**, dans le panneau de droite, montre le texte obtenu. **Récents** reprend un de vos derniers prompts. **Reprendre**, sur une image, remet son prompt et son format dans la barre. Vos réglages sont gardés d'une fois à l'autre.
 
-Pour retrouver une image :
+Pour créer une vidéo, si l'administrateur a relié un moteur de vidéo :
+
+1. Choisissez **Vidéo** dans la barre, ou cliquez sur **Animer** sur une image : la vidéo part alors de cette image et garde son format.
+2. Décrivez la vidéo, ou le mouvement de l'image de départ. Réglez la taille et la **Durée**.
+3. Cliquez sur **Créer**. Le calcul prend une minute ou plus : il continue si vous fermez la page, et le Studio le retrouve à la réouverture.
+
+Une seule vidéo se calcule à la fois par compte. Pendant ce temps, vous pouvez créer des images.
+
+Pour retrouver une image ou une vidéo :
 
 1. **Tout** montre toutes les images, **Ce chat** celles de la conversation ouverte.
 2. Cliquez sur une image : le panneau de droite la montre, avec sa description, ses détails et ses versions.

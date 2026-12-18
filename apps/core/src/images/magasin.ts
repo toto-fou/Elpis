@@ -53,6 +53,7 @@ const EXT: Readonly<Record<string, string>> = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "image/webp": "webp",
+  "video/webm": "webm",
 };
 const ID_RE = /^[0-9a-f]{32}$/;
 /** Image of a conversation unknown to the database: collected after this delay (the question of a new chat may follow the image). */
@@ -85,6 +86,11 @@ export type ImageTrouvee = StoredImage & { path: string; thumb_path: string | nu
 
 export function validId(imageId: unknown): imageId is string {
   return typeof imageId === "string" && ID_RE.test(imageId);
+}
+
+/** A video is stored among the images; the browser shows its first image itself, so it has no thumbnail. */
+export function isVideo(mime: string): boolean {
+  return mime.startsWith("video/");
 }
 
 export function urlFor(imageId: string, options: { thumb?: boolean } = {}): string {
@@ -198,13 +204,13 @@ export async function saveImages(
       ecrire(path.posix.join(storeRoot, rel), res.data);
       ecrits.push(rel);
       let relVignette = "";
-      const v = await vignette(res.data);
+      const v = isVideo(res.mime) ? null : await vignette(res.data);
       if (v) {
         relVignette = `${uid}/${imageId}.thumb.webp`;
         ecrire(path.posix.join(storeRoot, relVignette), v);
         ecrits.push(relVignette);
       }
-      const p: Dict = { ...lot.params };
+      const p: Dict = { ...lot.params, ...res.extra };
       if (res.seed !== null) p["seed"] = res.seed;
       if (res.revisedPrompt) p["revised_prompt"] = res.revisedPrompt;
       const paramsJson = JSON.stringify(p);
@@ -401,9 +407,11 @@ export async function deleteUserDir(userId: number): Promise<void> {
 
 /** A row as the REST contract gives it: the message reference, its conversation, prompt, model, date, revised prompt, origin and saved versions. */
 function toItem(row: StoredImage, versions: number): ImageItem {
-  const { revisedPrompt } = readParams(row.params_json);
+  const { revisedPrompt, seconds, startImage } = readParams(row.params_json);
   return {
     ...refFor(row),
+    ...(seconds === null ? {} : { seconds }),
+    ...(startImage === null ? {} : { start_image: startImage }),
     chat_id: row.chat_id,
     prompt: row.prompt,
     model: row.model,

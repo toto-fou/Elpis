@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/studio/StudioPanel.vue — open image of the Studio: preview (full screen on click), edit, reuse of its prompt, prompt typed and sent, details, versions, download, copy, delete confirmed in place, previous and next. -->
+<!-- apps/frontend/src/components/studio/StudioPanel.vue — open image or video of the Studio: preview (full screen on click) or player, edit, start a video from it, reuse of its prompt, prompt typed and sent, details, versions, download, copy, delete confirmed in place, previous and next. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from "vue";
 
 import { useStudioDomain } from "../../features/studio/domain";
+import { clock, isVideo } from "../../features/studio/video";
 import { formatDateTime } from "../../platform/format";
 import { t } from "../../platform/i18n";
 
@@ -11,6 +12,8 @@ const d = useStudioDomain();
 const shown = computed(() => d.studioShown);
 const original = computed(() => d.studioSelected);
 const armed = computed(() => !!shown.value && d.isStudioArmed("panel", shown.value.id));
+/** The image the shown video starts from, while it is in the gallery. */
+const start = computed(() => d.studioItems.find((it) => it.id === shown.value?.start_image));
 const chatTitle = computed(() => {
   const id = shown.value?.chat_id;
   return d.chats.find((c) => c.id === id)?.title || t("studio:panel.open_chat");
@@ -85,7 +88,19 @@ const ICON =
         class="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-3.5 flex flex-col gap-3.5"
         :data-studio-shown="shown.id"
       >
+        <video
+          v-if="isVideo(shown)"
+          :src="shown.url"
+          :aria-label="shown.prompt || t('studio:gallery.untitled')"
+          :style="{ aspectRatio: `${shown.width} / ${shown.height}` }"
+          controls
+          loop
+          playsinline
+          class="block w-full rounded-xl bg-slate-100"
+          data-studio-player
+        ></video>
         <button
+          v-else
           type="button"
           class="block w-full rounded-xl overflow-hidden bg-slate-100 cursor-zoom-in"
           :style="{ aspectRatio: `${shown.width} / ${shown.height}` }"
@@ -102,7 +117,7 @@ const ICON =
         </button>
         <div class="flex flex-wrap gap-1.5">
           <button
-            v-if="d.studioCanEdit"
+            v-if="d.studioCanEdit && !isVideo(shown)"
             type="button"
             :class="[BUTTON, 'bg-blue-600 text-white hover:bg-blue-700']"
             data-studio-edit
@@ -110,6 +125,16 @@ const ICON =
           >
             <i class="ph ph-sliders-horizontal text-[15px]" aria-hidden="true"></i
             >{{ t("studio:panel.edit") }}
+          </button>
+          <button
+            v-if="d.studioEngine?.available && d.studioEngine.video?.start_image && !isVideo(shown)"
+            type="button"
+            :class="[BUTTON, SECONDARY]"
+            :title="t('studio:video.animate_title')"
+            data-studio-animate
+            @click="d.studioCreation.animate(shown)"
+          >
+            <i class="ph ph-film-strip text-[15px]" aria-hidden="true"></i>{{ t("studio:video.animate") }}
           </button>
           <button
             v-if="shown.prompt && d.studioEngine?.available"
@@ -136,6 +161,23 @@ const ICON =
           </dd>
           <dt class="text-slate-500">{{ t("studio:panel.size") }}</dt>
           <dd class="text-slate-800 tabular-nums">{{ shown.width }} × {{ shown.height }}</dd>
+          <template v-if="shown.seconds !== undefined">
+            <dt class="text-slate-500">{{ t("studio:video.duration") }}</dt>
+            <dd class="text-slate-800 tabular-nums">{{ clock(shown.seconds) }}</dd>
+          </template>
+          <template v-if="start">
+            <dt class="text-slate-500">{{ t("studio:video.start_image") }}</dt>
+            <dd>
+              <button
+                type="button"
+                class="text-left text-blue-600 hover:underline break-words line-clamp-2"
+                data-studio-start-image
+                @click="start && d.selectStudioImage(start.id)"
+              >
+                {{ start.prompt || t("studio:gallery.untitled") }}
+              </button>
+            </dd>
+          </template>
           <template v-if="shown.model">
             <dt class="text-slate-500">{{ t("studio:panel.model") }}</dt>
             <dd class="text-slate-800 break-words">{{ shown.model }}</dd>

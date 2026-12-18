@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/routes.ts — the account's image routes: status offered to the account, gallery of originals, versions, upload, creation and AI edit (NDJSON), keep, file (thumbnail), deletion; another account's image answers 404. */
+/** apps/core/src/images/routes.ts — the account's image routes: status offered to the account, gallery of originals, versions, upload, creation and AI edit (NDJSON), video, keep, file (thumbnail), deletion; another account's image answers 404. */
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { imageEditBodySchema, imageGenerateBodySchema, imageUploadBodySchema } from "@elpis/contracts";
+import {
+  imageEditBodySchema,
+  imageGenerateBodySchema,
+  imageUploadBodySchema,
+  videoGenerateBodySchema,
+} from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import type { FastifyReply } from "fastify";
 
 import { ImageError } from "./base";
 import { cleanPrefs, enabledIn, readSettings, readyFor, toolEnabledIn } from "./acces";
-import { getImageConfig, publicStatus } from "./config";
+import { getImageConfig, getVideoConfig, imageReady, publicStatus, publicVideoStatus } from "./config";
 import type { ConfigImage } from "./config";
 import { prepareCreation } from "./create";
 import { prepareEdit } from "./edit";
@@ -16,6 +21,7 @@ import { streamJob } from "./job";
 import { countForUser, deleteImage, getImage, keepVariant, listImages, listVersions } from "./magasin";
 import { capabilities, modelName } from "./service";
 import { storeUpload, UPLOAD_BODY_MAX } from "./upload";
+import { prepareVideo, startVideo, stopVideo, videoOf } from "./video";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "../accounts/routes";
 import { intParam, numberParam, parseBody, parseParams, reponseFichier, textParam } from "@elpis/http";
@@ -31,6 +37,7 @@ const EXT: Readonly<Record<string, string>> = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "image/webp": "webp",
+  "video/webm": "webm",
 };
 /** Longest wait of the status route for the sd-server probe (seconds). */
 const STATUS_PROBE_S = 3.0;
@@ -70,7 +77,11 @@ async function statusFor(base: Base, uid: number): Promise<Dict> {
   const cfg = getImageConfig();
   if (!(await readyFor(base, uid, cfg))) return { ready: false, available: false };
   const settings = await readSettings(base, uid);
-  const caps = cfg.provider === "sdcpp" ? await probedCapabilities(cfg) : null;
+  const video = getVideoConfig();
+  const [caps, videoCaps] = await Promise.all([
+    cfg.provider === "sdcpp" ? probedCapabilities(cfg) : null,
+    imageReady(video.engine) ? probedCapabilities(video.engine) : null,
+  ]);
   const out: Dict = {
     ready: true,
     available: enabledIn(settings),
@@ -78,6 +89,7 @@ async function statusFor(base: Base, uid: number): Promise<Dict> {
     ...publicStatus(cfg, caps),
   };
   if (cfg.provider === "sdcpp") out["model"] = modelName({ model: "" }, caps);
+  out["video"] = imageReady(video.engine) ? publicVideoStatus(video, videoCaps) : null;
   out["prefs"] = cleanPrefs(settings?.image_prefs, cfg);
   out["stored"] = await countForUser(base, uid);
   return out;
@@ -152,6 +164,19 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
       route("POST", "/api/images/generate", async (req, rep) => {
         const job = await prepareCreation(base, utilisateur(req), parseBody(req, imageGenerateBodySchema));
         await streamJob(job, rep, dep.stop);
+      }),
+      route("GET", "/api/images/video", (req) => videoOf(utilisateur(req))),
+      route("POST", "/api/images/video", async (req) => {
+        const uid = utilisateur(req);
+        const job = await prepareVideo(base, uid, parseBody(req, videoGenerateBodySchema));
+        if (job === null) throw new HttpError(404, INTROUVABLE);
+        startVideo(job, dep.stop);
+        return videoOf(uid);
+      }),
+      route("DELETE", "/api/images/video", (req) => {
+        const uid = utilisateur(req);
+        stopVideo(uid);
+        return videoOf(uid);
       }),
       route("GET", "/api/images/:image_id/versions", async (req) => {
         const uid = utilisateur(req);

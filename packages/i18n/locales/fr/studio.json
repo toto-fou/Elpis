@@ -58,6 +58,24 @@
     "ready_many": "{{count}} images créées dans le Studio",
     "ready_other": "{{count}} images créées dans le Studio"
   },
+  "video": {
+    "kind": "Type",
+    "kind_image": "Image",
+    "kind_video": "Vidéo",
+    "placeholder": "Décrivez la vidéo à créer",
+    "placeholder_movement": "Décrivez le mouvement",
+    "start_image": "Image de départ",
+    "start_image_title": "La vidéo part de cette image et garde son format",
+    "remove_start_image": "Retirer l’image de départ",
+    "duration": "Durée",
+    "seconds": "{{value}} s",
+    "animate": "Animer",
+    "animate_title": "Crée une vidéo à partir de cette image",
+    "badge": "Vidéo",
+    "ready": "Vidéo créée dans le Studio",
+    "lost": "Vidéo interrompue : le serveur a redémarré.",
+    "not_stopped": "La vidéo n’a pas pu être arrêtée."
+  },
   "job": {
     "queued": "En file d’attente",
     "queued_position": "En file : position {{position}}",

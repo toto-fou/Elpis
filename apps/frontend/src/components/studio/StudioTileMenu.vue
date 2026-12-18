@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/studio/StudioTileMenu.vue — "⋯" menu of a Studio tile: open, edit, AI edit, reuse of its prompt, download, copy the prompt, open the conversation, delete confirmed in place; arrows, outside press, focus back on its button. -->
+<!-- apps/frontend/src/components/studio/StudioTileMenu.vue — "⋯" menu of a Studio tile: open, edit, AI edit, start a video from it, reuse of its prompt, download, copy the prompt, open the conversation, delete confirmed in place; arrows, outside press, focus back on its button. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import type { StoredImage } from "@elpis/contracts";
@@ -7,6 +7,7 @@ import type { StoredImage } from "@elpis/contracts";
 import { focusFirst, navigateMenu } from "../../features/chat/page/menu-keyboard";
 import { listenForClose } from "../../features/chat/page/more-pages-menu";
 import { useStudioDomain } from "../../features/studio/domain";
+import { isVideo } from "../../features/studio/video";
 import { t } from "../../platform/i18n";
 
 const props = defineProps<{ image: StoredImage; anchor: HTMLElement }>();
@@ -92,7 +93,7 @@ const ITEM =
       >{{ t("studio:menu.open") }}
     </button>
     <button
-      v-if="d.studioCanEdit"
+      v-if="d.studioCanEdit && !isVideo(props.image)"
       type="button"
       role="menuitem"
       :class="ITEM"
@@ -103,7 +104,7 @@ const ITEM =
       >{{ t("studio:panel.edit") }}
     </button>
     <button
-      v-if="d.studioCanEditWithAi"
+      v-if="d.studioCanEditWithAi && !isVideo(props.image)"
       type="button"
       role="menuitem"
       :class="ITEM"
@@ -112,6 +113,17 @@ const ITEM =
     >
       <i class="ph ph-magic-wand text-[17px] text-slate-500" aria-hidden="true"></i
       >{{ t("studio:menu.edit_ai") }}
+    </button>
+    <button
+      v-if="d.studioEngine?.available && d.studioEngine.video?.start_image && !isVideo(props.image)"
+      type="button"
+      role="menuitem"
+      :class="ITEM"
+      data-menu-action="animate"
+      @click="run(() => d.studioCreation.animate(props.image))"
+    >
+      <i class="ph ph-film-strip text-[17px] text-slate-500" aria-hidden="true"></i
+      >{{ t("studio:video.animate") }}
     </button>
     <button
       v-if="props.image.prompt && d.studioEngine?.available"

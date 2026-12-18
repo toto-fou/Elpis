@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/images/studio-routes.test.ts — Studio routes against a fake sd-server: status features, versions, upload (decoded, bounded, re-encoded), creation, AI edit (payload sent, instruction rewritten by the main model, NDJSON events, pending then kept, refusals, cancel when the client leaves). */
+/** apps/core/test/images/studio-routes.test.ts — Studio routes against a fake sd-server: status features, versions, upload (decoded, bounded, re-encoded), creation, videos (payload sent, job that goes on without the page, stop, refusals), AI edit (payload sent, instruction rewritten by the main model, NDJSON events, pending then kept, refusals, cancel when the client leaves). */
 import { once } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
@@ -15,8 +15,13 @@ import { createUser } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { imageJobEventSchema, imageStatusResponseSchema, storedImageSchema } from "@elpis/contracts";
-import type { ImageJobEvent } from "@elpis/contracts";
+import {
+  imageJobEventSchema,
+  imageStatusResponseSchema,
+  storedImageSchema,
+  videoJobResponseSchema,
+} from "@elpis/contracts";
+import type { ImageJobEvent, VideoJobResponse } from "@elpis/contracts";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -123,8 +128,8 @@ afterEach(async () => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-function writeConfig(image: Dict): void {
-  writeFileSync(join(folder, "config.json"), JSON.stringify({ image }));
+function writeConfig(image: Dict, video: Dict = {}): void {
+  writeFileSync(join(folder, "config.json"), JSON.stringify({ image, video }));
   invalidateConfigCache();
 }
 
@@ -350,6 +355,194 @@ describe("creation", () => {
     writeConfig({ enabled: false, url: sd.url });
     expect((await generate({ prompt: "x", size: "512x512" })).status).toBe(503);
     expect(submissions()).toHaveLength(0);
+  });
+});
+
+describe("videos", () => {
+  const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(60, 7)]);
+  /** What the fake video engine announces, received and answers to its polls (the last answer stays). */
+  const wan = { mode: "vid_gen", startImage: true, sent: [] as Dict[], polls: [] as Dict[], cancelled: 0 };
+  const finished = (result: Dict = {}): Dict => ({
+    status: "completed",
+    result: {
+      b64_json: WEBM.toString("base64"),
+      mime_type: "video/webm",
+      fps: 24,
+      frame_count: 49,
+      ...result,
+    },
+  });
+  let wanEngine: FauxMoteur;
+
+  beforeAll(async () => {
+    wanEngine = await FauxMoteur.demarrer();
+    wanEngine.route("GET /sdcpp/v1/capabilities", (_r, rep) =>
+      reply(rep, 200, {
+        model: { stem: "wan" },
+        current_mode: wan.mode,
+        limits: { max_width: 4096, max_height: 4096 },
+        defaults_by_mode: { vid_gen: { fps: 24 } },
+        features_by_mode: { vid_gen: { init_image: wan.startImage } },
+      }),
+    );
+    wanEngine.route("POST /sdcpp/v1/vid_gen", (r, rep) => {
+      wan.sent.push(JSON.parse(r.corps.toString()) as Dict);
+      reply(rep, 202, { id: "v1", status: "queued" });
+    });
+    wanEngine.route("*", (r, rep) => {
+      if (r.chemin.endsWith("/cancel")) wan.cancelled += 1;
+      reply(rep, 200, (wan.polls.length > 1 ? wan.polls.shift() : wan.polls[0]) ?? {});
+    });
+  });
+  afterAll(() => wanEngine.arreter());
+  beforeEach(() => {
+    Object.assign(wan, { mode: "vid_gen", startImage: true, sent: [], polls: [finished()], cancelled: 0 });
+    writeConfig({ enabled: true, url: sd.url }, { enabled: true, url: wanEngine.url, max_seconds: 4 });
+  });
+  afterEach(async () => {
+    for (const uid of [1, 2]) await call("DELETE", "/api/images/video", undefined, uid);
+  });
+
+  const body = (extra: Dict = {}): Dict => ({ prompt: "waves", size: "768x448", seconds: 2, ...extra });
+  const state = async (uid = 1): Promise<VideoJobResponse["job"]> =>
+    videoJobResponseSchema.parse((await call("GET", "/api/images/video", undefined, uid)).json()).job;
+  /** The account's job once its state is `event`. */
+  async function reaches(event: ImageJobEvent["event"]): Promise<NonNullable<VideoJobResponse["job"]>> {
+    for (let i = 0; i < 200; i++) {
+      const job = await state();
+      if (job?.state.event === event) return job;
+      await sleep(25);
+    }
+    throw new Error(`no ${event} event: ${JSON.stringify(await state())}`);
+  }
+
+  it("offered with the engine's abilities; nothing without an engine", async () => {
+    const video = async (): Promise<unknown> => {
+      forgetCapabilities();
+      const st = imageStatusResponseSchema.parse((await call("GET", "/api/image/status")).json());
+      return st.ready ? st.video : "closed";
+    };
+    expect(await video()).toMatchObject({
+      max_side: 1280,
+      default_side: 768,
+      max_seconds: 4,
+      start_image: true,
+    });
+    wan.startImage = false;
+    expect(await video()).toMatchObject({ start_image: false });
+    writeConfig({ enabled: true, url: sd.url }, { enabled: false, url: wanEngine.url });
+    expect(await video()).toBeNull();
+  });
+
+  it("made without the page, then in the gallery with its playing time, and served by ranges", async () => {
+    wan.polls = [{ status: "queued", queue_position: 1 }, { status: "generating" }, finished()];
+    const started = await call(
+      "POST",
+      "/api/images/video",
+      body({ seed: 5, steps: 20, negative_prompt: "blur" }),
+    );
+    expect(videoJobResponseSchema.parse(started.json()).job).toMatchObject({ prompt: "waves" });
+    expect((await call("POST", "/api/images/video", body())).statusCode).toBe(409);
+    const done = (await reaches("done")).state;
+    const [video] = done.event === "done" ? done.images : [];
+    expect(wan.sent).toEqual([
+      {
+        prompt: "waves",
+        width: 768,
+        height: 448,
+        seed: 5,
+        video_frames: 49,
+        fps: 24,
+        output_format: "webm",
+        output_compression: 80,
+        negative_prompt: "blur",
+        sample_params: { sample_steps: 20 },
+      },
+    ]);
+    expect(video).toMatchObject({ mime: "video/webm", seconds: 2.04, chat_id: null, source: "generated" });
+    expect(video).not.toHaveProperty("start_image");
+    expect((await call("GET", "/api/images")).json()).toMatchObject({ total: 1, items: [{ id: video?.id }] });
+    const part = await app.inject({ url: video?.url ?? "", headers: { "x-uid": "1", range: "bytes=0-3" } });
+    expect([part.statusCode, part.headers["content-type"], part.rawPayload]).toEqual([
+      206,
+      "video/webm",
+      WEBM.subarray(0, 4),
+    ]);
+    expect(await state(2)).toBeNull();
+  });
+
+  it("from an image: sent at the size asked, and the main model knows what it was made from", async () => {
+    const read: (readonly MessageLlm[])[] = [];
+    installerAppelEnrichissement((messages) => {
+      read.push(messages);
+      return Promise.resolve("The red car drives off, the camera follows");
+    });
+    onTestFinished(() => installerAppelEnrichissement(null));
+    const id = await original();
+    const enhance = { model: null, connector_id: null };
+    await call(
+      "POST",
+      "/api/images/video",
+      body({ prompt: "elle démarre", size: "512x256", start_image: id, enhance }),
+    );
+    const done = (await reaches("done")).state;
+    expect(read[0]?.[0]?.content).toContain("video");
+    expect(read[0]?.[1]?.content).toBe(
+      "What the first image was made from:\n1. a red car\n\nMovement to make from it:\nelle démarre",
+    );
+    const sent = wan.sent[0] ?? {};
+    expect(sent["prompt"]).toBe("The red car drives off, the camera follows");
+    const start = Buffer.from(String(sent["init_image"]).split(",")[1] ?? "", "base64");
+    expect([lirePng(start).largeur, lirePng(start).hauteur]).toEqual([512, 256]);
+    expect(done.event === "done" && done.images[0]).toMatchObject({
+      prompt: "elle démarre",
+      revised_prompt: "The red car drives off, the camera follows",
+      start_image: id,
+    });
+  });
+
+  it("stopped: the engine's job is cancelled, nothing is stored, another one can start", async () => {
+    wan.polls = [{ status: "queued", queue_position: 2 }];
+    await call("POST", "/api/images/video", body());
+    while (wan.sent.length === 0) await sleep(10);
+    expect((await call("DELETE", "/api/images/video")).json()).toEqual({ job: null });
+    for (let i = 0; i < 100 && wan.cancelled === 0; i++) await sleep(20);
+    expect(wan.cancelled).toBe(1);
+    wan.polls = [finished()];
+    expect((await call("POST", "/api/images/video", body())).statusCode).toBe(200);
+    await reaches("done");
+    expect((await call("GET", "/api/images")).json()).toMatchObject({ total: 1 });
+  });
+
+  it("an engine failure or a file that is no WebM is told, and stored nowhere", async () => {
+    for (const poll of [
+      { status: "failed", error: { message: "out of memory" } },
+      finished({ b64_json: Buffer.from("not a video").toString("base64") }),
+      finished({ mime_type: "image/webp" }),
+    ]) {
+      wan.polls = [poll];
+      await call("POST", "/api/images/video", body());
+      const failed = (await reaches("error")).state;
+      expect(failed.event === "error" && failed.message).toMatch(/^The engine /);
+    }
+    expect((await call("GET", "/api/images")).json()).toMatchObject({ total: 0 });
+  });
+
+  it("refused before any job: too long, too large, an unknown start image, a model that takes none, no engine, no right", async () => {
+    const start = async (extra: Dict, uid = 1): Promise<number> =>
+      (await call("POST", "/api/images/video", body(extra), uid)).statusCode;
+    const id = await original();
+    expect(await start({ seconds: 5 })).toBe(400);
+    expect(await start({ size: "2048x1024" })).toBe(400);
+    expect(await start({ start_image: id }, 2)).toBe(404);
+    wan.startImage = false;
+    forgetCapabilities();
+    expect(await start({ start_image: id })).toBe(400);
+    writeConfig({ enabled: true, url: sd.url }, { enabled: false, url: wanEngine.url });
+    expect(await start({})).toBe(503);
+    writeConfig({ enabled: true, url: sd.url, groups: [9] }, { enabled: true, url: wanEngine.url });
+    expect(await start({}, 2)).toBe(403);
+    expect(wan.sent).toHaveLength(0);
   });
 });
 

@@ -56,6 +56,24 @@
     "ready_one": "{{count}} image created in the Studio",
     "ready_other": "{{count}} images created in the Studio"
   },
+  "video": {
+    "kind": "Type",
+    "kind_image": "Image",
+    "kind_video": "Video",
+    "placeholder": "Describe the video to create",
+    "placeholder_movement": "Describe the movement",
+    "start_image": "Start image",
+    "start_image_title": "The video starts from this image and keeps its format",
+    "remove_start_image": "Remove the start image",
+    "duration": "Duration",
+    "seconds": "{{value}} s",
+    "animate": "Animate",
+    "animate_title": "Creates a video from this image",
+    "badge": "Video",
+    "ready": "Video created in the Studio",
+    "lost": "Video interrupted: the server restarted.",
+    "not_stopped": "The video could not be stopped."
+  },
   "job": {
     "queued": "In the queue",
     "queued_position": "In the queue: position {{position}}",

@@ -1,11 +1,13 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/studio/StudioGallery.vue — Studio gallery under its creation bar: images being created, originals grid with versions badge and "⋯" menu, expired or deleted cells, pages on scroll, empty state, files dropped to import. -->
+<!-- apps/frontend/src/components/studio/StudioGallery.vue — Studio gallery under its creation bar: images and video being created, originals grid (a video shows its first image and its duration) with versions badge and "⋯" menu, expired or deleted cells, pages on scroll, empty state, files dropped to import. -->
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import type { StoredImage } from "@elpis/contracts";
 
 import { useStudioDomain } from "../../features/studio/domain";
 import { jobLabel } from "../../features/studio/job";
+import type { JobPhase } from "../../features/studio/job";
+import { clock, isVideo } from "../../features/studio/video";
 import { t } from "../../platform/i18n";
 import TransitionMenu from "../common/TransitionMenu.vue";
 import StudioCreate from "./StudioCreate.vue";
@@ -17,17 +19,23 @@ const dropping = ref(false);
 const anchor = ref<HTMLElement | null>(null);
 const menuImage = computed(() => d.studioItems.find((it) => it.id === d.studioMenuFor) ?? null);
 
-/** The running creation: one waiting cell per image it will give. */
+/** The running creations: one waiting cell per image, one for the video with the time it has taken. */
 const creating = computed(() => {
-  const { phase, expected } = d.studioCreation;
-  return phase === null
-    ? null
-    : { count: expected, label: jobLabel(phase), percent: phase.phase === "running" ? phase.percent : null };
+  const { phase, expected, videoJob } = d.studioCreation;
+  const cell = (p: JobPhase, note: string) => ({
+    label: jobLabel(p),
+    note,
+    percent: p.phase === "running" ? p.percent : null,
+  });
+  return [
+    ...(videoJob.phase ? [cell(videoJob.phase, clock(videoJob.elapsed))] : []),
+    ...(phase ? Array.from({ length: expected }, () => cell(phase, "")) : []),
+  ];
 });
 watch(
-  () => creating.value !== null,
-  (started) => {
-    if (started) scroller.value?.scrollTo({ top: 0 });
+  () => creating.value.length,
+  (now, before) => {
+    if (now > before) scroller.value?.scrollTo({ top: 0 });
   },
 );
 
@@ -81,34 +89,32 @@ function onDrop(e: DragEvent): void {
     <StudioCreate v-if="d.studioEngine?.available" class="relative z-10" />
     <div ref="scroller" class="flex-1 min-h-0 overflow-y-auto custom-scrollbar" @scroll="loadIfNearEnd">
       <div
-        v-if="d.studioItems.length || creating"
+        v-if="d.studioItems.length || creating.length"
         class="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2.5 p-4"
         data-studio-grid
       >
-        <template v-if="creating">
-          <div
-            v-for="k in creating.count"
-            :key="`creating-${k}`"
-            class="aspect-square rounded-xl bg-slate-100 flex flex-col items-center justify-center gap-2 px-2 text-center text-[12.5px] text-slate-600"
-            :role="k === 1 ? 'status' : undefined"
-            data-studio-creating
-          >
-            <i
-              class="ph ph-circle-notch text-[22px] animate-spin motion-reduce:animate-none"
-              aria-hidden="true"
-            ></i>
-            <span>{{ creating.label }}</span>
-            <span
-              v-if="creating.percent !== null"
-              class="w-24 h-1 rounded-full bg-slate-200 overflow-hidden"
-              aria-hidden="true"
-              ><span
-                class="block h-full bg-blue-600 transition-[width] motion-reduce:transition-none"
-                :style="{ width: `${creating.percent}%` }"
-              ></span
-            ></span>
-          </div>
-        </template>
+        <div
+          v-for="(job, k) in creating"
+          :key="`creating-${k}`"
+          class="aspect-square rounded-xl bg-slate-100 flex flex-col items-center justify-center gap-2 px-2 text-center text-[12.5px] text-slate-600"
+          data-studio-creating
+        >
+          <i
+            class="ph ph-circle-notch text-[22px] animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          ></i>
+          <span :role="k === 0 ? 'status' : undefined">{{ job.label }}</span>
+          <span v-if="job.note" class="tabular-nums" data-studio-creating-time>{{ job.note }}</span>
+          <span
+            v-if="job.percent !== null"
+            class="w-24 h-1 rounded-full bg-slate-200 overflow-hidden"
+            aria-hidden="true"
+            ><span
+              class="block h-full bg-blue-600 transition-[width] motion-reduce:transition-none"
+              :style="{ width: `${job.percent}%` }"
+            ></span
+          ></span>
+        </div>
         <div
           v-for="it in d.studioItems"
           :key="it.id"
@@ -141,7 +147,18 @@ function onDrop(e: DragEvent): void {
               data-studio-open
               @click="d.selectStudioImage(it.id)"
             >
+              <video
+                v-if="isVideo(it)"
+                :src="`${it.url}#t=0.1`"
+                muted
+                playsinline
+                preload="metadata"
+                tabindex="-1"
+                class="w-full h-full object-cover"
+                @error="d.markStudioExpired(it.id)"
+              ></video>
               <img
+                v-else
                 :src="it.thumb_url || it.url"
                 alt=""
                 loading="lazy"
@@ -151,7 +168,15 @@ function onDrop(e: DragEvent): void {
               />
             </button>
             <span
-              v-if="it.versions > 0"
+              v-if="isVideo(it)"
+              class="elpis-studio-badge absolute left-1.5 bottom-1.5 inline-flex items-center gap-1 h-5 px-1.5 rounded-md text-[11.5px] tabular-nums"
+              :title="t('studio:video.badge')"
+              data-studio-video-badge
+            >
+              <i class="ph ph-play" aria-hidden="true"></i>{{ clock(it.seconds ?? 0) }}
+            </span>
+            <span
+              v-else-if="it.versions > 0"
               class="elpis-studio-badge absolute left-1.5 bottom-1.5 inline-flex items-center gap-1 h-5 px-1.5 rounded-md text-[11.5px] tabular-nums"
               :title="t('studio:gallery.versions', { count: it.versions })"
               data-studio-versions-badge

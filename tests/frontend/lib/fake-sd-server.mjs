@@ -35,8 +35,9 @@ async function readJson(req) {
   return JSON.parse(text);
 }
 
-/** `requests`: the `img_gen` bodies; `cancelled`: the ids cancelled; `hold()`: jobs stay queued until the function it returns is called. */
-export async function startFakeSdServer({ colors }) {
+/** An image engine, or a video engine when `video` gives the WebM file of its jobs. `requests`: the bodies of the jobs; `cancelled`: the ids cancelled; `hold()`: jobs stay queued until the function it returns is called. */
+export async function startFakeSdServer({ colors = [], video = null }) {
+  const mode = video ? "vid_gen" : "img_gen";
   const state = { requests: [], cancelled: [] };
   let held = false;
   const server = http.createServer(async (req, res) => {
@@ -49,9 +50,11 @@ export async function startFakeSdServer({ colors }) {
       return reply(200, {
         model: { name: "fake-edit-model.gguf", stem: "fake-edit-model" },
         limits: { max_batch_count: 8, max_height: 4096, max_width: 4096, min_height: 64, min_width: 64 },
-        features_by_mode: { img_gen: { init_image: true, mask_image: true, ref_images: true } },
+        current_mode: mode,
+        defaults_by_mode: { [mode]: { fps: 24 } },
+        features_by_mode: { [mode]: { init_image: true, mask_image: !video, ref_images: !video } },
       });
-    if (req.method === "POST" && url === "/sdcpp/v1/img_gen") {
+    if (req.method === "POST" && url === `/sdcpp/v1/${mode}`) {
       state.requests.push(await readJson(req));
       return reply(202, { id: `job-${state.requests.length}` });
     }
@@ -62,7 +65,12 @@ export async function startFakeSdServer({ colors }) {
       return reply(200, {});
     }
     if (held) return reply(200, { status: "queued", queue_position: 1 });
-    const { width, height, batch_count: count } = state.requests[Number(job[1]) - 1];
+    const { width, height, batch_count: count, fps, video_frames } = state.requests[Number(job[1]) - 1];
+    if (video)
+      return reply(200, {
+        status: "completed",
+        result: { b64_json: video.toString("base64"), mime_type: "video/webm", fps, frame_count: video_frames },
+      });
     return reply(200, {
       status: "completed",
       result: {

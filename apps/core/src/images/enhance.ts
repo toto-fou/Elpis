@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/enhance.ts — the main model rewrites an image request before the engine gets it, as a new image or as a change to an existing one; strictly best effort: a failure, a timeout or a doubtful answer leaves the request as typed. */
+/** apps/core/src/images/enhance.ts — the main model rewrites an image request before the engine gets it: a new image, a change to an existing one, or a video; strictly best effort: a failure, a timeout or a doubtful answer leaves the request as typed. */
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -14,6 +14,7 @@ const log = journal("image");
 
 export const PROMPT_NAME = "IMAGE_PROMPT_ENHANCE";
 export const EDIT_PROMPT_NAME = "IMAGE_EDIT_ENHANCE";
+const VIDEO_PROMPT_NAME = "VIDEO_PROMPT_ENHANCE";
 export const FALLBACK =
   "You rewrite a user's image request into one prompt for a text-to-image diffusion " +
   "model. Output ONLY the prompt, in English, one paragraph, at most 120 words. Keep " +
@@ -24,6 +25,11 @@ const EDIT_FALLBACK =
   "editing model, which receives the image itself. Output ONLY the instruction, in English, one " +
   "paragraph, at most 80 words. Start with the change, name the subject of the image, never " +
   "replace it, and end with what must stay as it is. Text to render stays verbatim inside double quotes.";
+const VIDEO_FALLBACK =
+  "You rewrite a user's request into one prompt for a video diffusion model, which makes a single " +
+  "shot of a few seconds, possibly from an image it receives. Output ONLY the prompt, in English, " +
+  "one paragraph, at most 100 words. Keep every element the user asked for; say what moves and how, " +
+  "what the camera does, the light. Never change the subject or the style of the first image.";
 const TIMEOUT_SEC = 60.0;
 const MAX_CHARS = 1500;
 /** Case-insensitive `<think>…</think>`: the `i` flag also matches "ı" and "İ". */
@@ -67,6 +73,11 @@ export function editSystemPrompt(): string {
   return fragment(EDIT_PROMPT_NAME) || EDIT_FALLBACK;
 }
 
+/** System prompt of a video, editable in the console; built-in text when the file is missing. */
+export function videoSystemPrompt(): string {
+  return fragment(VIDEO_PROMPT_NAME) || VIDEO_FALLBACK;
+}
+
 /** The model's answer as a usable prompt, or `null` when doubtful. */
 export function clean(output: string, original: string): string | null {
   let t = (output || "").replace(THINK, "").trim();
@@ -101,6 +112,15 @@ export function editMessage(prompt: string, image: EditedImage): string {
   ].join("\n");
 }
 
+/** What the main model reads of a video: the requests of its first image when it starts from one, then the request. */
+export function videoMessage(prompt: string, start: readonly string[] | null): string {
+  if (start === null) return prompt;
+  const requests = start.map((r, i) => `${i + 1}. ${r}`);
+  return ["What the first image was made from:", ...requests, "", "Movement to make from it:", prompt].join(
+    "\n",
+  );
+}
+
 export type EnhanceFailure = "timeout" | "unavailable" | "unusable";
 type Enhanced =
   | { readonly prompt: string; readonly failure: null }
@@ -111,23 +131,28 @@ interface EnhanceOptions {
   readonly chatId?: string;
   /** Absent for a new image. */
   readonly edited?: EditedImage | null;
+  /** A video: the requests of the image it starts from, or `null`; absent for an image. */
+  readonly video?: { readonly start: readonly string[] | null };
   /** Replaces the call to the main model (tests). */
   readonly llmCall?: AppelLlmEnrichissement;
   readonly signal?: AbortSignal;
 }
 
+function messagesFor(request: string, { edited, video }: EnhanceOptions): MessageLlm[] {
+  const [system, content] = video
+    ? [videoSystemPrompt(), videoMessage(request, video.start)]
+    : edited
+      ? [editSystemPrompt(), editMessage(request, edited)]
+      : [systemPrompt(), request];
+  return [
+    { role: "system", content: system },
+    { role: "user", content },
+  ];
+}
+
 /** The request rewritten by the main model, or why it was not; a stop of the caller is thrown. */
 export async function enhancePrompt(prompt: string, options: EnhanceOptions): Promise<Enhanced> {
-  const request = safeSlice(prompt, 0, 4000);
-  const messages: MessageLlm[] = options.edited
-    ? [
-        { role: "system", content: editSystemPrompt() },
-        { role: "user", content: editMessage(request, options.edited) },
-      ]
-    : [
-        { role: "system", content: systemPrompt() },
-        { role: "user", content: request },
-      ];
+  const messages = messagesFor(safeSlice(prompt, 0, 4000), options);
   const call = options.llmCall ?? appelEnrichissement();
   if (options.signal?.aborted) throw options.signal.reason;
   const controller = new AbortController();

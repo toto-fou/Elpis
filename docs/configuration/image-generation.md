@@ -54,5 +54,25 @@ A single engine, set in Admin console › Models & services › Images
   file is gone, and applies retention to all accounts. Images
   are included in `./elpis backup` (scopes `full` and `db`), with
   `user_db/` or separately if the database is elsewhere.
+- **Video**: see [below](#video). Videos count in `keep_per_user`.
 - ⚠ **Several hosts** on the same PostgreSQL database: each file
   stays on the host that wrote it.
+
+## Video
+
+The Studio makes short videos with a second sd-server, started with a video model (Wan 2.2
+TI2V 5B, for example) and set on the same console page (`config.json › video`). "Test" refuses a
+server that runs an image model.
+
+- **Who**: the accounts that have images. Video needs the image engine to be on: both live in
+  the Studio. No API key is sent to the video engine.
+- **From a text or an image**: an image of the Studio can be animated when the server announces
+  `init_image`. The video then keeps the format of that image.
+- **Length**: up to `max_seconds`, at the images per second the server announces (24 without).
+  The computing time grows faster than the size and the length.
+- **One at a time per account**: `POST /api/images/video` starts it, `GET` follows it, `DELETE`
+  stops it. The job goes on when the page is closed, and is lost if the core restarts. A
+  sd-server that cannot cancel a running job finishes it for nothing.
+- **Storage**: WebM files beside the images. Browsers play them by ranges and show their first
+  image: there is no thumbnail.
+- **Rewriting**: its own prompt, `VIDEO_PROMPT_ENHANCE`.

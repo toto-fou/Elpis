@@ -1839,7 +1839,7 @@
     "images": {
       "title": "Images",
       "help": "Image generation engine of the chat and of the model's tool.",
-      "enable_help": "Offers “Images” in the chat's + menu. Each account can then turn the entry off in its Settings.",
+      "enable_help": "Opens the Studio and the model's image tool. Each account can then turn them off in its Settings.",
       "settings_label": "Image settings",
       "connection": "Connection",
       "engine": "Engine",
@@ -1895,6 +1895,16 @@
       "per_account": "per account",
       "absent_from_server": "{{name}} (missing from the server)",
       "side_px": "{{value}} px"
+    },
+    "video": {
+      "title": "Video",
+      "help": "Video engine of the Studio.",
+      "enable_help": "Offers \"Video\" in the Studio, to the accounts that have images.",
+      "url": "Address",
+      "url_help": "sd-server started with a video model. Empty: video off.",
+      "verify": "Certificate",
+      "max_seconds": "Longest video",
+      "max_side_help": "Longest side an account can ask for. The computing time grows faster than the size."
     },
     "desktop": {
       "title": "Control agents",

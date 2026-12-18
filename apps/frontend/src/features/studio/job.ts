@@ -30,7 +30,7 @@ class UnreadableLineError extends Error {}
 
 const failed = (message: string): JobOutcome => ({ type: "failed", message });
 
-function phaseOf(e: JobProgress): JobPhase {
+export function phaseOf(e: JobProgress): JobPhase {
   if (e.event === "queued") return { phase: "queued", position: e.position };
   return e.status === "enhancing" ? { phase: "enhancing" } : { phase: "running", percent: e.pct };
 }

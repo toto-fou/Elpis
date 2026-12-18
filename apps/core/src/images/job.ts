@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/job.ts — a checked image request of the Studio (a creation or an edit) run to its end: text rewritten by the main model when asked, then the shared generation service (queue, slots, cancellation), the progress as NDJSON lines; the client leaving cancels the job. */
+/** apps/core/src/images/job.ts — a checked request of the Studio (a creation, an edit or a video) run to its end: text rewritten by the main model when asked, then the shared generation service (queue, slots, cancellation), its events handed on, as NDJSON lines for a creation or an edit, which the client leaving cancels. */
 import { bestEffortDetached, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { imageEditBodySchema, ImageJobEvent } from "@elpis/contracts";
@@ -46,10 +46,12 @@ export interface ImageJob {
   readonly prompt: string;
   /** `null`: sent as typed. */
   readonly enhancer: Enhancer | null;
-  /** Requests of the edited image, oldest first; `null` for a new image. */
+  /** Requests of the image edited or animated, oldest first; `null` for a new image. */
   readonly earlier: readonly string[] | null;
   readonly chatId: string | null;
   readonly lineage: ImageLineage;
+  /** Kept with the parameters of the result. */
+  readonly extra?: Dict;
 }
 
 /** The engine's configuration, once it is ready and open to the account. */
@@ -86,7 +88,7 @@ export async function checked(what: string, checks: () => Promise<ImageJob>): Pr
   }
 }
 
-/** The text rewritten by the main model, which knows what an edited image was made from; `""` when it stays as typed. */
+/** The text rewritten by the main model, which knows what the image edited or animated was made from; `""` when it stays as typed. */
 async function rewrite(job: ImageJob, enhancer: Enhancer, signal: AbortSignal): Promise<string> {
   const chatId = job.chatId ?? "";
   const { prompt } = await usageScope("chat", { userId: job.uid, originId: chatId }, () =>
@@ -94,7 +96,9 @@ async function rewrite(job: ImageJob, enhancer: Enhancer, signal: AbortSignal): 
       enhancePrompt(job.prompt, {
         model: enhancer.model,
         chatId,
-        edited: job.earlier && { requests: job.earlier, zone: job.req.maskImage !== null },
+        ...(job.req.video === null
+          ? { edited: job.earlier && { requests: job.earlier, zone: job.req.maskImage !== null } }
+          : { video: { start: job.earlier } }),
         signal,
       }),
     ),
@@ -120,10 +124,48 @@ function errorMessage(e: unknown): string {
     return e.message;
   }
   log.error({ err: e }, "[images] job failed: unexpected error");
-  return "Image generation failed.";
+  return "Generation failed.";
 }
 
-/** Runs the job and streams its events (`queued`, `progress`, then `done` with the images or `error`); the client leaving or `stop` cancels it. */
+/** Runs the job and hands its events on: `queued`, `progress`, then `done` with the images or `error`; nothing more once `signal` has stopped it. */
+export async function runJob(
+  job: ImageJob,
+  send: (event: ImageJobEvent) => Promise<void> | void,
+  signal: AbortSignal,
+): Promise<void> {
+  try {
+    await send({ event: "queued", position: null });
+    let revised = "";
+    if (job.enhancer !== null) {
+      await send({ event: "progress", status: "enhancing", pct: null });
+      revised = await rewrite(job, job.enhancer, signal);
+      if (revised) job.req.prompt = revised;
+    }
+    const { refs } = await generateAndStore(job.cfg, job.req, {
+      userId: job.uid,
+      chatId: job.chatId,
+      prompt: job.prompt,
+      caps: job.caps,
+      onProgress: (state, position, info) => send(progressEvent(state, position, info)),
+      signal,
+      tracker: new ProgressTracker(job.req),
+      base: job.base,
+      extra: { ...job.extra, ...(revised ? { revised_prompt: revised } : {}) },
+      earlier: job.req.video === null ? job.earlier : null,
+      lineage: job.lineage,
+    });
+    const images = await itemsByIds(
+      job.base,
+      job.uid,
+      refs.map((r) => r.id),
+    );
+    await send({ event: "done", images });
+  } catch (e) {
+    if (!signal.aborted) await send({ event: "error", message: errorMessage(e) });
+  }
+}
+
+/** Runs the job and streams its events; the client leaving or `stop` cancels it. */
 export async function streamJob(job: ImageJob, rep: FastifyReply, stop?: AbortSignal): Promise<void> {
   const out = ouvrirFlux(rep, ENTETES_NDJSON, stop);
   const cancel = new AbortController();
@@ -140,34 +182,7 @@ export async function streamJob(job: ImageJob, rep: FastifyReply, stop?: AbortSi
     HEARTBEAT_MS,
   );
   try {
-    await send(last);
-    let revised = "";
-    if (job.enhancer !== null) {
-      await send({ event: "progress", status: "enhancing", pct: null });
-      revised = await rewrite(job, job.enhancer, cancel.signal);
-      if (revised) job.req.prompt = revised;
-    }
-    const { refs } = await generateAndStore(job.cfg, job.req, {
-      userId: job.uid,
-      chatId: job.chatId,
-      prompt: job.prompt,
-      caps: job.caps,
-      onProgress: (state, position, info) => send(progressEvent(state, position, info)),
-      signal: cancel.signal,
-      tracker: new ProgressTracker(job.req),
-      base: job.base,
-      extra: revised ? { revised_prompt: revised } : null,
-      earlier: job.earlier,
-      lineage: job.lineage,
-    });
-    const images = await itemsByIds(
-      job.base,
-      job.uid,
-      refs.map((r) => r.id),
-    );
-    await send({ event: "done", images });
-  } catch (e) {
-    if (!cancel.signal.aborted) await send({ event: "error", message: errorMessage(e) });
+    await runJob(job, send, cancel.signal);
   } finally {
     clearInterval(heartbeat);
     out.signal.removeEventListener("abort", onClose);

@@ -37,6 +37,18 @@ export const imageStatusResponseSchema = z.union([
       mask: z.boolean(),
     }),
     enhance_enabled: z.boolean(),
+    /** The video engine; `null` without one. `start_image`: it animates an image. */
+    video: z
+      .object({
+        ratios: z.array(z.string()),
+        sides: z.array(entier),
+        default_side: entier,
+        max_side: entier,
+        step: entier,
+        max_seconds: entier,
+        start_image: z.boolean(),
+      })
+      .nullable(),
     keep_per_user: entier,
     prefs: imagePreferencesSchema,
     stored: entier,
@@ -55,6 +67,10 @@ export const storedImageSchema = z.object({
   width: entier,
   height: entier,
   mime: z.string(),
+  /** Playing time of a video; absent for an image. */
+  seconds: z.number().optional(),
+  /** The image a video starts from. */
+  start_image: z.string().optional(),
   seed: entier.optional(),
   chat_id: z.string().nullable(),
   prompt: z.string(),
@@ -117,6 +133,18 @@ export const imageGenerateBodySchema = z.object({
   enhance: pickedModelSchema.optional(),
 });
 
+/** `POST /api/images/video`: a description (the movement, when it starts from an image of the account), the size, the playing time, the engine's options, and the main model that rewrites the text first (absent: sent as typed). */
+export const videoGenerateBodySchema = z.object({
+  prompt: z.string().trim().min(1).max(4000),
+  size: z.string().regex(/^[0-9]{1,5}x[0-9]{1,5}$/),
+  seconds: entier.min(1).max(30),
+  start_image: z.string().min(1).optional(),
+  seed: entier.min(0).optional(),
+  steps: entier.min(1).max(200).optional(),
+  negative_prompt: z.string().max(2000).optional(),
+  enhance: pickedModelSchema.optional(),
+});
+
 /** One NDJSON line of a creation or an AI edit, `progress` being `enhancing` while the main model writes; `done` carries the images (an edit's are pending until kept), their `revised_prompt` absent when the text was sent as typed. */
 export const imageJobEventSchema = z.discriminatedUnion("event", [
   z.object({ event: z.literal("queued"), position: entier.nullable() }),
@@ -125,3 +153,9 @@ export const imageJobEventSchema = z.discriminatedUnion("event", [
   z.object({ event: z.literal("error"), message: z.string() }),
 ]);
 export type ImageJobEvent = z.infer<typeof imageJobEventSchema>;
+
+/** `/api/images/video`: the account's video, which is made without the page, one at a time; `null` without one. Its last event stays until the next one starts, the server restarts or it is stopped. */
+export const videoJobResponseSchema = z.object({
+  job: z.object({ prompt: z.string(), elapsed_s: entier, state: imageJobEventSchema }).nullable(),
+});
+export type VideoJobResponse = z.infer<typeof videoJobResponseSchema>;

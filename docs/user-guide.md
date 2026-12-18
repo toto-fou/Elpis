@@ -475,7 +475,15 @@ To create an image:
 
 **Enrichir** (Enhance) has the chat model rewrite your description before sending; **Prompt envoyé** (Prompt sent), in the panel on the right, shows the text it wrote. **Récents** (Recent) takes up one of your latest prompts. **Reprendre** (Reuse), on an image, puts its prompt and format back in the bar. Your settings are kept from one time to the next.
 
-To find an image:
+To create a video, if the administrator has connected a video engine:
+
+1. Choose **Vidéo** (Video) in the bar, or click **Animer** (Animate) on an image: the video then starts from that image and keeps its format.
+2. Describe the video, or the movement of the start image. Set the size and the **Durée** (Duration).
+3. Click **Créer** (Create). The computation takes a minute or more: it goes on if you close the page, and the Studio finds it again when you come back.
+
+One video is computed at a time per account. Meanwhile, you can create images.
+
+To find an image or a video:
 
 1. **Tout** (All) shows every image, **Ce chat** (This chat) those of the open conversation.
 2. Click an image: the panel on the right shows it, with its description, its details and its versions.

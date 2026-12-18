@@ -12,4 +12,7 @@ export const routes: readonly ContratRoute[] = [
   c("images", "POST", "/api/images", images.storedImageSchema, images.imageUploadBodySchema),
   c("images", "POST", "/api/images/:image_id/keep", images.storedImageSchema),
   c("images", "DELETE", "/api/images/:image_id", schemaOk),
+  c("images", "GET", "/api/images/video", images.videoJobResponseSchema),
+  c("images", "POST", "/api/images/video", images.videoJobResponseSchema, images.videoGenerateBodySchema),
+  c("images", "DELETE", "/api/images/video", images.videoJobResponseSchema),
 ];

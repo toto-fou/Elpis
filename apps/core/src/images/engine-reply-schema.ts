@@ -13,7 +13,9 @@ type Rec = z.infer<typeof record>;
 const finiteNumber = z.number().refine(Number.isFinite);
 const wholeLimit = finiteNumber.transform(Math.trunc);
 
-/** What a sd-server says of its model: the first non-empty name, the mode it runs in, its limits, the defaults and the features of the image mode (`limits`, `defaults` and `features` are handed on as the service sent them; `features` only when it announces them). */
+export const VIDEO_MODE = "vid_gen";
+
+/** What a sd-server says of its model: the first non-empty name, the mode it runs in, its limits, the defaults and the features of that mode (`limits`, `defaults` and `features` are handed on as the service sent them; `features` only when it announces them). */
 type SdcppCapabilities = { model: string; mode: string; limits: Rec; defaults: Rec; features?: Rec };
 
 const capabilitiesSchema = z.object({
@@ -28,11 +30,17 @@ const capabilitiesSchema = z.object({
   current_mode: lenient(z.string(), "[images] capabilities current_mode"),
   limits: lenient(record, "[images] capabilities limits"),
   defaults_by_mode: lenient(
-    z.object({ img_gen: lenient(record, "[images] capabilities img_gen defaults") }),
+    z.object({
+      img_gen: lenient(record, "[images] capabilities img_gen defaults"),
+      vid_gen: lenient(record, "[images] capabilities vid_gen defaults"),
+    }),
     "[images] capabilities defaults_by_mode",
   ),
   features_by_mode: lenient(
-    z.object({ img_gen: lenient(record, "[images] capabilities img_gen features") }),
+    z.object({
+      img_gen: lenient(record, "[images] capabilities img_gen features"),
+      vid_gen: lenient(record, "[images] capabilities vid_gen features"),
+    }),
     "[images] capabilities features_by_mode",
   ),
 });
@@ -43,28 +51,48 @@ export function parseSdcppCapabilities(decoded: unknown): SdcppCapabilities | nu
   if (!parsed.success) return null;
   const c = parsed.data;
   const names = [c.model?.stem, c.model?.name, c.model_name];
-  const features = c.features_by_mode?.img_gen;
+  const mode = c.current_mode === VIDEO_MODE ? VIDEO_MODE : "img_gen";
+  const features = c.features_by_mode?.[mode];
   return {
     model: names.find((name) => name !== undefined && name !== "") ?? "",
     mode: c.current_mode ?? "",
     limits: c.limits ?? {},
-    defaults: c.defaults_by_mode?.img_gen ?? {},
+    defaults: c.defaults_by_mode?.[mode] ?? {},
     ...(features === undefined ? {} : { features }),
   };
 }
 
-/** The edit features a sd-server announces for its image mode; false when absent or not a boolean. */
-type EngineFeatures = { ref_images: boolean; mask_image: boolean };
+/** The features a sd-server announces for its mode; false when absent or not a boolean. */
+type EngineFeatures = { ref_images: boolean; mask_image: boolean; init_image: boolean };
 
 const featuresSchema = z.object({
   ref_images: lenient(z.boolean(), "[images] features ref_images"),
   mask_image: lenient(z.boolean(), "[images] features mask_image"),
+  init_image: lenient(z.boolean(), "[images] features init_image"),
 });
 
-/** The edit features of the capabilities a call carries (`caps.features`). */
+/** The features of the capabilities a call carries (`caps.features`). */
 export function readEngineFeatures(caps: Readonly<Rec> | null): EngineFeatures {
   const f = readOne(featuresSchema, caps?.["features"] ?? {}, "[images] capabilities features");
-  return { ref_images: f?.ref_images === true, mask_image: f?.mask_image === true };
+  return {
+    ref_images: f?.ref_images === true,
+    mask_image: f?.mask_image === true,
+    init_image: f?.init_image === true,
+  };
+}
+
+const videoDefaultsSchema = z.object({
+  fps: lenient(
+    finiteNumber.refine((v) => v >= 1 && v <= 120),
+    "[images] defaults fps",
+  ),
+});
+
+/** Images per second of the capabilities a call carries (`caps.defaults`); `null` when unknown. */
+export function readEngineFps(caps: Readonly<Rec> | null): number | null {
+  return (
+    readOne(videoDefaultsSchema, caps?.["defaults"] ?? {}, "[images] capabilities defaults")?.fps ?? null
+  );
 }
 
 /** The bounds a sd-server announces; 0 is no bound (absent or unreadable). */
@@ -149,6 +177,21 @@ export function parseResultImages(result: unknown): (string | null)[] | null {
     const inner = resultItemSchema.safeParse(item);
     return inner.success ? inner.data.b64_json : null;
   });
+}
+
+const videoResultSchema = z.object({
+  b64_json: z.string().min(1),
+  mime_type: z.string(),
+  fps: finiteNumber.refine((v) => v > 0),
+  frame_count: finiteNumber.refine((v) => v > 0),
+});
+
+/** The file of a finished video job and how long it plays (seconds); `null` when the result holds no video. */
+export function parseResultVideo(result: unknown): { b64: string; mime: string; seconds: number } | null {
+  const parsed = videoResultSchema.safeParse(result);
+  if (!parsed.success) return null;
+  const v = parsed.data;
+  return { b64: v.b64_json, mime: v.mime_type, seconds: v.frame_count / v.fps };
 }
 
 const PAIRS = /[\ud800-\udbff][\udc00-\udfff]/g;

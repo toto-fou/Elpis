@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/config.ts — the `image` section of config.json read at each call through its schema (bounds applied); the API key is in the vault (`images/cle.ts`), the legacy `api_key_enc` is only reported, then removed. */
+/** apps/core/src/images/config.ts — the `image` and `video` sections of config.json read at each call through its schema (bounds applied); the API key is in the vault (`images/cle.ts`), the legacy `api_key_enc` is only reported, then removed. */
 import { readFileSync, statSync } from "node:fs";
 
 import { estDict, hostname, isErrno, port, trimEndChars, urlsplit, fixedText } from "@elpis/common";
@@ -14,7 +14,7 @@ import {
 import type { ConfigFile } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
-import { readEngineFeatures } from "./engine-reply-schema";
+import { readEngineFeatures, readEngineFps } from "./engine-reply-schema";
 
 export const PROVIDERS = ["sdcpp", "openai"] as const;
 
@@ -29,6 +29,12 @@ const BORNES = {
   keep_per_user: [1, 1000],
   tool_max_calls: [1, 20],
 } as const;
+
+const VIDEO_SECONDS = [1, 30] as const;
+const VIDEO_TIMEOUT = [60, 4 * 3600] as const;
+/** Side offered first: the computing time grows faster than the size. */
+const VIDEO_DEFAULT_SIDE = 768;
+const VIDEO_FPS = 24;
 
 const SIZE_RE = /^([0-9]{2,4})x([0-9]{2,4})$/;
 const SIZE_MIN = 64;
@@ -66,6 +72,13 @@ export type ConfigImage = {
 
 /** What a call to an image engine needs: the configuration, and the key the console form typed (the vault key is looked up otherwise). */
 export type EngineConfig = ConfigImage & { api_key?: string };
+
+/** The video engine as applied: its sd-server as an engine configuration of the image store, and the longest video asked of it. */
+export interface ConfigVideo {
+  readonly enabled: boolean;
+  readonly engine: ConfigImage;
+  readonly max_seconds: number;
+}
 
 const within = ([low, high]: readonly [number, number], v: number): number =>
   Math.max(low, Math.min(high, v));
@@ -121,6 +134,35 @@ export function getImageConfig(file: ConfigFile = configFile()): ConfigImage {
     groups: [...s.groups],
     tool_max_calls: within(BORNES.tool_max_calls, s.tool_max_calls),
     enhance_enabled: s.enhance_enabled,
+  };
+}
+
+/** The `video` section of config.json within its bounds; accounts, retention and rewriting follow the images. */
+export function getVideoConfig(file: ConfigFile = configFile()): ConfigVideo {
+  const s = file.video;
+  const maxSide = within(BORNES.max_side, s.max_side);
+  const ca = s.ca_pem.trim();
+  return {
+    enabled: s.enabled,
+    max_seconds: within(VIDEO_SECONDS, s.max_seconds),
+    engine: {
+      ...getImageConfig(file),
+      enabled: s.enabled,
+      provider: "sdcpp",
+      url: trimEndChars(s.url.trim(), "/"),
+      model: "",
+      api_key_enc: "",
+      verify: s.verify,
+      ca_pem: ca.length <= CA_MAX ? ca : "",
+      timeout_sec: within(VIDEO_TIMEOUT, s.timeout_sec),
+      max_concurrent: 1,
+      max_n: 1,
+      max_side: maxSide,
+      default_side: Math.min(maxSide, VIDEO_DEFAULT_SIDE),
+      size_policy: "free",
+      sizes: [],
+      edit_mode: "init",
+    },
   };
 }
 
@@ -223,6 +265,24 @@ export function publicStatus(cfg: ConfigImage, caps: Readonly<Dict> | null): Dic
     features: features(cfg, caps),
     enhance_enabled: cfg.enhance_enabled,
     keep_per_user: cfg.keep_per_user,
+  };
+}
+
+/** Images per second of the loaded video model, as sd-server announces them. */
+export function videoFps(caps: Readonly<Dict> | null): number {
+  return readEngineFps(caps) ?? VIDEO_FPS;
+}
+
+/** What the browser may know of the video engine; `start_image`: it animates an image. */
+export function publicVideoStatus(cfg: ConfigVideo, caps: Readonly<Dict> | null): Dict {
+  return {
+    ratios: [...RATIOS],
+    sides: sidesFor(cfg.engine),
+    default_side: cfg.engine.default_side,
+    max_side: cfg.engine.max_side,
+    step: SIZE_STEP,
+    max_seconds: cfg.max_seconds,
+    start_image: readEngineFeatures(caps).init_image,
   };
 }
 

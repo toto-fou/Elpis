@@ -237,6 +237,16 @@ export interface ConfigAdmin {
     enhance_enabled: boolean;
     [key: string]: unknown;
   };
+  video: {
+    enabled: boolean;
+    url: string;
+    verify: boolean;
+    ca_pem: string;
+    timeout_sec: number;
+    max_side: number;
+    max_seconds: number;
+    [key: string]: unknown;
+  };
   desktop: { targets: DesktopTargetConfig[]; screenshot_format: string; screenshot_quality: number };
   [key: string]: unknown;
 }

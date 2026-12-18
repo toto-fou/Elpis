@@ -45,6 +45,7 @@ export function readyStatus(edit = true): ImageStatusResponse {
     sizes: [],
     features: { seed: true, negative: false, steps: true, strength: true, edit, mask: edit },
     enhance_enabled: false,
+    video: null,
     keep_per_user: 50,
     prefs: { ratio: "1:1", side: 1024, n: 1, enhance: false },
     stored: 3,

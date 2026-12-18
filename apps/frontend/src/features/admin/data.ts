@@ -500,6 +500,24 @@ export function createData(b: BaseAdmin) {
     }
     imageTest.value = { state: "done", res: res as ImageResult, error: null, adjusted };
   }
+  const videoTest = ref({ busy: false, ok: false, line: "" });
+  /** Tries the video engine of the form; the line says its model and how fast it answered, or what is wrong. */
+  async function testVideoEngine(): Promise<void> {
+    const c = e.configForm.value?.video;
+    if (!c) return;
+    videoTest.value = { busy: true, ok: false, line: "" };
+    const r = await http.request(
+      "/api/admin/video/test",
+      { method: "POST" },
+      { json: { url: c.url, verify: c.verify, ca_pem: c.ca_pem }, schema: objectSchema },
+    );
+    const ok = r.type === "ok" && r.value["ok"] === true;
+    const error = r.type === "ok" ? asString(r.value["error"]) : failureText(r);
+    const line = ok
+      ? `✓ ${asString(r.value["model"]) || t("admin:data.image.model_not_announced")} · ${String(r.value["latency_ms"])} ${t("admin:common.units.millisecond")}`
+      : error && `✗ ${error}`;
+    videoTest.value = { busy: false, ok, line: line ?? "" };
+  }
   async function loadImageModels(): Promise<void> {
     const c = formImage();
     const seq = ++sequenceImages;
@@ -637,6 +655,8 @@ export function createData(b: BaseAdmin) {
     loadImageAdmin,
     testImageEngine,
     imageTestLine,
+    videoTest,
+    testVideoEngine,
     loadImageModels,
     saveImageKey,
     setImageGroups,

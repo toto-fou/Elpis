@@ -167,7 +167,7 @@ const ICON =
         <div
           v-if="ready"
           ref="stage"
-          class="relative overflow-hidden shadow-xl"
+          class="relative shadow-xl"
           :style="{ width: `${cssSize.width}px`, height: `${cssSize.height}px` }"
           data-editor-stage
           @pointermove="moveCrop"
@@ -188,13 +188,18 @@ const ICON =
           </div>
           <div
             v-if="showCrop"
+            class="absolute inset-0 overflow-hidden pointer-events-none"
+            aria-hidden="true"
+          >
+            <div
+              class="absolute"
+              :style="{ ...frameStyle, boxShadow: '0 0 0 9999px rgb(2 6 23 / 0.55)' }"
+            ></div>
+          </div>
+          <div
+            v-if="showCrop"
             class="absolute touch-none"
-            :style="{
-              ...frameStyle,
-              cursor: 'move',
-              boxShadow: '0 0 0 9999px rgb(2 6 23 / 0.55)',
-              outline: '1.5px solid #fff',
-            }"
+            :style="{ ...frameStyle, cursor: 'move', outline: '1.5px solid #fff' }"
             role="group"
             :aria-label="t('studio:editor.crop.frame')"
             data-crop-frame
@@ -214,7 +219,9 @@ const ICON =
               @pointerdown.stop="startCrop($event, h)"
             ></span>
           </div>
-          <ZoneLayer v-if="showZone" />
+          <div v-if="showZone" class="absolute inset-0 overflow-hidden">
+            <ZoneLayer :pixels="backing" />
+          </div>
           <span
             v-if="editor.compare"
             class="absolute left-2.5 top-2.5 px-2 rounded-md bg-slate-900/75 text-xs text-white"

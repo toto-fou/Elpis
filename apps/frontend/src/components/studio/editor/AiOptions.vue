@@ -227,9 +227,9 @@ const PRIMARY =
         <button
           type="button"
           :class="SECONDARY"
-          :disabled="editor.ai.keeping || !editor.canEdit"
+          :disabled="!canCreate"
           data-editor-ai-retry
-          @click="editor.ai.retry()"
+          @click="editor.createVariants()"
         >
           {{ t("studio:editor.ai.retry") }}
         </button>

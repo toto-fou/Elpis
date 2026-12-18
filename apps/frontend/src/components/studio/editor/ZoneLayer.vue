@@ -3,14 +3,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 
-import { pixelDensity } from "../../../features/common/crop-dom";
 import { context2d } from "../../../features/studio/editor/canvas";
 import { useImageEditor } from "../../../features/studio/editor/domain";
-import type { Point } from "../../../features/common/crop";
+import type { Dimensions, Point } from "../../../features/common/crop";
 import type { ZoneShape } from "../../../features/studio/editor/zone";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
 
+/** `pixels`: the layer's own resolution, that of the image shown under it. */
+const props = defineProps<{ pixels: Dimensions }>();
 const editor = useImageEditor();
 const layer = ref<HTMLCanvasElement | null>(null);
 const cursor = ref<{ x: number; y: number } | null>(null);
@@ -56,11 +57,9 @@ function paint(ctx: CanvasRenderingContext2D, s: ZoneShape): void {
 
 function redraw(): void {
   const canvas = layer.value;
-  const r = box();
-  if (!canvas || !r) return;
-  const density = pixelDensity();
-  canvas.width = Math.max(1, Math.round(r.width * density));
-  canvas.height = Math.max(1, Math.round(r.height * density));
+  if (!canvas) return;
+  canvas.width = props.pixels.width;
+  canvas.height = props.pixels.height;
   try {
     const ctx = context2d(canvas);
     const k = canvas.width / editor.size.width;
@@ -75,7 +74,7 @@ function redraw(): void {
     log.warnThrottled("studio:zone", "[studio] zone not drawn:", e);
   }
 }
-watch(() => [editor.zone, editor.size], redraw);
+watch(() => [editor.zone, editor.size, props.pixels], redraw);
 onMounted(redraw);
 
 function rectangleFrom(a: Point, b: Point): ZoneShape {

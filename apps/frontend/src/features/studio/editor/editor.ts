@@ -245,7 +245,7 @@ export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
     }
   }
 
-  /** "Create": the edit starts from a saved image, so unsaved retouches are saved as a version first. */
+  /** "Create" and "Run again": the edit starts from a saved image, so unsaved retouches are saved as a version first. */
   async function createVariants(): Promise<void> {
     const aiTool = tool.value;
     if ((aiTool !== "instruction" && aiTool !== "zone") || !canEdit.value || ai.running.value) return;

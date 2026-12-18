@@ -369,6 +369,28 @@ describe("AI edit", () => {
     expect(done?.event === "done" ? done.variants.map((v) => v.parent_id) : null).toEqual([id]);
   });
 
+  it("OpenAI-compatible service: source and mask sent to its edit endpoint, the zone transparent", async () => {
+    const id = await original();
+    writeConfig({ enabled: true, provider: "openai", url: sd.url, model: "gpt-image-1" });
+    sd.route("POST /v1/images/edits", (_r, rep) => reply(rep, 200, { data: [{ b64_json: RESULT }] }));
+    const mask = png(200, 100, (x) => (x >= 100 ? [255, 255, 255, 255] : [0, 0, 0, 255]));
+    const { events } = await edit(id, { prompt: "a fountain", mask: dataUrl(mask) });
+    expect(events.at(-1)?.event).toBe("done");
+    const sent = sd.sur("/v1/images/edits").at(-1);
+    const form = await new Response(new Uint8Array(sent?.corps ?? []), {
+      headers: { "content-type": String(sent?.entetes["content-type"]) },
+    }).formData();
+    expect([form.get("prompt"), form.get("size"), form.get("n")]).toEqual(["a fountain", "192x64", "1"]);
+    const part = async (name: string) => {
+      const file = form.get(name);
+      if (file === null || typeof file === "string") throw new Error(`no file ${name}`);
+      return lirePng(new Uint8Array(await file.arrayBuffer()));
+    };
+    const [image, zone] = [await part("image"), await part("mask")];
+    expect([image.largeur, image.hauteur, zone.largeur, zone.hauteur]).toEqual([192, 64, 192, 64]);
+    expect([zone.pixel(10, 30)[3], zone.pixel(180, 30)[3]]).toEqual([255, 0]);
+  });
+
   it("refused before any job: a feature the engine lacks, an unreadable mask, another account's image, no engine", async () => {
     const id = await original();
     engine.features = { ref_images: true };

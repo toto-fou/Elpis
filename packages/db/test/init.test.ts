@@ -192,12 +192,12 @@ describe("base Python réelle (SQLite, init_db() de la version Python)", () => {
   });
   afterEach(async () => t.fermer());
 
-  it("à jour : acceptée sans rien changer au schéma", async () => {
+  it("up to date: accepted, gaining only the columns its version did not have", async () => {
     const r = await initialiserBase(t.base);
     expect(r).toMatchObject({
       neuve: false,
       tamponnees: 0,
-      colonnesAjoutees: [],
+      colonnesAjoutees: ["generated_images.parent_id", "generated_images.source", "generated_images.pending"],
       colonnesImpossibles: [],
       echec: null,
     });

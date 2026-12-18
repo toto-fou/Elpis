@@ -22,7 +22,6 @@ import { PRE_RENDER_CLEAR, STREAM_RENDER_CLEAR } from "./stream-render.ts";
 import type { StreamData, ChatMessageData, Dict } from "./types.ts";
 
 // Same markers as the server writes in the history (apps/core/src/turn): stored data, not interface text.
-const IMAGE_STOPPED_MARKER = "[Génération d'image arrêtée]";
 const GENERATION_INTERRUPTED_MARKER = "_(génération interrompue)_";
 const RETRIES_MAX = 2;
 const TITLE_REREAD_MS = 5000;
@@ -213,7 +212,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
   }
 
   /** Reply refused before the stream (business states, no retry); true if the turn is closed. */
-  async function domainRefusal(rep: Response, imageGen: Dict | null): Promise<boolean> {
+  async function domainRefusal(rep: Response): Promise<boolean> {
     if (rep.status === 429) {
       const msg = t("chat:core.generation.too_many_requests");
       const msgs = l.getStreamMsgs();
@@ -230,36 +229,14 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       return true;
     }
     if (rep.status === 409) {
-      await refus409(rep, imageGen);
-      return true;
-    }
-    if (imageGen && [400, 403, 404, 413, 503].includes(rep.status)) {
-      let detail: unknown = null;
-      try {
-        const body: unknown = await rep.json();
-        detail = isObject(body) ? body["detail"] : null;
-      } catch (err) {
-        log.debug("[chat] error body unreadable", err);
-      }
-      const codes: Readonly<Record<number, string>> = {
-        403: "forbidden",
-        413: "too_large",
-        503: "unavailable",
-      };
-      const code = (isObject(detail) && detail["code"]) || codes[rep.status] || "invalid";
-      const msg = typeof detail === "string" ? detail : String((isObject(detail) && detail["message"]) || "");
-      markError({
-        _imageErrorLive: true,
-        image_error: { code, message: msg, retryable: rep.status === 503 },
-        _imageProgress: null,
-      });
+      await refus409(rep);
       return true;
     }
     return false;
   }
 
   // 409: server unavailable (pair abandoned), generation already running (followed), other operation.
-  async function refus409(rep: Response, imageGen: Dict | null): Promise<void> {
+  async function refus409(rep: Response): Promise<void> {
     let reason = "";
     let detail: unknown = null;
     try {
@@ -268,18 +245,6 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       reason = typeof detail === "string" ? detail : String((isObject(detail) && detail["code"]) || "");
     } catch (err) {
       log.debug("[chat] error body unreadable", err);
-    }
-    if (reason === "engine_unavailable" && imageGen) {
-      markError({
-        _imageErrorLive: true,
-        image_error: {
-          code: "enhance",
-          retryable: true,
-          message: t("chat:core.generation.enhance_unavailable"),
-        },
-        _imageProgress: null,
-      });
-      return;
     }
     if (reason === "engine_unavailable") {
       const em = String(
@@ -323,8 +288,8 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     return r.currentChatId.value || (sfc.indexOf("__pending_") === 0 ? "" : sfc);
   }
 
-  // Never replay a turn whose tools ran, nor an image turn the server accepted.
-  function networkFailure(err: unknown, mainServer: boolean, imageGen: Dict | null): void {
+  // Never replay a turn whose tools ran.
+  function networkFailure(err: unknown, mainServer: boolean): void {
     // Text received but not yet poured stays in the bubble: reasoning and narration poured, body added.
     l.stopThinkFlush();
     l.stopPreContentFlush();
@@ -334,17 +299,6 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     const msgs = l.getStreamMsgs();
     const li = l.streamIdx(msgs);
     const assistant = li >= 0 && msgs[li]?.role === "assistant";
-    if (imageGen && !mainServer && assistant) {
-      l.patch(li, {
-        _imageErrorLive: true,
-        image_error: { code: "engine", retryable: true, message: t("chat:core.generation.not_sent") },
-        _imageProgress: null,
-        isStreaming: false,
-        ...STREAM_RENDER_CLEAR,
-      });
-      ctx.showToast(t("chat:core.generation.connection_error"), "error");
-      return;
-    }
     if (assistant)
       l.patch(li, {
         ...(rest ? { content: (msgs[li]?.content || "") + rest } : null),
@@ -382,17 +336,12 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
   /** Places the waiting bubble of the new turn after the sent message; returns its index. */
   function setBubble(runMsgs: ChatMessageData[]): number {
     dropStaleResumes(runMsgs, -1);
-    const req = l.imageGenFor(runMsgs);
     return (
       runMsgs.push({
         ...assistantBubble(),
-        ...(req
-          ? { _imageTurn: true, _imageProgress: l.imageInitialProgress(req) }
-          : {
-              _statusLine: t("chat:core.status.thinking"),
-              _statusKind: "think" as const,
-              _waitPhrase: WAITING_PHRASES.draw(),
-            }),
+        _statusLine: t("chat:core.status.thinking"),
+        _statusKind: "think" as const,
+        _waitPhrase: WAITING_PHRASES.draw(),
       }) - 1
     );
   }
@@ -440,7 +389,6 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     prefill: string | null,
     continuation: boolean,
     skills: string[],
-    imageGen: Dict | null,
     mcp: boolean,
     secrets: readonly number[] | null,
   ): string {
@@ -459,7 +407,6 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       is_continue: continuation,
       pinned_skills: skills,
       sampling_override: l.cleanSamplingOverride(),
-      ...(imageGen ? { image_gen: imageGen } : {}),
       ...(secrets && secrets.length ? { secrets } : {}),
     });
   }
@@ -557,8 +504,6 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     secrets: readonly number[] | null,
   ): Promise<void> {
     let attempts = 0;
-    let imageGen: Dict | null = null;
-    let imageAccepted = false;
     for (;;) {
       if (attempts > 0) {
         resetRetry();
@@ -570,20 +515,16 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
         // "External tools" switch off: nothing is sent (the server applies the same rule).
         const mcp = r.settings.value.enable_mcp !== false;
         const ctl = (!run.detached && e.abortController.value) || new AbortController();
-        imageGen = continuation ? null : l.imageGenFor(payload);
-        imageAccepted = false;
         run.posted = true;
-        // An image turn is not prepared by the server: the selection waits for the next turn.
-        const sealed = imageGen ? null : secrets;
         const rep = await fetch("/api/chat-saved-stream3", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: requestBody(run, payload, prefill, continuation, skills, imageGen, mcp, sealed),
+          body: requestBody(run, payload, prefill, continuation, skills, mcp, secrets),
           signal: ctl.signal,
           credentials: "same-origin",
         });
         e.reconnecting.value = false;
-        if (rep.ok && sealed && run.chatId && !run.chatId.startsWith("__")) l.sentSecrets(run.chatId);
+        if (rep.ok && secrets && run.chatId && !run.chatId.startsWith("__")) l.sentSecrets(run.chatId);
         if (run.detached) {
           if (rep.ok) l.markRunActive(run.chatId);
           try {
@@ -594,9 +535,8 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
           return;
         }
         if (rep.ok) l.markRunActive(run.chatId);
-        if (rep.ok && imageGen) imageAccepted = true;
         if (rep.status === 401) throw new Erreur401("401");
-        if (await domainRefusal(rep, imageGen)) return;
+        if (await domainRefusal(rep)) return;
         if (!rep.ok) throw new Error("HTTP " + rep.status);
         await readStream(rep, run, mine);
         return;
@@ -607,8 +547,8 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
           await ctx.checkAuth?.();
           return;
         }
-        const mainServer = f.toolsExecutedThisTurn || (!!imageGen && imageAccepted);
-        if (attempts < RETRIES_MAX && !mainServer && !imageGen) {
+        const mainServer = f.toolsExecutedThisTurn;
+        if (attempts < RETRIES_MAX && !mainServer) {
           attempts++;
           e.reconnecting.value = true;
           e.statusText.value = t("chat:core.generation.reconnecting", {
@@ -617,7 +557,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
           });
           continue;
         }
-        networkFailure(err, mainServer, imageGen);
+        networkFailure(err, mainServer);
         return;
       } finally {
         l.stopStreamFlush();
@@ -764,27 +704,6 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     const live = (cur._pendingPreContent || "").trim();
     const withTools = !!((cur.toolSteps && cur.toolSteps.length) || (cur.taskRuns && cur.taskRuns.length));
     const text = body || (live ? cur._pendingPreContent || "" : "");
-    if (cur._imageTurn) {
-      const images =
-        Array.isArray(cur["generated_images"]) && (cur["generated_images"] as unknown[]).length > 0;
-      msgs[li] = Object.assign(
-        {},
-        cur,
-        {
-          content: images ? cur.content || "" : IMAGE_STOPPED_MARKER,
-          isStreaming: false,
-          isTruncated: false,
-          _imageProgress: null,
-          _toolImageProgress: null,
-          ...(images
-            ? {}
-            : { image_error: { code: "cancelled", message: "", retryable: true }, _imageErrorLive: true }),
-        },
-        STREAM_RENDER_CLEAR,
-        PRE_RENDER_CLEAR,
-      );
-      return;
-    }
     // Stop during tools without text: same marker as the server (the bubble stays aligned on the base).
     const content = text || (withTools && !thinking ? GENERATION_INTERRUPTED_MARKER : "");
     msgs[li] = Object.assign(

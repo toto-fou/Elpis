@@ -16,7 +16,6 @@ import {
   BAR_DOMAIN_KEY,
   COMPOSER_DOMAIN_KEY,
   CHAT_DOMAIN_KEY,
-  IMAGE_DOMAIN_KEY,
 } from "../../../src/features/chat/page/domains";
 import { appelsDe, barre, demonter, etat, monter, noms } from "./montage";
 
@@ -111,11 +110,7 @@ describe("boutons icônes", () => {
     expect(hote.querySelector("button")?.getAttribute("aria-label")).toBe("Aller en bas");
     demonter();
     const comp = etat({ ragActives: [], pinnedSkills: [{ name: "revue-code" }] });
-    const img = etat({ imageMode: false, imageEditRef: null });
-    const h2 = monter(ComposerPins, [
-      [cle(COMPOSER_DOMAIN_KEY), comp],
-      [cle(IMAGE_DOMAIN_KEY), img],
-    ]);
+    const h2 = monter(ComposerPins, [[cle(COMPOSER_DOMAIN_KEY), comp]]);
     expect(h2.querySelector("button")?.getAttribute("aria-label")).toBe("Retirer le skill revue-code");
   });
 });
@@ -209,8 +204,6 @@ describe("garde de focus des grandes fenêtres", () => {
       showNotifPanel: ref(false),
       pagesMenuOpen: ref(false),
       currentView: ref("chat"),
-      inputMessage: ref(""),
-      inputRef: ref(null),
       handleModalCancel: () => undefined,
       closeContextMenu: () => undefined,
     } as unknown as KeyboardState;

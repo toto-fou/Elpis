@@ -25,7 +25,6 @@ function domaine(idx = 0, ouvert = true, extra: Record<string, unknown> = {}) {
     askUserCurrent: items[idx],
     askUserAnswered: 1,
     isStreaming: false,
-    imageMode: false,
     inputMessage: "",
     attachedFiles: [],
     isAskOptionOn: (opt: string) => items[idx]?._sel.includes(opt) ?? false,

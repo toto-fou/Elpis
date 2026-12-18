@@ -24,7 +24,6 @@ vi.mock("../../../src/components/chat/composer/AttachmentChips.vue", () => bouch
 vi.mock("../../../src/components/chat/composer/InputArea.vue", () => bouchon("ZoneSaisie"));
 vi.mock("../../../src/components/chat/page/ContextAlert.vue", () => bouchon("AlerteContexte"));
 vi.mock("../../../src/components/chat/page/ComposerBar.vue", () => bouchon("BarreComposeur"));
-vi.mock("../../../src/components/chat/page/ImageBar.vue", () => bouchon("BarreImage"));
 vi.mock("../../../src/components/chat/page/ScrollDownButton.vue", () => bouchon("BoutonBas"));
 vi.mock("../../../src/components/chat/page/SendButtons.vue", () => bouchon("BoutonsEnvoi"));
 vi.mock("../../../src/components/chat/page/ChatHeader.vue", () => bouchon("EnteteConversation"));

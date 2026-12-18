@@ -16,7 +16,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_a1_appel_texte_malform
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -60,7 +59,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_a1bis_appel_perdu 1`] 
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -107,7 +105,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_aplatissement_iteratio
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -156,7 +153,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_echelle_depassement_co
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -204,7 +200,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_echelle_elagage_en_cou
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -268,7 +263,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_echelle_porte_compacti
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -335,7 +329,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_erreur_fatale 1`] = `
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -379,7 +372,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_hoquet_moteur 1`] = `
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -428,7 +420,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_lot_natif 1`] = `
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -532,7 +523,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_lot_texte 1`] = `
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -636,7 +626,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_mur_horloge 1`] = `
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -701,7 +690,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_natif_un_outil 1`] = `
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -761,7 +749,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_reponse_vide_puis_repo
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -810,7 +797,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_reponses_vides_arret 1
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -867,7 +853,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_reprise_raisonnement 1
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -911,7 +896,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_reprise_redaction 1`] 
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -960,7 +944,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_texte_outil_inconnu_pu
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -1004,7 +987,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_texte_un_outil 1`] = `
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -1064,7 +1046,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_troncature_coupure_sil
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -1113,7 +1094,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_troncature_fenetre_ple
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -1199,7 +1179,6 @@ exports[`goldens du flux rejoués par le reducer > boucle_troncature_plafond_gen
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -1285,7 +1264,6 @@ Synthèse après coupures en texte.",
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": {
     "max": 200,
@@ -1375,7 +1353,6 @@ exports[`goldens du flux rejoués par le reducer > flux_route_outils 1`] = `
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": {
@@ -1445,7 +1422,6 @@ exports[`goldens du flux rejoués par le reducer > flux_route_outils_conflit 1`]
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": {
@@ -1515,7 +1491,6 @@ exports[`goldens du flux rejoués par le reducer > flux_route_outils_continuer 1
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": {
@@ -1576,7 +1551,6 @@ exports[`goldens du flux rejoués par le reducer > flux_route_outils_detache 1`]
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": null,
@@ -1617,7 +1591,6 @@ exports[`goldens du flux rejoués par le reducer > flux_route_outils_detache_out
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": null,
@@ -1686,7 +1659,6 @@ exports[`goldens du flux rejoués par le reducer > flux_route_outils_panne 1`] =
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": null,
@@ -1752,7 +1724,6 @@ exports[`goldens du flux rejoués par le reducer > flux_route_outils_reprenable 
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": {
@@ -1822,7 +1793,6 @@ exports[`goldens du flux rejoués par le reducer > flux_route_outils_stop_genera
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": null,
@@ -1888,7 +1858,6 @@ exports[`goldens du flux rejoués par le reducer > flux_route_outils_titre 1`] =
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": {
@@ -1949,7 +1918,6 @@ exports[`goldens du flux rejoués par le reducer > rattachement_fin_sans_run_end
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": null,
@@ -1990,7 +1958,6 @@ exports[`goldens du flux rejoués par le reducer > rattachement_journal_efface 1
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": null,
@@ -2031,7 +1998,6 @@ exports[`goldens du flux rejoués par le reducer > rattachement_journal_tronque 
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": null,
@@ -2088,7 +2054,6 @@ exports[`goldens du flux rejoués par le reducer > rattachement_rejeu_puis_direc
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": null,
@@ -2145,7 +2110,6 @@ exports[`goldens du flux rejoués par le reducer > rattachement_reprise_depuis 1
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": null,
@@ -2202,7 +2166,6 @@ exports[`goldens du flux rejoués par le reducer > rattachement_run_inconnu 1`] 
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": null,
@@ -2243,7 +2206,6 @@ exports[`goldens du flux rejoués par le reducer > rattachement_run_termine 1`] 
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": null,
@@ -2300,7 +2262,6 @@ exports[`goldens du flux rejoués par le reducer > rattachement_sans_run 1`] = `
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": null,
@@ -2341,7 +2302,6 @@ exports[`goldens du flux rejoués par le reducer > rattachement_verrou_repris 1`
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": null,
@@ -2382,7 +2342,6 @@ exports[`goldens du flux rejoués par le reducer > rattachement_worker_perdu 1`]
   "image": false,
   "imageError": null,
   "imageProgressionPct": null,
-  "imagePrompt": "",
   "images": 0,
   "iteration": null,
   "kv": null,

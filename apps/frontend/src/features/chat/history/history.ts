@@ -104,7 +104,6 @@ export interface HistoryDeps {
   clearPinnedSkills?: Callback;
   resetAskUser?: Callback;
   closeTaskModal?: Callback;
-  resetImageCompose?: Callback;
   countActiveJobs?: (chatIds: readonly string[]) => Promise<number>;
   [key: string]: unknown;
 }
@@ -372,7 +371,6 @@ export function createChatHistory(
     callSafe(deps.clearPinnedSkills);
     if (!sameChat) callSafe(deps.resetAskUser);
     callSafe(deps.closeTaskModal);
-    if (!sameChat) callSafe(deps.resetImageCompose);
   }
 
   function clearRender(): void {

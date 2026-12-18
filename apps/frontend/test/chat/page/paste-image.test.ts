@@ -34,7 +34,6 @@ describe("coller une image dans le chat", () => {
       inputMessage: "",
       messages: [],
       isStreaming: false,
-      imageMode: false,
       composerPlaceholder: "Message",
       showMentionDropdown: false,
       isMentionLoading: false,

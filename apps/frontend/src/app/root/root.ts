@@ -257,6 +257,10 @@ function createCtx(l: CtxLinks) {
     openInEditor(path: string, line?: number, column?: number): unknown {
       return m.editor?.openPathFromChat(path, line, column);
     },
+    /** Image shown in a chat, opened in the Studio's editor. */
+    openInStudio(id: string): Promise<void> {
+      return m.studio?.openStudioImage(id) ?? Promise.resolve();
+    },
     get user() {
       return refs.user;
     },
@@ -846,8 +850,6 @@ export function createRoot(options: RootOptions = {}) {
     showNotifPanel: n.showNotifPanel,
     pagesMenuOpen,
     currentView,
-    inputMessage,
-    inputRef,
     handleModalCancel: modal.handleModalCancel,
     closeContextMenu: menu.closeContextMenu,
   });

@@ -67,7 +67,6 @@ describe("pseudo-language, chat page and composer", () => {
       currentChatId: "c1",
       isStreaming: false,
       askUserPanel: null,
-      imageMode: false,
       inputMessage: "Bonjour",
       attachedFiles: [],
       noEngineAllowed: false,

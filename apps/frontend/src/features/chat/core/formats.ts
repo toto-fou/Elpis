@@ -263,7 +263,7 @@ const EXCLUDED_PILL = new Set(["compression", "memory", "todo"]);
 
 /** Live phase of an assistant message (running tool, prefill, reasoning, normalised raw status). */
 export function statusPhase(msg: ChatMessageData | null | undefined): PhaseChat | null {
-  if (!msg || msg._imageTurn) return null;
+  if (!msg) return null;
   if (msg._modelLoad) return { kind: "wait", label: modelLoadingLabel(msg._modelLoad) };
   const steps = msg.toolSteps && msg.toolSteps.length ? msg.toolSteps : null;
   let inProgress: ChatStep | null = null;

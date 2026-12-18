@@ -32,7 +32,6 @@ export interface GenerationStatus {
   base_count?: number;
   is_continue?: boolean;
   user_message?: string;
-  image_request?: Dict | null;
 }
 
 /** Functions of one part called by another (resolved at call time). */
@@ -114,8 +113,6 @@ export interface ChatLinks {
   prefetchSandboxFile(path: string): Promise<string | null>;
   thinkingTitle(text: string): string;
   voice(): VoiceHooks;
-  imageInitialProgress(req: unknown): unknown;
-  imageGenFor(msgs: readonly unknown[]): Dict | null;
   cleanSamplingOverride(): unknown;
   thinkingBudget(): unknown;
   excludedNames(): string[];

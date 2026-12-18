@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/images/formats.test.ts — fonctions pures de la génération d'images : champs de message, formats, préférences, commande /image, libellés. */
+/** apps/frontend/test/images/formats.test.ts — fonctions pures de la génération d'images : champs de message, formats, préférences, libellés. */
 import { describe, expect, it } from "vitest";
 
 import {
@@ -13,10 +13,8 @@ import {
   imageRequestLabel,
   imageSizeFor,
   imageSizeLabel,
-  imageVariantRequest,
   isImageMessage,
   normalizeImagePrefs,
-  parseImageCommand,
 } from "../../src/features/images/formats";
 import { STATUT } from "./fixtures";
 
@@ -67,8 +65,7 @@ describe("champs d'un message", () => {
     }
   });
 
-  it("isImageMessage : tour image, résultat ou échec, pas une réponse avec images d'outil", () => {
-    expect(isImageMessage({ role: "assistant", _imageTurn: true })).toBe(true);
+  it("isImageMessage : résultat ou échec d'un ancien tour image, pas une réponse avec images d'outil", () => {
     expect(isImageMessage({ role: "assistant", generated_images: [{ id: "a" }] })).toBe(true);
     expect(isImageMessage({ role: "assistant", image_error: { code: "timeout" } })).toBe(true);
     expect(isImageMessage({ role: "assistant", content: "texte", tool_images: [{ id: "b" }] })).toBe(false);
@@ -119,35 +116,7 @@ describe("formats et préférences", () => {
   });
 });
 
-describe("commande /image, variantes, nom de fichier, libellés", () => {
-  it("parseImageCommand : ratio et nombre en tête, dans les deux ordres", () => {
-    const f = (raw: string) => parseImageCommand(raw, STATUT);
-    expect(f("16:9 x2 un phare  sous l'orage")).toEqual({
-      prompt: "un phare  sous l'orage",
-      ratio: "16:9",
-      n: 2,
-      error: "",
-    });
-    expect(f("x3 4:3 chat")).toEqual({ prompt: "chat", ratio: "4:3", n: 3, error: "" });
-    expect(f("portrait un arbre")).toEqual({ prompt: "un arbre", ratio: "2:3", n: null, error: "" });
-    expect(f("×9 une ville en 16:9").n).toBe(3);
-    expect(f("×9 une ville en 16:9").prompt).toBe("une ville en 16:9");
-    expect(f("")).toEqual({ prompt: "", ratio: null, n: null, error: "" });
-    expect(f("5:4 un pont").error).toMatch(/Format non proposé/);
-  });
-
-  it("imageVariantRequest : même demande, sans graine", () => {
-    const req = { size: "1024x576", n: 2, seed: 42, steps: 8, ref_image_id: "ab12", enhance: true };
-    expect(imageVariantRequest(req)).toEqual({
-      size: "1024x576",
-      n: 2,
-      steps: 8,
-      ref_image_id: "ab12",
-      enhance: true,
-    });
-    expect(req.seed).toBe(42);
-  });
-
+describe("nom de fichier, libellés", () => {
   it("imageFileName : description, graine, extension ; id court à défaut", () => {
     expect(
       imageFileName({ id: "abcdef1234", seed: 4812, mime: "image/png" }, "Un phare, sous l'orage !"),

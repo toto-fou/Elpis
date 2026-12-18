@@ -21,7 +21,6 @@ function monter(brouillon = "", streaming = false, menu = ref(false)) {
     f: {
       pendingAskUser: null as unknown,
       composeRestoreDraft: null as string | null,
-      questionnaireSend: false,
     },
     l: { autoResize: () => undefined, sendMessage },
   };
@@ -347,15 +346,13 @@ describe("focus, envoi", () => {
     col.remove();
   });
 
-  it("l'envoi part en message de chat (drapeau) et ne laisse aucun brouillon en route", async () => {
+  it("l'envoi ne laisse aucun brouillon en route", async () => {
     const { c, q, sendMessage } = monter("B");
     q.toggleAskOption("A");
     q.askUserNext();
     q.askUserNext();
-    expect(c.f.questionnaireSend).toBe(true);
     await Promise.resolve();
     await Promise.resolve();
-    expect(c.f.questionnaireSend).toBe(false);
     expect(c.f.composeRestoreDraft).toBeNull();
     expect(sendMessage).toHaveBeenCalledTimes(1);
   });

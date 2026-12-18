@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/app/root/keyboard.ts — page-wide keyboard: Tab trap and focus keeper of the large modals, Esc cascade (topmost window first, the page last), Alt+I and Ctrl+Shift+O. */
+/** apps/frontend/src/app/root/keyboard.ts — page-wide keyboard: Tab trap and focus keeper of the large modals, Esc cascade (topmost window first, the page last) and Ctrl+Shift+O. */
 import { computed, nextTick, watch } from "vue";
 import type { Ref } from "vue";
 
@@ -18,8 +18,6 @@ export interface KeyboardState {
   readonly showNotifPanel: Ref<boolean>;
   readonly pagesMenuOpen: Ref<boolean>;
   readonly currentView: Ref<string>;
-  readonly inputMessage: Ref<string>;
-  readonly inputRef: Ref<HTMLTextAreaElement | null>;
   handleModalCancel(): void;
   closeContextMenu(): void;
 }
@@ -272,12 +270,6 @@ export function createKeyboard(s: KeyboardState) {
         return true;
       }
     }
-    // Images mode: popover first, then leaving the mode when the empty input has the focus.
-    if (c) {
-      const ta = s.inputRef.value;
-      const empty = !(s.inputMessage.value || "").trim();
-      if (c.imageEscape(empty, !!ta && document.activeElement === ta)) return true;
-    }
     if (c?.showModelManager.value) {
       c.showModelManager.value = false;
       return true;
@@ -355,24 +347,6 @@ export function createKeyboard(s: KeyboardState) {
       // No preventDefault: Monaco and the dropdown lists need it too.
       e._elpisCascadeSaw = true;
       if (escapeCascade(e)) e._elpisEscapeTaken = true;
-      return;
-    }
-    // Alt+I: Images mode (Ctrl+Shift+I opens the developer tools); e.key keeps the macOS dead key.
-    const inTerminalOrEditor =
-      e.target instanceof Element ? e.target.closest(".xterm, .monaco-editor") : null;
-    if (
-      e.altKey &&
-      !e.ctrlKey &&
-      !e.metaKey &&
-      !e.shiftKey &&
-      (e.key === "i" || e.key === "I") &&
-      !inTerminalOrEditor &&
-      s.currentView.value === "chat" &&
-      c?.imageAvailable.value
-    ) {
-      if (s.modalState.value.isOpen || isOn(r?.showSettingsModal)) return;
-      e.preventDefault();
-      void c.toggleImageMode();
       return;
     }
     // Ctrl/Cmd+Shift+O: new chat (Ctrl+N belongs to the browser); in Monaco it is "Go to symbol".

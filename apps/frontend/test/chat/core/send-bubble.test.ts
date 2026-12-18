@@ -40,19 +40,7 @@ const MODULES = {
     onAssistantToolStream: () => undefined,
     onAssistantFinal: () => undefined,
   }),
-  images: () => ({
-    imageMode: Vue.ref(false),
-    imageAvailable: Vue.ref(false),
-    imageViewer: Vue.ref(null),
-    imagePop: Vue.ref(null),
-    imageEscape: () => false,
-    closeImageViewer: () => undefined,
-    toggleImageMode: async () => false,
-    closeImageMode: () => undefined,
-    buildImageRequest: () => ({}),
-    clearImageEditRef: () => undefined,
-    loadImageStatus: async () => null,
-  }),
+  images: () => ({}),
 } as unknown as ChatModules;
 
 function refs(messages: ChatMessageData[], chatId: string): ChatRootRefs {
@@ -223,21 +211,19 @@ describe("bulle d'attente au moment de l'envoi", () => {
     scope.stop();
   });
 
-  it("mode Images, conversation neuve : bulle d'image et progression initiale avant la création, sans statut de réflexion", () => {
-    vi.stubGlobal("fetch", () => new Promise<Response>(() => undefined));
-    const { c, creation } = ctxCreation();
-    const r = refs([{ role: "user", content: "Un chat", image_request: { size: "512x512", n: 2 } }], "");
-    const { api, scope } = monter(r, c);
-    void (api["generateResponse"] as () => Promise<void>)();
-    expect(creation.appels).toBe(1);
+  it("a past image request in the history makes neither an image bubble nor an image request", async () => {
+    const corps: Ev[] = [];
+    fluxCourt(corps);
+    const r = refs([{ role: "user", content: "Un chat", image_request: { size: "512x512", n: 2 } }], "c1");
+    const { api, scope } = monter(r, ctxCreation().c);
+    let fini = false;
+    void (api["generateResponse"] as () => Promise<void>)().then(() => (fini = true));
     expect(roles(r)).toEqual(["user", "assistant"]);
-    expect(r.messages.value[1]).toMatchObject({
-      isStreaming: true,
-      _imageTurn: true,
-      _imageProgress: { state: "queued", n: 2 },
-      _statusLine: "",
-    });
-    expect(statusPhase(r.messages.value[1])).toBeNull();
+    expect(r.messages.value[1]).toMatchObject({ isStreaming: true, _statusLine: "Réflexion…" });
+    expect(r.messages.value[1]).not.toHaveProperty("_imageTurn");
+    await jusqua(() => fini);
+    expect(corps).toHaveLength(1);
+    expect(corps[0]).not.toHaveProperty("image_gen");
     scope.stop();
   });
 

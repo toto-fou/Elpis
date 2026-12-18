@@ -155,7 +155,6 @@ describe("composeur", () => {
   it("envoi : Arrêter pendant le flux, Envoyer désactivé sans texte ni pièce jointe", async () => {
     const comp = etat<Record<string, unknown>>({
       isStreaming: true,
-      imageMode: false,
       inputMessage: "",
       attachedFiles: [],
       noEngineAllowed: false,

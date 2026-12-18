@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/modals/ImageViewer.vue — viewer of generated images: navigation between the images of a result, description, actions (edit, download, copy, delete); also the browser captures of a reply (step, download). -->
+<!-- apps/frontend/src/components/chat/modals/ImageViewer.vue — viewer of generated images: navigation between the images of a result, description, actions (edit in the Studio, download, copy, delete); also the browser captures of a reply (step, download). -->
 <script setup lang="ts">
 import { ref } from "vue";
 
@@ -89,7 +89,7 @@ function markLost(url: string | undefined): void {
             type="button"
             class="elpis-img-btn"
             @click="
-              m.editGeneratedImage(m.imageViewerCurrent);
+              m.openImageInStudio(m.imageViewerCurrent);
               m.closeImageViewer();
             "
           >

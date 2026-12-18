@@ -60,8 +60,7 @@
    le mode sombre sans remap d'utilitaires. Seuls les boutons posés SUR une
    image gardent des couleurs fixes claires (l'image n'a pas de thème). */
 
-/* Barre d'options du mode Images, dans la barre du composeur. */
-.elpis-img-bar { display: flex; align-items: center; gap: 0.25rem; min-width: 0; flex-wrap: wrap; }
+/* Options of the Studio's creation bar. */
 .elpis-img-chip {
     display: inline-flex; align-items: center; gap: 0.3rem; height: 1.875rem; padding: 0 0.55rem;
     border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
@@ -71,10 +70,9 @@
 .elpis-img-chip:hover:not(:disabled) { background: var(--surface-3); color: var(--text-900); }
 .elpis-img-chip:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 1px; }
 .elpis-img-chip:disabled { opacity: .45; cursor: default; }
-.elpis-img-chip.is-on, .elpis-img-chip[aria-pressed="true"] {
+.elpis-img-chip[aria-pressed="true"] {
     background: var(--accent-surface); border-color: var(--accent-border); color: var(--accent-text-strong);
 }
-.elpis-img-chip.is-on:hover { background: var(--accent-surface-2); }
 .elpis-img-chip--icon { width: 1.875rem; padding: 0; justify-content: center; }
 .elpis-img-chip .ph { font-size: 0.95rem; }
 .elpis-img-chip__x { font-size: 0.7rem !important; opacity: .7; }
@@ -109,17 +107,6 @@
 .elpis-img-input:focus { border-color: var(--accent-400); }
 .elpis-img-dims { display: flex; align-items: center; gap: 0.35rem; color: var(--text-400); font-size: 0.75rem; }
 .elpis-img-dims .elpis-img-input { width: 5.5rem; font-variant-numeric: tabular-nums; }
-
-/* Image à modifier, à la place d'une pièce jointe. */
-.elpis-img-refchip {
-    position: relative; width: 5rem; height: 5rem; border-radius: var(--radius-md); overflow: hidden;
-    border: 1px solid var(--accent-border); background: var(--surface-3);
-}
-.elpis-img-refchip img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.elpis-img-refchip__label {
-    position: absolute; left: 0; right: 0; bottom: 0; padding: 0.1rem 0.35rem;
-    background: rgba(15, 23, 42, 0.6); color: #fff; font-size: 0.5625rem; font-weight: 500;
-}
 
 /* Secret attaché à la conversation (`secret:<name>`), au-dessus de la saisie : neutre, l'identifiant prime. */
 .elpis-secret-chip {

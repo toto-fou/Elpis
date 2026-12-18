@@ -11,7 +11,6 @@ import ModelMenu from "../../../src/components/chat/page/ModelMenu.vue";
 import {
   COMPOSER_DOMAIN_KEY,
   HEADER_DOMAIN_KEY,
-  IMAGE_DOMAIN_KEY,
   MODELS_DOMAIN_KEY,
   PAGE_DOMAIN_KEY,
 } from "../../../src/features/chat/page/domains";
@@ -50,7 +49,6 @@ const DEEPSEEK = "deepseek-r1-distill-32b";
 
 function source(extra: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    imageMode: false,
     showModelManager: true,
     selectedModel: QWEN,
     selectedModelLabel: QWEN,
@@ -357,8 +355,6 @@ describe("menu du modèle", () => {
       showNotifPanel: ref(false),
       pagesMenuOpen: ref(false),
       currentView: ref("chat"),
-      inputMessage: ref(""),
-      inputRef: ref(null),
       handleModalCancel: () => undefined,
       closeContextMenu: () => undefined,
     } as unknown as KeyboardState;
@@ -455,13 +451,11 @@ describe("rangée courte", () => {
           planMode: false,
           todoList: [],
           todoPanelOpen: false,
-          imageMode: false,
           jobsChat: [],
           jobsWakeQueue: [],
           jobsOpen: false,
         }),
       ],
-      [key(IMAGE_DOMAIN_KEY), etat({ imageMode: false })],
       [key(MODELS_DOMAIN_KEY), etat(source({ showModelManager: false }))],
       [key(HEADER_DOMAIN_KEY), etat({ showSamplingPanel: false })],
       [
@@ -471,7 +465,6 @@ describe("rangée courte", () => {
           showSharedPrompts: false,
           inboxCount: 0,
           isStreaming: false,
-          imageMode: false,
           inputMessage: "",
           attachedFiles: [],
           noEngineAllowed: false,

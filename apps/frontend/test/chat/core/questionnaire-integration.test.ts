@@ -19,7 +19,7 @@ type Api = Record<string, unknown> & {
   handleInputInput(): Promise<void>;
 };
 
-const etatModules = { voixEchap: false, imageEchap: false };
+const etatModules = { voixEchap: false };
 
 const MODULES = {
   sampling: () => ({
@@ -38,19 +38,7 @@ const MODULES = {
     onAssistantFinal: () => undefined,
     voiceEscape: () => etatModules.voixEchap,
   }),
-  images: () => ({
-    imageMode: Vue.ref(false),
-    imageAvailable: Vue.ref(false),
-    imageViewer: Vue.ref(null),
-    imagePop: Vue.ref(null),
-    imageEscape: () => etatModules.imageEchap,
-    closeImageViewer: () => undefined,
-    toggleImageMode: async () => false,
-    closeImageMode: () => undefined,
-    buildImageRequest: () => ({}),
-    clearImageEditRef: () => undefined,
-    loadImageStatus: async () => null,
-  }),
+  images: () => ({ imageViewer: Vue.ref(null) }),
 } as unknown as ChatModules;
 
 function refs(messages: ChatMessageData[] = []): ChatRootRefs {
@@ -148,7 +136,6 @@ async function ouvrirSlash(t: ReturnType<typeof monterTout>): Promise<void> {
 
 beforeEach(() => {
   etatModules.voixEchap = false;
-  etatModules.imageEchap = false;
 });
 
 afterEach(() => {
@@ -187,14 +174,6 @@ describe("Échap : une seule action par touche", () => {
     etatModules.voixEchap = false;
     t.frappe("Escape");
     expect(t.panneau.value?.open).toBe(false);
-  });
-
-  it("mode Images (imageEscape) : Échap n'en sort que lui", () => {
-    const t = monterTout();
-    arret = t.arreter;
-    etatModules.imageEchap = true;
-    t.frappe("Escape");
-    expect(t.panneau.value?.open).toBe(true);
   });
 });
 

@@ -10,7 +10,6 @@ import ComposerChips from "../../../src/components/chat/page/ComposerChips.vue";
 import {
   COMPOSER_DOMAIN_KEY,
   HEADER_DOMAIN_KEY,
-  IMAGE_DOMAIN_KEY,
   MODELS_DOMAIN_KEY,
   PAGE_DOMAIN_KEY,
 } from "../../../src/features/chat/page/domains";
@@ -51,7 +50,6 @@ const ENTETE = {
 
 function modeles(extra: Record<string, unknown> = {}) {
   return etat({
-    imageMode: false,
     showModelManager: false,
     selectedModel: "qwen3-coder-30b",
     selectedModelLabel: "qwen3-coder-30b",
@@ -129,18 +127,15 @@ describe("puces de la rangée du composeur", () => {
   it("Mode plan (refermable), Tâches 1/2, Contexte 38 % avec infobulle", async () => {
     const p = etat({
       planMode: true,
-      imageMode: false,
       todoPanelOpen: false,
       todoList: [
         { content: "Lire", status: "completed" },
         { content: "Corriger", status: "in_progress" },
       ],
     });
-    const img = etat({ imageMode: false });
     const hote = monter(ComposerChips, [
       [cle(PAGE_DOMAIN_KEY), p],
       [cle(MODELS_DOMAIN_KEY), modeles()],
-      [cle(IMAGE_DOMAIN_KEY), img],
       [cle(CHAT_PREFERENCES_KEY), prefsDeroule("classic", { context: "fill" })],
     ]);
     expect(hote.querySelector("[data-plan-chip]")?.textContent).toContain("Mode plan");
@@ -162,7 +157,6 @@ describe("puces de la rangée du composeur", () => {
   it("rangée étroite : libellés abrégés, noms accessibles entiers", () => {
     const p = etat({
       planMode: true,
-      imageMode: false,
       todoPanelOpen: false,
       todoList: [
         { content: "Lire", status: "completed" },
@@ -174,7 +168,6 @@ describe("puces de la rangée du composeur", () => {
       [
         [cle(PAGE_DOMAIN_KEY), p],
         [cle(MODELS_DOMAIN_KEY), modeles()],
-        [cle(IMAGE_DOMAIN_KEY), etat({ imageMode: false })],
         [cle(CHAT_PREFERENCES_KEY), prefsDeroule("classic", { context: "fill" })],
       ],
       { props: { narrow: true } },
@@ -193,14 +186,13 @@ describe("puces de la rangée du composeur", () => {
   });
 
   it("forme « jetons » (défaut) : « utilisés / fenêtre » au repos ; durée, débit et jetons pendant le tour", () => {
-    const p = etat({ planMode: false, imageMode: false, todoPanelOpen: false, todoList: [] });
+    const p = etat({ planMode: false, todoPanelOpen: false, todoList: [] });
     const fmt = {
       fmtCtxUsage: (u: { used: number; total: number }) => `${u.used / 1000}k / ${u.total / 1000}k`,
     };
     const repos = monter(ComposerChips, [
       [cle(PAGE_DOMAIN_KEY), p],
       [cle(MODELS_DOMAIN_KEY), modeles(fmt)],
-      [cle(IMAGE_DOMAIN_KEY), etat({ imageMode: false })],
     ]);
     expect(repos.querySelector("[data-puce-contexte]")).toBeNull();
     const auRepos = repos.querySelector('[data-contexte-jetons="repos"]') as HTMLElement;
@@ -216,7 +208,6 @@ describe("puces de la rangée du composeur", () => {
           liveGen: { secLabel: "12 s", tokPerSec: 25, ctxLabel: "12k + 120 / 32k", pct: 38 },
         }),
       ],
-      [cle(IMAGE_DOMAIN_KEY), etat({ imageMode: false })],
     ]);
     const enDirect = direct.querySelector('[data-contexte-jetons="direct"]') as HTMLElement;
     expect(
@@ -225,21 +216,13 @@ describe("puces de la rangée du composeur", () => {
         .filter(Boolean)
         .join(" "),
     ).toBe("12 s · ↑ 25 jetons/s · 12k + 120 / 32k");
-    demonter();
-    const image = monter(ComposerChips, [
-      [cle(PAGE_DOMAIN_KEY), p],
-      [cle(MODELS_DOMAIN_KEY), modeles({ ...fmt, imageMode: true })],
-      [cle(IMAGE_DOMAIN_KEY), etat({ imageMode: true })],
-    ]);
-    expect(image.querySelector("[data-contexte-jetons]")).toBeNull();
   });
 
   it("rien à montrer : pas de rangée", () => {
-    const p = etat({ planMode: false, imageMode: false, todoPanelOpen: false, todoList: [] });
+    const p = etat({ planMode: false, todoPanelOpen: false, todoList: [] });
     const hote = monter(ComposerChips, [
       [cle(PAGE_DOMAIN_KEY), p],
       [cle(MODELS_DOMAIN_KEY), modeles({ ctxUsage: null })],
-      [cle(IMAGE_DOMAIN_KEY), etat({ imageMode: false })],
     ]);
     expect(hote.querySelector("[data-puces-composeur]")).toBeNull();
   });
@@ -257,7 +240,6 @@ describe("rangée courte", () => {
       planMode: false,
       todoList: [],
       todoPanelOpen: false,
-      imageMode: false,
       jobsChat: [],
       jobsWakeQueue: [],
       jobsOpen: false,
@@ -267,7 +249,6 @@ describe("rangée courte", () => {
       showSharedPrompts: false,
       inboxCount: 0,
       isStreaming: false,
-      imageMode: false,
       inputMessage: "",
       attachedFiles: [],
       noEngineAllowed: false,
@@ -278,7 +259,6 @@ describe("rangée courte", () => {
       [cle(MODELS_DOMAIN_KEY), mod],
       [cle(HEADER_DOMAIN_KEY), ent],
       [cle(COMPOSER_DOMAIN_KEY), comp],
-      [cle(IMAGE_DOMAIN_KEY), etat({ imageMode: false })],
     ]);
     const rangee = hote.querySelector("[data-barre-composeur]") as HTMLElement;
     const enfants = [...rangee.children].map((e) =>

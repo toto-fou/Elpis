@@ -20,8 +20,6 @@
       "stop": "Stop generating",
       "send_answers": "Send answers",
       "next": "Next",
-      "generate": "Generate",
-      "generate_image": "Generate the image",
       "no_server": "No server allowed",
       "send_message": "Send message"
     },
@@ -89,8 +87,7 @@
     "composer_input": {
       "other_answer_label": "Other answer or detail",
       "other_answer_placeholder": "Another answer, or a detail…",
-      "streaming_placeholder": "Write your next message… (it can be sent once generation is done)",
-      "image_placeholder": "Describe the image…"
+      "streaming_placeholder": "Write your next message… (it can be sent once generation is done)"
     },
     "chat_header": {
       "close_sidebar": "Close the sidebar",
@@ -103,10 +100,7 @@
       "secrets_label": "Secrets attached to this chat",
       "detach_secret": "Detach the secret {{name}}",
       "detach": "Detach",
-      "remove_skill": "Remove the skill {{name}}",
-      "image_alt": "Image to edit",
-      "image_label": "To edit",
-      "remove_image": "Remove the image to edit"
+      "remove_skill": "Remove the skill {{name}}"
     },
     "composer_chips": {
       "plan_title": "Plan mode: write tools are removed until the answer; it turns itself off once the plan is delivered. Click to turn it off.",
@@ -239,41 +233,6 @@
       "compact": "Compact",
       "compact_title": "Summarize older history",
       "compact_unavailable": "Needs a chat in progress, not while generating"
-    },
-    "image_bar": {
-      "exit_title": "Exit Images mode (Esc on an empty input)",
-      "exit": "Exit Images mode",
-      "images": "Images",
-      "size": "Size",
-      "format_title": "Format · {{w}}×{{h}}",
-      "format": "Format",
-      "square": "Square",
-      "flip_title": "Portrait / landscape",
-      "flip": "Switch portrait or landscape",
-      "longest_side": "Longest side",
-      "side_px": "{{value}} px",
-      "count": "Number of images",
-      "enhance_title": "The chat model rewrites the description before sending",
-      "enhance": "Enhance",
-      "seed_title": "Seed fixed: same results for the same request. Click to go back to random.",
-      "seed_clear": "Remove the fixed seed",
-      "seed_chip": "seed {{value}}",
-      "studio_title": "Studio",
-      "studio": "Open the Studio",
-      "advanced": "Advanced options",
-      "custom_title": "Width and height of your choice, rounded to 64 px",
-      "custom": "Free dimensions",
-      "width": "Width",
-      "height": "Height",
-      "seed": "Seed",
-      "seed_placeholder": "Random",
-      "steps": "Steps",
-      "steps_placeholder": "Model",
-      "negative": "To avoid",
-      "negative_placeholder": "blur, text, watermark",
-      "strength_title": "Low: close to the original. High: moves further away.",
-      "strength": "Strength · {{value}}",
-      "strength_label": "Strength of the edit"
     },
     "sidebar": {
       "open_panel": "Open the panel",
@@ -456,11 +415,6 @@
         "armed": "Plan mode armed — the chat will start without write tools.",
         "on": "Plan mode on — write tools removed until the answer.",
         "off": "Plan mode off."
-      },
-      "image": {
-        "label": "Images",
-        "desc": "Generate an image: /image 16:9 x2 description",
-        "unavailable": "Image generation unavailable."
       },
       "secret": {
         "label": "Secrets",
@@ -934,7 +888,6 @@
       "copied": "Answer copied",
       "details_title": "Details: timeline of the run (tools, model, durations)",
       "details_label": "Run details",
-      "regenerate_images": "Regenerate the images",
       "regenerate": "Regenerate the answer",
       "stop_reading": "Stop reading",
       "read_aloud": "Read aloud",
@@ -1264,11 +1217,7 @@
       }
     },
     "send": {
-      "images_single": "Images mode: only one attached image, the one to edit.",
       "plan_unsafe": "Plan mode cannot be guaranteed (the server did not create the chat): message not sent. Try again, or turn the mode off with /plan off.",
-      "image_unavailable": "Image generation unavailable.",
-      "generation_running": "A generation is running.",
-      "one_image": "Only one attached image, the one to edit.",
       "copy_failed": "Unable to copy: {{message}}",
       "field_required": "{{field}} is required"
     },
@@ -1341,8 +1290,6 @@
     },
     "flow": {
       "announce_stopped": "Generation stopped",
-      "announce_image_failed": "Image generation failed",
-      "announce_image_done": "Image generated",
       "announce_done": "Answer complete",
       "plan_done": "Plan delivered: plan mode finished, tools restored.",
       "not_saved_conflict": "Answer not saved (chat conflict). Copy it before reloading.",
@@ -1352,13 +1299,11 @@
     },
     "generation": {
       "too_many_requests": "Too many requests right now: try again in a moment.",
-      "enhance_unavailable": "Enhance unavailable: the chat model is not answering. Uncheck Enhance or try again.",
       "server_unavailable": "Server unavailable.",
       "pick_other_server": "Choose another server in the model selector.",
       "compaction_running": "Context compaction in progress: try again in a moment.",
       "already_running": "A generation is already running on this chat: it will reload when it ends.",
       "operation_running": "Another operation is running on this chat: try again in a moment.",
-      "not_sent": "Request not sent to the server.",
       "connection_error": "Connection error",
       "connection_lost": "Connection interrupted: the generation continues on the server. This chat will reload automatically when it ends.",
       "connection_lost_resuming": "Connection interrupted: the generation continues on the server, resuming the display…",

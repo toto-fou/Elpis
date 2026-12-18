@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/page/SendButtons.vue — composer Stop, Generate or Send button; Next / Send answers during the questionnaire. -->
+<!-- apps/frontend/src/components/chat/page/SendButtons.vue — composer Stop or Send button; Next / Send answers during the questionnaire. -->
 <script setup lang="ts">
 import { computed } from "vue";
 
@@ -43,17 +43,6 @@ const last = computed(
       @click="comp.stopGeneration"
     >
       <i class="ph ph-stop-circle text-lg"></i>
-    </button>
-    <button
-      v-else-if="comp.imageMode"
-      :disabled="!comp.inputMessage.trim()"
-      :title="t('chat:page.send.generate')"
-      :aria-label="t('chat:page.send.generate_image')"
-      data-image-send
-      class="h-8 w-8 flex items-center justify-center rounded-lg transition-colors bg-blue-600 text-white hover:bg-blue-700 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
-      @click="comp.sendMessage"
-    >
-      <i class="ph ph-image text-sm" aria-hidden="true"></i>
     </button>
     <button
       v-else

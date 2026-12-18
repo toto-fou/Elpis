@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/images/ImageTile.vue — running tile of an image generation: same box as the final image, progress, preview, stop and error. -->
+<!-- apps/frontend/src/components/images/ImageTile.vue — running tile of an image generation: same box as the final image, progress, preview and stop; error of a past image turn. -->
 <script setup lang="ts">
 import { computed } from "vue";
 
@@ -19,7 +19,7 @@ interface Dimensions {
   n?: number;
 }
 
-type ImageError = { retryable?: boolean; message?: string; code?: string } | string | boolean | null;
+type ImageError = { message?: string; code?: string } | string | boolean | null;
 
 const props = withDefaults(
   defineProps<{
@@ -27,11 +27,10 @@ const props = withDefaults(
     dims?: Dimensions | null;
     error?: ImageError;
     stoppable?: boolean;
-    live?: boolean;
   }>(),
-  { progress: null, dims: null, error: null, stoppable: false, live: false },
+  { progress: null, dims: null, error: null, stoppable: false },
 );
-defineEmits<{ stop: []; retry: [] }>();
+defineEmits<{ stop: [] }>();
 
 const elapsed = tileTimer(
   () => props.progress,
@@ -62,9 +61,6 @@ const pct = computed(() => {
   return p.pct_real && typeof p.pct === "number" ? Math.max(0, Math.min(100, p.pct)) : null;
 });
 const errorText = computed(() => imageErrorText(props.error));
-const retryable = computed(
-  () => !(props.error && typeof props.error === "object" && props.error.retryable === false),
-);
 </script>
 
 <template>
@@ -77,12 +73,9 @@ const retryable = computed(
       :class="{ 'is-queued': queued && !error, 'is-error': !!error }"
       :style="cellStyle"
     >
-      <div v-if="error" class="elpis-img-tile__err" :role="live ? 'alert' : 'status'" data-image-error>
+      <div v-if="error" class="elpis-img-tile__err" role="status" data-image-error>
         <i class="ph ph-warning-circle" aria-hidden="true"></i>
         <span>{{ errorText }}</span>
-        <button v-if="retryable" type="button" class="elpis-img-btn" @click="$emit('retry')">
-          {{ t("common:actions.retry") }}
-        </button>
       </div>
       <template v-else>
         <img

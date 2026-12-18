@@ -189,7 +189,6 @@ export interface ChatMessageData {
   _thinkingSet?: boolean;
   _lastToolResultAt?: number | null;
   _modelLoad?: Dict | null;
-  _imageTurn?: boolean;
   _followBubble?: boolean;
   _respondNowPrefill?: string;
   [key: string]: unknown;
@@ -296,6 +295,8 @@ export interface ChatContext {
   onNotificationEvent?: (data: unknown) => void;
   openSettingsTab?: (tab: string) => unknown;
   openHelp?: (section?: string) => unknown;
+  /** Opens an image shown in the chat in the Studio's editor. */
+  openInStudio?: (id: string) => Promise<void>;
   closeSettings?: (withoutConfirm?: boolean) => unknown;
   loadSettingsData?: () => unknown;
   checkExternalModsSoon?: (delay?: number) => void;

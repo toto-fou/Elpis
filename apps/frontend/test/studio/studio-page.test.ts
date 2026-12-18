@@ -261,6 +261,25 @@ describe("Studio page: imports", () => {
   });
 });
 
+describe("Studio page: import progress", () => {
+  it("names the file being sent and counts the ones waiting", async () => {
+    const s = bench({
+      "GET /api/images": page([B]),
+      "POST /api/images": ["n1", "n2", "n3"].map((id) => json(image(id, { source: "imported" }))),
+    });
+    const { host } = await mount(s);
+    const files = ["one.png", "two.png", "three.png"].map((n) => new File(["png"], n, { type: "image/png" }));
+    const running = s.studio.importStudioFiles(files);
+    await nextTick();
+    const parts = [...host.querySelectorAll("[data-studio-import-sending] span")].map(text);
+    expect(parts).toEqual(["Import de one.png…", "2 en attente"]);
+    await running;
+    await settle();
+    expect(host.querySelector("[data-studio-import-sending]")).toBeNull();
+    expect(host.querySelectorAll("[data-studio-cell]")).toHaveLength(4);
+  });
+});
+
 /** The root's Escape cascade over the Studio module of `s`, nothing else open. */
 function rootKeyboard(s: ReturnType<typeof bench>) {
   return createKeyboard({

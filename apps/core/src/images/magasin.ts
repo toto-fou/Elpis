@@ -57,8 +57,6 @@ const EXT: Readonly<Record<string, string>> = {
 const ID_RE = /^[0-9a-f]{32}$/;
 /** Image d'une conversation inconnue de la base : ramassée au-delà de ce délai (la question d'un chat neuf peut suivre l'image). */
 export const ORPHAN_GRACE_S = 2 * 3600.0;
-/** Images d'une session éphémère (sans conversation en base) : gardées un jour. */
-export const EPHEMERAL_TTL_S = 24 * 3600.0;
 const MISSING_GRACE_S = 24 * 3600.0;
 const MODEL_MAX = 191;
 const DELETE_CHUNK = 500;
@@ -542,7 +540,7 @@ export async function recentTimings(
     .map((r) => [r.duration_s, r.megapixels]);
 }
 
-/** Maintenance: vanished conversations, generated originals of ephemeral sessions after a day, rows without a file, pending variants after their hour, versions without an original, each account's retention (an original always with its versions), files without a row, folders of deleted accounts; returns the number of items removed. */
+/** Maintenance: vanished conversations, rows without a file, pending variants after their hour, versions without an original, each account's retention (an original always with its versions), files without a row, folders of deleted accounts; returns the number of items removed. */
 export async function sweepOrphans(
   base: Base,
   options: { now?: number | null; keep?: number | null } = {},
@@ -557,15 +555,6 @@ export async function sweepOrphans(
           "WHERE chat_id IS NOT NULL AND created_at < ? AND NOT EXISTS " +
           "(SELECT 1 FROM chats c WHERE c.id=g.chat_id AND c.user_id=g.user_id)",
         [maintenant - ORPHAN_GRACE_S],
-      ),
-    );
-    found.push(
-      ...readStaleRows(
-        await tx.all(
-          `SELECT ${STALE_COLUMNS} FROM generated_images WHERE chat_id IS NULL AND parent_id IS NULL ` +
-            "AND source='generated' AND created_at < ?",
-          [maintenant - EPHEMERAL_TTL_S],
-        ),
       ),
     );
     for (const r of readStaleRows(

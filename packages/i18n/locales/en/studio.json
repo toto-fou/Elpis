@@ -15,7 +15,7 @@
     "create": "Create",
     "create_title": "Opens a chat in Images mode",
     "importing": "Importing {{name}}…",
-    "import_waiting": "{{n}} waiting",
+    "import_waiting": "{{count}} waiting",
     "import_failed": "{{name}} — {{reason}}",
     "import_type": "Unsupported format (PNG, JPEG or WebP).",
     "import_unreadable": "The file could not be read.",

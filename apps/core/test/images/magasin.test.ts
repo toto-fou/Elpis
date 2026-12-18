@@ -42,7 +42,6 @@ import {
   deleteForChats,
   deleteImage,
   deleteUserDir,
-  EPHEMERAL_TTL_S,
   getImage,
   listImages,
   ORPHAN_GRACE_S,
@@ -130,7 +129,7 @@ describe("fonctions pures (enregistrements)", () => {
       };
       expect(refFor(typed), JSON.stringify(cas)).toEqual(V.refs[k]);
     }
-    expect({ ORPHAN_GRACE_S, EPHEMERAL_TTL_S, THUMB_SIDE, PREFS_DEFAULTS }).toEqual(V.constantes);
+    expect({ ORPHAN_GRACE_S, THUMB_SIDE, PREFS_DEFAULTS }).toEqual(V.constantes);
   });
 });
 
@@ -414,7 +413,7 @@ describe("magasin : comportement (test_images_magasin)", () => {
     await deleteUserDir(3);
   });
 
-  it("entretien : fichiers sans ligne, comptes disparus, sessions éphémères, lignes sans fichier, rétention de tous", async () => {
+  it("maintenance: files without a row, deleted accounts, rows without a file, retention of every account; an image without a chat stays", async () => {
     await enregistrer();
     const perdu = join(root(), "1", "f".repeat(32) + ".png");
     writeFileSync(perdu, "x");
@@ -429,9 +428,9 @@ describe("magasin : comportement (test_images_magasin)", () => {
 
     const vieille = (await enregistrer())[0]?.id ?? "";
     const recente = (await enregistrer())[0]?.id ?? "";
-    await vieillir(vieille, EPHEMERAL_TTL_S + 60);
+    await vieillir(vieille, 30 * 86400);
     await sweepOrphans(base);
-    expect(await getImage(base, 1, vieille)).toBeNull();
+    expect(await getImage(base, 1, vieille)).not.toBeNull();
     expect(await getImage(base, 1, recente)).not.toBeNull();
 
     rmSync(join(root(), "1", `${recente}.png`));

@@ -15,7 +15,7 @@
     "create": "Créer",
     "create_title": "Ouvre une conversation en mode Images",
     "importing": "Import de {{name}}…",
-    "import_waiting": "{{n}} en attente",
+    "import_waiting": "{{count}} en attente",
     "import_failed": "{{name}} — {{reason}}",
     "import_type": "Format non pris en charge (PNG, JPEG ou WebP).",
     "import_unreadable": "Fichier illisible.",

@@ -20,7 +20,6 @@ import {
   countForUser,
   deleteForChats,
   deleteImage,
-  EPHEMERAL_TTL_S,
   getImage,
   keepVariant,
   listImages,
@@ -217,17 +216,17 @@ describe.each(ENGINES)("versions and pending variants in the store (%s)", (engin
     expect(await getImage(base, 1, v)).toBeNull();
   });
 
-  it("maintenance: an imported original is kept past a day; a generated one of an ephemeral session goes with its versions; versions without an original go", async () => {
+  it("maintenance: an original without a chat is kept whatever its age, with its versions; versions without an original go", async () => {
     const imported = await save({ lineage: { parentId: null, source: "imported", pending: false } });
-    const ephemeral = await save();
-    const v = await save({ lineage: version(ephemeral) });
+    const generated = await save();
+    const v = await save({ lineage: version(generated) });
     const other = await save();
     const orphan = await save({ lineage: version(other) });
     await base.run("DELETE FROM generated_images WHERE id=?", [other]);
-    for (const id of [imported, ephemeral]) await age(id, EPHEMERAL_TTL_S + 60);
+    for (const id of [imported, generated]) await age(id, 30 * 86400);
     await sweepOrphans(base);
-    expect(await getImage(base, 1, imported)).not.toBeNull();
-    for (const id of [ephemeral, v, orphan]) expect(await getImage(base, 1, id)).toBeNull();
+    for (const id of [imported, generated, v]) expect(await getImage(base, 1, id)).not.toBeNull();
+    expect(await getImage(base, 1, orphan)).toBeNull();
   });
 
   it("maintenance retention: an account over its cap loses its oldest originals with their versions", async () => {

@@ -92,7 +92,7 @@ export function saveVersion(
 ): Promise<ApiResult<StoredImage>> {
   const body: z.input<typeof imageUploadBodySchema> = { image: png, parent_id: parent.id };
   if (parent.prompt) body.prompt = parent.prompt;
-  return http.request("/api/images", { method: "POST" }, { json: body, schema: storedImageSchema });
+  return createImagesApi(http).upload(body);
 }
 
 export function keepVariant(http: HttpClient, variant: StoredImage): Promise<ApiResult<StoredImage>> {

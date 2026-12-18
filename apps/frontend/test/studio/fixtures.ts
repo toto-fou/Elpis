@@ -57,11 +57,12 @@ export const page = (items: StoredImage[], next: number | null = null, total = i
 type Routes = Parameters<typeof faireClient>[0];
 
 /** The Studio module over `routes`; the fake chat records its calls and holds the shared cell states. */
-export function bench(routes: Routes, options: { chatId?: string | null } = {}) {
+export function bench(routes: Routes, options: { chatId?: string | null; confirm?: boolean } = {}) {
   const client = faireClient({ "/api/image/status": json(readyStatus()), ...routes });
   const currentView = ref("chat");
   const currentChatId = ref<string | null>(options.chatId ?? null);
   const toasts: Array<[string, string | undefined]> = [];
+  const confirmations: string[] = [];
   const calls: unknown[][] = [];
   const cells = reactive<Record<string, string>>({});
   const chat: StudioChat = {
@@ -95,9 +96,26 @@ export function bench(routes: Routes, options: { chatId?: string | null } = {}) 
   const studio = createStudio(
     createImagesApi(client.http),
     { currentView, currentChatId },
-    { showToast: (message, type) => void toasts.push([message, type]), chat: () => chat },
+    {
+      http: client.http,
+      openConfirm: (title) => {
+        confirmations.push(title);
+        return Promise.resolve(options.confirm ?? true);
+      },
+      showToast: (message, type) => void toasts.push([message, type]),
+      chat: () => chat,
+    },
   );
-  return { studio, calls: client.appels, chatCalls: calls, currentView, currentChatId, toasts, cells };
+  return {
+    studio,
+    calls: client.appels,
+    chatCalls: calls,
+    currentView,
+    currentChatId,
+    toasts,
+    confirmations,
+    cells,
+  };
 }
 
 /** Lets the pending fetches and their reads settle. */

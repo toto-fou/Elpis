@@ -229,6 +229,11 @@ describe("Studio Escape and chat links", () => {
     expect(s.studio.isStudioArmed("panel", "b")).toBe(false);
     s.studio.openStudioEditor(B);
     expect(s.studio.studioEscape()).toBe(false);
+    let handled = 0;
+    const release = s.studio.studioEditorHost.onEscape(() => ++handled > 0);
+    expect([s.studio.studioEscape(), handled]).toEqual([true, 1]);
+    release();
+    expect([s.studio.studioEscape(), handled]).toEqual([false, 1]);
     expect(s.currentView.value).toBe("studio");
     s.studio.closeStudioEditor();
     expect(s.studio.studioEscape()).toBe(true);

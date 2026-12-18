@@ -2,18 +2,32 @@
 /** apps/frontend/test/studio/studio-page.test.ts — Studio page on the real module: gallery states, side panel, tile menu, deletion confirmed in place, imports, editing seam, Escape from the root keyboard. */
 import { nextTick, proxyRefs, ref } from "vue";
 import type { InjectionKey } from "vue";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createKeyboard } from "../../src/app/root/keyboard";
 import type { KeyboardState } from "../../src/app/root/keyboard";
 import StudioPage from "../../src/components/studio/StudioPage.vue";
+import type * as CropDom from "../../src/features/common/crop-dom";
 import { STUDIO_KEY } from "../../src/features/studio/domain";
 import type { StudioDomain } from "../../src/features/studio/domain";
 import { json } from "../aides";
 import { demonter, monter } from "../chat/page/montage";
+import { decodedImage, imageBytes, installCanvas } from "./editor/fixtures";
 import { bench, image, page, readyStatus, settle } from "./fixtures";
 
-afterEach(demonter);
+vi.mock("../../src/features/common/crop-dom", async (original) => ({
+  ...(await original<typeof CropDom>()),
+  decodeImage: () => decodedImage(),
+}));
+
+let canvas: ReturnType<typeof installCanvas>;
+beforeEach(() => {
+  canvas = installCanvas();
+});
+afterEach(() => {
+  demonter();
+  canvas.restore();
+});
 
 const A = image("a", { versions: 2 });
 const B = image("b", { chat_id: null });
@@ -151,7 +165,11 @@ describe("Studio page: side panel", () => {
 
 describe("Studio page: tile menu", () => {
   it("lists the actions the engine allows, without enlarge, and opens the editing space on the instruction tool", async () => {
-    const s = bench({ "GET /api/images": page([A, C]), "/api/images/a/versions": VERSIONS });
+    const s = bench({
+      "GET /api/images": page([A, C]),
+      "/api/images/a/versions": VERSIONS,
+      "GET /api/images/c": imageBytes(),
+    });
     const { host } = await mount(s);
     host.querySelector<HTMLButtonElement>('[data-studio-menu-button="c"]')?.click();
     await settle();
@@ -168,8 +186,11 @@ describe("Studio page: tile menu", () => {
     expect(s.studio.studioEditing.value?.tool).toBe("instruction");
     expect(host.querySelector("[data-studio-editor]")).not.toBeNull();
     expect(host.querySelector("[data-studio-gallery]")).toBeNull();
-    host.querySelector<HTMLButtonElement>("[data-studio-editor-close]")?.click();
-    await nextTick();
+    expect(
+      host.querySelector('[data-editor-tool][aria-pressed="true"]')?.getAttribute("data-editor-tool"),
+    ).toBe("instruction");
+    host.querySelector<HTMLButtonElement>("[data-editor-back]")?.click();
+    await settle();
     expect(host.querySelector("[data-studio-gallery]")).not.toBeNull();
   });
 
@@ -240,30 +261,47 @@ describe("Studio page: imports", () => {
   });
 });
 
+/** The root's Escape cascade over the Studio module of `s`, nothing else open. */
+function rootKeyboard(s: ReturnType<typeof bench>) {
+  return createKeyboard({
+    modules: { studio: s.studio } as unknown as KeyboardState["modules"],
+    modalState: ref({ isOpen: false }),
+    contextMenu: ref({ isOpen: false }),
+    showInfoModal: ref(false),
+    imgZoom: ref(null),
+    showNotifPanel: ref(false),
+    pagesMenuOpen: ref(false),
+    currentView: s.currentView,
+    inputMessage: ref(""),
+    inputRef: ref(null),
+    handleModalCancel: () => undefined,
+    closeContextMenu: () => undefined,
+  } as unknown as KeyboardState);
+}
+
 describe("Studio page: root keyboard", () => {
   it("Escape on the Studio closes its menu first, then goes back to the chat", async () => {
     const s = bench({ "GET /api/images": page([C]) });
     s.studio.openStudio();
     await settle();
     s.studio.toggleStudioMenu("c");
-    const state = {
-      modules: { studio: s.studio } as unknown as KeyboardState["modules"],
-      modalState: ref({ isOpen: false }),
-      contextMenu: ref({ isOpen: false }),
-      showInfoModal: ref(false),
-      imgZoom: ref(null),
-      showNotifPanel: ref(false),
-      pagesMenuOpen: ref(false),
-      currentView: s.currentView,
-      inputMessage: ref(""),
-      inputRef: ref(null),
-      handleModalCancel: () => undefined,
-      closeContextMenu: () => undefined,
-    } as unknown as KeyboardState;
-    const { onGlobalKeydown } = createKeyboard(state);
+    const { onGlobalKeydown } = rootKeyboard(s);
     onGlobalKeydown(new KeyboardEvent("keydown", { key: "Escape" }));
     expect([s.studio.studioMenuFor.value, s.currentView.value]).toEqual([null, "studio"]);
     onGlobalKeydown(new KeyboardEvent("keydown", { key: "Escape" }));
     expect(s.currentView.value).toBe("chat");
+  });
+
+  it("Escape in the editing space goes back to the gallery, not to the chat", async () => {
+    const s = bench({ "GET /api/images": page([C]), "GET /api/images/c": imageBytes() });
+    const { host } = await mount(s);
+    const { onGlobalKeydown } = rootKeyboard(s);
+    s.studio.openStudioEditor(C);
+    await settle();
+    expect(host.querySelector("[data-studio-editor]")).not.toBeNull();
+    onGlobalKeydown(new KeyboardEvent("keydown", { key: "Escape" }));
+    await settle();
+    expect([s.studio.studioEditing.value, s.currentView.value]).toEqual([null, "studio"]);
+    expect(host.querySelector("[data-studio-gallery]")).not.toBeNull();
   });
 });

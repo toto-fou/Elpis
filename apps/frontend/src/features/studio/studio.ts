@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/studio/studio.ts — Studio page: the account's originals by pages, the open image and its versions, the tile menu, deletion confirmed in place, imports, the editing space and the links to the chat. */
-import { computed, ref, shallowRef } from "vue";
+import { computed, markRaw, ref, shallowRef } from "vue";
 import type { Ref } from "vue";
-import type { ImageStatusResponse, StoredImage } from "@elpis/contracts";
+import type { StoredImage } from "@elpis/contracts";
 
 import type { ApiImages } from "../images/api";
 import type { DisplayedImage } from "../images/sharing";
 import { failureMessage } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
+import type { ImageEditorHost } from "./editor/domain";
+import type { EditorTool, ReadyImageStatus } from "./editor/editor";
 
 type StudioFilter = "all" | "chat";
-export type EditorTool = "crop" | "rotate" | "adjust" | "resize" | "instruction" | "zone";
-export type ReadyImageStatus = Extract<ImageStatusResponse, { ready: true }>;
 /** Where a deletion is confirmed: the panel's button or the tile menu's entry. */
 type DeletePlace = "panel" | "menu";
 
@@ -34,7 +34,7 @@ interface StudioRefs {
   currentChatId: Ref<string | null>;
 }
 
-interface StudioContext {
+interface StudioContext extends Pick<ImageEditorHost, "http" | "openConfirm"> {
   showToast(message: string, type?: string): void;
   chat(): StudioChat | null;
 }
@@ -89,6 +89,18 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
   const studioMenuFor = ref<string | null>(null);
   const studioArmed = ref<{ place: DeletePlace; id: string } | null>(null);
   const studioEditing = shallowRef<{ image: StoredImage; tool?: EditorTool } | null>(null);
+  let editorEscape: (() => boolean) | null = null;
+  /** Raw: the HTTP client has private fields, which a reactive proxy cannot read. */
+  const studioEditorHost: ImageEditorHost = markRaw({
+    http: ctx.http,
+    openConfirm: ctx.openConfirm,
+    onEscape(handler) {
+      editorEscape = handler;
+      return () => {
+        if (editorEscape === handler) editorEscape = null;
+      };
+    },
+  });
 
   const studioImports = ref<ImportEntry[]>([]);
   const studioImporting = ref(false);
@@ -383,7 +395,7 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     currentView.value = "chat";
   }
 
-  /** Escape on the page: menu, then armed deletion, then back to the chat; the editing space handles its own. */
+  /** Escape on the page: menu, then armed deletion, then the editing space, then back to the chat. */
   function studioEscape(): boolean {
     if (studioMenuFor.value) {
       closeStudioMenu();
@@ -393,7 +405,7 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
       studioArmed.value = null;
       return true;
     }
-    if (studioEditing.value) return false;
+    if (studioEditing.value) return editorEscape?.() ?? false;
     closeStudio();
     return true;
   }
@@ -463,6 +475,7 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     studioCanEdit,
     studioCanEditWithAi,
     studioEditing,
+    studioEditorHost,
     openStudioEditor,
     closeStudioEditor,
     studioEditorSaved,

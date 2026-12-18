@@ -314,7 +314,7 @@ export function createKeyboard(s: KeyboardState) {
       return true;
     }
     if (view === "studio") {
-      // Menu, then armed deletion, then back to the chat; the editing space handles its own Escape.
+      // Menu, then armed deletion, then the editing space, then back to the chat.
       if (m.studio) return m.studio.studioEscape();
       s.currentView.value = "chat";
       return true;

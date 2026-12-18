@@ -77,7 +77,12 @@ const r = createRoot({
         ctx as unknown as Arg<typeof createRoutines, 2>,
       ),
     studio: ({ http, refs, ctx }, chat) =>
-      createStudio(createImagesApi(http), refs, { showToast: ctx.showToast, chat }),
+      createStudio(createImagesApi(http), refs, {
+        http,
+        openConfirm: ctx.openConfirm,
+        showToast: ctx.showToast,
+        chat,
+      }),
     mascot: ({ refs, ctx }) =>
       createMascot(
         refs as unknown as Arg<typeof createMascot, 0>,

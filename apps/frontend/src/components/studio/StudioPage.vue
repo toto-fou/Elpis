@@ -4,6 +4,7 @@
 import { computed, useTemplateRef } from "vue";
 
 import { useStudioDomain } from "../../features/studio/domain";
+import { provideImageEditorHost } from "../../features/studio/editor/domain";
 import { t } from "../../platform/i18n";
 import StudioEditor from "./editor/StudioEditor.vue";
 import StudioGallery from "./StudioGallery.vue";
@@ -11,6 +12,7 @@ import StudioImports from "./StudioImports.vue";
 import StudioPanel from "./StudioPanel.vue";
 
 const d = useStudioDomain();
+provideImageEditorHost(d.studioEditorHost);
 const picker = useTemplateRef<HTMLInputElement>("picker");
 
 const chatFilterTitle = computed(() =>

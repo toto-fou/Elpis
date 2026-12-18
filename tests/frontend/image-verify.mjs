@@ -3,7 +3,7 @@
 //   PERF_PORT=8934 node tests/frontend/image-server.mjs &
 //   PERF_PORT=8934 node tests/frontend/image-verify.mjs
 //
-// S1  — entrée « Images » du menu +, barre d'options, contrôles du modèle effacés
+// S1  — Alt+I opens Images mode: options bar, model controls hidden
 // S2  — préférences du compte appliquées ; un changement de format est enregistré
 // S3  — envoi : image_gen conforme, tuile au format dès l'envoi, file puis génération
 // S4  — résultat : même boîte que la tuile (pas de saut), pied modèle · format · durée
@@ -45,8 +45,8 @@ async function nouveauChat() {
     await page.waitForTimeout(300);
 }
 async function ouvrirMode() {
-    await page.getByRole('main').getByTitle("Plus d'actions").click();
-    await page.locator('[data-image-entry]').click();
+    await page.locator('#app textarea').first().focus();
+    await page.keyboard.press('Alt+i');
     await page.locator('[data-image-bar]').waitFor({ state: 'visible' });
 }
 async function saisir(texte) {
@@ -68,10 +68,7 @@ try {
     await regle({});
     await gotoApp(page, '/');
     await nouveauChat();
-    await page.getByRole('main').getByTitle("Plus d'actions").click();
-    ok('S1 entrée « Images » dans le menu +', await page.locator('[data-image-entry]').count() === 1);
-    await page.locator('[data-image-entry]').click();
-    await page.locator('[data-image-bar]').waitFor({ state: 'visible' });
+    await ouvrirMode();
     ok('S1 barre d\'options visible', await page.locator('[data-image-bar]').isVisible());
     ok('S1 sélecteur de modèle effacé', !(await page.locator('[data-model-manager]').isVisible()));
     ok('S1 saisie « Décrivez l’image… »',
@@ -97,6 +94,7 @@ try {
        && await page.locator('.elpis-img-pop--more textarea').count() === 1);
     await page.locator('.elpis-img-pop--more input[placeholder="Aléatoire"]').fill('42');
     await page.keyboard.press('Escape');
+    await page.locator('.elpis-img-pop--more').waitFor({ state: 'detached', timeout: 3000 }).catch(() => null);
     ok('S2 Échap ferme le popover sans quitter le mode',
        await page.locator('.elpis-img-pop--more').count() === 0 && await page.locator('[data-image-bar]').isVisible());
     ok('S2 graine fixée visible dans la barre', await page.locator('[data-image-seed]').count() === 1);

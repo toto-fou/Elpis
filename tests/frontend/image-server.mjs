@@ -63,7 +63,7 @@ const DEFAUTS = {
     prefs: { ratio: '16:9', side: 1024, n: 1, enhance: false },
     size_policy: 'free',
     sizes: [],
-    features: { seed: true, negative: true, steps: true, strength: true, edit: true },
+    features: { seed: true, negative: true, steps: true, strength: true, edit: true, mask: true },
     max_n: 4,
     scenario: 'ok',          // ok | error | slow | preflight403 | preflight502 | enhance409 | tool
     delay: 120,

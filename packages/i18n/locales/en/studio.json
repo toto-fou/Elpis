@@ -68,5 +68,134 @@
     "confirm_delete": "Confirm deletion",
     "delete_versions_one": "Its version too",
     "delete_versions_other": "Its {{count}} versions too"
+  },
+  "editor": {
+    "region": "Image editing",
+    "title": "Edit",
+    "back": "Back to the gallery",
+    "undo": "Undo",
+    "undo_hint": "Undo (Ctrl+Z)",
+    "redo": "Redo",
+    "redo_hint": "Redo (Ctrl+Shift+Z)",
+    "compare": "Compare",
+    "compare_hint": "Shows the starting image while the button is on",
+    "before": "Before",
+    "save": "Save a version",
+    "save_hint": "The original stays intact",
+    "saved": "Version saved",
+    "save_failed": "Version not saved",
+    "loading": "Loading the image…",
+    "load_failed": "The image cannot be opened",
+    "render_failed": "This browser cannot display the image",
+    "tools": "Tools",
+    "options": "Tool settings",
+    "group": {
+      "retouch": "Retouch",
+      "ai": "AI"
+    },
+    "tool": {
+      "crop": "Crop",
+      "rotate": "Rotate",
+      "adjust": "Adjust",
+      "resize": "Size",
+      "instruction": "Instruction",
+      "zone": "Zone"
+    },
+    "zoom": {
+      "out": "Zoom out",
+      "in": "Zoom in",
+      "fit": "Fit to window",
+      "level": "{{percent}}%"
+    },
+    "apply": "Apply",
+    "reset": "Reset",
+    "changes": "Changes",
+    "width": "Width",
+    "height": "Height",
+    "crop": {
+      "hint": "Drag the edges or choose a format.",
+      "format": "Format",
+      "free": "Free",
+      "original": "Original",
+      "frame": "Crop frame"
+    },
+    "rotate": {
+      "left": "90° left",
+      "right": "90° right",
+      "mirror": "Mirror",
+      "flip": "Flip",
+      "straighten": "Straighten",
+      "degrees": "{{value}}°"
+    },
+    "adjust": {
+      "brightness": "Brightness",
+      "contrast": "Contrast",
+      "saturation": "Saturation"
+    },
+    "resize": {
+      "hint": "Make the image smaller.",
+      "linked": "Linked proportions",
+      "unlinked": "Free proportions",
+      "percent": "{{value}}%"
+    },
+    "change": {
+      "crop": "Cropped to {{width}} × {{height}}",
+      "rotate_right": "Rotated right",
+      "rotate_left": "Rotated left",
+      "mirror": "Mirrored",
+      "flip": "Flipped",
+      "straighten": "Straightened by {{degrees}}°",
+      "adjust": "Colours adjusted",
+      "resize": "Reduced to {{width}} × {{height}}"
+    },
+    "zone": {
+      "hint": "Select the part to change, then describe it.",
+      "tools": "Zone tool",
+      "rectangle": "Rectangle",
+      "lasso": "Lasso",
+      "brush": "Brush",
+      "eraser": "Eraser",
+      "brush_size": "Brush size",
+      "brush_px": "{{value}} px",
+      "clear": "Clear all",
+      "prompt": "Instead",
+      "prompt_placeholder": "A stone fountain",
+      "needed": "Select a zone first.",
+      "canvas": "Zone to change"
+    },
+    "ai": {
+      "instruction_title": "Edit with AI",
+      "instruction_hint": "Describe the change; the current image is the starting point.",
+      "instruction": "Instruction",
+      "instruction_placeholder": "Add string lights above the square",
+      "variants": "Variants",
+      "create": "Create",
+      "queued": "In the queue",
+      "queued_position": "In the queue: position {{position}}",
+      "running": "Creating…",
+      "percent": "{{value}}%",
+      "stop": "Stop",
+      "results": "Results",
+      "variant": "Variant {{index}}",
+      "pick": "Choose a variant, then “Keep”.",
+      "retry": "Run again",
+      "keep": "Keep",
+      "kept": "Variant kept",
+      "failed": "Creation failed",
+      "no_variant": "No image received",
+      "unreadable_reply": "Unreadable answer from the server",
+      "incomplete_reply": "Incomplete answer from the server",
+      "keep_failed": "Variant not kept",
+      "save_first_title": "Save first?",
+      "save_first_text": "An AI edit starts from a saved image: your retouches become a new version.",
+      "save_first_confirm": "Save",
+      "replace_title": "Replace the retouches?",
+      "replace_text": "The kept variant replaces the image shown; unsaved retouches will be lost."
+    },
+    "leave": {
+      "title": "Leave without saving?",
+      "text": "The changes will be lost.",
+      "confirm": "Leave"
+    }
   }
 }

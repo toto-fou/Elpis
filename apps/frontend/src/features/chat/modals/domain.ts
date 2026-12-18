@@ -90,7 +90,6 @@ interface MiscRoot {
   toggleAxSite(site: string): unknown;
   goToAdmin(tab?: string): unknown;
   readonly user: { readonly role?: string } | null;
-  readonly currentChatId: string | null;
 }
 
 export type ChatModalsDomain = CommonModalsDomain &
@@ -125,16 +124,7 @@ export type ChatModalsDomain = CommonModalsDomain &
     | "editGeneratedImage"
     | "downloadImage"
     | "copyImageText"
-    | "openImageChat"
     | "removeImage"
-    | "imageGallery"
-    | "closeImageGallery"
-    | "imageGalleryKeydown"
-    | "setGalleryFilter"
-    | "onGalleryScroll"
-    | "imageCellState"
-    | "openGalleryItem"
-    | "markImageExpired"
   > & {
     showModelProps: boolean;
     readonly modelPropsLoading: boolean;
@@ -195,16 +185,7 @@ const CHAT_KEYS: Readonly<Record<Exclude<keyof ChatModalsDomain, keyof CommonMod
   editGeneratedImage: true,
   downloadImage: true,
   copyImageText: true,
-  openImageChat: true,
   removeImage: true,
-  imageGallery: true,
-  closeImageGallery: true,
-  imageGalleryKeydown: true,
-  setGalleryFilter: true,
-  onGalleryScroll: true,
-  imageCellState: true,
-  openGalleryItem: true,
-  markImageExpired: true,
   showInfoModal: true,
   appInfo: true,
   appLogo: true,
@@ -223,7 +204,6 @@ const CHAT_KEYS: Readonly<Record<Exclude<keyof ChatModalsDomain, keyof CommonMod
   toggleAxSite: true,
   goToAdmin: true,
   user: true,
-  currentChatId: true,
   showModelProps: true,
   modelPropsLoading: true,
   modelPropsData: true,

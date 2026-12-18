@@ -215,7 +215,6 @@ describe("visionneuse en mode captures", () => {
       imageViewerPrompt: courant.prompt,
       imageViewerInfo: "",
       imageCanEdit: true,
-      imageGallery: null,
     });
     const proxy = new Proxy(m, {
       get: (c, k: string) => (k in c ? (c as Record<string, unknown>)[k] : () => undefined),

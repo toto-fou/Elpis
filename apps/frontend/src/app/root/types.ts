@@ -10,6 +10,7 @@ import type { MascotSurface } from "../../features/mascot/mascot";
 import type { SettingsSurface } from "../../features/settings/settings";
 import type { RoutinesSurface } from "../../features/routines/routines";
 import type { SkillsSurface } from "../../features/skills/skills";
+import type { StudioSurface } from "../../features/studio/studio";
 
 type ModuleAuth = ReturnType<typeof setupAuth>;
 type ModuleChat = ReturnType<typeof setupChat>;
@@ -27,5 +28,6 @@ export interface Modules {
   settings: SettingsSurface | null;
   skills: SkillsSurface | null;
   routines: RoutinesSurface | null;
+  studio: StudioSurface | null;
   mascot: MascotSurface | null;
 }

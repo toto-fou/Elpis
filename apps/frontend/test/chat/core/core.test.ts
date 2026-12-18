@@ -52,11 +52,9 @@ const MODULES = {
     imageMode: Vue.ref(false),
     imageAvailable: Vue.ref(false),
     imageViewer: Vue.ref(null),
-    imageGallery: Vue.ref(null),
     imagePop: Vue.ref(null),
     imageEscape: () => false,
     closeImageViewer: () => undefined,
-    closeImageGallery: () => undefined,
     toggleImageMode: async () => false,
     closeImageMode: () => undefined,
     buildImageRequest: () => ({}),
@@ -158,7 +156,7 @@ describe("surface", () => {
     const absentes = [...lues].filter((k) => !(k in api));
     scope.stop();
     expect(absentes).toEqual([]);
-    expect(lues.size).toBeGreaterThan(50);
+    expect(lues.size).toBeGreaterThan(40);
   });
 
   it("durées : la surface délègue aux utilitaires (aucune copie à faire dériver)", () => {

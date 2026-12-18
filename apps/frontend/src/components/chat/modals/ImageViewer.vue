@@ -111,15 +111,6 @@ function markLost(url: string | undefined): void {
             <i class="ph ph-copy" aria-hidden="true"></i>{{ t("common:actions.copy") }}
           </button>
           <button
-            v-if="m.imageViewerCurrent.chat_id && m.imageGallery"
-            type="button"
-            class="elpis-img-btn"
-            data-image-goto-chat
-            @click="m.openImageChat(String(m.imageViewerCurrent.chat_id))"
-          >
-            <i class="ph ph-chat-circle-text" aria-hidden="true"></i>{{ t("chat:modals.viewer.chat") }}
-          </button>
-          <button
             v-if="!m.imageViewer.captures"
             type="button"
             class="elpis-img-btn is-danger"

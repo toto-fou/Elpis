@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/page/more-pages-menu.ts — "More" submenu of the side panel: secondary pages (image Library, Agents) per account rights, and its position to the right of the panel. */
+/** apps/frontend/src/features/chat/page/more-pages-menu.ts — "More" submenu of the side panel: secondary pages (Studio, Agents) per account rights, and its position to the right of the panel. */
 import type { TextKey } from "../../../platform/i18n";
 
 /** Page listed under "More". */
 export interface MorePage {
-  readonly view: "bibliotheque" | "agents";
+  readonly view: "studio" | "agents";
   readonly label: TextKey;
   readonly title: TextKey;
   readonly icon: string;
@@ -12,7 +12,7 @@ export interface MorePage {
 
 /** Rights that show a submenu page. */
 interface MoreRights {
-  /** Image generation available: the Library opens the account's image gallery. */
+  /** Image generation available: the Studio shows the account's images. */
   readonly images: boolean;
   /** Sub-agents allowed on the instance (`features.agents`). */
   readonly agents: boolean;
@@ -21,10 +21,10 @@ interface MoreRights {
 /** The submenu pages, in display order. */
 export const MORE_PAGES: readonly MorePage[] = [
   {
-    view: "bibliotheque",
-    label: "chat:page.more_pages.library",
-    title: "chat:page.more_pages.library_title",
-    icon: "ph-images",
+    view: "studio",
+    label: "chat:page.more_pages.studio",
+    title: "chat:page.more_pages.studio_title",
+    icon: "ph-images-square",
   },
   {
     view: "agents",
@@ -34,10 +34,10 @@ export const MORE_PAGES: readonly MorePage[] = [
   },
 ];
 
-/** Pages visible for this account: Library with images, Agents if sub-agents are allowed. */
+/** Pages visible for this account: Studio with images, Agents if sub-agents are allowed. */
 export function morePages(d: MoreRights): MorePage[] {
   const visible: Record<MorePage["view"], boolean> = {
-    bibliotheque: d.images,
+    studio: d.images,
     agents: d.agents,
   };
   return MORE_PAGES.filter((p) => visible[p.view]);

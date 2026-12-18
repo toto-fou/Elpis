@@ -1,0 +1,257 @@
+// SPDX-License-Identifier: MIT
+/** apps/frontend/test/studio/studio.test.ts — Studio state: pages and filter, open image and versions, deletion confirmed in place, imports, editing space, Escape, links to the chat. */
+import { describe, expect, it } from "vitest";
+
+import { t } from "../../src/platform/i18n";
+import { json } from "../aides";
+import { bench, image, page, readyStatus, settle } from "./fixtures";
+
+const A = image("a", { versions: 2 });
+const B = image("b");
+const C = image("c");
+const VERSIONS = json({
+  original: A,
+  versions: [
+    image("a1", { parent_id: "a", source: "edited" }),
+    image("a2", { parent_id: "a", source: "edited" }),
+  ],
+});
+
+const galleryUrls = (calls: { url: string }[]): string[] =>
+  calls.map((c) => c.url).filter((u) => u.startsWith("/api/images?"));
+
+describe("Studio gallery", () => {
+  it("opens on all images, opens the first one with its versions, then pages by cursor", async () => {
+    const s = bench({
+      "GET /api/images": [page([A, B], 900.5, 7), page([C], null, 7)],
+      "/api/images/a/versions": VERSIONS,
+    });
+    s.studio.openStudio();
+    await settle();
+    expect(s.currentView.value).toBe("studio");
+    expect(s.studio.studioItems.value.map((it) => it.id)).toEqual(["a", "b"]);
+    expect([s.studio.studioTotal.value, s.studio.studioKeep.value]).toEqual([7, 50]);
+    expect(s.studio.studioSelected.value?.id).toBe("a");
+    expect(s.studio.studioVersions.value.map((v) => v.id)).toEqual(["a", "a1", "a2"]);
+    expect([s.studio.studioCanEdit.value, s.studio.studioCanEditWithAi.value]).toEqual([true, true]);
+    await s.studio.loadMoreStudio();
+    expect(galleryUrls(s.calls)).toEqual(["/api/images?limit=48", "/api/images?limit=48&before=900.5"]);
+    expect(s.studio.studioItems.value.map((it) => it.id)).toEqual(["a", "b", "c"]);
+    expect(s.studio.studioDone.value).toBe(true);
+    await s.studio.loadMoreStudio();
+    expect(galleryUrls(s.calls)).toHaveLength(2);
+  });
+
+  it("filters on the open chat only, and drops the answer of the previous filter", async () => {
+    const none = bench({ "GET /api/images": page([B]) }, { chatId: null });
+    none.studio.openStudio();
+    none.studio.setStudioFilter("chat");
+    expect(none.studio.studioFilter.value).toBe("all");
+
+    const s = bench(
+      { "GET /api/images": (url: string) => (url.includes("chat_id=c1") ? page([image("c1")]) : page([A])) },
+      { chatId: "c1" },
+    );
+    s.studio.openStudio();
+    s.studio.setStudioFilter("chat");
+    await settle();
+    expect(galleryUrls(s.calls)).toEqual(["/api/images?limit=48", "/api/images?limit=48&chat_id=c1"]);
+    expect(s.studio.studioItems.value.map((it) => it.id)).toEqual(["c1"]);
+    expect(s.studio.studioSelected.value?.id).toBe("c1");
+  });
+
+  it("shows a gallery failure and loads again on retry", async () => {
+    const s = bench({ "GET /api/images": [json({ detail: "x" }, 500), page([B])] });
+    s.studio.openStudio();
+    await settle();
+    expect(s.studio.studioError.value).toBe(t("studio:gallery.unavailable"));
+    expect(s.studio.studioItems.value).toEqual([]);
+    await s.studio.loadMoreStudio();
+    expect(s.studio.studioError.value).toBe("");
+    expect(s.studio.studioItems.value.map((it) => it.id)).toEqual(["b"]);
+  });
+
+  it("skips expired and deleted images when stepping", async () => {
+    const s = bench({ "GET /api/images": page([B, C, image("d")]) });
+    s.studio.openStudio();
+    await settle();
+    s.cells["c"] = "expired";
+    s.studio.stepStudio(1);
+    expect(s.studio.studioSelected.value?.id).toBe("d");
+    expect(s.studio.studioPosition.value).toEqual({ index: 1, count: 2 });
+    s.studio.stepStudio(1);
+    expect(s.studio.studioSelected.value?.id).toBe("d");
+    s.studio.markStudioExpired("d");
+    expect(s.studio.studioSelected.value).toBeNull();
+  });
+});
+
+describe("Studio deletion", () => {
+  it("arms in place, then deletes the original with its versions", async () => {
+    const s = bench({
+      "GET /api/images": page([A, B, C], null, 7),
+      "/api/images/a/versions": VERSIONS,
+      "DELETE /api/images/a": json({ ok: true }),
+    });
+    s.studio.openStudio();
+    await settle();
+    s.studio.requestStudioDelete(A, "panel");
+    expect(s.studio.isStudioArmed("panel", "a")).toBe(true);
+    expect(s.studio.isStudioArmed("menu", "a")).toBe(false);
+    expect(s.calls.some((c) => c.init?.method === "DELETE")).toBe(false);
+    s.studio.requestStudioDelete(A, "panel");
+    await settle();
+    expect(s.calls.filter((c) => c.init?.method === "DELETE").map((c) => c.url)).toEqual(["/api/images/a"]);
+    expect(s.studio.studioItems.value.map((it) => it.id)).toEqual(["b", "c"]);
+    expect(s.studio.studioTotal.value).toBe(4);
+    expect(s.studio.studioSelected.value?.id).toBe("b");
+    expect(s.toasts.at(-1)).toEqual([t("studio:panel.deleted"), undefined]);
+  });
+
+  it("keeps the image and says so when the deletion fails", async () => {
+    const s = bench({ "GET /api/images": page([B]), "DELETE /api/images/b": json({ detail: "x" }, 500) });
+    s.studio.openStudio();
+    await settle();
+    s.studio.requestStudioDelete(B, "menu");
+    s.studio.requestStudioDelete(B, "menu");
+    await settle();
+    expect(s.studio.studioItems.value.map((it) => it.id)).toEqual(["b"]);
+    expect(s.toasts.at(-1)).toEqual([t("images:toasts.delete_failed"), "error"]);
+  });
+
+  it("deletes a version: the original stays with one version less", async () => {
+    const s = bench({
+      "GET /api/images": page([A], null, 3),
+      "/api/images/a/versions": VERSIONS,
+      "DELETE /api/images/a1": json({ ok: true }),
+    });
+    s.studio.openStudio();
+    await settle();
+    s.studio.showStudioVersion("a1");
+    const version = s.studio.studioShown.value;
+    expect(version?.id).toBe("a1");
+    if (!version) return;
+    s.studio.requestStudioDelete(version, "panel");
+    s.studio.requestStudioDelete(version, "panel");
+    await settle();
+    expect(s.studio.studioVersions.value.map((v) => v.id)).toEqual(["a", "a2"]);
+    expect(s.studio.studioSelected.value?.versions).toBe(1);
+    expect(s.studio.studioShown.value?.id).toBe("a");
+    expect(s.studio.studioTotal.value).toBe(2);
+  });
+});
+
+describe("Studio imports", () => {
+  it("sends the files one by one; a refused one keeps its reason", async () => {
+    const imported = image("n1", { source: "imported", chat_id: null, prompt: "" });
+    const s = bench({
+      "GET /api/images": page([B], null, 1),
+      "POST /api/images": [json(imported), json({ detail: "Image too large" }, 413)],
+    });
+    s.studio.openStudio();
+    await settle();
+    await s.studio.importStudioFiles([
+      new File(["gif"], "anim.gif", { type: "image/gif" }),
+      new File(["png"], "ok.png", { type: "image/png" }),
+      new File(["png"], "big.png", { type: "image/png" }),
+    ]);
+    const posts = s.calls.filter((c) => c.init?.method === "POST");
+    expect(posts).toHaveLength(2);
+    expect(JSON.parse(String(posts[0]?.init?.body))).toEqual({ image: "data:image/png;base64,cG5n" });
+    expect(s.studio.studioImports.value.map((e) => [e.name, e.state, e.error])).toEqual([
+      ["anim.gif", "failed", t("studio:page.import_type")],
+      ["big.png", "failed", "Image too large"],
+    ]);
+    expect(s.studio.studioItems.value.map((it) => it.id)).toEqual(["n1", "b"]);
+    expect(s.studio.studioTotal.value).toBe(2);
+    expect(s.toasts.at(-1)?.[0]).toBe(t("studio:page.imported", { count: 1 }));
+    s.studio.dismissStudioImports();
+    expect(s.studio.studioImports.value).toEqual([]);
+  });
+});
+
+describe("Studio editing space", () => {
+  it("opens only with a ready engine", async () => {
+    const s = bench({
+      "/api/image/status": json({ ready: false, available: false }),
+      "GET /api/images": page([B]),
+    });
+    s.studio.openStudio();
+    await settle();
+    s.studio.openStudioEditor(B);
+    expect(s.studio.studioEditing.value).toBeNull();
+    expect(s.studio.studioCanEdit.value).toBe(false);
+  });
+
+  it("hides the AI edit when the engine cannot edit", async () => {
+    const s = bench({ "/api/image/status": json(readyStatus(false)), "GET /api/images": page([B]) });
+    s.studio.openStudio();
+    await settle();
+    expect([s.studio.studioCanEdit.value, s.studio.studioCanEditWithAi.value]).toEqual([true, false]);
+  });
+
+  it("lists a saved version under its original and shows it", async () => {
+    const saved = image("a3", { parent_id: "a", source: "edited" });
+    const s = bench({
+      "GET /api/images": page([B, A], null, 4),
+      "/api/images/a/versions": json({
+        original: { ...A, versions: 3 },
+        versions: [image("a1"), image("a2"), saved],
+      }),
+    });
+    s.studio.openStudio();
+    await settle();
+    s.studio.openStudioEditor(A, "instruction");
+    expect(s.studio.studioEditing.value).toEqual({ image: A, tool: "instruction" });
+    s.studio.studioEditorSaved(saved);
+    await settle();
+    expect(s.studio.studioTotal.value).toBe(5);
+    expect(s.studio.studioSelected.value?.id).toBe("a");
+    expect(s.studio.studioSelected.value?.versions).toBe(3);
+    expect(s.studio.studioShown.value?.id).toBe("a3");
+    s.studio.closeStudioEditor();
+    expect(s.studio.studioEditing.value).toBeNull();
+  });
+});
+
+describe("Studio Escape and chat links", () => {
+  it("closes the menu, then disarms, leaves the editing space to itself, then returns to the chat", async () => {
+    const s = bench({ "GET /api/images": page([A, B]), "/api/images/a/versions": VERSIONS });
+    s.studio.openStudio();
+    await settle();
+    s.studio.toggleStudioMenu("b");
+    expect([s.studio.studioMenuFor.value, s.studio.studioSelected.value?.id]).toEqual(["b", "b"]);
+    s.studio.requestStudioDelete(B, "menu");
+    expect(s.studio.studioEscape()).toBe(true);
+    expect([s.studio.studioMenuFor.value, s.studio.isStudioArmed("menu", "b")]).toEqual([null, false]);
+    s.studio.requestStudioDelete(B, "panel");
+    expect(s.studio.studioEscape()).toBe(true);
+    expect(s.studio.isStudioArmed("panel", "b")).toBe(false);
+    s.studio.openStudioEditor(B);
+    expect(s.studio.studioEscape()).toBe(false);
+    expect(s.currentView.value).toBe("studio");
+    s.studio.closeStudioEditor();
+    expect(s.studio.studioEscape()).toBe(true);
+    expect(s.currentView.value).toBe("chat");
+  });
+
+  it("creates in a new chat, edits in the chat, opens the conversation, copies and downloads", async () => {
+    const s = bench({ "GET /api/images": page([B]) });
+    s.studio.openStudio();
+    await settle();
+    await s.studio.createStudioImage();
+    expect(s.chatCalls).toEqual([["startNewChat"], ["toggleImageMode", true]]);
+    s.studio.openStudio();
+    s.studio.editStudioImageInChat(B);
+    expect(s.currentView.value).toBe("chat");
+    s.studio.openStudioConversation("c9");
+    s.studio.copyStudioPrompt(B);
+    s.studio.downloadStudioImage(B);
+    expect(s.chatCalls.slice(2)).toEqual([
+      ["editGeneratedImage", "b"],
+      ["loadChat", "c9"],
+      ["copyImageText", "Prompt b"],
+      ["downloadImage", "b", "Prompt b"],
+    ]);
+  });
+});

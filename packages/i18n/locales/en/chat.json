@@ -161,8 +161,8 @@
       "see_more": "See more"
     },
     "more_pages": {
-      "library": "Library",
-      "library_title": "Library — generated images",
+      "studio": "Studio",
+      "studio_title": "Studio — your images, their versions and edits",
       "agents": "Agents",
       "agents_title": "Agents — sub-missions handed over by the assistant"
     },
@@ -258,8 +258,8 @@
       "seed_title": "Seed fixed: same results for the same request. Click to go back to random.",
       "seed_clear": "Remove the fixed seed",
       "seed_chip": "seed {{value}}",
-      "library_title": "Library",
-      "library": "Open the image library",
+      "studio_title": "Studio",
+      "studio": "Open the Studio",
       "advanced": "Advanced options",
       "custom_title": "Width and height of your choice, rounded to 64 px",
       "custom": "Free dimensions",
@@ -620,34 +620,13 @@
       "iterations": "Iterations: {{n}}",
       "open_event": "Open {{label}} ({{id}})"
     },
-    "gallery": {
-      "label": "Image library",
-      "title": "Library",
-      "keep_title": "Images kept; beyond that, the oldest are deleted.",
-      "filter": "Filter",
-      "all": "All",
-      "this_chat": "This chat",
-      "no_chat_open": "No chat open",
-      "close_title": "Close (Esc)",
-      "close": "Close the gallery",
-      "expired": "Expired",
-      "deleted": "Deleted",
-      "enlarge": "Enlarge: {{name}}",
-      "image": "image",
-      "generated_image": "Generated image",
-      "download": "Download the image",
-      "delete": "Delete the image",
-      "empty_chat": "No image in this chat.",
-      "empty": "No image."
-    },
     "viewer": {
       "capture": "Browser capture",
       "generated_image": "Generated image",
       "capture_expired": "Capture expired",
       "previous": "Previous image",
       "next": "Next image",
-      "close_title": "Close (Esc)",
-      "chat": "Chat"
+      "close_title": "Close (Esc)"
     },
     "agent": {
       "title": "Agent {{name}}",

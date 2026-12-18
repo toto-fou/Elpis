@@ -11,6 +11,12 @@ const settings = useSettingsDomain();
 const section = computed(() => currentSection(settings, "features"));
 const EDITOR_FONTS = ["JetBrains Mono", "Fira Code", "Cascadia Code", "Consolas", "Menlo", "Monaco"] as const;
 const TAB_SIZES = [2, 4, 8] as const;
+
+/** The Studio opens once Settings is closed (unsaved changes ask first). */
+async function openStudio(): Promise<void> {
+  await settings.closeSettings();
+  if (!settings.showSettingsModal) settings.openStudio();
+}
 </script>
 
 <template>
@@ -181,14 +187,9 @@ const TAB_SIZES = [2, 4, 8] as const;
           <span class="text-xs text-slate-500 font-mono tabular-nums shrink-0"
             >{{ settings.imageStatus.stored || 0 }}/{{ settings.imageStatus.keep_per_user }}</span
           >
-          <button
-            type="button"
-            class="elpis-img-chip shrink-0"
-            data-pref-gallery
-            @click="settings.openImageGallery('all')"
-          >
-            <i class="ph ph-images" aria-hidden="true"></i
-            ><span>{{ t("settings:features.images.library") }}</span>
+          <button type="button" class="elpis-img-chip shrink-0" data-pref-studio @click="openStudio()">
+            <i class="ph ph-images-square" aria-hidden="true"></i
+            ><span>{{ t("settings:features.images.studio") }}</span>
           </button>
         </div>
       </div>

@@ -18,6 +18,7 @@ import type secrets from "../locales/en/secrets.json";
 import type settings from "../locales/en/settings.json";
 import type shell from "../locales/en/shell.json";
 import type skills from "../locales/en/skills.json";
+import type studio from "../locales/en/studio.json";
 import type terminal from "../locales/en/terminal.json";
 
 import { LANGUAGES, REFERENCE_LANGUAGE } from "./languages";
@@ -37,6 +38,7 @@ export const NAMESPACES = [
   "routines",
   "skills",
   "secrets",
+  "studio",
   "images",
   "notifications",
   "pages",
@@ -83,6 +85,7 @@ declare module "i18next" {
       routines: typeof routines;
       skills: typeof skills;
       secrets: typeof secrets;
+      studio: typeof studio;
       images: typeof images;
       notifications: typeof notifications;
       pages: typeof pages;

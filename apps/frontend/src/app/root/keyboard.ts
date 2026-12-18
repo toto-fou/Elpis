@@ -119,10 +119,6 @@ export function createKeyboard(s: KeyboardState) {
       c.closeImageViewer();
       return true;
     }
-    if (c?.imageGallery.value) {
-      c.closeImageGallery();
-      return true;
-    }
     // Voice very high (dictation, playback), unless a window, a composer menu or Monaco is waiting for this Esc.
     const active = document.activeElement;
     const elsewhere =
@@ -317,6 +313,12 @@ export function createKeyboard(s: KeyboardState) {
       else s.currentView.value = "chat";
       return true;
     }
+    if (view === "studio") {
+      // Menu, then armed deletion, then back to the chat; the editing space handles its own Escape.
+      if (m.studio) return m.studio.studioEscape();
+      s.currentView.value = "chat";
+      return true;
+    }
     if (view === "agents") {
       // In the sheet, Esc goes back to the grid; on the grid, to the chat.
       if (r?.agentForm.value) void r.leaveAgentForm();
@@ -337,7 +339,7 @@ export function createKeyboard(s: KeyboardState) {
     const c = m.chat;
     const r = m.settings;
     // Tab trap of the open large window; the windows on top (confirmation, menu, images) keep their own.
-    const imageDialog = isOn(c?.imageViewer) || isOn(c?.imageGallery);
+    const imageDialog = isOn(c?.imageViewer);
     if (
       e.key === "Tab" &&
       (largeModalOpen.value || skinPreview.value !== null) &&

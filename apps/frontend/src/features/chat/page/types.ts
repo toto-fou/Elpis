@@ -362,7 +362,7 @@ interface ImageToEdit {
   thumb_url?: string;
 }
 
-/** Composer Images mode: request options, image to edit, gallery. */
+/** Composer Images mode: request options, image to edit, the Studio. */
 export interface ImageDomain {
   readonly imageMode: boolean;
   readonly imageEditRef: ImageToEdit | null;
@@ -393,7 +393,7 @@ export interface ImageDomain {
   imageSizeLabel(sz: string): string;
   toggleImageEnhance(): void;
   clearImageSeed(): void;
-  openImageGallery(filter: string): void;
+  openStudio(): void;
   setImageCustom(v: boolean): void;
 }
 
@@ -488,11 +488,11 @@ export type BarDomain = Pick<
   openContextMenu(e: Event, type: string, item: ChatListItem): unknown;
   toggleEditor(): unknown;
   openRoutinesPage(): unknown;
-  /** "More" submenu of the open panel (Library, Agents). */
+  /** "More" submenu of the open panel (Studio, Agents). */
   pagesMenuOpen: boolean;
-  /** Image generation available: the "Library" entry opens the gallery. */
+  /** Image generation available: the "Studio" entry shows the account's images. */
   readonly imageAvailable: boolean;
-  openImageGallery(filter: string): unknown;
+  openStudio(): unknown;
   openAgentsPage(): unknown;
   openSettings(): unknown;
   goToAdmin(tab?: unknown): unknown;

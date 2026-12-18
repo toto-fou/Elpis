@@ -20,9 +20,9 @@ function place(): void {
   const r = props.anchor.getBoundingClientRect();
   const width = menu.value?.offsetWidth ?? 0;
   const height = menu.value?.offsetHeight ?? 0;
-  const left = Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8));
+  const left = Math.max(8, Math.min(r.right - width, globalThis.innerWidth - width - 8));
   const below = r.bottom + 4;
-  const top = below + height > window.innerHeight - 8 ? Math.max(8, r.top - height - 4) : below;
+  const top = below + height > globalThis.innerHeight - 8 ? Math.max(8, r.top - height - 4) : below;
   position.value = { left, top };
 }
 

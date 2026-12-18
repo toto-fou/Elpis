@@ -76,8 +76,8 @@ and whose disconnect is a **detach**.
 > `apps/core/src/turn/persistance.ts`) and signals the frontend with
 > `plan_mode_done` in the `final` event. A
 > **truncation** (token cap / tool limit) does NOT clear it: "Continue"
-> must resume IN plan mode. Cancellation, error, failed persist, ephemeral
-> session: the mode stays set.
+> must resume IN plan mode. Cancellation, error, failed persist: the
+> mode stays set.
 >
 > The **`notice`** role is an INTERFACE marker ("conversation compacted")
 > that must travel through the client round trip to stay in the thread, but

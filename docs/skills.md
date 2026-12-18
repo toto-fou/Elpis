@@ -15,7 +15,7 @@ Skills are a **native family**, like tasks and memory: every conversation, routi
 subagent gets the index and the `skill_*` tools whatever tool categories are ticked (the
 `skill` category is hidden from the tools panel). With MCP off the skills stay, but
 `skill_run_script` is refused: nothing runs in the sandbox. Writing a skill is for the
-chat only: routines, subagents (policy `deny_for`) and ephemeral chats cannot.
+chat only: routines and subagents (policy `deny_for`) cannot.
 
 The system message carries the **index** (every root skill's name and description, by
 domain); the model loads a body with `skill_get`. **Attached** skills (pinned in a chat,
@@ -70,7 +70,7 @@ serve them. In the core, `routine_save` and `ask_user` are **built-in tools of t
 shared validation `routines/validation.ts` (the form's), with only the known local categories and
 no external server; `tools/builtin/question.ts` shows the questionnaire. `routine_save` is offered when
 tools are active, outside plan mode, and the `routine_tool_enabled` setting is not unchecked; `ask_user` as soon as
-tools are active, plan mode included. Neither is offered to an ephemeral turn. They are
+tools are active, plan mode included. They are
 hard-refused, whatever the registry: `deniedForRoutine` adds them to the `deny_for` policy, and
 `OUTILS_JAMAIS_SOUS_AGENT` as well as the subagents' deny list rule them out.
 
@@ -84,7 +84,7 @@ to agents, bounded budgets, thinking), then passes it to `validateCustomAgents`,
 `/api/settings`, and writes it to the account's `custom_agents` with `enabled: false`, under `mergeUserSettings`. A name
 already taken is refused (`agent_exists`) unless `replace: true`, which replaces the whole sheet (agent disabled, web
 session back to private: the result's note says so); beyond `CUSTOM_AGENTS_MAX`, `agents_limit`. It is offered
-when tools are active, outside plan mode, ephemeral turns and wake-up turns (`job_wake`: an injection read in
+when tools are active, outside plan mode and wake-up turns (`job_wake`: an injection read in
 a job event does not rewrite an account's agent), if `AGENTS_ENABLED` is true (the account's
 checkbox does not enter into it: a disabled agent is created even with subagents off), and hard-refused to subagents
 (`OUTILS_JAMAIS_SOUS_AGENT`, deny list) and to routines (`deniedForRoutine`). Under its result,

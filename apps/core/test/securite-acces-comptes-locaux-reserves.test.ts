@@ -107,7 +107,7 @@ describe.each(MOTEURS)("accès non interactifs d'un compte local en mode réserv
     const [jo] = await creerJeton(dep(), ordinaire, "tools", "t", ["fs"], 5);
     const [ja] = await creerJeton(dep(), admin, "tools", "t", ["fs"], 5);
     const ok = async (j: unknown): Promise<boolean> =>
-      (await resoudreJeton(dep(), j as string, ["tools"], false)) !== null;
+      (await resoudreJeton(dep(), j as string, false)) !== null;
     expect([await ok(jo), await ok(ja)]).toEqual([true, true]);
     reserve = true;
     expect([await ok(jo), await ok(ja)]).toEqual([false, true]);

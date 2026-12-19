@@ -1045,11 +1045,17 @@ Pour enregistrer vos changements dans l'historique du dépôt :
 |---|---|
 | **Dépôt et branche** | Deux menus en tête : changer de dépôt ; changer de branche (**Locales**, **Distantes**) ou en créer une (**Nouvelle branche**) |
 | **Synchroniser** | **Actualiser**, **Pull**, **Push** ; sous « ⋯ » : **Fetch**, **Pull (rebase)**, **Push (force)**, **Remote...** |
-| **Fusionner** | **Merge**, avec un aperçu avant fusion, et **Rebase** ; en cas de conflit, **Mienne** ou **Leur** fichier par fichier, **Annuler** pour abandonner |
+| **Fusionner** | **Merge**, avec un aperçu avant fusion, et **Rebase** ; en cas de conflit, voir sous le tableau |
 | **Mettre de côté** | **Stash** puis **Stash Pop** |
 | **Historique** | « ⋯ » › **Historique** : cliquez sur un commit pour voir ses fichiers, puis sur un fichier pour le comparer |
-| **Réparer** | **Annuler dernier commit** ajoute un commit qui l'annule ; **Restaurer**, sur un commit de l'historique, y ramène le dépôt par un nouveau commit |
+| **Réparer** | **Annuler dernier commit** ajoute un commit qui l'annule ; **Restaurer**, sur un commit de l'historique, y ramène le dépôt par un nouveau commit ; si vous avez des modifications non commitées, il propose d'abord de les sauvegarder sous une étiquette Git |
 | **Annuler** | La flèche d'un fichier modifié abandonne ses modifications, après confirmation |
+
+Quand un merge, un rebase, un pull ou un stash s'arrête sur des conflits, la vue l'indique (**Merge en cours**) et liste les fichiers à résoudre :
+
+- **Garder** prend la version de la branche courante, **Prendre** la version entrante. Vous pouvez aussi modifier le fichier, puis cliquer sur son « ✓ ».
+- Une fois tous les fichiers résolus avec **Garder** ou **Prendre**, l'opération se termine d'elle-même. Après une modification à la main, cliquez sur **Continuer**.
+- **Abandonner** revient à l'état d'avant l'opération. Vos modifications des autres fichiers sont gardées, et un stash reste disponible.
 
 Les échanges avec le serveur Git passent par vos comptes Git : aucun identifiant n'est écrit dans la sandbox, et un dépôt privé se clone sans rien saisir. Voir [Secrets et comptes Git](#secrets-et-comptes-git).
 

@@ -392,7 +392,9 @@ def health():
     try:
         return {"ok": True, "worker": worker, **backend.health()}
     except Exception as e:
-        return {"ok": False, "error": str(e), "worker": worker}
+        # This page needs no token: it answers with a fixed text, the cause stays in the agent's log.
+        logger.error("health check failed: %s: %s", type(e).__name__, e)
+        return {"ok": False, "error": "backend check failed, see the agent log", "worker": worker}
 
 
 @app.post("/screenshot")

@@ -10,6 +10,7 @@ black screen and cannot drive the desktop).
 """
 from __future__ import annotations
 
+import logging
 import os
 import re
 import sys as _sys
@@ -17,6 +18,8 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from .base import DesktopBackend, NotSupported, PartialInput, encode_screenshot, shell_disabled, tail_truncate
+
+logger = logging.getLogger("desktop-agent")
 
 # Apartment COM DÉTERMINISTE = MTA, fixé AVANT tout import comtypes/pywinauto (faits
 # paresseusement plus bas) : c'est le modèle RECOMMANDÉ par Microsoft pour un client
@@ -1362,7 +1365,12 @@ class WindowsBackend(DesktopBackend):
             import pywinauto as _pywinauto  # noqa: F401
             pywinauto = True
         except Exception as e:
-            pywinauto_error = "%s: %s" % (type(e).__name__, e)
+            # /health needs no token: it gives the kind of failure, the cause stays in the agent's log.
+            if isinstance(e, ModuleNotFoundError) and e.name == "pywinauto":
+                pywinauto_error = "not installed"
+            else:
+                pywinauto_error = "import failed, see the agent log"
+                logger.warning("pywinauto import failed: %s: %s", type(e).__name__, e)
         try:
             uia = _automation() is not None      # moteur d'arbre reel (comtypes UIA)
         except Exception:

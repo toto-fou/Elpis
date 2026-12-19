@@ -6,6 +6,35 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.4 — 2026-12-19
+
+### Upgrading
+
+- **The desktop Studio is gone**, with its automations: nothing replaces the automation scripts and the scenario replay. The desktop agent and its tools stay, and installed agents need no change. Settings and `APP_*` variables that only served the Studio are ignored if they are still there.
+- **The Studio page replaces the Library**, and the chat no longer has an Images mode: ask the assistant for an image, or create it in the Studio. Existing images are kept; the images table gets its new columns at start-up.
+
+### Added
+
+- **Studio.** A gallery of the account's images with their saved versions, a per-chat filter and imports, and a creation bar for new ones.
+- **Image editor.** Crop, rotation, adjustments and size, and AI edits from an instruction or on a painted zone when the engine can do them. The original never changes: each save is a version.
+- **Short videos** from a text or an image, on a second sd-server set in the console (`video` in `config.json`, off by default).
+- **`edit_image` tool.** The model modifies the image attached to the question, the latest one of the conversation, or a file of the sandbox.
+- **`view_image` tool.** The model looks at an image itself: a sandbox file, a page capture or an image of the conversation. Offered to chats, subagents and routines.
+
+### Changed
+
+- **`generate_image` only creates**, always square; other formats are made in the Studio.
+- **The rewriting of a prompt** knows the earlier requests of the image being edited.
+
+### Fixed
+
+- **Models that see images are recognized** as their provider declares it: Claude and Kimi models were taken as text-only.
+- **An edit asked in the chat** gives the engine the image itself as a reference when the engine supports it, instead of starting from a blurred copy.
+
+### Removed
+
+- **Desktop automations**: the `desktop_run_automation` tool, automation scripts and their runtime in the agent, scenario replay, `evt_` tokens, and the ephemeral turn mode.
+
 ## 0.4.3 — 2026-12-17
 
 ### Removed

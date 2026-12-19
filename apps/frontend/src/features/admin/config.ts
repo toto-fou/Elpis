@@ -176,7 +176,7 @@ function completeConfig(raw: Tree): ConfigAdmin {
   fillMissing(section(c, "llm"), { max_requests_per_user: 0 });
 
   const mcp = section(c, "mcp");
-  fillMissing(mcp, { servers_dir: "../mcp_custom_servers", tools_cache_ttl_sec: 0 });
+  fillMissing(mcp, { tools_cache_ttl_sec: 0 });
   fillMissing(section(mcp, "tokens"), {
     tools_enabled: true,
     tools_families: "fs,shell,git,desktop,browser,skill_run",

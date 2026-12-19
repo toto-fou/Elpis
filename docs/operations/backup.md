@@ -2,7 +2,7 @@
 
 | Method | Use |
 |---|---|
-| `./elpis backup [full\|db\|sandboxes\|mcp] [--dest DOSSIER]` | archive in `backups/` (file 0600, folder 0700 if created; with one account per service, `sudo ./elpis backup`, without `--dest`: the core runs under the console's account, builds the archive in `/var/tmp` and writes it to its output, which root stores in `backups/` and hands to the operator; `./elpis upgrade` takes its backup through `sudo`); each account's `/work` is read through the tool host, which must be running (`./elpis start`; it starts a sleeping sandbox for the duration of the read); without it, each sandbox line says its `/work` was not saved; exit code 1 if the database is missing from the archive, 3 if some data could not be read into the archive, named `…_incomplet.zip` (a `/work` when the tool host is stopped, a file the console cannot read; each one is listed, and `./elpis upgrade` then continues); progress on stderr (part, files, size read): one line rewritten every second in a terminal, one line every 30 s otherwise |
+| `./elpis backup [full\|db\|sandboxes] [--dest DOSSIER]` | archive in `backups/` (file 0600, folder 0700 if created; with one account per service, `sudo ./elpis backup`, without `--dest`: the core runs under the console's account, builds the archive in `/var/tmp` and writes it to its output, which root stores in `backups/` and hands to the operator; `./elpis upgrade` takes its backup through `sudo`); each account's `/work` is read through the tool host, which must be running (`./elpis start`; it starts a sleeping sandbox for the duration of the read); without it, each sandbox line says its `/work` was not saved; exit code 1 if the database is missing from the archive, 3 if some data could not be read into the archive, named `…_incomplet.zip` (a `/work` when the tool host is stopped, a file the console cannot read; each one is listed, and `./elpis upgrade` then continues); progress on stderr (part, files, size read): one line rewritten every second in a terminal, one line every 30 s otherwise |
 | Admin console › System › Data › Backup | the same archive, built by the server while the console shows its progress (part, files, size read), then downloaded; **Annuler** stops the build; one backup at a time; an archive not downloaded is removed after an hour |
 | Admin console › System › Maintenance › Remote backup | scheduled upload: SFTP (key), rsync over SSH, or a mounted folder |
 | Admin console › System › Data › Restore | full archive or by scope |
@@ -30,10 +30,13 @@ with the scope that holds it: an archive made by this version keeps it in `user_
 (**Database** or **Full** scope), an older archive under `sandboxes/<account>/memory/`
 (**Sandboxes** or **Full** scope).
 
+An archive made by 0.4.5 or earlier can also hold `mcp_custom_servers/`, the MCP servers once uploaded to the
+instance. Nothing runs them any more: the rest is restored, and the errors say how many of these files were left out.
+
 The full archive contains the database (SQLite snapshot, whatever the engine),
 `user_db/` (including the encryption key, the session secret and, while no vault
 key is set up, the fallback key of the secrets vault: protect them
-accordingly, the instance skill library `user_db/global_skills` and the prompts edited in the console `user_db/systems`, and the accounts' memory `user_db/memoire`, also in the **Database** scope), the sandboxes, the MCP servers, the skins, the personal skills
+accordingly, the instance skill library `user_db/global_skills` and the prompts edited in the console `user_db/systems`, and the accounts' memory `user_db/memoire`, also in the **Database** scope), the sandboxes, the skins, the personal skills
 store and the security journal (`audit/`, see
 [Security journal and log forwarding](security-journal.md#security-journal-and-log-forwarding)). In the sandboxes, only regular files are backed up; other entries are
 listed in `backup-warnings.txt`. The tool host's own folders at the root of the sandboxes folder

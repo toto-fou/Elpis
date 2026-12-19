@@ -357,7 +357,6 @@ const rowsOf = (tables: Record<string, { source?: number }>): number =>
                 <option value="full">{{ t("admin:data.restore.scope_full") }}</option>
                 <option value="db">{{ t("admin:data.restore.scope_db") }}</option>
                 <option value="sandboxes">{{ t("admin:data.restore.scope_sandboxes") }}</option>
-                <option value="mcp">{{ t("admin:data.restore.scope_mcp") }}</option>
               </select>
               <button
                 type="button"

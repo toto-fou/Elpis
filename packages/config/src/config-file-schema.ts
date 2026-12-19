@@ -581,7 +581,6 @@ const mcp = section({
   local_url: text(""),
   local_tool_families: text("all"),
   local_client_tokens: table(TEXT_FORM),
-  servers_dir: textOrUnset(),
 });
 
 /** The server of a database: engine, address, base, account and TLS mode. */

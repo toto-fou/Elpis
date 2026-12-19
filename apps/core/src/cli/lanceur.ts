@@ -156,7 +156,6 @@ const CHEMINS_CONFIG: readonly (readonly string[])[] = [
   ["skills", "dir"],
   ["skills", "user_dir"],
   ["skins", "dir"],
-  ["mcp", "servers_dir"],
   ["office_preview", "cache_dir"],
 ];
 

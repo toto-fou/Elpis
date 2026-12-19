@@ -1957,25 +1957,6 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
             <div>
               <label
                 class="adm-row__label"
-                :title="t('admin:connections.mcp.folder_help')"
-                for="cnx-mcp-dir"
-                >{{ t("admin:connections.mcp.folder") }}</label
-              >
-              <span class="sr-only">{{ t("admin:connections.mcp.folder_help") }}</span>
-            </div>
-            <input
-              id="cnx-mcp-dir"
-              v-model="adm.configForm.mcp.servers_dir"
-              data-field="config:mcp.servers_dir"
-              :placeholder="t('admin:connections.mcp.folder_placeholder')"
-              class="set-input font-mono text-xs"
-            />
-          </div>
-
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
                 :title="t('admin:connections.mcp.cache_help')"
                 for="cnx-mcp-ttl"
                 >{{ t("admin:connections.mcp.cache") }}</label

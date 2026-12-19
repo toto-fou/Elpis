@@ -6,7 +6,6 @@ import { c } from "../contrat";
 import type { ContratRoute } from "../contrat";
 
 export const routes: readonly ContratRoute[] = [
-  c("mcp", "DELETE", "/api/mcp/custom-servers/:name", schemaOk),
   c("mcp", "GET", "/api/mcp/categories", mcp.schemaReponseCategoriesMcp),
   c("mcp", "GET", "/api/mcp/manifest-servers", mcp.schemaReponseManifesteMcp),
   c("mcp", "GET", "/api/mcp/shared-servers", mcp.schemaReponseServeursPartages),

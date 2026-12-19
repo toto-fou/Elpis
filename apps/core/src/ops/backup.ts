@@ -38,7 +38,7 @@ import { transferer } from "./transfert";
 import { EcrivainZip, ZIP64_LIMIT } from "./zip-disque";
 import type { DateHeureZip } from "@elpis/common";
 
-export const SCOPES = ["full", "db", "sandboxes", "mcp"] as const;
+export const SCOPES = ["full", "db", "sandboxes"] as const;
 export type BackupScope = (typeof SCOPES)[number];
 export const DB_ANNEXES = ["-wal", "-shm", "-journal"] as const;
 /** Files of `user_db/` that belong to this machine: neither backed up nor restored. */
@@ -72,7 +72,6 @@ const SCOPE_LABELS: Readonly<Record<string, string>> = {
   full: "complet",
   db: "db",
   sandboxes: "sandboxes",
-  mcp: "mcp",
 };
 const DATE_MIN: DateHeureZip = [1980, 1, 1, 0, 0, 0];
 const DATE_MAX: DateHeureZip = [2107, 12, 31, 23, 59, 58];
@@ -619,10 +618,6 @@ async function build(
     if (scope === "full" || scope === "sandboxes") {
       startPart("bacs");
       await addSandboxes(config.SANDBOX_DIR, "sandboxes");
-    }
-    if (scope === "full" || scope === "mcp") {
-      startPart("serveurs MCP");
-      await addPath(config.MCP_SERVERS_DIR, "mcp_custom_servers");
     }
     if (scope === "full") {
       startPart("apparences");

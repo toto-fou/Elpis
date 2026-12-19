@@ -462,7 +462,6 @@ are removed from the host's database. A host that is unreachable or fails refuse
 | Variable | Default | Description |
 |---|---|---|
 | `MCP_TOOLS_CACHE_TTL_SEC` | `360` | TTL of the `list_tools` cache |
-| `MCP_SERVERS_DIR` | `../mcp_custom_servers` | Uploaded servers |
 | `LOCAL_MCP_URL` | derived (`http://127.0.0.1:8765/mcp`) | Tool host address (`…/mcp` = streamable HTTP, `…/sse` = SSE); the app never launches it as a subprocess |
 | `LOCAL_MCP_HOST` / `LOCAL_MCP_PORT` / `LOCAL_MCP_TRANSPORT` | `127.0.0.1` / `8765` / `sse` | Used **by** the server in service mode (`./elpis start`: `streamable-http`) |
 

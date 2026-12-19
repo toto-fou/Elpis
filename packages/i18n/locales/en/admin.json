@@ -1562,9 +1562,6 @@
       "export_copied_omitted": "Configuration copied ({{count}} servers); without {{transport}}: {{omitted}}",
       "title": "MCP server",
       "help": "Model Context Protocol bridge started by the application.",
-      "folder_help": "Scanned at startup for uploaded MCP servers.",
-      "folder": "Folder of added servers",
-      "folder_placeholder": "../mcp_custom_servers",
       "cache_help": "0 = re-read at every call.",
       "cache": "Tool list cache",
       "tokens_title": "External tool tokens",
@@ -3268,7 +3265,6 @@
       "scope_full": "Full",
       "scope_db": "Database",
       "scope_sandboxes": "Sandboxes",
-      "scope_mcp": "MCP servers",
       "action": "Restore…"
     },
     "voice": {
@@ -3336,7 +3332,6 @@
     "scope_full": "Full",
     "scope_db": "Database",
     "scope_sandboxes": "Sandboxes",
-    "scope_mcp": "MCP servers",
     "reset_metrics": "Reset to zero"
   },
   "logging": {
@@ -3499,7 +3494,6 @@
       "title_full": "Full restore",
       "title_db": "Database restore",
       "title_sandboxes": "Sandboxes restore",
-      "title_mcp": "MCP servers restore",
       "warning": "Existing data will be replaced by that of the archive. No way back.",
       "warning_base": "Suspensions, token revocations and password changes made since the backup will be undone: redo them afterwards. SSO accounts are rechecked at their next sign-in.",
       "word": "RESTORE",
@@ -3548,7 +3542,6 @@
       "title_full": "Full backup",
       "title_db": "Database backup",
       "title_sandboxes": "Sandboxes backup",
-      "title_mcp": "MCP servers backup",
       "title_unknown_scope": "Backup {{scope}}"
     }
   },

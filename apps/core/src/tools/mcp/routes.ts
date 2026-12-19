@@ -1,24 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/tools/mcp/routes.ts — `/api/mcp` : dossiers déjà déposés (suppression seule ; plus de dépôt ni de liste), catégories d'outils, serveurs du manifeste, bibliothèque partagée (écriture admin, stdio refusé), bouton « Tester » (shared_infra/mcp/panel.py). */
-import { rmSync, statSync } from "node:fs";
-import path from "node:path";
-
+/** apps/core/src/tools/mcp/routes.ts — `/api/mcp`: tool categories, servers of the manifest, shared library (written by admins, stdio refused), « Tester » button. */
 import { ligneUtilisateur, readUserSettings } from "@elpis/auth";
 import { schemaCorpsServeurPartage, schemaCorpsTestMcp } from "@elpis/contracts";
 import type { CorpsServeurPartage } from "@elpis/contracts";
-import {
-  bestEffort,
-  estDict,
-  fixedText,
-  HttpError,
-  isErrno,
-  messageErreurOs,
-  realpathLenient,
-  safeSlice,
-  warnThrottled,
-} from "@elpis/common";
+import { bestEffort, estDict, fixedText, HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import {
   AUTH_MODES,
@@ -90,48 +76,6 @@ interface DependancesMcp {
 export const reglagesMcp = { delaiEssaiMs: 20_000 };
 
 export { STDIO_REFUSE };
-
-/** `Path.exists()` : liens suivis, toute erreur = absent. */
-function existe(chemin: string): boolean {
-  try {
-    statSync(chemin);
-    return true;
-  } catch (e) {
-    if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) warnThrottled("[mcp] path check failed", e);
-    return false;
-  }
-}
-
-/** `_path_inside` sur deux chemins déjà résolus : la racine elle-même ou dessous. */
-function dedans(cible: string, racine: string): boolean {
-  return cible === racine || cible.startsWith(racine === "/" ? "/" : `${racine}/`);
-}
-
-/** `str(OSError)` d'une erreur du système de fichiers, sinon son message (`str(e)`). */
-function messageDe(e: unknown): string {
-  const code = (e as { code?: unknown } | null)?.code;
-  if (typeof code === "string" && /^E[A-Z]+$/u.test(code))
-    return messageErreurOs(e, String((e as { path?: unknown }).path ?? ""));
-  return e instanceof Error ? e.message : String(e);
-}
-
-function supprimerDossier(req: FastifyRequest): Dict {
-  const { name } = parseParams(req, { path: { name: textParam() } }).path;
-  if (!name || ["..", "/", "\\", "\0"].some((c) => name.includes(c)))
-    throw new HttpError(400, "Nom invalide");
-  const racine = realpathLenient(config.MCP_SERVERS_DIR);
-  const cible = realpathLenient(path.posix.join(config.MCP_SERVERS_DIR, name));
-  if (!dedans(cible, racine) || cible === racine) throw new HttpError(400, "Nom invalide");
-  if (!existe(cible)) throw new HttpError(404, "Serveur introuvable");
-  if (!statSync(cible).isDirectory())
-    throw new HttpError(500, `Erreur suppression: not a directory: ${JSON.stringify(cible)}`);
-  try {
-    rmSync(cible, { recursive: true });
-  } catch (e) {
-    throw new HttpError(500, `Erreur suppression: ${messageDe(e)}`);
-  }
-  return { ok: true };
-}
 
 // ── Catalogue : catégories et serveurs du manifeste ─────────────────────────
 
@@ -420,7 +364,6 @@ function creerFamilleMcp(dep: DependancesMcp): Famille {
   return {
     nom: "mcp",
     routes: [
-      route("DELETE", "/api/mcp/custom-servers/:name", "admin", (req) => supprimerDossier(req)),
       route("GET", "/api/mcp/categories", "session", (req) => categories(req)),
       route("GET", "/api/mcp/manifest-servers", "session", (req) => serveursDuManifeste(req)),
       route("GET", "/api/mcp/shared-servers", "session", (req) => listerPartages(dep, req)),

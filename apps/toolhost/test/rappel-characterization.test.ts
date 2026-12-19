@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/rappel-characterization.test.ts — what the callback client makes of each reply of the core, form by form: the value it returns and whether the short cache kept it (hits: 1 when the second call, 6 s later, was served from the cache; 2 when it asked again). Recorded from the code of 28/11 before the reply schemas. */
+/** apps/toolhost/test/rappel-characterization.test.ts — what the callback client makes of each reply of the core, form by form: the value it returns and whether the short cache kept it (hits: 1 when the second call, 6 s later, was served from the cache; 2 when it asked again). */
 import { describe, expect, it } from "vitest";
 
 import { playRow } from "./rappel-replay";

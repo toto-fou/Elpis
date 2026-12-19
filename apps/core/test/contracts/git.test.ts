@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/contracts/git.test.ts — contrats des connecteurs git du compte (liste, analyse d'URL, création, mise à jour, suppression, test, dépôts) rejoués contre le core TS réel ; les appels sortants sont refusés par la garde SSRF (hôte en boucle locale). */
+/** apps/core/test/contracts/git.test.ts — contracts of the account's git connectors (list, URL parsing, create, update, delete, test, repos) replayed against the real TS core; outgoing calls are refused by the SSRF guard (loopback host). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { CONTRATS_REST, schemaReponseConnecteursGit } from "@elpis/contracts";
@@ -22,13 +22,13 @@ afterAll(async () => {
   await core.fermer();
 });
 
-describe("contrats REST : connecteurs git (core réel)", () => {
-  it("liste vide, création validée, mise à jour, suppression", async () => {
-    const vide = schemaReponseConnecteursGit.parse(
+describe("REST contracts: git connectors (real core)", () => {
+  it("empty list, validated creation, update, deletion", async () => {
+    const empty = schemaReponseConnecteursGit.parse(
       await core.appeler("GET", "/api/git/connectors", { cookie }),
     );
-    expect(vide.connectors).toEqual([]);
-    expect(vide.provider_types.length).toBeGreaterThan(0);
+    expect(empty.connectors).toEqual([]);
+    expect(empty.provider_types.length).toBeGreaterThan(0);
     await core.appeler("POST", "/api/git/connectors", {
       cookie,
       corps: { provider_type: "inconnu", host: "h", token: "t" },
@@ -41,7 +41,7 @@ describe("contrats REST : connecteurs git (core réel)", () => {
       cookie,
       corps: { provider_type: "github", host: "github.com", token: "" },
     });
-    const cree = (await core.appeler("POST", "/api/git/connectors", {
+    const created = (await core.appeler("POST", "/api/git/connectors", {
       cookie,
       corps: {
         provider_type: "github",
@@ -51,28 +51,33 @@ describe("contrats REST : connecteurs git (core réel)", () => {
         username: "zoe",
       },
     })) as { id: number };
-    const liste = schemaReponseConnecteursGit.parse(
+    const list = schemaReponseConnecteursGit.parse(
       await core.appeler("GET", "/api/git/connectors", { cookie }),
     );
-    expect(liste.connectors).toHaveLength(1);
-    expect(liste.connectors[0]).toMatchObject({ has_token: true, label: "perso" });
-    expect(JSON.stringify(liste)).not.toContain("ghp_secret");
+    expect(list.connectors).toHaveLength(1);
+    expect(list.connectors[0]).toMatchObject({ has_token: true, label: "perso" });
+    expect(JSON.stringify(list)).not.toContain("ghp_secret");
     expect(
-      await core.appeler("PUT", `/api/git/connectors/${cree.id}`, { cookie, corps: { label: "pro" } }),
+      await core.appeler("PUT", `/api/git/connectors/${created.id}`, { cookie, corps: { label: "pro" } }),
     ).toEqual({ ok: true });
-    await core.appeler("PUT", `/api/git/connectors/${cree.id}`, {
+    await core.appeler("PUT", `/api/git/connectors/${created.id}`, {
       cookie,
       corps: { provider_type: "inconnu" },
     });
     await core.appeler("PUT", "/api/git/connectors/9999", { cookie, corps: { label: "x" } });
-    await core.appeler("PUT", `/api/git/connectors/${cree.id}`, { cookie: cookieLou, corps: { label: "x" } });
-    await core.appeler("DELETE", `/api/git/connectors/${cree.id}`, { cookie: cookieLou });
-    expect(await core.appeler("DELETE", `/api/git/connectors/${cree.id}`, { cookie })).toEqual({ ok: true });
-    await core.appeler("DELETE", `/api/git/connectors/${cree.id}`, { cookie });
+    await core.appeler("PUT", `/api/git/connectors/${created.id}`, {
+      cookie: cookieLou,
+      corps: { label: "x" },
+    });
+    await core.appeler("DELETE", `/api/git/connectors/${created.id}`, { cookie: cookieLou });
+    expect(await core.appeler("DELETE", `/api/git/connectors/${created.id}`, { cookie })).toEqual({
+      ok: true,
+    });
+    await core.appeler("DELETE", `/api/git/connectors/${created.id}`, { cookie });
     await core.appeler("GET", "/api/git/connectors");
   });
 
-  it("test et dépôts : connecteur inconnu 404, hôte local refusé par la garde sortante", async () => {
+  it("test and repos: unknown connector 404, local host refused by the outgoing guard", async () => {
     await core.appeler("GET", "/api/git/connectors/9999/repos", { cookie });
     await core.appeler("POST", "/api/git/connectors/9999/test", { cookie });
     const local = (await core.appeler("POST", "/api/git/connectors", {
@@ -92,8 +97,8 @@ describe("contrats REST : connecteurs git (core réel)", () => {
     });
   });
 
-  it("toutes les routes du domaine git ont été interrogées", () => {
-    const attendues = CONTRATS_REST.filter((r) => r.domaine === "git").map(cle);
-    expect([...core.couvertes].filter((k) => attendues.includes(k)).sort()).toEqual([...attendues].sort());
+  it("every route of the git domain was queried", () => {
+    const expected = CONTRATS_REST.filter((r) => r.domaine === "git").map(cle);
+    expect([...core.couvertes].filter((k) => expected.includes(k)).sort()).toEqual([...expected].sort());
   });
 });

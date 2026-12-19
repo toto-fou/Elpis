@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/git/hote-non-resolu.test.ts — test et dépôts d'un connecteur dont l'hôte enregistré ne se résout pas : refus `blocked: unresolvable_host`, sans requête vers l'API. */
+/** apps/core/test/git/unresolved-host.test.ts — test and repos of a connector whose registered host does not resolve: `blocked: unresolvable_host` refusal, no request to the API. */
 import { randomBytes } from "node:crypto";
 
 import { createUser } from "@elpis/auth";
@@ -15,12 +15,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createGitFamily } from "../../src/git/routes";
 import { appTest } from "../aides";
 
-describe("connecteur git dont l'hôte ne se résout pas", () => {
+describe("git connector whose host does not resolve", () => {
   let t: BaseDeTest;
   let app: FastifyInstance;
-  const resolus: string[] = [];
-  const appels: string[] = [];
-  let resultat: () => Promise<string[]> = () =>
+  const resolved: string[] = [];
+  const calls: string[] = [];
+  let result: () => Promise<string[]> = () =>
     Promise.reject(Object.assign(new Error("getaddrinfo ENOTFOUND"), { code: "ENOTFOUND" }));
 
   beforeAll(async () => {
@@ -36,12 +36,12 @@ describe("connecteur git dont l'hôte ne se résout pas", () => {
       familles: [
         createGitFamily({
           base: t.base,
-          resoudre: (hote) => {
-            resolus.push(hote);
-            return resultat();
+          resoudre: (host) => {
+            resolved.push(host);
+            return result();
           },
           http: (url): Promise<Dict> => {
-            appels.push(url);
+            calls.push(url);
             return Promise.resolve({ ok: true, status: 200, body: {} });
           },
           audit: () => undefined,
@@ -61,8 +61,8 @@ describe("connecteur git dont l'hôte ne se résout pas", () => {
     await t.fermer();
   });
 
-  it("/test et /repos : `blocked: unresolvable_host`, aucune requête vers l'API ; résolu, la requête part", async () => {
-    const cree = await app.inject({
+  it("/test and /repos: `blocked: unresolvable_host`, no request to the API; once resolved, the request goes out", async () => {
+    const created = await app.inject({
       method: "POST",
       url: "/api/git/connectors",
       headers: { "x-uid": "1" },
@@ -74,41 +74,41 @@ describe("connecteur git dont l'hôte ne se résout pas", () => {
         api_base: "https://git.exemple.invalid/api/v1",
       },
     });
-    const id = (cree.json() as { id: number }).id;
-    const essai = await app.inject({
+    const id = (created.json() as { id: number }).id;
+    const attempt = await app.inject({
       method: "POST",
       url: `/api/git/connectors/${id}/test`,
       headers: { "x-uid": "1" },
     });
-    expect([essai.statusCode, essai.body]).toEqual([
+    expect([attempt.statusCode, attempt.body]).toEqual([
       200,
       '{"ok":false,"error":"blocked: unresolvable_host"}',
     ]);
     for (const q of ["", "?q=canari"]) {
-      const depots = await app.inject({
+      const repos = await app.inject({
         method: "GET",
         url: `/api/git/connectors/${id}/repos${q}`,
         headers: { "x-uid": "1" },
       });
-      expect([depots.statusCode, depots.body]).toEqual([
+      expect([repos.statusCode, repos.body]).toEqual([
         200,
         '{"ok":false,"error":"blocked: unresolvable_host","repos":[]}',
       ]);
     }
-    resultat = () => Promise.resolve([]);
-    const vide = await app.inject({
+    result = () => Promise.resolve([]);
+    const empty = await app.inject({
       method: "POST",
       url: `/api/git/connectors/${id}/test`,
       headers: { "x-uid": "1" },
     });
-    expect(vide.body).toBe('{"ok":false,"error":"blocked: unresolvable_host"}');
-    expect([resolus, appels]).toEqual([Array(4).fill("git.exemple.invalid"), []]);
-    resultat = () => Promise.resolve(["10.0.0.7"]);
-    const resolu = await app.inject({
+    expect(empty.body).toBe('{"ok":false,"error":"blocked: unresolvable_host"}');
+    expect([resolved, calls]).toEqual([Array(4).fill("git.exemple.invalid"), []]);
+    result = () => Promise.resolve(["10.0.0.7"]);
+    const resolvedReply = await app.inject({
       method: "POST",
       url: `/api/git/connectors/${id}/test`,
       headers: { "x-uid": "1" },
     });
-    expect([resolu.statusCode, appels]).toEqual([200, ["https://git.exemple.invalid/api/v1/user"]]);
+    expect([resolvedReply.statusCode, calls]).toEqual([200, ["https://git.exemple.invalid/api/v1/user"]]);
   });
 });

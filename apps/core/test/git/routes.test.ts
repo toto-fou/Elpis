@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/git/routes.test.ts — `/api/git/connectors*` rejouées sur des vecteurs figés avec un faux serveur d'API (boucle locale permise ici seulement) : redirections, SSRF, erreurs, audit, lignes en base (jetons dans le coffre). */
+/** apps/core/test/git/routes.test.ts — `/api/git/connectors*` replayed on frozen vectors with a fake API server (loopback allowed here only): redirections, SSRF, errors, audit, database rows (tokens in the vault). */
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
@@ -21,34 +21,34 @@ import { COLONNES_SECRET, dechiffrerLigne } from "../../src/secrets/stockage";
 import type { LigneSecret } from "../../src/secrets/stockage";
 import { appTest } from "../aides";
 
-type Regle = "auth" | [number, string, Record<string, string>, string];
-const TEXTE = readFileSync(new URL("../vecteurs/git-routes.json", import.meta.url), "utf-8");
-const V = JSON.parse(TEXTE) as {
-  serveur: Record<string, Regle>;
+type Rule = "auth" | [number, string, Record<string, string>, string];
+const TEXT = readFileSync(new URL("../vecteurs/git-routes.json", import.meta.url), "utf-8");
+const V = JSON.parse(TEXT) as {
+  serveur: Record<string, Rule>;
   bon: string;
   ids: Record<string, number>;
   reponses: { statut: number; corps: string; audits: Record<string, unknown>[] }[];
   lignes: Record<string, unknown>[];
 };
-const ETAPES = (JSON.parse(TEXTE) as { etapes: [string, string, string, unknown][] }).etapes;
-const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
-function fauxServeur(): Promise<Server> {
+const STEPS = (JSON.parse(TEXT) as { etapes: [string, string, string, unknown][] }).etapes;
+const ENGINES = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
+function fakeServer(): Promise<Server> {
   const srv = createServer((req, res) => {
-    let regle = V.serveur[req.url ?? ""];
-    if (regle === "auth")
-      regle =
+    let rule = V.serveur[req.url ?? ""];
+    if (rule === "auth")
+      rule =
         req.headers.authorization === V.bon
           ? [200, "OK", {}, JSON.stringify({ login: "bob", n: 1.5 })]
           : [401, "Unauthorized", {}, '{"message": "bad credentials"}'];
-    const [statut, raison, entetes, corps] = regle ?? [404, "Not Found", {}, "inconnu"];
-    const octets = Buffer.from(corps, "utf-8");
-    res.writeHead(statut, raison, { ...entetes, "content-length": String(octets.length) });
-    res.end(octets);
+    const [status, reason, headers, body] = rule ?? [404, "Not Found", {}, "inconnu"];
+    const bytes = Buffer.from(body, "utf-8");
+    res.writeHead(status, reason, { ...headers, "content-length": String(bytes.length) });
+    res.end(bytes);
   });
   return new Promise((ok) => srv.listen(0, "127.0.0.1", () => ok(srv)));
 }
 
-describe.each(MOTEURS)("/api/git/connectors (%s)", (moteur) => {
+describe.each(ENGINES)("/api/git/connectors (%s)", (engine) => {
   let t: BaseDeTest;
   let app: FastifyInstance;
   let srv: Server;
@@ -61,11 +61,11 @@ describe.each(MOTEURS)("/api/git/connectors (%s)", (moteur) => {
       systeme: "/nonexistent/vault.key",
       repli: "/nonexistent/.vault.key",
     });
-    t = ouvrirBaseDeTest(moteur);
+    t = ouvrirBaseDeTest(engine);
     await initialiserBase(t.base);
-    for (const nom of ["alice", "bob"]) await createUser(t.base, nom, `mdp-${nom}`, { isAdmin: 0 });
+    for (const name of ["alice", "bob"]) await createUser(t.base, name, `mdp-${name}`, { isAdmin: 0 });
     setForbiddenAddresses(() => false);
-    srv = await fauxServeur();
+    srv = await fakeServer();
     port = String((srv.address() as AddressInfo).port);
     app = await appTest({
       familles: [
@@ -92,49 +92,49 @@ describe.each(MOTEURS)("/api/git/connectors (%s)", (moteur) => {
     await t.fermer();
   });
 
-  it("rejoue les étapes : mêmes réponses au texte près, mêmes audits, mêmes lignes (vecteurs)", async () => {
+  it("replays the steps: same replies to the letter, same audits, same rows (vectors)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    const crees: number[] = [];
-    const versPython = (s: string): string => s.replaceAll(port, "<PORT>");
-    for (const [i, [nom, methode, cheminBrut, corps]] of ETAPES.entries()) {
+    const created: number[] = [];
+    const maskPort = (s: string): string => s.replaceAll(port, "<PORT>");
+    for (const [i, [name, method, rawPath, body]] of STEPS.entries()) {
       vi.setSystemTime((1_800_000_000.5 + 10 * i) * 1000);
-      let chemin = cheminBrut;
-      for (let k = crees.length - 1; k >= 0; k--) chemin = chemin.replaceAll(`{c${k}}`, String(crees[k]));
-      const entetes: Record<string, string> = { "x-uid": String(V.ids[nom]) };
-      let charge: string | undefined;
-      if (typeof corps === "string" && corps.startsWith("<<")) charge = corps.slice(2, -2);
-      else if (corps !== null && corps !== undefined)
-        charge = JSON.stringify(corps).replaceAll("<PORT>", port);
-      if (charge !== undefined) entetes["content-type"] = "application/json";
-      const avant = audits.length;
+      let path = rawPath;
+      for (let k = created.length - 1; k >= 0; k--) path = path.replaceAll(`{c${k}}`, String(created[k]));
+      const headers: Record<string, string> = { "x-uid": String(V.ids[name]) };
+      let payloadText: string | undefined;
+      if (typeof body === "string" && body.startsWith("<<")) payloadText = body.slice(2, -2);
+      else if (body !== null && body !== undefined)
+        payloadText = JSON.stringify(body).replaceAll("<PORT>", port);
+      if (payloadText !== undefined) headers["content-type"] = "application/json";
+      const before = audits.length;
       const r = await app.inject({
-        method: methode as "GET" | "POST" | "PUT" | "DELETE",
-        url: chemin,
-        headers: entetes,
-        payload: charge,
+        method: method as "GET" | "POST" | "PUT" | "DELETE",
+        url: path,
+        headers: headers,
+        payload: payloadText,
       });
-      if (methode === "POST" && chemin === "/api/git/connectors" && r.statusCode === 200)
-        crees.push((r.json() as { id: number }).id);
-      const obtenu = {
+      if (method === "POST" && path === "/api/git/connectors" && r.statusCode === 200)
+        created.push((r.json() as { id: number }).id);
+      const actual = {
         statut: r.statusCode,
-        corps: versPython(r.body),
-        audits: JSON.parse(versPython(JSON.stringify(audits.slice(avant)))) as unknown,
+        corps: maskPort(r.body),
+        audits: JSON.parse(maskPort(JSON.stringify(audits.slice(before)))) as unknown,
       };
-      expect(obtenu, `étape ${i} ${methode} ${chemin}`).toEqual(V.reponses[i]);
+      expect(actual, `étape ${i} ${method} ${path}`).toEqual(V.reponses[i]);
     }
-    const lignes = await t.base.all<Record<string, unknown>>(
+    const rows = await t.base.all<Record<string, unknown>>(
       "SELECT id, owner_user_id, provider_type, host, api_base, label, username, token_enc, token_scheme, " +
         "CASE WHEN last_used IS NULL THEN 0 ELSE 1 END AS utilise, secret_id FROM git_connectors ORDER BY id",
     );
-    const relues = [];
-    for (const { secret_id: sid, ...l } of lignes) {
+    const reread = [];
+    for (const { secret_id: sid, ...l } of rows) {
       const s = await t.base.get<LigneSecret & Record<string, unknown>>(
         `SELECT ${COLONNES_SECRET} FROM vault_secrets WHERE id = ?`,
         [Number(sid)],
       );
-      relues.push({ ...l, secret_id: sid, token: s ? dechiffrerLigne(s) : null });
+      reread.push({ ...l, secret_id: sid, token: s ? dechiffrerLigne(s) : null });
     }
-    const obtenues = JSON.parse(versPython(JSON.stringify(relues))) as unknown;
-    expect(obtenues).toEqual(V.lignes);
+    const actualRows = JSON.parse(maskPort(JSON.stringify(reread))) as unknown;
+    expect(actualRows).toEqual(V.lignes);
   });
 });

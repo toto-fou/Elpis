@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/git-vecteurs.test.ts — enregistrement de la sortie de l'hôte : gardes d'arguments, porcelaine du push, chemins d'un dépôt, et routes Git rejouées sur le même faux agent et le même faux relais (réponse et appels identiques). */
+/** apps/toolhost/test/git-vectors.test.ts — recorded vectors of the host output: argument guards, push porcelain, repo paths, and Git routes replayed on the same fake agent and the same fake relay (identical reply and calls). */
 import { readFileSync } from "node:fs";
 
 import { HttpError } from "@elpis/common";
@@ -18,7 +18,7 @@ import { hashArg, pathsArg, refArg, porcelainRefs, gitNetwork, gitRoutes } from 
 import { configTest, entetes, journalMuet } from "./aides";
 import { withoutLockOptions } from "./git-fake-host";
 
-type Canne = [unknown, unknown][];
+type Canned = [unknown, unknown][];
 interface Scenario {
   nom: string;
   methode: "GET" | "POST";
@@ -26,8 +26,8 @@ interface Scenario {
   query?: Record<string, string>;
   corps?: unknown;
   corps_brut?: string;
-  agent?: { stat?: Canne; list?: Canne; read_many?: Canne; fsop?: Canne; git?: Canne };
-  reseau?: Canne;
+  agent?: { stat?: Canned; list?: Canned; read_many?: Canned; fsop?: Canned; git?: Canned };
+  reseau?: Canned;
   pull?: unknown;
   gardes?: Record<string, string>;
   username?: string;
@@ -45,7 +45,7 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/git.json", import.meta.url
   routes: Scenario[];
 };
 
-function capter(f: () => unknown): Dict {
+function capture(f: () => unknown): Dict {
   try {
     return { valeur: f() };
   } catch (e) {
@@ -54,53 +54,53 @@ function capter(f: () => unknown): Dict {
   }
 }
 
-describe("gardes et analyses pures (enregistrement)", () => {
-  it("_ref_arg, _hash_arg, _paths_arg", () => {
+describe("argument guards and pure parsers (recorded)", () => {
+  it("refArg, hashArg, pathsArg", () => {
     for (const c of V.refs)
       expect(
-        capter(() => refArg(c.entree, c.quoi)),
+        capture(() => refArg(c.entree, c.quoi)),
         String(c.entree),
-      ).toEqual(sansCle(c, "entree", "quoi"));
+      ).toEqual(withoutKey(c, "entree", "quoi"));
     for (const c of V.hashs)
       expect(
-        capter(() => hashArg(c.entree)),
+        capture(() => hashArg(c.entree)),
         String(c.entree),
-      ).toEqual(sansCle(c, "entree"));
+      ).toEqual(withoutKey(c, "entree"));
     for (const c of V.paths)
       expect(
-        capter(() => pathsArg(c.entree)),
+        capture(() => pathsArg(c.entree)),
         String(c.entree),
-      ).toEqual(sansCle(c, "entree"));
+      ).toEqual(withoutKey(c, "entree"));
   });
 
-  it("_refs_porcelaine, nom du clone", () => {
+  it("porcelainRefs, clone name", () => {
     for (const c of V.porcelaine) expect(porcelainRefs(c.sortie), c.sortie).toEqual(c.valeur);
     for (const c of V.clones) expect(cloneSource(c.url).folder, c.url).toBe(c.valeur);
   });
 });
 
-function sansCle<T extends object>(o: T, ...cles: string[]): Dict {
+function withoutKey<T extends object>(o: T, ...keys: string[]): Dict {
   const r: Dict = { ...(o as Dict) };
-  for (const c of cles) delete r[c];
+  for (const c of keys) delete r[c];
   return r;
 }
 
-/** Valeur cannée d'une liste `[clé, valeur]` (clé comparée en JSON), `undefined` si absente. */
-function trouve(liste: Canne | undefined, cle: unknown): unknown {
-  const k = JSON.stringify(cle);
+/** Canned value of a `[key, value]` list (key compared as JSON), `undefined` when absent. */
+function lookup(list: Canned | undefined, key: unknown): unknown {
+  const k = JSON.stringify(key);
   let v: unknown;
-  for (const [c, r] of liste ?? []) if (JSON.stringify(c) === k) v = r;
+  for (const [c, r] of list ?? []) if (JSON.stringify(c) === k) v = r;
   return v;
 }
 
-function leve(v: unknown): void {
+function throwIfError(v: unknown): void {
   if (v !== null && typeof v === "object" && !Array.isArray(v) && "erreur" in v) {
     const [code, message] = (v as { erreur: [string, string] }).erreur;
     throw new AgentError(code, message);
   }
 }
 
-function resultat(v: unknown): {
+function buildResult(v: unknown): {
   returncode: number;
   stdout: string;
   stderr: string;
@@ -109,14 +109,21 @@ function resultat(v: unknown): {
   duration_ms: number;
 } {
   const t = [...(v as unknown[])];
-  const [rc, out = "", err = "", tronque = false, delai = false] = t as [
+  const [rc, out = "", err = "", isTruncated = false, timedOut = false] = t as [
     number,
     string?,
     string?,
     boolean?,
     boolean?,
   ];
-  return { returncode: rc, stdout: out, stderr: err, truncated: tronque, timed_out: delai, duration_ms: 1 };
+  return {
+    returncode: rc,
+    stdout: out,
+    stderr: err,
+    truncated: isTruncated,
+    timed_out: timedOut,
+    duration_ms: 1,
+  };
 }
 
 /** `line` with its first `n` pipes turned into NUL: the recorded formats separate fields with a pipe, the routes ask for NUL. */
@@ -132,25 +139,25 @@ function firstPipesToNul(line: string, n: number): string {
   return out;
 }
 
-/** Faux agent : les réponses cannées du scénario, et le relevé de ses appels. */
-function fauxAgent(sc: Scenario, appels: unknown[]): AgentClient {
+/** Fake agent: the scenario's canned replies, and the record of its calls. */
+function fakeAgent(sc: Scenario, calls: unknown[]): AgentClient {
   const a = sc.agent ?? {};
   return {
     relayDir: "/srv/sb/.elpis-relay",
     async stat(paths: Iterable<string>, o: { passive?: boolean } = {}) {
       const p = [...paths];
-      appels.push(["stat", p, o.passive ?? false]);
-      const v = trouve(a.stat, p);
-      leve(v);
+      calls.push(["stat", p, o.passive ?? false]);
+      const v = lookup(a.stat, p);
+      throwIfError(v);
       return v !== undefined ? (v as Dict[]) : p.map((x) => ({ kind: "missing", path: x }));
     },
     async list(
       path = "",
       o: { depth?: number; maxEntries?: number; hidden?: boolean; passive?: boolean } = {},
     ) {
-      appels.push(["list", path, o.depth ?? 1, o.maxEntries ?? 20000, o.hidden ?? true, o.passive ?? false]);
-      const v = trouve(a.list, path);
-      leve(v);
+      calls.push(["list", path, o.depth ?? 1, o.maxEntries ?? 20000, o.hidden ?? true, o.passive ?? false]);
+      const v = lookup(a.list, path);
+      throwIfError(v);
       const d = (v ?? {}) as { entries?: Dict[]; truncated?: boolean };
       // The agent always gives a list entry its size, date and mode.
       const entries = (d.entries ?? []).map((e) => ({ size: 0, mtime_ns: 0, mode: 0, ...e }));
@@ -161,18 +168,18 @@ function fauxAgent(sc: Scenario, appels: unknown[]): AgentClient {
       o: { maxFile?: number; maxTotal?: number; passive?: boolean } = {},
     ) {
       const p = [...paths];
-      appels.push(["read_many", p, o.maxFile ?? 1 << 20, o.maxTotal ?? 32 << 20, o.passive ?? false]);
-      const v = trouve(a.read_many, p);
-      leve(v);
+      calls.push(["read_many", p, o.maxFile ?? 1 << 20, o.maxTotal ?? 32 << 20, o.passive ?? false]);
+      const v = lookup(a.read_many, p);
+      throwIfError(v);
       const m = new Map<string, Buffer | null>();
       for (const [k, b] of Object.entries((v ?? {}) as Record<string, string | null>))
         m.set(k, b === null ? null : Buffer.from(b, "base64"));
       return m;
     },
     async fsop(op: string, args: Dict = {}) {
-      appels.push(["fsop", op, args]);
-      const v = trouve(a.fsop, op);
-      leve(v);
+      calls.push(["fsop", op, args]);
+      const v = lookup(a.fsop, op);
+      throwIfError(v);
       return (v ?? {}) as Dict;
     },
     async git(
@@ -181,16 +188,16 @@ function fauxAgent(sc: Scenario, appels: unknown[]): AgentClient {
       o: { timeoutS?: number; maxOut?: number; passive?: boolean } = {},
     ) {
       const g = withoutLockOptions(args).map((x) => x.replaceAll("%x00", "|"));
-      appels.push(["git", cwd, g, o.timeoutS ?? 60, o.maxOut ?? 1 << 20, o.passive ?? false]);
-      const v = trouve(a.git, [cwd, g]);
-      leve(v);
-      const sortie = resultat(v ?? [0, "", ""]);
+      calls.push(["git", cwd, g, o.timeoutS ?? 60, o.maxOut ?? 1 << 20, o.passive ?? false]);
+      const v = lookup(a.git, [cwd, g]);
+      throwIfError(v);
+      const output = buildResult(v ?? [0, "", ""]);
       const fields = [...args].find((x) => x.startsWith("--format=") && x.includes("%x00"));
-      if (fields === undefined) return sortie;
+      if (fields === undefined) return output;
       const n = fields.split("%x00").length - 1;
       return {
-        ...sortie,
-        stdout: sortie.stdout
+        ...output,
+        stdout: output.stdout
           .split("\n")
           .map((l) => firstPipesToNul(l, n))
           .join("\n"),
@@ -199,31 +206,31 @@ function fauxAgent(sc: Scenario, appels: unknown[]): AgentClient {
   } as unknown as AgentClient;
 }
 
-function resultatReseau(v: unknown): GitResult {
+function networkResult(v: unknown): GitResult {
   if (v !== null && typeof v === "object" && !Array.isArray(v) && "refus_relais" in v) {
     const [code, message] = (v as { refus_relais: [string, string] }).refus_relais;
     throw new RelayRefused(code, message);
   }
   const t = (v ?? [0, "", ""]) as unknown[];
-  return new GitResult(resultat(t), (t[5] as string[] | undefined) ?? []);
+  return new GitResult(buildResult(t), (t[5] as string[] | undefined) ?? []);
 }
 
-describe("routes Git rejouées (enregistrement)", () => {
-  const origine = { ...gitNetwork };
+describe("replayed Git routes (recorded)", () => {
+  const original = { ...gitNetwork };
   let app: FastifyInstance;
   let sc: Scenario;
-  let appels: unknown[] = [];
+  let calls: unknown[] = [];
 
   beforeAll(async () => {
     const routes = gitRoutes({
       bac: {
         racine: () => Promise.resolve("/srv/sb/alice/work"),
-        agent: () => Promise.resolve(fauxAgent(sc, appels)),
+        agent: () => Promise.resolve(fakeAgent(sc, calls)),
       },
       rappel: {
         ...RAPPEL_ABSENT,
-        enregistrerIdentifiantGit: async (compte, ...a: unknown[]) => {
-          appels.push(["enregistrer", [compte.user_id, ...a]]);
+        enregistrerIdentifiantGit: async (account, ...a: unknown[]) => {
+          calls.push(["enregistrer", [account.user_id, ...a]]);
           return sc.enregistre ?? true;
         },
       },
@@ -236,17 +243,17 @@ describe("routes Git rejouées (enregistrement)", () => {
     });
   });
 
-  afterEach(() => Object.assign(gitNetwork, origine));
+  afterEach(() => Object.assign(gitNetwork, original));
   afterAll(async () => app?.close());
 
-  it(`${V.routes.length} scénarios : même statut, même corps, mêmes appels`, async () => {
+  it(`${V.routes.length} scenarios: same status, same body, same calls`, async () => {
     expect(V.routes.length).toBeGreaterThan(100);
     for (const s of V.routes) {
       sc = s;
-      appels = [];
+      calls = [];
       gitNetwork.runNetwork = async (_a, cwd, args, o) => {
         const g = [...args];
-        appels.push([
+        calls.push([
           "reseau",
           cwd,
           g,
@@ -257,25 +264,25 @@ describe("routes Git rejouées (enregistrement)", () => {
           o.maxOut,
         ]);
         // Only credentials the upstream asked for are saved; the fake network assumes they were asked.
-        const resultat = resultatReseau(trouve(s.reseau, g));
-        resultat.credentialsRequested = Boolean(o.auth);
-        return resultat;
+        const result = networkResult(lookup(s.reseau, g));
+        result.credentialsRequested = Boolean(o.auth);
+        return result;
       };
-      gitNetwork.pull = async (_a, cwd, remote, branche = "", mode = "--ff-only", o) => {
-        appels.push([
+      gitNetwork.pull = async (_a, cwd, remote, branch = "", mode = "--ff-only", o) => {
+        calls.push([
           "pull",
           cwd,
           remote,
-          branche,
+          branch,
           mode,
           o.auth ? [o.auth.user, o.auth.token] : null,
           o.timeoutS,
           o.maxOut,
         ]);
-        return resultatReseau(s.pull);
+        return networkResult(s.pull);
       };
       gitNetwork.remoteBlockReason = async (url) => {
-        appels.push(["garde", url, 1]);
+        calls.push(["garde", url, 1]);
         return s.gardes?.[url] ?? null;
       };
       gitNetwork.now = () => s.maintenant ?? 1700000000.5;
@@ -291,7 +298,7 @@ describe("routes Git rejouées (enregistrement)", () => {
       });
       expect.soft(r.statusCode, `${s.nom} : ${r.body}`).toBe(s.sortie.statut);
       expect.soft(r.json(), s.nom).toEqual(s.sortie.corps);
-      expect.soft(appels, s.nom).toEqual(s.sortie.appels);
+      expect.soft(calls, s.nom).toEqual(s.sortie.appels);
     }
   });
 });

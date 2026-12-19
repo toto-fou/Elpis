@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/git/ecriture.ts — `git_write` (git_tools.py) : écrire ou remplacer dans un fichier de dépôt par l'agent du bac, sous le verrou partagé avec l'éditeur et fs, historique de session et `files_changed`. */
+/** apps/toolhost/src/mcp/git/write.ts — `git_write`: write or replace in a repo file by the sandbox agent, under the lock shared with the editor and fs, session history and `files_changed`. */
 import type { Dict } from "@elpis/common";
 import { Utf8EncodeError, warnThrottled } from "@elpis/common";
 import { AgentError, MAX_FILE, TOO_BIG } from "../../files";
@@ -19,7 +19,7 @@ import { bytesUnder } from "./query";
 import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
-interface ArgsEcritureGit {
+interface WriteArgs {
   repo: string;
   action: string;
   path: string;
@@ -31,15 +31,15 @@ interface ArgsEcritureGit {
   dry_run: boolean;
 }
 
-const DEMI_PAIRE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/gu;
+const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/gu;
 
-/** `s.encode("utf-8", errors="replace")` : une demi-paire isolée devient `?`. */
-function octetsRemplaces(s: string): Buffer {
-  return Buffer.from(s.replace(DEMI_PAIRE, "?"), "utf-8");
+/** UTF-8 bytes of `s`: a lone surrogate becomes `?`. */
+function replacedBytes(s: string): Buffer {
+  return Buffer.from(s.replace(LONE_SURROGATE, "?"), "utf-8");
 }
 
-/** `len(s.encode())`: strict UTF-8 length; a lone surrogate gives a `Utf8EncodeError` with its position. */
-function longueurStricte(s: string): number {
+/** Strict UTF-8 length; a lone surrogate gives a `Utf8EncodeError` with its position. */
+function strictLength(s: string): number {
   const pos: number[] = [];
   let i = 0;
   for (const c of s) {
@@ -47,24 +47,24 @@ function longueurStricte(s: string): number {
     i++;
   }
   if (pos.length) {
-    const premier = pos[0] as number;
-    let fin = premier;
-    while (pos.includes(fin + 1)) fin++;
-    const code = [...s][premier]?.charCodeAt(0) ?? 0;
+    const first = pos[0] as number;
+    let end = first;
+    while (pos.includes(end + 1)) end++;
+    const code = [...s][first]?.charCodeAt(0) ?? 0;
     throw new Utf8EncodeError(
-      fin === premier
-        ? `lone surrogate '\\u${code.toString(16)}' at position ${premier}, not encodable as UTF-8`
-        : `lone surrogates at positions ${premier}-${fin}, not encodable as UTF-8`,
+      end === first
+        ? `lone surrogate '\\u${code.toString(16)}' at position ${first}, not encodable as UTF-8`
+        : `lone surrogates at positions ${first}-${end}, not encodable as UTF-8`,
     );
   }
   return Buffer.byteLength(s, "utf-8");
 }
 
-/** `_read_text_exact` : UTF-8 STRICT, fins de ligne conservées ; un fichier non UTF-8 n'est jamais réécrit. */
-async function texteExact(esp: Espace, rel: string): Promise<string> {
-  const brut = await bytesUnder(esp, rel, MAX_FILE_READ);
+/** STRICT UTF-8 text, line endings kept; a non-UTF-8 file is never rewritten. */
+async function exactText(esp: Espace, rel: string): Promise<string> {
+  const raw = await bytesUnder(esp, rel, MAX_FILE_READ);
   try {
-    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(brut);
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(raw);
   } catch {
     throw new ToolRefusal(
       "not_utf8: this file is not UTF-8 text — rewriting it would corrupt it; use execute_shell (iconv, sed) instead",
@@ -72,8 +72,8 @@ async function texteExact(esp: Espace, rel: string): Promise<string> {
   }
 }
 
-/** `_history_before` : contenu avant (ou après) écriture pour l'historique : octets, `null`, `TOO_BIG`. */
-async function contenuHistorique(esp: Espace, rel: string): Promise<ContenuHistorique> {
+/** Content before (or after) a write, for the history: bytes, `null`, `TOO_BIG`. */
+async function historyContent(esp: Espace, rel: string): Promise<ContenuHistorique> {
   try {
     const e = await esp.stat(rel);
     if (e.kind !== "file") return null;
@@ -86,9 +86,9 @@ async function contenuHistorique(esp: Espace, rel: string): Promise<ContenuHisto
   }
 }
 
-/** `_write_atomic` : verrou de fichier partagé, mode du fichier remplacé conservé ; an agent refusal becomes a `ToolRefusal` carrying its code. */
-async function ecrireAtomique(esp: Espace, rel: string, contenu: string): Promise<void> {
-  const b = octetsRemplaces(contenu);
+/** Atomic write under the shared file lock, mode of the replaced file kept; an agent refusal becomes a `ToolRefusal` carrying its code. */
+async function writeAtomic(esp: Espace, rel: string, content: string): Promise<void> {
+  const b = replacedBytes(content);
   if (b.length > MAX_FILE_WRITE) throw new ToolRefusal(`too_large: ${b.length}B`);
   try {
     await avecVerrou(esp, rel, async () => {
@@ -101,14 +101,14 @@ async function ecrireAtomique(esp: Espace, rel: string, contenu: string): Promis
   }
 }
 
-/** `_git_write_fc` : `files_changed` (chemin /work, empreintes des versions, lignes ±) ; toute panne → rien. */
-function fichiersChanges(rel: string, avant: ContenuHistorique, apres: ContenuHistorique): Dict {
+/** `files_changed` (/work path, hashes of the versions, ± lines); any failure gives nothing. */
+function filesChanged(rel: string, before: ContenuHistorique, after: ContenuHistorique): Dict {
   try {
-    const ent = entreeChangee(rel, avant === null ? "created" : "modified", avant, apres);
-    if (ent["new_sha256"] && (avant === null || ent["old_sha256"]) && apres instanceof Uint8Array) {
-      const lire = (b: Uint8Array): string => new TextDecoder("utf-8", { ignoreBOM: true }).decode(b);
-      const anc = avant instanceof Uint8Array ? avant : new Uint8Array();
-      [ent["lines_added"], ent["lines_removed"]] = statsDiff(lire(anc), lire(apres));
+    const ent = entreeChangee(rel, before === null ? "created" : "modified", before, after);
+    if (ent["new_sha256"] && (before === null || ent["old_sha256"]) && after instanceof Uint8Array) {
+      const decode = (b: Uint8Array): string => new TextDecoder("utf-8", { ignoreBOM: true }).decode(b);
+      const anc = before instanceof Uint8Array ? before : new Uint8Array();
+      [ent["lines_added"], ent["lines_removed"]] = statsDiff(decode(anc), decode(after));
     }
     return { files_changed: [ent] };
   } catch (e) {
@@ -117,17 +117,17 @@ function fichiersChanges(rel: string, avant: ContenuHistorique, apres: ContenuHi
   }
 }
 
-/** Écrit puis note l'écriture dans l'historique de session du compte (id du compte résolu, jamais 0 sur l'hôte). */
-async function ecrireEtNoter(c: GitAccount, rel: string, contenu: string): Promise<Dict> {
+/** Writes, then notes the write in the account's session history (resolved account id, never 0 on the host). */
+async function writeAndNote(c: GitAccount, rel: string, content: string): Promise<Dict> {
   const esp = new Espace(c.space.racine, await c.uid(), c.space.agent);
-  const avant = await contenuHistorique(esp, rel);
-  await ecrireAtomique(esp, rel, contenu);
-  const apres = await contenuHistorique(esp, rel);
-  await noterEcriture(esp, rel, avant, apres);
-  return fichiersChanges(rel, avant, apres);
+  const before = await historyContent(esp, rel);
+  await writeAtomic(esp, rel, content);
+  const after = await historyContent(esp, rel);
+  await noterEcriture(esp, rel, before, after);
+  return filesChanged(rel, before, after);
 }
 
-async function ecrireDepot(c: GitAccount, a: ArgsEcritureGit): Promise<Dict> {
+async function writeRepo(c: GitAccount, a: WriteArgs): Promise<Dict> {
   const rp = await safeRepo(c.space, a.repo);
   const act = (a.action || "").trim().toLowerCase();
   const rel = repoFile(rp, a.path);
@@ -140,26 +140,26 @@ async function ecrireDepot(c: GitAccount, a: ArgsEcritureGit): Promise<Dict> {
   if (act === "write") {
     const mode = (a.mode || "overwrite").trim().toLowerCase();
     if (mode !== "overwrite" && mode !== "append") return gitError("invalid_mode", "Use: overwrite|append");
-    let nouveau = a.content || "";
-    const existe = (await c.space.stat(rel))["kind"] !== "missing";
-    if (mode === "append" && existe) nouveau = (await texteExact(c.space, rel)) + nouveau;
-    const n = octetsRemplaces(nouveau).length;
+    let updated = a.content || "";
+    const exists = (await c.space.stat(rel))["kind"] !== "missing";
+    if (mode === "append" && exists) updated = (await exactText(c.space, rel)) + updated;
+    const n = replacedBytes(updated).length;
     if (n > MAX_FILE_WRITE) return gitError("too_large", `Max ${MAX_FILE_WRITE} bytes.`);
     if (a.dry_run)
-      return ok({ path: a.path, action: mode, dry_run: true, bytes_after: n, exists_before: existe });
-    const fc = await ecrireEtNoter(c, rel, nouveau);
+      return ok({ path: a.path, action: mode, dry_run: true, bytes_after: n, exists_before: exists });
+    const fc = await writeAndNote(c, rel, updated);
     return ok({ path: a.path, bytes: n, action: mode, ...fc });
   }
   if (act === "replace") {
     if (!a.find) return gitError("find required");
-    const texte = await texteExact(c.space, rel);
-    let nouveau: string;
+    const text = await exactText(c.space, rel);
+    let updated: string;
     let n: number;
     if (!a.regex) {
-      n = texte.split(a.find).length - 1;
+      n = text.split(a.find).length - 1;
       if (n === 0)
         return ok({ path: a.path, replacements: 0, changed: false, hint: "find string not found in file." });
-      nouveau = texte.replaceAll(a.find, () => a.replace);
+      updated = text.replaceAll(a.find, () => a.replace);
     } else {
       let m: ModelPattern;
       try {
@@ -171,7 +171,7 @@ async function ecrireDepot(c: GitAccount, a: ArgsEcritureGit): Promise<Dict> {
         throw e;
       }
       try {
-        [nouveau, n] = await avecFilCalcul((fil) => fil.subn(m, a.replace, texte));
+        [updated, n] = await avecFilCalcul((thread) => thread.subn(m, a.replace, text));
       } catch (e) {
         if (e instanceof PatternError)
           return gitError(
@@ -188,19 +188,19 @@ async function ecrireDepot(c: GitAccount, a: ArgsEcritureGit): Promise<Dict> {
         action: "replace",
         dry_run: true,
         replacements: n,
-        bytes_before: longueurStricte(texte),
-        bytes_after: longueurStricte(nouveau),
+        bytes_before: strictLength(text),
+        bytes_after: strictLength(updated),
       });
-    const fc = await ecrireEtNoter(c, rel, nouveau);
+    const fc = await writeAndNote(c, rel, updated);
     return ok({ path: a.path, replacements: n, changed: true, ...fc });
   }
   return gitError("unknown action", "Use: write|replace");
 }
 
-/** `git_write`: a `ToolRefusal` or `Utf8EncodeError` → enveloppe de leur message ; toute autre panne → `unexpected: …`. */
-export async function gitWrite(c: GitAccount, a: ArgsEcritureGit): Promise<Dict> {
+/** `git_write`: a `ToolRefusal` or `Utf8EncodeError` becomes an envelope of its message; any other failure gives `unexpected: …`. */
+export async function gitWrite(c: GitAccount, a: WriteArgs): Promise<Dict> {
   try {
-    return await ecrireDepot(c, a);
+    return await writeRepo(c, a);
   } catch (e) {
     if (e instanceof ToolRefusal || e instanceof Utf8EncodeError) return gitError(e.message);
     return gitError(`unexpected: ${strExc(e)}`);

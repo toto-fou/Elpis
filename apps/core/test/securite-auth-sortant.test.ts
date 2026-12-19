@@ -207,7 +207,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("client sortant : confiance, adresses, born
       expect(fichiers).toContain("sortant.ts");
       const verification = [
         'import { checkServerIdentity, connect as tlsConnect } from "node:tls";',
-        "return checkServerIdentity(hote, {",
+        "return checkServerIdentity(host, {",
         "checkServerIdentity: typeof verifierNomServeur;",
         "checkServerIdentity: verifierNomServeur,",
         "checkServerIdentity: options.checkServerIdentity,",

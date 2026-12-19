@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/commun.ts — socle des routes de fichiers, Git et Office de l'hôte (routes_files.py, routes_git.py, routes_office.py) : bac et agent du compte, chemins de l'éditeur, refus de l'agent. */
+/** apps/toolhost/src/files/commun.ts — base of the host's file, Git and Office routes: the account's sandbox and agent, editor paths, agent refusals. */
 import { bacDuCompte } from "@elpis/sandbox";
 
 import { envInt } from "@elpis/config";
-import { AgentClient, AgentError, parAgent as parAgentFichiers } from ".";
+import { AgentClient, AgentError, parAgent as withFilesAgent } from ".";
 import type { GitSource, GrepFileHit, GrepHit, ListEntry, StatEntry } from ".";
 import type { FastifyReply } from "fastify";
 
@@ -15,14 +15,14 @@ export { uidDe } from "../sandbox/routes-me";
 export { mtimeS, relEditeur, statUn } from "../reponse-agent";
 export { reponseJson } from "../socle";
 
-/** Bac du compte vu des routes d'écriture : celui de l'aperçu, avec le client complet de l'agent (écritures, git, archives). */
+/** Sandbox of the account as seen by the write routes: the preview's one, with the full agent client (writes, git, archives). */
 export interface BacFichiers extends BacDuCompte {
   agent(uid: number): Promise<AgentClient>;
-  /** Arrête le conteneur du compte (absent : le bac n'est jamais arrêté par ces routes). */
+  /** Stops the account's container (absent: these routes never stop the sandbox). */
   arreter?(uid: number): Promise<void>;
 }
 
-/** Bac du registre de @elpis/sandbox (conteneur Docker du compte, agent posé par la composition). */
+/** Sandbox of the @elpis/sandbox registry (the account's Docker container, agent set by the composition). */
 export const BAC_REGISTRE: BacFichiers = {
   racine: BAC_DU_COMPTE.racine,
   async agent(uid) {
@@ -35,26 +35,26 @@ export const BAC_REGISTRE: BacFichiers = {
   },
 };
 
-/** Rappels vers le core (`/api/internal/*`) dont ont besoin ces routes ; `ClientRappel` les fournit. */
+/** Callbacks to the core (`/api/internal/*`) these routes need; `ClientRappel` provides them. */
 export interface RappelFichiers extends GitSource {
-  /** `sandbox_quota_mb` des réglages du compte, `null` sans surcharge ; `undefined` : inconnu (core injoignable). */
+  /** `sandbox_quota_mb` of the account settings, `null` without override; `undefined`: unknown (core unreachable). */
   quotaCompte(uid: number): Promise<number | null | undefined>;
-  /** `save_git_credential` pour le compte de l'enveloppe : identifiant saisi au clone enregistré pour l'hôte du dépôt ; vrai s'il l'a été. */
+  /** Saves for the envelope's account the credential typed at the clone, for the repo host; true when saved. */
   enregistrerIdentifiantGit(
-    compte: { readonly user_id: number; readonly username: string },
-    cible: string,
-    utilisateur: string,
-    jeton: string,
-    portee?: string | null,
+    account: { readonly user_id: number; readonly username: string },
+    target: string,
+    user: string,
+    token: string,
+    scope?: string | null,
   ): Promise<boolean>;
-  /** `import_legacy_git_credentials` : connecteurs créés, `-1` si l'import a échoué, `IMPORT_KEPT` si des hôtes ont été refusés (fichier gardé). */
+  /** Connectors created, `-1` when the import failed, `IMPORT_KEPT` when hosts were refused (file kept). */
   importAncien(
-    compte: { readonly user_id: number; readonly username: string },
-    donnees: Buffer,
+    account: { readonly user_id: number; readonly username: string },
+    data: Buffer,
   ): Promise<number>;
 }
 
-/** Sans core joignable : comme une base sans compte (`{}`), rien d'enregistré ni d'importé. */
+/** Without a reachable core: like an empty database (`{}`), nothing saved or imported. */
 export const RAPPEL_ABSENT: RappelFichiers = {
   quotaCompte: () => Promise.resolve(null),
   enregistrerIdentifiantGit: () => Promise.resolve(false),
@@ -67,20 +67,20 @@ export interface ContexteFichiers {
   readonly bac: BacFichiers;
   readonly rappel: RappelFichiers;
   readonly journal: Journal;
-  /** Arrêt du process : flux en cours fermés, boucles d'entretien arrêtées. */
+  /** Process stop: streams in flight closed, maintenance loops stopped. */
   readonly arret?: AbortSignal;
 }
 
-/** `await op` ; un refus de l'agent en erreur HTTP de l'éditeur (`agent_http(ex, libelle)`). */
-export function parAgent<T>(libelle: string, op: () => Promise<T>): Promise<T> {
-  return parAgentFichiers(undefined, libelle, op);
+/** `await op`; an agent refusal becomes an editor HTTP error. */
+export function parAgent<T>(label: string, op: () => Promise<T>): Promise<T> {
+  return withFilesAgent(undefined, label, op);
 }
 
 /** The one entry of a stat answer; an agent that answers another count is a failure (500). */
-export function une(entrees: readonly StatEntry[]): StatEntry {
-  const [e] = entrees;
-  if (entrees.length !== 1 || e === undefined)
-    throw new Error(`stat of the agent: ${entrees.length} entries for one requested`);
+export function une(entries: readonly StatEntry[]): StatEntry {
+  const [e] = entries;
+  if (entries.length !== 1 || e === undefined)
+    throw new Error(`stat of the agent: ${entries.length} entries for one requested`);
   return e;
 }
 
@@ -97,16 +97,16 @@ export function contextHit(h: GrepHit | GrepFileHit): ContextHit {
   return { ...h, match_start: h.match_start, match_end: h.match_end };
 }
 
-/** `_no_cache` : en-têtes posés sur la réponse. */
-export function sansCache(reponse: FastifyReply): FastifyReply {
-  return reponse.headers({
+/** Sets the no-cache headers on the reply. */
+export function sansCache(reply: FastifyReply): FastifyReply {
+  return reply.headers({
     "cache-control": "no-cache, no-store, must-revalidate",
     pragma: "no-cache",
     expires: "0",
   });
 }
 
-/** Nœud de l'arbre de l'explorateur (`_arbre`). */
+/** Node of the explorer tree. */
 export interface Noeud {
   name: string;
   path: string;
@@ -115,7 +115,6 @@ export interface Noeud {
   size?: number;
 }
 
-/** `_arbre` : arbre de l'explorateur depuis la liste de l'agent (liens ni listés ni suivis), dossiers d'abord puis noms sans casse. */
 /** Order of the editor's tree: folders first, then names without case, then exact names. */
 export function treeOrder(a: Noeud, b: Noeud): number {
   const [x, y] = [a.name.toLowerCase(), b.name.toLowerCase()];
@@ -126,32 +125,33 @@ export function treeOrder(a: Noeud, b: Noeud): number {
   );
 }
 
-export function arbre(entrees: readonly ListEntry[]): Noeud[] {
-  const noeuds = new Map<string, Noeud>();
-  for (const e of entrees) {
+/** Explorer tree from the agent's list (links neither listed nor followed), folders first then names without case. */
+export function arbre(entries: readonly ListEntry[]): Noeud[] {
+  const nodes = new Map<string, Noeud>();
+  for (const e of entries) {
     if (e.kind === "link") continue;
-    const chemin = e.path;
-    const i = chemin.lastIndexOf("/");
+    const path = e.path;
+    const i = path.lastIndexOf("/");
     const item: Noeud = {
-      name: chemin.slice(i + 1),
-      path: chemin,
+      name: path.slice(i + 1),
+      path: path,
       type: e.kind === "dir" ? "folder" : "file",
     };
     if (e.kind === "dir") item.children = [];
     else item.size = Number(e.size);
-    noeuds.set(chemin, item);
+    nodes.set(path, item);
   }
-  const racine: Noeud[] = [];
-  for (const [chemin, item] of noeuds) {
-    const i = chemin.lastIndexOf("/");
-    const parent = i >= 0 ? chemin.slice(0, i) : "";
-    if (!parent) racine.push(item);
-    else noeuds.get(parent)?.children?.push(item);
+  const roots: Noeud[] = [];
+  for (const [path, item] of nodes) {
+    const i = path.lastIndexOf("/");
+    const parent = i >= 0 ? path.slice(0, i) : "";
+    if (!parent) roots.push(item);
+    else nodes.get(parent)?.children?.push(item);
   }
-  const trier = (items: Noeud[]): void => {
+  const sortItems = (items: Noeud[]): void => {
     items.sort(treeOrder);
-    for (const i of items) if (i.children) trier(i.children);
+    for (const i of items) if (i.children) sortItems(i.children);
   };
-  trier(racine);
-  return racine;
+  sortItems(roots);
+  return roots;
 }

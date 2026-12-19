@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/espace.ts — le `/work` d'un compte par l'agent de son bac (llm_core/tools/_espace.py) : les familles fs, shell, git et desktop n'ouvrent jamais le dossier du bac sur l'hôte. */
+/** apps/toolhost/src/mcp/espace.ts — the `/work` of an account through its sandbox agent: the fs, shell, git and desktop families never open the sandbox folder on the host. */
 import { bacDeLOutil } from "@elpis/sandbox";
 import type { PortProfilRappel, UserSandbox } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
@@ -16,58 +16,58 @@ import type {
 import { foldConfusable, twinMessage } from "@elpis/mcp-tools";
 import { userIdFor } from "@elpis/security";
 
-type DonneesEcrites = Parameters<AgentClient["write"]>[1];
+type WrittenData = Parameters<AgentClient["write"]>[1];
 
 /** A stat entry of a path that exists, is missing, or is a link the agent does not follow. */
 export type FoundEntry = Exclude<StatEntry, { kind: "error" }>;
 
-/** Espace d'un compte : bac du process (`get_user_sandbox`, profil de `profilDuBac`) et son agent ; remplaçable par les tests. */
-type FabriqueEspace = (username: string) => Promise<Espace>;
+/** Space of an account: the process's sandbox (profile of `profilDuBac`) and its agent; replaceable by tests. */
+type SpaceFactory = (username: string) => Promise<Espace>;
 
-let rappelProfil: PortProfilRappel | null = null;
+let profileCallback: PortProfilRappel | null = null;
 
-/** Rappel au core qui donne le profil réseau effectif de main (le `_meta` de /mcp n'en porte pas) ; posé par la composition. */
+/** Callback to the core giving main's effective network profile (the `_meta` of /mcp carries none); set by the composition. */
 export function brancherRappelProfil(r: PortProfilRappel | null): void {
-  rappelProfil = r;
+  profileCallback = r;
 }
 
-/** Bac du compte pour un outil (id de l'enveloppe, sinon de la base ; profil effectif). */
+/** Sandbox of the account for a tool (id of the envelope, else of the database; effective profile). */
 export async function bacDuCompteOutil(username: string): Promise<UserSandbox> {
-  return bacDeLOutil(await userIdFor(username), username, rappelProfil);
+  return bacDeLOutil(await userIdFor(username), username, profileCallback);
 }
 
-/** Bac d'un compte dont l'id est connu (terminal) : même profil effectif que pour un outil. */
+/** Sandbox of an account whose id is known (terminal): same effective profile as for a tool. */
 export async function bacDuCompteConnu(uid: number, username: string): Promise<UserSandbox> {
-  return bacDeLOutil(uid, username, rappelProfil);
+  return bacDeLOutil(uid, username, profileCallback);
 }
 
-async function espaceDuBac(username: string): Promise<Espace> {
-  const bac = await bacDuCompteOutil(username);
-  return new Espace(bac.sandboxPath, bac.userId, bac.agent as AgentClient);
+async function spaceOfSandbox(username: string): Promise<Espace> {
+  const sandbox = await bacDuCompteOutil(username);
+  return new Espace(sandbox.sandboxPath, sandbox.userId, sandbox.agent as AgentClient);
 }
 
-let fabrique: FabriqueEspace = espaceDuBac;
+let factory: SpaceFactory = spaceOfSandbox;
 
-/** Remplace la fabrique d'espaces (`null` : celle du bac du compte). */
-export function installerFabriqueEspace(f: FabriqueEspace | null): void {
-  fabrique = f ?? espaceDuBac;
+/** Replaces the space factory (`null`: the account sandbox's). */
+export function installerFabriqueEspace(f: SpaceFactory | null): void {
+  factory = f ?? spaceOfSandbox;
 }
 
 export class Espace {
-  /** `P/work` du compte : noms et chemins affichés seulement, jamais ouvert. */
+  /** `P/work` of the account: names and paths shown only, never opened. */
   readonly racine: string;
   readonly uid: number;
   readonly agent: AgentClient;
 
-  constructor(racine: string, uid: number, agent: AgentClient) {
-    this.racine = racine;
+  constructor(root: string, uid: number, agent: AgentClient) {
+    this.racine = root;
     this.uid = uid;
     this.agent = agent;
   }
 
-  /** `Espace(username, racine)` : bac du compte (id de l'enveloppe, sinon de la base ; profil effectif) et son agent. */
+  /** Sandbox of the account (id of the envelope, else of the database; effective profile) and its agent. */
   static pour(username: string): Promise<Espace> {
-    return fabrique(username);
+    return factory(username);
   }
 
   /** One entry; its refusal (link out of /work, rights…) thrown as `AgentError`. `Dict` keeps `e["size"]` readable where a caller does not narrow on `kind`. */
@@ -98,7 +98,7 @@ export class Espace {
 
   ecrire(
     rel: string,
-    data: DonneesEcrites,
+    data: WrittenData,
     o: Parameters<AgentClient["write"]>[2] = {},
   ): ReturnType<AgentClient["write"]> {
     return this.agent.write(rel, data, o);
@@ -110,13 +110,13 @@ export class Espace {
 
   grep(
     rels: Iterable<string>,
-    aiguille: string,
+    needle: string,
     o: Parameters<AgentClient["grep"]>[2] = {},
   ): ReturnType<AgentClient["grep"]> {
-    return this.agent.grep(rels, aiguille, o);
+    return this.agent.grep(rels, needle, o);
   }
 
-  /** Relevé avant une commande (cf. `changements.ts`). */
+  /** Snapshot before a command (see `changements.ts`). */
   releveDebut(
     skip: Iterable<string>,
     o: Parameters<AgentClient["changesBegin"]>[1] = {},
@@ -135,25 +135,25 @@ export class Espace {
     return this.agent.fsop(op, args);
   }
 
-  /** git exécuté par l'agent (`git_ops.run`). */
+  /** git run by the agent. */
   git(rel: string, args: Iterable<string>, o: Parameters<typeof run>[3] = {}): Promise<GitResult> {
     return run(this.agent, rel, args, o);
   }
 
-  /** Commande réseau par le relais authentifiant (`git_ops.run_network`). */
+  /** Network command through the authenticating relay. */
   gitReseau(rel: string, args: Iterable<string>, o: NetworkOptions): Promise<GitResult> {
     return runNetwork(this.agent, rel, args, o);
   }
 
-  /** `git pull <mode> <remote> [<branche>]` : fetch par le relais, fusion locale (`git_ops.pull`). */
+  /** `git pull <mode> <remote> [<branch>]`: fetch through the relay, local merge. */
   gitPull(
     rel: string,
     remote: string,
-    branche: string,
+    branch: string,
     mode: string,
     o: Omit<NetworkOptions, "url" | "pushRefs">,
   ): Promise<GitResult> {
-    return pull(this.agent, rel, remote, branche, mode, o);
+    return pull(this.agent, rel, remote, branch, mode, o);
   }
 
   gitRemoteUrl(rel: string, remote: string, o: { push?: boolean } = {}): Promise<string> {
@@ -164,27 +164,27 @@ export class Espace {
     return findRepos(this.agent, o);
   }
 
-  /** Avertissement si créer `rel` introduit un nom qui ne diffère d'un voisin que par les accents ou la casse ; jamais bloquant. */
+  /** Warning when creating `rel` introduces a name that differs from a neighbor only by accents or case; never blocking. */
   async jumeauUnicode(rel: string, maxScan = 500): Promise<string | null> {
-    const parties = rel.split("/").filter((c) => c);
+    const parts = rel.split("/").filter((c) => c);
     let i: number;
-    let voisins: ListEntry[];
+    let neighbors: ListEntry[];
     try {
-      const entrees = await this.stats(parties.map((_, k) => parties.slice(0, k + 1).join("/")));
-      i = entrees.findIndex((e) => e.kind === "missing");
+      const entries = await this.stats(parts.map((_, k) => parts.slice(0, k + 1).join("/")));
+      i = entries.findIndex((e) => e.kind === "missing");
       if (i < 0) return null;
-      voisins = (await this.lister(parties.slice(0, i).join("/"), { maxEntries: maxScan })).entries;
+      neighbors = (await this.lister(parts.slice(0, i).join("/"), { maxEntries: maxScan })).entries;
     } catch (e) {
       if (e instanceof AgentError) return null;
       throw e;
     }
-    const nom = parties[i] as string;
-    const plie = foldConfusable(nom);
+    const name = parts[i] as string;
+    const folded = foldConfusable(name);
     return twinMessage(
-      voisins
+      neighbors
         .map((v) => v.path.split("/").pop() ?? "")
-        .filter((n) => n !== nom && foldConfusable(n) === plie)
-        .map((n) => [n, nom] as const),
+        .filter((n) => n !== name && foldConfusable(n) === folded)
+        .map((n) => [n, name] as const),
     );
   }
 }

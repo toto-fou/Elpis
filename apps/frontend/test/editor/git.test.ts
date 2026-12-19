@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/editor/git.test.ts — Git de l'éditeur : réponse périmée d'un autre dépôt, authentification du push, onglets rechargés, diff d'un commit écrit par opérations d'édition. */
+/** apps/frontend/test/editor/git.test.ts — editor Git: stale reply from another repo, push authentication, tabs reloaded, diff of a commit written by edit operations. */
 import { describe, expect, it } from "vitest";
 import { ref } from "vue";
 
@@ -37,8 +37,8 @@ function mount(
   return { api, toasts, openTabs, models, originalFileContent, readOnlyTabs };
 }
 
-describe("Git de l'éditeur", () => {
-  it("le statut d'un dépôt quitté pendant la requête est jeté", async () => {
+describe("editor Git", () => {
+  it("the status of a repo left during the request is discarded", async () => {
     let release: (r: Response) => void = () => undefined;
     const v = mount((url) =>
       url.includes("repo=a")
@@ -86,7 +86,7 @@ describe("Git de l'éditeur", () => {
     expect(v.api.gitStatus.value?.["branch"]).toBe("b");
   });
 
-  it("push refusé pour authentification : fenêtre d'identifiants ; 409 du relais : simple erreur", async () => {
+  it("push refused for authentication: credentials window; relay 409: plain error", async () => {
     let status = 400;
     const v = mount((url) =>
       Promise.resolve(
@@ -104,7 +104,7 @@ describe("Git de l'éditeur", () => {
     expect(v.api.showGitAuth.value).toBe(false);
     expect(v.toasts).toContain("fatal: Authentication failed for 'https://h/o/r.git/'");
     expect(v.api.gitLoading.value).toBe(false);
-    // Ce que git dit vraiment dans le bac (il ne peut pas demander d'identifiants) ouvre aussi la fenêtre ; une sortie de progression avec « 403 » non.
+    // What git really says in the sandbox (it cannot ask for credentials) also opens the window; a progress output containing "403" does not.
     const sandbox = mount((url) =>
       Promise.resolve(
         url.includes("push")
@@ -114,15 +114,15 @@ describe("Git de l'éditeur", () => {
     );
     await sandbox.api.gitPush();
     expect(sandbox.api.showGitAuth.value).toBe(true);
-    const progression = mount((url) =>
+    const progress = mount((url) =>
       Promise.resolve(
         url.includes("push")
           ? json({ detail: "remote: Counting objects: 403, done.\nerror: failed to push some refs" }, 400)
           : json({}),
       ),
     );
-    await progression.api.gitPush();
-    expect(progression.api.showGitAuth.value).toBe(false);
+    await progress.api.gitPush();
+    expect(progress.api.showGitAuth.value).toBe(false);
   });
 
   it("typed credentials are for the server of the shown repo, then for the one that asks; never for another", async () => {
@@ -177,7 +177,7 @@ describe("Git de l'éditeur", () => {
     expect(sent.at(-1)).not.toHaveProperty("cred_token");
   });
 
-  it("onglets du dépôt rechargés après un pull, onglets modifiés gardés puis vérifiés", async () => {
+  it("repo tabs reloaded after a pull, modified tabs kept then checked", async () => {
     const reread: string[] = [];
     let checked = 0;
     const v = mount(() => Promise.resolve(json({})), {
@@ -200,7 +200,7 @@ describe("Git de l'éditeur", () => {
     expect(v.toasts).toContain("Pull réussi");
   });
 
-  it("diff d'un commit : contenu historique écrit par opérations d'édition (jamais setValue), onglet en lecture seule", async () => {
+  it("commit diff: historical content written by edit operations (never setValue), read-only tab", async () => {
     const model = new FakeModel("ligne 1\nactuelle\nligne 3");
     let diffBefore: string | null = null;
     const v = mount(
@@ -227,15 +227,15 @@ describe("Git de l'éditeur", () => {
     expect(diffBefore).toBe("avant");
   });
 
-  it("diff refusé sur un onglet modifié", async () => {
+  it("diff refused on a modified tab", async () => {
     const v = mount(() => Promise.resolve(json({})), { _tabIsDirty: () => true });
     await v.api.gitShowFileDiff("h", "f.py");
     expect(v.toasts[0]).toMatch(/Enregistrez d’abord f\.py/);
   });
 });
 
-describe("remplacerContenu", () => {
-  it("édition minimale ; modèle libéré refusé ; texte identique sans opération", () => {
+describe("replaceContent", () => {
+  it("minimal edit; released model refused; identical text without an operation", () => {
     const m = new FakeModel("a\nb\nc\n");
     expect(replaceContent(m, "a\nB\nc\nd\n")).toBe(true);
     expect(m.getValue()).toBe("a\nB\nc\nd\n");

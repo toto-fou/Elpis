@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/identity/sortant.ts — client sortant des fournisseurs d'identité (https) : adresses jugées puis épinglées, ancres de confiance, TLS 1.2 au moins, ni redirection ni proxy, tailles et délais bornés. */
+/** apps/core/src/identity/sortant.ts — outgoing client of the identity providers (https): addresses judged then pinned, trust anchors, TLS 1.2 at least, no redirect or proxy, bounded sizes and timeouts. */
 import { checkServerIdentity, connect as tlsConnect } from "node:tls";
 import type { PeerCertificate, TLSSocket } from "node:tls";
 
@@ -18,12 +18,12 @@ import type { Resolveur } from "@elpis/security";
 
 import { gitGuard } from "../git/guard";
 
-const RESOLUTIONS_SIMULTANEES = 2;
-const DELAI_RESOLUTION_MS = 5_000;
+const CONCURRENT_RESOLUTIONS = 2;
+const RESOLUTION_TIMEOUT_MS = 5_000;
 
-const DELAI_CONNEXION_MS = 5_000;
-const DELAI_TOTAL_MS = 10_000;
-const TAILLE_MAX = 1024 * 1024;
+const CONNECT_TIMEOUT_MS = 5_000;
+const TOTAL_TIMEOUT_MS = 10_000;
+const MAX_SIZE = 1024 * 1024;
 
 export type CodeSortant =
   | "ca_illisible"
@@ -45,7 +45,7 @@ export type CodeSortant =
   | "schema"
   | "reseau";
 
-/** Échec du client sortant : un code fermé, jamais le message d'un tiers. */
+/** Outgoing client failure: a closed code, never a third party's message. */
 export class ErreurSortant extends Error {
   readonly code: CodeSortant;
   readonly elpisSansSan: boolean;
@@ -58,9 +58,9 @@ export class ErreurSortant extends Error {
   }
 }
 
-/** Réglages d'un appel ; la résolution, le juge, le magasin et les bornes ne s'injectent que par ce paramètre (jamais lus d'une configuration ni de l'environnement), et les bornes ne peuvent que se resserrer. */
+/** Settings of a call; resolution, judge, store and limits are injected only through this parameter (never read from a configuration or the environment), and limits can only tighten. */
 export interface OptionsSortant {
-  /** Autorités collées du fournisseur : si présentes, elles seules font foi. */
+  /** Authorities pasted by the provider: when present, they alone are trusted. */
   readonly caPem?: string;
   readonly resoudre?: Resolveur;
   readonly juger?: JugeHote;
@@ -68,69 +68,69 @@ export interface OptionsSortant {
   readonly delaiConnexionMs?: number;
   readonly delaiTotalMs?: number;
   readonly tailleMax?: number;
-  /** Échéance du travail en cours : plus aucune résolution ni connexion ne démarre une fois levée. */
+  /** Deadline of the work in progress: no resolution or connection starts once raised. */
   readonly signal?: AbortSignal;
 }
 
-interface OptionsResolution {
-  readonly chercher?: (hote: string) => Promise<string[]>;
+interface ResolutionOptions {
+  readonly chercher?: (host: string) => Promise<string[]>;
   readonly delaiMs?: number;
   readonly simultanes?: number;
 }
 
-/** Résolveur à délai fixe et au plus N recherches du système en vol (le fil occupé n'est rendu que quand la recherche finit réellement) : le groupe de fils commun ne se sature pas. */
-export function creerResolutionBornee(o: OptionsResolution = {}): Resolveur {
-  const chercher = o.chercher ?? resoudreSysteme;
-  const delai = o.delaiMs ?? DELAI_RESOLUTION_MS;
-  const maximum = o.simultanes ?? RESOLUTIONS_SIMULTANEES;
-  let enCours = 0;
-  const attente: (() => void)[] = [];
-  const echec = (): Error => Object.assign(new Error("resolution"), { code: "EAI_AGAIN" });
-  const prendre = (): Promise<void> => {
-    if (enCours < maximum) {
-      enCours += 1;
+/** Resolver with a fixed timeout and at most N system lookups in flight (the busy thread is returned only when the lookup really ends): the shared thread pool does not saturate. */
+export function creerResolutionBornee(o: ResolutionOptions = {}): Resolveur {
+  const search = o.chercher ?? resoudreSysteme;
+  const delay = o.delaiMs ?? RESOLUTION_TIMEOUT_MS;
+  const maximum = o.simultanes ?? CONCURRENT_RESOLUTIONS;
+  let inFlight = 0;
+  const waiting: (() => void)[] = [];
+  const failure = (): Error => Object.assign(new Error("resolution"), { code: "EAI_AGAIN" });
+  const acquire = (): Promise<void> => {
+    if (inFlight < maximum) {
+      inFlight += 1;
       return Promise.resolve();
     }
-    return new Promise<void>((ok, ko) => {
-      const reveil = (): void => {
-        clearTimeout(minuteur);
-        ok();
+    return new Promise<void>((resolve, reject) => {
+      const wake = (): void => {
+        clearTimeout(timer);
+        resolve();
       };
-      const minuteur = setTimeout(() => {
-        attente.splice(attente.indexOf(reveil), 1);
-        ko(echec());
-      }, delai);
-      attente.push(reveil);
+      const timer = setTimeout(() => {
+        waiting.splice(waiting.indexOf(wake), 1);
+        reject(failure());
+      }, delay);
+      waiting.push(wake);
     });
   };
-  const rendre = (): void => {
-    const suivant = attente.shift();
-    if (suivant === undefined) enCours -= 1;
-    else suivant();
+  const release = (): void => {
+    const next = waiting.shift();
+    if (next === undefined) inFlight -= 1;
+    else next();
   };
-  return async (hote) => {
-    await prendre();
-    const travail = Promise.resolve()
-      .then(() => chercher(hote))
-      .finally(rendre);
-    let minuteur: NodeJS.Timeout | undefined;
-    const limite = new Promise<never>((_, ko) => {
-      minuteur = setTimeout(() => ko(echec()), delai);
+  return async (host) => {
+    await acquire();
+    const work = Promise.resolve()
+      .then(() => search(host))
+      .finally(release);
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(failure()), delay);
     });
     try {
-      return await Promise.race([travail, limite]);
+      return await Promise.race([work, limit]);
     } finally {
-      clearTimeout(minuteur);
+      clearTimeout(timer);
     }
   };
 }
 
-const resolutionSortant = creerResolutionBornee();
+const outgoingResolution = creerResolutionBornee();
 
-/** Juge de production : adresses jugées par `gitGuard` (réseau local permis ; boucle, lien local, non spécifiée et multidiffusion refusés), une seule résolution bornée en temps, adresses validées rendues. */
-export function jugeSortant(resoudre: Resolveur = resolutionSortant): JugeHote {
-  return async (hote, port) => {
-    const url = `https://${hote.includes(":") ? `[${hote}]` : hote}:${port}/`;
+/** Production judge: addresses judged by `gitGuard` (local network allowed; loopback, link-local, unspecified and multicast refused), a single time-bounded resolution, validated addresses returned. */
+export function jugeSortant(resoudre: Resolveur = outgoingResolution): JugeHote {
+  return async (host, port) => {
+    const url = `https://${host.includes(":") ? `[${host}]` : host}:${port}/`;
     const v = await gitGuard(url, {
       allowSchemes: ["https"],
       allowHosts: [],
@@ -138,17 +138,17 @@ export function jugeSortant(resoudre: Resolveur = resolutionSortant): JugeHote {
       resoudre,
     });
     if (v.motif !== null) return { motif: v.motif, adresses: [] };
-    return { motif: null, adresses: v.adresses ?? (adresseIpOuNul(hote) !== null ? [hote] : []) };
+    return { motif: null, adresses: v.adresses ?? (adresseIpOuNul(host) !== null ? [host] : []) };
   };
 }
 
-function enChaine(e: unknown): Error[] {
-  const chaine: Error[] = [];
-  for (let c: unknown = e; c instanceof Error && chaine.length < 6; c = c.cause) chaine.push(c);
-  return chaine;
+function toChain(e: unknown): Error[] {
+  const chain: Error[] = [];
+  for (let c: unknown = e; c instanceof Error && chain.length < 6; c = c.cause) chain.push(c);
+  return chain;
 }
 
-const CODES_TLS: Readonly<Record<string, CodeSortant>> = {
+const TLS_CODES: Readonly<Record<string, CodeSortant>> = {
   CERT_HAS_EXPIRED: "cert_expire",
   CERT_NOT_YET_VALID: "cert_futur",
   UNABLE_TO_VERIFY_LEAF_SIGNATURE: "ca_inconnue",
@@ -177,14 +177,14 @@ const CODES_TLS: Readonly<Record<string, CodeSortant>> = {
   [CODE_REFUS]: "adresse_refusee",
 };
 
-/** Code fermé d'une erreur réseau ou TLS de Node ou d'undici ; seul son `code` ou son nom est lu, jamais son message. */
+/** Closed code of a Node or undici network or TLS error; only its `code` or name is read, never its message. */
 export function classerErreur(e: unknown): CodeSortant {
-  for (const x of enChaine(e)) {
+  for (const x of toChain(e)) {
     if (x instanceof ErreurSortant) return x.code;
     const code = (x as { code?: unknown }).code;
     if (typeof code === "string") {
-      const connu = CODES_TLS[code];
-      if (connu !== undefined) return connu;
+      const known = TLS_CODES[code];
+      if (known !== undefined) return known;
       if (/^ERR_(SSL|TLS)_/u.test(code)) return "tls";
     }
     if (x.name === "TimeoutError" || x.name === "AbortError") return "delai";
@@ -192,22 +192,22 @@ export function classerErreur(e: unknown): CodeSortant {
   return "reseau";
 }
 
-function ancres(o: OptionsSortant): readonly string[] {
-  const collees = o.caPem ?? "";
-  const colle = collees.trim() !== "";
+function anchors(o: OptionsSortant): readonly string[] {
+  const pasted = o.caPem ?? "";
+  const isPasted = pasted.trim() !== "";
   try {
-    return colle ? certificatsPem(collees) : (o.magasin ?? autoritesTls());
+    return isPasted ? certificatsPem(pasted) : (o.magasin ?? autoritesTls());
   } catch {
-    throw new ErreurSortant(colle ? "ca_illisible" : "magasin_illisible");
+    throw new ErreurSortant(isPasted ? "ca_illisible" : "magasin_illisible");
   }
 }
 
-function borne(valeur: number | undefined, maximum: number): number {
-  return valeur !== undefined && valeur > 0 ? Math.min(valeur, maximum) : maximum;
+function clamp(value: number | undefined, maximum: number): number {
+  return value !== undefined && value > 0 ? Math.min(value, maximum) : maximum;
 }
 
-/** Suites acceptées : échange de clés à confidentialité persistante et chiffrement authentifié seulement. */
-const SUITES_TLS = [
+/** Accepted suites: forward-secret key exchange and authenticated encryption only. */
+const TLS_SUITES = [
   "TLS_AES_256_GCM_SHA384",
   "TLS_CHACHA20_POLY1305_SHA256",
   "TLS_AES_128_GCM_SHA256",
@@ -221,62 +221,62 @@ const SUITES_TLS = [
   "DHE-RSA-AES128-GCM-SHA256",
 ].join(":");
 
-const JOKER_ADMIS = /^\*\.[^*.]+(?:\.[^*.]+)+$/u;
-const NOM_INVALIDE = "ERR_TLS_CERT_ALTNAME_INVALID";
+const WILDCARD_ALLOWED = /^\*\.[^*.]+(?:\.[^*.]+)+$/u;
+const NAME_INVALID = "ERR_TLS_CERT_ALTNAME_INVALID";
 
-/** Entrées du subjectAltName tel que Node l'écrit (« , » hors d'une valeur entre guillemets) ; `null` si des guillemets ne se referment pas. */
-function entreesSan(san: string): string[] | null {
-  const entrees: string[] = [];
-  let debut = 0;
-  let guillemets = false;
+/** Entries of the subjectAltName as Node writes it (`, ` outside a quoted value); `null` when quotes do not close. */
+function sanEntries(san: string): string[] | null {
+  const entries: string[] = [];
+  let start = 0;
+  let inQuotes = false;
   for (let i = 0; i < san.length; i++) {
     const c = san[i];
-    if (guillemets && c === "\\") i++;
-    else if (c === '"') guillemets = !guillemets;
-    else if (!guillemets && c === "," && san[i + 1] === " ") {
-      entrees.push(san.slice(debut, i));
-      debut = i + 2;
+    if (inQuotes && c === "\\") i++;
+    else if (c === '"') inQuotes = !inQuotes;
+    else if (!inQuotes && c === "," && san[i + 1] === " ") {
+      entries.push(san.slice(start, i));
+      start = i + 2;
       i++;
     }
   }
-  if (guillemets) return null;
-  entrees.push(san.slice(debut));
-  return entrees;
+  if (inQuotes) return null;
+  entries.push(san.slice(start));
+  return entries;
 }
 
-/** Une entrée DNS n'est gardée que sans guillemets (aucun nom d'hôte n'en demande) et, avec un joker, seulement dans la forme admise. */
-function entreeAdmise(e: string): boolean {
+/** A DNS entry is kept only without quotes (no host name needs them) and, with a wildcard, only in the allowed form. */
+function isAllowedEntry(e: string): boolean {
   if (!e.startsWith("DNS:")) return true;
-  const nom = e.slice(4);
-  return !nom.includes('"') && (!nom.includes("*") || JOKER_ADMIS.test(nom));
+  const name = e.slice(4);
+  return !name.includes('"') && (!name.includes("*") || WILDCARD_ALLOWED.test(name));
 }
 
-/** Vrai quand l'erreur vient d'un certificat sans extension subjectAltName. */
+/** True when the error comes from a certificate without a subjectAltName extension. */
 export function sansNomAlternatif(e: unknown): boolean {
-  return enChaine(e).some((x) => (x as { elpisSansSan?: unknown }).elpisSansSan === true);
+  return toChain(e).some((x) => (x as { elpisSansSan?: unknown }).elpisSansSan === true);
 }
 
-/** Nom du serveur selon RFC 9525 : subjectAltName obligatoire (le CN n'est jamais lu), joker admis seulement comme étiquette de gauche entière avec deux étiquettes derrière, comparaison déléguée à Node sur un certificat nettoyé. */
-export function verifierNomServeur(hote: string, cert: PeerCertificate): Error | undefined {
+/** Server name per RFC 9525: subjectAltName mandatory (the CN is never read), wildcard allowed only as the whole left label with two labels behind it, comparison delegated to Node on a cleaned certificate. */
+export function verifierNomServeur(host: string, cert: PeerCertificate): Error | undefined {
   const san = (cert as { subjectaltname?: unknown }).subjectaltname;
   if (typeof san !== "string" || san.trim() === "")
-    return Object.assign(new Error("subjectAltName absent"), { code: NOM_INVALIDE, elpisSansSan: true });
-  const illisible = Object.assign(new Error("subjectAltName illisible"), { code: NOM_INVALIDE });
-  const entrees = entreesSan(san);
-  if (entrees === null) return illisible;
+    return Object.assign(new Error("subjectAltName absent"), { code: NAME_INVALID, elpisSansSan: true });
+  const unreadable = Object.assign(new Error("subjectAltName illisible"), { code: NAME_INVALID });
+  const entries = sanEntries(san);
+  if (entries === null) return unreadable;
   try {
-    return checkServerIdentity(hote, {
+    return checkServerIdentity(host, {
       ...cert,
       subject: undefined,
-      subjectaltname: entrees.filter(entreeAdmise).join(", "),
+      subjectaltname: entries.filter(isAllowedEntry).join(", "),
     } as unknown as PeerCertificate);
   } catch (e) {
     warnThrottled("[sso] certificate identity check failed, refusing", e);
-    return illisible;
+    return unreadable;
   }
 }
 
-function optionsTls(o: OptionsSortant): {
+function tlsOptions(o: OptionsSortant): {
   ca: string[];
   ciphers: string;
   minVersion: "TLSv1.2";
@@ -287,75 +287,75 @@ function optionsTls(o: OptionsSortant): {
   maxCachedSessions: 0;
 } {
   return {
-    ca: [...ancres(o)],
-    ciphers: SUITES_TLS,
+    ca: [...anchors(o)],
+    ciphers: TLS_SUITES,
     minVersion: "TLSv1.2",
     minDHSize: 2048,
     rejectUnauthorized: true,
     checkServerIdentity: verifierNomServeur,
-    timeout: borne(o.delaiConnexionMs, DELAI_CONNEXION_MS),
+    timeout: clamp(o.delaiConnexionMs, CONNECT_TIMEOUT_MS),
     maxCachedSessions: 0,
   };
 }
 
 export interface ClientHttps {
-  /** `fetch` dont chaque connexion est jugée et épinglée ; une réponse 3xx, un corps de plus de 1 Mio ou un délai dépassé lèvent `ErreurSortant`. */
+  /** `fetch` whose every connection is judged and pinned; a 3xx reply, a body over 1 MiB or an exceeded timeout throws `ErreurSortant`. */
   readonly fetch: typeof globalThis.fetch;
   fermer(): Promise<void>;
 }
 
-function urlDe(entree: Parameters<typeof globalThis.fetch>[0]): string {
-  return typeof entree === "string" ? entree : entree instanceof URL ? entree.href : entree.url;
+function urlOf(input: Parameters<typeof globalThis.fetch>[0]): string {
+  return typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
 }
 
-async function lireBorne(rep: Response, max: number): Promise<Uint8Array<ArrayBuffer>> {
-  const annonce = Number(rep.headers.get("content-length"));
-  if (Number.isFinite(annonce) && annonce > max) {
+async function readBounded(rep: Response, max: number): Promise<Uint8Array<ArrayBuffer>> {
+  const announced = Number(rep.headers.get("content-length"));
+  if (Number.isFinite(announced) && announced > max) {
     await bestEffort("[sso] response body cancel", async () => rep.body?.cancel());
     throw new ErreurSortant("taille");
   }
-  const morceaux: Uint8Array[] = [];
+  const chunks: Uint8Array[] = [];
   let total = 0;
-  const lecteur = rep.body?.getReader();
-  while (lecteur !== undefined) {
-    const { done, value } = await lecteur.read();
+  const reader = rep.body?.getReader();
+  while (reader !== undefined) {
+    const { done, value } = await reader.read();
     if (done) break;
     total += value.byteLength;
     if (total > max) {
-      await bestEffort("[sso] response reader cancel", () => lecteur.cancel());
+      await bestEffort("[sso] response reader cancel", () => reader.cancel());
       throw new ErreurSortant("taille");
     }
-    morceaux.push(value);
+    chunks.push(value);
   }
-  const sortie = new Uint8Array(total);
-  let decalage = 0;
-  for (const m of morceaux) {
-    sortie.set(m, decalage);
-    decalage += m.byteLength;
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const m of chunks) {
+    out.set(m, offset);
+    offset += m.byteLength;
   }
-  return sortie;
+  return out;
 }
 
-const SANS_CORPS = new Set([101, 204, 205, 304]);
+const NO_BODY = new Set([101, 204, 205, 304]);
 
-/** Client https : `https:` seulement, aucune redirection suivie, aucun proxy d'environnement, HTTP/1.1, corps lu en entier sous 1 Mio, délai total de 10 s. */
+/** https client: `https:` only, no redirect followed, no environment proxy, HTTP/1.1, body read in full under 1 MiB, total timeout of 10 s. */
 export function clientHttps(o: OptionsSortant = {}): ClientHttps {
-  const total = borne(o.delaiTotalMs, DELAI_TOTAL_MS);
-  const max = borne(o.tailleMax, TAILLE_MAX);
+  const total = clamp(o.delaiTotalMs, TOTAL_TIMEOUT_MS);
+  const max = clamp(o.tailleMax, MAX_SIZE);
   const agent = agentEpingle(
     o.juger ?? jugeSortant(o.resoudre),
-    { ...optionsTls(o), allowH2: false },
+    { ...tlsOptions(o), allowH2: false },
     {
       allowH2: false,
       headersTimeout: total,
       bodyTimeout: total,
     },
   );
-  const pareFeu = fetchPar(agent);
-  const f: typeof globalThis.fetch = async (entree, init) => {
+  const firewall = fetchPar(agent);
+  const f: typeof globalThis.fetch = async (input, init) => {
     try {
-      if (!URL.canParse(urlDe(entree))) throw new ErreurSortant("schema");
-      const u = new URL(urlDe(entree));
+      if (!URL.canParse(urlOf(input))) throw new ErreurSortant("schema");
+      const u = new URL(urlOf(input));
       if (u.protocol !== "https:" || u.username !== "" || u.password !== "")
         throw new ErreurSortant("schema");
       const signal = AbortSignal.any([
@@ -363,13 +363,13 @@ export function clientHttps(o: OptionsSortant = {}): ClientHttps {
         ...(o.signal ? [o.signal] : []),
         ...(init?.signal ? [init.signal] : []),
       ]);
-      const rep = await pareFeu(entree, { ...init, redirect: "manual", signal });
+      const rep = await firewall(input, { ...init, redirect: "manual", signal });
       if ((rep.status >= 300 && rep.status < 400) || rep.type === "opaqueredirect") {
         await bestEffort("[sso] response body cancel", async () => rep.body?.cancel());
         throw new ErreurSortant("redirection");
       }
-      const octets = await lireBorne(rep, max);
-      return new Response(SANS_CORPS.has(rep.status) ? null : octets, {
+      const bytes = await readBounded(rep, max);
+      return new Response(NO_BODY.has(rep.status) ? null : bytes, {
         status: rep.status,
         statusText: rep.statusText,
         headers: rep.headers,
@@ -381,61 +381,61 @@ export function clientHttps(o: OptionsSortant = {}): ClientHttps {
   return { fetch: f, fermer: () => agent.close() };
 }
 
-interface CertificatPresente {
+interface PresentedCertificate {
   readonly sujet: string;
   readonly emetteur: string;
-  /** Secondes depuis l'époque. */
+  /** Seconds since the epoch. */
   readonly valide_du: number;
   readonly valide_au: number;
   readonly version_tls: string;
   readonly adresse: string;
 }
 
-const CONTROLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+const CONTROL_CHARS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 
-/** Nom d'un champ de certificat présenté, sans caractère de contrôle, de mise en forme ni séparateur de ligne, borné à 120 caractères. */
-export function nomCourt(champ: unknown): string {
-  const o = (champ ?? {}) as Record<string, unknown>;
+/** Name of a presented certificate field, without control or formatting characters or line separators, bounded to 120 characters. */
+export function nomCourt(field: unknown): string {
+  const o = (field ?? {}) as Record<string, unknown>;
   const v = o["CN"] ?? o["O"];
-  const texte = Array.isArray(v) ? String(v[0] ?? "") : typeof v === "string" ? v : "";
-  return texte.replace(CONTROLE, "?").slice(0, 120);
+  const text = Array.isArray(v) ? String(v[0] ?? "") : typeof v === "string" ? v : "";
+  return text.replace(CONTROL_CHARS, "?").slice(0, 120);
 }
 
-function ouvrirTls(
-  hote: string,
+function openTls(
+  host: string,
   port: number,
-  juger: JugeHote,
-  options: ReturnType<typeof optionsTls>,
+  judge: JugeHote,
+  options: ReturnType<typeof tlsOptions>,
   signal: AbortSignal | undefined,
 ): Promise<TLSSocket> {
-  const litterale = adresseIpOuNul(hote) !== null;
-  return new Promise<TLSSocket>((resoudre, rejeter) => {
-    let termine = false;
+  const literal = adresseIpOuNul(host) !== null;
+  return new Promise<TLSSocket>((resolve, reject) => {
+    let finished = false;
     let socket: TLSSocket | undefined;
-    const echouer = (code: CodeSortant, sansSan = false): void => {
-      if (termine) return;
-      termine = true;
-      clearTimeout(minuteur);
-      signal?.removeEventListener("abort", surEcheance);
+    const fail = (code: CodeSortant, sansSan = false): void => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onDeadline);
       socket?.destroy();
-      rejeter(new ErreurSortant(code, sansSan));
+      reject(new ErreurSortant(code, sansSan));
     };
-    const surEcheance = (): void => echouer("delai");
-    const minuteur = setTimeout(surEcheance, options.timeout);
-    signal?.addEventListener("abort", surEcheance, { once: true });
+    const onDeadline = (): void => fail("delai");
+    const timer = setTimeout(onDeadline, options.timeout);
+    signal?.addEventListener("abort", onDeadline, { once: true });
     if (signal?.aborted) {
-      surEcheance();
+      onDeadline();
       return;
     }
-    juger(hote, port).then(
+    judge(host, port).then(
       (v) => {
-        if (termine) return;
-        if (signal?.aborted) return surEcheance();
-        if (v.motif !== null || v.adresses.length === 0) return echouer("adresse_refusee");
+        if (finished) return;
+        if (signal?.aborted) return onDeadline();
+        if (v.motif !== null || v.adresses.length === 0) return fail("adresse_refusee");
         socket = tlsConnect({
-          host: hote,
+          host: host,
           port,
-          servername: litterale ? undefined : hote,
+          servername: literal ? undefined : host,
           lookup: rechercheEpinglee(v.adresses),
           ca: options.ca,
           ciphers: options.ciphers,
@@ -444,32 +444,32 @@ function ouvrirTls(
           rejectUnauthorized: options.rejectUnauthorized,
           checkServerIdentity: options.checkServerIdentity,
         });
-        socket.on("error", (e) => echouer(classerErreur(e), sansNomAlternatif(e)));
+        socket.on("error", (e) => fail(classerErreur(e), sansNomAlternatif(e)));
         socket.once("secureConnect", () => {
-          if (termine) return;
-          if (socket?.authorized !== true) return echouer("tls");
-          termine = true;
-          clearTimeout(minuteur);
-          signal?.removeEventListener("abort", surEcheance);
-          resoudre(socket);
+          if (finished) return;
+          if (socket?.authorized !== true) return fail("tls");
+          finished = true;
+          clearTimeout(timer);
+          signal?.removeEventListener("abort", onDeadline);
+          resolve(socket);
         });
       },
-      (e: unknown) => echouer(classerErreur(e)),
+      (e: unknown) => fail(classerErreur(e)),
     );
   });
 }
 
-/** Connexion TLS brute (étape TLS du test d'un fournisseur), sans ALPN : même juge, mêmes adresses épinglées, mêmes ancres, même vérification ; rend la socket (seulement si `authorized`) et ce que le certificat présenté permet de décrire. */
+/** Raw TLS connection (TLS step of a provider test), without ALPN: same judge, same pinned addresses, same anchors, same verification; returns the socket (only if `authorized`) and what the presented certificate lets us describe. */
 export async function connexionTls(
-  hote: string,
+  host: string,
   port: number,
   o: OptionsSortant = {},
-): Promise<{ socket: TLSSocket; certificat: CertificatPresente }> {
-  const options = optionsTls(o);
-  const nu = hote.replace(/^\[(.*)\]$/su, "$1");
-  const socket = await ouvrirTls(nu, port, o.juger ?? jugeSortant(o.resoudre), options, o.signal);
+): Promise<{ socket: TLSSocket; certificat: PresentedCertificate }> {
+  const options = tlsOptions(o);
+  const bare = host.replace(/^\[(.*)\]$/su, "$1");
+  const socket = await openTls(bare, port, o.juger ?? jugeSortant(o.resoudre), options, o.signal);
   const c = socket.getPeerCertificate();
-  const certificat: CertificatPresente = {
+  const certificat: PresentedCertificate = {
     sujet: nomCourt(c.subject),
     emetteur: nomCourt(c.issuer),
     valide_du: Math.floor(Date.parse(c.valid_from) / 1000),

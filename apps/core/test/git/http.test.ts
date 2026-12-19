@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/git/http.test.ts — client `httpJson` : identifiants retirés hors de l'hôte ou vers http, adresses épinglées, corps plafonné, URL ambiguë, TLS illisible, jeton jamais dans une erreur ; POST JSON redirigé comme urllib ; urljoin de CPython. */
+/** apps/core/test/git/http.test.ts — client `httpJson`: credentials dropped outside the host or towards http, pinned addresses, capped body, ambiguous URL, unreadable TLS, token never in an error; redirected JSON POST as urllib does it; CPython's urljoin. */
 import { createServer } from "node:http";
 import { createServer as createTlsServer } from "node:https";
 import type { IncomingHttpHeaders, Server } from "node:http";
@@ -21,11 +21,11 @@ const LINKS: Readonly<Record<string, string>> = {
   "/page-last": '<https://h/repos?page=1>; rel="first", <https://h/next?page=2>; rel="prev"',
 };
 
-describe("httpJson contre un faux serveur (boucle locale permise ici seulement)", () => {
+describe("httpJson against a fake server (loopback allowed here only)", () => {
   let srv: Server;
   let port = 0;
-  const vus: IncomingHttpHeaders[] = [];
-  let connexions = 0;
+  const seen: IncomingHttpHeaders[] = [];
+  let connections = 0;
 
   beforeAll(async () => {
     setForbiddenAddresses(() => false);
@@ -56,11 +56,11 @@ describe("httpJson contre un faux serveur (boucle locale permise ici seulement)"
         res.end(`{"x":"${"a".repeat(BODY_LIMIT - 8)}"}`);
         return;
       }
-      vus.push(req.headers);
+      seen.push(req.headers);
       res.writeHead(200, { "content-type": "application/json" });
       res.end('{"ok": 1}');
     });
-    srv.on("connection", () => (connexions += 1));
+    srv.on("connection", () => (connections += 1));
     await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", () => ok()));
     port = (srv.address() as AddressInfo).port;
   });
@@ -75,25 +75,25 @@ describe("httpJson contre un faux serveur (boucle locale permise ici seulement)"
     ssrfAllowHosts: [`127.0.0.1:${port}`, `localhost:${port}`],
   });
 
-  it("une redirection vers un autre hôte ne transporte ni Authorization ni PRIVATE-TOKEN", async () => {
-    vus.length = 0;
+  it("a redirect to another host carries neither Authorization nor PRIVATE-TOKEN", async () => {
+    seen.length = 0;
     const r = await httpJson(`http://127.0.0.1:${port}/autre-hote`, options());
     expect(r["ok"]).toBe(true);
-    expect(vus[0]?.authorization).toBeUndefined();
-    expect(vus[0]?.["private-token"]).toBeUndefined();
-    expect(vus[0]?.["x-autre"]).toBe("garde");
-    expect(vus[0]?.["user-agent"]).toBe("elpis-git/1");
+    expect(seen[0]?.authorization).toBeUndefined();
+    expect(seen[0]?.["private-token"]).toBeUndefined();
+    expect(seen[0]?.["x-autre"]).toBe("garde");
+    expect(seen[0]?.["user-agent"]).toBe("elpis-git/1");
   });
 
-  it("sur le même hôte et le même schéma, les identifiants restent", async () => {
-    vus.length = 0;
+  it("on the same host and scheme, the credentials stay", async () => {
+    seen.length = 0;
     await httpJson(`http://127.0.0.1:${port}/meme-hote`, options());
-    expect(vus[0]?.authorization).toBe("Bearer secret");
-    expect(vus[0]?.["private-token"]).toBe("glpat");
+    expect(seen[0]?.authorization).toBe("Bearer secret");
+    expect(seen[0]?.["private-token"]).toBe("glpat");
   });
 
-  it("la connexion réutilise les adresses validées : une résolution par requête, aucune autre", async () => {
-    vus.length = 0;
+  it("the connection reuses the validated addresses: one resolution per request, no other", async () => {
+    seen.length = 0;
     const resolutions: string[] = [];
     const r = await httpJson(`http://depot-inconnu.test:${port}/meme-hote`, {
       ...options(),
@@ -105,7 +105,7 @@ describe("httpJson contre un faux serveur (boucle locale permise ici seulement)"
     });
     expect(r["ok"]).toBe(true);
     expect(resolutions).toEqual(["depot-inconnu.test", "depot-inconnu.test"]);
-    expect(vus).toHaveLength(1);
+    expect(seen).toHaveLength(1);
   });
 
   it("a page that a Link header says is followed by another", async () => {
@@ -118,9 +118,9 @@ describe("httpJson contre un faux serveur (boucle locale permise ici seulement)"
   });
 
   it("calls that follow share one connection", async () => {
-    const before = connexions;
+    const before = connections;
     for (let i = 0; i < 3; i++) await httpJson(`http://127.0.0.1:${port}/fin`, options());
-    expect(connexions - before).toBeLessThanOrEqual(1);
+    expect(connections - before).toBeLessThanOrEqual(1);
   });
 
   it("a server in http asked in https is said to be so", async () => {
@@ -148,7 +148,7 @@ describe("httpJson contre un faux serveur (boucle locale permise ici seulement)"
     }
   });
 
-  it("corps plafonné à 8 Mio, lu en flux", async () => {
+  it("body capped at 8 MiB, read as a stream", async () => {
     expect(await httpJson(`http://127.0.0.1:${port}/gros`, options())).toEqual({
       ok: false,
       status: 0,
@@ -157,7 +157,7 @@ describe("httpJson contre un faux serveur (boucle locale permise ici seulement)"
     expect((await httpJson(`http://127.0.0.1:${port}/pile`, options()))["ok"]).toBe(true);
   });
 
-  it("un jeton invalide pour un en-tête n'apparaît jamais dans le message d'erreur", async () => {
+  it("a token invalid for a header never appears in the error message", async () => {
     const r = await httpJson(`http://127.0.0.1:${port}/x`, {
       ...options(),
       headers: { Authorization: "Bearer debut\nsecret-tres-prive" },
@@ -166,7 +166,7 @@ describe("httpJson contre un faux serveur (boucle locale permise ici seulement)"
     expect(JSON.stringify(r)).not.toContain("secret-tres-prive");
   });
 
-  it("une URL que WHATWG lirait vers un autre hôte est refusée sans connexion", async () => {
+  it("a URL that WHATWG would read towards another host is refused without a connection", async () => {
     const r = await httpJson("http://depot.lan\\.ailleurs.example/x", {
       ssrfAllowHosts: ["depot.lan\\.ailleurs.example"],
       resoudre: () => Promise.resolve(["10.0.0.9"]),
@@ -175,31 +175,31 @@ describe("httpJson contre un faux serveur (boucle locale permise ici seulement)"
   });
 });
 
-describe("httpJson en POST (redirections d'urllib)", () => {
+describe("httpJson as POST (urllib redirects)", () => {
   let srv: Server;
   let port = 0;
-  const recus: { methode: string; url: string; auth: string; type: string; corps: string }[] = [];
+  const received: { method: string; url: string; auth: string; type: string; body: string }[] = [];
 
   beforeAll(async () => {
     setForbiddenAddresses(() => false);
     srv = createServer((req, res) => {
-      let corps = "";
-      req.on("data", (m: Buffer) => (corps += m.toString("utf-8")));
+      let body = "";
+      req.on("data", (m: Buffer) => (body += m.toString("utf-8")));
       req.on("end", () => {
-        recus.push({
-          methode: req.method ?? "",
+        received.push({
+          method: req.method ?? "",
           url: req.url ?? "",
           auth: req.headers.authorization ?? "",
           type: req.headers["content-type"] ?? "",
-          corps,
+          body,
         });
-        const redirection: Record<string, [number, string]> = {
+        const redirects: Record<string, [number, string]> = {
           "/p302": [302, "/fin"],
           "/p303-autre": [303, `http://localhost:${port}/fin`],
           "/p307": [307, "/fin"],
           "/p308": [308, "/fin"],
         };
-        const r = redirection[req.url ?? ""];
+        const r = redirects[req.url ?? ""];
         if (r) {
           res.writeHead(r[0], { location: r[1] });
           res.end("redirigé");
@@ -218,62 +218,62 @@ describe("httpJson en POST (redirections d'urllib)", () => {
     await new Promise((ok) => srv.close(ok));
   });
 
-  const poster = (chemin: string) =>
-    httpJson(`http://127.0.0.1:${port}${chemin}`, {
+  const post = (path: string) =>
+    httpJson(`http://127.0.0.1:${port}${path}`, {
       method: "POST",
       body: { title: "é", draft: true },
       headers: { Authorization: "Bearer secret" },
       ssrfAllowHosts: [`127.0.0.1:${port}`, `localhost:${port}`],
     });
 
-  it("corps en `json.dumps` (ASCII, séparateurs de `json.dumps`), Content-Type JSON par défaut", async () => {
-    recus.length = 0;
-    expect(await poster("/creer")).toEqual({ ok: true, status: 201, body: { number: 3 } });
-    expect(recus).toEqual([
+  it("body as `json.dumps` (ASCII, `json.dumps` separators), JSON Content-Type by default", async () => {
+    received.length = 0;
+    expect(await post("/creer")).toEqual({ ok: true, status: 201, body: { number: 3 } });
+    expect(received).toEqual([
       {
-        methode: "POST",
+        method: "POST",
         url: "/creer",
         auth: "Bearer secret",
         type: "application/json",
-        corps: '{"title":"é","draft":true}',
+        body: '{"title":"é","draft":true}',
       },
     ]);
   });
 
   it("a redirected POST is an HTTP error: nothing is sent again, to this server or another", async () => {
-    recus.length = 0;
-    expect((await poster("/p302"))["error"]).toBe(`HTTP 302: Found: moved to http://127.0.0.1:${port}/fin`);
-    expect((await poster("/p303-autre"))["error"]).toBe(
+    received.length = 0;
+    expect((await post("/p302"))["error"]).toBe(`HTTP 302: Found: moved to http://127.0.0.1:${port}/fin`);
+    expect((await post("/p303-autre"))["error"]).toBe(
       `HTTP 303: See Other: moved to http://localhost:${port}/fin`,
     );
-    expect(recus.map((r) => r.url)).toEqual(["/p302", "/p303-autre"]);
+    expect(received.map((r) => r.url)).toEqual(["/p302", "/p303-autre"]);
   });
 
-  it("307 et 308 sur un POST : erreur HTTP, rien n'est renvoyé", async () => {
-    recus.length = 0;
-    expect(await poster("/p307")).toEqual({
+  it("307 and 308 on a POST: HTTP error, nothing is sent again", async () => {
+    received.length = 0;
+    expect(await post("/p307")).toEqual({
       ok: false,
       status: 307,
       body: "redirigé",
       error: `HTTP 307: Temporary Redirect: moved to http://127.0.0.1:${port}/fin`,
     });
-    expect(await poster("/p308")).toEqual({
+    expect(await post("/p308")).toEqual({
       ok: false,
       status: 308,
       body: "redirigé",
       error: `HTTP 308: Permanent Redirect: moved to http://127.0.0.1:${port}/fin`,
     });
-    expect(recus.map((r) => r.url)).toEqual(["/p307", "/p308"]);
+    expect(received.map((r) => r.url)).toEqual(["/p307", "/p308"]);
   });
 });
 
-describe("httpJson, politique stricte", () => {
+describe("httpJson, strict policy", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.resetModules();
   });
 
-  it("boucle et lien local refusés même pour un hôte enregistré, sans connexion", async () => {
+  it("loopback and link-local refused even for a registered host, without a connection", async () => {
     expect(await httpJson("http://127.0.0.1:9/x", { ssrfAllowHosts: ["127.0.0.1:9"] })).toEqual({
       ok: false,
       status: 0,
@@ -287,19 +287,19 @@ describe("httpJson, politique stricte", () => {
     ).toEqual({ ok: false, status: 0, error: "blocked: resolves_to_blocked (169.254.169.254)" });
   });
 
-  it("une CA illisible donne une réponse d'échec, jamais une exception", async () => {
+  it("an unreadable CA gives a failure reply, never an exception", async () => {
     vi.stubEnv("SSL_CERT_FILE", join(tmpdir(), "elpis-ca-absente.pem"));
     vi.resetModules();
-    const { httpJson: neuf } = await import("../../src/git/http");
-    const r = await neuf("http://10.255.255.1/x", { ssrfAllowHosts: ["10.255.255.1"] });
+    const { httpJson: fresh } = await import("../../src/git/http");
+    const r = await fresh("http://10.255.255.1/x", { ssrfAllowHosts: ["10.255.255.1"] });
     expect(r["ok"]).toBe(false);
     expect(r["status"]).toBe(0);
     expect(String(r["error"])).toContain("ENOENT");
   });
 });
 
-describe("règles pures", () => {
-  it("identifiants retirés si l'hôte ou le port change, ou si https passe à http", () => {
+describe("pure rules", () => {
+  it("credentials dropped if the host or the port changes, or if https goes to http", () => {
     expect(shouldDropCredentials("https://h/a", "http://h/b")).toBe(true);
     expect(shouldDropCredentials("https://h/a", "https://autre/b")).toBe(true);
     expect(shouldDropCredentials("https://h/a", "https://h:8443/b")).toBe(true);
@@ -310,7 +310,7 @@ describe("règles pures", () => {
     expect(shouldDropCredentials("https://h/a", "https://h/b")).toBe(false);
   });
 
-  it("urljoin de CPython 3.13", () => {
+  it("CPython 3.13's urljoin", () => {
     expect(urljoin("http://h/a/b/c", "../d")).toBe("http://h/a/d");
     expect(urljoin("http://h/a/b/c", "//x/y")).toBe("http://x/y");
     expect(urljoin("http://h/a/b", "?q")).toBe("http://h/a/b?q");

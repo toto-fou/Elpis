@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/git/git-rule.test.ts — règle Git du profil réseau côté core (SQLite, PostgreSQL si ELPIS_TEST_PG) : portées des comptes Git, règle d'un compte, hôtes de ses comptes (route interne), PR et import du bac bornés par la règle, comptes Git et dépôts listés bornés aux serveurs choisis. */
+/** apps/core/test/git/git-rule.test.ts — Git rule of the network profile on the core side (SQLite, PostgreSQL if ELPIS_TEST_PG): Git account scopes, an account's rule, hosts of its accounts (internal route), PRs and sandbox import bounded by the rule, Git accounts and repos listed bounded to the chosen servers. */
 import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -32,32 +32,32 @@ import { setForbiddenAddresses } from "../../src/git/guard";
 import { accountGitRule, serverAllowed, profileServers } from "../../src/git/rule";
 import { appTest, journalMuet } from "../aides";
 
-const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
+const ENGINES = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 const SVC = "svc-regle-git";
-const acteur = { userId: null, username: null };
+const actor = { userId: null, username: null };
 
-describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
+describe.each(ENGINES)("Git rule of the network profile (%s)", (engine) => {
   let t: BaseDeTest;
   let app: FastifyInstance;
   let srv: Server;
-  let hote = "";
-  let dossier = "";
-  let restaurer: () => void = () => undefined;
+  let serverHost = "";
+  let folder = "";
+  let restore: () => void = () => undefined;
   let bob = 0;
   let alice = 0;
   let carol = 0;
 
-  const profils = (liste: Record<string, unknown>[]): void => {
-    writeFileSync(join(dossier, "config.json"), JSON.stringify({ executors: { network_profiles: liste } }));
+  const profiles = (list: Record<string, unknown>[]): void => {
+    writeFileSync(join(folder, "config.json"), JSON.stringify({ executors: { network_profiles: list } }));
     invalidateConfigCache();
   };
-  const choisir = async (uid: number, profil: string): Promise<void> => {
+  const choose = async (uid: number, profile: string): Promise<void> => {
     await t.base.run("UPDATE users SET settings_json=? WHERE id=?", [
-      JSON.stringify({ network_profile_id: profil }),
+      JSON.stringify({ network_profile_id: profile }),
       uid,
     ]);
   };
-  const regleDe = (id: string, git_access: string, git_servers: string[] = []): Record<string, unknown> => ({
+  const ruleOf = (id: string, git_access: string, git_servers: string[] = []): Record<string, unknown> => ({
     id,
     name: id,
     mode: "bridge",
@@ -65,53 +65,53 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
     git_servers,
   });
 
-  const appel = (uid: number, methode: "GET" | "POST" | "PUT" | "DELETE", url: string, corps?: unknown) =>
+  const call = (uid: number, method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown) =>
     app.inject({
-      method: methode,
+      method: method,
       url,
       headers: {
         "x-uid": String(uid),
-        ...(corps === undefined ? {} : { "content-type": "application/json" }),
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
       },
-      ...(corps === undefined ? {} : { payload: JSON.stringify(corps) }),
+      ...(body === undefined ? {} : { payload: JSON.stringify(body) }),
     });
-  const interne = (methode: "GET" | "POST", url: string, uid: number, nom: string, corps?: unknown) =>
+  const internal = (method: "GET" | "POST", url: string, uid: number, name: string, body?: unknown) =>
     app.inject({
-      method: methode,
+      method: method,
       url,
       headers: {
         authorization: `Bearer ${SVC}`,
-        [IDENTITY_HEADER]: sign(creerIdentite({ user_id: uid, username: nom }), SVC),
-        ...(corps === undefined ? {} : { "content-type": "application/json" }),
+        [IDENTITY_HEADER]: sign(creerIdentite({ user_id: uid, username: name }), SVC),
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
       },
-      ...(corps === undefined ? {} : { payload: JSON.stringify(corps) }),
+      ...(body === undefined ? {} : { payload: JSON.stringify(body) }),
     });
-  const creer = (
+  const create = (
     uid: number,
     type: string,
     host: string,
-    champs: { token?: string; path?: string; source?: "sandbox-file" } = {},
-  ) => createConnector(t.base, uid, type, host, { token: "tok", ...champs }, acteur);
+    fields: { token?: string; path?: string; source?: "sandbox-file" } = {},
+  ) => createConnector(t.base, uid, type, host, { token: "tok", ...fields }, actor);
 
   beforeAll(async () => {
-    dossier = mkdtempSync(join(tmpdir(), "elpis-regle-git-"));
-    mkdirSync(join(dossier, "journal"));
+    folder = mkdtempSync(join(tmpdir(), "elpis-regle-git-"));
+    mkdirSync(join(folder, "journal"));
     configurerCoffre({
       cleEnv: randomBytes(32).toString("base64"),
-      systeme: join(dossier, "absente.key"),
-      repli: join(dossier, ".vault.key"),
+      systeme: join(folder, "absente.key"),
+      repli: join(folder, ".vault.key"),
     });
-    configureAudit({ service: "main", auditDir: join(dossier, "journal"), hmacKeyPath: "/nonexistent" });
-    restaurer = surchargerConfig({
+    configureAudit({ service: "main", auditDir: join(folder, "journal"), hmacKeyPath: "/nonexistent" });
+    restore = surchargerConfig({
       LOCAL_MCP_TOKEN: SVC,
-      DB_PATH: join(dossier, "user_db", "app.db"),
-      CONFIG_JSON_PATH: join(dossier, "config.json"),
-      SANDBOX_DIR: join(dossier, "sandboxes"),
-      MEMORY_DIR: join(dossier, "sandboxes"),
-      USER_SKILLS_DIR: join(dossier, "user_skills"),
-      SKINS_DIR: join(dossier, "skins"),
+      DB_PATH: join(folder, "user_db", "app.db"),
+      CONFIG_JSON_PATH: join(folder, "config.json"),
+      SANDBOX_DIR: join(folder, "sandboxes"),
+      MEMORY_DIR: join(folder, "sandboxes"),
+      USER_SKILLS_DIR: join(folder, "user_skills"),
+      SKINS_DIR: join(folder, "skins"),
     });
-    t = ouvrirBaseDeTest(moteur);
+    t = ouvrirBaseDeTest(engine);
     await initialiserBase(t.base);
     bob = await createUser(t.base, "bob", "mdp-bob");
     alice = await createUser(t.base, "alice", "mdp-alice");
@@ -119,20 +119,20 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
     setForbiddenAddresses(() => false);
     srv = createServer((req, res) => {
       res.writeHead(200, { "content-type": "application/json" });
-      const depot = (nom: string): Record<string, unknown> => ({
-        full_name: nom,
-        clone_url: `http://${hote}/${nom}.git`,
+      const repo = (name: string): Record<string, unknown> => ({
+        full_name: name,
+        clone_url: `http://${serverHost}/${name}.git`,
       });
       res.end(
         JSON.stringify(
           req.url?.includes("/user/repos")
-            ? [depot("Acme/API"), depot("acme/web"), depot("autre/y")]
+            ? [repo("Acme/API"), repo("acme/web"), repo("autre/y")]
             : { login: "bob" },
         ),
       );
     });
     await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", () => ok()));
-    hote = `127.0.0.1:${(srv.address() as AddressInfo).port}`;
+    serverHost = `127.0.0.1:${(srv.address() as AddressInfo).port}`;
     const auth = { ...dependancesParDefaut(t.base, () => SVC) };
     app = await appTest({
       familles: [
@@ -152,24 +152,24 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
 
   afterAll(async () => {
     setForbiddenAddresses(null);
-    restaurer();
+    restore();
     oublierConfigurationAudit();
     await app.close();
     await new Promise((ok) => srv.close(ok));
     await t.fermer();
-    rmSync(dossier, { recursive: true, force: true });
+    rmSync(folder, { recursive: true, force: true });
   });
 
-  it("portées des comptes Git : hôte, chemin, casse exacte pour un service générique ; jeton à vérifier exclu", async () => {
-    await creer(bob, "gitea", "forge.lan");
-    await creer(bob, "gitea", "forge.lan", { path: "Team" });
-    await creer(bob, "generic", "gen.lan", { path: "Acme/Api" });
-    await creer(bob, "generic", "gen2.lan");
-    await creer(bob, "gitea", "importe.lan", { source: "sandbox-file" });
-    await creer(alice, "gitea", "autre-compte.lan");
-    const tri = (l: { host: string; path: string; exact: boolean }[]): unknown[] =>
+  it("Git account scopes: host, path, exact case for a generic service; token to verify excluded", async () => {
+    await create(bob, "gitea", "forge.lan");
+    await create(bob, "gitea", "forge.lan", { path: "Team" });
+    await create(bob, "generic", "gen.lan", { path: "Acme/Api" });
+    await create(bob, "generic", "gen2.lan");
+    await create(bob, "gitea", "importe.lan", { source: "sandbox-file" });
+    await create(alice, "gitea", "autre-compte.lan");
+    const sorted = (l: { host: string; path: string; exact: boolean }[]): unknown[] =>
       [...l].sort((a, b) => `${a.host}/${a.path}`.localeCompare(`${b.host}/${b.path}`));
-    expect(tri(await listConnectorScopes(t.base, bob))).toEqual([
+    expect(sorted(await listConnectorScopes(t.base, bob))).toEqual([
       { host: "forge.lan", path: "", exact: false },
       { host: "forge.lan", path: "team", exact: false },
       { host: "gen.lan", path: "Acme/Api", exact: true },
@@ -181,10 +181,10 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
     expect(await listConnectorScopes(t.base, carol)).toEqual([]);
   });
 
-  it("chemin du compte absent : celui de son secret, ou tout l'hôte ; deux comptes de même portée comptent pour un", async () => {
-    const a = await creer(carol, "gitea", "nul.lan", { path: "equipe" });
-    const b = await creer(carol, "gitea", "nul2.lan", { path: "x" });
-    const c = await creer(carol, "gitea", "nul2.lan", { path: "y" });
+  it("account path missing: that of its secret, or the whole host; two accounts of the same scope count as one", async () => {
+    const a = await create(carol, "gitea", "nul.lan", { path: "equipe" });
+    const b = await create(carol, "gitea", "nul2.lan", { path: "x" });
+    const c = await create(carol, "gitea", "nul2.lan", { path: "y" });
     await t.base.run("UPDATE git_connectors SET path = NULL WHERE id IN (?, ?, ?)", [a, b, c]);
     await t.base.run(
       "UPDATE vault_secrets SET scope_json = ? WHERE id = (SELECT secret_id FROM git_connectors WHERE id = ?)",
@@ -201,24 +201,24 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
     expect(r.filter((p) => p.host === "nul2.lan")).toEqual([{ host: "nul2.lan", path: "", exact: false }]);
   });
 
-  it("compte sans jeton : sa portée compte, avec le chemin du compte ou tout l'hôte", async () => {
+  it("account without a token: its scope counts, with the account's path or the whole host", async () => {
     const d = await createUser(t.base, "dave", "mdp-dave");
-    await createConnector(t.base, d, "gitea", "sansjeton.lan", { token: "", path: "org" }, acteur);
-    await createConnector(t.base, d, "gitea", "sansjeton2.lan", { token: "" }, acteur);
+    await createConnector(t.base, d, "gitea", "sansjeton.lan", { token: "", path: "org" }, actor);
+    await createConnector(t.base, d, "gitea", "sansjeton2.lan", { token: "" }, actor);
     expect((await listConnectorScopes(t.base, d)).sort((x, y) => x.host.localeCompare(y.host))).toEqual([
       { host: "sansjeton.lan", path: "org", exact: false },
       { host: "sansjeton2.lan", path: "", exact: false },
     ]);
   });
 
-  it("règle du compte : lue du profil choisi ; profil inconnu ou absent : repli « isolated », tous les dépôts", async () => {
-    profils([
+  it("account rule: read from the chosen profile; unknown or missing profile: fallback 'isolated', all repos", async () => {
+    profiles([
       { id: "isolated", name: "I", mode: "none" },
-      regleDe("serveurs", "servers", ["forge.lan", "github.com/Acme"]),
-      regleDe("comptes", "accounts"),
-      regleDe("libre", "all"),
+      ruleOf("serveurs", "servers", ["forge.lan", "github.com/Acme"]),
+      ruleOf("comptes", "accounts"),
+      ruleOf("libre", "all"),
     ]);
-    await choisir(alice, "serveurs");
+    await choose(alice, "serveurs");
     expect(await accountGitRule(t.base, alice)).toEqual({
       access: "servers",
       scopes: [
@@ -230,27 +230,27 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
       { host: "forge.lan", path: "", exact: true },
       { host: "github.com", path: "Acme", exact: false },
     ]);
-    await choisir(alice, "comptes");
+    await choose(alice, "comptes");
     expect(await accountGitRule(t.base, alice)).toEqual({
       access: "accounts",
       scopes: [{ host: "autre-compte.lan", path: "", exact: false }],
     });
     expect(await profileServers(t.base, alice)).toBeNull();
-    for (const profil of ["libre", "inexistant"]) {
-      await choisir(alice, profil);
-      expect(await accountGitRule(t.base, alice), profil).toEqual({ access: "all" });
-      expect(await profileServers(t.base, alice), profil).toBeNull();
+    for (const profile of ["libre", "inexistant"]) {
+      await choose(alice, profile);
+      expect(await accountGitRule(t.base, alice), profile).toEqual({ access: "all" });
+      expect(await profileServers(t.base, alice), profile).toBeNull();
     }
   });
 
-  it("serveur permis : toujours sans règle de serveurs ; sinon seulement les hôtes listés, sans la casse", async () => {
-    profils([
+  it("allowed server: always without a server rule; otherwise only the listed hosts, case ignored", async () => {
+    profiles([
       { id: "isolated", name: "I", mode: "none" },
-      regleDe("serveurs", "servers", ["forge.lan", "github.com/acme"]),
-      regleDe("comptes", "accounts"),
+      ruleOf("serveurs", "servers", ["forge.lan", "github.com/acme"]),
+      ruleOf("comptes", "accounts"),
     ]);
-    await choisir(bob, "serveurs");
-    for (const [h, attendu] of [
+    await choose(bob, "serveurs");
+    for (const [h, expected] of [
       ["forge.lan", true],
       ["FORGE.lan", true],
       ["github.com", true],
@@ -260,15 +260,15 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
       ["forge.lan:443", true],
       ["forge.lan:80", true],
     ] as const)
-      expect(await serverAllowed(t.base, bob, h), h).toBe(attendu);
-    await choisir(bob, "comptes");
+      expect(await serverAllowed(t.base, bob, h), h).toBe(expected);
+    await choose(bob, "comptes");
     expect(await serverAllowed(t.base, bob, "n'importe.quoi")).toBe(true);
-    await choisir(bob, "inexistant");
+    await choose(bob, "inexistant");
     expect(await serverAllowed(t.base, bob, "n'importe.quoi")).toBe(true);
   });
 
-  it("route interne des hôtes : hôtes et portées des comptes du compte signé", async () => {
-    const r = await interne("GET", "/api/internal/git/connector-hosts", bob, "bob");
+  it("internal hosts route: hosts and scopes of the signed account's accounts", async () => {
+    const r = await internal("GET", "/api/internal/git/connector-hosts", bob, "bob");
     expect(r.statusCode).toBe(200);
     const d = r.json() as { ok: boolean; scopes: Record<string, unknown>[] };
     expect(d.ok).toBe(true);
@@ -279,16 +279,16 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
       ]),
     );
     expect(d.scopes.some((s) => s["host"] === "importe.lan")).toBe(false);
-    const sans = await app.inject({
+    const anonymous = await app.inject({
       method: "GET",
       url: "/api/internal/git/connector-hosts",
       headers: { authorization: `Bearer ${SVC}` },
     });
-    expect(sans.statusCode).toBe(401);
+    expect(anonymous.statusCode).toBe(401);
   });
 
   describe("pull requests", () => {
-    const demande = (url: string) => ({
+    const request = (url: string) => ({
       remote_url: url,
       head: "agent/x",
       base: "main",
@@ -298,22 +298,22 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
     });
     const pr = async (
       uid: number,
-      nom: string,
+      name: string,
       url: string,
     ): Promise<{ outcome?: string; message?: string; hint?: string }> =>
       (
-        (await interne("POST", "/api/internal/git/pr", uid, nom, demande(url))).json() as {
+        (await internal("POST", "/api/internal/git/pr", uid, name, request(url))).json() as {
           result: Record<string, string>;
         }
       ).result;
 
-    it("hors de la règle du profil : refus sans toucher au compte Git", async () => {
-      profils([
+    it("outside the profile rule: refusal without touching the Git account", async () => {
+      profiles([
         { id: "isolated", name: "I", mode: "none" },
-        regleDe("serveurs", "servers", ["permis.lan/acme"]),
-        regleDe("comptes", "accounts"),
+        ruleOf("serveurs", "servers", ["permis.lan/acme"]),
+        ruleOf("comptes", "accounts"),
       ]);
-      await choisir(bob, "serveurs");
+      await choose(bob, "serveurs");
       for (const url of [
         "https://autre.lan/acme/r.git",
         "https://permis.lan/autre/r.git",
@@ -324,114 +324,116 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
         expect([r.outcome, r.message], url).toEqual(["error", "git_rule_refused"]);
         expect(r.hint).toContain("not allowed by the Git rule");
       }
-      await choisir(bob, "comptes");
+      await choose(bob, "comptes");
       expect((await pr(bob, "bob", "https://inconnu.lan/o/r.git")).message).toBe("git_rule_refused");
     });
 
-    it("couvert par la règle : la demande suit son cours (aucun refus de règle)", async () => {
-      await choisir(bob, "serveurs");
+    it("covered by the rule: the request goes on (no rule refusal)", async () => {
+      await choose(bob, "serveurs");
       const r = await pr(bob, "bob", "https://permis.lan/acme/r.git");
       expect(r.message).not.toBe("git_rule_refused");
-      await choisir(bob, "comptes");
+      await choose(bob, "comptes");
       expect((await pr(bob, "bob", "https://forge.lan/o/r.git")).message).not.toBe("git_rule_refused");
       expect((await pr(bob, "bob", "https://gen.lan/Acme/Api.git")).message).not.toBe("git_rule_refused");
       expect((await pr(bob, "bob", "https://gen.lan/acme/api.git")).message).toBe("git_rule_refused");
-      await choisir(bob, "inexistant");
+      await choose(bob, "inexistant");
       expect((await pr(bob, "bob", "https://n-importe-ou.lan/o/r.git")).message).not.toBe("git_rule_refused");
     });
   });
 
-  describe("comptes Git sous des serveurs choisis", () => {
-    const corps = (host: string) => ({ provider_type: "gitea", host, token: "tok-s" });
+  describe("Git accounts under chosen servers", () => {
+    const bodyFor = (host: string) => ({ provider_type: "gitea", host, token: "tok-s" });
 
-    it("création et changement d'hôte d'un compte sur un autre serveur : 403 ; sur un serveur listé : permis", async () => {
-      profils([
+    it("creating and changing the host of an account to another server: 403; to a listed server: allowed", async () => {
+      profiles([
         { id: "isolated", name: "I", mode: "none" },
-        regleDe("serveurs", "servers", [hote, "listé.lan/acme"]),
-        regleDe("libre", "all"),
+        ruleOf("serveurs", "servers", [serverHost, "listé.lan/acme"]),
+        ruleOf("libre", "all"),
       ]);
-      await choisir(carol, "serveurs");
-      const refus = await appel(carol, "POST", "/api/git/connectors", corps("ailleurs.lan"));
-      expect([refus.statusCode, refus.json()]).toEqual([
+      await choose(carol, "serveurs");
+      const refusal = await call(carol, "POST", "/api/git/connectors", bodyFor("ailleurs.lan"));
+      expect([refusal.statusCode, refusal.json()]).toEqual([
         403,
         { detail: "This Git server is not allowed for your account. Ask your administrator." },
       ]);
       expect(await t.base.get("SELECT id FROM git_connectors WHERE host = 'ailleurs.lan'")).toBeUndefined();
-      const ok = await appel(carol, "POST", "/api/git/connectors", corps(hote.toUpperCase()));
+      const ok = await call(carol, "POST", "/api/git/connectors", bodyFor(serverHost.toUpperCase()));
       expect(ok.statusCode, ok.body).toBe(200);
       const cid = (ok.json() as { id: number }).id;
-      const deplace = await appel(carol, "PUT", `/api/git/connectors/${cid}`, { host: "ailleurs.lan" });
-      expect(deplace.statusCode).toBe(403);
+      const moved = await call(carol, "PUT", `/api/git/connectors/${cid}`, { host: "ailleurs.lan" });
+      expect(moved.statusCode).toBe(403);
       expect(
-        (await appel(carol, "PUT", `/api/git/connectors/${cid}`, { label: "autre libellé" })).statusCode,
+        (await call(carol, "PUT", `/api/git/connectors/${cid}`, { label: "autre libellé" })).statusCode,
       ).toBe(200);
     });
 
-    it("sans règle de serveurs : aucun refus", async () => {
-      await choisir(carol, "libre");
-      expect((await appel(carol, "POST", "/api/git/connectors", corps("ailleurs.lan"))).statusCode).toBe(200);
+    it("without a server rule: no refusal", async () => {
+      await choose(carol, "libre");
+      expect((await call(carol, "POST", "/api/git/connectors", bodyFor("ailleurs.lan"))).statusCode).toBe(
+        200,
+      );
     });
 
-    it("dépôts listés : seuls ceux des serveurs choisis, au niveau de l'organisation ; hôte sans la casse, chemin avec", async () => {
-      const noms = async (uid: number, cid: number): Promise<unknown[]> =>
+    it("repos listed: only those of the chosen servers, at organization level; host case ignored, path case kept", async () => {
+      const names = async (uid: number, cid: number): Promise<unknown[]> =>
         (
-          (await appel(uid, "GET", `/api/git/connectors/${cid}/repos`)).json() as {
+          (await call(uid, "GET", `/api/git/connectors/${cid}/repos`)).json() as {
             repos: { full_name: string }[];
           }
         ).repos.map((d) => d.full_name);
       const e = await createUser(t.base, "eve", "mdp-eve");
-      const cid = await creer(e, "gitea", hote);
-      await choisir(e, "libre");
-      expect(await noms(e, cid)).toEqual(["Acme/API", "acme/web", "autre/y"]);
-      for (const [liste, attendu] of [
-        [[hote], ["Acme/API", "acme/web", "autre/y"]],
-        [[hote.toUpperCase()], ["Acme/API", "acme/web", "autre/y"]],
-        [[`${hote}/acme`], ["acme/web"]],
-        [[`${hote}/Acme`], ["Acme/API"]],
-        [[`${hote}/ACME`], []],
-        [[`${hote}/Acme/API`], ["Acme/API"]],
-        [[`${hote}/acme/api`], []],
+      const cid = await create(e, "gitea", serverHost);
+      await choose(e, "libre");
+      expect(await names(e, cid)).toEqual(["Acme/API", "acme/web", "autre/y"]);
+      for (const [list, expected] of [
+        [[serverHost], ["Acme/API", "acme/web", "autre/y"]],
+        [[serverHost.toUpperCase()], ["Acme/API", "acme/web", "autre/y"]],
+        [[`${serverHost}/acme`], ["acme/web"]],
+        [[`${serverHost}/Acme`], ["Acme/API"]],
+        [[`${serverHost}/ACME`], []],
+        [[`${serverHost}/Acme/API`], ["Acme/API"]],
+        [[`${serverHost}/acme/api`], []],
         [
-          [`${hote}/autre`, `${hote}/acme/web`],
+          [`${serverHost}/autre`, `${serverHost}/acme/web`],
           ["acme/web", "autre/y"],
         ],
         [["ailleurs.lan"], []],
         [[], []],
       ] as const) {
-        profils([{ id: "isolated", name: "I", mode: "none" }, regleDe("serveurs", "servers", [...liste])]);
-        await choisir(e, "serveurs");
-        expect(await noms(e, cid), JSON.stringify(liste)).toEqual(attendu);
+        profiles([{ id: "isolated", name: "I", mode: "none" }, ruleOf("serveurs", "servers", [...list])]);
+        await choose(e, "serveurs");
+        expect(await names(e, cid), JSON.stringify(list)).toEqual(expected);
       }
     });
   });
 
-  describe("import des anciens identifiants du bac", () => {
-    it("un hôte enregistré par un administrateur mais hors des serveurs choisis n'est pas importé", async () => {
+  describe("import of the old sandbox credentials", () => {
+    it("a host registered by an administrator but outside the chosen servers is not imported", async () => {
       const f = await createUser(t.base, "fred", "mdp-fred");
       const admin = await createUser(t.base, "root", "mdp-root", { isAdmin: 1 });
-      await creer(admin, "gitea", "permis.lan");
-      await creer(admin, "gitlab", "refuse.lan");
-      const donnees = Buffer.from(
+      await create(admin, "gitea", "permis.lan");
+      await create(admin, "gitlab", "refuse.lan");
+      const data = Buffer.from(
         JSON.stringify({
           gitea: { token: "t1", url: "https://permis.lan/x", user: "me" },
           gitlab: { token: "t2", url: "https://refuse.lan/x", user: "me" },
         }),
       ).toString("base64");
-      profils([
+      profiles([
         { id: "isolated", name: "I", mode: "none" },
-        regleDe("serveurs", "servers", ["permis.lan"]),
-        regleDe("libre", "all"),
+        ruleOf("serveurs", "servers", ["permis.lan"]),
+        ruleOf("libre", "all"),
       ]);
-      await choisir(f, "serveurs");
-      const r = await interne("POST", "/api/internal/git/legacy-credentials", f, "fred", {
-        data_b64: donnees,
+      await choose(f, "serveurs");
+      const r = await internal("POST", "/api/internal/git/legacy-credentials", f, "fred", {
+        data_b64: data,
       });
       expect(r.json()).toEqual({ ok: true, created: 1, refused: 1 });
-      await choisir(f, "libre");
-      const sans = await interne("POST", "/api/internal/git/legacy-credentials", f, "fred", {
-        data_b64: donnees,
+      await choose(f, "libre");
+      const second = await internal("POST", "/api/internal/git/legacy-credentials", f, "fred", {
+        data_b64: data,
       });
-      expect(sans.json()).toEqual({ ok: true, created: 1 });
+      expect(second.json()).toEqual({ ok: true, created: 1 });
     });
   });
 });

@@ -15,13 +15,13 @@ export function creerFamilleFichiers(ctx: ContexteFichiers): Famille {
     routes: [...routesFichiers(ctx), ...gitRoutes(ctx), ...routesOffice(ctx)],
     contexte: (app) =>
       installerCorpsBorne(app, (q) => {
-        const chemin = cheminDecode(q);
-        if (q.method === "POST" && chemin === "/api/sandbox/save")
+        const path = cheminDecode(q);
+        if (q.method === "POST" && path === "/api/sandbox/save")
           return {
             limite: SAVE_MAX_BYTES * 2,
             message: `Contenu trop volumineux pour l'éditeur (${SAVE_MAX_BYTES / (1024 * 1024)} Mo max)`,
           };
-        if (q.method === "POST" && chemin === "/api/sandbox/upload-chunk")
+        if (q.method === "POST" && path === "/api/sandbox/upload-chunk")
           return { limite: UPLOAD_CHUNK_HARD_CAP, message: "Chunk trop volumineux" };
         return null;
       }),

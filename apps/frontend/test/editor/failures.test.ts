@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/editor/failures.test.ts — échecs HTTP de l'éditeur par le client typé : un message par écran, le texte du serveur pour un refus, rien de plus après une fin de session, mutation en échec jamais présentée comme sans effet. */
+/** apps/frontend/test/editor/failures.test.ts — HTTP failures of the editor through the typed client: one message per screen, the server's text for a refusal, nothing more after a session end, a failed mutation never presented as without effect. */
 import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,7 +13,7 @@ import type { TreeNode } from "../../src/features/editor/sandbox-schemas";
 import { faireClient, json, sessionDeTest } from "../aides";
 import { FakeModel } from "./fake-model";
 
-const SUITE = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
+const RETRY_SUFFIX = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
 
 beforeEach(() => vi.spyOn(console, "warn").mockImplementation(() => undefined));
 afterEach(() => vi.restoreAllMocks());
@@ -96,24 +96,24 @@ describe(".docx", () => {
       ref({}),
     );
     await tabs.openFile("a.docx");
-    expect(toasts).toEqual(["Lecture .docx échouée. " + SUITE]);
+    expect(toasts).toEqual(["Lecture .docx échouée. " + RETRY_SUFFIX]);
   });
 });
 
-describe("fichiers du bac", () => {
-  it("création de dossier : le texte du serveur pour un refus, un message d'administrateur pour une panne, « Erreur réseau » à la coupure", async () => {
+describe("sandbox files", () => {
+  it("folder creation: the server's text for a refusal, an administrator message for an outage, the network error message on a disconnection", async () => {
     const refusal = files({ "POST /api/sandbox/mkdir": json({ detail: "Nom déjà utilisé" }, 400) });
     await refusal.api.createFolder();
     expect(refusal.toasts).toEqual([["Nom déjà utilisé", "error"]]);
     const outage = files({ "POST /api/sandbox/mkdir": json({}, 500) });
     await outage.api.createFolder();
-    expect(outage.toasts).toEqual([["Création du dossier impossible. " + SUITE, "error"]]);
+    expect(outage.toasts).toEqual([["Création du dossier impossible. " + RETRY_SUFFIX, "error"]]);
     const offline = files({ "POST /api/sandbox/mkdir": new TypeError("Failed to fetch") });
     await offline.api.createFolder();
     expect(offline.toasts).toEqual([["Erreur réseau", "error"]]);
   });
 
-  it("session expirée : le 401 ne produit aucun message de plus", async () => {
+  it("expired session: the 401 produces no further message", async () => {
     const s = sessionDeTest();
     const w = files({ "POST /api/sandbox/mkdir": json({}, 401) }, s);
     await w.api.createFolder();
@@ -121,19 +121,19 @@ describe("fichiers du bac", () => {
     expect(s.account).toBeNull();
   });
 
-  it("suppression : un seul message, aucun après une fin de session", async () => {
+  it("deletion: a single message, none after a session end", async () => {
     const tree = { "GET /api/sandbox/tree": json(TREE) };
     const w = files({ ...tree, "DELETE /api/sandbox/delete": json({}, 500) });
     w.refs.sandboxFiles.value = [{ name: "a", path: "a", type: "file" } as TreeNode];
     await w.api.deleteFile("a");
-    expect(w.toasts.at(-1)).toEqual(["Suppression impossible. " + SUITE, "error"]);
+    expect(w.toasts.at(-1)).toEqual(["Suppression impossible. " + RETRY_SUFFIX, "error"]);
     const end = files({ ...tree, "DELETE /api/sandbox/delete": json({}, 401) });
     end.refs.sandboxFiles.value = [{ name: "a", path: "a", type: "file" } as TreeNode];
     await end.api.deleteFile("a");
     expect(end.toasts).toEqual([]);
   });
 
-  it("remplacement appliqué puis panne : « non confirmé », jamais « rien n'a changé »", async () => {
+  it("replacement applied then outage: 'not confirmed', never 'nothing changed'", async () => {
     const w = files({ "POST /api/sandbox/replace": json({}, 500) });
     w.api.replacePreview.value = {
       total: 1,
@@ -150,14 +150,14 @@ describe("fichiers du bac", () => {
     expect(w.api.replaceBusy.value).toBe(false);
   });
 
-  it("création d'un instantané refusée : message, état libéré", async () => {
+  it("snapshot creation refused: message, state released", async () => {
     const w = files({ "POST /api/sandbox/snapshots/create": json({ detail: "Quota atteint" }, 400) });
     await w.api.createSnapshot();
     expect(w.toasts).toEqual([["Quota atteint", "error"]]);
     expect(w.api.snapshotBusy.value).toBe("idle");
   });
 
-  it("recherche par contenu en échec : le refus du serveur s'affiche dans la zone de recherche, la liste est vidée", async () => {
+  it("content search failure: the server's refusal shows in the search area, the list is emptied", async () => {
     const w = files({ "POST /api/sandbox/grep": json({ detail: "Motif invalide" }, 422) });
     w.refs.sandboxSearchMode.value = "content";
     w.refs.sandboxSearchResults.value = [{ path: "x" }];
@@ -185,7 +185,7 @@ function git(responses: Replies) {
 }
 
 describe("Git", () => {
-  it("opération : le texte de git pour un refus (400), l'administrateur pour une panne (500), rien après un 401", async () => {
+  it("operation: git's text for a refusal (400), the administrator for an outage (500), nothing after a 401", async () => {
     const refusal = git({ "POST /api/sandbox/git/commit": json({ detail: "rien à commiter" }, 400) });
     refusal.api.gitCommitMsg.value = "m";
     await refusal.api.gitCommit();
@@ -193,7 +193,7 @@ describe("Git", () => {
     const outage = git({ "POST /api/sandbox/git/commit": json({}, 500) });
     outage.api.gitCommitMsg.value = "m";
     await outage.api.gitCommit();
-    expect(outage.toasts).toEqual([["Commit impossible. " + SUITE, "error"]]);
+    expect(outage.toasts).toEqual([["Commit impossible. " + RETRY_SUFFIX, "error"]]);
     const end = git({ "POST /api/sandbox/git/commit": json({}, 401) });
     end.api.gitCommitMsg.value = "m";
     await end.api.gitCommit();
@@ -201,7 +201,7 @@ describe("Git", () => {
     expect(end.api.gitLoading.value).toBe(false);
   });
 
-  it("push : un refus d'authentification de git ouvre la saisie des identifiants", async () => {
+  it("push: a git authentication refusal opens the credential entry", async () => {
     const w = git({
       "POST /api/sandbox/git/push": json(
         { detail: "fatal: Authentication failed for 'https://forge.lan/a.git'" },
@@ -213,7 +213,7 @@ describe("Git", () => {
     expect(w.toasts).toEqual([["Authentification requise", "error"]]);
   });
 
-  it("pull et fetch : même saisie qu'un push, puis l'opération refusée est relancée avec les identifiants", async () => {
+  it("pull and fetch: same entry as a push, then the refused operation is rerun with the credentials", async () => {
     for (const name of ["pull", "fetch"] as const) {
       const bodies: Record<string, unknown>[] = [];
       const w = git({
@@ -244,7 +244,7 @@ describe("Git", () => {
     }
   });
 
-  it("fetch : chaque dépôt distant laissé de côté est nommé, avec sa raison", async () => {
+  it("fetch: each remote repo set aside is named, with its reason", async () => {
     const w = git({
       "POST /api/sandbox/git/fetch": json({
         ok: true,
@@ -261,7 +261,7 @@ describe("Git", () => {
     ]);
   });
 
-  it("fusion : réponse illisible après l'envoi = « non confirmé », le statut est relu", async () => {
+  it("merge: unreadable reply after sending = 'not confirmed', the status is read again", async () => {
     const w = git({
       "POST /api/sandbox/git/merge": new Response("pas du json", { status: 200 }),
       "GET /api/sandbox/git/status": json({ is_repo: false }),
@@ -272,8 +272,8 @@ describe("Git", () => {
   });
 });
 
-describe("IA : complétion", () => {
-  it("serveur en échec : message d'administrateur (plus de « Erreur serveur » brut) ; refus : rien d'inséré", async () => {
+describe("AI: completion", () => {
+  it("server failure: administrator message (no more raw server error); refusal: nothing inserted", async () => {
     const toasts: Array<[string, string | undefined]> = [];
     const { http } = faireClient({ "POST /api/llm/infill": json({}, 500) });
     const monaco = { Range: class {} };
@@ -299,7 +299,7 @@ describe("IA : complétion", () => {
       activeTabPath: ref("a.py"),
       editorFilePath: ref(""),
     };
-    const ia = setupEditorFimAi(
+    const ai = setupEditorFimAi(
       refs as never,
       {
         showToast: (m, t) => toasts.push([m, t]),
@@ -309,8 +309,8 @@ describe("IA : complétion", () => {
       },
       { closeEditorCtxMenu: () => undefined, _getLang: () => "python", proposeEdit: () => false } as never,
     );
-    await ia.editorCtxComplete();
-    expect(toasts.at(-1)).toEqual(["Complétion impossible. " + SUITE, "error"]);
+    await ai.editorCtxComplete();
+    expect(toasts.at(-1)).toEqual(["Complétion impossible. " + RETRY_SUFFIX, "error"]);
     vi.unstubAllGlobals();
   });
 });

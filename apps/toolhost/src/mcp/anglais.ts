@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/anglais.ts — textes de l'agent du bac, du bac et du relais Git rendus en anglais au modèle par les familles shell et git (harnais B-13) ; l'interface garde les textes français. */
+/** apps/toolhost/src/mcp/anglais.ts — texts of the sandbox agent, the sandbox and the Git relay rendered in English to the model by the shell and git families; the interface keeps the French texts. */
 import { estErreurAgent } from "@elpis/sandbox";
 import { RelayRefused } from "@elpis/sandbox/shared";
 import { AgentError } from "../files";
@@ -9,8 +9,8 @@ export const AGENT_PERIME =
   "The sandbox agent is out of date and the sandbox must restart. Do not retry until then; tell the user, " +
   "who can ask their administrator if it persists.";
 
-/** Texte anglais d'un code de refus de l'agent du bac. */
-const CODES_AGENT: Readonly<Record<string, string>> = {
+/** English text of a sandbox agent refusal code. */
+const AGENT_CODES: Readonly<Record<string, string>> = {
   not_found: "not found",
   outside_root: "a link leads outside /work",
   denied: "permission denied",
@@ -34,7 +34,7 @@ const CODES_AGENT: Readonly<Record<string, string>> = {
   inside: "one path is inside the other",
 };
 
-/** Messages français du bac et du relais Git (forme exacte), leur version anglaise. */
+/** French messages of the sandbox and the Git relay (exact form) and their English version. */
 const MESSAGES: readonly (readonly [RegExp, string | ((...m: string[]) => string)])[] = [
   [/^Container (\S+) n'a pas pu démarrer$/mu, "container $1 could not start"],
   [
@@ -80,27 +80,27 @@ const MESSAGES: readonly (readonly [RegExp, string | ((...m: string[]) => string
   [/Relais Git : autorité de certification illisible \(/gu, "Git relay: unreadable certificate authority ("],
   [
     /Relais Git : l'amont redirige \((\d+)(?: vers ([^)]*))?\) ; corrigez l'URL du remote/gu,
-    (_m, statut: string, cible?: string) =>
-      `Git relay: the upstream redirects (${statut}${cible ? ` to ${cible}` : ""}); fix the remote URL`,
+    (_m, status: string, target?: string) =>
+      `Git relay: the upstream redirects (${status}${target ? ` to ${target}` : ""}); fix the remote URL`,
   ],
 ];
 
-/** Message système (`strerror`) gardé tel quel : phrase anglaise à majuscule initiale, sans mot français. */
+/** System message (`strerror`) kept as is: English sentence with an initial capital, no French word. */
 const STRERROR = /^[A-Z][A-Za-z ,'-]*$/u;
-const FRANCAIS = /\b(?:invalide|requis|introuvable|refusée?|attendue?|trop|absent|inconnue?)\b/iu;
+const FRENCH_WORDS = /\b(?:invalide|requis|introuvable|refusée?|attendue?|trop|absent|inconnue?)\b/iu;
 
-/** Texte du bac ou du relais mis en anglais (messages connus, ailleurs inchangé). */
-export function enAnglais(texte: string): string {
-  return MESSAGES.reduce((x, [re, par]) => x.replace(re, par as string), texte);
+/** Sandbox or relay text in English (known messages, unchanged elsewhere). */
+export function enAnglais(text: string): string {
+  return MESSAGES.reduce((x, [re, replacement]) => x.replace(re, replacement as string), text);
 }
 
-/** Message anglais d'un refus de l'agent : `strerror` du système, sinon texte du code, sinon vide. */
+/** English message of an agent refusal: system `strerror`, else the code's text, else empty. */
 export function agentEnAnglais(code: string, message = ""): string {
-  if (STRERROR.test(message) && !FRANCAIS.test(message)) return message;
-  return CODES_AGENT[code] ?? "";
+  if (STRERROR.test(message) && !FRENCH_WORDS.test(message)) return message;
+  return AGENT_CODES[code] ?? "";
 }
 
-/** `str(e)` pour le modèle : `code: texte` anglais d'une panne de l'agent, refus du relais ou panne du bac en anglais. */
+/** English `code: text` of an agent failure, relay refusal or sandbox failure, for the model. */
 export function strErreurAnglais(e: unknown): string {
   if (e instanceof RelayRefused) return `${e.code}: ${enAnglais(e.message)}`;
   if (e instanceof AgentError || estErreurAgent(e)) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/git-outputs-characterization.test.ts — what the Git routes make of what the sandbox agent relays (git outputs, stat entries, listings), pinned on a fake agent: one row per input, the reply recorded from the code of 28/11 before the typed readers. */
+/** apps/toolhost/test/git-outputs-characterization.test.ts — what the Git routes make of what the sandbox agent relays (git outputs, stat entries, listings), pinned on a fake agent: one row per input, with its recorded reply. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { fakeHost } from "./git-fake-host";

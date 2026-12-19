@@ -15,14 +15,14 @@ import { createConnector, listConnectors } from "../../src/git/connectors";
 const warn = vi.fn();
 brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));
 
-const coffre = (cle: string): void =>
-  configurerCoffre({ cleEnv: cle, systeme: "/nonexistent/vault.key", repli: "/nonexistent/.vault.key" });
+const setVaultKey = (key: string): void =>
+  configurerCoffre({ cleEnv: key, systeme: "/nonexistent/vault.key", repli: "/nonexistent/.vault.key" });
 
 describe("git connector token state", () => {
   let t: BaseDeTest;
   let uid = 0;
   beforeAll(async () => {
-    coffre(randomBytes(32).toString("base64"));
+    setVaultKey(randomBytes(32).toString("base64"));
     t = ouvrirBaseDeTest("sqlite");
     await initialiserBase(t.base);
     uid = await createUser(t.base, "alice", "mdp-alice", { isAdmin: 0 });
@@ -42,7 +42,7 @@ describe("git connector token state", () => {
       has_token: true,
       token_unreadable: false,
     });
-    coffre(randomBytes(32).toString("base64"));
+    setVaultKey(randomBytes(32).toString("base64"));
     const [c] = await listConnectors(t.base, uid);
     expect(c).toMatchObject({ has_token: false, token_unreadable: true });
     expect(warn).toHaveBeenCalledWith(

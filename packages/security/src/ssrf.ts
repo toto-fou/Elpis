@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/src/ssrf.ts — garde SSRF des URL distantes (shared_infra/git/ssrf.py) : schéma, identifiants, hôtes internes, adresses résolues. */
+/** packages/security/src/ssrf.ts — SSRF guard for remote URLs: scheme, credentials, internal hosts, resolved addresses. */
 import { lookup } from "node:dns/promises";
 
 import {
@@ -27,20 +27,20 @@ const isResolutionFailure = (e: unknown): boolean =>
   ) ||
     /not known/iu.test(e.message));
 
-const HOTES_BOUCLE: ReadonlySet<string> = new Set([
+const LOOPBACK_HOSTS: ReadonlySet<string> = new Set([
   "localhost",
   "localhost.localdomain",
   "ip6-localhost",
   "ip6-loopback",
 ]);
 
-/** Schémas d'un remote git (clone, fetch, push, pull), source unique des routes et des outils. */
+/** Schemes of a git remote (clone, fetch, push, pull), single source of the routes and the tools. */
 export const GIT_REMOTE_SCHEMES: ReadonlySet<string> = new Set(["http", "https", "git"]);
 
-/** `socket.getaddrinfo(hote, port)` : adresses dans l'ordre du système ; lève si le nom ne se résout pas. */
-export type Resolveur = (hote: string, port: number | null) => Promise<string[]>;
+/** Addresses of a host in the order of the system; throws when the name does not resolve. */
+export type Resolveur = (host: string, port: number | null) => Promise<string[]>;
 
-export interface OptionsGardeUrl {
+export interface UrlGuardOptions {
   allowSchemes?: Iterable<string>;
   allowHosts?: Iterable<string>;
   criticalOnly?: boolean;
@@ -48,8 +48,8 @@ export interface OptionsGardeUrl {
 }
 
 /** Addresses of a host name, in the order of the system. */
-export async function resoudreSysteme(hote: string): Promise<string[]> {
-  return (await lookup(hote, { all: true, order: "verbatim" })).map((r) => r.address);
+export async function resoudreSysteme(host: string): Promise<string[]> {
+  return (await lookup(host, { all: true, order: "verbatim" })).map((r) => r.address);
 }
 
 /** Loopback, link-local (metadata), unspecified or multicast; an embedded IPv4 is judged by its IPv4. */
@@ -60,7 +60,7 @@ export function adresseCritique(ip: AdresseIp): boolean {
 /** The IPv4 addresses an IPv6 address carries: NAT64 `64:ff9b::/96`, the IPv4-compatible `::a.b.c.d`, 6to4 `2002::/16`, and Teredo `2001::/32` (server and obfuscated client). */
 function embeddedIpv4(ip: AdresseIp): AdresseIp[] {
   if (ip.version !== 6) return [];
-  const v4 = (valeur: bigint): AdresseIp => ({ version: 4, valeur: valeur & 0xffffffffn, zone: null });
+  const v4 = (value: bigint): AdresseIp => ({ version: 4, valeur: value & 0xffffffffn, zone: null });
   const top32 = ip.valeur >> 96n;
   const found: AdresseIp[] = [];
   if (ip.valeur >> 32n === 0x64ff9b0000000000000000n || ip.valeur >> 32n === 0n) found.push(v4(ip.valeur));
@@ -69,16 +69,16 @@ function embeddedIpv4(ip: AdresseIp): AdresseIp[] {
   return found;
 }
 
-/** Strict : tout ce qui n'est pas globalement routable ; `criticalOnly` : `adresseCritique` ; dans les deux cas, une IPv4 portée par l'adresse est jugée comme une adresse IPv4. */
-function ipBloquee(ip: AdresseIp, critique: boolean): boolean {
-  const own = critique ? adresseCritique(ip) : !estGlobaleIp(ip);
-  return own || embeddedIpv4(ip).some((v4) => (critique ? adresseCritique(v4) : !estGlobaleIp(v4)));
+/** Strict: anything not globally routable; `criticalOnly`: `adresseCritique`; either way, an IPv4 carried by the address is judged as an IPv4 address. */
+function isBlocked(ip: AdresseIp, critical: boolean): boolean {
+  const own = critical ? adresseCritique(ip) : !estGlobaleIp(ip);
+  return own || embeddedIpv4(ip).some((v4) => (critical ? adresseCritique(v4) : !estGlobaleIp(v4)));
 }
 
-/** `block_remote_url_reason` : motif de blocage, ou `null` si l'URL est sûre ; un port illisible lève comme `p.port`. */
+/** Reason for blocking, or `null` when the URL is safe; an unreadable port throws. */
 export async function blockRemoteUrlReason(
   url: string,
-  options: OptionsGardeUrl = {},
+  options: UrlGuardOptions = {},
 ): Promise<string | null> {
   const u = (url || "").trim();
   if (!u) return "empty_url";
@@ -99,33 +99,33 @@ export async function blockRemoteUrlReason(
     return "malformed_url";
   }
   if (!host) return "no_host";
-  const permis = new Set([...(options.allowHosts ?? [])].filter(Boolean).map((h) => h.toLowerCase()));
+  const permitted = new Set([...(options.allowHosts ?? [])].filter(Boolean).map((h) => h.toLowerCase()));
   const portUrl = port(p);
   const name = host.includes(":") ? `[${host}]` : host;
-  const candidats = [name, ...(portUrl ? [`${name}:${portUrl}`] : [])];
-  const autorise = candidats.some((c) => permis.has(c));
-  const schemas = new Set([...(options.allowSchemes ?? ["https"])].map((s) => s.toLowerCase()));
-  if (autorise) for (const s of GIT_REMOTE_SCHEMES) schemas.add(s);
-  if (!schemas.has(scheme)) return `scheme_not_allowed (${scheme || "empty"})`;
-  if (autorise) return null;
-  const critique = options.criticalOnly === true;
-  const litterale = adresseIpOuNul(host);
-  if (litterale !== null) return ipBloquee(litterale, critique) ? `blocked_ip (${texteIp(litterale)})` : null;
-  if (HOTES_BOUCLE.has(host)) return `blocked_host (${host})`;
-  if (!critique) {
-    for (const suffixe of INTERNAL_SUFFIXES)
-      if (host === suffixe.slice(1) || host.endsWith(suffixe)) return `internal_suffix (${suffixe})`;
+  const candidates = [name, ...(portUrl ? [`${name}:${portUrl}`] : [])];
+  const allowed = candidates.some((c) => permitted.has(c));
+  const schemes = new Set([...(options.allowSchemes ?? ["https"])].map((s) => s.toLowerCase()));
+  if (allowed) for (const s of GIT_REMOTE_SCHEMES) schemes.add(s);
+  if (!schemes.has(scheme)) return `scheme_not_allowed (${scheme || "empty"})`;
+  if (allowed) return null;
+  const critical = options.criticalOnly === true;
+  const literal = adresseIpOuNul(host);
+  if (literal !== null) return isBlocked(literal, critical) ? `blocked_ip (${texteIp(literal)})` : null;
+  if (LOOPBACK_HOSTS.has(host)) return `blocked_host (${host})`;
+  if (!critical) {
+    for (const suffix of INTERNAL_SUFFIXES)
+      if (host === suffix.slice(1) || host.endsWith(suffix)) return `internal_suffix (${suffix})`;
   }
-  let adresses: string[];
+  let addresses: string[];
   try {
-    adresses = await (options.resoudre ?? resoudreSysteme)(host, portUrl || null);
+    addresses = await (options.resoudre ?? resoudreSysteme)(host, portUrl || null);
   } catch (e) {
     traceFailure("ssrf: host resolution failed", e, isResolutionFailure);
     return "unresolvable_host";
   }
-  for (const brute of adresses) {
-    const ip = adresseIpOuNul(brute);
-    if (ip !== null && ipBloquee(ip, critique)) return `resolves_to_blocked (${texteIp(ip)})`;
+  for (const raw of addresses) {
+    const ip = adresseIpOuNul(raw);
+    if (ip !== null && isBlocked(ip, critical)) return `resolves_to_blocked (${texteIp(ip)})`;
   }
   return null;
 }

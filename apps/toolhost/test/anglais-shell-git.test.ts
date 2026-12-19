@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/anglais-shell-git.test.ts — textes rendus au modèle par shell et git en anglais (harnais B-13) : pannes du bac, refus de l'agent et du relais traduits à la frontière, aucun littéral français dans les sources. */
+/** apps/toolhost/test/anglais-shell-git.test.ts — texts given to the model by shell and git in English: sandbox failures, agent and relay refusals translated at the boundary, no French literal in the sources. */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -11,8 +11,8 @@ import { describe, expect, it } from "vitest";
 import { agentEnAnglais, enAnglais, strErreurAnglais } from "../src/mcp/anglais";
 import { truncate } from "../src/mcp/git/common";
 
-describe("textes du bac, de l'agent et du relais en anglais (harnais B-13)", () => {
-  it("messages connus du bac et du relais traduits, le reste inchangé", () => {
+describe("sandbox, agent and relay texts in English (harness B-13)", () => {
+  it("known sandbox and relay messages translated, the rest unchanged", () => {
     for (const [fr, en] of [
       ["Container elpis-sb-a n'a pas pu démarrer", "container elpis-sb-a could not start"],
       [
@@ -46,7 +46,7 @@ describe("textes du bac, de l'agent et du relais en anglais (harnais B-13)", () 
       expect(enAnglais(fr)).toBe(en);
   });
 
-  it("refus de l'agent : texte du code, strerror du système gardé, message français écarté", () => {
+  it("agent refusal: text of the code, system strerror kept, French message dropped", () => {
     expect(agentEnAnglais("not_found", "dossier de travail absent")).toBe("not found");
     expect(agentEnAnglais("outside_root", "un lien sort de /work")).toBe("a link leads outside /work");
     expect(agentEnAnglais("io_error", "No space left on device")).toBe("No space left on device");
@@ -64,25 +64,25 @@ describe("textes du bac, de l'agent et du relais en anglais (harnais B-13)", () 
     );
   });
 
-  it("coupe des sorties git en anglais", () => {
+  it("truncation of git outputs in English", () => {
     expect(truncate("abcdef", 2)).toEqual(["ab\n...[truncated: 4 of 6 characters omitted]", true]);
     // A pair straddling the cut is dropped whole and the marker counts the units really omitted.
     expect(truncate("é😀xyz", 2)).toEqual(["é\n...[truncated: 5 of 6 characters omitted]", true]);
   });
 
-  it("aucun littéral français dans les sources des familles shell et git (commentaires et journaux exceptés)", () => {
-    const racine = path.join(import.meta.dirname, "../src/mcp");
-    const fautifs: string[] = [];
-    for (const dossier of ["shell", "git"])
-      for (const nom of readdirSync(path.join(racine, dossier)).filter((n) => n.endsWith(".ts")))
-        readFileSync(path.join(racine, dossier, nom), "utf-8")
+  it("no French literal in the sources of the shell and git families (comments and logs excepted)", () => {
+    const root = path.join(import.meta.dirname, "../src/mcp");
+    const offenders: string[] = [];
+    for (const folder of ["shell", "git"])
+      for (const name of readdirSync(path.join(root, folder)).filter((n) => n.endsWith(".ts")))
+        readFileSync(path.join(root, folder, name), "utf-8")
           .split("\n")
           .forEach((l, i) => {
             const t = l.trim();
             if (/^(?:\/\/|\/\*\*|\*)/u.test(t) || /journalDe\(|\.(?:warn|info)\(/u.test(t)) return;
             if (/[àâçéèêëîïôûùü]/iu.test(t.replace(/\/\/.*$/u, "")))
-              fautifs.push(`${dossier}/${nom}:${i + 1}`);
+              offenders.push(`${folder}/${name}:${i + 1}`);
           });
-    expect(fautifs).toEqual([]);
+    expect(offenders).toEqual([]);
   });
 });

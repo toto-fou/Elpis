@@ -325,7 +325,7 @@ function nextField(e: KeyboardEvent): void {
                       :disabled="ed.gitLoading"
                       class="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600"
                       :title="t('editor:git_modal.take_version_of', { branch: ed.gitMergeBranch })"
-                      @click="ed.gitResolveFile('theirs', f)"
+                      @click="ed.gitResolveFile('incoming', f)"
                     >
                       {{ ed.gitMergeBranch || t("editor:git_modal.theirs") }}
                     </button>
@@ -337,7 +337,7 @@ function nextField(e: KeyboardEvent): void {
                           branch: ed.gitStatus ? ed.gitStatus.branch : '',
                         })
                       "
-                      @click="ed.gitResolveFile('ours', f)"
+                      @click="ed.gitResolveFile('current', f)"
                     >
                       {{ ed.gitStatus ? ed.gitStatus.branch : t("editor:git_modal.ours") }}
                     </button>
@@ -348,7 +348,7 @@ function nextField(e: KeyboardEvent): void {
                 <button
                   :disabled="ed.gitLoading"
                   class="py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition flex items-center justify-center gap-1.5"
-                  @click="ed.gitMergeResolve('theirs')"
+                  @click="ed.gitMergeResolve('incoming')"
                 >
                   <i class="ph ph-arrow-left text-sm" aria-hidden="true"></i>
                   {{ t("editor:git_modal.keep", { branch: ed.gitMergeBranch }) }}
@@ -356,7 +356,7 @@ function nextField(e: KeyboardEvent): void {
                 <button
                   :disabled="ed.gitLoading"
                   class="py-2 text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white rounded-lg transition flex items-center justify-center gap-1.5"
-                  @click="ed.gitMergeResolve('ours')"
+                  @click="ed.gitMergeResolve('current')"
                 >
                   <i class="ph ph-shield text-sm" aria-hidden="true"></i>
                   {{ t("editor:git_modal.keep", { branch: ed.gitStatus ? ed.gitStatus.branch : "" }) }}
@@ -365,7 +365,7 @@ function nextField(e: KeyboardEvent): void {
               <button
                 :disabled="ed.gitLoading"
                 class="w-full py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg transition flex items-center justify-center gap-1.5"
-                @click="ed.gitMergeAbort"
+                @click="ed.gitAbort()"
               >
                 <i class="ph ph-x text-sm" aria-hidden="true"></i> {{ t("editor:git_modal.abort_merge") }}
               </button>

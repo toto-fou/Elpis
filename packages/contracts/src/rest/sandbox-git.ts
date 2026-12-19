@@ -3,7 +3,7 @@
 import { z } from "zod";
 
 import { schemaNoeudArbre } from "./bac-fichiers";
-import { entier } from "./commun";
+import { entier, schemaOk } from "./commun";
 
 export const sandboxReposResponseSchema = z.object({
   repos: z.array(z.object({ path: z.string(), name: z.string(), branch: z.string() })),
@@ -16,6 +16,9 @@ const gitFileEntrySchema = z.object({
   del: entier.optional(),
 });
 export type SandboxGitFile = z.infer<typeof gitFileEntrySchema>;
+/** Operation a repository is stopped in, until it is continued or aborted. */
+const gitOperationSchema = z.enum(["merge", "rebase", "cherry-pick", "revert", "stash"]);
+export type GitOperation = z.infer<typeof gitOperationSchema>;
 /** Outside a repository: `{is_repo: false}` alone. */
 export const gitStatusResponseSchema = z.union([
   z.object({ is_repo: z.literal(false) }),
@@ -30,6 +33,7 @@ export const gitStatusResponseSchema = z.union([
     modified: z.array(gitFileEntrySchema),
     untracked: z.array(gitFileEntrySchema),
     conflicted: z.array(gitFileEntrySchema),
+    operation: gitOperationSchema.nullable(),
     truncated: z.boolean(),
   }),
 ]);
@@ -111,14 +115,12 @@ export const gitMergeBodySchema = z.object({
 });
 export const gitResolveBodySchema = z.object({
   ...repoField,
-  strategy: z.enum(["ours", "theirs"]).optional(),
+  strategy: z.enum(["current", "incoming"]),
   files: z.array(z.string()).optional(),
 });
 export const gitRebaseBodySchema = z.object({
   ...repoField,
-  branch: z.string().optional(),
-  abort: z.boolean().optional(),
-  continue: z.boolean().optional(),
+  branch: z.string(),
 });
 export const gitStashBodySchema = z.object({
   ...repoField,
@@ -153,25 +155,33 @@ export const gitFetchResponseSchema = z.object({
   ok: z.literal(true),
   skipped: z.array(z.string()).optional(),
 });
-/** Merge done, or stopped on conflicts (`ok: false`, files listed). */
+/** An action stopped on conflicts, with the files to resolve. */
+export const gitConflictsResponseSchema = z.object({
+  ok: z.literal(false),
+  conflicts: z.literal(true),
+  conflicted_files: z.array(z.string()),
+  message: z.string(),
+});
+/** Merge done, or stopped on conflicts. */
 export const gitMergeResponseSchema = z.union([
   z.object({ ok: z.literal(true), conflicts: z.literal(false), message: z.string() }),
-  z.object({
-    ok: z.literal(false),
-    conflicts: z.literal(true),
-    conflicted_files: z.array(z.string()),
-    message: z.string(),
-  }),
+  gitConflictsResponseSchema,
 ]);
+/** Pull or rebase: git's message, or the conflicts it stopped on. */
+export const gitReplayResponseSchema = z.union([gitMessageResponseSchema, gitConflictsResponseSchema]);
+export const gitContinueResponseSchema = z.union([schemaOk, gitConflictsResponseSchema]);
 export const gitResolveResponseSchema = z.object({
   ok: z.literal(true),
   resolved: entier,
   all_resolved: z.boolean(),
+  /** Files still in conflict, those of the next commit of a rebase included. */
+  conflicted_files: z.array(z.string()),
 });
 /** Stash: list of the stashes (`action: "list"`) or git's message. */
 export const gitStashResponseSchema = z.union([
   z.object({ ok: z.literal(true), stashes: z.array(z.string()) }),
   gitMessageResponseSchema,
+  gitConflictsResponseSchema,
 ]);
 export const gitRestoreCommitResponseSchema = z.object({
   ok: z.literal(true),

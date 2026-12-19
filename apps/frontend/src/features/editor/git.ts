@@ -24,6 +24,8 @@ import {
   gitCommitDiffSchema,
   gitFileSchema,
   gitMergeSchema,
+  gitConflictsSchema,
+  gitRestoredSchema,
   gitLogSchema,
   gitResolutionSchema,
   gitStatusSchema,
@@ -440,6 +442,29 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     });
   }
 
+  function showConflicts(files: readonly string[]): void {
+    showToast(t("editor:git_modal.conflicts_detected", { count: files.length }), "error");
+  }
+
+  /** Operation that can stop on conflicts (pull, rebase, stash, continue): the panel then lists the files to resolve. */
+  async function replay(
+    url: string,
+    body: Record<string, unknown>,
+    fallback: string,
+    done: string,
+  ): Promise<void> {
+    await runBusy(async () => {
+      const r = await postText(url, body);
+      if (r.type === "ok") {
+        const stopped = decodeJson(r.value, gitConflictsSchema);
+        if (stopped) showConflicts(stopped.conflicted_files);
+        else showToast(done);
+      } else showFailure(r, fallback);
+      await gitRefresh();
+      if (r.type === "ok") afterDiskChange();
+    });
+  }
+
   const gitStage = (paths?: string[]): Promise<void> =>
     operation("/api/sandbox/git/stage", gb({ paths: paths || [] }), t("editor:git.stage_failed"), gitRefresh);
   const gitUnstage = (paths?: string[]): Promise<void> =>
@@ -520,15 +545,11 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   }
 
   const gitPull = (rebase?: boolean): Promise<void> =>
-    operation(
+    replay(
       "/api/sandbox/git/pull",
       gcreds(gb({ rebase: !!rebase })),
       t("editor:git.pull_failed"),
-      async () => {
-        showToast(t("editor:git.pulled"));
-        await gitRefresh();
-        afterDiskChange();
-      },
+      t("editor:git.pulled"),
     );
 
   const gitFetch = (): Promise<void> =>
@@ -564,11 +585,12 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
 
   async function gitRebase(branch: string): Promise<void> {
     if (!branch) return;
-    await operation("/api/sandbox/git/rebase", gb({ branch }), t("editor:git.rebase_failed"), async () => {
-      showToast(t("editor:git.rebased"));
-      await gitRefresh();
-      afterDiskChange();
-    });
+    await replay(
+      "/api/sandbox/git/rebase",
+      gb({ branch }),
+      t("editor:git.rebase_failed"),
+      t("editor:git.rebased"),
+    );
   }
 
   async function gitPromptMerge(): Promise<void> {
@@ -582,22 +604,12 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     if (branch && branch.trim()) void gitRebase(branch.trim());
   }
 
-  const gitStash = (action?: string, message?: string): Promise<void> =>
-    operation(
-      "/api/sandbox/git/stash",
-      gb({ action: action || "push", message: message || "" }),
-      t("editor:git.stash_failed"),
-      async () => {
-        const applied = action === "pop";
-        showToast(applied ? t("editor:git.stash_applied") : t("editor:git.stash_created"));
-        await gitRefresh();
-        void gitLoadTree();
-        if (action !== "list") {
-          loadSandboxFiles();
-          _gitReloadOpenTabs();
-        }
-      },
-    );
+  async function gitStash(action = "push", message = ""): Promise<void> {
+    const body = gb({ action, message });
+    const pop = action === "pop";
+    const done = pop ? t("editor:git.stash_applied") : t("editor:git.stash_created");
+    await replay("/api/sandbox/git/stash", body, t("editor:git.stash_failed"), done);
+  }
 
   async function gitSetRemote(): Promise<void> {
     if (!gitRemoteForm.value.url) return;
@@ -672,7 +684,8 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
           ...gitMergePreview.value,
           conflicts: d.conflicted_files,
         };
-        showToast(t("editor:git_modal.conflicts_detected", { count: d.conflicted_files.length }), "error");
+        showConflicts(d.conflicted_files);
+        await gitRefresh();
       } else {
         showToast(t("editor:git.merged"));
         showGitMergeModal.value = false;
@@ -682,47 +695,52 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     });
   }
 
-  async function gitMergeAbort(): Promise<void> {
-    await operation("/api/sandbox/git/merge-abort", gb({}), t("editor:git.merge_abort_failed"), async () => {
-      showToast(t("editor:git.merge_aborted"));
+  /** Gives up the operation the repo is stopped in. */
+  async function gitAbort(): Promise<void> {
+    const ok = await openConfirm(
+      t("editor:git.abort_title"),
+      t("editor:git.abort_text"),
+      true,
+      t("editor:git_panel.abort"),
+    );
+    if (!ok) return;
+    await operation("/api/sandbox/git/abort", gb({}), t("editor:git.abort_failed"), async () => {
+      showToast(t("editor:git.aborted"));
       if (gitMergePreview.value) gitMergePreview.value.conflicts = null;
       await gitRefresh();
       afterDiskChange();
     });
   }
 
-  async function gitMergeResolve(strategy: string, files?: string[]): Promise<void> {
-    const body: Record<string, unknown> = { strategy };
-    if (Array.isArray(files) && files.length) body["files"] = files;
+  const gitContinue = (): Promise<void> =>
+    replay("/api/sandbox/git/continue", gb({}), t("editor:git.continue_failed"), t("editor:git.continued"));
+
+  async function gitMergeResolve(strategy: "current" | "incoming", files: string[] = []): Promise<void> {
+    const stash = gitStatus.value?.operation === "stash";
     await runBusy(async () => {
       const r = await http.request("/api/sandbox/git/merge-resolve", POST, {
-        json: gb(body),
+        json: gb({ strategy, files }),
         schema: gitResolutionSchema,
       });
       if (r.type !== "ok") {
-        if (r.type === "invalid") {
-          showToast(t("editor:git.resolve_unconfirmed"), "error");
-          await gitRefresh();
-        } else showFailure(r, t("editor:git.resolve_failed"));
+        if (r.type === "invalid") showToast(t("editor:git.resolve_unconfirmed"), "error");
+        else showFailure(r, t("editor:git.resolve_failed"));
+        await gitRefresh();
         return;
       }
       const d = r.value;
-      if (d.all_resolved) {
-        showToast(t("editor:git.conflicts_resolved"));
-        showGitMergeModal.value = false;
-        if (gitMergePreview.value) gitMergePreview.value.conflicts = null;
-        await gitRefresh();
-        afterDiskChange();
-      } else {
-        showToast(t("editor:git.files_resolved", { count: d.resolved }));
-        await gitRefresh();
-        // The window keeps only the files still in conflict.
-        const inConflict = gitStatus.value?.conflicted;
-        if (gitMergePreview.value && Array.isArray(inConflict))
-          gitMergePreview.value = { ...gitMergePreview.value, conflicts: inConflict.map((c) => c.path) };
-        loadSandboxFiles();
-        _gitReloadOpenTabs();
-      }
+      if (!d.all_resolved) showToast(t("editor:git.files_resolved", { count: d.resolved }));
+      else if (stash) showToast(t("editor:git.conflicts_resolved_stash"));
+      else showToast(t("editor:git.conflicts_resolved"));
+      if (d.all_resolved) showGitMergeModal.value = false;
+      // The window keeps only the files still in conflict.
+      if (gitMergePreview.value)
+        gitMergePreview.value = {
+          ...gitMergePreview.value,
+          conflicts: d.all_resolved ? null : d.conflicted_files,
+        };
+      await gitRefresh();
+      afterDiskChange();
     });
   }
 
@@ -849,6 +867,25 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     }
   }
 
+  /** Restores a commit; true when uncommitted changes stand in the way (`force` saves them under a tag first). */
+  async function restoreCommit(hash: string, force: boolean): Promise<boolean> {
+    let blocked = false;
+    await runBusy(async () => {
+      const r = await postText("/api/sandbox/git/restore-commit", gb({ hash, force }));
+      if (r.type !== "ok") {
+        blocked = r.type === "conflict" && !force;
+        if (!blocked) showFailure(r, t("editor:history.restore_failed"));
+        return;
+      }
+      const tag = decodeJson(r.value, gitRestoredSchema)?.backup_ref;
+      showToast(tag ? t("editor:git.restored_backup", { tag }) : t("editor:git.restored"));
+      await gitRefresh();
+      await gitLoadLog();
+      afterDiskChange();
+    });
+    return blocked;
+  }
+
   async function gitRestoreCommit(hash: string): Promise<void> {
     const ok = await openConfirm(
       t("editor:git.restore_title"),
@@ -856,18 +893,14 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
       false,
       t("editor:banners.restore"),
     );
-    if (!ok) return;
-    await operation(
-      "/api/sandbox/git/restore-commit",
-      gb({ hash }),
-      t("editor:history.restore_failed"),
-      async () => {
-        showToast(t("editor:git.restored"));
-        await gitRefresh();
-        await gitLoadLog();
-        afterDiskChange();
-      },
+    if (!ok || !(await restoreCommit(hash, false))) return;
+    const save = await openConfirm(
+      t("editor:git.restore_dirty_title"),
+      t("editor:git.restore_dirty_text"),
+      false,
+      t("editor:git.restore_dirty_confirm"),
     );
+    if (save) await restoreCommit(hash, true);
   }
 
   async function gitRevertLast(): Promise<void> {
@@ -886,7 +919,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     });
   }
 
-  function gitResolveFile(strategy: string, file: string): Promise<void> | undefined {
+  function gitResolveFile(strategy: "current" | "incoming", file: string): Promise<void> | undefined {
     if (!file) return undefined;
     return gitMergeResolve(strategy, [file]);
   }
@@ -1057,7 +1090,8 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     gitOpenMergeModal,
     gitLoadMergePreview,
     gitExecuteMerge,
-    gitMergeAbort,
+    gitAbort,
+    gitContinue,
     gitMergeResolve,
     gitLoadTree,
     gitLoadLog,

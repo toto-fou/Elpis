@@ -19,6 +19,8 @@ import {
   gitFileResponseSchema,
   schemaReponseFormatage,
   gitMergeResponseSchema,
+  gitConflictsResponseSchema,
+  gitRestoreCommitResponseSchema,
   schemaReponseHistoriqueFichier,
   schemaReponseHistoriqueSession,
   gitInitResponseSchema,
@@ -33,6 +35,7 @@ import {
   schemaReponseVerifierEtats,
 } from "@elpis/contracts";
 import type {
+  GitOperation,
   SandboxGitCommit,
   EvenementInstantane as SnapshotEventContract,
   SandboxGitFile,
@@ -90,12 +93,23 @@ export interface GitStatus {
   modified: GitFile[];
   untracked: GitFile[];
   conflicted: GitFile[];
+  /** Operation the repo is stopped in: continued or aborted from the panel. */
+  operation: GitOperation | null;
   truncated?: boolean;
 }
 export const gitStatusSchema = gitStatusResponseSchema.transform((s): GitStatus =>
   s.is_repo
     ? s
-    : { is_repo: false, ahead: 0, behind: 0, staged: [], modified: [], untracked: [], conflicted: [] },
+    : {
+        is_repo: false,
+        ahead: 0,
+        behind: 0,
+        staged: [],
+        modified: [],
+        untracked: [],
+        conflicted: [],
+        operation: null,
+      },
 );
 export const gitBranchesSchema = gitBranchesResponseSchema;
 export const gitTreeSchema = gitTreeResponseSchema;
@@ -108,6 +122,8 @@ export const gitDiffSchema = gitDiffResponseSchema;
 /** Clone first: the init shape would also accept it, minus `credentials_saved`. */
 export const gitRepoCreatedSchema = z.union([gitCloneResponseSchema, gitInitResponseSchema]);
 export const gitMergeSchema = gitMergeResponseSchema;
+export const gitConflictsSchema = gitConflictsResponseSchema;
+export const gitRestoredSchema = gitRestoreCommitResponseSchema;
 export const gitResolutionSchema = gitResolveResponseSchema;
 export const gitMergePreviewSchema = gitMergePreviewResponseSchema;
 export const gitConnectorReposSchema = schemaReponseDepotsGit;

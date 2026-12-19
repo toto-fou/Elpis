@@ -7,6 +7,15 @@ import { t } from "../../platform/i18n";
 import TransitionMenu from "../common/TransitionMenu.vue";
 
 const ed = useEditorDomain();
+
+/** Title of the conflicts section: the operation the repo is stopped in. */
+const OPERATION_TITLE = {
+  merge: "editor:git_panel.merging",
+  rebase: "editor:git_panel.rebasing",
+  "cherry-pick": "editor:git_panel.cherry_picking",
+  revert: "editor:git_panel.reverting",
+  stash: "editor:git_panel.stash_conflict",
+} as const;
 </script>
 
 <template>
@@ -361,18 +370,43 @@ const ed = useEditorDomain();
           </div>
 
           <div class="py-1">
-            <template v-if="ed.gitStatus.conflicted && ed.gitStatus.conflicted.length">
+            <template v-if="ed.gitStatus.operation || ed.gitStatus.conflicted.length">
               <div class="flex items-center gap-1.5 px-2.5 py-1.5">
                 <span class="text-xs font-semibold text-rose-400 flex items-center gap-1"
-                  ><i class="ph ph-warning-circle text-[11px]"></i> {{ t("editor:tree.git.conflict") }}</span
+                  ><i class="ph ph-warning-circle text-[11px]"></i>
+                  {{
+                    t(
+                      ed.gitStatus.operation
+                        ? OPERATION_TITLE[ed.gitStatus.operation]
+                        : "editor:tree.git.conflict",
+                    )
+                  }}</span
                 >
-                <span class="text-[10px] text-slate-500 font-mono">{{ ed.gitStatus.conflicted.length }}</span>
+                <span v-if="ed.gitStatus.conflicted.length" class="text-[10px] text-slate-500 font-mono">{{
+                  ed.gitStatus.conflicted.length
+                }}</span>
+              </div>
+              <div v-if="ed.gitStatus.operation" class="flex gap-1.5 px-2.5 pb-1.5">
                 <button
-                  class="ml-auto text-[10px] text-slate-500 hover:text-white px-1 rounded hover:bg-white/5"
-                  :title="t('editor:git_panel.abort_merge')"
-                  @click="ed.gitMergeAbort()"
+                  v-if="ed.gitStatus.operation !== 'stash'"
+                  class="flex-1 py-1 text-[11px] font-bold bg-blue-600 hover:bg-blue-500 text-white rounded transition disabled:opacity-40"
+                  :disabled="ed.gitLoading || ed.gitStatus.conflicted.length > 0"
+                  :title="
+                    ed.gitStatus.conflicted.length
+                      ? t('editor:git_panel.continue_blocked')
+                      : t('editor:git_panel.continue_title')
+                  "
+                  @click="ed.gitContinue()"
                 >
-                  {{ t("common:actions.cancel") }}
+                  {{ t("editor:git_panel.continue") }}
+                </button>
+                <button
+                  class="flex-1 py-1 text-[11px] font-bold text-slate-300 bg-white/5 hover:bg-white/10 rounded transition disabled:opacity-40"
+                  :disabled="ed.gitLoading"
+                  :title="t('editor:git_panel.abort_title')"
+                  @click="ed.gitAbort()"
+                >
+                  {{ t("editor:git_panel.abort") }}
                 </button>
               </div>
               <div
@@ -386,17 +420,27 @@ const ed = useEditorDomain();
                 <span class="text-[12px] text-slate-200 truncate flex-1">{{ f.path.split("/").pop() }}</span>
                 <button
                   class="text-[10px] px-1 rounded text-slate-400 hover:text-white hover:bg-white/10"
+                  :disabled="ed.gitLoading"
                   :title="t('editor:git_panel.keep_current')"
-                  @click.stop="ed.gitResolveFile('ours', f.path)"
+                  @click.stop="ed.gitResolveFile('current', f.path)"
                 >
-                  {{ t("editor:git_modal.ours") }}
+                  {{ t("editor:git_panel.keep") }}
                 </button>
                 <button
                   class="text-[10px] px-1 rounded text-slate-400 hover:text-white hover:bg-white/10"
-                  :title="t('editor:git_panel.take_merged')"
-                  @click.stop="ed.gitResolveFile('theirs', f.path)"
+                  :disabled="ed.gitLoading"
+                  :title="t('editor:git_panel.take_incoming')"
+                  @click.stop="ed.gitResolveFile('incoming', f.path)"
                 >
-                  {{ t("editor:git_modal.theirs") }}
+                  {{ t("editor:git_panel.take") }}
+                </button>
+                <button
+                  class="text-slate-500 hover:text-green-400"
+                  :disabled="ed.gitLoading"
+                  :title="t('editor:git_panel.mark_resolved')"
+                  @click.stop="ed.gitStage([f.path])"
+                >
+                  <i class="ph ph-check text-[11px]"></i>
                 </button>
               </div>
             </template>
@@ -539,7 +583,7 @@ const ed = useEditorDomain();
                 ed.gitStatus.staged.length === 0 &&
                 ed.gitStatus.modified.length === 0 &&
                 ed.gitStatus.untracked.length === 0 &&
-                !(ed.gitStatus.conflicted && ed.gitStatus.conflicted.length)
+                !ed.gitStatus.conflicted.length
               "
               class="px-3 py-4 text-center text-[11px] text-slate-600 flex flex-col items-center gap-1.5"
             >

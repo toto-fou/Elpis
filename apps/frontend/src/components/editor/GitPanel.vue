@@ -422,7 +422,7 @@ const OPERATION_TITLE = {
                   class="text-[10px] px-1 rounded text-slate-400 hover:text-white hover:bg-white/10"
                   :disabled="ed.gitLoading"
                   :title="t('editor:git_panel.keep_current')"
-                  @click.stop="ed.gitResolveFile('current', f.path)"
+                  @click.stop="ed.gitMergeResolve('current', [f.path])"
                 >
                   {{ t("editor:git_panel.keep") }}
                 </button>
@@ -430,7 +430,7 @@ const OPERATION_TITLE = {
                   class="text-[10px] px-1 rounded text-slate-400 hover:text-white hover:bg-white/10"
                   :disabled="ed.gitLoading"
                   :title="t('editor:git_panel.take_incoming')"
-                  @click.stop="ed.gitResolveFile('incoming', f.path)"
+                  @click.stop="ed.gitMergeResolve('incoming', [f.path])"
                 >
                   {{ t("editor:git_panel.take") }}
                 </button>

@@ -58,8 +58,7 @@ export async function defaultBranch(git: RunGit, remote: string, network?: RunGi
 /** Where work on `base` starts: that branch as it is on origin, or the local one when it has commits origin does not; `null` when neither exists. */
 export async function startPoint(git: RunGit, base: string): Promise<string | null> {
   const [local, remote] = [`refs/heads/${base}`, `refs/remotes/origin/${base}`];
+  if ((await git(["merge-base", "--is-ancestor", local, remote])).ok) return remote;
   const found = outputLines((await git(["for-each-ref", "--format=%(refname)", local, remote])).stdout);
-  if (!found.includes(local)) return found.includes(remote) ? remote : null;
-  const behind = found.includes(remote) && (await git(["merge-base", "--is-ancestor", local, remote])).ok;
-  return behind ? remote : local;
+  return [local, remote].find((ref) => found.includes(ref)) ?? null;
 }

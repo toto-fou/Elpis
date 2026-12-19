@@ -25,6 +25,7 @@ import { agentEnAnglais, enAnglais, strErreurAnglais } from "../anglais";
 import type { Espace } from "../espace";
 import { defaultBranch, isBranchName } from "../../git/branches";
 import type { RunGit } from "../../git/branches";
+import { outputLines } from "../../git/outputs";
 import { redactedCause } from "../../redacted-cause";
 import { ToolRefusal } from "../../tool-refusal";
 import { noterHistoriqueIndisponible } from "../changements";
@@ -37,25 +38,6 @@ export const MAX_FILE_READ = 1_500_000;
 export const MAX_FILE_WRITE = 400_000;
 export const MAX_FILES = 2000;
 const BAD_CHARS = ";|&><`$\n\r";
-const READONLY_SUBS: ReadonlySet<string> = new Set([
-  "status",
-  "diff",
-  "log",
-  "show",
-  "branch",
-  "rev-parse",
-  "rev-list",
-  "describe",
-  "ls-files",
-  "grep",
-  "blame",
-  "tag",
-  "remote",
-  "stash",
-  "config",
-  "diff-tree",
-  "shortlog",
-]);
 export const USER_GIT_SUBDIR = "git_repos";
 const DEFAULT_PROTECTED_BRANCHES: readonly string[] = [
   "main",
@@ -382,23 +364,6 @@ export async function runGit(
   return envelope(cmd, rel, r, timeout, maxOut);
 }
 
-/** Read-only subcommand (list `READONLY_SUBS`). */
-export async function runGitReadOnly(
-  c: GitAccount,
-  rel: string,
-  args: readonly string[],
-  o: GitOptions = {},
-): Promise<Dict> {
-  if (!args.length) return gitError("args empty");
-  if (!READONLY_SUBS.has((args[0] ?? "").toLowerCase()))
-    return gitError(
-      "subcommand_not_allowed",
-      `Read-only allows: ${JSON.stringify([...READONLY_SUBS].sort())}`,
-    );
-  const freePositions = new Set([...(o.freePositions ?? [])].map((i) => i + 1));
-  return runGit(c, rel, ["git", ...args], { ...o, freePositions });
-}
-
 /** Network command to `url` through the relay (credential added by the host, never in the sandbox). */
 export async function runGitNetwork(
   c: GitAccount,
@@ -489,15 +454,10 @@ export async function runGitPull(
   return envelope(cmd, rel, r, timeout, MAX_OUT);
 }
 
-/** Lines of git output: `\r\n`, `\r` (progress) and `\n` end a line; what follows a final end is an empty last line. */
-export function gitLines(text: string): string[] {
-  return text.split(/\r\n|\r|\n/u);
-}
-
 /** Line that says why a git command failed: `fatal:`, `error:` or `CONFLICT` first, otherwise the first line that is not a `hint:`. */
 export function failureLine(r: Dict): string {
   const lines = [r["stderr"], r["stdout"]]
-    .flatMap((s) => (typeof s === "string" ? gitLines(s) : []).map((x) => x.trim()))
+    .flatMap((s) => (typeof s === "string" ? outputLines(s) : []).map((x) => x.trim()))
     .filter((l) => l && !l.startsWith("hint:"));
   const line = lines.find((l) => /^(?:fatal:|error:|CONFLICT\b)/u.test(l)) ?? lines[0];
   const rc = r["returncode"];
@@ -533,34 +493,15 @@ export function output(r: Dict): string {
   return typeof s === "string" ? s : "";
 }
 
-/** `branch --show-current` (unborn branch included), otherwise `rev-parse --abbrev-ref HEAD`; `null` on a detached HEAD. */
-export async function readCurrentBranch(c: GitAccount, rp: string): Promise<string | null> {
-  const r = await runGitReadOnly(c, rp, ["branch", "--show-current"], { maxOut: 2000 });
-  if (succeeded(r)) {
-    const b = output(r).trim();
-    if (b) return b;
-  }
-  const r2 = await runGitReadOnly(c, rp, ["rev-parse", "--abbrev-ref", "HEAD"], { maxOut: 2000 });
-  if (r2["ok"] !== true) return null;
-  const b = output(r2).trim();
-  return b && b !== "HEAD" ? b : null;
+/** Current branch, one without a commit yet included; empty on a detached HEAD. */
+export async function readCurrentBranch(c: GitAccount, rp: string): Promise<string> {
+  return output(await runGit(c, rp, ["git", "branch", "--show-current"], { maxOut: 2000 })).trim();
 }
 
-/** No commit yet. */
-export async function isHeadUnborn(c: GitAccount, rp: string): Promise<boolean> {
-  return !succeeded(
-    await runGitReadOnly(c, rp, ["rev-parse", "--verify", "-q", "HEAD"], { timeout: 4, maxOut: 200 }),
-  );
-}
-
-/** HEAD unborn, or a single commit = the scaffold set by `git_action(init)`. */
+/** No commit yet, or a single one, the scaffold set by `git_action(init)`. */
 export async function isHeadPristine(c: GitAccount, rp: string): Promise<boolean> {
-  if (await isHeadUnborn(c, rp)) return true;
-  const n = await runGitReadOnly(c, rp, ["rev-list", "--count", "HEAD"], { timeout: 4, maxOut: 200 });
-  if (!succeeded(n)) return false;
-  if (parseGitNumber(output(n)) !== 1) return false;
-  const s = await runGitReadOnly(c, rp, ["log", "-1", "--pretty=format:%s"], { timeout: 4, maxOut: 500 });
-  return s["ok"] === true && output(s).trim() === INIT_SCAFFOLD_MSG;
+  const last = await runGit(c, rp, ["git", "log", "-2", "--format=%s"], { timeout: 4, maxOut: 500 });
+  return last["ok"] === true && ["", `${INIT_SCAFFOLD_MSG}\n`].includes(output(last));
 }
 
 /** A count or line number as git prints it: ASCII digits, white space around ignored; `null` otherwise. */
@@ -662,16 +603,10 @@ export function agentBranch(intent: string, prefix = "agent/"): string {
 
 /** Local user.email and user.name set when missing. */
 export async function ensureConfig(c: GitAccount, rp: string): Promise<void> {
-  const present = async (key: string): Promise<boolean> => {
-    const r = await runGit(c, rp, ["git", "config", "--local", "--get", key], { timeout: 3, maxOut: 200 });
-    return succeeded(r) && output(r).trim() !== "";
-  };
-  if (!(await present("user.email")))
-    await runGit(c, rp, ["git", "config", "--local", "user.email", `${c.username}@elpis.local`], {
-      timeout: 3,
-    });
-  if (!(await present("user.name")))
-    await runGit(c, rp, ["git", "config", "--local", "user.name", `${c.username} (Elpis agent)`], {
-      timeout: 3,
-    });
+  const keys = ["git", "config", "--local", "--get-regexp", "^user\\."];
+  const present = output(await runGit(c, rp, keys, { timeout: 3 }));
+  const wanted = { email: `${c.username}@elpis.local`, name: `${c.username} (Elpis agent)` };
+  for (const [key, value] of Object.entries(wanted))
+    if (!new RegExp(`^user\\.${key} .*\\S`, "mu").test(present))
+      await runGit(c, rp, ["git", "config", "--local", `user.${key}`, value], { timeout: 3 });
 }

@@ -82,8 +82,8 @@ describe("Git panel of a repo stopped in an operation", () => {
     button("Prendre")?.click();
     host.querySelector<HTMLButtonElement>('button[title^="Marquer résolu"]')?.click();
     expect(calls).toEqual([
-      ["gitResolveFile", "current", "a/f.txt"],
-      ["gitResolveFile", "incoming", "a/f.txt"],
+      ["gitMergeResolve", "current", ["a/f.txt"]],
+      ["gitMergeResolve", "incoming", ["a/f.txt"]],
       ["gitStage", ["a/f.txt"]],
     ]);
   });

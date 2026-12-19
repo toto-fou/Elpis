@@ -15,11 +15,9 @@ import {
   failureLine,
   gitError,
   gitFailure,
-  gitLines,
   gitTokenAvailable,
   isAgentBranch,
   isHeadPristine,
-  isHeadUnborn,
   isProtected,
   networkReason,
   output,
@@ -29,7 +27,6 @@ import {
   repoPolicy,
   runGit,
   runGitNetwork,
-  runGitReadOnly,
   runGitRemote,
   safePath,
   safeRepo,
@@ -43,17 +40,12 @@ import type { GitAccount } from "./common";
 import { secretsDuDiff } from "./secrets";
 import { startPoint, SWITCH } from "../../git/branches";
 import type { RunGit } from "../../git/branches";
-import { readRepoStatus } from "../../git/outputs";
+import { outputLines, readRepoStatus, splitWords } from "../../git/outputs";
 import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
 /** Staged diff read for the secret search (characters); beyond it, the scan is reported incomplete. */
 const SCANNED_DIFF_MAX = 2_000_000;
-
-/** Words of a line of git output, split at white space. */
-function words(s: string): string[] {
-  return s.split(/\s+/u).filter((w) => w !== "");
-}
 
 /** First `n` characters of the string field `key` of an envelope (empty if absent or not a string). */
 function field(r: Dict, key: string, n: number): string {
@@ -75,19 +67,20 @@ async function guard(f: () => Promise<Dict>): Promise<Dict> {
 export function gitInspect(c: GitAccount, a: { repo: string }): Promise<Dict> {
   return guard(async () => {
     const rp = await safeRepo(c.space, a.repo);
-    const pol = await repoPolicy(c, rp);
-    const { default_branch, ...policy } = pol;
-    const args = ["status", "--porcelain=v2", "--branch", "-z"];
-    const r = await runGitReadOnly(c, rp, args, { timeout: 10, maxOut: 1_000_000 });
+    const run = (timeout: number, maxOut: number, ...args: string[]): Promise<Dict> =>
+      runGit(c, rp, ["git", ...args], { timeout, maxOut });
+    const [pol, r, log, rem] = await Promise.all([
+      repoPolicy(c, rp),
+      run(10, 1_000_000, "status", "--porcelain=v2", "--branch", "-z"),
+      run(4, 3000, "log", "-n", "5", "--pretty=format:%H%x7c%s%x7c%an%x7c%ar"),
+      run(3, 2000, "remote", "-v"),
+    ]);
     if (!succeeded(r)) return gitFailure(r, "status_failed");
+    const { default_branch, ...policy } = pol;
     const { branch, upstream, ahead, behind, files } = readRepoStatus(output(r));
-    const log = await runGitReadOnly(c, rp, ["log", "-n", "5", "--pretty=format:%H%x7c%s%x7c%an%x7c%ar"], {
-      timeout: 4,
-      maxOut: 3000,
-    });
     const commits: Dict[] = [];
     if (log["ok"] === true)
-      for (const line of gitLines(output(log))) {
+      for (const line of outputLines(output(log))) {
         const p = line.split("|");
         if (p.length < 4) continue;
         commits.push({
@@ -97,11 +90,10 @@ export function gitInspect(c: GitAccount, a: { repo: string }): Promise<Dict> {
           when: p.slice(3).join("|"),
         });
       }
-    const rem = await runGitReadOnly(c, rp, ["remote", "-v"], { timeout: 3, maxOut: 2000 });
     const remotes = new Map<string, string>();
     if (rem["ok"] === true)
-      for (const line of gitLines(output(rem))) {
-        const p = words(line);
+      for (const line of outputLines(output(rem))) {
+        const p = splitWords(line);
         if (p.length >= 2 && !remotes.has(p[0] as string)) remotes.set(p[0] as string, p[1] as string);
       }
     return ok({
@@ -139,7 +131,7 @@ function fetchBase(c: GitAccount, rp: string, base: string): Promise<Dict> {
 
 /** Refusal without a branch to work from: no commit yet, unknown default branch, base that could not be fetched. */
 async function noBase(c: GitAccount, rp: string, base: string | null, fetched: Dict = {}): Promise<Dict> {
-  if (await isHeadUnborn(c, rp))
+  if (!(await repoGit(c, rp)(["rev-parse", "--verify", "-q", "HEAD"])).ok)
     return gitError(
       "empty_repo",
       "This repo has no commit yet, so there is no base to branch from. Make the first commit with git_commit (allowed on the initial branch) and, if the repo has a remote, ask the user to push that branch; then call git_start_work again.",
@@ -179,16 +171,13 @@ export function gitStartWork(
         );
       const cur = await readCurrentBranch(c, rp);
       const prefix = pol.allowed_agent_prefixes[0] ?? "agent/";
-      if (cur && cur.startsWith(prefix)) {
-        const rest = cur.slice(prefix.length);
-        if (`-${rest}-`.includes(`-${intent}-`) && rest.startsWith(intent + "-"))
-          return ok({
-            branch: cur,
-            base,
-            message: `Already on agent branch for intent ${JSON.stringify(intent)} — reusing.`,
-            reused: true,
-          });
-      }
+      if (cur.startsWith(`${prefix}${intent}-`))
+        return ok({
+          branch: cur,
+          base,
+          message: `Already on agent branch for intent ${JSON.stringify(intent)} — reusing.`,
+          reused: true,
+        });
       const fetched = await fetchBase(c, rp, base);
       const start = await startPoint(repoGit(c, rp), base);
       if (start === null) return noBase(c, rp, base, fetched);
@@ -201,7 +190,7 @@ export function gitStartWork(
           "create_branch_failed",
           `Could not create branch ${JSON.stringify(newBranch)} from ${JSON.stringify(base)}. Check for uncommitted changes (use git_inspect first to see dirty state). stderr: ${field(creation, "stderr", 200)}`,
         );
-      const sha = await runGitReadOnly(c, rp, ["rev-parse", "HEAD"], { timeout: 3, maxOut: 200 });
+      const sha = await runGit(c, rp, ["git", "rev-parse", "HEAD"], { timeout: 3, maxOut: 200 });
       let pull = "ok";
       if (!succeeded(fetched)) pull = `skipped (${safeSlice(networkReason(fetched), 0, 200)})`;
       else if (start.startsWith("refs/heads/"))
@@ -222,7 +211,7 @@ export function gitStartWork(
 export function noRemoteRefusal(c: GitAccount, repo: string): Promise<Dict | null> {
   return guard(async () => {
     const rp = await safeRepo(c.space, repo);
-    const rem = await runGitReadOnly(c, rp, ["remote", "get-url", "origin"], { timeout: 3, maxOut: 1000 });
+    const rem = await runGit(c, rp, ["git", "remote", "get-url", "origin"], { timeout: 3, maxOut: 1000 });
     if (output(rem).trim()) return {};
     return gitError(
       "no_remote: no 'origin' remote configured; checked before branching or committing, nothing was changed",
@@ -246,7 +235,7 @@ export function gitCommit(
     if ([...msg].length > 2000) msg = safeSlice(msg, 0, 1997) + "...";
     const rp = await safeRepo(c.space, a.repo);
     const pol = await repoPolicy(c, rp);
-    const br = (await readCurrentBranch(c, rp)) || "";
+    const br = await readCurrentBranch(c, rp);
     await ensureConfig(c, rp);
     const initial = await isHeadPristine(c, rp);
     if (!initial) {
@@ -281,71 +270,43 @@ export function gitCommit(
       const stg = await runGit(c, rp, ["git", "add", "--", ...safePaths], { timeout: 10 });
       if (!succeeded(stg)) return gitError("stage_failed", `git add failed: ${field(stg, "stderr", 200)}`);
     }
-    const chk = await runGitReadOnly(c, rp, ["diff", "--cached", "--name-only"], {
-      timeout: 4,
-      maxOut: 10_000,
+    const options = ["--cached", "-U0", "--no-color", "--no-ext-diff", "--no-textconv"];
+    const d = await runGit(c, rp, ["git", "-c", "core.quotePath=false", "diff", ...options], {
+      timeout: 30,
+      maxOut: SCANNED_DIFF_MAX,
     });
-    if (!gitLines(output(chk)).some((l) => l.trim()))
+    if (!succeeded(d) && !a.allow_secrets)
+      return gitError("secret_scan_failed", `git diff --cached failed: ${field(d, "stderr", 200)}`);
+    if (succeeded(d) && !output(d))
       return gitError(
         "nothing_to_commit",
         `No staged changes for scope=${JSON.stringify(scope)}. If you expected changes, check git_inspect to see the dirty state. For untracked files, use scope='auto' or stage explicitly via scope='paths'.`,
       );
-    let incomplete = false;
-    if (!a.allow_secrets) {
-      const d = await runGit(
-        c,
-        rp,
-        [
-          "git",
-          "-c",
-          "core.quotePath=false",
-          "diff",
-          "--cached",
-          "-U0",
-          "--no-color",
-          "--no-ext-diff",
-          "--no-textconv",
-        ],
-        { timeout: 30, maxOut: SCANNED_DIFF_MAX },
+    const t = a.allow_secrets ? [] : secretsDuDiff(output(d));
+    if (t.length)
+      return gitError(
+        `secrets_detected: ${t.length} potential secret(s) in the staged changes; nothing was committed`,
+        "Remove the secret (and rotate it if it is real) or keep its file out of the commit (.gitignore, scope='paths'), then commit again; the changes stay staged. For test fixtures or a false positive, pass allow_secrets=true.",
+        { branch: br, findings: t.slice(0, 50), findings_total: t.length },
       );
-      if (!succeeded(d))
-        return gitError("secret_scan_failed", `git diff --cached failed: ${field(d, "stderr", 200)}`);
-      incomplete = d["truncated"] === true;
-      const t = secretsDuDiff(output(d));
-      if (t.length)
-        return gitError(
-          `secrets_detected: ${t.length} potential secret(s) in the staged changes; nothing was committed`,
-          "Remove the secret (and rotate it if it is real) or keep its file out of the commit (.gitignore, scope='paths'), then commit again; the changes stay staged. For test fixtures or a false positive, pass allow_secrets=true.",
-          { branch: br, findings: t.slice(0, 50), findings_total: t.length },
-        );
-    }
     const cm = await runGit(c, rp, ["git", "commit", "-m", msg], {
       timeout: 10,
       freePositions: new Set([3]),
     });
     if (!succeeded(cm)) return gitError("commit_failed", `git commit failed: ${field(cm, "stderr", 300)}`);
-    const sha = await runGitReadOnly(c, rp, ["rev-parse", "HEAD"], { timeout: 3, maxOut: 200 });
-    const stat = await runGitReadOnly(c, rp, ["log", "-1", "--pretty=format:", "--stat", "--shortstat"], {
-      timeout: 4,
-      maxOut: 5000,
-    });
-    let [n, insertions, deletions] = [0, 0, 0];
-    for (const line of gitLines(output(stat))) {
-      const m = STAT_SUMMARY.exec(line);
-      if (!m) continue;
-      [n, insertions, deletions] = [Number(m[1]), Number(m[2] ?? 0), Number(m[3] ?? 0)];
-      break;
-    }
+    const args = ["git", "log", "-1", "--format=%H", "--shortstat"];
+    const [sha = "", ...stat] = outputLines(output(await runGit(c, rp, args, { timeout: 4, maxOut: 500 })));
+    const [, n, insertions, deletions] = STAT_SUMMARY.exec(stat.at(-1) ?? "") ?? [];
     const out = ok({
-      sha: sha["ok"] === true ? safeSlice(output(sha).trim(), 0, 8) : "",
+      sha: safeSlice(sha, 0, 8),
       branch: br,
-      files_changed: n,
-      insertions,
-      deletions,
+      files_changed: Number(n ?? 0),
+      insertions: Number(insertions ?? 0),
+      deletions: Number(deletions ?? 0),
       message: msg,
       next_step: "When ready to ship for review, call git_submit(repo, title, body).",
     });
-    if (incomplete)
+    if (!a.allow_secrets && d["truncated"] === true)
       out["warning"] =
         `secret scan incomplete: the staged diff is larger than ${SCANNED_DIFF_MAX} characters`;
     if (initial) {
@@ -390,7 +351,7 @@ export function gitSubmit(
     const title = safeSlice(a.title.trim(), 0, 256);
     const rp = await safeRepo(c.space, a.repo);
     const pol = await repoPolicy(c, rp, true);
-    const br = (await readCurrentBranch(c, rp)) || "";
+    const br = await readCurrentBranch(c, rp);
     if (isProtected(br, pol))
       return gitError(
         "protected_branch",
@@ -407,7 +368,7 @@ export function gitSubmit(
           branch: br,
         },
       );
-    const rem = await runGitReadOnly(c, rp, ["remote", "get-url", "origin"], { timeout: 3, maxOut: 1000 });
+    const rem = await runGit(c, rp, ["git", "remote", "get-url", "origin"], { timeout: 3, maxOut: 1000 });
     const remote = output(rem).trim();
     if (!remote)
       return gitError(
@@ -417,9 +378,12 @@ export function gitSubmit(
     const base = askedBase(a.base) ?? pol.default_branch;
     if (base === null) return noBase(c, rp, base);
     const target = `refs/remotes/origin/${base}`;
-    if (!(await repoGit(c, rp)(["show-ref", "--verify", "-q", target])).ok) {
+    const count = ["git", "rev-list", "--count", `${target}..HEAD`];
+    let ahead = await runGit(c, rp, count, { timeout: 4, maxOut: 200 });
+    if (!succeeded(ahead)) {
       const fetched = await fetchBase(c, rp, base);
       if (!succeeded(fetched)) return noBase(c, rp, base, fetched);
+      ahead = await runGit(c, rp, count, { timeout: 4, maxOut: 200 });
     }
     const uid = await c.uid();
     let tokenAvailable = false;
@@ -461,14 +425,10 @@ export function gitSubmit(
         { branch: br, remote, returncode: push["returncode"] ?? null },
       );
     }
-    const ahead = await runGitReadOnly(c, rp, ["rev-list", "--count", `${target}..HEAD`], {
-      timeout: 4,
-      maxOut: 200,
-    });
     const commitsPushed = parseGitNumber(output(ahead) || "0") ?? 0;
     let body: string;
     if (!a.body || !a.body.trim()) {
-      const cm = await runGitReadOnly(c, rp, ["log", `${target}..HEAD`, "--pretty=format:* %s"], {
+      const cm = await runGit(c, rp, ["git", "log", `${target}..HEAD`, "--pretty=format:* %s"], {
         timeout: 4,
         maxOut: 4000,
       });
@@ -622,13 +582,13 @@ async function backupBeforeAbandon(
     ),
   });
   // Whatever the settings of the repository hide: what is not listed here is not saved.
-  const args = ["status", "--porcelain=v1", "--untracked-files=normal"];
-  const st = await runGitReadOnly(c, rp, args, { timeout: 10, maxOut: 100_000 });
+  const args = ["git", "status", "--porcelain=v1", "--untracked-files=normal"];
+  const st = await runGit(c, rp, args, { timeout: 10, maxOut: 100_000 });
   if (!succeeded(st)) return refuse("git status", st);
-  const head = await runGitReadOnly(c, rp, ["rev-parse", "HEAD"], { timeout: 4, maxOut: 200 });
+  const head = await runGit(c, rp, ["git", "rev-parse", "HEAD"], { timeout: 4, maxOut: 200 });
   if (!succeeded(head)) return refuse("git rev-parse HEAD", head);
   const sha = output(head).trim();
-  const dirtyLines = gitLines(output(st)).filter((l) => l.trim());
+  const dirtyLines = outputLines(output(st)).filter((l) => l.trim());
   let changes: Dict | null = null;
   if (dirtyLines.length) {
     await ensureConfig(c, rp);
@@ -656,7 +616,7 @@ async function backupBeforeAbandon(
   }
   let branch: Dict | null = null;
   if (!keepBranch) {
-    const n = await runGitReadOnly(c, rp, ["rev-list", "--count", `${start}..${sha}`], {
+    const n = await runGit(c, rp, ["git", "rev-list", "--count", `${start}..${sha}`], {
       timeout: 10,
       maxOut: 200,
     });
@@ -674,7 +634,7 @@ async function backupBeforeAbandon(
 async function backToBase(git: RunGit, base: string): Promise<string[]> {
   const ref = `refs/heads/${base}`;
   const { stdout } = await git(["for-each-ref", "--format=%(refname)%00%(worktreepath)", ref]);
-  const heldBy = gitLines(stdout)
+  const heldBy = outputLines(stdout)
     .map((row) => row.split("\0"))
     .find(([name]) => name === ref)?.[1];
   if (heldBy === undefined) return [...SWITCH, "-c", base, `refs/remotes/origin/${base}`];
@@ -699,7 +659,7 @@ export function gitAbandon(c: GitAccount, a: { repo: string; keep_branch: boolea
     guard(async () => {
       const rp = await safeRepo(c.space, a.repo);
       const pol = await repoPolicy(c, rp);
-      const br = (await readCurrentBranch(c, rp)) || "";
+      const br = await readCurrentBranch(c, rp);
       if (isProtected(br, pol))
         return gitError(
           "protected_branch",

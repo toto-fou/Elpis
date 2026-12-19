@@ -306,11 +306,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   async function gitOpenTab(): Promise<void> {
     explorerTab.value = "git";
     await gitLoadRepos();
-    if (gitCurrentRepo.value) {
-      await gitRefresh();
-      await gitLoadBranches();
-      await gitLoadTree();
-    }
+    await Promise.all([gitRefresh(), gitLoadBranches(), gitLoadTree()]);
   }
 
   function gitSelectRepo(p: string): void {
@@ -319,7 +315,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     gitDiffData.value = null;
     void gitRefresh();
     void gitLoadBranches();
-    if (gitSectionOpen.value.tree) void gitLoadTree();
+    void gitLoadTree();
     if (gitSectionOpen.value.log) void gitLoadLog();
   }
 
@@ -372,10 +368,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
         showToast([done, rest].filter(Boolean).join(" "));
         gitCloneForm.value = { url: "", dir: "" };
         gitCloneCreds.value = emptyCloneCreds();
-        await gitLoadRepos();
-        if (d?.repo) gitCurrentRepo.value = d.repo;
-        await gitRefresh();
-        loadSandboxFiles();
+        await afterCreate(d);
       } else {
         const message = failureMessage(r, withAdvice(t("editor:git.clone_failed")), { detail: true });
         if (message === null) return;
@@ -523,7 +516,6 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
         showToast(t("editor:git.committed"));
         gitCommitMsg.value = "";
         await gitRefresh();
-        void gitLoadTree();
       },
     );
   }
@@ -614,7 +606,10 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
 
   async function gitPromptMerge(): Promise<void> {
     showGitMoreMenu.value = false;
-    await gitOpenMergeModal();
+    await gitLoadBranches();
+    gitMergeBranch.value = "";
+    gitMergePreview.value = null;
+    showGitMergeModal.value = true;
   }
 
   async function gitPromptRebase(): Promise<void> {
@@ -646,13 +641,6 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     );
     // Its branches are then in the menu.
     if (set) await gitFetch();
-  }
-
-  async function gitOpenMergeModal(): Promise<void> {
-    await gitLoadBranches();
-    gitMergeBranch.value = "";
-    gitMergePreview.value = null;
-    showGitMergeModal.value = true;
   }
 
   async function gitLoadMergePreview(branch: string): Promise<void> {
@@ -772,9 +760,10 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     });
   }
 
+  /** Files of the repo, read only while their section is open; opening it reads them. */
   async function gitLoadTree(): Promise<void> {
     const repo = gitCurrentRepo.value;
-    if (!repo) {
+    if (!repo || !gitSectionOpen.value.tree) {
       gitTree.value = [];
       return;
     }
@@ -874,8 +863,10 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
       return;
     }
     try {
-      const before = await readVersion(hash + "~1", filePath);
-      const after = await readVersion(hash, filePath);
+      const [before, after] = await Promise.all([
+        readVersion(hash + "~1", filePath),
+        readVersion(hash, filePath),
+      ]);
       await openFile(tabPath, false);
       if (tabIsDirty(tabPath)) {
         refuse();
@@ -907,8 +898,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
       }
       const tag = decodeJson(r.value, gitRestoredSchema)?.backup_ref;
       showToast(tag ? t("editor:git.restored_backup", { tag }) : t("editor:git.restored"));
-      await gitRefresh();
-      await gitLoadLog();
+      await Promise.all([gitRefresh(), gitLoadLog()]);
       afterDiskChange();
     });
     return blocked;
@@ -941,15 +931,9 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     if (!ok) return;
     await operation("/api/sandbox/git/revert-last", gb({}), t("editor:git.revert_failed"), async () => {
       showToast(t("editor:git.reverted"));
-      await gitRefresh();
-      await gitLoadLog();
+      await Promise.all([gitRefresh(), gitLoadLog()]);
       afterDiskChange();
     });
-  }
-
-  function gitResolveFile(strategy: "current" | "incoming", file: string): Promise<void> | undefined {
-    if (!file) return undefined;
-    return gitMergeResolve(strategy, [file]);
   }
 
   // Commit message suggested by the AI from the staged diff (same engine as the editor AI actions).
@@ -1115,7 +1099,6 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     gitPromptRebase,
     gitStash,
     gitSetRemote,
-    gitOpenMergeModal,
     gitLoadMergePreview,
     gitExecuteMerge,
     gitAbort,
@@ -1129,11 +1112,9 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     gitRestoreCommit,
     gitRevertLast,
     gitBackgroundInit,
-    gitResolveFile,
     gitSuggestCommitMessage,
     gitCommitSuggesting,
     _gitAutoRefresh,
-    _gitReloadOpenTabs,
     resetOnLogout,
   };
 }

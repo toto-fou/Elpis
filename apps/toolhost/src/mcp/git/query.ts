@@ -15,15 +15,13 @@ import {
   containerCwd,
   gitError,
   gitFailure,
-  gitLines,
   MAX_FILE_READ,
   MAX_FILES,
   output,
   parseGitNumber,
-  readCurrentBranch,
   repoFile,
   repoGit,
-  runGitReadOnly,
+  runGit,
   safePath,
   safeRef,
   safeRepo,
@@ -34,6 +32,7 @@ import {
 } from "./common";
 import type { GitAccount } from "./common";
 import { defaultBranch } from "../../git/branches";
+import { outputLines, readRepoStatus } from "../../git/outputs";
 import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
@@ -58,7 +57,7 @@ const STAT_MAX = 6000;
 
 /** `--stat` bounded: the first lines that fit in `STAT_MAX`, omitted files counted, summary line kept. */
 function boundedStat(text: string): [string, boolean] {
-  const lines = gitLines(text).filter((l) => l.trim());
+  const lines = outputLines(text).filter((l) => l.trim());
   if (text.length <= STAT_MAX) return [lines.join("\n"), false];
   const summary = STAT_SUMMARY.test(lines[lines.length - 1] ?? "") ? (lines.pop() as string) : "";
   const kept: string[] = [];
@@ -73,20 +72,14 @@ function boundedStat(text: string): [string, boolean] {
   return [kept.join("\n"), true];
 }
 
-/** Lines of a git output; the empty text after its last line end is not one. */
-function lineCount(text: string): number {
-  const lines = gitLines(text);
-  return lines.length - (lines[lines.length - 1] === "" ? 1 : 0);
-}
-
 /** `diff` and `show` bounded: a small diff as is; beyond `DIFF_PREVIEW`, the whole `--stat`, the start cut at a line end, the total size and a `hint`. */
 async function boundedDiff(c: GitAccount, rp: string, args: string[], statArgs: string[]): Promise<Dict> {
-  const r = await runGitReadOnly(c, rp, args, { maxOut: DIFF_READ });
+  const r = await runGit(c, rp, args, { maxOut: DIFF_READ });
   if (!succeeded(r)) return r;
   const text = output(r);
   const whole = r["truncated"] !== true;
   if (whole && text.length <= DIFF_PREVIEW) return r;
-  const st = await runGitReadOnly(c, rp, statArgs, { maxOut: DIFF_READ });
+  const st = await runGit(c, rp, statArgs, { maxOut: DIFF_READ });
   const [stat, statCut] = boundedStat(succeeded(st) ? output(st) : "");
   const summary = STAT_SUMMARY.exec(stat.slice(stat.lastIndexOf("\n") + 1));
   const head = safeSlice(text, 0, DIFF_PREVIEW);
@@ -100,7 +93,7 @@ async function boundedDiff(c: GitAccount, rp: string, args: string[], statArgs: 
     returncode: 0,
     truncated: true,
     total_chars: total,
-    total_lines: whole ? lineCount(text) : null,
+    total_lines: whole ? outputLines(text).length : null,
     shown_chars: n,
     files_changed: summary ? Number(summary[1]) : null,
     insertions: summary ? Number(summary[2] ?? 0) : null,
@@ -161,11 +154,12 @@ async function repos(c: GitAccount): Promise<Dict> {
   for (const rel of await c.space.gitDepots({ depth: 3, limit: 50 })) {
     const entry: Dict = { path: rel };
     await (async () => {
-      const br = await readCurrentBranch(c, rel);
-      entry["current_branch"] = br || "?";
+      const args = ["git", "status", "--porcelain=v2", "--branch", "--no-ahead-behind", "-z"];
+      const st = await runGit(c, rel, args, { timeout: 10 });
+      const state = readRepoStatus(output(st));
+      entry["current_branch"] = state.branch || "?";
       entry["default_branch"] = await defaultBranch(repoGit(c, rel), "origin");
-      const st = await runGitReadOnly(c, rel, ["status", "--porcelain=v1"], { timeout: 4, maxOut: 2000 });
-      entry["is_clean"] = st["ok"] === true && !output(st).trim();
+      entry["is_clean"] = st["ok"] === true && !state.files.length;
     })().catch((e: unknown) => warnThrottled("git: reading a repository summary", redactedCause(e)));
     if (rel.split("/").includes(USER_GIT_SUBDIR)) entry["legacy_layout"] = true;
     found.push(entry);
@@ -205,13 +199,13 @@ async function findText(
 ): Promise<Dict> {
   if (!pattern) return gitError("pattern required", "pattern=<text to search>");
   const cap = Math.max(1, Math.min(a.max_count, 5000));
-  const args = ["grep", "-n", "-I", `--max-count=${cap}`];
+  const args = ["git", "grep", "-n", "-I", `--max-count=${cap}`];
   if (a.ignore_case) args.push("-i");
   if (pattern.startsWith("re:")) args.push("-E", "--", pattern.slice(3));
   else args.push("-F", "--", pattern);
   const freePositions = new Set([args.length - 1]);
   if (target) args.push(":(glob)" + target);
-  const r = await runGitReadOnly(c, rp, args, { timeout: 15, freePositions });
+  const r = await runGit(c, rp, args, { timeout: 15, freePositions });
   if (r["ok"] !== true) return r;
   if (r["returncode"] !== 0 && (r["returncode"] !== 1 || String(r["stderr"] ?? "").trim()))
     return gitFailure(
@@ -220,7 +214,7 @@ async function findText(
       "Check the pattern: plain text by default, an extended regex (ERE) after 're:'.",
     );
   const hits: Dict[] = [];
-  for (const line of gitLines(output(r))) {
+  for (const line of outputLines(output(r))) {
     const i = line.indexOf(":");
     const j = i < 0 ? -1 : line.indexOf(":", i + 1);
     if (j < 0) continue;
@@ -237,16 +231,17 @@ async function repoQuery(c: GitAccount, act: string, a: QueryArgs): Promise<Dict
   const [target, target2, pattern] = [unquote(a.target), unquote(a.target2), unquote(a.pattern)];
   switch (act) {
     case "status":
-      return runGitReadOnly(c, rp, ["status", "--porcelain=v1", "-b"]);
+      return runGit(c, rp, ["git", "status", "--porcelain=v1", "-b"]);
     case "log": {
       const args = [
+        "git",
         "log",
         `--max-count=${Math.max(1, Math.min(a.max_count, 200))}`,
         "--oneline",
         "--decorate",
       ];
       // `--`: a reference is never read as the file of the same name.
-      return runGitReadOnly(c, rp, [...args, ...(target ? [safeRef(target)] : []), "--"]);
+      return runGit(c, rp, [...args, ...(target ? [safeRef(target)] : []), "--"]);
     }
     case "diff": {
       const rev: string[] = [];
@@ -255,8 +250,8 @@ async function repoQuery(c: GitAccount, act: string, a: QueryArgs): Promise<Dict
       return boundedDiff(
         c,
         rp,
-        ["diff", "-U1", ...rev, "--"],
-        ["diff", "--stat=200", "--stat-graph-width=20", ...rev, "--"],
+        ["git", "diff", "-U1", ...rev, "--"],
+        ["git", "diff", "--stat=200", "--stat-graph-width=20", ...rev, "--"],
       );
     }
     case "show": {
@@ -265,8 +260,8 @@ async function repoQuery(c: GitAccount, act: string, a: QueryArgs): Promise<Dict
       return boundedDiff(
         c,
         rp,
-        ["show", ref, "--"],
-        ["show", "--stat=200", "--stat-graph-width=20", "--format=", ref, "--"],
+        ["git", "show", ref, "--"],
+        ["git", "show", "--stat=200", "--stat-graph-width=20", "--format=", ref, "--"],
       );
     }
     case "blame": {
@@ -274,18 +269,18 @@ async function repoQuery(c: GitAccount, act: string, a: QueryArgs): Promise<Dict
       safePath(target);
       const sl = Math.max(1, Math.trunc(a.start_line));
       const el = sl + Math.max(1, Math.min(Math.trunc(a.max_lines), 1000)) - 1;
-      return runGitReadOnly(c, rp, ["blame", "-L", `${sl},${el}`, "--", target]);
+      return runGit(c, rp, ["git", "blame", "-L", `${sl},${el}`, "--", target]);
     }
     case "branches":
-      return runGitReadOnly(c, rp, ["branch", "-vv", ...(target === "all" ? ["-a"] : [])]);
+      return runGit(c, rp, ["git", "branch", "-vv", ...(target === "all" ? ["-a"] : [])]);
     case "tags":
-      return runGitReadOnly(c, rp, ["tag", "--list", "--sort=-creatordate"]);
+      return runGit(c, rp, ["git", "tag", "--list", "--sort=-creatordate"]);
     case "remotes":
-      return runGitReadOnly(c, rp, ["remote", "-v"]);
+      return runGit(c, rp, ["git", "remote", "-v"]);
     case "conflicts": {
-      const r = await runGitReadOnly(c, rp, ["diff", "--name-only", "--diff-filter=U"]);
+      const r = await runGit(c, rp, ["git", "diff", "--name-only", "--diff-filter=U"]);
       if (!succeeded(r)) return gitFailure(r, "conflicts_failed");
-      const list = gitLines(output(r)).filter((l) => l.trim());
+      const list = outputLines(output(r)).filter((l) => l.trim());
       return ok({
         count: list.length,
         files: list,
@@ -294,12 +289,12 @@ async function repoQuery(c: GitAccount, act: string, a: QueryArgs): Promise<Dict
     }
     case "grep": {
       if (!pattern) return gitError("pattern required");
-      const args = ["grep", "-n", `--max-count=${Math.max(1, Math.min(a.max_count, 2000))}`];
+      const args = ["git", "grep", "-n", `--max-count=${Math.max(1, Math.min(a.max_count, 2000))}`];
       if (a.ignore_case) args.push("-i");
       args.push("--", pattern);
       const freePositions = new Set([args.length - 1]);
       if (target) args.push(safePath(target));
-      return runGitReadOnly(c, rp, args, { freePositions });
+      return runGit(c, rp, args, { freePositions });
     }
     case "files":
       return files(c, rp, pattern, a.max_count);

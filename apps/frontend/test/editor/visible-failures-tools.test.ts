@@ -118,6 +118,7 @@ describe("git status, tree and log", () => {
       {},
     );
     api.gitCurrentRepo.value = "r";
+    api.gitSectionOpen.value.tree = true;
     return { api, toasts };
   }
 

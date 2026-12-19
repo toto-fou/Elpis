@@ -162,12 +162,6 @@ export function cloneName(url: string): string {
   return CLONE_NAME.exec(url)?.[1] ?? "repo";
 }
 
-/** Author of the panel's commits: the name of the identity envelope (the host has no account database). */
-function author(uid: number): string {
-  const name = resolveUsername(uid) || "user";
-  return `${name} <${name}@elpis>`;
-}
-
 /** Credentials typed in the request, which take precedence over the connector's. */
 function auth(data: TypedCredentials): [string, string] | null {
   const token = (data.cred_token ?? "").trim();
@@ -364,13 +358,6 @@ async function currentBranches(agent: AgentClient, repos: readonly string[]): Pr
   return result;
 }
 
-const STATUS_ARGS: readonly (readonly string[])[] = [
-  ["status", "--porcelain=v2", "--branch", "-z", "-uall"],
-  ["remote", "get-url", "origin"],
-  ["diff", "--cached", "--numstat", "-z"],
-  ["diff", "--numstat", "-z"],
-];
-
 async function repoStatus(ctx: ContexteFichiers, uid: number, repo: string): Promise<Dict> {
   let d: Repo;
   try {
@@ -379,12 +366,10 @@ async function repoStatus(ctx: ContexteFichiers, uid: number, repo: string): Pro
     if (e instanceof HttpError && [400, 403, 404].includes(e.statusCode)) return { is_repo: false };
     throw e;
   }
-  const [st, remote, ns, ns2] = (await Promise.all(STATUS_ARGS.map((a) => git(d, a, { passive: true })))) as [
-    GitResult,
-    GitResult,
-    GitResult,
-    GitResult,
-  ];
+  const [st, remote] = await Promise.all([
+    git(d, ["status", "--porcelain=v2", "--branch", "-z", "-uall"], { passive: true }),
+    git(d, ["remote", "get-url", "origin"], { passive: true }),
+  ]);
   const state = readRepoStatus(st.stdout);
   const staged: Dict[] = [];
   const modified: Dict[] = [];
@@ -409,17 +394,17 @@ async function repoStatus(ctx: ContexteFichiers, uid: number, repo: string): Pro
     if (!(e instanceof HttpError && e.statusCode === 403)) throw e;
   }
   const remoteText = remote.returncode === 0 ? remote.stdout.trim() : "";
-  const index = new Map(readNumstat(ns.stdout).map((f) => [f.path, f]));
-  const worktree = new Map(readNumstat(ns2.stdout).map((f) => [f.path, f]));
-  for (const [list, stats] of [
-    [staged, index],
-    [modified, worktree],
-  ] as const)
+  const count = async (list: Dict[], ...options: string[]): Promise<void> => {
+    if (!list.length) return;
+    const r = await git(d, ["diff", ...options, "--numstat", "-z"], { passive: true });
+    const stats = new Map(readNumstat(r.stdout).map((f) => [f.path, f]));
     for (const f of list) {
       const s = stats.get(f["path"] as string);
       f["add"] = s?.add ?? 0;
       f["del"] = s?.del ?? 0;
     }
+  };
+  await Promise.all([count(staged, "--cached"), count(modified)]);
   return {
     is_repo: true,
     repo: repo || ".",
@@ -641,7 +626,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
     withRepo("commit", gitCommitBodySchema, async (d, data) => {
       const msg = data.message.trim();
       if (!msg) throw new HttpError(400, "Message required");
-      const r = await git(d, ["commit", "-m", msg, "--author", author(d.uid)]);
+      const r = await git(d, ["commit", "-m", msg]);
       if (r.returncode !== 0) throw new HttpError(400, failureText(r));
       return { ok: true, message: safeSlice(r.stdout.trim(), 0, 200) };
     }),
@@ -755,9 +740,11 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       const p = parseParams(q, { query: { ...REPO_QUERY, branch: textParam().default("") } }).query;
       const d = await openRepo(ctx, uid, p.repo);
       const branch = branchArg(p.branch);
-      const rLog = await git(d, ["log", "--oneline", `HEAD..${branch}`, "--format=%h%x00%s%x00%an"]);
+      const [rLog, rStat] = await Promise.all([
+        git(d, ["log", "--oneline", `HEAD..${branch}`, "--format=%h%x00%s%x00%an"]),
+        git(d, ["diff", "--numstat", "-z", `HEAD...${branch}`]),
+      ]);
       const commits = readShortLog(rLog.stdout.trim());
-      const rStat = await git(d, ["diff", "--numstat", "-z", `HEAD...${branch}`]);
       const files = readNumstat(rStat.stdout);
       return {
         branch: branch,
@@ -834,29 +821,19 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       const p = parseParams(q, { query: { ...REPO_QUERY, hash: textParam().default("") } }).query;
       const d = await openRepo(ctx, uid, p.repo);
       const h = hashArg(p.hash);
-      const filesResult = await git(d, [
-        "diff-tree",
-        "--root",
-        "--no-commit-id",
-        "-r",
-        "--name-status",
-        "-z",
-        "--end-of-options",
-        h,
+      const [names, shown] = await Promise.all([
+        git(d, ["diff-tree", "--root", "--no-commit-id", "-r", "--name-status", "-z", "--end-of-options", h]),
+        git(d, ["show", "--no-color", "--format=%s%x00%an%x00%at", "--end-of-options", h]),
       ]);
-      const files = readNameStatus(filesResult.stdout);
-      const r2 = await git(d, ["show", "--no-color", "--format=", "--end-of-options", h]);
-      const diff = r2.returncode === 0 ? r2.stdout : "";
-      const rInfo = await git(d, ["log", "-1", "--format=%s%x00%an%x00%at", "--end-of-options", h]);
-      const info = rInfo.returncode === 0 ? readCommitInfo(rInfo.stdout.trim()) : null;
-      const { message: msg, author, timestamp: ts } = info ?? { message: "", author: "", timestamp: 0 };
+      // The information on the first line, an empty one, then the diff.
+      const text = shown.returncode === 0 ? shown.stdout : "";
+      const end = text.indexOf("\n");
+      const info = readCommitInfo(text.slice(0, end)) ?? { message: "", author: "", timestamp: 0 };
       return {
-        files,
-        diff,
-        message: msg,
-        author,
-        timestamp: ts,
-        truncated: r2.truncated || filesResult.truncated,
+        files: readNameStatus(names.stdout),
+        diff: text.slice(end + 2),
+        ...info,
+        truncated: shown.truncated || names.truncated,
       };
     }),
     route("GET", "show-file", async (q, uid) => {
@@ -901,11 +878,10 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
         backup = `restore-backup-${Math.trunc(gitNetwork.now())}`;
         const failed = "Backup of the working tree failed";
         const message = `Backup before the restore to ${h.slice(0, 8)}`;
-        const options = ["--author", author(d.uid), "--allow-empty", "--no-verify"];
         await orCancel(failed, ["add", "-A"]);
         try {
           await gitOnPaths(d, ["add", "-f"], present);
-          await orCancel(failed, ["commit", "-m", message, ...options]);
+          await orCancel(failed, ["commit", "-m", message, "--allow-empty", "--no-verify"]);
           await orCancel(failed, ["tag", backup]);
         } finally {
           await gitOrFail(d, ["reset", "-q", currentHead]);
@@ -913,14 +889,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       }
       const r = await git(d, ["restore", `--source=${h}`, "--staged", "--worktree", "--", "."]);
       if (r.returncode !== 0) throw new HttpError(400, failureText(r));
-      const r2 = await git(d, [
-        "commit",
-        "-m",
-        `Restore to ${h.slice(0, 8)}`,
-        "--author",
-        author(d.uid),
-        "--allow-empty",
-      ]);
+      const r2 = await git(d, ["commit", "-m", `Restore to ${h.slice(0, 8)}`, "--allow-empty"]);
       return {
         ok: true,
         message: r2.returncode === 0 ? safeSlice(r2.stdout.trim(), 0, 200) : "Files restored (not committed)",

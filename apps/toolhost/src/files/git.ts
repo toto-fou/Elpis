@@ -21,6 +21,7 @@ import type { ProfilReseau } from "@elpis/sandbox/shared";
 import { adresseCritique, blockRemoteUrlReason, hostAddresses, surLaMachine } from "@elpis/security";
 import type { HoteMachine, Resolveur, SousAgentHote } from "@elpis/security";
 
+import { outputLines } from "../git/outputs";
 import { AgentError } from "./agent";
 import type { AgentClient, ResultatGitAgent } from "./agent";
 import type { GitCredential } from "./git-credential-schema";
@@ -353,12 +354,8 @@ export async function remoteUrls(
     timeoutS: 10,
     maxOut: 1 << 16,
   });
-  return r.ok
-    ? r.stdout
-        .split(/\r\n|\r|\n/u)
-        .map((x) => x.trim())
-        .filter(Boolean)
-    : [];
+  const lines = r.ok ? outputLines(r.stdout) : [];
+  return lines.map((x) => x.trim()).filter(Boolean);
 }
 
 /** The single URL of the remote, otherwise `RelayRefused` (absent, or several URLs: one repo per operation). */

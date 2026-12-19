@@ -276,8 +276,8 @@ describe("a repo stopped in a Git operation", () => {
   it("resolving sends the side and the file; a kept stash is said", async () => {
     const done = { ok: true, resolved: 1, all_resolved: true, conflicted_files: [] };
     const v = panel("merge-resolve", [json(done), json(done)], { operation: "stash" });
-    await v.api.gitResolveFile("incoming", "f.txt");
-    await v.api.gitResolveFile("current", "f.txt");
+    await v.api.gitMergeResolve("incoming", ["f.txt"]);
+    await v.api.gitMergeResolve("current", ["f.txt"]);
     expect(v.sent).toEqual([
       { repo: "r", strategy: "incoming", files: ["f.txt"] },
       { repo: "r", strategy: "current", files: ["f.txt"] },
@@ -296,7 +296,7 @@ describe("a repo stopped in a Git operation", () => {
       total_del: 0,
       conflicts: ["f.txt", "g.txt"],
     };
-    await v.api.gitResolveFile("current", "f.txt");
+    await v.api.gitMergeResolve("current", ["f.txt"]);
     expect(v.api.gitMergePreview.value?.conflicts).toEqual(["g.txt"]);
     expect(v.toasts).toEqual(["1 fichier résolu"]);
   });

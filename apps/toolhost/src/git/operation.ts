@@ -186,7 +186,7 @@ export async function resolveConflicts(
   // A rebase replays the current branch on the other one: git's "ours" is then the incoming side.
   const side = (strategy === "current") === (operation !== "rebase") ? "2" : "3";
   await takeSide(d, conflicts, wanted, side);
-  const left = [...(await conflictedFiles(d)).keys()];
+  const left = [...conflicts.keys()].filter((f) => !wanted.includes(f));
   const paused = left.length > 0 || operation === null || operation === "stash";
   return { resolved: wanted.length, left: paused ? left : await nextStep(d, operation) };
 }
@@ -223,8 +223,9 @@ export async function unstage(ctx: ContexteFichiers, d: Repo, paths: readonly st
     await gitOrFail(d, ["reset", "-q"]);
     return;
   }
-  const operation = await currentOperation(ctx, d, await conflictedFiles(d));
-  const step = operation === null || operation === "stash" ? null : await stepResult(d, operation);
+  // Conflicts without a marker have no step to go back to: not read.
+  const operation = await currentOperation(ctx, d, new Map());
+  const step = operation === null ? null : await stepResult(d, operation);
   const resolved = paths.filter((p) => step?.conflicts.has(p));
   await unresolve(ctx, d, resolved);
   await gitOnPaths(

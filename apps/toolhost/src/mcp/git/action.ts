@@ -8,13 +8,13 @@ import { agentEnAnglais } from "../anglais";
 import { avecChangements } from "../changements";
 import { gitClone } from "./clone";
 import { SWITCH, tracking } from "../../git/branches";
+import { outputLines } from "../../git/outputs";
 import { ToolRefusal } from "../../tool-refusal";
 import {
   containerCwd,
   ensureConfig,
   gitError,
   gitFailure,
-  gitLines,
   INIT_SCAFFOLD_MSG,
   isProtected,
   output,
@@ -23,7 +23,6 @@ import {
   repoPolicy,
   runGit,
   runGitPull,
-  runGitReadOnly,
   runGitRemote,
   safePath,
   safeRef,
@@ -98,8 +97,8 @@ async function mergeFailure(c: GitAccount, rp: string, b: string, current: strin
       `${JSON.stringify(headName)} and ${JSON.stringify(b)} have diverged, so a fast-forward is impossible; nothing was changed. Either create a merge commit: git_action(action='merge', branch=${JSON.stringify(b)}, strategy='no-ff') (or strategy='squash', then git_commit), or rebase ${JSON.stringify(headName)} onto ${JSON.stringify(b)} instead of merging (\`git rebase ${b}\` with execute_shell).`,
       { branch: b, current_branch: headName },
     );
-  const unmerged = await runGitReadOnly(c, rp, ["diff", "--name-only", "--diff-filter=U"]);
-  const conflicts = gitLines(output(unmerged)).filter((l) => l.trim());
+  const unmerged = await runGit(c, rp, ["git", "diff", "--name-only", "--diff-filter=U"]);
+  const conflicts = outputLines(output(unmerged)).filter((l) => l.trim());
   if (conflicts.length)
     return gitFailure(r, "merge_conflict", MERGE_CONFLICT_ADVICE, {
       branch: b,
@@ -184,9 +183,9 @@ async function initOrClone(c: GitAccount, act: string, a: GitActionArgs): Promis
 async function cherryCheck(c: GitAccount, rp: string, target: string): Promise<Dict> {
   if (!target) return gitError("target required (ref to pick)");
   const ref = safeRef(target);
-  const st = await runGitReadOnly(c, rp, ["status", "--porcelain=v1"], { timeout: 6, maxOut: 10_000 });
+  const st = await runGit(c, rp, ["git", "status", "--porcelain=v1"], { timeout: 6, maxOut: 10_000 });
   if (st["ok"] !== true) return st;
-  const dirtyLines = gitLines(output(st)).filter((l) => l.trim());
+  const dirtyLines = outputLines(output(st)).filter((l) => l.trim());
   if (dirtyLines.length)
     return gitError(
       "dirty_tree",
@@ -194,8 +193,8 @@ async function cherryCheck(c: GitAccount, rp: string, target: string): Promise<D
       { action: "cherry_check", target: ref, dirty: dirtyLines.slice(0, 50) },
     );
   const r = await runGit(c, rp, ["git", "cherry-pick", "--no-commit", ref]);
-  const unmerged = await runGitReadOnly(c, rp, ["diff", "--name-only", "--diff-filter=U"]);
-  const conflicts = gitLines(output(unmerged)).filter((l) => l.trim());
+  const unmerged = await runGit(c, rp, ["git", "diff", "--name-only", "--diff-filter=U"]);
+  const conflicts = outputLines(output(unmerged)).filter((l) => l.trim());
   await runGit(c, rp, ["git", "cherry-pick", "--abort"]);
   await runGit(c, rp, ["git", "reset", "--hard", "HEAD"]);
   if (!conflicts.length && !succeeded(r))
@@ -249,7 +248,7 @@ async function repoAction(c: GitAccount, act: string, a: GitActionArgs): Promise
       )[(a.strategy || "ff-only").toLowerCase()];
       if (mode === undefined) return gitError("bad strategy", "ff-only|merge|rebase");
       const state = await tracking(repoGit(c, rp));
-      const currentBranch = state ? state.branch : (await readCurrentBranch(c, rp)) || "";
+      const currentBranch = state ? state.branch : await readCurrentBranch(c, rp);
       if (b && b !== currentBranch && isProtected(currentBranch, await repoPolicy(c, rp)))
         return gitError(
           `protected_branch: HEAD is on protected branch ${JSON.stringify(currentBranch)}; git_action never pulls another branch into it (any strategy, dry_run included)`,
@@ -284,7 +283,7 @@ async function repoAction(c: GitAccount, act: string, a: GitActionArgs): Promise
     case "stash_pop":
       return run(["git", "stash", "pop"]);
     case "stash_list":
-      return runGitReadOnly(c, rp, ["stash", "list"]);
+      return runGit(c, rp, ["git", "stash", "list"]);
     case "merge": {
       if (!a.branch) return gitError("branch required");
       const b = validBranch(a.branch);
@@ -292,7 +291,7 @@ async function repoAction(c: GitAccount, act: string, a: GitActionArgs): Promise
         { "ff-only": "--ff-only", "no-ff": "--no-ff", squash: "--squash" } as Record<string, string>
       )[(a.strategy || "ff-only").toLowerCase()];
       if (option === undefined) return gitError("bad strategy", "ff-only|no-ff|squash");
-      const currentBranch = (await readCurrentBranch(c, rp)) || "";
+      const currentBranch = await readCurrentBranch(c, rp);
       if (isProtected(currentBranch, await repoPolicy(c, rp)))
         return gitError(
           `protected_branch: HEAD is on protected branch ${JSON.stringify(currentBranch)}; git_action never merges into it (any strategy, dry_run included)`,

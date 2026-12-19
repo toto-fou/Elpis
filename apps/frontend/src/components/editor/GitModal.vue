@@ -334,7 +334,7 @@ function nextField(e: KeyboardEvent): void {
                       :disabled="ed.gitLoading"
                       class="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600"
                       :title="t('editor:git_modal.take_version_of', { branch: ed.gitMergeBranch })"
-                      @click="ed.gitResolveFile('incoming', f)"
+                      @click="ed.gitMergeResolve('incoming', [f])"
                     >
                       {{ ed.gitMergeBranch || t("editor:git_modal.theirs") }}
                     </button>
@@ -346,7 +346,7 @@ function nextField(e: KeyboardEvent): void {
                           branch: ed.gitStatus ? ed.gitStatus.branch : '',
                         })
                       "
-                      @click="ed.gitResolveFile('current', f)"
+                      @click="ed.gitMergeResolve('current', [f])"
                     >
                       {{ ed.gitStatus ? ed.gitStatus.branch : t("editor:git_modal.ours") }}
                     </button>

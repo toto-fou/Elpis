@@ -573,6 +573,29 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      true
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      true
+     ],
+     [
+      "git",
+      "p",
+      [
        "diff",
        "--cached",
        "--numstat",
@@ -592,29 +615,6 @@
       ],
       30,
       8388608,
-      true
-     ],
-     [
-      "git",
-      "p",
-      [
-       "ls-files",
-       "-u",
-       "-z"
-      ],
-      30,
-      8388608,
-      true
-     ],
-     [
-      "stat",
-      [
-       "p/.git/rebase-merge",
-       "p/.git/rebase-apply/rebasing",
-       "p/.git/MERGE_HEAD",
-       "p/.git/CHERRY_PICK_HEAD",
-       "p/.git/REVERT_HEAD"
-      ],
       true
      ]
     ]
@@ -729,31 +729,6 @@
        "remote",
        "get-url",
        "origin"
-      ],
-      30,
-      8388608,
-      true
-     ],
-     [
-      "git",
-      "p",
-      [
-       "diff",
-       "--cached",
-       "--numstat",
-       "-z"
-      ],
-      30,
-      8388608,
-      true
-     ],
-     [
-      "git",
-      "p",
-      [
-       "diff",
-       "--numstat",
-       "-z"
       ],
       30,
       8388608,
@@ -994,31 +969,6 @@
       30,
       8388608,
       true
-     ],
-     [
-      "git",
-      "p",
-      [
-       "diff",
-       "--cached",
-       "--numstat",
-       "-z"
-      ],
-      30,
-      8388608,
-      true
-     ],
-     [
-      "git",
-      "p",
-      [
-       "diff",
-       "--numstat",
-       "-z"
-      ],
-      30,
-      8388608,
-      true
      ]
     ]
    }
@@ -1231,6 +1181,17 @@
       true
      ],
      [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      true
+     ],
+     [
       "git",
       "p",
       [
@@ -1241,29 +1202,6 @@
       ],
       30,
       8388608,
-      true
-     ],
-     [
-      "git",
-      "p",
-      [
-       "diff",
-       "--numstat",
-       "-z"
-      ],
-      30,
-      8388608,
-      true
-     ],
-     [
-      "stat",
-      [
-       "p/.git/rebase-merge",
-       "p/.git/rebase-apply/rebasing",
-       "p/.git/MERGE_HEAD",
-       "p/.git/CHERRY_PICK_HEAD",
-       "p/.git/REVERT_HEAD"
-      ],
       true
      ]
     ]
@@ -1383,31 +1321,6 @@
        "remote",
        "get-url",
        "origin"
-      ],
-      30,
-      8388608,
-      true
-     ],
-     [
-      "git",
-      "~",
-      [
-       "diff",
-       "--cached",
-       "--numstat",
-       "-z"
-      ],
-      30,
-      8388608,
-      true
-     ],
-     [
-      "git",
-      "~",
-      [
-       "diff",
-       "--numstat",
-       "-z"
       ],
       30,
       8388608,
@@ -3478,18 +3391,6 @@
       false
      ],
      [
-      "git",
-      "p",
-      [
-       "ls-files",
-       "-u",
-       "-z"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
       "stat",
       [
        "p/.git/rebase-merge",
@@ -3728,9 +3629,7 @@
        [
         "commit",
         "-m",
-        "Mon message",
-        "--author",
-        "alice <alice@elpis>"
+        "Mon message"
        ]
       ],
       [
@@ -3764,9 +3663,7 @@
       [
        "commit",
        "-m",
-       "Mon message",
-       "--author",
-       "alice <alice@elpis>"
+       "Mon message"
       ],
       300,
       8388608,
@@ -3822,9 +3719,7 @@
       [
        "commit",
        "-m",
-       "m",
-       "--author",
-       "alice <alice@elpis>"
+       "m"
       ],
       300,
       8388608,
@@ -3908,9 +3803,7 @@
        [
         "commit",
         "-m",
-        "m",
-        "--author",
-        "alice <alice@elpis>"
+        "m"
        ]
       ],
       [
@@ -3943,9 +3836,7 @@
       [
        "commit",
        "-m",
-       "m",
-       "--author",
-       "alice <alice@elpis>"
+       "m"
       ],
       300,
       8388608,
@@ -10552,25 +10443,6 @@
        [
         "show",
         "--no-color",
-        "--format=",
-        "--end-of-options",
-        "abcd"
-       ]
-      ],
-      [
-       0,
-       "diff\n",
-       "",
-       false,
-       false
-      ]
-     ],
-     [
-      [
-       "p",
-       [
-        "log",
-        "-1",
         "--format=%s|%an|%at",
         "--end-of-options",
         "abcd"
@@ -10578,7 +10450,7 @@
       ],
       [
        0,
-       "msg|bob|1700000001\n",
+       "msg|bob|1700000001\n\ndiff\n",
        "",
        false,
        false
@@ -10637,20 +10509,6 @@
       [
        "show",
        "--no-color",
-       "--format=",
-       "--end-of-options",
-       "abcd"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "log",
-       "-1",
        "--format=%s|%an|%at",
        "--end-of-options",
        "abcd"
@@ -10694,25 +10552,6 @@
        [
         "show",
         "--no-color",
-        "--format=",
-        "--end-of-options",
-        "abcd"
-       ]
-      ],
-      [
-       128,
-       "x",
-       "",
-       false,
-       false
-      ]
-     ],
-     [
-      [
-       "p",
-       [
-        "log",
-        "-1",
         "--format=%s|%an|%at",
         "--end-of-options",
         "abcd"
@@ -10720,7 +10559,7 @@
       ],
       [
        128,
-       "",
+       "x",
        "",
        false,
        false
@@ -10770,20 +10609,6 @@
       [
        "show",
        "--no-color",
-       "--format=",
-       "--end-of-options",
-       "abcd"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "log",
-       "-1",
        "--format=%s|%an|%at",
        "--end-of-options",
        "abcd"
@@ -11199,8 +11024,6 @@
         "commit",
         "-m",
         "Restore to 01234567",
-        "--author",
-        "alice <alice@elpis>",
         "--allow-empty"
        ]
       ],
@@ -11315,8 +11138,6 @@
        "commit",
        "-m",
        "Restore to 01234567",
-       "--author",
-       "alice <alice@elpis>",
        "--allow-empty"
       ],
       300,
@@ -11643,8 +11464,6 @@
        "commit",
        "-m",
        "Backup before the restore to 01234567",
-       "--author",
-       "alice <alice@elpis>",
        "--allow-empty",
        "--no-verify"
       ],
@@ -11760,8 +11579,6 @@
         "commit",
         "-m",
         "Backup before the restore to 01234567",
-        "--author",
-        "alice <alice@elpis>",
         "--allow-empty",
         "--no-verify"
        ]
@@ -11870,8 +11687,6 @@
        "commit",
        "-m",
        "Backup before the restore to 01234567",
-       "--author",
-       "alice <alice@elpis>",
        "--allow-empty",
        "--no-verify"
       ],

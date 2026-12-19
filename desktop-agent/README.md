@@ -74,7 +74,8 @@ worker thread (serialized, MTA-safe). This keeps `/health`, `/screenshot` and
 `/windows` responsive **even if a UIA op hangs** (an unresponsive
 target app can block a UIA call for a long time). While an op is stuck, further
 UIA calls return `503 agent occupé` ("agent busy", the message as the agent prints it); `GET /health` reports
-`worker: {busy, op, busy_for_s, queue}` so you can see what's wedged.
+`worker: {busy, op, busy_for_s, queue}` so you can see what's wedged. It never
+carries the text of an error: the cause is in the agent's log.
 A Python thread stuck inside a COM call **cannot be killed** — the fix is to
 **restart the agent** (`run.bat` on Windows). The auto-start task only launches
 the agent *at log on*, so it will **not** revive a process that died mid-session;

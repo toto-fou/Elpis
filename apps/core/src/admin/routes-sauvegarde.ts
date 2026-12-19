@@ -26,11 +26,11 @@ import { z } from "zod";
 import type { Journal } from "../journal";
 import { auditerRequete } from "../audit-log/auditer";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
-import { dossiersInstance, restoreFromZip } from "../ops/restauration";
-import type { DossiersRestauration } from "../ops/restauration";
+import { instanceFolders, restoreFromZip } from "../ops/restore";
+import type { RestoreFolders } from "../ops/restore";
 import { errorText } from "../ops/erreurs-os";
-import { BackupTimestampError, backupIncomplete, estPortee, makeBackupZip } from "../ops/sauvegarde";
-import type { Portee } from "../ops/sauvegarde";
+import { BackupTimestampError, backupIncomplete, isBackupScope, makeBackupZip } from "../ops/backup";
+import type { BackupScope } from "../ops/backup";
 import {
   BackupSecretError,
   getRemoteConfig,
@@ -52,7 +52,7 @@ const GARDE_ARCHIVE_MS = 60 * 60 * 1000;
 /** The console's backup: one at a time, built in the background, its archive kept until downloaded, cancelled, replaced or expired. */
 interface Tache {
   readonly id: string;
-  readonly scope: Portee;
+  readonly scope: BackupScope;
   state: "running" | "done" | "error" | "cancelled";
   step: string;
   files: number;
@@ -97,7 +97,7 @@ interface DependancesSauvegarde {
   /** Environnement relu à chaque restauration (`APP_MAX_RESTORE_MB`). */
   readonly env?: NodeJS.ProcessEnv;
   /** Dossiers de l'instance (tests) ; défaut : ceux de la configuration. */
-  readonly dossiers?: () => DossiersRestauration;
+  readonly dossiers?: () => RestoreFolders;
 }
 
 function route(methode: "GET" | "POST", chemin: string, traiter: Traitement): DefinitionRoute {
@@ -123,10 +123,10 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
   /** Builds the archive of `t` in the background; the job records its progress, then its archive or its failure. */
   const construire = async (t: Tache): Promise<void> => {
     try {
-      const { chemin, nom } = await makeBackupZip(dep.base, t.scope, {
+      const { file: chemin, name: nom } = await makeBackupZip(dep.base, t.scope, {
         ...(journal ? { journal } : {}),
         signal: t.arret.signal,
-        progression: (p) => {
+        onProgress: (p) => {
           t.step = p.step;
           t.files = p.files;
           t.bytes = p.bytes;
@@ -161,7 +161,7 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
   /** Starts the console's backup; a second one while one runs is refused. */
   const demarrer = (req: FastifyRequest): Dict => {
     const { scope } = parseBody(req, schemaCorpsTacheSauvegarde);
-    if (!estPortee(scope)) throw new HttpError(400, "scope invalide");
+    if (!isBackupScope(scope)) throw new HttpError(400, "scope invalide");
     if (tache?.state === "running")
       throw new HttpError(
         409,
@@ -246,7 +246,7 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
       scope: formField(formulaire.get("scope")),
     });
     const portee = scope ?? "full";
-    if (!estPortee(portee)) throw new HttpError(400, "scope invalide");
+    if (!isBackupScope(portee)) throw new HttpError(400, "scope invalide");
     if (file.taille > max)
       throw new HttpError(413, `Fichier trop volumineux (plafond : ${Math.floor(max / MO)} Mo).`);
     if (file.taille === 0) throw new HttpError(400, "Fichier vide");
@@ -255,7 +255,7 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
       resultat = await restoreFromZip(
         file.chemin,
         portee,
-        (dep.dossiers ?? dossiersInstance)(),
+        (dep.dossiers ?? instanceFolders)(),
         dep.base,
         journal,
       );

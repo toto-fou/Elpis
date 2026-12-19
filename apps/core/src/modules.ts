@@ -52,7 +52,7 @@ import { module as usage } from "./observability/routes-usage";
 import { module as voice, ports as voicePorts } from "./voice/routes";
 import { module as webhooks } from "./routines/routes-webhooks";
 import { module as relay } from "./relay";
-import { module as accountsWork } from "./ops/travail-hote";
+import { module as accountsWork } from "./ops/tool-host-work";
 import { module as events } from "./events";
 import { module as journalFeed } from "./observability/journal-feed";
 

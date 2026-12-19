@@ -16,7 +16,7 @@ import { demarrerHoteReel, ouvrirConsole } from "./aides-bac";
 import type { ConsoleDeTest, HoteReel } from "./aides-bac";
 
 const ACTIF = process.env["ELPIS_INTEROP_DOCKER"] === "1";
-const LABEL = "elpis.lot=portbac";
+const LABEL = "test.lot=portbac";
 
 function docker(...args: string[]): { status: number | null; stdout: string } {
   const r = spawnSync("docker", args, { encoding: "utf-8", timeout: 120_000 });
@@ -103,7 +103,7 @@ describe.skipIf(!ACTIF)("pilote du bac de la console (docker réel)", () => {
     const [nom = ""] = noms;
     const travail = await bacReel(nom);
     expect(
-      docker("inspect", "-f", '{{index .Config.Labels "elpis.lot"}}', `elpis-sb-${nom}`).stdout.trim(),
+      docker("inspect", "-f", '{{index .Config.Labels "test.lot"}}', `elpis-sb-${nom}`).stdout.trim(),
     ).toBe("portbac");
     const r = await c.app.inject({
       method: "DELETE",

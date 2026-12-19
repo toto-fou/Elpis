@@ -14,8 +14,7 @@ const adm = useAdminDomain();
 /** Languages an instance can take as its own (not the pseudo-languages). */
 const INSTANCE_LANGUAGES = LANGUAGES.filter((l) => l.status !== "pseudo");
 const ENGINE_PLACEHOLDER = "llama.cpp";
-const UPLOAD_DIR_PLACEHOLDER = "user_db/uploads";
-const SANDBOX_DIR_PLACEHOLDER = "../user_sandboxes";
+const SANDBOX_DIR_PLACEHOLDER = "user_sandboxes";
 </script>
 
 <template>
@@ -878,25 +877,6 @@ const SANDBOX_DIR_PLACEHOLDER = "../user_sandboxes";
                 min="1"
                 max="500"
                 class="set-input adm-num"
-              />
-            </div>
-
-            <div class="adm-row">
-              <div>
-                <label
-                  class="adm-row__label"
-                  :title="t('admin:general.application.uploads_help')"
-                  for="cfg-upload-dir"
-                  >{{ t("admin:general.application.uploads") }}</label
-                >
-                <span class="sr-only">{{ t("admin:general.application.uploads_help") }}</span>
-              </div>
-              <input
-                id="cfg-upload-dir"
-                v-model="adm.configForm.app.upload_dir"
-                data-field="config:app.upload_dir"
-                :placeholder="UPLOAD_DIR_PLACEHOLDER"
-                class="set-input font-mono text-xs"
               />
             </div>
 

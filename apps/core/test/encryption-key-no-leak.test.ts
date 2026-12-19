@@ -92,14 +92,14 @@ describe("app.encryption_key holding a marker: the marker is nowhere but in the 
   for (const [label, value, read] of FORMS) {
     it(label, async () => {
       lines.length = 0;
-      const raw = { app: { encryption_key: value, upload_dir: "user_db/uploads" }, llama: { port: 8080 } };
+      const raw = { app: { encryption_key: value, sandbox_dir: "user_sandboxes" }, llama: { port: 8080 } };
       writeConfig(JSON.stringify(raw));
       capture();
       rechargerConfig();
       const parsed = parseConfigFile(raw);
       expect(parsed.file.app.encryption_key).toEqual(read === "text" ? value : UNREADABLE);
       expect(bootConfigFile().app.encryption_key).toEqual(parsed.file.app.encryption_key);
-      void configFile().app.upload_dir;
+      void configFile().app.sandbox_dir;
       configurerSecuriteDuCore({});
       capture();
       void cleFernetPresente();

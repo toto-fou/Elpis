@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { createUser } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { config } from "@elpis/config";
+import { config, surchargerConfig } from "@elpis/config";
 import { initialiserBase, viderCacheDecalage } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -75,6 +75,7 @@ const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as 
 const registre = creerRegistre();
 const tzAvant = process.env["TZ"];
 let racine = "";
+let restoreDataDir: () => void;
 
 function horloge(t: number): void {
   vi.setSystemTime(Math.round(t * 1000));
@@ -197,6 +198,7 @@ async function remplir(t: BaseDeTest): Promise<void> {
 
 beforeAll(() => {
   racine = mkdtempSync(path.join(tmpdir(), "elpis-metriques-"));
+  restoreDataDir = surchargerConfig({ DATA_DIR: racine });
   for (const [rel, taille] of Object.entries(E.dossiers)) {
     mkdirSync(path.dirname(path.join(racine, rel)), { recursive: true });
     writeFileSync(path.join(racine, rel), Buffer.alloc(taille));
@@ -206,6 +208,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+  restoreDataDir();
   rmSync(racine, { recursive: true, force: true });
   if (tzAvant === undefined) delete process.env["TZ"];
   else process.env["TZ"] = tzAvant;

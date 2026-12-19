@@ -1338,7 +1338,7 @@ describe("keys read by the observability and operations folders of the core", ()
     ]) {
       const { file, fallbacks } = read(raw);
       expect(file.metrics.scrape_token).toBe("");
-      expect(file.app.upload_dir).toBe("user_db/uploads");
+      expect(file.app.sandbox_dir).toBe("user_sandboxes");
       expect(fallbacks).toEqual([]);
     }
   });
@@ -1362,9 +1362,10 @@ describe("keys read by the observability and operations folders of the core", ()
     ]);
   });
 
-  it("fall back to the default uploads folder when upload_dir is not text", () => {
-    expect(read({ app: { upload_dir: "data/up" } }).file.app.upload_dir).toBe("data/up");
-    expect(read({ app: { upload_dir: ["x"] } }).file.app.upload_dir).toBe("user_db/uploads");
+  it("read a file that still holds the retired uploads folder: it is ignored, with no fallback", () => {
+    const { file, fallbacks } = read({ app: { upload_dir: "data/up" } });
+    expect(file.app).not.toHaveProperty("upload_dir");
+    expect(fallbacks).toEqual([]);
   });
 });
 

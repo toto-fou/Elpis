@@ -171,7 +171,7 @@ describe("pseudo-language, console configuration", () => {
         "llama.cpp",
         "user_db/uploads",
         "ph-robot",
-        "../user_sandboxes",
+        "user_sandboxes",
       ]),
     ).toEqual([]);
   });

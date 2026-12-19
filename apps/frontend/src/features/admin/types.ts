@@ -176,7 +176,6 @@ export interface ConfigAdmin {
     [key: string]: unknown;
   };
   app: {
-    upload_dir: string;
     sandbox_dir: string;
     enable_model_selector?: boolean;
     max_recent_chats?: number;

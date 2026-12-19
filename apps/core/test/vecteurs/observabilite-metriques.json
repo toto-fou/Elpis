@@ -9197,11 +9197,11 @@
             ]
           },
           "storage_breakdown": {
-            "labels": ["Base de données", "Sandboxes", "Uploads", "Logs"],
+            "labels": ["Base de données", "Sandboxes", "Logs"],
             "datasets": [
               {
-                "data": [1177.38, 2.01, 0.07, 1.43],
-                "backgroundColor": ["#06b6d4", "#f97316", "#8b5cf6", "#94a3b8"],
+                "data": [1177.38, 2.01, 1.43],
+                "backgroundColor": ["#06b6d4", "#f97316", "#94a3b8"],
                 "label": "Mo"
               }
             ]
@@ -11925,11 +11925,11 @@
             ]
           },
           "storage_breakdown": {
-            "labels": ["Base de données", "Sandboxes", "Uploads", "Logs"],
+            "labels": ["Base de données", "Sandboxes", "Logs"],
             "datasets": [
               {
-                "data": [1177.38, 2.01, 0.07, 1.43],
-                "backgroundColor": ["#06b6d4", "#f97316", "#8b5cf6", "#94a3b8"],
+                "data": [1177.38, 2.01, 1.43],
+                "backgroundColor": ["#06b6d4", "#f97316", "#94a3b8"],
                 "label": "Mo"
               }
             ]
@@ -14659,11 +14659,11 @@
             ]
           },
           "storage_breakdown": {
-            "labels": ["Base de données", "Sandboxes", "Uploads", "Logs"],
+            "labels": ["Base de données", "Sandboxes", "Logs"],
             "datasets": [
               {
-                "data": [1177.38, 2.01, 0.07, 1.43],
-                "backgroundColor": ["#06b6d4", "#f97316", "#8b5cf6", "#94a3b8"],
+                "data": [1177.38, 2.01, 1.43],
+                "backgroundColor": ["#06b6d4", "#f97316", "#94a3b8"],
                 "label": "Mo"
               }
             ]
@@ -17393,11 +17393,11 @@
             ]
           },
           "storage_breakdown": {
-            "labels": ["Base de données", "Sandboxes", "Uploads", "Logs"],
+            "labels": ["Base de données", "Sandboxes", "Logs"],
             "datasets": [
               {
-                "data": [1177.38, 2.01, 0.07, 1.43],
-                "backgroundColor": ["#06b6d4", "#f97316", "#8b5cf6", "#94a3b8"],
+                "data": [1177.38, 2.01, 1.43],
+                "backgroundColor": ["#06b6d4", "#f97316", "#94a3b8"],
                 "label": "Mo"
               }
             ]
@@ -20035,11 +20035,11 @@
             ]
           },
           "storage_breakdown": {
-            "labels": ["Base de données", "Sandboxes", "Uploads", "Logs"],
+            "labels": ["Base de données", "Sandboxes", "Logs"],
             "datasets": [
               {
-                "data": [1177.38, 2.01, 0.07, 1.43],
-                "backgroundColor": ["#06b6d4", "#f97316", "#8b5cf6", "#94a3b8"],
+                "data": [1177.38, 2.01, 1.43],
+                "backgroundColor": ["#06b6d4", "#f97316", "#94a3b8"],
                 "label": "Mo"
               }
             ]

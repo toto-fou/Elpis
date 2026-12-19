@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/providers/moteur.ts — widgets historiques du tableau de bord : activité, volume, performance, système et graphiques (shared_infra/observability/metrics/engine.py). */
+import { dirname } from "node:path";
+
 import { bestEffort, estDict, fixedText, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config, configFile } from "@elpis/config";
+import { config } from "@elpis/config";
 import { jsonGet, localStrftime, round as roundSql } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 
+import { cheminJournalCommun } from "../../events/journal-commun";
 import { gaugeUnionParams, gaugeUnionSql } from "../echantillonneur";
 import { storedAmount, storedCount, storedFigure, storedLabel } from "../figures-schema";
 import {
@@ -1118,19 +1121,14 @@ export function fournisseursMoteur(): Fournisseur[] {
           return (await bestEffort("[observability] storage size widget", f)) ?? 0;
         };
         tailles.push(["Sandboxes", await auMieux(() => c.systeme.tailleDossier(config.SANDBOX_DIR))]);
-        tailles.push([
-          "Uploads",
-          await auMieux(async () => {
-            return c.systeme.tailleDossier(configFile().app.upload_dir);
-          }),
-        ]);
-        tailles.push(["Logs", await auMieux(() => c.systeme.tailleDossier("user_db/logs"))]);
+        const logs = dirname(cheminJournalCommun(config.DATA_DIR));
+        tailles.push(["Logs", await auMieux(() => c.systeme.tailleDossier(logs))]);
         return {
           labels: tailles.map(([l]) => l),
           datasets: [
             {
               data: tailles.map(([, v]) => Number(fixedText(v / MO, 2))),
-              backgroundColor: ["#06b6d4", "#f97316", "#8b5cf6", "#94a3b8"],
+              backgroundColor: ["#06b6d4", "#f97316", "#94a3b8"],
               label: "Mo",
             },
           ],

@@ -81,6 +81,7 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
   let gallerySeq = 0;
 
   const studioEngine = shallowRef<ReadyImageStatus | null>(null);
+  let engineSeq = 0;
   const studioCanEdit = computed(() => studioEngine.value !== null);
   const studioCanEditWithAi = computed(() => !!studioEngine.value?.features.edit);
 
@@ -154,11 +155,18 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     ctx.chat()?.markImageExpired(id);
   }
 
+  /** The bar shows at once from what the server knows of the engines; their own answer completes the options, `null` when a later opening or a sign-out replaced this one. */
   async function loadEngine(): Promise<ReadyImageStatus | null> {
-    const st = await api.status();
-    studioEngine.value = st && st.ready ? st : null;
+    const seq = ++engineSeq;
+    const known = await api.status(true);
+    if (seq !== engineSeq) return null;
+    studioEngine.value = known?.ready ? known : null;
     studioCreation.applyPreferences();
-    if (studioEngine.value?.video) void studioCreation.videoJob.resume();
+    if (!studioEngine.value) return null;
+    if (studioEngine.value.video) void studioCreation.videoJob.resume();
+    const asked = await api.status();
+    if (seq !== engineSeq) return null;
+    if (asked) studioEngine.value = asked.ready ? asked : null;
     return studioEngine.value;
   }
 
@@ -462,6 +470,7 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
   /** The account signs out: nothing of its images, texts or running creation stays for the next one. */
   function resetStudioOnLogout(): void {
     gallerySeq++;
+    engineSeq++;
     studioCreation.reset();
     studioMenuFor.value = null;
     studioArmed.value = null;

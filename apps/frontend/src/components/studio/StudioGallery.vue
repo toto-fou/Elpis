@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/studio/StudioGallery.vue — Studio gallery under its creation bar: images and video being created, originals grid (a video shows its first image and its duration) with versions badge and "⋯" menu, expired or deleted cells, pages on scroll, empty state, files dropped to import. -->
+<!-- apps/frontend/src/components/studio/StudioGallery.vue — Studio gallery above its creation bar: images and video being created, originals grid (a video shows its first image and its duration) with versions badge and "⋯" menu, expired or deleted cells, pages on scroll, empty state, files dropped to import. -->
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import type { StoredImage } from "@elpis/contracts";
@@ -86,7 +86,6 @@ function onDrop(e: DragEvent): void {
     @dragleave="onDragLeave"
     @drop="onDrop"
   >
-    <StudioCreate v-if="d.studioEngine?.available" class="relative z-10" />
     <div ref="scroller" class="flex-1 min-h-0 overflow-y-auto custom-scrollbar" @scroll="loadIfNearEnd">
       <div
         v-if="d.studioItems.length || creating.length"
@@ -236,6 +235,7 @@ function onDrop(e: DragEvent): void {
         <i class="ph ph-circle-notch animate-spin" aria-hidden="true"></i>{{ t("common:states.loading") }}
       </p>
     </div>
+    <StudioCreate v-if="d.studioEngine?.available" class="relative z-10" />
 
     <Transition name="fade">
       <div

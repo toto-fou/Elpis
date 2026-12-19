@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/studio/StudioPage.vue — Studio page ("More" menu): header (back, count, filter, import), imports in progress, creation bar, gallery and open-image panel, or the editing space. -->
+<!-- apps/frontend/src/components/studio/StudioPage.vue — Studio page ("More" menu): header (back, count, filter, import), imports in progress, gallery over its creation bar, open-image panel, or the editing space. -->
 <script setup lang="ts">
 import { computed, useTemplateRef } from "vue";
 

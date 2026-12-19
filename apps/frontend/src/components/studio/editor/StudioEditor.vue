@@ -20,7 +20,9 @@ const host = useImageEditorHost();
 const editor = reactive(
   createImageEditor(host, {
     image: props.image,
-    status: props.status,
+    get status() {
+      return props.status;
+    },
     initialTool: props.initialTool,
     onClose: () => emit("close"),
     onSaved: (image) => emit("saved", image),

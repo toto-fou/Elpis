@@ -459,6 +459,34 @@ describe("sonde du modèle et montage", () => {
     }
   });
 
+  it("`known`: answers from what is known of the sd-server, without asking it", async () => {
+    await preparer(t, dossier);
+    const engine = await FauxMoteur.demarrer();
+    try {
+      const capabilities = { model: { stem: "flux" }, features_by_mode: { img_gen: { ref_images: true } } };
+      engine.file("GET /sdcpp/v1/capabilities", [{ texte: JSON.stringify(capabilities) }]);
+      writeFileSync(
+        join(dossier, "config.json"),
+        JSON.stringify({ image: { enabled: true, url: engine.url, default_side: 512 } }),
+      );
+      invalidateConfigCache();
+      const app = await appTest({ familles: [creerFamilleImages({ base: t.base })], gardes });
+      const status = async (query: string): Promise<unknown[]> => {
+        const url = `/api/image/status${query}`;
+        const r = (await app.inject({ method: "GET", url, headers: { "x-uid": "2" } })).json() as Dict;
+        return [r["ready"], r["default_side"], r["model"], (r["features"] as Dict)["edit"]];
+      };
+      expect(await status("?known=true")).toEqual([true, 512, "", false]);
+      expect(engine.requetes).toHaveLength(0);
+      expect(await status("")).toEqual([true, 512, "flux", true]);
+      expect(await status("?known=true")).toEqual([true, 512, "flux", true]);
+      expect(engine.requetes).toHaveLength(1);
+      await app.close();
+    } finally {
+      await engine.arreter();
+    }
+  });
+
   it("clé : coffre indisponible → 503 sans rien écrire ; demi-paire → 400 ; config.json non modifié", async () => {
     await preparer(t, dossier);
     writeFileSync(join(dossier, "config.json"), JSON.stringify({ image: { enabled: true, url: sd.url } }));

@@ -45,7 +45,8 @@ type ImageUploadBody = (typeof imageUploadBodySchema)["_input"];
 type DeleteResult = "ok" | "absente" | "echec";
 
 export interface ApiImages {
-  status(): Promise<ImageStatusResponse | null>;
+  /** `known`: what the server already knows of the engines, at once, instead of asking them (up to 3 s). */
+  status(known?: boolean): Promise<ImageStatusResponse | null>;
   /** One page of originals, newest first; `before` is the previous page's `next_before`. */
   gallery(params: {
     limit: number;
@@ -62,8 +63,9 @@ export interface ApiImages {
 
 export function createImagesApi(http: HttpClient): ApiImages {
   return {
-    async status() {
-      const r = await http.request("/api/image/status", {}, { schema: imageStatusResponseSchema });
+    async status(known = false) {
+      const url = known ? "/api/image/status?known=true" : "/api/image/status";
+      const r = await http.request(url, {}, { schema: imageStatusResponseSchema });
       return r.type === "ok" ? r.value : null;
     },
     gallery({ limit, before, chat }) {

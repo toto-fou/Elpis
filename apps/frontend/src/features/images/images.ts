@@ -125,7 +125,7 @@ function loopTab(e: KeyboardEvent, selector: string): void {
 
 /** REST calls of the chat images; the engine status is read loosely. */
 type ChatImagesApi = Pick<ApiImages, "delete"> & {
-  status(): Promise<ImageEngineStatus | null>;
+  status(known?: boolean): Promise<ImageEngineStatus | null>;
 };
 
 export function createImages(api: ChatImagesApi, refs: ImagesRefs, ctx: ImagesContext) {
@@ -141,8 +141,9 @@ export function createImages(api: ChatImagesApi, refs: ImagesRefs, ctx: ImagesCo
     return !!s.image_ready && s.image_enabled !== false;
   });
 
+  /** Settings only show what the server knows: the engines are not asked at startup. */
   async function loadImageStatus(): Promise<void> {
-    const st = await api.status();
+    const st = await api.status(true);
     if (st) imageStatus.value = st;
   }
 

@@ -59,12 +59,46 @@ const deletes = (s: ReturnType<typeof bench>): string[] =>
   s.calls.filter((c) => c.init?.method === "DELETE").map((c) => c.url);
 
 describe("Studio page: gallery", () => {
-  it("says how to create an image when there is none, under the creation bar", async () => {
+  it("says how to create an image when there is none, above the creation bar", async () => {
     const s = bench({ "GET /api/images": page([]) });
     const { host } = await mount(s);
     expect(text(host.querySelector("[data-studio-empty] h3"))).toBe("Aucune image");
     expect(host.querySelector("[data-studio-panel-empty]")).not.toBeNull();
+    const bar = host.querySelector("[data-studio-create]");
+    const empty = host.querySelector("[data-studio-empty]");
+    expect(bar && empty?.compareDocumentPosition(bar)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("shows the creation bar before the engine answers, then what it can do", async () => {
+    let answer: (status: Response) => void = () => undefined;
+    const late = new Promise<Response>((resolve) => (answer = resolve));
+    const s = bench({
+      "GET /api/images": page([C]),
+      "GET /api/image/status?known=true": json(readyStatus(false)),
+      "GET /api/image/status": () => ({ clone: () => late }) as unknown as Response,
+    });
+    const { host } = await mount(s);
     expect(host.querySelector("[data-studio-create]")).not.toBeNull();
+    expect(s.studio.studioCanEditWithAi.value).toBe(false);
+    s.studio.studioCreation.text = "a red car";
+    answer(json(readyStatus()));
+    await settle();
+    expect(s.studio.studioCanEditWithAi.value).toBe(true);
+    expect(s.studio.studioCreation.text).toBe("a red car");
+  });
+
+  it("keeps the bar when the engine's answer fails, and ignores one that comes after the sign-out", async () => {
+    const s = bench({
+      "GET /api/images": page([C]),
+      "GET /api/image/status?known=true": json(readyStatus()),
+      "GET /api/image/status": json({ detail: "x" }, 500),
+    });
+    const { host } = await mount(s);
+    expect(host.querySelector("[data-studio-create]")).not.toBeNull();
+    const reopened = s.studio.openStudio();
+    s.studio.resetStudioOnLogout();
+    expect(await reopened).toBeNull();
+    expect(s.studio.studioEngine.value).toBeNull();
   });
 
   it("no creation bar without an engine open to the account", async () => {

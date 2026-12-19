@@ -469,7 +469,7 @@ Dans le chat, demandez l'image à l'assistant : « Dessine un phare au soleil co
 
 Pour créer une image :
 
-1. Décrivez-la dans la barre, en haut de la galerie.
+1. Décrivez-la dans la barre, en bas de la page.
 2. Réglez au besoin le format, la taille et le nombre d'images. **Options avancées** donne, selon le moteur, **Dimensions libres**, **Graine**, **Étapes** et **À éviter**.
 3. Cliquez sur **Créer** ou appuyez sur `Entrée` (`Maj+Entrée` passe à la ligne). L'image arrive en tête de la galerie.
 

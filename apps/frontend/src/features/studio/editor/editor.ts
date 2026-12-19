@@ -33,6 +33,7 @@ type LoadState =
 
 interface EditorOptions {
   readonly image: StoredImage;
+  /** Read again when the engine's own answer replaces what was known of it: the tools follow. */
   readonly status: ReadyImageStatus;
   readonly initialTool?: EditorTool | undefined;
   readonly onClose: () => void;
@@ -55,7 +56,7 @@ export function variantChoices(maxN: number): number[] {
 }
 
 export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
-  const tools = availableTools(opts.status);
+  const tools = computed(() => availableTools(opts.status));
   const choices = variantChoices(opts.status.max_n);
   const image = shallowRef(opts.image);
   const load = shallowRef<LoadState>({ state: "loading" });
@@ -65,7 +66,7 @@ export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
   const committed = shallowRef<HTMLCanvasElement | null>(null);
   const size = computed(() => sizeAfter(history.value.done, baseSize.value));
   const tool = ref<EditorTool>(
-    opts.initialTool && tools.includes(opts.initialTool) ? opts.initialTool : "crop",
+    opts.initialTool && tools.value.includes(opts.initialTool) ? opts.initialTool : "crop",
   );
   const compare = ref(false);
   const saving = ref(false);
@@ -161,7 +162,7 @@ export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
   const canEdit = computed(() => load.value.state === "ready" && !saving.value && !ai.keeping.value);
 
   function selectTool(next: EditorTool): void {
-    if (next === tool.value || !tools.includes(next)) return;
+    if (next === tool.value || !tools.value.includes(next)) return;
     if (canEdit.value) applyPending();
     tool.value = next;
   }

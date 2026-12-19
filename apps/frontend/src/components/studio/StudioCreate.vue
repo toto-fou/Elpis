@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/studio/StudioCreate.vue — creation bar of the Studio: image or video, the description, the image a video starts from, format, size, count or duration, rewriting by the main model, recent prompts, advanced options, create or stop. -->
+<!-- apps/frontend/src/components/studio/StudioCreate.vue — creation bar at the bottom of the Studio: image or video, the description, the image a video starts from, format, size, count or duration, rewriting by the main model, recent prompts, advanced options, create or stop. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, useTemplateRef, watch } from "vue";
 
@@ -59,11 +59,19 @@ function ratioBox(ratio: string): { width: string; height: string } {
 
 <template>
   <form
-    class="shrink-0 m-4 mb-0 rounded-2xl border border-slate-200 bg-white shadow-sm focus-within:border-blue-300 transition-colors"
+    class="shrink-0 mx-4 mb-4 mt-2 rounded-2xl border border-slate-200 bg-white shadow-sm focus-within:border-blue-300 transition-colors"
     :aria-label="t('studio:create.label')"
     data-studio-create
     @submit.prevent="c.start()"
   >
+    <p
+      v-if="c.error"
+      role="alert"
+      class="flex items-start gap-2 px-3.5 pt-3 text-[13px] text-red-700"
+      data-studio-create-error
+    >
+      <i class="ph ph-warning mt-0.5" aria-hidden="true"></i>{{ c.error }}
+    </p>
     <textarea
       ref="field"
       v-model="c.text"
@@ -151,7 +159,7 @@ function ratioBox(ratio: string): { width: string; height: string } {
             ></span>
             <span>{{ c.formatLabel }}</span>
           </button>
-          <TransitionMenu>
+          <TransitionMenu up>
             <div
               v-if="c.menu === 'format'"
               class="elpis-img-pop elpis-img-pop--ratio"
@@ -256,7 +264,7 @@ function ratioBox(ratio: string): { width: string; height: string } {
           <i class="ph ph-clock-counter-clockwise" aria-hidden="true"></i
           ><span>{{ t("studio:create.recent") }}</span>
         </button>
-        <TransitionMenu>
+        <TransitionMenu up>
           <div
             v-if="c.menu === 'recent'"
             class="elpis-img-pop elpis-img-pop--recent custom-scrollbar"
@@ -289,7 +297,7 @@ function ratioBox(ratio: string): { width: string; height: string } {
         >
           <i class="ph ph-dots-three" aria-hidden="true"></i>
         </button>
-        <TransitionMenu>
+        <TransitionMenu up>
           <div
             v-if="c.menu === 'advanced'"
             class="elpis-img-pop elpis-img-pop--more"
@@ -384,13 +392,5 @@ function ratioBox(ratio: string): { width: string; height: string } {
         <i class="ph ph-sparkle text-[15px]" aria-hidden="true"></i>{{ t("studio:create.start") }}
       </button>
     </div>
-    <p
-      v-if="c.error"
-      role="alert"
-      class="flex items-start gap-2 px-3.5 pb-3 text-[13px] text-red-700"
-      data-studio-create-error
-    >
-      <i class="ph ph-warning mt-0.5" aria-hidden="true"></i>{{ c.error }}
-    </p>
   </form>
 </template>

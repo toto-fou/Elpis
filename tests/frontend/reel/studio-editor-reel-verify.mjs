@@ -56,17 +56,23 @@ try {
     return false;
   };
 
+  const speak = engine.silence();
   await page.goto(core.urlMain + "/");
   await attendreMontage(page);
   await openStudio(page);
-  v.ok("empty Studio, under its creation bar", await apparait(page.locator("[data-studio-empty]")));
-  v.ok("creation bar shown", (await page.locator("[data-studio-create]").count()) === 1);
+  v.ok("creation bar shown before the engine answers", await apparait(page.locator("[data-studio-create]"), 1500));
+  v.ok("empty Studio, over its creation bar", await apparait(page.locator("[data-studio-empty]")));
+  speak();
 
   const source = makePng(512, 384, (x) => (x < 256 ? RED : BLUE));
   await page.locator('[data-studio] input[type="file"]').setInputFiles({ name: "halves.png", mimeType: "image/png", buffer: source });
   v.ok("imported image listed", await apparait(page.locator("[data-studio-cell]")));
   const original = (await api("/api/images")).items[0];
   v.ok("import stored as such", original.source === "imported" && original.width === 512 && original.height === 384, JSON.stringify(original));
+  const toast = page.locator(".elpis-toasts > *").first();
+  await toast.waitFor({ state: "visible" });
+  const [toasts, bar] = [await page.locator(".elpis-toasts").boundingBox(), await page.locator("[data-studio-create]").boundingBox()];
+  v.ok("notifications over the creation bar, its button in reach", toasts.y + toasts.height <= bar.y, JSON.stringify({ toasts, bar }));
   await shot("1-gallery");
 
   await page.locator("[data-studio-edit]").click();

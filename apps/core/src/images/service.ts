@@ -90,6 +90,12 @@ export async function capabilities(cfg: Readonly<EngineConfig>, signal?: AbortSi
   return caps;
 }
 
+/** The last capabilities a sd-server gave, however old, without asking it; `null` when there are none. */
+export function knownCapabilities(cfg: Readonly<EngineConfig>): Dict | null {
+  const known = capsCache.get(cleCapacites(cfg))?.[1];
+  return known === undefined || known instanceof ImageError ? null : known;
+}
+
 /** Après un changement de configuration (test de la console). */
 export function forgetCapabilities(): void {
   capsCache.clear();

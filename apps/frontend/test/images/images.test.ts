@@ -20,6 +20,8 @@ interface Mounted {
   settings: Ref<ImageSettings>;
   toasts: Array<[string, string | undefined, ToastOptions | undefined]>;
   opened: string[];
+  /** The `known` argument of each status call. */
+  asked: (boolean | undefined)[];
 }
 
 function mountImages(
@@ -29,8 +31,12 @@ function mountImages(
   const model = ref<ImageSettings>(settings);
   const toasts: Mounted["toasts"] = [];
   const opened: string[] = [];
+  const asked: Mounted["asked"] = [];
   const fake: Parameters<typeof createImages>[0] = {
-    status: () => Promise.resolve(st),
+    status: (known) => {
+      asked.push(known);
+      return Promise.resolve(st);
+    },
     delete: () => Promise.resolve("ok"),
   };
   const api = createImages(
@@ -44,7 +50,7 @@ function mountImages(
       },
     },
   );
-  return { api, settings: model, toasts, opened };
+  return { api, settings: model, toasts, opened, asked };
 }
 
 /** Turns the images on once the watcher has seen them off, so that the engine status is read. */
@@ -81,6 +87,7 @@ describe("engine status read by Settings", () => {
     const m = mountImages(status({ max_side: 1536 }));
     expect(m.api.imageStatus.value).toBeNull();
     await readStatus(m);
+    expect(m.asked).toEqual([true]);
     expect(m.api.imageStatus.value?.max_n).toBe(3);
     expect(m.api.imageMaxN.value).toBe(3);
     expect(m.api.imageSides.value).toEqual([512, 768, 1024, 1536]);

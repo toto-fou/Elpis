@@ -162,9 +162,9 @@ try {
     const menu = document.querySelector("[data-studio-create] .elpis-img-pop").getBoundingClientRect();
     const chip = document.querySelector("[data-studio-create-format]").getBoundingClientRect();
     const at = document.elementFromPoint(menu.left + menu.width / 2, menu.bottom - 6);
-    return { below: menu.top >= chip.bottom, onTop: at?.closest(".elpis-img-pop") !== null, inside: menu.right <= innerWidth };
+    return { above: menu.bottom <= chip.top, onTop: at?.closest(".elpis-img-pop") !== null, inside: menu.right <= innerWidth };
   });
-  ok("formats under their button, above the gallery", placed.below && placed.onTop && placed.inside, JSON.stringify(placed));
+  ok("formats over their button, in front of the gallery", placed.above && placed.onTop && placed.inside, JSON.stringify(placed));
   await shot("studio-formats");
   await popover.click();
   ok("format chosen, menu closed", /4:3/.test(await textOf(bar("format"))) && (await until(async () => (await popover.count()) === 0)));

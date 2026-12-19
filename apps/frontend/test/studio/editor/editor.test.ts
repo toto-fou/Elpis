@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/test/studio/editor/editor.test.ts — editor state: tools per engine, undo and redo, apply, save a version, leave with changes, AI edit by instruction and zone, keep and run again. */
 import type { StoredImage } from "@elpis/contracts";
-import { effectScope, watch } from "vue";
+import { effectScope, shallowRef, watch } from "vue";
 import type { EffectScope } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -109,6 +109,25 @@ describe("tools", () => {
       "resize",
       "zone",
     ]);
+  });
+
+  it("AI tools join an open editor once the engine has answered", () => {
+    const status = shallowRef(readyStatus());
+    const host = fakeHost(faireClient({ "GET /api/images/img": imageBytes() }).http).host;
+    scope = effectScope();
+    const editor = scope.run(() =>
+      createImageEditor(host, {
+        image: storedImage("img"),
+        get status() {
+          return status.value;
+        },
+        onClose: vi.fn(),
+        onSaved: vi.fn(),
+      }),
+    );
+    expect(editor?.tools.value).not.toContain("instruction");
+    status.value = readyStatus({ edit: true });
+    expect(editor?.tools.value).toContain("instruction");
   });
 
   it("variants offered: 1, 2 and 4 within the engine's maximum", () => {

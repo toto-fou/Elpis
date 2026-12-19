@@ -19,12 +19,20 @@ import { prepareCreation } from "./create";
 import { prepareEdit } from "./edit";
 import { streamJob } from "./job";
 import { countForUser, deleteImage, getImage, keepVariant, listImages, listVersions } from "./magasin";
-import { capabilities, modelName } from "./service";
+import { capabilities, knownCapabilities, modelName } from "./service";
 import { storeUpload, UPLOAD_BODY_MAX } from "./upload";
 import { prepareVideo, startVideo, stopVideo, videoOf } from "./video";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "../accounts/routes";
-import { intParam, numberParam, parseBody, parseParams, reponseFichier, textParam } from "@elpis/http";
+import {
+  boolParam,
+  intParam,
+  numberParam,
+  parseBody,
+  parseParams,
+  reponseFichier,
+  textParam,
+} from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 interface DependancesImages {
@@ -72,15 +80,16 @@ export function downloadName(prompt: string, seed: number | null, mime: string, 
   return tag ? `${slug}-${tag}.${ext}` : `${slug}.${ext}`;
 }
 
-/** What the account may be offered (groups, settings, count read from the base); a sd-server's model and features come from its capabilities (cached). */
-async function statusFor(base: Base, uid: number): Promise<Dict> {
+/** What the account may be offered (groups, settings, count read from the base); a sd-server's model and features come from its capabilities: the ones already known when `known`, without asking it, else within `STATUS_PROBE_S`. */
+async function statusFor(base: Base, uid: number, known: boolean): Promise<Dict> {
   const cfg = getImageConfig();
   if (!(await readyFor(base, uid, cfg))) return { ready: false, available: false };
   const settings = await readSettings(base, uid);
   const video = getVideoConfig();
+  const read = known ? knownCapabilities : probedCapabilities;
   const [caps, videoCaps] = await Promise.all([
-    cfg.provider === "sdcpp" ? probedCapabilities(cfg) : null,
-    imageReady(video.engine) ? probedCapabilities(video.engine) : null,
+    cfg.provider === "sdcpp" ? read(cfg) : null,
+    imageReady(video.engine) ? read(video.engine) : null,
   ]);
   const out: Dict = {
     ready: true,
@@ -132,7 +141,11 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
   return {
     nom: "images",
     routes: [
-      route("GET", "/api/image/status", async (req) => statusFor(base, utilisateur(req))),
+      route("GET", "/api/image/status", async (req) => {
+        const uid = utilisateur(req);
+        const { query } = parseParams(req, { query: { known: boolParam().default(false) } });
+        return statusFor(base, uid, query.known);
+      }),
       route("GET", "/api/images", async (req) => {
         const uid = utilisateur(req);
         const { query } = parseParams(req, {

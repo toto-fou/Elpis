@@ -469,7 +469,7 @@ What to know:
 
 To create an image:
 
-1. Describe it in the bar, above the gallery.
+1. Describe it in the bar, at the bottom of the page.
 2. Set the format, the size and the number of images if needed. **Options avancées** (Advanced options) gives, depending on the engine, **Dimensions libres** (Free dimensions), **Graine** (Seed), **Étapes** (Steps) and **À éviter** (Avoid).
 3. Click **Créer** (Create) or press `Enter` (`Shift+Enter` starts a new line). The image arrives at the top of the gallery.
 

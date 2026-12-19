@@ -35,18 +35,20 @@ async function readJson(req) {
   return JSON.parse(text);
 }
 
-/** An image engine, or a video engine when `video` gives the WebM file of its jobs. `requests`: the bodies of the jobs; `cancelled`: the ids cancelled; `hold()`: jobs stay queued until the function it returns is called. */
+/** An image engine, or a video engine when `video` gives the WebM file of its jobs. `requests`: the bodies of the jobs; `cancelled`: the ids cancelled; `hold()`: jobs stay queued until the function it returns is called; `silence()`: the capabilities are not answered until then. */
 export async function startFakeSdServer({ colors = [], video = null }) {
   const mode = video ? "vid_gen" : "img_gen";
   const state = { requests: [], cancelled: [] };
   let held = false;
+  let spoken = Promise.resolve();
   const server = http.createServer(async (req, res) => {
     const reply = (status, body) => {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
     };
     const url = req.url.split("?")[0];
-    if (req.method === "GET" && url === "/sdcpp/v1/capabilities")
+    if (req.method === "GET" && url === "/sdcpp/v1/capabilities") {
+      await spoken;
       return reply(200, {
         model: { name: "fake-edit-model.gguf", stem: "fake-edit-model" },
         limits: { max_batch_count: 8, max_height: 4096, max_width: 4096, min_height: 64, min_width: 64 },
@@ -54,6 +56,7 @@ export async function startFakeSdServer({ colors = [], video = null }) {
         defaults_by_mode: { [mode]: { fps: 24 } },
         features_by_mode: { [mode]: { init_image: true, mask_image: !video, ref_images: !video } },
       });
+    }
     if (req.method === "POST" && url === `/sdcpp/v1/${mode}`) {
       state.requests.push(await readJson(req));
       return reply(202, { id: `job-${state.requests.length}` });
@@ -90,6 +93,11 @@ export async function startFakeSdServer({ colors = [], video = null }) {
       return () => {
         held = false;
       };
+    },
+    silence() {
+      let speak;
+      spoken = new Promise((resolve) => (speak = resolve));
+      return speak;
     },
     stop: () =>
       new Promise((resolve) => {

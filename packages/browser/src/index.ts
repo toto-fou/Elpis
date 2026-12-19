@@ -6,6 +6,7 @@ export {
   cheminsNavigateurBac,
   dossierJetonsNavigateur,
   jetonDuBac,
+  reglagesServiceBac,
   requeteService,
   serviceNavigateur,
   servicesDesBacs,

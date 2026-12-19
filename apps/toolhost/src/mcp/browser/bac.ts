@@ -4,21 +4,16 @@ import { randomBytes } from "node:crypto";
 import {
   closeSync,
   constants,
-  fchmodSync,
   fstatSync,
   lstatSync,
   mkdirSync,
   chmodSync,
   openSync,
   readFileSync,
-  renameSync,
-  rmSync,
-  writeSync,
 } from "node:fs";
 
 import {
   BROWSER_CA_CERT,
-  BROWSER_DOWNLOADS,
   BROWSER_RELAY_SOCKET,
   BROWSER_SOCKET,
   ErreurLancement,
@@ -26,7 +21,7 @@ import {
   montagesNavigateur,
 } from "@elpis/sandbox";
 import type { EtatBac, UserSandbox } from "@elpis/sandbox";
-import { isErrno, journalDe, warnThrottled } from "@elpis/common";
+import { ecrireSecret, isErrno, journalDe, warnThrottled } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import {
   autoriteARenouveler,
@@ -41,7 +36,9 @@ import {
 } from "@elpis/browser";
 import type { Autorite, JugeRelais, LiaisonRelais, ServiceNavigateur } from "@elpis/browser";
 
+import type { AgentClient } from "../../files";
 import { bacDuCompteOutil } from "../espace";
+import { takeOverFormerData } from "./saved-states";
 import { redactedCause } from "../../redacted-cause";
 import { bestEffortQuiet } from "../../best-effort";
 
@@ -52,7 +49,7 @@ export const reglagesNavigateurBac = {
   /** Attente du service après son lancement (ms). */
   demarrageMs: 45_000,
   /** Intervalle des sondes pendant cette attente (ms). */
-  sondeMs: 200,
+  sondeMs: 50,
   /** Activité du compte poussée au bac au plus une fois par période (ms). */
   activiteMs: 60_000,
   /** Relais d'un compte sans appel rendu après l'arrêt de son service pour inactivité, plus cette marge (ms). */
@@ -148,65 +145,46 @@ export function autoriteInstance(): Autorite {
   return autorite;
 }
 
-/** Jetons du service et du relais d'un compte pour ce processus : `lance` une fois posés dans un lancement du service. */
+/** Service d'un compte et jeton de son relais pour ce processus : `lance` une fois posés dans un lancement du service. */
 interface JetonsCompte {
-  service: string;
+  service: ServiceNavigateur;
   relais: string;
   lance: boolean;
 }
 
 const jetons = new Map<string, JetonsCompte>();
 
-/** Fichier de jeton écrit dans le dossier d'exécution privé de l'hôte (dossier 0700, fichier 0600 : temporaire O_EXCL|O_NOFOLLOW renommé, aucun lien suivi). */
+/** Fichier de jeton (0600) écrit dans le dossier d'exécution privé de l'hôte (0700). */
 function poserJeton(chemin: string, jeton: string): void {
   const dossier = dossierJetonsNavigateur();
   mkdirSync(dossier, { recursive: true, mode: 0o700 });
   if (!lstatSync(dossier).isDirectory()) throw new Error("runtime token directory is not a directory");
   chmodSync(dossier, 0o700);
-  const tmp = `${chemin}.${randomBytes(8).toString("hex")}.tmp`;
-  const fd = openSync(
-    tmp,
-    constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
-    0o600,
-  );
-  try {
-    writeSync(fd, jeton + "\n");
-  } finally {
-    closeSync(fd);
-  }
-  try {
-    renameSync(tmp, chemin);
-  } catch (e) {
-    rmSync(tmp, { force: true });
-    throw e;
-  }
+  ecrireSecret(chemin, Buffer.from(`${jeton}\n`), 0o600);
 }
 
 /** Jetons neufs du compte, écrits dans le dossier d'exécution de l'hôte. */
 function nouveauxJetons(username: string): JetonsCompte {
   const c = cheminsNavigateurBac(username);
-  const j: JetonsCompte = {
-    service: randomBytes(32).toString("hex"),
-    relais: randomBytes(32).toString("hex"),
-    lance: false,
-  };
-  poserJeton(c.jeton, j.service);
-  poserJeton(c.jetonRelais, j.relais);
+  const jeton = randomBytes(32).toString("hex");
+  const relais = randomBytes(32).toString("hex");
+  poserJeton(c.jeton, jeton);
+  poserJeton(c.jetonRelais, relais);
+  const j: JetonsCompte = { service: { socket: c.socket, jeton }, relais, lance: false };
   jetons.set(username, j);
   return j;
 }
 
 /** Jetons du compte relus du dossier d'exécution (hôte d'outils relancé) si le service en marche les accepte, sinon `null` ; le relais est alors rouvert avec le sien. */
 async function jetonsDuService(username: string): Promise<JetonsCompte | null> {
-  const c = cheminsNavigateurBac(username);
-  const j: JetonsCompte = { service: jetonDuBac(c.jeton), relais: jetonDuBac(c.jetonRelais), lance: true };
-  if (j.service === "" || j.relais === "") return null;
-  if (!(await sante({ socket: c.socket, jeton: j.service })).ok) return null;
+  const [relais] = jetonDuBac(cheminsNavigateurBac(username).jetonRelais);
+  const j: JetonsCompte = { service: serviceNavigateur(username), relais, lance: true };
+  if (j.service.jeton === "" || relais === "" || !(await sante(j.service)).ok) return null;
   jetons.set(username, j);
   return j;
 }
 
-/** Certificat de l'autorité posé dans le dossier de l'agent du bac (où le bac écrit) s'il manque ou diffère, sans jamais suivre de lien : lu en O_NOFOLLOW|O_NONBLOCK (fichier ordinaire seul), écrit dans un temporaire O_EXCL|O_NOFOLLOW en 0644 quel que soit l'umask (lu par le compte du bac) puis renommé sur la cible (rename remplace un lien sans le suivre) ; vrai s'il a changé (rotation). */
+/** Certificat de l'autorité posé dans le dossier de l'agent du bac (où le bac écrit) s'il manque ou diffère, sans jamais suivre de lien : lu en O_NOFOLLOW|O_NONBLOCK (fichier ordinaire seul), remplacé en 0644 (lu par les comptes du bac) ; vrai s'il a changé (rotation). */
 export function poserCertificat(chemin: string, pem: string): boolean {
   let present = false;
   try {
@@ -223,24 +201,7 @@ export function poserCertificat(chemin: string, pem: string): boolean {
     if (!isErrno(e, "ENOENT") && !isErrno(e, "ELOOP"))
       warnThrottled("browser: reading the installed certificate", redactedCause(e));
   }
-  const tmp = `${chemin}.${randomBytes(8).toString("hex")}.tmp`;
-  const fd = openSync(
-    tmp,
-    constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
-    0o644,
-  );
-  try {
-    fchmodSync(fd, 0o644);
-    writeSync(fd, pem);
-  } finally {
-    closeSync(fd);
-  }
-  try {
-    renameSync(tmp, chemin);
-  } catch (e) {
-    rmSync(tmp, { force: true });
-    throw e;
-  }
+  ecrireSecret(chemin, Buffer.from(pem), 0o644);
   return present;
 }
 
@@ -311,8 +272,7 @@ async function assurer(username: string, e: EtatCompte): Promise<void> {
   let j = jetons.get(username) ?? (await jetonsDuService(username)) ?? nouveauxJetons(username);
   await relaisDuCompte(e, username, j.relais);
   const rotation = poserCertificat(c.ca, autoriteInstance().certPem);
-  let service: ServiceNavigateur = { socket: c.socket, jeton: j.service };
-  const avant = await sante(service);
+  const avant = await sante(j.service);
   if (avant.ok && !rotation) {
     noterDebut(e, avant.uptime);
     return;
@@ -320,7 +280,7 @@ async function assurer(username: string, e: EtatCompte): Promise<void> {
   if (avant.refus || avant.ok) {
     await bestEffortQuiet("browser: stopping the browser service", () => sb.stopNavigateur());
     for (let i = 0; i < 50; i++) {
-      const r = await sante(service);
+      const r = await sante(j.service);
       if (!r.ok && !r.refus) break;
       await new Promise((ok) => setTimeout(ok, 100));
     }
@@ -330,23 +290,28 @@ async function assurer(username: string, e: EtatCompte): Promise<void> {
     await e.relais?.fermer();
     e.relais = null;
     await relaisDuCompte(e, username, j.relais);
-    service = { socket: c.socket, jeton: j.service };
   }
   j.lance = true;
   const t0 = performance.now();
-  await sb.startNavigateur({
-    FIREFOX_SERVICE_SOCKET: BROWSER_SOCKET,
-    BROWSER_SERVICE_TOKEN: j.service,
-    BROWSER_RELAY_SOCKET,
-    BROWSER_RELAY_TOKEN: j.relais,
-    PLAYWRIGHT_BROWSERS_PATH: MONTAGES_NAVIGATEUR.playwright,
-    BROWSER_DOWNLOAD_DIR: BROWSER_DOWNLOADS,
-    BROWSER_IDLE_EXIT_S: String(inactiviteS()),
-    NODE_EXTRA_CA_CERTS: BROWSER_CA_CERT,
-  });
+  await bestEffortQuiet("browser: taking over the data kept in /work", () =>
+    takeOverFormerData(sb.agent as AgentClient, username),
+  );
+  const uid = await sb.startNavigateur(
+    {
+      FIREFOX_SERVICE_SOCKET: BROWSER_SOCKET,
+      BROWSER_RELAY_SOCKET,
+      PLAYWRIGHT_BROWSERS_PATH: MONTAGES_NAVIGATEUR.playwright,
+      BROWSER_IDLE_EXIT_S: String(inactiviteS()),
+      NODE_EXTRA_CA_CERTS: BROWSER_CA_CERT,
+    },
+    [j.service.jeton, j.relais],
+  );
+  // Second line of the file: for this host once restarted, and for the readers that start nothing.
+  poserJeton(c.jeton, `${j.service.jeton}\n${uid}`);
+  j.service = { ...j.service, uid };
   for (const fin = Date.now() + reglagesNavigateurBac.demarrageMs; Date.now() < fin;) {
     await new Promise((ok) => setTimeout(ok, reglagesNavigateurBac.sondeMs));
-    const s = await sante(service);
+    const s = await sante(j.service);
     if (s.ok) {
       log().info(
         `[browser] ${username}: service started in its sandbox (${Math.round(performance.now() - t0)} ms)`,
@@ -356,7 +321,7 @@ async function assurer(username: string, e: EtatCompte): Promise<void> {
     }
   }
   throw new ErreurNavigateurBac(
-    demarrageImpossible(username, "service non lancé dans le bac (/work/.elpis-browser/service.log)"),
+    demarrageImpossible(username, `service non lancé dans le bac (./elpis logs browser ${username})`),
   );
 }
 
@@ -390,8 +355,7 @@ export async function serviceDuCompte(username: string): Promise<ServiceNavigate
       .then((sb) => sb.marquerActivite())
       .catch((e: unknown) => warnThrottled("browser: marking sandbox activity", redactedCause(e)));
   }
-  const s = serviceNavigateur(username);
-  return { socket: s.socket, jeton: jetons.get(username)?.service || s.jeton };
+  return jetons.get(username)?.service ?? serviceNavigateur(username);
 }
 
 /** Lie un secret en usage au relais du compte (ses origines y sont déchiffrées) ; faux sans relais. */

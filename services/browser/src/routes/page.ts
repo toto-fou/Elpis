@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** services/browser/src/routes/page.ts — outils de page : /screenshot, /a11y_audit, /visual, /element_info, /wait_for, /network, /extract_table, /extract_text. */
-import fs from "fs";
 import path from "path";
 import type { Application, Request, Response } from "express";
 import type { Frame, Page } from "playwright";
-import { nomCaptureExplicite } from "../captures.ts";
+import { keepImage, nomCaptureExplicite } from "../captures.ts";
 import type { ServiceContext } from "../contexte.ts";
+import { accountFile, giveFile } from "../handover.ts";
 import {
   INDICE_PLAFOND,
   PLAFOND_SORTIE,
@@ -15,10 +15,9 @@ import {
 } from "../localisateur.ts";
 import { regionsModifiees, selecteurUnique, sourceDe } from "../page_util.ts";
 import type { Boite, RegionsModifiees } from "../page_util.ts";
-import { BASELINE_DIR, SCREENSHOT_DIR } from "../reglages.ts";
+import { SCREENSHOT_DIR } from "../reglages.ts";
 import { intercepteurs, repondreErreur } from "../requete.ts";
 import { bornerValeur, couperTexte, jsonLength, summarizeNetwork } from "../result_util.ts";
-import { safeOwner, sous } from "../session_util.ts";
 import { bestEffort, handleExpected, tolerated } from "../best-effort.ts";
 
 // ======================== VISUAL REGRESSION (in-browser canvas diff) ========================
@@ -577,9 +576,8 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
         const update = req.body.update === true;
         // Références par propriétaire : un compte ne compare ni n'écrase
         // celles d'un autre.
-        const dossierRef = sous(BASELINE_DIR, safeOwner(req.session!.owner) || "_");
-        fs.mkdirSync(dossierRef, { recursive: true });
-        const baselinePath = sous(dossierRef, `${name}.png`);
+        const baselines = `baselines/${req.session!.owner}`;
+        const baseline = update ? null : await accountFile(`${baselines}/${name}.png`);
 
         // Élément absent : erreur claire après une courte attente, pas les 30 s de la capture.
         if (selector && !(await attendrePresence(page.locator(selector), VISUAL_ATTENTE_MS))) {
@@ -603,22 +601,30 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           ? await zonesMasquees(page, selector, masques)
           : { rects: [], absents: [] };
 
-        if (!fs.existsSync(baselinePath) || update) {
-          fs.writeFileSync(baselinePath, curBuf);
+        const masked = masques.length
+          ? {
+              masked: zonesMasque.rects.length,
+              ...(zonesMasque.absents.length ? { mask_not_found: zonesMasque.absents } : {}),
+            }
+          : {};
+        // Same bytes: no pixel to compare.
+        const same = { passed: true, size_mismatch: false, pixel_diff_failed: false, fail_reason: null };
+        if (baseline?.equals(curBuf))
+          return res.json({ ok: true, name, ...same, ...masked, diff_ratio: 0, diff_pixels: 0 });
+        if (baseline === null) {
+          const given = await giveFile(baselines, `${name}.png`, curBuf);
           return res.json({
             ok: true,
             name,
+            ...same,
+            ...masked,
+            baseline: given.path,
             baseline_created: true,
-            passed: true,
-            ...(masques.length ? { masked: zonesMasque.rects.length } : {}),
-            size_mismatch: false,
-            pixel_diff_failed: false,
-            fail_reason: null,
-            message: update ? "baseline mise à jour" : "baseline créée (premier passage)",
+            message: update ? "baseline updated" : "baseline created (first run)",
           });
         }
 
-        const baseB64 = "data:image/png;base64," + fs.readFileSync(baselinePath).toString("base64");
+        const baseB64 = "data:image/png;base64," + baseline.toString("base64");
         const curB64 = "data:image/png;base64," + curBuf.toString("base64");
         const result = await page.evaluate(
           async ({
@@ -732,7 +738,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
               diff_ratio: nd / (w * h),
               dims,
               size_drift,
-              diff_png: c.toDataURL("image/png"),
+              diff_png: nd ? c.toDataURL("image/png") : "",
               zones,
             };
           },
@@ -747,10 +753,6 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           },
         );
 
-        const ts = Date.now();
-        const curName = `visual_${name}_current_${ts}.png`;
-        fs.writeFileSync(sous(SCREENSHOT_DIR, curName), curBuf);
-
         if (result.size_mismatch) {
           return res.json({
             ok: true,
@@ -760,8 +762,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
             pixel_diff_failed: null,
             fail_reason: "size_mismatch",
             dims: result.dims,
-            screenshot_url: `/screenshots/${curName}`,
-            message: "images incomparables (relance avec update=true si volontaire)",
+            message: "The images cannot be compared (run again with update=true if the change is intended).",
           });
         }
         // Dérive de taille tolérée : au-delà, c'est un vrai changement de mise
@@ -769,14 +770,6 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
         // communs sont identiques.
         const SIZE_DRIFT_MAX = 0.02;
         const sizeChanged = (result.size_drift || 0) > SIZE_DRIFT_MAX;
-
-        const diffName = `visual_${name}_diff_${ts}.png`;
-        const baseName = `visual_${name}_baseline_${ts}.png`;
-        fs.copyFileSync(baselinePath, sous(SCREENSHOT_DIR, baseName));
-        fs.writeFileSync(
-          sous(SCREENSHOT_DIR, diffName),
-          Buffer.from(result.diff_png.split(",")[1]!, "base64"),
-        );
 
         // Audit tools web 2026-09-05 — deux causes d'échec DISTINCTES, dites
         // séparément : pixels au-delà du seuil, et/ou dimensions qui ont bougé.
@@ -791,12 +784,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           name,
           passed: !pixelFailed && !sizeChanged,
           threshold,
-          ...(masques.length
-            ? {
-                masked: zonesMasque.rects.length,
-                ...(zonesMasque.absents.length ? { mask_not_found: zonesMasque.absents } : {}),
-              }
-            : {}),
+          ...masked,
           ...(seuilExplicite ? {} : { max_diff_pixels: VISUAL_DEFAUT_MAX_PIXELS }),
           pixel_diff_failed: pixelFailed,
           size_mismatch: sizeChanged,
@@ -810,10 +798,10 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           compared: { w: result.w, h: result.h },
           dims: result.dims,
           ...(result.size_drift ? { size_drift: result.size_drift } : {}),
-          ...(sizeChanged ? { size_changed: true, message: "la page a changé de dimensions" } : {}),
-          screenshot_url: `/screenshots/${curName}`,
-          baseline_url: `/screenshots/${baseName}`,
-          diff_url: `/screenshots/${diffName}`,
+          ...(sizeChanged ? { size_changed: true, message: "The page changed its dimensions." } : {}),
+          ...(result.diff_png
+            ? { diff_url: keepImage(req.sessionId!, Buffer.from(result.diff_png.split(",")[1]!, "base64")) }
+            : {}),
         });
       } catch (e) {
         res.status(500).json({ error: (e as Error).message });

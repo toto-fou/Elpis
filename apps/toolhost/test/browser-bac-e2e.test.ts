@@ -44,6 +44,7 @@ import {
   injectionsNavigateurBac,
   relaisDe,
 } from "../src/mcp/browser/bac";
+import { bacDuCompteOutil } from "../src/mcp/espace";
 import { ClientRappel } from "../src/rappel";
 import { journalMuet } from "./aides";
 
@@ -232,7 +233,7 @@ afterAll(async () => {
   await connexion?.fermer();
   await arreterNavigateursBac();
   try {
-    docker("rm", "-f", CONTENEUR);
+    docker("rm", "-fv", CONTENEUR);
     docker(
       "run",
       "--rm",
@@ -333,7 +334,7 @@ describe.skipIf(!ACTIF)("navigateur dans le bac, de bout en bout (Docker, relais
     expect(String(dump["file"])).toMatch(/^\/work\/recordings\/recording-.*\.spec\.js$/u);
     expect(docker("exec", CONTENEUR, "cat", String(dump["file"]))).toBe(String(dump["script"]));
     await outil("pw_session", { action: "stop", session_id: sid });
-    // Trace exportée dans /work/.elpis-browser/traces.
+    // Trace exportée dans /work/downloads.
     const tr = await outil("pw_session", {
       action: "start",
       url: "http://localhost:8080/",
@@ -341,12 +342,98 @@ describe.skipIf(!ACTIF)("navigateur dans le bac, de bout en bout (Docker, relais
       isolated: true,
     });
     const trace = await outil("pw_session", { action: "trace_export", session_id: tr["session_id"] });
-    expect(String(trace["file"])).toMatch(/^\/work\/\.elpis-browser\/traces\/trace_.*\.zip$/u);
+    expect(String(trace["file"])).toMatch(/^\/work\/downloads\/e2enav\/trace_.*\.zip$/u);
     expect(docker("exec", CONTENEUR, "sh", "-c", `test -s ${String(trace["file"])} && echo ok`).trim()).toBe(
       "ok",
     );
     await outil("pw_session", { action: "stop", session_id: tr["session_id"] });
   }, 120_000);
+
+  it("the agent's shell reaches neither the tokens, nor the data, nor the service of the browser", async () => {
+    expect(await outil("pw_session", { action: "health" })).toMatchObject({ ok: true });
+    // Only yes or no comes out: no value is printed.
+    const shell = (script: string): string =>
+      docker("exec", "-u", "10001:10001", CONTENEUR, "sh", "-c", script).trim();
+    const pid = shell("pgrep -f '/opt/elpis/browser-servic[e]/dist/main.mjs' | head -n 1");
+    expect(pid).toMatch(/^[0-9]+$/u);
+    expect(shell(`tr '\\0' '\\n' < /proc/${pid}/environ 2>/dev/null | grep -c _TOKEN= || true`)).toBe("0");
+    for (const folder of [`/proc/${pid}/cwd/`, "/var/lib/elpis-browser"])
+      expect(shell(`ls ${folder} >/dev/null 2>&1 && echo read || echo refused`), folder).toBe("refused");
+    expect(shell("ls -A /work | grep -c elpis-browser || true")).toBe("0");
+    const call =
+      "curl -s -o /dev/null -w '%{http_code}' --unix-socket /run/elpis/browser.sock http://b/health";
+    expect(shell(call)).toBe("401");
+    expect(
+      shell("rm -f /run/elpis/browser.sock 2>/dev/null; test -S /run/elpis/browser.sock && echo kept"),
+    ).toBe("kept");
+  }, 60_000);
+
+  it("while the host is down, the agent's shell that takes the place of its relay receives nothing from the browser", async () => {
+    const s = await outil("pw_session", { action: "start", url: "http://localhost:8080/", isolated: true });
+    const session_id = String(s["session_id"]);
+    let beats = 0;
+    const count = (req: IncomingMessage): void => void (req.url === "/beat" && beats++);
+    http.on("request", count);
+    await outil("pw_page", {
+      session_id,
+      action: "eval",
+      value: `setInterval(() => fetch("http://login.test:${port(http)}/beat", { mode: "no-cors" }).catch(() => 0), 200)`,
+    });
+    // The page does go through the relay of the host before it goes down.
+    await vi.waitFor(() => expect(beats).toBeGreaterThan(1), { timeout: 10_000 });
+    await relaisDe(COMPTE)?.fermer();
+    const before = beats;
+    const { stdout } = await dockerAsync("docker", [
+      ...["exec", "-u", "10001:10001", CONTENEUR, "python3", "-c"],
+      `import os, socket
+s = socket.socket(socket.AF_UNIX)
+s.bind("/run/elpis/browser-relay.sock")
+os.chmod("/run/elpis/browser-relay.sock", 0o777)
+s.listen()
+s.settimeout(4)
+try:
+    s.accept()
+    print("reached")
+except TimeoutError:
+    print("alone")`,
+    ]);
+    http.off("request", count);
+    expect([stdout.trim(), beats]).toEqual(["alone", before]);
+    await outil("pw_session", { action: "stop", session_id });
+  }, 60_000);
+
+  it("a saved state stays on the host: the model gets its name alone, the sandbox no file", async () => {
+    const s = await outil("pw_session", { action: "start", url: "http://localhost:8080/", isolated: true });
+    const session_id = String(s["session_id"]);
+    await outil("pw_page", { session_id, action: "eval", value: "document.cookie = 'kept=E2E-STATE'" });
+    const saved = await outil("pw_session", { action: "save_state", session_id });
+    expect(saved).toEqual({ status: "saved", state_id: session_id });
+    await outil("pw_session", { action: "stop", session_id });
+    expect(
+      docker(
+        "exec",
+        "-u",
+        "0:0",
+        CONTENEUR,
+        "sh",
+        "-c",
+        "grep -rl E2E-STATE /work /run/elpis || true",
+      ).trim(),
+    ).toBe("");
+    const again = await outil("pw_session", {
+      action: "start",
+      url: "http://localhost:8080/",
+      isolated: true,
+      load_state_id: saved["state_id"],
+    });
+    const cookie = await outil("pw_page", {
+      session_id: again["session_id"],
+      action: "eval",
+      value: "document.cookie",
+    });
+    expect(JSON.stringify(cookie)).toContain("E2E-STATE");
+    await outil("pw_session", { action: "stop", session_id: again["session_id"] });
+  }, 90_000);
 
   it("captures à la demande : aucune par défaut, une étape JPEG par appel si demandée, vision 1024 px à inspect, capture explicite toujours", async () => {
     const pavés = Array.from(
@@ -369,7 +456,7 @@ describe.skipIf(!ACTIF)("navigateur dans le bac, de bout en bout (Docker, relais
       isolated: true,
     });
     const sid = String(s["session_id"]);
-    const dossierCaptures = "/work/.elpis-browser/screenshots";
+    const dossierCaptures = "/var/lib/elpis-browser/screenshots";
     const captures = (): string[] =>
       docker("exec", CONTENEUR, "sh", "-c", `ls ${dossierCaptures} 2>/dev/null | grep '${sid}' ; true`)
         .split("\n")
@@ -496,6 +583,14 @@ describe.skipIf(!ACTIF)("navigateur dans le bac, de bout en bout (Docker, relais
     expect(await balayerNavigateursBac(Date.now() + 24 * 3600_000)).toEqual([COMPTE]);
     expect(relaisDe(COMPTE)).toBeNull();
   });
+
+  it("a container stopped, then started again: the browser comes back, its folder still its own", async () => {
+    await (await bacDuCompteOutil(COMPTE)).stop();
+    expect(await outil("pw_session", { action: "health" })).toMatchObject({ ok: true });
+    expect(docker("exec", CONTENEUR, "stat", "-c", "%u %a", "/var/lib/elpis-browser").trim()).toBe(
+      "10002 700",
+    );
+  }, 120_000);
 
   it("la valeur n'atteint ni le modèle ni le bac", () => {
     expect(resultats.join("\n")).not.toContain(SECRET);

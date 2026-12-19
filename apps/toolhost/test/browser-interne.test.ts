@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { entetes, hoteTest } from "./aides";
 import type { HoteTest } from "./aides";
+import "@elpis/browser/test";
 
 const tmp = mkdtempSync(path.join(tmpdir(), "nav-interne-"));
 const ancienRun = process.env["RUNTIME_DIRECTORY"];

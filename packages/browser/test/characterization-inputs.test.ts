@@ -42,6 +42,7 @@ import {
 import { jugeRelaisBac } from "../src/url";
 import type { HoteNavigateur } from "../src/url";
 import { urlCouranteDeSession } from "../src/url-session";
+import "./index";
 
 // ── Harness: PROBE_OUT=<file> records the outcomes; otherwise they are compared with EXPECTED (grouped by outcome) ──
 
@@ -1040,7 +1041,7 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
   "track-cleanup": ["\"alice\"", {}],
   "screenshotUrl-screenshot": ["null", {
     "{\"url\":\"/api/playwright/screenshot/shot_abcdef012345_4.png?t=1000000\",\"step\":4,\"session_id\":\"abcdef012345\"}": ["normal"],
-    "{\"url\":\"/api/playwright/screenshot/step_abcdef012345_7.jpg?t=1000000\",\"step\":7,\"session_id\":\"abcdef012345\"}": ["absent", "null", "string", "empty", "object"],
+    "{\"url\":\"/api/playwright/screenshot/step_abcdef012345_7.jpg?t=1000000\",\"step\":7,\"session_id\":\"abcdef012345\"}": ["absent", "null", "string", "empty"],
   }],
   "screenshotUrl-screenshot_step": ["null", {
     "{\"url\":\"/api/playwright/screenshot/shot_abcdef012345_4.png?t=1000000\",\"step\":4,\"session_id\":\"abcdef012345\"}": ["normal", "absent", "number"],

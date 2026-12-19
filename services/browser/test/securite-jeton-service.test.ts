@@ -27,20 +27,21 @@ test("sans socket ou sans jeton : arrêt au démarrage, message clair", async ()
   );
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "elpis-pw-sans-"));
   try {
-    for (const [env, attendu] of [
-      [{ BROWSER_SERVICE_TOKEN: "x" }, /FIREFOX_SERVICE_SOCKET \(its Unix socket\) is required/],
+    for (const [env, jetons, attendu] of [
+      [{}, "x y", /FIREFOX_SERVICE_SOCKET \(its Unix socket\) is required/],
       [
         { FIREFOX_SERVICE_SOCKET: path.join(dossier, "s.sock") },
-        /BROWSER_SERVICE_TOKEN \(its call token\) is required/,
+        "\n",
+        /Its call token, on standard input, is required/,
       ],
     ] as const) {
       const base = { ...process.env };
       delete base.FIREFOX_SERVICE_SOCKET;
-      delete base.BROWSER_SERVICE_TOKEN;
       const enfant = spawn(process.execPath, ["--import", NEUTRE_PS, SERVEUR], {
         cwd: dossier,
         env: { ...base, ...env },
       });
+      enfant.stdin.end(jetons);
       let sortie = "";
       enfant.stderr.on("data", (d) => {
         sortie += d;
@@ -65,7 +66,6 @@ test("service réel : routes, santé et captures refusées sans le jeton", async
       ["GET", "/sessions?owner=alice"],
       ["POST", "/start"],
       ["GET", "/screenshots/live_x.png"],
-      ["GET", "/traces/t.zip"],
     ] as const) {
       for (const entetes of [{}, { Authorization: "Bearer faux" }]) {
         const r = await svc.brute(methode, route, { entetes });
@@ -78,6 +78,8 @@ test("service réel : routes, santé et captures refusées sans le jeton", async
     assert.equal(bon.corps.ok, true);
     assert.equal(bon.corps.mode, undefined);
     assert.equal(fs.statSync(svc.socket).mode & 0o777, 0o666);
+    // The environment of a process is readable from outside it.
+    assert.ok(!fs.readFileSync(`/proc/${svc.pid}/environ`, "utf8").includes(svc.jeton));
   } finally {
     await svc.arreter();
   }

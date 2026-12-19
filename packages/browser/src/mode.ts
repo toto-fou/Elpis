@@ -3,7 +3,7 @@
 import { closeSync, constants, fstatSync, openSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { NOMS_HOTE } from "@elpis/sandbox";
+import { AGENT_RUN_DIR, BROWSER_STATES_DIR, BROWSER_UID, NOMS_HOTE } from "@elpis/sandbox";
 import { isErrno, warnThrottled } from "@elpis/common";
 import { config, racineDepot, safeSandboxName } from "@elpis/config";
 import { O_PATH } from "@elpis/security";
@@ -12,8 +12,6 @@ import { Agent, request } from "undici";
 import { warnNameOnly } from "./trace";
 
 const O_CLOEXEC = 0o2000000;
-/** Dossier de l'agent dans `<P>` (`AGENT_RUN_DIR` de @elpis/sandbox), monté sur /run/elpis. */
-const DOSSIER_AGENT = ".elpis-agent";
 /** Sous-dossier des jetons dans le dossier d'exécution de l'hôte d'outils. */
 const DOSSIER_JETONS = "navigateur";
 
@@ -27,49 +25,57 @@ export function dossierJetonsNavigateur(): string {
 export const reglagesServiceBac = {
   /** Octets d'une réponse du service du bac lus au plus (captures et PDF compris) ; au-delà, la requête échoue. */
   reponseMax: 64 * 1024 * 1024,
+  /** Account of a service whose start did not say it. */
+  uid: BROWSER_UID,
 };
 
 /** Service navigateur d'un compte, dans son bac : socket unix sur l'hôte et jeton du bac. */
 export interface ServiceNavigateur {
   readonly socket: string;
   readonly jeton: string;
+  /** Account of the service on this host: a token never goes to a socket that another one made, the agent's shell writing in that folder too. */
+  readonly uid?: number;
 }
 
-/** Chemins sur l'hôte du navigateur d'un compte : `<P>` (`<SANDBOX_DIR>/<nom sûr>`), socket du service, socket du relais, certificat, jetons du service et du relais (dossier d'exécution de l'hôte). */
+/** Chemins sur l'hôte du navigateur d'un compte : `<P>` (`<SANDBOX_DIR>/<nom sûr>`), socket du service, socket du relais, certificat, états de session sauvés, jetons du service et du relais (dossier d'exécution de l'hôte). */
 export function cheminsNavigateurBac(username: string): {
   dossier: string;
   socket: string;
   relais: string;
   ca: string;
+  etats: string;
   jeton: string;
   jetonRelais: string;
 } {
   const dossier = path.posix.join(config.SANDBOX_DIR, safeSandboxName(username));
-  const run = path.posix.join(dossier, DOSSIER_AGENT);
+  const run = path.posix.join(dossier, AGENT_RUN_DIR);
   return {
     dossier,
     socket: path.posix.join(run, NOMS_HOTE.socket),
     relais: path.posix.join(run, NOMS_HOTE.relais),
     ca: path.posix.join(run, NOMS_HOTE.ca),
+    etats: path.posix.join(dossier, BROWSER_STATES_DIR),
     jeton: path.posix.join(dossierJetonsNavigateur(), `${safeSandboxName(username)}.service.token`),
     jetonRelais: path.posix.join(dossierJetonsNavigateur(), `${safeSandboxName(username)}.relay.token`),
   };
 }
 
-/** Jeton lu dans un fichier de l'hôte (première ligne), `""` s'il manque. */
-export function jetonDuBac(chemin: string): string {
+/** Jeton lu dans un fichier de l'hôte (première ligne, `""` s'il manque) et, pour celui du service, son compte sur cet hôte (deuxième ligne). */
+export function jetonDuBac(chemin: string): [jeton: string, uid: string] {
   try {
-    return (readFileSync(chemin, "utf8").split("\n")[0] ?? "").trim();
+    const [jeton = "", uid = ""] = readFileSync(chemin, "utf8").split("\n");
+    return [jeton.trim(), uid.trim()];
   } catch (e) {
     if (!isErrno(e, "ENOENT")) warnNameOnly("[browser] relay token file unreadable", e);
-    return "";
+    return ["", ""];
   }
 }
 
 /** LE résolveur : service navigateur du bac du compte `username` ; ne démarre rien. */
 export function serviceNavigateur(username: string): ServiceNavigateur {
   const c = cheminsNavigateurBac(username);
-  return { socket: c.socket, jeton: jetonDuBac(c.jeton) };
+  const [jeton, uid] = jetonDuBac(c.jeton);
+  return { socket: c.socket, jeton, ...(uid === "" ? {} : { uid: Number(uid) }) };
 }
 
 /** Services des bacs dont le jeton existe (service lancé par l'hôte d'outils en marche) : un par dossier de `SANDBOX_DIR`, nom sûr d'un compte. */
@@ -99,18 +105,19 @@ interface OptionsRequeteService {
   readonly signal?: AbortSignal;
 }
 
-/** Socket du bac saisi sans suivre de lien et vérifié (le bac écrit dans ce dossier) : descripteur à fermer ; erreur `ENOENT`/`ENOTSOCK` sinon. */
-function saisirSocket(chemin: string): number {
-  const fd = openSync(chemin, O_PATH | constants.O_NOFOLLOW | O_CLOEXEC);
+/** Socket du bac saisi sans suivre de lien et vérifié, compte du service compris (le bac écrit dans ce dossier) : descripteur à fermer ; erreur `ENOENT`/`ENOTSOCK` sinon. */
+function saisirSocket({ socket, uid = reglagesServiceBac.uid }: ServiceNavigateur): number {
+  const fd = openSync(socket, O_PATH | constants.O_NOFOLLOW | O_CLOEXEC);
   let ok: boolean;
   try {
-    ok = fstatSync(fd).isSocket();
+    const st = fstatSync(fd);
+    ok = st.isSocket() && st.uid === uid;
   } catch {
     ok = false;
   }
   if (!ok) {
     closeSync(fd);
-    throw Object.assign(new Error(`${chemin}: not a socket`), { code: "ENOTSOCK" });
+    throw Object.assign(new Error(`${socket}: not the socket of the browser service`), { code: "ENOTSOCK" });
   }
   return fd;
 }
@@ -129,7 +136,7 @@ export async function requeteService(
     bodyTimeout: o.delaiMs,
     ...(o.signal ? { signal: o.signal } : {}),
   };
-  const fd = saisirSocket(s.socket);
+  const fd = saisirSocket(s);
   const agent = new Agent({
     connect: { socketPath: `/proc/self/fd/${fd}`, timeout: 5_000 },
     maxResponseSize: reglagesServiceBac.reponseMax,

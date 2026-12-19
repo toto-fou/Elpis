@@ -57,6 +57,7 @@ export const RUNTIME_DIRS = ["logs", "run", "rag-cache", "file_history", "browse
 export const MOVABLE_DIRS = { memory: "memoire", globalSkills: "global_skills" } as const;
 export const WORK_SUBDIR = "work";
 export const AGENT_RUN_DIR = ".elpis-agent";
+export const BROWSER_STATES_DIR = ".elpis-browser";
 const RELAY_DIR = ".elpis-relay";
 const DL_SPOOL = ".dl_spool";
 /** Tool host folders at the root of the sandboxes (relay, locks, preview cache): made again when needed, neither backed up nor restored. */

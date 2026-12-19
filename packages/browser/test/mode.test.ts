@@ -17,6 +17,7 @@ import {
   serviceNavigateur,
   servicesDesBacs,
 } from "../src/mode";
+import "./index";
 
 const tmp = mkdtempSync(path.join(tmpdir(), "nav-mode-"));
 let restaurer: () => void = () => undefined;
@@ -80,6 +81,26 @@ describe("résolveur du service navigateur", () => {
         code: "ENOTSOCK",
       });
     } finally {
+      srv.close();
+    }
+  });
+
+  it("a socket that another account made, at the place of the service's, never receives the token", async () => {
+    const c = cheminsNavigateurBac("alice");
+    const seen: unknown[] = [];
+    const srv = createServer((req, res) => (seen.push(req.headers), res.end("{}")));
+    await new Promise<void>((ok) => srv.listen(c.socket, () => ok()));
+    const call = (): Promise<{ statut: number }> =>
+      requeteService(serviceNavigateur("alice"), "/health", { delaiMs: 2000 });
+    try {
+      // Second line of the token's file: the account of the service, read when it started.
+      writeFileSync(c.jeton, `t\n${reglagesServiceBac.uid + 1}\n`);
+      await expect(call()).rejects.toMatchObject({ code: "ENOTSOCK" });
+      expect(seen).toEqual([]);
+      writeFileSync(c.jeton, `t\n${reglagesServiceBac.uid}\n`);
+      expect((await call()).statut).toBe(200);
+    } finally {
+      rmSync(c.jeton);
       srv.close();
     }
   });

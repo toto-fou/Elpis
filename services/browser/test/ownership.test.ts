@@ -1,18 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Propriété des sessions : normalisation du propriétaire, correspondance,
-// états sauvegardés et téléchargements rangés par propriétaire, purge des
-// artefacts par âge ; verrou « au repos » (purge des verrous de démarrage).
+// nom sûr d'un téléchargement ; verrou « au repos » (purge des verrous de démarrage).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  safeOwner,
-  ownerFromRequest,
-  ownerMatches,
-  stateFileName,
-  safeDownloadName,
-  planArtifactPurge,
-} from "../src/session_util.ts";
+import { safeOwner, ownerFromRequest, ownerMatches, safeDownloadName } from "../src/session_util.ts";
 import { makeLock, acquireLock, lockIdle } from "../src/session_lock.ts";
 
 test("propriétaire normalisé et transmis", () => {
@@ -33,23 +25,9 @@ test("une session ne se donne qu’à son propriétaire", () => {
   assert.equal(ownerMatches(null, "alice"), false);
 });
 
-test("états sauvegardés et téléchargements rangés par propriétaire", () => {
-  const id = "0f8fad5b-d9cb-469f-a165-70867728950e";
-  assert.equal(stateFileName("alice", id), `state_alice__${id}.json`);
-  assert.notEqual(stateFileName("alice", id), stateFileName("bob", id));
-  assert.equal(stateFileName("alice", "../../etc/passwd"), null);
-  assert.equal(stateFileName("", id), null);
+test("nom d'un téléchargement : jamais un chemin", () => {
   assert.equal(safeDownloadName("../../x/rapport.pdf"), "rapport.pdf");
   assert.equal(safeDownloadName(".."), "telechargement");
-});
-
-test("purge des artefacts par âge", () => {
-  const e = [
-    { name: "vieux", mtimeMs: 0 },
-    { name: "neuf", mtimeMs: 900 },
-  ];
-  assert.deepEqual(planArtifactPurge(e, { now: 1000, maxAgeMs: 500 }), ["vieux"]);
-  assert.deepEqual(planArtifactPurge(e, { now: 1000, maxAgeMs: 0 }), []);
 });
 
 test("verrou au repos seulement quand personne ne le tient ni ne l’attend", async () => {

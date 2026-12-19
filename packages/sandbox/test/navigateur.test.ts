@@ -1,22 +1,23 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/test/navigateur.test.ts — navigateur dans le bac de chaque compte : montages et étiquette quand le navigateur est installé, recréation sur changement, démarrage détaché à l'environnement passé par un fichier 0600 retiré ensuite, arrêt. */
-import { mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+/** packages/sandbox/test/navigateur.test.ts — navigateur dans le bac de chaque compte : montages et étiquette quand le navigateur est installé, recréation sur changement, démarrage sous son propre compte aux jetons passés par l'entrée standard, dossier de travail, arrêt. */
+import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
+  agentDir,
   BROWSER_DATA,
+  BROWSER_USER,
   empreinteNavigateur,
   MONTAGES_NAVIGATEUR,
   montagesNavigateur,
-  PATH_COMPTE,
   reglagesNavigateurBac,
   sandboxAdminConfigDepuis,
   SCRIPT_NAVIGATEUR,
   UserSandbox,
 } from "../src/index";
-import { ENTREE_ROOT, RUN_SPEC, UTILISATEUR_IMAGE } from "../src/durcissement";
+import { ENTREE_ROOT, PATH_SYSTEME, RUN_SPEC, UTILISATEUR_IMAGE } from "../src/durcissement";
 import { empreinteDemarrage } from "../src/montages";
 import { dossierTemporaire, FauxCli } from "./aides";
 import { executorsSection } from "../src/test";
@@ -164,36 +165,35 @@ describe("conteneur du bac", () => {
     }
   });
 
-  it("démarrage détaché sous exec_user, environnement par -e NOM et l'environnement du CLI, ni argument ni fichier", async () => {
-    const cli = new FauxCli();
-    mkdirSync(path.join(tmp, "a"), { recursive: true });
+  it("started under its own account: tokens on standard input only, system PATH, a former socket removed by the host", async () => {
+    // The script ends on the name of a file it made under its account.
+    const cli = new FauxCli([
+      { motif: ["exec", "-i"], out: "certutil: done\n/run/elpis/.browser-1a2b3c4d\n" },
+    ]);
+    const agent = path.join(tmp, "a", ".elpis-agent");
+    mkdirSync(agent, { recursive: true });
+    writeFileSync(path.join(agent, "browser.sock"), "left by another account");
+    writeFileSync(path.join(agent, ".browser-1a2b3c4d"), "");
     const sb = new UserSandbox(
       1,
       "alice",
       path.join(tmp, "a", "work"),
       sandboxAdminConfigDepuis(executorsSection({})),
       null,
-      {
-        cli,
-      },
+      { cli },
     );
-    await sb.startNavigateur({ BROWSER_SERVICE_TOKEN: "tok-123", BROWSER_IDLE_EXIT_S: "900\n" });
+    expect(await sb.startNavigateur({ BROWSER_IDLE_EXIT_S: "900" }, ["tok-123", "tok-456"])).toBe(
+      process.getuid?.(),
+    );
     const args = cli.appels.at(-1) as string[];
-    expect(args.slice(0, 3)).toEqual(["exec", "-d", "--user"]);
-    expect(args.slice(3, 10)).toEqual([
-      "10001:10001",
-      "-e",
-      `PATH=${PATH_COMPTE}`,
-      "-e",
-      "BROWSER_SERVICE_TOKEN",
-      "-e",
-      "BROWSER_IDLE_EXIT_S",
+    expect(args.slice(0, 8)).toEqual([
+      ...["exec", "-i", "--user", "10002:10002"],
+      ...["-e", `PATH=${PATH_SYSTEME}`, "-e", "BROWSER_IDLE_EXIT_S=900"],
     ]);
     expect(args).toContain(SCRIPT_NAVIGATEUR);
-    expect(args.join(" ")).not.toContain("tok-123");
-    expect(args).not.toContain("--env-file");
-    expect(cli.envs.at(-1)).toEqual({ BROWSER_SERVICE_TOKEN: "tok-123", BROWSER_IDLE_EXIT_S: "900" });
-    expect(readdirSync(path.join(tmp, "a"))).toEqual([]);
+    expect(args.join(" ")).not.toMatch(/tok-|\/work/u);
+    expect(cli.stdins.at(-1)?.toString()).toBe("tok-123 tok-456\n");
+    expect(readdirSync(agent)).toEqual([]);
     await sb.stopNavigateur();
     expect((cli.appels.at(-1) as string[]).slice(0, 8)).toEqual(["exec", ...ENTREE_ROOT, sb.containerName]);
     expect((cli.appels.at(-1) as string[]).join(" ")).toContain(
@@ -201,14 +201,27 @@ describe("conteneur du bac", () => {
     );
   });
 
-  it("démarrage du service : un dossier temporaire par service dans /work, ceux des services disparus retirés, avant la base NSS", () => {
-    const menage = SCRIPT_NAVIGATEUR.indexOf(
-      'for t in "$D"/tmp/*; do [ -d "$t" ] && [ ! -d "/proc/${t##*/}" ] && rm -rf "$t"; done',
+  it("its working folder: a volume of the container that the start script gives to its account alone", () => {
+    const sb = new UserSandbox(
+      1,
+      "alice",
+      path.join(tmp, "a", "work"),
+      sandboxAdminConfigDepuis(executorsSection({})),
+      null,
+      { cli: new FauxCli() },
     );
-    const i = SCRIPT_NAVIGATEUR.indexOf('export TMPDIR="$D/tmp/$$"; mkdir -p "$TMPDIR" || exit 1');
-    expect(menage).toBeGreaterThan(-1);
-    expect(i).toBeGreaterThan(menage);
-    expect(i).toBeLessThan(SCRIPT_NAVIGATEUR.indexOf("certutil"));
-    expect(SCRIPT_NAVIGATEUR).toContain(`D=${BROWSER_DATA}`);
+    const argv = sb.buildRunArgs(sb.networkProfile);
+    expect(argv[argv.indexOf(BROWSER_DATA) - 1]).toBe("-v");
+    expect(SCRIPT_NAVIGATEUR).toContain(`cd ${BROWSER_DATA} `);
+    expect(SCRIPT_NAVIGATEUR).not.toContain("/work");
+    const start = readFileSync(path.join(agentDir(), "demarrage.sh"), "utf8");
+    expect(start).toContain(`chown ${BROWSER_USER} ${BROWSER_DATA}\n    chmod 0700 ${BROWSER_DATA}\n`);
+  });
+
+  it("démarrage du service : un dossier temporaire par service, ceux des services disparus retirés", () => {
+    expect(SCRIPT_NAVIGATEUR).toContain(
+      'for t in tmp/*; do [ -d "$t" ] && [ ! -d "/proc/${t##*/}" ] && rm -rf "$t"; done',
+    );
+    expect(SCRIPT_NAVIGATEUR).toContain('export TMPDIR="$PWD/tmp/$$"; mkdir -p "$TMPDIR" && exec ');
   });
 });

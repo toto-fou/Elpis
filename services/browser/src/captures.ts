@@ -107,50 +107,39 @@ export async function ecrireCapture(
   }
 }
 
-// ── Cleanup all step_<sid>_* and friends for a given session ────
+/** Address under which the tool host serves the images of a session, to its account alone. */
+const SERVED = "/api/playwright/screenshot/";
+/** Number of the last image kept: unlike the step of a call, it never comes twice. */
+let lastImage = Date.now();
+
+/** Keeps an image for the life of its session; returns its address in Elpis. */
+export function keepImage(sid: string, image: Buffer): string {
+  const name = `shot_${sid}_${++lastImage}.png`;
+  fs.writeFileSync(path.join(SCREENSHOT_DIR, name), image);
+  return SERVED + name;
+}
+
+/** Files of a session: step_<sid>_<n>.jpg, vision_<sid>_<n>.jpg, shot_<sid>_<n>.png, smart_<sid>.png. */
+export const SCREENSHOT_SID_RE = /^(?:step|vision|smart|shot)_([A-Za-z0-9-]{8,64})(?:_\d+)?\.(?:png|jpg)$/;
+
+/** Removes the images of a session. */
 export function cleanupSessionScreenshots(sid: string): void {
-  if (!sid) return;
   try {
-    const files = fs.readdirSync(SCREENSHOT_DIR);
-    const sid8 = sid.substring(0, 8);
-    for (const f of files) {
-      // exact-match files we own for this session
-      if (
-        f === `live_${sid}.png` ||
-        f === `smart_${sid}.png` ||
-        f === `view_${sid}.png` ||
-        f.startsWith(`step_${sid}_`) ||
-        f.startsWith(`vision_${sid}_`) ||
-        f.startsWith(`shot_${sid}_`) ||
-        f.startsWith(`fail_${sid8}_`)
-      ) {
-        try {
-          fs.unlinkSync(path.join(SCREENSHOT_DIR, f));
-        } catch (e) {
-          ignoreErrno("captures.cleanupSessionScreenshots", e, "ENOENT");
-          /* already gone */
-        }
-      }
-    }
+    for (const f of fs.readdirSync(SCREENSHOT_DIR))
+      if (SCREENSHOT_SID_RE.exec(f)?.[1] === sid) fs.rmSync(path.join(SCREENSHOT_DIR, f), { force: true });
   } catch (e) {
     ignoreErrno("captures.cleanupSessionScreenshots", e, "ENOENT");
-    /* folder missing */
   }
 }
 
-// ==========================================
-// SCREENSHOT ON FAILURE (Feature 4)
-// ==========================================
+/** Image of the page a step failed on; none when Chromium cannot take it. */
 export async function screenshotOnFailure(
   page: Page,
   sid: string | undefined,
-  _context = "",
-): Promise<{ screenshot_path?: string; screenshot_file?: string }> {
+): Promise<{ screenshot_url?: string }> {
+  if (!sid) return {};
   try {
-    const fname = `fail_${(sid || "unknown").substring(0, 8)}_${Date.now()}.png`;
-    const fpath = path.join(SCREENSHOT_DIR, fname);
-    await page.screenshot({ path: fpath, fullPage: false });
-    return { screenshot_path: fpath, screenshot_file: fname };
+    return { screenshot_url: keepImage(sid, await page.screenshot({ fullPage: false })) };
   } catch (e) {
     noteFailure("captures.screenshotOnFailure", e);
     return {};

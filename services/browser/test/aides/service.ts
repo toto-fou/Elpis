@@ -12,6 +12,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { BrowserType } from "playwright";
 
 const SERVICE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+// Agent de la sandbox : écrit pour le service les fichiers du compte, ici sous `<dossier>/work`.
+const AGENT = path.join(SERVICE, "..", "sandbox-agent", "server.py");
 // Service construit (npm run build:browser) : celui que le bac lance.
 export const SERVEUR = path.join(SERVICE, "dist", "main.mjs");
 export const NEUTRE_PS = pathToFileURL(path.join(SERVICE, "test", "aides", "neutre_ps.ts")).href;
@@ -40,6 +42,11 @@ export interface Service<T = CorpsJson> {
   dossier: string;
   socket: string;
   jeton: string;
+  pid: number;
+  /** Processus de l'agent de la sandbox. */
+  agent: number;
+  /** Contenu d'un fichier du compte, par le chemin `/work/…` que le service rend. */
+  fichier: (chemin: string) => Buffer;
   journal: () => string;
   post: <U = T>(route: string, corps?: unknown) => Promise<Reponse<U>>;
   get: <U = T>(route: string) => Promise<Reponse<U>>;
@@ -124,26 +131,33 @@ export function requeteSocket<T = CorpsJson>(
   });
 }
 
-// Service démarré et prêt (/health) dans un dossier temporaire (son dossier courant, comme /work/.elpis-browser) : appels JSON, journal et arrêt (dossier supprimé).
+// Service démarré et prêt (/health) dans un dossier temporaire (son dossier courant), avec l'agent de la sandbox : appels JSON, journal et arrêt (dossier supprimé).
 export async function demarrerService<T = CorpsJson>({
   env = {},
-  jeton = env.BROWSER_SERVICE_TOKEN || crypto.randomBytes(16).toString("hex"),
+  jeton = crypto.randomBytes(16).toString("hex"),
 }: { env?: Record<string, string>; jeton?: string } = {}): Promise<Service<T>> {
   const dossier = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "elpis-pw-essai-")));
   const socket = path.join(dossier, "browser.sock");
   let journal = "";
   const auth = { Authorization: `Bearer ${jeton}` };
+  const work = path.join(dossier, "work");
+  const socketAgent = path.join(dossier, "agent.sock");
+  fs.mkdirSync(work);
+  const agent = spawn("python3", ["-I", "-S", AGENT, "--root", work, "--socket", socketAgent], {
+    stdio: "ignore",
+  });
   const enfant = spawn(process.execPath, ["--import", NEUTRE_PS, SERVEUR], {
     cwd: dossier,
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: ["pipe", "pipe", "pipe"],
     env: {
       ...process.env,
       FIREFOX_SERVICE_SOCKET: socket,
       BROWSER_RELAY_SOCKET: path.join(dossier, "relais-absent.sock"),
+      ELPIS_AGENT_SOCKET: socketAgent,
       ...env,
-      BROWSER_SERVICE_TOKEN: jeton,
     },
   });
+  enfant.stdin.end(`${jeton}\n`);
   enfant.stdout.on("data", (d: Buffer) => {
     journal += d;
   });
@@ -153,6 +167,7 @@ export async function demarrerService<T = CorpsJson>({
   const appel = <U>(methode: string, route: string, corps?: unknown) =>
     requeteSocket<U>(socket, methode, route, { corps, entetes: auth });
   const arreter = async () => {
+    agent.kill();
     if (enfant.exitCode === null) {
       enfant.kill("SIGTERM");
       await new Promise<void>((r) => {
@@ -192,6 +207,9 @@ export async function demarrerService<T = CorpsJson>({
     dossier,
     socket,
     jeton,
+    pid: enfant.pid ?? 0,
+    agent: agent.pid ?? 0,
+    fichier: (chemin) => fs.readFileSync(path.join(dossier, chemin)),
     journal: () => journal,
     post: <U = T>(route: string, corps?: unknown) => appel<U>("POST", route, corps),
     get: <U = T>(route: string) => appel<U>("GET", route),

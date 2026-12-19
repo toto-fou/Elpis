@@ -46,8 +46,7 @@ interface ResultatExpect {
   expected: string;
   actual: string | number | boolean | null;
   duration_ms: number;
-  screenshot_path?: string;
-  screenshot_file?: string;
+  screenshot_url?: string;
   hint?: string;
 }
 
@@ -323,10 +322,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
         const out: ResultatExpect = { pass, assertion, expected, actual, duration_ms: Date.now() - startMs };
         if (!pass) {
           // Always attach a screenshot on failed assertion — invaluable for debugging.
-          const ss = await screenshotOnFailure(page, req.sessionId, `expect_${assertion}`).catch(
-            tolerated("observation.screenshotOnFailure", {}),
-          );
-          Object.assign(out, ss);
+          Object.assign(out, await screenshotOnFailure(page, req.sessionId));
           out.hint = `Expected ${assertion} ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`;
         }
         res.json(out);

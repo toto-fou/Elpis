@@ -47,7 +47,7 @@ function supprimerConteneur(nom: string): void {
   spawnSync("docker", ["exec", "-u", "0:0", c, "sh", "-c", "rm -rf /work/* /work/.[!.]* /work/..?*"], {
     timeout: 60_000,
   });
-  spawnSync("docker", ["rm", "-f", c], { timeout: 60_000 });
+  spawnSync("docker", ["rm", "-fv", c], { timeout: 60_000 });
 }
 
 function ecrire(p: string, contenu: string): void {

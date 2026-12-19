@@ -11,6 +11,7 @@ import { creerFamilleCaptures, sessionDeLaCapture } from "../src/captures";
 import { creerAppToolhost } from "../src/app";
 import { injectionsNavigateurBac } from "../src/mcp/browser/bac";
 import { configTest, dossierTemporaire, entetes, journalMuet } from "./aides";
+import "@elpis/browser/test";
 
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 

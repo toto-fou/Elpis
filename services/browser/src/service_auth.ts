@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// services/browser/src/service_auth.ts — jeton d'appel du service (BROWSER_SERVICE_TOKEN, posé par l'hôte d'outils) : Bearer exigé sur chaque appel.
+// services/browser/src/service_auth.ts — jeton d'appel du service (donné par l'hôte d'outils à son lancement) : Bearer exigé sur chaque appel.
 import crypto from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
 

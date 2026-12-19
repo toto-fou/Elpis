@@ -11,8 +11,10 @@
 //  jugée, tout le reste part au relais de l'hôte (``amont``), qui résout, juge
 //  la destination et injecte les secrets.
 // ============================================================================
+import fs from "fs";
 import http from "http";
 import net from "net";
+import path from "path";
 import type { Socket } from "net";
 import { noteFailure } from "./best-effort.ts";
 
@@ -34,6 +36,12 @@ export type Verificateur = (
 interface Amont {
   socket: string;
   jeton: string;
+}
+
+/** The relay's socket is the host's, like its folder: the account's shell, which writes there too, could take its place while the host is down. */
+function ofTheHost(socket: string): boolean {
+  const owner = fs.statSync(socket, { throwIfNoEntry: false })?.uid;
+  return owner !== undefined && owner === fs.statSync(path.dirname(socket)).uid;
 }
 
 /** Relais local démarré : son port sur 127.0.0.1 et sa fermeture (connexions ouvertes coupées). */
@@ -179,7 +187,8 @@ export function demarrerRelais({
   async function juger(hote: string, port: number): Promise<Verdict> {
     try {
       const v = await verifier!(hote, port);
-      if (v && v.ok && v.amont && amont) return v;
+      if (v && v.ok && v.amont && amont)
+        return ofTheHost(amont.socket) ? v : { ok: false, motif: "the Elpis server does not answer" };
       return v && v.ok && v.adresse ? v : { ok: false, motif: (v && v.motif) || "destination refusée" };
     } catch (e) {
       noteFailure("proxy_guard.juger", e);

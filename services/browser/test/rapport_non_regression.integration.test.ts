@@ -2,7 +2,6 @@
 // services/browser/test/rapport_non_regression.integration.test.ts — vrai service et Chromium contre des pages locales : étapes de /chain (attente d'un texte ou d'un rang, cible couverte, geste inconnu, clic droit, double-clic), texte caché d'une attente, élément caché de /locator, script de l'enregistreur, dossier des téléchargements d'un sous-agent.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import http from "node:http";
 
 import { demarrerService, portDe, raisonDeSauter } from "./aides/service.ts";
@@ -341,12 +340,10 @@ test(
     };
     const premier = await telecharger("s_0123456789abcdef");
     assert.equal(premier.file, "f.txt");
-    assert.ok(premier.path.includes(`/downloads/${OWNER}/`), premier.path);
-    assert.ok(!premier.path.includes("s_0123456789abcdef"), premier.path);
+    assert.equal(premier.path, `/work/downloads/${OWNER}/f.txt`);
     const second = await telecharger("s_fedcba9876543210");
     assert.equal(second.file, "f (1).txt");
-    assert.equal(fs.readFileSync(premier.path, "utf8"), "contenu");
-    assert.equal(fs.readFileSync(second.path, "utf8"), "contenu");
+    for (const { path } of [premier, second]) assert.equal(service.fichier(path).toString(), "contenu");
   },
 );
 

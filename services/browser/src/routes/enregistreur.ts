@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** services/browser/src/routes/enregistreur.ts — /recorder/* : enregistreur de gestes et son script (playwright, cypress, robot, json) écrit dans /work/recordings. */
 import type { Application, Request, Response } from "express";
-import fs from "fs";
 
+import { noteFailure } from "../best-effort.ts";
 import type { GesteEnregistre, ServiceContext } from "../contexte.ts";
+import { giveFile } from "../handover.ts";
 import { celluleRobot, commentaireEval, notesDuScript, porteeCadres } from "../recorder_util.ts";
 import type { CibleEnregistree } from "../recorder_util.ts";
 import { intercepteurs } from "../requete.ts";
@@ -344,19 +345,18 @@ export function registerRecorderRoutes(app: Application, ctx: ServiceContext) {
       const { secret_variables, notes } = notesDuScript(events);
       // Le script est aussi écrit dans /work/recordings, prêt à rejouer dans le bac.
       const ext = { playwright: "spec.js", cypress: "cy.js", robot: "robot", json: "json" }[format] || "txt";
-      let fichier: string | null =
-        `/work/recordings/recording-${String(req.query.session_id || "").substring(0, 8)}-${Date.now()}.${ext}`;
-      try {
-        fs.mkdirSync("/work/recordings", { recursive: true });
-        fs.writeFileSync(fichier, script);
-      } catch {
-        fichier = null;
-      }
+      const name = `recording-${String(req.query.session_id || "").substring(0, 8)}-${Date.now()}.${ext}`;
+      const given = await giveFile("recordings", name, Buffer.from(script)).catch((e: unknown) => {
+        noteFailure("enregistreur.giveFile", e);
+        return null;
+      });
       res.json({
         format,
         count: events.length,
         script,
-        ...(fichier ? { file: fichier } : {}),
+        ...(given
+          ? { file: given.path }
+          : { file_error: "The script could not be written in /work/recordings." }),
         ...(secret_variables.length ? { secret_variables } : {}),
         ...(notes.length ? { notes } : {}),
       });

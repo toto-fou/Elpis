@@ -39,6 +39,7 @@ export const WORK_RESERVED: ReadonlySet<string> = new Set([
   ".memory",
   ".sandboxd",
   ".elpis-agent",
+  ".elpis-browser",
   ".write_locks",
   MODES_MARKER,
   WORK_MARKER,

@@ -85,7 +85,7 @@ describe.skipIf(!ACTIF)("pilote du bac de la console (docker réel)", () => {
     for (const nom of noms) {
       const travail = join(tmp, "sb", nom, WORK_SUBDIR);
       if (existsSync(travail)) await getUserSandbox(c.ids.get(nom) ?? 0, nom, travail).purge();
-      if (docker("inspect", `elpis-sb-${nom}`).status === 0) docker("rm", "-f", `elpis-sb-${nom}`);
+      if (docker("inspect", `elpis-sb-${nom}`).status === 0) docker("rm", "-fv", `elpis-sb-${nom}`);
     }
     await c.fermer();
     await hote?.arreter();

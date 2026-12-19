@@ -35,6 +35,7 @@ import {
 } from "../src/client";
 import type { Locateur } from "../src/client";
 import { registerPwSessionOwner, unregisterPwSessionOwner } from "../src/session";
+import "./index";
 
 interface Appel {
   m: string;

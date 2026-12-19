@@ -3,6 +3,8 @@
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { demarrerService, raisonDeSauter } from "./aides/service.ts";
 import type { Service } from "./aides/service.ts";
 
@@ -57,8 +59,7 @@ interface ElementTrouve {
 // Résultat d'une étape de /chain.
 interface Etape {
   success: boolean;
-  screenshot_file: string;
-  screenshot_path: string;
+  screenshot_url: string;
   code: string;
   duration_ms: number;
   alternatives: { target: string }[];
@@ -218,16 +219,14 @@ test(
     assert.equal(c.status, 200, JSON.stringify(c.corps));
     const echec = c.corps.results[0]!;
     assert.equal(echec.success, false);
-    assert.match(echec.screenshot_file, /^fail_/);
-    assert.equal(echec.screenshot_path, `${svc.dossier}/screenshots/${echec.screenshot_file}`);
+    assert.match(echec.screenshot_url, /^\/api\/playwright\/screenshot\/shot_[A-Za-z0-9-]+_[0-9]+\.png$/);
+    assert.ok(fs.existsSync(path.join(svc.dossier, "screenshots", path.basename(echec.screenshot_url))));
     assert.match(echec.code, /^[a-z][a-z0-9_]*$/);
     propre(c.corps);
     const p = await api("/print_pdf", {});
     assert.equal(p.status, 200, JSON.stringify(p.corps));
-    assert.ok(
-      p.corps.path.startsWith(`${svc.dossier}/downloads/essai/page_`) && p.corps.path.endsWith(".pdf"),
-      p.corps.path,
-    );
+    assert.match(p.corps.path, /^\/work\/downloads\/essai\/page_.*\.pdf$/);
+    assert.equal(svc.fichier(p.corps.path).subarray(0, 5).toString(), "%PDF-");
     propre(p.corps);
   },
 );

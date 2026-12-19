@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** services/browser/src/routes/onglets.ts — onglets et cadres : /new_tab, /switch_tab, /close_tab, /list_tabs, /frames, /print_pdf. */
-import fs from "fs";
-import path from "path";
 import type { Application, Request, Response } from "express";
 import type { Response as ReponseNavigation } from "playwright";
 import type { ServiceContext } from "../contexte.ts";
 import { refusUrl, repondreRefus } from "../destinations.ts";
 import { brancherOnglet, detailsNavigation, retirerOnglet } from "../evenements.ts";
 import { urlApresEchec } from "../gestes.ts";
+import { giveFile } from "../handover.ts";
 import { getAllFrames } from "../localisateur.ts";
 import { classifyNavOutcome } from "../nav_util.ts";
-import { DOWNLOAD_DIR } from "../reglages.ts";
 import { intercepteurs } from "../requete.ts";
 import { etatOnglets } from "../tab_util.ts";
 import { tolerated } from "../best-effort.ts";
@@ -219,16 +217,13 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
     try {
       const { page } = req.session!;
       const filename = `page_${req.body.session_id}_${Date.now()}.pdf`;
-      const dossier = path.join(DOWNLOAD_DIR, req.session!.group || req.session!.owner);
-      fs.mkdirSync(dossier, { recursive: true });
-      const filepath = path.join(dossier, filename);
-      await page.pdf({
-        path: filepath,
+      const pdf = await page.pdf({
         format: "A4",
         printBackground: true,
         margin: { top: "1cm", bottom: "1cm", left: "1cm", right: "1cm" },
       });
-      res.json({ status: "success", file: filename, path: filepath });
+      const { file, path } = await giveFile(`downloads/${req.session!.group}`, filename, pdf);
+      res.json({ status: "success", file, path });
     } catch (e) {
       res.status(500).json({ error: (e as Error).message });
     }

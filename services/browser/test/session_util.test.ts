@@ -131,12 +131,6 @@ test("quota: vision_ et step_ JPEG éligibles (une par inspect, une par pas)", (
   assert.deepEqual(del, ["vision_aaaabbbb-1111_0.jpg", "vision_aaaabbbb-1111_1.jpg"]);
 });
 
-test("quota: fail_ éligibles (timestampés, ils s'accumulent)", () => {
-  const entries = mkEntries("aaaabbbb", "fail", 4);
-  const del = planScreenshotQuota(entries, { maxPerSession: 2, maxBytesPerSession: 1e9 });
-  assert.equal(del.length, 2);
-});
-
 // ── Place d'une nouvelle session : jamais au détriment d'un autre propriétaire ────
 import {
   occupationGroupe,

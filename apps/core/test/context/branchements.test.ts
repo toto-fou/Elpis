@@ -41,6 +41,7 @@ import {
 } from "@elpis/browser";
 import { sessionIndexMessages } from "../../src/memory/sessions";
 import type { MessageAIndexer } from "../../src/memory/sessions";
+import "@elpis/browser/test";
 
 type Dict = Record<string, unknown>;
 const V = JSON.parse(readFileSync(new URL("../vecteurs/contexte-ports.json", import.meta.url), "utf-8")) as {

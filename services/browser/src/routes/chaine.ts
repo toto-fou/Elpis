@@ -516,8 +516,7 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
 
             // Feature 4: Screenshot on failure
             if (screenshot_on_fail && !inconnue) {
-              const ss = await screenshotOnFailure(page, req.sessionId, actType);
-              Object.assign(failResult, ss);
+              Object.assign(failResult, await screenshotOnFailure(page, req.sessionId));
             }
 
             results.push(failResult);

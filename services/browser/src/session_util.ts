@@ -8,7 +8,7 @@
 //     indéfiniment le reaper — qui ne tournait alors PLUS pour toutes les
 //     autres sessions — ou une requête entrante dans getSession.
 //   - planScreenshotQuota : quota par session pour les fichiers qui
-//     s'accumulent (step_/shot_/fail_). Le reaper existant ne couvrait que
+//     s'accumulent (step_/vision_/shot_). Le reaper existant ne couvrait que
 //     l'âge (orphan 5 min / stale 4 h) : une session active de longue durée
 //     pouvait accumuler des milliers de PNG sans limite.
 
@@ -27,12 +27,6 @@ export interface EntreeCapture {
   sid: string;
   mtimeMs: number;
   size: number;
-}
-
-/** Fichier d'artefact daté, pour la purge par âge. */
-export interface EntreeArtefact {
-  name: string;
-  mtimeMs: number;
 }
 
 /** Ce que les plans de sessions lisent d'une session : propriétaire, groupe, dates, isolement, verrou, connexion en cours, politique TLS. */
@@ -73,13 +67,6 @@ interface OptionsPlace {
   maxPerGroup?: number;
   now?: number;
   cessible?: (s: SessionPlace, sid: string) => boolean;
-}
-
-/** État sauvegardé introuvable : réponse 404 à rendre. */
-export interface EtatIntrouvable {
-  code: "state_not_found";
-  error: string;
-  fix: string;
 }
 
 // Rejet d'une page VIVANTE dont le contexte d'exécution change (navigation, page d'erreur après un goto échoué).
@@ -141,9 +128,8 @@ export async function pingPage(
  * par session. Fonction PURE (pas d'I/O) — l'appelant fournit les entrées
  * et exécute les unlink.
  *
- * Seuls les genres qui s'ACCUMULENT sont éligibles (step_/vision_/shot_/fail_) ;
- * smart_/view_ (et live_ des versions antérieures) sont un fichier unique par
- * session, écrasé en place.
+ * Seuls les genres qui s'ACCUMULENT sont éligibles (step_/vision_/shot_) ;
+ * smart_ est un fichier unique par session, écrasé en place.
  *
  * @param {Array<{name: string, sid: string, mtimeMs: number, size: number}>} entries
  * @param {{maxPerSession?: number, maxBytesPerSession?: number}} caps
@@ -156,7 +142,7 @@ export function planScreenshotQuota(
   const maxCount = caps.maxPerSession ?? 300;
   const maxBytes = caps.maxBytesPerSession ?? 200 * 1024 * 1024;
 
-  const evictable = entries.filter((e) => /^(?:step|vision|shot|fail)_/.test(e.name));
+  const evictable = entries.filter((e) => /^(?:step|vision|shot)_/.test(e.name));
 
   const bySid = new Map<string, EntreeCapture[]>();
   for (const e of evictable) {
@@ -244,43 +230,6 @@ export function ownerMatches(session: { owner?: string } | null | undefined, own
   return !!o && !!session && session.owner === o;
 }
 
-// Identifiant d'état sauvegardé : celui de la session (uuid).
-const _STATE_ID_RE = /^[A-Za-z0-9-]{8,64}$/;
-
-/**
- * Nom du fichier d'un état sauvegardé (cookies, stockage local) : lié au
- * propriétaire, pour qu'un compte ne recharge jamais l'état d'un autre.
- * → ``null`` si l'identifiant ou le propriétaire est invalide.
- */
-export function stateFileName(owner: unknown, stateId: unknown): string | null {
-  const o = safeOwner(owner);
-  const id = String(stateId ?? "");
-  if (!o || !_STATE_ID_RE.test(id)) return null;
-  return `state_${o}__${id}.json`;
-}
-
-/** État à charger au démarrage d'une session de ``owner`` (``exists(nom)`` : ``cookies/<nom>`` existe) : ``{ file }``, sinon ``state_not_found`` à rendre en 404, durée de conservation (``maxAgeDays``, 0 : pas de purge) rappelée ; l'état d'un autre compte répond comme un état inconnu. */
-export function resolveStateFile(
-  owner: unknown,
-  stateId: unknown,
-  exists: (nom: string) => boolean,
-  { maxAgeDays = 0 }: { maxAgeDays?: number } = {},
-): { file: string } | EtatIntrouvable {
-  const nom = stateFileName(owner, stateId);
-  if (nom && exists(nom)) return { file: nom };
-  const purge =
-    maxAgeDays > 0
-      ? ` Un état est supprimé ${maxAgeDays} jours après son enregistrement, même s'il sert : ` +
-        "save_state en crée un nouveau, sous l'identifiant de la session."
-      : "";
-  return {
-    code: "state_not_found",
-    error: "État sauvegardé introuvable (load_state_id).",
-    fix:
-      "Utilisez le state_id rendu par save_state sur ce compte, ou démarrez sans " + `load_state_id.${purge}`,
-  };
-}
-
 /** Nom de fichier sûr pour un téléchargement (jamais de chemin). */
 export function safeDownloadName(name: unknown): string {
   const base = String(name ?? "")
@@ -291,15 +240,6 @@ export function safeDownloadName(name: unknown): string {
     .trim();
   if (!base || base === "." || base === "..") return "telechargement";
   return base.slice(0, 200);
-}
-
-/** Fichiers d'artefacts à purger (``entries`` : ``[{ name, mtimeMs }]``) : ceux plus vieux que ``maxAgeMs``. */
-export function planArtifactPurge(
-  entries: readonly EntreeArtefact[] | null | undefined,
-  { now = Date.now(), maxAgeMs }: { now?: number; maxAgeMs?: number } = {},
-): string[] {
-  if (!maxAgeMs || maxAgeMs <= 0) return [];
-  return (entries || []).filter((e) => e && now - (e.mtimeMs || 0) > maxAgeMs).map((e) => e.name);
 }
 
 // Quotas de sessions du compte, lus de l'environnement : `BROWSER_MAX_SESSIONS_PER_OWNER` (un propriétaire) et `BROWSER_MAX_SESSIONS_PER_GROUP` (le compte et ses sous-agents, jamais sous le quota d'un propriétaire).

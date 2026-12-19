@@ -19,7 +19,7 @@ import { ecrireZip } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { restoreFromZip } from "../../src/ops/restore";
 import type { RestoreFolders } from "../../src/ops/restore";
@@ -99,6 +99,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await base.fermer();
   restoreConfig();
   invalidateConfigCache();
@@ -195,6 +196,24 @@ describe("restore: member name → written place or refusal", () => {
         "f outside/target.txt intact",
       ],
     });
+  });
+
+  it("one account per service: the saved browser states, which the tool host alone keeps, are left out and counted", async () => {
+    const members = [
+      ["sandboxes/alice/.elpis-browser/state_alice__1.json", "{}"],
+      ["sandboxes/bob/.elpis-browser/state_bob__2.json", "{}"],
+    ] as const;
+    vi.stubEnv("ELPIS_GROUPE_DONNEES", "elpis-data");
+    const apart = await restoreFromZip(archive(members), "full", folders(), base, journalMuet);
+    expect([apart.restored, apart.errors]).toEqual([
+      [],
+      [
+        "sandboxes/*/.elpis-browser/: 2 état(s) de session du navigateur non restauré(s) (un compte par service)",
+      ],
+    ]);
+    vi.unstubAllEnvs();
+    const together = await restoreFromZip(archive(members), "full", folders(), base, journalMuet);
+    expect([together.restored, together.errors]).toEqual([members.map(([name]) => name), []]);
   });
 
   it("memory and sandbox members: `..`, empty parts, an absolute part", async () => {

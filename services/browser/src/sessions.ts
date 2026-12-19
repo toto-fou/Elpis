@@ -6,15 +6,17 @@ import path from "path";
 import { chromium } from "playwright";
 import type { Browser, LaunchOptions } from "playwright";
 
-import { cleanupSessionScreenshots } from "./captures.ts";
+import { cleanupSessionScreenshots, SCREENSHOT_SID_RE } from "./captures.ts";
 import type { ServiceContext, Session } from "./contexte.ts";
+import { giveFile } from "./handover.ts";
+import type { GivenFile } from "./handover.ts";
 import { lirePs, orphelins } from "./proc_util.ts";
-import { COOKIES_DIR, HAR_DIR, PW_MUTEX, SCREENSHOT_DIR, TRACE_DIR, VIDEO_DIR } from "./reglages.ts";
+import { PW_MUTEX, RECORDINGS_DIR, SCREENSHOT_DIR } from "./reglages.ts";
 import { acquireLock, isLockRejection, lockIdle, makeLock } from "./session_lock.ts";
 import type { Verrou } from "./session_lock.ts";
-import { pingPage, planArtifactPurge, planScreenshotQuota, quotasSessions } from "./session_util.ts";
-import type { EntreeArtefact, EntreeCapture } from "./session_util.ts";
-import { ignoreErrno, noteFailure } from "./best-effort.ts";
+import { pingPage, planScreenshotQuota, quotasSessions } from "./session_util.ts";
+import type { EntreeCapture } from "./session_util.ts";
+import { ignoreErrno, noteFailure, tolerated } from "./best-effort.ts";
 
 // ==========================================
 // SESSION REAPER — Auto-cleanup (Feature 1)
@@ -38,15 +40,35 @@ export function touchSession(ctx: ServiceContext, sid: string): void {
   if (s) s.lastActivity = Date.now();
 }
 
+/** File of a session for its account, or why it did not get it. */
+type Recording = GivenFile | { file: string; error: string };
+
+/** What a closed session recorded (HAR, videos), given to its account. */
+async function giveRecordings(sid: string, group: string): Promise<Recording[]> {
+  const dir = path.join(RECORDINGS_DIR, sid);
+  if (!fs.existsSync(dir)) return [];
+  const given = await Promise.all(
+    fs.readdirSync(dir).map((file) =>
+      giveFile(`downloads/${group}`, file, path.join(dir, file)).catch((e: unknown) => {
+        noteFailure("sessions.giveRecordings", e);
+        return { file, error: e instanceof Error ? e.message : String(e) };
+      }),
+    ),
+  );
+  fs.rmSync(dir, { recursive: true, force: true });
+  return given;
+}
+
+/** Closes a session and gives its account what it recorded. */
 export async function closeSession(
   ctx: ServiceContext,
   sid: string,
   reason = "unknown",
   { lockHeld = false }: { lockHeld?: boolean } = {},
-): Promise<void> {
+): Promise<Recording[]> {
   const { sessions } = ctx;
   const s = sessions.get(sid);
-  if (!s) return;
+  if (!s) return [];
   console.log(`[REAPER] Closing session ${sid.substring(0, 8)}… (reason: ${reason})`);
   // AUDIT 2026-06 — ordre important :
   //  1) delete AVANT d'attendre : plus aucune nouvelle requête ne mappe la
@@ -72,6 +94,7 @@ export async function closeSession(
     /* already closed */
   }
   cleanupSessionScreenshots(sid);
+  return giveRecordings(sid, s.group);
 }
 
 // ── Une instance par utilisateur ────────────────────────────────────
@@ -193,13 +216,6 @@ const SCREENSHOT_REAPER_INTERVAL_MS = 10 * 60 * 1000; // run every 10 min
 const MAX_SHOTS_PER_SESSION = parseInt(process.env.PW_MAX_SHOTS_PER_SESSION || "300", 10);
 const MAX_SHOTS_MB_PER_SESSION = parseInt(process.env.PW_MAX_SHOTS_MB_PER_SESSION || "200", 10);
 
-// Matches step_<sid>_<n>.jpg (.png before 2026-11), vision_<sid>_<n>.jpg, smart_<sid>.png, shot_<sid>_<n>.png,
-// fail_<sid8>_<ts>.png, and live_<sid>.png / view_<sid>.png left by older versions. fail_ uses the
-// first 8 chars of the sid so we accept that too.
-// Session id is 8-64 chars of [A-Za-z0-9-].
-const SCREENSHOT_SID_RE =
-  /^(?:step|vision|live|smart|view|shot|fail)_([A-Za-z0-9-]{8,64})(?:_\d+)?\.(?:png|jpg)$/;
-
 function reapScreenshots(ctx: ServiceContext): void {
   const { sessions } = ctx;
   let files: string[];
@@ -274,53 +290,7 @@ function reapScreenshots(ctx: ServiceContext): void {
   }
 }
 
-// ── Autres artefacts : purgés par âge (2026-09-30). HAR, vidéos et traces servent le temps d'une session ; les états
-// sauvegardés (cookies) se rechargent plus tard, d'où une durée plus longue ; les téléchargements (/work) ne le sont jamais.
-const ARTIFACT_MAX_AGE_MS = parseInt(process.env.PW_ARTIFACT_MAX_AGE_H || "24", 10) * 3600 * 1000;
-export const STATE_MAX_AGE_D = parseInt(process.env.PW_STATE_MAX_AGE_D || "30", 10);
-const STATE_MAX_AGE_MS = STATE_MAX_AGE_D * 86400 * 1000;
-
-function _purgerDossier(dir: string, maxAgeMs: number): number {
-  let noms: fs.Dirent[];
-  try {
-    noms = fs.readdirSync(dir, { withFileTypes: true });
-  } catch (e) {
-    ignoreErrno("sessions._purgerDossier", e, "ENOENT");
-    return 0;
-  }
-  const entrees: EntreeArtefact[] = [];
-  for (const d of noms) {
-    if (!d.isFile()) continue;
-    try {
-      entrees.push({ name: d.name, mtimeMs: fs.statSync(path.join(dir, d.name)).mtimeMs });
-    } catch (e) {
-      ignoreErrno("sessions._purgerDossier", e, "ENOENT");
-      /* file gone */
-    }
-  }
-  let n = 0;
-  for (const nom of planArtifactPurge(entrees, { maxAgeMs })) {
-    try {
-      fs.unlinkSync(path.join(dir, nom));
-      n++;
-    } catch (e) {
-      ignoreErrno("sessions._purgerDossier", e, "ENOENT");
-      /* file gone */
-    }
-  }
-  return n;
-}
-
-function reapArtifacts(): void {
-  const n =
-    _purgerDossier(HAR_DIR, ARTIFACT_MAX_AGE_MS) +
-    _purgerDossier(VIDEO_DIR, ARTIFACT_MAX_AGE_MS) +
-    _purgerDossier(TRACE_DIR, ARTIFACT_MAX_AGE_MS) +
-    _purgerDossier(COOKIES_DIR, STATE_MAX_AGE_MS);
-  if (n) console.log(`[ARTIFACT-REAPER] ${n} fichier(s) purgé(s).`);
-}
-
-/** Cleanups of the service: sessions, orphan processes and start locks every minute; screenshots and artifacts at start, then every 10 min. */
+/** Cleanups of the service: sessions, orphan processes and start locks every minute; screenshots at start, then every 10 min. */
 export function demarrerNettoyages(ctx: ServiceContext): void {
   // Start reaper
   // eslint-disable-next-line @typescript-eslint/no-misused-promises -- les erreurs sont attrapées à l'intérieur, le minuteur ignore la promesse
@@ -340,22 +310,12 @@ export function demarrerNettoyages(ctx: ServiceContext): void {
     } catch (e) {
       console.error("[SCREENSHOT-REAPER] startup:", (e as Error).message);
     }
-    try {
-      reapArtifacts();
-    } catch (e) {
-      console.error("[ARTIFACT-REAPER] startup:", (e as Error).message);
-    }
   });
   const _screenshotReaperInterval = setInterval(() => {
     try {
       reapScreenshots(ctx);
     } catch (e) {
       console.error("[SCREENSHOT-REAPER] Error:", (e as Error).message);
-    }
-    try {
-      reapArtifacts();
-    } catch (e) {
-      console.error("[ARTIFACT-REAPER] Error:", (e as Error).message);
     }
   }, SCREENSHOT_REAPER_INTERVAL_MS);
   ctx.minuteries.push(_reaperInterval, _screenshotReaperInterval);
@@ -421,7 +381,13 @@ async function _lancerNavigateur(ctx: ServiceContext): Promise<Browser> {
     navigateur.on("disconnected", () => {
       console.warn("[GLOBAL] Browser déconnecté, reset...");
       ctx.navigateur = null;
+      const lost = [...ctx.sessions];
       ctx.sessions.clear();
+      // A video is complete some 25 ms after Chromium is gone (measured): a second leaves a margin.
+      setTimeout(() => {
+        for (const [sid, { group }] of lost)
+          giveRecordings(sid, group).catch(tolerated("sessions.disconnected"));
+      }, 1000);
     });
   }
   return ctx.navigateur;

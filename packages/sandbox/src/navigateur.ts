@@ -15,10 +15,13 @@ export const BROWSER_SOCKET = "/run/elpis/browser.sock";
 export const BROWSER_RELAY_SOCKET = "/run/elpis/browser-relay.sock";
 /** Certificat (seul) de l'autorité du relais, posé par l'hôte d'outils. */
 export const BROWSER_CA_CERT = "/run/elpis/browser-ca.crt";
-/** Données du service dans le bac : captures, états, HAR, traces, vidéos, profil NSS, journal. */
-export const BROWSER_DATA = "/work/.elpis-browser";
-/** Téléchargements du navigateur, visibles de l'utilisateur. */
-export const BROWSER_DOWNLOADS = "/work/downloads";
+/** Account of the service in the container, which is not the agent's: the account's shell reads neither its memory nor its files, and cannot take its socket's place. */
+export const BROWSER_UID = 10002;
+export const BROWSER_USER = `${BROWSER_UID}:${BROWSER_UID}`;
+/** Working folder of the service, a volume of the container given to that account by the start script: screenshots, recordings under way, NSS profile, log. */
+export const BROWSER_DATA = "/var/lib/elpis-browser";
+/** Folder `<P>/…` where the host keeps the saved states of browser sessions: never mounted in the container. */
+export const BROWSER_STATES_DIR = ".elpis-browser";
 /** Noms, sur l'hôte, dans `<P>/.elpis-agent` (monté sur /run/elpis). */
 export const NOMS_HOTE = {
   socket: "browser.sock",
@@ -123,15 +126,15 @@ export function empreinteNavigateur(): string {
     .slice(0, 12);
 }
 
-/** Script de démarrage (sh) : dossiers de données, fichiers temporaires dans /work (un dossier par service, ceux des services disparus retirés), base NSS du profil avec le certificat du relais, journal borné, puis le service. */
+/** Start script (sh): the tokens, one line of standard input, go to the service the same way; temporary files in a folder per service (those of dead ones removed), NSS database with the relay's certificate, bounded log. Last line printed: a file of its account in the shared folder, where the host reads which UID that account has outside. */
 export const SCRIPT_NAVIGATEUR = [
-  `D=${BROWSER_DATA}; mkdir -p "$D/home" ${BROWSER_DOWNLOADS} || exit 1`,
-  'export HOME="$D/home"; N="$HOME/.pki/nssdb"; mkdir -p "$N" || exit 1',
-  'for t in "$D"/tmp/*; do [ -d "$t" ] && [ ! -d "/proc/${t##*/}" ] && rm -rf "$t"; done',
-  'export TMPDIR="$D/tmp/$$"; mkdir -p "$TMPDIR" || exit 1',
+  `cd ${BROWSER_DATA} && IFS= read -r TOKENS || exit 1`,
+  'export HOME="$PWD/home"; N="$HOME/.pki/nssdb"; mkdir -p "$N" || exit 1',
+  'for t in tmp/*; do [ -d "$t" ] && [ ! -d "/proc/${t##*/}" ] && rm -rf "$t"; done',
   '[ -f "$N/cert9.db" ] || certutil -N -d "sql:$N" --empty-password || exit 1',
   'certutil -D -d "sql:$N" -n elpis-relay-ca >/dev/null 2>&1',
   `certutil -A -d "sql:$N" -n elpis-relay-ca -t C,, -i ${BROWSER_CA_CERT} || exit 1`,
-  'L="$D/service.log"; [ "$(stat -c %s "$L" 2>/dev/null || echo 0)" -lt 5242880 ] || mv -f "$L" "$L.1"',
-  `cd "$D" && exec ${MONTAGES_NAVIGATEUR.node}/bin/node ${MONTAGES_NAVIGATEUR.bundle} >>"$L" 2>&1`,
+  '[ "$(stat -c %s service.log 2>/dev/null || echo 0)" -lt 5242880 ] || mv -f service.log service.log.1',
+  `mktemp ${path.posix.dirname(BROWSER_SOCKET)}/.browser-XXXXXXXX || exit 1`,
+  `printf '%s\\n' "$TOKENS" | setsid sh -c 'export TMPDIR="$PWD/tmp/$$"; mkdir -p "$TMPDIR" && exec ${MONTAGES_NAVIGATEUR.node}/bin/node ${MONTAGES_NAVIGATEUR.bundle}' >>service.log 2>&1 &`,
 ].join("\n");

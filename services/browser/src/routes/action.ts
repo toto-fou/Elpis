@@ -705,12 +705,8 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
               officialLocator = null;
               officialError = (e as Error).message;
             } else {
-              const ss = await screenshotOnFailure(page, req.sessionId, type).catch(
-                tolerated("action.screenshotOnFailure", null),
-              );
-              return res
-                .status(500)
-                .json({ error: (e as Error).message, screenshot: ss, ...detailsErreur(e) });
+              const shot = await screenshotOnFailure(page, req.sessionId);
+              return res.status(500).json({ error: (e as Error).message, ...shot, ...detailsErreur(e) });
             }
           }
         }
@@ -950,7 +946,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           const alternatives = await findAlternatives(page, selector!, 3).catch(
             tolerated("action.findAlternatives", []),
           );
-          const ss = await screenshotOnFailure(page, req.sessionId, "fill");
+          const ss = await screenshotOnFailure(page, req.sessionId);
           res.status(500).json({ error: `fill failed: ${errors.join(" | ")}`, alternatives, ...ss });
           return;
         }

@@ -32,17 +32,11 @@ export function parseSessionId(args: unknown): string | null {
   return readOne(sessionArgsSchema, plain(args), "[browser] tool arguments (session id)")?.session_id || null;
 }
 
-/** On a coded action failure the service sends the paths of its capture instead of a file name. */
-const failureCaptureSchema = z.object({
-  screenshot_path: z.string().optional(),
-  screenshot_file: z.string().optional(),
-});
-
 const toolResultSchema = z.object({
   session_id: z.string().optional(),
   ok: z.boolean().optional(),
   error: z.string().optional(),
-  screenshot: z.union([z.string(), z.null(), failureCaptureSchema]).optional(),
+  screenshot: z.string().nullish(),
   screenshot_step: captureShape.screenshot_step,
   vision_screenshot: z.string().optional(),
 });

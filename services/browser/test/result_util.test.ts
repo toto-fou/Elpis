@@ -162,7 +162,7 @@ test("sansAnsi et nettoyerSortie : séquences ANSI retirées des messages et des
   assert.equal(sansAnsi("\x1b[2m- waiting for getByRole\x1b[22m"), "- waiting for getByRole");
   const r = nettoyerSortie({
     error: "boom \x1b[31mrouge\x1b[39m",
-    screenshot_path: "/work/.elpis-browser/screenshots/fail_ab_1.png",
+    path: "/work/downloads/alice/page_1.pdf",
     results: [{ path: "/work/downloads/x", note: "cwd \x1b[1m/work\x1b[22m" }],
     n: 3,
     ok: true,
@@ -170,7 +170,7 @@ test("sansAnsi et nettoyerSortie : séquences ANSI retirées des messages et des
   });
   assert.deepEqual(r, {
     error: "boom rouge",
-    screenshot_path: "/work/.elpis-browser/screenshots/fail_ab_1.png",
+    path: "/work/downloads/alice/page_1.pdf",
     results: [{ path: "/work/downloads/x", note: "cwd /work" }],
     n: 3,
     ok: true,

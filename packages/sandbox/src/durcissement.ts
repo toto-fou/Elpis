@@ -7,11 +7,11 @@ import { protectionsDe } from "./profils";
 import type { ProfilReseau } from "./profils";
 
 /** Version des options de `docker run` qui touchent à la sécurité (étiquette `elpis.spec`) ; la changer recrée les conteneurs. */
-export const RUN_SPEC = "13";
+export const RUN_SPEC = "14";
 
 /** PATH des étapes root (démarrage, entretien de l'hôte) : dossiers du système seuls, jamais ceux de `/work`. */
 export const PATH_SYSTEME = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
-/** PATH des entrées du compte (commandes, agent, navigateur, terminal) : ses dossiers de `/work` d'abord. */
+/** PATH des entrées du compte (commandes, agent, terminal) : ses dossiers de `/work` d'abord. */
 export const PATH_COMPTE = `/work/.python-user/bin:/work/.local/bin:/work/.npm-global/bin:${PATH_SYSTEME}`;
 /** Préfixe des paquets npm globaux du compte : `npm install -g` y écrit sans root. */
 export const PREFIXE_NPM = "/work/.npm-global";

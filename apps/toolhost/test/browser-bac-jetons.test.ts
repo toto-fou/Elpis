@@ -9,7 +9,8 @@ import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { surchargerConfig } from "@elpis/config";
-import { chargerAutorite, cheminsNavigateurBac } from "@elpis/browser";
+import { chargerAutorite, cheminsNavigateurBac, serviceNavigateur } from "@elpis/browser";
+import "@elpis/browser/test";
 
 const dossier = mkdtempSync(path.join(tmpdir(), "nav-jetons-"));
 const lancements: { service: string; relais: string }[] = [];
@@ -43,18 +44,18 @@ vi.mock("../src/mcp/espace", () => ({
     networkProfile: { id: "isolated", mode: "none", ips: [], domains: [], ports: [] },
     ensureRunning: async () => ({ running: true }),
     marquerActivite: async () => undefined,
+    agent: { stat: async () => [{ kind: "missing" }] },
     stopNavigateur: async () => {
       arrets++;
       if (arretLentMs > 0) setTimeout(() => void fermerService(), arretLentMs);
       else await fermerService();
     },
-    startNavigateur: async (env: Record<string, string>) => {
+    startNavigateur: async (reglages: Record<string, string>, [service = "", relais = ""]: string[]) => {
       actifAuLancement.push(serveur !== null);
-      lancements.push({
-        service: env["BROWSER_SERVICE_TOKEN"] ?? "",
-        relais: env["BROWSER_RELAY_TOKEN"] ?? "",
-      });
-      await ecouter(cheminsNavigateurBac("alice").socket, env["BROWSER_SERVICE_TOKEN"] ?? "");
+      lancements.push({ service, relais });
+      expect(JSON.stringify(reglages)).not.toContain(service);
+      await ecouter(cheminsNavigateurBac("alice").socket, service);
+      return process.getuid?.();
     },
   }),
 }));
@@ -93,7 +94,7 @@ afterAll(() => {
   rmSync(dossier, { recursive: true, force: true });
 });
 
-const lire = (f: string): string => readFileSync(f, "utf8").trim();
+const lire = (f: string): string => readFileSync(f, "utf8").split("\n")[0] ?? "";
 
 describe("jetons du navigateur d'un bac", () => {
   it("posés dans le dossier d'exécution (0700, fichiers 0600), jamais dans le dossier du compte ; lus par le résolveur", async () => {
@@ -102,7 +103,8 @@ describe("jetons du navigateur d'un bac", () => {
     expect(path.dirname(c.jeton)).toBe(path.join(dossier, "run", "navigateur"));
     expect(statSync(path.dirname(c.jeton)).mode & 0o777).toBe(0o700);
     for (const f of [c.jeton, c.jetonRelais]) expect(statSync(f).mode & 0o777).toBe(0o600);
-    expect(s.jeton).toBe(lire(c.jeton));
+    expect(s).toEqual({ socket: c.socket, jeton: lire(c.jeton), uid: process.getuid?.() });
+    expect(serviceNavigateur("alice")).toEqual(s);
     expect(lancements).toEqual([{ service: lire(c.jeton), relais: lire(c.jetonRelais) }]);
     expect(lancements[0]?.service).toMatch(/^[0-9a-f]{64}$/);
     expect(readdirSync(path.join(dossier, "run", "navigateur")).sort()).toEqual([

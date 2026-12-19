@@ -14,6 +14,7 @@ import { lier, oublier, oublierProprietaire, sessionDuSecret } from "./liaisons"
 import { dureeLiaisonMs, lierAuRelais, oublierAuRelais } from "./bac";
 import { applicables, HORS_APPLICATION, refusSecret, resolutionDifferee, SANS_IDENTIFIANT } from "./secrets";
 import { bestEffortQuiet } from "../../best-effort";
+import { keepState, savedState, STATE_DAYS } from "./saved-states";
 import type { pwSessionArgumentsSchema } from "./browser-arguments-schema";
 import type { z } from "zod";
 
@@ -155,6 +156,12 @@ async function demarrer(
     });
   const bloque = await refusUrlAppel(appel.appel, url);
   if (bloque !== null) return bloque;
+  const state = a.load_state_id ? savedState(username, client.owner, a.load_state_id) : null;
+  if (a.load_state_id && state === null)
+    return errPw("state_not_found", "", {
+      message: `No saved state '${a.load_state_id}' can be loaded for this account: nothing was opened.`,
+      fix: `Pass the state_id that save_state returned (a state is kept ${STATE_DAYS} days), or start without load_state_id.`,
+    });
   const coffre = await secretDeSession(s, url, a.secret);
   if ("refus" in coffre) return coffre.refus;
   const choix = coffre.choix;
@@ -203,9 +210,9 @@ async function demarrer(
   }
   const corps: Dict = {
     url,
-    load_state_id: a.load_state_id,
     record_har: a.record_har,
     owner: client.owner,
+    ...(state === null ? {} : { storage_state: state }),
   };
   if (choix !== null) {
     corps["tls"] = tls;
@@ -274,8 +281,19 @@ export function pwSession(s: ServicesBrowser) {
       return refusFermetureCompte(action);
     const sid = a.session_id;
     if (action === "stop") oublier(client.owner, sid);
-    if (action === "stop" || action === "trace_export" || action === "save_state")
+    if (action === "stop" || action === "trace_export")
       return client.req("POST", `/${action}`, { json: { session_id: sid } });
+    if (action === "save_state") {
+      const r = await client.req("POST", "/save_state", { json: { session_id: sid }, whole: true });
+      if (estDict(r) && r["ok"] === false) return r;
+      // Nothing of that reply goes to the model: it holds the cookies of the session.
+      if (estDict(r) && estDict(r["state"]) && keepState(appel.appel.username, client.owner, sid, r["state"]))
+        return { status: "saved", state_id: sid };
+      return errPw("state_not_saved", "", {
+        message: "The cookies and storage of this session could not be saved on the server.",
+        fix: "Retry once; if it fails again, tell the user to ask their administrator.",
+      });
+    }
     if (action === "list") {
       const r = await client.req("GET", "/sessions");
       const f = a.url_filter.toLowerCase();

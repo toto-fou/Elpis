@@ -4,12 +4,11 @@ import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import fs from "fs";
-import path from "path";
 
-import { ignoreErrno, safeDetail } from "./best-effort.ts";
+import { safeDetail } from "./best-effort.ts";
 import { creerContexte } from "./contexte.ts";
 import { demarrerRelais } from "./proxy_guard.ts";
-import { BASE_DIR, creerDossiers, TRACE_DIR, VIDEO_DIR } from "./reglages.ts";
+import { creerDossiers, SCREENSHOT_DIR } from "./reglages.ts";
 import { nettoyerSortie, normaliserErreur } from "./result_util.ts";
 import { registerActionRoutes } from "./routes/action.ts";
 import { registerAdminRoutes } from "./routes/administration.ts";
@@ -33,14 +32,15 @@ import {
 import { gardeJeton } from "./service_auth.ts";
 import { verifierBac } from "./url_guard.ts";
 
-// Started by the tool host in an account's sandbox: Unix socket (FIREFOX_SERVICE_SOCKET) and sandbox token
-// (BROWSER_SERVICE_TOKEN) required; the sandbox loopback is reached directly, everything else through the host relay
-// (BROWSER_RELAY_SOCKET), which judges destinations and injects secrets.
+// Started by the tool host in an account's sandbox: Unix socket (FIREFOX_SERVICE_SOCKET) and sandbox token required;
+// the sandbox loopback is reached directly, everything else through the host relay (BROWSER_RELAY_SOCKET), which
+// judges destinations and injects secrets.
 const LISTEN_SOCKET = (process.env.FIREFOX_SERVICE_SOCKET || "").trim();
-const TOKEN = (process.env.BROWSER_SERVICE_TOKEN || "").trim();
+// Both tokens, on one line of standard input: the environment of a process is readable from outside it.
+const [TOKEN = "", RELAY_TOKEN = ""] = LISTEN_SOCKET ? fs.readFileSync(0, "utf8").trim().split(" ") : [];
 for (const [missing, name] of [
   [!LISTEN_SOCKET, "FIREFOX_SERVICE_SOCKET (its Unix socket)"],
-  [!TOKEN, "BROWSER_SERVICE_TOKEN (its call token)"],
+  [!TOKEN, "Its call token, on standard input,"],
 ] as const) {
   if (!missing) continue;
   console.error(
@@ -93,7 +93,7 @@ app.use(
     res.set("Cache-Control", "no-store, no-cache, must-revalidate");
     next();
   },
-  express.static(path.join(BASE_DIR, "screenshots")),
+  express.static(SCREENSHOT_DIR),
 );
 
 creerDossiers();
@@ -105,11 +105,6 @@ app.use((req, res, next) => {
   res.json = (body?: unknown) => json(nettoyerSortie(normaliserErreur(body, res.statusCode)));
   next();
 });
-
-// ── Serve videos & traces statically (Phase 5) — registered after the dirs
-//    are defined (VIDEO_DIR/TRACE_DIR consts) to avoid a TDZ at module load.
-app.use("/videos", express.static(VIDEO_DIR));
-app.use("/traces", express.static(TRACE_DIR));
 
 // ════════════════════════════════════════════════════════════════════
 //  DESTINATIONS (cf. url_guard.js, proxy_guard.js)
@@ -125,7 +120,7 @@ const relay = await demarrerRelais({
   verifier: verifierBac(),
   amont: {
     socket: process.env.BROWSER_RELAY_SOCKET || "/run/elpis/browser-relay.sock",
-    jeton: process.env.BROWSER_RELAY_TOKEN || "",
+    jeton: RELAY_TOKEN,
   },
   journal: (m) => console.warn(`[GUARD] ${m}`),
 });
@@ -178,13 +173,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ error: "The browser service failed on this call.", code: "browser_error" });
 });
 
-// Unix socket of the sandbox (/run/elpis/browser.sock), reached by the tool host with the sandbox token.
-try {
-  fs.unlinkSync(LISTEN_SOCKET);
-} catch (e) {
-  ignoreErrno("main.unlinkSocket", e, "ENOENT");
-  /* absent */
-}
+// Unix socket of the sandbox (/run/elpis/browser.sock), reached by the tool host with the sandbox token; the host removed the former one.
 app.listen(LISTEN_SOCKET, () => {
   try {
     fs.chmodSync(LISTEN_SOCKET, 0o666);

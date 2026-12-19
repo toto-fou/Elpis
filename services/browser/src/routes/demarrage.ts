@@ -15,27 +15,19 @@ import {
   makeDialogState,
   suivreOnglets,
 } from "../evenements.ts";
+import { giveFile } from "../handover.ts";
 import { safeRemoveOverlays } from "../interaction.ts";
 import { authHint, cleanNavError } from "../nav_util.ts";
-import {
-  COOKIES_DIR,
-  DOWNLOAD_DIR,
-  HAR_DIR,
-  LOCK_MAX_W,
-  LOCK_WAIT_MS,
-  PW_MUTEX,
-  VIDEO_DIR,
-} from "../reglages.ts";
+import { LOCK_MAX_W, LOCK_WAIT_MS, PW_MUTEX, RECORDINGS_DIR } from "../reglages.ts";
 import { sansAnsi } from "../result_util.ts";
 import { origineDe } from "../secret_util.ts";
 import { acquireLock, isLockRejection, makeLock } from "../session_lock.ts";
 import type { ErreurVerrou, Liberer } from "../session_lock.ts";
-import { planSessionSlot, resolveStateFile, safeDownloadName, safeOwner } from "../session_util.ts";
-import type { EtatIntrouvable, PlanPlace } from "../session_util.ts";
+import { planSessionSlot, safeDownloadName, safeOwner } from "../session_util.ts";
+import type { PlanPlace } from "../session_util.ts";
 import {
   MAX_SESSIONS_PER_GROUP,
   MAX_SESSIONS_PER_OWNER,
-  STATE_MAX_AGE_D,
   _ownerStartLock,
   closeSession,
   ensureBrowser,
@@ -46,7 +38,8 @@ import { bestEffort, tolerated } from "../best-effort.ts";
 /** Corps de /start. */
 interface CorpsDemarrage {
   url: string;
-  load_state_id?: string;
+  /** Cookies and storage the tool host kept for this owner. */
+  storage_state?: Exclude<BrowserContextOptions["storageState"], string>;
   record_har?: boolean;
   device?: string;
   viewport?: { width: number; height: number };
@@ -179,22 +172,6 @@ function refusSessionsProtegees(ctx: ServiceContext, slot: Extract<PlanPlace, { 
   };
 }
 
-/** Nom de fichier libre dans `dossier` (`nom`, sinon `nom (1)`, `nom (2)`…), réservé par une création exclusive : deux téléchargements simultanés n'ont jamais le même. */
-function nomReserve(dossier: string, nom: string): string {
-  const ext = path.extname(nom);
-  const base = nom.slice(0, nom.length - ext.length);
-  for (let i = 0; i < 1000; i++) {
-    const candidat = i === 0 ? nom : `${base} (${i})${ext}`;
-    try {
-      fs.closeSync(fs.openSync(path.join(dossier, candidat), "wx"));
-      return candidat;
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-    }
-  }
-  return `${base}-${Date.now()}${ext}`;
-}
-
 export function registerStartRoutes(app: Application, ctx: ServiceContext) {
   const { sessions } = ctx;
   app.post("/start", async (req: Request<CorpsDemarrage>, res: Response): Promise<Response | void> => {
@@ -202,7 +179,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
     try {
       const {
         url,
-        load_state_id,
+        storage_state: storageState,
         record_har = false,
         device,
         viewport,
@@ -227,23 +204,6 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
       if (url) {
         const motif = await refusUrl(url);
         if (motif) return repondreRefus(res, url, motif);
-      }
-
-      // État sauvegardé : seulement ceux du même propriétaire (cf.
-      // resolveStateFile). Résolu avant la réutilisation d'une session : un
-      // état absent ou sans compte répond 404 même si le compte en a une.
-      let storageState: string | undefined = undefined;
-      if (load_state_id) {
-        const etat: { file?: string } & Partial<EtatIntrouvable> = resolveStateFile(
-          owner,
-          load_state_id,
-          (nom) => fs.existsSync(path.join(COOKIES_DIR, nom)),
-          { maxAgeDays: STATE_MAX_AGE_D },
-        );
-        if (!etat.file) {
-          return res.status(404).json({ error: etat.error, code: etat.code, fix: etat.fix });
-        }
-        storageState = path.join(COOKIES_DIR, etat.file);
       }
 
       if (PW_MUTEX && owner && !isolated && !tls) {
@@ -373,10 +333,12 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
       if (typeof touch === "boolean") contextOpts.hasTouch = touch;
       delete contextOpts.defaultBrowserType; // clé du preset non valide pour newContext
 
+      // Complete once the context is closed, then given to the account (closeSession).
+      const recordings = path.join(RECORDINGS_DIR, sessionId);
+      if (record_har || record_video) fs.mkdirSync(recordings, { recursive: true });
       if (record_har)
-        contextOpts.recordHar = { path: path.join(HAR_DIR, `har_${sessionId}.har`), mode: "minimal" };
-
-      if (record_video) contextOpts.recordVideo = { dir: VIDEO_DIR }; // vidéo finalisée à la fermeture du contexte (Phase 5)
+        contextOpts.recordHar = { path: path.join(recordings, `har_${sessionId}.har`), mode: "minimal" };
+      if (record_video) contextOpts.recordVideo = { dir: recordings };
 
       const context = await browser.newContext(contextOpts);
       await installerGarde(context);
@@ -417,25 +379,18 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
 
       // Téléchargements rangés par compte (le groupe : un sous-agent range les siens avec ceux de son compte), pour TOUS les onglets.
       // Chaque téléchargement est noté sur la session (début, fichier enregistré) : le geste qui l'a lancé le rapporte.
-      const dossierTelechargements = path.join(DOWNLOAD_DIR, group);
       context.on("page", (pg) =>
         pg.on("download", (download) => {
           const nom = safeDownloadName(download.suggestedFilename());
-          let reserve = "";
           const fini = (async () => {
-            fs.mkdirSync(dossierTelechargements, { recursive: true });
-            // Sous-agent : un nom libre, réservé avant l'écriture ; le compte garde le nom du site.
-            const file = owner === group ? nom : nomReserve(dossierTelechargements, nom);
-            const chemin = path.join(dossierTelechargements, file);
-            if (owner !== group) reserve = chemin;
-            await download.saveAs(chemin);
-            reserve = "";
-            return { file, path: chemin, size: fs.statSync(chemin).size };
-          })().catch((e: unknown) => {
-            // Nom réservé d'un téléchargement qui échoue : rendu.
-            if (reserve) fs.rmSync(reserve, { force: true });
-            return { file: nom, error: sansAnsi(e instanceof Error ? e.message : String(e)).split("\n")[0] };
-          });
+            // Sous-agent : un nom libre ; le compte garde le nom du site.
+            const given = await giveFile(`downloads/${group}`, nom, await download.path(), owner !== group);
+            await download.delete().catch(tolerated("demarrage.deleteDownload"));
+            return given;
+          })().catch((e: unknown) => ({
+            file: nom,
+            error: sansAnsi(e instanceof Error ? e.message : String(e)).split("\n")[0],
+          }));
           const s = sessions.get(sessionId);
           if (s) {
             s.downloads.push({ debut: Date.now(), nom, fini });

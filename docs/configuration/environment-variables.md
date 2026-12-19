@@ -487,8 +487,6 @@ are removed from the host's database. A host that is unreachable or fails refuse
 
 | Variable | Default | Description |
 |---|---|---|
-| `PW_STATE_MAX_AGE_D` | `30` | Days the browser service of a sandbox keeps a saved browser state (`save_state`) after it is saved or attached, even if it is in use; `0` = never deleted. Read in the service's environment, which the tool host does not fill from `.env`: the default applies |
-| `PW_ARTIFACT_MAX_AGE_H` | `24` | Hours the browser service of a sandbox keeps HAR files, videos and traces (downloads in `/work/downloads` are never deleted); `0` = never deleted. Same environment as above |
 | `PLAYWRIGHT_TIMEOUT` | `10` (s) | Playwright timeout of a tool call |
 | `APP_VISION_ENDPOINT_URL` / `APP_VISION_FORMAT` / `APP_VISION_MODEL` | — / `omniparser` / — | Visual annotation endpoint |
 | `APP_VISION_PASSES` / `APP_VISION_TIMEOUT_SEC` / `APP_VISION_PROMPT` | `2` (1-3) / `30` (5-300) / — | Passes, timeout, annotation prompt |

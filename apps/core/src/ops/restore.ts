@@ -27,6 +27,7 @@ import { portsMigrationsDuCore } from "../secrets/reprise";
 import { errorText, estErreurOs } from "./erreurs-os";
 import {
   AGENT_RUN_DIR,
+  BROWSER_STATES_DIR,
   accountsOfSandboxes,
   DB_ANNEXES,
   TOOL_HOST_DIRS,
@@ -314,6 +315,7 @@ export async function restoreFromZip(
       const workBatches = new Map<number, [string, string][]>();
       const separate = groupeDonnees() !== null;
       let snapshots = 0;
+      let browserStates = 0;
       for (const entry of names) {
         if (!entry.startsWith("sandboxes/")) continue;
         const parts = entry
@@ -342,6 +344,7 @@ export async function restoreFromZip(
           write(entry, d.memoryDir, parts.join("/"), await zf.lireNom(entry), memory);
         } else if (separate) {
           if (account === SNAPSHOTS) snapshots += 1;
+          else if (second === BROWSER_STATES_DIR) browserStates += 1;
         } else if (!((parts.length > 1 && second === AGENT_RUN_DIR) || TOOL_HOST_DIRS.has(account))) {
           write(entry, d.sandboxDir, parts.join("/"), await zf.lireNom(entry), { under: true });
         }
@@ -351,6 +354,10 @@ export async function restoreFromZip(
       if (snapshots)
         leaveOut(
           `sandboxes/${SNAPSHOTS}/: ${snapshots} fichier(s) d'instantanés non restaurés (un compte par service)`,
+        );
+      if (browserStates)
+        leaveOut(
+          `sandboxes/*/${BROWSER_STATES_DIR}/: ${browserStates} état(s) de session du navigateur non restauré(s) (un compte par service)`,
         );
     }
 

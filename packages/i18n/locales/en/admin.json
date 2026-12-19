@@ -1403,7 +1403,7 @@
     "advanced": {
       "title_attr": "Execution identity, runtime, Docker flags, agent",
       "title": "Advanced",
-      "sudo_help": "Root in the sandbox through sudo (apt, system packages). Refused: hardened sandbox, no root, read-only system. Always refused on a filtered network profile. Running containers must be recreated after a change.",
+      "sudo_help": "Root in the sandbox through sudo (apt, system packages); the agent can then reach the browser's data too. Refused: hardened sandbox, no root, read-only system. Always refused on a filtered network profile. Running containers must be recreated after a change.",
       "sudo": "Sudo",
       "sudo_allowed": "Allowed",
       "sudo_refused": "Refused",

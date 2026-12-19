@@ -1416,7 +1416,7 @@
     "advanced": {
       "title_attr": "Identité d'exécution, runtime, flags Docker, agent",
       "title": "Avancé",
-      "sudo_help": "Root dans la sandbox par sudo (apt, paquets système). Refusé : sandbox durcie, sans root, système en lecture seule. Toujours refusé sur un profil réseau filtré. Les conteneurs en marche sont à recréer après un changement.",
+      "sudo_help": "Root dans la sandbox par sudo (apt, paquets système) ; l'agent peut alors atteindre aussi les données du navigateur. Refusé : sandbox durcie, sans root, système en lecture seule. Toujours refusé sur un profil réseau filtré. Les conteneurs en marche sont à recréer après un changement.",
       "sudo": "Sudo",
       "sudo_allowed": "Permis",
       "sudo_refused": "Refusé",

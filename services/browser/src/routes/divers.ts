@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: MIT
 /** services/browser/src/routes/divers.ts — /evaluate, /save_state, /stop, /trace_export, /health, /wait_for_dynamic, /dialog. */
+import fs from "fs";
 import path from "path";
 import type { Application, Request, Response } from "express";
-import type { Frame, Page, Video } from "playwright";
+import type { Frame, Page } from "playwright";
 import type { ServiceContext } from "../contexte.ts";
 import { recordEvent } from "../enregistrement.ts";
 import { DIALOG_DEFAULT_WHEN_UNARMED, makeDialogState } from "../evenements.ts";
+import { giveFile } from "../handover.ts";
 import { INDICE_PLAFOND, PLAFOND_SORTIE, locatorFromParams, smartResolveLocator } from "../localisateur.ts";
-import { COOKIES_DIR, TRACE_DIR } from "../reglages.ts";
+import { RECORDINGS_DIR } from "../reglages.ts";
 import { detailsErreur, erreurCodee, intercepteurs, repondreErreur } from "../requete.ts";
 import type { ErreurCodee } from "../requete.ts";
 import { bornerValeur, describeLocator } from "../result_util.ts";
 import type { ParamsCible } from "../result_util.ts";
-import { occupationGroupe, ownerFromRequest, placesEnfants, stateFileName } from "../session_util.ts";
+import { occupationGroupe, ownerFromRequest, placesEnfants } from "../session_util.ts";
 import { MAX_SESSIONS_PER_GROUP, SESSION_TTL_MS, closeSession } from "../sessions.ts";
-import { bestEffort, isExpectedBrowserError, tolerated, transient } from "../best-effort.ts";
+import { isExpectedBrowserError, tolerated, transient } from "../best-effort.ts";
 
 // ======================== EVALUATE JS ========================
 // Résultat d'un script tenu sous `max` caractères : chaîne coupée, liste ou objet réduit à ses premiers éléments, avec ce qui manque et un conseil.
@@ -164,16 +166,14 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     autoSnapshot,
     async (req: Request<CorpsSession>, res: Response): Promise<Response | void> => {
       try {
-        // Les cookies d'une session ouverte pour un secret ne vont jamais sur disque.
+        // Les cookies d'une session ouverte pour un secret ne vont jamais sur disque ; les autres, gardés par l'hôte d'outils.
         if (req.session!.tls || req.session!._aConnecte)
           return res.status(403).json({
             error: "This session was used with a vault secret: its cookies and storage are not saved.",
             code: "secret_session_not_saved",
           });
-        const nom = stateFileName(req.session!.owner, req.body.session_id);
-        if (!nom) return res.status(400).json({ error: "Identifiant de session invalide." });
-        await req.session!.context.storageState({ path: path.join(COOKIES_DIR, nom) });
-        res.json({ status: "saved", state_id: req.body.session_id });
+        const state = await req.session!.context.storageState();
+        res.json({ status: "saved", state_id: req.body.session_id, state });
       } catch (e) {
         res.status(500).json({ error: (e as Error).message });
       }
@@ -184,12 +184,6 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
   app.post("/stop", getSession, async (req: Request, res: Response) => {
     try {
       const s = req.session!;
-      // Capture les objets vidéo AVANT close (le chemin n'est résolu qu'après) ; une vidéo absente n'empêche pas l'arrêt.
-      const vids: Video[] = [];
-      for (const pg of s.tabs || [s.page]) {
-        const v = bestEffort("divers.video", () => pg.video && pg.video());
-        if (v) vids.push(v);
-      }
       // A trace that cannot be written is reported once the session is closed: the close always runs.
       let traceError: unknown = null;
       if (s.traceActive) {
@@ -201,17 +195,12 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
       }
       // Même fermeture que le reaper (captures nettoyées, session retirée) ; le
       // verrou de la session est déjà tenu par cette requête.
-      await closeSession(ctx, req.sessionId!, "stop", { lockHeld: true });
-      const video_urls: string[] = [];
-      for (const v of vids) {
-        const p = await bestEffort("divers.videoPath", () => v.path());
-        if (p) video_urls.push(`/videos/${path.basename(p)}`);
-      }
+      const recordings = await closeSession(ctx, req.sessionId!, "stop", { lockHeld: true });
       if (traceError !== null && !isExpectedBrowserError(traceError))
         throw traceError instanceof Error
           ? traceError
           : new Error("The trace could not be written.", { cause: traceError });
-      res.json({ status: "closed", ...(video_urls.length ? { video_urls } : {}) });
+      res.json({ status: "closed", ...(recordings.length ? { recordings } : {}) });
     } catch (e) {
       repondreErreur(res, e);
     }
@@ -227,14 +216,13 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
         if (!req.session!.traceActive)
           return res.json({ ok: false, error: "tracing non actif (démarre la session avec trace=true)" });
         const file = `trace_${req.body.session_id}_${Date.now()}.zip`;
-        await req.session!.context.tracing.stop({ path: path.join(TRACE_DIR, file) });
+        // Among the recordings of the session: a trace its account did not get is given again when the session closes.
+        const local = path.join(RECORDINGS_DIR, req.sessionId!, file);
+        await req.session!.context.tracing.stop({ path: local });
         req.session!.traceActive = false;
-        res.json({
-          ok: true,
-          trace_url: `/traces/${file}`,
-          file: path.join(TRACE_DIR, file),
-          hint: "Ouvre avec: npx playwright show-trace <fichier>",
-        });
+        const given = await giveFile(`downloads/${req.session!.group}`, file, local);
+        fs.rmSync(local, { force: true });
+        res.json({ ok: true, file: given.path, hint: "Open it with: npx playwright show-trace <file>" });
       } catch (e) {
         res.status(500).json({ error: (e as Error).message });
       }

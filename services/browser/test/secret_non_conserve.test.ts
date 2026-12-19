@@ -12,14 +12,14 @@ import { registerMiscRoutes } from "../src/routes/divers.ts";
 
 const ID = "abcdef12-0000-4000-8000-000000000001";
 
-// Serveur de /save_state sur une session factice ; renvoie les chemins que storageState a reçus.
+// Serveur de /save_state sur une session factice ; compte les lectures de son état.
 async function sauvegarder(tls: string | null) {
-  const chemins: string[] = [];
+  let lectures = 0;
   const session = {
     owner: "alice",
     page: { evaluate: async () => true },
     tabs: [],
-    context: { storageState: async (o: { path: string }) => void chemins.push(o.path) },
+    context: { storageState: async () => ({ cookies: [], origins: [], lecture: ++lectures }) },
     tls,
     lastActivity: Date.now(),
   } as unknown as Session;
@@ -35,24 +35,29 @@ async function sauvegarder(tls: string | null) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ session_id: ID, owner: "alice" }),
     });
-    return { statut: r.status, corps: (await r.json()) as { error?: string; code?: string }, chemins };
+    const corps = (await r.json()) as { error?: string; code?: string; state_id?: string; state?: unknown };
+    return { statut: r.status, corps, lectures };
   } finally {
     srv.close();
   }
 }
 
-test("/save_state : refusé pour une session ouverte pour un secret, rien écrit", async () => {
+test("/save_state : refusé pour une session ouverte pour un secret, son état n'est pas lu", async () => {
   const r = await sauvegarder("strict");
   assert.equal(r.statut, 403);
   assert.equal(r.corps.code, "secret_session_not_saved");
   assert.match(r.corps.error!, /used with a vault secret/);
-  assert.deepEqual(r.chemins, []);
+  assert.equal(r.lectures, 0);
 });
 
-test("/save_state : session ordinaire sauvegardée comme avant", async () => {
+test("/save_state : l'état d'une session ordinaire est rendu à l'hôte, qui le garde", async () => {
   const r = await sauvegarder(null);
   assert.equal(r.statut, 200);
-  assert.equal(r.chemins.length, 1);
+  assert.deepEqual(r.corps, {
+    status: "saved",
+    state_id: ID,
+    state: { cookies: [], origins: [], lecture: 1 },
+  });
 });
 
 test("/start : HAR et trace refusés pour un secret (tls ou liaison), permis sinon", () => {

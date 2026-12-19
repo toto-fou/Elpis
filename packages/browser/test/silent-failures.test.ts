@@ -45,11 +45,11 @@ describe("warnNameOnly", () => {
 });
 
 describe("relay token file", () => {
-  it("a missing token is an empty string without noise; an unreadable one warns without the path content", () => {
-    expect(jetonDuBac(path.join(tmp, "absent.token"))).toBe("");
+  it("a missing token is empty without noise; an unreadable one warns without the path content", () => {
+    expect(jetonDuBac(path.join(tmp, "absent.token"))).toEqual(["", ""]);
     expect(warnings).toEqual([]);
     mkdirSync(path.join(tmp, "dir.token"));
-    expect(jetonDuBac(path.join(tmp, "dir.token"))).toBe("");
+    expect(jetonDuBac(path.join(tmp, "dir.token"))).toEqual(["", ""]);
     expect(warnings).toHaveLength(1);
   });
 });

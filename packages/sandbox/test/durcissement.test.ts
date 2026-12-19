@@ -146,8 +146,8 @@ describe("constantes", () => {
     expect("privdrop" in (await import("../src/index"))).toBe(false);
   });
 
-  it("version des options de lancement : 13", () => {
-    expect(RUN_SPEC).toBe("13");
+  it("version des options de lancement : 14", () => {
+    expect(RUN_SPEC).toBe("14");
   });
 });
 
@@ -297,7 +297,7 @@ describe("exec : entrée directe sous l'UID du compte", () => {
   });
 });
 
-describe("agent et navigateur : sous exec_user, PATH du compte", () => {
+describe("agent : sous exec_user, PATH du compte", () => {
   it("startAgent", async () => {
     const { sb, cli } = bacDe(null);
     await sb.startAgent();
@@ -316,23 +316,6 @@ describe("agent et navigateur : sous exec_user, PATH du compte", () => {
     expect(argv[9]).toBe("python3");
     expect(JSON.stringify(argv)).not.toContain("setpriv");
   });
-
-  it("startNavigateur", async () => {
-    const { sb, cli } = bacDe(null);
-    await sb.startNavigateur({ A: "1" });
-    const argv = cli.appels.at(-1) as unknown[];
-    expect(argv.slice(0, 8)).toEqual([
-      "exec",
-      "-d",
-      "--user",
-      "10001:10001",
-      "-e",
-      `PATH=${PATH_COMPTE}`,
-      "-e",
-      "A",
-    ]);
-    expect(JSON.stringify(argv)).not.toContain("setpriv");
-  });
 });
 
 describe("étapes root de l'hôte : exec -u 0:0 -e PATH=<système> -w /", () => {
@@ -349,7 +332,7 @@ describe("étapes root de l'hôte : exec -u 0:0 -e PATH=<système> -w /", () => 
     await sb.purge();
     const pkill = cli.appels.find((a) => a.includes("pkill")) as unknown[];
     const find = cli.appels.find((a) => a.includes("find")) as unknown[];
-    expect(pkill.slice(0, 12)).toEqual(["exec", ...ROOT, CONTENEUR, "pkill", "-KILL", "-U", "10001"]);
+    expect(pkill.slice(0, 12)).toEqual(["exec", ...ROOT, CONTENEUR, "pkill", "-KILL", "-U", "10001,10002"]);
     expect(find.slice(0, 9)).toEqual(["exec", ...ROOT, CONTENEUR, "find"]);
     expect(find).toContain("-delete");
   });
@@ -498,7 +481,7 @@ describe("garde de l'entrée du conteneur", () => {
     for (const appel of [
       (sb: UserSandbox) => sb.startAgent(),
       (sb: UserSandbox) => sb.startAgent(true),
-      (sb: UserSandbox) => sb.startNavigateur({ A: "1" }),
+      (sb: UserSandbox) => sb.startNavigateur({ A: "1" }, ["s", "r"]),
       (sb: UserSandbox) => sb.exec(["id"]),
       (sb: UserSandbox) => sb.purge(),
     ]) {

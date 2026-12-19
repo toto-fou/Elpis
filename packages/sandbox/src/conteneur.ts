@@ -12,6 +12,7 @@ import {
   mkdirSync,
   openSync,
   readdirSync,
+  rmSync,
   statSync,
   unlinkSync,
 } from "node:fs";
@@ -76,9 +77,13 @@ import {
   SCRIPT_DEMARRAGE,
 } from "./montages";
 import {
+  BROWSER_DATA,
+  BROWSER_UID,
+  BROWSER_USER,
   empreinteNavigateur,
   montagesNavigateur,
   MONTAGES_NAVIGATEUR,
+  NOMS_HOTE,
   SCRIPT_NAVIGATEUR,
 } from "./navigateur";
 import { verifierMontages } from "./options-run";
@@ -458,13 +463,8 @@ export class UserSandbox implements BacPourAgent {
     return profilParId(this.cfg, this.networkProfileId || "isolated");
   }
 
-  private appel(
-    args: readonly string[],
-    timeoutS: number,
-    signal?: AbortSignal,
-    env?: Readonly<Record<string, string>>,
-  ): Promise<ReponseDocker> {
-    return this.cli.call(args, { timeoutS, ...(signal ? { signal } : {}), ...(env ? { env } : {}) });
+  private appel(args: readonly string[], timeoutS: number, signal?: AbortSignal): Promise<ReponseDocker> {
+    return this.cli.call(args, { timeoutS, ...(signal ? { signal } : {}) });
   }
 
   async status(signal?: AbortSignal): Promise<EtatBac> {
@@ -881,7 +881,7 @@ export class UserSandbox implements BacPourAgent {
             `[sandbox ${this.containerName}] start KO, recreate: ${decoderRemplace(err)}`,
           );
           this.preparerArbre();
-          await this.appel(["rm", "-f", this.containerName], 10, signal);
+          await this.appel(["rm", "-fv", this.containerName], 10, signal);
           await this.create(signal);
         }
       }
@@ -1047,7 +1047,8 @@ export class UserSandbox implements BacPourAgent {
         `ELPIS_BLOCKED=${refusees.join(" ")}`,
       );
     const navigateur = montagesNavigateur();
-    if (navigateur !== null) args.push(...navigateur, "--label", label("browser", empreinteNavigateur()));
+    if (navigateur !== null)
+      args.push(...navigateur, "-v", BROWSER_DATA, "--label", label("browser", empreinteNavigateur()));
     for (const a of this.cfg.extra_run_args) args.push(a);
     args.push(this.cfg.image, SCRIPT_DEMARRAGE, "sleep", "infinity");
     return args;
@@ -1253,7 +1254,10 @@ export class UserSandbox implements BacPourAgent {
     await this.exigerEntree(null);
     const uidExec = this.utilisateurExec().split(":", 1)[0] ?? "";
     if (/^[0-9]+$/u.test(uidExec) && uidExec !== "0")
-      await this.appel(["exec", ...ENTREE_ROOT, this.containerName, "pkill", "-KILL", "-U", uidExec], 15);
+      await this.appel(
+        ["exec", ...ENTREE_ROOT, this.containerName, "pkill", "-KILL", "-U", `${uidExec},${BROWSER_UID}`],
+        15,
+      );
     const vider = async (): Promise<ReponseDocker> => {
       if (!(await this.workMountMatches(undefined, true)))
         throw new ExecError(`${this.containerName} : /work ne monte pas ${this.sandboxPath}, non vidé`);
@@ -1352,34 +1356,28 @@ export class UserSandbox implements BacPourAgent {
       );
   }
 
-  /** Service navigateur du bac lancé détaché sous `exec_user` ; `env` passé par `-e NOM` et l'environnement du CLI docker, jamais en argument ni sur disque. */
-  async startNavigateur(env: Readonly<Record<string, string>>): Promise<void> {
+  /** Browser service of the sandbox, started under its own account; its tokens go through standard input, hence in no environment nor argument. Returns the UID of that account on this host (rootless Docker and `userns-remap` shift it). */
+  async startNavigateur(
+    settings: Readonly<Record<string, string>>,
+    tokens: readonly string[],
+  ): Promise<number> {
     if (this.recreationReportee) throw new ExecError(this.recreationReportee);
-    const execUser = this.utilisateurExec();
-    await this.exigerEntree(execUser);
-    const valeurs = Object.fromEntries(Object.entries(env).map(([k, v]) => [k, v.replace(/[\r\n]/gu, "")]));
-    const [rc, , err] = await this.appel(
-      [
-        "exec",
-        "-d",
-        "--user",
-        execUser,
-        "-e",
-        `PATH=${PATH_COMPTE}`,
-        ...Object.keys(valeurs).flatMap((k) => ["-e", k]),
-        this.containerName,
-        "sh",
-        "-c",
-        SCRIPT_NAVIGATEUR,
-      ],
-      15,
-      undefined,
-      valeurs,
+    await this.exigerEntree(BROWSER_USER);
+    // Only this host can remove a socket that another account left there.
+    rmSync(path.posix.join(this.dossierAgent(), NOMS_HOTE.socket), { force: true });
+    const env = Object.entries({ PATH: PATH_SYSTEME, ...settings }).flatMap(([k, v]) => ["-e", `${k}=${v}`]);
+    const [rc, out, err] = await this.cli.call(
+      ["exec", "-i", "--user", BROWSER_USER, ...env, this.containerName, "sh", "-c", SCRIPT_NAVIGATEUR],
+      { timeoutS: 15, entree: Buffer.from(`${tokens.join(" ")}\n`) },
     );
     if (rc !== 0)
       throw new ExecError(
         `Service navigateur non démarré dans ${this.containerName} : ${safeSlice(decoderRemplace(err).trim(), 0, 300)}`,
       );
+    const probe = path.posix.join(this.dossierAgent(), path.posix.basename(decoderRemplace(out).trim()));
+    const { uid } = lstatSync(probe);
+    rmSync(probe);
+    return uid;
   }
 
   /** Arrête le service navigateur du bac (TERM au processus du service). */

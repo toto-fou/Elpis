@@ -613,9 +613,7 @@ test(
 
     r = await api("/action", { type: "click", by_css: "#dl" });
     assert.equal(r.statut, 200, r.texte);
-    assert.deepEqual(r.corps.downloads, [
-      { file: "b.txt", path: `${service.dossier}/downloads/${OWNER}/b.txt`, size: 3 },
-    ]);
+    assert.deepEqual(r.corps.downloads, [{ file: "b.txt", path: `/work/downloads/${OWNER}/b.txt`, size: 3 }]);
 
     r = await api("/action", { type: "click", by_css: "#toile", position: { x: 20, y: 80 } });
     assert.equal(r.statut, 200, r.texte);

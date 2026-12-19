@@ -23,6 +23,7 @@ import { injectionsNavigateurBac } from "../../src/mcp/browser/bac";
 import { BacTest, PYTHON } from "../files/aides";
 import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";
+import "@elpis/browser/test";
 
 const CACHE = vi.hoisted(() => {
   const chemin = `${process.env["TMPDIR"] ?? "/tmp"}/elpis-toolhost-apercu-categories-${process.pid}.json`;

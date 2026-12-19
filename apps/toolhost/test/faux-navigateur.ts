@@ -11,6 +11,7 @@ import type { Dict } from "@elpis/common";
 import type { ServiceNavigateur } from "@elpis/browser";
 
 import { injectionsNavigateurBac } from "../src/mcp/browser/bac";
+import "@elpis/browser/test";
 
 export interface RequeteNavigateur {
   readonly methode: string;

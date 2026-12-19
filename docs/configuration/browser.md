@@ -14,8 +14,8 @@ exact hosts, `*.domain`, IP addresses or CIDR blocks; when set, it restricts the
 the hosts and networks it names (public destinations stay reachable, and the refusals above stay
 absolute).
 
-Sessions, saved states, downloads and visual references stay in the account's sandbox
-(`/work/.elpis-browser`, `/work/downloads`). The service of a sandbox keeps at most 3 sessions per
+Downloads, recordings and visual references go to the account's `/work` (`downloads/`, `recordings/`,
+`baselines/`); saved states are kept by the tool host, out of the sandbox's reach. The service of a sandbox keeps at most 3 sessions per
 owner and 4 for the account and its subagents together, one place of which stays with the chat
 (`BROWSER_MAX_SESSIONS_PER_OWNER`, `BROWSER_MAX_SESSIONS_PER_GROUP` in the service's environment,
 which the tool host does not fill: the defaults apply). A new session never closes the account's

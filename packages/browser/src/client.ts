@@ -252,6 +252,8 @@ export interface OptionsRequete {
   annexe?: boolean;
   /** Requête qui réclame la capture de la vision (`pw_page inspect`). */
   vision?: boolean;
+  /** Reply for the host, not for the model: not cut to the result budget. */
+  whole?: boolean;
 }
 
 /** En-têtes de captures de l'hôte d'outils vers le service : seule source de ses captures d'étape et de vision. */
@@ -390,7 +392,8 @@ export class ClientNavigateur {
       });
     }
     try {
-      return clipResult(JSON.parse(r.texte));
+      const reply: unknown = JSON.parse(r.texte);
+      return o.whole === true ? reply : clipResult(reply);
     } catch (e) {
       return errPw(e instanceof Error ? e.message : String(e), "", { code: "invalid_response" });
     }

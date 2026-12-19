@@ -2,7 +2,9 @@
 // services/browser/test/anomalies_outils.integration.test.ts — vrai service et Chromium contre des pages locales : recorder par ref, compteur des mocks, seuil visuel, contraste a11y, options de session réutilisée, erreurs par document.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import http from "node:http";
+import path from "node:path";
 
 import { demarrerService, portDe, raisonDeSauter } from "./aides/service.ts";
 import type { Service } from "./aides/service.ts";
@@ -38,6 +40,7 @@ interface Corps {
   passed: boolean;
   pixel_diff_failed: boolean;
   diff_pixels: number;
+  diff_url: string;
   max_diff_pixels: number;
   diff_ratio: number;
   threshold: number;
@@ -154,6 +157,8 @@ test(
         "document.body.innerHTML = '<div style=\"width:300px;height:300px\"></div>'; document.body.style.margin = '0'",
     });
     assert.equal((await api("/visual", { name: "petit", update: true })).corps.baseline_created, true);
+    const same = (await api("/visual", { name: "petit" })).corps;
+    assert.deepEqual([same.passed, same.diff_pixels, same.diff_url], [true, 0, undefined]);
     await api("/evaluate", {
       script:
         "document.body.firstChild.innerHTML = '<div style=\"width:100px;height:100px;background:#000\"></div>'",
@@ -163,6 +168,8 @@ test(
     assert.equal(defaut.pixel_diff_failed, true);
     assert.ok(defaut.diff_pixels >= 5000 && defaut.diff_pixels <= 20000, String(defaut.diff_pixels));
     assert.equal(defaut.max_diff_pixels, 200);
+    const image = path.join(service.dossier, "screenshots", path.basename(defaut.diff_url));
+    assert.equal(fs.readFileSync(image).subarray(1, 4).toString(), "PNG");
     assert.ok(defaut.diff_ratio < 0.01, "passerait avec l'ancien seuil de 1 %");
     const explicite = (await api("/visual", { name: "petit", threshold: 0.05 })).corps;
     assert.equal(explicite.passed, true, JSON.stringify(explicite));

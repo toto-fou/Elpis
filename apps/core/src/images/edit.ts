@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { HttpError } from "@elpis/common";
 import type { imageEditBodySchema } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
-import { prepareMask, prepareSource, SOURCE_MAX_BYTES, UPLOAD_MAX_BYTES } from "@elpis/images";
+import { prepareMask, prepareSource, SOURCE_MAX_BYTES } from "@elpis/images";
 import type { z } from "zod";
 
 import { dataUrlBytes } from "./base";
@@ -13,7 +13,7 @@ import { effectiveMaxN, features, sizeForSource } from "./config";
 import { readEngineLimits } from "./engine-reply-schema";
 import { checked, enhancerOf, openEngine } from "./job";
 import type { ImageJob } from "./job";
-import { getImage, purgePending, requestsOf, rootOf } from "./magasin";
+import { getImage, originalOf, purgePending, requestsOf } from "./magasin";
 import { buildRequest, capabilities } from "./service";
 
 /** Strength of a zone edit: the zone is redrawn, the reference image keeps the rest. */
@@ -28,7 +28,7 @@ export async function prepareEdit(
 ): Promise<ImageJob | null> {
   const cfg = await openEngine(base, uid);
   const image = await getImage(base, uid, imageId);
-  const root = image === null ? null : await rootOf(base, uid, image.id);
+  const root = image === null ? null : await originalOf(base, uid, image);
   if (image === null || root === null) return null;
   await purgePending(base, uid);
   return checked("edit", async () => {
@@ -46,7 +46,7 @@ export async function prepareEdit(
     const [width, height] = sizeForSource(cfg, limits, image.width, image.height);
     const n = Math.min(body.n, effectiveMaxN(cfg), limits.max_batch_count || body.n);
     const req = await buildRequest(cfg, body.prompt, { size: `${width}x${height}`, n }, caps);
-    req.initImage = await prepareSource(readFileSync(image.path), width, height, UPLOAD_MAX_BYTES);
+    req.initImage = await prepareSource(readFileSync(image.path), width, height);
     req.editMode = "ref";
     if (body.mask !== undefined) {
       const form = cfg.provider === "openai" ? "alpha" : "gray";

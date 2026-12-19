@@ -5,7 +5,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { ImageError } from "../../src/images/base";
-import { dimensionsImage } from "@elpis/images";
+import { dimensionsImage, UPLOAD_MAX_BYTES } from "@elpis/images";
 import { LIBWEBP_MIN, versionLibwebp } from "@elpis/images/pixels";
 import {
   modePixels,
@@ -55,10 +55,10 @@ describe("image source d'une édition", () => {
     expect([vide.code, vide.status, vide.message]).toEqual([
       "invalid",
       400,
-      "Image source trop lourde (20 Mo au plus).",
+      "Image source trop lourde (65 Mo au plus).",
     ]);
-    const lourde = await erreur(prepareSource(new Uint8Array(20 * 1024 * 1024 + 1), 64, 64));
-    expect(lourde.message).toBe("Image source trop lourde (20 Mo au plus).");
+    const lourde = await erreur(prepareSource(new Uint8Array(UPLOAD_MAX_BYTES + 1), 64, 64));
+    expect(lourde.message).toBe("Image source trop lourde (65 Mo au plus).");
     const eps = await erreur(prepareSource(Buffer.from("%!PS-Adobe-3.0 EPSF-3.0\n"), 64, 64));
     expect(eps.message).toBe("Image source : PNG, JPEG ou WEBP seulement.");
     const tronquee = await erreur(prepareSource(png(10, 10, ROUGE).subarray(0, 30), 64, 64));

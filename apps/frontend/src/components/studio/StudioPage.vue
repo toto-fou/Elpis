@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/studio/StudioPage.vue — Studio page ("More" menu): header (back, count, filter, import), imports in progress, gallery over its creation bar, open-image panel, or the editing space. -->
+<!-- apps/frontend/src/components/studio/StudioPage.vue — Studio page ("More" menu): header (back, count, filter, import), imports in progress, gallery over its creation bar, open-image panel, or the editing space, which keeps its work behind another page. -->
 <script setup lang="ts">
 import { computed, useTemplateRef } from "vue";
 
@@ -36,7 +36,8 @@ const SEGMENT = "h-[26px] px-3 rounded-[7px] text-[12.5px] transition-colors";
 
 <template>
   <div
-    v-if="d.currentView === 'studio'"
+    v-if="d.currentView === 'studio' || d.studioEditing"
+    v-show="d.currentView === 'studio'"
     role="region"
     :aria-label="t('studio:page.region')"
     class="elpis-studio-page absolute inset-0 z-[45] bg-white flex flex-col"

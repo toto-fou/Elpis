@@ -124,7 +124,6 @@ function ratioBox(ratio: string): { width: string; height: string } {
           type="button"
           class="w-5 h-5 rounded flex items-center justify-center hover:bg-slate-200 transition-colors"
           :aria-label="t('studio:video.remove_start_image')"
-          data-studio-create-start-image-remove
           @click="c.startImage = null"
         >
           <i class="ph ph-x !text-[11px]" aria-hidden="true"></i>
@@ -136,7 +135,6 @@ function ratioBox(ratio: string): { width: string; height: string } {
         :value="c.fixedSize"
         :aria-label="t('studio:create.size')"
         :title="t('studio:create.size')"
-        data-studio-create-fixed
         @change="c.chooseFixedSize(valueOf($event))"
       >
         <option v-for="s in c.fixedSizes" :key="s" :value="s">{{ s.replace("x", " × ") }}</option>
@@ -193,7 +191,6 @@ function ratioBox(ratio: string): { width: string; height: string } {
           :aria-pressed="c.portrait ? 'true' : 'false'"
           :title="t('studio:create.flip_title')"
           :aria-label="t('studio:create.flip')"
-          data-studio-create-flip
           @click="c.flip()"
         >
           <i class="ph ph-arrows-left-right" aria-hidden="true"></i>
@@ -204,7 +201,6 @@ function ratioBox(ratio: string): { width: string; height: string } {
           :value="c.side"
           :aria-label="t('studio:create.side')"
           :title="t('studio:create.side')"
-          data-studio-create-side
           @change="c.chooseSide(Number(valueOf($event)))"
         >
           <option v-for="s in c.sides" :key="s" :value="s">

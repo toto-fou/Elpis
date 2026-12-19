@@ -88,7 +88,6 @@ function onDrop(e: DragEvent): void {
       <div
         v-if="d.studioItems.length"
         class="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2.5 p-4"
-        data-studio-grid
       >
         <div
           v-for="it in d.studioItems"

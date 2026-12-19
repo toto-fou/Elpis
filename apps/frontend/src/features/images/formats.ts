@@ -258,7 +258,9 @@ export function imageFileName(ref: ReferenceImage | null | undefined, prompt: un
       ? "jpg"
       : mime.indexOf("webp") >= 0
         ? "webp"
-        : "png";
+        : mime.indexOf("webm") >= 0
+          ? "webm"
+          : "png";
   return `${base}${label ? `-${label}` : ""}.${ext}`;
 }
 

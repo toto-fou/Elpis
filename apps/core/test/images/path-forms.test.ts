@@ -20,7 +20,14 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { absolu, deleteUserDir, getImage, root, saveImages, sweepOrphans } from "../../src/images/magasin";
+import {
+  storedFile,
+  deleteUserDir,
+  getImage,
+  root,
+  saveImages,
+  sweepOrphans,
+} from "../../src/images/magasin";
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetIAAAAUklEQVR4nO3PMQ0AIADAMEAI/qUgCxEcDcmqYJtn7/GzpQNeNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oF2vFwFk2XER3gAAAABJRU5ErkJggg==",
@@ -63,7 +70,7 @@ describe("root: database path → image store", () => {
   });
 });
 
-describe("absolu: stored relative path → file under the store, or null", () => {
+describe("storedFile: stored relative path → file under the store, or null", () => {
   let undo: () => void = () => undefined;
   beforeAll(() => {
     undo = surchargerConfig({ DB_PATH: path.join(T, "db", "app.db") });
@@ -85,7 +92,7 @@ describe("absolu: stored relative path → file under the store, or null", () =>
     ["", null],
   ];
   it.each(rows)("%j → %j", (rel, expected) => {
-    expect(back(absolu(at(rel)))).toBe(expected);
+    expect(back(storedFile(at(rel)))).toBe(expected);
   });
 });
 

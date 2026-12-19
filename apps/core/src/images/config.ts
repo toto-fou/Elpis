@@ -74,7 +74,7 @@ export type ConfigImage = {
 export type EngineConfig = ConfigImage & { api_key?: string };
 
 /** The video engine as applied: its sd-server as an engine configuration of the image store, and the longest video asked of it. */
-export interface ConfigVideo {
+interface ConfigVideo {
   readonly enabled: boolean;
   readonly engine: ConfigImage;
   readonly max_seconds: number;

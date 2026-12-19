@@ -11,7 +11,7 @@ import { crc32 } from "node:zlib";
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
-import { createUser } from "@elpis/auth";
+import { createUser, dependancesParDefaut, installerAuth } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
@@ -27,10 +27,11 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 
+import type { CoreContext } from "../../src/core-module";
 import { getImage, readSource, root, saveImages } from "../../src/images/magasin";
 import { installerAppelEnrichissement } from "../../src/images/ports";
 import type { MessageLlm } from "../../src/images/ports";
-import { creerFamilleImages } from "../../src/images/routes";
+import { creerFamilleImages, module as imagesModule } from "../../src/images/routes";
 import { forgetCapabilities } from "../../src/images/service";
 import { UPLOAD_BODY_MAX } from "../../src/images/upload";
 import { appTest, enTetesSeules } from "../aides";
@@ -418,6 +419,18 @@ describe("videos", () => {
     throw new Error(`no ${event} event: ${JSON.stringify(await state())}`);
   }
 
+  it("a suspended account's video stops; another one can start once the account is back", async () => {
+    wan.polls = [{ status: "generating" }];
+    await call("POST", "/api/images/video", body());
+    await reaches("progress");
+    const stopAccount = (uid: number) => imagesModule.stopAccount?.({} as CoreContext, uid);
+    expect([stopAccount(2), stopAccount(1), stopAccount(1)]).toEqual([0, 1, 0]);
+    expect(await state()).toBeNull();
+    for (let i = 0; i < 100 && wan.cancelled === 0; i++) await sleep(25);
+    expect(wan.cancelled).toBe(1);
+    expect((await call("POST", "/api/images/video", body())).statusCode).toBe(200);
+  });
+
   it("offered with the engine's abilities; nothing without an engine", async () => {
     const video = async (): Promise<unknown> => {
       forgetCapabilities();
@@ -732,6 +745,24 @@ describe("AI edit", () => {
     writeConfig({ enabled: false, url: sd.url });
     expect((await edit(id, { prompt: "x" })).status).toBe(503);
     expect(submissions()).toHaveLength(0);
+  });
+
+  it("the end of the session cancels the job and closes the stream; nothing is stored", async () => {
+    await app.close();
+    const auth = dependancesParDefaut(t.base);
+    app = await appTest({
+      extensions: [(a) => installerAuth(a, auth)],
+      familles: [creerFamilleImages({ base: t.base, auth, revalidationMs: 30 })],
+      gardes,
+    });
+    engine.hold = true;
+    const { status, events } = await generate({ prompt: "a lighthouse", size: "512x512", n: 1 });
+    expect([status, events.map((e) => e.event)]).toEqual([
+      200,
+      expect.not.arrayContaining(["done", "error"]),
+    ]);
+    expect(sd.sur(`/sdcpp/v1/jobs/job${engine.jobs}/cancel`)).toHaveLength(1);
+    expect(await t.base.get("SELECT COUNT(*) AS n FROM generated_images")).toEqual({ n: 0 });
   });
 
   it("the client leaving cancels the job; nothing is stored", async () => {

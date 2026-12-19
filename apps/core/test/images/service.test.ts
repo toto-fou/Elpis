@@ -24,7 +24,7 @@ import {
   estimateSeconds,
   forgetCapabilities,
   generateAndStore,
-  prendreCreneau,
+  takeSlot,
   ProgressTracker,
   runGeneration,
 } from "../../src/images/service";
@@ -81,63 +81,63 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
 
   it("tous pris : `onWait` une fois, puis le créneau passe au suivant ; adresses indépendantes", async () => {
     const attentes: string[] = [];
-    const a = await prendreCreneau("http://gpu", 1, "high", undefined, () => attentes.push("a"));
+    const a = await takeSlot("http://gpu", 1, "high", undefined, () => attentes.push("a"));
     expect(attentes).toEqual([]);
-    const second = prendreCreneau("http://gpu", 1, "high", undefined, () => attentes.push("b"));
+    const second = takeSlot("http://gpu", 1, "high", undefined, () => attentes.push("b"));
     await attendre(20);
     expect(attentes).toEqual(["b"]);
-    const autre = await prendreCreneau("http://autre", 1, "high", undefined, () => attentes.push("c"));
-    a.rendre();
+    const autre = await takeSlot("http://autre", 1, "high", undefined, () => attentes.push("c"));
+    a.release();
     const b = await second;
-    b.rendre();
-    autre.rendre();
+    b.release();
+    autre.release();
     expect(attentes).toEqual(["b"]);
     expect(fileImages().stats("image:http://gpu").active_models).toEqual([]);
   });
 
   it("`high` passe devant `low` ; Stop pendant l'attente : « cancelled », sans créneau pris", async () => {
     const ordre: string[] = [];
-    const tenu = await prendreCreneau("http://prio", 1, "high", undefined, sansSuivi);
-    const bas = prendreCreneau("http://prio", 1, "low", undefined, sansSuivi).then((c) => {
+    const tenu = await takeSlot("http://prio", 1, "high", undefined, sansSuivi);
+    const bas = takeSlot("http://prio", 1, "low", undefined, sansSuivi).then((c) => {
       ordre.push("low");
       return c;
     });
-    const haut = prendreCreneau("http://prio", 1, "high", undefined, sansSuivi).then((c) => {
+    const haut = takeSlot("http://prio", 1, "high", undefined, sansSuivi).then((c) => {
       ordre.push("high");
       return c;
     });
     const stop = new AbortController();
-    const annule = prendreCreneau("http://prio", 1, "high", stop.signal, sansSuivi);
+    const annule = takeSlot("http://prio", 1, "high", stop.signal, sansSuivi);
     await attendre(10);
     stop.abort();
     const e = await annule.catch((x: unknown) => x);
     expect([(e as ImageError).code, (e as ImageError).message]).toEqual(["cancelled", "Génération annulée."]);
-    tenu.rendre();
-    (await haut).rendre();
-    (await bas).rendre();
+    tenu.release();
+    (await haut).release();
+    (await bas).release();
     expect(ordre).toEqual(["high", "low"]);
   });
 
   it("`onWait` qui lève (émission coupée) : la demande quitte la file, aucun créneau ne reste tenu", async () => {
-    const tenu = await prendreCreneau("http://emit", 1, "high", undefined, sansSuivi);
-    const coupee = await prendreCreneau("http://emit", 1, "high", undefined, () => {
+    const tenu = await takeSlot("http://emit", 1, "high", undefined, sansSuivi);
+    const coupee = await takeSlot("http://emit", 1, "high", undefined, () => {
       throw new Error("emit KO");
     }).catch((x: unknown) => x);
     expect((coupee as Error).message).toBe("emit KO");
-    const serviePendant = await prendreCreneau("http://emit", 1, "high", undefined, async () => {
-      tenu.rendre();
+    const serviePendant = await takeSlot("http://emit", 1, "high", undefined, async () => {
+      tenu.release();
       await attendre(10);
       throw new Error("emit KO");
     }).catch((x: unknown) => x);
     expect((serviePendant as Error).message).toBe("emit KO");
     const attentes: string[] = [];
     const suivant = await Promise.race([
-      prendreCreneau("http://emit", 1, "high", undefined, () => attentes.push("attente")),
+      takeSlot("http://emit", 1, "high", undefined, () => attentes.push("attente")),
       attendre(1000).then(() => null),
     ]);
     expect(suivant).not.toBeNull();
     expect(attentes).toEqual([]);
-    suivant?.rendre();
+    suivant?.release();
     expect(
       fileImages()
         .stats("image:http://emit")
@@ -146,15 +146,13 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
   });
 
   it("attente au-delà du plafond : « busy »", async () => {
-    const tenu = await prendreCreneau("http://lent", 1, "high", undefined, sansSuivi);
-    const e = await prendreCreneau("http://lent", 1, "high", undefined, sansSuivi, 0.05).catch(
-      (x: unknown) => x,
-    );
+    const tenu = await takeSlot("http://lent", 1, "high", undefined, sansSuivi);
+    const e = await takeSlot("http://lent", 1, "high", undefined, sansSuivi, 0.05).catch((x: unknown) => x);
     expect([(e as ImageError).code, (e as ImageError).message]).toEqual([
       "busy",
       "Moteur d'images occupé trop longtemps.",
     ]);
-    tenu.rendre();
+    tenu.release();
   });
 
   it("Stop d'une génération OpenAI : le créneau reste tenu jusqu'à la fin estimée du calcul distant", async () => {
@@ -178,10 +176,10 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
       expect((e as ImageError).code).toBe("cancelled");
       const attentes: string[] = [];
       const t0 = performance.now();
-      const suivant = await prendreCreneau(m.url, 1, "high", undefined, () => attentes.push("attente"));
+      const suivant = await takeSlot(m.url, 1, "high", undefined, () => attentes.push("attente"));
       expect(attentes).toEqual(["attente"]);
       expect(performance.now() - t0).toBeGreaterThan(150);
-      suivant.rendre();
+      suivant.release();
       expect(etats).toEqual(["generating"]);
     } finally {
       await m.arreter();

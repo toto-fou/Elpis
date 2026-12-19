@@ -25,7 +25,7 @@ import {
   politiqueServeurImages,
   reglerCapacite,
 } from "../../src/images/ports";
-import { prendreCreneau } from "../../src/images/service";
+import { takeSlot } from "../../src/images/service";
 import { brancherLlm } from "../../src/llm/branchement";
 import { closeLlmClient } from "../../src/llm/client-http";
 import { closeAdminClient } from "../../src/llm/llama-http";
@@ -81,18 +81,18 @@ describe("brancherBoucle", () => {
     const server = "image:" + url;
     expect(politiqueServeurImages(server)).toEqual({ maxModels: 1, maxConcurrency: 1 });
     expect(politiqueServeurImages("builtin")).toBeNull();
-    const a = await prendreCreneau(url, 2, "high", undefined, () => undefined);
-    const b = await prendreCreneau(url, 2, "high", undefined, () => undefined);
+    const a = await takeSlot(url, 2, "high", undefined, () => undefined);
+    const b = await takeSlot(url, 2, "high", undefined, () => undefined);
     expect(politiqueServeurImages(server)).toEqual({ maxModels: 1, maxConcurrency: 2 });
     let attentes = 0;
-    const c = prendreCreneau(url, 2, "low", undefined, () => {
+    const c = takeSlot(url, 2, "low", undefined, () => {
       attentes += 1;
     });
     await new Promise((ok) => setTimeout(ok, 20));
     expect(attentes).toBe(1);
-    a.rendre();
-    (await c).rendre();
-    b.rendre();
+    a.release();
+    (await c).release();
+    b.release();
     reglerCapacite(server, 1);
   });
 

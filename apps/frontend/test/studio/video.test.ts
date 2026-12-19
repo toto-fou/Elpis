@@ -73,6 +73,35 @@ afterEach(() => {
 });
 
 describe("a video from the bar", () => {
+  it("its format is its own: the images' one and the account's preference stay", async () => {
+    const s = await open();
+    s.bar.chooseRatio("1:1");
+    await tick(700);
+    const before = s.settings.value.image_prefs;
+    s.bar.chooseKind("video");
+    expect(s.bar.ratio).toBe("1:1");
+    s.bar.chooseRatio("16:9");
+    s.bar.flip();
+    expect(s.bar.ratio).toBe("9:16");
+    expect(s.settings.value.image_prefs).toBe(before);
+    s.bar.chooseKind("image");
+    expect(s.bar.ratio).toBe("1:1");
+  });
+
+  it("the page opened twice before the first answer follows the job once", async () => {
+    const s = await open({
+      "GET /api/images/video": [NONE, job(RUNNING), job(RUNNING), job(done(VIDEO)), NONE],
+    });
+    const { videoJob } = s.studio.studioCreation;
+    await Promise.all([videoJob.resume(), videoJob.resume()]);
+    const asked = sent(s, "GET").length;
+    await tick();
+    expect(sent(s, "GET")).toHaveLength(asked + 1);
+    await tick(6000);
+    expect([sent(s, "GET").length, s.bar.error]).toEqual([asked + 1, ""]);
+    expect(s.studio.studioItems.value.filter((it) => it.id === "film")).toHaveLength(1);
+  });
+
   it("sent with its own size and duration, followed until it lands first in the gallery", async () => {
     const s = await open({
       "POST /api/images/video": job({ event: "queued", position: 1 }, 0),

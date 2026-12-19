@@ -11,7 +11,7 @@ import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import { createImageCreation } from "./creation";
 import type { CreationKind } from "./creation";
-import type { ImageEditorHost } from "./editor/domain";
+import type { ImageEditorHost, OpenEditor } from "./editor/domain";
 import type { EditorTool, ReadyImageStatus } from "./editor/editor";
 import { refusalMessage } from "./job";
 import { isVideo } from "./video";
@@ -94,7 +94,7 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
   /** The running creation the panel shows in place of the open image. */
   const followed = ref<CreationKind | null>(null);
   const studioEditing = shallowRef<{ image: StoredImage; tool?: EditorTool } | null>(null);
-  let editorEscape: (() => boolean) | null = null;
+  let openEditor: OpenEditor | null = null;
   /** Raw: the HTTP client has private fields, which a reactive proxy cannot read. */
   const studioEditorHost: ImageEditorHost = markRaw({
     http: ctx.http,
@@ -106,10 +106,11 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
         connector_id: chat?.selectedConnector.value || null,
       };
     },
-    onEscape(handler) {
-      editorEscape = handler;
+    isShown: () => currentView.value === "studio",
+    attach(editor) {
+      openEditor = editor;
       return () => {
-        if (editorEscape === handler) editorEscape = null;
+        if (openEditor === editor) openEditor = null;
       };
     },
   });
@@ -172,7 +173,7 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     const seq = ++engineSeq;
     const known = await api.status(true);
     if (seq !== engineSeq) return null;
-    studioEngine.value = known?.ready ? known : null;
+    if (known) studioEngine.value = known.ready ? known : null;
     studioCreation.applyPreferences();
     if (!studioEngine.value) return null;
     if (studioEngine.value.video) void studioCreation.videoJob.resume();
@@ -336,26 +337,28 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     studioEditing.value = { image, tool };
   }
 
+  /** New saved images: at the cap, the server has removed as many of the oldest. */
+  function countSaved(added: number): void {
+    const total = studioTotal.value + added;
+    studioTotal.value = studioKeep.value ? Math.min(total, studioKeep.value) : total;
+  }
+
   function closeStudioEditor(): void {
     studioEditing.value = null;
   }
 
   /** A version saved by the editor: counted, listed under its original, shown in the panel. */
   function studioEditorSaved(image: StoredImage): void {
-    studioTotal.value += 1;
+    countSaved(1);
     const original = studioItems.value.find((it) => it.id === image.parent_id);
-    if (!original) {
-      if (image.parent_id === null && studioFilter.value === "all")
-        studioItems.value = [image, ...studioItems.value];
-      return;
-    }
+    if (!original) return;
     original.versions += 1;
     selectStudioImage(original.id);
     shownId.value = image.id;
   }
 
   function addImported(image: StoredImage): void {
-    studioTotal.value += 1;
+    countSaved(1);
     if (studioFilter.value === "all") studioItems.value = [image, ...studioItems.value];
     ensureSelection();
   }
@@ -365,7 +368,7 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     const known = new Set(studioItems.value.map((it) => it.id));
     const added = images.filter((it) => !known.has(it.id));
     studioItems.value = [...added, ...studioItems.value];
-    studioTotal.value += added.length;
+    countSaved(added.length);
     const [first] = images;
     const followedHere =
       followed.value === (first && isVideo(first) ? "video" : "image") || !studioSelected.value;
@@ -437,16 +440,21 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     studioImports.value = studioImports.value.filter((e) => e.state !== "failed");
   }
 
+  /** The page on its gallery, or on the editing space left with unsaved work. */
   function openStudio(): Promise<ReadyImageStatus | null> {
     currentView.value = "studio";
     studioFilter.value = "all";
-    studioEditing.value = null;
+    if (!openEditor?.dirty) studioEditing.value = null;
     void reloadStudio();
     return loadEngine();
   }
 
   /** Opens an image shown in a chat in the editing space; the page stays on the gallery when the image is gone. */
   async function openStudioImage(id: string): Promise<void> {
+    if (openEditor?.dirty) {
+      currentView.value = "studio";
+      if (!(await openEditor.requestLeave())) return;
+    }
     const ready = openStudio();
     const opening = gallerySeq;
     const [engine, r] = await Promise.all([ready, api.versions(id)]);
@@ -484,7 +492,7 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
       studioCreation.closeMenu();
       return true;
     }
-    if (studioEditing.value) return editorEscape?.() ?? false;
+    if (studioEditing.value) return openEditor?.escape() ?? false;
     closeStudio();
     return true;
   }
@@ -516,10 +524,8 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     studioTotal,
     studioKeep,
     studioLoading,
-    studioDone,
     studioError,
     loadMoreStudio,
-    reloadStudio,
     studioCellState,
     markStudioExpired,
     studioSelected,

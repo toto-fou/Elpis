@@ -12,7 +12,7 @@ import { BUILTIN_KEY, connectorKey } from "../llm/moteurs";
 const log = journal("image");
 
 /** The model picked in the chat: no connector means the built-in server. */
-export interface PickedModel {
+interface PickedModel {
   readonly model: string | null;
   readonly connector_id: number | null;
 }

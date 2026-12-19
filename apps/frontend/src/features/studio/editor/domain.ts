@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/studio/editor/domain.ts — what the Studio page gives the editor (REST client, main model, confirmation window, Escape), and the editor's state injected into its components. */
+/** apps/frontend/src/features/studio/editor/domain.ts — what the Studio page gives the editor (REST client, main model, confirmation window, the page's questions to the open editor), and the editor's state injected into its components. */
 import { inject, provide } from "vue";
 import type { InjectionKey, UnwrapNestedRefs } from "vue";
 
@@ -13,8 +13,19 @@ export interface ImageEditorHost {
   mainModel(): NonNullable<EditBody["enhance"]>;
   /** The root's confirmation window; resolves `true` when confirmed. */
   openConfirm(title: string, message: string, isDanger: boolean, confirmLabel: string): Promise<boolean>;
-  /** While the editor is open, the root's Escape cascade hands Escape to `handler` first; returns the release. */
-  onEscape(handler: () => boolean): () => void;
+  /** The Studio is the page on screen: the editor stays open behind another one. */
+  isShown(): boolean;
+  /** The open editor, which the page asks before it takes its place; returns the release. */
+  attach(editor: OpenEditor): () => void;
+}
+
+export interface OpenEditor {
+  /** Work that leaving would lose. */
+  readonly dirty: boolean;
+  /** Escape of the root's cascade, handed to the editor first. */
+  escape(): boolean;
+  /** Asks before losing unsaved work; `false`: the user stays. */
+  requestLeave(): Promise<boolean>;
 }
 
 type ImageEditorDomain = UnwrapNestedRefs<ImageEditor>;

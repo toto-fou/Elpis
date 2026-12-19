@@ -5,13 +5,15 @@ import type { Dict } from "@elpis/common";
 import type { imageEditBodySchema, ImageJobEvent } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import { ouvrirFlux } from "@elpis/http";
-import type { FastifyReply } from "fastify";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import type { z } from "zod";
 
 import { journal } from "../journal";
 import { useLlmTarget } from "../llm/cible";
 import type { LlmTarget } from "../llm/cible";
 import { usageScope } from "../observability/usage-contexte";
+import { watchSession } from "../relay/session-watch";
+import type { SessionWatch } from "../relay/session-watch";
 import { ENTETES_NDJSON } from "../turn/ndjson";
 import { userAllowed } from "./acces";
 import { httpErrorOf, ImageError } from "./base";
@@ -165,13 +167,16 @@ export async function runJob(
   }
 }
 
-/** Runs the job and streams its events; the client leaving or `stop` cancels it. */
-export async function streamJob(job: ImageJob, rep: FastifyReply, stop?: AbortSignal): Promise<void> {
-  const out = ouvrirFlux(rep, ENTETES_NDJSON, stop);
-  const cancel = new AbortController();
-  const onClose = (): void => cancel.abort();
-  out.signal.addEventListener("abort", onClose, { once: true });
-  if (out.signal.aborted) cancel.abort();
+/** Runs the job and streams its events; the client leaving, the end of its session or `stop` cancels it. */
+export async function streamJob(
+  job: ImageJob,
+  req: FastifyRequest,
+  rep: FastifyReply,
+  dep: SessionWatch & { readonly stop?: AbortSignal },
+): Promise<void> {
+  const out = ouvrirFlux(rep, ENTETES_NDJSON, dep.stop);
+  const ended = new AbortController();
+  const stopWatching = watchSession(dep, job.uid, req, () => ended.abort(), "[images]");
   let last: ImageJobEvent = { event: "queued", position: null };
   const send = (ev: ImageJobEvent): Promise<void> => {
     last = ev;
@@ -182,10 +187,10 @@ export async function streamJob(job: ImageJob, rep: FastifyReply, stop?: AbortSi
     HEARTBEAT_MS,
   );
   try {
-    await runJob(job, send, cancel.signal);
+    await runJob(job, send, AbortSignal.any([out.signal, ended.signal]));
   } finally {
     clearInterval(heartbeat);
-    out.signal.removeEventListener("abort", onClose);
+    stopWatching();
     out.fermer();
   }
 }

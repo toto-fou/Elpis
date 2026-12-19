@@ -37,7 +37,6 @@ describe("Studio gallery", () => {
     await s.studio.loadMoreStudio();
     expect(galleryUrls(s.calls)).toEqual(["/api/images?limit=48", "/api/images?limit=48&before=900.5"]);
     expect(s.studio.studioItems.value.map((it) => it.id)).toEqual(["a", "b", "c"]);
-    expect(s.studio.studioDone.value).toBe(true);
     await s.studio.loadMoreStudio();
     expect(galleryUrls(s.calls)).toHaveLength(2);
   });
@@ -224,7 +223,11 @@ describe("Studio Escape and chat links", () => {
     s.studio.openStudioEditor(B);
     expect(s.studio.studioEscape()).toBe(false);
     let handled = 0;
-    const release = s.studio.studioEditorHost.onEscape(() => ++handled > 0);
+    const release = s.studio.studioEditorHost.attach({
+      dirty: false,
+      escape: () => ++handled > 0,
+      requestLeave: () => Promise.resolve(true),
+    });
     expect([s.studio.studioEscape(), handled]).toEqual([true, 1]);
     release();
     expect([s.studio.studioEscape(), handled]).toEqual([false, 1]);
@@ -232,6 +235,55 @@ describe("Studio Escape and chat links", () => {
     s.studio.closeStudioEditor();
     expect(s.studio.studioEscape()).toBe(true);
     expect(s.currentView.value).toBe("chat");
+  });
+
+  it("unsaved work waits behind another page; an image of a chat takes its place only once the user agrees", async () => {
+    const s = bench({
+      "GET /api/images": page([B]),
+      "/api/images/b/versions": json({ original: B, versions: [] }),
+    });
+    void s.studio.openStudio();
+    await settle();
+    let agrees = false;
+    const editor = { dirty: true, escape: () => true, requestLeave: () => Promise.resolve(agrees) };
+    s.studio.openStudioEditor(A);
+    const release = s.studio.studioEditorHost.attach(editor);
+    s.currentView.value = "chat";
+    expect(s.studio.studioEditorHost.isShown()).toBe(false);
+    void s.studio.openStudio();
+    expect(s.studio.studioEditing.value).toEqual({ image: A, tool: undefined });
+    s.currentView.value = "chat";
+    await s.studio.openStudioImage("b");
+    expect([s.currentView.value, s.studio.studioEditing.value?.image.id]).toEqual(["studio", "a"]);
+    agrees = true;
+    editor.dirty = false;
+    await s.studio.openStudioImage("b");
+    expect(s.studio.studioEditing.value?.image.id).toBe("b");
+    release();
+    void s.studio.openStudio();
+    expect(s.studio.studioEditing.value).toBeNull();
+  });
+
+  it("a status that cannot be read keeps the engine known, and the editing space with it", async () => {
+    let up = true;
+    const s = bench({
+      "/api/image/status": () => (up ? json(readyStatus()) : json({ detail: "x" }, 500)),
+      "GET /api/images": page([B]),
+    });
+    await s.studio.openStudio();
+    const engine = s.studio.studioEngine.value;
+    expect(engine).not.toBeNull();
+    up = false;
+    await s.studio.openStudio();
+    expect(s.studio.studioEngine.value).toEqual(engine);
+  });
+
+  it("the count never passes the cap: the server removes as many of the oldest", async () => {
+    const s = bench({ "GET /api/images": page([B, A], null, 50) });
+    void s.studio.openStudio();
+    await settle();
+    s.studio.studioEditorSaved(image("a3", { parent_id: "a", source: "edited" }));
+    expect(s.studio.studioTotal.value).toBe(50);
   });
 
   it("opens the conversation, copies and downloads", async () => {

@@ -81,7 +81,9 @@ export function createImageCreation(deps: CreationDeps) {
   const { engine, settings } = deps;
   const kind = ref<CreationKind>("image");
   const text = ref("");
-  const ratio = ref("1:1");
+  const imageRatio = ref("1:1");
+  /** Empty: the format of the images until one is chosen for the videos. */
+  const videoRatio = ref("");
   const imageSide = ref(1024);
   const videoSide = ref(0);
   const seconds = ref(VIDEO_SECONDS);
@@ -111,6 +113,10 @@ export function createImageCreation(deps: CreationDeps) {
   const video = computed(() => engine.value?.video ?? null);
   const ofVideo = computed(() => kind.value === "video" && video.value !== null);
   const limits = computed(() => (ofVideo.value ? video.value : engine.value));
+  const ratio = computed({
+    get: () => (ofVideo.value && videoRatio.value) || imageRatio.value,
+    set: (value: string) => void ((ofVideo.value ? videoRatio : imageRatio).value = value),
+  });
   const side = computed({
     get: () => (ofVideo.value ? videoSide.value : imageSide.value),
     set: (value: number) => void ((ofVideo.value ? videoSide : imageSide).value = value),
@@ -195,7 +201,7 @@ export function createImageCreation(deps: CreationDeps) {
   /** The account's preferences follow the bar, saved once the changes settle. */
   function savePreferences(): void {
     const prefs: ImagePreferences = {
-      ratio: ratio.value,
+      ratio: imageRatio.value,
       side: imageSide.value,
       n: count.value,
       enhance: enhance.value,
@@ -211,6 +217,11 @@ export function createImageCreation(deps: CreationDeps) {
     }, PREFERENCES_DELAY_MS);
   }
 
+  /** A format chosen for a video is not the account's preference, which is for the images. */
+  function formatChosen(): void {
+    if (!ofVideo.value) savePreferences();
+  }
+
   /** The preferences the engine's status just gave, unless newer ones wait to be saved. */
   function applyPreferences(): void {
     if (video.value) {
@@ -219,7 +230,7 @@ export function createImageCreation(deps: CreationDeps) {
     } else kind.value = "image";
     if (!engine.value || saveTimer) return;
     const prefs = normalizeImagePrefs(engine.value.prefs, engine.value);
-    ratio.value = prefs.ratio;
+    imageRatio.value = prefs.ratio;
     imageSide.value = prefs.side;
     count.value = prefs.n;
     enhance.value = prefs.enhance;
@@ -245,7 +256,7 @@ export function createImageCreation(deps: CreationDeps) {
     ratio.value = portrait.value && base !== "1:1" ? imageFlipRatio(base) : base;
     custom.value = null;
     menu.value = "";
-    savePreferences();
+    formatChosen();
   }
 
   function flip(): void {
@@ -254,12 +265,12 @@ export function createImageCreation(deps: CreationDeps) {
       return;
     }
     ratio.value = imageFlipRatio(ratio.value);
-    savePreferences();
+    formatChosen();
   }
 
   function chooseSide(value: number): void {
     side.value = value;
-    if (!ofVideo.value) savePreferences();
+    formatChosen();
   }
 
   /** One of the engine's fixed sizes: the closest ratio becomes the preference. */
@@ -450,7 +461,7 @@ export function createImageCreation(deps: CreationDeps) {
       if (known) {
         ratio.value = known;
         side.value = longest;
-        if (!ofVideo.value) savePreferences();
+        formatChosen();
       }
     }
     fill(image.prompt);

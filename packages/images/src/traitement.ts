@@ -110,15 +110,10 @@ export async function pixelsSurPlace(oui: boolean): Promise<void> {
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-/** The source of an edit → RGB PNG of exactly `width × height`, centre-cropped (cover); `ImageError` invalid (400) beyond `maxBytes` or when it does not decode. */
-export async function prepareSource(
-  data: Uint8Array,
-  width: number,
-  height: number,
-  maxBytes = SOURCE_MAX_BYTES,
-): Promise<Uint8Array> {
-  if (data.length === 0 || data.length > maxBytes)
-    throw new ImageError(`Image source trop lourde (${maxBytes / (1024 * 1024)} Mo au plus).`, {
+/** A stored image an edit or a video starts from → RGB PNG of exactly `width × height`, centre-cropped (cover); `ImageError` invalid (400) beyond what an upload may weigh or when it does not decode. */
+export async function prepareSource(data: Uint8Array, width: number, height: number): Promise<Uint8Array> {
+  if (data.length === 0 || data.length > UPLOAD_MAX_BYTES)
+    throw new ImageError(`Image source trop lourde (${UPLOAD_MAX_BYTES / (1024 * 1024)} Mo au plus).`, {
       code: "invalid",
       status: 400,
     });

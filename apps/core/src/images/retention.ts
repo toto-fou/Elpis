@@ -13,24 +13,6 @@ const CHUNK = 500;
 
 const marks = (n: number): string => Array.from({ length: n }, () => "?").join(",");
 
-/** The rows of the account whose id or `parent_id` is one of `roots`, `CHUNK` ids per query. */
-async function rowsOfGroups(tx: Executeur, uid: number, roots: readonly string[]): Promise<StaleRow[]> {
-  const out: StaleRow[] = [];
-  for (let k = 0; k < roots.length; k += CHUNK) {
-    const slice = roots.slice(k, k + CHUNK);
-    out.push(
-      ...readStaleRows(
-        await tx.all(
-          `SELECT ${STALE_COLUMNS} FROM generated_images WHERE user_id=? AND ` +
-            `(id IN (${marks(slice.length)}) OR parent_id IN (${marks(slice.length)}))`,
-          [uid, ...slice, ...slice],
-        ),
-      ),
-    );
-  }
-  return out;
-}
-
 /** `rows` and every version and pending variant of the originals among them, each row once. */
 export async function withVersions(tx: Executeur, rows: readonly StaleRow[]): Promise<StaleRow[]> {
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -72,21 +54,21 @@ export async function overCap(
   if (total <= keep) return [];
   const groups = readGroupRows(
     await tx.all(
-      "SELECT g.id, (SELECT COUNT(*) FROM generated_images v " +
+      "SELECT g.id, g.rel_path, g.thumb_rel_path, g.parent_id, (SELECT COUNT(*) FROM generated_images v " +
         "WHERE v.user_id=g.user_id AND v.parent_id=g.id AND v.pending=0) AS versions " +
         "FROM generated_images g WHERE g.user_id=? AND g.parent_id IS NULL AND g.pending=0 " +
         "ORDER BY g.created_at ASC",
       [uid],
     ),
   );
-  const roots: string[] = [];
+  const chosen: StaleRow[] = [];
   for (const g of groups) {
     if (total <= keep) break;
     if (kept.has(g.id)) continue;
-    roots.push(g.id);
+    chosen.push(g);
     total -= 1 + g.versions;
   }
-  return rowsOfGroups(tx, uid, roots);
+  return withVersions(tx, chosen);
 }
 
 /** Accounts holding more than `keep` saved images. */

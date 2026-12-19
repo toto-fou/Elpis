@@ -63,10 +63,12 @@ interface VideoRun {
 /** The last job of each account: running, or ended until the next one starts. */
 const runs = new Map<number, VideoRun>();
 
+const isRunning = (run: VideoRun | undefined): boolean =>
+  run?.state.event === "queued" || run?.state.event === "progress";
+
 /** Starts the account's video; 409 while another one runs. The end of the process stops it. */
 export function startVideo(job: ImageJob, stop?: AbortSignal): void {
-  const state = runs.get(job.uid)?.state.event;
-  if (state === "queued" || state === "progress")
+  if (isRunning(runs.get(job.uid)))
     throw new HttpError(409, { code: "busy", message: "A video is already being created for your account." });
   const run: VideoRun = {
     prompt: job.prompt,
@@ -95,8 +97,10 @@ export function videoOf(uid: number): VideoJobResponse {
   return { job: { prompt: run.prompt, elapsed_s, state: run.state } };
 }
 
-/** Stops and forgets the account's video. */
-export function stopVideo(uid: number): void {
-  runs.get(uid)?.cancel.abort();
+/** Stops and forgets the account's video; `false` when none was running. */
+export function stopVideo(uid: number): boolean {
+  const run = runs.get(uid);
+  run?.cancel.abort();
   runs.delete(uid);
+  return isRunning(run);
 }

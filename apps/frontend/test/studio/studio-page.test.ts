@@ -366,6 +366,32 @@ describe("Studio page: root keyboard", () => {
     expect(s.currentView.value).toBe("chat");
   });
 
+  it("a retouch not saved is found again after a visit to the chat; an untouched image is not", async () => {
+    const s = bench({ "GET /api/images": page([C]), "GET /api/images/c": imageBytes() });
+    const { host } = await mount(s);
+    const editing = (): HTMLElement | null => host.querySelector("[data-studio-editor]");
+    s.studio.openStudioEditor(C, "rotate");
+    await settle();
+    host.querySelector<HTMLButtonElement>('[data-rotate="1"]')?.click();
+    await settle();
+    const before = editing();
+    s.currentView.value = "chat";
+    await settle();
+    expect(editing()).toBe(before);
+    expect(host.querySelector<HTMLElement>("[data-studio]")?.style.display).toBe("none");
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
+    void s.studio.openStudio();
+    await settle();
+    expect(editing()).toBe(before);
+    expect(host.querySelector<HTMLElement>("[data-studio]")?.style.display).toBe("");
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
+    s.currentView.value = "chat";
+    await settle();
+    void s.studio.openStudio();
+    await settle();
+    expect(editing()).toBeNull();
+  });
+
   it("Escape in the editing space goes back to the gallery, not to the chat", async () => {
     const s = bench({ "GET /api/images": page([C]), "GET /api/images/c": imageBytes() });
     const { host, menu } = await mount(s);

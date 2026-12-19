@@ -18,10 +18,19 @@ import type { ConfigImage } from "./config";
 import { prepareCreation } from "./create";
 import { prepareEdit } from "./edit";
 import { streamJob } from "./job";
-import { countForUser, deleteImage, getImage, keepVariant, listImages, listVersions } from "./magasin";
+import {
+  countForUser,
+  deleteImage,
+  extensionOf,
+  getImage,
+  keepVariant,
+  listImages,
+  listVersions,
+} from "./magasin";
 import { capabilities, knownCapabilities, modelName } from "./service";
 import { storeUpload, UPLOAD_BODY_MAX } from "./upload";
 import { prepareVideo, startVideo, stopVideo, videoOf } from "./video";
+import type { SessionWatch } from "../relay/session-watch";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "../accounts/routes";
 import {
@@ -35,34 +44,28 @@ import {
 } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
-interface DependancesImages {
+interface ImageRoutesDeps extends SessionWatch {
   readonly base: Base;
   /** Stops the job streams when the process stops. */
   readonly stop?: AbortSignal;
 }
 
-const EXT: Readonly<Record<string, string>> = {
-  "image/png": "png",
-  "image/jpeg": "jpg",
-  "image/webp": "webp",
-  "video/webm": "webm",
-};
 /** Longest wait of the status route for the sd-server probe (seconds). */
 const STATUS_PROBE_S = 3.0;
-const INTROUVABLE = "Image introuvable ou expirée.";
+const NOT_FOUND = "Image introuvable ou expirée.";
 const LETTER_OR_DIGIT = /^[\p{L}\p{N}]$/u;
 
 /** Name offered for the download, the interface's: `<description>-<seed>.<ext>`, the first 8 characters of the id without a seed. */
 export function downloadName(prompt: string, seed: number | null, mime: string, imageId = ""): string {
   let slug = "";
-  let tiret = false;
+  let dash = false;
   for (const c of prompt || "") {
     if (LETTER_OR_DIGIT.test(c)) {
       slug += c;
-      tiret = false;
-    } else if (!tiret) {
+      dash = false;
+    } else if (!dash) {
       slug += "-";
-      tiret = true;
+      dash = true;
     }
   }
   slug = Array.from(slug.replace(/^-+|-+$/g, ""))
@@ -76,7 +79,7 @@ export function downloadName(prompt: string, seed: number | null, mime: string, 
       : Array.from(imageId || "")
           .slice(0, 8)
           .join("");
-  const ext = EXT[mime] ?? "png";
+  const ext = extensionOf(mime);
   return tag ? `${slug}-${tag}.${ext}` : `${slug}.${ext}`;
 }
 
@@ -106,27 +109,27 @@ async function statusFor(base: Base, uid: number, known: boolean): Promise<Dict>
 
 /** The capabilities of a sd-server within `STATUS_PROBE_S`; `null` when it is silent, slow or unreadable. */
 async function probedCapabilities(cfg: ConfigImage): Promise<Dict | null> {
-  const controle = new AbortController();
-  const minuterie = setTimeout(() => controle.abort(), STATUS_PROBE_S * 1000);
-  const delai = new Promise<never>((_, refus) =>
-    controle.signal.addEventListener("abort", () => refus(controle.signal.reason), { once: true }),
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), STATUS_PROBE_S * 1000);
+  const deadline = new Promise<never>((_, reject) =>
+    controller.signal.addEventListener("abort", () => reject(controller.signal.reason), { once: true }),
   );
   try {
-    return await Promise.race([capabilities(cfg, controle.signal), delai]);
+    return await Promise.race([capabilities(cfg, controller.signal), deadline]);
   } catch (e) {
-    if (e instanceof ImageError || controle.signal.aborted) return null;
+    if (e instanceof ImageError || controller.signal.aborted) return null;
     throw e;
   } finally {
-    clearTimeout(minuterie);
+    clearTimeout(timer);
   }
 }
 
 /** File purged between the row read and the send: 404 like an expired image. */
-async function envoyerImage(...args: Parameters<typeof reponseFichier>): Promise<FastifyReply> {
+async function sendImage(...args: Parameters<typeof reponseFichier>): Promise<FastifyReply> {
   try {
     return await reponseFichier(...args);
   } catch (e) {
-    if ((e as { cause?: { code?: unknown } }).cause?.code === "ENOENT") throw new HttpError(404, INTROUVABLE);
+    if ((e as { cause?: { code?: unknown } }).cause?.code === "ENOENT") throw new HttpError(404, NOT_FOUND);
     throw e;
   }
 }
@@ -136,7 +139,7 @@ function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Tra
 }
 
 /** Reading, keeping and deleting the account's images only needs owning them; another account's image answers 404, like a missing one; sending, creating or editing one needs the engine open to the account. */
-export function creerFamilleImages(dep: DependancesImages): Famille {
+export function creerFamilleImages(dep: ImageRoutesDeps): Famille {
   const base = dep.base;
   return {
     nom: "images",
@@ -155,12 +158,12 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
             chat_id: textParam({ min: 1, max: 191 }).optional(),
           },
         });
-        const [items, suite, total] = await listImages(base, uid, {
+        const [items, next, total] = await listImages(base, uid, {
           before: query.before ?? null,
           limit: query.limit,
           chatId: query.chat_id ?? null,
         });
-        return { items, next_before: suite, total, keep: getImageConfig().keep_per_user };
+        return { items, next_before: next, total, keep: getImageConfig().keep_per_user };
       }),
       {
         ...route("POST", "/api/images", async (req) => {
@@ -169,20 +172,20 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
           if (!(await readyFor(base, uid, cfg)))
             throw new HttpError(403, { code: "forbidden", message: "Images are not open to your account." });
           const item = await storeUpload(base, uid, parseBody(req, imageUploadBodySchema), cfg.keep_per_user);
-          if (item === null) throw new HttpError(404, INTROUVABLE);
+          if (item === null) throw new HttpError(404, NOT_FOUND);
           return item;
         }),
         corps: { limite: UPLOAD_BODY_MAX, message: "Image too large." },
       },
       route("POST", "/api/images/generate", async (req, rep) => {
         const job = await prepareCreation(base, utilisateur(req), parseBody(req, imageGenerateBodySchema));
-        await streamJob(job, rep, dep.stop);
+        await streamJob(job, req, rep, dep);
       }),
       route("GET", "/api/images/video", (req) => videoOf(utilisateur(req))),
       route("POST", "/api/images/video", async (req) => {
         const uid = utilisateur(req);
         const job = await prepareVideo(base, uid, parseBody(req, videoGenerateBodySchema));
-        if (job === null) throw new HttpError(404, INTROUVABLE);
+        if (job === null) throw new HttpError(404, NOT_FOUND);
         startVideo(job, dep.stop);
         return videoOf(uid);
       }),
@@ -195,21 +198,21 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
         const uid = utilisateur(req);
         const { path } = parseParams(req, { path: { image_id: textParam() } });
         const versions = await listVersions(base, uid, path.image_id);
-        if (versions === null) throw new HttpError(404, INTROUVABLE);
+        if (versions === null) throw new HttpError(404, NOT_FOUND);
         return versions;
       }),
       route("POST", "/api/images/:image_id/edit", async (req, rep) => {
         const uid = utilisateur(req);
         const { path } = parseParams(req, { path: { image_id: textParam() } });
         const job = await prepareEdit(base, uid, path.image_id, parseBody(req, imageEditBodySchema));
-        if (job === null) throw new HttpError(404, INTROUVABLE);
-        await streamJob(job, rep, dep.stop);
+        if (job === null) throw new HttpError(404, NOT_FOUND);
+        await streamJob(job, req, rep, dep);
       }),
       route("POST", "/api/images/:image_id/keep", async (req) => {
         const uid = utilisateur(req);
         const { path } = parseParams(req, { path: { image_id: textParam() } });
         const kept = await keepVariant(base, uid, path.image_id, getImageConfig().keep_per_user);
-        if (kept === null) throw new HttpError(404, INTROUVABLE);
+        if (kept === null) throw new HttpError(404, NOT_FOUND);
         return kept;
       }),
       route("GET", "/api/images/:image_id", async (req, rep) => {
@@ -220,14 +223,14 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
         });
         const imageId = path.image_id;
         const row = await getImage(base, uid, imageId);
-        if (!row) throw new HttpError(404, INTROUVABLE);
+        if (!row) throw new HttpError(404, NOT_FOUND);
         const headers = {
           "Cache-Control": "private, max-age=31536000, immutable",
           "X-Content-Type-Options": "nosniff",
         };
         if (query.thumb !== 0 && row.thumb_path)
-          return envoyerImage(req, rep, row.thumb_path, { mediaType: "image/webp", headers });
-        return envoyerImage(req, rep, row.path, {
+          return sendImage(req, rep, row.thumb_path, { mediaType: "image/webp", headers });
+        return sendImage(req, rep, row.path, {
           mediaType: row.mime,
           filename: downloadName(row.prompt, row.seed, row.mime, imageId),
           contentDispositionType: "inline",
@@ -237,7 +240,7 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
       route("DELETE", "/api/images/:image_id", async (req) => {
         const uid = utilisateur(req);
         const { path } = parseParams(req, { path: { image_id: textParam() } });
-        if (!(await deleteImage(base, uid, path.image_id))) throw new HttpError(404, INTROUVABLE);
+        if (!(await deleteImage(base, uid, path.image_id))) throw new HttpError(404, NOT_FOUND);
         return { ok: true };
       }),
     ],
@@ -246,5 +249,6 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
 
 export const module: CoreModule = {
   name: "images",
-  routes: (ctx) => creerFamilleImages({ base: ctx.base, stop: ctx.cycle.signalArret }),
+  routes: (ctx) => creerFamilleImages({ base: ctx.base, auth: ctx.auth, stop: ctx.cycle.signalArret }),
+  stopAccount: (_ctx, uid) => Number(stopVideo(uid)),
 };

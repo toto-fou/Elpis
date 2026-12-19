@@ -10,7 +10,7 @@ import { t } from "../../platform/i18n";
 import { JOB_SENT, phaseOf, refusalMessage } from "./job";
 import type { JobPhase } from "./job";
 
-export type VideoBody = z.input<typeof videoGenerateBodySchema>;
+type VideoBody = z.input<typeof videoGenerateBodySchema>;
 
 interface VideoDeps {
   readonly http: HttpClient;
@@ -109,7 +109,8 @@ export function createVideoJob(deps: VideoDeps) {
     if (phase.value !== null) return;
     const mine = turn;
     const r = await call("GET");
-    if (mine !== turn || r.type !== "ok" || r.value.job === null) return;
+    // Another opening of the page may have found it first.
+    if (mine !== turn || phase.value !== null || r.type !== "ok" || r.value.job === null) return;
     const { event } = r.value.job.state;
     if (event === "queued" || event === "progress") follow(r.value.job);
   }

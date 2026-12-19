@@ -13,7 +13,7 @@ import type { AppelLlmEnrichissement, MessageLlm } from "./ports";
 const log = journal("image");
 
 export const PROMPT_NAME = "IMAGE_PROMPT_ENHANCE";
-export const EDIT_PROMPT_NAME = "IMAGE_EDIT_ENHANCE";
+const EDIT_PROMPT_NAME = "IMAGE_EDIT_ENHANCE";
 const VIDEO_PROMPT_NAME = "VIDEO_PROMPT_ENHANCE";
 export const FALLBACK =
   "You rewrite a user's image request into one prompt for a text-to-image diffusion " +
@@ -74,7 +74,7 @@ export function editSystemPrompt(): string {
 }
 
 /** System prompt of a video, editable in the console; built-in text when the file is missing. */
-export function videoSystemPrompt(): string {
+function videoSystemPrompt(): string {
   return fragment(VIDEO_PROMPT_NAME) || VIDEO_FALLBACK;
 }
 
@@ -95,13 +95,13 @@ export function clean(output: string, original: string): string | null {
 }
 
 /** The image a request changes: what it was asked to be, oldest first, and whether only a painted zone is redrawn. */
-export interface EditedImage {
+interface EditedImage {
   readonly requests: readonly string[];
   readonly zone: boolean;
 }
 
 /** What the main model reads of a change: the image's requests, then the change. */
-export function editMessage(prompt: string, image: EditedImage): string {
+function editMessage(prompt: string, image: EditedImage): string {
   const requests = image.requests.map((r, i) => `${i + 1}. ${r}`);
   return [
     "What the image was made from:",
@@ -113,7 +113,7 @@ export function editMessage(prompt: string, image: EditedImage): string {
 }
 
 /** What the main model reads of a video: the requests of its first image when it starts from one, then the request. */
-export function videoMessage(prompt: string, start: readonly string[] | null): string {
+function videoMessage(prompt: string, start: readonly string[] | null): string {
   if (start === null) return prompt;
   const requests = start.map((r, i) => `${i + 1}. ${r}`);
   return ["What the first image was made from:", ...requests, "", "Movement to make from it:", prompt].join(
@@ -121,7 +121,7 @@ export function videoMessage(prompt: string, start: readonly string[] | null): s
   );
 }
 
-export type EnhanceFailure = "timeout" | "unavailable" | "unusable";
+type EnhanceFailure = "timeout" | "unavailable" | "unusable";
 type Enhanced =
   | { readonly prompt: string; readonly failure: null }
   | { readonly prompt: null; readonly failure: EnhanceFailure };

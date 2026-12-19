@@ -93,6 +93,14 @@ try {
   v.ok("Ctrl+Z brings the whole image back", await sceneTurns(BLUE));
   await page.keyboard.press("Control+Shift+Z");
   v.ok("Ctrl+Shift+Z crops again", await sceneTurns(RED));
+  await page.keyboard.press("Control+Shift+O");
+  await page.locator("[data-studio]").waitFor({ state: "hidden" });
+  v.ok("a new chat hides the editing space without a question", (await page.locator("#app-modal-title").count()) === 0);
+  await openStudio(page);
+  v.ok(
+    "the crop not saved is found again",
+    (await sceneTurns(RED)) && (await page.locator("[data-editor-changes] li").count()) === 1,
+  );
   await page.locator("[data-editor-save]").click();
   v.ok("version saved", await apparait(page.locator("[data-editor-notice]")));
   let saved = await api(`/api/images/${original.id}/versions`);

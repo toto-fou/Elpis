@@ -31,9 +31,9 @@ const editor = reactive(
 provideImageEditor(editor);
 
 const root = ref<HTMLElement | null>(null);
-let releaseEscape: (() => void) | null = null;
+let detach: (() => void) | null = null;
 onMounted(() => {
-  releaseEscape = host.onEscape(() => editor.escape());
+  detach = host.attach(editor);
   globalThis.document.addEventListener("keydown", onKeydown);
   // The gallery that opened the editor is gone: the focus starts on the open tool.
   void nextTick(() =>
@@ -41,14 +41,14 @@ onMounted(() => {
   );
 });
 onBeforeUnmount(() => {
-  releaseEscape?.();
+  detach?.();
   globalThis.document.removeEventListener("keydown", onKeydown);
   void editor.dispose();
 });
 
 /** Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes, except while typing or in a window above; a button disabled by its own press leaves the focus on the body. */
 function onKeydown(e: KeyboardEvent): void {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || !host.isShown()) return;
   const target = e.target;
   const here =
     target === globalThis.document.body || (target instanceof Node && !!root.value?.contains(target));
@@ -115,7 +115,6 @@ const PRIMARY =
           :title="t('studio:editor.undo_hint')"
           :aria-label="t('studio:editor.undo')"
           :disabled="!editor.localChanges || !editor.canEdit"
-          data-editor-undo
           @click="editor.undoStep()"
         >
           <i class="ph ph-arrow-u-up-left text-[17px]" aria-hidden="true"></i>
@@ -126,7 +125,6 @@ const PRIMARY =
           :title="t('studio:editor.redo_hint')"
           :aria-label="t('studio:editor.redo')"
           :disabled="!editor.history.undone.length || !editor.canEdit"
-          data-editor-redo
           @click="editor.redoStep()"
         >
           <i class="ph ph-arrow-u-up-right text-[17px]" aria-hidden="true"></i>

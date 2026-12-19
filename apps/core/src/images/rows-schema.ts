@@ -20,7 +20,7 @@ const textOrNull = z
   .nullish()
   .transform((v) => (v === undefined || v === "" ? null : v));
 
-/** Every column the code reads of a stored image (`COLONNES`); `pending` is 0 or 1 in the table. */
+/** Every column the code reads of a stored image (`COLUMNS`); `pending` is 0 or 1 in the table. */
 const storedImageSchema = z.object({
   id: z.string(),
   chat_id: textOrNull,
@@ -56,7 +56,7 @@ const staleRowSchema = z.object({
 export type StaleRow = z.output<typeof staleRowSchema>;
 
 /** An original and how many saved versions it has, oldest first, as the retention reads them. */
-const groupRowSchema = z.object({ id: z.string(), versions: count });
+const groupRowSchema = staleRowSchema.extend({ versions: count });
 
 type GroupRow = z.output<typeof groupRowSchema>;
 

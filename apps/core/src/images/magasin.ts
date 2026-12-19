@@ -21,6 +21,7 @@ import { vignette } from "@elpis/images";
 
 import { journal } from "../journal";
 import { rmtree } from "../skills/chemins";
+import { ImageError } from "./base";
 import type { ImageResult } from "./base";
 import { getImageConfig } from "./config";
 import {
@@ -49,7 +50,7 @@ export { THUMB_SIDE } from "@elpis/images";
 
 const log = journal("image");
 
-const EXT: Readonly<Record<string, string>> = {
+const EXTENSIONS: Readonly<Record<string, string>> = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "image/webp": "webp",
@@ -62,11 +63,11 @@ const MISSING_GRACE_S = 24 * 3600.0;
 const MODEL_MAX = 191;
 const DELETE_CHUNK = 500;
 const FILE_GRACE_S = 3600.0;
-const COLONNES =
+const COLUMNS =
   "id, user_id, chat_id, prompt, params_json, model, mime, width, height, " +
   "bytes, rel_path, thumb_rel_path, steps, megapixels, duration_s, created_at, parent_id, source, pending";
-/** `COLONNES` of the row `g` of a query that joins or counts other rows. */
-const ROW_COLUMNS = COLONNES.split(", ")
+/** `COLUMNS` of the row `g` of a query that joins or counts other rows. */
+const ROW_COLUMNS = COLUMNS.split(", ")
   .map((c) => `g.${c}`)
   .join(", ");
 
@@ -82,10 +83,15 @@ export type RefImage = {
 };
 
 /** A row of `generated_images` with the absolute `path` and `thumb_path` of `getImage`, and the seed its `params_json` holds. */
-export type ImageTrouvee = StoredImage & { path: string; thumb_path: string | null; seed: number | null };
+export type FoundImage = StoredImage & { path: string; thumb_path: string | null; seed: number | null };
 
 export function validId(imageId: unknown): imageId is string {
   return typeof imageId === "string" && ID_RE.test(imageId);
+}
+
+/** Extension of a stored or downloaded file. */
+export function extensionOf(mime: string): string {
+  return EXTENSIONS[mime] ?? "png";
 }
 
 /** A video is stored among the images; the browser shows its first image itself, so it has no thumbnail. */
@@ -104,38 +110,38 @@ export function root(): string {
 }
 
 /** Physical path of a stored path while it stays under the store; the stored path is read as written (an absolute one stands alone, a `..` applies after the links before it). */
-export function absolu(rel: string): string | null {
+export function storedFile(rel: string): string | null {
   if (!rel) return null;
-  const racine = realpathLenient(root());
-  const stored = rel.startsWith("/") ? rel : `${racine}/${rel}`;
-  const chemin = bestEffort("[images] path resolution", () => realpathLenient(stored), estAbsent);
-  if (chemin === undefined) return null;
-  const prefixe = racine.endsWith("/") ? racine : `${racine}/`;
-  return chemin === racine || chemin.startsWith(prefixe) ? chemin : null;
+  const storeRoot = realpathLenient(root());
+  const stored = rel.startsWith("/") ? rel : `${storeRoot}/${rel}`;
+  const file = bestEffort("[images] path resolution", () => realpathLenient(stored), isMissing);
+  if (file === undefined) return null;
+  const prefix = storeRoot.endsWith("/") ? storeRoot : `${storeRoot}/`;
+  return file === storeRoot || file.startsWith(prefix) ? file : null;
 }
 
 /** Outside the store or impossible: logged; a file already missing does not count. */
-export function effacer(rels: Iterable<string>): void {
+function erase(rels: Iterable<string>): void {
   for (const rel of rels) {
     if (!rel) continue;
-    const chemin = absolu(rel);
-    if (chemin === null) {
-      log.warn(`chemin hors magasin ignoré : ${rel}`);
+    const file = storedFile(rel);
+    if (file === null) {
+      log.warn(`path outside the store ignored: ${rel}`);
       continue;
     }
     try {
-      unlinkSync(chemin);
+      unlinkSync(file);
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "ENOENT")
-        log.warn(`effacement de ${chemin} impossible : ${(e as Error).message}`);
+        log.warn(`${file} not deleted: ${(e as Error).message}`);
     }
   }
 }
 
-function ecrire(chemin: string, data: Uint8Array): void {
-  const tmp = chemin + ".tmp";
+function writeWhole(file: string, data: Uint8Array): void {
+  const tmp = file + ".tmp";
   writeFileSync(tmp, data);
-  renameSync(tmp, chemin);
+  renameSync(tmp, file);
 }
 
 /** The reference a message carries for a stored image: never an arbitrary URL. */
@@ -153,21 +159,26 @@ export function refFor(row: Pick<StoredImage, "id" | "width" | "height" | "mime"
   return ref;
 }
 
-/** Without duplicates and sorted (stable lock order), one `DELETE … IN` per slice. */
-export async function supprimerIds(tx: Executeur, ids: Iterable<string>): Promise<void> {
-  const uniques = [...new Set([...ids].filter((i) => i !== ""))].sort();
-  for (let k = 0; k < uniques.length; k += DELETE_CHUNK) {
-    const tranche = uniques.slice(k, k + DELETE_CHUNK);
-    await tx.run(`DELETE FROM generated_images WHERE id IN (${tranche.map(() => "?").join(",")})`, tranche);
+/** The rows without duplicates, in a stable lock order, one `DELETE … IN` per slice; returns them for `eraseFiles` once the transaction is over. */
+export async function deleteRows(tx: Executeur, rows: readonly StaleRow[]): Promise<StaleRow[]> {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const ids = [...byId.keys()].sort();
+  for (let k = 0; k < ids.length; k += DELETE_CHUNK) {
+    const slice = ids.slice(k, k + DELETE_CHUNK);
+    await tx.run(`DELETE FROM generated_images WHERE id IN (${slice.map(() => "?").join(",")})`, slice);
   }
+  return [...byId.values()];
 }
+
+const eraseFiles = (rows: readonly StaleRow[]): void =>
+  erase(rows.flatMap((r) => [r.rel_path, r.thumb_rel_path]));
 
 /** Where a batch belongs: the original it is a version of (`null`: the batch holds originals), its origin, and whether it waits to be kept. */
 export type ImageLineage = { parentId: string | null; source: ImageSource; pending: boolean };
 
 const GENERATED: ImageLineage = { parentId: null, source: "generated", pending: false };
 
-type LotImages = {
+type ImageBatch = {
   model: string;
   params: Dict;
   results: readonly ImageResult[];
@@ -183,34 +194,34 @@ export async function saveImages(
   userId: number,
   chatId: string | null,
   prompt: string,
-  lot: LotImages,
+  batch: ImageBatch,
 ): Promise<RefImage[]> {
   const uid = Math.trunc(userId);
   const storeRoot = realpathLenient(root());
   mkdirSync(path.posix.join(storeRoot, String(uid)), { recursive: true });
-  const maintenant = Date.now() / 1000;
-  const lotMp = Number(
-    fixedText(lot.results.reduce((s, r) => s + Math.trunc(r.width) * Math.trunc(r.height), 0) / 1e6, 4),
+  const now = Date.now() / 1000;
+  const batchMp = Number(
+    fixedText(batch.results.reduce((s, r) => s + Math.trunc(r.width) * Math.trunc(r.height), 0) / 1e6, 4),
   );
-  const lineage = lot.lineage ?? GENERATED;
-  const lignes: (string | number | null)[][] = [];
+  const lineage = batch.lineage ?? GENERATED;
+  const rows: (string | number | null)[][] = [];
   const refs: RefImage[] = [];
-  const ecrits: string[] = [];
-  let vieilles: StaleRow[];
+  const written: string[] = [];
+  let stale: StaleRow[];
   try {
-    for (const [i, res] of lot.results.entries()) {
+    for (const [i, res] of batch.results.entries()) {
       const imageId = randomUUID().replaceAll("-", "");
-      const rel = `${uid}/${imageId}.${EXT[res.mime] ?? "png"}`;
-      ecrire(path.posix.join(storeRoot, rel), res.data);
-      ecrits.push(rel);
-      let relVignette = "";
+      const rel = `${uid}/${imageId}.${extensionOf(res.mime)}`;
+      writeWhole(path.posix.join(storeRoot, rel), res.data);
+      written.push(rel);
+      let thumbRel = "";
       const v = isVideo(res.mime) ? null : await vignette(res.data);
       if (v) {
-        relVignette = `${uid}/${imageId}.thumb.webp`;
-        ecrire(path.posix.join(storeRoot, relVignette), v);
-        ecrits.push(relVignette);
+        thumbRel = `${uid}/${imageId}.thumb.webp`;
+        writeWhole(path.posix.join(storeRoot, thumbRel), v);
+        written.push(thumbRel);
       }
-      const p: Dict = { ...lot.params, ...res.extra };
+      const p: Dict = { ...batch.params, ...res.extra };
       if (res.seed !== null) p["seed"] = res.seed;
       if (res.revisedPrompt) p["revised_prompt"] = res.revisedPrompt;
       const paramsJson = JSON.stringify(p);
@@ -223,35 +234,40 @@ export async function saveImages(
           params_json: paramsJson,
         }),
       );
-      lignes.push([
+      rows.push([
         imageId,
         uid,
         chatId,
         prompt || "",
         paramsJson,
-        safeSlice(lot.model || "", 0, MODEL_MAX),
+        safeSlice(batch.model || "", 0, MODEL_MAX),
         res.mime,
         Math.trunc(res.width),
         Math.trunc(res.height),
         res.data.length,
         rel,
-        relVignette,
-        Math.trunc(lot.steps || 0),
-        lotMp,
-        i === 0 ? (lot.durationS ?? null) : null,
-        maintenant + i * 1e-6,
+        thumbRel,
+        Math.trunc(batch.steps || 0),
+        batchMp,
+        i === 0 ? (batch.durationS ?? null) : null,
+        now + i * 1e-6,
         lineage.parentId,
         lineage.source,
         lineage.pending ? 1 : 0,
       ]);
     }
-    vieilles = await base.transaction(async (tx) => {
-      for (const l of lignes)
-        await tx.run(`INSERT INTO generated_images (${COLONNES}) VALUES (${l.map(() => "?").join(",")})`, l);
-      const duLot = new Set(lignes.map((l) => String(l[0])));
-      const groups = new Set(lineage.parentId === null ? duLot : [lineage.parentId]);
-      const anciennes = await retentionRows(tx, uid, Math.trunc(lot.keep), groups, maintenant);
-      const orphelines = (
+    stale = await base.transaction(async (tx) => {
+      if (lineage.parentId !== null && (await rowOf(tx, uid, lineage.parentId)) === null)
+        throw new ImageError("The original image no longer exists.", { code: "gone", status: 404 });
+      for (const row of rows)
+        await tx.run(
+          `INSERT INTO generated_images (${COLUMNS}) VALUES (${row.map(() => "?").join(",")})`,
+          row,
+        );
+      const added = new Set(refs.map((r) => r.id));
+      const groups = new Set(lineage.parentId === null ? added : [lineage.parentId]);
+      const old = await retentionRows(tx, uid, Math.trunc(batch.keep), groups, now);
+      const orphans = (
         await withVersions(
           tx,
           readStaleRows(
@@ -259,48 +275,43 @@ export async function saveImages(
               `SELECT ${STALE_COLUMNS} FROM generated_images g ` +
                 "WHERE user_id=? AND chat_id IS NOT NULL AND created_at < ? AND NOT EXISTS " +
                 "(SELECT 1 FROM chats c WHERE c.id=g.chat_id AND c.user_id=g.user_id)",
-              [uid, maintenant - ORPHAN_GRACE_S],
+              [uid, now - ORPHAN_GRACE_S],
             ),
           ),
         )
       ).filter((r) => !groups.has(r.id) && !groups.has(r.parent_id ?? ""));
-      const parId = new Map<string, StaleRow>();
-      for (const r of [...anciennes, ...orphelines]) if (!duLot.has(r.id)) parId.set(r.id, r);
-      const retenues = [...parId.values()];
-      if (retenues.length > 0)
-        await supprimerIds(
-          tx,
-          retenues.map((r) => r.id),
-        );
-      return retenues;
+      return deleteRows(
+        tx,
+        [...old, ...orphans].filter((r) => !added.has(r.id)),
+      );
     });
   } catch (e) {
-    effacer(ecrits);
+    erase(written);
     throw e;
   }
-  effacer(vieilles.flatMap((r) => [r.rel_path, r.thumb_rel_path]));
+  eraseFiles(stale);
   return refs;
 }
 
-async function ligne(base: Executeur, userId: number, imageId: unknown): Promise<StoredImage | null> {
+async function rowOf(base: Executeur, userId: number, imageId: unknown): Promise<StoredImage | null> {
   if (!validId(imageId)) return null;
-  const row = await base.get(`SELECT ${COLONNES} FROM generated_images WHERE id=? AND user_id=?`, [
+  const row = await base.get(`SELECT ${COLUMNS} FROM generated_images WHERE id=? AND user_id=?`, [
     imageId,
     Math.trunc(userId),
   ]);
   return row === undefined ? null : (readImageRows([row])[0] ?? null);
 }
 
-function estAbsent(e: unknown): boolean {
+function isMissing(e: unknown): boolean {
   return isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
 }
 
-function estFichier(chemin: string): boolean {
-  return bestEffort("[images] stat", () => statSync(chemin), estAbsent)?.isFile() ?? false;
+function isFile(file: string): boolean {
+  return bestEffort("[images] stat", () => statSync(file), isMissing)?.isFile() ?? false;
 }
 
-function estDossier(chemin: string): boolean {
-  return bestEffort("[images] stat", () => statSync(chemin), estAbsent)?.isDirectory() ?? false;
+function isFolder(file: string): boolean {
+  return bestEffort("[images] stat", () => statSync(file), isMissing)?.isDirectory() ?? false;
 }
 
 /** The row if it belongs to the account AND its file exists, with absolute `path` and `thumb_path` (`null` without a thumbnail). */
@@ -308,22 +319,22 @@ export async function getImage(
   base: Executeur,
   userId: number,
   imageId: unknown,
-): Promise<ImageTrouvee | null> {
-  const row = await ligne(base, userId, imageId);
+): Promise<FoundImage | null> {
+  const row = await rowOf(base, userId, imageId);
   if (!row) return null;
-  const p = absolu(row.rel_path);
-  if (p === null || !estFichier(p)) return null;
-  const t = absolu(row.thumb_rel_path);
+  const p = storedFile(row.rel_path);
+  if (p === null || !isFile(p)) return null;
+  const t = storedFile(row.thumb_rel_path);
   return {
     ...row,
     path: p,
-    thumb_path: t !== null && estFichier(t) ? t : null,
+    thumb_path: t !== null && isFile(t) ? t : null,
     seed: readParams(row.params_json).seed,
   };
 }
 
 /** What an image without a request of its own is called in front of the main model. */
-export const UNDESCRIBED = "An image provided by the user, not described.";
+const UNDESCRIBED = "An image provided by the user, not described.";
 const REQUESTS_MAX = 6;
 const REQUEST_CHARS = 1500;
 
@@ -357,17 +368,9 @@ export async function readSource(
 
 /** Deletes an image of the account; an original goes with its versions and pending variants, files and thumbnails included. */
 export async function deleteImage(base: Base, userId: number, imageId: unknown): Promise<boolean> {
-  const row = await ligne(base, userId, imageId);
+  const row = await rowOf(base, userId, imageId);
   if (!row) return false;
-  const rows = await base.transaction(async (tx) => {
-    const all = await withVersions(tx, [row]);
-    await supprimerIds(
-      tx,
-      all.map((r) => r.id),
-    );
-    return all;
-  });
-  effacer(rows.flatMap((r) => [r.rel_path, r.thumb_rel_path]));
+  eraseFiles(await base.transaction(async (tx) => deleteRows(tx, await withVersions(tx, [row]))));
   return true;
 }
 
@@ -388,21 +391,16 @@ export async function deleteForChats(base: Base, uid: number, chatIds: Iterable<
         ),
       );
     }
-    const all = await withVersions(tx, found);
-    await supprimerIds(
-      tx,
-      all.map((r) => r.id),
-    );
-    return all;
+    return deleteRows(tx, await withVersions(tx, found));
   });
-  effacer(rows.flatMap((r) => [r.rel_path, r.thumb_rel_path]));
+  eraseFiles(rows);
   return rows.length;
 }
 
 /** Folder of a deleted account (the rows go with the account). */
 export async function deleteUserDir(userId: number): Promise<void> {
-  const p = absolu(String(Math.trunc(userId)));
-  if (p !== null && estDossier(p)) await rmtree(p, true);
+  const p = storedFile(String(Math.trunc(userId)));
+  if (p !== null && isFolder(p)) await rmtree(p, true);
 }
 
 /** A row as the REST contract gives it: the message reference, its conversation, prompt, model, date, revised prompt, origin and saved versions. */
@@ -427,33 +425,37 @@ function toItem(row: StoredImage, versions: number): ImageItem {
 const VERSIONS_COUNT =
   "(SELECT COUNT(*) FROM generated_images v WHERE v.user_id=g.user_id AND v.parent_id=g.id AND v.pending=0) AS versions";
 
-type OptionsGalerie = { before?: number | null; limit?: number; chatId?: string | null };
-export type Galerie = [items: ImageItem[], suivant: number | null, total: number];
+type GalleryOptions = { before?: number | null; limit?: number; chatId?: string | null };
+export type GalleryPage = [items: ImageItem[], next: number | null, total: number];
 
 /** Gallery: the account's originals (newest first) with their saved versions, the next cursor (`created_at` of the last one returned) and the count of saved images, versions included. */
-export async function listImages(base: Executeur, userId: number, o: OptionsGalerie = {}): Promise<Galerie> {
-  const limite = Math.max(1, Math.min(Math.trunc(o.limit ?? 50), 100));
-  const ou = ["g.user_id=?", "g.parent_id IS NULL", "g.pending=0"];
+export async function listImages(
+  base: Executeur,
+  userId: number,
+  o: GalleryOptions = {},
+): Promise<GalleryPage> {
+  const limit = Math.max(1, Math.min(Math.trunc(o.limit ?? 50), 100));
+  const where = ["g.user_id=?", "g.parent_id IS NULL", "g.pending=0"];
   const params: (string | number)[] = [Math.trunc(userId)];
   if (o.chatId) {
-    ou.push("g.chat_id=?");
+    where.push("g.chat_id=?");
     params.push(o.chatId);
   }
   if (o.before !== undefined && o.before !== null) {
-    ou.push("g.created_at < ?");
+    where.push("g.created_at < ?");
     params.push(o.before);
   }
   const fetched = await base.all(
-    `SELECT ${ROW_COLUMNS}, ${VERSIONS_COUNT} FROM generated_images g WHERE ${ou.join(" AND ")} ` +
+    `SELECT ${ROW_COLUMNS}, ${VERSIONS_COUNT} FROM generated_images g WHERE ${where.join(" AND ")} ` +
       "ORDER BY g.created_at DESC LIMIT ?",
-    [...params, limite + 1],
+    [...params, limit + 1],
   );
   const total = await countForUser(base, userId);
-  const encore = fetched.length > limite;
-  const page = fetched.slice(0, limite);
+  const more = fetched.length > limit;
+  const page = fetched.slice(0, limit);
   const items = readGalleryRows(page).map((r) => toItem(r, r.versions));
-  const derniere = page[page.length - 1];
-  const cursor = encore && derniere !== undefined ? readCursor(derniere) : null;
+  const last = page[page.length - 1];
+  const cursor = more && last !== undefined ? readCursor(last) : null;
   return [items, cursor, total];
 }
 
@@ -466,10 +468,13 @@ export async function countForUser(base: Executeur, userId: number): Promise<num
   );
 }
 
-/** The original of an image of the account (itself for an original), or `null`. */
-export async function rootOf(base: Executeur, userId: number, imageId: unknown): Promise<StoredImage | null> {
-  const row = await ligne(base, userId, imageId);
-  return row === null || row.parent_id === null ? row : ligne(base, userId, row.parent_id);
+/** The original of a row of the account: itself, or the row it is a version of; `null` when that one is gone. */
+export async function originalOf(
+  base: Executeur,
+  userId: number,
+  row: StoredImage,
+): Promise<StoredImage | null> {
+  return row.parent_id === null ? row : rowOf(base, userId, row.parent_id);
 }
 
 /** The original of an image of the account (resolved from a version or a variant) and its saved versions, oldest first; `null` when the account has no such image. */
@@ -478,15 +483,16 @@ export async function listVersions(
   userId: number,
   imageId: unknown,
 ): Promise<ImageVersionsResponse | null> {
-  const root = await rootOf(base, userId, imageId);
-  if (root === null) return null;
+  const row = await rowOf(base, userId, imageId);
+  const original = row === null ? null : await originalOf(base, userId, row);
+  if (original === null) return null;
   const versions = readImageRows(
     await base.all(
-      `SELECT ${COLONNES} FROM generated_images WHERE user_id=? AND parent_id=? AND pending=0 ORDER BY created_at ASC`,
-      [Math.trunc(userId), root.id],
+      `SELECT ${COLUMNS} FROM generated_images WHERE user_id=? AND parent_id=? AND pending=0 ORDER BY created_at ASC`,
+      [Math.trunc(userId), original.id],
     ),
   );
-  return { original: toItem(root, versions.length), versions: versions.map((v) => toItem(v, 0)) };
+  return { original: toItem(original, versions.length), versions: versions.map((v) => toItem(v, 0)) };
 }
 
 /** The account's images with these ids, as the REST contract gives them, in the order of `ids`. */
@@ -495,25 +501,17 @@ export async function itemsByIds(
   userId: number,
   ids: readonly string[],
 ): Promise<ImageItem[]> {
-  const out: ImageItem[] = [];
-  for (const id of ids) {
-    const row = await ligne(base, userId, id);
-    if (row === null) continue;
-    const versions =
-      row.parent_id === null
-        ? readCount(
-            await base.get(
-              "SELECT COUNT(*) AS n FROM generated_images WHERE user_id=? AND parent_id=? AND pending=0",
-              [Math.trunc(userId), row.id],
-            ),
-          )
-        : 0;
-    out.push(toItem(row, versions));
-  }
-  return out;
+  if (ids.length === 0) return [];
+  const rows = await base.all(
+    `SELECT ${ROW_COLUMNS}, ${VERSIONS_COUNT} FROM generated_images g ` +
+      `WHERE g.user_id=? AND g.id IN (${ids.map(() => "?").join(",")})`,
+    [Math.trunc(userId), ...ids],
+  );
+  const byId = new Map(readGalleryRows(rows).map((r) => [r.id, toItem(r, r.versions)]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
-/** A pending AI variant of the account becomes a saved version dated now, then the account's retention; a saved version is returned as it is; `null` for anything else. */
+/** A pending AI variant of the account becomes a saved version dated now, then the account's retention; a saved version is returned as it is; `null` for anything else, a variant whose original is gone included. */
 export async function keepVariant(
   base: Base,
   userId: number,
@@ -521,39 +519,30 @@ export async function keepVariant(
   keep: number,
 ): Promise<ImageItem | null> {
   const uid = Math.trunc(userId);
-  const row = await ligne(base, uid, imageId);
+  const row = await rowOf(base, uid, imageId);
   const parent = row?.parent_id ?? null;
   if (row === null || parent === null) return null;
   if (!row.pending) return toItem(row, 0);
   const now = Date.now() / 1000;
   const stale = await base.transaction(async (tx) => {
-    await tx.run("UPDATE generated_images SET pending=0, created_at=? WHERE id=? AND user_id=?", [
-      now,
-      row.id,
-      uid,
-    ]);
-    const gone = await retentionRows(tx, uid, keep, new Set([parent]), now);
-    await supprimerIds(
-      tx,
-      gone.map((r) => r.id),
+    const { changes } = await tx.run(
+      "UPDATE generated_images SET pending=0, created_at=? WHERE id=? AND user_id=? " +
+        "AND EXISTS (SELECT 1 FROM generated_images g WHERE g.id=? AND g.user_id=?)",
+      [now, row.id, uid, parent, uid],
     );
-    return gone;
+    return changes === 0 ? null : deleteRows(tx, await retentionRows(tx, uid, keep, new Set([parent]), now));
   });
-  effacer(stale.flatMap((r) => [r.rel_path, r.thumb_rel_path]));
+  if (stale === null) return null;
+  eraseFiles(stale);
   return toItem({ ...row, pending: false, created_at: now }, 0);
 }
 
 /** Pending variants of the account older than their hour: rows and files removed; returns how many. */
 export async function purgePending(base: Base, userId: number): Promise<number> {
-  const stale = await base.transaction(async (tx) => {
-    const rows = await expiredPending(tx, Math.trunc(userId), Date.now() / 1000);
-    await supprimerIds(
-      tx,
-      rows.map((r) => r.id),
-    );
-    return rows;
-  });
-  effacer(stale.flatMap((r) => [r.rel_path, r.thumb_rel_path]));
+  const stale = await base.transaction(async (tx) =>
+    deleteRows(tx, await expiredPending(tx, Math.trunc(userId), Date.now() / 1000)),
+  );
+  eraseFiles(stale);
   return stale.length;
 }
 
@@ -564,13 +553,13 @@ export async function recentTimings(
   steps: number,
   limit = 20,
 ): Promise<[number, number][]> {
-  const lignes = await base.all(
+  const rows = await base.all(
     "SELECT duration_s, megapixels FROM generated_images " +
       "WHERE model=? AND steps=? AND duration_s IS NOT NULL AND megapixels > 0 " +
       "ORDER BY created_at DESC LIMIT ?",
     [model || "", Math.trunc(steps || 0), Math.trunc(limit)],
   );
-  return readTimingRows(lignes)
+  return readTimingRows(rows)
     .filter((r) => r.duration_s > 0)
     .map((r) => [r.duration_s, r.megapixels]);
 }
@@ -580,71 +569,63 @@ export async function sweepOrphans(
   base: Base,
   options: { now?: number | null; keep?: number | null } = {},
 ): Promise<number> {
-  const maintenant = options.now ?? Date.now() / 1000;
+  const now = options.now ?? Date.now() / 1000;
   const keep = options.keep ?? getImageConfig().keep_per_user;
-  let n = 0;
-  const [vieilles, connus, comptes] = await base.transaction(async (tx) => {
+  const [stale, known, users] = await base.transaction(async (tx) => {
     const found = readStaleRows(
       await tx.all(
         `SELECT ${STALE_COLUMNS} FROM generated_images g ` +
           "WHERE chat_id IS NOT NULL AND created_at < ? AND NOT EXISTS " +
           "(SELECT 1 FROM chats c WHERE c.id=g.chat_id AND c.user_id=g.user_id)",
-        [maintenant - ORPHAN_GRACE_S],
+        [now - ORPHAN_GRACE_S],
       ),
     );
     for (const r of readStaleRows(
       await tx.all(`SELECT ${STALE_COLUMNS} FROM generated_images WHERE created_at < ?`, [
-        maintenant - MISSING_GRACE_S,
+        now - MISSING_GRACE_S,
       ]),
     )) {
-      const p = absolu(r.rel_path);
-      if (!(p !== null && estFichier(p))) found.push(r);
+      const p = storedFile(r.rel_path);
+      if (!(p !== null && isFile(p))) found.push(r);
     }
-    found.push(...(await expiredPending(tx, null, maintenant)), ...(await orphanVersions(tx)));
+    found.push(...(await expiredPending(tx, null, now)), ...(await orphanVersions(tx)));
     const old = await withVersions(tx, found);
     const cap = Math.max(1, Math.trunc(keep));
     for (const uid of await accountsOverCap(tx, cap)) old.push(...(await overCap(tx, uid, cap, new Set())));
-    if (old.length > 0)
-      await supprimerIds(
-        tx,
-        old.map((r) => r.id),
-      );
+    const deleted = await deleteRows(tx, old);
     const known = new Set(
       readKnownPaths(await tx.all("SELECT rel_path, thumb_rel_path FROM generated_images")),
     );
     const users = new Set(readIdRows(await tx.all("SELECT id FROM users")));
-    return [old, known, users] as const;
+    return [deleted, known, users] as const;
   });
-  const uniques = new Map<string, StaleRow>();
-  for (const r of vieilles) uniques.set(r.id, r);
-  effacer([...uniques.values()].flatMap((r) => [r.rel_path, r.thumb_rel_path]));
-  n += uniques.size;
-  const racine = realpathLenient(root());
-  if (!estDossier(racine)) return n;
-  for (const nom of readdirSync(racine)) {
-    const d = path.posix.join(racine, nom);
-    if (!estDossier(d) || !/^[0-9]+$/.test(nom)) continue;
-    if (!comptes.has(Number(nom))) {
+  eraseFiles(stale);
+  let n = stale.length;
+  const storeRoot = realpathLenient(root());
+  if (!isFolder(storeRoot)) return n;
+  for (const name of readdirSync(storeRoot)) {
+    const d = path.posix.join(storeRoot, name);
+    if (!isFolder(d) || !/^[0-9]+$/.test(name)) continue;
+    if (!users.has(Number(name))) {
       await rmtree(d, true);
       n += 1;
       continue;
     }
-    let contenu: string[];
+    let files: string[];
     try {
-      contenu = readdirSync(d);
+      files = readdirSync(d);
     } catch {
       continue;
     }
-    for (const f of contenu) {
-      const rel = `${nom}/${f}`;
-      const chemin = path.posix.join(d, f);
+    for (const f of files) {
+      const rel = `${name}/${f}`;
+      const file = path.posix.join(d, f);
+      if (known.has(rel)) continue;
       try {
-        if (!connus.has(rel)) {
-          const s = statSync(chemin);
-          if (s.isFile() && maintenant - s.mtimeMs / 1000 > FILE_GRACE_S) {
-            unlinkSync(chemin);
-            n += 1;
-          }
+        const s = statSync(file);
+        if (s.isFile() && now - s.mtimeMs / 1000 > FILE_GRACE_S) {
+          unlinkSync(file);
+          n += 1;
         }
       } catch {
         continue;

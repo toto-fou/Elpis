@@ -177,13 +177,13 @@ describe("StudioEditor", () => {
   });
 
   it("takes Escape from the root's cascade while mounted, and gives it back", async () => {
-    const { closed, pressEscape, hasEscape } = await mount();
+    const { closed, pressEscape, attached } = await mount();
     expect(pressEscape()).toBe(true);
     await vider();
     expect(closed).toHaveBeenCalledTimes(1);
     app?.unmount();
     app = null;
-    expect(hasEscape()).toBe(false);
+    expect(attached()).toBe(false);
   });
 
   it("Ctrl+Z undoes, Ctrl+Shift+Z redoes, and Save tells the page", async () => {

@@ -89,7 +89,8 @@ watch([source, preview, backing, display], requestDraw);
 let observer: ResizeObserver | null = null;
 function measure(): void {
   const el = scroller.value;
-  if (el) available.value = { width: el.clientWidth - 56, height: el.clientHeight - 56 };
+  // Hidden behind another page, it has no size: the last one is kept.
+  if (el?.clientWidth) available.value = { width: el.clientWidth - 56, height: el.clientHeight - 56 };
 }
 onMounted(() => {
   measure();
@@ -232,7 +233,6 @@ const ICON =
           <span
             v-if="editor.compare"
             class="absolute left-2.5 top-2.5 px-2 rounded-md bg-slate-900/75 text-xs text-white"
-            data-editor-before
             >{{ t("studio:editor.before") }}</span
           >
         </div>
@@ -266,7 +266,7 @@ const ICON =
       >
         <i class="ph ph-minus" aria-hidden="true"></i>
       </button>
-      <span class="min-w-[3.5em] text-center tabular-nums" data-editor-zoom>{{
+      <span class="min-w-[3.5em] text-center tabular-nums">{{
         t("studio:editor.zoom.level", { percent })
       }}</span>
       <button

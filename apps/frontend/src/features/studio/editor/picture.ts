@@ -25,7 +25,8 @@ export async function loadPicture(
     return message === null ? { type: "silent" } : { type: "failed", message };
   }
   try {
-    return { type: "ok", picture: await decodeImage(bytes.value) };
+    // No weight limit: the server already bounds what it stores.
+    return { type: "ok", picture: await decodeImage(bytes.value, Infinity) };
   } catch (e) {
     if (!(e instanceof CropError)) throw e;
     log.warn("[studio] image not decodable:", image.id, e.message);

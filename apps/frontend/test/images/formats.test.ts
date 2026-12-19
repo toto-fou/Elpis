@@ -122,6 +122,7 @@ describe("nom de fichier, libellés", () => {
       imageFileName({ id: "abcdef1234", seed: 4812, mime: "image/png" }, "Un phare, sous l'orage !"),
     ).toBe("Un-phare-sous-l-orage-4812.png");
     expect(imageFileName({ id: "abcdef1234", mime: "image/jpeg" }, "")).toBe("image-abcdef12.jpg");
+    expect(imageFileName({ id: "abcdef1234", seed: 7, mime: "video/webm" }, "waves")).toBe("waves-7.webm");
     expect(imageFileName({ id: "x1", seed: 0, mime: "image/webp" }, "é")).toBe("é-0.webp");
     expect(imageFileName({ id: "x1", seed: 1 }, "a".repeat(80))).toHaveLength(40 + "-1.png".length);
   });

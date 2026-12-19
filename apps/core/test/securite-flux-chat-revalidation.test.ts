@@ -7,7 +7,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyRequest } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { REVALIDATION_CHAT_MS, surveillerSession } from "../src/chat/routes";
+import { SESSION_CHECK_MS, watchSession } from "../src/relay/session-watch";
 import type { DependancesChat } from "../src/chat/routes";
 import { busyDatabaseError } from "./events/aides";
 
@@ -38,50 +38,45 @@ describe("revalidation du flux de chat", () => {
   });
 
   it("session valide : rien avant ni après le contrôle", async () => {
-    const arret = surveillerSession(dep(), uid, requete, perte);
-    await vi.advanceTimersByTimeAsync(REVALIDATION_CHAT_MS * 3);
+    const arret = watchSession(dep(), uid, requete, perte);
+    await vi.advanceTimersByTimeAsync(SESSION_CHECK_MS * 3);
     expect(perte).not.toHaveBeenCalled();
     arret();
     expect(vi.getTimerCount()).toBe(0);
   });
 
   it("session révoquée en cours de flux : coupure au contrôle suivant, une seule fois, sans minuterie restante", async () => {
-    const arret = surveillerSession(dep(), uid, requete, perte);
-    await vi.advanceTimersByTimeAsync(REVALIDATION_CHAT_MS - 1);
+    const arret = watchSession(dep(), uid, requete, perte);
+    await vi.advanceTimersByTimeAsync(SESSION_CHECK_MS - 1);
     await revoquerSid(t.base, "sid-1", uid, LOGIN + 5);
     expect(perte).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(perte).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(REVALIDATION_CHAT_MS * 3);
+    await vi.advanceTimersByTimeAsync(SESSION_CHECK_MS * 3);
     expect(perte).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
     arret();
   });
 
   it("révocation du compte (coupure après l'ouverture) : flux coupé", async () => {
-    const arret = surveillerSession(dep(), uid, requete, perte);
+    const arret = watchSession(dep(), uid, requete, perte);
     await leverMinSession(t.base, uid, LOGIN + 5);
-    await vi.advanceTimersByTimeAsync(REVALIDATION_CHAT_MS);
+    await vi.advanceTimersByTimeAsync(SESSION_CHECK_MS);
     expect(perte).toHaveBeenCalledTimes(1);
     arret();
   });
 
   it("panne transitoire de la base : flux gardé", async () => {
     const base = { ...t.base, get: () => Promise.reject(busyDatabaseError()) };
-    const arret = surveillerSession(
-      dep({ ...dependancesParDefaut(t.base), base } as never),
-      uid,
-      requete,
-      perte,
-    );
-    await vi.advanceTimersByTimeAsync(REVALIDATION_CHAT_MS * 2);
+    const arret = watchSession(dep({ ...dependancesParDefaut(t.base), base } as never), uid, requete, perte);
+    await vi.advanceTimersByTimeAsync(SESSION_CHECK_MS * 2);
     expect(perte).not.toHaveBeenCalled();
     arret();
     expect(vi.getTimerCount()).toBe(0);
   });
 
   it("sans dépendance d'authentification : aucune minuterie", () => {
-    const arret = surveillerSession({} as DependancesChat, uid, requete, perte);
+    const arret = watchSession({} as DependancesChat, uid, requete, perte);
     expect(vi.getTimerCount()).toBe(0);
     arret();
   });

@@ -206,7 +206,6 @@ const PRIMARY =
           key="failed"
           role="alert"
           class="flex items-start gap-2 px-3 py-2.5 rounded-xl bg-red-50 text-[13px] text-red-700"
-          data-editor-ai-error
         >
           <i class="ph ph-warning mt-0.5" aria-hidden="true"></i>{{ run.message }}
         </p>
@@ -232,7 +231,7 @@ const PRIMARY =
             <summary class="cursor-pointer">{{ t("studio:editor.ai.used") }}</summary>
             <p class="mt-1 leading-normal">{{ used }}</p>
           </details>
-          <p v-else-if="run.sentAsTyped" class="mt-1.5 text-[12.5px] text-amber-700" data-editor-ai-as-typed>
+          <p v-else-if="run.sentAsTyped" class="mt-1.5 text-[12.5px] text-amber-700">
             {{ t("studio:editor.ai.sent_as_typed") }}
           </p>
           <p

@@ -308,8 +308,9 @@ export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
     await ai.dispose();
   }
 
-  async function requestLeave(): Promise<void> {
-    if (leaving || disposed) return;
+  /** Closes the editor, after a question when work would be lost; `false`: it stays. */
+  async function requestLeave(): Promise<boolean> {
+    if (leaving || disposed) return disposed;
     if (dirty.value) {
       leaving = true;
       const confirmed = await host
@@ -322,10 +323,11 @@ export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
         .finally(() => {
           leaving = false;
         });
-      if (!confirmed) return;
+      if (!confirmed) return false;
     }
     opts.onClose();
     await dispose();
+    return true;
   }
 
   /** Escape: ends the comparison first, then asks to leave. */

@@ -91,7 +91,6 @@ const PEM_EXAMPLE = "-----BEGIN CERTIFICATE-----";
             class="elpis-img-status mt-2"
             :class="trial.ok ? 'is-ok' : 'is-err'"
             role="status"
-            data-video-test-result
           >
             {{ trial.line }}
           </p>

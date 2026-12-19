@@ -66,7 +66,6 @@ const ICON =
           :title="t('studio:panel.previous')"
           :aria-label="t('studio:panel.previous')"
           :disabled="d.studioPosition.index <= 0"
-          data-studio-previous
           @click="d.stepStudio(-1)"
         >
           <i class="ph ph-caret-left" aria-hidden="true"></i>
@@ -229,12 +228,7 @@ const ICON =
           </div>
         </div>
         <div class="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            :class="[BUTTON, SECONDARY]"
-            data-studio-download
-            @click="d.downloadStudioImage(shown)"
-          >
+          <button type="button" :class="[BUTTON, SECONDARY]" @click="d.downloadStudioImage(shown)">
             <i class="ph ph-download-simple text-[15px]" aria-hidden="true"></i
             >{{ t("common:actions.download") }}
           </button>
@@ -242,7 +236,6 @@ const ICON =
             v-if="shown.prompt"
             type="button"
             :class="[BUTTON, SECONDARY]"
-            data-studio-copy
             @click="d.copyStudioPrompt(shown)"
           >
             <i class="ph ph-copy text-[15px]" aria-hidden="true"></i>{{ t("studio:panel.copy_prompt") }}

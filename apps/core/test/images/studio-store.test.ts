@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/images/studio-store.test.ts — originals, saved versions and pending AI variants in the store: columns, gallery and count, versions, keep, purge after the hour, retention by original, cascading deletion; edit features read from the engine. */
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -21,6 +21,7 @@ import {
   deleteForChats,
   deleteImage,
   getImage,
+  itemsByIds,
   keepVariant,
   listImages,
   listVersions,
@@ -151,6 +152,29 @@ describe.each(ENGINES)("versions and pending variants in the store (%s)", (engin
     expect((await keepVariant(base, 1, variant, 50))?.id).toBe(variant);
     expect(await keepVariant(base, 1, original, 50)).toBeNull();
     expect(await keepVariant(base, 2, variant, 50)).toBeNull();
+  });
+
+  it("an original gone meanwhile: its variant is not kept and no version is stored, files included", async () => {
+    const original = await save();
+    const variant = await save({ lineage: version(original, true) });
+    await base.run("DELETE FROM generated_images WHERE id=?", [original]);
+    expect(await keepVariant(base, 1, variant, 50)).toBeNull();
+    expect((await getImage(base, 1, variant))?.pending).toBe(true);
+    const files = readdirSync(join(root(), "1")).length;
+    await expect(save({ lineage: version(original) })).rejects.toMatchObject({ code: "gone", status: 404 });
+    expect(readdirSync(join(root(), "1"))).toHaveLength(files);
+  });
+
+  it("items by ids: in the order asked, versions counted, another account's ids left out", async () => {
+    const original = await save();
+    const kept = await save({ lineage: version(original) });
+    const other = await save({ uid: 2 });
+    const items = await itemsByIds(base, 1, [kept, other, original, "0".repeat(32)]);
+    expect(items.map((i) => [i.id, i.versions])).toEqual([
+      [kept, 0],
+      [original, 1],
+    ]);
+    expect(await itemsByIds(base, 1, [])).toEqual([]);
   });
 
   it("pending variants go after their hour, rows and files, at an edit and in the maintenance pass", async () => {

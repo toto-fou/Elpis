@@ -41,6 +41,7 @@ import {
   countForUser,
   deleteForChats,
   deleteImage,
+  deleteRows,
   deleteUserDir,
   getImage,
   listImages,
@@ -50,13 +51,13 @@ import {
   refFor,
   root,
   saveImages,
-  supprimerIds,
   sweepOrphans,
   THUMB_SIDE,
   urlFor,
   validId,
 } from "../../src/images/magasin";
-import type { ImageTrouvee } from "../../src/images/magasin";
+import type { FoundImage } from "../../src/images/magasin";
+import type { StaleRow } from "../../src/images/rows-schema";
 
 type Issue = { resultat?: unknown; erreur?: string; message?: string };
 type Operation = [string, string | null, unknown[] | Dict];
@@ -151,7 +152,7 @@ function fichiers(racine: string): string[] {
 function rendu(nom: string, r: unknown): unknown {
   if (nom === "get_image" && r) {
     const base = realpathSync(root());
-    const ligne = r as ImageTrouvee;
+    const ligne = r as FoundImage;
     return {
       ...ligne,
       path: relative(base, ligne.path),
@@ -499,7 +500,9 @@ describe("magasin : comportement (test_images_magasin)", () => {
   it("suppression par tranches dédoublonnées", async () => {
     const ids = [];
     for (let i = 0; i < 3; i++) ids.push((await enregistrer())[0]?.id ?? "");
-    await supprimerIds(base, [ids[0] ?? "", ids[0] ?? "", ids[1] ?? "", ""]);
+    const row = (id = ""): StaleRow => ({ id, rel_path: "", thumb_rel_path: "", parent_id: null });
+    const deleted = await deleteRows(base, [row(ids[0]), row(ids[0]), row(ids[1])]);
+    expect(deleted.map((r) => r.id)).toEqual([ids[0], ids[1]]);
     expect(await countForUser(base, 1)).toBe(1);
     expect(await getImage(base, 1, ids[2])).not.toBeNull();
   });

@@ -5,7 +5,7 @@ import { vi } from "vitest";
 
 import { CropError } from "../../../src/features/common/crop-dom";
 import type { DecodedImage } from "../../../src/features/common/crop-dom";
-import type { ImageEditorHost } from "../../../src/features/studio/editor/domain";
+import type { ImageEditorHost, OpenEditor } from "../../../src/features/studio/editor/domain";
 import type { ReadyImageStatus } from "../../../src/features/studio/editor/editor";
 import type { HttpClient } from "../../../src/platform/http/client";
 
@@ -101,7 +101,8 @@ export function fakeHost(
   confirm: (title: string) => boolean | Promise<boolean> = () => true,
 ) {
   const confirmations: string[] = [];
-  let escape: (() => boolean) | null = null;
+  let editor: OpenEditor | null = null;
+  const page = { shown: true };
   const host: ImageEditorHost = {
     http,
     mainModel: () => ({ model: "qwen", connector_id: "7" }),
@@ -109,18 +110,20 @@ export function fakeHost(
       confirmations.push(title);
       return confirm(title);
     }),
-    onEscape(handler) {
-      escape = handler;
+    isShown: () => page.shown,
+    attach(open) {
+      editor = open;
       return () => {
-        escape = null;
+        editor = null;
       };
     },
   };
   return {
     host,
     confirmations,
-    pressEscape: (): boolean => escape?.() ?? false,
-    hasEscape: (): boolean => escape !== null,
+    page,
+    pressEscape: (): boolean => editor?.escape() ?? false,
+    attached: (): boolean => editor !== null,
   };
 }
 

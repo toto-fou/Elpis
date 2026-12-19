@@ -53,7 +53,7 @@ import { parseJobProgress } from "../../src/images/engine-reply-schema";
 import { SdcppProvider } from "../../src/images/sdcpp";
 import {
   buildRequest,
-  estimerDepuisHistorique,
+  estimateFromHistory,
   modelName,
   NEGATIVE_MAX,
   ProgressTracker,
@@ -584,7 +584,7 @@ describe("service (imagegen/service.py) et enrichissement", () => {
     for (const c of sous<V[]>("service.estimations")) {
       const [w, h, n] = c["req"] as [number, number, number];
       expect(
-        estimerDepuisHistorique(
+        estimateFromHistory(
           c["historique"] as [number, number][],
           imageRequest({ prompt: "x", width: w, height: h, n }),
         ),

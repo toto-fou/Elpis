@@ -53,7 +53,7 @@ const d = useStudioDomain();
         <i class="ph ph-stop text-[15px]" aria-hidden="true"></i>{{ t("studio:create.stop") }}
       </button>
     </div>
-    <p class="text-sm leading-relaxed text-slate-800 break-words" data-studio-creating-prompt>
+    <p class="text-sm leading-relaxed text-slate-800 break-words">
       {{ props.creation.prompt }}
     </p>
     <dl v-if="props.creation.size" class="grid grid-cols-[110px_1fr] gap-x-2.5 gap-y-1.5 text-[13px]">

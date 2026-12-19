@@ -2,127 +2,127 @@
  "refs": [
   {
    "entree": "main",
-   "quoi": "Branche",
+   "quoi": "branch",
    "valeur": "main"
   },
   {
    "entree": " main ",
-   "quoi": "Branche",
+   "quoi": "branch",
    "valeur": "main"
   },
   {
    "entree": "feature/x",
-   "quoi": "Branche",
+   "quoi": "branch",
    "valeur": "feature/x"
   },
   {
    "entree": "-x",
-   "quoi": "Branche",
+   "quoi": "branch",
    "statut": 400,
-   "detail": "Branche invalide"
+   "detail": "Invalid branch"
   },
   {
    "entree": "--exec=cmd",
-   "quoi": "Branche",
+   "quoi": "branch",
    "statut": 400,
-   "detail": "Branche invalide"
+   "detail": "Invalid branch"
   },
   {
    "entree": "",
-   "quoi": "Branche",
+   "quoi": "branch",
    "statut": 400,
-   "detail": "Branche invalide"
+   "detail": "Invalid branch"
   },
   {
    "entree": "a b",
-   "quoi": "Branche",
+   "quoi": "branch",
    "statut": 400,
-   "detail": "Branche invalide"
+   "detail": "Invalid branch"
   },
   {
    "entree": "v1.0^",
-   "quoi": "Branche",
+   "quoi": "branch",
    "valeur": "v1.0^"
   },
   {
    "entree": "HEAD~2",
-   "quoi": "Branche",
+   "quoi": "branch",
    "valeur": "HEAD~2"
   },
   {
    "entree": "@{u}",
-   "quoi": "Branche",
+   "quoi": "branch",
    "statut": 400,
-   "detail": "Branche invalide"
+   "detail": "Invalid branch"
   },
   {
    "entree": "\u00e9",
-   "quoi": "Branche",
+   "quoi": "branch",
    "statut": 400,
-   "detail": "Branche invalide"
+   "detail": "Invalid branch"
   },
   {
    "entree": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-   "quoi": "Branche",
+   "quoi": "branch",
    "valeur": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
   },
   {
    "entree": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-   "quoi": "Branche",
+   "quoi": "branch",
    "statut": 400,
-   "detail": "Branche invalide"
+   "detail": "Invalid branch"
   },
   {
    "entree": "a\n",
-   "quoi": "Branche",
+   "quoi": "branch",
    "valeur": "a"
   },
   {
    "entree": "a\nb",
-   "quoi": "Branche",
+   "quoi": "branch",
    "statut": 400,
-   "detail": "Branche invalide"
+   "detail": "Invalid branch"
   },
   {
    "entree": "\tmain\t",
-   "quoi": "Branche",
+   "quoi": "branch",
    "valeur": "main"
   },
   {
    "entree": "a:b",
-   "quoi": "Branche",
+   "quoi": "branch",
    "statut": 400,
-   "detail": "Branche invalide"
+   "detail": "Invalid branch"
   },
   {
    "entree": "refs/heads/a",
-   "quoi": "Branche",
+   "quoi": "branch",
    "valeur": "refs/heads/a"
   },
   {
    "entree": "+main",
-   "quoi": "Branche",
+   "quoi": "branch",
    "valeur": "+main"
   },
   {
    "entree": null,
-   "quoi": "Branche",
+   "quoi": "branch",
    "statut": 400,
-   "detail": "Branche invalide"
+   "detail": "Invalid branch"
   },
   {
    "entree": 12,
-   "quoi": "Branche",
+   "quoi": "branch",
    "statut": 400,
-   "detail": "Branche invalide"
+   "detail": "Invalid branch"
   },
   {
    "entree": [
     "main"
    ],
-   "quoi": "Branche",
+   "quoi": "branch",
    "statut": 400,
-   "detail": "Branche invalide"
+   "detail": "Invalid branch"
   }
  ],
  "hashs": [
@@ -133,7 +133,7 @@
   {
    "entree": "abc",
    "statut": 400,
-   "detail": "Hash invalide"
+   "detail": "Invalid hash"
   },
   {
    "entree": "ABCDEF0123",
@@ -142,7 +142,7 @@
   {
    "entree": "g123",
    "statut": 400,
-   "detail": "Hash invalide"
+   "detail": "Invalid hash"
   },
   {
    "entree": " abcd ",
@@ -155,17 +155,17 @@
   {
    "entree": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
    "statut": 400,
-   "detail": "Hash invalide"
+   "detail": "Invalid hash"
   },
   {
    "entree": "",
    "statut": 400,
-   "detail": "Hash invalide"
+   "detail": "Invalid hash"
   },
   {
    "entree": null,
    "statut": 400,
-   "detail": "Hash invalide"
+   "detail": "Invalid hash"
   },
   {
    "entree": "abcd\n",
@@ -174,7 +174,7 @@
   {
    "entree": "\u0661\u0662\u0663\u0664",
    "statut": 400,
-   "detail": "Hash invalide"
+   "detail": "Invalid hash"
   }
  ],
  "paths": [
@@ -196,7 +196,7 @@
     ""
    ],
    "statut": 400,
-   "detail": "paths : liste de chemins"
+   "detail": "paths: a list of paths"
   },
   {
    "entree": [
@@ -204,24 +204,24 @@
     1
    ],
    "statut": 400,
-   "detail": "paths : liste de chemins"
+   "detail": "paths: a list of paths"
   },
   {
    "entree": "a",
    "statut": 400,
-   "detail": "paths : liste de chemins"
+   "detail": "paths: a list of paths"
   },
   {
    "entree": null,
    "statut": 400,
-   "detail": "paths : liste de chemins"
+   "detail": "paths: a list of paths"
   },
   {
    "entree": [
     null
    ],
    "statut": 400,
-   "detail": "paths : liste de chemins"
+   "detail": "paths: a list of paths"
   },
   {
    "entree": [
@@ -300,31 +300,31 @@
   {
    "sortie": "To http://h/r.git\n \trefs/heads/main:refs/heads/main\tabc..def\nDone\n",
    "valeur": {
-    "a_jour": [],
-    "force": [],
-    "maj": [
+    "up_to_date": [],
+    "forced": [],
+    "updated": [
      "refs/heads/main"
     ],
-    "refus": [],
-    "suppr": []
+    "refused": [],
+    "deleted": []
    }
   },
   {
    "sortie": "*\trefs/heads/n:refs/heads/n\t[new branch]\n+\trefs/heads/a:refs/heads/a\t+x...y (forced update)\n-\t:refs/heads/old\t[deleted]\n!\trefs/heads/b:refs/heads/b\t[rejected] (fetch first)\n=\trefs/tags/v1:refs/tags/v1\t[up to date]\n",
    "valeur": {
-    "a_jour": [
+    "up_to_date": [
      "refs/tags/v1"
     ],
-    "force": [
+    "forced": [
      "refs/heads/a"
     ],
-    "maj": [
+    "updated": [
      "refs/heads/n"
     ],
-    "refus": [
+    "refused": [
      "refs/heads/b"
     ],
-    "suppr": [
+    "deleted": [
      "refs/heads/old"
     ]
    }
@@ -332,36 +332,36 @@
   {
    "sortie": "*\trefs/tags/v2:refs/tags/v2\t[new tag]\n \tHEAD:main\tx\n?\tx:refs/y\n\t\t\n",
    "valeur": {
-    "a_jour": [],
-    "force": [],
-    "maj": [
+    "up_to_date": [],
+    "forced": [],
+    "updated": [
      "refs/tags/v2"
     ],
-    "refus": [],
-    "suppr": []
+    "refused": [],
+    "deleted": []
    }
   },
   {
    "sortie": "",
    "valeur": {
-    "a_jour": [],
-    "force": [],
-    "maj": [],
-    "refus": [],
-    "suppr": []
+    "up_to_date": [],
+    "forced": [],
+    "updated": [],
+    "refused": [],
+    "deleted": []
    }
   },
   {
    "sortie": " \trefs/heads/\u00e9:refs/heads/\u00e9\tx\r\n*\trefs/heads/z:refs/heads/z\tnew\u000bsuite\n",
    "valeur": {
-    "a_jour": [],
-    "force": [],
-    "maj": [
+    "up_to_date": [],
+    "forced": [],
+    "updated": [
      "refs/heads/\u00e9",
      "refs/heads/z"
     ],
-    "refus": [],
-    "suppr": []
+    "refused": [],
+    "deleted": []
    }
   }
  ],
@@ -775,7 +775,7 @@
     "corps": {
      "is_repo": true,
      "repo": "p",
-     "branch": "(HEAD d\u00e9tach\u00e9)",
+     "branch": "(detached HEAD)",
      "ahead": 0,
      "behind": 0,
      "remote_url": "",
@@ -1051,7 +1051,7 @@
    "sortie": {
     "statut": 504,
     "corps": {
-     "detail": "git status : d\u00e9lai d\u00e9pass\u00e9"
+     "detail": "git status: timed out"
     },
     "appels": [
      [
@@ -1287,7 +1287,7 @@
     "corps": {
      "is_repo": true,
      "repo": "p",
-     "branch": "(HEAD d\u00e9tach\u00e9)",
+     "branch": "(detached HEAD)",
      "ahead": 0,
      "behind": 0,
      "remote_url": "",
@@ -2538,7 +2538,7 @@
    "sortie": {
     "statut": 403,
     "corps": {
-     "detail": "Chemin hors sandbox"
+     "detail": "Path outside the sandbox"
     },
     "appels": []
    }
@@ -2615,7 +2615,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "URL requise"
+     "detail": "URL required"
     },
     "appels": []
    }
@@ -2633,7 +2633,7 @@
    "sortie": {
     "statut": 403,
     "corps": {
-     "detail": "URL refus\u00e9e (anti-SSRF) : blocked_ip (169.254.169.254)"
+     "detail": "URL refused (SSRF protection): blocked_ip (169.254.169.254)"
     },
     "appels": [
      [
@@ -2655,7 +2655,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "Nom de dossier invalide"
+     "detail": "Invalid folder name"
     },
     "appels": [
      [
@@ -2703,7 +2703,7 @@
    "sortie": {
     "statut": 409,
     "corps": {
-     "detail": "Le dossier 'r' existe d\u00e9j\u00e0 et n'est pas vide"
+     "detail": "Folder 'r' already exists and is not empty"
     },
     "appels": [
      [
@@ -2753,7 +2753,7 @@
    "sortie": {
     "statut": 409,
     "corps": {
-     "detail": "Le dossier 'r' existe d\u00e9j\u00e0 et n'est pas vide"
+     "detail": "Folder 'r' already exists and is not empty"
     },
     "appels": [
      [
@@ -2800,7 +2800,7 @@
     "corps": {
      "ok": true,
      "repo": "d\u00e9p\u00f4t",
-     "message": "Clon\u00e9 dans d\u00e9p\u00f4t/",
+     "message": "Cloned into d\u00e9p\u00f4t/",
      "credentials_saved": true
     },
     "appels": [
@@ -2876,7 +2876,7 @@
     "corps": {
      "ok": true,
      "repo": "cible",
-     "message": "Clon\u00e9 dans cible/",
+     "message": "Cloned into cible/",
      "credentials_saved": false
     },
     "appels": [
@@ -3047,7 +3047,7 @@
    "sortie": {
     "statut": 504,
     "corps": {
-     "detail": "git clone : d\u00e9lai d\u00e9pass\u00e9"
+     "detail": "git clone: timed out"
     },
     "appels": [
      [
@@ -3493,7 +3493,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "Param\u00e8tre 'repo' requis (chemin du d\u00e9p\u00f4t)"
+     "detail": "Parameter 'repo' required (path of the repository)"
     },
     "appels": [
      [
@@ -4161,7 +4161,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "Message requis"
+     "detail": "Message required"
     },
     "appels": [
      [
@@ -4471,7 +4471,7 @@
     "statut": 200,
     "corps": {
      "ok": true,
-     "message": "D\u00e9j\u00e0 \u00e0 jour"
+     "message": "Already up to date"
     },
     "appels": [
      [
@@ -4946,7 +4946,7 @@
    "sortie": {
     "statut": 409,
     "corps": {
-     "detail": "Relais Git : mise \u00e0 jour forc\u00e9e de refs/heads/main non demand\u00e9e"
+     "detail": "Git relay: forced update of refs/heads/main not requested"
     },
     "appels": [
      [
@@ -5058,7 +5058,7 @@
    "sortie": {
     "statut": 409,
     "corps": {
-     "detail": "Relais Git : suppression de refs/heads/a, refs/heads/b refus\u00e9e"
+     "detail": "Git relay: deletion of refs/heads/a, refs/heads/b refused"
     },
     "appels": [
      [
@@ -5172,7 +5172,7 @@
    "sortie": {
     "statut": 409,
     "corps": {
-     "detail": "Relais Git : \u00e9tiquette existante r\u00e9\u00e9crite (refs/tags/v1)"
+     "detail": "Git relay: existing tag rewritten (refs/tags/v1)"
     },
     "appels": [
      [
@@ -5628,7 +5628,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "Push refus\u00e9 par le d\u00e9p\u00f4t distant"
+     "detail": "Push refused by the remote repository"
     },
     "appels": [
      [
@@ -5836,7 +5836,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "Remote invalide"
+     "detail": "Invalid remote"
     },
     "appels": [
      [
@@ -5879,7 +5879,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "Branche invalide"
+     "detail": "Invalid branch"
     },
     "appels": [
      [
@@ -5962,7 +5962,7 @@
    "sortie": {
     "statut": 504,
     "corps": {
-     "detail": "git push : d\u00e9lai d\u00e9pass\u00e9"
+     "detail": "git push: timed out"
     },
     "appels": [
      [
@@ -7337,7 +7337,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "Remote de la branche invalide"
+     "detail": "Invalid branch remote"
     },
     "appels": [
      [
@@ -7456,7 +7456,7 @@
    "sortie": {
     "statut": 504,
     "corps": {
-     "detail": "git pull : d\u00e9lai d\u00e9pass\u00e9"
+     "detail": "git pull: timed out"
     },
     "appels": [
      [
@@ -8318,7 +8318,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "Branche invalide"
+     "detail": "Invalid branch"
     },
     "appels": [
      [
@@ -8888,7 +8888,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "files : liste de chemins"
+     "detail": "files: a list of paths"
     },
     "appels": [
      [
@@ -9061,7 +9061,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "Branche invalide"
+     "detail": "Invalid branch"
     },
     "appels": [
      [
@@ -9252,7 +9252,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "Branche requise"
+     "detail": "Branch required"
     },
     "appels": [
      [
@@ -9915,7 +9915,7 @@
    "sortie": {
     "statut": 403,
     "corps": {
-     "detail": "URL refus\u00e9e (anti-SSRF) : scheme_not_allowed (file)"
+     "detail": "URL refused (SSRF protection): scheme_not_allowed (file)"
     },
     "appels": [
      [
@@ -10602,7 +10602,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "Hash invalide"
+     "detail": "Invalid hash"
     },
     "appels": [
      [
@@ -10740,7 +10740,7 @@
    "sortie": {
     "statut": 413,
     "corps": {
-     "detail": "Fichier de plus de 8 Mio : non affich\u00e9"
+     "detail": "File larger than 8 MiB: not shown"
     },
     "appels": [
      [
@@ -10870,7 +10870,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "hash et path requis"
+     "detail": "hash and path required"
     },
     "appels": [
      [
@@ -10914,7 +10914,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "Hash invalide"
+     "detail": "Invalid hash"
     },
     "appels": [
      [
@@ -10976,7 +10976,7 @@
        [
         "commit",
         "-m",
-        "Restauration vers 01234567",
+        "Restore to 01234567",
         "--author",
         "alice <alice@elpis>",
         "--allow-empty"
@@ -11051,7 +11051,7 @@
       [
        "commit",
        "-m",
-       "Restauration vers 01234567",
+       "Restore to 01234567",
        "--author",
        "alice <alice@elpis>",
        "--allow-empty"
@@ -11127,7 +11127,7 @@
    "sortie": {
     "statut": 409,
     "corps": {
-     "detail": "L'arbre de travail contient des modifications non commit\u00e9es qui seraient \u00e9cras\u00e9es par la restauration. Commitez-les, annulez-les, ou confirmez la restauration (force) \u2014 une sauvegarde sera cr\u00e9\u00e9e."
+     "detail": "The working tree holds uncommitted changes that the restore would overwrite. Commit them, discard them, or confirm the restore (force): a backup will be created."
     },
     "appels": [
      [
@@ -11299,7 +11299,7 @@
       [
        "commit",
        "-m",
-       "Sauvegarde avant restauration vers 01234567",
+       "Backup before the restore to 01234567",
        "--author",
        "alice <alice@elpis>",
        "--allow-empty",
@@ -11413,7 +11413,7 @@
        [
         "commit",
         "-m",
-        "Sauvegarde avant restauration vers 01234567",
+        "Backup before the restore to 01234567",
         "--author",
         "alice <alice@elpis>",
         "--allow-empty",
@@ -11433,7 +11433,7 @@
    "sortie": {
     "statut": 500,
     "corps": {
-     "detail": "\u00c9chec de la sauvegarde de l'arbre de travail ; restauration annul\u00e9e : hook"
+     "detail": "Backup of the working tree failed; restore cancelled: hook"
     },
     "appels": [
      [
@@ -11484,7 +11484,7 @@
       [
        "commit",
        "-m",
-       "Sauvegarde avant restauration vers 01234567",
+       "Backup before the restore to 01234567",
        "--author",
        "alice <alice@elpis>",
        "--allow-empty",
@@ -11561,7 +11561,7 @@
    "sortie": {
     "statut": 500,
     "corps": {
-     "detail": "Impossible de v\u00e9rifier l'\u00e9tat de l'arbre de travail ; restauration annul\u00e9e : corrompu"
+     "detail": "Could not check the state of the working tree; restore cancelled: corrompu"
     },
     "appels": [
      [
@@ -11645,7 +11645,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "D\u00e9p\u00f4t sans commit : rien \u00e0 restaurer."
+     "detail": "Repository without a commit: nothing to restore."
     },
     "appels": [
      [
@@ -11699,7 +11699,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "Hash invalide"
+     "detail": "Invalid hash"
     },
     "appels": [
      [

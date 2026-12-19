@@ -14,14 +14,14 @@ import type { FastifyInstance } from "fastify";
 import { creerAppToolhost } from "../src/app";
 import { RAPPEL_ABSENT } from "../src/files/commun";
 import {
-  dansDepot,
+  insideRepo,
   hashArg,
-  nomDuClone,
+  cloneName,
   pathsArg,
   refArg,
-  refsPorcelaine,
-  reseauGit,
-  routesGit,
+  porcelainRefs,
+  gitNetwork,
+  gitRoutes,
 } from "../src/git/routes";
 import { configTest, entetes, journalMuet } from "./aides";
 
@@ -82,9 +82,9 @@ describe("gardes et analyses pures (enregistrement)", () => {
   });
 
   it("_dans_depot, _refs_porcelaine, nom du clone", () => {
-    for (const c of V.dans_depot) expect(dansDepot(c.rel, c.p), `${c.rel} ${c.p}`).toBe(c.valeur);
-    for (const c of V.porcelaine) expect(refsPorcelaine(c.sortie), c.sortie).toEqual(c.valeur);
-    for (const c of V.clones) expect(nomDuClone(c.url), c.url).toBe(c.valeur);
+    for (const c of V.dans_depot) expect(insideRepo(c.rel, c.p), `${c.rel} ${c.p}`).toBe(c.valeur);
+    for (const c of V.porcelaine) expect(porcelainRefs(c.sortie), c.sortie).toEqual(c.valeur);
+    for (const c of V.clones) expect(cloneName(c.url), c.url).toBe(c.valeur);
   });
 });
 
@@ -218,13 +218,13 @@ function resultatReseau(v: unknown): GitResult {
 }
 
 describe("routes Git rejouées (enregistrement)", () => {
-  const origine = { ...reseauGit };
+  const origine = { ...gitNetwork };
   let app: FastifyInstance;
   let sc: Scenario;
   let appels: unknown[] = [];
 
   beforeAll(async () => {
-    const routes = routesGit({
+    const routes = gitRoutes({
       bac: {
         racine: () => Promise.resolve("/srv/sb/alice/work"),
         agent: () => Promise.resolve(fauxAgent(sc, appels)),
@@ -245,7 +245,7 @@ describe("routes Git rejouées (enregistrement)", () => {
     });
   });
 
-  afterEach(() => Object.assign(reseauGit, origine));
+  afterEach(() => Object.assign(gitNetwork, origine));
   afterAll(async () => app?.close());
 
   it(`${V.routes.length} scénarios : même statut, même corps, mêmes appels`, async () => {
@@ -253,7 +253,7 @@ describe("routes Git rejouées (enregistrement)", () => {
     for (const s of V.routes) {
       sc = s;
       appels = [];
-      reseauGit.runNetwork = async (_a, cwd, args, o) => {
+      gitNetwork.runNetwork = async (_a, cwd, args, o) => {
         const g = [...args];
         appels.push([
           "reseau",
@@ -270,15 +270,15 @@ describe("routes Git rejouées (enregistrement)", () => {
         resultat.identifiantsDemandes = Boolean(o.auth);
         return resultat;
       };
-      reseauGit.pull = async (_a, cwd, remote, branche = "", mode = "--ff-only", o) => {
+      gitNetwork.pull = async (_a, cwd, remote, branche = "", mode = "--ff-only", o) => {
         appels.push(["pull", cwd, remote, branche, mode, o.auth ? [...o.auth] : null, o.timeoutS, o.maxOut]);
         return resultatReseau(s.pull);
       };
-      reseauGit.remoteBlockReason = async (url, compte) => {
+      gitNetwork.remoteBlockReason = async (url, compte) => {
         appels.push(["garde", url, compte.user_id]);
         return s.gardes?.[url] ?? null;
       };
-      reseauGit.maintenant = () => s.maintenant ?? 1700000000.5;
+      gitNetwork.now = () => s.maintenant ?? 1700000000.5;
       const url = s.route + (s.query ? `?${new URLSearchParams(s.query).toString()}` : "");
       const r = await app.inject({
         method: s.methode,

@@ -18,7 +18,7 @@ import type { Amont } from "./files/amont-git";
 import { creerAppToolhost } from "../src/app";
 import { RAPPEL_ABSENT } from "../src/files/commun";
 import type { RappelFichiers } from "../src/files/commun";
-import { reglagesGit, routesGit } from "../src/git/routes";
+import { gitSettings, gitRoutes } from "../src/git/routes";
 import { configTest, entetes, journalMuet } from "./aides";
 
 const IDS = { cred_user: "u", cred_token: JETON };
@@ -77,7 +77,7 @@ async function monter(b: BacTest, r: Partial<RappelFichiers> = {}): Promise<Fast
     familles: [
       {
         nom: "git",
-        routes: routesGit({
+        routes: gitRoutes({
           bac: { racine: async () => b.sandboxPath, agent: async () => agent },
           rappel,
           journal: journalMuet,
@@ -136,7 +136,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  reglagesGit.sortie = 8 << 20;
+  gitSettings.maxOutput = 8 << 20;
   await app.close();
   await bac.arreter();
   await arreterRelais();
@@ -165,7 +165,7 @@ describe.skipIf(!PYTHON || !IP)("réseau par le relais (amont du réseau local)"
     expect(r.corps).toEqual({
       ok: true,
       repo: "copie",
-      message: "Cloné dans copie/",
+      message: "Cloned into copie/",
       credentials_saved: true,
     });
     expect(enregistres).toEqual([[1, url, "u", JETON, "gitea", null]]);
@@ -241,7 +241,7 @@ describe.skipIf(!PYTHON || !IP)("réseau par le relais (amont du réseau local)"
     }
   });
 
-  it("push : configuration de git suivie, rien de nouveau → « Déjà à jour »", async () => {
+  it("push : configuration de git suivie, rien de nouveau → « Already up to date »", async () => {
     expect((await appel("POST", "clone", { url, dir: "copie", ...IDS })).statut).toBe(200);
     const c = path.join(work, "copie");
     git(c, "branch", "autre");
@@ -257,7 +257,7 @@ describe.skipIf(!PYTHON || !IP)("réseau par le relais (amont du réseau local)"
       "refs/tags/v1",
     ]);
     r = await appel("POST", "push", { repo: "copie", ...IDS });
-    expect(r).toEqual({ statut: 200, corps: { ok: true, message: "Déjà à jour" } });
+    expect(r).toEqual({ statut: 200, corps: { ok: true, message: "Already up to date" } });
   }, 90_000);
 
   it("push : suppression refusée en 409, rejet de l'amont en 400, réécriture non demandée en 409", async () => {
@@ -266,7 +266,7 @@ describe.skipIf(!PYTHON || !IP)("réseau par le relais (amont du réseau local)"
     git(c, "config", "remote.origin.push", ":refs/heads/main");
     let r = await appel("POST", "push", { repo: "copie", ...IDS });
     expect(r.statut).toBe(409);
-    expect(r.corps["detail"]).toContain("suppression de refs/heads/main refusée");
+    expect(r.corps["detail"]).toContain("deletion of refs/heads/main refused");
     expect(refs(path.join(amont.racine, "depot.git"))).toEqual(["refs/heads/main"]);
     git(c, "config", "--unset", "remote.origin.push");
 
@@ -283,7 +283,7 @@ describe.skipIf(!PYTHON || !IP)("réseau par le relais (amont du réseau local)"
     git(c, "config", "remote.origin.push", "+refs/heads/main:refs/heads/main");
     r = await appel("POST", "push", { repo: "copie", ...IDS });
     expect(r.statut).toBe(409);
-    expect(r.corps["detail"]).toContain("forcée");
+    expect(r.corps["detail"]).toContain("forced");
   }, 90_000);
 
   it("clone : cible occupée 409, échec 400 sans reste, nom invalide 400 ; nouvelle branche poussée et suivie", async () => {
@@ -411,12 +411,12 @@ describe.skipIf(!PYTHON)("routes locales par l'agent", () => {
     writeFileSync(path.join(p, "gros.txt"), "x".repeat(5000));
     git(p, "add", "gros.txt");
     git(p, "commit", "-q", "-m", "gros");
-    reglagesGit.sortie = 1000;
+    gitSettings.maxOutput = 1000;
     r = await appel("GET", "show-file", { repo: "p", hash: "HEAD", path: "gros.txt" });
     expect(r.statut).toBe(413);
     writeFileSync(path.join(p, "gros.txt"), "y".repeat(5000));
     expect((await appel("GET", "diff", { repo: "p" })).corps["truncated"]).toBe(true);
-    reglagesGit.sortie = 8 << 20;
+    gitSettings.maxOutput = 8 << 20;
     r = await appel("GET", "status", { repo: "p" });
     expect(r.corps["modified"]).toEqual([{ path: "gros.txt", status: "M", add: 1, del: 1 }]);
     r = await appel("GET", "log", { repo: "p", n: "1" });

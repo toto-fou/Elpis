@@ -216,13 +216,13 @@ describe.skipIf(!PYTHON || !IP)(
       });
       expect((await ok("POST", "push", { repo: "copie", ...identifiants })).corps).toEqual({
         ok: true,
-        message: "Déjà à jour",
+        message: "Already up to date",
       });
       git(path.join(work, "copie"), "remote", "add", "local", amont.src);
     }, 90_000);
 
     it("toutes les routes du domaine ont été interrogées", () => {
-      const attendues = routesDuDomaine("bac-git");
+      const attendues = routesDuDomaine("sandbox-git");
       expect([...couvertes].filter((k) => attendues.includes(k)).sort()).toEqual([...attendues].sort());
     });
   },

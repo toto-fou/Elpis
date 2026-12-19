@@ -268,7 +268,7 @@ describe("clonage avec identifiants saisis", () => {
   }
   const succeeded = (url: string): Response =>
     url.endsWith("/clone")
-      ? json({ ok: true, repo: "api", message: "Cloné dans api/", credentials_saved: true })
+      ? json({ ok: true, repo: "api", message: "Cloned into api/", credentials_saved: true })
       : json({ repos: [], is_repo: false });
 
   it("sans saisie : l'adresse et le dossier seuls ; bloc fermé : rien d'autre, même un jeton tapé avant", async () => {
@@ -306,7 +306,7 @@ describe("clonage avec identifiants saisis", () => {
     // Saisis mais non enregistrés (dépôt public, portée prise, compte à vérifier) : dit.
     const without = mount((url) =>
       url.endsWith("/clone")
-        ? json({ ok: true, repo: "api", message: "Cloné dans api/", credentials_saved: false })
+        ? json({ ok: true, repo: "api", message: "Cloned into api/", credentials_saved: false })
         : json({ repos: [], is_repo: false }),
     );
     without.api.gitOpenCloneModal();

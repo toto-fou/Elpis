@@ -23,6 +23,8 @@ import type { SousAgentHote } from "@elpis/security";
 
 import { agentEnAnglais, enAnglais, strErreurAnglais } from "../anglais";
 import type { Espace } from "../espace";
+import { defaultBranch, isBranchName } from "../../git/branches";
+import type { RunGit } from "../../git/branches";
 import { redactedCause } from "../../redacted-cause";
 import { ToolRefusal } from "../../tool-refusal";
 import { noterHistoriqueIndisponible } from "../changements";
@@ -160,20 +162,9 @@ export function safeRef(ref: string): string {
   return ref;
 }
 
-/** White space and control characters: not allowed in a branch name (git refuses the ASCII controls in a ref name). */
-const BRANCH_BLANK = /[\p{White_Space}\p{Cc}]/u;
-
-/** Branch name without blanks, a leading dash, `..`, `~` or `:`. */
+/** Name git accepts for a branch. */
 export function validBranch(b: string): string {
-  if (
-    !b ||
-    BRANCH_BLANK.test(b) ||
-    b.startsWith("-") ||
-    b.includes("..") ||
-    b.includes("~") ||
-    b.includes(":")
-  )
-    throw new ToolRefusal(`Invalid branch name: ${JSON.stringify(b)}`);
+  if (!isBranchName(b)) throw new ToolRefusal(`Invalid branch name: ${JSON.stringify(b)}`);
   return b;
 }
 
@@ -443,6 +434,31 @@ export async function runGitNetwork(
   return envelope(cmd, rel, r, timeout, MAX_OUT);
 }
 
+const outcome = (r: Dict): { ok: boolean; stdout: string } => ({ ok: succeeded(r), stdout: output(r) });
+
+/** git as the shared branch rules run it (`git/branches.ts`). */
+export function repoGit(c: GitAccount, rp: string): RunGit {
+  return async (args) => outcome(await runGit(c, rp, ["git", ...args], { timeout: 10 }));
+}
+
+/** Network command to the URL of `remote`; an unusable remote is an error envelope too. */
+export async function runGitRemote(
+  c: GitAccount,
+  rp: string,
+  remote: string,
+  args: readonly string[],
+  timeout: number,
+): Promise<Dict> {
+  let url: string;
+  try {
+    url = await c.space.gitRemoteUrl(rp, remote);
+  } catch (e) {
+    if (e instanceof RelayRefused) return gitError(e.code, enAnglais(e.message));
+    throw e;
+  }
+  return runGitNetwork(c, rp, args, { url, timeout });
+}
+
 /** `git pull <mode> <remote> [<branch>]`: fetch through the relay, then a local merge. */
 export async function runGitPull(
   c: GitAccount,
@@ -549,14 +565,21 @@ export function parseGitNumber(text: string): number | null {
 }
 
 export interface Policy {
+  /** Default branch of the repo, protected like the others; `null` when nothing tells it. */
+  readonly default_branch: string | null;
   protected_branches: string[];
   allowed_agent_prefixes: string[];
 }
 
-/** Defaults that `.git-tool-policy.json` (64 KiB, read by the agent) can TIGHTEN, never loosen; agent unreachable → `ToolRefusal`. */
-export async function repoPolicy(c: GitAccount, rp: string): Promise<Policy> {
+/** Protected branches (the usual names and the default branch, asked to origin with `network` when it is not known) and agent prefixes: defaults that `.git-tool-policy.json` (64 KiB, read by the agent) can TIGHTEN, never loosen; agent unreachable → `ToolRefusal`. */
+export async function repoPolicy(c: GitAccount, rp: string, network = false): Promise<Policy> {
+  const asked: RunGit = async (args) => outcome(await runGitRemote(c, rp, "origin", args, 30));
+  const default_branch = await defaultBranch(repoGit(c, rp), "origin", network ? asked : undefined);
   const pol: Policy = {
-    protected_branches: [...DEFAULT_PROTECTED_BRANCHES],
+    default_branch,
+    protected_branches: [
+      ...new Set([...DEFAULT_PROTECTED_BRANCHES, ...(default_branch === null ? [] : [default_branch])]),
+    ],
     allowed_agent_prefixes: [...DEFAULT_AGENT_BRANCH_PREFIXES],
   };
   let parsed: unknown;
@@ -630,26 +653,6 @@ export function validIntent(raw: string): string {
 /** `agent/<intent>-<8 hex>`. */
 export function agentBranch(intent: string, prefix = "agent/"): string {
   return `${prefix}${intent}-${randomBytes(4).toString("hex")}`;
-}
-
-/** Remote HEAD remembered at clone, then the local main/master/develop/trunk, then the current branch, otherwise "main". */
-export async function defaultBase(c: GitAccount, rp: string): Promise<string> {
-  const r = await runGit(c, rp, ["git", "symbolic-ref", "refs/remotes/origin/HEAD"], {
-    timeout: 4,
-    maxOut: 200,
-  });
-  if (succeeded(r)) {
-    const ref = output(r).trim();
-    if (ref.startsWith("refs/remotes/origin/") && ref.length > 20) return ref.slice(20);
-  }
-  for (const cand of ["main", "master", "develop", "trunk"]) {
-    const v = await runGitReadOnly(c, rp, ["rev-parse", "--verify", `refs/heads/${cand}`], {
-      timeout: 4,
-      maxOut: 200,
-    });
-    if (succeeded(v)) return cand;
-  }
-  return (await readCurrentBranch(c, rp)) || "main";
 }
 
 /** Local user.email and user.name set when missing. */

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/git/branches.ts — branch rules shared by the Git panel and the agent's tools: valid names, default branch of a repository. */
+/** apps/toolhost/src/git/branches.ts — branch rules shared by the Git panel and the agent's tools: valid names, what the current branch follows, default branch of a repository. */
+import { outputLines } from "./outputs";
 
 /** Runs `git <args>` in the repository: whether it succeeded, and what it printed. */
-type RunGit = (args: readonly string[]) => Promise<{ readonly ok: boolean; readonly stdout: string }>;
+export type RunGit = (args: readonly string[]) => Promise<{ readonly ok: boolean; readonly stdout: string }>;
 
 /** Default branches in use, when neither the remote nor its recorded HEAD tells. */
 const USUAL_NAMES = ["main", "master", "develop", "trunk"];
@@ -16,28 +17,46 @@ export function isBranchName(name: string): boolean {
   );
 }
 
-/** Default branch of a repository: the remote's recorded HEAD, else a usual name among its branches, then the local ones; `null` when nothing tells. `ask` records the remote's HEAD (network) when it is not known yet. */
-export async function defaultBranch(
-  run: RunGit,
-  remote: string,
-  ask?: () => Promise<unknown>,
-): Promise<string | null> {
+const TRACKING =
+  "%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)";
+
+/** Current branch, what it follows and where it pushes, by git's own rules; `null` before the first commit, empty values where nothing is set (detached HEAD, no upstream, upstream deleted on the remote). */
+export async function tracking(
+  git: RunGit,
+): Promise<{ branch: string; upstream: string; remote: string; pushRemote: string } | null> {
+  // The branches at HEAD only: comparing every branch with its upstream is slow.
+  const r = await git(["for-each-ref", "--points-at=HEAD", `--format=${TRACKING}`, "refs/heads"]);
+  if (!r.ok) return null;
+  const rows = outputLines(r.stdout).map((line) => line.split("\0"));
+  const [, branch = "", upstream = "", track = "", remote = "", pushRemote = ""] =
+    rows.find(([head]) => head === "*") ?? [];
+  return { branch, upstream: track === "gone" ? "" : upstream, remote, pushRemote };
+}
+
+/** Default branch of a repository: the remote's recorded HEAD, else what the remote answers (`network`, asked only then), else a usual name among its branches, then the local ones; `null` when nothing tells. */
+export async function defaultBranch(git: RunGit, remote: string, network?: RunGit): Promise<string | null> {
   const scope = `refs/remotes/${remote}/`;
-  const recorded = async (): Promise<string | null> => {
-    const r = await run(["rev-parse", "-q", "--verify", "--symbolic-full-name", `${scope}HEAD`]);
-    const ref = r.stdout.trim();
-    return r.ok && ref.startsWith(scope) ? ref.slice(scope.length) : null;
-  };
-  let name = await recorded();
-  if (name === null && ask) {
-    await ask();
-    name = await recorded();
+  const recorded = await git(["rev-parse", "-q", "--verify", "--symbolic-full-name", `${scope}HEAD`]);
+  const head = recorded.stdout.trim();
+  if (recorded.ok && head.startsWith(scope)) return head.slice(scope.length);
+  const answer = network ? (await network(["ls-remote", "--symref", remote, "HEAD"])).stdout : "";
+  const name = /^ref: refs\/heads\/(.+)\tHEAD$/mu.exec(answer)?.[1];
+  if (name !== undefined) {
+    // Recorded for the next time: known as soon as that branch is fetched.
+    await git(["symbolic-ref", `${scope}HEAD`, scope + name]);
+    return name;
   }
-  if (name !== null) return name;
   const candidates = [scope, "refs/heads/"].flatMap((s) => USUAL_NAMES.map((n) => s + n));
-  const found = new Set(
-    (await run(["for-each-ref", "--format=%(refname)", ...candidates])).stdout.split("\n"),
-  );
-  const ref = candidates.find((c) => found.has(c));
+  const found = outputLines((await git(["for-each-ref", "--format=%(refname)", ...candidates])).stdout);
+  const ref = candidates.find((c) => found.includes(c));
   return ref?.slice(ref.startsWith(scope) ? scope.length : "refs/heads/".length) ?? null;
+}
+
+/** Where work on `base` starts: that branch as it is on origin, or the local one when it has commits origin does not; `null` when neither exists. */
+export async function startPoint(git: RunGit, base: string): Promise<string | null> {
+  const [local, remote] = [`refs/heads/${base}`, `refs/remotes/origin/${base}`];
+  const found = outputLines((await git(["for-each-ref", "--format=%(refname)", local, remote])).stdout);
+  if (!found.includes(local)) return found.includes(remote) ? remote : null;
+  const behind = found.includes(remote) && (await git(["merge-base", "--is-ancestor", local, remote])).ok;
+  return behind ? remote : local;
 }

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/action.ts — `git_action`: init, clone, switch, stage, unstage, restore, fetch, pull, stash, merge, cherry_check; no commit and no push here. */
 import type { Dict } from "@elpis/common";
-import { RelayRefused } from "@elpis/sandbox/shared";
 import { AgentError } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
-import { agentEnAnglais, enAnglais } from "../anglais";
+import { agentEnAnglais } from "../anglais";
 import { avecChangements } from "../changements";
+import { tracking } from "../../git/branches";
 import { ToolRefusal } from "../../tool-refusal";
 import {
   containerCwd,
@@ -18,11 +18,13 @@ import {
   isProtected,
   output,
   readCurrentBranch,
+  repoGit,
   repoPolicy,
   runGit,
   runGitNetwork,
   runGitPull,
   runGitReadOnly,
+  runGitRemote,
   safePath,
   safeRef,
   safeRepo,
@@ -279,29 +281,28 @@ async function repoAction(c: GitAccount, act: string, a: GitActionArgs): Promise
       if (act === "fetch") {
         const cmd = ["git", "fetch", "--no-recurse-submodules", remote, ...(b ? [b] : [])];
         if (a.dry_run) return ok({ dry_run: true, would_run: cmd });
-        let url: string;
-        try {
-          url = await c.space.gitRemoteUrl(rp, remote);
-        } catch (e) {
-          if (e instanceof RelayRefused) return gitError(e.code, enAnglais(e.message));
-          throw e;
-        }
-        return runGitNetwork(c, rp, cmd.slice(1), { url, timeout: 60 });
+        return runGitRemote(c, rp, remote, cmd.slice(1), 60);
       }
       const mode = (
         { "ff-only": "--ff-only", rebase: "--rebase", merge: "--no-rebase" } as Record<string, string>
       )[(a.strategy || "ff-only").toLowerCase()];
       if (mode === undefined) return gitError("bad strategy", "ff-only|merge|rebase");
-      const currentBranch = b ? (await readCurrentBranch(c, rp)) || "" : "";
+      const state = await tracking(repoGit(c, rp));
+      const currentBranch = state ? state.branch : (await readCurrentBranch(c, rp)) || "";
       if (b && b !== currentBranch && isProtected(currentBranch, await repoPolicy(c, rp)))
         return gitError(
           `protected_branch: HEAD is on protected branch ${JSON.stringify(currentBranch)}; git_action never pulls another branch into it (any strategy, dry_run included)`,
           `Pull into your own work branch instead: git_start_work(repo, branch_intent), then git_action(action="pull", branch=${JSON.stringify(b)}); changes reach a protected branch through git_submit. Only if the user explicitly asks for it, run \`git pull ${remote} ${b}\` with execute_shell.`,
           { branch: currentBranch, pull_branch: b },
         );
+      // The upstream belongs to one remote: from another one, or without it, the branch of the same name.
+      const follows = !b && !!state?.upstream;
+      const own = state?.remote && (follows || state.remote !== ".") ? state.remote : "origin";
+      const source = a.target || own;
+      const pulled = follows && source === own ? "" : b || currentBranch;
       if (a.dry_run)
-        return ok({ dry_run: true, would_run: ["git", "pull", mode, remote, ...(b ? [b] : [])] });
-      const r = await runGitPull(c, rp, remote, b, mode, 60);
+        return ok({ dry_run: true, would_run: ["git", "pull", mode, source, ...(pulled ? [pulled] : [])] });
+      const r = await runGitPull(c, rp, safeRef(source), pulled, mode, 60);
       if (!isNotFastForward(r)) return r;
       return gitFailure(
         r,

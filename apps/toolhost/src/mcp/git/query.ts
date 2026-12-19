@@ -13,7 +13,6 @@ import { textLines } from "../fs/lines";
 import { cleParcours, comparerCles } from "../fs/texte";
 import {
   containerCwd,
-  defaultBase,
   gitError,
   gitFailure,
   gitLines,
@@ -23,6 +22,7 @@ import {
   parseGitNumber,
   readCurrentBranch,
   repoFile,
+  repoGit,
   runGitReadOnly,
   safePath,
   safeRef,
@@ -33,6 +33,7 @@ import {
   USER_GIT_SUBDIR,
 } from "./common";
 import type { GitAccount } from "./common";
+import { defaultBranch } from "../../git/branches";
 import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
@@ -162,7 +163,7 @@ async function repos(c: GitAccount): Promise<Dict> {
     await (async () => {
       const br = await readCurrentBranch(c, rel);
       entry["current_branch"] = br || "?";
-      entry["default_branch"] = await defaultBase(c, rel);
+      entry["default_branch"] = await defaultBranch(repoGit(c, rel), "origin");
       const st = await runGitReadOnly(c, rel, ["status", "--porcelain=v1"], { timeout: 4, maxOut: 2000 });
       entry["is_clean"] = st["ok"] === true && !output(st).trim();
     })().catch((e: unknown) => warnThrottled("git: reading a repository summary", redactedCause(e)));

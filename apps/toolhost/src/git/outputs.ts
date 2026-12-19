@@ -96,6 +96,52 @@ export function readStatus(output: string): StatusLine[] {
   return lines;
 }
 
+/** State of a repository: branch (empty on a detached HEAD), branch it follows and the commits each has that the other does not (`null` without one, or once it is gone), changed files. */
+interface RepoStatus {
+  readonly branch: string;
+  readonly upstream: string | null;
+  readonly ahead: number | null;
+  readonly behind: number | null;
+  readonly files: readonly StatusLine[];
+}
+
+/** Fields before the path in an entry of the version 2 status: changed, renamed, in conflict, untracked. */
+const FIELDS_BEFORE_PATH: Readonly<Record<string, number>> = { "1": 8, "2": 9, u: 10, "?": 1 };
+
+/** Reads `git status --porcelain=v2 --branch -z`; an entry cut by the output limit is skipped. */
+export function readRepoStatus(output: string): RepoStatus {
+  const head = new Map<string, string>();
+  const files: StatusLine[] = [];
+  const entries = output.split("\0");
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i] ?? "";
+    const kind = entry.slice(0, 1);
+    if (kind === "#") {
+      const [, key = "", value = ""] = splitFields(entry, " ", 2);
+      head.set(key, value);
+      continue;
+    }
+    const before = FIELDS_BEFORE_PATH[kind];
+    if (before === undefined) continue;
+    const fields = splitFields(entry, " ", before);
+    const path = fields[before];
+    const [index, worktree] = kind === "?" ? "??" : (fields[1] ?? "").replaceAll(".", " ");
+    if (path === undefined || index === undefined || worktree === undefined) skipped("the status", "cut");
+    else files.push({ index, worktree, path });
+    // The previous name of a renamed file comes after it.
+    if (kind === "2") i++;
+  }
+  const branch = head.get("branch.head") ?? "";
+  const counts = /^\+(\d+) -(\d+)$/u.exec(head.get("branch.ab") ?? "");
+  return {
+    branch: branch === "(detached)" ? "" : branch,
+    upstream: head.get("branch.upstream") ?? null,
+    ahead: counts ? Number(counts[1]) : null,
+    behind: counts ? Number(counts[2]) : null,
+    files,
+  };
+}
+
 /** Conflict statuses of the porcelain format (UU, AA, DD, AU, UA, DU, UD). */
 export function inConflict(line: StatusLine): boolean {
   return (

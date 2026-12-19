@@ -476,7 +476,7 @@ export async function runNetwork(
   return r;
 }
 
-/** `pull`: fetch through the relay then a local merge of the branch (`FETCH_HEAD`) or of the upstream (`@{upstream}`); remote ".": merge only. */
+/** `pull`: fetch through the relay then a local merge of the branch (`FETCH_HEAD`) or of the upstream (`@{upstream}`); remote ".": merge only, of a local branch. */
 export async function pull(
   agent: AgentClient,
   cwd: string,
@@ -507,7 +507,8 @@ export async function pull(
     );
     if (!f.ok) return f;
   }
-  const target = branch ? "FETCH_HEAD" : "@{upstream}";
+  const fetched = remote === "." ? `refs/heads/${branch}` : "FETCH_HEAD";
+  const target = branch ? fetched : "@{upstream}";
   let last: GitResult | null = null;
   for (const attempt of attempts) {
     last = await run(agent, cwd, [...attempt, target], { timeoutS, maxOut });

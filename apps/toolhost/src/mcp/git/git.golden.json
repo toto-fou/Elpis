@@ -1012,7 +1012,7 @@
     {
       "name": "git_inspect",
       "title": "Git Inspect",
-      "description": "v15 \u2014 One-call snapshot of a repo's state.\n\nReplaces ``git_query(action='status') + branches + log + remote``.\nReturns a structured dict the agent can read at a glance::\n\n  {\n    \"ok\": true,\n    \"branch\": \"agent/fix-login-a1b2c3d4\",\n    \"default_branch\": \"main\",\n    \"is_protected_branch\": false,\n    \"is_agent_branch\": true,\n    \"dirty\": {\"staged\": 0, \"unstaged\": 2, \"untracked\": 1, \"files\": [...]},\n    \"ahead\": 2,\n    \"behind\": 0,\n    \"recent_commits\": [{\"sha\": \"...\", \"subject\": \"...\"}],\n    \"remotes\": [{\"name\": \"origin\", \"url\": \"...\"}],\n    \"policy\": {\"protected_branches\": [...], \"allowed_agent_prefixes\": [...]}\n  }\n\nUse this BEFORE any write op to know where you stand.",
+      "description": "v15 \u2014 One-call snapshot of a repo's state.\n\nReplaces ``git_query(action='status') + branches + log + remote``.\nReturns a structured dict the agent can read at a glance::\n\n  {\n    \"ok\": true,\n    \"branch\": \"agent/fix-login-a1b2c3d4\",\n    \"default_branch\": \"main\",\n    \"is_protected_branch\": false,\n    \"is_agent_branch\": true,\n    \"dirty\": {\"staged\": 0, \"unstaged\": 2, \"untracked\": 1, \"files\": [...]},\n    \"upstream\": \"origin/agent/fix-login-a1b2c3d4\",  (null, like ahead and behind: never pushed)\n    \"ahead\": 2,\n    \"behind\": 0,\n    \"recent_commits\": [{\"sha\": \"...\", \"subject\": \"...\"}],\n    \"remotes\": [{\"name\": \"origin\", \"url\": \"...\"}],\n    \"policy\": {\"protected_branches\": [...], \"allowed_agent_prefixes\": [...]}\n  }\n\nUse this BEFORE any write op to know where you stand.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1166,7 +1166,7 @@
     {
       "name": "git_start_work",
       "title": "Git Start Work",
-      "description": "v15 \u2014 Start working on a repo: setup + create agent branch.\n\nThis is the ONLY way an agent should prepare a repo for modification.\nBundles into one call:\n\n  1. Ensure git user.email / user.name are set (auto-fills if missing)\n  2. Switch to base branch (auto-detected: main / master / develop)\n  3. ``git pull --ff-only`` (silent unless conflict)\n  4. Create + switch to ``agent/<branch_intent>-<8hex>``\n  5. Returns the new branch name + base used",
+      "description": "v15 \u2014 Start working on a repo: setup + create agent branch.\n\nThis is the ONLY way an agent should prepare a repo for modification.\nBundles into one call:\n\n  1. Ensure git user.email / user.name are set (auto-fills if missing)\n  2. Fetch the base branch (default: the remote's default branch)\n  3. Create + switch to ``agent/<branch_intent>-<8hex>`` from it; uncommitted changes come along\n  4. Returns the new branch name + base used",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

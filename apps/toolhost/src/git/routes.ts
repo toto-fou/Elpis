@@ -42,7 +42,7 @@ import type { DefinitionRoute } from "../app";
 import { arbre, reponseJson, TREE_MAX_ENTRIES, uidDe, une } from "../files/commun";
 import type { ContexteFichiers } from "../files/commun";
 import { redactedCause } from "../redacted-cause";
-import { defaultBranch, isBranchName } from "./branches";
+import { defaultBranch, isBranchName, tracking } from "./branches";
 import {
   aheadBehind,
   inConflict,
@@ -246,20 +246,6 @@ async function pushedRefs(
   return new Set([...n("updated"), ...n("forced")]);
 }
 
-const TRACKING =
-  "%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)";
-
-/** Current branch, what it follows and where it pushes, by git's own rules; `null` before the first commit, empty values where nothing is set (detached HEAD, no upstream, upstream deleted on the remote). */
-async function tracking(d: Repo) {
-  // The branches at HEAD only: comparing every branch with its upstream is slow.
-  const r = await git(d, ["for-each-ref", "--points-at=HEAD", `--format=${TRACKING}`, "refs/heads"]);
-  if (r.returncode !== 0) return null;
-  const rows = outputLines(r.stdout).map((line) => line.split("\0"));
-  const [, branch = "", upstream = "", track = "", remote = "", pushRemote = ""] =
-    rows.find(([head]) => head === "*") ?? [];
-  return { branch, upstream: track === "gone" ? "" : upstream, remote, pushRemote };
-}
-
 async function refExists(d: Repo, ref: string): Promise<boolean> {
   return (await git(d, ["show-ref", "--verify", "-q", ref])).returncode === 0;
 }
@@ -300,7 +286,7 @@ async function firstPull(
     : await defaultBranch(
         (args) => git(d, args),
         remote,
-        () => run("remote", "set-head", remote, "--auto"),
+        (args) => run(...args),
       );
   if (name === null) throw new HttpError(400, `'${remote}' has no branch yet: commit, then push`);
   const r = await gitOrFail(d, ["switch", "-c", name, "--track", `refs/remotes/${remote}/${name}`]);
@@ -644,7 +630,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       return { ok: true, message: safeSlice(r.stdout.trim(), 0, 200) };
     }),
     withRepo("push", gitPushBodySchema, async (d, data) => {
-      const t = await tracking(d);
+      const t = await tracking((args) => git(d, args));
       if (!t) throw new HttpError(400, "Nothing to push yet: commit first");
       const followed = t.pushRemote === "." ? "" : t.pushRemote;
       const remote = refArg(data.remote || followed || "origin", "remote");
@@ -667,7 +653,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       return { ok: true, message: safeSlice((r.stderr || r.stdout).trim(), 0, 200) };
     }),
     withRepo("pull", gitPullBodySchema, async (d, data) => {
-      const t = await tracking(d);
+      const t = await tracking((args) => git(d, args));
       const remote = refArg(t?.remote || "origin", "branch remote");
       if (!t) return firstPull(ctx, d, remote, data);
       if (!t.branch) throw new HttpError(400, "Detached HEAD: switch to a branch to pull");

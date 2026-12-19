@@ -7,15 +7,16 @@ import { ok } from "@elpis/mcp-tools";
 
 import { agentEnAnglais } from "../anglais";
 import {
-  defaultBase,
   gitError,
   gitTokenAvailable,
+  repoGit,
   runGitNetwork,
   strExc,
   succeeded,
   validBranch,
 } from "./common";
 import type { GitAccount } from "./common";
+import { defaultBranch } from "../../git/branches";
 import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
@@ -111,17 +112,10 @@ export async function gitClone(c: GitAccount, a: ArgsClone): Promise<Dict> {
         },
       );
     }
-    let base: string;
-    try {
-      base = await defaultBase(c, rel);
-    } catch (e) {
-      warnThrottled("git: reading the default branch", redactedCause(e));
-      base = "?";
-    }
     const out = ok({
       path: rel,
       remote: url,
-      default_branch: base,
+      default_branch: await defaultBranch(repoGit(c, rel), "origin"),
       next_step: `Call git_start_work(repo=${JSON.stringify(rel)}, branch_intent='<describe>') to begin work.`,
     });
     if (jumeau) out["warning"] = jumeau;

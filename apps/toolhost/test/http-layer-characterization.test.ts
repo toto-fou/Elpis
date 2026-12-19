@@ -352,7 +352,7 @@ const GIT_BODIES: Readonly<Record<string, BodyRoute>> = {
       cred_user: ["5"],
       cred_token: ["5", "null", '""'],
       cred_scope: ["5", "null"],
-      provider_type: ["5"],
+      cred_origin: ["5"],
     },
   },
   stage: {
@@ -1129,7 +1129,7 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     "cred_token=\"\"": OK,
     "cred_scope=5": [422, [{"type": "invalid_type", "loc": ["body", "cred_scope"], "msg": "type invalide (texte attendu)", "input": null}]],
     "cred_scope=null": [422, [{"type": "invalid_type", "loc": ["body", "cred_scope"], "msg": "type invalide (texte attendu)", "input": null}]],
-    "provider_type=5": [422, [{"type": "invalid_type", "loc": ["body", "provider_type"], "msg": "type invalide (texte attendu)", "input": null}]],
+    "cred_origin=5": [422, [{"type": "invalid_type", "loc": ["body", "cred_origin"], "msg": "type invalide (texte attendu)", "input": null}]],
   },
   "git stage": {
     base: OK,

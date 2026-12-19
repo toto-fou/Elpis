@@ -245,7 +245,7 @@ export class ClientRappel {
     return [...(this.retenir(cle, hotes, hotes !== null && hotes.length > 0) ?? [])];
   }
 
-  /** Portées des comptes git du compte de l'enveloppe signée (règle Git « comptes Git du compte ») : hôte, chemin (`""` : tout l'hôte), casse exacte. */
+  /** Scopes of the git accounts of the signed account (Git rule "accounts"): host, path (`""`: the whole host), exact case; throws when the core does not give them. */
   async connectorScopes(compte: CompteSigne): Promise<GitScope[]> {
     if (compte.user_id <= 0 || !compte.username) return [];
     const signe = { user_id: Math.trunc(compte.user_id), username: compte.username };
@@ -254,11 +254,9 @@ export class ClientRappel {
     if (c.trouve) return [...((c.valeur as GitScope[] | null) ?? [])];
     const d = await this.appeler("GET", "/api/internal/git/connector-hosts", undefined, undefined, signe);
     const scopes = readReply(connectorScopesReplySchema, d)?.scopes;
-    const portees =
-      scopes === undefined
-        ? null
-        : readEach(connectorScopeSchema, scopes, "callback: unreadable scope skipped");
-    return [...(this.retenir(cle, portees, portees !== null && portees.length > 0) ?? [])];
+    if (scopes === undefined) throw new Error("git accounts unavailable");
+    const portees = readEach(connectorScopeSchema, scopes, "callback: unreadable scope skipped");
+    return [...this.retenir(cle, portees, portees.length > 0)];
   }
 
   /** `sandbox_quota_mb` du compte : `null` sans surcharge (ou sans core) ; core muet : dernière valeur connue, sinon `undefined`. */
@@ -293,7 +291,6 @@ export class ClientRappel {
     cible: string,
     utilisateur: string,
     jeton: string,
-    typeFournisseur: string,
     portee?: string | null,
   ): Promise<boolean> {
     if (compte.user_id <= 0 || !compte.username || !jeton) return false;
@@ -305,7 +302,6 @@ export class ClientRappel {
         target: cible,
         username: utilisateur,
         token: jeton,
-        provider_type: typeFournisseur,
         origine: "editeur",
         ...(typeof portee === "string" ? { scope: portee } : {}),
       },

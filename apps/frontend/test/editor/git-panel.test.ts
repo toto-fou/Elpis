@@ -45,6 +45,7 @@ async function panel(status: object, more: object = {}) {
     gitDiffData: null,
     gitCredUser: "",
     gitCredToken: "",
+    gitCredOrigin: "https://forge.lan",
     gitError: "",
     showGitRepoMenu: false,
     showGitBranchMenu: false,

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/git/http.ts — JSON client of the git APIs: JSON GET or POST, redirects followed like urllib, SSRF guard on every hop over pinned addresses, credentials never sent to another host; never throws. */
+/** apps/core/src/git/http.ts — JSON client of the git APIs: JSON GET or POST, redirects followed like urllib, SSRF guard on every hop over pinned addresses, connections kept for the calls that follow, credentials never sent to another host; never throws. */
 import type { LookupFunction } from "node:net";
 import { createSecureContext } from "node:tls";
-import type { SecureContext } from "node:tls";
 
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
@@ -15,7 +14,6 @@ import {
   urlparse,
   urlsplit,
   urlunparse,
-  bestEffort,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -37,12 +35,15 @@ const SECRET_HEADERS: ReadonlySet<string> = new Set(["authorization", "private-t
 const DECODER = new TextDecoder("utf-8", { ignoreBOM: true });
 export const BODY_LIMIT = 8 * 1024 * 1024;
 
-let secureContext: SecureContext | null = null;
+const TIMEOUT_MS = 12_000;
+const PINNED_MAX = 256;
+/** Addresses the guard last validated for a host, the only ones its connections go to. */
+const pinned = new Map<string, readonly string[]>();
 
-/** TLS context of outgoing calls: the CAs of `autoritesTls()` (internal PKI), built once. */
-function tlsContext(): SecureContext {
-  secureContext ??= createSecureContext({ ca: [...autoritesTls()] });
-  return secureContext;
+function pin(host: string, addresses: readonly string[]): void {
+  pinned.delete(host);
+  pinned.set(host, addresses);
+  if (pinned.size > PINNED_MAX) pinned.delete(pinned.keys().next().value as string);
 }
 
 /** Target read by undici (WHATWG): refused if it does not name the same host and port as `urlsplit` (guard against a parsing discrepancy). */
@@ -79,34 +80,49 @@ async function readBody(body: Dispatcher.ResponseData["body"]): Promise<Buffer |
   return Buffer.concat(chunks);
 }
 
-/** `lookup` of the connection: only the addresses the guard validated for this name, without a new resolution. */
-function pinnedLookup(pinned: ReadonlyMap<string, readonly string[]>): LookupFunction {
-  return (host, options, callback) => {
-    const addresses = (pinned.get(host.toLowerCase()) ?? []).map((a) => ({
-      address: a,
-      family: a.includes(":") ? 6 : 4,
-    }));
-    const first = addresses[0];
-    if (first === undefined)
-      callback(Object.assign(new Error(`getaddrinfo ENOTFOUND ${host}`), { code: "ENOTFOUND" }), "", 0);
-    else if (options.all) callback(null, addresses);
-    else callback(null, first.address, first.family);
-  };
+/** `lookup` of a connection: only the addresses the guard validated for this name, without a new resolution. */
+const pinnedLookup: LookupFunction = (host, options, callback) => {
+  const addresses = (pinned.get(host.toLowerCase()) ?? []).map((a) => ({
+    address: a,
+    family: a.includes(":") ? 6 : 4,
+  }));
+  const first = addresses[0];
+  if (first === undefined)
+    callback(Object.assign(new Error(`getaddrinfo ENOTFOUND ${host}`), { code: "ENOTFOUND" }), "", 0);
+  else if (options.all) callback(null, addresses);
+  else callback(null, first.address, first.family);
+};
+
+let agent: Agent | null = null;
+
+/** Connections of the outgoing calls, over the CAs of `autoritesTls()` (internal PKI); an idle one is kept a few seconds, for the next page or the next call. */
+function connections(): Agent {
+  agent ??= new Agent({
+    connect: {
+      timeout: TIMEOUT_MS,
+      secureContext: createSecureContext({ ca: [...autoritesTls()] }),
+      lookup: pinnedLookup,
+    },
+    keepAliveMaxTimeout: 10_000,
+    allowH2: false,
+  });
+  return agent;
 }
 
 function decode(bytes: Buffer): string {
   return DECODER.decode(bytes);
 }
 
-/** The reply as JSON, `{}` when empty, `{"_raw": <first 500 characters>}` when it is not JSON. */
-function jsonBody(bytes: Buffer): unknown {
+/** A 2xx reply: its JSON (`{}` when empty), `more` when a `Link` header announces another page; a failure when it is not JSON, as a sign-in page is. */
+function accepted(status: number, bytes: Buffer, link: string): Dict {
   const raw = decode(bytes);
-  if (!raw) return {};
   try {
-    return JSON.parse(raw);
+    const body: unknown = raw ? JSON.parse(raw) : {};
+    return { ok: true, status, body, ...(/;\s*rel="?next\b/iu.test(link) ? { more: true } : {}) };
   } catch (e) {
-    if (e instanceof SyntaxError) return { _raw: safeSlice(raw, 0, 500) };
-    throw e;
+    if (!(e instanceof SyntaxError)) throw e;
+    const error = `HTTP ${status}: the reply is not JSON (a sign-in page, or a wrong API address)`;
+    return { ok: false, status, body: safeSlice(raw, 0, 500), error };
   }
 }
 
@@ -118,6 +134,9 @@ function httpError(code: number, reason: string, bytes: Buffer): Dict {
     error: `HTTP ${code}: ${reason}`,
   };
 }
+
+export const NOT_TLS = "the server does not answer in https";
+export const NOT_TRUSTED = "certificate verify failed";
 
 const NETWORK_ERRORS: Readonly<Record<string, string>> = {
   ENOTFOUND: "name or service not known",
@@ -138,11 +157,12 @@ function networkError(e: unknown): Dict {
   const c = errorCode(e) || errorCode((e as { cause?: unknown } | null)?.cause);
   const network = Object.hasOwn(NETWORK_ERRORS, c) ? NETWORK_ERRORS[c] : undefined;
   if (network !== undefined) return { ok: false, status: 0, error: `Network: ${network}` };
+  if (/^(?:EPROTO$|ERR_SSL_)/u.test(c)) return { ok: false, status: 0, error: `Network: ${NOT_TLS}` };
   if (/CERT|SSL|TLS|SELF_SIGNED|UNABLE_TO_|HOSTNAME|ALTNAME/u.test(c))
     return {
       ok: false,
       status: 0,
-      error: `Network: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: ${e instanceof Error ? e.message : String(e)}`,
+      error: `Network: ${NOT_TRUSTED}: ${e instanceof Error ? e.message : String(e)}`,
     };
   if (c === "UND_ERR_HEADERS_TIMEOUT" || c === "UND_ERR_BODY_TIMEOUT")
     return { ok: false, status: 0, error: "Timeout: timed out" };
@@ -167,7 +187,6 @@ export interface HttpOptions {
   /** JSON body, `Content-Type: application/json` by default. */
   readonly body?: Dict;
   readonly headers?: Readonly<Record<string, string>>;
-  readonly timeout?: number;
   readonly ssrfAllowHosts?: Iterable<string>;
   readonly ssrfAllowSchemes?: Iterable<string>;
   /** First hop judged as `criticalOnly` (an already validated connector `api_base`, LAN allowed); redirects stay strict. */
@@ -197,35 +216,28 @@ export async function httpJson(url: string, options: HttpOptions = {}): Promise<
     if (!Object.keys(headers).some((k) => k.toLowerCase() === "content-type"))
       headers["Content-Type"] = "application/json";
   }
-  const ms = (options.timeout ?? 12) * 1000;
-  const pinned = new Map<string, readonly string[]>();
   const visited = new Map<string, number>();
   let current = url;
-  let agent: Agent | undefined;
   try {
     let verdict = await gitGuard(current, { ...guard, criticalOnly: options.ssrfCriticalOnly === true });
     if (verdict.motif) return { ok: false, status: 0, error: `blocked: ${verdict.motif}` };
-    agent = new Agent({
-      connect: { timeout: ms, secureContext: tlsContext(), lookup: pinnedLookup(pinned) },
-      headersTimeout: ms,
-      bodyTimeout: ms,
-      allowH2: false,
-    });
     for (;;) {
       const target = whatwgTarget(current);
       if (typeof target === "string") return { ok: false, status: 0, error: target };
-      if (verdict.adresses !== null) pinned.set(target.hostname.toLowerCase(), verdict.adresses);
+      if (verdict.adresses !== null) pin(target.hostname.toLowerCase(), verdict.adresses);
       const r = await request(target, {
         method,
         headers,
         ...(payload === undefined ? {} : { body: payload }),
-        dispatcher: agent,
+        dispatcher: connections(),
+        headersTimeout: TIMEOUT_MS,
+        bodyTimeout: TIMEOUT_MS,
       });
       const bytes = await readBody(r.body);
       if (bytes === null) return TOO_LARGE;
       const reason = (r.statusText || "").trim();
       if (r.statusCode >= 200 && r.statusCode < 300)
-        return { ok: true, status: r.statusCode, body: jsonBody(bytes) };
+        return accepted(r.statusCode, bytes, String(r.headers["link"] ?? ""));
       const location = REDIRECT_STATUSES.has(r.statusCode)
         ? (firstValue(r.headers["location"]) ?? firstValue(r.headers["uri"]))
         : undefined;
@@ -256,7 +268,5 @@ export async function httpJson(url: string, options: HttpOptions = {}): Promise<
     }
   } catch (e) {
     return networkError(e);
-  } finally {
-    await bestEffort("[git] http agent close", async () => agent?.close());
   }
 }

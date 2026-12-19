@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { apiBaseOf, compareUrlFor, getProvider, hostIsPrivate, providerTypes } from "../../src/git/providers";
+import { forgeOfHost } from "@elpis/common/repo-url";
+
+import { apiBaseOf, getProvider, hostIsPrivate, providerTypes } from "../../src/git/providers";
 import type { PrRequest, CallOptions } from "../../src/git/providers";
 import type { Dict } from "@elpis/common";
 
@@ -58,8 +60,8 @@ describe("fournisseurs (vecteurs)", () => {
       const f = getProvider(t);
       const appel = () =>
         methode === "test_connection"
-          ? f.testConnection(http, "https://api.x/v1", jeton, login)
-          : f.listRepos(http, "https://api.x/v1", jeton, login);
+          ? f.testConnection(http, { apiBase: "https://api.x/v1", token: jeton, username: login })
+          : f.listRepos(http, { apiBase: "https://api.x/v1", token: jeton, username: login }, "");
       const cas = `${t} ${methode} réponse ${i} ${login}`;
       if (attendu.erreur !== undefined) {
         const erreur = await appel().then(
@@ -99,6 +101,9 @@ describe("ouverture de PR (vecteurs)", () => {
   it("page de la PR : le type du connecteur prime, sinon la forge que dit l'hôte", () => {
     const c = { owner: "o", repo: "g/r", head: "agent/x", base: "main" };
     for (const [host, t, attendu] of V.comparaisons)
-      expect(compareUrlFor({ ...c, host }, t), `${host} ${t}`).toBe(attendu);
+      expect(
+        getProvider(t || forgeOfHost(host)).compareUrl({ ...c, web: `https://${host}` }),
+        `${host} ${t}`,
+      ).toBe(attendu);
   });
 });

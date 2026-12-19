@@ -2566,7 +2566,7 @@
     "url": " https://h/o/d\u00e9p\u00f4t.git ",
     "cred_user": " u ",
     "cred_token": " t ",
-    "provider_type": "gitea"
+    "cred_origin": "https://h"
    },
    "agent": {
     "stat": [
@@ -2630,7 +2630,6 @@
        "https://h/o/d\u00e9p\u00f4t.git",
        "u",
        "t",
-       "gitea",
        null
       ]
      ]
@@ -3032,13 +3031,13 @@
    }
   },
   {
-   "nom": "clone : enregistrement en \u00e9chec",
+   "nom": "clone : serveur des identifiants illisible",
    "methode": "POST",
    "route": "/api/sandbox/git/clone",
    "corps": {
     "url": "https://h/o/r.git",
     "cred_token": "t",
-    "provider_type": 5
+    "cred_origin": 5
    },
    "agent": {},
    "sortie": {
@@ -3049,7 +3048,7 @@
        "type": "invalid_type",
        "loc": [
         "body",
-        "provider_type"
+        "cred_origin"
        ],
        "msg": "type invalide (texte attendu)",
        "input": null
@@ -3832,7 +3831,8 @@
    "corps": {
     "repo": "p",
     "branch": "main",
-    "cred_token": "t"
+    "cred_token": "t",
+    "cred_origin": "https://h"
    },
    "agent": {
     "stat": [
@@ -6184,7 +6184,8 @@
    "corps": {
     "repo": "p",
     "cred_user": "u",
-    "cred_token": "t"
+    "cred_token": "t",
+    "cred_origin": "https://h"
    },
    "agent": {
     "stat": [
@@ -7849,7 +7850,8 @@
    "route": "/api/sandbox/git/fetch",
    "corps": {
     "repo": "p",
-    "cred_token": "t"
+    "cred_token": "t",
+    "cred_origin": "https://h"
    },
    "agent": {
     "stat": [

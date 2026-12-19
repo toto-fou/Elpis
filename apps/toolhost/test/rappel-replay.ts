@@ -28,7 +28,7 @@ const CALLS: Record<string, (c: ClientRappel) => Promise<unknown>> = {
   hosts: (c) => c.connectorHosts(ACCOUNT),
   scopes: (c) => c.connectorScopes(ACCOUNT),
   available: (c) => c.identifiantGitDisponible(ACCOUNT, URL_GIT),
-  saveCredential: (c) => c.enregistrerIdentifiantGit(ACCOUNT, URL_GIT, "u", "tok", "github"),
+  saveCredential: (c) => c.enregistrerIdentifiantGit(ACCOUNT, URL_GIT, "u", "tok"),
   importAncien: (c) => c.importAncien(ACCOUNT, Buffer.from("x")),
   ouvrirPr: (c) =>
     c.ouvrirPr(ACCOUNT, { remote_url: URL_GIT, head: "h", base: "b", title: "t", body: "b", draft: false }),
@@ -69,9 +69,10 @@ export async function playRow(row: RappelRow): Promise<{ result: unknown; hits: 
   try {
     const call = CALLS[row.call];
     if (call === undefined) throw new Error(`no call ${row.call}`);
-    const result = await call(client);
+    const outcome = () => call(client).catch((e: Error) => ({ thrown: e.message }));
+    const result = await outcome();
     offset = 6000;
-    await call(client);
+    await outcome();
     return { result, hits };
   } finally {
     clock.mockRestore();

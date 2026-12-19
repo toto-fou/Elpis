@@ -745,7 +745,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -795,7 +795,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -845,7 +845,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -870,8 +870,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -895,7 +896,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -920,8 +921,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -945,7 +947,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -970,8 +972,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -995,7 +998,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -1021,7 +1024,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -1046,7 +1049,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -1071,7 +1074,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -1402,7 +1405,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null
         },
         "appels": [
@@ -1427,7 +1430,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null,
           "repos": []
         },
@@ -1453,7 +1456,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null
         },
         "appels": [
@@ -1478,7 +1481,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null,
           "repos": []
         },
@@ -1504,7 +1507,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null
         },
         "appels": [
@@ -1529,7 +1532,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null,
           "repos": []
         },
@@ -1708,7 +1711,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -1733,7 +1736,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -1758,7 +1761,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -1782,8 +1785,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -1806,9 +1810,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -1832,8 +1834,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -1856,9 +1859,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -1882,8 +1883,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -1906,9 +1908,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -1932,8 +1932,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -1957,7 +1958,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -1982,8 +1983,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -2007,7 +2009,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -2032,8 +2034,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -2057,7 +2060,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -2083,7 +2086,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -2108,7 +2111,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -2133,7 +2136,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -2157,8 +2160,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -2181,9 +2185,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -2207,8 +2209,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -2231,9 +2234,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -2257,8 +2258,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -2281,9 +2283,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -2307,8 +2307,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -2331,9 +2332,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -2357,8 +2356,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -2381,9 +2381,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -2407,8 +2405,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -2431,9 +2430,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -2481,7 +2478,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -2529,7 +2526,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -2577,7 +2574,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -2601,8 +2598,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -2625,7 +2623,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -2649,8 +2647,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -2673,7 +2672,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -2697,8 +2696,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -2721,7 +2721,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -2746,7 +2746,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -2770,7 +2770,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -2794,7 +2794,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -3112,7 +3112,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null
         },
         "appels": [
@@ -3136,7 +3136,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null,
           "repos": []
         },
@@ -3161,7 +3161,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null
         },
         "appels": [
@@ -3185,7 +3185,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null,
           "repos": []
         },
@@ -3210,7 +3210,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null
         },
         "appels": [
@@ -3234,7 +3234,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null,
           "repos": []
         },
@@ -3406,7 +3406,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -3438,14 +3438,6 @@
               "description": "",
               "updated_at": "u",
               "web_url": "w"
-            },
-            {
-              "full_name": null,
-              "clone_url": "x",
-              "private": true,
-              "description": "d",
-              "updated_at": null,
-              "web_url": null
             }
           ]
         },
@@ -3470,7 +3462,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -3502,14 +3494,6 @@
               "description": "",
               "updated_at": "u",
               "web_url": "w"
-            },
-            {
-              "full_name": null,
-              "clone_url": "x",
-              "private": true,
-              "description": "d",
-              "updated_at": null,
-              "web_url": null
             }
           ]
         },
@@ -3534,7 +3518,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -3566,14 +3550,6 @@
               "description": "",
               "updated_at": "u",
               "web_url": "w"
-            },
-            {
-              "full_name": null,
-              "clone_url": "x",
-              "private": true,
-              "description": "d",
-              "updated_at": null,
-              "web_url": null
             }
           ]
         },
@@ -3597,8 +3573,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -3620,9 +3597,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -3645,8 +3620,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -3668,9 +3644,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -3693,8 +3667,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -3716,9 +3691,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -3741,8 +3714,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -3765,7 +3739,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -3789,8 +3763,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -3813,7 +3788,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -3837,8 +3812,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -3861,7 +3837,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -3886,7 +3862,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -3910,7 +3886,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -3934,7 +3910,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -3957,8 +3933,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -3980,9 +3957,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -4005,8 +3980,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -4028,9 +4004,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -4053,8 +4027,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -4076,9 +4051,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -4101,8 +4074,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -4124,9 +4098,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -4149,8 +4121,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -4172,9 +4145,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -4197,8 +4168,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -4220,9 +4192,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -4253,7 +4223,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4268,15 +4238,17 @@
       "list_repos",
       {
         "sortie": {
-          "ok": true,
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
           "repos": []
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4299,7 +4271,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4314,15 +4286,17 @@
       "list_repos",
       {
         "sortie": {
-          "ok": true,
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
           "repos": []
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4345,7 +4319,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -4360,15 +4334,17 @@
       "list_repos",
       {
         "sortie": {
-          "ok": true,
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
           "repos": []
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -4391,7 +4367,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4406,15 +4382,17 @@
       "list_repos",
       {
         "sortie": {
-          "ok": true,
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
           "repos": []
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4437,7 +4415,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4452,15 +4430,17 @@
       "list_repos",
       {
         "sortie": {
-          "ok": true,
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
           "repos": []
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4483,7 +4463,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -4498,64 +4478,64 @@
       "list_repos",
       {
         "sortie": {
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
+          "repos": []
+        },
+        "appels": [
+          [
+            "https://api.x/v1/user/workspaces?pagelen=100",
+            {
+              "headers": {
+                "Authorization": "Bearer péss"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-cloud",
+      2,
+      "tok",
+      "alice",
+      "test_connection",
+      {
+        "sortie": {
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
+        },
+        "appels": [
+          [
+            "https://api.x/v1/user",
+            {
+              "headers": {
+                "Authorization": "Bearer tok"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-cloud",
+      2,
+      "tok",
+      "alice",
+      "list_repos",
+      {
+        "sortie": {
           "ok": true,
           "repos": []
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-cloud",
-      2,
-      "tok",
-      "alice",
-      "test_connection",
-      {
-        "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200
-        },
-        "appels": [
-          [
-            "https://api.x/v1/user",
-            {
-              "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-cloud",
-      2,
-      "tok",
-      "alice",
-      "list_repos",
-      {
-        "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
-          "repos": []
-        },
-        "appels": [
-          [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
-            {
-              "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4571,7 +4551,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -4579,7 +4559,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4594,17 +4574,15 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4620,7 +4598,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -4628,7 +4606,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -4643,17 +4621,15 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -4677,7 +4653,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4699,10 +4675,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4726,7 +4702,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4748,10 +4724,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4775,7 +4751,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -4797,10 +4773,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -4824,7 +4800,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4846,10 +4822,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4873,7 +4849,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4895,10 +4871,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4922,7 +4898,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -4944,10 +4920,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -4963,7 +4939,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null
         },
         "appels": [
@@ -4971,7 +4947,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -4987,16 +4963,16 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null,
           "repos": []
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5012,7 +4988,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null
         },
         "appels": [
@@ -5020,7 +4996,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5036,16 +5012,16 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null,
           "repos": []
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5061,7 +5037,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null
         },
         "appels": [
@@ -5069,7 +5045,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -5085,16 +5061,16 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null,
           "repos": []
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -5118,7 +5094,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5140,10 +5116,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5167,7 +5143,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5189,10 +5165,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5216,7 +5192,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -5238,10 +5214,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -5257,7 +5233,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -5265,7 +5241,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5280,17 +5256,15 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5306,7 +5280,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -5314,7 +5288,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5329,17 +5303,15 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5355,7 +5327,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -5363,7 +5335,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -5378,252 +5350,15 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
-          "repos": []
-        },
-        "appels": [
-          [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
-            {
-              "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-cloud",
-      8,
-      "tok",
-      "alice",
-      "test_connection",
-      {
-        "sortie": {
-          "ok": true,
-          "login": null
-        },
-        "appels": [
-          [
-            "https://api.x/v1/user",
-            {
-              "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-cloud",
-      8,
-      "tok",
-      "alice",
-      "list_repos",
-      {
-        "sortie": {
-          "ok": true,
-          "repos": [
-            {
-              "full_name": "t/a",
-              "clone_url": "https://bb/t/a.git",
-              "private": true,
-              "description": "",
-              "updated_at": "t",
-              "web_url": "https://bb/t/a"
-            },
-            {
-              "full_name": null,
-              "clone_url": "s",
-              "private": false,
-              "description": "",
-              "updated_at": null,
-              "web_url": null
-            }
-          ]
-        },
-        "appels": [
-          [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
-            {
-              "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-cloud",
-      8,
-      "tok",
-      "",
-      "test_connection",
-      {
-        "sortie": {
-          "ok": true,
-          "login": null
-        },
-        "appels": [
-          [
-            "https://api.x/v1/user",
-            {
-              "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-cloud",
-      8,
-      "tok",
-      "",
-      "list_repos",
-      {
-        "sortie": {
-          "ok": true,
-          "repos": [
-            {
-              "full_name": "t/a",
-              "clone_url": "https://bb/t/a.git",
-              "private": true,
-              "description": "",
-              "updated_at": "t",
-              "web_url": "https://bb/t/a"
-            },
-            {
-              "full_name": null,
-              "clone_url": "s",
-              "private": false,
-              "description": "",
-              "updated_at": null,
-              "web_url": null
-            }
-          ]
-        },
-        "appels": [
-          [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
-            {
-              "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-cloud",
-      8,
-      "péss",
-      "élève",
-      "test_connection",
-      {
-        "sortie": {
-          "ok": true,
-          "login": null
-        },
-        "appels": [
-          [
-            "https://api.x/v1/user",
-            {
-              "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-cloud",
-      8,
-      "péss",
-      "élève",
-      "list_repos",
-      {
-        "sortie": {
-          "ok": true,
-          "repos": [
-            {
-              "full_name": "t/a",
-              "clone_url": "https://bb/t/a.git",
-              "private": true,
-              "description": "",
-              "updated_at": "t",
-              "web_url": "https://bb/t/a"
-            },
-            {
-              "full_name": null,
-              "clone_url": "s",
-              "private": false,
-              "description": "",
-              "updated_at": null,
-              "web_url": null
-            }
-          ]
-        },
-        "appels": [
-          [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
-            {
-              "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-cloud",
-      9,
-      "tok",
-      "alice",
-      "test_connection",
-      {
-        "sortie": {
-          "ok": true,
-          "login": null
-        },
-        "appels": [
-          [
-            "https://api.x/v1/user",
-            {
-              "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-cloud",
-      9,
-      "tok",
-      "alice",
-      "list_repos",
-      {
-        "sortie": {
           "ok": true,
           "repos": []
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -5632,106 +5367,14 @@
     ],
     [
       "bitbucket-cloud",
-      9,
-      "tok",
-      "",
-      "test_connection",
-      {
-        "sortie": {
-          "ok": true,
-          "login": null
-        },
-        "appels": [
-          [
-            "https://api.x/v1/user",
-            {
-              "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-cloud",
-      9,
-      "tok",
-      "",
-      "list_repos",
-      {
-        "sortie": {
-          "ok": true,
-          "repos": []
-        },
-        "appels": [
-          [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
-            {
-              "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-cloud",
-      9,
-      "péss",
-      "élève",
-      "test_connection",
-      {
-        "sortie": {
-          "ok": true,
-          "login": null
-        },
-        "appels": [
-          [
-            "https://api.x/v1/user",
-            {
-              "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-cloud",
-      9,
-      "péss",
-      "élève",
-      "list_repos",
-      {
-        "sortie": {
-          "ok": true,
-          "repos": []
-        },
-        "appels": [
-          [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
-            {
-              "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-cloud",
-      10,
+      8,
       "tok",
       "alice",
       "test_connection",
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -5739,7 +5382,295 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-cloud",
+      8,
+      "tok",
+      "alice",
+      "list_repos",
+      {
+        "sortie": {
+          "ok": true,
+          "repos": []
+        },
+        "appels": [
+          [
+            "https://api.x/v1/user/workspaces?pagelen=100",
+            {
+              "headers": {
+                "Authorization": "Bearer tok"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-cloud",
+      8,
+      "tok",
+      "",
+      "test_connection",
+      {
+        "sortie": {
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
+        },
+        "appels": [
+          [
+            "https://api.x/v1/user",
+            {
+              "headers": {
+                "Authorization": "Bearer tok"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-cloud",
+      8,
+      "tok",
+      "",
+      "list_repos",
+      {
+        "sortie": {
+          "ok": true,
+          "repos": []
+        },
+        "appels": [
+          [
+            "https://api.x/v1/user/workspaces?pagelen=100",
+            {
+              "headers": {
+                "Authorization": "Bearer tok"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-cloud",
+      8,
+      "péss",
+      "élève",
+      "test_connection",
+      {
+        "sortie": {
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
+        },
+        "appels": [
+          [
+            "https://api.x/v1/user",
+            {
+              "headers": {
+                "Authorization": "Bearer péss"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-cloud",
+      8,
+      "péss",
+      "élève",
+      "list_repos",
+      {
+        "sortie": {
+          "ok": true,
+          "repos": []
+        },
+        "appels": [
+          [
+            "https://api.x/v1/user/workspaces?pagelen=100",
+            {
+              "headers": {
+                "Authorization": "Bearer péss"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-cloud",
+      9,
+      "tok",
+      "alice",
+      "test_connection",
+      {
+        "sortie": {
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
+        },
+        "appels": [
+          [
+            "https://api.x/v1/user",
+            {
+              "headers": {
+                "Authorization": "Bearer tok"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-cloud",
+      9,
+      "tok",
+      "alice",
+      "list_repos",
+      {
+        "sortie": {
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
+          "repos": []
+        },
+        "appels": [
+          [
+            "https://api.x/v1/user/workspaces?pagelen=100",
+            {
+              "headers": {
+                "Authorization": "Bearer tok"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-cloud",
+      9,
+      "tok",
+      "",
+      "test_connection",
+      {
+        "sortie": {
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
+        },
+        "appels": [
+          [
+            "https://api.x/v1/user",
+            {
+              "headers": {
+                "Authorization": "Bearer tok"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-cloud",
+      9,
+      "tok",
+      "",
+      "list_repos",
+      {
+        "sortie": {
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
+          "repos": []
+        },
+        "appels": [
+          [
+            "https://api.x/v1/user/workspaces?pagelen=100",
+            {
+              "headers": {
+                "Authorization": "Bearer tok"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-cloud",
+      9,
+      "péss",
+      "élève",
+      "test_connection",
+      {
+        "sortie": {
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
+        },
+        "appels": [
+          [
+            "https://api.x/v1/user",
+            {
+              "headers": {
+                "Authorization": "Bearer péss"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-cloud",
+      9,
+      "péss",
+      "élève",
+      "list_repos",
+      {
+        "sortie": {
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
+          "repos": []
+        },
+        "appels": [
+          [
+            "https://api.x/v1/user/workspaces?pagelen=100",
+            {
+              "headers": {
+                "Authorization": "Bearer péss"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-cloud",
+      10,
+      "tok",
+      "alice",
+      "test_connection",
+      {
+        "sortie": {
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
+        },
+        "appels": [
+          [
+            "https://api.x/v1/user",
+            {
+              "headers": {
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5754,17 +5685,15 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5780,7 +5709,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -5788,7 +5717,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5803,17 +5732,15 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5829,7 +5756,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -5837,7 +5764,7 @@
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -5852,17 +5779,15 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -5877,15 +5802,16 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5900,15 +5826,16 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5923,15 +5850,16 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -5946,15 +5874,16 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5974,10 +5903,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -5992,15 +5921,16 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -6020,10 +5950,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -6038,15 +5968,16 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
             "https://api.x/v1/user",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -6066,10 +5997,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories?role=member&pagelen=100&sort=-updated_on",
+            "https://api.x/v1/user/workspaces?pagelen=100",
             {
               "headers": {
-                "Authorization": "Basic w6lsw6h2ZTpww6lzcw=="
+                "Authorization": "Bearer péss"
               }
             }
           ]
@@ -6084,8 +6015,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": "alice"
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -6107,7 +6039,9 @@
       "list_repos",
       {
         "sortie": {
-          "ok": true,
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
           "repos": []
         },
         "appels": [
@@ -6130,8 +6064,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -6153,7 +6088,9 @@
       "list_repos",
       {
         "sortie": {
-          "ok": true,
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
           "repos": []
         },
         "appels": [
@@ -6176,8 +6113,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": "élève"
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -6199,7 +6137,9 @@
       "list_repos",
       {
         "sortie": {
-          "ok": true,
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
           "repos": []
         },
         "appels": [
@@ -6222,8 +6162,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": "alice"
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -6245,7 +6186,9 @@
       "list_repos",
       {
         "sortie": {
-          "ok": true,
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
           "repos": []
         },
         "appels": [
@@ -6268,8 +6211,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -6291,7 +6235,9 @@
       "list_repos",
       {
         "sortie": {
-          "ok": true,
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
           "repos": []
         },
         "appels": [
@@ -6314,8 +6260,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": "élève"
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -6337,7 +6284,9 @@
       "list_repos",
       {
         "sortie": {
-          "ok": true,
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
           "repos": []
         },
         "appels": [
@@ -6383,9 +6332,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -6409,7 +6356,7 @@
       {
         "sortie": {
           "ok": true,
-          "login": null
+          "login": ""
         },
         "appels": [
           [
@@ -6431,9 +6378,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -6479,9 +6424,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -6798,8 +6741,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": "alice"
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": null
         },
         "appels": [
           [
@@ -6822,7 +6766,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null,
           "repos": []
         },
@@ -6846,8 +6790,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": null
         },
         "appels": [
           [
@@ -6870,7 +6815,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null,
           "repos": []
         },
@@ -6894,8 +6839,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": "élève"
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": null
         },
         "appels": [
           [
@@ -6918,7 +6864,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null,
           "repos": []
         },
@@ -7112,9 +7058,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -7138,7 +7082,7 @@
       {
         "sortie": {
           "ok": true,
-          "login": null
+          "login": ""
         },
         "appels": [
           [
@@ -7160,9 +7104,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -7208,9 +7150,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -7257,7 +7197,7 @@
       {
         "sortie": {
           "ok": true,
-          "login": null
+          "login": ""
         },
         "appels": [
           [
@@ -7302,8 +7242,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": "alice"
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -7325,7 +7266,9 @@
       "list_repos",
       {
         "sortie": {
-          "ok": true,
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
           "repos": []
         },
         "appels": [
@@ -7348,8 +7291,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -7366,6 +7310,149 @@
     [
       "bitbucket-server",
       9,
+      "tok",
+      "",
+      "list_repos",
+      {
+        "sortie": {
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
+          "repos": []
+        },
+        "appels": [
+          [
+            "https://api.x/v1/repos?limit=100",
+            {
+              "headers": {
+                "Authorization": "Bearer tok"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-server",
+      9,
+      "péss",
+      "élève",
+      "test_connection",
+      {
+        "sortie": {
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
+        },
+        "appels": [
+          [
+            "https://api.x/v1/projects?limit=1",
+            {
+              "headers": {
+                "Authorization": "Bearer péss"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-server",
+      9,
+      "péss",
+      "élève",
+      "list_repos",
+      {
+        "sortie": {
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200,
+          "repos": []
+        },
+        "appels": [
+          [
+            "https://api.x/v1/repos?limit=100",
+            {
+              "headers": {
+                "Authorization": "Bearer péss"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-server",
+      10,
+      "tok",
+      "alice",
+      "test_connection",
+      {
+        "sortie": {
+          "ok": true,
+          "login": "alice"
+        },
+        "appels": [
+          [
+            "https://api.x/v1/projects?limit=1",
+            {
+              "headers": {
+                "Authorization": "Bearer tok"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-server",
+      10,
+      "tok",
+      "alice",
+      "list_repos",
+      {
+        "sortie": {
+          "ok": true,
+          "repos": []
+        },
+        "appels": [
+          [
+            "https://api.x/v1/repos?limit=100",
+            {
+              "headers": {
+                "Authorization": "Bearer tok"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-server",
+      10,
+      "tok",
+      "",
+      "test_connection",
+      {
+        "sortie": {
+          "ok": true,
+          "login": ""
+        },
+        "appels": [
+          [
+            "https://api.x/v1/projects?limit=1",
+            {
+              "headers": {
+                "Authorization": "Bearer tok"
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    [
+      "bitbucket-server",
+      10,
       "tok",
       "",
       "list_repos",
@@ -7388,7 +7475,7 @@
     ],
     [
       "bitbucket-server",
-      9,
+      10,
       "péss",
       "élève",
       "test_connection",
@@ -7411,157 +7498,13 @@
     ],
     [
       "bitbucket-server",
-      9,
-      "péss",
-      "élève",
-      "list_repos",
-      {
-        "sortie": {
-          "ok": true,
-          "repos": []
-        },
-        "appels": [
-          [
-            "https://api.x/v1/repos?limit=100",
-            {
-              "headers": {
-                "Authorization": "Bearer péss"
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-server",
-      10,
-      "tok",
-      "alice",
-      "test_connection",
-      {
-        "sortie": {
-          "ok": true,
-          "login": "alice"
-        },
-        "appels": [
-          [
-            "https://api.x/v1/projects?limit=1",
-            {
-              "headers": {
-                "Authorization": "Bearer tok"
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-server",
-      10,
-      "tok",
-      "alice",
-      "list_repos",
-      {
-        "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
-          "repos": []
-        },
-        "appels": [
-          [
-            "https://api.x/v1/repos?limit=100",
-            {
-              "headers": {
-                "Authorization": "Bearer tok"
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-server",
-      10,
-      "tok",
-      "",
-      "test_connection",
-      {
-        "sortie": {
-          "ok": true,
-          "login": null
-        },
-        "appels": [
-          [
-            "https://api.x/v1/projects?limit=1",
-            {
-              "headers": {
-                "Authorization": "Bearer tok"
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-server",
-      10,
-      "tok",
-      "",
-      "list_repos",
-      {
-        "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
-          "repos": []
-        },
-        "appels": [
-          [
-            "https://api.x/v1/repos?limit=100",
-            {
-              "headers": {
-                "Authorization": "Bearer tok"
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-server",
-      10,
-      "péss",
-      "élève",
-      "test_connection",
-      {
-        "sortie": {
-          "ok": true,
-          "login": "élève"
-        },
-        "appels": [
-          [
-            "https://api.x/v1/projects?limit=1",
-            {
-              "headers": {
-                "Authorization": "Bearer péss"
-              }
-            }
-          ]
-        ]
-      }
-    ],
-    [
-      "bitbucket-server",
       10,
       "péss",
       "élève",
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -7608,7 +7551,7 @@
       {
         "sortie": {
           "ok": true,
-          "login": null
+          "login": ""
         },
         "appels": [
           [
@@ -7700,7 +7643,7 @@
       {
         "sortie": {
           "ok": true,
-          "login": null
+          "login": ""
         },
         "appels": [
           [
@@ -7815,7 +7758,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -7863,7 +7806,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -7911,7 +7854,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -7935,8 +7878,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -7959,7 +7903,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -7983,8 +7927,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -8007,7 +7952,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -8031,8 +7976,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -8055,7 +8001,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -8080,7 +8026,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -8104,7 +8050,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -8128,7 +8074,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -8446,7 +8392,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null
         },
         "appels": [
@@ -8470,7 +8416,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null,
           "repos": []
         },
@@ -8495,7 +8441,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null
         },
         "appels": [
@@ -8519,7 +8465,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null,
           "repos": []
         },
@@ -8544,7 +8490,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null
         },
         "appels": [
@@ -8568,7 +8514,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": null,
           "repos": []
         },
@@ -8740,7 +8686,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -8764,7 +8710,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -8788,7 +8734,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -8811,8 +8757,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -8834,9 +8781,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -8859,8 +8804,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -8882,9 +8828,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -8907,8 +8851,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -8930,9 +8875,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -8955,8 +8898,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -8979,7 +8923,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -9003,8 +8947,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -9027,7 +8972,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -9051,8 +8996,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -9075,7 +9021,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200,
           "repos": []
         },
@@ -9100,7 +9046,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -9124,7 +9070,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -9148,7 +9094,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "auth_failed",
+          "error": "unexpected reply: not the API of this type of service",
           "status": 200
         },
         "appels": [
@@ -9171,8 +9117,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -9194,9 +9141,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -9219,8 +9164,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -9242,9 +9188,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -9267,8 +9211,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -9290,9 +9235,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -9315,8 +9258,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -9338,9 +9282,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -9363,8 +9305,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -9386,9 +9329,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -9411,8 +9352,9 @@
       "test_connection",
       {
         "sortie": {
-          "ok": true,
-          "login": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 200
         },
         "appels": [
           [
@@ -9434,9 +9376,7 @@
       "list_repos",
       {
         "sortie": {
-          "ok": false,
-          "error": "auth_failed",
-          "status": 200,
+          "ok": true,
           "repos": []
         },
         "appels": [
@@ -9474,8 +9414,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -9504,8 +9443,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -9534,8 +9472,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -9564,8 +9501,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -9594,8 +9530,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -9624,8 +9559,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -9654,8 +9588,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -9684,8 +9617,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -9714,8 +9646,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -9744,8 +9675,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -9774,8 +9704,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -9804,8 +9733,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -9834,8 +9762,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -9864,8 +9791,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -9894,8 +9820,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -9924,8 +9849,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -9954,8 +9878,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -9984,8 +9907,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10014,8 +9936,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10044,8 +9965,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10074,8 +9994,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10104,8 +10023,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10134,8 +10052,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10164,8 +10081,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10194,8 +10110,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10224,8 +10139,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10254,8 +10168,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10284,8 +10197,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10314,8 +10226,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10344,8 +10255,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10374,8 +10284,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10404,8 +10313,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10434,8 +10342,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10464,8 +10371,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10494,8 +10400,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10524,8 +10429,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10554,8 +10458,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10584,8 +10487,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -10614,8 +10516,7 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "no_api",
-          "error": "provider has no listing API",
+          "error": "no_api",
           "repos": []
         },
         "appels": []
@@ -11332,8 +11233,8 @@
       {
         "sortie": {
           "ok": true,
-          "pr_url": null,
-          "pr_number": null,
+          "pr_url": "g",
+          "pr_number": 9,
           "already_open": true
         },
         "appels": [
@@ -11358,8 +11259,8 @@
       {
         "sortie": {
           "ok": true,
-          "pr_url": null,
-          "pr_number": null,
+          "pr_url": "g",
+          "pr_number": 9,
           "already_open": true
         },
         "appels": [
@@ -11728,9 +11629,9 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "github_api_error",
-          "error": "unknown",
+          "error": "auth_failed",
           "status": null,
+          "error_code": "github_api_error",
           "body": ""
         },
         "appels": [
@@ -11772,9 +11673,9 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "github_api_error",
-          "error": "unknown",
+          "error": "auth_failed",
           "status": null,
+          "error_code": "github_api_error",
           "body": ""
         },
         "appels": [
@@ -11815,9 +11716,11 @@
       "alice",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "github_api_error",
+          "body": ""
         },
         "appels": [
           [
@@ -11857,9 +11760,11 @@
       "",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "github_api_error",
+          "body": ""
         },
         "appels": [
           [
@@ -11899,9 +11804,11 @@
       "alice",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "github_api_error",
+          "body": ""
         },
         "appels": [
           [
@@ -11941,9 +11848,11 @@
       "",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "github_api_error",
+          "body": ""
         },
         "appels": [
           [
@@ -11984,14 +11893,30 @@
       {
         "sortie": {
           "ok": true,
-          "pr_url": null,
-          "pr_number": null,
-          "already_open": true
+          "pr_url": "https://h/o/r/pull/1",
+          "pr_number": 1
         },
         "appels": [
           [
             "https://api.x/v1/repos/o/r/pulls?head=o:agent/x&base=main&state=open",
             {
+              "headers": {
+                "Authorization": "Bearer tok",
+                "X-GitHub-Api-Version": "2022-11-28"
+              }
+            }
+          ],
+          [
+            "https://api.x/v1/repos/o/r/pulls",
+            {
+              "method": "POST",
+              "body": {
+                "title": "Ajoute X",
+                "body": "corps",
+                "head": "agent/x",
+                "base": "main",
+                "draft": true
+              },
               "headers": {
                 "Authorization": "Bearer tok",
                 "X-GitHub-Api-Version": "2022-11-28"
@@ -12010,14 +11935,30 @@
       {
         "sortie": {
           "ok": true,
-          "pr_url": null,
-          "pr_number": null,
-          "already_open": true
+          "pr_url": "https://h/o/r/pull/1",
+          "pr_number": 1
         },
         "appels": [
           [
             "https://api.x/v1/repos/o/r/pulls?head=o:agent/x&base=main&state=open",
             {
+              "headers": {
+                "Authorization": "Bearer tok",
+                "X-GitHub-Api-Version": "2022-11-28"
+              }
+            }
+          ],
+          [
+            "https://api.x/v1/repos/o/r/pulls",
+            {
+              "method": "POST",
+              "body": {
+                "title": "Ajoute X",
+                "body": "corps",
+                "head": "agent/x",
+                "base": "main",
+                "draft": true
+              },
               "headers": {
                 "Authorization": "Bearer tok",
                 "X-GitHub-Api-Version": "2022-11-28"
@@ -12654,14 +12595,28 @@
       {
         "sortie": {
           "ok": true,
-          "pr_url": "w1",
-          "pr_number": 8,
-          "already_open": true
+          "pr_url": "https://h/g/p/-/merge_requests/2",
+          "pr_number": 2
         },
         "appels": [
           [
             "https://api.x/v1/projects/o%2Fr/merge_requests?source_branch=agent/x&target_branch=main&state=opened",
             {
+              "headers": {
+                "PRIVATE-TOKEN": "tok"
+              }
+            }
+          ],
+          [
+            "https://api.x/v1/projects/o%2Fr/merge_requests",
+            {
+              "method": "POST",
+              "body": {
+                "title": "Draft: Ajoute X",
+                "description": "corps",
+                "source_branch": "agent/x",
+                "target_branch": "main"
+              },
               "headers": {
                 "PRIVATE-TOKEN": "tok"
               }
@@ -12679,14 +12634,28 @@
       {
         "sortie": {
           "ok": true,
-          "pr_url": "w1",
-          "pr_number": 8,
-          "already_open": true
+          "pr_url": "https://h/g/p/-/merge_requests/2",
+          "pr_number": 2
         },
         "appels": [
           [
             "https://api.x/v1/projects/o%2Fr/merge_requests?source_branch=agent/x&target_branch=main&state=opened",
             {
+              "headers": {
+                "PRIVATE-TOKEN": "tok"
+              }
+            }
+          ],
+          [
+            "https://api.x/v1/projects/o%2Fr/merge_requests",
+            {
+              "method": "POST",
+              "body": {
+                "title": "Draft: Ajoute X",
+                "description": "corps",
+                "source_branch": "agent/x",
+                "target_branch": "main"
+              },
               "headers": {
                 "PRIVATE-TOKEN": "tok"
               }
@@ -12704,14 +12673,28 @@
       {
         "sortie": {
           "ok": true,
-          "pr_url": null,
-          "pr_number": null,
-          "already_open": true
+          "pr_url": "https://h/g/p/-/merge_requests/2",
+          "pr_number": 2
         },
         "appels": [
           [
             "https://api.x/v1/projects/o%2Fr/merge_requests?source_branch=agent/x&target_branch=main&state=opened",
             {
+              "headers": {
+                "PRIVATE-TOKEN": "tok"
+              }
+            }
+          ],
+          [
+            "https://api.x/v1/projects/o%2Fr/merge_requests",
+            {
+              "method": "POST",
+              "body": {
+                "title": "Draft: Ajoute X",
+                "description": "corps",
+                "source_branch": "agent/x",
+                "target_branch": "main"
+              },
               "headers": {
                 "PRIVATE-TOKEN": "tok"
               }
@@ -12729,14 +12712,28 @@
       {
         "sortie": {
           "ok": true,
-          "pr_url": null,
-          "pr_number": null,
-          "already_open": true
+          "pr_url": "https://h/g/p/-/merge_requests/2",
+          "pr_number": 2
         },
         "appels": [
           [
             "https://api.x/v1/projects/o%2Fr/merge_requests?source_branch=agent/x&target_branch=main&state=opened",
             {
+              "headers": {
+                "PRIVATE-TOKEN": "tok"
+              }
+            }
+          ],
+          [
+            "https://api.x/v1/projects/o%2Fr/merge_requests",
+            {
+              "method": "POST",
+              "body": {
+                "title": "Draft: Ajoute X",
+                "description": "corps",
+                "source_branch": "agent/x",
+                "target_branch": "main"
+              },
               "headers": {
                 "PRIVATE-TOKEN": "tok"
               }
@@ -13074,9 +13071,9 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "gitlab_api_error",
-          "error": "unknown",
+          "error": "auth_failed",
           "status": null,
+          "error_code": "gitlab_api_error",
           "body": ""
         },
         "appels": [
@@ -13115,9 +13112,9 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "gitlab_api_error",
-          "error": "unknown",
+          "error": "auth_failed",
           "status": null,
+          "error_code": "gitlab_api_error",
           "body": ""
         },
         "appels": [
@@ -13155,9 +13152,11 @@
       "alice",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "gitlab_api_error",
+          "body": ""
         },
         "appels": [
           [
@@ -13194,9 +13193,11 @@
       "",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "gitlab_api_error",
+          "body": ""
         },
         "appels": [
           [
@@ -13233,9 +13234,11 @@
       "alice",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "gitlab_api_error",
+          "body": ""
         },
         "appels": [
           [
@@ -13272,9 +13275,11 @@
       "",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "gitlab_api_error",
+          "body": ""
         },
         "appels": [
           [
@@ -13312,14 +13317,28 @@
       {
         "sortie": {
           "ok": true,
-          "pr_url": null,
-          "pr_number": null,
-          "already_open": true
+          "pr_url": "https://h/g/p/-/merge_requests/2",
+          "pr_number": 2
         },
         "appels": [
           [
             "https://api.x/v1/projects/o%2Fr/merge_requests?source_branch=agent/x&target_branch=main&state=opened",
             {
+              "headers": {
+                "PRIVATE-TOKEN": "tok"
+              }
+            }
+          ],
+          [
+            "https://api.x/v1/projects/o%2Fr/merge_requests",
+            {
+              "method": "POST",
+              "body": {
+                "title": "Draft: Ajoute X",
+                "description": "corps",
+                "source_branch": "agent/x",
+                "target_branch": "main"
+              },
               "headers": {
                 "PRIVATE-TOKEN": "tok"
               }
@@ -13337,14 +13356,28 @@
       {
         "sortie": {
           "ok": true,
-          "pr_url": null,
-          "pr_number": null,
-          "already_open": true
+          "pr_url": "https://h/g/p/-/merge_requests/2",
+          "pr_number": 2
         },
         "appels": [
           [
             "https://api.x/v1/projects/o%2Fr/merge_requests?source_branch=agent/x&target_branch=main&state=opened",
             {
+              "headers": {
+                "PRIVATE-TOKEN": "tok"
+              }
+            }
+          ],
+          [
+            "https://api.x/v1/projects/o%2Fr/merge_requests",
+            {
+              "method": "POST",
+              "body": {
+                "title": "Draft: Ajoute X",
+                "description": "corps",
+                "source_branch": "agent/x",
+                "target_branch": "main"
+              },
               "headers": {
                 "PRIVATE-TOKEN": "tok"
               }
@@ -13713,9 +13746,8 @@
       {
         "sortie": {
           "ok": true,
-          "pr_url": "w1",
-          "pr_number": 8,
-          "already_open": true
+          "pr_url": "https://h/g/p/-/merge_requests/2",
+          "pr_number": 2
         },
         "appels": [
           [
@@ -13725,6 +13757,21 @@
                 "PRIVATE-TOKEN": "tok"
               }
             }
+          ],
+          [
+            "https://api.x/v1/projects/g%2Fsub%2Fp%20r/merge_requests",
+            {
+              "method": "POST",
+              "body": {
+                "title": "WIP: déjà",
+                "description": "",
+                "source_branch": "agent/x",
+                "target_branch": "main"
+              },
+              "headers": {
+                "PRIVATE-TOKEN": "tok"
+              }
+            }
           ]
         ]
       }
@@ -13777,14 +13824,28 @@
       {
         "sortie": {
           "ok": true,
-          "pr_url": "w1",
-          "pr_number": 8,
-          "already_open": true
+          "pr_url": "https://h/g/p/-/merge_requests/2",
+          "pr_number": 2
         },
         "appels": [
           [
             "https://api.x/v1/projects/o%2Fr/merge_requests?source_branch=agent/x&target_branch=main&state=opened",
             {
+              "headers": {
+                "PRIVATE-TOKEN": "tok"
+              }
+            }
+          ],
+          [
+            "https://api.x/v1/projects/o%2Fr/merge_requests",
+            {
+              "method": "POST",
+              "body": {
+                "title": "DRAFT: x",
+                "description": "b",
+                "source_branch": "agent/x",
+                "target_branch": "main"
+              },
               "headers": {
                 "PRIVATE-TOKEN": "tok"
               }
@@ -13841,14 +13902,28 @@
       {
         "sortie": {
           "ok": true,
-          "pr_url": "w1",
-          "pr_number": 8,
-          "already_open": true
+          "pr_url": "https://h/g/p/-/merge_requests/2",
+          "pr_number": 2
         },
         "appels": [
           [
             "https://api.x/v1/projects/o%2Fr/merge_requests?source_branch=agent/x&target_branch=main&state=opened",
             {
+              "headers": {
+                "PRIVATE-TOKEN": "tok"
+              }
+            }
+          ],
+          [
+            "https://api.x/v1/projects/o%2Fr/merge_requests",
+            {
+              "method": "POST",
+              "body": {
+                "title": "normal",
+                "description": "b",
+                "source_branch": "agent/x",
+                "target_branch": "main"
+              },
               "headers": {
                 "PRIVATE-TOKEN": "tok"
               }
@@ -13871,10 +13946,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -13897,7 +13972,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -13918,10 +13993,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -13944,7 +14019,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -13965,10 +14040,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -13991,7 +14066,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14012,10 +14087,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14038,7 +14113,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14059,10 +14134,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14085,7 +14160,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14106,10 +14181,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14132,7 +14207,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14154,10 +14229,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14179,10 +14254,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14203,10 +14278,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14229,7 +14304,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14250,10 +14325,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14276,7 +14351,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14292,17 +14367,17 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "bitbucket_api_error",
           "error": "HTTP 422: Unprocessable Entity",
           "status": 422,
+          "error_code": "bitbucket_api_error",
           "body": "{\"message\":\"Validation Failed\"}"
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14325,7 +14400,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14341,17 +14416,17 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "bitbucket_api_error",
           "error": "HTTP 422: Unprocessable Entity",
           "status": 422,
+          "error_code": "bitbucket_api_error",
           "body": "{\"message\":\"Validation Failed\"}"
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14374,7 +14449,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14390,17 +14465,17 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "bitbucket_api_error",
           "error": "HTTP 404: Not Found",
           "status": 404,
+          "error_code": "bitbucket_api_error",
           "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14423,7 +14498,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14439,17 +14514,17 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "bitbucket_api_error",
           "error": "HTTP 404: Not Found",
           "status": 404,
+          "error_code": "bitbucket_api_error",
           "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14472,7 +14547,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14488,17 +14563,17 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "bitbucket_api_error",
-          "error": "unknown",
+          "error": "auth_failed",
           "status": null,
+          "error_code": "bitbucket_api_error",
           "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14521,7 +14596,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14537,17 +14612,17 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "bitbucket_api_error",
-          "error": "unknown",
+          "error": "auth_failed",
           "status": null,
+          "error_code": "bitbucket_api_error",
           "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14570,7 +14645,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14585,16 +14660,18 @@
       "alice",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "bitbucket_api_error",
+          "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14617,7 +14694,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14632,16 +14709,18 @@
       "",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "bitbucket_api_error",
+          "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14664,7 +14743,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14679,16 +14758,18 @@
       "alice",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "bitbucket_api_error",
+          "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14711,7 +14792,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14726,16 +14807,18 @@
       "",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "bitbucket_api_error",
+          "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14758,7 +14841,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14779,10 +14862,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14805,7 +14888,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14826,10 +14909,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14852,7 +14935,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14873,10 +14956,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14899,7 +14982,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14920,10 +15003,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14946,7 +15029,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -14967,10 +15050,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -14993,7 +15076,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -15014,10 +15097,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -15040,7 +15123,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -15061,10 +15144,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -15087,7 +15170,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -15108,10 +15191,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -15134,7 +15217,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic eC10b2tlbi1hdXRoOnRvaw=="
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -15155,10 +15238,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/g/sub/p r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/g/sub/p r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -15181,7 +15264,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -15202,10 +15285,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/g/sub/p r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/g/sub/p r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -15228,7 +15311,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -15249,10 +15332,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -15275,7 +15358,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -15296,10 +15379,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -15322,7 +15405,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -15343,10 +15426,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -15369,7 +15452,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -15390,10 +15473,10 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN",
+            "https://api.x/v1/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
             {
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ],
@@ -15416,7 +15499,7 @@
                 }
               },
               "headers": {
-                "Authorization": "Basic YWxpY2U6dG9r"
+                "Authorization": "Bearer tok"
               }
             }
           ]
@@ -15437,7 +15520,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15480,7 +15563,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15523,7 +15606,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15566,7 +15649,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15609,7 +15692,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15652,7 +15735,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15696,7 +15779,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15721,7 +15804,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15745,7 +15828,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15788,7 +15871,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15826,14 +15909,14 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "bitbucket_server_api_error",
           "error": "HTTP 422: Unprocessable Entity",
           "status": 422,
+          "error_code": "bitbucket_server_api_error",
           "body": "{\"message\":\"Validation Failed\"}"
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15871,14 +15954,14 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "bitbucket_server_api_error",
           "error": "HTTP 422: Unprocessable Entity",
           "status": 422,
+          "error_code": "bitbucket_server_api_error",
           "body": "{\"message\":\"Validation Failed\"}"
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15916,14 +15999,14 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "bitbucket_server_api_error",
           "error": "HTTP 404: Not Found",
           "status": 404,
+          "error_code": "bitbucket_server_api_error",
           "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15961,14 +16044,14 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "bitbucket_server_api_error",
           "error": "HTTP 404: Not Found",
           "status": 404,
+          "error_code": "bitbucket_server_api_error",
           "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16006,14 +16089,14 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "bitbucket_server_api_error",
-          "error": "unknown",
+          "error": "auth_failed",
           "status": null,
+          "error_code": "bitbucket_server_api_error",
           "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16051,14 +16134,14 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "bitbucket_server_api_error",
-          "error": "unknown",
+          "error": "auth_failed",
           "status": null,
+          "error_code": "bitbucket_server_api_error",
           "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16095,13 +16178,15 @@
       "alice",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "bitbucket_server_api_error",
+          "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16138,13 +16223,15 @@
       "",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "bitbucket_server_api_error",
+          "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16181,13 +16268,15 @@
       "alice",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "bitbucket_server_api_error",
+          "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16224,13 +16313,15 @@
       "",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "bitbucket_server_api_error",
+          "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16273,7 +16364,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16316,7 +16407,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16359,7 +16450,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16402,7 +16493,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16445,7 +16536,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16488,7 +16579,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16531,7 +16622,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/g/sub/repos/p r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/g/sub/repos/p r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16574,7 +16665,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/g/sub/repos/p r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/g/sub/repos/p r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16617,7 +16708,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16660,7 +16751,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16703,7 +16794,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16746,7 +16837,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING",
+            "https://api.x/v1/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
             {
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16789,7 +16880,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -16828,7 +16919,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic dG9rOg=="
@@ -16868,7 +16959,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -16893,7 +16984,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic dG9rOg=="
@@ -16918,7 +17009,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -16943,7 +17034,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic dG9rOg=="
@@ -16967,7 +17058,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -17006,7 +17097,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic dG9rOg=="
@@ -17039,15 +17130,29 @@
       "alice",
       {
         "sortie": {
-          "ok": false,
-          "error_code": "pull_requests_disabled",
-          "error": "Pull Requests are DISABLED on this Gitea repository. Enable them: repository → Settings → \"Units\" tab (or Advanced) → check \"Pull Requests\", then retry.",
-          "status": 404
+          "ok": true,
+          "pr_url": "https://h/o/r/pull/1",
+          "pr_number": 1
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
+              "headers": {
+                "Authorization": "Basic YWxpY2U6dG9r"
+              }
+            }
+          ],
+          [
+            "https://api.x/v1/repos/o/r/pulls",
+            {
+              "method": "POST",
+              "body": {
+                "title": "Ajoute X",
+                "body": "corps",
+                "head": "agent/x",
+                "base": "main"
+              },
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
               }
@@ -17064,15 +17169,29 @@
       "",
       {
         "sortie": {
-          "ok": false,
-          "error_code": "pull_requests_disabled",
-          "error": "Pull Requests are DISABLED on this Gitea repository. Enable them: repository → Settings → \"Units\" tab (or Advanced) → check \"Pull Requests\", then retry.",
-          "status": 404
+          "ok": true,
+          "pr_url": "https://h/o/r/pull/1",
+          "pr_number": 1
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
+              "headers": {
+                "Authorization": "Basic dG9rOg=="
+              }
+            }
+          ],
+          [
+            "https://api.x/v1/repos/o/r/pulls",
+            {
+              "method": "POST",
+              "body": {
+                "title": "Ajoute X",
+                "body": "corps",
+                "head": "agent/x",
+                "base": "main"
+              },
               "headers": {
                 "Authorization": "Basic dG9rOg=="
               }
@@ -17090,14 +17209,14 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "gitea_api_error",
           "error": "HTTP 422: Unprocessable Entity",
           "status": 422,
+          "error_code": "gitea_api_error",
           "body": "{\"message\":\"Validation Failed\"}"
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -17131,14 +17250,14 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "gitea_api_error",
           "error": "HTTP 422: Unprocessable Entity",
           "status": 422,
+          "error_code": "gitea_api_error",
           "body": "{\"message\":\"Validation Failed\"}"
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic dG9rOg=="
@@ -17172,13 +17291,14 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "pull_requests_disabled",
-          "error": "Pull Requests are DISABLED on this Gitea repository. Enable them: repository → Settings → \"Units\" tab (or Advanced) → check \"Pull Requests\", then retry.",
-          "status": 404
+          "error": "HTTP 404: Not Found",
+          "status": 404,
+          "error_code": "gitea_api_error",
+          "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -17195,6 +17315,14 @@
                 "head": "agent/x",
                 "base": "main"
               },
+              "headers": {
+                "Authorization": "Basic YWxpY2U6dG9r"
+              }
+            }
+          ],
+          [
+            "https://api.x/v1/repos/o/r",
+            {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
               }
@@ -17212,13 +17340,14 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "pull_requests_disabled",
-          "error": "Pull Requests are DISABLED on this Gitea repository. Enable them: repository → Settings → \"Units\" tab (or Advanced) → check \"Pull Requests\", then retry.",
-          "status": 404
+          "error": "HTTP 404: Not Found",
+          "status": 404,
+          "error_code": "gitea_api_error",
+          "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic dG9rOg=="
@@ -17239,6 +17368,14 @@
                 "Authorization": "Basic dG9rOg=="
               }
             }
+          ],
+          [
+            "https://api.x/v1/repos/o/r",
+            {
+              "headers": {
+                "Authorization": "Basic dG9rOg=="
+              }
+            }
           ]
         ]
       }
@@ -17252,14 +17389,14 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "gitea_api_error",
-          "error": "unknown",
+          "error": "auth_failed",
           "status": null,
+          "error_code": "gitea_api_error",
           "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -17293,14 +17430,14 @@
       {
         "sortie": {
           "ok": false,
-          "error_code": "gitea_api_error",
-          "error": "unknown",
+          "error": "auth_failed",
           "status": null,
+          "error_code": "gitea_api_error",
           "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic dG9rOg=="
@@ -17333,13 +17470,15 @@
       "alice",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "gitea_api_error",
+          "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -17372,13 +17511,15 @@
       "",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "gitea_api_error",
+          "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic dG9rOg=="
@@ -17411,13 +17552,15 @@
       "alice",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "gitea_api_error",
+          "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -17450,13 +17593,15 @@
       "",
       {
         "sortie": {
-          "ok": true,
-          "pr_url": null,
-          "pr_number": null
+          "ok": false,
+          "error": "unexpected reply: not the API of this type of service",
+          "status": 201,
+          "error_code": "gitea_api_error",
+          "body": ""
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic dG9rOg=="
@@ -17495,7 +17640,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -17534,7 +17679,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic dG9rOg=="
@@ -17573,7 +17718,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -17612,7 +17757,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic dG9rOg=="
@@ -17651,7 +17796,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -17690,7 +17835,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic dG9rOg=="
@@ -17729,7 +17874,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -17768,7 +17913,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic dG9rOg=="
@@ -17807,7 +17952,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/g/sub/p r/pulls?state=open",
+            "https://api.x/v1/repos/g/sub/p r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -17847,7 +17992,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/g/sub/p r/pulls?state=open",
+            "https://api.x/v1/repos/g/sub/p r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -17871,7 +18016,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -17911,7 +18056,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -17935,7 +18080,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -17975,7 +18120,7 @@
         },
         "appels": [
           [
-            "https://api.x/v1/repos/o/r/pulls?state=open",
+            "https://api.x/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
             {
               "headers": {
                 "Authorization": "Basic YWxpY2U6dG9r"
@@ -17995,7 +18140,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18010,7 +18155,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18025,7 +18170,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18040,7 +18185,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18055,7 +18200,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18070,7 +18215,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18085,7 +18230,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18100,7 +18245,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18115,7 +18260,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18130,7 +18275,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18145,7 +18290,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18160,7 +18305,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18175,7 +18320,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18190,7 +18335,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18205,7 +18350,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18220,7 +18365,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18235,7 +18380,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18250,7 +18395,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18265,7 +18410,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18280,7 +18425,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18295,7 +18440,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18310,7 +18455,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18325,7 +18470,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18340,7 +18485,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18355,7 +18500,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18370,7 +18515,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18385,7 +18530,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18400,7 +18545,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18415,7 +18560,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18430,7 +18575,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18445,7 +18590,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18460,7 +18605,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18475,7 +18620,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18490,7 +18635,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18505,7 +18650,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18520,7 +18665,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18535,7 +18680,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18550,7 +18695,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18565,7 +18710,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18580,7 +18725,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18595,7 +18740,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }
@@ -18610,7 +18755,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider has no PR API (manual opening required)"
+          "error": "no_api"
         },
         "appels": []
       }

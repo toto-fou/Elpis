@@ -205,10 +205,8 @@ describe.skipIf(!PYTHON || !IP)(
     });
 
     it("clone, tirer, pousser, récupérer", async () => {
-      const identifiants = { cred_user: "u", cred_token: JETON };
-      expect(
-        (await ok("POST", "clone", { url, dir: "copie", ...identifiants, provider_type: "gitea" })).corps,
-      ).toMatchObject({
+      const identifiants = { cred_user: "u", cred_token: JETON, cred_origin: new URL(url).origin };
+      expect((await ok("POST", "clone", { url, dir: "copie", ...identifiants })).corps).toMatchObject({
         ok: true,
         repo: "copie",
       });

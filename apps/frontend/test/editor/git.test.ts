@@ -89,7 +89,11 @@ describe("Git de l'éditeur", () => {
   it("push refusé pour authentification : fenêtre d'identifiants ; 409 du relais : simple erreur", async () => {
     let status = 400;
     const v = mount((url) =>
-      Promise.resolve(url.includes("push") ? json({ detail: "Authentication failed" }, status) : json({})),
+      Promise.resolve(
+        url.includes("push")
+          ? json({ detail: "fatal: Authentication failed for 'https://h/o/r.git/'" }, status)
+          : json({}),
+      ),
     );
     await v.api.gitPush(true);
     expect(v.api.showGitAuth.value).toBe(true);
@@ -98,7 +102,7 @@ describe("Git de l'éditeur", () => {
     status = 409;
     await v.api.gitPush();
     expect(v.api.showGitAuth.value).toBe(false);
-    expect(v.toasts).toContain("Authentication failed");
+    expect(v.toasts).toContain("fatal: Authentication failed for 'https://h/o/r.git/'");
     expect(v.api.gitLoading.value).toBe(false);
     // Ce que git dit vraiment dans le bac (il ne peut pas demander d'identifiants) ouvre aussi la fenêtre ; une sortie de progression avec « 403 » non.
     const sandbox = mount((url) =>
@@ -119,6 +123,58 @@ describe("Git de l'éditeur", () => {
     );
     await progression.api.gitPush();
     expect(progression.api.showGitAuth.value).toBe(false);
+  });
+
+  it("typed credentials are for the server of the shown repo, then for the one that asks; never for another", async () => {
+    const sent: Record<string, unknown>[] = [];
+    let remote = "https://forge.lan/o/r.git";
+    let refusal = "";
+    const v = mount((url, init) => {
+      if (url.includes("/status"))
+        return Promise.resolve(
+          json({
+            is_repo: true,
+            repo: "a",
+            branch: "main",
+            ahead: 0,
+            behind: 0,
+            remote_url: remote,
+            staged: [],
+            modified: [],
+            untracked: [],
+            conflicted: [],
+            operation: null,
+            truncated: false,
+          }),
+        );
+      if (!url.includes("/push")) return Promise.resolve(json({}));
+      sent.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return Promise.resolve(refusal ? json({ detail: refusal }, 400) : json({ ok: true, message: "" }));
+    });
+    const type = (): void => {
+      v.api.gitCredUser.value = "u";
+      v.api.gitCredToken.value = "tok";
+    };
+    v.api.gitCurrentRepo.value = "a";
+    await v.api.gitRefresh();
+    type();
+    await v.api.gitPush();
+    expect(sent.at(-1)).toMatchObject({ cred_token: "tok", cred_origin: "https://forge.lan" });
+    // Another server refuses the push: what was typed for the first one is forgotten.
+    refusal = "fatal: could not read Username for 'https://mirror.lan:8443': terminal prompts disabled";
+    await v.api.gitPush();
+    expect([v.api.gitCredOrigin.value, v.api.gitCredToken.value]).toEqual(["https://mirror.lan:8443", ""]);
+    refusal = "";
+    type();
+    await v.api.gitAfterAuth();
+    expect(sent.at(-1)).toMatchObject({ cred_token: "tok", cred_origin: "https://mirror.lan:8443" });
+    // The same repo read again keeps them; a repo on another server does not.
+    await v.api.gitRefresh();
+    expect(v.api.gitCredToken.value).toBe("tok");
+    remote = "https://elsewhere.lan/o/r.git";
+    await v.api.gitRefresh();
+    await v.api.gitPush();
+    expect(sent.at(-1)).not.toHaveProperty("cred_token");
   });
 
   it("onglets du dépôt rechargés après un pull, onglets modifiés gardés puis vérifiés", async () => {

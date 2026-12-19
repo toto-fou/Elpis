@@ -41,29 +41,31 @@ describe("git API client JSON (fake server on the loopback, allowed here only)",
     });
 
   it("reply body: form → value", async () => {
-    const forms: [string, string | Buffer, unknown][] = [
-      ["empty", "", {}],
+    const forms: [string, string | Buffer, boolean, unknown][] = [
+      ["empty", "", true, {}],
       [
         "object",
         '{"number": 12, "html_url": "https://h/pr/12", "title": "Été 日本"}',
+        true,
         { number: 12, html_url: "https://h/pr/12", title: "Été 日本" },
       ],
-      ["whole-number float", '{"score": 1.0}', { score: 1 }],
-      ["not JSON", "<html>oops</html>", { _raw: "<html>oops</html>" }],
+      ["whole-number float", '{"score": 1.0}', true, { score: 1 }],
+      // A sign-in page is not a success.
+      ["not JSON", "<html>oops</html>", false, "<html>oops</html>"],
       [
         "byte order mark",
         Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("{}")]),
-        { _raw: `${BOM}{}` },
+        false,
+        `${BOM}{}`,
       ],
     ];
     const got: unknown[] = [];
     for (const [name, reply] of forms) {
       replies.set(`/${name.replace(/ /g, "-")}`, typeof reply === "string" ? Buffer.from(reply) : reply);
       const r = await call(`/${name.replace(/ /g, "-")}`);
-      const body = r["body"] as Record<string, unknown>;
-      got.push([name, r["ok"], typeof body["score"] === "object" ? { score: Number(body["score"]) } : body]);
+      got.push([name, r["ok"], r["body"]]);
     }
-    expect(got).toEqual(forms.map(([name, , value]) => [name, true, value]));
+    expect(got).toEqual(forms.map(([name, , ok, value]) => [name, ok, value]));
   });
 
   it("an integer beyond 2^53 in a reply reads as the nearest number", async () => {

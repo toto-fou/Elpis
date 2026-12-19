@@ -126,7 +126,9 @@ function nextField(e: KeyboardEvent): void {
           </button>
         </div>
         <div class="p-4 space-y-3">
-          <p class="text-[11px] text-slate-500">{{ t("editor:git_modal.auth_help") }}</p>
+          <p class="text-[11px] text-slate-500">
+            {{ t("editor:git_modal.auth_help", { server: ed.gitCredOrigin }) }}
+          </p>
           <div>
             <label class="text-xs font-medium text-slate-500 block mb-1">{{
               t("editor:git_modal.user")

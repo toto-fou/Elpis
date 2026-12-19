@@ -16,13 +16,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { creerFamilleInterneToolhost } from "../src/relay/http-routes";
 import { createConnector } from "../src/git/connectors";
+import type { Http } from "../src/git/providers";
 import { importLegacyGitCredentials, saveGitCredential } from "../src/git/resolver";
 import { COLONNES_SECRET, dechiffrerLigne } from "../src/secrets/stockage";
 import type { LigneSecret } from "../src/secrets/stockage";
 import { appTest, journalMuet } from "./aides";
 
 const V = JSON.parse(readFileSync(new URL("./vecteurs/git-resolveur.json", import.meta.url), "utf-8")) as {
-  etapes: (["save", number, string, string, string, string] | ["import", number, string])[];
+  etapes: (["save", number, string, string, string] | ["import", number, string])[];
   valeurs: (number | null)[];
   lignes: Record<string, unknown>[];
 };
@@ -30,6 +31,15 @@ const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as 
 const SVC = "jeton-de-service-bac";
 const LIGNES =
   "SELECT id, owner_user_id, provider_type, host, api_base, label, username, token_enc, token_scheme, secret_id FROM git_connectors ORDER BY id";
+
+/** Servers behind which a Gitea recognizes the credentials; the others answer nothing. */
+const GITEA = ["git.lan:3000", "host.lan:2222", "depot.lan:8443", "depot.lan", "forge.lan", "forge.lan:3000"];
+const forges: Http = (url) =>
+  Promise.resolve(
+    GITEA.some((host) => url === `https://${host}/api/v1/user`)
+      ? { ok: true, status: 200, body: { login: "u" } }
+      : { ok: false, status: 404, error: "HTTP 404: Not Found" },
+  );
 
 describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur) => {
   let t: BaseDeTest;
@@ -63,7 +73,7 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
     for (const nom of ["alice", "bob", "carol"]) ids.push(await createUser(t.base, nom, `mdp-${nom}`));
     const auth = { ...dependancesParDefaut(t.base, () => SVC) };
     app = await appTest({
-      familles: [creerFamilleInterneToolhost({ auth, journal: journalMuet })],
+      familles: [creerFamilleInterneToolhost({ auth, journal: journalMuet, http: forges })],
       gardes: creerGardes(auth),
       extensions: [(a) => installerAuth(a, auth)],
     });
@@ -81,7 +91,9 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
     for (const e of V.etapes) {
       // Without a requested scope an entered credential does not replace the server-wide account; with one (`""`) it does.
       if (e[0] === "save")
-        valeurs.push(await saveGitCredential(t.base, e[1], e[2], e[3], e[4], e[5], acteur, ""));
+        valeurs.push(
+          await saveGitCredential(t.base, e[1], e[2], e[3], e[4], acteur, { scope: "", http: forges }),
+        );
       else {
         const donnees = e[2].endsWith(":b64")
           ? Buffer.from(e[2].slice(0, -4), "base64")
@@ -119,10 +131,10 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
         "content-type": "application/json",
         [IDENTITY_HEADER]: sign(creerIdentite(compte), SVC),
       },
-      // The tool host always sends the username and provider type of a typed credential, possibly empty.
+      // The tool host always sends the username of a typed credential, possibly empty.
       payload: JSON.stringify(
         route === "credential" && typeof corps === "object" && corps !== null && !Array.isArray(corps)
-          ? { username: "", provider_type: "", ...corps }
+          ? { username: "", ...corps }
           : corps,
       ),
     });

@@ -19,7 +19,7 @@ import type { AdresseIp, Reseau } from "@elpis/common";
 import { readRepoUrl, serverKey } from "@elpis/common/repo-url";
 import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/sandbox/shared";
 import type { ProfilReseau } from "@elpis/sandbox/shared";
-import { adresseCritique, blockRemoteUrlReason, hostAddresses, surLaMachine } from "@elpis/security";
+import { adresseCritique, blockRemoteUrlReason, hostAddressesRecent, surLaMachine } from "@elpis/security";
 import type { HoteMachine, Resolveur, SousAgentHote } from "@elpis/security";
 
 import { outputLines } from "../git/outputs";
@@ -173,7 +173,7 @@ export async function repoGuard(
   account: CallbackAccount,
   source: GitSource,
   resolve: Resolveur = (h) => resolveSystem(h),
-  machine: () => Promise<HoteMachine> = hostAddresses,
+  machine: () => Promise<HoteMachine> = () => hostAddressesRecent(),
   protections: GitProtections = NO_PROTECTION,
 ): Promise<VerdictDepot> {
   const h = await machine();
@@ -371,6 +371,16 @@ export async function remoteUrl(
   return urls[0] as string;
 }
 
+/** Credentials a person ENTERED for a server (`origin`: `scheme://host[:port]`): sent to it alone, and only in answer to a 401. */
+export interface EnteredCredentials {
+  readonly user: string;
+  readonly token: string;
+  readonly origin: string;
+}
+
+/** Address of the relay in a message of git, where the sandbox agent leaves it (without a final slash). */
+const RELAY_ADDRESS = /\bhttp:\/\/127\.0\.0\.1:\d+(?=')/gu;
+
 export interface NetworkOptions {
   readonly uid: number;
   /** Account name (signed envelope of the callbacks: git credential of the account, import of the legacy credentials); absent: neither. */
@@ -382,8 +392,7 @@ export interface NetworkOptions {
   readonly source: GitSource;
   /** Refs allowed for the push; absent: fetch, clone, ls-remote. */
   readonly pushRefs?: Iterable<string>;
-  /** ENTERED credentials (username, token): sent only in answer to a 401 from the upstream. */
-  readonly auth?: readonly [string, string];
+  readonly auth?: EnteredCredentials;
   readonly timeoutS?: number;
   readonly maxOut?: number;
   readonly guard?: RepoGuard;
@@ -401,7 +410,7 @@ function networkAccount(o: NetworkOptions): CallbackAccount {
   };
 }
 
-/** Network git command to the single `url`, through the relay; entered credentials, otherwise those of the connector of the exact host. */
+/** Network git command to the single `url`, through the relay; credentials entered for its server, otherwise those of the connector of the exact host. */
 export async function runNetwork(
   agent: AgentClient,
   cwd: string,
@@ -411,11 +420,14 @@ export async function runNetwork(
   const timeoutS = o.timeoutS ?? 120;
   const account = networkAccount(o);
   // URL read first: a malformed one keeps its reason; the rule, the guard and the account are asked about the address the relay joins.
-  parseRepoUrl(o.url);
+  const [origin] = parseRepoUrl(o.url);
   const url = readRepoUrl(o.url)?.url ?? o.url;
   // Git rule of the profile read once, in the context of the call, then applied before any guard, at each relay request.
   const profile = agent.sandbox.networkProfile;
-  const rule = await profileGitRule(profile, accountScopes(o.source, account));
+  const rule = await profileGitRule(profile, accountScopes(o.source, account)).catch((e: unknown) => {
+    warnNameOnly("[git] scopes of the Git accounts unavailable", e);
+    throw new RelayRefused("git_accounts_unavailable", "the user's Git accounts cannot be read: try again.");
+  });
   const ssrfGuard: RepoGuard =
     o.guard ??
     (async (u) => repoGuard(u, account, o.source, undefined, undefined, profileProtections(profile, rule)));
@@ -432,10 +444,8 @@ export async function runNetwork(
   if (verdict.motif)
     throw new RelayRefused("blocked_remote", `repository refused (SSRF protection): ${verdict.motif}`);
   await importLegacyCredentials(agent, o.uid, o.username ?? "");
-  const entered = Boolean(o.auth && o.auth[1]);
-  const [user, token] = entered
-    ? (o.auth as readonly [string, string])
-    : await credential(o.source, account, url);
+  const entered = o.auth?.token && o.auth.origin === origin ? o.auth : null;
+  const [user, token] = entered ? [entered.user, entered.token] : await credential(o.source, account, url);
   const service = o.pushRefs === undefined ? UPLOAD : RECEIVE;
   let d: ResultatGitAgent | null = null;
   let refusals: string[] = [];
@@ -449,7 +459,7 @@ export async function runNetwork(
       refs: o.pushRefs ?? [],
       dureeS: timeoutS + 60,
       auth: token ? basicAuth(user, token) : "",
-      authOnChallenge: entered,
+      authOnChallenge: entered !== null,
       garde: () => guard(url, o.uid),
     },
     async (relay, relayRefusals, challenged) => {
@@ -460,11 +470,12 @@ export async function runNetwork(
         relay: { socket: relay.socket, ticket: relay.ticket, origin: relay.origin },
       });
       refusals = [...new Set(relayRefusals)];
-      requested = entered && challenged();
+      requested = entered !== null && challenged();
     },
   );
   const r = new GitResult(d as unknown as ResultatGitAgent, refusals);
   r.credentialsRequested = requested;
+  r.stderr = r.stderr.replace(RELAY_ADDRESS, origin);
   if (refusals.length && !r.ok)
     r.stderr = (trimEndChars(r.stderr, "\n") + "\n" + refusals.join("\n")).replace(/^\n+/u, "");
   return r;

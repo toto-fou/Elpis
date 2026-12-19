@@ -29,9 +29,12 @@ import {
 } from "../git/connectors";
 import type { GitContext } from "../git/connectors";
 import { openPrForHost } from "../git/pr";
+import { gitUser } from "../git/providers";
+import type { Http } from "../git/providers";
 import { accountGitRule, serverAllowed } from "../git/rule";
 import { importLegacyGitCredentials, saveGitCredential } from "../git/resolver";
 import type { Journal } from "../journal";
+import { ErreurSecret } from "../secrets/erreurs";
 import { jetonServiceDuManifeste } from "../identity/service-token";
 import { resolveNetworkProfileId } from "./identite";
 import {
@@ -47,6 +50,8 @@ import type { CoreModule } from "../core-module";
 export interface DependancesInterne {
   readonly auth: DependancesAuth & DependancesJetons;
   readonly journal: Journal;
+  /** JSON client of the forge APIs (default: the one of the Git accounts). */
+  readonly http?: Http;
 }
 
 /** `_identity_dict` : compte, profil réseau effectif, admin plein seulement (`is_admin == 1`) ; `null` si le compte manque ou est suspendu. */
@@ -169,9 +174,9 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
           return {
             ok: true,
             credential: {
-              username: cred.username || "",
-              token: cred.token || "",
-              host: cred.host || "",
+              username: gitUser(cred.provider_type, cred.username),
+              token: cred.token,
+              host: cred.host,
             },
           };
         },
@@ -208,15 +213,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         acces: "service",
         traiter: async (req) => {
           const { uid } = await compteSigne(dep, req);
-          let hosts: string[];
-          let scopes: { host: string; path: string }[];
-          try {
-            hosts = await listConnectorHosts(base, uid);
-            scopes = await listConnectorScopes(base, uid);
-          } catch {
-            hosts = [];
-            scopes = [];
-          }
+          const [hosts, scopes] = [await listConnectorHosts(base, uid), await listConnectorScopes(base, uid)];
           return { ok: true, hosts, scopes };
         },
       },
@@ -313,12 +310,11 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
               cible,
               c.username.trim(),
               c.token,
-              c.provider_type.trim(),
               { userId: uid, username, ip: null },
-              c.scope ?? null,
+              { scope: c.scope ?? null, ...(dep.http ? { http: dep.http } : {}) },
             );
           } catch (e) {
-            const nom = e instanceof Error ? e.name : typeof e;
+            const nom = e instanceof ErreurSecret ? e.code : e instanceof Error ? e.name : typeof e;
             dep.journal.warn(`[internal] identifiant git non enregistré : ${nom}`);
           }
           return {

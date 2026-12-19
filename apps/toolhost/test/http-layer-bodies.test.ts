@@ -130,7 +130,7 @@ const CONTRACT_BODIES: readonly (readonly [string, z.ZodObject, readonly string[
   [
     "git clone",
     gitCloneBodySchema,
-    ["url", "dir", "cred_user", "cred_token", "cred_scope", "provider_type"],
+    ["url", "dir", "cred_user", "cred_token", "cred_origin", "cred_scope"],
     [
       { url: "https://h/x.git", dir: "" },
       { url: "https://h/x.git", dir: "x", cred_user: "u", cred_token: "t", cred_scope: "h/x" },
@@ -146,13 +146,13 @@ const CONTRACT_BODIES: readonly (readonly [string, z.ZodObject, readonly string[
   [
     "git push",
     gitPushBodySchema,
-    ["repo", "remote", "branch", "force", "cred_user", "cred_token"],
+    ["repo", "remote", "branch", "force", "cred_user", "cred_token", "cred_origin"],
     [{ force: false, cred_user: "u", cred_token: "t", repo: "p" }],
   ],
   [
     "git pull",
     gitPullBodySchema,
-    ["repo", "rebase", "cred_user", "cred_token"],
+    ["repo", "rebase", "cred_user", "cred_token", "cred_origin"],
     [{ rebase: true, repo: "p" }],
   ],
   ["git fetch, abort, continue, revert-last", gitRepoBodySchema, ["repo"], [{ repo: "p" }, {}]],

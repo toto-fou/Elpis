@@ -252,7 +252,7 @@ describe("routes Git rejouées (enregistrement)", () => {
           g,
           o.url,
           o.pushRefs !== undefined ? [...o.pushRefs].sort() : null,
-          o.auth ? [...o.auth] : null,
+          o.auth ? [o.auth.user, o.auth.token] : null,
           o.timeoutS,
           o.maxOut,
         ]);
@@ -262,7 +262,16 @@ describe("routes Git rejouées (enregistrement)", () => {
         return resultat;
       };
       gitNetwork.pull = async (_a, cwd, remote, branche = "", mode = "--ff-only", o) => {
-        appels.push(["pull", cwd, remote, branche, mode, o.auth ? [...o.auth] : null, o.timeoutS, o.maxOut]);
+        appels.push([
+          "pull",
+          cwd,
+          remote,
+          branche,
+          mode,
+          o.auth ? [o.auth.user, o.auth.token] : null,
+          o.timeoutS,
+          o.maxOut,
+        ]);
         return resultatReseau(s.pull);
       };
       gitNetwork.remoteBlockReason = async (url, compte) => {

@@ -224,11 +224,19 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("clone, fetch and files", { timeout: 60
       git(p, "remote", "add", "another", other.url);
       const hash = closed.publish("feat", { "f.txt": "f\n" });
       const refused = await post("fetch", {});
-      expect([refused.status, String(refused.body["detail"]).includes("could not read Username")]).toEqual([
+      const detail = String(refused.body["detail"]);
+      // The server that asks is named, not the relay of the sandbox.
+      expect([refused.status, detail]).toEqual([
         400,
-        true,
+        expect.stringContaining(`'${new URL(closed.url).origin}'`),
       ]);
-      const r = await post("fetch", { cred_user: "u", cred_token: JETON });
+      expect(detail).not.toContain("127.0.0.1");
+      const typed = { cred_user: "u", cred_token: JETON };
+      // Typed for another server, for the same one in https, or for none: never sent.
+      for (const cred_origin of [new URL(other.url).origin, "https://" + new URL(closed.url).host, undefined])
+        expect((await post("fetch", { ...typed, cred_origin })).status, String(cred_origin)).toBe(400);
+      expect(closed.seen.every(([, , authorization]) => !authorization)).toBe(true);
+      const r = await post("fetch", { ...typed, cred_origin: new URL(closed.url).origin });
       expect([r.status, git(p, "rev-parse", "origin/feat").trim()]).toEqual([200, hash]);
       expect((r.body["skipped"] as Dict[]).map((s) => s["remote"])).toEqual(["another"]);
       expect(other.seen.length > 0 && other.seen.every(([, , authorization]) => !authorization)).toBe(true);

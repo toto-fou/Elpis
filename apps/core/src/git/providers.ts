@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/git/providers.ts — git providers (GitHub, GitLab, Bitbucket Cloud and Server, Gitea, generic): API address, connection test, accessible repositories, pull request opening and compare URL. */
+/** apps/core/src/git/providers.ts — git providers (GitHub, GitLab, Bitbucket Cloud and Server, Gitea, generic): connection test, repositories an account applies to, pull request opening, compare URL, user name given to git, and the type of an unknown server. */
 import { adresseIpOuNul, encodeUtf8Strict, estGlobaleIp, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { forgeApi, forgeOfHost, INTERNAL_SUFFIXES } from "@elpis/common/repo-url";
+import { forgeApi, INTERNAL_SUFFIXES } from "@elpis/common/repo-url";
+import type { RepoUrl } from "@elpis/common/repo-url";
 
 import {
   bodyText,
+  nextPage,
+  pullRequestsOff,
   readApiReply,
-  readBitbucketCloudRepos,
-  readBitbucketServerRepos,
   readCreatedPr,
-  readGithubRepos,
-  readGitlabRepos,
+  readItems,
   readOpenPrs,
+  readRepos,
   readUser,
+  readWorkspaces,
 } from "./provider-reply-schema";
-import type { ApiReply, PrKind, PullRequest, RepoSummary } from "./provider-reply-schema";
+import type { ApiReply, ForgeKind, RepoSummary } from "./provider-reply-schema";
 
 /** Options of a call, in keyword order. */
 export interface CallOptions {
@@ -24,14 +26,18 @@ export interface CallOptions {
   readonly headers: Record<string, string>;
 }
 
-/** Injected JSON client: `{ok, status, body, error?}`, never throws. */
+/** Injected JSON client: `{ok, status, body, more?, error?}`, never throws. */
 export type Http = (url: string, options: CallOptions) => Promise<Dict>;
 
-/** Arguments of a pull request creation (owner = project key for Bitbucket Server). */
-export interface PrRequest {
+/** What the API of a forge is called with. */
+export interface ApiAccount {
   readonly apiBase: string;
   readonly token: string;
   readonly username: string;
+}
+
+/** Arguments of a pull request creation (owner = project key for Bitbucket Server). */
+export interface PrRequest extends ApiAccount {
   readonly owner: string;
   readonly repo: string;
   readonly head: string;
@@ -41,37 +47,51 @@ export interface PrRequest {
   readonly draft: boolean;
 }
 
-/** Arguments of a compare URL. */
+/** Arguments of a compare URL (`web`: address of the forge's pages). */
 export interface Comparison {
-  readonly host: string;
+  readonly web: string;
   readonly owner: string;
   readonly repo: string;
   readonly head: string;
   readonly base: string;
 }
 
-/** Result of the connection test: the account's login, or the failure of the call. */
-type ConnectionResult =
-  { ok: true; login: string | null } | { ok: false; error: string; status?: number | null };
-
+type Failure = { ok: false; error: string; error_code?: string; status?: number | null };
+/** Result of the connection test: the name of the account (empty when the service does not tell it), or the failure of the call. */
+type ConnectionResult = { ok: true; login: string } | Failure;
 /** Result of the repository listing. */
-type ListResult =
-  | { ok: true; repos: RepoSummary[] }
-  | { ok: false; error: string; status: number | null; repos: [] }
-  | { ok: false; error_code: string; error: string; repos: [] };
-
+export type ListResult = { ok: true; repos: RepoSummary[] } | (Failure & { repos: [] });
 /** Result of a pull request creation: the pull request, or why none was opened (`body`: the text of the service's reply). */
 export type PrResult =
   | { ok: true; pr_url: string | null; pr_number: number | null; already_open?: true }
-  | { ok: false; error_code: string; error: string; status?: number | null; body?: string };
+  | (Failure & { error_code: string; body?: string });
 
 export interface Provider {
   readonly providerType: string;
-  testConnection(http: Http, apiBase: string, token: string, username: string): Promise<ConnectionResult>;
-  listRepos(http: Http, apiBase: string, token: string, username: string): Promise<ListResult>;
+  testConnection(http: Http, account: ApiAccount): Promise<ConnectionResult>;
+  /** Repositories of a scope: an organization or a repository as the forge names it, empty for all those of the account. */
+  listRepos(http: Http, account: ApiAccount, scope: string): Promise<ListResult>;
   createPr(http: Http, d: PrRequest): Promise<PrResult>;
   compareUrl(c: Comparison): string;
 }
+
+/** What differs from one API to the other: addresses relative to the API, headers, fields. */
+interface ForgeApi {
+  readonly kind: ForgeKind;
+  readonly headers: (token: string, username: string) => Record<string, string>;
+  readonly me: string;
+  /** Name of the account in the reply of `me`; `null` when it is not the one of this API. */
+  readonly login: (body: unknown, username: string) => string | null;
+  /** Lists of a scope, the next one tried when the forge does not know the first; without a query, a repository alone. */
+  readonly lists: (scope: string) => readonly string[];
+  /** Address the pull requests are created at, query of the open ones of the head branch, body of a creation. */
+  readonly pulls: (d: PrRequest) => { path: string; open: string; payload: Dict };
+  readonly errorCode: string;
+  readonly compareUrl: (c: Comparison) => string;
+}
+
+const PAGES_MAX = 10;
+const NOT_ITS_API = "unexpected reply: not the API of this type of service";
 
 /** `Basic base64("user:token")` in UTF-8 (a half pair throws). */
 function basicAuthHeader(user: string, token: string): string {
@@ -91,311 +111,234 @@ export function hostIsPrivate(host: string): boolean {
   return h === "localhost" || INTERNAL_SUFFIXES.some((s) => h.endsWith(s));
 }
 
-/** The connection test failed: the client's error text (or `auth_failed`) and the HTTP status. */
-function connectionFailure(r: ApiReply): ConnectionResult {
-  return { ok: false, error: r.error ?? "auth_failed", status: r.status };
+/** Why a call gave nothing usable: the client's error text, or a reply this API never makes. */
+function failureOf(r: ApiReply): Failure {
+  return { ok: false, error: r.error ?? (r.ok ? NOT_ITS_API : "auth_failed"), status: r.status };
 }
 
-/** The listing failed: as `connectionFailure`, with an empty list. */
-function listFailure(r: ApiReply): ListResult {
-  return { ok: false, error: r.error ?? "auth_failed", status: r.status, repos: [] };
+type Call = (path: string, payload?: Dict) => Promise<ApiReply>;
+
+/** Calls of an account to its API, with the headers of the forge. */
+function caller(f: ForgeApi, http: Http, { apiBase, token, username }: ApiAccount): Call {
+  const headers = f.headers(token, username);
+  return async (path, body) =>
+    readApiReply(
+      await http(apiBase + path, { ...(body === undefined ? {} : { method: "POST", body }), headers }),
+    );
 }
 
-/** A pull request call failed: the raw reply summarised (`error` defaults to `unknown`, `body` is the text the service sent). */
-function apiFailure(errorCode: string, r: ApiReply): PrResult {
+/** Items of a list, page after page (`PAGES_MAX` at most); a page that fails fails the list. The next page is asked by its number: an address given by the forge is never followed. */
+async function everyItem<T>(
+  call: Call,
+  path: string,
+  read: (body: unknown) => T[] | null,
+): Promise<T[] | ApiReply> {
+  const items: T[] = [];
+  let next: string | null = "";
+  for (let n = 1; next !== null && n <= PAGES_MAX; n++) {
+    const r = await call(path + next);
+    const page = r.ok ? read(r.body) : null;
+    if (page === null) return r;
+    items.push(...page);
+    next = nextPage(r, n + 1);
+  }
+  return items;
+}
+
+/** Provider of a forge that has an API. */
+function provider(f: ForgeApi): Provider {
   return {
-    ok: false,
-    error_code: errorCode,
-    error: r.error ?? "unknown",
-    status: r.status,
-    body: bodyText(r),
+    providerType: f.kind,
+    compareUrl: f.compareUrl,
+    async testConnection(http, account) {
+      const r = await caller(f, http, account)(f.me);
+      const login = r.ok ? f.login(r.body, account.username) : null;
+      return login === null ? failureOf(r) : { ok: true, login };
+    },
+    async listRepos(http, account, scope) {
+      const call = caller(f, http, account);
+      let failure: Failure = { ok: false, error: NOT_ITS_API };
+      for (const path of f.lists(scope)) {
+        const repos = await everyItem(call, path, (body) => {
+          if (path.includes("?")) return readRepos(f.kind, body);
+          const alone = readRepos(f.kind, [body]);
+          return alone?.length ? alone : null;
+        });
+        if (Array.isArray(repos)) return { ok: true, repos };
+        failure = failureOf(repos);
+        if (repos.status !== 404) break;
+      }
+      return { ...failure, repos: [] };
+    },
+    async createPr(http, d) {
+      const call = caller(f, http, d);
+      const { path, open, payload } = f.pulls(d);
+      const listed = await call(path + open);
+      const existing = (listed.ok ? readOpenPrs(f.kind, listed.body) : []).find(
+        (pr) => pr.from === d.head && pr.to === d.base,
+      );
+      if (existing) return { ok: true, pr_url: existing.url, pr_number: existing.number, already_open: true };
+      const r = await call(path, payload);
+      const pr = r.ok ? readCreatedPr(f.kind, r.body) : null;
+      if (pr) return { ok: true, pr_url: pr.url, pr_number: pr.number };
+      return { ...failureOf(r), error_code: f.errorCode, body: bodyText(r) };
+    },
   };
 }
 
-/** The pull request a creation reply carries (`null` when the call failed or the body is not an object). */
-function createdPr(kind: PrKind, r: ApiReply): PullRequest | null {
-  return r.ok ? readCreatedPr(kind, r.body) : null;
-}
-
-/** An already open pull request that `accept` takes, from the first listing reply. */
-function alreadyOpen(
-  kind: PrKind,
-  r: ApiReply,
-  accept: (pr: PullRequest) => boolean = () => true,
-): PullRequest | undefined {
-  return r.ok ? readOpenPrs(kind, r.body).find(accept) : undefined;
-}
-
-function openResult(pr: PullRequest): PrResult {
-  return { ok: true, pr_url: pr.url, pr_number: pr.number, already_open: true };
-}
-
-function createdResult(pr: PullRequest): PrResult {
-  return { ok: true, pr_url: pr.url, pr_number: pr.number };
-}
-
-async function listGithubRepos(
-  http: Http,
-  url: string,
-  headers: Record<string, string>,
-): Promise<ListResult> {
-  const r = readApiReply(await http(url, { headers }));
-  const repos = r.ok ? readGithubRepos(r.body) : null;
-  return repos === null ? listFailure(r) : { ok: true, repos };
-}
-
-const github: Provider = {
-  providerType: "github",
-  async testConnection(http, apiBase, token) {
-    const r = readApiReply(await http(`${apiBase}/user`, { headers: githubHeaders(token) }));
-    const user = r.ok ? readUser(r.body) : null;
-    return user === null ? connectionFailure(r) : { ok: true, login: user.login };
+const github = provider({
+  kind: "github",
+  errorCode: "github_api_error",
+  headers: (token) => ({ Authorization: `Bearer ${token}`, "X-GitHub-Api-Version": "2022-11-28" }),
+  me: "/user",
+  login: (body) => readUser(body).login,
+  lists(scope) {
+    const all = "/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member";
+    if (scope.includes("/")) return [`/repos/${scope}`];
+    // A user is no organization: theirs are among those of the account.
+    return scope ? [`/orgs/${scope}/repos?per_page=100&sort=updated`, all] : [all];
   },
-  listRepos(http, apiBase, token) {
-    return listGithubRepos(
-      http,
-      `${apiBase}/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member`,
-      githubHeaders(token),
+  pulls: ({ owner, repo, head, base, title, body, draft }) => ({
+    path: `/repos/${owner}/${repo}/pulls`,
+    open: `?head=${owner}:${head}&base=${base}&state=open`,
+    payload: { title, body, head, base, draft },
+  }),
+  compareUrl: (c) => `${c.web}/${c.owner}/${c.repo}/compare/${c.base}...${c.head}?expand=1`,
+});
+
+const gitlab = provider({
+  kind: "gitlab",
+  errorCode: "gitlab_api_error",
+  headers: (token) => ({ "PRIVATE-TOKEN": token }),
+  me: "/user",
+  login: (body) => readUser(body).username,
+  lists(scope) {
+    const how = "simple=true&per_page=100&order_by=last_activity_at";
+    if (!scope) return [`/projects?membership=true&${how}`];
+    const id = encodeURIComponent(scope);
+    const group = `/groups/${id}/projects?include_subgroups=true&${how}`;
+    return [group, scope.includes("/") ? `/projects/${id}` : `/users/${id}/projects?${how}`];
+  },
+  pulls: ({ owner, repo, head, base, title, body, draft }) => ({
+    path: `/projects/${encodeURIComponent(`${owner}/${repo}`)}/merge_requests`,
+    open: `?source_branch=${head}&target_branch=${base}&state=opened`,
+    payload: {
+      title: draft && !/^(?:draft:|wip:)/iu.test(title) ? `Draft: ${title}` : title,
+      description: body,
+      source_branch: head,
+      target_branch: base,
+    },
+  }),
+  compareUrl: (c) => `${c.web}/${c.owner}/${c.repo}/-/compare/${c.base}...${c.head}`,
+});
+
+const GITEA: ForgeApi = {
+  kind: "gitea",
+  errorCode: "gitea_api_error",
+  headers: (token, username) => ({
+    Authorization: basicAuthHeader(username || token, username ? token : ""),
+  }),
+  me: "/user",
+  login: (body) => readUser(body).login,
+  lists(scope) {
+    if (scope.includes("/")) return [`/repos/${scope}`];
+    return (scope ? [`/orgs/${scope}/repos`, `/users/${scope}/repos`] : ["/user/repos"]).map(
+      (path) => `${path}?limit=50`,
     );
   },
-  async createPr(http, d) {
-    const hdr = githubHeaders(d.token);
-    const r1 = readApiReply(
-      await http(
-        `${d.apiBase}/repos/${d.owner}/${d.repo}/pulls?head=${d.owner}:${d.head}&base=${d.base}&state=open`,
-        { headers: hdr },
-      ),
-    );
-    const open = alreadyOpen("github", r1);
-    if (open) return openResult(open);
-    const payload = { title: d.title, body: d.body, head: d.head, base: d.base, draft: d.draft };
-    const r2 = readApiReply(
-      await http(`${d.apiBase}/repos/${d.owner}/${d.repo}/pulls`, {
-        method: "POST",
-        body: payload,
-        headers: hdr,
-      }),
-    );
-    const pr = createdPr("github", r2);
-    return pr ? createdResult(pr) : apiFailure("github_api_error", r2);
-  },
-  compareUrl: (c) => `https://${c.host}/${c.owner}/${c.repo}/compare/${c.base}...${c.head}?expand=1`,
+  // The branch has just been pushed: its pull request is among the latest updated.
+  pulls: ({ owner, repo, head, base, title, body }) => ({
+    path: `/repos/${owner}/${repo}/pulls`,
+    open: "?state=open&sort=recentupdate&limit=50",
+    payload: { title, body, head, base },
+  }),
+  compareUrl: (c) => `${c.web}/${c.owner}/${c.repo}/compare/${c.base}...${c.head}`,
 };
 
-function githubHeaders(token: string): Record<string, string> {
-  return { Authorization: `Bearer ${token}`, "X-GitHub-Api-Version": "2022-11-28" };
-}
-
-const gitlab: Provider = {
-  providerType: "gitlab",
-  async testConnection(http, apiBase, token) {
-    const r = readApiReply(await http(`${apiBase}/user`, { headers: { "PRIVATE-TOKEN": token } }));
-    const user = r.ok ? readUser(r.body) : null;
-    return user === null ? connectionFailure(r) : { ok: true, login: user.username };
-  },
-  async listRepos(http, apiBase, token) {
-    const r = readApiReply(
-      await http(`${apiBase}/projects?membership=true&simple=true&per_page=100&order_by=last_activity_at`, {
-        headers: { "PRIVATE-TOKEN": token },
-      }),
-    );
-    const repos = r.ok ? readGitlabRepos(r.body) : null;
-    return repos === null ? listFailure(r) : { ok: true, repos };
-  },
-  async createPr(http, d) {
-    const hdr = { "PRIVATE-TOKEN": d.token };
-    const project = encodeURIComponent(`${d.owner}/${d.repo}`);
-    const r1 = readApiReply(
-      await http(
-        `${d.apiBase}/projects/${project}/merge_requests?source_branch=${d.head}&target_branch=${d.base}&state=opened`,
-        { headers: hdr },
-      ),
-    );
-    const open = alreadyOpen("gitlab", r1);
-    if (open) return openResult(open);
-    const alreadyDraft = /^(?:draft:|wip:)/u.test(d.title.toLowerCase());
-    const payload = {
-      title: d.draft && !alreadyDraft ? `Draft: ${d.title}` : d.title,
-      description: d.body,
-      source_branch: d.head,
-      target_branch: d.base,
-    };
-    const r2 = readApiReply(
-      await http(`${d.apiBase}/projects/${project}/merge_requests`, {
-        method: "POST",
-        body: payload,
-        headers: hdr,
-      }),
-    );
-    const mr = createdPr("gitlab", r2);
-    return mr ? createdResult(mr) : apiFailure("gitlab_api_error", r2);
-  },
-  compareUrl: (c) => `https://${c.host}/${c.owner}/${c.repo}/-/compare/${c.base}...${c.head}`,
-};
-
-/** Gitea answers 404 on `/pulls` when the repository's "Pull Requests" unit is disabled. */
-function pullRequestsDisabled(): PrResult {
-  return {
-    ok: false,
-    error_code: "pull_requests_disabled",
-    error:
-      'Pull Requests are DISABLED on this Gitea repository. Enable them: repository → Settings → "Units" tab (or Advanced) → check "Pull Requests", then retry.',
-    status: 404,
-  };
-}
-
-function giteaHeaders(username: string, token: string): Record<string, string> {
-  return { Authorization: basicAuthHeader(username || token, username ? token : "") };
-}
-
+/** Gitea answers 404 for a repository it does not show as for one whose pull requests are disabled: the repository tells which. */
 const gitea: Provider = {
-  providerType: "gitea",
-  async testConnection(http, apiBase, token, username) {
-    const r = readApiReply(await http(`${apiBase}/user`, { headers: giteaHeaders(username, token) }));
-    const user = r.ok ? readUser(r.body) : null;
-    return user === null ? connectionFailure(r) : { ok: true, login: user.login };
-  },
-  listRepos(http, apiBase, token, username) {
-    return listGithubRepos(http, `${apiBase}/user/repos?limit=50`, giteaHeaders(username, token));
-  },
+  ...provider(GITEA),
   async createPr(http, d) {
-    const hdr = giteaHeaders(d.username, d.token);
-    const r1 = readApiReply(
-      await http(`${d.apiBase}/repos/${d.owner}/${d.repo}/pulls?state=open`, { headers: hdr }),
-    );
-    if (r1.status === 404) return pullRequestsDisabled();
-    const open = alreadyOpen("gitea", r1, (pr) => pr.from === d.head && pr.to === d.base);
-    if (open) return openResult(open);
-    const payload = { title: d.title, body: d.body, head: d.head, base: d.base };
-    const r2 = readApiReply(
-      await http(`${d.apiBase}/repos/${d.owner}/${d.repo}/pulls`, {
-        method: "POST",
-        body: payload,
-        headers: hdr,
-      }),
-    );
-    const pr = createdPr("gitea", r2);
-    if (pr) return createdResult(pr);
-    if (r2.status === 404) return pullRequestsDisabled();
-    return apiFailure("gitea_api_error", r2);
+    const r = await provider(GITEA).createPr(http, d);
+    if (r.ok || r.status !== 404) return r;
+    const repo = await caller(GITEA, http, d)(`/repos/${d.owner}/${d.repo}`);
+    if (!repo.ok || !pullRequestsOff(repo.body)) return r;
+    return {
+      ok: false,
+      error_code: "pull_requests_disabled",
+      error:
+        'Pull Requests are DISABLED on this Gitea repository. Enable them: repository → Settings → "Units" tab (or Advanced) → check "Pull Requests", then retry.',
+      status: 404,
+    };
   },
-  compareUrl: (c) => `https://${c.host}/${c.owner}/${c.repo}/compare/${c.base}...${c.head}`,
 };
 
-function bitbucketHeaders(username: string, token: string): Record<string, string> {
-  return { Authorization: basicAuthHeader(username || "x-token-auth", token) };
-}
+const BITBUCKET_CLOUD: ForgeApi = {
+  kind: "bitbucket-cloud",
+  errorCode: "bitbucket_api_error",
+  headers: (token) => ({ Authorization: `Bearer ${token}` }),
+  me: "/user",
+  login: (body) => readUser(body).username || readUser(body).nickname,
+  lists: (scope) => [
+    scope.includes("/") ? `/repositories/${scope}` : `/repositories/${scope}?pagelen=100&sort=-updated_on`,
+  ],
+  pulls: ({ owner, repo, head, base, title, body }) => ({
+    path: `/repositories/${owner}/${repo}/pullrequests`,
+    open: `?state=OPEN&q=${encodeURIComponent(`source.branch.name="${head}" AND destination.branch.name="${base}"`)}`,
+    payload: {
+      title,
+      description: body,
+      source: { branch: { name: head } },
+      destination: { branch: { name: base } },
+    },
+  }),
+  compareUrl: (c) => `${c.web}/${c.owner}/${c.repo}/pull-requests/new?source=${c.head}&dest=${c.base}`,
+};
 
+/** Bitbucket Cloud lists the repositories of one workspace at a time: without a scope, those of each workspace of the account. */
 const bitbucketCloud: Provider = {
-  providerType: "bitbucket-cloud",
-  async testConnection(http, apiBase, token, username) {
-    const r = readApiReply(await http(`${apiBase}/user`, { headers: bitbucketHeaders(username, token) }));
-    const user = r.ok ? readUser(r.body) : null;
-    return user === null ? connectionFailure(r) : { ok: true, login: user.username || user.nickname };
+  ...provider(BITBUCKET_CLOUD),
+  async listRepos(http, account, scope) {
+    const { listRepos } = provider(BITBUCKET_CLOUD);
+    if (scope) return listRepos(http, account, scope);
+    const call = caller(BITBUCKET_CLOUD, http, account);
+    const names = await everyItem(call, "/user/workspaces?pagelen=100", readWorkspaces);
+    if (!Array.isArray(names)) return { ...failureOf(names), repos: [] };
+    const lists = await Promise.all(names.map((n) => listRepos(http, account, n)));
+    return lists.find((l) => !l.ok) ?? { ok: true, repos: lists.flatMap((l) => l.repos) };
   },
-  async listRepos(http, apiBase, token, username) {
-    const r = readApiReply(
-      await http(`${apiBase}/repositories?role=member&pagelen=100&sort=-updated_on`, {
-        headers: bitbucketHeaders(username, token),
-      }),
-    );
-    const repos = r.ok ? readBitbucketCloudRepos(r.body) : null;
-    return repos === null ? listFailure(r) : { ok: true, repos };
-  },
-  async createPr(http, d) {
-    const hdr = bitbucketHeaders(d.username, d.token);
-    const r1 = readApiReply(
-      await http(`${d.apiBase}/repositories/${d.owner}/${d.repo}/pullrequests?state=OPEN`, {
-        headers: hdr,
-      }),
-    );
-    const open = alreadyOpen("bitbucket-cloud", r1, (pr) => pr.from === d.head && pr.to === d.base);
-    if (open) return openResult(open);
-    const payload = {
-      title: d.title,
-      description: d.body,
-      source: { branch: { name: d.head } },
-      destination: { branch: { name: d.base } },
-    };
-    const r2 = readApiReply(
-      await http(`${d.apiBase}/repositories/${d.owner}/${d.repo}/pullrequests`, {
-        method: "POST",
-        body: payload,
-        headers: hdr,
-      }),
-    );
-    const pr = createdPr("bitbucket-cloud", r2);
-    return pr ? createdResult(pr) : apiFailure("bitbucket_api_error", r2);
-  },
-  compareUrl: (c) =>
-    `https://${c.host}/${c.owner}/${c.repo}/pull-requests/new?source=${c.head}&dest=${c.base}`,
 };
 
-const bitbucketServer: Provider = {
-  providerType: "bitbucket-server",
-  async testConnection(http, apiBase, token, username) {
-    const r = readApiReply(
-      await http(`${apiBase}/projects?limit=1`, { headers: { Authorization: `Bearer ${token}` } }),
-    );
-    return r.ok ? { ok: true, login: username || null } : connectionFailure(r);
+const bitbucketServer = provider({
+  kind: "bitbucket-server",
+  errorCode: "bitbucket_server_api_error",
+  headers: (token) => ({ Authorization: `Bearer ${token}` }),
+  me: "/projects?limit=1",
+  login: (body, username) => (readItems(body, "projects") === null ? null : username),
+  lists(scope) {
+    const [key = "", slug = ""] = scope.split("/");
+    if (slug) return [`/projects/${key}/repos/${slug}`];
+    return [`${key && `/projects/${key}`}/repos?limit=100`];
   },
-  async listRepos(http, apiBase, token) {
-    const r = readApiReply(
-      await http(`${apiBase}/repos?limit=100`, { headers: { Authorization: `Bearer ${token}` } }),
-    );
-    const repos = r.ok ? readBitbucketServerRepos(r.body) : null;
-    return repos === null ? listFailure(r) : { ok: true, repos };
-  },
-  async createPr(http, d) {
-    const hdr = { Authorization: `Bearer ${d.token}` };
-    const list = readApiReply(
-      await http(
-        `${d.apiBase}/projects/${d.owner}/repos/${d.repo}/pull-requests?state=OPEN&direction=OUTGOING`,
-        { headers: hdr },
-      ),
-    );
-    const open = alreadyOpen("bitbucket-server", list, (pr) => pr.from === d.head && pr.to === d.base);
-    if (open) return openResult(open);
-    const payload = {
-      title: d.title,
-      description: d.body,
-      fromRef: { id: `refs/heads/${d.head}` },
-      toRef: { id: `refs/heads/${d.base}` },
-    };
-    const r2 = readApiReply(
-      await http(`${d.apiBase}/projects/${d.owner}/repos/${d.repo}/pull-requests`, {
-        method: "POST",
-        body: payload,
-        headers: hdr,
-      }),
-    );
-    const pr = createdPr("bitbucket-server", r2);
-    return pr ? createdResult(pr) : apiFailure("bitbucket_server_api_error", r2);
-  },
+  pulls: ({ owner, repo, head, base, title, body }) => ({
+    path: `/projects/${owner}/repos/${repo}/pull-requests`,
+    open: `?state=OPEN&direction=OUTGOING&at=refs/heads/${head}`,
+    payload: {
+      title,
+      description: body,
+      fromRef: { id: `refs/heads/${head}` },
+      toRef: { id: `refs/heads/${base}` },
+    },
+  }),
   compareUrl: (c) =>
-    `https://${c.host}/projects/${c.owner}/repos/${c.repo}/compare/commits?sourceBranch=refs/heads/${c.head}&targetBranch=refs/heads/${c.base}`,
-};
+    `${c.web}/projects/${c.owner}/repos/${c.repo}/compare/commits?sourceBranch=refs/heads/${c.head}&targetBranch=refs/heads/${c.base}`,
+});
 
 const generic: Provider = {
   providerType: "generic",
-  testConnection() {
-    return Promise.resolve({ ok: false, error: "no_api" });
-  },
-  listRepos() {
-    return Promise.resolve({
-      ok: false,
-      error_code: "no_api",
-      error: "provider has no listing API",
-      repos: [],
-    });
-  },
-  createPr() {
-    return Promise.resolve({
-      ok: false,
-      error_code: "no_api",
-      error: "provider has no PR API (manual opening required)",
-    });
-  },
+  testConnection: () => Promise.resolve({ ok: false, error: "no_api" }),
+  listRepos: () => Promise.resolve({ ok: false, error: "no_api", repos: [] }),
+  createPr: () => Promise.resolve({ ok: false, error_code: "no_api", error: "no_api" }),
   compareUrl: () => "",
 };
 
@@ -411,13 +354,47 @@ export function providerTypes(): string[] {
   return PROVIDERS.map((f) => f.providerType);
 }
 
+/** Type of an unknown server: the first forge whose API recognizes the credentials; `generic` when none does. */
+export async function forgeBehind(
+  http: Http,
+  server: Pick<RepoUrl, "scheme" | "host">,
+  token: string,
+  username: string,
+): Promise<string> {
+  const candidates = [gitlab, gitea, github, bitbucketServer];
+  const tests = await Promise.all(
+    candidates.map((f) =>
+      f.testConnection(http, { apiBase: forgeApi(f.providerType, server), token, username }),
+    ),
+  );
+  return candidates[tests.findIndex((t) => t.ok)]?.providerType ?? "generic";
+}
+
 /** API an account of this type calls: the address given, else the usual one of its server (a Gitea of a local network: over http). */
 export function apiBaseOf(type: string, host: string, given = ""): string {
   const scheme = type === "gitea" && hostIsPrivate(host) ? "http" : "https";
   return given ? trimEndChars(given, "/") : forgeApi(type, { scheme, host });
 }
 
-/** Page where the user opens the pull request themselves: the type of the account decides, else the name of the server; `""` when neither says. */
-export function compareUrlFor(c: Comparison, providerType?: string): string {
-  return getProvider(providerType || forgeOfHost(c.host)).compareUrl(c);
+/** Folder of its server a forge is installed in, as the address of its API tells it (`gitlab` for `https://corp/gitlab/api/v4`); empty at the root. */
+export function forgeFolder(type: string, apiBase: string): string {
+  const usual = forgeApi(type, { scheme: "https", host: "h" });
+  if (!usual || !URL.canParse(apiBase)) return "";
+  const [end, path] = [new URL(usual).pathname, new URL(apiBase).pathname];
+  return path.endsWith(end) ? path.slice(1, -end.length) : "";
+}
+
+/** Path of a repository or an organization as its forge names it: without the folder of the forge, nor the `scm/` of the addresses of Bitbucket Server. */
+export function pathOnForge(type: string, apiBase: string, path: string): string {
+  const prefixes = [forgeFolder(type, apiBase), type === "bitbucket-server" ? "scm" : ""].filter(Boolean);
+  return prefixes.reduce(
+    (p, x) => (`${p}/`.toLowerCase().startsWith(`${x}/`.toLowerCase()) ? p.slice(x.length + 1) : p),
+    path,
+  );
+}
+
+/** User name git gives with the token of an account: Bitbucket has one for its tokens, the other services ignore it or take the one of the account. */
+export function gitUser(type: string, username: string): string {
+  if (type === "bitbucket-cloud") return "x-token-auth";
+  return username || (type === "bitbucket-server" ? "x-token-auth" : "");
 }

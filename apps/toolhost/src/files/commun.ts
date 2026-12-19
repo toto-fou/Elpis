@@ -45,7 +45,6 @@ export interface RappelFichiers extends GitSource {
     cible: string,
     utilisateur: string,
     jeton: string,
-    typeFournisseur: string,
     portee?: string | null,
   ): Promise<boolean>;
   /** `import_legacy_git_credentials` : connecteurs créés, `-1` si l'import a échoué, `IMPORT_KEPT` si des hôtes ont été refusés (fichier gardé). */

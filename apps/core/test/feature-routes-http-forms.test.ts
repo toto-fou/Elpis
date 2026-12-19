@@ -467,7 +467,7 @@ describe("git", () => {
     ).toMatchInlineSnapshot(`
       {
         "empty": "422 invalid_type body: champ requis",
-        "host null": "200 {"ok":true}",
+        "host null": "400 host required (e.g. github.com, gitlab.acme.internal)",
         "invalid": "400 Corps JSON invalide.",
         "label null": "200 {"ok":true}",
         "label number": "422 invalid_type body.label: type invalide (texte attendu)",

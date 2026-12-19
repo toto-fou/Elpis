@@ -54,7 +54,14 @@ export {
   run,
   runNetwork,
 } from "./git";
-export type { CallbackAccount, GitSource, LegacyImport, NetworkOptions, RepoGuard } from "./git";
+export type {
+  CallbackAccount,
+  EnteredCredentials,
+  GitSource,
+  LegacyImport,
+  NetworkOptions,
+  RepoGuard,
+} from "./git";
 export {
   currentSession,
   dossierCompte,

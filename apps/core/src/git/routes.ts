@@ -11,7 +11,6 @@ import type { Resolveur } from "@elpis/security";
 import { scopeCovers } from "@elpis/sandbox/shared";
 import type { GitScope } from "@elpis/sandbox/shared";
 import type { FastifyRequest } from "fastify";
-import { z } from "zod";
 
 import {
   connectorToken,
@@ -27,10 +26,10 @@ import {
 import type { ConnectorFields, GitContext } from "./connectors";
 import type { ConnectorRow } from "./connector-row-schema";
 import { gitGuard } from "./guard";
-import { apiBaseOf, getProvider } from "./providers";
+import { apiBaseOf, getProvider, pathOnForge } from "./providers";
 import { profileServers, serverAllowed } from "./rule";
-import type { Http, Provider } from "./providers";
-import { httpJson } from "./http";
+import type { ApiAccount, Http, ListResult, Provider } from "./providers";
+import { httpJson, NOT_TLS, NOT_TRUSTED } from "./http";
 import type { HttpOptions } from "./http";
 import { auditerRequete, ipDeRequete } from "../audit-log/auditer";
 import type { Famille } from "../routes";
@@ -60,24 +59,34 @@ function cid(req: FastifyRequest): number {
   return parseParams(req, { path: { cid: intParam() } }).path.cid;
 }
 
-/** SSRF guard shared by the test and the repositories: only the REGISTERED host leaves the public network, never towards loopback or link-local; unresolved, refused before any request. */
-async function prepare(
-  dep: GitDeps,
-  row: ConnectorRow,
-): Promise<{ prov: Provider; apiBase: string; reason: string | null; http: Http }> {
-  const prov = getProvider(row.provider_type);
-  const apiBase = apiBaseOf(row.provider_type, row.host, row.api_base);
-  const resolution = dep.resoudre ? { resoudre: dep.resoudre } : {};
-  const options = { ssrfAllowHosts: [row.host], ssrfAllowSchemes: ["https"], ...resolution };
-  const reason = apiBase
-    ? (await gitGuard(apiBase, { allowSchemes: ["https"], allowHosts: [row.host], ...resolution })).motif
-    : null;
-  const client = dep.http ?? httpJson;
-  return { prov, apiBase, reason, http: (url, o) => client(url, { ...options, headers: o.headers }) };
+/** What a call to the API of an account needs: its provider, its token, a client limited to its host. */
+interface ApiCall {
+  readonly prov: Provider;
+  readonly account: ApiAccount;
+  readonly http: Http;
 }
 
-function setIfAbsent(d: Dict, key: string, value: unknown): void {
-  if (!Object.hasOwn(d, key)) d[key] = value;
+/** Call to the API of an account, or why it is not made: no API, an address the SSRF guard refuses (only the REGISTERED host leaves the public network, never towards loopback or link-local), no usable token. */
+async function apiCall(
+  dep: GitDeps,
+  row: ConnectorRow,
+  context: GitContext,
+): Promise<ApiCall | { error: string }> {
+  const apiBase = apiBaseOf(row.provider_type, row.host, row.api_base);
+  if (!apiBase) return { error: "no_api" };
+  const resolution = dep.resoudre ? { resoudre: dep.resoudre } : {};
+  const guarded = { allowSchemes: ["https"], allowHosts: [row.host], ...resolution };
+  const { motif } = await gitGuard(apiBase, guarded);
+  if (motif) return { error: `blocked: ${motif}` };
+  const token = await connectorToken(dep.base, row, context);
+  if (!token) return { error: "no usable token: enter it again" };
+  const options = { ssrfAllowHosts: [row.host], ssrfAllowSchemes: ["https"], ...resolution };
+  const client = dep.http ?? httpJson;
+  return {
+    prov: getProvider(row.provider_type),
+    account: { apiBase, token, username: row.username },
+    http: (url, o) => client(url, { ...options, headers: o.headers }),
+  };
 }
 
 /** Vault refusals rendered in plain words on the Git accounts page; the other codes keep their status and message. */
@@ -98,28 +107,23 @@ function enteredScope(raw: string | null | undefined): string {
   return path;
 }
 
-/** The two spellings of a repository in a provider's list: its clone address, else its full name (an item that is no object, or a field that is no text, is absent). */
-const repoRefSchema = z.object({ clone_url: z.unknown().optional(), full_name: z.unknown().optional() });
-
-/** The path of a repository of a provider's list: by its clone address, else its full name; `null` with neither. */
-function repoPath(d: unknown): string | null {
-  const ref = repoRefSchema.safeParse(d);
-  if (!ref.success) return null;
-  const { clone_url: url, full_name: name } = ref.data;
-  return (
-    (typeof url === "string" ? readRepoUrl(url)?.path : null) ||
-    (typeof name === "string" ? typedPath(name) : null) ||
-    null
-  );
-}
-
-/** Repositories of a list that the account's scope covers, and one of the servers the administrator chose (`null`: every server). */
-function coveredRepos(repos: unknown, l: ConnectorRow, servers: readonly GitScope[] | null): unknown {
-  if (!Array.isArray(repos)) return repos;
+/** Repositories of a list that the account's scope covers, and one of the servers the administrator chose (`null`: every server); their address is on the server of the account, a forge may tell another (`localhost` in a container). */
+function servedRepos(
+  list: ListResult,
+  l: ConnectorRow,
+  apiBase: string,
+  servers: readonly GitScope[] | null,
+): ListResult["repos"] {
   const own = { host: l.host, path: l.path ?? "", exact: l.provider_type === "generic" };
-  return repos.filter((d) => {
-    const r = { scheme: "https", host: serverKey(l.host), path: repoPath(d) } as const;
-    return scopeCovers(own, r) && (servers === null || servers.some((s) => scopeCovers(s, r)));
+  const scheme = apiBase.startsWith(`http://${l.host}/`) ? "http" : "https";
+  const host = serverKey(l.host, scheme);
+  return list.repos.flatMap((d) => {
+    const path = readRepoUrl(d.clone_url)?.path ?? null;
+    const r = { scheme, host, path } as const;
+    const served = scopeCovers(own, r) && (servers === null || servers.some((s) => scopeCovers(s, r)));
+    return served
+      ? [{ ...d, clone_url: d.clone_url.replace(/^[^/]+\/\/[^/]+/u, `${scheme}://${host}`) }]
+      : [];
   });
 }
 
@@ -146,14 +150,17 @@ async function withVault<T>(f: () => Promise<T>): Promise<T> {
   }
 }
 
-function hint(res: Dict, apiBase: string): string | null {
-  const st = Object.hasOwn(res, "status") ? res["status"] : null;
-  if (st === 401 || st === 403)
+/** What to check after a failed test. */
+function hint(status: number | null, error: string, apiBase: string): string | null {
+  if (status === 401 || status === 403)
     return "401/403: credentials refused by the API. For GitLab/GitHub a Personal Access Token is REQUIRED (the password does not work for the API). For Gitea, check the login/password, or use a token if 2FA is on.";
-  if (st === 0 || st === null || st === undefined || st === false)
-    return `No response from ${apiBase}: wrong host/scheme/port (Gitea over HTTP? api_base must be http://host:port/api/v1) or service unreachable from the app.`;
-  if (st === 404) return "404: api_base probably wrong (check the /api/v1, /api/v4… path).";
-  return null;
+  if (error.includes(NOT_TRUSTED))
+    return "The certificate of this server is not trusted here: ask your administrator to add its authority.";
+  if (error.includes(NOT_TLS))
+    return `${apiBase} does not answer in https: if this server is in http, write its URL with http://.`;
+  if (!status) return `No response from ${apiBase}: wrong host or port, or service unreachable from the app.`;
+  if (status === 404) return "404: api_base probably wrong (check the /api/v1, /api/v4… path).";
+  return status < 300 ? "Check the type of the account and its API address." : null;
 }
 
 export function createGitFamily(dep: GitDeps): Famille {
@@ -229,14 +236,16 @@ export function createGitFamily(dep: GitDeps): Famille {
         const id = cid(req);
         const data = parseBody(req, schemaCorpsMajConnecteurGit);
         const fields: ConnectorFields = {};
-        for (const k of EDITABLE_FIELDS) {
-          if (data[k] === undefined) continue;
-          const v = clean(data[k], k === "api_base" ? 400 : MAX);
-          fields[k] = k === "host" ? (readScope(v)?.host ?? "") : v;
-        }
-        if (fields.provider_type && !PROVIDER_TYPES.includes(fields.provider_type))
+        for (const k of EDITABLE_FIELDS)
+          if (data[k] !== undefined) fields[k] = clean(data[k], k === "api_base" || k === "host" ? 400 : MAX);
+        const { provider_type: type, host } = fields;
+        if (type !== undefined && !PROVIDER_TYPES.includes(type ?? ""))
           throw new HttpError(400, "invalid provider_type");
-        if (fields.host) await requireAllowedServer(base, uid, fields.host);
+        if (host !== undefined) {
+          fields.host = readScope(host ?? "")?.host ?? "";
+          if (!fields.host) throw new HttpError(400, "host required (e.g. github.com, gitlab.acme.internal)");
+          await requireAllowedServer(base, uid, fields.host);
+        }
         if (data.path !== undefined && data.path !== null) fields.path = enteredScope(data.path);
         const token = (data.token ?? "").trim();
         if (token) fields.token = token;
@@ -258,44 +267,28 @@ export function createGitFamily(dep: GitDeps): Famille {
         const id = cid(req);
         const row = await getConnector(base, uid, id);
         if (!row) throw new HttpError(404, "Account not found");
-        const { prov, apiBase, reason, http } = await prepare(dep, row);
-        if (!apiBase) return { ok: false, error: "no_api", repos: [] };
-        if (reason) return { ok: false, error: `blocked: ${reason}`, repos: [] };
-        const token = await connectorToken(base, row, userContext(actor(req, uid)));
-        const res: Dict = { ...(await prov.listRepos(http, apiBase, token, row.username || "")) };
-        setIfAbsent(res, "host", row.host);
-        setIfAbsent(res, "repos", []);
-        res["repos"] = coveredRepos(res["repos"], row, await profileServers(base, uid));
-        const repos = res["repos"];
-        record(req, uid, "git.connector.list_repos", {
-          connector_id: id,
-          ok: res["ok"] === true,
-          count: Array.isArray(repos) ? repos.length : 0,
-        });
-        return res;
+        const call = await apiCall(dep, row, userContext(actor(req, uid)));
+        if ("error" in call) return { ok: false, error: call.error, repos: [] };
+        const { prov, account, http } = call;
+        const scope = pathOnForge(row.provider_type, account.apiBase, row.path ?? "");
+        const list = await prov.listRepos(http, account, scope);
+        const repos = servedRepos(list, row, account.apiBase, await profileServers(base, uid));
+        record(req, uid, "git.connector.list_repos", { connector_id: id, ok: list.ok, count: repos.length });
+        return { ...list, host: row.host, repos };
       }),
       route("POST", "/api/git/connectors/:cid/test", async (req) => {
         const uid = utilisateur(req);
         const id = cid(req);
         const row = await getConnector(base, uid, id);
         if (!row) throw new HttpError(404, "Account not found");
-        const { prov, apiBase, reason, http } = await prepare(dep, row);
-        if (!apiBase) return { ok: false, error: "no_api" };
-        if (reason) return { ok: false, error: `blocked: ${reason}` };
-        const token = await connectorToken(base, row, userContext(actor(req, uid)));
-        const res: Dict = { ...(await prov.testConnection(http, apiBase, token, row.username || "")) };
-        setIfAbsent(res, "host", row.host);
-        setIfAbsent(res, "api_base", apiBase);
-        if (res["ok"] !== true) {
-          const h = hint(res, apiBase);
-          if (h !== null) res["hint"] = h;
-        }
-        record(req, uid, "git.connector.test", {
-          connector_id: id,
-          ok: res["ok"] === true,
-          status: Object.hasOwn(res, "status") ? res["status"] : null,
-        });
-        return res;
+        const call = await apiCall(dep, row, userContext(actor(req, uid)));
+        if ("error" in call) return { ok: false, error: call.error };
+        const { apiBase } = call.account;
+        const test = await call.prov.testConnection(call.http, call.account);
+        const status = test.ok ? null : (test.status ?? null);
+        const advice = test.ok ? null : hint(status, test.error, apiBase);
+        record(req, uid, "git.connector.test", { connector_id: id, ok: test.ok, status });
+        return { ...test, host: row.host, api_base: apiBase, ...(advice === null ? {} : { hint: advice }) };
       }),
     ],
   };

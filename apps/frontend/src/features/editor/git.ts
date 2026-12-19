@@ -2,12 +2,12 @@
 /** apps/frontend/src/features/editor/git.ts — sandbox Git for the editor: repos, status, commit, push/pull, branches, merge, log, diff, restore. */
 import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
-import { computed, ref, shallowRef } from "vue";
+import { computed, ref, shallowRef, watch } from "vue";
 import type { Ref } from "vue";
 import type { z } from "zod";
 
 import { shareTree } from "./tree";
-import { isAccessRefusal } from "./cloning";
+import { isAccessRefusal, refusingServer, repoOrigin } from "./cloning";
 import { replaceContent } from "./model-writing";
 import type { EditableModel } from "./model-writing";
 import type { Tab } from "./files";
@@ -158,12 +158,13 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   const gitDiffData: Ref<DiffCommit | null> = ref(null);
   const gitCredUser = ref("");
   const gitCredToken = ref("");
+  /** Server (`scheme://host[:port]`) of these credentials, the one of the shown repo until another one asks for them: they go to no other. */
+  const gitCredOrigin = ref("");
   const gitSectionOpen = ref({ changes: true, tree: false, log: false, creds: false });
 
   /** Session end (shared machine): Git state purged, credentials above all. */
   function resetOnLogout(): void {
-    gitCredUser.value = "";
-    gitCredToken.value = "";
+    askCredentials("");
     gitCloneCreds.value = emptyCloneCreds();
     showGitCloneModal.value = false;
     gitCredShowPwd.value = false;
@@ -195,9 +196,19 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     if (gitCredUser.value && gitCredToken.value) {
       o["cred_user"] = gitCredUser.value;
       o["cred_token"] = gitCredToken.value;
+      o["cred_origin"] = gitCredOrigin.value;
     }
     return o;
   }
+  /** Credentials to type for a server; those of another one are forgotten. */
+  function askCredentials(origin: string): void {
+    if (origin !== gitCredOrigin.value) gitCredUser.value = gitCredToken.value = "";
+    gitCredOrigin.value = origin;
+  }
+  watch(
+    () => gitStatus.value && repoOrigin(gitStatus.value.remote_url ?? ""),
+    (origin) => origin !== null && !showGitAuth.value && askCredentials(origin),
+  );
   const repoPrefix = (): string =>
     gitCurrentRepo.value && gitCurrentRepo.value !== "." ? gitCurrentRepo.value + "/" : "";
   const post = (url: string, body: Record<string, unknown>): Promise<ApiResult<undefined>> =>
@@ -206,20 +217,23 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   const postText = (url: string, body: Record<string, unknown>): Promise<ApiResult<string>> =>
     http.text(url, POST, { json: body });
 
-  /** Access refusal, recognized by Git's text; a 409 is a relay refusal (asking for credentials again would loop). */
-  function accessRefused(r: ApiResult<unknown>): boolean {
-    return (
-      (r.type === "rejected" || r.type === "forbidden" || r.type === "conflict" || r.type === "server") &&
-      isAccessRefusal(r.status, r.error.detail ?? "")
-    );
+  /** Git's text of an access refusal, `null` for another outcome; a 409 is a relay refusal (asking for credentials again would loop). */
+  function accessRefusal(r: ApiResult<unknown>): string | null {
+    if (r.type !== "rejected" && r.type !== "forbidden" && r.type !== "conflict" && r.type !== "server")
+      return null;
+    const detail = r.error.detail ?? "";
+    return isAccessRefusal(r.status, detail) ? detail : null;
   }
 
   /** Failure of an operation with a remote (connector credentials are tried first, server-side): after an access refusal, the typed ones are asked for and `retry` runs. */
   function showRemoteFailure(r: ApiResult<unknown>, fallback: string, retry: () => Promise<void>): void {
-    if (!accessRefused(r)) {
+    const refusal = accessRefusal(r);
+    const origin = refusal && (refusingServer(refusal) ?? repoOrigin(gitStatus.value?.remote_url ?? ""));
+    if (!origin) {
       showFailure(r, fallback);
       return;
     }
+    askCredentials(origin);
     afterAuth = retry;
     showGitAuth.value = true;
     showToast(t("editor:git.auth_required"), "error");
@@ -350,6 +364,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     if (token) {
       body["cred_user"] = entered.user.trim();
       body["cred_token"] = token;
+      body["cred_origin"] = repoOrigin(gitCloneForm.value.url);
       if (scope !== undefined) body["cred_scope"] = scope;
     }
     let saved = false;
@@ -373,7 +388,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
         const message = failureMessage(r, withAdvice(t("editor:git.clone_failed")), { detail: true });
         if (message === null) return;
         gitError.value = message;
-        if (accessRefused(r)) Object.assign(gitCloneCreds.value, { open: true, refused: true });
+        if (accessRefusal(r) !== null) Object.assign(gitCloneCreds.value, { open: true, refused: true });
         showToast(message, "error");
       }
     });
@@ -1073,6 +1088,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     gitDiffData,
     gitCredUser,
     gitCredToken,
+    gitCredOrigin,
     gitSectionOpen,
     gitOpenTab,
     gitSelectRepo,

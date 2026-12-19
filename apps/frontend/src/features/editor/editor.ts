@@ -1092,6 +1092,7 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     gitDiffData: git.gitDiffData,
     gitCredUser: git.gitCredUser,
     gitCredToken: git.gitCredToken,
+    gitCredOrigin: git.gitCredOrigin,
     gitSectionOpen: git.gitSectionOpen,
     gitOpenTab: git.gitOpenTab,
     gitSelectRepo: git.gitSelectRepo,

@@ -172,7 +172,7 @@ describe.each(MOTEURS)("comptes git à portée par chemin (%s)", (moteur) => {
       });
       res.end(
         JSON.stringify(
-          req.url?.includes("/user/repos")
+          req.url?.includes("/repos")
             ? [depot("Acme/API"), depot("acme/web"), depot("acme-corp/x"), depot("autre/y")]
             : { login: "bob" },
         ),
@@ -460,16 +460,9 @@ describe.each(MOTEURS)("comptes git à portée par chemin (%s)", (moteur) => {
     });
     for (const portee of [undefined, "", "acme"])
       expect(
-        await saveGitCredential(
-          t.base,
-          bob,
-          "https://import.lan/acme/api.git",
-          "bob",
-          "tok-humain",
-          "",
-          acteur,
-          portee,
-        ),
+        await saveGitCredential(t.base, bob, "https://import.lan/acme/api.git", "bob", "tok-humain", acteur, {
+          scope: portee ?? null,
+        }),
         String(portee),
       ).toSatisfy((id: number | null) => id === null || id !== importe);
     expect((await secretDe(importe))["state"]).toBe("unverified");

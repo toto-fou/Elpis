@@ -235,7 +235,11 @@ describe("Git", () => {
       Object.assign(w.api.gitCredToken, { value: "tok" });
       await w.api.gitAfterAuth();
       expect(w.api.showGitAuth.value, name).toBe(false);
-      expect(bodies[1], name).toMatchObject({ cred_user: "u", cred_token: "tok" });
+      expect(bodies[1], name).toMatchObject({
+        cred_user: "u",
+        cred_token: "tok",
+        cred_origin: "https://forge.lan",
+      });
       if (name === "pull") expect(bodies[1]).toMatchObject({ rebase: true });
     }
   });

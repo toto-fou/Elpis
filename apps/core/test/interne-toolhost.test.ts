@@ -213,7 +213,10 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
           type: req.headers["content-type"] ?? "",
           corps,
         });
-        if (desactivees) {
+        if (desactivees && req.url === "/api/v1/repos/o/r") {
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(JSON.stringify({ has_pull_requests: false }));
+        } else if (desactivees) {
           res.writeHead(404, { "content-type": "text/plain" });
           res.end("The target couldn't be found.");
         } else if (req.method === "GET") {
@@ -269,7 +272,7 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
         body: "corps",
         draft: true,
       };
-      const repli = `https://${hote}/o/r/compare/main...agent/x`;
+      const repli = `http://${hote}/o/r/compare/main...agent/x`;
       expect((await pr(demande, null)).statut).toBe(401);
       expect((await pr(demande, env(uidA, "bob"))).statut).toBe(403);
       expect((await pr({ ...demande, title: "" }, env(uidA, "pr-gitea"))).statut).toBe(422);
@@ -338,7 +341,13 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
       });
       const basic = "Basic " + Buffer.from("alice:s3cret-pr").toString("base64");
       expect(recus).toEqual([
-        { methode: "GET", url: "/api/v1/repos/o/r/pulls?state=open", auth: basic, type: "", corps: "" },
+        {
+          methode: "GET",
+          url: "/api/v1/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
+          auth: basic,
+          type: "",
+          corps: "",
+        },
         {
           methode: "POST",
           url: "/api/v1/repos/o/r/pulls",

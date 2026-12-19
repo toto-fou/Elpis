@@ -79,6 +79,7 @@ describe("ce que dit l'adresse", () => {
       host: "ailleurs.lan",
       origin: "https://ailleurs.lan",
       cleartext: false,
+      savable: true,
       path: "a/b",
     });
     expect(cloneAccess("http://ailleurs.lan/a/b.git", ALL)).toMatchObject({
@@ -225,6 +226,11 @@ describe("ce que dit l'adresse", () => {
     const only = p("https://import.lan/a//b", [account(9, "import.lan", "", { to_verify: true })]);
     expect(only.defaultScope).toBeNull();
     expect(p("https://github.com/seul.git", []).defaultScope).toBe("");
+    // En clair vers un serveur public, rien ne s'enregistre, sauf pour un compte dont l'API est en http.
+    expect(p("http://git.exemple.org/a/b", []).defaultScope).toBeNull();
+    expect(p("http://forge.lan/a/b", []).defaultScope).toBe("");
+    const inHttp = account(12, "git.exemple.org", "a", { api_base: "http://git.exemple.org/api/v1" });
+    expect(p("http://git.exemple.org/a/b", [inHttp]).defaultScope).toBe("a");
     expect(p("pas une adresse", ALL)).toEqual({ choices: [], defaultScope: null });
   });
 
@@ -297,6 +303,7 @@ describe("clonage avec identifiants saisis", () => {
       dir: "copie",
       cred_user: "bob",
       cred_token: "tok",
+      cred_origin: "https://forge.lan",
       cred_scope: "acme",
     });
     expect(v.api.showGitCloneModal.value).toBe(false);

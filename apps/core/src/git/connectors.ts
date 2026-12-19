@@ -458,7 +458,7 @@ export async function listConnectorHosts(x: Executeur, uid: number): Promise<str
   });
 }
 
-/** Scopes of the user's git accounts (the relay's "user's Git accounts" Git rule): host, path (`""`: the whole host; account without a path: its secret's) and exact case for a generic service; an account whose token is to verify (imported from the sandbox) gives none. */
+/** Scopes of the user's git accounts (the relay's "user's Git accounts" Git rule): host, path (`""`: the whole host; account without a path: its secret's) and exact case for a generic service; an account without either, or whose token is to verify (imported from the sandbox), gives none. */
 export async function listConnectorScopes(
   x: Executeur,
   uid: number,
@@ -470,8 +470,8 @@ export async function listConnectorScopes(
   const scopes = new Map<string, { host: string; path: string; exact: boolean }>();
   for (const l of rows) {
     const s = l.secret_id === null ? undefined : secrets.get(l.secret_id);
-    if (!l.host || s?.state === "unverified") continue;
-    const path = l.path ?? (s?.kind === "git" ? porteeGit(porteeDe(s)).path : "");
+    const path = l.path ?? (s?.kind === "git" ? porteeGit(porteeDe(s)).path : null);
+    if (!l.host || path === null || s?.state === "unverified") continue;
     const exact = l.provider_type === "generic";
     scopes.set(JSON.stringify([l.host, path, exact]), { host: l.host, path, exact });
   }
@@ -494,6 +494,11 @@ export interface GitCredential {
   connector_id: number;
 }
 
+/** A stored token would go in the clear to a public server: refused, unless the API of the account is itself over http. */
+export function isRefusedInClear({ scheme, host }: RepoUrl, l: ConnectorRow | undefined): boolean {
+  return scheme === "http" && !hostIsPrivate(host) && !(l && effectiveApi(l).startsWith("http://"));
+}
+
 /** Git account of the repository's server covering it the most precisely, and its API; `null` without one, or if its token would go in the clear to a public server. */
 async function accountOfRepo(
   base: Base,
@@ -504,10 +509,8 @@ async function accountOfRepo(
   if (!uid || !r?.repo) return null;
   const { accounts, unreadable } = await findForHost(base, uid, r);
   const l = unreadable > 0 ? undefined : coveringAccount(accounts, r);
-  if (!l) return null;
-  const apiBase = apiBaseOf(l.provider_type, r.host, l.api_base);
-  if (r.scheme === "http" && !hostIsPrivate(r.host) && !apiBase.startsWith("http://")) return null;
-  return { l, host: r.host, apiBase, path: r.path && pathForType(r.path, l.provider_type) };
+  if (!l || isRefusedInClear(r, l)) return null;
+  return { l, host: r.host, apiBase: effectiveApi(l), path: r.path && pathForType(r.path, l.provider_type) };
 }
 
 /** Git account of the repository's exact host covering its path, never in the clear to a public host; token read from the vault for this repository (counted, journaled), `last_used` updated; `null` without an account or usable token. */

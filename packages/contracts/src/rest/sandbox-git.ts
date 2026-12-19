@@ -73,6 +73,12 @@ export const gitMergePreviewResponseSchema = z.object({
 
 /** Common fields: `repo` (folder of the repository, absent = the sandbox root). */
 const repoField = { repo: z.string().optional() };
+/** Credentials a person typed, and the server (`scheme://host[:port]`) they typed them for. */
+const typedCredentials = {
+  cred_user: z.string().optional(),
+  cred_token: z.string().optional(),
+  cred_origin: z.string().optional(),
+};
 export const gitInitBodySchema = z.object({
   dir: z.string().optional(),
   user_name: z.string().optional(),
@@ -81,10 +87,8 @@ export const gitInitBodySchema = z.object({
 export const gitCloneBodySchema = z.object({
   url: z.string(),
   dir: z.string().optional(),
-  cred_user: z.string().optional(),
-  cred_token: z.string().optional(),
+  ...typedCredentials,
   cred_scope: z.string().optional(),
-  provider_type: z.string().optional(),
 });
 export const gitPathsBodySchema = z.object({ ...repoField, paths: z.array(z.string()).optional() });
 export const gitCommitBodySchema = z.object({ ...repoField, message: z.string() });
@@ -101,19 +105,16 @@ export const gitPushBodySchema = z.object({
   remote: z.string().optional(),
   branch: z.string().optional(),
   force: z.boolean().optional(),
-  cred_user: z.string().optional(),
-  cred_token: z.string().optional(),
+  ...typedCredentials,
 });
 export const gitPullBodySchema = z.object({
   ...repoField,
   rebase: z.boolean().optional(),
-  cred_user: z.string().optional(),
-  cred_token: z.string().optional(),
+  ...typedCredentials,
 });
 export const gitFetchBodySchema = z.object({
   ...repoField,
-  cred_user: z.string().optional(),
-  cred_token: z.string().optional(),
+  ...typedCredentials,
 });
 export const gitMergeBodySchema = z.object({
   ...repoField,

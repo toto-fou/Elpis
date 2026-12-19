@@ -11,7 +11,7 @@ import { resolveGitCredential } from "./connectors";
 import type { GitContext, GitCredential } from "./connectors";
 import { gitGuard } from "./guard";
 import { httpJson } from "./http";
-import { compareUrlFor, getProvider } from "./providers";
+import { forgeFolder, getProvider, pathOnForge } from "./providers";
 import type { Http, PrResult } from "./providers";
 
 /** What the host sends: remote repository, branches, title, body, draft; never a credential. */
@@ -31,20 +31,14 @@ function errorMessage(e: unknown): string {
   return refusal ? text : `unexpected: ${text}`;
 }
 
-// Owner or repository segment, and branch, without a character that would change the path or the query of the API.
-const SEGMENT = /^[A-Za-z0-9_.-]+$/u;
+// Branch without a character that would change the path or the query of the API.
 const BRANCH = /^[A-Za-z0-9_./-]+$/u;
 // Deadline of the call to the PR APIs, under the host's timeout (60 s).
 const DEADLINE_MS = 45_000;
 
-/** Owner and repository in safe segments (several for GitLab only), branches without `..` or a leading dash or slash. */
-function isSafeTarget(owner: string, repo: string, head: string, base: string, type: string): boolean {
-  const segments = repo.split("/");
-  if (segments.length > 1 && type !== "gitlab") return false;
-  const isSafeSegment = (x: string): boolean => SEGMENT.test(x) && x !== "." && x !== "..";
-  const isSafeBranch = (x: string): boolean =>
-    x.length <= 255 && BRANCH.test(x) && !/^[-/]/u.test(x) && !x.includes("..") && !x.includes("//");
-  return isSafeSegment(owner) && segments.every(isSafeSegment) && isSafeBranch(head) && isSafeBranch(base);
+/** Branch name without `..` nor a leading dash or slash. */
+function isSafeBranch(x: string): boolean {
+  return x.length <= 255 && BRANCH.test(x) && !/^[-/]/u.test(x) && !x.includes("..") && !x.includes("//");
 }
 
 /** api_base reduced to the host, without the credentials of a `scheme://user:secret@host` input. */
@@ -67,36 +61,32 @@ export async function openPrForHost(
 ): Promise<Dict> {
   try {
     const address = readRepoUrl(webAddress(d.remote_url));
-    const host = address?.host ?? "";
-    const [owner = "", ...names] = address?.repo.split("/") ?? [];
-    const cmp = { host, owner, repo: names.join("/"), head: d.head, base: d.base };
     const unsafe = {
       outcome: "error",
       message: "unsafe_pr_target",
-      hint: `Pushed, but origin (${cmp.owner}/${cmp.repo}) or the branches (${d.head} → ${d.base}) contain characters refused by the PR API: open the PR manually.`,
+      hint: `Pushed, but origin (${address?.repo ?? ""}) or the branches (${d.head} → ${d.base}) contain characters refused by the PR API: open the PR manually.`,
     };
     if (address === null) return unsafe;
+    const { host } = address;
     let cred: GitCredential | null = null;
     try {
       cred = await resolveGitCredential(base, uid, d.remote_url, o.context);
     } catch (e) {
       o.report?.(e);
     }
-    if (!cred || !cred.token)
-      return {
-        outcome: "fallback",
-        provider: forgeOfHost(host) ?? "unknown",
-        host,
-        fallback_url: compareUrlFor(cmp),
-      };
-    const type = cred.provider_type;
-    const fallback = compareUrlFor(cmp, type);
+    const type = cred?.provider_type ?? forgeOfHost(host) ?? "unknown";
+    const apiBase = cred?.api_base ?? "";
+    const folder = forgeFolder(type, apiBase);
+    const [owner = "", ...names] = pathOnForge(type, apiBase, address.repo).split("/");
+    const target = { owner, repo: names.join("/"), head: d.head, base: d.base };
     const f = getProvider(type);
+    const fallback = f.compareUrl({ ...target, web: `${address.scheme}://${host}${folder && `/${folder}`}` });
+    if (!cred?.token) return { outcome: "fallback", provider: type, host, fallback_url: fallback };
     if (f.providerType === "generic")
       return { outcome: "no_api", provider_type: type, fallback_url: fallback };
-    if (!isSafeTarget(cmp.owner, cmp.repo, d.head, d.base, f.providerType)) return unsafe;
-    const apiBase = cred.api_base || "";
-    const allowed = host ? [host] : [];
+    const safe = address.path !== null && isSafeBranch(d.head) && isSafeBranch(d.base);
+    if (!safe || names.length === 0 || (names.length > 1 && type !== "gitlab")) return unsafe;
+    const allowed = [host];
     const resolution = o.resoudre ? { resoudre: o.resoudre } : {};
     const verdict = await gitGuard(apiBase, {
       allowSchemes: GIT_REMOTE_SCHEMES,
@@ -132,18 +122,9 @@ export async function openPrForHost(
         o.deadlineMs ?? DEADLINE_MS,
       );
     });
-    const call = f.createPr(http, {
-      apiBase,
-      token: cred.token,
-      username: cred.username || "",
-      owner: cmp.owner,
-      repo: cmp.repo,
-      head: d.head,
-      base: d.base,
-      title: d.title,
-      body: d.body,
-      draft: d.draft,
-    });
+    const { token, username } = cred;
+    const { title, body, draft } = d;
+    const call = f.createPr(http, { ...target, apiBase, token, username, title, body, draft });
     const r = await Promise.race([call, deadline]).finally(() => clearTimeout(timer));
     if (!r.ok && r.error_code === "no_api")
       return { outcome: "no_api", provider_type: type, fallback_url: fallback };

@@ -23,7 +23,7 @@ function serverScope(server: string): GitScope {
   return { host, path: path.join("/"), exact: forgeOfHost(host) === null };
 }
 
-/** Git rule of a profile; "accounts": scopes of the user's Git accounts, read by `accountScopes` (none on failure). */
+/** Git rule of a profile; "accounts": scopes of the user's Git accounts, read by `accountScopes`. */
 export async function profileGitRule(
   profile: Pick<ProfilReseau, "git_access" | "git_servers">,
   accountScopes: () => Promise<readonly GitScope[]>,
@@ -31,13 +31,7 @@ export async function profileGitRule(
   if (profile.git_access === "all") return { access: "all" };
   if (profile.git_access === "servers")
     return { access: "servers", scopes: profile.git_servers.map(serverScope) };
-  let scopes: readonly GitScope[];
-  try {
-    scopes = await accountScopes();
-  } catch {
-    scopes = [];
-  }
-  return { access: "accounts", scopes };
+  return { access: "accounts", scopes: await accountScopes() };
 }
 
 /** The scope covers the repository: same server (default port written or not), and its path, the same or a parent. */

@@ -306,30 +306,24 @@ describe("core TS → hôte TS", () => {
     const rappel = new ClientRappel({ appUrl: core, jeton: SVC, journal: journalMuet });
     const alice = { user_id: uid, username: "alice" };
     expect(
-      await rappel.enregistrerIdentifiantGit(
-        alice,
-        "https://Forge.Example:3000/o/r.git",
-        "moi",
-        "pat-e2e",
-        "",
-      ),
+      await rappel.enregistrerIdentifiantGit(alice, "https://GitLab.Example:3000/o/r.git", "moi", "pat-e2e"),
     ).toBe(true);
     const ligne = await t.base.get<Record<string, unknown>>(
       "SELECT id, provider_type, host, token_enc, token_scheme, secret_id FROM git_connectors WHERE host=?",
-      ["forge.example:3000"],
+      ["gitlab.example:3000"],
     );
-    expect(ligne).toMatchObject({ provider_type: "gitea", token_enc: "", token_scheme: "vault" });
-    expect(await rappel.gitCredential(alice, "https://forge.example:3000/o/r.git")).toEqual({
+    expect(ligne).toMatchObject({ provider_type: "gitlab", token_enc: "", token_scheme: "vault" });
+    expect(await rappel.gitCredential(alice, "https://gitlab.example:3000/o/r.git")).toEqual({
       username: "moi",
       token: "pat-e2e",
-      host: "forge.example:3000",
+      host: "gitlab.example:3000",
     });
     // Serveur déjà pris, chemin sans portée possible : rien d'office ; tout le serveur demandé, son compte est rafraîchi.
-    const illisible = "https://forge.example:3000/o//r.git";
-    expect(await rappel.enregistrerIdentifiantGit(alice, illisible, "moi", "pat-neuf", "")).toBe(false);
-    expect(await rappel.enregistrerIdentifiantGit(alice, illisible, "moi", "pat-neuf", "", "")).toBe(true);
+    const illisible = "https://gitlab.example:3000/o//r.git";
+    expect(await rappel.enregistrerIdentifiantGit(alice, illisible, "moi", "pat-neuf")).toBe(false);
+    expect(await rappel.enregistrerIdentifiantGit(alice, illisible, "moi", "pat-neuf", "")).toBe(true);
     expect(
-      await t.base.get("SELECT COUNT(*) AS n FROM git_connectors WHERE host=?", ["forge.example:3000"]),
+      await t.base.get("SELECT COUNT(*) AS n FROM git_connectors WHERE host=?", ["gitlab.example:3000"]),
     ).toEqual({ n: 1 });
     expect(
       await rappel.enregistrerIdentifiantGit(
@@ -337,7 +331,6 @@ describe("core TS → hôte TS", () => {
         "https://autre.example/o/r.git",
         "moi",
         "pat-e2e",
-        "",
       ),
     ).toBe(false);
     expect(await t.base.get("SELECT id FROM git_connectors WHERE host=?", ["autre.example"])).toBeUndefined();

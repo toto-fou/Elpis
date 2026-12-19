@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/git/http.test.ts — client `httpJson` : identifiants retirés hors de l'hôte ou vers http, adresses épinglées, corps plafonné, URL ambiguë, TLS illisible, jeton jamais dans une erreur ; POST JSON redirigé comme urllib ; urljoin de CPython. */
 import { createServer } from "node:http";
+import { createServer as createTlsServer } from "node:https";
 import type { IncomingHttpHeaders, Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
@@ -9,17 +10,32 @@ import { tmpdir } from "node:os";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { setForbiddenAddresses } from "../../src/git/guard";
-import { httpJson, BODY_LIMIT, shouldDropCredentials } from "../../src/git/http";
+import { httpJson, BODY_LIMIT, NOT_TLS, NOT_TRUSTED, shouldDropCredentials } from "../../src/git/http";
 import { urljoin } from "@elpis/common";
+import { creerAutoSigne, effacer, OPENSSL_DISPONIBLE } from "../identity/pki-openssl";
+
+/** `Link` headers as the forges write them. */
+const LINKS: Readonly<Record<string, string>> = {
+  "/page-github": '<https://h/repos?page=1>; rel="prev", <https://h/repos?page=3>; rel="next"',
+  "/page-bare": "<https://h/repos?page=3>; rel=next",
+  "/page-last": '<https://h/repos?page=1>; rel="first", <https://h/next?page=2>; rel="prev"',
+};
 
 describe("httpJson contre un faux serveur (boucle locale permise ici seulement)", () => {
   let srv: Server;
   let port = 0;
   const vus: IncomingHttpHeaders[] = [];
+  let connexions = 0;
 
   beforeAll(async () => {
     setForbiddenAddresses(() => false);
     srv = createServer((req, res) => {
+      const link = LINKS[req.url ?? ""];
+      if (link !== undefined) {
+        res.writeHead(200, { "content-type": "application/json", link });
+        res.end("[]");
+        return;
+      }
       if (req.url === "/autre-hote") {
         res.writeHead(302, { location: `http://localhost:${port}/fin` });
         res.end();
@@ -44,6 +60,7 @@ describe("httpJson contre un faux serveur (boucle locale permise ici seulement)"
       res.writeHead(200, { "content-type": "application/json" });
       res.end('{"ok": 1}');
     });
+    srv.on("connection", () => (connexions += 1));
     await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", () => ok()));
     port = (srv.address() as AddressInfo).port;
   });
@@ -89,6 +106,46 @@ describe("httpJson contre un faux serveur (boucle locale permise ici seulement)"
     expect(r["ok"]).toBe(true);
     expect(resolutions).toEqual(["depot-inconnu.test", "depot-inconnu.test"]);
     expect(vus).toHaveLength(1);
+  });
+
+  it("a page that a Link header says is followed by another", async () => {
+    const more = async (path: string) =>
+      (await httpJson(`http://127.0.0.1:${port}${path}`, options()))["more"];
+    expect(await more("/page-github")).toBe(true);
+    expect(await more("/page-bare")).toBe(true);
+    expect(await more("/page-last")).toBeUndefined();
+    expect(await more("/fin")).toBeUndefined();
+  });
+
+  it("calls that follow share one connection", async () => {
+    const before = connexions;
+    for (let i = 0; i < 3; i++) await httpJson(`http://127.0.0.1:${port}/fin`, options());
+    expect(connexions - before).toBeLessThanOrEqual(1);
+  });
+
+  it("a server in http asked in https is said to be so", async () => {
+    expect(await httpJson(`https://127.0.0.1:${port}/fin`, options())).toEqual({
+      ok: false,
+      status: 0,
+      error: `Network: ${NOT_TLS}`,
+    });
+  });
+
+  it.skipIf(!OPENSSL_DISPONIBLE)("a certificate this machine does not know is said to be so", async () => {
+    const unknown = creerAutoSigne("localhost");
+    const tls = createTlsServer({ cert: unknown.cert, key: unknown.cle });
+    await new Promise<void>((ok) => tls.listen(0, "127.0.0.1", () => ok()));
+    try {
+      const host = `localhost:${(tls.address() as AddressInfo).port}`;
+      const r = await httpJson(`https://${host}/x`, {
+        ssrfAllowHosts: [host],
+        resoudre: () => Promise.resolve(["127.0.0.1"]),
+      });
+      expect(r).toEqual({ ok: false, status: 0, error: expect.stringContaining(`Network: ${NOT_TRUSTED}`) });
+    } finally {
+      await new Promise((ok) => tls.close(ok));
+      effacer(unknown);
+    }
   });
 
   it("corps plafonné à 8 Mio, lu en flux", async () => {

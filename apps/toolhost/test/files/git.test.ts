@@ -76,13 +76,16 @@ afterEach(async () => {
   nettoyer();
 });
 
+/** Credentials entered for the server of `url`. */
+const entered = (url: string) => ({ user: "u", token: JETON, origin: new URL(url).origin });
+
 function reseau(extra: Partial<Parameters<typeof runNetwork>[3]> = {}) {
   return {
     uid: 1,
     username: "bob",
     url: amont.url,
     source: sansConnecteur,
-    auth: ["u", JETON] as const,
+    auth: entered(extra.url ?? amont.url),
     guard: libre,
     ...extra,
   };
@@ -128,7 +131,7 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
     r = await pull(agent, "copie", "origin", "main", "--no-rebase", {
       uid: 1,
       source: sansConnecteur,
-      auth: ["u", JETON],
+      auth: entered(amont.url),
       guard: libre,
     });
     expect(r.ok, r.stderr).toBe(true);

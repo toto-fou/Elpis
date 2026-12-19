@@ -4,13 +4,15 @@ import { lookup } from "node:dns/promises";
 
 import { adresseIpOuNul, hostname, port, texteIp, urlsplit, warnThrottled } from "@elpis/common";
 import type { AdresseIp } from "@elpis/common";
-import { adresseCritique, blockRemoteUrlReason, hostAddresses, surLaMachine } from "@elpis/security";
+import { adresseCritique, blockRemoteUrlReason, hostAddressesRecent, surLaMachine } from "@elpis/security";
 import type { HoteMachine, Resolveur } from "@elpis/security";
 
 let forbidden: (ip: AdresseIp) => boolean = adresseCritique;
 
 /** Survey of the machine whose container networks are refused (adjustable by the tests). */
-export const gitGuardSettings: { machine: () => Promise<HoteMachine> } = { machine: hostAddresses };
+export const gitGuardSettings: { machine: () => Promise<HoteMachine> } = {
+  machine: () => hostAddressesRecent(),
+};
 
 /** Addresses refused even for a registered host; `null` restores `adresseCritique` (tests only). */
 export function setForbiddenAddresses(policy: ((ip: AdresseIp) => boolean) | null): void {

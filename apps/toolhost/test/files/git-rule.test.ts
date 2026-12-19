@@ -79,11 +79,10 @@ describe("règle d'un profil", () => {
     const lire = vi.fn(async () => [p]);
     expect(await profileGitRule(profilGit("accounts"), lire)).toEqual({ access: "accounts", scopes: [p] });
     expect(lire).toHaveBeenCalledTimes(1);
-    expect(
-      await profileGitRule(profilGit("accounts"), async () => {
-        throw new Error("core injoignable");
-      }),
-    ).toEqual({ access: "accounts", scopes: [] });
+    // Comptes illisibles : une panne, pas un compte sans portée.
+    await expect(
+      profileGitRule(profilGit("accounts"), () => Promise.reject(new Error("core injoignable"))),
+    ).rejects.toThrow("core injoignable");
   });
 
   it("accountScopes : demandées au core pour le compte signé, aucune sans compte", async () => {
@@ -397,7 +396,7 @@ describe.skipIf(!PYTHON)("runNetwork : règle Git du profil", () => {
       username: "bob",
       url,
       source: src,
-      auth: ["u", JETON],
+      auth: { user: "u", token: JETON, origin: new URL(url).origin },
       guard: async () => ({ motif: null, adresses: null }),
       ...extra,
     });
@@ -461,9 +460,14 @@ describe.skipIf(!PYTHON)("runNetwork : règle Git du profil", () => {
     }
   }, 30_000);
 
-  it("comptes Git : le core en panne ne laisse passer rien", async () => {
+  it("comptes Git : le core en panne ne laisse rien passer, et le dit", async () => {
     bac.networkProfile = profilGit("accounts");
-    expect((await refus(clone(source(new Error("core injoignable"))))).code).toBe("git_rule");
+    const e = await refus(clone(source(new Error("core injoignable"))));
+    expect([e.code, e.message]).toEqual([
+      "git_accounts_unavailable",
+      "the user's Git accounts cannot be read: try again.",
+    ]);
+    expect(amont.vus).toEqual([]);
   });
 
   it("URL mal formée : refusée comme telle avant la règle", async () => {

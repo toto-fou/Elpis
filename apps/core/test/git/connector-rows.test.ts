@@ -395,16 +395,9 @@ describe("an account row that cannot be read", () => {
     const id = await createConnector(t.base, uid, "gitea", "save.example", { token: "t", path: "" }, acteur);
     await t.base.run("UPDATE git_connectors SET secret_id = 'abc' WHERE id = ?", [id]);
     expect(
-      await saveGitCredential(
-        t.base,
-        uid,
-        "https://save.example/o/r.git",
-        "u",
-        "new-token",
-        "gitea",
-        acteur,
-        "",
-      ),
+      await saveGitCredential(t.base, uid, "https://save.example/o/r.git", "u", "new-token", acteur, {
+        scope: "",
+      }),
     ).toBeNull();
     expect(await t.base.get("SELECT secret_id FROM git_connectors WHERE id = ?", [id])).toEqual({
       secret_id: "abc",

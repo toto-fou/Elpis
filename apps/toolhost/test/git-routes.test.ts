@@ -22,8 +22,6 @@ import { gitSettings } from "../src/git/repo";
 import { gitRoutes } from "../src/git/routes";
 import { configTest, entetes, journalMuet } from "./aides";
 
-const IDS = { cred_user: "u", cred_token: JETON };
-
 /** Adresse IPv4 privée de la machine : le relais refuse la boucle locale, le LAN est permis. */
 function ipLan(): string | null {
   for (const liste of Object.values(networkInterfaces()))
@@ -148,6 +146,8 @@ describe.skipIf(!PYTHON || !IP)("réseau par le relais (amont du réseau local)"
   let amont: Amont;
   let relais: { port: number; fermer(): Promise<void> };
   let url = "";
+  /** Credentials typed for the server of the test. */
+  const ids = () => ({ cred_user: "u", cred_token: JETON, cred_origin: new URL(url).origin });
 
   beforeEach(async () => {
     amont = await demarrerAmont(racine);
@@ -161,7 +161,7 @@ describe.skipIf(!PYTHON || !IP)("réseau par le relais (amont du réseau local)"
   });
 
   it("clone, pull, push, fetch : identifiants saisis après le 401, jamais écrits ; enregistrés pour l'hôte, avec la portée choisie", async () => {
-    let r = await appel("POST", "clone", { url, dir: "copie", ...IDS, provider_type: "gitea" });
+    let r = await appel("POST", "clone", { url, dir: "copie", ...ids() });
     expect(r.statut, JSON.stringify(r.corps)).toBe(200);
     expect(r.corps).toEqual({
       ok: true,
@@ -169,7 +169,7 @@ describe.skipIf(!PYTHON || !IP)("réseau par le relais (amont du réseau local)"
       message: "Cloned into copie/",
       credentials_saved: true,
     });
-    expect(enregistres).toEqual([[1, url, "u", JETON, "gitea", null]]);
+    expect(enregistres).toEqual([[1, url, "u", JETON, null]]);
     const config = readFileSync(path.join(work, "copie", ".git", "config"), "utf-8");
     expect(config).toContain(url);
     expect(config).not.toContain(JETON);
@@ -178,18 +178,17 @@ describe.skipIf(!PYTHON || !IP)("réseau par le relais (amont du réseau local)"
     const borne = await appel("POST", "clone", {
       url,
       dir: "copie-bornee",
-      ...IDS,
-      provider_type: "gitea",
+      ...ids(),
       cred_scope: " equipe ",
     });
     expect(borne.statut, JSON.stringify(borne.corps)).toBe(200);
-    expect(enregistres.at(-1)).toEqual([1, url, "u", JETON, "gitea", "equipe"]);
+    expect(enregistres.at(-1)).toEqual([1, url, "u", JETON, "equipe"]);
 
     writeFileSync(path.join(amont.src, "c.txt"), "c\n");
     git(amont.src, "add", "c.txt");
     git(amont.src, "commit", "-q", "-m", "c");
     git(amont.src, "push", "-q", path.join(amont.racine, "depot.git"), "main");
-    r = await appel("POST", "pull", { repo: "copie", ...IDS });
+    r = await appel("POST", "pull", { repo: "copie", ...ids() });
     expect(r.statut, JSON.stringify(r.corps)).toBe(200);
     expect(readFileSync(path.join(work, "copie", "c.txt"), "utf-8")).toBe("c\n");
 
@@ -197,7 +196,7 @@ describe.skipIf(!PYTHON || !IP)("réseau par le relais (amont du réseau local)"
     expect((await appel("POST", "stage", { repo: "copie" })).statut).toBe(200);
     r = await appel("POST", "commit", { repo: "copie", message: "b" });
     expect(r.statut, JSON.stringify(r.corps)).toBe(200);
-    r = await appel("POST", "push", { repo: "copie", ...IDS });
+    r = await appel("POST", "push", { repo: "copie", ...ids() });
     expect(r.statut, JSON.stringify(r.corps)).toBe(200);
     const log = spawnSync("git", ["log", "-1", "--format=%s|%an", "main"], {
       cwd: path.join(amont.racine, "depot.git"),
@@ -212,7 +211,7 @@ describe.skipIf(!PYTHON || !IP)("réseau par le relais (amont du réseau local)"
     expect(amont.vus.length).toBeGreaterThan(0);
     expect(amont.vus.every(([, , a]) => a === undefined)).toBe(true);
     const lu = { statut: 200, corps: { ok: true, skipped: [{ remote: "local", reason: "scheme" }] } };
-    expect(await appel("POST", "fetch", { repo: "copie", ...IDS })).toEqual(lu);
+    expect(await appel("POST", "fetch", { repo: "copie", ...ids() })).toEqual(lu);
     await app.close();
     app = await monter(bac, {
       gitCredential: async () => ({ username: "u", token: JETON, host: `${IP}:${relais.port}` }),
@@ -229,7 +228,7 @@ describe.skipIf(!PYTHON || !IP)("réseau par le relais (amont du réseau local)"
       const r = await appel("POST", "clone", {
         url: `http://${IP}:${tcp.port}/depot.git`,
         dir: "publique",
-        ...IDS,
+        ...ids(),
         cred_scope: "",
       });
       expect(r.statut, JSON.stringify(r.corps)).toBe(200);
@@ -244,13 +243,13 @@ describe.skipIf(!PYTHON || !IP)("réseau par le relais (amont du réseau local)"
   });
 
   it("push : configuration de git suivie, rien de nouveau → « Already up to date »", async () => {
-    expect((await appel("POST", "clone", { url, dir: "copie", ...IDS })).statut).toBe(200);
+    expect((await appel("POST", "clone", { url, dir: "copie", ...ids() })).statut).toBe(200);
     const c = path.join(work, "copie");
     git(c, "branch", "autre");
     git(c, "config", "remote.origin.push", "refs/heads/*:refs/heads/revue/*");
     git(c, "tag", "-a", "v1", "-m", "v1");
     git(c, "config", "push.followTags", "true");
-    let r = await appel("POST", "push", { repo: "copie", ...IDS });
+    let r = await appel("POST", "push", { repo: "copie", ...ids() });
     expect(r.statut, JSON.stringify(r.corps)).toBe(200);
     expect(refs(path.join(amont.racine, "depot.git"))).toEqual([
       "refs/heads/main",
@@ -258,15 +257,15 @@ describe.skipIf(!PYTHON || !IP)("réseau par le relais (amont du réseau local)"
       "refs/heads/revue/main",
       "refs/tags/v1",
     ]);
-    r = await appel("POST", "push", { repo: "copie", ...IDS });
+    r = await appel("POST", "push", { repo: "copie", ...ids() });
     expect(r).toEqual({ statut: 200, corps: { ok: true, message: "Already up to date" } });
   }, 90_000);
 
   it("push : suppression refusée en 409, rejet de l'amont en 400, réécriture non demandée en 409", async () => {
-    expect((await appel("POST", "clone", { url, dir: "copie", ...IDS })).statut).toBe(200);
+    expect((await appel("POST", "clone", { url, dir: "copie", ...ids() })).statut).toBe(200);
     const c = path.join(work, "copie");
     git(c, "config", "remote.origin.push", ":refs/heads/main");
-    let r = await appel("POST", "push", { repo: "copie", ...IDS });
+    let r = await appel("POST", "push", { repo: "copie", ...ids() });
     expect(r.statut).toBe(409);
     expect(r.corps["detail"]).toContain("deletion of refs/heads/main refused");
     expect(refs(path.join(amont.racine, "depot.git"))).toEqual(["refs/heads/main"]);
@@ -279,11 +278,11 @@ describe.skipIf(!PYTHON || !IP)("réseau par le relais (amont du réseau local)"
     writeFileSync(path.join(c, "b.txt"), "b\n");
     git(c, "add", "b.txt");
     git(c, "commit", "-q", "-m", "b");
-    r = await appel("POST", "push", { repo: "copie", ...IDS });
+    r = await appel("POST", "push", { repo: "copie", ...ids() });
     expect(r.statut, JSON.stringify(r.corps)).toBe(400);
     expect(r.corps["detail"]).toContain("rejected");
     git(c, "config", "remote.origin.push", "+refs/heads/main:refs/heads/main");
-    r = await appel("POST", "push", { repo: "copie", ...IDS });
+    r = await appel("POST", "push", { repo: "copie", ...ids() });
     expect(r.statut).toBe(409);
     expect(r.corps["detail"]).toContain("forced");
   }, 90_000);
@@ -291,17 +290,17 @@ describe.skipIf(!PYTHON || !IP)("réseau par le relais (amont du réseau local)"
   it("clone : cible occupée 409, échec 400 sans reste, nom invalide 400 ; nouvelle branche poussée et suivie", async () => {
     mkdirSync(path.join(work, "plein"));
     writeFileSync(path.join(work, "plein", "x"), "x");
-    expect((await appel("POST", "clone", { url, dir: "plein", ...IDS })).statut).toBe(409);
-    const r = await appel("POST", "clone", { url: url.replace("depot.git", "absent.git"), ...IDS });
+    expect((await appel("POST", "clone", { url, dir: "plein", ...ids() })).statut).toBe(409);
+    const r = await appel("POST", "clone", { url: url.replace("depot.git", "absent.git"), ...ids() });
     expect(r.statut).toBe(400);
     expect(existsSync(path.join(work, "absent"))).toBe(false);
-    expect((await appel("POST", "clone", { url, dir: "../x", ...IDS })).statut).toBe(400);
+    expect((await appel("POST", "clone", { url, dir: "../x", ...ids() })).statut).toBe(400);
 
-    expect((await appel("POST", "clone", { url, dir: "copie", ...IDS })).statut).toBe(200);
+    expect((await appel("POST", "clone", { url, dir: "copie", ...ids() })).statut).toBe(200);
     expect((await appel("POST", "checkout", { repo: "copie", branch: "neuve", create: true })).statut).toBe(
       200,
     );
-    expect((await appel("POST", "push", { repo: "copie", ...IDS })).statut).toBe(200);
+    expect((await appel("POST", "push", { repo: "copie", ...ids() })).statut).toBe(200);
     expect(refs(path.join(amont.racine, "depot.git"))).toContain("refs/heads/neuve");
     const suivi = spawnSync("git", ["rev-parse", "--abbrev-ref", "neuve@{upstream}"], {
       cwd: path.join(work, "copie"),

@@ -38,6 +38,8 @@ type AccessClone =
 type RepoAccess = Pick<RepoUrl, "scheme" | "host" | "path"> & {
   readonly origin: string;
   readonly cleartext: boolean;
+  /** Typed credentials can be saved: never those sent in the clear to a public server. */
+  readonly savable: boolean;
 };
 
 /** Accounts that have a scope: the ones the server considers for a repo. */
@@ -55,16 +57,23 @@ export function listableAccounts<C extends CloneAccount>(accounts: readonly C[] 
   return usableAccounts(accounts).filter((c) => c.provider_type !== "generic");
 }
 
+/** Server of a repo (`scheme://host[:port]`), as credentials are typed for it; `""` for an unreadable address. */
+export function repoOrigin(url: string): string {
+  const r = readRepoUrl(url);
+  return r === null ? "" : `${r.scheme}://${r.host}`;
+}
+
 export function cloneAccess(url: string, accounts: readonly CloneAccount[] | null | undefined): AccessClone {
   if (!url.trim()) return { state: "empty" };
   const repo = readRepoUrl(url);
   if (repo === null) return { state: "invalid" };
   const { scheme, host, path } = repo;
-  const common = { scheme, host, path, origin: `${scheme}://${host}`, cleartext: scheme === "http" };
   const account = coveringAccount(accounts ?? [], repo);
   // Over http, the server only lets a stored token leave for a local-network host, or if the account API is itself http.
   const plainRefused =
-    common.cleartext && !isPrivateHost(host) && !(account?.api_base ?? "").startsWith("http://");
+    scheme === "http" && !isPrivateHost(host) && !(account?.api_base ?? "").startsWith("http://");
+  const origin = repoOrigin(url);
+  const common = { scheme, host, path, origin, cleartext: scheme === "http", savable: !plainRefused };
   if (account === undefined || plainRefused) return { state: "none", ...common };
   const state = account.to_verify ? "to-verify" : account.has_token === false ? "no-token" : "account";
   return { state, ...common, account };
@@ -115,7 +124,7 @@ interface ScopeChoice {
   readonly closed: boolean;
 }
 
-/** Scopes where typed credentials can be stored for this repo, from the whole host down to the repo, and the one the server would take by default; `defaultScope` `null`: it would store nothing (repo at an unreadable address, whole host already taken), the credentials then serve only this clone. */
+/** Scopes where typed credentials can be stored for this repo, from the whole host down to the repo, and the one the server would take by default; `defaultScope` `null`: it would store nothing (repo at an unreadable address on a host that has an account, credentials sent in the clear to a public host), they then serve only this clone. */
 export function credentialScopes(
   access: AccessClone,
   accounts: readonly CloneAccount[] | null | undefined,
@@ -131,7 +140,7 @@ export function credentialScopes(
       closed: existing?.to_verify === true,
     };
   });
-  const fallback = credentialScope(bounded, access);
+  const fallback = access.savable ? credentialScope(bounded, access) : null;
   // Default scope closed (account to verify): the nearest open one, most specific first.
   const rank = choices.findIndex((c) => c.value === fallback);
   if (fallback === null || rank < 0 || !choices[rank]?.closed) return { choices, defaultScope: fallback };
@@ -168,6 +177,11 @@ function errorLines(message: string): string[] {
     .split(/[\r\n]+/u)
     .map((l) => l.trim())
     .filter((l) => l && !/objects:|\d+%|not found/iu.test(l));
+}
+
+/** Server a git refusal names (`fatal: Authentication failed for 'https://forge.lan/a.git/'`); `null` without one. */
+export function refusingServer(message: string): string | null {
+  return /'(https?:\/\/[^/'\s]+)/iu.exec(message)?.[1] ?? null;
 }
 
 /** Failure due to missing or refused credentials (not a relay refusal, 409): typing them may fix it. */

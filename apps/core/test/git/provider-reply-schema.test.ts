@@ -6,15 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bodyText,
   readApiReply,
-  readBitbucketCloudRepos,
-  readBitbucketServerRepos,
   readCreatedPr,
-  readGithubRepos,
-  readGitlabRepos,
   readOpenPrs,
+  readRepos,
   readUser,
 } from "../../src/git/provider-reply-schema";
-import type { PrKind } from "../../src/git/provider-reply-schema";
+import type { ForgeKind } from "../../src/git/provider-reply-schema";
 
 const warn = vi.fn();
 beforeEach(() => {
@@ -138,7 +135,7 @@ const snapshot = (v: unknown): string =>
 const isText = (v: unknown): boolean => v === null || typeof v === "string";
 const isInteger = (v: unknown): boolean => v === null || Number.isSafeInteger(v);
 
-const KINDS: readonly PrKind[] = ["github", "gitlab", "gitea", "bitbucket-cloud", "bitbucket-server"];
+const KINDS: readonly ForgeKind[] = ["github", "gitlab", "gitea", "bitbucket-cloud", "bitbucket-server"];
 
 describe("arbitrary replies: a typed result or the declared absence, never a throw, never a mutation", () => {
   it("the envelope reads as a boolean ok, an integer or null status, a text or null error", () => {
@@ -159,26 +156,24 @@ describe("arbitrary replies: a typed result or the declared absence, never a thr
     }
   });
 
-  it("the account reader gives texts or null, and null for a body that is not an object", () => {
+  it("the account reader gives texts or null, whatever the body", () => {
     const rand = generator(2);
     for (let i = 0; i < 10_000; i++) {
       const body = arbitrary(rand);
       const before = snapshot(body);
       const u = readUser(body);
       expect(snapshot(body)).toBe(before);
-      if (u === null) continue;
       for (const v of [u.login, u.username, u.nickname]) expect(isText(v)).toBe(true);
     }
   });
 
   it("repository readers list only repositories with a clone address, every field typed", () => {
     const rand = generator(3);
-    const readers = [readGithubRepos, readGitlabRepos, readBitbucketCloudRepos, readBitbucketServerRepos];
     for (let i = 0; i < 10_000; i++) {
       const body = arbitrary(rand);
-      for (const read of readers) {
+      for (const kind of KINDS) {
         const before = snapshot(body);
-        const repos = read(body);
+        const repos = readRepos(kind, body);
         expect(snapshot(body)).toBe(before);
         if (repos === null) continue;
         for (const r of repos) {
@@ -221,11 +216,11 @@ describe("arbitrary replies: a typed result or the declared absence, never a thr
     for (let i = 0; i < 2_000; i++) {
       resetWarnThrottle();
       const body = arbitrary(rand);
-      readGithubRepos([
+      readRepos("github", [
         { clone_url: "https://h/a.git", full_name: SECRET, private: SECRET, description: [SECRET] },
         body,
       ]);
-      readBitbucketServerRepos({ values: [body, { slug: SECRET, links: SECRET }] });
+      readRepos("bitbucket-server", { values: [body, { slug: SECRET, links: SECRET }] });
       readOpenPrs("gitea", [{ head: SECRET, html_url: { SECRET } }, body]);
     }
     expect(warn).toHaveBeenCalled();
@@ -236,7 +231,7 @@ describe("arbitrary replies: a typed result or the declared absence, never a thr
 describe("what the consumers read is in the results", () => {
   it("a repository carries the six keys the page and the route filters read", () => {
     const [repo] =
-      readGithubRepos([
+      readRepos("github", [
         {
           full_name: "o/a",
           clone_url: "https://h/o/a.git",
@@ -269,14 +264,14 @@ describe("what the consumers read is in the results", () => {
 describe("one unreadable item never fails the others", () => {
   it("an item that is not an object is skipped and traced once, the rest is listed", () => {
     const good = { clone_url: "https://h/o/a.git", full_name: "o/a" };
-    const repos = readGithubRepos([5, good, null, "text", good]);
+    const repos = readRepos("github", [5, good, null, "text", good]);
     expect(repos?.map((r) => r.full_name)).toEqual(["o/a", "o/a"]);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]?.[0])).toContain("repository skipped");
   });
 
   it("a field of the wrong type reads as absent and the repository stays listed", () => {
-    const repos = readGitlabRepos([
+    const repos = readRepos("gitlab", [
       {
         http_url_to_repo: "https://h/g/a.git",
         path_with_namespace: 5,
@@ -298,10 +293,10 @@ describe("one unreadable item never fails the others", () => {
 
   it("a visibility flag that cannot be read takes the restrictive value", () => {
     const item = { clone_url: "https://h/o/a.git" };
-    expect(readGithubRepos([{ ...item, private: "false" }])?.[0]?.private).toBe(true);
-    expect(readGithubRepos([{ ...item, private: false }])?.[0]?.private).toBe(false);
+    expect(readRepos("github", [{ ...item, private: "false" }])?.[0]?.private).toBe(true);
+    expect(readRepos("github", [{ ...item, private: false }])?.[0]?.private).toBe(false);
     expect(
-      readBitbucketServerRepos({
+      readRepos("bitbucket-server", {
         values: [{ slug: "a", links: { clone: [{ name: "http", href: "http://b/a.git" }] }, public: "yes" }],
       })?.[0]?.private,
     ).toBe(true);

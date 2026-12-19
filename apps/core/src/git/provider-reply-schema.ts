@@ -2,6 +2,7 @@
 /** apps/core/src/git/provider-reply-schema.ts — what the git provider adapters read of the replies of hosting services (MESSAGE with RELAYED content). The envelope our client builds and the fields that decide something are typed; a field of the wrong type reads as absent with one throttled trace naming its path; lists are read item by item and an unreadable item is skipped; addresses and texts are only forwarded, never followed here. */
 import { readEach, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { readRepoUrl } from "@elpis/common/repo-url";
 import { z } from "zod";
 
 const TEXT = z.string();
@@ -37,13 +38,16 @@ function flag(value: unknown, absent: boolean, wrong: boolean, where: string): b
 
 const text = (value: unknown, where: string): string | null => soft<string | null>(TEXT, value, null, where);
 
-/** The reply of our JSON client (or of a stub): `ok` is true only for a boolean `true`; `status` is the HTTP status; `error` is the client's text; `body` is whatever the service sent. */
-const apiReplySchema = z.object({ ok: FIELD, status: FIELD, error: FIELD, body: FIELD }).transform((r) => ({
-  ok: flag(r.ok, false, false, "reply.ok"),
-  status: soft<number | null>(INTEGER, r.status, null, "reply.status"),
-  error: text(r.error, "reply.error"),
-  body: r.body,
-}));
+/** The reply of our JSON client (or of a stub): `ok` is true only for a boolean `true`; `status` is the HTTP status; `error` is the client's text; `body` is whatever the service sent; `more`: it announces another page. */
+const apiReplySchema = z
+  .object({ ok: FIELD, status: FIELD, error: FIELD, body: FIELD, more: FIELD })
+  .transform((r) => ({
+    ok: flag(r.ok, false, false, "reply.ok"),
+    status: soft<number | null>(INTEGER, r.status, null, "reply.status"),
+    error: text(r.error, "reply.error"),
+    body: r.body,
+    more: flag(r.more, false, false, "reply.more"),
+  }));
 export type ApiReply = z.infer<typeof apiReplySchema>;
 
 /** The envelope of a reply; a malformed field reads as absent, so a malformed reply is "not ok" and never refused. */
@@ -62,12 +66,12 @@ const userSchema = z.object({ login: FIELD, username: FIELD, nickname: FIELD }).
   nickname: text(u.nickname, "user.nickname"),
 }));
 
-/** The account a token belongs to (`login` for GitHub and Gitea, `username` for GitLab, `username` or else `nickname` for Bitbucket Cloud); `null` when the body is not a JSON object. */
-export function readUser(body: unknown): z.infer<typeof userSchema> | null {
-  return anObject.safeParse(body).success ? userSchema.parse(body) : null;
+/** The account a token belongs to (`login` for GitHub and Gitea, `username` for GitLab, `username` or else `nickname` for Bitbucket Cloud), without a name when the body is not a JSON object. */
+export function readUser(body: unknown): z.infer<typeof userSchema> {
+  return userSchema.parse(anObject.safeParse(body).data ?? {});
 }
 
-/** A repository as listed to the user: the clone address is what a token will be given to, it is only forwarded here (the clone itself is checked when it is made). */
+/** A repository as listed to the user, its clone address without the user name some forges write in it. */
 export type RepoSummary = {
   full_name: string | null;
   clone_url: string;
@@ -77,7 +81,7 @@ export type RepoSummary = {
   web_url: string | null;
 };
 
-/** A repository without a clone address is not listed; the key order is the one the page receives. */
+/** A repository without a readable clone address is not listed; the key order is the one the page receives. */
 function summary(r: {
   full_name: string | null;
   clone_url: string | null;
@@ -86,16 +90,9 @@ function summary(r: {
   updated_at: string | null;
   web_url: string | null;
 }): RepoSummary | null {
-  return r.clone_url
-    ? {
-        full_name: r.full_name,
-        clone_url: r.clone_url,
-        private: r.private,
-        description: r.description,
-        updated_at: r.updated_at,
-        web_url: r.web_url,
-      }
-    : null;
+  const address = readRepoUrl(r.clone_url ?? "");
+  if (r.clone_url && address === null) unreadable("repository clone address");
+  return address && { ...r, clone_url: address.url };
 }
 
 const githubRepoSchema = z
@@ -131,7 +128,8 @@ const gitlabRepoSchema = z
     summary({
       full_name: text(r.path_with_namespace, "project.path_with_namespace"),
       clone_url: text(r.http_url_to_repo, "project.http_url_to_repo"),
-      private: text(r.visibility, "project.visibility") !== "public",
+      // Not every version tells it in a list: untold is not private.
+      private: text(r.visibility ?? "public", "project.visibility") !== "public",
       description: soft(TEXT, r.description, "", "project.description"),
       updated_at: text(r.last_activity_at, "project.last_activity_at"),
       web_url: text(r.web_url, "project.web_url"),
@@ -218,47 +216,57 @@ const serverRepoSchema = z
     });
   });
 
-/** The listed repositories of a list of items, one reader per service; an item that is not an object, or a repository without a clone address, is not listed. */
-function reposOf(schema: z.ZodType<RepoSummary | null>, items: readonly unknown[]): RepoSummary[] {
-  return readEach(schema, items, "[git] forge reply: repository skipped").flatMap((r) =>
-    r === null ? [] : [r],
-  );
-}
+export type ForgeKind = "github" | "gitlab" | "gitea" | "bitbucket-cloud" | "bitbucket-server";
+const REPO_SCHEMAS: Readonly<Record<ForgeKind, z.ZodType<RepoSummary | null>>> = {
+  github: githubRepoSchema,
+  gitlab: gitlabRepoSchema,
+  gitea: githubRepoSchema,
+  "bitbucket-cloud": cloudRepoSchema,
+  "bitbucket-server": serverRepoSchema,
+};
 
-/** GitHub and Gitea answer a JSON list of repositories; `null` when the body is not a list. */
-export function readGithubRepos(body: unknown): RepoSummary[] | null {
-  return Array.isArray(body) ? reposOf(githubRepoSchema, body) : null;
-}
-
-/** GitLab answers a JSON list of projects; `null` when the body is not a list. */
-export function readGitlabRepos(body: unknown): RepoSummary[] | null {
-  return Array.isArray(body) ? reposOf(gitlabRepoSchema, body) : null;
-}
-
-/** The `values` of a Bitbucket page: absent or `null` is an empty page; `null` when the body is not an object or `values` is not a list. */
-function pageValues(body: unknown, what: string): unknown[] | null {
-  const page = anObject.safeParse(body);
-  if (!page.success) return null;
-  const values = page.data["values"];
-  if (values === undefined || values === null) return [];
-  if (Array.isArray(values)) return values;
-  unreadable(`${what}.values`);
+/** The items of a reply: a JSON list, or the `values` of a Bitbucket page; `null` for anything else. */
+export function readItems(body: unknown, what: string): unknown[] | null {
+  const items = Array.isArray(body) ? body : anObject.safeParse(body).data?.["values"];
+  if (Array.isArray(items)) return items;
+  unreadable(what);
   return null;
 }
 
-/** Bitbucket Cloud answers a page of repositories. */
-export function readBitbucketCloudRepos(body: unknown): RepoSummary[] | null {
-  const values = pageValues(body, "repositories");
-  return values === null ? null : reposOf(cloudRepoSchema, values);
+/** The repositories of a reply; an item that is not an object, or a repository without a clone address, is not listed; `null` when the body is not a list. */
+export function readRepos(kind: ForgeKind, body: unknown): RepoSummary[] | null {
+  const items = readItems(body, "repositories");
+  if (items === null) return null;
+  return readEach(REPO_SCHEMAS[kind], items, "[git] forge reply: repository skipped").filter(
+    (r) => r !== null,
+  );
 }
 
-/** Bitbucket Server answers a page of repositories. */
-export function readBitbucketServerRepos(body: unknown): RepoSummary[] | null {
-  const values = pageValues(body, "repositories");
-  return values === null ? null : reposOf(serverRepoSchema, values);
+const workspaceSchema = z
+  .object({ workspace: z.object({ slug: z.string() }) })
+  .transform((m) => m.workspace.slug);
+
+/** Names of the Bitbucket workspaces a token reaches; `null` when the body is not a list. */
+export function readWorkspaces(body: unknown): string[] | null {
+  const items = readItems(body, "workspaces");
+  return items && readEach(workspaceSchema, items, "[git] forge reply: workspace skipped");
 }
 
-/** A pull request (merge request): its address for the user, its number, and the branches it goes from and to (for the services that list them). */
+const pageSchema = z.object({ next: FIELD, nextPageStart: FIELD });
+
+/** Query of page `n`, after the one read: announced by a `Link` header (`more`), by `next` (Bitbucket Cloud) or by `nextPageStart` (Bitbucket Server); `null` on the last page. */
+export function nextPage(r: ApiReply, n: number): string | null {
+  const page = Array.isArray(r.body) ? undefined : pageSchema.safeParse(r.body).data;
+  if (typeof page?.nextPageStart === "number") return `&start=${page.nextPageStart}`;
+  return r.more || page?.next ? `&page=${n}` : null;
+}
+
+/** The repository of a Gitea reply says its pull requests are disabled. */
+export function pullRequestsOff(body: unknown): boolean {
+  return anObject.safeParse(body).data?.["has_pull_requests"] === false;
+}
+
+/** A pull request (merge request): its address for the user, its number, and the branches it goes from and to. */
 export type PullRequest = {
   url: string | null;
   number: number | null;
@@ -270,21 +278,16 @@ const integer = (value: unknown, where: string): number | null =>
   soft<number | null>(INTEGER, value, null, where);
 
 const refSchema = z.object({ ref: FIELD }).transform((r) => text(r.ref, "branch.ref"));
-const githubPrSchema = z.object({ html_url: FIELD, number: FIELD }).transform((r): PullRequest => ({
-  url: text(r.html_url, "pull.html_url"),
-  number: integer(r.number, "pull.number"),
-  from: null,
-  to: null,
-}));
+const gitlabPrSchema = z
+  .object({ web_url: FIELD, iid: FIELD, source_branch: FIELD, target_branch: FIELD })
+  .transform((r): PullRequest => ({
+    url: text(r.web_url, "merge_request.web_url"),
+    number: integer(r.iid, "merge_request.iid"),
+    from: text(r.source_branch, "merge_request.source_branch"),
+    to: text(r.target_branch, "merge_request.target_branch"),
+  }));
 
-const gitlabPrSchema = z.object({ web_url: FIELD, iid: FIELD }).transform((r): PullRequest => ({
-  url: text(r.web_url, "merge_request.web_url"),
-  number: integer(r.iid, "merge_request.iid"),
-  from: null,
-  to: null,
-}));
-
-const giteaPrSchema = z
+const githubPrSchema = z
   .object({ head: FIELD, base: FIELD, html_url: FIELD, number: FIELD })
   .transform((r): PullRequest => ({
     url: text(r.html_url, "pull.html_url"),
@@ -320,23 +323,22 @@ const serverPrSchema = z
     to: soft(displayIdSchema, r.toRef, null, "pull.toRef"),
   }));
 
-export type PrKind = "github" | "gitlab" | "gitea" | "bitbucket-cloud" | "bitbucket-server";
-const PR_SCHEMAS: Readonly<Record<PrKind, z.ZodType<PullRequest>>> = {
+const PR_SCHEMAS: Readonly<Record<ForgeKind, z.ZodType<PullRequest>>> = {
   github: githubPrSchema,
   gitlab: gitlabPrSchema,
-  gitea: giteaPrSchema,
+  gitea: githubPrSchema,
   "bitbucket-cloud": cloudPrSchema,
   "bitbucket-server": serverPrSchema,
 };
 
-/** The open pull requests a listing returns, in order; a body that is not a list (a page for Bitbucket) yields none, and so does an item that is not an object. */
-export function readOpenPrs(kind: PrKind, body: unknown): PullRequest[] {
-  const paged = kind === "bitbucket-cloud" || kind === "bitbucket-server";
-  const items = paged ? pageValues(body, "pull requests") : Array.isArray(body) ? body : null;
-  return items === null ? [] : readEach(PR_SCHEMAS[kind], items, "[git] forge reply: pull request skipped");
+/** The open pull requests a listing returns, in order; a body that is not a list yields none, and so does an item that is not an object. */
+export function readOpenPrs(kind: ForgeKind, body: unknown): PullRequest[] {
+  const items = readItems(body, "pull requests") ?? [];
+  return readEach(PR_SCHEMAS[kind], items, "[git] forge reply: pull request skipped");
 }
 
-/** The pull request a creation returned; `null` when the body is not a JSON object. */
-export function readCreatedPr(kind: PrKind, body: unknown): PullRequest | null {
-  return anObject.safeParse(body).success ? PR_SCHEMAS[kind].parse(body) : null;
+/** The pull request a creation returned; `null` when the body has neither its address nor its number. */
+export function readCreatedPr(kind: ForgeKind, body: unknown): PullRequest | null {
+  const pr = anObject.safeParse(body).success ? PR_SCHEMAS[kind].parse(body) : null;
+  return pr && (pr.url || pr.number !== null) ? pr : null;
 }

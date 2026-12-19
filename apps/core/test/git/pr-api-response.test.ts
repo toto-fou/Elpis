@@ -21,6 +21,8 @@ interface Reply {
   readonly status: number;
   readonly type?: string;
   readonly body: string;
+  /** What the repository says of its pull requests. */
+  readonly pullRequests?: boolean;
 }
 
 const LONG = "é".repeat(500);
@@ -77,7 +79,7 @@ const CASES: readonly (readonly [string, Reply, Record<string, unknown>])[] = [
     {
       outcome: "failed",
       error_code: "gitea_api_error",
-      error: "unknown",
+      error: "unexpected reply: not the API of this type of service",
       status: 200,
       api_response: "",
     },
@@ -88,7 +90,7 @@ const CASES: readonly (readonly [string, Reply, Record<string, unknown>])[] = [
     {
       outcome: "failed",
       error_code: "gitea_api_error",
-      error: "unknown",
+      error: "unexpected reply: not the API of this type of service",
       status: 200,
       api_response: "just text",
     },
@@ -96,7 +98,13 @@ const CASES: readonly (readonly [string, Reply, Record<string, unknown>])[] = [
   [
     "success status with a page that is not JSON",
     { status: 200, type: "text/html", body: "<html>login</html>" },
-    { outcome: "opened", provider_type: "gitea", pr_url: null, pr_number: null, already_open: false },
+    {
+      outcome: "failed",
+      error_code: "gitea_api_error",
+      error: "HTTP 200: the reply is not JSON (a sign-in page, or a wrong API address)",
+      status: 200,
+      api_response: "<html>login</html>",
+    },
   ],
   [
     "success status with JSON null",
@@ -104,7 +112,7 @@ const CASES: readonly (readonly [string, Reply, Record<string, unknown>])[] = [
     {
       outcome: "failed",
       error_code: "gitea_api_error",
-      error: "unknown",
+      error: "unexpected reply: not the API of this type of service",
       status: 200,
       api_response: "",
     },
@@ -121,13 +129,23 @@ const CASES: readonly (readonly [string, Reply, Record<string, unknown>])[] = [
     },
   ],
   [
-    "created pull request with odd field types",
+    "created pull request with neither an address nor a number",
     { status: 201, type: "application/json", body: '{"html_url":5,"number":"x"}' },
-    { outcome: "opened", provider_type: "gitea", pr_url: null, pr_number: null, already_open: false },
+    {
+      outcome: "failed",
+      error_code: "gitea_api_error",
+      error: "unexpected reply: not the API of this type of service",
+      status: 201,
+    },
+  ],
+  [
+    "repository not found, or not shown to this account",
+    { status: 404, type: "text/plain", body: "nf" },
+    { outcome: "failed", error_code: "gitea_api_error", error: "HTTP 404: Not Found", status: 404 },
   ],
   [
     "pull requests disabled on the repository",
-    { status: 404, type: "text/plain", body: "nf" },
+    { status: 404, type: "text/plain", body: "nf", pullRequests: false },
     {
       outcome: "failed",
       error_code: "pull_requests_disabled",
@@ -154,6 +172,7 @@ describe("pull request block: the forge's reply as the tool host receives it", (
   let uid = 0;
   let host = "";
   let reply: Reply = { status: 200, body: "" };
+  const asked: string[] = [];
   const acteur = { userId: 0, username: "bob" };
 
   beforeAll(async () => {
@@ -169,10 +188,12 @@ describe("pull request block: the forge's reply as the tool host receives it", (
     setForbiddenAddresses(() => false);
     srv = createServer((req, res) => {
       req.resume();
+      asked.push(`${req.method ?? ""} ${req.url ?? ""}`);
       req.on("end", () => {
         if (req.method === "GET") {
           res.writeHead(200, { "content-type": "application/json" });
-          res.end("[]");
+          const repo = JSON.stringify({ has_pull_requests: reply.pullRequests ?? true });
+          res.end(req.url === "/api/v1/repos/o/r" ? repo : "[]");
         } else if (reply.status === 0) res.destroy();
         else {
           res.writeHead(reply.status, { "content-type": reply.type ?? "text/plain" });
@@ -206,4 +227,43 @@ describe("pull request block: the forge's reply as the tool host receives it", (
     expect(result).toMatchObject(expected);
     expect(JSON.stringify(result)).not.toContain("tok-pr");
   });
+
+  it.each([
+    [
+      "gitlab",
+      "gitlab",
+      "gitlab/api/v4",
+      "gitlab/team/sub/app.git",
+      "/gitlab/api/v4/projects/team%2Fsub%2Fapp/merge_requests",
+      "/gitlab/team/sub/app/-/compare/main...agent/x",
+    ],
+    [
+      "bitbucket-server",
+      "bb",
+      "bb/rest/api/1.0",
+      "bb/scm/team/app.git",
+      "/bb/rest/api/1.0/projects/team/repos/app/pull-requests",
+      "/bb/projects/team/repos/app/compare/commits",
+    ],
+  ])(
+    "%s in a folder of its server: its API and its comparison page are in that folder, the repository is named without it",
+    async (type, path, api, remote, api_path, page) => {
+      const fields = { token: "tok-pr", username: "bob", path, apiBase: `http://${host}/${api}` };
+      await createConnector(t.base, uid, type, host, fields, acteur);
+      reply = { status: 500, type: "text/plain", body: "" };
+      asked.length = 0;
+      const demande = {
+        remote_url: `http://${host}/${remote}`,
+        head: "agent/x",
+        base: "main",
+        title: "T",
+        body: "B",
+        draft: false,
+      };
+      const result = await openPrForHost(t.base, uid, demande, { context: userContext(acteur) });
+      expect(asked.map((a) => a.split("?")[0])).toEqual([`GET ${api_path}`, `POST ${api_path}`]);
+      expect(result).toMatchObject({ outcome: "failed", status: 500 });
+      expect(String(result["fallback_url"]).split("?")[0]).toBe(`http://${host}${page}`);
+    },
+  );
 });

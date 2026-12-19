@@ -33,7 +33,7 @@ import {
   run,
   runNetwork,
 } from "../files";
-import type { AgentClient, GitResult } from "../files";
+import type { AgentClient, EnteredCredentials, GitResult } from "../files";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import { resolveUsername } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
@@ -102,10 +102,11 @@ const PUSH_KINDS: Readonly<Record<string, string>> = {
   "=": "up_to_date",
 };
 
-/** Credentials typed in a request, which take precedence over the connector's. */
+/** Credentials typed in a request, which take precedence over the connector's, and the server they were typed for. */
 interface TypedCredentials {
   readonly cred_user?: string | undefined;
   readonly cred_token?: string | undefined;
+  readonly cred_origin?: string | undefined;
 }
 
 /** Query parameter of the repository (empty: the sandbox root). */
@@ -156,10 +157,11 @@ export function porcelainRefs(output: string): Record<string, string[]> {
   return result;
 }
 
-/** Credentials typed in the request, which take precedence over the connector's. */
-function auth(data: TypedCredentials): [string, string] | null {
+/** Credentials typed in the request: without a server, they go nowhere. */
+function typed(data: TypedCredentials): { auth?: EnteredCredentials } {
   const token = (data.cred_token ?? "").trim();
-  return token ? [(data.cred_user ?? "").trim(), token] : null;
+  if (!token || !data.cred_origin) return {};
+  return { auth: { user: (data.cred_user ?? "").trim(), token, origin: data.cred_origin } };
 }
 
 /** Request refused by the relay (policy, not authentication): 409 with its reasons. */
@@ -174,7 +176,6 @@ async function network(
   args: readonly string[],
   o: { url: string; data: TypedCredentials; pushRefs?: Iterable<string>; timeoutS?: number },
 ): Promise<GitResult> {
-  const a = auth(o.data);
   const r = await relayed(() =>
     gitNetwork.runNetwork(d.agent, d.rel, args, {
       uid: d.uid,
@@ -182,7 +183,7 @@ async function network(
       url: o.url,
       source: ctx.rappel,
       ...(o.pushRefs !== undefined ? { pushRefs: o.pushRefs } : {}),
-      ...(a ? { auth: a } : {}),
+      ...typed(o.data),
       timeoutS: o.timeoutS ?? 60,
       maxOut: gitSettings.maxOutput,
       env: identity(d.uid),
@@ -592,7 +593,6 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
             url,
             (data.cred_user ?? "").trim(),
             token,
-            (data.provider_type ?? "").trim(),
             data.cred_scope === undefined ? null : data.cred_scope.trim(),
           );
         } catch (e) {
@@ -656,7 +656,6 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       const mode = await pullMode(d, t.branch, data.rebase === true);
       // Without an upstream, the remote's branch of the same name, followed from then on.
       const named = t.upstream ? "" : t.branch;
-      const a = auth(data);
       const r = await relayed(() =>
         gitNetwork.pull(d.agent, d.rel, remote, named, mode, {
           uid: d.uid,
@@ -664,7 +663,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
           source: ctx.rappel,
           timeoutS: 300,
           maxOut: gitSettings.maxOutput,
-          ...(a ? { auth: a } : {}),
+          ...typed(data),
         }),
       );
       if (r.timed_out) throw new HttpError(504, "git pull: timed out");

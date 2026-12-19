@@ -309,6 +309,7 @@ describe("pseudo-language, editor", () => {
       gitDiffData: null,
       gitCredUser: "",
       gitCredToken: "",
+      gitCredOrigin: "https://forge.lan",
       gitCredShowPwd: false,
       showGitRemoteModal: true,
       showGitAuth: true,

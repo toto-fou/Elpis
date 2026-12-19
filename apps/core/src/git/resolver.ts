@@ -4,6 +4,7 @@ import { warnThrottled } from "@elpis/common";
 import {
   coveringAccount,
   credentialScope,
+  forgeApi,
   forgeOfHost,
   pathForType,
   readRepoUrl,
@@ -17,10 +18,13 @@ import {
   awaitsVerification,
   createConnector,
   findForHost,
-  PROVIDER_TYPES,
+  isRefusedInClear,
   updateConnector,
 } from "./connectors";
+import { httpJson } from "./http";
 import { parseLegacyEntry, parseLegacyFile } from "./legacy-credentials-schema";
+import { forgeBehind } from "./providers";
+import type { Http } from "./providers";
 
 /** Server and account type of the names the old file gives. */
 const LEGACY_FORGES: Readonly<Record<string, readonly [string, string]>> = {
@@ -29,43 +33,39 @@ const LEGACY_FORGES: Readonly<Record<string, readonly [string, string]>> = {
   bitbucket: ["bitbucket.org", "bitbucket-cloud"],
 };
 
-/** Git account of the retained scope (`credentialScope`) refreshed (token in the vault, username given), else created (given type, detected, or gitea) (editor clone); its id, `null` without token or host, when nothing is to be stored, or when the account of this scope awaits verification. */
+/** Git account of the retained scope (`credentialScope`) refreshed (token in the vault, username given), else created: its type is the one of the account that covered the repository, of a known name, or of the API that recognizes the credentials (editor clone); its id, `null` without token or host, when nothing is to be stored, for a repository in the clear on a public server, or when the account of this scope awaits verification. */
 export async function saveGitCredential(
   base: Base,
   uid: number,
   target: string,
   username: string,
   token: string,
-  providerType: string,
   actor: Acteur,
-  scope?: string | null,
+  o: { scope?: string | null; http?: Http } = {},
 ): Promise<number | null> {
   const trimmed = token.trim();
   const r = readRepoUrl(target);
   if (!uid || !trimmed || !r?.repo) return null;
   const { accounts, unreadable } = await findForHost(base, uid, r);
   if (unreadable > 0) return null;
-  const path = credentialScope(accounts, r, scope);
+  const path = credentialScope(accounts, r, o.scope);
   if (path === null) return null;
   const existing = accounts.find((c) => c.path === pathForType(path, c.provider_type));
+  if (isRefusedInClear(r, existing)) return null;
   if (existing !== undefined) {
     // Account imported from the sandbox, to verify: its type and API come from the agent, an entry at clone does not validate it.
     if (await awaitsVerification(base, existing)) return null;
     await updateConnector(base, uid, existing.id, { token: trimmed, username: username || null }, actor);
     return existing.id;
   }
-  const given = providerType.toLowerCase();
-  const type = PROVIDER_TYPES.includes(given)
-    ? given
-    : (coveringAccount(accounts, r)?.provider_type ?? forgeOfHost(r.host) ?? "gitea");
-  return createConnector(
-    base,
-    uid,
-    type,
-    r.host,
-    { token: trimmed, path, username: username || "", label: "auto" },
-    actor,
-  );
+  const http: Http =
+    o.http ?? ((url, a) => httpJson(url, { ...a, ssrfAllowHosts: [r.host], ssrfCriticalOnly: true }));
+  const type =
+    coveringAccount(accounts, r)?.provider_type ??
+    forgeOfHost(r.host) ??
+    (await forgeBehind(http, r, trimmed, username));
+  const fields = { token: trimmed, path, username, label: "auto", apiBase: forgeApi(type, r) };
+  return createConnector(base, uid, type, r.host, fields, actor);
 }
 
 /** Git accounts created from the old sandbox file (which the agent can write), tokens in the vault to verify by the user (`unverified`, source `sandbox-file`): none serves before; an already present host is kept, an address that cannot be read or a host not `admitted` counted by `onRefused`; `-1` if the import fails (file kept). */

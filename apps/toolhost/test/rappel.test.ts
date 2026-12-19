@@ -184,41 +184,26 @@ describe("client de rappel", () => {
     expect(c0.appels).toHaveLength(3);
   });
 
-  it("portées des comptes Git : réponse sans portées, illisible ou core inactif ou muet : aucune portée", async () => {
-    const c0 = await core({ "/api/internal/git/connector-hosts": [200, '{"ok":true,"hosts":["a.lan"]}'] });
-    const c = new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
-    expect(await c.connectorScopes({ user_id: 7, username: "bob" })).toEqual([]);
-    const illisible = await core({ "/api/internal/git/connector-hosts": [200, "pas du json"] });
-    expect(
-      await new ClientRappel({ appUrl: illisible.url, jeton: SVC, journal: journalMuet }).connectorScopes({
-        user_id: 7,
-        username: "bob",
-      }),
-    ).toEqual([]);
-    const refus = await core({ "/api/internal/git/connector-hosts": [403, '{"detail":"non"}'] });
-    expect(
-      await new ClientRappel({ appUrl: refus.url, jeton: SVC, journal: journalMuet }).connectorScopes({
-        user_id: 7,
-        username: "bob",
-      }),
-    ).toEqual([]);
-    for (const [appUrl, jeton] of [
-      ["", SVC],
-      ["http://127.0.0.1:1", ""],
-    ] as const)
-      expect(
-        await new ClientRappel({ appUrl, jeton, journal: journalMuet }).connectorScopes({
-          user_id: 7,
-          username: "bob",
-        }),
-      ).toEqual([]);
-    const mort = new ClientRappel({
-      appUrl: "http://127.0.0.1:1",
-      jeton: SVC,
-      journal: journalMuet,
-      delaiMs: 500,
-    });
-    expect(await mort.connectorScopes({ user_id: 7, username: "bob" })).toEqual([]);
+  it("scopes of the Git accounts: a core that does not give them is a failure, never an account without any", async () => {
+    const bob = { user_id: 7, username: "bob" };
+    const replies: [number, string][] = [
+      [200, '{"ok":true,"hosts":["a.lan"]}'],
+      [200, "not json"],
+      [403, '{"detail":"no"}'],
+      [500, "{}"],
+    ];
+    const clients = [
+      { appUrl: "", jeton: SVC },
+      { appUrl: "http://127.0.0.1:1", jeton: "" },
+      { appUrl: "http://127.0.0.1:1", jeton: SVC },
+    ];
+    for (const reply of replies)
+      clients.push({ appUrl: (await core({ "/api/internal/git/connector-hosts": reply })).url, jeton: SVC });
+    for (const o of clients)
+      await expect(
+        new ClientRappel({ ...o, journal: journalMuet, delaiMs: 500 }).connectorScopes(bob),
+        JSON.stringify(o),
+      ).rejects.toThrow("git accounts unavailable");
   });
 
   it("identifiant git : conversation et sous-agent de l'appel signés et dans la clé du cache (l'entrée du parent ne sert jamais à un sous-agent) ; présence sans lecture", async () => {
@@ -320,16 +305,14 @@ describe("client de rappel", () => {
     expect(await c.quotaCompte(7)).toBe(250);
     expect(await c.quotaCompte(0)).toBeNull();
     const bob = { user_id: 7, username: "bob" };
-    expect(await c.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "jeton-secret", "gitea")).toBe(
-      true,
-    );
-    expect(await c.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "", "")).toBe(false);
-    expect(await c.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "jeton-secret", "")).toBe(true);
+    expect(await c.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "jeton-secret")).toBe(true);
+    expect(await c.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "")).toBe(false);
+    expect(await c.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "jeton-secret")).toBe(true);
     for (const sans of [
       { user_id: 0, username: "bob" },
       { user_id: 7, username: "" },
     ])
-      expect(await c.enregistrerIdentifiantGit(sans, "https://h/r.git", "u", "jeton-secret", "")).toBe(false);
+      expect(await c.enregistrerIdentifiantGit(sans, "https://h/r.git", "u", "jeton-secret")).toBe(false);
     expect(await c.importAncien(bob, Buffer.from('{"github":{"token":"t"}}'))).toBe(2);
     expect(await c.importAncien({ user_id: 7, username: "" }, Buffer.from("{}"))).toBe(-1);
     expect(c0.appels.map((a) => `${a.methode} ${a.url}`)).toEqual([
@@ -343,10 +326,9 @@ describe("client de rappel", () => {
       target: "https://h/r.git",
       username: "u",
       token: "jeton-secret",
-      provider_type: "gitea",
       origine: "editeur",
     });
-    expect(JSON.parse(c0.appels[2]?.corps ?? "")).toMatchObject({ provider_type: "", origine: "editeur" });
+    expect(JSON.parse(c0.appels[2]?.corps ?? "")).not.toHaveProperty("provider_type");
     const refuse = await core({
       "/api/internal/git/credential": [
         200,
@@ -355,7 +337,7 @@ describe("client de rappel", () => {
       "/api/internal/git/legacy-credentials": [200, '{"ok":true,"created":1,"refused":1}'],
     });
     const r = new ClientRappel({ appUrl: refuse.url, jeton: SVC, journal: journalMuet });
-    expect(await r.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "jeton-secret", "")).toBe(false);
+    expect(await r.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "jeton-secret")).toBe(false);
     expect(await r.importAncien(bob, Buffer.from('{"gitea":{"token":"t","url":"https://h"}}'))).toBe(
       IMPORT_KEPT,
     );
@@ -385,7 +367,6 @@ describe("client de rappel", () => {
         "https://h/r.git",
         "u",
         "jeton-secret",
-        "",
       ),
     ).toBe(false);
     expect(await d.importAncien({ user_id: 7, username: "bob" }, Buffer.from("{}"))).toBe(-1);

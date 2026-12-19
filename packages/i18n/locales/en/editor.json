@@ -676,7 +676,7 @@
     "merge_unconfirmed": "Merge not confirmed: check the repository status.",
     "merge_failed": "Merge failed.",
     "abort_title": "Abort the operation",
-    "abort_text": "The repository goes back to its state before the operation. Conflicts already resolved are lost.",
+    "abort_text": "The repository goes back to its state before the operation. Conflicts already resolved are lost, your other changes stay.",
     "abort_failed": "Could not abort.",
     "aborted": "Operation aborted",
     "continue_failed": "Could not continue.",

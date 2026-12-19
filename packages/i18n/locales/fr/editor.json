@@ -688,7 +688,7 @@
     "merge_unconfirmed": "Merge non confirmé : vérifiez le statut du dépôt.",
     "merge_failed": "Merge impossible.",
     "abort_title": "Abandonner l'opération",
-    "abort_text": "Le dépôt revient à son état d'avant l'opération. Les conflits déjà résolus sont perdus.",
+    "abort_text": "Le dépôt revient à son état d'avant l'opération. Les conflits déjà résolus sont perdus, vos autres modifications restent.",
     "abort_failed": "Abandon impossible.",
     "aborted": "Opération abandonnée",
     "continue_failed": "Impossible de continuer.",

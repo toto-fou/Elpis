@@ -475,11 +475,11 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
       gitRefresh,
     );
 
-  async function gitDiscard(paths?: string[]): Promise<void> {
+  async function gitDiscard(paths: string[]): Promise<void> {
     const msg =
-      paths && paths.length
-        ? t("editor:git.discard_paths", { paths: paths.join(", ") })
-        : t("editor:git.discard_all");
+      paths.length > 5
+        ? t("editor:git.discard_all")
+        : t("editor:git.discard_paths", { paths: paths.join(", ") });
     if (
       !(await openConfirm(
         t("editor:git.discard_title"),
@@ -489,16 +489,11 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
       ))
     )
       return;
-    await operation(
-      "/api/sandbox/git/discard",
-      gb({ paths: paths || [] }),
-      t("editor:git.discard_failed"),
-      async () => {
-        await gitRefresh();
-        afterDiskChange();
-        showToast(t("editor:git.discarded"));
-      },
-    );
+    await operation("/api/sandbox/git/discard", gb({ paths }), t("editor:git.discard_failed"), async () => {
+      await gitRefresh();
+      afterDiskChange();
+      showToast(t("editor:git.discarded"));
+    });
   }
 
   async function gitCommit(): Promise<void> {
@@ -663,11 +658,10 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
         schema: gitMergeSchema,
       });
       if (r.type !== "ok") {
-        // Unreadable reply: the merge may have happened; the status will tell where the repo stands.
-        if (r.type === "invalid") {
-          showToast(t("editor:git.merge_unconfirmed"), "error");
-          await gitRefresh();
-        } else showFailure(r, t("editor:git.merge_failed"));
+        // Unreadable reply: the merge may have happened; the status tells where the repo stands.
+        if (r.type === "invalid") showToast(t("editor:git.merge_unconfirmed"), "error");
+        else showFailure(r, t("editor:git.merge_failed"));
+        await gitRefresh();
         return;
       }
       const d = r.value;
@@ -704,12 +698,8 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
       t("editor:git_panel.abort"),
     );
     if (!ok) return;
-    await operation("/api/sandbox/git/abort", gb({}), t("editor:git.abort_failed"), async () => {
-      showToast(t("editor:git.aborted"));
-      if (gitMergePreview.value) gitMergePreview.value.conflicts = null;
-      await gitRefresh();
-      afterDiskChange();
-    });
+    await replay("/api/sandbox/git/abort", gb({}), t("editor:git.abort_failed"), t("editor:git.aborted"));
+    if (gitMergePreview.value && !gitStatus.value?.operation) gitMergePreview.value.conflicts = null;
   }
 
   const gitContinue = (): Promise<void> =>

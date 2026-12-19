@@ -14,6 +14,11 @@ export function outputLines(text: string): string[] {
   return lines;
 }
 
+/** Fields of a `-z` output. */
+export function nulFields(output: string): string[] {
+  return output.split("\0").filter((f) => f !== "");
+}
+
 /** `text` cut at the first `max` occurrences of `separator`: at most `max + 1` fields, the last one holding the rest. */
 function splitFields(text: string, separator: string, max: number): string[] {
   const fields: string[] = [];

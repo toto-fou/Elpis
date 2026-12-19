@@ -45,6 +45,7 @@ import { redactedCause } from "../redacted-cause";
 import {
   aheadBehind,
   inConflict,
+  nulFields,
   outputLines,
   readCommitInfo,
   readLog,
@@ -59,11 +60,24 @@ import {
   conflictedFiles,
   continueOperation,
   currentOperation,
+  firstNames,
   refuseDuringOperation,
   resolveConflicts,
+  stage,
   stagedInStash,
+  unstage,
 } from "./operation";
-import { git, gitOrFail, gitSettings, identity, openRepo, outputText, relativePath, relayed } from "./repo";
+import {
+  git,
+  gitOnPaths,
+  gitOrFail,
+  gitSettings,
+  identity,
+  openRepo,
+  outputText,
+  relativePath,
+  relayed,
+} from "./repo";
 import type { Repo } from "./repo";
 
 /** Network operations and clock, which tests can replace. */
@@ -71,6 +85,10 @@ export const gitNetwork = { runNetwork, pull, remoteBlockReason, now: (): number
 
 const REF_RE = /^[A-Za-z0-9._/@~^+-]{1,255}$/u;
 const HASH_RE = /^[0-9a-fA-F]{4,64}$/u;
+/** Actions refused while an operation is stopped. */
+const NOT_WHILE_STOPPED: ReadonlySet<string> = new Set([
+  ...["checkout", "merge", "pull", "rebase", "restore-commit", "revert-last"],
+]);
 const CLONE_NAME = /\/([^/]+?)(?:\.git)?\/?$/u;
 const TREE_MAX_DEPTH = 40;
 const PUSH_KINDS: Readonly<Record<string, string>> = {
@@ -108,21 +126,6 @@ export function pathsArg(paths: unknown): string[] {
   if (!Array.isArray(paths) || !paths.every((p) => typeof p === "string" && p !== ""))
     throw new HttpError(400, "paths: a list of paths");
   return paths as string[];
-}
-
-/** `p` (relative to the repository) as a path relative to /work when it stays in the repository (`..` resolved on the text). */
-export function insideRepo(rel: string, p: string): string | null {
-  if (!p || p.startsWith("/") || p.includes("\0")) return null;
-  const parts: string[] = [];
-  for (const c of p.split("/")) {
-    if (c === "" || c === ".") continue;
-    if (c === "..") {
-      if (!parts.length) return null;
-      parts.pop();
-    } else parts.push(c);
-  }
-  if (!parts.length) return null;
-  return (rel ? [rel, ...parts] : parts).join("/");
 }
 
 /** Refs of a `push --dry-run --porcelain`, sorted by flag. */
@@ -298,16 +301,6 @@ async function currentBranches(agent: AgentClient, repos: readonly string[]): Pr
   return result;
 }
 
-/** No folder between the repository and `target` is a link (the agent follows those of the parents). */
-async function parentsWithoutLink(d: Repo, target: string): Promise<boolean> {
-  const base = d.rel ? `${d.rel}/` : "";
-  const parts = target.slice(base.length).split("/").slice(0, -1);
-  const parents = parts.map((_, i) => base + parts.slice(0, i + 1).join("/"));
-  if (!parents.length) return true;
-  const entries = await relayed(() => d.agent.stat(parents));
-  return entries.every((e) => e.kind === "dir" && !e.link);
-}
-
 const STATUS_ARGS: readonly (readonly string[])[] = [
   ["branch", "--show-current"],
   ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
@@ -346,7 +339,8 @@ async function readRepoStatus(ctx: ContexteFichiers, uid: number, repo: string):
   }
   let operation: GitOperation | null = null;
   try {
-    operation = await currentOperation(ctx, d, { passive: true, conflicts: conflicted.length > 0 });
+    const conflicts = conflicted.length ? await conflictedFiles(d, true) : new Map<string, never>();
+    operation = await currentOperation(ctx, d, conflicts, true);
   } catch (e) {
     // A linked worktree whose repository is outside the sandbox: its operation cannot be read.
     if (!(e instanceof HttpError && e.statusCode === 403)) throw e;
@@ -420,7 +414,9 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
   ): DefinitionRoute =>
     route("POST", name, async (q, uid) => {
       const data = parseBody(q, schema);
-      return handle(await openRepo(ctx, uid, data.repo ?? ""), data);
+      const d = await openRepo(ctx, uid, data.repo ?? "");
+      if (NOT_WHILE_STOPPED.has(name)) await refuseDuringOperation(ctx, d);
+      return handle(d, data);
     });
 
   return [
@@ -571,30 +567,17 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       return { ok: true, repo: dir, message: `Cloned into ${dir}/`, credentials_saved: saved };
     }),
     withRepo("stage", gitPathsBodySchema, async (d, data) => {
-      const paths = pathsArg(data.paths ?? []);
-      const r = await git(d, paths.length ? ["add", "--", ...paths] : ["add", "-A"]);
-      if (r.returncode !== 0) throw new HttpError(400, r.stderr.trim());
+      await stage(d, pathsArg(data.paths ?? []));
       return { ok: true };
     }),
     withRepo("unstage", gitPathsBodySchema, async (d, data) => {
-      const paths = pathsArg(data.paths ?? []);
-      const r = await git(d, paths.length ? ["reset", "HEAD", "--", ...paths] : ["reset", "HEAD"]);
-      if (r.returncode !== 0) throw new HttpError(400, r.stderr.trim());
+      await unstage(ctx, d, pathsArg(data.paths ?? []));
       return { ok: true };
     }),
     withRepo("discard", gitPathsBodySchema, async (d, data) => {
-      const paths = data.paths ?? [];
-      if (!paths.length) {
-        await git(d, ["checkout", "--", "."]);
-        await git(d, ["clean", "-fd"]);
-      } else
-        for (const p of pathsArg(paths)) {
-          const target = insideRepo(d.rel, p);
-          if (target === null) continue;
-          const r = await git(d, ["checkout", "--", p]);
-          if (r.returncode !== 0 && (await parentsWithoutLink(d, target)))
-            await relayed(() => d.agent.fsop("remove", { path: target, recursive: true, missing_ok: true }));
-        }
+      const paths = pathsArg(data.paths ?? []);
+      if (!paths.length) throw new HttpError(400, "paths required");
+      await gitOnPaths(d, ["checkout", "-q"], paths);
       return { ok: true };
     }),
     withRepo("commit", gitCommitBodySchema, async (d, data) => {
@@ -635,7 +618,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
           uid: d.uid,
           username: resolveUsername(d.uid) ?? "",
           source: ctx.rappel,
-          timeoutS: 60,
+          timeoutS: 300,
           maxOut: gitSettings.maxOutput,
           ...(a ? { auth: a } : {}),
         }),
@@ -720,6 +703,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
     }),
     withRepo("stash", gitStashBodySchema, async (d, data) => {
       const action = data.action ?? "push";
+      if (action !== "list") await refuseDuringOperation(ctx, d);
       let r: GitResult;
       if (action === "push") {
         const msg = data.message ?? "";
@@ -729,7 +713,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
         if (staged.length)
           throw new HttpError(
             409,
-            `Staged and also in the stash: ${staged.slice(0, 5).join(", ")}. Commit or unstage them first.`,
+            `Staged and also in the stash: ${firstNames(staged)}. Commit or unstage them first.`,
           );
         r = await git(d, ["stash", "pop"]);
         if (r.returncode !== 0) return conflictsOrFail(d, r);
@@ -817,58 +801,43 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
     }),
     withRepo("restore-commit", gitRestoreCommitBodySchema, async (d, data) => {
       const h = hashArg(data.hash);
-      const force = data.force === true;
-      await refuseDuringOperation(ctx, d);
       const cur = await git(d, ["rev-parse", "HEAD"]);
       const currentHead = cur.returncode === 0 ? cur.stdout.trim() : "";
       if (!currentHead) throw new HttpError(400, "Repository without a commit: nothing to restore.");
-      const st = await git(d, ["status", "--porcelain=v1", "-uall"]);
-      if (st.returncode !== 0)
-        throw new HttpError(
-          500,
-          "Could not check the state of the working tree; restore cancelled: " +
-            safeSlice((st.stderr || "").trim(), 0, 200),
-        );
+      const orCancel = async (what: string, args: readonly string[]): Promise<GitResult> => {
+        const r = await git(d, args);
+        if (r.returncode === 0) return r;
+        throw new HttpError(500, `${what}; restore cancelled: ${safeSlice(outputText(r), 0, 200)}`);
+      };
+      const unread = "Could not check the state of the working tree";
+      const st = await orCancel(unread, ["status", "--porcelain=v1", "-uall"]);
+      // Files of that commit that the current one does not have, yet on disk: `git status` says nothing of the ignored ones.
+      const absent = ["diff", "--name-only", "-z", "--no-renames", "--diff-filter=D", h, "HEAD"];
+      const gone = nulFields((await orCancel(unread, absent)).stdout);
+      const base = d.rel ? `${d.rel}/` : "";
+      const entries = gone.length ? await relayed(() => d.agent.stat(gone.map((p) => base + p))) : [];
+      const present = gone.filter((_, i) => entries[i]?.kind !== "missing");
       let backup = "";
-      if (st.stdout.trim()) {
-        if (!force)
+      if (st.stdout.trim() || present.length) {
+        if (data.force !== true)
           throw new HttpError(
             409,
-            "The working tree holds uncommitted changes that the restore would " +
+            "The working tree holds uncommitted changes or ignored files that the restore would " +
               "overwrite. Commit them, discard them, or confirm the restore " +
               "(force): a backup will be created.",
           );
         backup = `restore-backup-${Math.trunc(gitNetwork.now())}`;
-        const added = await git(d, ["add", "-A"]);
-        if (added.returncode !== 0)
-          throw new HttpError(
-            500,
-            "Backup of the working tree failed; restore cancelled: " +
-              safeSlice((added.stderr || "").trim(), 0, 200),
-          );
-        const bk = await git(d, [
-          "commit",
-          "-m",
-          `Backup before the restore to ${h.slice(0, 8)}`,
-          "--author",
-          author(d.uid),
-          "--allow-empty",
-          "--no-verify",
-        ]);
-        if (bk.returncode !== 0)
-          throw new HttpError(
-            500,
-            "Backup of the working tree failed; restore cancelled: " +
-              safeSlice((bk.stderr || "").trim(), 0, 200),
-          );
-        const tagged = await git(d, ["tag", backup]);
-        await gitOrFail(d, ["reset", "-q", currentHead]);
-        if (tagged.returncode !== 0)
-          throw new HttpError(
-            500,
-            "Backup of the working tree failed; restore cancelled: " +
-              safeSlice((tagged.stderr || "").trim(), 0, 200),
-          );
+        const failed = "Backup of the working tree failed";
+        await orCancel(failed, ["add", "-A"]);
+        await gitOnPaths(d, ["add", "-f"], present);
+        const message = `Backup before the restore to ${h.slice(0, 8)}`;
+        const options = ["--author", author(d.uid), "--allow-empty", "--no-verify"];
+        await orCancel(failed, ["commit", "-m", message, ...options]);
+        try {
+          await orCancel(failed, ["tag", backup]);
+        } finally {
+          await gitOrFail(d, ["reset", "-q", currentHead]);
+        }
       }
       const r = await git(d, ["restore", `--source=${h}`, "--staged", "--worktree", "--", "."]);
       if (r.returncode !== 0) throw new HttpError(400, safeSlice((r.stderr || "").trim(), 0, 300));
@@ -888,14 +857,8 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       };
     }),
     withRepo("revert-last", gitRepoBodySchema, async (d) => {
-      await refuseDuringOperation(ctx, d);
-      const r = await git(d, ["revert", "HEAD", "--no-edit"]);
-      if (r.returncode !== 0) {
-        const err = (r.stderr || "").trim();
-        await git(d, ["revert", "--abort"]);
-        throw new HttpError(400, safeSlice(err, 0, 300));
-      }
-      return { ok: true, message: safeSlice((r.stdout || "").trim(), 0, 200) };
+      const r = await gitOrFail(d, ["revert", "HEAD", "--no-edit"]);
+      return { ok: true, message: safeSlice(r.stdout.trim(), 0, 200) };
     }),
   ];
 }

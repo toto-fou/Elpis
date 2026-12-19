@@ -1055,7 +1055,7 @@ Quand un merge, un rebase, un pull ou un stash s'arrête sur des conflits, la vu
 
 - **Garder** prend la version de la branche courante, **Prendre** la version entrante. Vous pouvez aussi modifier le fichier, puis cliquer sur son « ✓ ».
 - Une fois tous les fichiers résolus avec **Garder** ou **Prendre**, l'opération se termine d'elle-même. Après une modification à la main, cliquez sur **Continuer**.
-- **Abandonner** revient à l'état d'avant l'opération. Vos modifications des autres fichiers sont gardées, et un stash reste disponible.
+- **Abandonner** revient à l'état d'avant l'opération. Vos modifications des autres fichiers sont gardées, et un stash reste disponible. Un rebase ne peut pas les garder : s'il y en a, l'abandon est refusé et les nomme.
 
 Les échanges avec le serveur Git passent par vos comptes Git : aucun identifiant n'est écrit dans la sandbox, et un dépôt privé se clone sans rien saisir. Voir [Secrets et comptes Git](#secrets-et-comptes-git).
 

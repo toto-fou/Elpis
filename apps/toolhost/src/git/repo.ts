@@ -8,6 +8,7 @@ import { ErreurCheminBac, lexicalRel, resolveUsername } from "@elpis/security";
 import { AgentError, agentHttp, run } from "../files";
 import type { AgentClient, GitResult, StatEntry } from "../files";
 import type { ContexteFichiers } from "../files/commun";
+import { nulFields } from "./outputs";
 
 /** Output kept from one git command (diff, show…); tests can change it. */
 export const gitSettings = { maxOutput: 8 << 20 };
@@ -86,6 +87,12 @@ export async function openRepo(
   return { uid, agent, rel, ownGitFolder: marker.kind === "dir" };
 }
 
+/** Commands that rewrite the working tree or run hooks: killed halfway, they would leave the repository in between. */
+const LONG_COMMANDS: ReadonlySet<string> = new Set([
+  ...["add", "checkout", "checkout-index", "cherry-pick", "commit", "merge"],
+  ...["rebase", "reset", "restore", "revert", "stash", "switch"],
+]);
+
 /** `git <args>` in the repository; timeout: 504. */
 export async function git(
   d: Repo,
@@ -94,7 +101,7 @@ export async function git(
 ) {
   const r = await relayed(() =>
     run(d.agent, d.rel, args, {
-      timeoutS: o.timeoutS ?? 30,
+      timeoutS: o.timeoutS ?? (LONG_COMMANDS.has(args[0] ?? "") ? 300 : 30),
       maxOut: gitSettings.maxOutput,
       env: identity(d.uid),
       passive: o.passive ?? false,
@@ -108,16 +115,39 @@ export function outputText(r: GitResult): string {
   return (r.stderr || r.stdout || "").trim();
 }
 
+interface Outcome {
+  readonly passive?: boolean;
+  /** Return codes that are not a failure (0 alone by default). */
+  readonly codes?: readonly number[];
+}
+
 /** `git <args>` that must succeed; 400 with git's text otherwise. */
-export async function gitOrFail(
-  d: Repo,
-  args: readonly string[],
-  o: { passive?: boolean } = {},
-): Promise<GitResult> {
+export async function gitOrFail(d: Repo, args: readonly string[], o: Outcome = {}): Promise<GitResult> {
   const r = await git(d, args, o);
-  if (r.returncode !== 0) throw new HttpError(400, safeSlice(outputText(r), 0, 500));
+  if (!(o.codes ?? [0]).includes(r.returncode)) throw new HttpError(400, safeSlice(outputText(r), 0, 500));
   return r;
 }
 
-/** Pathspec that names one path, whatever characters it holds. */
-export const literal = (path: string): string => `:(literal)${path}`;
+/** `git <args> <items>` by batches, since the sandbox agent takes 4096 arguments at most; nothing without items. The fields of their `-z` outputs. */
+export async function gitBatches(
+  d: Repo,
+  args: readonly string[],
+  items: readonly string[],
+  o: Outcome = {},
+): Promise<string[]> {
+  const fields: string[][] = [];
+  for (let i = 0; i < items.length; i += 1000)
+    fields.push(nulFields((await gitOrFail(d, [...args, ...items.slice(i, i + 1000)], o)).stdout));
+  return fields.flat();
+}
+
+/** `git <args> -- <paths>`, each path taken as it is written, whatever characters it holds. */
+export async function gitOnPaths(
+  d: Repo,
+  args: readonly string[],
+  paths: readonly string[],
+  o: Outcome = {},
+): Promise<string[]> {
+  const literal = paths.map((p) => `:(literal)${p}`);
+  return gitBatches(d, [...args, "--"], literal, o);
+}

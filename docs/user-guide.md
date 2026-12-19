@@ -1055,7 +1055,7 @@ When a merge, a rebase, a pull or a stash stops on conflicts, the view says so (
 
 - **Garder** (Keep) takes the version of the current branch, **Prendre** (Take) the incoming one. You can also edit the file, then click its "✓".
 - Once every file is resolved with **Garder** or **Prendre**, the operation finishes by itself. After editing by hand, click **Continuer** (Continue).
-- **Abandonner** (Abort) goes back to the state before the operation. Your changes to other files are kept, and a stash stays available.
+- **Abandonner** (Abort) goes back to the state before the operation. Your changes to other files are kept, and a stash stays available. A rebase cannot keep them: if there are any, aborting is refused and names them.
 
 Exchanges with the Git server go through your Git accounts: no credential is written in the sandbox, and a private repository is cloned without typing anything. See [Secrets and Git accounts](#secrets-and-git-accounts).
 

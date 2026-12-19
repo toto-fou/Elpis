@@ -18,7 +18,7 @@ import type { TextKey } from "../../../platform/i18n";
 import TransitionMenu from "../../common/TransitionMenu.vue";
 import ReceivedShares from "./ReceivedShares.vue";
 
-type SubMenu = "skills" | "prompts" | "gabarits" | "secrets";
+type SubMenu = "skills" | "prompts" | "templates" | "secrets";
 type SubEntry = { id: SubMenu; label: TextKey; icon: string; command: string };
 
 const emit = defineEmits<{ anchor: [el: HTMLDivElement | null] }>();
@@ -43,7 +43,7 @@ const SECTIONS: readonly { title: TextKey; entries: readonly SubEntry[] }[] = [
         command: "/prompt",
       },
       {
-        id: "gabarits",
+        id: "templates",
         label: "chat:page.catalog.templates",
         icon: "ph-brackets-curly",
         command: "/template",
@@ -67,13 +67,13 @@ const secrets = computed(() => comp.secretsMenu ?? []);
 const known = computed<Record<SubMenu, boolean>>(() => ({
   skills: comp.catalogueSkills !== null,
   prompts: comp.cataloguePrompts !== null,
-  gabarits: comp.templatesAll !== null,
+  templates: comp.templatesAll !== null,
   secrets: comp.secretsMenu !== null,
 }));
 const SKELETON = ["w-40", "w-32", "w-24"] as const;
 const pinned = computed(() => new Set(comp.pinnedSkills.map((s) => s.name)));
-const attaches = computed(() => new Set(comp.secretsAttaches.map((s) => s.id)));
-const compacterPossible = computed(() => !!comp.currentChatId && !comp.isStreaming);
+const attached = computed(() => new Set(comp.secretsAttaches.map((s) => s.id)));
+const canCompact = computed(() => !!comp.currentChatId && !comp.isStreaming);
 
 let byChoice = false;
 // Closed by a choice: focus goes where the action puts it (input, window), not to the "+".
@@ -161,17 +161,22 @@ function insertPrompt(pr: PromptCatalog): void {
   });
 }
 
-function insertTemplate(g: TemplateCatalog): void {
+function insertTemplate(template: TemplateCatalog): void {
   close();
-  comp.openTemplate(g);
+  comp.openTemplate(template);
+}
+
+function newTemplate(): void {
+  close();
+  comp.newTemplate();
 }
 
 function togglePlan(): void {
   if (!comp.isStreaming) comp.setPlanMode(!comp.planMode);
 }
 
-function compacter(): void {
-  if (!compacterPossible.value) return;
+function compact(): void {
+  if (!canCompact.value) return;
   close();
   comp.manualCompress();
 }
@@ -311,17 +316,17 @@ const COMPACT_COMMAND = "/compact";
                     :key="s.id"
                     type="button"
                     role="menuitemcheckbox"
-                    :aria-checked="attaches.has(s.id) ? 'true' : 'false'"
+                    :aria-checked="attached.has(s.id) ? 'true' : 'false'"
                     :title="secretSummary(s)"
                     :class="ITEM"
                     @click.stop="comp.toggleSecret(s)"
                   >
                     <span
                       class="w-4 h-4 rounded border flex items-center justify-center shrink-0"
-                      :class="attaches.has(s.id) ? 'bg-blue-600 border-blue-600' : 'border-slate-300'"
+                      :class="attached.has(s.id) ? 'bg-blue-600 border-blue-600' : 'border-slate-300'"
                       aria-hidden="true"
                     >
-                      <i v-if="attaches.has(s.id)" class="ph ph-check text-white text-[10px]"></i>
+                      <i v-if="attached.has(s.id)" class="ph ph-check text-white text-[10px]"></i>
                     </span>
                     <span class="font-mono text-xs truncate">{{ s.name }}</span>
                   </button>
@@ -331,19 +336,20 @@ const COMPACT_COMMAND = "/compact";
                 </template>
                 <template v-else>
                   <button
-                    v-for="g in templates"
-                    :key="g.name"
+                    v-for="template in templates"
+                    :key="template.name"
                     type="button"
                     role="menuitem"
-                    :title="g.name"
+                    :title="template.name"
                     :class="ITEM"
-                    @click.stop="insertTemplate(g)"
+                    @click.stop="insertTemplate(template)"
                   >
-                    <span class="truncate">{{ g.title || g.name }}</span>
+                    <span class="truncate">{{ template.title || template.name }}</span>
                   </button>
-                  <div v-if="!templates.length" class="px-3 py-2 text-xs text-slate-500">
-                    {{ t("chat:page.catalog.no_templates") }}
-                  </div>
+                  <button type="button" role="menuitem" :class="ITEM" @click.stop="newTemplate">
+                    <i class="ph ph-plus text-slate-500" aria-hidden="true"></i>
+                    {{ t("chat:composer.slash.template.new") }}
+                  </button>
                 </template>
               </div>
             </TransitionMenu>
@@ -374,15 +380,13 @@ const COMPACT_COMMAND = "/compact";
         <button
           type="button"
           role="menuitem"
-          :aria-disabled="compacterPossible ? undefined : 'true'"
+          :aria-disabled="canCompact ? undefined : 'true'"
           :title="
-            compacterPossible
-              ? t('chat:page.catalog.compact_title')
-              : t('chat:page.catalog.compact_unavailable')
+            canCompact ? t('chat:page.catalog.compact_title') : t('chat:page.catalog.compact_unavailable')
           "
           :class="ITEM"
           data-catalogue-compacter
-          @click.stop="compacter"
+          @click.stop="compact"
         >
           <i class="ph ph-arrows-in-simple text-slate-500 text-base" aria-hidden="true"></i>
           <span class="flex-1">{{ t("chat:page.catalog.compact") }}</span>

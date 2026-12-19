@@ -292,7 +292,7 @@ The files you mentioned recently come first, under **Récents** (Recent). You ca
 | `/secret` | Secrets of the conversation: `/secret`, `attach`, `detach` |
 | `/settings` | Opens the settings, on a specific tab if you name it |
 | `/skills` | Browses your skills and pins one to the next message |
-| `/template` | Inserts a prompt template, after you fill in its variables |
+| `/template` | Inserts a prompt template, after you fill in its fields |
 | `/usage` | Opens the tracking of your consumption |
 
 The menu shows only the commands available to you: `/secret` and `/agents` depend on what the administrator has opened. A grayed-out command cannot be used at this moment: `/compact` needs a conversation that has already started, and several commands wait for the answer in progress to finish.
@@ -336,7 +336,7 @@ On a long task, the assistant announces its steps between two tools ("Je lance l
 - **Correct rather than repeat.** A badly asked question is better fixed with **Éditer et renvoyer** than with a second message: the conversation stays short and the assistant is not influenced by its first answer.
 - **Regenerate to compare.** **Régénérer la réponse** gives another wording. Change the model first if you want a second opinion. See [Models and providers](#models-and-providers).
 - **Cut a useless reasoning short** with **Répondre maintenant**, rather than stopping and restarting.
-- **The + menu leads to the same functions as the commands**, with their name next to them: **Skills** (`/skills`), **Prompts** (`/prompt`), **Gabarits** (Templates, `/template`), **Mode plan** (`/plan`), **Compacter** (Compact, `/compact`).
+- **The + menu leads to the same functions as the commands**, with their name next to them: **Skills** (`/skills`), **Prompts** (`/prompt`), **Templates** (`/template`), **Mode plan** (`/plan`), **Compacter** (Compact, `/compact`).
 - **A command accepts specifics.** `/settings chat` opens the **Chat** tab of the settings directly; type a space after the command to see the possible values.
 - **No command by that name?** The menu switches to your skills: type `/` followed by the start of a skill name to pin it. And a message that starts with `/` without matching anything is simply sent to the assistant.
 - **`@` followed by a piece of a path** is faster than searching the list: `@docs/` keeps only that folder.
@@ -1411,7 +1411,7 @@ Memory belongs to your account. The administrator can turn it off for the whole 
 ## Prompts
 <!-- aide: prompts -->
 
-A saved prompt is a request you reuse: a review instruction, the outline of a report, an email template. You keep it under a title and reinsert it in a few keystrokes. A template goes further: it is a prompt with blanks, for which the application asks you the values.
+A saved prompt is a request you reuse: a review instruction, the outline of a report, an email template. You keep it under a title and reinsert it in a few keystrokes. A template goes further: it has fields, which the application asks you to fill in. See [Templates](#templates).
 
 [Save a prompt from a message, then reinsert it with /prompt](media/aide/prompts-sauvegarder.webm)
 
@@ -1458,58 +1458,100 @@ To read what you receive:
 
 In this panel, the trash can of a share deletes it, **Sélectionner** (Select) lets you delete several, and **Vider** (Empty) deletes them all.
 
-### Templates
-
-A template is a prompt with blanks, called by a shortcut. The chat calls them **Gabarits**, the settings page **Templates**: they are the same objects.
-
-[Insert a template with /template and fill in its fields](media/aide/prompts-template.webm)
-
-1. Type `/template`, then press `Enter`.
-2. Choose a template from the list. If you know its shortcut, type it directly: `/template resume`.
-3. If the template contains fields, a window asks for them. Fill them in.
-4. Click **Insérer**, or press `Enter`. `Esc` cancels.
-5. The full text arrives in the input, without being sent.
-
-The composer's **+** button also gives access to templates, under **Insérer** › **Gabarits**.
-
-#### Creating a template
-
-1. Open Paramètres › **Prompts** › **Templates**, then click **Nouveau** (New).
-2. Fill in the **Titre** (Title) and the **Raccourci** (Shortcut). The shortcut accepts only lower-case letters, digits, `-` and `_`, with no space; it is suggested from the title.
-3. Write the **Contenu** (Content), with its variables between double curly braces.
-4. Check the **Variables** line under the content: it lists the fields recognized.
-5. Click **Enregistrer** (Save).
-
-Two shortcuts: **En faire un template**, on the row of a saved prompt, takes over its title and text; the last entry of the `/template` menu, **Nouveau gabarit** (New template), opens the same form.
-
-#### Writing variables
-
-A variable is written `{{name}}`. Its options go **after a vertical bar**, separated by colons.
-
-| In the content | Effect |
-|---|---|
-| `{{client}}` | Text field. A name repeated is asked for only once |
-| `{{notes \| textarea}}` | Multi-line area |
-| `{{ton \| select:options=["neutre","formel"]}}` | List of choices |
-| `{{client \| placeholder="ex. la direction"}}` | Example shown in the empty field |
-| `{{langue \| default="français"}}` | Suggested value, editable |
-| `{{client \| required}}` | Required field |
-| `{{date}}` `{{heure}}` `{{date_heure}}` `{{jour}}` `{{utilisateur}}` | Filled in automatically |
-| `{{presse_papier}}` | Clipboard content. If it cannot be read, a field asks you to paste it |
-
-Options can be combined: `{{notes | textarea:placeholder="Collez vos notes":required}}`. Without the vertical bar, the variable is not recognized and stays written as is in the text.
-
-The English names `{{CURRENT_DATE}}`, `{{USER_NAME}}` and `{{CLIPBOARD}}` are recognized too: a template that uses them works as is.
-
 ### Getting the most out of it
 
 - To complete a text already started, go through **+** › **Prompts**: the prompt is added after it. `/prompt` replaces the content of the input.
 - Save a message right after a reply that suited you: the bookmark keeps the request as you sent it.
-- As soon as part of a prompt changes with each use, make it a template with **En faire un template** and replace that part with a variable.
-- Put `{{presse_papier}}` in a review or summary template: copy the text to process, run the template, everything is ready.
-- A list of choices avoids typos on values that come back: tone, language, length.
+- As soon as part of a prompt changes with each use, make it a template with **En faire un template** and replace that part with a variable. See [Templates](#templates).
 - A prompt says **what** to ask. To teach the assistant **how** to do a task, write a skill instead: see [Skills](#skills).
 - `/settings prompts` opens the prompts page from the chat.
+
+## Templates
+<!-- aide: templates -->
+
+A template is a reusable prompt with fields to fill in. You call it by its shortcut, the application asks you for the values, and the full text arrives in the input.
+
+[Insert a template with /template and fill in its fields](media/aide/prompts-template.webm)
+
+### The essentials
+
+1. Type `/template`, then press `Enter`.
+2. Choose a template from the list. If you know its shortcut, type it directly: `/template resume`.
+3. Fill in the fields. **Aperçu** (Preview) shows the final text as you go.
+4. Click **Insérer** (Insert), or press `Enter` (`Ctrl` + `Enter` in a long text). `Esc` cancels.
+5. The text arrives in the input, without being sent.
+
+The composer's **+** button leads to the same templates, under **Insérer** › **Templates**.
+
+### Creating a template
+
+[Create a template: the title, the text and a list of choices](media/aide/templates-creer.webm)
+
+1. Open Paramètres › **Prompts** › **Templates**, then click **Nouveau** (New). **Nouveau template** (New template), at the bottom of the `/template` and **+** menus, opens the same form.
+2. Give a **Titre** (Title). The **Raccourci** (Shortcut) is drawn from it; you can change it. It accepts only lower-case letters, digits, `-` and `_`.
+3. Write the **Contenu** (Content). Where the text changes from one use to the next, type `{{` or click **Variable**: the list of variables opens.
+4. Choose a variable, then give it a name. For a list of choices, write one choice per line.
+5. Click **Tester** (Test) to see the window to fill in. Nothing is saved or inserted.
+6. Click **Enregistrer** (Save).
+
+Two ways not to start from scratch:
+
+- **Exemples** (Examples): summary, translation, email, proofreading. They are offered as long as your list is empty, and in every new form.
+- **En faire un template**, on the row of a saved prompt, takes over its title and text.
+
+### Choosing a variable
+
+| Variable | What the window asks for |
+|---|---|
+| **Texte court** (Short text) | A one-line field |
+| **Texte long** (Long text) | A field of several lines |
+| **Liste de choix** (List of choices) | One value, among those you wrote |
+| **Date**, **Heure** (Time), **Date et heure** (Date and time), **Jour** (Weekday), **Utilisateur** (User) | Nothing: they fill themselves in |
+| **Presse-papiers** (Clipboard) | Nothing: the text you copied. If the browser does not give it, a field asks you to paste it |
+
+In the list, type the first letters to filter, `↑` and `↓` to choose, `Enter` or `Tab` to insert, `Esc` to close. It also offers the variables already in the template, to take the **same value** again: it is asked for only once.
+
+**Choosing several times from the same list.** Copy the list in the text and paste it as many times as you need: each copy is a choice of its own, with its own name (`step`, `step_2`, `step_3`). This lets you build a series of steps in the order you want.
+
+### Setting a variable
+
+Click a variable, in the text or under the content, on the **Variables** line. Its sheet opens:
+
+- **Nom** (Name): shown above the field in the window to fill in.
+- **Type**: short text, long text or list of choices.
+- **Choix** (Choices): the values of a list, one per line.
+- **Exemple** (Example): shown in gray in the empty field.
+- **Par défaut** (Default): value already filled in, which can be changed.
+- **Obligatoire** (Required): the template is not inserted as long as the field is empty.
+
+The text of the template follows every change.
+
+### Fixing a variable
+
+A variable written wrong is highlighted in the text and explained under the content. **Corriger** (Fix) rewrites it; **Saisir** (Fill in), for a list without choices, opens its sheet. You can save without fixing: a passage that is not recognized is inserted as is, and the template carries a warning sign in the list.
+
+### Writing a variable by hand
+
+The list and the sheet write the text for you. You can also write it yourself: `{{name}}`, with no space in the name. The options go **after a vertical bar**, separated by colons.
+
+| In the content | Effect |
+|---|---|
+| `{{client}}` | Short text |
+| `{{notes \| textarea}}` | Long text |
+| `{{tone \| select:options=["neutral","formal"]}}` | List of choices |
+| `{{client \| placeholder="e.g. the management"}}` | Example shown in the empty field |
+| `{{language \| default="French"}}` | Default value |
+| `{{client \| required}}` | Required field |
+| `{{date}}` `{{current_time}}` `{{current_datetime}}` `{{current_weekday}}` `{{user_name}}` `{{clipboard}}` | Filled in automatically |
+
+Options can be combined: `{{notes | textarea:placeholder="Paste your notes":required}}`. The French names `{{heure}}`, `{{date_heure}}`, `{{jour}}`, `{{utilisateur}}` and `{{presse_papier}}` are recognized too.
+
+### Getting the most out of it
+
+- Put **Presse-papiers** in a review or summary template: copy the text to process, run the template, everything is ready.
+- Prefer a list of choices for values that come back, such as tone, language or length: nothing to retype, no typo.
+- `Ctrl` + `Z` in the content undoes a variable you just inserted.
+- **Insérer**, on the row of a template in the settings, sends it to the open conversation.
 
 ## Notifications
 <!-- aide: notifications -->
@@ -1961,7 +2003,7 @@ These keys apply to all the menus: **+**, **Plus** (More), the account menu, the
 | `↑` `↓` | Previous or next row |
 | `Home`, `End` | First or last row |
 | `Enter` or `Space` | Choose |
-| `→` | Open a submenu: **Skills**, **Prompts**, **Gabarits** (Templates), **Réflexion** (Reasoning), a model's actions |
+| `→` | Open a submenu: **Skills**, **Prompts**, **Templates**, **Réflexion** (Reasoning), a model's actions |
 | `←` or `Esc` | Close the submenu |
 
 ### In the help

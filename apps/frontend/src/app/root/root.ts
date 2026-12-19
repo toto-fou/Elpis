@@ -15,6 +15,7 @@ import { setupChat } from "../../features/chat/core/chat";
 import { t } from "../../platform/i18n";
 import { PRODUCT_VERSION } from "../../platform/version";
 import { ELPIS_LOGO } from "../../features/common/logo";
+import type { Template } from "../../features/chat/composer/templates";
 import type { AgentsSlash } from "../../features/chat/composer/slash";
 import { openingChat, forgetPreload, preload } from "../../features/chat/history/opening";
 import type { ChatContext, ChatMessageData, ChatRootRefs } from "../../features/chat/core/types";
@@ -445,8 +446,8 @@ function createCtx(l: CtxLinks) {
     stopSpeaking(): unknown {
       return m.chat?.stopSpeaking();
     },
-    openTemplate(t: unknown): unknown {
-      return m.chat?.openTemplate(t as never);
+    openTemplate(template: Template, trial?: boolean): unknown {
+      return m.chat?.openTemplate(template, trial);
     },
     loadMcpUserCategories(): unknown {
       return m.chat ? m.chat.loadMcpUserCategories() : Promise.resolve();

@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/editor/DropdownMenu.vue — dropdown menu of the skin-linked editor: trigger provided, arrows, Home/End, Escape returns focus, click outside or on an entry closes it. -->
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { nextTick, ref, watch } from "vue";
 
-import { activeElement, pushLayer, keepInFrame } from "../../features/editor/layers";
+import { activeElement, keepInFrame } from "../../features/editor/layers";
+import { useLayer } from "../../utils/layers";
 import TransitionMenu from "../common/TransitionMenu.vue";
 
 const props = withDefaults(
@@ -24,10 +25,8 @@ function entries(): HTMLElement[] {
 }
 
 // Open, the menu is the top layer for Escape (global cascade).
-let remove: (() => void) | null = null;
+useLayer(() => open.value, close);
 watch(open, (o) => {
-  remove?.();
-  remove = o ? pushLayer(() => close()) : null;
   if (o)
     void nextTick(() => {
       keepInFrame(menu.value);
@@ -41,7 +40,6 @@ function first(): HTMLElement | undefined {
   const choice = l.every((x) => x.getAttribute("role") === "menuitemradio");
   return (choice ? l.find((x) => x.getAttribute("aria-checked") === "true") : undefined) ?? l[0];
 }
-onBeforeUnmount(() => remove?.());
 
 function close(restoreFocus = true): void {
   open.value = false;

@@ -15,12 +15,14 @@ import { compareText, formatDate, formatDateTime } from "../../platform/format";
 import { failureMessage } from "../../platform/http/result";
 import type { ApiResult } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
-import { elpisTemplates } from "../chat/composer/templates";
-import type { TemplateAnalysis } from "../chat/composer/templates";
+import type { TextKey } from "../../platform/i18n";
+import { templateSummary } from "../templates/labels";
+import { readTemplate, separateLists, validShortcut } from "../templates/syntax";
+import { foldText } from "./help-render";
 import type { SettingsContext, SettingsRefs, VueApi } from "./types";
 import { log } from "../../platform/log";
 
-type PromptSortMode = "recent" | "ancien" | "titre";
+type PromptSortMode = "newest" | "oldest" | "title";
 
 interface TemplateForm {
   id: number | null;
@@ -39,11 +41,29 @@ interface GroupView {
   users: LiteUser[];
 }
 
-/** API of the composer templates (parse, shortcut validity). */
-interface ApiTemplates {
-  parse(content: string): TemplateAnalysis;
-  validName(name: string): boolean;
-}
+/** Ready-made templates offered to start from. */
+const EXAMPLES = [
+  {
+    name: "settings:templates.examples.summary.name",
+    title: "settings:templates.examples.summary.title",
+    content: "settings:templates.examples.summary.content",
+  },
+  {
+    name: "settings:templates.examples.translation.name",
+    title: "settings:templates.examples.translation.title",
+    content: "settings:templates.examples.translation.content",
+  },
+  {
+    name: "settings:templates.examples.email.name",
+    title: "settings:templates.examples.email.title",
+    content: "settings:templates.examples.email.content",
+  },
+  {
+    name: "settings:templates.examples.review.name",
+    title: "settings:templates.examples.review.title",
+    content: "settings:templates.examples.review.content",
+  },
+] as const satisfies readonly Record<"name" | "title" | "content", TextKey>[];
 
 interface PromptLinks {
   closeSettings(): Promise<void>;
@@ -90,7 +110,7 @@ export function createPrompts(
 
   const savedPromptsList: Ref<Prompt[]> = ref([]);
   const promptSearch = ref("");
-  const promptSort: Ref<PromptSortMode> = ref("recent");
+  const promptSort: Ref<PromptSortMode> = ref("newest");
   const promptOpen: Ref<Record<string, boolean>> = ref({});
 
   const togglePrompt = (id: number | string): void => {
@@ -137,11 +157,11 @@ export function createPrompts(
     if (q) items = items.filter((p) => normalizeText((p.title || "") + " " + (p.content || "")).includes(q));
     const mode = promptSort.value;
     items.sort((a, b) => {
-      if (mode === "titre")
+      if (mode === "title")
         return compareText(String(a.title || ""), String(b.title || ""), { sensitivity: "base" });
       const ta = Number(a.created_at) || 0;
       const tb = Number(b.created_at) || 0;
-      return mode === "ancien" ? ta - tb : tb - ta;
+      return mode === "oldest" ? ta - tb : tb - ta;
     });
     return items;
   });
@@ -225,12 +245,20 @@ export function createPrompts(
   const templateOpen: Ref<Record<string, boolean>> = ref({});
   const templateForm: Ref<TemplateForm | null> = ref(null);
   const templateFormSnap = ref("");
+  /** Changes with each template opened: the form starts again from it. */
+  const templateFormKey = ref(0);
   const templateSaving = ref(false);
   const templateFormError = ref("");
   const templateDirty = computed(
     () => !!templateForm.value && JSON.stringify(templateForm.value) !== templateFormSnap.value,
   );
-  const templateSyntaxHelp = computed(() => t("settings:prompts.syntax_help", { open: "{{", close: "}}" }));
+  const templateExamples = computed(() =>
+    EXAMPLES.map((x) => ({
+      name: t(x.name),
+      title: t(x.title),
+      content: t(x.content, { open: "{{", close: "}}" }),
+    })).map((x) => ({ ...x, summary: templateSummary(readTemplate(x.content)) })),
+  );
 
   async function loadPromptTemplates(): Promise<void> {
     const r = await http.request("/api/prompt-templates", {}, { schema: schemaReponseModelesPrompt });
@@ -238,22 +266,23 @@ export function createPrompts(
     else failure(r, t("settings:prompts.errors.templates_unavailable"));
   }
 
+  const readTemplates = computed(() =>
+    templatesList.value
+      .map((tpl) => {
+        const reading = readTemplate(separateLists(tpl.content));
+        return {
+          ...tpl,
+          summary: templateSummary(reading),
+          flawed: reading.tokens.some((x) => x.mistake),
+          search: foldText(`${tpl.name} ${tpl.title} ${tpl.content}`),
+        };
+      })
+      .sort((a, b) => compareText(a.name, b.name)),
+  );
   const visibleTemplates = computed(() => {
-    const q = normalizeText(templateSearch.value).trim();
-    let items = templatesList.value.slice();
-    if (q)
-      items = items.filter((tpl) =>
-        normalizeText(tpl.name + " " + (tpl.title || "") + " " + (tpl.content || "")).includes(q),
-      );
-    return items.sort((a, b) => compareText(String(a.name), String(b.name)));
+    const q = foldText(templateSearch.value).trim();
+    return readTemplates.value.filter((tpl) => tpl.search.includes(q));
   });
-
-  function templateVarsOf(tpl: { content?: string } | null | undefined): TemplateAnalysis {
-    const api: ApiTemplates = elpisTemplates;
-    if (!tpl) return { vars: [], system: [] };
-    return api.parse(tpl.content || "");
-  }
-  const templateFormVars = computed(() => templateVarsOf(templateForm.value));
 
   const toggleTemplate = (id: number | string): void => {
     templateOpen.value = { ...templateOpen.value, [id]: !templateOpen.value[id] };
@@ -265,25 +294,40 @@ export function createPrompts(
       id: data.id || null,
       name: data.name || "",
       title: data.title || "",
-      content: data.content || "",
+      content: separateLists((data.content || "").replace(/\r\n?/g, "\n")),
     };
     templateFormSnap.value = JSON.stringify(templateForm.value);
     templateFormError.value = "";
-    void nextTick(() => {
-      document.getElementById(data.id ? "tpl-content" : "tpl-name")?.focus();
-    });
+    templateFormKey.value++;
   }
-  const startNewTemplate = (prefill?: Partial<TemplateForm>): void => openTemplateForm(prefill ?? {});
-  const editTemplate = (tpl: ModelePrompt | null | undefined): void => {
-    if (tpl) openTemplateForm(tpl);
-  };
-  function templateFromPrompt(p: Pick<Prompt, "title" | "content"> | null | undefined): void {
-    if (!p) return;
-    openTemplateForm({
-      name: slugTemplate(p.title || ""),
-      title: p.title || "",
-      content: p.content || "",
-    });
+  /** True when the open form has nothing to lose, or once the user gives up its changes. */
+  async function canLeaveTemplate(): Promise<boolean> {
+    return (
+      !templateDirty.value ||
+      openConfirm(
+        t("settings:prompts.discard_template.title"),
+        t("settings:prompts.discard_template.message"),
+        true,
+        t("settings:prompts.discard_template.confirm"),
+      )
+    );
+  }
+  async function startNewTemplate(): Promise<void> {
+    if (await canLeaveTemplate()) openTemplateForm({});
+  }
+  async function editTemplate(tpl: ModelePrompt | null | undefined): Promise<void> {
+    if (tpl && (await canLeaveTemplate())) openTemplateForm(tpl);
+  }
+  /** Example chosen in an empty list or form: what the form already holds is kept. */
+  function useTemplateExample({ name, title, content }: Omit<TemplateForm, "id">): void {
+    templateTitleBlur();
+    const form = templateForm.value;
+    if (!form) openTemplateForm({ name, title, content });
+    else Object.assign(form, { name: form.name || name, title: form.title || title, content });
+  }
+  async function templateFromPrompt(p: Pick<Prompt, "title" | "content"> | null | undefined): Promise<void> {
+    if (!p || !(await canLeaveTemplate())) return;
+    openTemplateForm({ name: slugTemplate(p.title), title: p.title, content: p.content });
   }
   function templateTitleBlur(): void {
     const f = templateForm.value;
@@ -291,17 +335,14 @@ export function createPrompts(
   }
 
   async function cancelTemplateEdit(): Promise<void> {
-    if (templateDirty.value) {
-      const ok = await openConfirm(
-        t("settings:prompts.discard_template.title"),
-        t("settings:prompts.discard_template.message"),
-        true,
-        t("settings:prompts.discard_template.confirm"),
-      );
-      if (!ok) return;
-    }
+    if (!(await canLeaveTemplate())) return;
     templateForm.value = null;
     templateFormError.value = "";
+  }
+
+  /** Shows the window that fills in the template being written, with nothing saved or inserted. */
+  function testTemplate(): void {
+    if (templateForm.value) ctx.openTemplate?.({ ...templateForm.value }, true);
   }
 
   async function saveTemplate(): Promise<void> {
@@ -311,8 +352,7 @@ export function createPrompts(
       .trim()
       .replace(/^\//, "")
       .toLowerCase();
-    const api: ApiTemplates = elpisTemplates;
-    if (!api.validName(name)) {
+    if (!validShortcut(name)) {
       templateFormError.value = t("settings:prompts.errors.shortcut");
       return;
     }
@@ -574,6 +614,8 @@ export function createPrompts(
     sharedSelected.value = [];
     promptSearch.value = "";
     promptOpen.value = {};
+    templateForm.value = null;
+    templateFormError.value = "";
   }
 
   return {
@@ -599,14 +641,15 @@ export function createPrompts(
     templateSaving,
     templateFormError,
     templateDirty,
-    templateSyntaxHelp,
+    templateFormKey,
+    templateExamples,
     visibleTemplates,
-    templateFormVars,
-    templateVarsOf,
     toggleTemplate,
     loadPromptTemplates,
     startNewTemplate,
     editTemplate,
+    useTemplateExample,
+    testTemplate,
     templateFromPrompt,
     templateTitleBlur,
     cancelTemplateEdit,

@@ -100,6 +100,7 @@ export type ChatModalsDomain = CommonModalsDomain &
     | "cancelTemplateFill"
     | "submitTemplateFill"
     | "templateFillKeydown"
+    | "filledTemplate"
     | "fmtPropVal"
     | "taskModalStep"
     | "closeTaskModal"
@@ -161,6 +162,7 @@ const CHAT_KEYS: Readonly<Record<Exclude<keyof ChatModalsDomain, keyof CommonMod
   cancelTemplateFill: true,
   submitTemplateFill: true,
   templateFillKeydown: true,
+  filledTemplate: true,
   fmtPropVal: true,
   taskModalStep: true,
   closeTaskModal: true,

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { connectorHosts, credential, repoGuard } from "../../src/files/git";
 import { serveurRelais } from "../../src/files/relais-git";
-import { regleCouvre } from "@elpis/sandbox/shared";
+import { ruleCovers } from "@elpis/sandbox/shared";
 import { warnNameOnly, warnUnlessMissing } from "@elpis/common";
 import { locksBase } from "../../src/files/verrou-ecriture";
 
@@ -60,7 +60,7 @@ describe("failures that fail closed", () => {
   });
 
   it("a repository url that cannot be parsed is not covered by any rule, quietly (expected refusal)", () => {
-    expect(regleCouvre({ acces: "servers", portees: [] }, "not a url")).toBe(false);
+    expect(ruleCovers({ access: "servers", scopes: [] }, "not a url")).toBe(false);
     expect(warnings).toEqual([]);
   });
 

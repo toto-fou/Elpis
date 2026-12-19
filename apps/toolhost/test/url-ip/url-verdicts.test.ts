@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/url-ip/url-verdicts.test.ts — verdict or text of the host-side Git URL callers (`amont`, `repoGuard`, `montrer`) over the corpus shared with the core suite. */
-import { amont } from "@elpis/sandbox/shared";
+import { parseRepoUrl } from "@elpis/sandbox/shared";
 import { differences, GOLDEN, MACHINE, resolve } from "@elpis/security/test";
 import { describe, expect, it } from "vitest";
 
@@ -17,7 +17,7 @@ const PROTECTED = { local: true, machine: true, metadata: true, allowed: new Set
 
 function relayRefusal(u: string): unknown {
   try {
-    return amont(u);
+    return parseRepoUrl(u);
   } catch (e) {
     if (e instanceof Error && "code" in e) return `!${String(e.code)}`;
     throw e;

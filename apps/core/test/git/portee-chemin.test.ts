@@ -12,7 +12,7 @@ import { createUser, creerGardes, dependancesParDefaut, installerAuth } from "@e
 import { HttpError } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
-import { amont } from "@elpis/sandbox/shared";
+import { parseRepoUrl } from "@elpis/sandbox/shared";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@elpis/security";
@@ -20,19 +20,19 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { MIGRATIONS_DU_CORE } from "../../src/base";
-import { creerFamilleGit } from "../../src/git/routes";
+import { createGitFamily } from "../../src/git/routes";
 import {
-  cheminDeLUrl,
-  cheminPourType,
-  compteCouvrant,
-  contexteUtilisateur,
+  repoPathOfUrl,
+  pathForType,
+  coveringAccount,
+  userContext,
   createConnector,
-  identifiantGitDisponible,
+  gitCredentialAvailable,
   resolveGitCredential,
-} from "../../src/git/connecteurs";
-import type { LigneConnecteur } from "../../src/git/connecteurs";
-import { brancherAdressesInterdites } from "../../src/git/garde";
-import { porteeDesSaisis, saveGitCredential } from "../../src/git/resolveur";
+} from "../../src/git/connectors";
+import type { ConnectorRow } from "../../src/git/connector-row-schema";
+import { setForbiddenAddresses } from "../../src/git/guard";
+import { enteredCredentialsScope, saveGitCredential } from "../../src/git/resolver";
 import { cheminCouvre, cheminDepot, cheminExact, elargit, normaliserPortee } from "../../src/secrets/portee";
 import { portsMigrationsDuCore } from "../../src/secrets/reprise";
 import { COLONNES_SECRET, dechiffrerLigne, modifierSecret } from "../../src/secrets/stockage";
@@ -62,26 +62,26 @@ describe("chemins et portées (règles pures)", () => {
 
   it("chemin d'une URL : celui que le relais joint, casse gardée ; `@`, requête, encodage, second `.git`, segment vide ou unique : null ; forme SSH lue", () => {
     for (const [url, attendu] of V.urls) {
-      expect(cheminDeLUrl(url), url).toBe(attendu);
+      expect(repoPathOfUrl(url), url).toBe(attendu);
       let joint: string | null;
       try {
-        joint = amont(url)[1];
+        joint = parseRepoUrl(url)[1];
       } catch {
         joint = null;
       }
       // Quand le relais accepte l'URL et qu'un chemin est lu, c'est exactement le dépôt qu'il joint.
       if (attendu !== null && joint !== null) expect(joint, url).toBe(`/${attendu}`);
     }
-    expect(amont("https://git.corp/x@git.corp/acme/api")[1]).toBe("/x@git.corp/acme/api");
-    expect(cheminDeLUrl("git@github.com:Acme/API.git")).toBe("Acme/API");
-    expect(cheminDeLUrl("git@github.com:acme/api.git.git")).toBeNull();
-    expect(cheminDeLUrl("")).toBeNull();
+    expect(parseRepoUrl("https://git.corp/x@git.corp/acme/api")[1]).toBe("/x@git.corp/acme/api");
+    expect(repoPathOfUrl("git@github.com:Acme/API.git")).toBe("Acme/API");
+    expect(repoPathOfUrl("git@github.com:acme/api.git.git")).toBeNull();
+    expect(repoPathOfUrl("")).toBeNull();
   });
 
   it("casse selon le type du compte : ignorée par les forges connues, exacte pour un service générique", () => {
-    expect(cheminPourType("Acme/API", "github")).toBe("acme/api");
-    expect(cheminPourType("Acme/API", "bitbucket-server")).toBe("acme/api");
-    expect(cheminPourType("Acme/API", "generic")).toBe("Acme/API");
+    expect(pathForType("Acme/API", "github")).toBe("acme/api");
+    expect(pathForType("Acme/API", "bitbucket-server")).toBe("acme/api");
+    expect(pathForType("Acme/API", "generic")).toBe("Acme/API");
   });
 
   it("portée du coffre : `path` facultatif, mis en forme, absent pour tout l'hôte ; clé inconnue ou chemin illisible refusés ; réduire n'élargit pas", () => {
@@ -112,40 +112,40 @@ describe("chemins et portées (règles pures)", () => {
   });
 
   it("compte retenu : le plus long chemin qui couvre, selon la casse de son type ; jamais un compte sans portée ; un dépôt illisible n'a pas de compte dès qu'un compte de l'hôte est borné", () => {
-    const c = (id: number, path: string | null, type = "github"): LigneConnecteur =>
-      ({ id, path, host: "h", owner_user_id: 1, provider_type: type }) as LigneConnecteur;
+    const c = (id: number, path: string | null, type = "github"): ConnectorRow =>
+      ({ id, path, host: "h", owner_user_id: 1, provider_type: type }) as ConnectorRow;
     const tous = [c(1, ""), c(2, "acme"), c(3, "acme/api"), c(4, null)];
-    expect(compteCouvrant(tous, "acme/api")?.id).toBe(3);
-    expect(compteCouvrant(tous, "Acme/API/sous")?.id).toBe(3);
-    expect(compteCouvrant(tous, "acme/web")?.id).toBe(2);
-    expect(compteCouvrant(tous, "autre/x")?.id).toBe(1);
-    expect(compteCouvrant(tous, null)).toBeUndefined();
-    expect(compteCouvrant([c(1, ""), c(4, null)], null)?.id).toBe(1);
-    expect(compteCouvrant([c(2, "acme"), c(4, null)], "autre/x")).toBeUndefined();
-    expect(compteCouvrant([c(4, null)], "acme/api")).toBeUndefined();
+    expect(coveringAccount(tous, "acme/api")?.id).toBe(3);
+    expect(coveringAccount(tous, "Acme/API/sous")?.id).toBe(3);
+    expect(coveringAccount(tous, "acme/web")?.id).toBe(2);
+    expect(coveringAccount(tous, "autre/x")?.id).toBe(1);
+    expect(coveringAccount(tous, null)).toBeUndefined();
+    expect(coveringAccount([c(1, ""), c(4, null)], null)?.id).toBe(1);
+    expect(coveringAccount([c(2, "acme"), c(4, null)], "autre/x")).toBeUndefined();
+    expect(coveringAccount([c(4, null)], "acme/api")).toBeUndefined();
     const generiques = [c(1, "", "generic"), c(2, "Equipe/Depot", "generic")];
-    expect(compteCouvrant(generiques, "Equipe/Depot")?.id).toBe(2);
-    expect(compteCouvrant(generiques, "equipe/depot")?.id).toBe(1);
+    expect(coveringAccount(generiques, "Equipe/Depot")?.id).toBe(2);
+    expect(coveringAccount(generiques, "equipe/depot")?.id).toBe(1);
   });
 
   it("identifiants saisis : portée demandée si elle couvre (dans la casse de l'URL), compte à chemin rafraîchi, tout l'hôte s'il est libre, sinon le parent du dépôt ; dépôt illisible : jamais par-dessus le compte de tout l'hôte", () => {
-    const c = (id: number, path: string | null): LigneConnecteur =>
-      ({ id, path, host: "h", owner_user_id: 1, provider_type: "gitea" }) as LigneConnecteur;
+    const c = (id: number, path: string | null): ConnectorRow =>
+      ({ id, path, host: "h", owner_user_id: 1, provider_type: "gitea" }) as ConnectorRow;
     const tous = [c(1, ""), c(2, "acme"), c(3, "acme/api"), c(4, null)];
-    expect(porteeDesSaisis([], "acme/api")).toBe("");
-    expect(porteeDesSaisis([c(4, null)], "acme/api")).toBe("");
-    expect(porteeDesSaisis([c(1, "")], "Acme/API")).toBe("Acme");
-    expect(porteeDesSaisis([c(1, "")], "g/sous/depot")).toBe("g/sous");
-    expect(porteeDesSaisis(tous, "Acme/web")).toBe("Acme");
-    expect(porteeDesSaisis(tous, "acme/web", "")).toBe("");
-    expect(porteeDesSaisis(tous, "Acme/Web", "acme/web.git")).toBe("Acme/Web");
-    expect(porteeDesSaisis(tous, "acme/web", "ailleurs")).toBe("acme");
-    expect(porteeDesSaisis(tous, "acme/web", "a b")).toBe("acme");
-    expect(porteeDesSaisis([], null)).toBe("");
-    expect(porteeDesSaisis([c(2, "acme")], null)).toBe("");
-    expect(porteeDesSaisis([c(1, "")], null)).toBeNull();
-    expect(porteeDesSaisis([c(1, "")], null, "acme")).toBeNull();
-    expect(porteeDesSaisis([c(1, "")], null, "")).toBe("");
+    expect(enteredCredentialsScope([], "acme/api")).toBe("");
+    expect(enteredCredentialsScope([c(4, null)], "acme/api")).toBe("");
+    expect(enteredCredentialsScope([c(1, "")], "Acme/API")).toBe("Acme");
+    expect(enteredCredentialsScope([c(1, "")], "g/sous/depot")).toBe("g/sous");
+    expect(enteredCredentialsScope(tous, "Acme/web")).toBe("Acme");
+    expect(enteredCredentialsScope(tous, "acme/web", "")).toBe("");
+    expect(enteredCredentialsScope(tous, "Acme/Web", "acme/web.git")).toBe("Acme/Web");
+    expect(enteredCredentialsScope(tous, "acme/web", "ailleurs")).toBe("acme");
+    expect(enteredCredentialsScope(tous, "acme/web", "a b")).toBe("acme");
+    expect(enteredCredentialsScope([], null)).toBe("");
+    expect(enteredCredentialsScope([c(2, "acme")], null)).toBe("");
+    expect(enteredCredentialsScope([c(1, "")], null)).toBeNull();
+    expect(enteredCredentialsScope([c(1, "")], null, "acme")).toBeNull();
+    expect(enteredCredentialsScope([c(1, "")], null, "")).toBe("");
   });
 });
 
@@ -208,8 +208,8 @@ describe.each(MOTEURS)("comptes git à portée par chemin (%s)", (moteur) => {
     dechiffrerLigne((await secretDe(cid)) as unknown as LigneSecret);
 
   const jeton = async (uid: number, url: string): Promise<string | null> =>
-    (await resolveGitCredential(t.base, uid, url, contexteUtilisateur({ userId: uid, username: "x" })))
-      ?.token ?? null;
+    (await resolveGitCredential(t.base, uid, url, userContext({ userId: uid, username: "x" })))?.token ??
+    null;
 
   const comptes = async (uid: number): Promise<Record<string, unknown>[]> =>
     ((await appel(uid, "GET", "/api/git/connectors")).json() as { connectors: Record<string, unknown>[] })
@@ -230,7 +230,7 @@ describe.each(MOTEURS)("comptes git à portée par chemin (%s)", (moteur) => {
     await initialiserBase(t.base);
     bob = await createUser(t.base, "bob", "mdp-bob");
     alice = await createUser(t.base, "alice", "mdp-alice");
-    brancherAdressesInterdites(() => false);
+    setForbiddenAddresses(() => false);
     srv = createServer((req, res) => {
       res.writeHead(200, { "content-type": "application/json" });
       const depot = (nom: string): Record<string, unknown> => ({
@@ -249,7 +249,7 @@ describe.each(MOTEURS)("comptes git à portée par chemin (%s)", (moteur) => {
     hote = `127.0.0.1:${(srv.address() as AddressInfo).port}`;
     const auth = { ...dependancesParDefaut(t.base, () => "svc") };
     app = await appTest({
-      familles: [creerFamilleGit({ base: t.base, auditer: () => undefined })],
+      familles: [createGitFamily({ base: t.base, audit: () => undefined })],
       gardes: {
         ...creerGardes(auth),
         session: (req) => {
@@ -262,7 +262,7 @@ describe.each(MOTEURS)("comptes git à portée par chemin (%s)", (moteur) => {
   });
 
   afterAll(async () => {
-    brancherAdressesInterdites(null);
+    setForbiddenAddresses(null);
     restaurer();
     oublierConfigurationAudit();
     await app.close();
@@ -310,9 +310,9 @@ describe.each(MOTEURS)("comptes git à portée par chemin (%s)", (moteur) => {
 
   it("sans compte pour tout l'hôte : un dépôt hors des chemins n'a aucun identifiant, ni par une URL travestie", async () => {
     await creer(bob, { host: "seul.lan", path: "acme", token: "tok-acme" });
-    const ctx = contexteUtilisateur({ userId: bob, username: "bob" });
+    const ctx = userContext({ userId: bob, username: "bob" });
     expect(await jeton(bob, "https://seul.lan/acme/api.git")).toBe("tok-acme");
-    expect(await identifiantGitDisponible(t.base, bob, "https://seul.lan/acme/api.git", ctx)).toBe(true);
+    expect(await gitCredentialAvailable(t.base, bob, "https://seul.lan/acme/api.git", ctx)).toBe(true);
     expect(await jeton(bob, "https://seul.lan/ACME/API.git")).toBe("tok-acme");
     for (const url of [
       "https://seul.lan/autre/depot.git",
@@ -327,7 +327,7 @@ describe.each(MOTEURS)("comptes git à portée par chemin (%s)", (moteur) => {
       "https://seul.lan//acme/api",
     ]) {
       expect(await jeton(bob, url), url).toBeNull();
-      expect(await identifiantGitDisponible(t.base, bob, url, ctx), url).toBe(false);
+      expect(await gitCredentialAvailable(t.base, bob, url, ctx), url).toBe(false);
     }
     // Service générique : la casse du chemin compte, elle est gardée telle que saisie.
     const generique = await creer(bob, {
@@ -362,7 +362,7 @@ describe.each(MOTEURS)("comptes git à portée par chemin (%s)", (moteur) => {
     });
     expect([r.statusCode, r.json()]).toEqual([
       409,
-      { detail: "Un autre compte s'applique déjà à tout uni.lan." },
+      { detail: "Another account already applies to all of uni.lan." },
     ]);
     const org = await creer(bob, { host: "uni.lan", path: "acme", token: "t3", label: "a" });
     const double = await appel(bob, "POST", "/api/git/connectors", {
@@ -373,7 +373,7 @@ describe.each(MOTEURS)("comptes git à portée par chemin (%s)", (moteur) => {
     });
     expect([double.statusCode, double.json()]).toEqual([
       409,
-      { detail: "Un autre compte s'applique déjà à uni.lan/acme." },
+      { detail: "Another account already applies to uni.lan/acme." },
     ]);
     expect((await appel(bob, "PUT", `/api/git/connectors/${org}`, { path: "" })).statusCode).toBe(409);
     expect(await ligne(org)).toMatchObject({ path: "acme" });
@@ -386,7 +386,7 @@ describe.each(MOTEURS)("comptes git à portée par chemin (%s)", (moteur) => {
       token: "t6",
     });
     expect(mauvais.statusCode).toBe(400);
-    expect(String((mauvais.json() as { detail: string }).detail)).toContain("Portée invalide");
+    expect(String((mauvais.json() as { detail: string }).detail)).toContain("Invalid scope");
   });
 
   it("modification : réduire la portée garde le jeton ; l'élargir ou la déplacer exige de le ressaisir (rien n'est changé sinon)", async () => {
@@ -403,7 +403,7 @@ describe.each(MOTEURS)("comptes git à portée par chemin (%s)", (moteur) => {
       const r = await appel(bob, "PUT", `/api/git/connectors/${cid}`, { path: chemin });
       expect([r.statusCode, r.json()], chemin).toEqual([
         400,
-        { detail: "Ressaisissez le jeton pour élargir la portée du compte." },
+        { detail: "Enter the token again to widen the account's scope." },
       ]);
       expect(await ligne(cid), chemin).toMatchObject({ path: "acme/api" });
       expect(await portee(cid), chemin).toEqual({ host: "modif.lan", path: "acme/api" });

@@ -36,7 +36,7 @@ import {
   reglagesRelais,
   UPLOAD,
 } from "../../src/files/relais-git";
-import { amont as amontDe, RelayRefused } from "@elpis/sandbox/shared";
+import { parseRepoUrl as amontDe, RelayRefused } from "@elpis/sandbox/shared";
 
 import { BacTest, dossierTemporaire, PYTHON } from "./aides";
 import { BASIC, demarrerAmont, git, JETON } from "./amont-git";

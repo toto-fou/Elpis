@@ -26,18 +26,18 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { deleteUserFull } from "../../src/accounts/suppression";
-import { creerFamilleGit } from "../../src/git/routes";
+import { createGitFamily } from "../../src/git/routes";
 import { creerFamilleInterneToolhost } from "../../src/relay/http-routes";
 import { creerFamilleSecrets } from "../../src/secrets/routes";
 import {
-  contexteUtilisateur,
+  userContext,
   createConnector,
   getConnector,
-  identifiantGitDisponible,
+  gitCredentialAvailable,
   resolveGitCredential,
   updateConnector,
-} from "../../src/git/connecteurs";
-import { brancherAdressesInterdites } from "../../src/git/garde";
+} from "../../src/git/connectors";
+import { setForbiddenAddresses } from "../../src/git/guard";
 import {
   COLONNES_SECRET,
   dechiffrerLigne,
@@ -162,7 +162,7 @@ describe.each(MOTEURS)("comptes git sur le coffre (%s)", (moteur) => {
     bob = await createUser(t.base, "bob", "mdp-bob");
     alice = await createUser(t.base, "alice", "mdp-alice");
     admin = await createUser(t.base, "root", "mdp-root", { isAdmin: 1 });
-    brancherAdressesInterdites(() => false);
+    setForbiddenAddresses(() => false);
     srv = createServer((req, res) => {
       recus.push(req.headers.authorization ?? "");
       res.writeHead(200, { "content-type": "application/json" });
@@ -173,7 +173,7 @@ describe.each(MOTEURS)("comptes git sur le coffre (%s)", (moteur) => {
     const auth = { ...dependancesParDefaut(t.base, () => SVC) };
     app = await appTest({
       familles: [
-        creerFamilleGit({ base: t.base, auditer: () => undefined }),
+        createGitFamily({ base: t.base, audit: () => undefined }),
         creerFamilleInterneToolhost({ auth, journal: journalMuet }),
         creerFamilleSecrets({ base: t.base, auth }),
       ],
@@ -189,7 +189,7 @@ describe.each(MOTEURS)("comptes git sur le coffre (%s)", (moteur) => {
   });
 
   afterAll(async () => {
-    brancherAdressesInterdites(null);
+    setForbiddenAddresses(null);
     restaurer();
     if (cacheAvant === undefined) delete process.env["CHART_CACHE_DIR"];
     else process.env["CHART_CACHE_DIR"] = cacheAvant;
@@ -332,23 +332,23 @@ describe.each(MOTEURS)("comptes git sur le coffre (%s)", (moteur) => {
     const url = "http://10.9.0.1:3000/o/r.git";
     const hasToken = async (): Promise<unknown> =>
       (await comptesGit(bob)).find((c) => c["id"] === cid)?.["has_token"];
-    expect(await resolveGitCredential(t.base, bob, url, contexteUtilisateur(acteur))).toMatchObject({
+    expect(await resolveGitCredential(t.base, bob, url, userContext(acteur))).toMatchObject({
       token: "tok-p",
       host: "10.9.0.1:3000",
     });
     await modifierSecret(t.base, bob, sid, { scope: { host: "autre.lan" }, value: "v" }, acteur);
     expect(await hasToken()).toBe(false);
-    expect(await resolveGitCredential(t.base, bob, url, contexteUtilisateur(acteur))).toBeNull();
+    expect(await resolveGitCredential(t.base, bob, url, userContext(acteur))).toBeNull();
     expect(evenements("vault.secret.refused").at(-1)).toMatchObject({
       details: { code: "secret_scope_mismatch", usage: "git" },
     });
     expect((await appel(bob, "PUT", `/api/git/connectors/${cid}`, { token: "tok-q" })).statusCode).toBe(200);
     expect(await hasToken()).toBe(true);
-    expect((await resolveGitCredential(t.base, bob, url, contexteUtilisateur(acteur)))?.token).toBe("tok-q");
+    expect((await resolveGitCredential(t.base, bob, url, userContext(acteur)))?.token).toBe("tok-q");
     coffre(randomBytes(32).toString("base64"));
     try {
       expect(await hasToken()).toBe(false);
-      expect(await resolveGitCredential(t.base, bob, url, contexteUtilisateur(acteur))).toBeNull();
+      expect(await resolveGitCredential(t.base, bob, url, userContext(acteur))).toBeNull();
       expect(evenements("vault.secret.refused").at(-1)).toMatchObject({
         details: { code: "secret_undecryptable" },
       });
@@ -358,7 +358,7 @@ describe.each(MOTEURS)("comptes git sur le coffre (%s)", (moteur) => {
     expect(await hasToken()).toBe(true);
     await supprimerSecret(t.base, bob, sid, acteur);
     expect(await hasToken()).toBe(false);
-    expect(await resolveGitCredential(t.base, bob, url, contexteUtilisateur(acteur))).toBeNull();
+    expect(await resolveGitCredential(t.base, bob, url, userContext(acteur))).toBeNull();
     expect((await appel(bob, "PUT", `/api/git/connectors/${cid}`, { token: "tok-r" })).statusCode).toBe(200);
     const nouveau = (await ligne(cid))["secret_id"];
     expect(Number(nouveau)).not.toBe(sid);
@@ -446,9 +446,9 @@ describe.each(MOTEURS)("comptes git sur le coffre (%s)", (moteur) => {
       ok: true,
       available: true,
     });
-    expect(
-      await identifiantGitDisponible(t.base, bob, decodeURIComponent(url), contexteUtilisateur(acteur)),
-    ).toBe(true);
+    expect(await gitCredentialAvailable(t.base, bob, decodeURIComponent(url), userContext(acteur))).toBe(
+      true,
+    );
     expect(await usages()).toBe(0);
     expect(evenements("vault.secret.used")).toHaveLength(utilises);
     coffre(randomBytes(32).toString("base64"));
@@ -581,13 +581,13 @@ describe.each(MOTEURS)("comptes git sur le coffre (%s)", (moteur) => {
       source: "sandbox-file",
     });
     expect(clair(s)).toBe("gl-tok");
-    const ctx = contexteUtilisateur({ userId: alice, username: "alice" });
+    const ctx = userContext({ userId: alice, username: "alice" });
     expect(await resolveGitCredential(t.base, alice, "https://gl.lan/x/y.git", ctx)).toBeNull();
     expect(evenements("vault.secret.refused").at(-1)).toMatchObject({
       user_id: alice,
       details: { code: "secret_unverified", usage: "git" },
     });
-    expect(await identifiantGitDisponible(t.base, alice, "https://gl.lan/x/y.git", ctx)).toBe(false);
+    expect(await gitCredentialAvailable(t.base, alice, "https://gl.lan/x/y.git", ctx)).toBe(false);
     expect((await comptesGit(alice)).find((c) => c["id"] === l?.["id"])).toMatchObject({ has_token: false });
     const lu = await interne(
       "GET",

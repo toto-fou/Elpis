@@ -15,8 +15,8 @@ import { configurerCoffre } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { creerFamilleGit } from "../../src/git/routes";
-import { brancherAdressesInterdites } from "../../src/git/garde";
+import { createGitFamily } from "../../src/git/routes";
+import { setForbiddenAddresses } from "../../src/git/guard";
 import { COLONNES_SECRET, dechiffrerLigne } from "../../src/secrets/stockage";
 import type { LigneSecret } from "../../src/secrets/stockage";
 import { appTest } from "../aides";
@@ -67,14 +67,14 @@ describe.each(MOTEURS)("/api/git/connectors (%s)", (moteur) => {
     t = ouvrirBaseDeTest(moteur);
     await initialiserBase(t.base);
     for (const nom of ["alice", "bob"]) await createUser(t.base, nom, `mdp-${nom}`, { isAdmin: 0 });
-    brancherAdressesInterdites(() => false);
+    setForbiddenAddresses(() => false);
     srv = await fauxServeur();
     port = String((srv.address() as AddressInfo).port);
     app = await appTest({
       familles: [
-        creerFamilleGit({
+        createGitFamily({
           base: t.base,
-          auditer: (e) =>
+          audit: (e) =>
             audits.push({ user_id: e.userId, username: e.username, action: e.action, details: e.details }),
         }),
       ],
@@ -88,7 +88,7 @@ describe.each(MOTEURS)("/api/git/connectors (%s)", (moteur) => {
   });
 
   afterAll(async () => {
-    brancherAdressesInterdites(null);
+    setForbiddenAddresses(null);
     vi.useRealTimers();
     await app.close();
     await new Promise((ok) => srv.close(ok));

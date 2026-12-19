@@ -27,8 +27,8 @@ import type { AgentClient, ResultatGitAgent } from "./agent";
 import type { GitCredential } from "./git-credential-schema";
 import { avecTicket, basicAuth, montrer, RECEIVE, UPLOAD } from "./relais-git";
 import type { VerdictDepot } from "./relais-git";
-import { amont, cleServeurGit, regleCouvre, regleDuProfil, RelayRefused } from "@elpis/sandbox/shared";
-import type { PorteeGit, RegleGit } from "@elpis/sandbox/shared";
+import { parseRepoUrl, gitServerKey, ruleCovers, profileGitRule, RelayRefused } from "@elpis/sandbox/shared";
+import type { GitScope, GitRule } from "@elpis/sandbox/shared";
 
 /** Relayed schemes (smart HTTP); `git://` has neither authentication nor relay. */
 export const REMOTE_SCHEMES: readonly string[] = ["http", "https"];
@@ -82,14 +82,14 @@ export interface CallbackAccount {
 export interface GitSource {
   gitCredential(account: CallbackAccount, remoteUrl: string): Promise<GitCredential | null>;
   connectorHosts(account: CallbackAccount): Promise<string[]>;
-  connectorScopes(account: CallbackAccount): Promise<PorteeGit[]>;
+  connectorScopes(account: CallbackAccount): Promise<GitScope[]>;
 }
 
 /** Scopes of the Git accounts of the signed account, asked to the core; without an account: none. */
 export function accountScopes(
   source: GitSource,
   account: CallbackAccount,
-): () => Promise<readonly PorteeGit[]> {
+): () => Promise<readonly GitScope[]> {
   return async () =>
     account.user_id && account.username
       ? source.connectorScopes({ user_id: Math.trunc(account.user_id), username: account.username })
@@ -118,14 +118,14 @@ const METADATA_NETWORKS = networks(PLAGES_METADONNEES);
 /** Protections of an open profile for the Git relay; only the servers chosen by the administrator escape the "local network" and "host machine" protections. */
 export function profileProtections(
   profile: Pick<ProfilReseau, "mode" | "block_metadata" | "block_lan" | "block_host">,
-  rule: RegleGit,
+  rule: GitRule,
 ): GitProtections {
   const open = profile.mode === "bridge";
   const local = open && profile.block_lan;
   const machine = open && profile.block_host;
   const metadata = open && profile.block_metadata;
   if (!local && !machine && !metadata) return NO_PROTECTION;
-  const allowed = new Set(rule.acces === "servers" ? rule.portees.map((p) => p.host) : []);
+  const allowed = new Set(rule.access === "servers" ? rule.scopes.map((p) => p.host) : []);
   return { local, machine, metadata, allowed };
 }
 
@@ -189,8 +189,8 @@ export async function repoGuard(
   const n = port(p);
   const shielded = protections.local || protections.machine || protections.metadata;
   const scheme = p.scheme === "https" ? "https" : "http";
-  const key = cleServeurGit(n ? `${host.includes(":") ? `[${host}]` : host}:${n}` : host, scheme);
-  const exempt = [...protections.allowed].some((x) => cleServeurGit(x, scheme) === key);
+  const key = gitServerKey(n ? `${host.includes(":") ? `[${host}]` : host}:${n}` : host, scheme);
+  const exempt = [...protections.allowed].some((x) => gitServerKey(x, scheme) === key);
   const refused = (ip: AdresseIp): boolean => {
     const m = surLaMachine(ip, h);
     if (adresseCritique(ip) || m.conteneurs) return true;
@@ -241,7 +241,7 @@ export async function remoteBlockReason(
 
 /** `host[:port]` the relay reaches for `url` (form of a connector's host). */
 function reachedHost(url: string): string {
-  return amont(url)[0].replace(/^https?:\/\//u, "");
+  return parseRepoUrl(url)[0].replace(/^https?:\/\//u, "");
 }
 
 /** (username, token) of the git account of the EXACT host of the repo (returned by the core to the signed account), otherwise `["", ""]`; a credential of another host is dropped. */
@@ -415,20 +415,20 @@ export async function runNetwork(
   const timeoutS = o.timeoutS ?? 120;
   const account = networkAccount(o);
   // URL read first: a malformed URL keeps its reason, neither the rule nor the guard decides on it.
-  amont(o.url);
+  parseRepoUrl(o.url);
   // Git rule of the profile read once, in the context of the call, then applied before any guard, at each relay request.
   const profile = agent.sandbox.networkProfile;
-  const rule = await regleDuProfil(profile, accountScopes(o.source, account));
+  const rule = await profileGitRule(profile, accountScopes(o.source, account));
   const ssrfGuard: RepoGuard =
     o.guard ??
     (async (u) => repoGuard(u, account, o.source, undefined, undefined, profileProtections(profile, rule)));
   const guard: RepoGuard = async (u, uid) =>
-    regleCouvre(rule, u) ? ssrfGuard(u, uid) : { motif: `git_rule (${rule.acces})`, adresses: null };
+    ruleCovers(rule, u) ? ssrfGuard(u, uid) : { motif: `git_rule (${rule.access})`, adresses: null };
   const verdict = await guard(o.url, o.uid);
   if (verdict.motif?.startsWith("git_rule"))
     throw new RelayRefused(
       "git_rule",
-      rule.acces === "accounts"
+      rule.access === "accounts"
         ? "repository refused: none of the user's Git accounts covers it; the user can add one in Settings › Secrets › Git accounts, or ask the administrator."
         : "repository refused: this repository is not allowed for this sandbox; only the administrator can allow it.",
     );

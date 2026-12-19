@@ -15,8 +15,8 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { creerFamilleInterneToolhost } from "../src/relay/http-routes";
-import { createConnector } from "../src/git/connecteurs";
-import { importLegacyGitCredentials, saveGitCredential } from "../src/git/resolveur";
+import { createConnector } from "../src/git/connectors";
+import { importLegacyGitCredentials, saveGitCredential } from "../src/git/resolver";
 import { COLONNES_SECRET, dechiffrerLigne } from "../src/secrets/stockage";
 import type { LigneSecret } from "../src/secrets/stockage";
 import { appTest, journalMuet } from "./aides";

@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/git/pr.ts — ouverture d'une PR pour l'hôte d'outils (bloc PR de `git_submit`, git_tools.py) : identifiant du compte résolu par hôte, dépôt et branches vérifiés avant l'API, api_base gardée en `critical_only`, appel par le client durci sous échéance, URL de repli ; le jeton de l'API ne quitte jamais main. */
+/** apps/core/src/git/pr.ts — pull request opening for the tool host (PR block of `git_submit`): account credential resolved by host, repository and branches checked before the API, api_base guarded as `criticalOnly`, call by the hardened client under a deadline, fallback URL; the API token never leaves main. */
 import { safeSlice, Utf8EncodeError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { GIT_REMOTE_SCHEMES } from "@elpis/security";
 import type { Resolveur } from "@elpis/security";
 
-import { resolveGitCredential } from "./connecteurs";
-import type { ContexteGit, IdentifiantGit } from "./connecteurs";
+import { resolveGitCredential } from "./connectors";
+import type { GitContext, GitCredential } from "./connectors";
 import { detectProvider } from "./detection";
-import { compareUrlFor, getProvider } from "./fournisseurs";
-import type { Http, PrResult } from "./fournisseurs";
-import { gardeGit } from "./garde";
+import { gitGuard } from "./guard";
 import { httpJson } from "./http";
+import { compareUrlFor, getProvider } from "./providers";
+import type { Http, PrResult } from "./providers";
 
-/** Ce que l'hôte envoie : dépôt distant, branches, titre, corps, brouillon ; jamais d'identifiant. */
-interface DemandePrHote {
+/** What the host sends: remote repository, branches, title, body, draft; never a credential. */
+interface HostPrRequest {
   readonly remote_url: string;
   readonly head: string;
   readonly base: string;
@@ -24,45 +24,45 @@ interface DemandePrHote {
   readonly draft: boolean;
 }
 
-/** `str(e)` d'une exception, préfixé `unexpected: ` hors refus d'adresse ou de texte (`_err` de git_submit). */
-function messageErreur(e: unknown): string {
-  const texte = e instanceof Error ? e.message : String(e);
-  const valeur = e instanceof Utf8EncodeError || e instanceof RangeError;
-  return valeur ? texte : `unexpected: ${texte}`;
+/** Text of an exception, prefixed `unexpected: ` unless it is an address or text refusal. */
+function errorMessage(e: unknown): string {
+  const text = e instanceof Error ? e.message : String(e);
+  const refusal = e instanceof Utf8EncodeError || e instanceof RangeError;
+  return refusal ? text : `unexpected: ${text}`;
 }
 
-// Segment de propriétaire ou de dépôt, et branche, sans caractère qui changerait le chemin ou la requête de l'API.
+// Owner or repository segment, and branch, without a character that would change the path or the query of the API.
 const SEGMENT = /^[A-Za-z0-9_.-]+$/u;
-const BRANCHE = /^[A-Za-z0-9_./-]+$/u;
-// Échéance de l'appel aux API de PR, sous le délai d'attente de l'hôte (60 s).
-const ECHEANCE_MS = 45_000;
+const BRANCH = /^[A-Za-z0-9_./-]+$/u;
+// Deadline of the call to the PR APIs, under the host's timeout (60 s).
+const DEADLINE_MS = 45_000;
 
-/** Propriétaire et dépôt en segments sûrs (plusieurs pour GitLab seulement), branches sans `..` ni tiret ou barre en tête. */
-function cibleSure(owner: string, repo: string, head: string, base: string, type: string): boolean {
+/** Owner and repository in safe segments (several for GitLab only), branches without `..` or a leading dash or slash. */
+function isSafeTarget(owner: string, repo: string, head: string, base: string, type: string): boolean {
   const segments = repo.split("/");
   if (segments.length > 1 && type !== "gitlab") return false;
-  const segmentSur = (x: string): boolean => SEGMENT.test(x) && x !== "." && x !== "..";
-  const brancheSure = (x: string): boolean =>
-    x.length <= 255 && BRANCHE.test(x) && !/^[-/]/u.test(x) && !x.includes("..") && !x.includes("//");
-  return segmentSur(owner) && segments.every(segmentSur) && brancheSure(head) && brancheSure(base);
+  const isSafeSegment = (x: string): boolean => SEGMENT.test(x) && x !== "." && x !== "..";
+  const isSafeBranch = (x: string): boolean =>
+    x.length <= 255 && BRANCH.test(x) && !/^[-/]/u.test(x) && !x.includes("..") && !x.includes("//");
+  return isSafeSegment(owner) && segments.every(isSafeSegment) && isSafeBranch(head) && isSafeBranch(base);
 }
 
 /** api_base reduced to the host, without the credentials of a `scheme://user:secret@host` input. */
-function sansIdentifiants(url: string): string {
+function withoutCredentials(url: string): string {
   return url.replace(/^([A-Za-z][A-Za-z0-9+.-]*:\/\/)[^/?#]*@/u, "$1***@");
 }
 
 /** PR outcome (`outcome`: fallback, blocked_api_base, no_api, failed, opened, error), messages composed by the host; generic connector → `no_api` directly. */
-export async function ouvrirPrPourHote(
+export async function openPrForHost(
   base: Base,
   uid: number,
-  d: DemandePrHote,
+  d: HostPrRequest,
   o: {
-    /** Lecture du jeton dans le coffre : acteur et conversation de l'enveloppe signée. */
-    readonly contexte: ContexteGit;
+    /** Token read from the vault: actor and conversation of the signed envelope. */
+    readonly context: GitContext;
     readonly resoudre?: Resolveur;
-    readonly signaler?: (e: unknown) => void;
-    readonly echeanceMs?: number;
+    readonly report?: (e: unknown) => void;
+    readonly deadlineMs?: number;
   },
 ): Promise<Dict> {
   try {
@@ -70,62 +70,63 @@ export async function ouvrirPrPourHote(
     const provider = info?.provider ?? "unknown";
     const host = info?.host ?? "";
     const cmp = { host, owner: info?.owner ?? "", repo: info?.repo ?? "", head: d.head, base: d.base };
-    let cred: IdentifiantGit | null = null;
+    let cred: GitCredential | null = null;
     try {
-      cred = await resolveGitCredential(base, uid, d.remote_url, o.contexte);
+      cred = await resolveGitCredential(base, uid, d.remote_url, o.context);
     } catch (e) {
-      o.signaler?.(e);
+      o.report?.(e);
     }
     if (!cred || !cred.token)
       return { outcome: "fallback", provider, host, fallback_url: compareUrlFor(provider, cmp) };
     const type = cred.provider_type;
-    const repli = compareUrlFor(provider, cmp, type);
+    const fallback = compareUrlFor(provider, cmp, type);
     const f = getProvider(type);
-    if (f.providerType === "generic") return { outcome: "no_api", provider_type: type, fallback_url: repli };
-    if (!cibleSure(cmp.owner, cmp.repo, d.head, d.base, f.providerType))
+    if (f.providerType === "generic")
+      return { outcome: "no_api", provider_type: type, fallback_url: fallback };
+    if (!isSafeTarget(cmp.owner, cmp.repo, d.head, d.base, f.providerType))
       return {
         outcome: "error",
         message: "unsafe_pr_target",
         hint: `Pushed, but origin (${cmp.owner}/${cmp.repo}) or the branches (${d.head} → ${d.base}) contain characters refused by the PR API: open the PR manually.`,
       };
     const apiBase = cred.api_base || "";
-    const permis = host ? [host] : [];
+    const allowed = host ? [host] : [];
     const resolution = o.resoudre ? { resoudre: o.resoudre } : {};
-    const verdict = await gardeGit(apiBase, {
+    const verdict = await gitGuard(apiBase, {
       allowSchemes: GIT_REMOTE_SCHEMES,
-      allowHosts: permis,
+      allowHosts: allowed,
       criticalOnly: true,
       ...resolution,
     });
     if (verdict.motif)
       return {
         outcome: "blocked_api_base",
-        api_base: sansIdentifiants(apiBase),
+        api_base: withoutCredentials(apiBase),
         reason: verdict.motif,
-        fallback_url: repli,
+        fallback_url: fallback,
       };
     const http: Http = (url, a) =>
       httpJson(url, {
         ...a,
-        ssrfAllowHosts: permis,
+        ssrfAllowHosts: allowed,
         ssrfAllowSchemes: ["https", "http"],
         ssrfCriticalOnly: true,
         ...resolution,
       });
-    let minuterie: NodeJS.Timeout | undefined;
-    const echeance = new Promise<PrResult>((fin) => {
-      minuterie = setTimeout(
+    let timer: NodeJS.Timeout | undefined;
+    const deadline = new Promise<PrResult>((done) => {
+      timer = setTimeout(
         () =>
-          fin({
+          done({
             ok: false,
             error_code: "pr_api_timeout",
-            error: `Timeout: the PR API did not answer within ${Math.round((o.echeanceMs ?? ECHEANCE_MS) / 1000)}s`,
+            error: `Timeout: the PR API did not answer within ${Math.round((o.deadlineMs ?? DEADLINE_MS) / 1000)}s`,
             status: null,
           }),
-        o.echeanceMs ?? ECHEANCE_MS,
+        o.deadlineMs ?? DEADLINE_MS,
       );
     });
-    const appel = f.createPr(http, {
+    const call = f.createPr(http, {
       apiBase,
       token: cred.token,
       username: cred.username || "",
@@ -137,9 +138,9 @@ export async function ouvrirPrPourHote(
       body: d.body,
       draft: d.draft,
     });
-    const r = await Promise.race([appel, echeance]).finally(() => clearTimeout(minuterie));
+    const r = await Promise.race([call, deadline]).finally(() => clearTimeout(timer));
     if (!r.ok && r.error_code === "no_api")
-      return { outcome: "no_api", provider_type: type, fallback_url: repli };
+      return { outcome: "no_api", provider_type: type, fallback_url: fallback };
     if (!r.ok)
       return {
         outcome: "failed",
@@ -147,7 +148,7 @@ export async function ouvrirPrPourHote(
         error: r.error,
         status: r.status ?? null,
         api_response: safeSlice(r.body ?? "", 0, 400),
-        fallback_url: repli,
+        fallback_url: fallback,
       };
     return {
       outcome: "opened",
@@ -157,6 +158,6 @@ export async function ouvrirPrPourHote(
       already_open: r.already_open ?? false,
     };
   } catch (e) {
-    return { outcome: "error", message: messageErreur(e) };
+    return { outcome: "error", message: errorMessage(e) };
   }
 }

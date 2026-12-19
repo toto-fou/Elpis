@@ -19,9 +19,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { composer } from "../src/composition";
 import { creerFamilleInterneToolhost } from "../src/relay/http-routes";
 import { jetonServiceDuManifeste } from "../src/identity/service-token";
-import { contexteUtilisateur, createConnector } from "../src/git/connecteurs";
-import { brancherAdressesInterdites } from "../src/git/garde";
-import { ouvrirPrPourHote } from "../src/git/pr";
+import { userContext, createConnector } from "../src/git/connectors";
+import { setForbiddenAddresses } from "../src/git/guard";
+import { openPrForHost } from "../src/git/pr";
 import { installerPublicationNotifications } from "../src/notifications/envoi";
 import { appTest, journalMuet } from "./aides";
 
@@ -325,7 +325,7 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
         ok: true,
         result: { outcome: "no_api", provider_type: "generic", fallback_url: "" },
       });
-      brancherAdressesInterdites(() => false);
+      setForbiddenAddresses(() => false);
       expect((await pr(demande, env(uidA, "pr-gitea"))).json).toEqual({
         ok: true,
         result: {
@@ -366,11 +366,11 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
       try {
         await createConnector(t.base, uidA, "gitea", hoteMuet, { token: "s3cret-pr" }, acteur);
         expect(
-          await ouvrirPrPourHote(
+          await openPrForHost(
             t.base,
             uidA,
             { ...demande, remote_url: `http://${hoteMuet}/o/r.git` },
-            { echeanceMs: 300, contexte: contexteUtilisateur(acteur) },
+            { deadlineMs: 300, context: userContext(acteur) },
           ),
         ).toMatchObject({ outcome: "failed", error_code: "pr_api_timeout", status: null });
       } finally {
@@ -378,7 +378,7 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
         await new Promise((ok) => muet.close(ok));
       }
     } finally {
-      brancherAdressesInterdites(null);
+      setForbiddenAddresses(null);
       restaurer();
       await new Promise((ok) => srv.close(ok));
     }

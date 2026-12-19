@@ -10,7 +10,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { configurerCoffre } from "@elpis/security";
 
-import { createConnector, listConnectors } from "../../src/git/connecteurs";
+import { createConnector, listConnectors } from "../../src/git/connectors";
 
 const warn = vi.fn();
 brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));

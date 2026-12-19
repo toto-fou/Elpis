@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { brancherAdressesInterdites } from "../../src/git/garde";
-import { httpJson, PLAFOND_CORPS, retirerIdentifiants } from "../../src/git/http";
+import { setForbiddenAddresses } from "../../src/git/guard";
+import { httpJson, BODY_LIMIT, shouldDropCredentials } from "../../src/git/http";
 import { urljoin } from "@elpis/common";
 
 describe("httpJson contre un faux serveur (boucle locale permise ici seulement)", () => {
@@ -18,7 +18,7 @@ describe("httpJson contre un faux serveur (boucle locale permise ici seulement)"
   const vus: IncomingHttpHeaders[] = [];
 
   beforeAll(async () => {
-    brancherAdressesInterdites(() => false);
+    setForbiddenAddresses(() => false);
     srv = createServer((req, res) => {
       if (req.url === "/autre-hote") {
         res.writeHead(302, { location: `http://localhost:${port}/fin` });
@@ -32,12 +32,12 @@ describe("httpJson contre un faux serveur (boucle locale permise ici seulement)"
       }
       if (req.url === "/gros") {
         res.writeHead(200, { "content-type": "application/json" });
-        res.end(Buffer.alloc(PLAFOND_CORPS + 1, 0x61));
+        res.end(Buffer.alloc(BODY_LIMIT + 1, 0x61));
         return;
       }
       if (req.url === "/pile") {
         res.writeHead(200, { "content-type": "application/json" });
-        res.end(`{"x":"${"a".repeat(PLAFOND_CORPS - 8)}"}`);
+        res.end(`{"x":"${"a".repeat(BODY_LIMIT - 8)}"}`);
         return;
       }
       vus.push(req.headers);
@@ -49,7 +49,7 @@ describe("httpJson contre un faux serveur (boucle locale permise ici seulement)"
   });
 
   afterAll(async () => {
-    brancherAdressesInterdites(null);
+    setForbiddenAddresses(null);
     await new Promise((ok) => srv.close(ok));
   });
 
@@ -95,7 +95,7 @@ describe("httpJson contre un faux serveur (boucle locale permise ici seulement)"
     expect(await httpJson(`http://127.0.0.1:${port}/gros`, options())).toEqual({
       ok: false,
       status: 0,
-      error: "Network: réponse de plus de 8 Mio refusée",
+      error: "Network: response of more than 8 MiB refused",
     });
     expect((await httpJson(`http://127.0.0.1:${port}/pile`, options()))["ok"]).toBe(true);
   });
@@ -114,7 +114,7 @@ describe("httpJson contre un faux serveur (boucle locale permise ici seulement)"
       ssrfAllowHosts: ["depot.lan\\.ailleurs.example"],
       resoudre: () => Promise.resolve(["10.0.0.9"]),
     });
-    expect(r).toEqual({ ok: false, status: 0, error: "Network: URL refusée (hôte ambigu)" });
+    expect(r).toEqual({ ok: false, status: 0, error: "Network: URL refused (ambiguous host)" });
   });
 });
 
@@ -124,7 +124,7 @@ describe("httpJson en POST (redirections d'urllib)", () => {
   const recus: { methode: string; url: string; auth: string; type: string; corps: string }[] = [];
 
   beforeAll(async () => {
-    brancherAdressesInterdites(() => false);
+    setForbiddenAddresses(() => false);
     srv = createServer((req, res) => {
       let corps = "";
       req.on("data", (m: Buffer) => (corps += m.toString("utf-8")));
@@ -157,7 +157,7 @@ describe("httpJson en POST (redirections d'urllib)", () => {
   });
 
   afterAll(async () => {
-    brancherAdressesInterdites(null);
+    setForbiddenAddresses(null);
     await new Promise((ok) => srv.close(ok));
   });
 
@@ -246,14 +246,14 @@ describe("httpJson, politique stricte", () => {
 
 describe("règles pures", () => {
   it("identifiants retirés si l'hôte ou le port change, ou si https passe à http", () => {
-    expect(retirerIdentifiants("https://h/a", "http://h/b")).toBe(true);
-    expect(retirerIdentifiants("https://h/a", "https://autre/b")).toBe(true);
-    expect(retirerIdentifiants("https://h/a", "https://h:8443/b")).toBe(true);
-    expect(retirerIdentifiants("http://h:3000/a", "http://h:3001/b")).toBe(true);
-    expect(retirerIdentifiants("http://h:3000/a", "https://h/b")).toBe(true);
-    expect(retirerIdentifiants("http://h/a", "https://h/b")).toBe(false);
-    expect(retirerIdentifiants("https://h/a", "https://h:443/b")).toBe(false);
-    expect(retirerIdentifiants("https://h/a", "https://h/b")).toBe(false);
+    expect(shouldDropCredentials("https://h/a", "http://h/b")).toBe(true);
+    expect(shouldDropCredentials("https://h/a", "https://autre/b")).toBe(true);
+    expect(shouldDropCredentials("https://h/a", "https://h:8443/b")).toBe(true);
+    expect(shouldDropCredentials("http://h:3000/a", "http://h:3001/b")).toBe(true);
+    expect(shouldDropCredentials("http://h:3000/a", "https://h/b")).toBe(true);
+    expect(shouldDropCredentials("http://h/a", "https://h/b")).toBe(false);
+    expect(shouldDropCredentials("https://h/a", "https://h:443/b")).toBe(false);
+    expect(shouldDropCredentials("https://h/a", "https://h/b")).toBe(false);
   });
 
   it("urljoin de CPython 3.13", () => {

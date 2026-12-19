@@ -62,16 +62,6 @@ const MESSAGES: readonly (readonly [RegExp, string | ((...m: string[]) => string
     /^La sandbox doit être relancée\. .*$/mu,
     "the sandbox must be restarted; if the problem persists, the administrator must check it.",
   ],
-  [/^URL de dépôt mal formée$/mu, "malformed repository URL"],
-  [
-    /^URL de dépôt invalide \(identifiants, requête ou hôte\)$/mu,
-    "invalid repository URL (credentials, query or host)",
-  ],
-  [/^Chemin de dépôt invalide$/mu, "invalid repository path"],
-  [
-    /^Schéma « (.*) » : seul Git sur HTTP\(S\) passe par le relais\.$/mu,
-    "scheme '$1': only Git over HTTP(S) goes through the relay.",
-  ],
   [/Relais Git : corps de push tronqué/gu, "Git relay: truncated push body"],
   [/Relais Git : push signé ou mal formé, non relayé/gu, "Git relay: signed or malformed push, not relayed"],
   [/Relais Git : push mal formé/gu, "Git relay: malformed push"],

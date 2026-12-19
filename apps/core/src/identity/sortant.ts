@@ -16,7 +16,7 @@ import {
 import type { JugeHote } from "@elpis/http";
 import type { Resolveur } from "@elpis/security";
 
-import { gardeGit } from "../git/garde";
+import { gitGuard } from "../git/guard";
 
 const RESOLUTIONS_SIMULTANEES = 2;
 const DELAI_RESOLUTION_MS = 5_000;
@@ -131,11 +131,11 @@ export function creerResolutionBornee(o: OptionsResolution = {}): Resolveur {
 
 const resolutionSortant = creerResolutionBornee();
 
-/** Juge de production : adresses jugées par `gardeGit` (réseau local permis ; boucle, lien local, non spécifiée et multidiffusion refusés), une seule résolution bornée en temps, adresses validées rendues. */
+/** Juge de production : adresses jugées par `gitGuard` (réseau local permis ; boucle, lien local, non spécifiée et multidiffusion refusés), une seule résolution bornée en temps, adresses validées rendues. */
 export function jugeSortant(resoudre: Resolveur = resolutionSortant): JugeHote {
   return async (hote, port) => {
     const url = `https://${hote.includes(":") ? `[${hote}]` : hote}:${port}/`;
-    const v = await gardeGit(url, {
+    const v = await gitGuard(url, {
       allowSchemes: ["https"],
       allowHosts: [],
       criticalOnly: true,

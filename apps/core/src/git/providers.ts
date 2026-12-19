@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/git/fournisseurs.ts — fournisseurs git (GitHub, GitLab, Bitbucket Cloud et Server, Gitea, générique) : adresse d'API, test de connexion, dépôts accessibles, ouverture de PR et URL de comparaison (shared_infra/git/providers/). */
+/** apps/core/src/git/providers.ts — git providers (GitHub, GitLab, Bitbucket Cloud and Server, Gitea, generic): API address, connection test, accessible repositories, pull request opening and compare URL. */
 import { adresseIpOuNul, encodeUtf8Strict, estGlobaleIp, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -16,18 +16,18 @@ import {
 } from "./provider-reply-schema";
 import type { ApiReply, PrKind, PullRequest, RepoSummary } from "./provider-reply-schema";
 
-/** Options of a call (`http_json(url, method=…, body=…, headers=…)`), in keyword order. */
-export interface OptionsAppel {
+/** Options of a call, in keyword order. */
+export interface CallOptions {
   readonly method?: "POST";
   readonly body?: Dict;
   readonly headers: Record<string, string>;
 }
 
-/** Client JSON injecté (`http_json`) : `{ok, status, body, error?}`, ne lève jamais. */
-export type Http = (url: string, options: OptionsAppel) => Promise<Dict>;
+/** Injected JSON client: `{ok, status, body, error?}`, never throws. */
+export type Http = (url: string, options: CallOptions) => Promise<Dict>;
 
-/** Arguments de `create_pr` (owner = clé de projet pour Bitbucket Server). */
-export interface DemandePr {
+/** Arguments of a pull request creation (owner = project key for Bitbucket Server). */
+export interface PrRequest {
   readonly apiBase: string;
   readonly token: string;
   readonly username: string;
@@ -40,8 +40,8 @@ export interface DemandePr {
   readonly draft: boolean;
 }
 
-/** Arguments de `compare_url`. */
-export interface Comparaison {
+/** Arguments of a compare URL. */
+export interface Comparison {
   readonly host: string;
   readonly owner: string;
   readonly repo: string;
@@ -64,27 +64,27 @@ export type PrResult =
   | { ok: true; pr_url: string | null; pr_number: number | null; already_open?: true }
   | { ok: false; error_code: string; error: string; status?: number | null; body?: string };
 
-export interface Fournisseur {
+export interface Provider {
   readonly providerType: string;
   apiBase(host: string, override?: string): string;
   testConnection(http: Http, apiBase: string, token: string, username: string): Promise<ConnectionResult>;
   listRepos(http: Http, apiBase: string, token: string, username: string): Promise<ListResult>;
-  createPr(http: Http, d: DemandePr): Promise<PrResult>;
-  compareUrl(c: Comparaison): string;
+  createPr(http: Http, d: PrRequest): Promise<PrResult>;
+  compareUrl(c: Comparison): string;
 }
 
-const SUFFIXES_INTERNES = [".local", ".internal", ".lan", ".home", ".corp", ".intranet"];
+const INTERNAL_SUFFIXES = [".local", ".internal", ".lan", ".home", ".corp", ".intranet"];
 
-/** `basic_auth_header` : `Basic base64("user:jeton")` en UTF-8 (une demi-paire lève). */
+/** `Basic base64("user:token")` in UTF-8 (a half pair throws). */
 function basicAuthHeader(user: string, token: string): string {
   return "Basic " + encodeUtf8Strict(`${user}:${token}`).toString("base64");
 }
 
-function sansBarreFinale(s: string): string {
+function withoutTrailingSlash(s: string): string {
   return trimEndChars(s, "/");
 }
 
-/** `_host_is_private` (Gitea) : IP non globale, `localhost` ou suffixe interne, port et crochets IPv6 retirés. */
+/** Gitea host: non-global IP, `localhost` or internal suffix, port and IPv6 brackets removed. */
 export function hostIsPrivate(host: string): boolean {
   const hp = (host || "").trim();
   let h: string;
@@ -94,24 +94,24 @@ export function hostIsPrivate(host: string): boolean {
   if (!h) return false;
   const ip = adresseIpOuNul(h);
   if (ip !== null) return !estGlobaleIp(ip);
-  return h === "localhost" || SUFFIXES_INTERNES.some((s) => h.endsWith(s));
+  return h === "localhost" || INTERNAL_SUFFIXES.some((s) => h.endsWith(s));
 }
 
 /** The connection test failed: the client's error text (or `auth_failed`) and the HTTP status. */
-function echec(r: ApiReply): ConnectionResult {
+function connectionFailure(r: ApiReply): ConnectionResult {
   return { ok: false, error: r.error ?? "auth_failed", status: r.status };
 }
 
-/** The listing failed: as `echec`, with an empty list. */
+/** The listing failed: as `connectionFailure`, with an empty list. */
 function listFailure(r: ApiReply): ListResult {
   return { ok: false, error: r.error ?? "auth_failed", status: r.status, repos: [] };
 }
 
 /** A pull request call failed: the raw reply summarised (`error` defaults to `unknown`, `body` is the text the service sent). */
-function erreurApi(codeErreur: string, r: ApiReply): PrResult {
+function apiFailure(errorCode: string, r: ApiReply): PrResult {
   return {
     ok: false,
-    error_code: codeErreur,
+    error_code: errorCode,
     error: r.error ?? "unknown",
     status: r.status,
     body: bodyText(r),
@@ -140,34 +140,38 @@ function createdResult(pr: PullRequest): PrResult {
   return { ok: true, pr_url: pr.url, pr_number: pr.number };
 }
 
-async function listeGithub(http: Http, url: string, entetes: Record<string, string>): Promise<ListResult> {
-  const r = readApiReply(await http(url, { headers: entetes }));
+async function listGithubRepos(
+  http: Http,
+  url: string,
+  headers: Record<string, string>,
+): Promise<ListResult> {
+  const r = readApiReply(await http(url, { headers }));
   const repos = r.ok ? readGithubRepos(r.body) : null;
   return repos === null ? listFailure(r) : { ok: true, repos };
 }
 
-const github: Fournisseur = {
+const github: Provider = {
   providerType: "github",
   apiBase(host, override = "") {
-    if (override) return sansBarreFinale(override);
+    if (override) return withoutTrailingSlash(override);
     return (host || "github.com").toLowerCase() === "github.com"
       ? "https://api.github.com"
       : `https://${host}/api/v3`;
   },
   async testConnection(http, apiBase, token) {
-    const r = readApiReply(await http(`${apiBase}/user`, { headers: entetesGithub(token) }));
+    const r = readApiReply(await http(`${apiBase}/user`, { headers: githubHeaders(token) }));
     const user = r.ok ? readUser(r.body) : null;
-    return user === null ? echec(r) : { ok: true, login: user.login };
+    return user === null ? connectionFailure(r) : { ok: true, login: user.login };
   },
   listRepos(http, apiBase, token) {
-    return listeGithub(
+    return listGithubRepos(
       http,
       `${apiBase}/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member`,
-      entetesGithub(token),
+      githubHeaders(token),
     );
   },
   async createPr(http, d) {
-    const hdr = entetesGithub(d.token);
+    const hdr = githubHeaders(d.token);
     const r1 = readApiReply(
       await http(
         `${d.apiBase}/repos/${d.owner}/${d.repo}/pulls?head=${d.owner}:${d.head}&base=${d.base}&state=open`,
@@ -185,24 +189,24 @@ const github: Fournisseur = {
       }),
     );
     const pr = createdPr("github", r2);
-    return pr ? createdResult(pr) : erreurApi("github_api_error", r2);
+    return pr ? createdResult(pr) : apiFailure("github_api_error", r2);
   },
   compareUrl: (c) => `https://${c.host}/${c.owner}/${c.repo}/compare/${c.base}...${c.head}?expand=1`,
 };
 
-function entetesGithub(token: string): Record<string, string> {
+function githubHeaders(token: string): Record<string, string> {
   return { Authorization: `Bearer ${token}`, "X-GitHub-Api-Version": "2022-11-28" };
 }
 
-const gitlab: Fournisseur = {
+const gitlab: Provider = {
   providerType: "gitlab",
   apiBase(host, override = "") {
-    return override ? sansBarreFinale(override) : `https://${host}/api/v4`;
+    return override ? withoutTrailingSlash(override) : `https://${host}/api/v4`;
   },
   async testConnection(http, apiBase, token) {
     const r = readApiReply(await http(`${apiBase}/user`, { headers: { "PRIVATE-TOKEN": token } }));
     const user = r.ok ? readUser(r.body) : null;
-    return user === null ? echec(r) : { ok: true, login: user.username };
+    return user === null ? connectionFailure(r) : { ok: true, login: user.username };
   },
   async listRepos(http, apiBase, token) {
     const r = readApiReply(
@@ -215,37 +219,37 @@ const gitlab: Fournisseur = {
   },
   async createPr(http, d) {
     const hdr = { "PRIVATE-TOKEN": d.token };
-    const projet = encodeURIComponent(`${d.owner}/${d.repo}`);
+    const project = encodeURIComponent(`${d.owner}/${d.repo}`);
     const r1 = readApiReply(
       await http(
-        `${d.apiBase}/projects/${projet}/merge_requests?source_branch=${d.head}&target_branch=${d.base}&state=opened`,
+        `${d.apiBase}/projects/${project}/merge_requests?source_branch=${d.head}&target_branch=${d.base}&state=opened`,
         { headers: hdr },
       ),
     );
     const open = alreadyOpen("gitlab", r1);
     if (open) return openResult(open);
-    const brouillon = /^(?:draft:|wip:)/u.test(d.title.toLowerCase());
+    const alreadyDraft = /^(?:draft:|wip:)/u.test(d.title.toLowerCase());
     const payload = {
-      title: d.draft && !brouillon ? `Draft: ${d.title}` : d.title,
+      title: d.draft && !alreadyDraft ? `Draft: ${d.title}` : d.title,
       description: d.body,
       source_branch: d.head,
       target_branch: d.base,
     };
     const r2 = readApiReply(
-      await http(`${d.apiBase}/projects/${projet}/merge_requests`, {
+      await http(`${d.apiBase}/projects/${project}/merge_requests`, {
         method: "POST",
         body: payload,
         headers: hdr,
       }),
     );
     const mr = createdPr("gitlab", r2);
-    return mr ? createdResult(mr) : erreurApi("gitlab_api_error", r2);
+    return mr ? createdResult(mr) : apiFailure("gitlab_api_error", r2);
   },
   compareUrl: (c) => `https://${c.host}/${c.owner}/${c.repo}/-/compare/${c.base}...${c.head}`,
 };
 
-/** `_PR_DISABLED` : Gitea répond 404 sur `/pulls` quand l'unité « Pull Requests » du dépôt est désactivée. */
-function prDesactivees(): PrResult {
+/** Gitea answers 404 on `/pulls` when the repository's "Pull Requests" unit is disabled. */
+function pullRequestsDisabled(): PrResult {
   return {
     ok: false,
     error_code: "pull_requests_disabled",
@@ -255,30 +259,30 @@ function prDesactivees(): PrResult {
   };
 }
 
-function entetesGitea(username: string, token: string): Record<string, string> {
+function giteaHeaders(username: string, token: string): Record<string, string> {
   return { Authorization: basicAuthHeader(username || token, username ? token : "") };
 }
 
-const gitea: Fournisseur = {
+const gitea: Provider = {
   providerType: "gitea",
   apiBase(host, override = "") {
-    if (override) return sansBarreFinale(override);
+    if (override) return withoutTrailingSlash(override);
     return `${hostIsPrivate(host) ? "http" : "https"}://${host}/api/v1`;
   },
   async testConnection(http, apiBase, token, username) {
-    const r = readApiReply(await http(`${apiBase}/user`, { headers: entetesGitea(username, token) }));
+    const r = readApiReply(await http(`${apiBase}/user`, { headers: giteaHeaders(username, token) }));
     const user = r.ok ? readUser(r.body) : null;
-    return user === null ? echec(r) : { ok: true, login: user.login };
+    return user === null ? connectionFailure(r) : { ok: true, login: user.login };
   },
   listRepos(http, apiBase, token, username) {
-    return listeGithub(http, `${apiBase}/user/repos?limit=50`, entetesGitea(username, token));
+    return listGithubRepos(http, `${apiBase}/user/repos?limit=50`, giteaHeaders(username, token));
   },
   async createPr(http, d) {
-    const hdr = entetesGitea(d.username, d.token);
+    const hdr = giteaHeaders(d.username, d.token);
     const r1 = readApiReply(
       await http(`${d.apiBase}/repos/${d.owner}/${d.repo}/pulls?state=open`, { headers: hdr }),
     );
-    if (r1.status === 404) return prDesactivees();
+    if (r1.status === 404) return pullRequestsDisabled();
     const open = alreadyOpen("gitea", r1, (pr) => pr.from === d.head && pr.to === d.base);
     if (open) return openResult(open);
     const payload = { title: d.title, body: d.body, head: d.head, base: d.base };
@@ -291,37 +295,37 @@ const gitea: Fournisseur = {
     );
     const pr = createdPr("gitea", r2);
     if (pr) return createdResult(pr);
-    if (r2.status === 404) return prDesactivees();
-    return erreurApi("gitea_api_error", r2);
+    if (r2.status === 404) return pullRequestsDisabled();
+    return apiFailure("gitea_api_error", r2);
   },
   compareUrl: (c) => `https://${c.host}/${c.owner}/${c.repo}/compare/${c.base}...${c.head}`,
 };
 
-function entetesBitbucket(username: string, token: string): Record<string, string> {
+function bitbucketHeaders(username: string, token: string): Record<string, string> {
   return { Authorization: basicAuthHeader(username || "x-token-auth", token) };
 }
 
-const bitbucketCloud: Fournisseur = {
+const bitbucketCloud: Provider = {
   providerType: "bitbucket-cloud",
   apiBase(_host, override = "") {
-    return override ? sansBarreFinale(override) : "https://api.bitbucket.org/2.0";
+    return override ? withoutTrailingSlash(override) : "https://api.bitbucket.org/2.0";
   },
   async testConnection(http, apiBase, token, username) {
-    const r = readApiReply(await http(`${apiBase}/user`, { headers: entetesBitbucket(username, token) }));
+    const r = readApiReply(await http(`${apiBase}/user`, { headers: bitbucketHeaders(username, token) }));
     const user = r.ok ? readUser(r.body) : null;
-    return user === null ? echec(r) : { ok: true, login: user.username || user.nickname };
+    return user === null ? connectionFailure(r) : { ok: true, login: user.username || user.nickname };
   },
   async listRepos(http, apiBase, token, username) {
     const r = readApiReply(
       await http(`${apiBase}/repositories?role=member&pagelen=100&sort=-updated_on`, {
-        headers: entetesBitbucket(username, token),
+        headers: bitbucketHeaders(username, token),
       }),
     );
     const repos = r.ok ? readBitbucketCloudRepos(r.body) : null;
     return repos === null ? listFailure(r) : { ok: true, repos };
   },
   async createPr(http, d) {
-    const hdr = entetesBitbucket(d.username, d.token);
+    const hdr = bitbucketHeaders(d.username, d.token);
     const r1 = readApiReply(
       await http(`${d.apiBase}/repositories/${d.owner}/${d.repo}/pullrequests?state=OPEN`, {
         headers: hdr,
@@ -343,22 +347,22 @@ const bitbucketCloud: Fournisseur = {
       }),
     );
     const pr = createdPr("bitbucket-cloud", r2);
-    return pr ? createdResult(pr) : erreurApi("bitbucket_api_error", r2);
+    return pr ? createdResult(pr) : apiFailure("bitbucket_api_error", r2);
   },
   compareUrl: (c) =>
     `https://${c.host}/${c.owner}/${c.repo}/pull-requests/new?source=${c.head}&dest=${c.base}`,
 };
 
-const bitbucketServer: Fournisseur = {
+const bitbucketServer: Provider = {
   providerType: "bitbucket-server",
   apiBase(host, override = "") {
-    return override ? sansBarreFinale(override) : `https://${host}/rest/api/1.0`;
+    return override ? withoutTrailingSlash(override) : `https://${host}/rest/api/1.0`;
   },
   async testConnection(http, apiBase, token, username) {
     const r = readApiReply(
       await http(`${apiBase}/projects?limit=1`, { headers: { Authorization: `Bearer ${token}` } }),
     );
-    return r.ok ? { ok: true, login: username || null } : echec(r);
+    return r.ok ? { ok: true, login: username || null } : connectionFailure(r);
   },
   async listRepos(http, apiBase, token) {
     const r = readApiReply(
@@ -369,13 +373,13 @@ const bitbucketServer: Fournisseur = {
   },
   async createPr(http, d) {
     const hdr = { Authorization: `Bearer ${d.token}` };
-    const liste = readApiReply(
+    const list = readApiReply(
       await http(
         `${d.apiBase}/projects/${d.owner}/repos/${d.repo}/pull-requests?state=OPEN&direction=OUTGOING`,
         { headers: hdr },
       ),
     );
-    const open = alreadyOpen("bitbucket-server", liste, (pr) => pr.from === d.head && pr.to === d.base);
+    const open = alreadyOpen("bitbucket-server", list, (pr) => pr.from === d.head && pr.to === d.base);
     if (open) return openResult(open);
     const payload = {
       title: d.title,
@@ -391,16 +395,16 @@ const bitbucketServer: Fournisseur = {
       }),
     );
     const pr = createdPr("bitbucket-server", r2);
-    return pr ? createdResult(pr) : erreurApi("bitbucket_server_api_error", r2);
+    return pr ? createdResult(pr) : apiFailure("bitbucket_server_api_error", r2);
   },
   compareUrl: (c) =>
     `https://${c.host}/projects/${c.owner}/repos/${c.repo}/compare/commits?sourceBranch=refs/heads/${c.head}&targetBranch=refs/heads/${c.base}`,
 };
 
-const generique: Fournisseur = {
+const generic: Provider = {
   providerType: "generic",
   apiBase(_host, override = "") {
-    return override ? sansBarreFinale(override) : "";
+    return override ? withoutTrailingSlash(override) : "";
   },
   testConnection() {
     return Promise.resolve({ ok: false, error: "no_api" });
@@ -409,7 +413,7 @@ const generique: Fournisseur = {
     return Promise.resolve({
       ok: false,
       error_code: "no_api",
-      error: "provider sans API de listing",
+      error: "provider has no listing API",
       repos: [],
     });
   },
@@ -417,43 +421,36 @@ const generique: Fournisseur = {
     return Promise.resolve({
       ok: false,
       error_code: "no_api",
-      error: "provider sans API de PR (ouverture manuelle requise)",
+      error: "provider has no PR API (manual opening required)",
     });
   },
   compareUrl: () => "",
 };
 
-const FOURNISSEURS: readonly Fournisseur[] = [
-  github,
-  gitlab,
-  bitbucketCloud,
-  bitbucketServer,
-  gitea,
-  generique,
-];
-const REGISTRE: ReadonlyMap<string, Fournisseur> = new Map(FOURNISSEURS.map((f) => [f.providerType, f]));
-const DETECTE_VERS_COMPARAISON: ReadonlyMap<string, string> = new Map([
+const PROVIDERS: readonly Provider[] = [github, gitlab, bitbucketCloud, bitbucketServer, gitea, generic];
+const REGISTRY: ReadonlyMap<string, Provider> = new Map(PROVIDERS.map((f) => [f.providerType, f]));
+const DETECTED_TO_COMPARISON: ReadonlyMap<string, string> = new Map([
   ["github", "github"],
   ["gitlab", "gitlab"],
   ["bitbucket", "bitbucket-cloud"],
 ]);
 
-/** `get_provider` : fournisseur du type (insensible à la casse), générique à défaut. */
-export function getProvider(providerType: string | null | undefined): Fournisseur {
-  return REGISTRE.get((providerType || "").toLowerCase()) ?? generique;
+/** Provider of the type (case-insensitive), generic by default. */
+export function getProvider(providerType: string | null | undefined): Provider {
+  return REGISTRY.get((providerType || "").toLowerCase()) ?? generic;
 }
 
 export function providerTypes(): string[] {
-  return FOURNISSEURS.map((f) => f.providerType);
+  return PROVIDERS.map((f) => f.providerType);
 }
 
-/** `compare_url_for` : URL web de repli (sans jeton) ; le type du connecteur prime sur l'hébergeur détecté ; `""` si aucun ne s'applique. */
-export function compareUrlFor(detecte: string, c: Comparaison, providerType = ""): string {
-  const cle = (providerType || "").toLowerCase();
-  let f = cle ? REGISTRE.get(cle) : undefined;
+/** Fallback web URL (no token); the connector's type takes precedence over the detected host; `""` when none applies. */
+export function compareUrlFor(detected: string, c: Comparison, providerType = ""): string {
+  const key = (providerType || "").toLowerCase();
+  let f = key ? REGISTRY.get(key) : undefined;
   if (f === undefined) {
-    const type = DETECTE_VERS_COMPARAISON.get((detecte || "").toLowerCase());
-    f = type ? REGISTRE.get(type) : undefined;
+    const type = DETECTED_TO_COMPARISON.get((detected || "").toLowerCase());
+    f = type ? REGISTRY.get(type) : undefined;
   }
   return f === undefined ? "" : f.compareUrl(c);
 }

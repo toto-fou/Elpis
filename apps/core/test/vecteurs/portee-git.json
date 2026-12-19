@@ -1,5 +1,5 @@
 {
-  "source": "règles de portée des comptes git, communes au core (apps/core/src/secrets/portee.ts, git/connecteurs.ts) et à l'interface (frontend/src/utils/portee-git.ts)",
+  "source": "règles de portée des comptes git, communes au core (apps/core/src/secrets/portee.ts, git/connectors.ts) et à l'interface (frontend/src/utils/portee-git.ts)",
   "chemins": [
     ["", ""],
     [" / ", ""],

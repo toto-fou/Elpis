@@ -477,7 +477,7 @@ describe("git", () => {
       {
         "%201": "422 invalid_type path.cid: type invalide (entier attendu)",
         "%2B1": "422 invalid_type path.cid: type invalide (entier attendu)",
-        "-1": "404 Compte introuvable ou rien à modifier",
+        "-1": "404 Account not found or nothing to change",
         "1.0": "422 invalid_type path.cid: type invalide (entier attendu)",
         "1_0": "422 invalid_type path.cid: type invalide (entier attendu)",
         "9007199254740993": "422 too_big path.cid: hors bornes",
@@ -507,9 +507,9 @@ describe("git", () => {
         "not utf-8": "400 Corps JSON invalide.",
         "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"ok":true}",
-        "path null": "404 Compte introuvable ou rien à modifier",
+        "path null": "404 Account not found or nothing to change",
         "text": "422 invalid_type body: type invalide (objet attendu)",
-        "text/plain": "404 Compte introuvable ou rien à modifier",
+        "text/plain": "404 Account not found or nothing to change",
         "token number": "422 invalid_type body.token: type invalide (texte attendu)",
         "utf-16": "400 Corps JSON invalide.",
       }

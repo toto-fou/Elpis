@@ -40,7 +40,7 @@ import { Agent } from "undici";
 import type { Dispatcher } from "undici";
 
 import { jeterCorps } from "./agent";
-import { amont } from "@elpis/sandbox/shared";
+import { parseRepoUrl } from "@elpis/sandbox/shared";
 
 export const UPLOAD = "git-upload-pack";
 export const RECEIVE = "git-receive-pack";
@@ -744,7 +744,7 @@ export async function avecTicket<T>(
   f: (relay: SpecRelais, refus: string[], defie: () => boolean) => Promise<T>,
 ): Promise<T> {
   if (o.service !== UPLOAD && o.service !== RECEIVE) throw new Error(`unsupported git service: ${o.service}`);
-  const [base, depot, origine] = amont(o.url);
+  const [base, depot, origine] = parseRepoUrl(o.url);
   const t: Ticket = {
     uid: o.uid,
     amont: base,

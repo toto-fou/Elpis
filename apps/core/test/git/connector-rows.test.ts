@@ -10,7 +10,7 @@ import { configurerCoffre } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
-  contexteUtilisateur,
+  userContext,
   createConnector,
   findForHost,
   getConnector,
@@ -18,8 +18,8 @@ import {
   listConnectors,
   listConnectorScopes,
   resolveGitCredential,
-} from "../../src/git/connecteurs";
-import { importLegacyGitCredentials, saveGitCredential } from "../../src/git/resolveur";
+} from "../../src/git/connectors";
+import { importLegacyGitCredentials, saveGitCredential } from "../../src/git/resolver";
 
 interface Seed {
   readonly label: string;
@@ -153,7 +153,7 @@ describe("stored git accounts: rows, verdicts and scopes", () => {
   it("address asked → account served (stored form × address)", async () => {
     const got: Record<string, string | null> = {};
     for (const url of ASKED) {
-      const c = await resolveGitCredential(t.base, uid, url, contexteUtilisateur(acteur));
+      const c = await resolveGitCredential(t.base, uid, url, userContext(acteur));
       got[url] = c === null ? null : labelOf(c.connector_id);
     }
     expect(got).toEqual(SERVED);
@@ -162,7 +162,7 @@ describe("stored git accounts: rows, verdicts and scopes", () => {
   it("the account of another owner is never served", async () => {
     const other = await createUser(t.base, "bob", "mdp-bob", { isAdmin: 0 });
     for (const url of ASKED)
-      expect(await resolveGitCredential(t.base, other, url, contexteUtilisateur(acteur)), url).toBeNull();
+      expect(await resolveGitCredential(t.base, other, url, userContext(acteur)), url).toBeNull();
   });
 
   it("scopes of the accounts (the sandbox Git rule) and hosts of the allow list", async () => {
@@ -325,8 +325,8 @@ describe("legacy credentials file: forms → import result", () => {
     const other = Buffer.from(JSON.stringify({ gitlab: { token: "t" } }));
     expect(
       await importLegacyGitCredentials(t.base, uid, other, acteur, {
-        admis: () => Promise.resolve(false),
-        refus: () => void (refused += 1),
+        admitted: () => Promise.resolve(false),
+        onRefused: () => void (refused += 1),
       }),
     ).toBe(0);
     expect(refused).toBe(1);
@@ -362,7 +362,7 @@ describe("an account row that cannot be read", () => {
     );
     await createConnector(t.base, uid, "github", "other.example", { token: "t-o", path: "" }, acteur);
     const ask = async (url: string): Promise<number | null> =>
-      (await resolveGitCredential(t.base, uid, url, contexteUtilisateur(acteur)))?.connector_id ?? null;
+      (await resolveGitCredential(t.base, uid, url, userContext(acteur)))?.connector_id ?? null;
     expect(await ask("https://g.example/org/r")).toBe(b);
     expect(await ask("https://g.example/x/r")).toBe(a);
     await t.base.run("UPDATE git_connectors SET secret_id = 'abc' WHERE id = ?", [b]);

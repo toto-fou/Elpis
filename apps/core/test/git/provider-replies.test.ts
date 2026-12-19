@@ -5,8 +5,8 @@ import { writeFileSync } from "node:fs";
 import type { Dict } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
-import { getProvider } from "../../src/git/fournisseurs";
-import type { DemandePr } from "../../src/git/fournisseurs";
+import { getProvider } from "../../src/git/providers";
+import type { PrRequest } from "../../src/git/providers";
 
 const ABSENT = Symbol("absent");
 type Path = readonly (string | number)[];
@@ -176,7 +176,7 @@ async function viaList(provider: string, reply: Dict): Promise<string> {
   return outcome(() => getProvider(provider).listRepos(http, api, "tok", "alice"));
 }
 
-const DEMANDE: DemandePr = {
+const DEMANDE: PrRequest = {
   apiBase: api,
   token: "tok",
   username: "alice",

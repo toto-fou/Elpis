@@ -3,15 +3,15 @@
 import { differences, GOLDEN, MACHINE } from "@elpis/security/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { reglagesGardeGit } from "../../src/git/garde";
+import { gitGuardSettings } from "../../src/git/guard";
 import { hostColumns, URL_COLUMNS } from "./columns";
 
-const machineOfGit = reglagesGardeGit.machine;
+const machineOfGit = gitGuardSettings.machine;
 beforeAll(() => {
-  reglagesGardeGit.machine = () => Promise.resolve(MACHINE);
+  gitGuardSettings.machine = () => Promise.resolve(MACHINE);
 });
 afterAll(() => {
-  reglagesGardeGit.machine = machineOfGit;
+  gitGuardSettings.machine = machineOfGit;
 });
 
 describe("URL callers over the corpus", () => {

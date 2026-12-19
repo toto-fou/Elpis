@@ -4018,42 +4018,42 @@
       {
         "url": "https://h:99999/r",
         "code": "malformed_url",
-        "message": "URL de dépôt mal formée"
+        "message": "malformed repository URL"
       },
       {
         "url": "https://h:abc/r",
         "code": "malformed_url",
-        "message": "URL de dépôt mal formée"
+        "message": "malformed repository URL"
       },
       {
         "url": "git://h/x.git",
         "code": "scheme_not_relayed",
-        "message": "Schéma « git » : seul Git sur HTTP(S) passe par le relais."
+        "message": "scheme 'git': only Git over HTTP(S) goes through the relay."
       },
       {
         "url": "ssh://h/x",
         "code": "scheme_not_relayed",
-        "message": "Schéma « ssh » : seul Git sur HTTP(S) passe par le relais."
+        "message": "scheme 'ssh': only Git over HTTP(S) goes through the relay."
       },
       {
         "url": "h:o/r.git",
         "code": "scheme_not_relayed",
-        "message": "Schéma « h » : seul Git sur HTTP(S) passe par le relais."
+        "message": "scheme 'h': only Git over HTTP(S) goes through the relay."
       },
       {
         "url": "https://u:p@h/x.git",
         "code": "malformed_url",
-        "message": "URL de dépôt invalide (identifiants, requête ou hôte)"
+        "message": "invalid repository URL (credentials, query or host)"
       },
       {
         "url": "https://u@h/x.git",
         "code": "malformed_url",
-        "message": "URL de dépôt invalide (identifiants, requête ou hôte)"
+        "message": "invalid repository URL (credentials, query or host)"
       },
       {
         "url": "https://:p@h/x.git",
         "code": "malformed_url",
-        "message": "URL de dépôt invalide (identifiants, requête ou hôte)"
+        "message": "invalid repository URL (credentials, query or host)"
       },
       {
         "url": "https://@h/x.git",
@@ -4066,22 +4066,22 @@
       {
         "url": "https:///x.git",
         "code": "malformed_url",
-        "message": "URL de dépôt invalide (identifiants, requête ou hôte)"
+        "message": "invalid repository URL (credentials, query or host)"
       },
       {
         "url": "https://h/x.git?a=1",
         "code": "malformed_url",
-        "message": "URL de dépôt invalide (identifiants, requête ou hôte)"
+        "message": "invalid repository URL (credentials, query or host)"
       },
       {
         "url": "https://h/x.git#f",
         "code": "malformed_url",
-        "message": "URL de dépôt invalide (identifiants, requête ou hôte)"
+        "message": "invalid repository URL (credentials, query or host)"
       },
       {
         "url": "https://h/",
         "code": "malformed_url",
-        "message": "Chemin de dépôt invalide"
+        "message": "invalid repository path"
       },
       {
         "url": "https://h/.git",
@@ -4094,37 +4094,37 @@
       {
         "url": "https://h/a/../b.git",
         "code": "malformed_url",
-        "message": "Chemin de dépôt invalide"
+        "message": "invalid repository path"
       },
       {
         "url": "https://h/a/%2e%2e/b",
         "code": "malformed_url",
-        "message": "Chemin de dépôt invalide"
+        "message": "invalid repository path"
       },
       {
         "url": "https://h/a/%2E./b",
         "code": "malformed_url",
-        "message": "Chemin de dépôt invalide"
+        "message": "invalid repository path"
       },
       {
         "url": "https://h/./a",
         "code": "malformed_url",
-        "message": "Chemin de dépôt invalide"
+        "message": "invalid repository path"
       },
       {
         "url": "https://h/a/.",
         "code": "malformed_url",
-        "message": "Chemin de dépôt invalide"
+        "message": "invalid repository path"
       },
       {
         "url": "https://h/a b",
         "code": "malformed_url",
-        "message": "Chemin de dépôt invalide"
+        "message": "invalid repository path"
       },
       {
         "url": "https://h/a\\b",
         "code": "malformed_url",
-        "message": "Chemin de dépôt invalide"
+        "message": "invalid repository path"
       },
       {
         "url": "  https://h/x.git  ",
@@ -4153,7 +4153,7 @@
       {
         "url": "https://[::1/x",
         "code": "malformed_url",
-        "message": "URL de dépôt mal formée"
+        "message": "malformed repository URL"
       },
       {
         "url": "HTTPS://H/X",
@@ -4174,7 +4174,7 @@
       {
         "url": "",
         "code": "scheme_not_relayed",
-        "message": "Schéma « ? » : seul Git sur HTTP(S) passe par le relais."
+        "message": "scheme '?': only Git over HTTP(S) goes through the relay."
       },
       {
         "url": "https://h/a\tb",

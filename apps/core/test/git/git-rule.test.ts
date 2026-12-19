@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/git/regle-git.test.ts — règle Git du profil réseau côté core (SQLite, PostgreSQL si ELPIS_TEST_PG) : portées des comptes Git, règle d'un compte, hôtes de ses comptes (route interne), PR et import du bac bornés par la règle, comptes Git et dépôts listés bornés aux serveurs choisis. */
+/** apps/core/test/git/git-rule.test.ts — règle Git du profil réseau côté core (SQLite, PostgreSQL si ELPIS_TEST_PG) : portées des comptes Git, règle d'un compte, hôtes de ses comptes (route interne), PR et import du bac bornés par la règle, comptes Git et dépôts listés bornés aux serveurs choisis. */
 import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -25,11 +25,11 @@ import {
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerFamilleGit } from "../../src/git/routes";
+import { createGitFamily } from "../../src/git/routes";
 import { creerFamilleInterneToolhost } from "../../src/relay/http-routes";
-import { createConnector, listConnectorScopes } from "../../src/git/connecteurs";
-import { brancherAdressesInterdites } from "../../src/git/garde";
-import { regleGitDuCompte, serveurPermis, serveursDuProfil } from "../../src/git/regle";
+import { createConnector, listConnectorScopes } from "../../src/git/connectors";
+import { setForbiddenAddresses } from "../../src/git/guard";
+import { accountGitRule, serverAllowed, profileServers } from "../../src/git/rule";
 import { appTest, journalMuet } from "../aides";
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
@@ -116,7 +116,7 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
     bob = await createUser(t.base, "bob", "mdp-bob");
     alice = await createUser(t.base, "alice", "mdp-alice");
     carol = await createUser(t.base, "carol", "mdp-carol");
-    brancherAdressesInterdites(() => false);
+    setForbiddenAddresses(() => false);
     srv = createServer((req, res) => {
       res.writeHead(200, { "content-type": "application/json" });
       const depot = (nom: string): Record<string, unknown> => ({
@@ -136,7 +136,7 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
     const auth = { ...dependancesParDefaut(t.base, () => SVC) };
     app = await appTest({
       familles: [
-        creerFamilleGit({ base: t.base, auditer: () => undefined }),
+        createGitFamily({ base: t.base, audit: () => undefined }),
         creerFamilleInterneToolhost({ auth, journal: journalMuet }),
       ],
       gardes: {
@@ -151,7 +151,7 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
   });
 
   afterAll(async () => {
-    brancherAdressesInterdites(null);
+    setForbiddenAddresses(null);
     restaurer();
     oublierConfigurationAudit();
     await app.close();
@@ -219,27 +219,27 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
       regleDe("libre", "all"),
     ]);
     await choisir(alice, "serveurs");
-    expect(await regleGitDuCompte(t.base, alice)).toEqual({
-      acces: "servers",
-      portees: [
+    expect(await accountGitRule(t.base, alice)).toEqual({
+      access: "servers",
+      scopes: [
         { host: "forge.lan", path: "" },
         { host: "github.com", path: "Acme", exact: true },
       ],
     });
-    expect(await serveursDuProfil(t.base, alice)).toEqual([
+    expect(await profileServers(t.base, alice)).toEqual([
       { host: "forge.lan", path: "" },
       { host: "github.com", path: "Acme" },
     ]);
     await choisir(alice, "comptes");
-    expect(await regleGitDuCompte(t.base, alice)).toEqual({
-      acces: "accounts",
-      portees: [{ host: "autre-compte.lan", path: "", exact: false }],
+    expect(await accountGitRule(t.base, alice)).toEqual({
+      access: "accounts",
+      scopes: [{ host: "autre-compte.lan", path: "", exact: false }],
     });
-    expect(await serveursDuProfil(t.base, alice)).toBeNull();
+    expect(await profileServers(t.base, alice)).toBeNull();
     for (const profil of ["libre", "inexistant"]) {
       await choisir(alice, profil);
-      expect(await regleGitDuCompte(t.base, alice), profil).toEqual({ acces: "all" });
-      expect(await serveursDuProfil(t.base, alice), profil).toBeNull();
+      expect(await accountGitRule(t.base, alice), profil).toEqual({ access: "all" });
+      expect(await profileServers(t.base, alice), profil).toBeNull();
     }
   });
 
@@ -260,11 +260,11 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
       ["forge.lan:443", true],
       ["forge.lan:80", true],
     ] as const)
-      expect(await serveurPermis(t.base, bob, h), h).toBe(attendu);
+      expect(await serverAllowed(t.base, bob, h), h).toBe(attendu);
     await choisir(bob, "comptes");
-    expect(await serveurPermis(t.base, bob, "n'importe.quoi")).toBe(true);
+    expect(await serverAllowed(t.base, bob, "n'importe.quoi")).toBe(true);
     await choisir(bob, "inexistant");
-    expect(await serveurPermis(t.base, bob, "n'importe.quoi")).toBe(true);
+    expect(await serverAllowed(t.base, bob, "n'importe.quoi")).toBe(true);
   });
 
   it("route interne des hôtes : hôtes et portées des comptes du compte signé", async () => {
@@ -355,7 +355,7 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
       const refus = await appel(carol, "POST", "/api/git/connectors", corps("ailleurs.lan"));
       expect([refus.statusCode, refus.json()]).toEqual([
         403,
-        { detail: "Ce serveur Git n'est pas autorisé pour votre compte. Demandez à votre administrateur." },
+        { detail: "This Git server is not allowed for your account. Ask your administrator." },
       ]);
       expect(await t.base.get("SELECT id FROM git_connectors WHERE host = 'ailleurs.lan'")).toBeUndefined();
       const ok = await appel(carol, "POST", "/api/git/connectors", corps(hote.toUpperCase()));

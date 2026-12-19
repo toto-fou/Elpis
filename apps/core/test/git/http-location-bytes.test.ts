@@ -5,7 +5,7 @@ import type { IncomingMessage, Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { brancherAdressesInterdites } from "../../src/git/garde";
+import { setForbiddenAddresses } from "../../src/git/guard";
 import { httpJson } from "../../src/git/http";
 
 let srv: Server;
@@ -13,7 +13,7 @@ let port = 0;
 const urls: string[] = [];
 
 beforeAll(async () => {
-  brancherAdressesInterdites(() => false);
+  setForbiddenAddresses(() => false);
   srv = createServer((req: IncomingMessage, res) => {
     urls.push(req.url ?? "");
     if (req.url === "/depart") {
@@ -29,7 +29,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  brancherAdressesInterdites(null);
+  setForbiddenAddresses(null);
   await new Promise<void>((ok) => srv.close(() => ok()));
 });
 

@@ -956,12 +956,12 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"provider_type invalide (un de ['github', 'gitlab', 'bitbucket-cloud', 'bitbucket-server', 'gitea', 'generic'])\"}",
+      "corps": "{\"detail\":\"invalid provider_type (one of ['github', 'gitlab', 'bitbucket-cloud', 'bitbucket-server', 'gitea', 'generic'])\"}",
       "audits": []
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"host requis (ex. github.com, gitlab.acme.internal)\"}",
+      "corps": "{\"detail\":\"host required (e.g. github.com, gitlab.acme.internal)\"}",
       "audits": []
     },
     {
@@ -992,7 +992,7 @@
     },
     {
       "statut": 409,
-      "corps": "{\"detail\":\"Un autre compte s'applique déjà à gh.example:8443/colle.\"}",
+      "corps": "{\"detail\":\"Another account already applies to gh.example:8443/colle.\"}",
       "audits": []
     },
     {
@@ -1023,7 +1023,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":false,\"error\":\"HTTP 401: Unauthorized\",\"status\":401,\"host\":\"127.0.0.1:<PORT>\",\"api_base\":\"http://127.0.0.1:<PORT>/api/v1\",\"hint\":\"401/403 : identifiants refusés par l'API. Pour GitLab/GitHub un Personal Access Token est OBLIGATOIRE (le mot de passe ne marche pas pour l'API). Pour Gitea, vérifie le login/mot de passe, ou utilise un token si 2FA.\"}",
+      "corps": "{\"ok\":false,\"error\":\"HTTP 401: Unauthorized\",\"status\":401,\"host\":\"127.0.0.1:<PORT>\",\"api_base\":\"http://127.0.0.1:<PORT>/api/v1\",\"hint\":\"401/403: credentials refused by the API. For GitLab/GitHub a Personal Access Token is REQUIRED (the password does not work for the API). For Gitea, check the login/password, or use a token if 2FA is on.\"}",
       "audits": [
         {
           "user_id": 2,
@@ -1151,7 +1151,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":false,\"error\":\"HTTP 404: Not Found\",\"status\":404,\"host\":\"127.0.0.1:<PORT>\",\"api_base\":\"http://127.0.0.1:<PORT>/absent\",\"hint\":\"404 : api_base probablement faux (vérifie le chemin /api/v1, /api/v4…).\"}",
+      "corps": "{\"ok\":false,\"error\":\"HTTP 404: Not Found\",\"status\":404,\"host\":\"127.0.0.1:<PORT>\",\"api_base\":\"http://127.0.0.1:<PORT>/absent\",\"hint\":\"404: api_base probably wrong (check the /api/v1, /api/v4… path).\"}",
       "audits": [
         {
           "user_id": 2,
@@ -1246,7 +1246,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":false,\"error\":\"Network: connection refused\",\"status\":0,\"host\":\"127.0.0.1:1\",\"api_base\":\"http://127.0.0.1:1/api/v1\",\"hint\":\"Pas de réponse de http://127.0.0.1:1/api/v1 : host/scheme/port erronés (Gitea en HTTP ? api_base doit être http://host:port/api/v1) ou service injoignable depuis l'app.\"}",
+      "corps": "{\"ok\":false,\"error\":\"Network: connection refused\",\"status\":0,\"host\":\"127.0.0.1:1\",\"api_base\":\"http://127.0.0.1:1/api/v1\",\"hint\":\"No response from http://127.0.0.1:1/api/v1: wrong host/scheme/port (Gitea over HTTP? api_base must be http://host:port/api/v1) or service unreachable from the app.\"}",
       "audits": [
         {
           "user_id": 2,
@@ -1304,12 +1304,12 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Compte introuvable\"}",
+      "corps": "{\"detail\":\"Account not found\"}",
       "audits": []
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Compte introuvable\"}",
+      "corps": "{\"detail\":\"Account not found\"}",
       "audits": []
     },
     {
@@ -1319,7 +1319,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Compte introuvable\"}",
+      "corps": "{\"detail\":\"Account not found\"}",
       "audits": []
     },
     {
@@ -1338,7 +1338,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"provider_type invalide\"}",
+      "corps": "{\"detail\":\"invalid provider_type\"}",
       "audits": []
     },
     {
@@ -1357,7 +1357,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Compte introuvable ou rien à modifier\"}",
+      "corps": "{\"detail\":\"Account not found or nothing to change\"}",
       "audits": []
     },
     {
@@ -1396,7 +1396,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Compte introuvable ou rien à modifier\"}",
+      "corps": "{\"detail\":\"Account not found or nothing to change\"}",
       "audits": []
     },
     {
@@ -1416,7 +1416,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Compte introuvable\"}",
+      "corps": "{\"detail\":\"Account not found\"}",
       "audits": []
     },
     {
@@ -1435,7 +1435,7 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Compte introuvable\"}",
+      "corps": "{\"detail\":\"Account not found\"}",
       "audits": []
     },
     {

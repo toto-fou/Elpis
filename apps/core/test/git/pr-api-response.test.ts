@@ -12,9 +12,9 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { configurerCoffre } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { contexteUtilisateur, createConnector } from "../../src/git/connecteurs";
-import { brancherAdressesInterdites } from "../../src/git/garde";
-import { ouvrirPrPourHote } from "../../src/git/pr";
+import { userContext, createConnector } from "../../src/git/connectors";
+import { setForbiddenAddresses } from "../../src/git/guard";
+import { openPrForHost } from "../../src/git/pr";
 
 /** What the fake forge answers to the creation call (the listing of open pull requests answers `[]`). */
 interface Reply {
@@ -166,7 +166,7 @@ describe("pull request block: the forge's reply as the tool host receives it", (
     await initialiserBase(t.base);
     uid = await createUser(t.base, "bob", "mdp-bob");
     acteur.userId = uid;
-    brancherAdressesInterdites(() => false);
+    setForbiddenAddresses(() => false);
     srv = createServer((req, res) => {
       req.resume();
       req.on("end", () => {
@@ -186,7 +186,7 @@ describe("pull request block: the forge's reply as the tool host receives it", (
   });
 
   afterAll(async () => {
-    brancherAdressesInterdites(null);
+    setForbiddenAddresses(null);
     srv.closeAllConnections();
     await new Promise((ok) => srv.close(ok));
     await t.fermer();
@@ -202,7 +202,7 @@ describe("pull request block: the forge's reply as the tool host receives it", (
       body: "B",
       draft: false,
     };
-    const result = await ouvrirPrPourHote(t.base, uid, demande, { contexte: contexteUtilisateur(acteur) });
+    const result = await openPrForHost(t.base, uid, demande, { context: userContext(acteur) });
     expect(result).toMatchObject(expected);
     expect(JSON.stringify(result)).not.toContain("tok-pr");
   });

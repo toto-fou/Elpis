@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { brancherJournal } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
 
-import { bumpLastUsed } from "../../src/git/connecteurs";
-import { importLegacyGitCredentials } from "../../src/git/resolveur";
+import { bumpLastUsed } from "../../src/git/connectors";
+import { importLegacyGitCredentials } from "../../src/git/resolver";
 
 const warn = vi.fn();
 brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));

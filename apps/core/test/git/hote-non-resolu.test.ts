@@ -12,7 +12,7 @@ import { configurerCoffre } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerFamilleGit } from "../../src/git/routes";
+import { createGitFamily } from "../../src/git/routes";
 import { appTest } from "../aides";
 
 describe("connecteur git dont l'hôte ne se résout pas", () => {
@@ -34,7 +34,7 @@ describe("connecteur git dont l'hôte ne se résout pas", () => {
     await createUser(t.base, "alice", "mdp-alice", { isAdmin: 0 });
     app = await appTest({
       familles: [
-        creerFamilleGit({
+        createGitFamily({
           base: t.base,
           resoudre: (hote) => {
             resolus.push(hote);
@@ -44,7 +44,7 @@ describe("connecteur git dont l'hôte ne se résout pas", () => {
             appels.push(url);
             return Promise.resolve({ ok: true, status: 200, body: {} });
           },
-          auditer: () => undefined,
+          audit: () => undefined,
         }),
       ],
       gardes: {

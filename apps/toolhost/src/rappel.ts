@@ -3,7 +3,7 @@
 import { estDict, readEach, readOne, stringifyExactInts, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { IMPORT_KEPT, parseGitCredential } from "./files";
-import type { PorteeGit } from "@elpis/sandbox/shared";
+import type { GitScope } from "@elpis/sandbox/shared";
 import type { GitCredential } from "./files";
 import { creerIdentite, IDENTITY_HEADER, sign, sousAgentEnDict } from "@elpis/security";
 import type { SousAgentHote } from "@elpis/security";
@@ -246,12 +246,12 @@ export class ClientRappel {
   }
 
   /** Portées des comptes git du compte de l'enveloppe signée (règle Git « comptes Git du compte ») : hôte, chemin (`""` : tout l'hôte), casse exacte. */
-  async connectorScopes(compte: CompteSigne): Promise<PorteeGit[]> {
+  async connectorScopes(compte: CompteSigne): Promise<GitScope[]> {
     if (compte.user_id <= 0 || !compte.username) return [];
     const signe = { user_id: Math.trunc(compte.user_id), username: compte.username };
     const cle = `scopes:${JSON.stringify([signe.user_id, signe.username])}`;
     const c = this.lu(cle);
-    if (c.trouve) return [...((c.valeur as PorteeGit[] | null) ?? [])];
+    if (c.trouve) return [...((c.valeur as GitScope[] | null) ?? [])];
     const d = await this.appeler("GET", "/api/internal/git/connector-hosts", undefined, undefined, signe);
     const scopes = readReply(connectorScopesReplySchema, d)?.scopes;
     const portees =

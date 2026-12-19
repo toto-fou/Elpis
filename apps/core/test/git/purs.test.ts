@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { defaultProviderType, detectProvider, normalizeHost } from "../../src/git/detection";
-import { compareUrlFor, getProvider, hostIsPrivate, providerTypes } from "../../src/git/fournisseurs";
-import type { DemandePr, OptionsAppel } from "../../src/git/fournisseurs";
+import { compareUrlFor, getProvider, hostIsPrivate, providerTypes } from "../../src/git/providers";
+import type { PrRequest, CallOptions } from "../../src/git/providers";
 import type { Dict } from "@elpis/common";
 
 const V = JSON.parse(readFileSync(new URL("../vecteurs/git.json", import.meta.url), "utf-8")) as {
@@ -26,7 +26,7 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/git.json", import.meta.ur
     { sortie?: unknown; erreur?: string; appels: unknown[] },
   ][];
   pr_reponses: Dict[][];
-  pr_demandes: Omit<DemandePr, "apiBase" | "token" | "username">[];
+  pr_demandes: Omit<PrRequest, "apiBase" | "token" | "username">[];
   prs: [
     string,
     number,
@@ -93,7 +93,7 @@ describe("ouverture de PR (vecteurs)", () => {
     for (const [t, i, j, jeton, login, attendu] of V.prs) {
       const reponses = V.pr_reponses[i] ?? [];
       const appels: unknown[] = [];
-      const http = (url: string, options: OptionsAppel): Promise<Dict> => {
+      const http = (url: string, options: CallOptions): Promise<Dict> => {
         appels.push([url, options]);
         return Promise.resolve(reponses[Math.min(appels.length, reponses.length) - 1] ?? {});
       };

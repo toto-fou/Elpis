@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/test/regle-git.test.ts — règle Git d'un profil réseau : serveurs saisis mis en forme, règle lue de config.json (défaut, valeurs illisibles signalées), profil de repli. */
+/** packages/sandbox/test/git-rule.test.ts — règle Git d'un profil réseau : serveurs saisis mis en forme, règle lue de config.json (défaut, valeurs illisibles signalées), profil de repli. */
 import { describe, expect, it } from "vitest";
 
 import { configBacDepuis, profilParId, serveurGitCanonique } from "../src/index";

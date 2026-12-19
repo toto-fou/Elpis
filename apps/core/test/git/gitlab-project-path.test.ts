@@ -3,7 +3,7 @@
 import type { Dict } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
-import { getProvider } from "../../src/git/fournisseurs";
+import { getProvider } from "../../src/git/providers";
 
 describe("GitLab project path", () => {
   it("an owner and repository holding ! ' ( ) * and a space form one encoded segment", async () => {

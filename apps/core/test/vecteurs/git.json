@@ -10325,7 +10325,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10355,7 +10355,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10385,7 +10385,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10415,7 +10415,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10445,7 +10445,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10475,7 +10475,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10505,7 +10505,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10535,7 +10535,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10565,7 +10565,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10595,7 +10595,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10625,7 +10625,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10655,7 +10655,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10685,7 +10685,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10715,7 +10715,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10745,7 +10745,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10775,7 +10775,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10805,7 +10805,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10835,7 +10835,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10865,7 +10865,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10895,7 +10895,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10925,7 +10925,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10955,7 +10955,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -10985,7 +10985,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -11015,7 +11015,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -11045,7 +11045,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -11075,7 +11075,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -11105,7 +11105,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -11135,7 +11135,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -11165,7 +11165,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -11195,7 +11195,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -11225,7 +11225,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -11255,7 +11255,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -11285,7 +11285,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -11315,7 +11315,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -11345,7 +11345,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -11375,7 +11375,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -11405,7 +11405,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -11435,7 +11435,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -11465,7 +11465,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de listing",
+          "error": "provider has no listing API",
           "repos": []
         },
         "appels": []
@@ -18845,7 +18845,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -18860,7 +18860,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -18875,7 +18875,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -18890,7 +18890,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -18905,7 +18905,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -18920,7 +18920,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -18935,7 +18935,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -18950,7 +18950,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -18965,7 +18965,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -18980,7 +18980,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -18995,7 +18995,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19010,7 +19010,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19025,7 +19025,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19040,7 +19040,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19055,7 +19055,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19070,7 +19070,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19085,7 +19085,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19100,7 +19100,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19115,7 +19115,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19130,7 +19130,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19145,7 +19145,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19160,7 +19160,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19175,7 +19175,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19190,7 +19190,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19205,7 +19205,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19220,7 +19220,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19235,7 +19235,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19250,7 +19250,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19265,7 +19265,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19280,7 +19280,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19295,7 +19295,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19310,7 +19310,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19325,7 +19325,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19340,7 +19340,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19355,7 +19355,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19370,7 +19370,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19385,7 +19385,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19400,7 +19400,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19415,7 +19415,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19430,7 +19430,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19445,7 +19445,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }
@@ -19460,7 +19460,7 @@
         "sortie": {
           "ok": false,
           "error_code": "no_api",
-          "error": "provider sans API de PR (ouverture manuelle requise)"
+          "error": "provider has no PR API (manual opening required)"
         },
         "appels": []
       }

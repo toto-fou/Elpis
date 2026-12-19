@@ -12,7 +12,7 @@ import {
 import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { regleCouvre } from "@elpis/sandbox/shared";
+import { ruleCovers } from "@elpis/sandbox/shared";
 import { intParam, parseBody, parseParams, premierEntete, textParam } from "@elpis/http";
 import { IDENTITY_HEADER, verify } from "@elpis/security";
 import type { Identity } from "@elpis/security";
@@ -20,17 +20,17 @@ import type { FastifyRequest } from "fastify";
 
 import { ancresDeLaBase, obsKey } from "../bureau";
 import {
-  hoteEnregistre,
-  identifiantGitDisponible,
+  isHostRegistered,
+  gitCredentialAvailable,
   listConnectorHosts,
   listConnectorScopes,
   resolveGitCredential,
-} from "../git/connecteurs";
-import type { ContexteGit } from "../git/connecteurs";
+} from "../git/connectors";
+import type { GitContext } from "../git/connectors";
 import { detectProvider, normalizeHost } from "../git/detection";
-import { ouvrirPrPourHote } from "../git/pr";
-import { regleGitDuCompte, serveurPermis } from "../git/regle";
-import { importLegacyGitCredentials, saveGitCredential } from "../git/resolveur";
+import { openPrForHost } from "../git/pr";
+import { accountGitRule, serverAllowed } from "../git/rule";
+import { importLegacyGitCredentials, saveGitCredential } from "../git/resolver";
 import type { Journal } from "../journal";
 import { jetonServiceDuManifeste } from "../identity/service-token";
 import { resolveNetworkProfileId } from "./identite";
@@ -92,7 +92,7 @@ export async function compteSigne(
 const RUN_DE_ROUTINE = /^(routine:-?\d+:run:-?\d+)(?:#|$)/u;
 
 /** Lecture d'un jeton git pour le compte signé : politique et journal du coffre selon la conversation, le run de routine et le sous-agent de l'enveloppe. */
-function contexteSigne(uid: number, username: string, identite: Identity): ContexteGit {
+function contexteSigne(uid: number, username: string, identite: Identity): GitContext {
   const run = RUN_DE_ROUTINE.exec(identite.chat_id)?.[1] ?? null;
   return {
     acteur: { userId: uid, username, ip: null },
@@ -197,7 +197,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
           if (!remote_url) throw new HttpError(400, "remote_url requis");
           let available = false;
           try {
-            available = await identifiantGitDisponible(
+            available = await gitCredentialAvailable(
               base,
               uid,
               remote_url,
@@ -239,7 +239,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
           const { uid, username, identite } = await compteSigne(dep, req);
           const d = parseBody(req, pullRequestRequestSchema);
           // La règle Git du profil borne aussi les PR : jamais sur un dépôt que le relais refuserait.
-          if (!regleCouvre(await regleGitDuCompte(base, uid), d.remote_url))
+          if (!ruleCovers(await accountGitRule(base, uid), d.remote_url))
             return {
               ok: true,
               result: {
@@ -248,9 +248,9 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
                 hint: "The repository is not allowed by the Git rule of the sandbox network profile: PR not opened; only the administrator can change the rule.",
               },
             };
-          const result = await ouvrirPrPourHote(base, uid, d, {
-            contexte: contexteSigne(uid, username, identite),
-            signaler: (e) =>
+          const result = await openPrForHost(base, uid, d, {
+            context: contexteSigne(uid, username, identite),
+            report: (e) =>
               dep.journal.warn(
                 `[internal] résolution d'identifiant git impossible : ${e instanceof Error ? e.name : typeof e}`,
               ),
@@ -357,9 +357,9 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
               donnees,
               { userId: uid, username, ip: null },
               {
-                admis: async (hote) =>
-                  (await hoteEnregistre(base, uid, hote)) && serveurPermis(base, uid, hote),
-                refus: () => void (refuses += 1),
+                admitted: async (hote) =>
+                  (await isHostRegistered(base, uid, hote)) && serverAllowed(base, uid, hote),
+                onRefused: () => void (refuses += 1),
               },
             ),
           );

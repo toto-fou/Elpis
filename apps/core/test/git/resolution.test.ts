@@ -12,7 +12,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { configurerCoffre } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { contexteUtilisateur, createConnector, resolveGitCredential } from "../../src/git/connecteurs";
+import { userContext, createConnector, resolveGitCredential } from "../../src/git/connectors";
 
 describe("résolution d'un identifiant git : hôte exact du connecteur", () => {
   let t: BaseDeTest;
@@ -51,11 +51,11 @@ describe("résolution d'un identifiant git : hôte exact du connecteur", () => {
   });
 
   const jeton = async (url: string): Promise<string | null> =>
-    (await resolveGitCredential(t.base, uid, url, contexteUtilisateur(acteur)))?.token ?? null;
+    (await resolveGitCredential(t.base, uid, url, userContext(acteur)))?.token ?? null;
 
   it("hôte enregistré : jeton, hôte et API du connecteur", async () => {
     expect(
-      await resolveGitCredential(t.base, uid, "https://github.com/o/r.git", contexteUtilisateur(acteur)),
+      await resolveGitCredential(t.base, uid, "https://github.com/o/r.git", userContext(acteur)),
     ).toMatchObject({
       token: "ghp",
       username: "ci",

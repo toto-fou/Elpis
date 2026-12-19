@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { brancherAdressesInterdites } from "../../src/git/garde";
+import { setForbiddenAddresses } from "../../src/git/guard";
 import { httpJson } from "../../src/git/http";
 
 const BOM = String.fromCodePoint(0xfeff);
@@ -17,7 +17,7 @@ describe("git API client JSON (fake server on the loopback, allowed here only)",
   const received: string[] = [];
   const replies = new Map<string, Buffer>();
   beforeAll(async () => {
-    brancherAdressesInterdites(() => false);
+    setForbiddenAddresses(() => false);
     srv = createServer((req, res) => {
       const chunks: Buffer[] = [];
       req.on("data", (c: Buffer) => chunks.push(c));
@@ -31,7 +31,7 @@ describe("git API client JSON (fake server on the loopback, allowed here only)",
     port = (srv.address() as AddressInfo).port;
   });
   afterAll(async () => {
-    brancherAdressesInterdites(null);
+    setForbiddenAddresses(null);
     await new Promise((ok) => srv.close(ok));
   });
   const call = (path: string, body?: Record<string, unknown>): Promise<Record<string, unknown>> =>

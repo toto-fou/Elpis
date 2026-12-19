@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/git/detection.ts — URL d'un dépôt distant : hébergeur détecté, hôte, propriétaire, dépôt ; hôte nu d'une saisie (shared_infra/git/detect.py). */
+/** apps/core/src/git/detection.ts — remote repository URL: detected provider, host, owner, repository; bare host of an input. */
 import { urlsplit, trimChars } from "@elpis/common";
 
-const DETECTE_VERS_TYPE: ReadonlyMap<string, string> = new Map([
+const DETECTED_TO_TYPE: ReadonlyMap<string, string> = new Map([
   ["github", "github"],
   ["gitlab", "gitlab"],
   ["bitbucket", "bitbucket-cloud"],
@@ -12,15 +12,15 @@ const DETECTE_VERS_TYPE: ReadonlyMap<string, string> = new Map([
 const URL_HTTP = /^https?:\/\/(?:[^@]+@)?([^/]+)\/([^\n]+?)(?:\.git)?\/?$/u;
 const URL_SSH = /^(?:[^@/]+@)?([^:/]+):([^\n]+?)(?:\.git)?$/u;
 
-interface DepotDetecte {
+interface DetectedRepo {
   provider: string;
   host: string;
   owner: string;
   repo: string;
 }
 
-/** `detect_provider` : `{provider, host, owner, repo}` (hôte dans sa casse, port compris) ou `null` si l'URL ne se lit pas. */
-export function detectProvider(remoteUrl: string | null | undefined): DepotDetecte | null {
+/** `{provider, host, owner, repo}` (host in its case, port included) or `null` if the URL cannot be read. */
+export function detectProvider(remoteUrl: string | null | undefined): DetectedRepo | null {
   if (!remoteUrl) return null;
   const url = remoteUrl.trim();
   const m = (url.includes("://") ? URL_HTTP : URL_SSH).exec(url);
@@ -37,24 +37,24 @@ export function detectProvider(remoteUrl: string | null | undefined): DepotDetec
   return { provider, host, owner: parts[0] ?? "", repo: parts.slice(1).join("/") };
 }
 
-/** `default_provider_type` : type de connecteur d'un hébergeur détecté, `generic` à défaut. */
-export function defaultProviderType(detecte: string | null | undefined): string {
-  return DETECTE_VERS_TYPE.get(detecte || "") ?? "generic";
+/** Connector type of a detected provider, `generic` by default. */
+export function defaultProviderType(detected: string | null | undefined): string {
+  return DETECTED_TO_TYPE.get(detected || "") ?? "generic";
 }
 
-/** `normalize_host` : `hôte[:port]` en minuscules d'une URL, d'une forme SSH ou d'un `hôte/chemin` collés ; lève comme `urlsplit` sur des crochets invalides. */
+/** Lowercase `host[:port]` of a URL, an SSH form or a pasted `host/path`; throws like `urlsplit` on invalid brackets. */
 export function normalizeHost(raw: string | null | undefined): string {
   const s = (raw || "").trim();
   if (!s) return "";
   let netloc: string;
-  const arobase = s.indexOf("@");
-  const apres = arobase >= 0 ? s.slice(arobase + 1) : "";
+  const at = s.indexOf("@");
+  const afterAt = at >= 0 ? s.slice(at + 1) : "";
   if (s.includes("://")) netloc = urlsplit(s).netloc || "";
-  else if (arobase >= 0 && apres.includes(":") && !apres.slice(0, apres.indexOf(":")).includes("/"))
-    netloc = apres.slice(0, apres.indexOf(":"));
+  else if (at >= 0 && afterAt.includes(":") && !afterAt.slice(0, afterAt.indexOf(":")).includes("/"))
+    netloc = afterAt.slice(0, afterAt.indexOf(":"));
   else {
-    const barre = s.indexOf("/");
-    netloc = barre >= 0 ? s.slice(0, barre) : s;
+    const slash = s.indexOf("/");
+    netloc = slash >= 0 ? s.slice(0, slash) : s;
   }
   if (netloc.includes("@")) netloc = netloc.slice(netloc.lastIndexOf("@") + 1);
   return netloc.trim().toLowerCase();

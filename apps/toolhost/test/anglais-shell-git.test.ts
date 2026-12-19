@@ -30,10 +30,6 @@ describe("textes du bac, de l'agent et du relais en anglais (harnais B-13)", () 
         "the sandbox must be restarted; if the problem persists, the administrator must check it.",
       ],
       [
-        "URL de dépôt invalide (identifiants, requête ou hôte)",
-        "invalid repository URL (credentials, query or host)",
-      ],
-      [
         "fatal: x\nRelais Git : push vers refs/heads/main hors de l'opération autorisée",
         "fatal: x\nGit relay: push to refs/heads/main is outside the authorized operation",
       ],

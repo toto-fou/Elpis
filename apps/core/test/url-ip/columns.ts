@@ -9,11 +9,11 @@ import { blockRemoteUrlReason, cibleNonAmbigue } from "@elpis/security";
 import { MACHINE, resolve } from "@elpis/security/test";
 
 import { court } from "../../src/admin/vue";
-import { cheminDeLUrl, hoteJoint } from "../../src/git/connecteurs";
+import { repoPathOfUrl, joinedHost } from "../../src/git/connectors";
 import { normalizeHost } from "../../src/git/detection";
-import { hostIsPrivate } from "../../src/git/fournisseurs";
-import { gardeGit } from "../../src/git/garde";
-import { retirerIdentifiants } from "../../src/git/http";
+import { hostIsPrivate } from "../../src/git/providers";
+import { gitGuard } from "../../src/git/guard";
+import { shouldDropCredentials } from "../../src/git/http";
 import { jugeSortant } from "../../src/identity/sortant";
 import { engineOrigin } from "../../src/images/config";
 import { parseTarget } from "../../src/ops/transfert";
@@ -55,7 +55,7 @@ const REQUEST = {
   schema: "https",
 };
 
-/** Callers given a URL. `gardeGit` reads the machine from `reglagesGardeGit`, which the caller sets to `MACHINE`. */
+/** Callers given a URL. `gitGuard` reads the machine from `gitGuardSettings`, which the caller sets to `MACHINE`. */
 export const URL_COLUMNS: Readonly<Record<string, (u: string) => unknown>> = {
   "security.blockRemoteUrlReason.strict": (u) => blockRemoteUrlReason(u, { resoudre: resolve }),
   "security.blockRemoteUrlReason.critical": (u) =>
@@ -73,20 +73,20 @@ export const URL_COLUMNS: Readonly<Record<string, (u: string) => unknown>> = {
     blockRemoteUrlReason(u, { allowSchemes: ["http"], resoudre: resolve }),
   "security.cibleNonAmbigue": (u) => cibleNonAmbigue(u)?.href ?? null,
   "core.gardeGit": (u) =>
-    gardeGit(u, { allowSchemes: ["https", "http", "git"], allowHosts: ["git.corp.lan"], resoudre: resolve }),
+    gitGuard(u, { allowSchemes: ["https", "http", "git"], allowHosts: ["git.corp.lan"], resoudre: resolve }),
   "core.gardeGit.critical": (u) =>
-    gardeGit(u, { allowSchemes: ["https"], allowHosts: [], criticalOnly: true, resoudre: resolve }),
+    gitGuard(u, { allowSchemes: ["https"], allowHosts: [], criticalOnly: true, resoudre: resolve }),
   "core.isLoopback": (u) => isLoopback(u),
   "core.engineOrigin": (u) => engineOrigin(u),
   "core.court": (u) => court(u),
   "core.parseTarget": (u) => parseTargetAsRecorded(u),
   "core.urlSansSecret": (u) => urlSansSecret(u),
   "core.masquerAdresse": (u) => masquerAdresse(`failed: ${u} | example.com:443 | 10.0.0.5 | localhost`, u),
-  "core.hoteJoint": (u) => hoteJoint(u, plainAuthority(u)),
-  "core.cheminDeLUrl": (u) => cheminDeLUrl(u),
+  "core.hoteJoint": (u) => joinedHost(u, plainAuthority(u)),
+  "core.cheminDeLUrl": (u) => repoPathOfUrl(u),
   "core.normalizeHost": (u) => normalizeHost(u),
-  "core.retirerIdentifiants.to": (u) => retirerIdentifiants("https://example.com/a", u),
-  "core.retirerIdentifiants.from": (u) => retirerIdentifiants(u, "https://example.com/b"),
+  "core.retirerIdentifiants.to": (u) => shouldDropCredentials("https://example.com/a", u),
+  "core.retirerIdentifiants.from": (u) => shouldDropCredentials(u, "https://example.com/b"),
   "core.reecrireUrlLocale": (u) => reecrireUrlLocale(u, REQUEST),
   "mcp.stripMcpPath": (u) => stripMcpPath(u),
   "browser.normalizeUrl": (u) => normalizeUrl(u),

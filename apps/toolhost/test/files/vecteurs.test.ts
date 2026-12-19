@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { ErreurCheminBac, feuilleCourte, lexicalRel, stripWorkPrefix, toContainer } from "@elpis/security";
-import { amont, RelayRefused } from "@elpis/sandbox/shared";
+import { parseRepoUrl, RelayRefused } from "@elpis/sandbox/shared";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
@@ -194,7 +194,7 @@ describe("relais Git (git_relay.py)", () => {
     for (const c of V.relais.amont) {
       let sortie: Dict;
       try {
-        sortie = { url: c.url, ok: amont(c.url) };
+        sortie = { url: c.url, ok: parseRepoUrl(c.url) };
       } catch (e) {
         if (!(e instanceof RelayRefused)) throw e;
         sortie = { url: c.url, code: e.code, message: e.message };

@@ -2,7 +2,7 @@
 /** apps/core/test/index.ts — the `@elpis/core/test` entry: the core pieces the tool host tests plug into (store swap, MCP clients, connectors, secrets, chat store, zip, pages) and the core test helpers. */
 export { remplacerBase } from "../src/base";
 export { upsertChat, mergeMetaJson } from "../src/chat/stockage";
-export { createConnector, getConnector, listConnectors } from "../src/git/connecteurs";
+export { createConnector, getConnector, listConnectors } from "../src/git/connectors";
 export { buildCallMeta } from "../src/loop/dispatch-outils";
 export { toolHostWorkPort } from "../src/ops/tool-host-work";
 export { EcrivainZip, LecteurZip } from "../src/ops/zip-disque";

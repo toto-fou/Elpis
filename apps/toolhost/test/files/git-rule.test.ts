@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/files/regle-git.test.ts — règle Git d'un profil réseau : portées, couverture d'une URL, protections du relais (réseau local, machine), refus avant tout transfert et clone permis de bout en bout. */
+/** apps/toolhost/test/files/git-rule.test.ts — règle Git d'un profil réseau : portées, couverture d'une URL, protections du relais (réseau local, machine), refus avant tout transfert et clone permis de bout en bout. */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -15,14 +15,14 @@ import { AgentClient } from "../../src/files/agent";
 import { repoGuard, accountScopes, profileProtections, runNetwork } from "../../src/files/git";
 import type { GitSource } from "../../src/files/git";
 import { arreterRelais } from "../../src/files/relais-git";
-import { regleCouvre, regleDuProfil, RelayRefused } from "@elpis/sandbox/shared";
-import type { PorteeGit, RegleGit } from "@elpis/sandbox/shared";
+import { ruleCovers, profileGitRule, RelayRefused } from "@elpis/sandbox/shared";
+import type { GitScope, GitRule } from "@elpis/sandbox/shared";
 import { BacTest, dossierTemporaire, PYTHON } from "./aides";
 import { demarrerAmont, JETON } from "./amont-git";
 import type { Amont } from "./amont-git";
 
 const BOB = { user_id: 1, username: "bob" };
-const source = (portees: PorteeGit[] | Error = []): GitSource => ({
+const source = (portees: GitScope[] | Error = []): GitSource => ({
   gitCredential: async () => null,
   connectorHosts: async () => [],
   connectorScopes: async () => {
@@ -39,49 +39,51 @@ const profilGit = (git_access: string, git_servers: string[] = []): ProfilReseau
     ),
     "p",
   );
-const servers = (...hotes: string[]): RegleGit => ({
-  acces: "servers",
-  portees: hotes.map((h) =>
+const servers = (...hotes: string[]): GitRule => ({
+  access: "servers",
+  scopes: hotes.map((h) =>
     h.includes("/")
       ? { host: h.split("/")[0] as string, path: h.slice(h.indexOf("/") + 1) }
       : { host: h, path: "" },
   ),
 });
-const comptes = (...portees: PorteeGit[]): RegleGit => ({ acces: "accounts", portees });
+const comptes = (...portees: GitScope[]): GitRule => ({ access: "accounts", scopes: portees });
 
 describe("règle d'un profil", () => {
   it("tous les dépôts : sans lecture des comptes ; absente ou null aussi", async () => {
-    const lire = vi.fn(async () => [] as PorteeGit[]);
-    expect(await regleDuProfil(profilGit("all"), lire)).toEqual({ acces: "all" });
-    expect(await regleDuProfil({ git_access: "all", git_servers: ["x.lan"] }, lire)).toEqual({
-      acces: "all",
+    const lire = vi.fn(async () => [] as GitScope[]);
+    expect(await profileGitRule(profilGit("all"), lire)).toEqual({ access: "all" });
+    expect(await profileGitRule({ git_access: "all", git_servers: ["x.lan"] }, lire)).toEqual({
+      access: "all",
     });
     expect(lire).not.toHaveBeenCalled();
   });
 
   it("serveurs choisis : hôte seul ou hôte et organisation, sans lecture des comptes", async () => {
-    const lire = vi.fn(async () => [] as PorteeGit[]);
-    expect(await regleDuProfil(profilGit("servers", ["git.lan:3000", "github.com/acme/api"]), lire)).toEqual({
-      acces: "servers",
-      portees: [
-        { host: "git.lan:3000", path: "" },
-        { host: "github.com", path: "acme/api", exact: true },
-      ],
-    });
-    expect(await regleDuProfil(profilGit("servers"), lire)).toEqual({ acces: "servers", portees: [] });
+    const lire = vi.fn(async () => [] as GitScope[]);
+    expect(await profileGitRule(profilGit("servers", ["git.lan:3000", "github.com/acme/api"]), lire)).toEqual(
+      {
+        access: "servers",
+        scopes: [
+          { host: "git.lan:3000", path: "" },
+          { host: "github.com", path: "acme/api", exact: true },
+        ],
+      },
+    );
+    expect(await profileGitRule(profilGit("servers"), lire)).toEqual({ access: "servers", scopes: [] });
     expect(lire).not.toHaveBeenCalled();
   });
 
   it("comptes Git : portées lues une fois ; panne de la lecture : aucune portée", async () => {
-    const p: PorteeGit = { host: "github.com", path: "acme", exact: false };
+    const p: GitScope = { host: "github.com", path: "acme", exact: false };
     const lire = vi.fn(async () => [p]);
-    expect(await regleDuProfil(profilGit("accounts"), lire)).toEqual({ acces: "accounts", portees: [p] });
+    expect(await profileGitRule(profilGit("accounts"), lire)).toEqual({ access: "accounts", scopes: [p] });
     expect(lire).toHaveBeenCalledTimes(1);
     expect(
-      await regleDuProfil(profilGit("accounts"), async () => {
+      await profileGitRule(profilGit("accounts"), async () => {
         throw new Error("core injoignable");
       }),
-    ).toEqual({ acces: "accounts", portees: [] });
+    ).toEqual({ access: "accounts", scopes: [] });
   });
 
   it("accountScopes : demandées au core pour le compte signé, aucune sans compte", async () => {
@@ -101,10 +103,10 @@ describe("règle d'un profil", () => {
   });
 });
 
-describe("regleCouvre", () => {
+describe("ruleCovers", () => {
   it("tous les dépôts : toute URL, même illisible", () => {
     for (const u of ["https://x.example/a/b.git", "n'importe quoi", ""])
-      expect(regleCouvre({ acces: "all" }, u)).toBe(true);
+      expect(ruleCovers({ access: "all" }, u)).toBe(true);
   });
 
   it("serveur entier : l'hôte, sans la casse, avec son port tel qu'écrit", () => {
@@ -115,14 +117,14 @@ describe("regleCouvre", () => {
       "http://git.lan:3000/o/r.git",
       "https://git.lan/a/b/c/d",
     ])
-      expect(regleCouvre(r, u), u).toBe(true);
-    expect(regleCouvre(servers("git.lan"), "https://git.lan:443/o/r"), "443 écrit").toBe(true);
-    expect(regleCouvre(servers("git.lan"), "http://git.lan:80/o/r"), "80 écrit").toBe(true);
-    expect(regleCouvre(servers("git.lan:443"), "https://git.lan/o/r"), "443 choisi").toBe(true);
-    expect(regleCouvre(servers("git.lan:80"), "http://GIT.lan/o/r"), "80 choisi").toBe(true);
-    expect(regleCouvre(servers("git.lan:443"), "http://git.lan/o/r"), "443 choisi, HTTP").toBe(false);
-    expect(regleCouvre(servers("git.lan"), "http://git.lan:443/o/r"), "HTTP sur 443").toBe(false);
-    expect(regleCouvre(servers("git.lan:80"), "https://git.lan/o/r"), "80 choisi, HTTPS").toBe(false);
+      expect(ruleCovers(r, u), u).toBe(true);
+    expect(ruleCovers(servers("git.lan"), "https://git.lan:443/o/r"), "443 écrit").toBe(true);
+    expect(ruleCovers(servers("git.lan"), "http://git.lan:80/o/r"), "80 écrit").toBe(true);
+    expect(ruleCovers(servers("git.lan:443"), "https://git.lan/o/r"), "443 choisi").toBe(true);
+    expect(ruleCovers(servers("git.lan:80"), "http://GIT.lan/o/r"), "80 choisi").toBe(true);
+    expect(ruleCovers(servers("git.lan:443"), "http://git.lan/o/r"), "443 choisi, HTTP").toBe(false);
+    expect(ruleCovers(servers("git.lan"), "http://git.lan:443/o/r"), "HTTP sur 443").toBe(false);
+    expect(ruleCovers(servers("git.lan:80"), "https://git.lan/o/r"), "80 choisi, HTTPS").toBe(false);
     for (const u of [
       "https://autre.lan/o/r.git",
       "https://git.lan:3001/o/r.git",
@@ -130,7 +132,7 @@ describe("regleCouvre", () => {
       "https://git.lan.evil.example/o/r.git",
       "https://evilgit.lan/o/r.git",
     ])
-      expect(regleCouvre(r, u), u).toBe(false);
+      expect(ruleCovers(r, u), u).toBe(false);
   });
 
   it("portée à chemin : égal ou en dessous, frontière de segment, sans la casse", () => {
@@ -142,7 +144,7 @@ describe("regleCouvre", () => {
       "https://github.com/acme",
       "https://github.com/acme.git",
     ])
-      expect(regleCouvre(r, u), u).toBe(true);
+      expect(ruleCovers(r, u), u).toBe(true);
     for (const u of [
       "https://github.com/acme2/api.git",
       "https://github.com/acm/api.git",
@@ -150,15 +152,15 @@ describe("regleCouvre", () => {
       "https://github.com/",
       "https://gitlab.com/acme/api.git",
     ])
-      expect(regleCouvre(r, u), u).toBe(false);
+      expect(ruleCovers(r, u), u).toBe(false);
   });
 
   it("portée à chemin plus profond : le dépôt lui-même ou ses sous-chemins", () => {
     const r = servers("github.com/acme/api");
-    expect(regleCouvre(r, "https://github.com/acme/api.git")).toBe(true);
-    expect(regleCouvre(r, "https://github.com/acme/api/sous")).toBe(true);
-    expect(regleCouvre(r, "https://github.com/acme/api2.git")).toBe(false);
-    expect(regleCouvre(r, "https://github.com/acme")).toBe(false);
+    expect(ruleCovers(r, "https://github.com/acme/api.git")).toBe(true);
+    expect(ruleCovers(r, "https://github.com/acme/api/sous")).toBe(true);
+    expect(ruleCovers(r, "https://github.com/acme/api2.git")).toBe(false);
+    expect(ruleCovers(r, "https://github.com/acme")).toBe(false);
   });
 
   it("segments non simples sous une portée à chemin : jamais couverts", () => {
@@ -175,37 +177,37 @@ describe("regleCouvre", () => {
       "https://github.com/acme/../x",
       "https://github.com/acme/./x",
     ])
-      expect(regleCouvre(r, u), u).toBe(false);
+      expect(ruleCovers(r, u), u).toBe(false);
   });
 
   it("serveur entier : les segments non simples n'ont pas à l'être", () => {
-    expect(regleCouvre(servers("git.lan"), "https://git.lan/a/..%2fb")).toBe(true);
+    expect(ruleCovers(servers("git.lan"), "https://git.lan/a/..%2fb")).toBe(true);
   });
 
   it("casse exacte pour une portée `exact` (compte Git d'un service générique), pas pour les autres", () => {
     const exacte = comptes({ host: "git.lan", path: "Acme", exact: true });
-    expect(regleCouvre(exacte, "https://git.lan/Acme/Api.git")).toBe(true);
-    expect(regleCouvre(exacte, "https://GIT.lan/Acme/api")).toBe(true);
-    expect(regleCouvre(exacte, "https://git.lan/acme/Api.git")).toBe(false);
-    expect(regleCouvre(exacte, "https://git.lan/ACME/api.git")).toBe(false);
+    expect(ruleCovers(exacte, "https://git.lan/Acme/Api.git")).toBe(true);
+    expect(ruleCovers(exacte, "https://GIT.lan/Acme/api")).toBe(true);
+    expect(ruleCovers(exacte, "https://git.lan/acme/Api.git")).toBe(false);
+    expect(ruleCovers(exacte, "https://git.lan/ACME/api.git")).toBe(false);
     const libre = comptes({ host: "git.lan", path: "Acme", exact: false });
-    expect(regleCouvre(libre, "https://git.lan/acme/api.git")).toBe(true);
-    expect(regleCouvre(comptes({ host: "git.lan", path: "Acme" }), "https://git.lan/ACME/x")).toBe(true);
+    expect(ruleCovers(libre, "https://git.lan/acme/api.git")).toBe(true);
+    expect(ruleCovers(comptes({ host: "git.lan", path: "Acme" }), "https://git.lan/ACME/x")).toBe(true);
   });
 
   it("une portée d'hôte entier n'est pas bornée par la casse ni par la forme du chemin", () => {
-    expect(regleCouvre(comptes({ host: "git.lan", path: "", exact: true }), "https://git.lan/Z/Y.git")).toBe(
+    expect(ruleCovers(comptes({ host: "git.lan", path: "", exact: true }), "https://git.lan/Z/Y.git")).toBe(
       true,
     );
   });
 
   it("plusieurs portées : une suffit ; aucune portée : rien n'est couvert", () => {
     const r = comptes({ host: "a.lan", path: "x" }, { host: "b.lan", path: "" });
-    expect(regleCouvre(r, "https://b.lan/n'importe/quoi")).toBe(true);
-    expect(regleCouvre(r, "https://a.lan/x/r")).toBe(true);
-    expect(regleCouvre(r, "https://a.lan/y/r")).toBe(false);
-    expect(regleCouvre(comptes(), "https://a.lan/x/r")).toBe(false);
-    expect(regleCouvre(servers(), "https://a.lan/x/r")).toBe(false);
+    expect(ruleCovers(r, "https://b.lan/n'importe/quoi")).toBe(true);
+    expect(ruleCovers(r, "https://a.lan/x/r")).toBe(true);
+    expect(ruleCovers(r, "https://a.lan/y/r")).toBe(false);
+    expect(ruleCovers(comptes(), "https://a.lan/x/r")).toBe(false);
+    expect(ruleCovers(servers(), "https://a.lan/x/r")).toBe(false);
   });
 
   it("URL illisible, avec identifiants, requête, autre schéma : jamais couverte", () => {
@@ -221,7 +223,7 @@ describe("regleCouvre", () => {
       "https://git.lan",
       "https://git.lan/",
     ])
-      expect(regleCouvre(r, u), u).toBe(false);
+      expect(ruleCovers(r, u), u).toBe(false);
   });
 });
 
@@ -333,17 +335,17 @@ describe("repoGuard : protections du profil", () => {
 
   it("profileProtections : profil ouvert seulement ; seuls les serveurs choisis échappent, jamais les comptes Git", () => {
     const ouvert = { mode: "bridge", block_metadata: true, block_lan: true, block_host: false } as const;
-    expect(profileProtections({ ...ouvert, mode: "allowlist_ip" }, { acces: "all" })).toEqual({
+    expect(profileProtections({ ...ouvert, mode: "allowlist_ip" }, { access: "all" })).toEqual({
       local: false,
       machine: false,
       metadata: false,
       allowed: new Set(),
     });
     expect(
-      profileProtections(ouvert, { acces: "servers", portees: [{ host: "git.lan:3000", path: "acme" }] }),
+      profileProtections(ouvert, { access: "servers", scopes: [{ host: "git.lan:3000", path: "acme" }] }),
     ).toEqual({ local: true, machine: false, metadata: true, allowed: new Set(["git.lan:3000"]) });
     expect(
-      profileProtections(ouvert, { acces: "accounts", portees: [{ host: "git.lan", path: "" }] }),
+      profileProtections(ouvert, { access: "accounts", scopes: [{ host: "git.lan", path: "" }] }),
     ).toEqual({
       local: true,
       machine: false,

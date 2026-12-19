@@ -6,6 +6,29 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.7 — 2026-12-19
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.** Saved templates are kept and read as before, with two exceptions: a list given several times with its choices now asks for a choice each time, and choices written without a type make a list. To be asked only once, give the choices the first time and only the name after that.
+
+### Added
+
+- **Guided variables in prompt templates.** Typing `{{`, or the **Variable** button, opens the list of variables at the cursor: short text, long text, list of choices, and the automatic ones with their current value. The variable writes itself, and a sheet sets its name, choices, example, default and whether it is required.
+- **Mistakes in a variable** are highlighted and explained, with **Fix**. Saving is never refused for them.
+- **Examples, test and preview.** Four templates to start from, **Test** for the one being written, and a preview of the final text in the window that fills in a template.
+- **New template** in the **+** menu of the chat.
+
+### Changed
+
+- **A list copied several times** asks for a choice each time, under a name of its own (`step`, `step_2`). A name alone recalls the same value.
+- **One word, Templates**, in the chat and in Settings. The guide has a section of its own, with two clips.
+
+### Fixed
+
+- **Windows over Settings:** `Esc` closes the window or the menu on top first, and `Tab` stays in it.
+- **The lines between the rows of Settings** no longer stand out in dark mode.
+
 ## 0.4.6 — 2026-12-19
 
 ### Upgrading

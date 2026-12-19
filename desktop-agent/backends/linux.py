@@ -172,8 +172,7 @@ class LinuxBackend(DesktopBackend):
             # scope=focus (défaut) → fenêtre(s) active(s) ; monitor/desktop → bureau entier.
             roots = self._atspi_active_roots(desktop, Atspi) if scope == "focus" else []
             if roots:
-                # Arbre SCOPÉ sur la (les) fenêtre(s) ACTIVE(s) → petit, rapide et
-                # pertinent (moins de bruit pour la résolution d'ancre au rejeu).
+                # Tree scoped to the ACTIVE window(s): small, fast and relevant (less noise).
                 for win in roots:
                     stack.append((win, 0))
             else:
@@ -484,21 +483,6 @@ class LinuxBackend(DesktopBackend):
                 nm = n.get("name") or ""
                 if (rx and rx.search(nm)) or (not rx and nm):
                     return {"found": True, "title": nm, "interaction_state": ""}
-            if time.time() >= deadline:
-                return {"found": False}
-            time.sleep(0.15)
-
-    def wait_element(self, *, auto_id="", name="", control_type="", state="exists",
-                     timeout_ms=15000) -> Dict[str, Any]:
-        import time
-        deadline = time.time() + max(0.0, timeout_ms / 1000.0)
-        want_enabled = state in ("enabled", "ready")
-        while True:
-            els, _, _ = self.ui_tree(max_nodes=400)
-            for e in els:
-                hit = (auto_id and e.get("auto_id") == auto_id) or (name and (e.get("name") or "") == name)
-                if hit and ((not want_enabled) or ("enabled" in (e.get("states") or []))):
-                    return {"found": True}
             if time.time() >= deadline:
                 return {"found": False}
             time.sleep(0.15)

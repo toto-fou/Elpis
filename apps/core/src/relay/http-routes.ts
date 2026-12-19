@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/relay/http-routes.ts — `/api/internal/*` appelées par l'hôte d'outils (jeton de service) : introspection de jeton, identité (toolhost/routes_internal.py) ; hôtes des comptes git, identifiant git lu dans le coffre (ou sa seule présence), notification, ancres du bureau, ouverture de PR et identifiant git saisi dans l'éditeur pour le compte de l'enveloppe signée ; quota du bac et anciens identifiants git importés (propres au TS). */
+/** apps/core/src/relay/http-routes.ts — `/api/internal/*` called by the tool host (service token): token introspection, identity (toolhost/routes_internal.py); for the account of the signed envelope: the git hosts of its accounts, a git credential read from the vault (or its mere presence), desktop anchors, opening a pull request and a git credential typed in the editor; the sandbox quota and the imported legacy git credentials (TS only). */
 import {
   compteSuspendu,
   getUser,
@@ -32,14 +32,12 @@ import { ouvrirPrPourHote } from "../git/pr";
 import { regleGitDuCompte, serveurPermis } from "../git/regle";
 import { importLegacyGitCredentials, saveGitCredential } from "../git/resolveur";
 import type { Journal } from "../journal";
-import { createNotification } from "../notifications/stockage";
 import { jetonServiceDuManifeste } from "../identity/service-token";
 import { resolveNetworkProfileId } from "./identite";
 import {
   anchorRequestSchema,
   introspectRequestSchema,
   legacyCredentialsRequestSchema,
-  notificationRequestSchema,
   pullRequestRequestSchema,
   typedCredentialRequestSchema,
 } from "./internal-requests-schema";
@@ -135,7 +133,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         traiter: async (req) => {
           const jeton = parseBody(req, introspectRequestSchema).token.trim();
           if (!jeton) throw new HttpError(400, "token requis");
-          const d = await resoudreJeton(dep.auth, jeton, ["tools"]);
+          const d = await resoudreJeton(dep.auth, jeton);
           if (!d) return { ok: false };
           const ident = await identite(dep, d.user_id);
           if (!ident) return { ok: false };
@@ -262,18 +260,6 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
               `[git] PR non ouverte (user=${uid}) : ${typeof result["message"] === "string" ? result["message"] : ""}`,
             );
           return { ok: true, result };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/internal/notifications",
-        processus: ["main"],
-        acces: "service",
-        traiter: async (req) => {
-          const { uid } = await compteSigne(dep, req);
-          const n = parseBody(req, notificationRequestSchema);
-          const id = await createNotification(base, uid, n.kind, n.title, n.body, n.ref_type, null);
-          return { ok: true, id };
         },
       },
       {

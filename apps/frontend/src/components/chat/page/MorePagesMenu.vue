@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/page/MorePagesMenu.vue — "More" entry of the side panel (collapsed rail or expanded view) and its submenu to the right of the panel: Library (image gallery), Studio, Agents; arrows, Escape via the root cascade, outside click, focus return. -->
+<!-- apps/frontend/src/components/chat/page/MorePagesMenu.vue — "More" entry of the side panel (collapsed rail or expanded view) and its submenu to the right of the panel: Library (image gallery), Agents; shown only when one of them is; arrows, Escape via the root cascade, outside click, focus return. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 
@@ -37,7 +37,6 @@ const title = computed(() =>
 );
 const openPage: Record<MorePage["view"], () => unknown> = {
   bibliotheque: () => b.openImageGallery("all"),
-  studio: () => b.openStudio(),
   agents: () => b.openAgentsPage(),
 };
 
@@ -105,103 +104,105 @@ onBeforeUnmount(() => remove?.());
 </script>
 
 <template>
-  <button
-    v-if="props.compact"
-    ref="trigger"
-    type="button"
-    data-menu-plus
-    :title="
-      active
-        ? t('chat:page.more_menu.title_open', {
-            pages: pages.map((p) => t(p.label)).join(', '),
-            page: t(active.label),
-          })
-        : title
-    "
-    :aria-label="t('chat:page.more_menu.label')"
-    aria-haspopup="menu"
-    :aria-expanded="isOpen ? 'true' : 'false'"
-    :aria-controls="isOpen ? idMenu : undefined"
-    class="relative w-9 h-9 rounded-lg flex items-center justify-center transition-colors"
-    :class="
-      isOpen
-        ? 'bg-white/[0.08] text-white'
-        : active
-          ? 'bg-blue-600/20 text-blue-300'
-          : 'text-slate-400 hover:bg-white/10 hover:text-white'
-    "
-    @click="b.pagesMenuOpen = !isOpen"
-    @keydown="onTrigger"
-  >
-    <i class="ph ph-dots-three-circle text-lg"></i>
-  </button>
-  <button
-    v-else
-    ref="trigger"
-    type="button"
-    data-menu-plus
-    :title="title"
-    :aria-label="t('chat:page.more_menu.label')"
-    aria-haspopup="menu"
-    :aria-expanded="isOpen ? 'true' : 'false'"
-    :aria-controls="isOpen ? idMenu : undefined"
-    class="w-full text-left px-3 h-8 rounded-lg flex items-center gap-2.5 text-[13.5px] font-medium transition-colors group"
-    :class="
-      isOpen
-        ? 'bg-white/[0.08] text-white'
-        : active
-          ? 'bg-blue-600/20 text-white'
-          : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
-    "
-    @click="b.pagesMenuOpen = !isOpen"
-    @keydown="onTrigger"
-  >
-    <i
-      class="ph ph-dots-three-circle text-base shrink-0 transition-colors"
-      :class="active || isOpen ? 'text-blue-300' : 'text-slate-400 group-hover:text-slate-200'"
-    ></i>
-    <span class="flex-1 truncate">{{ t("chat:page.more_menu.label") }}</span>
-    <span v-if="active" data-menu-plus-actif class="text-xs font-normal text-slate-400 truncate">{{
-      t(active.label)
-    }}</span>
-    <i class="ph ph-caret-right text-xs shrink-0 text-slate-400"></i>
-  </button>
-  <TransitionMenu>
-    <div
-      v-if="isOpen"
-      :id="idMenu"
-      ref="menu"
-      role="menu"
+  <template v-if="pages.length">
+    <button
+      v-if="props.compact"
+      ref="trigger"
+      type="button"
+      data-menu-plus
+      :title="
+        active
+          ? t('chat:page.more_menu.title_open', {
+              pages: pages.map((p) => t(p.label)).join(', '),
+              page: t(active.label),
+            })
+          : title
+      "
       :aria-label="t('chat:page.more_menu.label')"
-      class="menu-ancre-gauche elpis-rail-flyout fixed z-[100] w-52 p-1 rounded-xl border shadow-2xl flex flex-col gap-0.5"
-      :style="{ left: position.left + 'px', top: position.top + 'px' }"
-      @keydown="onKeyboard"
+      aria-haspopup="menu"
+      :aria-expanded="isOpen ? 'true' : 'false'"
+      :aria-controls="isOpen ? idMenu : undefined"
+      class="relative w-9 h-9 rounded-lg flex items-center justify-center transition-colors"
+      :class="
+        isOpen
+          ? 'bg-white/[0.08] text-white'
+          : active
+            ? 'bg-blue-600/20 text-blue-300'
+            : 'text-slate-400 hover:bg-white/10 hover:text-white'
+      "
+      @click="b.pagesMenuOpen = !isOpen"
+      @keydown="onTrigger"
     >
-      <button
-        v-for="p in pages"
-        :key="p.view"
-        type="button"
-        role="menuitem"
-        :title="t(p.title)"
-        :data-precharge="p.view"
-        :aria-current="p.view === b.currentView ? 'page' : undefined"
-        class="w-full text-left px-3 h-8 rounded-lg flex items-center gap-2.5 text-[13.5px] font-medium transition-colors group"
-        :class="
-          p.view === b.currentView
+      <i class="ph ph-dots-three-circle text-lg"></i>
+    </button>
+    <button
+      v-else
+      ref="trigger"
+      type="button"
+      data-menu-plus
+      :title="title"
+      :aria-label="t('chat:page.more_menu.label')"
+      aria-haspopup="menu"
+      :aria-expanded="isOpen ? 'true' : 'false'"
+      :aria-controls="isOpen ? idMenu : undefined"
+      class="w-full text-left px-3 h-8 rounded-lg flex items-center gap-2.5 text-[13.5px] font-medium transition-colors group"
+      :class="
+        isOpen
+          ? 'bg-white/[0.08] text-white'
+          : active
             ? 'bg-blue-600/20 text-white'
             : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
-        "
-        @click="choose(p)"
+      "
+      @click="b.pagesMenuOpen = !isOpen"
+      @keydown="onTrigger"
+    >
+      <i
+        class="ph ph-dots-three-circle text-base shrink-0 transition-colors"
+        :class="active || isOpen ? 'text-blue-300' : 'text-slate-400 group-hover:text-slate-200'"
+      ></i>
+      <span class="flex-1 truncate">{{ t("chat:page.more_menu.label") }}</span>
+      <span v-if="active" data-menu-plus-actif class="text-xs font-normal text-slate-400 truncate">{{
+        t(active.label)
+      }}</span>
+      <i class="ph ph-caret-right text-xs shrink-0 text-slate-400"></i>
+    </button>
+    <TransitionMenu>
+      <div
+        v-if="isOpen"
+        :id="idMenu"
+        ref="menu"
+        role="menu"
+        :aria-label="t('chat:page.more_menu.label')"
+        class="menu-ancre-gauche elpis-rail-flyout fixed z-[100] w-52 p-1 rounded-xl border shadow-2xl flex flex-col gap-0.5"
+        :style="{ left: position.left + 'px', top: position.top + 'px' }"
+        @keydown="onKeyboard"
       >
-        <i
-          class="ph text-base shrink-0 transition-colors"
-          :class="[
-            p.icon,
-            p.view === b.currentView ? 'text-blue-300' : 'text-slate-400 group-hover:text-slate-200',
-          ]"
-        ></i>
-        <span class="flex-1 truncate">{{ t(p.label) }}</span>
-      </button>
-    </div>
-  </TransitionMenu>
+        <button
+          v-for="p in pages"
+          :key="p.view"
+          type="button"
+          role="menuitem"
+          :title="t(p.title)"
+          :data-precharge="p.view"
+          :aria-current="p.view === b.currentView ? 'page' : undefined"
+          class="w-full text-left px-3 h-8 rounded-lg flex items-center gap-2.5 text-[13.5px] font-medium transition-colors group"
+          :class="
+            p.view === b.currentView
+              ? 'bg-blue-600/20 text-white'
+              : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+          "
+          @click="choose(p)"
+        >
+          <i
+            class="ph text-base shrink-0 transition-colors"
+            :class="[
+              p.icon,
+              p.view === b.currentView ? 'text-blue-300' : 'text-slate-400 group-hover:text-slate-200',
+            ]"
+          ></i>
+          <span class="flex-1 truncate">{{ t(p.label) }}</span>
+        </button>
+      </div>
+    </TransitionMenu>
+  </template>
 </template>

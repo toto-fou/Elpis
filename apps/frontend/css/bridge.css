@@ -137,24 +137,6 @@ body {
 @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
-/* Indicateur d'activité « typing » — 3 points qui ondulent (vagues). Signale
-   qu'une génération est en cours (mini-chat Studio). Classe dédiée (PAS de
-   préfixe ``animate-``) → survit au neutraliseur reduced-motion ; c'est un
-   indicateur d'activité ESSENTIEL (cf. .animate-spin), juste ralenti sous
-   prefers-reduced-motion (voir le bloc dédié plus bas). */
-.elpis-typing { display: inline-flex; align-items: center; gap: 3px; line-height: 1; }
-.elpis-typing > span {
-    width: 5px; height: 5px; border-radius: 9999px;
-    background: currentColor; opacity: .35;
-    animation: elpisTyping 1.2s ease-in-out infinite;
-}
-.elpis-typing > span:nth-child(2) { animation-delay: .16s; }
-.elpis-typing > span:nth-child(3) { animation-delay: .32s; }
-@keyframes elpisTyping {
-    0%, 60%, 100% { transform: translateY(0);    opacity: .35; }
-    30%           { transform: translateY(-4px); opacity: 1;   }
-}
-
 /* ── Libellé vivant (composant LibelleVivant, .mem-wave) ──────────────────
    Libellé d'un tour qui réfléchit, travaille ou écrit en mémoire : texte
    normal en --text-400, balayé par un éclat --text-800 (état de progression,

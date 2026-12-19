@@ -8,7 +8,7 @@ export * from "./evenements";
 export * from "./stream-events.gen";
 export { schemasJson } from "./schemas";
 export * from "./rest/apparence";
-export * from "./rest/bureau";
+export * from "./rest/desktop";
 export * from "./rest/voix";
 export * from "./rest/images";
 export * from "./rest/routines";

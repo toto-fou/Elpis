@@ -498,7 +498,6 @@ export async function callLlm(
             extraFixedTokens: toolsFixedTok,
             ftsSessionId: chatId,
             ftsDejaIndexees: rec.runPruneKeys,
-            ftsIndexer: !ctx.c.ephemeral,
             autoEnabled: ctx.c.compressionEnabled,
             signal,
           }),
@@ -544,7 +543,7 @@ export async function callLlm(
           signal,
         });
         if (nouvelles.length) {
-          if (!ctx.c.ephemeral) await indexPrunedToolOutputs(workingMessages, nouvelles, username, chatId);
+          await indexPrunedToolOutputs(workingMessages, nouvelles, username, chatId);
           for (const k of nouvelles) rec.runPruneKeys.add(k);
           rec.pruneKeysNew.push(...nouvelles);
           st.lastRealCtxTok = null;
@@ -679,7 +678,6 @@ export async function callLlm(
             extraFixedTokens: toolsFixedTok,
             ftsSessionId: chatId,
             ftsDejaIndexees: rec.runPruneKeys,
-            ftsIndexer: !ctx.c.ephemeral,
             autoEnabled: ctx.c.compressionEnabled,
             signal,
           }),

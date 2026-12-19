@@ -7,7 +7,6 @@ import {
   longueurPy,
   lowerPy,
   ouPy as ou,
-  strPy,
   stripPy,
   veritePy,
 } from "@elpis/common/legacy";
@@ -15,7 +14,6 @@ import type { Dict } from "@elpis/common";
 import { config, getDesktopTargets } from "@elpis/config";
 
 import { agentReq, allowedTargets, noTargetErr, ok, rechargerCibles, resolveTarget } from "./agent";
-import { clampTimeoutS, runAutomationCore, slugAuto } from "./automatisation";
 import { frameSig } from "./image";
 import {
   actCore,
@@ -31,15 +29,8 @@ import {
   windowActionCore,
 } from "./outils";
 import type { OptionsAttente } from "./outils";
-import { err, servicesOutilsBureau } from "./ports";
+import { err } from "./ports";
 import { sequencePy } from "./session";
-
-/** Plafond d'exécution de `desktop_run_automation` côté client (`_RUN_AUTOMATION_TOOL_CEILING_S`). */
-export const RUN_AUTOMATION_TOOL_CEILING_S = 3700;
-/** Budget de toute la matrice, sous le plafond (`_RUN_AUTOMATION_BUDGET_S`). */
-export const RUN_AUTOMATION_BUDGET_S = 3600;
-/** Taille lue au plus d'un script de la sandbox (`max_bytes=4 << 20`). */
-const SCRIPT_SANDBOX_MAX = 4 << 20;
 
 /** `desktop_session` : santé de l'agent de la cible active (`ping`), ou cibles permises au compte (`list`). */
 export async function desktopSession(username: string, a: { action?: string } = {}): Promise<Dict> {
@@ -191,76 +182,6 @@ export async function desktopLaunch(
   return launchCore(username, "", { app: a.app, args: a.args ?? "", timeout_ms: a.timeout_ms ?? 15000 });
 }
 
-export type ArgsRunAutomation = {
-  name: string;
-  code?: string;
-  targets?: string;
-  dry_run?: boolean;
-  trace?: boolean;
-  timeout_s?: number;
-};
-
-/** `desktop_run_automation` : script fourni ou lu dans la sandbox, cibles séparées par des virgules (aucune : la cible active, écart au Python qui ne lançait rien), budget par cible ramené sous le plafond de l'outil. */
-export async function desktopRunAutomation(username: string, a: ArgsRunAutomation): Promise<Dict> {
-  const services = servicesOutilsBureau();
-  let src = strPy(ou(a.code, ""));
-  if (!stripPy(src)) src = await lireScript(username, a.name);
-  if (!stripPy(src))
-    return err(
-      "no_code",
-      `script vide : passe \`\`code\`\` ou enregistre automations/${slugAuto(a.name)}.py dans la sandbox`,
-    );
-  let cibles = strPy(ou(a.targets, ""))
-    .split(",")
-    .map((t) => stripPy(t))
-    .filter((t) => t);
-  if (cibles.length === 0) {
-    const active = await resolveTarget("", username);
-    if (!active) return noTargetErr();
-    cibles = [active.name];
-  }
-  let uid: number | null;
-  try {
-    uid = services === null ? null : await services.idCompte(username);
-  } catch {
-    uid = null;
-  }
-  let parCible = clampTimeoutS(a.timeout_s ?? 600);
-  const tient = Math.max(30, Math.floor(RUN_AUTOMATION_BUDGET_S / Math.max(1, cibles.length)));
-  let note = "";
-  if (parCible > tient) {
-    note =
-      `budget par cible ramené de ${parCible} s à ${tient} s ` +
-      `(plafond de l'outil ${RUN_AUTOMATION_BUDGET_S} s pour ${cibles.length} cible(s))`;
-    parCible = tient;
-  }
-  const doc = await runAutomationCore(username, cibles, a.name, src, {
-    dry_run: veritePy(a.dry_run ?? false),
-    trace: veritePy(a.trace ?? false),
-    timeout_s: parCible,
-    notify_user_id: uid,
-    notifier:
-      services === null
-        ? null
-        : (u, titre, corps) => services.notifier({ user_id: u, username }, titre, corps),
-    total_budget_s: RUN_AUTOMATION_BUDGET_S,
-    compte_actif: async () => !(await services?.compteRefuse?.(username)),
-  });
-  if (note) doc["note"] = note;
-  return doc;
-}
-
-/** `_load_sandbox_automation` : `automations/<slug>.py` de la sandbox du compte, `""` sur tout échec. */
-async function lireScript(username: string, nom: string): Promise<string> {
-  const services = servicesOutilsBureau();
-  if (services === null) return "";
-  try {
-    return await services.lireSandbox(username, `automations/${slugAuto(nom)}.py`, SCRIPT_SANDBOX_MAX);
-  } catch {
-    return "";
-  }
-}
-
 export type ArgsShell = {
   command: string;
   shell?: string;
@@ -326,7 +247,6 @@ const OUTILS_DESKTOP: readonly OutilDesktop[] = [
   outil("desktop_act", false, desktopAct),
   outil("desktop_wait", true, desktopWait, { battement: true }),
   outil("desktop_launch", false, desktopLaunch),
-  outil("desktop_run_automation", false, desktopRunAutomation, { delaiS: RUN_AUTOMATION_TOOL_CEILING_S }),
   outil("desktop_shell", false, desktopShell, { delaiS: 610, exposition: "shell" }),
   outil("desktop_windows", true, desktopWindows),
   outil("desktop_focus", false, desktopFocus),

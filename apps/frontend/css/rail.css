@@ -105,8 +105,8 @@ aside.elpis-slide-panel .elpis-notif-pop .text-slate-500 { color: var(--text-500
 @keyframes elpis-run-dot {
     50% { transform: scale(1.17); opacity: 0.25; }
 }
-/* Sous-menu « Plus » (Bibliothèque, Studio, Agents) : enfant DOM du rail posé en
-   fixed à sa droite ; même fond et mêmes remaps que le rail, qu'il prolonge. */
+/* "More" submenu (Library, Agents): DOM child of the rail, fixed to its right;
+   same background and remaps as the rail it extends. */
 aside.elpis-slide-panel .elpis-rail-flyout {
     --sb-ring-offset: var(--rail-bg);
     background: var(--rail-bg);

@@ -112,7 +112,7 @@ From top to bottom:
 - **MCP**: opens on the right the panel of the tools the assistant can use. See [Tools and the MCP panel](#tools-and-the-mcp-panel).
 - **Sandbox**: opens on the right your file space, with the code editor and the terminal. See [The sandbox and the code editor](#the-sandbox-and-the-code-editor).
 - **Routines**: your scheduled tasks. See [Routines](#routines).
-- **Plus**: a submenu to **Bibliothèque** (Library, your generated images), **Studio** and **Agents**.
+- **Plus**: a submenu to **Bibliothèque** (Library, your generated images) and **Agents**.
 - **Conversations**: your conversations, from the most recent to the oldest. The magnifying glass searches for a conversation; the neighboring icon lets you tick several. See [Conversations](#conversations).
 - **At the bottom**: your name (the account menu), the bell for [Notifications](#notifications), the gear icon for [Settings](#settings). A shield is added if you are an administrator or a moderator.
 
@@ -1464,88 +1464,6 @@ The English names `{{CURRENT_DATE}}`, `{{USER_NAME}}` and `{{CLIPBOARD}}` are re
 - A prompt says **what** to ask. To teach the assistant **how** to do a task, write a skill instead: see [Skills](#skills).
 - `/settings prompts` opens the prompts page from the chat.
 
-## The Studio
-<!-- aide: studio -->
-
-The Studio drives the screen of another machine, Windows or Linux, from the application. You see its screen, you act on its buttons and fields, and you turn what you do into scripts you can replay. For example, you can use it to automate an application that only offers a graphical interface.
-
-The Studio needs a **machine cible** (target machine), declared by your administrator. Without one, the page shows "Aucune machine cible configurée" (No target machine configured): ask your administrator.
-
-[Capture the screen of a target machine, then click an element remotely](media/aide/studio.webm)
-
-### The essentials
-
-1. In the sidebar, open **Plus** (More), then **Studio**.
-2. Choose the machine in the **Choisir une cible…** (Choose a target…) list, at the top right.
-3. Click **Capturer** (Capture). The machine's screen appears; each element that is recognized gets a frame.
-4. Click an element. A menu offers the actions: **Clics** (Clicks), then **Cliquer** (Click) sends the click to the machine.
-5. The capture refreshes: you see the result.
-
-You can also ask for the action in plain language in the **Assistant** tab, on the right: "ouvre le menu Fichier" (open the File menu), "clique sur Enregistrer" (click Save).
-
-### Simple or Expert
-
-Two buttons at the top of the page set the level of tooling.
-
-- **Simple**: the target, the capture, the assistant and the script. This is the starting level.
-- **Expert**: all the tools. The **Inspecter** (Inspect), **Zone** and **Glisser** (Drag) modes, the **Plans** (Layers) and the element **Arbre** (Tree) appear.
-
-### Capturing the screen
-
-- **Capturer** takes an image of the machine and reads its elements. The **LIVE** indicator shows a fresh image.
-- The arrow next to **Capturer** opens **Lire (OCR)** (Read (OCR)), which reads the visible text, and **Vider** (Clear), which clears the scene.
-- The gear icon opens the capture settings. **Annoter par vision** (Annotate by vision) has the vision model frame the elements; when it is off, the capture comes with the machine's element tree, which is faster. **Quoi annoter ?** (What to annotate?) limits the annotation to what you describe. **Écran capturé / piloté** (Captured / driven screen) chooses the screen when the machine has several.
-
-### Acting on an element
-
-Click a frame: the menu opens on that element. Its name and role are shown at the top.
-
-- **Clics**: **Cliquer**, **Double-cliquer** (Double-click), **Triple-cliquer** (Triple-click), **Clic droit** (Right-click), **Clic milieu** (Middle-click).
-- **Contrôle (fiable)** (Control (reliable)): **Cocher** (Check), **Décocher** (Uncheck), **Sélectionner (liste/onglet)** (Select (list/tab)), **Déplier** (Expand), **Replier** (Collapse), **Définir la valeur…** (Set the value…). The action goes through the element itself, not through its coordinates.
-- **Saisie** (Input): **Taper…** (Type…), **Coller…** (Paste…), **Copier** (Copy).
-- **Touches** (Keys): the usual keyboard shortcuts.
-- **Souris** (Mouse): **Survoler (déplacer)** (Hover (move)), **Glisser-déposer depuis ici…** (Drag and drop from here…), scrolling.
-- **Lecture** (Reading): **Lire (OCR) la zone** (Read (OCR) the area) and **Demander au modèle…** (Ask the model…).
-
-A right-click elsewhere on the capture opens the same menu for the point you aimed at. Under the capture, a bar shows the chosen element, its parents and the way a script will designate it.
-
-In **Expert**, three modes are added near the title: **Inspecter** to hover and click, **Zone** to draw a rectangle to read or to submit to the model, **Glisser** for a drag and drop. **Plans** shows only some windows. The **Arbre** lists all the elements, with a filter, an **Audit** of the controls that have no name or identifier, and a CSV export.
-
-### Writing an automation
-
-The **Script** tab turns your gestures into a Python script that you can replay on the machine.
-
-1. Open the **Script** tab and give a **Nom du script** (Script name).
-2. Click **Enregistrer** (Record), to the left of the name: the button changes to **REC**. Each action you perform on the capture is written into the code, at the cursor.
-3. Complete it with blocks: in the **Script** tab, an element's menu gains a **Script** entry (**Si présent…** (If present…), **Si absent…** (If absent…), **Répéter** (Repeat), **Attendre l'élément** (Wait for the element), **Vérifier présent** (Check present), **Lire sa valeur (variable)** (Read its value (variable)), **Note…**).
-4. Click the second **Enregistrer** (Save), marked with a floppy disk: the script is stored in your sandbox, in the `automations` folder.
-5. Click **Exécuter** (Run) to launch it on the target machine. A report lists each step.
-
-The arrow next to **Exécuter** offers three other modes:
-
-- **Essai sans action** (Dry run): the script looks for each element on the machine, without clicking or typing anything.
-- **Exécuter avec trace** (Run with trace): a capture at each step, to review in the report.
-- **Sur plusieurs machines** (On several machines): tick the targets, then **Lancer la matrice** (Launch the matrix).
-
-The script can be downloaded alone, or with what it needs to run outside the application.
-
-### Getting the most out of it
-
-- **Composer par l'IA** (Compose with AI), in the **Assistant** tab: describe the goal. The assistant acts step by step and each successful action becomes a line of the script.
-- Prefer **Contrôle (fiable)** to clicks when the element allows it: the script finds a checkbox or a list again even if the window has moved. In the script, a gesture by coordinates is the most fragile.
-- Always run an **Essai sans action** before a real run: it reveals the elements that cannot be found without touching the machine.
-- Leave **Annoter par vision** off as long as the target application exposes its elements: the capture is faster. Turn it on for an application that exposes none.
-- In **Quoi annoter ?**, press `Enter` to capture right away with your description.
-- When a step fails, the report shows its capture. You can ask the model for a replacement line from the report.
-- The script bar has a cheat sheet of the available instructions and a button to copy the code.
-- In **Expert**, run the tree's **Audit** before automating an application: it lists the buttons with no name or identifier, the ones a script will have trouble finding again.
-
-### How it works
-
-A small control program runs on the target machine. It sends captures and the list of the elements on the screen, and carries out the gestures that you or the assistant ask for. The machines you can drive are chosen by your administrator.
-
-A script designates its elements by their identifier, failing that by their name and role, and as a last resort by their coordinates. The more precise the designation, the better the script withstands changes on the screen.
-
 ## Notifications
 <!-- aide: notifications -->
 
@@ -2289,7 +2207,7 @@ Pass the temporary password on to the person: they will have to change it at the
 
 On an account's row:
 
-- **Modifier** (Edit) expands its settings. **Compte** (Account): **Rôle**, **Groupes** (Groups, with a filter) and **État** (State). **Inférence** (Inference): the allowed **Serveurs** (Servers) (**Groupes** (Groups), **Tous** (All) or **Liste** (List)), the right to manage **Modèles** (Models) (**Groupes**, **Oui** (Yes) or **Non** (No)) and the **Résultat** (Result): each server, open or not, and what opens it. **Sandbox et machines** (Sandbox and machines): the **Quota** in MB (0 = unlimited), the **Réseau** (Network) profile, the **Machines** that can be driven in the Studio and the **Jetons** (Tokens). Confirm with **Enregistrer**.
+- **Modifier** (Edit) expands its settings. **Compte** (Account): **Rôle**, **Groupes** (Groups, with a filter) and **État** (State). **Inférence** (Inference): the allowed **Serveurs** (Servers) (**Groupes** (Groups), **Tous** (All) or **Liste** (List)), the right to manage **Modèles** (Models) (**Groupes**, **Oui** (Yes) or **Non** (No)) and the **Résultat** (Result): each server, open or not, and what opens it. **Sandbox et machines** (Sandbox and machines): the **Quota** in MB (0 = unlimited), the **Réseau** (Network) profile, the **Machines** the assistant can drive and the **Jetons** (Tokens). Confirm with **Enregistrer**.
 - The key resets the password. The account will have to change it at its next login.
 - The trash can deletes the account, after confirmation. The console then asks whether to keep its sandbox.
 
@@ -2322,7 +2240,7 @@ What you need to know:
 
 - **Vue d'ensemble**: **À traiter**, the state of the **Services** with **Tout tester** (Test all), the figures for the **Dernières 24 h** (Last 24 h) and the **Installation**.
 - **Supervision**: **Métriques** (Metrics) (widgets of your choice, CSV export, Prometheus collection), **Activité** (Activity) (**Exécutions** (Runs) and **Appels d'outils** (Tool calls) tabs, with search, sorting and error filters), **Journaux** (Logs) (**Technique** (Technical) tab, and **Sécurité** (Security) tab for administrators).
-- **Modèles & services** (Models & services): **Inférence** (engines, shared connectors), **Compression**, **Vision & machines** (annotation, the Studio's target machines), **Voix**, **Images**, **Outils MCP** (MCP tools), **Prompts** (system prompts by category; a prompt you edit is marked "modifié" and **Texte livré** goes back to the text shipped with the application), **Secrets** (those of the instance).
+- **Modèles & services** (Models & services): **Inférence** (engines, shared connectors), **Compression**, **Vision & machines** (annotation, target machines), **Voix**, **Images**, **Outils MCP** (MCP tools), **Prompts** (system prompts by category; a prompt you edit is marked "modifié" and **Texte livré** goes back to the text shipped with the application), **Secrets** (those of the instance).
 - **Utilisateurs & accès**: **Comptes**, **Groupes**, **Droits par défaut** (Default rights) (features, providers open to accounts), **Mots de passe & sessions**, **SSO OpenID Connect** (OpenID Connect single sign-on: providers, accounts to link).
 - **Sandbox**: **Limites & politique** (Limits & policy) (memory, processor, processes, duration of a command, inactivity shutdown), **Réseau** (profiles), **Hôtes d'outils** (Tool hosts), **Conteneurs** (Containers), **Sous-agents** (Subagents).
 - **Système** (System): **Instance** (identity, welcome screen, login page), **Apparence** (skins offered), **Accès HTTPS** (HTTPS access), **Données** (Data) (backup, database, restore), **Journalisation** (Logging), **Entretien** (Maintenance) (periodic maintenance, restart, metrics purge).
@@ -2346,7 +2264,7 @@ The **Vue d'ensemble** flags what a new installation is missing. In order:
 - **Sessions** (**Mots de passe & sessions**): login duration, logout on inactivity, **Révoquer toutes les sessions** (Revoke all sessions) to log everyone out except you.
 - **Security log** (**Supervision**, page **Journaux**, **Sécurité** tab): logins, accounts, rights, settings, backups, exports. Filter by period, category, account or result; **Plus ancien** (Older) goes back in time. **Exporter** (Export) produces a CSV or JSONL file, 366 days at most; each export is itself logged. **Vérifier l'intégrité** (Verify integrity) checks signatures and continuity over the period.
 - **Journalisation** (**Système**): retention period of the security log (365 days by default), state of the centralization to the host's syslog, **Écrire un événement de test** (Write a test event). **Geler la purge** (Freeze the purge) keeps all the files during an investigation: a reason is required, confirm by typing `GELER`, lift by typing `LEVER`. Server-side setup is done with `sudo ./elpis audit setup`.
-- **A sandbox with no way out** (**Sandbox**, page **Réseau**): **Tout bloquer** (Block everything) cuts the sandbox's network, and the driven browser follows it. The assistant's Git tools still go through the host's Git relay, which follows the profile's **Relais Git** (Git relay) rule, **Tous** (All) by default. For nothing to leave over the network, choose **Serveurs choisis** (Chosen servers) and list none: the profile's card then shows **Dépôts Git** (Git repositories) refused. With **Sudo** allowed (**Limites & politique**), root in such a sandbox still has no network. The network changes when the sandbox is next used, since it is then recreated; the Git rule applies at once. Remote MCP servers and the Studio's machines are driven by the application, outside the sandbox, and follow their own settings.
+- **A sandbox with no way out** (**Sandbox**, page **Réseau**): **Tout bloquer** (Block everything) cuts the sandbox's network, and the driven browser follows it. The assistant's Git tools still go through the host's Git relay, which follows the profile's **Relais Git** (Git relay) rule, **Tous** (All) by default. For nothing to leave over the network, choose **Serveurs choisis** (Chosen servers) and list none: the profile's card then shows **Dépôts Git** (Git repositories) refused. With **Sudo** allowed (**Limites & politique**), root in such a sandbox still has no network. The network changes when the sandbox is next used, since it is then recreated; the Git rule applies at once. Remote MCP servers and the desktop machines are driven by the application, outside the sandbox, and follow their own settings.
 - **What the assistant is told** (**Sandbox**, page **Réseau**): at every turn, its context gives the network level of the account's profile with its allowed domains and ports, and the Git servers chosen for the relay; the address ranges and DNS resolvers of a list are only counted. With an external model provider, this text leaves with the conversation.
 
 ### Getting the most out of it

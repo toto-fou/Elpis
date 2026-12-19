@@ -214,11 +214,9 @@ async def _body(request: Request) -> dict:
 # qui ne répond pas, p99 observe ≈ 121 s) gelait alors uvicorn ENTIER : plus
 # aucune requête acceptée, /health muet, arrêt impossible.
 #
-# Le backend force l'APARTMENT COM **MTA** (``coinit_flags = 0`` dans
-# backends/windows.py) : en MTA, les objets COM sont accessibles depuis N'IMPORTE
-# quel thread (contrairement à STA). Le vieux commentaire « affinité de thread /
-# non marshalable » décrivait STA et était PÉRIMÉ — la preuve : /health, /monitors,
-# /screenshot… (``def`` synchrones) tournent DÉJÀ sur le threadpool anyio.
+# The backend forces the **MTA** COM apartment (``coinit_flags = 0`` in
+# backends/windows.py): MTA COM objects are reachable from any thread, as the
+# synchronous ``def`` endpoints (/health, /screenshot…) on the anyio threadpool show.
 #
 # On route donc toutes les ops UIA vers UN thread worker unique (``_UIAWorker``) :
 #   • préserve la SÉRIALISATION historique (une op UIA à la fois, pas de course) ;
@@ -397,29 +395,6 @@ def health():
         return {"ok": False, "error": str(e), "worker": worker}
 
 
-@app.get("/monitors")
-def monitors():
-    """Liste les écrans (mss) + l'écran capturé courant — pour le sélecteur Studio."""
-    if backend is None:
-        return {"ok": False, "error": "backend unavailable"}
-    try:
-        return {"ok": True, **backend.list_monitors()}
-    except Exception as e:
-        return {"ok": False, "error": str(e)}
-
-
-@app.post("/select_monitor")
-async def select_monitor(request: Request):
-    """Choisit l'écran capturé/piloté (0=tous, 1=primaire, N=écran N). Persistant."""
-    b = await _body(request)
-    try:
-        idx = int(b.get("monitor", 1))
-    except (TypeError, ValueError):
-        idx = 1
-    return await _run_uia("select_monitor",
-                          lambda: {"ok": True, "selected": _backend().set_monitor(idx)})
-
-
 @app.post("/screenshot")
 async def screenshot(request: Request):
     # L'hôte pilote le format par requête ({"format","quality"}) — défaut PNG.
@@ -468,8 +443,7 @@ async def ui_tree(request: Request):
         mx = int(body.get("max_nodes", 300) or 300)
     except (TypeError, ValueError):
         mx = 300
-    # ``fanout`` : enfants lus par nœud (80 par défaut). Le Studio l'élargit avec
-    # son plafond de nœuds pour ne pas tronquer les longues listes.
+    # ``fanout``: children read per node (default 80); the client widens it with its node cap so long lists are not truncated.
     try:
         fanout = max(8, min(400, int(body.get("fanout", 80) or 80)))
     except (TypeError, ValueError):
@@ -606,7 +580,7 @@ async def launch(request: Request):
     try:
         to_ms = int(b.get("timeout_ms", 15000) or 15000)
     except (TypeError, ValueError):
-        to_ms = 15000      # parse défensif (cohérent avec /select_monitor, /ui_tree)
+        to_ms = 15000      # defensive parse, as in /ui_tree
     return await _run_uia("launch", lambda: _ret(
         _backend().launch, target=str(b.get("target", "") or b.get("path", "")),
         args=str(b.get("args", "")), timeout_ms=to_ms),
@@ -622,18 +596,6 @@ async def wait_window(request: Request):
     return await _run_uia("wait_window", lambda: _ret(
         _backend().wait_window, title_re=str(b.get("title_re", "")), auto_id=str(b.get("auto_id", "")),
         class_name=str(b.get("class_name", "")), ready=bool(b.get("ready", True)),
-        timeout_ms=to_ms),
-        timeout_s=to_ms / 1000.0 + _WAIT_SLACK_SEC)
-
-
-@app.post("/wait_element")
-async def wait_element(request: Request):
-    """Attend qu'un contrôle atteigne un état (exists|visible|enabled|ready)."""
-    b = await _body(request)
-    to_ms = _int(b.get("timeout_ms"), 15000) or 15000
-    return await _run_uia("wait_element", lambda: _ret(
-        _backend().wait_element, auto_id=str(b.get("auto_id", "")), name=str(b.get("name", "")),
-        control_type=str(b.get("control_type", "")), state=str(b.get("state", "exists")),
         timeout_ms=to_ms),
         timeout_s=to_ms / 1000.0 + _WAIT_SLACK_SEC)
 
@@ -675,266 +637,6 @@ async def clipboard_set(request: Request):
     b = await _body(request)
     return await _run_uia("clipboard_set",
                           lambda: _do(_backend().clipboard_set, str(b.get("text", ""))))
-
-
-# ── Scripts d'automatisation (elpis_auto) : dépôt, exécution, rapports ────────
-# L'agent lancé par run.bat vit DANS la session interactive de l'utilisateur :
-# un script lancé d'ici voit le bureau (là où une session SSH ou un service ne
-# voit rien). Elpis pousse le .py (+ lib/, assets/) dans ``automations/``, lance
-# ``python -m elpis_auto`` avec l'interpréteur de l'agent, suit l'exécution et
-# rapatrie ``rapports/…``. Pas d'auth inter-machine (déploiement local, cf.
-# _agent_req côté Elpis) ; les chemins sont BORNÉS à ``automations/``.
-import subprocess as _subprocess
-import uuid as _uuid
-
-_AUTOMATIONS = _HERE / "automations"
-_RUNS: dict = {}            # run_id → état (proc, journal, code, dossier de rapport)
-_RUNS_MAX = 20
-_LOG_MAX_LINES = 400
-_RUNNER_OPTS = ("--data=", "--repeat=")   # options du lanceur : réservées aux champs data / repeat (bornés)
-
-
-_RESERVED_MODULES = frozenset({"elpis_auto", "backends", "normalize", "lib", "server",
-                               "sitecustomize", "usercustomize"}) | frozenset(getattr(sys, "stdlib_module_names", ()))
-
-
-def _shadows_import(rel: str) -> bool:
-    """Un .py à la RACINE d'automations/ dont le nom est un module (``csv``, ``json``,
-    ``elpis_auto``) : importé à la place du vrai module par TOUTE exécution suivante."""
-    rel = str(rel or "").replace("\\", "/").strip().lstrip("/")
-    if "/" in rel or not rel.endswith(".py"):
-        return False
-    stem = rel[:-3]
-    return stem.isidentifier() and stem in _RESERVED_MODULES
-
-
-def _auto_path(rel: str) -> Path:
-    """Chemin sous automations/ ; refuse ``..``, les chemins absolus et les lecteurs."""
-    rel = str(rel or "").replace("\\", "/").strip().lstrip("/")
-    if not rel or ".." in rel.split("/") or ":" in rel:
-        raise HTTPException(400, "invalid path")
-    p = (_AUTOMATIONS / rel).resolve()
-    try:
-        p.relative_to(_AUTOMATIONS.resolve())
-    except ValueError:
-        raise HTTPException(400, "path outside the automations folder")
-    return p
-
-
-@app.post("/put_file")
-async def put_file(request: Request):
-    """Dépose un fichier sous automations/ : ``{path, content}`` (texte) ou
-    ``{path, content_b64}`` (binaire : vignettes)."""
-    b = await _body(request)
-    p = _auto_path(b.get("path"))
-    if _shadows_import(b.get("path")):
-        raise HTTPException(400, "reserved script name (would shadow the Python module of the same name): rename the script")
-    if isinstance(b.get("content_b64"), str):
-        try:
-            data = base64.b64decode(b["content_b64"], validate=True)
-        except Exception:
-            raise HTTPException(400, "invalid content_b64")
-    elif isinstance(b.get("content"), str):
-        data = b["content"].encode("utf-8")
-    else:
-        raise HTTPException(400, "content or content_b64 required")
-    if len(data) > 16 * 1024 * 1024:
-        raise HTTPException(413, "file too large")
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_bytes(data)
-    return {"ok": True, "path": str(p.relative_to(_AUTOMATIONS.resolve())).replace("\\", "/"), "size": len(data)}
-
-
-@app.get("/get_file")
-async def get_file(path: str = ""):
-    """Lit un fichier sous automations/ (rapport JSON, capture PNG) en base64."""
-    p = _auto_path(path)
-    if not p.is_file():
-        raise HTTPException(404, "file not found")
-    data = p.read_bytes()
-    if len(data) > 32 * 1024 * 1024:
-        raise HTTPException(413, "file too large")
-    return {"ok": True, "path": path, "size": len(data), "content_b64": base64.b64encode(data).decode("ascii")}
-
-
-@app.get("/list_files")
-async def list_files(path: str = ""):
-    p = _auto_path(path or ".")
-    if not p.is_dir():
-        raise HTTPException(404, "folder not found")
-    items = []
-    for child in sorted(p.iterdir(), key=lambda c: c.name):
-        try:
-            st = child.stat()
-        except OSError:
-            continue
-        items.append({"name": child.name, "dir": child.is_dir(), "size": int(st.st_size), "mtime": int(st.st_mtime)})
-    return {"ok": True, "path": path, "items": items}
-
-
-def _reap_runs() -> None:
-    if len(_RUNS) <= _RUNS_MAX:
-        return
-    done = sorted((k for k, v in _RUNS.items() if v.get("code") is not None), key=lambda k: _RUNS[k]["started"])
-    for k in done[: len(_RUNS) - _RUNS_MAX]:
-        _RUNS.pop(k, None)
-
-
-def _report_dir_ok(tail: str) -> bool:
-    try:
-        t = str(tail).replace("\\", "/")          # « rapports\\x » (Windows) comme « rapports/x »
-        d = Path(t) if (Path(t).is_absolute() or Path(tail).is_absolute()) else (_AUTOMATIONS / t)
-        # rapport.json (une exécution) ; stabilite.json (--repeat) ; donnees.json (--data)
-        return any((d / f).is_file() for f in ("rapport.json", "stabilite.json", "donnees.json"))
-    except Exception:          # noqa: BLE001
-        return False
-
-
-def _pump(run: dict) -> None:
-    """Thread : lit la sortie du script ligne à ligne (journal borné), repère le
-    dossier de rapport (« … → rapports\\x ») et le code de sortie."""
-    proc = run["proc"]
-    try:
-        for raw in iter(proc.stdout.readline, b""):
-            line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
-            run["log"].append(line)
-            if len(run["log"]) > _LOG_MAX_LINES:
-                del run["log"][: len(run["log"]) - _LOG_MAX_LINES]
-            sep = "  →  " if "  →  " in line else ("  ->  " if "  ->  " in line else "")
-            if sep:
-                tail = line.rsplit(sep, 1)[1].strip()
-                # Seule la ligne de FIN du rapport compte : un ``s.note("A  →  B")`` ou un
-                # libellé d'étape qui contient la flèche faisait pointer le rapport ailleurs.
-                # La fin s'écrit APRÈS rapport.json : on exige que ce fichier existe.
-                if tail and _report_dir_ok(tail):
-                    run["report_dir"] = tail.replace("\\", "/")
-                    run["summary"] = line.rsplit(sep, 1)[0].strip()
-    except Exception as e:          # noqa: BLE001 — le journal est un bonus
-        run["log"].append(f"[journal interrompu : {e}]")
-    finally:
-        try:
-            run["code"] = int(proc.wait(timeout=5))
-        except Exception:
-            run["code"] = -1
-        run["ended"] = _time.time()
-
-
-@app.post("/run_script")
-async def run_script(request: Request):
-    """Lance ``python -m elpis_auto [options] <name>.py [args…]`` avec l'interpréteur
-    de l'agent, dans automations/ (cwd), en arrière-plan. Rend ``run_id``."""
-    b = await _body(request)
-    name = str(b.get("name") or "").strip()
-    rel = name if name.endswith(".py") else name + ".py"
-    script = _auto_path(rel)
-    if _shadows_import(rel):
-        raise HTTPException(400, "reserved script name (would shadow the Python module of the same name): rename the script")
-    if not script.is_file():
-        raise HTTPException(404, f"script not found: {name}")
-    # Une exécution à la fois : deux scripts pilotaient sinon le MÊME bureau (souris,
-    # clavier, premier plan) et se sabotaient mutuellement.
-    for other in list(_RUNS.values()):
-        try:
-            alive = other.get("code") is None and other["proc"].poll() is None
-        except Exception:
-            alive = False
-        if alive:
-            raise HTTPException(409, f"a run is already in progress on this machine ({other.get('name')}, {other.get('id')})")
-    cmd = [sys.executable, "-m", "elpis_auto"]
-    if b.get("dry_run"):
-        cmd.append("--dry-run")
-    if b.get("trace"):
-        cmd.append("--trace")
-    rep = _int(b.get("repeat"), 0)
-    if rep > 1:
-        cmd += ["--repeat", str(min(rep, 50))]
-    data = str(b.get("data") or "").strip()
-    if data:
-        cmd += ["--data", str(_auto_path(data))]
-    cmd.append(str(script))
-    for a in (b.get("args") or []):
-        if isinstance(a, str) and a.startswith("--") and "=" in a and len(a) < 500 and not a.startswith(_RUNNER_OPTS):
-            cmd.append(a)
-    env = dict(os.environ)
-    env.pop("DESKTOP_AGENT_TOKEN", None)
-    env["PYTHONPATH"] = str(_HERE) + os.pathsep + env.get("PYTHONPATH", "")
-    env["PYTHONIOENCODING"] = "utf-8"
-    env["PYTHONSAFEPATH"] = "1"        # 3.11+ : le dossier courant (automations/) n'est pas mis en tête des imports
-    env.setdefault("PYTHONUNBUFFERED", "1")
-    for k in ("ELPIS_URL", "ELPIS_TOKEN"):
-        if isinstance(b.get(k.lower()), str) and b.get(k.lower()):
-            env[k] = b[k.lower()]
-    _AUTOMATIONS.mkdir(parents=True, exist_ok=True)
-    try:
-        # Synchrone : aucun ``await`` entre le contrôle « une exécution à la
-        # fois » et l'enregistrement dans ``_RUNS`` (lancement quasi immédiat).
-        proc = _subprocess.Popen(cmd, executable=sys.executable, cwd=str(_AUTOMATIONS), env=env,  # noqa: ASYNC220
-                                 stdout=_subprocess.PIPE, stderr=_subprocess.STDOUT)
-    except Exception as e:          # noqa: BLE001
-        raise HTTPException(500, f"launch failed: {e}")
-    run_id = _uuid.uuid4().hex[:12]
-    run = {"id": run_id, "name": name, "proc": proc, "started": _time.time(), "log": [],
-           "code": None, "report_dir": "", "summary": "", "cmd": cmd[1:]}
-    _RUNS[run_id] = run
-    _threading.Thread(target=_pump, args=(run,), name=f"elpis-auto-{run_id}", daemon=True).start()
-    _reap_runs()
-    return {"ok": True, "run_id": run_id, "name": name, "started": run["started"]}
-
-
-def _run_view(run: dict, log_tail: int = 60) -> dict:
-    code = run.get("code")
-    return {"ok": True, "run_id": run["id"], "name": run["name"], "running": code is None, "code": code,
-            "started": run["started"], "elapsed_s": round((run.get("ended") or _time.time()) - run["started"], 1),
-            "report_dir": run.get("report_dir", ""), "summary": run.get("summary", ""),
-            "log": run["log"][-int(log_tail):] if log_tail else []}
-
-
-@app.get("/run_status")
-async def run_status(run_id: str = "", log_tail: int = 60):
-    run = _RUNS.get(run_id)
-    if run is None:
-        raise HTTPException(404, "unknown run")
-    return _run_view(run, log_tail)
-
-
-@app.post("/run_stop")
-async def run_stop(request: Request):
-    b = await _body(request)
-    run = _RUNS.get(str(b.get("run_id") or ""))
-    if run is None:
-        raise HTTPException(404, "unknown run")
-    if run.get("code") is None:
-        released = await asyncio.to_thread(_stop_run_process, run["proc"])
-        if released:
-            run["log"].append("[stopped: released " + ", ".join(released) + "]")
-    return _run_view(run, 20)
-
-
-def _stop_run_process(proc) -> list:
-    """Arrête le script ET ses enfants, puis relâche ce qui est resté enfoncé : tué en
-    plein ``click(modifiers="ctrl")`` ou glisser, il ne passe pas par son ``finally``."""
-    try:
-        if os.name == "nt":
-            from backends.windows import kill_process_tree
-            kill_process_tree(proc.pid)
-        else:
-            proc.terminate()
-    except Exception:
-        try:
-            proc.terminate()
-        except Exception:
-            pass
-    try:
-        proc.wait(timeout=5)
-    except Exception:
-        pass
-    if os.name != "nt":
-        return []
-    try:
-        from backends.windows import release_stuck_inputs
-        return release_stuck_inputs()
-    except Exception:
-        return []
 
 
 @app.post("/run_command")

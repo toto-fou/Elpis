@@ -1,29 +1,4 @@
 {
-  "apps/core/src/familles/bureau.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "apps/frontend/src/features/studio/api.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/frontend/src/features/studio/automation.ts": {
-    "elpis/no-silent-failure": {
-      "count": 24
-    }
-  },
-  "apps/frontend/src/features/studio/menu.ts": {
-    "elpis/no-silent-failure": {
-      "count": 10
-    }
-  },
-  "apps/frontend/src/features/studio/mini-chat.ts": {
-    "elpis/no-silent-failure": {
-      "count": 19
-    }
-  },
   "packages/bureau/src/agent.ts": {
     "elpis/no-silent-failure": {
       "count": 4
@@ -34,34 +9,14 @@
       "count": 4
     }
   },
-  "packages/bureau/src/automatisation.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
   "packages/bureau/src/detection.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "packages/bureau/src/gestionnaires.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "packages/bureau/src/outils.ts": {
     "elpis/no-silent-failure": {
       "count": 2
-    }
-  },
-  "packages/bureau/src/paquets.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "packages/bureau/src/rejeu.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
     }
   },
   "packages/bureau/src/requetes.ts": {

@@ -488,13 +488,12 @@ export type BarDomain = Pick<
   openContextMenu(e: Event, type: string, item: ChatListItem): unknown;
   toggleEditor(): unknown;
   openRoutinesPage(): unknown;
-  /** "More" submenu of the open panel (Library, Studio, Agents). */
+  /** "More" submenu of the open panel (Library, Agents). */
   pagesMenuOpen: boolean;
   /** Image generation available: the "Library" entry opens the gallery. */
   readonly imageAvailable: boolean;
   openImageGallery(filter: string): unknown;
   openAgentsPage(): unknown;
-  openStudio(): unknown;
   openSettings(): unknown;
   goToAdmin(tab?: unknown): unknown;
   logout(): unknown;

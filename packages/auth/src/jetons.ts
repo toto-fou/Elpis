@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/auth/src/jetons.ts — jetons personnels (accounts/tokens.py) : outils `ept_`, vision `evt_` ; seule l'empreinte est gardée. */
+/** packages/auth/src/jetons.ts — personal tool tokens (`ept_`): only their digest is stored. */
 import { configFileOf } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
 import { tokenDigest, tokenUrlsafe } from "@elpis/security";
@@ -11,12 +11,9 @@ import type { TokenRow as Row } from "./account-rows-schema";
 import { accesPerimeDe, COLONNES_IDENTITE, compteSuspendu, JOINTURE_IDENTITE } from "./etat-compte";
 import type { PorteFraicheur } from "./etat-compte";
 
-export const PREFIXES = { tools: "ept_", vision: "evt_" } as const;
-export type TypeJeton = keyof typeof PREFIXES;
-export const TYPES: readonly TypeJeton[] = ["tools", "vision"];
+const TOKEN_KIND = "tools";
+const TOKEN_PREFIX = "ept_";
 export const FAMILLES_EXTERNES: readonly string[] = ["fs", "shell", "git", "desktop", "browser", "skill_run"];
-export const VISION_TTL_S = 12 * 3600;
-const VISION_MAX_PAR_COMPTE = 20;
 const TOUCHER_TOUTES_S = 300;
 const NOM_MAX = 80;
 const COLONNES = "id, user_id, kind, name, token_hash, hint, families, created_at, expires_at, last_used_at";
@@ -61,7 +58,7 @@ export interface JetonResolu {
   id: number;
   user_id: number;
   username: string;
-  kind: TypeJeton;
+  kind: typeof TOKEN_KIND;
   name: string;
   families: string[];
   expires_at: number | null;
@@ -91,16 +88,6 @@ export function politique(config: unknown): Politique {
     max_days: Math.max(0, Math.min(3650, t.max_days)),
     max_per_user: Math.max(1, Math.min(1000, t.max_per_user)),
   };
-}
-
-function typeActif(type: TypeJeton, pol: Politique): boolean {
-  if (type === "tools") return pol.tools_enabled;
-  return true;
-}
-
-export function typeDe(jeton: string): TypeJeton | null {
-  const p = jeton.slice(0, 4);
-  return (TYPES.find((t) => PREFIXES[t] === p) ?? null) as TypeJeton | null;
 }
 
 /** The name as typed, its words joined by one space (the white space of `trim()`), cut to the maximum length; the default when it has no word. */
@@ -154,18 +141,13 @@ function toToken(r: Row): Jeton {
 
 export async function verifierQuota(x: Executeur, userId: number, pol: Politique, t: number): Promise<void> {
   const r = await x.get<{ n: number }>(
-    "SELECT COUNT(*) AS n FROM tool_tokens WHERE user_id=? AND kind<>'vision' AND (expires_at IS NULL OR expires_at>?)",
-    [userId, t],
+    "SELECT COUNT(*) AS n FROM tool_tokens WHERE user_id=? AND kind=? AND (expires_at IS NULL OR expires_at>?)",
+    [userId, TOKEN_KIND, t],
   );
   if (r && Number(r.n) >= pol.max_per_user) {
     throw new ErreurJeton(`Nombre maximal de jetons atteint (${pol.max_per_user}). Révoquez-en un d'abord.`);
   }
 }
-
-const NOMS_PAR_DEFAUT: Readonly<Record<TypeJeton, string>> = {
-  tools: "outils",
-  vision: "vision",
-};
 
 /** Crée un jeton ; rend le clair (montré une seule fois) et sa ligne. */
 export async function creerJeton(
@@ -176,38 +158,19 @@ export async function creerJeton(
   fams: readonly string[] = [],
   jours?: number | string,
 ): Promise<[string, Jeton]> {
-  if (!(TYPES as readonly string[]).includes(type)) throw new ErreurJeton("Type de jeton inconnu.");
-  const t0 = type as TypeJeton;
-  const config = dep.config();
-  const pol = politique(config);
-  let retenues: string[] = [];
-  let expire: number | null = null;
-  if (t0 === "tools") {
-    if (!pol.tools_enabled)
-      throw new ErreurJeton("Les jetons d'outils sont désactivés par l'administrateur.");
-    [retenues, expire] = validerDemandeOutils(fams, jours, pol, maintenant(dep));
-  } else if (t0 === "vision") {
-    expire = maintenant(dep) + VISION_TTL_S;
-  }
-  const jeton = PREFIXES[t0] + tokenUrlsafe(30);
+  if (type !== TOKEN_KIND) throw new ErreurJeton("Type de jeton inconnu.");
+  const pol = politique(dep.config());
+  if (!pol.tools_enabled) throw new ErreurJeton("Les jetons d'outils sont désactivés par l'administrateur.");
+  const [retenues, expire] = validerDemandeOutils(fams, jours, pol, maintenant(dep));
+  const jeton = TOKEN_PREFIX + tokenUrlsafe(30);
   const t = maintenant(dep);
-  const propre = nomPropre(nom, NOMS_PAR_DEFAUT[t0]);
+  const propre = nomPropre(nom, "outils");
   const id = await dep.base.ecriture(async (x) => {
-    if (t0 !== "vision") {
-      await verifierQuota(x, userId, pol, t);
-    } else {
-      await x.run("DELETE FROM tool_tokens WHERE kind='vision' AND expires_at<?", [t]);
-      const ids = await x.valeurs<[number]>(
-        "SELECT id FROM tool_tokens WHERE user_id=? AND kind='vision' ORDER BY created_at DESC, id DESC",
-        [userId],
-      );
-      for (const [ancien] of ids.slice(VISION_MAX_PAR_COMPTE - 1))
-        await x.run("DELETE FROM tool_tokens WHERE id=?", [ancien]);
-    }
+    await verifierQuota(x, userId, pol, t);
     return x.insertId(
       "INSERT INTO tool_tokens(user_id, kind, name, token_hash, hint, families, created_at, expires_at, last_used_at) " +
         "VALUES(?,?,?,?,?,?,?,?,?)",
-      [userId, t0, propre, tokenDigest(jeton), jeton.slice(-4), retenues.join(","), t, expire, null],
+      [userId, TOKEN_KIND, propre, tokenDigest(jeton), jeton.slice(-4), retenues.join(","), t, expire, null],
     );
   });
   return [
@@ -215,7 +178,7 @@ export async function creerJeton(
     {
       id,
       user_id: userId,
-      kind: t0,
+      kind: TOKEN_KIND,
       name: propre,
       hint: jeton.slice(-4),
       families: retenues,
@@ -239,19 +202,16 @@ export async function toucherJeton(dep: DependancesJetons, id: number, connu: nu
   );
 }
 
-/** Jeton en clair → titulaire, ou null (inconnu, expiré, compte supprimé ou suspendu, type non demandé ou désactivé). */
+/** Clear token to its owner, or null: not an `ept_` token, unknown, expired, account deleted or suspended, tool tokens disabled. */
 export async function resoudreJeton(
   dep: DependancesJetons,
   jeton: string,
-  types: readonly string[] = ["tools"],
   toucher = true,
 ): Promise<JetonResolu | null> {
   const tok = String(jeton ?? "").trim();
-  const type = typeDe(tok);
-  if (!type || !types.includes(type) || tok.length < 20) return null;
-  const config = dep.config();
-  const pol = politique(config);
-  if (!typeActif(type, pol)) return null;
+  if (!tok.startsWith(TOKEN_PREFIX) || tok.length < 20) return null;
+  const pol = politique(dep.config());
+  if (!pol.tools_enabled) return null;
   let r: Record<string, unknown> | undefined;
   try {
     r = await dep.base.get(
@@ -265,40 +225,38 @@ export async function resoudreJeton(
   }
   if (!r) return null;
   const lue = readOne(ownedTokenRowSchema, r, "[auth] personal token row refused");
-  if (lue === null || lue.kind !== type || compteSuspendu(r)) return null;
+  if (lue === null || lue.kind !== TOKEN_KIND || compteSuspendu(r)) return null;
   if (await accesPerimeDe(dep, r, maintenant(dep))) return null;
   const l = toToken(lue);
   if (l.expires_at !== null && l.expires_at <= maintenant(dep)) return null;
-  let fams = l.families;
-  if (type === "tools") {
-    fams = fams.filter((f) => pol.tools_families.includes(f));
-    if (!fams.length) return null;
-  }
+  const fams = l.families.filter((f) => pol.tools_families.includes(f));
+  if (!fams.length) return null;
   if (toucher) await toucherJeton(dep, l.id, l.last_used_at);
   return {
     id: l.id,
     user_id: l.user_id,
     username: lue.username,
-    kind: type,
+    kind: TOKEN_KIND,
     name: l.name,
     families: fams,
     expires_at: l.expires_at,
   };
 }
 
-export async function listerJetons(x: Executeur, userId: number, avecMasques = false): Promise<Jeton[]> {
-  const sql = `SELECT ${COLONNES} FROM tool_tokens WHERE user_id=?${avecMasques ? "" : " AND kind<>'vision'"}`;
+export async function listerJetons(x: Executeur, userId: number): Promise<Jeton[]> {
+  const sql = `SELECT ${COLONNES} FROM tool_tokens WHERE user_id=? AND kind=?`;
   return readEach(
     tokenRowSchema,
-    await x.all(`${sql} ORDER BY created_at DESC, id DESC`, [userId]),
+    await x.all(`${sql} ORDER BY created_at DESC, id DESC`, [userId, TOKEN_KIND]),
     "[auth] personal token row refused",
   ).map(toToken);
 }
 
 export async function lireJeton(x: Executeur, userId: number, id: number): Promise<Jeton | null> {
-  const r = await x.get(`SELECT ${COLONNES} FROM tool_tokens WHERE id=? AND user_id=? AND kind<>'vision'`, [
+  const r = await x.get(`SELECT ${COLONNES} FROM tool_tokens WHERE id=? AND user_id=? AND kind=?`, [
     id,
     userId,
+    TOKEN_KIND,
   ]);
   const lue = r ? readOne(tokenRowSchema, r, "[auth] personal token row refused") : null;
   return lue === null ? null : toToken(lue);
@@ -319,19 +277,14 @@ export async function regenererJeton(
     if (!ancien) return null;
     const pol = politique(dep.config());
     let jours: number | undefined;
-    if (ancien.kind === "tools" && ancien.expires_at) {
+    if (ancien.expires_at) {
       jours = Math.max(1, Math.round((ancien.expires_at - ancien.created_at) / 86400));
       if (pol.max_days) jours = Math.min(jours, pol.max_days);
     }
-    let fams: string[];
-    if (ancien.kind === "tools") {
-      if (!pol.tools_enabled)
-        throw new ErreurJeton("Les jetons d'outils sont désactivés par l'administrateur.");
-      fams = ancien.families.filter((f) => pol.tools_families.includes(f));
-      if (!fams.length) throw new ErreurJeton("Aucune des familles de ce jeton n'est encore autorisée.");
-    } else {
-      fams = ancien.families;
-    }
+    if (!pol.tools_enabled)
+      throw new ErreurJeton("Les jetons d'outils sont désactivés par l'administrateur.");
+    const fams = ancien.families.filter((f) => pol.tools_families.includes(f));
+    if (!fams.length) throw new ErreurJeton("Aucune des familles de ce jeton n'est encore autorisée.");
     await x.run("DELETE FROM tool_tokens WHERE id=? AND user_id=?", [id, userId]);
     return creerJeton(dep, userId, ancien.kind, ancien.name, fams, jours);
   });

@@ -14,10 +14,6 @@ const REGLES: readonly (readonly [RegExp, Remplacement])[] = [
   [/^lecture du texte KO : /u, "text read failed: "],
   [/^« (.*) » correspond à (\d+) éléments distincts$/su, '"$1" matches $2 distinct elements'],
   [
-    /^l'écran a changé depuis la capture affichée — la cible a peut-être bougé ; le stage a été rafraîchi, vise à nouveau$/u,
-    "the screen changed since the displayed capture - the target may have moved; the stage was refreshed, aim again",
-  ],
-  [
     /^ce contrôle n'expose peut-être pas ce pattern — réessaie en clic simple op="click" sur son element_id, ou desktop_observe puis cible par auto_id$/u,
     'this control may not expose that pattern - retry with a plain op="click" on its element_id, or desktop_observe then target by auto_id',
   ],
@@ -62,35 +58,9 @@ const REGLES: readonly (readonly [RegExp, Remplacement])[] = [
     "200 response but no box parsed (format=$1, keys=$2) - see vision.response_map",
   ],
   [/endpoint vision non configuré$/u, "vision endpoint not configured"],
-  [
-    /^script vide : passe ``code`` ou enregistre (.*) dans la sandbox$/u,
-    "empty script: pass ``code`` or save $1 in the sandbox",
-  ],
-  [
-    /^budget par cible ramené de (\d+) s à (\d+) s \(plafond de l'outil (\d+) s pour (\d+) cible\(s\)\)$/u,
-    "per-target budget reduced from $1 s to $2 s (tool cap $3 s for $4 target(s))",
-  ],
-  [/^cible inconnue : « (.*) »$/su, 'unknown target: "$1"'],
-  [/^dépôt refusé$/u, "upload refused"],
-  [/^plafond de la matrice atteint \((\d+) s\)$/u, "matrix cap reached ($1 s)"],
-  [/^exécution interrompue après (\d+) s$/u, "execution interrupted after $1 s"],
-  [/^suivi perdu \((.*)\) — exécution arrêtée$/su, "tracking lost ($1) - execution stopped"],
-  [/^état inconnu$/u, "unknown state"],
-  [/^(\d+)\/(\d+) cible\(s\) réussie\(s\)$/u, "$1/$2 target(s) succeeded"],
-  [/^anchor_unresolved \(budget self-heal épuisé\)$/u, "anchor_unresolved (self-heal budget exhausted)"],
 ];
 
-const CLES = new Set([
-  "message",
-  "note",
-  "hint",
-  "fix",
-  "summary",
-  "error",
-  "erreur",
-  "error_detail",
-  "next_action",
-]);
+const CLES = new Set(["message", "note", "hint", "fix", "error", "erreur", "error_detail", "next_action"]);
 const REGIONS: Readonly<Record<string, string>> = {
   "plein écran": "full screen",
   "zone fournie": "provided region",

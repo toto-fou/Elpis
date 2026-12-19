@@ -73,7 +73,7 @@ export function creerFamilleOpenapi(dep: DependancesOpenapi): Famille {
     let info: JetonResolu | null = null;
     if (jeton.startsWith("ept_")) {
       try {
-        info = await resoudreJeton(dep.jetons, jeton, ["tools"]);
+        info = await resoudreJeton(dep.jetons, jeton);
       } catch (e) {
         dep.journal.warn({ err: e }, "résolution du jeton en échec");
         throw new HttpError(503, "Token verification unavailable.");

@@ -175,8 +175,6 @@ interface ContexteTourImage {
   readonly data: TurnBody;
   readonly msgs: Dict[];
   readonly rawCount: number;
-  readonly persist: Persister;
-  readonly ephemeral: boolean;
   readonly resumable: boolean;
   readonly runId: string;
   readonly execId: string;
@@ -229,10 +227,6 @@ export async function imageTurn(
   const enhanceTarget =
     opts["enhance"] === true && cfg.enhance_enabled ? await resolveEnhanceTarget(dep.base, uid, data) : null;
 
-  const ephemeral = data.ephemeral;
-  const persist: Persister = ephemeral
-    ? async () => null
-    : (u, c, titre, m, ts, attendu) => upsertChat(dep.base, u, c, titre, m, ts, attendu);
   const chatId = chatIdDemande || randomBytes(12).toString("hex");
   let existing: StoredChat | null = null;
   let readFailed = false;
@@ -242,7 +236,7 @@ export async function imageTurn(
     readFailed = true;
     log.warn(`lecture du chat ${Array.from(chatId).slice(0, 12).join("")} échouée : ${String(e)}`);
   }
-  if (readFailed && !ephemeral) throw new HttpError(503, "Conversation momentanément illisible : réessayez.");
+  if (readFailed) throw new HttpError(503, "Conversation momentanément illisible : réessayez.");
   if (existing)
     try {
       graftStoppedTurnState(messages, msgs, existing.messages);
@@ -276,7 +270,7 @@ export async function imageTurn(
 
   const passation: boolean[] = [];
   const jeton = await acquireGenPresence(uid, chatId, passation);
-  if (passation.length && !ephemeral)
+  if (passation.length)
     try {
       const frais = await getChat(dep.base, uid, chatId);
       if (frais && handoverRebaselineOk(base.messages, frais.messages))
@@ -289,7 +283,7 @@ export async function imageTurn(
       log.debug(`[image.handover_rebaseline] ${String(e)}`);
     }
   reserverVerrou(uid, chatId, jeton);
-  const resumable = data.resumable && !ephemeral;
+  const resumable = data.resumable;
   if (resumable && titleGenerated && existing)
     try {
       await setTitleIfDefault(dep.base, uid, chatId, title);
@@ -308,8 +302,6 @@ export async function imageTurn(
     data,
     msgs,
     rawCount: brut.length,
-    persist,
-    ephemeral,
     resumable,
     runId,
     execId: `image-${runId}`,
@@ -352,10 +344,12 @@ class TourImage {
     await this.q.put(ev);
   }
 
-  private ecrire(full: unknown[]): Promise<[boolean | null, string]> {
+  private ecrire(full: unknown[]): Promise<[boolean, string]> {
     const { db, uid, chatId, base } = this.c;
     const liste = this.c.carry.length ? [...this.c.carry, ...stripSummaryMessages(full)] : full;
-    return persistTurn(this.c.persist, uid, chatId, this.c.title, liste, {
+    const persist: Persister = (u, c, title, messages, ts, expected) =>
+      upsertChat(db, u, c, title, messages, ts, expected);
+    return persistTurn(persist, uid, chatId, this.c.title, liste, {
       baselineUpdatedAt: base.updatedAt,
       baselineMessages: base.messages,
       baselineTitle: base.title,
@@ -364,7 +358,6 @@ class TourImage {
   }
 
   private async persistQuestion(): Promise<void> {
-    if (this.c.ephemeral) return;
     try {
       const [ok] = await this.ecrire([...this.c.msgs]);
       if (ok !== false) {
@@ -420,7 +413,7 @@ class TourImage {
       if (this.c.enhanceTarget !== null) revised = await this.enrichir();
       ({ refs, meta } = await generateAndStore(cfg, this.c.req, {
         userId: uid,
-        chatId: this.c.ephemeral ? null : chatId,
+        chatId,
         prompt,
         caps,
         onProgress: () => this.emit(this.tracker.event()),
@@ -512,8 +505,7 @@ class TourImage {
   }
 
   private async persistAnswer(assistant: Dict): Promise<[boolean, string]> {
-    if (this.c.ephemeral) return [true, ""];
-    let ret: boolean | null;
+    let ret: boolean;
     try {
       [ret] = await this.ecrire([...this.c.msgs, assistant]);
     } catch (e) {

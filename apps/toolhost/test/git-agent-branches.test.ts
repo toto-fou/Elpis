@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: MIT
+/** apps/toolhost/test/git-agent-branches.test.ts — the agent's Git tools on a repository whose default branch has any name, with a real git and a real upstream: base of the work, protection, commit, submit, pull, state. */
+import path from "node:path";
+
+import type { Dict } from "@elpis/common";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { Espace } from "../src/mcp/espace";
+import { gitAction } from "../src/mcp/git/action";
+import { GitAccount } from "../src/mcp/git/common";
+import { gitAbandon, gitCommit, gitInspect, gitStartWork, gitSubmit } from "../src/mcp/git/work";
+import type { PrPort } from "../src/mcp/git/work";
+import { PYTHON } from "./files/aides";
+import { git } from "./files/amont-git";
+import { commitFiles, headOf, LAN_ADDRESS, readFile, realHost, upstream, writeFile } from "./git-real-host";
+import type { RealHost, Upstream } from "./git-real-host";
+
+describe.skipIf(!PYTHON || !LAN_ADDRESS)("branches of the agent", { timeout: 60_000 }, () => {
+  let host: RealHost;
+  let up: Upstream;
+  let account: GitAccount;
+  let p = "";
+
+  /** Upstream whose default branch is `stable`, with a commit. */
+  beforeEach(async () => {
+    host = await realHost();
+    up = await upstream(host.root);
+    git(up.bare, "branch", "-m", "main", "stable");
+    git(up.bare, "symbolic-ref", "HEAD", "refs/heads/stable");
+    p = path.join(host.work, "p");
+    vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(host.root, "history"));
+    vi.stubEnv("FSTOOLS_FLOCK", "0");
+    account = new GitAccount("alice", new Espace(host.work, 1, host.agent), {
+      gitCredential: async () => null,
+      connectorHosts: async () => [],
+      connectorScopes: async () => [],
+    });
+  });
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await up.close();
+    await host.close();
+  });
+
+  /** Clone of the upstream; it is then reached through the relay. */
+  function clone(...options: string[]): void {
+    git(host.work, "clone", "-q", ...options, up.bare, "p");
+    git(p, "remote", "set-url", "origin", up.url);
+  }
+  const start = (a: { branch_intent?: string; base?: string } = {}): Promise<Dict> =>
+    gitStartWork(account, { repo: "p", branch_intent: "fix-it", base: "", ...a });
+  const inspect = (): Promise<Dict> => gitInspect(account, { repo: "p" });
+  const action = (a: {
+    action: string;
+    branch?: string;
+    target?: string;
+    strategy?: string;
+  }): Promise<Dict> =>
+    gitAction(account, {
+      ...{ repo: "p", branch: "", paths: [], create: false, message: "", target: "", strategy: "" },
+      dry_run: false,
+      ...a,
+    });
+  const current = (): string => git(p, "branch", "--show-current").trim();
+  const tip = (ref: string): string => git(p, "rev-parse", ref).trim();
+
+  it("work starts from the default branch of the remote as it is now, whatever its name; the local one does not move", async () => {
+    clone();
+    const before = headOf(p);
+    const now = up.publish("stable", { "b.txt": "b\n" });
+    const r = await start();
+    expect(r).toMatchObject({ ok: true, base: "stable", base_sha: now.slice(0, 8), pull: "ok", ready: true });
+    expect(current()).toMatch(/^agent\/fix-it-[0-9a-f]{8}$/u);
+    expect([headOf(p), tip("stable")]).toEqual([now, before]);
+    expect(git(p, "for-each-ref", "--format=%(upstream)", `refs/heads/${current()}`).trim()).toBe("");
+    expect(await start()).toMatchObject({ ok: true, reused: true, branch: current() });
+  });
+
+  it("uncommitted changes come along; one the base would overwrite is refused, and nothing moves", async () => {
+    clone();
+    up.publish("stable", { "b.txt": "b\n" });
+    writeFile(p, "mine.txt", "mine\n");
+    expect(await start()).toMatchObject({ ok: true });
+    expect([readFile(p, "mine.txt"), readFile(p, "b.txt")]).toEqual(["mine\n", "b\n"]);
+    git(p, "switch", "-q", "stable");
+    writeFile(p, "b.txt", "mine\n");
+    expect(await start({ branch_intent: "other" })).toMatchObject({
+      ok: false,
+      error: "create_branch_failed",
+    });
+    expect([current(), readFile(p, "b.txt")]).toEqual(["stable", "mine\n"]);
+  });
+
+  it("a local base with commits that origin does not have: kept, and said", async () => {
+    clone();
+    const local = commitFiles(p, { "local.txt": "local\n" }, "local");
+    up.publish("stable", { "b.txt": "b\n" });
+    expect((await start())["pull"]).toBe(
+      "ok; started from the local stable, which has commits that origin does not",
+    );
+    expect(headOf(p)).toBe(local);
+  });
+
+  it("a base named with its remote, that two remotes have and that does not exist here", async () => {
+    clone();
+    git(p, "remote", "add", "fork", up.url);
+    git(p, "fetch", "-q", up.bare, "+refs/heads/*:refs/remotes/fork/*");
+    git(p, "switch", "-q", "--detach");
+    git(p, "branch", "-q", "-D", "stable");
+    expect(await start({ base: "origin/stable" })).toMatchObject({ ok: true, base: "stable", pull: "ok" });
+  });
+
+  it("a single-branch clone: the remote is asked for its default branch, which is then known", async () => {
+    const dev = up.publish("dev", { "d.txt": "d\n" });
+    clone("--branch", "dev", "--single-branch");
+    expect([headOf(p), (await inspect())["default_branch"]]).toEqual([dev, null]);
+    expect(await start()).toMatchObject({ ok: true, base: "stable", pull: "ok" });
+    expect([readFile(p, "d.txt"), (await inspect())["default_branch"]]).toEqual([null, "stable"]);
+  });
+
+  it("a new repository whose remote has commits starts from them", async () => {
+    git(host.work, "init", "-q", "-b", "main", "p");
+    git(p, "remote", "add", "origin", up.url);
+    expect(await start()).toMatchObject({ ok: true, base: "stable" });
+    expect(readFile(p, "a.txt")).toBe("a\n");
+  });
+
+  it("no commit, or no known default branch: refused with what to do; a base given is then taken", async () => {
+    git(host.work, "init", "-q", "-b", "main", "p");
+    expect(await start()).toMatchObject({ ok: false, error: "empty_repo" });
+    expect(current()).toBe("main");
+    commitFiles(p, { "a.txt": "a\n" }, "a");
+    git(p, "branch", "-m", "odd");
+    expect(await start()).toMatchObject({ ok: false, error: "base_unknown" });
+    expect(await start({ base: "odd" })).toMatchObject({ ok: true, base: "odd" });
+  });
+
+  it("an unreachable remote does not prevent the work", async () => {
+    clone();
+    git(p, "remote", "set-url", "origin", `http://${LAN_ADDRESS}:1/x.git`);
+    const r = await start();
+    expect([r["ok"], r["base"], String(r["pull"]).startsWith("skipped (")]).toEqual([true, "stable", true]);
+    git(p, "update-ref", "-d", "refs/remotes/origin/stable");
+    git(p, "switch", "-q", "--detach");
+    git(p, "branch", "-q", "-D", "stable");
+    const none = await start({ base: "stable", branch_intent: "other" });
+    expect([none["error"], String(none["fix"]).includes("could not be taken from origin: fatal: ")]).toEqual([
+      "base_unavailable",
+      true,
+    ]);
+  });
+
+  it("the default branch is protected like the usual ones: nothing merged into it, another one is no base", async () => {
+    up.publish("feat", { "d.txt": "d\n" });
+    clone();
+    expect(await action({ action: "merge", branch: "origin/feat" })).toMatchObject({
+      ok: false,
+      error: "protected_branch",
+      branch: "stable",
+    });
+    expect(await start({ base: "feat" })).toMatchObject({ ok: false, error: "base_not_protected" });
+  });
+
+  it("commit then submit: the pull request targets the default branch; an unknown base pushes nothing", async () => {
+    clone();
+    await start();
+    writeFile(p, "work.txt", "work\n");
+    const c = await gitCommit(account, { repo: "p", message: "Work", scope: "auto", paths: [] });
+    expect([c["ok"], String(c["next_step"]).includes("main")]).toEqual([true, false]);
+    const bases: string[] = [];
+    const port: PrPort = {
+      ouvrirPr: async (_account, request) => {
+        bases.push(request.base);
+        return { outcome: "opened", pr_url: "http://forge/1", pr_number: 1 };
+      },
+    };
+    const submit = (base: string): Promise<Dict> =>
+      gitSubmit(account, port, { repo: "p", title: "Work", body: "", base, draft: false });
+    expect(await submit("nowhere")).toMatchObject({ ok: false, error: "base_unavailable" });
+    expect(git(up.bare, "branch", "--list", "agent/*").trim()).toBe("");
+    for (const base of ["", "origin/stable"])
+      expect(await submit(base)).toMatchObject({ ok: true, base: "stable", commits_pushed: 1 });
+    expect(bases).toEqual(["stable", "stable"]);
+  });
+
+  it("pulling from another remote takes its branch of the same name, not the one followed", async () => {
+    clone();
+    const fork = path.join(path.dirname(up.bare), "fork.git");
+    git(path.dirname(up.bare), "clone", "-q", "--bare", up.bare, "fork.git");
+    const hash = up.publish("stable", { "fork.txt": "fork\n" }, fork);
+    git(p, "remote", "add", "fork", up.url.replace("depot.git", "fork.git"));
+    expect(await action({ action: "pull", target: "fork" })).toMatchObject({ ok: true, returncode: 0 });
+    expect(headOf(p)).toBe(hash);
+  });
+
+  it("on a branch that follows a local one: that one is merged, and a named branch comes from origin", async () => {
+    up.publish("feat", { "d.txt": "d\n" });
+    clone();
+    git(p, "branch", "-q", "--track", "topic", "stable");
+    const local = commitFiles(p, { "local.txt": "local\n" }, "local");
+    git(p, "switch", "-q", "topic");
+    expect(await action({ action: "pull" })).toMatchObject({ ok: true, returncode: 0 });
+    expect(headOf(p)).toBe(local);
+    const named = await action({ action: "pull", branch: "feat", strategy: "merge" });
+    expect([named["returncode"], readFile(p, "d.txt")]).toEqual([0, "d\n"]);
+  });
+
+  it("before the first commit: the remote's branch of the same name is pulled, no other into a protected one", async () => {
+    git(host.work, "init", "-q", "-b", "main", "p");
+    git(p, "remote", "add", "origin", up.url);
+    expect(await action({ action: "pull", branch: "stable" })).toMatchObject({ error: "protected_branch" });
+    git(p, "symbolic-ref", "HEAD", "refs/heads/stable");
+    expect(await action({ action: "pull" })).toMatchObject({ ok: true, returncode: 0 });
+    expect([current(), readFile(p, "a.txt")]).toEqual(["stable", "a\n"]);
+  });
+
+  it("state: counts, renames and odd names; nothing said of a branch that follows none", async () => {
+    clone();
+    commitFiles(p, { "one.txt": "one\n" }, "one");
+    git(p, "mv", "a.txt", "é a.txt");
+    writeFile(p, "one.txt", "two\n");
+    writeFile(p, 'new "file".txt', "new\n");
+    expect(await inspect()).toMatchObject({
+      ...{ ok: true, branch: "stable", default_branch: "stable", is_protected_branch: true },
+      ...{ upstream: "origin/stable", ahead: 1, behind: 0 },
+      dirty: {
+        staged: 1,
+        unstaged: 1,
+        untracked: 1,
+        files: [
+          { xy: " M", path: "one.txt" },
+          { xy: "R ", path: "é a.txt" },
+          { xy: "??", path: 'new "file".txt' },
+        ],
+      },
+    });
+    await start();
+    expect(await inspect()).toMatchObject({
+      ...{ is_agent_branch: true, upstream: null, ahead: null, behind: null },
+      dirty: { staged: 1, unstaged: 1, untracked: 1 },
+    });
+  });
+
+  it("abandoning without a branch to go back to discards nothing", async () => {
+    git(host.work, "init", "-q", "-b", "agent/x-1", "p");
+    commitFiles(p, { "a.txt": "a\n" }, "a");
+    writeFile(p, "a.txt", "mine\n");
+    const r = await gitAbandon(account, { repo: "p", keep_branch: false });
+    expect([r["error"], current(), readFile(p, "a.txt")]).toEqual(["base_unknown", "agent/x-1", "mine\n"]);
+  });
+});

@@ -11,6 +11,7 @@ import {
   readNameStatus,
   readNumstat,
   readShortLog,
+  readRepoStatus,
   readStatus,
   splitWords,
 } from "../src/git/outputs";
@@ -135,5 +136,47 @@ describe("git output readers", () => {
       readShortLog(text);
       readNameStatus(text);
     }
+  });
+});
+
+describe("readRepoStatus", () => {
+  const oid = "a".repeat(40);
+  const entries = (...list: string[]): string => list.map((e) => `${e}\0`).join("");
+
+  it("branch, upstream, counts, and every kind of entry with its path as it is", () => {
+    const output = entries(
+      `# branch.oid ${oid}`,
+      "# branch.head feat/x",
+      "# branch.upstream origin/feat/x",
+      "# branch.ab +2 -13",
+      `1 .M N... 100644 100644 100644 ${oid} ${oid} a b "é".txt`,
+      `2 R. N... 100644 100644 100644 ${oid} ${oid} R100 new name`,
+      "? old name",
+      `u UU N... 100644 100644 100644 100644 ${oid} ${oid} ${oid} in conflict`,
+      "? not\ntracked",
+    );
+    expect(readRepoStatus(output)).toEqual({
+      ...{ branch: "feat/x", upstream: "origin/feat/x", ahead: 2, behind: 13 },
+      files: [
+        { index: " ", worktree: "M", path: 'a b "é".txt' },
+        { index: "R", worktree: " ", path: "new name" },
+        { index: "U", worktree: "U", path: "in conflict" },
+        { index: "?", worktree: "?", path: "not\ntracked" },
+      ],
+    });
+  });
+
+  it("no upstream, one that is gone, a detached HEAD, an entry cut by the output limit", () => {
+    const none = { ahead: null, behind: null, files: [] };
+    expect(readRepoStatus(entries("# branch.oid (initial)", "# branch.head main"))).toEqual({
+      ...{ branch: "main", upstream: null },
+      ...none,
+    });
+    const gone = entries("# branch.head x", "# branch.upstream origin/x");
+    expect(readRepoStatus(gone)).toEqual({ branch: "x", upstream: "origin/x", ...none });
+    expect(readRepoStatus(`${entries("# branch.head (detached)")}1 .M N... 1006`)).toEqual({
+      ...{ branch: "", upstream: null },
+      ...none,
+    });
   });
 });

@@ -20,6 +20,7 @@ export interface RealHost {
   /** Folder of the test; the sandbox root (/work) is inside. */
   readonly root: string;
   readonly work: string;
+  readonly agent: AgentClient;
   /** Request of the account `alice` to a Git route. */
   call(method: "GET" | "POST", route: string, data: Dict): Promise<{ status: number; body: Dict }>;
   close(): Promise<void>;
@@ -48,6 +49,7 @@ export async function realHost(): Promise<RealHost> {
   return {
     root,
     work,
+    agent,
     async call(method, route, data) {
       const query = method === "GET" ? `?${new URLSearchParams(data as Record<string, string>)}` : "";
       const r = await app.inject({
@@ -107,8 +109,8 @@ export interface Upstream {
   /** Public repository over HTTP, one commit on `main`; another bare repository put next to it is served too. */
   readonly url: string;
   readonly bare: string;
-  /** Repository of another contributor. */
-  readonly src: string;
+  /** Commit of another contributor on a branch of `bare` (the upstream by default), created from the default one if it is new. */
+  publish(branch: string, files: Record<string, string>, bare?: string): string;
   close(): Promise<void>;
 }
 
@@ -123,10 +125,18 @@ export async function upstream(root: string): Promise<Upstream> {
     target.on("error", () => client.destroy());
   });
   await new Promise<void>((ok) => server.listen(0, LAN_ADDRESS ?? "", ok));
+  const bare = path.join(served.racine, "depot.git");
   return {
     url: `http://${LAN_ADDRESS}:${(server.address() as AddressInfo).port}/depot.git`,
-    bare: path.join(served.racine, "depot.git"),
-    src: served.src,
+    bare,
+    publish(branch, files, to = bare) {
+      const known = git(to, "branch", "--list", branch).trim() !== "";
+      git(served.src, "fetch", "-q", to, known ? branch : "HEAD");
+      git(served.src, "checkout", "-q", "--detach", "FETCH_HEAD");
+      const hash = commitFiles(served.src, files, `on ${branch}`);
+      git(served.src, "push", "-q", to, `HEAD:refs/heads/${branch}`);
+      return hash;
+    },
     async close() {
       await new Promise<void>((ok) => server.close(() => ok()));
       await served.fermer();

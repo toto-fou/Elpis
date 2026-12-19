@@ -85,23 +85,13 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("branches of the panel", { timeout: 60_
     expect(r.status, JSON.stringify(r.body)).toBe(200);
   }
 
-  /** Commit of another contributor on a branch of the upstream, created from the default one if it is new. */
-  function publish(branch: string, files: Record<string, string>): string {
-    const from = headsOf(up.bare).includes(branch) ? branch : "HEAD";
-    git(up.src, "fetch", "-q", up.bare, from);
-    git(up.src, "checkout", "-q", "--detach", "FETCH_HEAD");
-    const hash = commitFiles(up.src, files, `on ${branch}`);
-    git(up.src, "push", "-q", up.bare, `HEAD:refs/heads/${branch}`);
-    return hash;
-  }
-
   async function emptyRepo(): Promise<void> {
     expect((await host.call("POST", "init", { dir: "p" })).status).toBe(200);
     expect((await post("remote", { url: up.url })).status).toBe(200);
   }
 
   it("lists branches only: neither the remote's HEAD nor a detached one", async () => {
-    for (const b of ["feat/x", "fix#12", "corrections-été"]) publish(b, { "b.txt": b });
+    for (const b of ["feat/x", "fix#12", "corrections-été"]) up.publish(b, { "b.txt": b });
     await clone();
     expect(git(p, "symbolic-ref", "refs/remotes/origin/HEAD").trim()).toBe("refs/remotes/origin/trunk");
     const remote = ["origin/corrections-été", "origin/feat/x", "origin/fix#12", "origin/trunk"];
@@ -116,8 +106,8 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("branches of the panel", { timeout: 60_
   });
 
   it("a remote branch is taken through the local one that follows it, created once", async () => {
-    publish("feat/x", { "x.txt": "x\n" });
-    publish("fix#12", { "y.txt": "y\n" });
+    up.publish("feat/x", { "x.txt": "x\n" });
+    up.publish("fix#12", { "y.txt": "y\n" });
     await clone();
     // The short name alone would be ambiguous.
     git(p, "tag", "origin/feat/x");
@@ -138,7 +128,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("branches of the panel", { timeout: 60_
   });
 
   it("the same branch on two remotes, one with a slash in its name", async () => {
-    publish("dev", { "d.txt": "d\n" });
+    up.publish("dev", { "d.txt": "d\n" });
     await clone();
     git(p, "remote", "add", "team/forge", up.url);
     git(p, "fetch", "-q", up.bare, "+refs/heads/*:refs/remotes/team/forge/*");
@@ -180,13 +170,13 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("branches of the panel", { timeout: 60_
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     expect([current(), followed("trunk"), readFile(p, "a.txt")]).toEqual(["trunk", "origin/trunk", "a\n"]);
     expect(readFile(p, "mine.txt")).toBe("mine\n");
-    publish("trunk", { "b.txt": "b\n" });
+    up.publish("trunk", { "b.txt": "b\n" });
     expect((await post("pull")).status).toBe(200);
     expect(readFile(p, "b.txt")).toBe("b\n");
   });
 
   it("first pull: a remote branch of the same name comes before the default one", async () => {
-    publish("main", { "m.txt": "m\n" });
+    up.publish("main", { "m.txt": "m\n" });
     await emptyRepo();
     expect((await post("pull")).status).toBe(200);
     expect([current(), followed("main"), readFile(p, "m.txt")]).toEqual(["main", "origin/main", "m\n"]);
@@ -220,7 +210,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("branches of the panel", { timeout: 60_
   it("without an upstream: the remote's branch of the same name, followed from then on", async () => {
     await clone();
     git(p, "branch", "-q", "--unset-upstream");
-    const hash = publish("trunk", { "b.txt": "b\n" });
+    const hash = up.publish("trunk", { "b.txt": "b\n" });
     const r = await post("pull");
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     expect([headOf(p), followed("trunk")]).toEqual([hash, "origin/trunk"]);
@@ -229,7 +219,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("branches of the panel", { timeout: 60_
   it("without an upstream, stopped on conflicts: followed too", async () => {
     await clone();
     git(p, "branch", "-q", "--unset-upstream");
-    publish("trunk", { "a.txt": "theirs\n" });
+    up.publish("trunk", { "a.txt": "theirs\n" });
     commitFiles(p, { "a.txt": "mine\n" }, "mine");
     expect((await post("pull", { rebase: true })).body).toMatchObject({ conflicted_files: ["a.txt"] });
     expect((await post("merge-resolve", { strategy: "current" })).body).toMatchObject({ all_resolved: true });
@@ -237,7 +227,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("branches of the panel", { timeout: 60_
   });
 
   it("a branch the remote does not have, or no longer has, and a detached HEAD: said clearly", async () => {
-    publish("dev", { "d.txt": "d\n" });
+    up.publish("dev", { "d.txt": "d\n" });
     await clone();
     await post("checkout", { branch: "new", create: true });
     const missing = await post("pull");

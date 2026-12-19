@@ -195,23 +195,6 @@ describe("list_files since=", () => {
 });
 
 describe("git tools: outputs of git", () => {
-  const AHEAD_BEHIND = "rev-list --left-right --count @{u}...HEAD";
-  const COUNTS: readonly [string, number, number][] = [
-    ["2\t3\n", 3, 2],
-    [" 2 \t 3 \n", 3, 2],
-    ["+2\t-0\n", 0, 0],
-    ["1_0\t3\n", 0, 0],
-    ["١\t3\n", 0, 0],
-    ["2 3 4\n", 0, 0],
-    ["\n", 0, 0],
-    ["2\u00a03\n", 3, 2],
-    ["2\x1c3\n", 0, 0],
-  ];
-  it.each(COUNTS)("git_inspect ahead/behind of %j", async (out, ahead, behind) => {
-    const r = await gitInspect(account(new ScriptedSpace({ [AHEAD_BEHIND]: { out } })), { repo: "p" });
-    expect([r["ahead"], r["behind"]]).toEqual([ahead, behind]);
-  });
-
   const LOG = "log -n 5 --pretty=format:%H%x7c%s%x7c%an%x7c%ar";
   const LOGS: readonly [string, unknown][] = [
     [
@@ -231,31 +214,6 @@ describe("git tools: outputs of git", () => {
   it.each(LOGS)("git_inspect recent commits of %j", async (out, expected) => {
     const r = await gitInspect(account(new ScriptedSpace({ [LOG]: { out } })), { repo: "p" });
     expect(r["recent_commits"]).toEqual(expected);
-  });
-
-  const STATUS: readonly [string, unknown][] = [
-    [
-      ' M a.txt\n?? b.txt\nA  "c d"\nR  x -> "y z"\n',
-      {
-        staged: 2,
-        unstaged: 1,
-        untracked: 1,
-        files: [
-          { xy: " M", path: "a.txt" },
-          { xy: "??", path: "b.txt" },
-          { xy: "A ", path: "c d" },
-          { xy: "R ", path: "y z" },
-        ],
-      },
-    ],
-    [" M a\u2028b\n", { staged: 0, unstaged: 1, untracked: 0, files: [{ xy: " M", path: "a\u2028b" }] }],
-    ["M  a\r\n", { staged: 1, unstaged: 0, untracked: 0, files: [{ xy: "M ", path: "a" }] }],
-  ];
-  it.each(STATUS)("git_inspect dirty state of %j", async (out, expected) => {
-    const r = await gitInspect(account(new ScriptedSpace({ "status --porcelain=v1": { out } })), {
-      repo: "p",
-    });
-    expect(r["dirty"]).toEqual(expected);
   });
 
   const REMOTES: readonly [string, unknown][] = [
@@ -370,8 +328,8 @@ describe("git tools: outputs of git", () => {
     ["a\x1cb", false],
     ["a\x1fb", false],
     ["a\x85b", false],
-    ["a\u3000b", false],
-    ["a\u2028b", false],
+    ["a\u3000b", true],
+    ["a\u2028b", true],
     ["a\ufeffb", true],
     ["a\x00b", false],
     ["a\x7fb", false],
@@ -430,13 +388,21 @@ describe("git tools: the branch policy file .git-tool-policy.json", () => {
   ];
   it.each(POLICIES)("policy %j", async (text, protectedBranches, prefixes) => {
     const pol = await repoPolicy(account(new ScriptedSpace({}, { "./.git-tool-policy.json": text })), "");
-    expect(pol).toEqual({ protected_branches: protectedBranches, allowed_agent_prefixes: prefixes });
+    expect(pol).toEqual({
+      default_branch: null,
+      protected_branches: protectedBranches,
+      allowed_agent_prefixes: prefixes,
+    });
   });
 
   it("bytes that are not UTF-8 read as the defaults", async () => {
     const bytes = Buffer.from([0xff, 0xfe, 0x7b]);
     const pol = await repoPolicy(account(new ScriptedSpace({}, { "./.git-tool-policy.json": bytes })), "");
-    expect(pol).toEqual({ protected_branches: PROTECTED, allowed_agent_prefixes: PREFIXES });
+    expect(pol).toEqual({
+      default_branch: null,
+      protected_branches: PROTECTED,
+      allowed_agent_prefixes: PREFIXES,
+    });
   });
 
   it.each(["not_found", "is_dir", "not_file", "too_large", "denied", "outside_root"])(
@@ -447,7 +413,11 @@ describe("git tools: the branch policy file .git-tool-policy.json", () => {
         account(new ScriptedSpace({}, { "./.git-tool-policy.json": failure })),
         "",
       );
-      expect(pol).toEqual({ protected_branches: PROTECTED, allowed_agent_prefixes: PREFIXES });
+      expect(pol).toEqual({
+        default_branch: null,
+        protected_branches: PROTECTED,
+        allowed_agent_prefixes: PREFIXES,
+      });
     },
   );
 

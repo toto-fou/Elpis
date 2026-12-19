@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/loop/branchements.ts — loop ports set at start-up: image prompt, capability prompts, captures and frames, chat todos. */
+/** apps/core/src/loop/branchements.ts — loop ports set at start-up: image prompt, capability prompts, captures and frames, chat todos, image viewer. */
 import { compteSuspendu, getUser } from "@elpis/auth";
 import type { Executeur } from "@elpis/db";
 import {
@@ -20,8 +20,9 @@ import {
   trackLastScreenshotForVision,
 } from "../llm/vision";
 import { buildCapabilityBlock, capabilityWantsRuntimeContext } from "../prompts/systeme";
+import { buildViewImageTool } from "../tools/builtin/view-image";
 import { appelPromptImage } from "./appels-uniques";
-import { installerCompteSuspendu, installerTodos, installerVisionBureau } from "./ports";
+import { installerCompteSuspendu, installerTodos, installerVisionBureau, installImageViewer } from "./ports";
 import type { PortTodos, PortVisionBureau } from "./ports";
 
 export const visionDuProcess: PortVisionBureau = {
@@ -58,12 +59,13 @@ export function todosDuProcess(base: Executeur): PortTodos {
   };
 }
 
-/** The loop's ports: image prompt, capability prompts, desktop vision, todos, suspended accounts. */
+/** The loop's ports: image prompt, capability prompts, desktop vision, todos, image viewer, suspended accounts. */
 export function brancherBoucle(base: Executeur): void {
   installerAppelEnrichissement((messages, o) => appelPromptImage(o.model, o.chatId, o.signal)(messages));
   installerPromptsCapacites({ capabilityWantsRuntimeContext, buildCapabilityBlock });
   installerVisionBureau(visionDuProcess);
   installerTodos(todosDuProcess(base));
+  installImageViewer((run) => buildViewImageTool({ base, ...run }));
   installerCompteSuspendu(async (uid) =>
     compteSuspendu(await base.get("SELECT suspended_at FROM users WHERE id=?", [uid])),
   );

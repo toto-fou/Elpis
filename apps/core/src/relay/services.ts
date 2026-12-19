@@ -23,11 +23,18 @@ export const FILE_HISTORY_SESSION_PATH = "/internal/file-history/session";
 
 interface OptionsService {
   readonly delaiMs?: number;
+  /** A heavier answer is given up (`fetchRelayedBytes`). */
+  readonly maxBytes?: number;
   readonly journal?: Journal;
 }
 
-function agentBorne(connexionMs: number, lectureMs: number): Agent {
-  return new Agent({ connect: { timeout: connexionMs }, headersTimeout: lectureMs, bodyTimeout: lectureMs });
+function agentBorne(connexionMs: number, lectureMs: number, maxResponseSize = -1): Agent {
+  return new Agent({
+    connect: { timeout: connexionMs },
+    headersTimeout: lectureMs,
+    bodyTimeout: lectureMs,
+    maxResponseSize,
+  });
 }
 
 /** Octets d'un chemin relayé (capture, trame) pour ce compte ; `null` sans hôte, hors préfixes, hors 200 ou en échec. */
@@ -39,7 +46,7 @@ export async function fetchRelayedBytes(
   const delaiMs = options.delaiMs ?? 10_000;
   const hote = await sandboxHostFor(uid);
   if (hote === null || !hote.token) return null;
-  const agent = agentBorne(delaiMs, delaiMs);
+  const agent = agentBorne(delaiMs, delaiMs, options.maxBytes);
   try {
     const cible = decouperCible(chemin);
     const url = urlAmont(hote.url, cible.chemin, cible.requete);

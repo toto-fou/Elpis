@@ -1884,7 +1884,7 @@
       "groups_aria": "Allowed groups",
       "all": "All",
       "group_deleted": "Deleted group: gives access to nobody.",
-      "tool_help": "Calls of the generate_image tool allowed per model turn.",
+      "tool_help": "Calls of generate_image and edit_image allowed per model turn.",
       "tool": "Tool",
       "enrich_help": "The chat model can rewrite the description before it is sent to the engine.",
       "enrich": "Enrich",

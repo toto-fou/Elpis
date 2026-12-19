@@ -194,7 +194,8 @@ lost in the reasoning is relaunched, a bounded number of times
 - **`ChannelSpec`: `NATIF` and `TEXTE`.** What deliberately differs between
   the API's `tool_calls` and calls written in prose: vision
   (native only: the `pw_page inspect` capture asked through `_meta.vision`, deferred injection of
-  the screenshot after the batch's last result, pruning of old frames), the
+  the screenshot after the batch's last result, like the images `view_image` hands over through
+  the call's `show`, pruning of old frames), the
   `result_formatting.fallback_wrapper` template (text only), the anti-loop
   instruction and the journal labels. Batch preparation also differs:
   `openNativeRound` (cleaned prose, invalid arguments not

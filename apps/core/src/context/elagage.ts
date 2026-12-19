@@ -529,8 +529,7 @@ function appelsAEliderDe(
   return out;
 }
 
-const VISION_FRAME_PLACEHOLDER =
-  "[previous screenshot elided to save context — call desktop_observe to see the current screen]";
+const VISION_FRAME_PLACEHOLDER = "[previous image elided to save context — look at it again if you need it]";
 
 function porteImage(m: unknown): boolean {
   const parts = contentParts(m);

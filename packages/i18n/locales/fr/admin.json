@@ -1901,7 +1901,7 @@
       "groups_aria": "Groupes autorisés",
       "all": "Tous",
       "group_deleted": "Groupe supprimé : ne donne accès à personne.",
-      "tool_help": "Appels de l'outil generate_image permis par tour du modèle.",
+      "tool_help": "Appels de generate_image et edit_image permis par tour du modèle.",
       "tool": "Outil",
       "enrich_help": "Le modèle du chat peut réécrire la description avant l'envoi au moteur.",
       "enrich": "Enrichir",

@@ -27,7 +27,7 @@ A single engine, set in Admin console › Models & services › Images
   than in the secrets lists: among tokens, only this instance secret takes an origins scope.
 - **Access**: `enabled` and an address; `groups` (ids, empty = everyone,
   administrators always allowed) is checked on every turn and on every
-  call of the `generate_image` tool. Each account can then turn off
+  call of the image tools. Each account can then turn off
   "Images" and "Images by the model" in its Settings.
 - **Creation** (Studio): `POST /api/images/generate` takes the description, the size and the
   options, and streams NDJSON events. The images belong to no conversation.
@@ -40,9 +40,12 @@ A single engine, set in Admin console › Models & services › Images
   an edit instruction before the engine gets it. It reads the earlier requests of an edited
   image. Its two prompts, `IMAGE_PROMPT_ENHANCE` and `IMAGE_EDIT_ENHANCE`, are editable in
   the console.
-- **Model tool** (`generate_image`): new images are square, `default_side` pixels wide (or the
-  closest to a square of the fixed `sizes`); an edit keeps the format of its source. At most
-  `tool_max_calls` calls and `max_n` images per turn, refused in plan mode.
+- **Model tools**: `generate_image` makes square images, `default_side` pixels wide (or the
+  closest to a square of the fixed `sizes`). `edit_image` modifies an existing one in its own
+  format: a file of the sandbox, an image of the store by its id, or by default the one attached to
+  the question, else the latest of the conversation. The engine gets that image as a reference when
+  it announces `ref_images`; otherwise the edit starts from it (`edit_mode`). At most
+  `tool_max_calls` calls of the two and `max_n` new images per turn, refused in plan mode.
 - **Storage**: `user_db/generated_images/<account>/` (database folder),
   relative paths in the database, WebP thumbnails; the `keep_per_user` most
   recent images of each account are kept (never fewer than the batch just

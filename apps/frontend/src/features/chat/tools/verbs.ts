@@ -30,6 +30,8 @@ const VERBS: Readonly<Record<string, TextKey>> = {
   routine_save: "chat:tools.verbs.routine_save",
   agent_save: "chat:tools.verbs.agent_save",
   generate_image: "chat:tools.verbs.generate_image",
+  edit_image: "chat:tools.verbs.edit_image",
+  view_image: "chat:tools.verbs.view_image",
   task_status: "chat:tools.verbs.task_status",
   task_wait: "chat:tools.verbs.task_wait",
   task_send: "chat:tools.verbs.task_send",

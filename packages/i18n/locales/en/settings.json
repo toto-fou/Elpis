@@ -1016,7 +1016,7 @@
       "mcp": "MCP"
     },
     "images": {
-      "by_model_title": "The model can create an image during an answer (generate_image tool).",
+      "by_model_title": "The model can create or edit an image during an answer (generate_image and edit_image tools).",
       "by_model": "By the model",
       "format": "Format",
       "square": "Square",

@@ -38,7 +38,14 @@ import type { ChannelSpec } from "./dispatch-outils";
 import { emit } from "./evenements";
 import type { SurEvenement } from "./evenements";
 import { llamaChatWithToolsStream } from "./flux-llm";
-import { compteSuspenduLu, portTodos, portVisionBureau, recordTurnUsage, tokenHex } from "./ports";
+import {
+  compteSuspenduLu,
+  imageViewer,
+  portTodos,
+  portVisionBureau,
+  recordTurnUsage,
+  tokenHex,
+} from "./ports";
 import { ResumeState } from "./reprise";
 import { RunContext, RunRecord } from "./run";
 import type { PreparedCall } from "./prepared-call";
@@ -253,7 +260,9 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
       async () => (await portVisionBureau()?.modelSupportsVision(model || config.LLAMA_MODEL || "")) ?? false,
     )) ?? false;
   const chatKeySuffix = chatId || "default";
-  const catalogue = await collectMcpTools(o.mcpConfigs ?? [], o.builtinTools ?? null, onEvent, {
+  const given = o.builtinTools instanceof Map ? Object.fromEntries(o.builtinTools) : o.builtinTools;
+  const view = o.userId ? imageViewer()?.({ userId: o.userId, chatId, messages: o.messages as Dict[] }) : {};
+  const catalogue = await collectMcpTools(o.mcpConfigs ?? [], { ...given, ...view }, onEvent, {
     allowedToolNames: o.allowedToolNames ?? null,
     memoryEnabled: o.memoryEnabled ?? true,
     denyToolNames: o.denyToolNames ?? null,

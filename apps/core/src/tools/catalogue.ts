@@ -42,11 +42,17 @@ export interface AppelIntegre {
   rendreSiAnnule?: ((fournir: () => string | null) => void) | null;
   /** Levé quand la boucle abandonne l'appel (délai de l'outil ou arrêt du tour) : l'outil cesse d'attendre et ne prend plus rien. */
   signal?: AbortSignal | null;
+  /** Shows a JPEG to the model once the round's results are in; absent when the model does not see images. */
+  show?: ShowImage | null;
 }
+
+export type ShowImage = (caption: string, jpeg: Uint8Array) => void;
 
 /** Outil intégré construit pour l'appel (sous-agents…) : définition `tools[]` et gestionnaire. */
 export interface OutilIntegre {
   definition: Dict;
+  /** Changes nothing: a read-only sub-agent keeps it. */
+  readOnly?: boolean;
   handler: (args: Dict, appel?: AppelIntegre) => unknown;
 }
 
@@ -321,7 +327,7 @@ export async function collectMcpTools(
 
   const builtinHandlers = new Map<string, OutilIntegre["handler"]>();
   for (const [nom, info] of integres) {
-    const lecture = toolTraits(nom).readOnly;
+    const lecture = info.readOnly ?? toolTraits(nom).readOnly;
     if (!retenuParRegle(nom, { ...options, readOnly: false }, refus, lecture, false)) continue;
     if (masque(nom)) {
       masquesParPorte++;

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/tools/builtin/image.ts — the turn's `generate_image` tool: the model creates square images or modifies an earlier one in its own format, bounded per turn, stored in the conversation. */
+/** apps/core/src/tools/builtin/image.ts — the turn's `generate_image` and `edit_image` tools: the model creates square images or modifies an existing one in its own format, bounded per turn, stored in the conversation. */
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
+import { normalizeUpload } from "@elpis/images";
 import { parseToolArguments } from "@elpis/mcp-tools";
 
 import type { SurEvenement } from "../../loop/evenements";
@@ -9,50 +10,51 @@ import { journal } from "../../journal";
 import { ImageError } from "../../images/base";
 import { effectiveMaxN, getImageConfig, imageReady, sizeForSource } from "../../images/config";
 import { readEngineLimits } from "../../images/engine-reply-schema";
-import { readSource, validId } from "../../images/magasin";
 import type { RefImage } from "../../images/magasin";
+import { attachedImages, IMAGE_ARGUMENT, namedImage } from "../../images/source";
 import { buildRequest, capabilities, generateAndStore, ProgressTracker } from "../../images/service";
 import type { OutilIntegre } from "../catalogue";
-import { generateImageArgumentsSchema } from "./image-arguments-schema";
+import { editImageArgumentsSchema, generateImageArgumentsSchema } from "./image-arguments-schema";
 import { checkBuiltinArguments } from "./published-arguments";
 
 const log = journal("image");
 
-const TOOL_NAME = "generate_image";
+const GENERATE = "generate_image";
+const EDIT = "edit_image";
+
+const definition = (name: string, description: string, properties: Dict): Dict => ({
+  type: "function",
+  function: { name, description, parameters: { type: "object", properties, required: ["prompt"] } },
+});
 
 export function imageToolDefinition(maxN: number): Dict {
-  return {
-    type: "function",
-    function: {
-      name: TOOL_NAME,
-      description:
-        "Generate images from a text description with the image engine and show " +
-        "them to the user in the chat. Use it when the user asks for a picture, an " +
-        "illustration, a logo, a mock-up or any visual. The images appear under your " +
-        "message automatically: do not describe links or paste URLs. New images are " +
-        "always square: when the user wants another format, tell them to create it in " +
-        "the Studio page. To modify an image generated earlier, pass its id as " +
-        "ref_image_id; it keeps its format.",
-      parameters: {
-        type: "object",
-        properties: {
-          prompt: {
-            type: "string",
-            description:
-              "Detailed visual description in English: subject, setting, " +
-              "style, lighting, composition. Text to render goes in double " +
-              "quotes, verbatim.",
-          },
-          n: { type: "integer", minimum: 1, maximum: maxN, description: "Number of images (default 1)." },
-          ref_image_id: { type: "string", description: "Id of an image generated earlier, to modify it." },
-        },
-        required: ["prompt"],
+  return definition(
+    GENERATE,
+    "Create images from a description. They appear under your message by themselves: no link, no " +
+      "description of them. Always square; the user makes other formats in the Studio page.",
+    {
+      prompt: {
+        type: "string",
+        description:
+          "In English: subject, setting, style, lighting, composition. Text to render verbatim in double quotes.",
       },
+      n: { type: "integer", minimum: 1, maximum: maxN, description: "Number of images (default 1)." },
     },
-  };
+  );
 }
 
+export const EDIT_DEFINITION = definition(
+  EDIT,
+  "Modify an existing image, whatever made it: the engine works from the image itself. The result " +
+    "appears under your message, in the same format.",
+  {
+    prompt: { type: "string", description: "In English: the change, then what must stay as it is." },
+    image: { type: "string", description: IMAGE_ARGUMENT },
+  },
+);
+
 checkBuiltinArguments(imageToolDefinition(1), generateImageArgumentsSchema);
+checkBuiltinArguments(EDIT_DEFINITION, editImageArgumentsSchema);
 
 interface ImageToolOptions {
   readonly base: Base;
@@ -61,47 +63,55 @@ interface ImageToolOptions {
   readonly onEvent: SurEvenement;
   readonly signal?: AbortSignal;
   readonly sink: Dict;
+  /** Messages sent to the model: the images the user attached to them. */
+  readonly messages: readonly Dict[];
+}
+
+/** What a call asks of the engine: `image`, the one to modify, or `null` for a new one. */
+interface ImageCall {
+  readonly prompt: string;
+  readonly n: number;
+  readonly image: string | null;
 }
 
 const refusal = (error: string): string => JSON.stringify({ ok: false, error });
 
-/** `{generate_image}` built for a turn, or `{}` when the engine is not ready; calls and images are counted BEFORE the wait (parallel calls included). */
-export function buildImageBuiltinTool(o: ImageToolOptions): Record<string, OutilIntegre> {
+/** `generate_image` and `edit_image` built for a turn, none when the engine is not ready; calls and new images are counted BEFORE the wait (parallel calls included). */
+export function buildImageBuiltinTools(o: ImageToolOptions): Record<string, OutilIntegre> {
   const cfg = getImageConfig();
   if (!imageReady(cfg)) return {};
   const used = { calls: 0, images: 0 };
+  const attached = attachedImages(o.messages);
   const emit = async (ev: Dict): Promise<void> => void (await o.onEvent?.(ev));
 
-  const run = async (raw: Dict): Promise<string> => {
-    const parsed = parseToolArguments(TOOL_NAME, generateImageArgumentsSchema, raw);
-    if (!parsed.ok) return JSON.stringify(parsed.refusal);
-    const ref = parsed.value.ref_image_id;
-    const prompt = parsed.value.prompt.trim();
+  const sourceOf = async (name: string) => {
+    const { bytes, stored } = await namedImage({ ...o, attached }, name);
+    if (stored !== null) return { bytes, ...stored };
+    const { data, width, height } = await normalizeUpload(bytes);
+    return { bytes: data, width, height, requests: [] };
+  };
+
+  const run = async (call: ImageCall): Promise<string> => {
+    const prompt = call.prompt.trim();
     const live = getImageConfig();
     if (!imageReady(live)) return refusal("Image engine disabled.");
     used.calls += 1;
     if (used.calls > live.tool_max_calls)
       return refusal(
-        `Limit reached: at most ${live.tool_max_calls} image generations per turn. Show the user what you have.`,
+        `Limit reached: at most ${live.tool_max_calls} image calls per turn. Show the user what you have.`,
       );
     const left = effectiveMaxN(live) - used.images;
-    if (left <= 0)
+    if (call.image === null && left <= 0)
       return refusal(
-        `Limit reached: at most ${effectiveMaxN(live)} images per turn. Show the user what you have.`,
+        `Limit reached: at most ${effectiveMaxN(live)} new images per turn. Show the user what you have.`,
       );
-    const n = Math.max(1, Math.min(parsed.value.n, left));
-    used.images += n;
+    const n = Math.max(1, Math.min(call.n, left));
+    if (call.image === null) used.images += n;
     const t0 = performance.now();
     let refs: RefImage[];
     let meta: Dict;
     try {
-      let source: Awaited<ReturnType<typeof readSource>> = null;
-      if (ref) {
-        if (!validId(ref)) throw new ImageError("Unknown ref_image_id.", { code: "invalid" });
-        source = await readSource(o.base, o.userId, ref);
-        if (source === null)
-          throw new ImageError("Image to modify not found or expired.", { code: "invalid" });
-      }
+      const source = call.image === null ? null : await sourceOf(call.image);
       const caps = await capabilities(live, o.signal);
       const { width, height } = source ?? { width: live.default_side, height: live.default_side };
       const size = sizeForSource(live, readEngineLimits(caps), width, height).join("x");
@@ -122,7 +132,7 @@ export function buildImageBuiltinTool(o: ImageToolOptions): Record<string, Outil
       }));
     } catch (e) {
       if (!(e instanceof ImageError)) throw e;
-      used.images -= n;
+      if (call.image === null) used.images -= n;
       if (e.detail) log.warn(`tool: ${e.message} (${e.detail})`);
       await emit({ type: "image_error", source: "tool", ...e.payload() });
       return refusal(e.message);
@@ -146,6 +156,19 @@ export function buildImageBuiltinTool(o: ImageToolOptions): Record<string, Outil
   };
 
   return {
-    [TOOL_NAME]: { definition: imageToolDefinition(effectiveMaxN(cfg)), handler: (args) => run(args) },
+    [GENERATE]: {
+      definition: imageToolDefinition(effectiveMaxN(cfg)),
+      handler: (raw) => {
+        const parsed = parseToolArguments(GENERATE, generateImageArgumentsSchema, raw);
+        return parsed.ok ? run({ ...parsed.value, image: null }) : JSON.stringify(parsed.refusal);
+      },
+    },
+    [EDIT]: {
+      definition: EDIT_DEFINITION,
+      handler: (raw) => {
+        const parsed = parseToolArguments(EDIT, editImageArgumentsSchema, raw);
+        return parsed.ok ? run({ ...parsed.value, n: 1 }) : JSON.stringify(parsed.refusal);
+      },
+    },
   };
 }

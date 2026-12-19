@@ -22,7 +22,7 @@ export function profilReseauDesReglages(
   return reglages.forced_network_profile_id.trim() || reglages.network_profile_id.trim() || "isolated";
 }
 
-/** Seules les opérations d'administration sur un compte suspendu (arrêt de son bac, de ses jobs) passent `tolererSuspension`. */
+/** Only admin operations on a suspended account (stop of its sandbox and jobs, backup and restore of its /work) pass `tolererSuspension`. */
 interface OptionsIdentite {
   readonly tolererSuspension?: boolean;
 }

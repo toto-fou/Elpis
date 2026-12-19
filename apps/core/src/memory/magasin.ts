@@ -14,6 +14,7 @@ import {
   warnThrottled,
   fixedText,
   realpathLenient,
+  modePartage,
 } from "@elpis/common";
 import { DelaiDepasse, Verrou } from "@elpis/mcp";
 import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
@@ -538,7 +539,7 @@ export class MarkdownStore {
     const donnees = serialize(entrees);
     exigerUtf8(donnees);
     const tmp = temporaire(dossier);
-    const fh = await open(tmp, "wx", 0o600);
+    const fh = await open(tmp, "wx", modePartage(0o600, true));
     try {
       try {
         await fh.writeFile(donnees, "utf8");

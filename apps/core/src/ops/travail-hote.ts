@@ -152,7 +152,7 @@ async function ouvrirFlux(hote: SandboxHost, uid: number, nom: string): Promise<
   let reponse: ReponseFlux;
   try {
     reponse = await client.stream("POST", `${hote.url}/api/internal/sandbox/backup-work`, {
-      headers: await entetesRelais(hote, uid, nom),
+      headers: await entetesRelais(hote, uid, nom, { tolererSuspension: true }),
     });
   } catch (e) {
     warnThrottled("[backup] tool host unreachable", e);
@@ -257,7 +257,7 @@ async function envoyerFichier(
       dispatcher: agent,
       method: "POST",
       headers: {
-        ...(await entetesRelais(hote, uid, nom)),
+        ...(await entetesRelais(hote, uid, nom, { tolererSuspension: true })),
         "content-type": `multipart/form-data; boundary=${limite}`,
       },
       body: corps,

@@ -2,7 +2,7 @@
 
 | Method | Use |
 |---|---|
-| `./elpis backup [full\|db\|sandboxes\|mcp] [--dest DOSSIER]` | archive in `backups/` (file 0600, folder 0700 if created; with one account per service, `sudo ./elpis backup`, without `--dest`: the core runs under the console's account, builds the archive in `/var/tmp` and writes it to its output, which root stores in `backups/` and hands to the operator; `./elpis upgrade` takes its backup through `sudo`); each account's `/work` is read through the tool host, which must be running (`./elpis start`; it starts a sleeping sandbox for the duration of the read); without it, each sandbox line says its `/work` was not saved; exit code 1 if the database is missing from the archive, 3 if the archive is made without the `/work` of at least one account (tool host stopped or sandbox unreadable; `./elpis upgrade` then continues); progress on stderr (part, files, size read): one line rewritten every second in a terminal, one line every 30 s otherwise |
+| `./elpis backup [full\|db\|sandboxes\|mcp] [--dest DOSSIER]` | archive in `backups/` (file 0600, folder 0700 if created; with one account per service, `sudo ./elpis backup`, without `--dest`: the core runs under the console's account, builds the archive in `/var/tmp` and writes it to its output, which root stores in `backups/` and hands to the operator; `./elpis upgrade` takes its backup through `sudo`); each account's `/work` is read through the tool host, which must be running (`./elpis start`; it starts a sleeping sandbox for the duration of the read); without it, each sandbox line says its `/work` was not saved; exit code 1 if the database is missing from the archive, 3 if some data could not be read into the archive, named `…_incomplet.zip` (a `/work` when the tool host is stopped, a file the console cannot read; each one is listed, and `./elpis upgrade` then continues); progress on stderr (part, files, size read): one line rewritten every second in a terminal, one line every 30 s otherwise |
 | Admin console › System › Data › Backup | the same archive, built by the server while the console shows its progress (part, files, size read), then downloaded; **Annuler** stops the build; one backup at a time; an archive not downloaded is removed after an hour |
 | Admin console › System › Maintenance › Remote backup | scheduled upload: SFTP (key), rsync over SSH, or a mounted folder |
 | Admin console › System › Data › Restore | full archive or by scope |
@@ -12,13 +12,18 @@ never in `/tmp`, which can live in memory (tmpfs, the default on Debian 13) and 
 service's memory limit. Leave as much free space there as the largest archive. Data that does not compress
 (images, archives, models) is stored as is, and each small file costs one compression call.
 
-With one account per service (see [Service accounts](service-accounts.md#service-accounts)), a restore from the
-console recreates the restored files under the console's account: run
-`sudo ./elpis service install` afterwards, which gives each file back its owner and rights. Of the
+With one account per service (see [Service accounts](service-accounts.md#service-accounts)), the files a
+restore from the console writes belong to the console's account and stay open to the data group, as those
+main writes: nothing to run afterwards. The keys at the root of `user_db/` are the exception: one that
+belongs to another account is kept, and listed among the errors. Of the
 sandboxes, it then restores each account's `/work` (through the tool host) and memory only: the
 tool host's own entries (markers, skills mirrors, Office cache, locks) are made again when needed,
 and the snapshots are not restored (the console lists them among the errors, the server journal
 too).
+
+The accounts' memory and the instance skill library are always archived as `user_db/memoire/` and
+`user_db/global_skills/`, even when `APP_MEMORY_DIR` or `APP_SKILLS_DIR` moves them, and restored where the
+instance keeps them. A former folder left in `user_db/` is not saved, and is listed in `backup-warnings.txt`.
 
 Wherever the archive keeps it, the memory is restored into the memory folder of the instance,
 with the scope that holds it: an archive made by this version keeps it in `user_db/memoire/`
@@ -35,10 +40,10 @@ listed in `backup-warnings.txt`. The tool host's own folders at the root of the 
 (Git relay, upload spool, write and lifecycle locks, Office preview cache) are made again when
 needed: they are neither backed up nor listed.
 
-In `user_db/`, a link to a file is never followed: it is listed in `backup-warnings.txt`. With one
-account per service, the archive does not hold the tool host's private browser relay authority
-(`user_db/browser-relay-ca/`, its account's alone, listed as unreadable): it is created again when
-missing, and the sandboxes' browsers then trust the new one.
+In `user_db/`, a link to a file is never followed: it is listed in `backup-warnings.txt`; a link in place of the
+memory or of the instance skill library is not followed either, and the archive is then incomplete. The archive
+never holds the private key of the browser relay authority (`user_db/browser-relay-ca/`), and a restore leaves the
+one in use: it is created again when missing, and the sandboxes' browsers then trust the new one.
 
 The browser's saved states (session cookies) are in each sandbox, under
 `/work/.elpis-browser/cookies/`: they travel with the sandboxes' archive.

@@ -766,8 +766,7 @@ async function envoyer(base: Base, scope: unknown, trigger: string, journal?: Jo
       ok: false,
       incomplete: true,
       error:
-        "Sauvegarde incomplète : /work d'au moins un compte non sauvegardé " +
-        "(sandboxes indisponibles ?) — voir backup-warnings.txt",
+        "Sauvegarde incomplète : des données n'ont pas pu être lues — voir backup-warnings.txt dans l'archive",
     };
   await recordLastSend(res.ok, res.filename ?? "", res.error, trigger, res.incomplete === true, journal);
   return res;

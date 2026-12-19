@@ -90,16 +90,16 @@ def borne(cle: str, valeur: Any) -> float:
 # Les voix du disque
 # --------------------------------------------------------------------------
 
+def voix_completes() -> List[Path]:
+    """Voices of the folder with both their model and its settings (an unfinished download is not a voice)."""
+    return [onnx for onnx in sorted(VOICES_DIR.glob("*.onnx"))
+            if onnx.is_file() and Path(f"{onnx}.json").is_file()]
+
+
 def chemin_voix(nom: str) -> Optional[Path]:
-    """Le .onnx d'une voix, s'il est complet (le modèle ET sa config)."""
+    """Model of a voice, looked up by name among those of the folder: the name received never makes a path."""
     nom = (nom or "").strip()
-    # Pas de traversée de chemin : on n'accepte qu'un nom de voix.
-    if not nom or "/" in nom or "\\" in nom or nom.startswith("."):
-        return None
-    onnx = VOICES_DIR / f"{nom}.onnx"
-    if onnx.is_file() and Path(f"{onnx}.json").is_file():
-        return onnx
-    return None
+    return next((onnx for onnx in voix_completes() if onnx.name.removesuffix(".onnx") == nom), None)
 
 
 def lit_meta(onnx: Path) -> Dict[str, Any]:
@@ -116,12 +116,8 @@ def lit_meta(onnx: Path) -> Dict[str, Any]:
 
 
 def installees() -> List[Dict[str, Any]]:
-    if not VOICES_DIR.is_dir():
-        return []
     sortie = []
-    for onnx in sorted(VOICES_DIR.glob("*.onnx")):
-        if not Path(f"{onnx}.json").is_file():
-            continue          # téléchargement incomplet : la voix n'existe pas
+    for onnx in voix_completes():
         meta = lit_meta(onnx)
         sortie.append({
             "name": onnx.name.removesuffix(".onnx"),

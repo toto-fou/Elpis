@@ -151,7 +151,7 @@ export function auditerRattachement(
     readonly methode: "proof" | "waiver";
     readonly subject: string;
     readonly identifiantRecu?: string;
-    readonly jetons?: { readonly tokens: number; readonly oauth: number };
+    readonly jetons?: { readonly tokens: number; readonly grants: number };
   },
   ip: string | null,
 ): void {
@@ -169,7 +169,7 @@ export function auditerRattachement(
       ...(e.identifiantRecu === undefined
         ? {}
         : { identifier_hash: empreinteIdentifiant(e.identifiantRecu) }),
-      ...(e.jetons === undefined ? {} : { revoked_tokens: e.jetons.tokens, revoked_oauth: e.jetons.oauth }),
+      ...(e.jetons === undefined ? {} : { revoked_tokens: e.jetons.tokens, revoked_oauth: e.jetons.grants }),
     },
   });
 }
@@ -462,7 +462,7 @@ export async function prouverEtRattacher(
       if (obstacle !== null) return { echec: obstacle };
       await x.run("DELETE FROM auth_flows WHERE prelink_id=?", [e.prelinkId]);
       const tokens = await supprimerJetonsDuCompte(x, uid);
-      const { oauth } = await revoquerTousAcces(dep.acces, uid);
+      const { grants } = await revoquerTousAcces(dep.acces, uid);
       effets.audit = () =>
         auditerRattachement(
           {
@@ -473,7 +473,7 @@ export async function prouverEtRattacher(
             methode: "proof",
             subject: e.profil.subject,
             identifiantRecu: e.profil.extUsername,
-            jetons: { tokens, oauth },
+            jetons: { tokens, grants },
           },
           e.ip,
         );

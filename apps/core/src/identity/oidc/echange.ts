@@ -4,7 +4,7 @@ import { authorizationCodeGrant, fetchUserInfo, ResponseBodyError } from "openid
 
 import type { ConfigurationOuverte } from "./configuration";
 import type { FluxLu } from "./flux";
-import { RefusOidc } from "./refus";
+import { RefusOidc, SECOND_FACTOR_MISSING } from "./refus";
 import {
   appartenanceDe,
   emailVerifieDe,
@@ -152,7 +152,8 @@ export async function verifierRetour(
     throw new RefusOidc("failed", "aud_untrusted");
   const sujet = sujetDe(claims, f);
   if (sujet === null) throw new RefusOidc("failed", "subject_invalid");
-  if (!secondFacteurSatisfait(claims, f)) throw new RefusOidc("mfa_required", "acr_amr");
+  if (!secondFacteurSatisfait(claims, f))
+    throw new RefusOidc(SECOND_FACTOR_MISSING.code, SECOND_FACTOR_MISSING.claimsUnproven);
   let groupes = groupesDe(claims, f);
   let requisSeul = groupeRequisSeulDe(claims, f);
   let complement: Revendications = {};

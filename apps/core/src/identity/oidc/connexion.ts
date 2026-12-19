@@ -15,7 +15,7 @@ import type { DependancesProvisionnement, Resolution } from "../provisionnement"
 import type { Fournisseur } from "../reglages";
 import type { RetourVerifie } from "./echange";
 import { noterSessionExterne } from "./flux";
-import { RefusOidc } from "./refus";
+import { RefusOidc, SECOND_FACTOR_MISSING } from "./refus";
 
 const log = journal("sso");
 
@@ -121,7 +121,7 @@ export async function connecterParOidc(
 ): Promise<number | { readonly prelinkId: number }> {
   const f = e.fournisseur;
   if (adminSansPreuve(f, e.retour.groupesComplets, e.retour.secondFacteur))
-    throw new RefusOidc("mfa_required", "admin_without_mfa");
+    throw new RefusOidc(SECOND_FACTOR_MISSING.code, SECOND_FACTOR_MISSING.adminUnproven);
   const res = await resoudreIdentite(dep.provisionnement, {
     fournisseur: f,
     profil: e.retour.profil,

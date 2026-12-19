@@ -4517,6 +4517,16 @@
       "git",
       "p",
       [
+       "remote"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "remote",
        "get-url",
        "--all",
@@ -7431,6 +7441,19 @@
       "git",
       "p",
       [
+       "show-ref",
+       "--verify",
+       "-q",
+       "refs/remotes/origin/main"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "ls-files",
        "-u",
        "-z"
@@ -8492,6 +8515,7 @@
        "p",
        [
         "switch",
+        "--no-overwrite-ignore",
         "-c",
         "feat"
        ]
@@ -8549,6 +8573,7 @@
       "p",
       [
        "switch",
+       "--no-overwrite-ignore",
        "-c",
        "feat"
       ],
@@ -8590,6 +8615,7 @@
        "p",
        [
         "switch",
+        "--no-overwrite-ignore",
         "x"
        ]
       ],
@@ -8645,6 +8671,7 @@
       "p",
       [
        "switch",
+       "--no-overwrite-ignore",
        "x"
       ],
       300,

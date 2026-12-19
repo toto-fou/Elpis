@@ -65,6 +65,12 @@ function gitResult(r: { rc?: number; out?: string; err?: string; truncated?: boo
   };
 }
 
+/** Arguments of a git command without the options of a background read. */
+export function withoutLockOptions(args: Iterable<string>): string[] {
+  const all = [...args];
+  return all[0] === LOCK_FREE[0] ? all.slice(LOCK_FREE.length) : all;
+}
+
 export async function fakeHost(): Promise<FakeHost> {
   let script: Script = {};
   let calls: Call[] = [];
@@ -92,7 +98,7 @@ export async function fakeHost(): Promise<FakeHost> {
       return {};
     },
     async git(cwd: string, args: Iterable<string>) {
-      const g = [...args].filter((x) => !LOCK_FREE.includes(x));
+      const g = withoutLockOptions(args);
       calls.push(["git", cwd, g]);
       return gitResult(script.git?.[g.join(" ")]);
     },

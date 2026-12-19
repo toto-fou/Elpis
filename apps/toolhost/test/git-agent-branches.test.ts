@@ -47,7 +47,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("branches of the agent", { timeout: 60_
     git(host.work, "clone", "-q", ...options, up.bare, "p");
     git(p, "remote", "set-url", "origin", up.url);
   }
-  const start = (a: { branch_intent?: string; base?: string } = {}): Promise<Dict> =>
+  const start = (a: { repo?: string; branch_intent?: string; base?: string } = {}): Promise<Dict> =>
     gitStartWork(account, { repo: "p", branch_intent: "fix-it", base: "", ...a });
   const inspect = (): Promise<Dict> => gitInspect(account, { repo: "p" });
   const action = (a: {
@@ -239,6 +239,102 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("branches of the agent", { timeout: 60_
       ...{ is_agent_branch: true, upstream: null, ahead: null, behind: null },
       dirty: { staged: 1, unstaged: 1, untracked: 1 },
     });
+  });
+
+  it("the default branch renamed on the server: work starts from the new one, and the pull request targets it", async () => {
+    clone();
+    git(up.bare, "branch", "-m", "stable", "next");
+    git(up.bare, "symbolic-ref", "HEAD", "refs/heads/next");
+    const now = up.publish("next", { "b.txt": "b\n" });
+    expect(await start()).toMatchObject({ ok: true, base: "next", pull: "ok" });
+    expect(headOf(p)).toBe(now);
+    writeFile(p, "work.txt", "work\n");
+    await gitCommit(account, { repo: "p", message: "Work", scope: "auto", paths: [] });
+    const bases: string[] = [];
+    const pr: PrPort = {
+      ouvrirPr: async (_account, request) => {
+        bases.push(request.base);
+        return { outcome: "opened", pr_url: "http://forge/1" };
+      },
+    };
+    await gitSubmit(account, pr, { repo: "p", title: "Work", body: "", base: "", draft: false });
+    expect(bases).toEqual(["next"]);
+  });
+
+  it.each<[string, () => string]>([
+    [
+      "a single-branch clone",
+      () => {
+        up.publish("dev", { "d.txt": "d\n" });
+        clone("--branch", "dev", "--single-branch");
+        return "p";
+      },
+    ],
+    [
+      "two remotes that have it, no local branch",
+      () => {
+        up.publish("dev", { "d.txt": "d\n" });
+        clone("--branch", "dev");
+        git(p, "remote", "add", "fork", up.url);
+        git(p, "fetch", "-q", up.bare, "+refs/heads/*:refs/remotes/fork/*");
+        return "p";
+      },
+    ],
+    [
+      "a worktree, its branch checked out in another one",
+      () => {
+        clone();
+        git(p, "worktree", "add", "-q", "--detach", path.join(host.work, "w"));
+        return "w";
+      },
+    ],
+  ])("abandoning goes back to the base: %s", async (_case, setUp) => {
+    const repo = setUp();
+    const cwd = path.join(host.work, repo);
+    expect(await start({ repo })).toMatchObject({ ok: true, base: "stable" });
+    const base = headOf(cwd);
+    writeFile(cwd, "a.txt", "work\n");
+    writeFile(cwd, "new/work.txt", "work\n");
+    const r = await gitAbandon(account, { repo, keep_branch: false });
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true, returned_to: "stable" });
+    expect([headOf(cwd), git(cwd, "status", "--porcelain"), readFile(cwd, "new/work.txt")]).toEqual([
+      base,
+      "",
+      null,
+    ]);
+  });
+
+  it("abandoning a branch without a commit of its own, the base having moved: nothing to save", async () => {
+    clone();
+    up.publish("stable", { "b.txt": "b\n" });
+    expect(await start()).toMatchObject({ ok: true, pull: "ok" });
+    const r = await gitAbandon(account, { repo: "p", keep_branch: false });
+    expect(r).toMatchObject({ ok: true, saved: { changes: null, branch: null } });
+  });
+
+  it("abandoning saves the untracked files also when the repository's settings hide them", async () => {
+    clone();
+    git(p, "config", "status.showUntrackedFiles", "no");
+    await start();
+    writeFile(p, "new.txt", "new\n");
+    const r = await gitAbandon(account, { repo: "p", keep_branch: false });
+    const saved = (r["saved"] as { changes: { ref: string } | null }).changes;
+    expect([r["ok"], readFile(p, "new.txt")]).toEqual([true, null]);
+    expect(git(p, "show", `${saved?.ref}:new.txt`)).toBe("new\n");
+  });
+
+  it("an ignored file in the way of the base stays, starting or abandoning", async () => {
+    clone();
+    up.publish("stable", { ".env": "default\n" });
+    writeFile(p, ".gitignore", ".env\n");
+    writeFile(p, ".env", "my secrets\n");
+    expect(await start()).toMatchObject({ ok: false, error: "create_branch_failed" });
+    git(p, "switch", "-q", "-c", "agent/fix-it-00000000");
+    git(p, "branch", "-q", "-D", "stable");
+    const r = await gitAbandon(account, { repo: "p", keep_branch: false });
+    expect(r).toMatchObject({ ok: false, error: "switch_base_failed" });
+    expect(String(r["recover"])).toContain("git cherry-pick --no-commit");
+    expect(readFile(p, ".env")).toBe("my secrets\n");
   });
 
   it("abandoning without a branch to go back to discards nothing", async () => {

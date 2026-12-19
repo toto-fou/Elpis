@@ -1,0 +1,198 @@
+// SPDX-License-Identifier: MIT
+/** apps/core/test/ops/backup-data-folders.test.ts — accounts' memory and instance skills are in the archive wherever the instance keeps them; the browser relay authority never is. */
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+import { ecrireZip } from "@elpis/common";
+import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { initialiserBase, ouvrirBase } from "@elpis/db";
+import type { Base } from "@elpis/db";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { dossiersInstance, restoreFromZip } from "../../src/ops/restauration";
+import { makeBackupZip } from "../../src/ops/sauvegarde";
+import type { Portee } from "../../src/ops/sauvegarde";
+import { LecteurZip } from "../../src/ops/zip-disque";
+
+let root: string;
+let base: Base;
+let restores: (() => void)[];
+
+function write(rel: string, text: string): string {
+  const file = join(root, rel);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, text);
+  return file;
+}
+
+async function archive(scope: Portee = "db"): Promise<{ name: string; texts: Record<string, string> }> {
+  const { chemin, nom } = await makeBackupZip(base, scope, { dossier: root });
+  const zip = await LecteurZip.ouvrir(chemin);
+  try {
+    const texts: Record<string, string> = {};
+    for (const n of zip.noms()) if (!n.startsWith("db/")) texts[n] = (await zip.lireNom(n)).toString();
+    return { name: nom, texts };
+  } finally {
+    await zip.fermer();
+    rmSync(chemin);
+  }
+}
+
+/** An archive holding these entries, as written by an earlier backup. */
+function incoming(entries: Record<string, string>): string {
+  const zip = join(root, "in.zip");
+  const members = Object.entries(entries).map(([nom, text]) => ({
+    nom,
+    donnees: Buffer.from(text),
+    dateHeure: [2020, 1, 1, 0, 0, 0] as [number, number, number, number, number, number],
+    attributsExternes: 0o600 << 16,
+  }));
+  writeFileSync(zip, ecrireZip(members));
+  return zip;
+}
+
+beforeEach(async () => {
+  root = mkdtempSync(join(tmpdir(), "elpis-backup-folders-"));
+  mkdirSync(join(root, "user_db"));
+  write("config.json", "{}");
+  restores = [
+    surchargerConfig({
+      CONFIG_JSON_PATH: join(root, "config.json"),
+      DB_PATH: join(root, "user_db", "app.db"),
+      DB_BACKEND: "sqlite",
+      PROJECT_ROOT: root,
+      SANDBOX_DIR: join(root, "sb"),
+      MEMORY_DIR: join(root, "user_db", "memoire"),
+      SKILLS_DIR: join(root, "user_db", "global_skills"),
+      MCP_SERVERS_DIR: join(root, "mcp"),
+      SKINS_DIR: join(root, "skins"),
+      USER_SKILLS_DIR: join(root, "skills"),
+    }),
+  ];
+  invalidateConfigCache();
+  base = ouvrirBase({ backend: "sqlite", path: join(root, "user_db", "app.db") });
+  await initialiserBase(base);
+});
+
+afterEach(async () => {
+  await base.fermer();
+  for (const restore of restores.toReversed()) restore();
+  invalidateConfigCache();
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe("accounts' memory and instance skills", () => {
+  const CONTENT = {
+    "user_db/memoire/alice/memory/MEMORY.md": "likes tea",
+    "user_db/global_skills/report/SKILL.md": "skill",
+  };
+
+  it("in their default folders: archived under user_db/, once", async () => {
+    write("user_db/memoire/alice/memory/MEMORY.md", "likes tea");
+    write("user_db/global_skills/report/SKILL.md", "skill");
+    expect(await archive()).toEqual({ name: expect.not.stringContaining("_incomplet"), texts: CONTENT });
+  });
+
+  it.each([
+    ["outside user_db", "elsewhere/memory", "elsewhere/library"],
+    ["under another name in user_db", "user_db/mem", "user_db/lib"],
+  ])("moved %s: archived under the same names", async (_case, memory, skills) => {
+    restores.push(surchargerConfig({ MEMORY_DIR: join(root, memory), SKILLS_DIR: join(root, skills) }));
+    write(`${memory}/alice/memory/MEMORY.md`, "likes tea");
+    write(`${skills}/report/SKILL.md`, "skill");
+    expect(await archive()).toEqual({ name: expect.not.stringContaining("_incomplet"), texts: CONTENT });
+  });
+
+  it("a former folder left in user_db never mixes with the one in use: left out, and listed", async () => {
+    restores.push(surchargerConfig({ MEMORY_DIR: join(root, "elsewhere", "memory") }));
+    write("elsewhere/memory/alice/memory/MEMORY.md", "likes tea");
+    const former = dirname(dirname(dirname(write("user_db/memoire/alice/memory/MEMORY.md", "old"))));
+    const { texts } = await archive();
+    expect(texts["user_db/memoire/alice/memory/MEMORY.md"]).toBe("likes tea");
+    expect(texts["backup-warnings.txt"]).toContain(`${former} — `);
+  });
+
+  it("a link in place of the folder, which a service could set: never followed, and the archive is incomplete", async () => {
+    write("victim/secret.txt", "secret");
+    symlinkSync(join(root, "victim"), join(root, "user_db", "memoire"));
+    // The settings resolve links when they load.
+    restores.push(surchargerConfig({ MEMORY_DIR: join(root, "victim") }));
+    const { name, texts } = await archive();
+    expect(name).toContain("_incomplet");
+    expect(Object.keys(texts)).toEqual(["backup-warnings.txt"]);
+    expect(texts["backup-warnings.txt"]).toContain(`${join(root, "user_db", "memoire")} — lien symbolique`);
+  });
+
+  it.skipIf(process.getuid?.() === 0)("unreadable outside user_db: the archive is incomplete", async () => {
+    restores.push(surchargerConfig({ MEMORY_DIR: join(root, "elsewhere") }));
+    const file = write("elsewhere/alice/memory/MEMORY.md", "likes tea");
+    chmodSync(file, 0o000);
+    const { name, texts } = await archive();
+    expect(name).toContain("_incomplet");
+    expect(texts["backup-warnings.txt"]).toContain(file);
+  });
+
+  it("restored where the instance keeps them", async () => {
+    restores.push(
+      surchargerConfig({ MEMORY_DIR: join(root, "new", "memory"), SKILLS_DIR: join(root, "new", "library") }),
+    );
+    expect((await restoreFromZip(incoming(CONTENT), "db", dossiersInstance(), base)).errors).toEqual([]);
+    expect(readFileSync(join(root, "new/memory/alice/memory/MEMORY.md"), "utf8")).toBe("likes tea");
+    expect(readFileSync(join(root, "new/library/report/SKILL.md"), "utf8")).toBe("skill");
+    expect(existsSync(join(root, "user_db", "global_skills"))).toBe(false);
+  });
+});
+
+describe("one account per service", () => {
+  it("restored data stays open to the services, the keys at the root of user_db/ stay private", async () => {
+    vi.stubEnv("ELPIS_GROUPE_DONNEES", String(process.getgid?.() ?? 0));
+    try {
+      chmodSync(write("user_db/memoire/alice/memory/.journal.jsonl", "in use"), 0o640);
+      const entries = {
+        "user_db/memoire/alice/memory/.journal.jsonl": "{}",
+        "user_db/avatars/1.png": "png",
+        "user_db/global_skills/report/SKILL.md": "skill",
+        "user_db/.session_secret": "secret",
+      };
+      expect((await restoreFromZip(incoming(entries), "db", dossiersInstance(), base)).errors).toEqual([]);
+      const modes = Object.keys(entries).map((f) => (statSync(join(root, f)).mode & 0o777).toString(8));
+      expect(modes).toEqual(["660", "660", "660", "600"]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe("browser relay authority", () => {
+  it("never archived, nor a reason for an incomplete archive when its folder is closed to the console", async () => {
+    write("user_db/browser-relay-ca/ca.key", "private");
+    const folder = join(root, "user_db", "browser-relay-ca");
+    if (process.getuid?.() !== 0) chmodSync(folder, 0o000);
+    try {
+      expect(await archive()).toEqual({ name: expect.not.stringContaining("_incomplet"), texts: {} });
+    } finally {
+      chmodSync(folder, 0o700);
+    }
+  });
+
+  it("of an older archive: never restored over the one in use", async () => {
+    write("user_db/browser-relay-ca/ca.key", "in use");
+    const zip = incoming({ "user_db/browser-relay-ca/ca.key": "older" });
+    expect(await restoreFromZip(zip, "db", dossiersInstance(), base)).toMatchObject({
+      restored: [],
+      errors: [],
+    });
+    expect(readFileSync(join(root, "user_db/browser-relay-ca/ca.key"), "utf8")).toBe("in use");
+  });
+});

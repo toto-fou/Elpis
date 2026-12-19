@@ -34,6 +34,7 @@ const folders = (): DossiersRestauration => ({
   userDbDir: join(R, "i", "user_db"),
   sandboxDir: join(R, "i", "sb"),
   memoryDir: join(R, "i", "memory"),
+  globalSkillsDir: join(R, "user_db", "global_skills"),
   mcpDir: join(R, "i", "mcp"),
   skinsDir: join(R, "i", "skins"),
   skillsDir: join(R, "i", "skills"),

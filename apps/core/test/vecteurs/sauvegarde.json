@@ -3739,7 +3739,7 @@
    },
    "corps": {
     "ok": false,
-    "error": "Sauvegarde incomplète : /work d'au moins un compte non sauvegardé (sandboxes indisponibles ?) — voir backup-warnings.txt",
+    "error": "Sauvegarde incomplète : des données n'ont pas pu être lues — voir backup-warnings.txt dans l'archive",
     "filename": "backup_complet_<ts>_incomplet.zip",
     "incomplete": true
    },
@@ -3767,7 +3767,7 @@
    },
    "corps": {
     "ok": false,
-    "error": "Sauvegarde incomplète : /work d'au moins un compte non sauvegardé (sandboxes indisponibles ?) — voir backup-warnings.txt",
+    "error": "Sauvegarde incomplète : des données n'ont pas pu être lues — voir backup-warnings.txt dans l'archive",
     "filename": "backup_sandboxes_<ts>_incomplet.zip",
     "incomplete": true
    },
@@ -3817,7 +3817,7 @@
      "ok_at": 1800000000,
      "trigger": "manual",
      "filename": "backup_sandboxes_<ts>_incomplet.zip",
-     "error": "Sauvegarde incomplète : /work d'au moins un compte non sauvegardé (sandboxes indisponibles ?) — voir backup-warnings.txt"
+     "error": "Sauvegarde incomplète : des données n'ont pas pu être lues — voir backup-warnings.txt dans l'archive"
     },
     "key_present": true,
     "password_present": true,
@@ -3868,7 +3868,7 @@
       "at": 1800000000,
       "ok": false,
       "filename": "backup_sandboxes_<ts>_incomplet.zip",
-      "error": "Sauvegarde incomplète : /work d'au moins un compte non sauvegardé (sandboxes indisponibles ?) — voir backup-warnings.txt",
+      "error": "Sauvegarde incomplète : des données n'ont pas pu être lues — voir backup-warnings.txt dans l'archive",
       "trigger": "manual",
       "incomplete": true,
       "ok_at": 1800000000

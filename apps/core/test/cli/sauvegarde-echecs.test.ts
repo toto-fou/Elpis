@@ -107,6 +107,7 @@ function dossiers(): DossiersRestauration {
     userDbDir: join(R, "user_db"),
     sandboxDir: join(R, "sb"),
     memoryDir: join(R, "memoire"),
+    globalSkillsDir: join(R, "user_db", "global_skills"),
     mcpDir: join(R, "mcp"),
     skinsDir: join(R, "skins"),
     skillsDir: join(R, "skills"),

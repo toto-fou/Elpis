@@ -227,6 +227,23 @@ def test_installation_separee_comptes_groupes_et_droits(depot):
     assert re.search(r"^elpis-cle:x:\d+:elpis-admin,elpis-main$", (_sys(depot) / "etc/group").read_text(), re.M)
 
 
+@pytest.mark.parametrize("folder,env", [("elpis/user_db/memoire", {}), ("moved", {"APP_MEMORY_DIR": "{parent}/moved"})])
+def test_memory_readable_by_the_console_never_written_by_its_group(depot, folder, env):
+    _unite_bloc4(depot)
+    _etat(depot)
+    memory = depot.parent / folder / "alice/memory"
+    memory.mkdir(parents=True)
+    (memory / "MEMORY.md").write_text("likes tea", encoding="utf-8")
+    (memory / "MEMORY.md").chmod(0o600)
+    (memory / ".journal.jsonl").write_text("{}", encoding="utf-8")
+    (memory / ".journal.jsonl").chmod(0o664)
+    folders = ('eval "$(declare -f _render_units | sed \'s/ECRITURES=""/ECRITURES="$(_chemins_hors_depot "$BASE_DONNEES")"/\')"\n')
+    r = _harnais(depot, folders + INSTALLE_SEPARE, **{k: v.format(parent=depot.parent) for k, v in env.items()})
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert [_mode(memory / f) for f in ("MEMORY.md", ".journal.jsonl")] == ["640", "640"], r.stderr
+    assert _mode(memory) == "2770"
+
+
 def test_reinstallation_separee_ne_change_rien(depot):
     _unite_bloc4(depot)
     _etat(depot)
@@ -545,10 +562,19 @@ def test_unites_du_mode_separe(depot):
     assert u["tmpfiles.d/elpis.conf"].strip().splitlines()[-1] == "d /run/elpis 2770 root elpis-donnees -"
     assert f"InaccessiblePaths=-{depot}/user_db/.session_secret -{depot}/user_db/.encryption_key" \
         in u["elpis-toolhost.service"].splitlines()
+    assert [s for s in ("main", "admin", "toolhost")
+            if f"InaccessiblePaths=-{depot}/user_db/memoire" in u[f"elpis-{s}.service"].splitlines()] == ["toolhost"]
+
+
+def test_moved_memory_closed_to_the_tool_host_unless_it_holds_its_folders(depot):
+    for memory, closed in ((f"{depot.parent}/memory", True), (f"{depot.parent}/data", False)):
+        u = _unites(depot, APP_MEMORY_DIR=memory, APP_SANDBOX_DIR=f"{depot.parent}/data/sandboxes")
+        assert (f"InaccessiblePaths=-{memory}" in u["elpis-toolhost.service"].splitlines()) is closed, memory
 
 
 def test_unites_du_compte_unique_choisi(depot):
     u = _unites(depot, ELPIS_COMPTE_UNIQUE="1")
+    assert "user_db/memoire" not in u["elpis-toolhost.service"]
     for s, umask in (("main", "0027"), ("admin", "0027"), ("toolhost", "0022")):
         lignes = u[f"elpis-{s}.service"].splitlines()
         assert f"User={MOI}" in lignes and f"UMask={umask}" in lignes, s

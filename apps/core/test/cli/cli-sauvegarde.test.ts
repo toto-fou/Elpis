@@ -141,7 +141,7 @@ describe("./elpis backup", () => {
     expect(r.erreur).toBe(
       "Fichiers ignorés (illisibles depuis l'hôte) :\n" +
         `sandboxes/alice/work — agent_unavailable: absent : /work non sauvegardé\n` +
-        "sauvegarde incomplète : /work d'au moins un compte non sauvegardé\n",
+        "sauvegarde incomplète : des données n'ont pas pu être lues (liste ci-dessus)\n",
     );
   });
 
@@ -330,6 +330,33 @@ describe("flux de l'hôte d'outils", () => {
     expect(hote.requetes.map((q) => [q.methode, q.url, q.identite?.username])).toEqual([
       ["POST", "/api/internal/sandbox/backup-work", "alice"],
     ]);
+  });
+
+  it("a suspended account's /work is saved and restored like any other", async () => {
+    await base.run("UPDATE users SET suspended_at=1 WHERE id=1");
+    try {
+      servir([
+        trame("J", { entry: "a.txt", size: 2, mtime_ns: 1_700_000_000_000_000_000, mode: 0o640 }),
+        trame("D", Buffer.from("ab")),
+        trame("J", { fin: { done: true, skipped: [], omitted: 0, truncated: false } }),
+      ]);
+      expect(await lire(join(d, "t.zip"))).toMatchObject({ ok: true, skipped: [], contenus: ["ab"] });
+      hote.traitements.set("/api/internal/sandbox/work-file", (_q, r) => {
+        r.writeHead(200, { "content-type": "application/json" });
+        r.end(JSON.stringify({ ok: true }));
+      });
+      const [restored, errors]: [string[], string[]] = [[], []];
+      await portTravailHote(base).restaurer(
+        1,
+        [["w/a.txt", "a.txt"]],
+        () => Promise.resolve(Buffer.from("ab")),
+        restored,
+        errors,
+      );
+      expect([restored, errors]).toEqual([["w/a.txt"], []]);
+    } finally {
+      await base.run("UPDATE users SET suspended_at=NULL WHERE id=1");
+    }
   });
 
   it("octets hors d'une entrée : réponse invalide, /work non sauvegardé", async () => {

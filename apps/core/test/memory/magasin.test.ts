@@ -139,6 +139,17 @@ describe("magasin : verrous bornés", () => {
     expect(await readFile(s.path, "utf8")).toBe("deux");
   });
 
+  it("one account per service: readable by the data group (the console's backup), written by the owner alone", async () => {
+    vi.stubEnv("ELPIS_GROUPE_DONNEES", String(process.getgid?.() ?? 0));
+    try {
+      const s = new MarkdownStore(path.join(await tmp(), "MEMORY.md"), 1000);
+      await s.add("un");
+      expect((await stat(s.path)).mode & 0o777).toBe(0o640);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("usage percentage: a number rounded to one decimal, 0 without a limit", async () => {
     const d = await tmp();
     await new MarkdownStore(path.join(d, "MEMORY.md"), 10).add("12345");

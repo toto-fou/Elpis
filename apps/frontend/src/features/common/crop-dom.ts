@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/common/crop-dom.ts — bounded decoding of the chosen image, drawing of the crop on a canvas and the output file (PNG or WebP). */
-import {
-  hasTransparency,
-  clampDecodeSize,
-  DECODE_MAX_SIDE,
-  outputName,
-  transformFor,
-  outputType,
-} from "./crop";
+import { hasTransparency, clampDecodeSize, outputName, transformFor, outputType } from "./crop";
 import type { Dimensions, CropState } from "./crop";
 import { t } from "../../platform/i18n";
 
@@ -37,13 +30,13 @@ async function loadImage(file: Blob): Promise<HTMLImageElement> {
   }
 }
 
-/** Decodes the file then reduces it to `max` px per side at most, to bound the memory of the next steps. */
-export async function decodeImage(file: Blob, max: number = DECODE_MAX_SIDE): Promise<DecodedImage> {
-  if (file.size > MAX_FILE_BYTES) throw new CropError(t("common:crop.errors.too_large"));
+/** Decodes a file of `maxBytes` at most then reduces it to `DECODE_MAX_SIDE` per side, to bound the memory of the next steps. */
+export async function decodeImage(file: Blob, maxBytes: number = MAX_FILE_BYTES): Promise<DecodedImage> {
+  if (file.size > maxBytes) throw new CropError(t("common:crop.errors.too_large"));
   const img = await loadImage(file);
   const original = { width: img.naturalWidth, height: img.naturalHeight };
   if (!original.width || !original.height) throw new CropError(t("common:crop.errors.no_size"));
-  const dimensions = clampDecodeSize(original, max);
+  const dimensions = clampDecodeSize(original);
   if (dimensions.width === original.width && dimensions.height === original.height)
     return { source: img, dimensions };
   const reduced = document.createElement("canvas");

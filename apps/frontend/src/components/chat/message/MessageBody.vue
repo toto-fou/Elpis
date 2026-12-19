@@ -177,21 +177,11 @@ function hideButton(e: Event): void {
         :revised="entry.msg.revised_prompt || ''"
         :meta="entry.msg.image_meta || null"
         :reveal="entry.idx === thread.lastAssistantIdx"
-        :variants="!thread.isStreaming"
-        @variants="thread.imageVariants(entry.idx)"
       ></image-grid>
-      <image-tile
-        v-else-if="entry.msg.isStreaming"
-        :progress="entry.msg._imageProgress"
-        :stoppable="entry.idx === thread.lastAssistantIdx"
-        @stop="thread.stopGeneration()"
-      ></image-tile>
       <image-tile
         v-else-if="entry.msg.image_error"
         :error="entry.msg.image_error"
-        :live="!!entry.msg._imageErrorLive"
         :dims="thread.imageReqDims(thread.imageRequestFor(entry.idx))"
-        @retry="thread.retryGeneration(entry.idx)"
       ></image-tile>
       <MarkdownContent
         v-else

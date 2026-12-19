@@ -286,6 +286,16 @@ function completeConfig(raw: Tree): ConfigAdmin {
     enhance_enabled: true,
   });
 
+  fillMissing(section(c, "video"), {
+    enabled: false,
+    url: "",
+    verify: true,
+    ca_pem: "",
+    timeout_sec: 3600,
+    max_side: 1280,
+    max_seconds: 5,
+  });
+
   const desktop = section(c, "desktop");
   // One machine written alone is a list of one, as the server reads it.
   const targets = desktop["targets"];

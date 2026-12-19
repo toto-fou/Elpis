@@ -6,15 +6,7 @@ import type { InjectionKey } from "vue";
 import type { ListContext, MessageContext } from "../message/types";
 import { log } from "../../../platform/log";
 import { DOMAIN_KEYS } from "./keys";
-import type {
-  ComposerDomain,
-  ChatDomain,
-  HeaderDomain,
-  BarDomain,
-  ImageDomain,
-  ModelsDomain,
-  PageDomain,
-} from "./types";
+import type { ComposerDomain, ChatDomain, HeaderDomain, BarDomain, ModelsDomain, PageDomain } from "./types";
 
 export const THREAD_DOMAIN_KEY: InjectionKey<MessageContext> = Symbol("elpis:chat:fil");
 export const LIST_DOMAIN_KEY: InjectionKey<ListContext> = Symbol("elpis:chat:liste");
@@ -22,7 +14,6 @@ export const HEADER_DOMAIN_KEY: InjectionKey<HeaderDomain> = Symbol("elpis:chat:
 export const CHAT_DOMAIN_KEY: InjectionKey<ChatDomain> = Symbol("elpis:chat:conversation");
 export const COMPOSER_DOMAIN_KEY: InjectionKey<ComposerDomain> = Symbol("elpis:chat:composeur");
 export const MODELS_DOMAIN_KEY: InjectionKey<ModelsDomain> = Symbol("elpis:chat:modeles");
-export const IMAGE_DOMAIN_KEY: InjectionKey<ImageDomain> = Symbol("elpis:chat:image");
 export const BAR_DOMAIN_KEY: InjectionKey<BarDomain> = Symbol("elpis:chat:barre");
 export const PAGE_DOMAIN_KEY: InjectionKey<PageDomain> = Symbol("elpis:chat:page");
 
@@ -34,7 +25,6 @@ const DOMAINS = {
   conversation: CHAT_DOMAIN_KEY,
   composer: COMPOSER_DOMAIN_KEY,
   models: MODELS_DOMAIN_KEY,
-  image: IMAGE_DOMAIN_KEY,
   bar: BAR_DOMAIN_KEY,
   page: PAGE_DOMAIN_KEY,
 } as const;

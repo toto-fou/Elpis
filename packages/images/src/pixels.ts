@@ -627,6 +627,14 @@ export function tailleVignette(w: number, h: number, cote: number): [number, num
   return [x, y];
 }
 
+/** Crop box of `ImageOps.fit`: the centred part of a `w × h` image with the ratio of `width × height`. */
+function coverBox(w: number, h: number, width: number, height: number): [number, number, number, number] {
+  const [rv, rs] = [w / h, width / height];
+  const [lc, hc] = rv === rs ? [w, h] : rv >= rs ? [rs * h, h] : [w, w / rs];
+  const [left, top] = [(w - lc) * 0.5, (h - hc) * 0.5];
+  return [left, top, left + lc, top + hc];
+}
+
 /** `prepare_source` : `exif_transpose`, `convert("RGB")`, `ImageOps.fit` (lanczos, recadrage centré), PNG. */
 export async function preparerSource(
   data: Uint8Array,
@@ -637,12 +645,51 @@ export async function preparerSource(
   let t = convertir(o, 3);
   const sens = orientation(o);
   if (sens >= 2 && sens <= 8) t = transposer(t, sens);
-  const [rv, rs] = [t.largeur / t.hauteur, largeur / hauteur];
-  const [lc, hc] =
-    rv === rs ? [t.largeur, t.hauteur] : rv >= rs ? [rs * t.hauteur, t.hauteur] : [t.largeur, t.largeur / rs];
-  const [gauche, haut] = [(t.largeur - lc) * 0.5, (t.hauteur - hc) * 0.5];
-  const r = redimensionner(t, largeur, hauteur, LANCZOS, [gauche, haut, gauche + lc, haut + hc]);
+  const r = redimensionner(t, largeur, hauteur, LANCZOS, coverBox(t.largeur, t.hauteur, largeur, hauteur));
   return encoderPng(r, 6, o.icc);
+}
+
+/** An upload re-encoded in its own format: orientation applied, alpha kept, at most `maxSide` per side (lanczos, ratio kept), metadata dropped but the PNG colour profile. */
+async function reencodeImport(data: Uint8Array, maxSide: number): Promise<Uint8Array> {
+  const o = await ouvrir(data);
+  let t = convertir(o, ["RGBA", "LA", "P"].includes(o.mode) ? 4 : 3);
+  const sens = orientation(o);
+  if (sens >= 2 && sens <= 8) t = transposer(t, sens);
+  const scale = Math.min(1, maxSide / Math.max(t.largeur, t.hauteur));
+  if (scale < 1) {
+    const side = (v: number): number => Math.min(maxSide, Math.max(1, Math.round(v * scale)));
+    t = redimensionner(t, side(t.largeur), side(t.hauteur), LANCZOS);
+  }
+  if (o.format === "JPEG")
+    return encoderJpegBrut({ width: t.largeur, height: t.hauteur, data: versRvba(t) }, 92).data;
+  if (o.format === "WEBP") return encoderWebp(t, 90, 4);
+  return encoderPng(t, 6, o.icc);
+}
+
+/** A painted zone fitted to `width × height` like a source (box filter: sharp edges): one channel of luma times opacity, white = repaint; `alpha`: black RGBA, transparent where white. */
+async function fitMask(
+  data: Uint8Array,
+  width: number,
+  height: number,
+  form: "gray" | "alpha",
+): Promise<Uint8Array> {
+  const o = await ouvrir(data);
+  const gray = new Uint8Array(o.largeur * o.hauteur);
+  for (let i = 0; i < gray.length; i++) {
+    const luma =
+      ((o.rvba[i * 4] ?? 0) * 19595 +
+        (o.rvba[i * 4 + 1] ?? 0) * 38470 +
+        (o.rvba[i * 4 + 2] ?? 0) * 7471 +
+        0x8000) >>>
+      16;
+    gray[i] = Math.round((luma * (o.rvba[i * 4 + 3] ?? 0)) / 255);
+  }
+  const t: Trame = { largeur: o.largeur, hauteur: o.hauteur, canaux: 1, donnees: gray };
+  const r = redimensionner(t, width, height, BOITE, coverBox(t.largeur, t.hauteur, width, height));
+  if (form === "gray") return encoderPng(r, 6);
+  const rgba = new Uint8Array(width * height * 4);
+  for (let i = 0; i < r.donnees.length; i++) rgba[i * 4 + 3] = 255 - (r.donnees[i] ?? 0);
+  return encoderPng({ largeur: width, hauteur: height, canaux: 4, donnees: rgba }, 6);
 }
 
 /** `_thumbnail` : réduction JPEG de `draft`, `thumbnail` (bicubique, RGBA gardé), WebP qualité 80, méthode 4. */
@@ -736,6 +783,8 @@ export async function recadrerCapture(
 
 export const OPERATIONS = {
   preparerSource,
+  reencodeImport,
+  fitMask,
   vignetter,
   reduireEnPng,
   reduireEnJpeg,

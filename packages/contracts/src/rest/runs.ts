@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/runs.ts — exécutions (`/api/runs/*`) et pilotage d'un tour (`/api/chat/*`, `/api/chats/active-runs`). */
+/** packages/contracts/src/rest/runs.ts — runs (`/api/runs/*`) and control of a turn (`/api/chat/*`, `/api/chats/active-runs`). */
 import { z } from "zod";
 
-import { dictionnaire, entier, horodatage } from "./commun";
+import { entier, horodatage } from "./commun";
 
 const champsExecution = {
   id: z.string(),
@@ -36,7 +36,7 @@ const champsExecution = {
 };
 
 export const schemaLigneExecution = z.object(champsExecution);
-/** Ligne de la table `runs` ; `children` (exécutions filles, récursives) sur `/api/runs/:id` et dans les filles. */
+/** Row of the `runs` table; `children` (child runs, recursive) on `/api/runs/:id` and in the children. */
 export type Execution = z.infer<typeof schemaLigneExecution> & { children?: Execution[] | undefined };
 export const schemaExecution: z.ZodType<Execution> = schemaLigneExecution.extend({
   children: z.lazy(() => z.array(schemaExecution)).optional(),
@@ -97,12 +97,12 @@ export const schemaChronologie = z.object({
 });
 export type Chronologie = z.infer<typeof schemaChronologie>;
 
-/** Fichier téléchargé par `/api/runs/:id/export` : chronologies complètes, secrets masqués. */
+/** File downloaded from `/api/runs/:id/export`: complete timelines, secrets masked. */
 export const schemaExportExecution = schemaChronologie.extend({
   format: z.literal("elpis-run/1"),
   children_timelines: z.array(schemaChronologie),
 });
-/** Champs de reprise présents seulement quand un run tient le chat (`resumable: true`). */
+/** Resumption fields, present only when a run holds the chat (`resumable: true`). */
 export const schemaEtatGeneration = z.object({
   generation_running: z.boolean(),
   run_id: z.string().nullable(),
@@ -114,7 +114,6 @@ export const schemaEtatGeneration = z.object({
   is_continue: z.boolean().optional(),
   user_message: z.string().optional(),
   engine_key: z.string().optional(),
-  image_request: dictionnaire.optional(),
 });
 export const schemaReponseRunsActifs = z.object({ chat_ids: z.array(z.string()) });
 
@@ -130,7 +129,7 @@ export const schemaReponseFinRaisonnement = z.object({ ok: z.boolean(), reason: 
 
 /** The obsolete route echoes `messages` as sent (an absent key echoes `[]`). */
 export const schemaCorpsCompressionObsolete = z.object({ messages: z.unknown().optional() });
-/** Route obsolète : les messages reviennent tels quels, la compression se fait pendant le flux. */
+/** Obsolete route: the messages come back as they are, the compression is done during the stream. */
 export const schemaReponseCompressionObsolete = z.object({
   ok: z.literal(true),
   compressed: z.literal(false),

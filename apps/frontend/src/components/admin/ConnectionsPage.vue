@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/admin/ConnectionsPage.vue — Models and services pages (inference, compression, vision, voice, images, MCP). -->
+<!-- apps/frontend/src/components/admin/ConnectionsPage.vue — Models and services pages (inference, compression, vision, voice, images and video, MCP). -->
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
@@ -10,6 +10,7 @@ import EngineCapabilities from "./EngineCapabilities.vue";
 import ConsoleSubtabs from "./ConsoleSubtabs.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
 import ConsoleNumberField from "./ConsoleNumberField.vue";
+import VideoEngineCard from "./VideoEngineCard.vue";
 import { t } from "../../platform/i18n";
 
 const adm = useAdminDomain();
@@ -1941,6 +1942,7 @@ const pendingType = computed(() => !!adm.engineReport && adm.engineReport.type !
           </div>
         </div>
       </section>
+      <VideoEngineCard v-if="adm.adminTab === 'images'" />
 
       <section v-if="adm.adminTab === 'mcp'" id="mcp" class="adm-card scroll-mt-32">
         <header class="adm-card__head">

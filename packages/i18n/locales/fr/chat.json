@@ -20,8 +20,6 @@
       "stop": "Arrêter la génération",
       "send_answers": "Envoyer les réponses",
       "next": "Suivant",
-      "generate": "Générer",
-      "generate_image": "Générer l’image",
       "no_server": "Aucun serveur autorisé",
       "send_message": "Envoyer le message"
     },
@@ -89,8 +87,7 @@
     "composer_input": {
       "other_answer_label": "Autre réponse ou précision",
       "other_answer_placeholder": "Autre réponse, ou une précision…",
-      "streaming_placeholder": "Préparez votre prochain message… (envoi possible une fois la génération terminée)",
-      "image_placeholder": "Décrivez l’image…"
+      "streaming_placeholder": "Préparez votre prochain message… (envoi possible une fois la génération terminée)"
     },
     "chat_header": {
       "close_sidebar": "Fermer le volet",
@@ -103,10 +100,7 @@
       "secrets_label": "Secrets attachés à cette conversation",
       "detach_secret": "Détacher le secret {{name}}",
       "detach": "Détacher",
-      "remove_skill": "Retirer le skill {{name}}",
-      "image_alt": "Image à modifier",
-      "image_label": "À modifier",
-      "remove_image": "Retirer l’image à modifier"
+      "remove_skill": "Retirer le skill {{name}}"
     },
     "composer_chips": {
       "plan_title": "Mode plan : outils d'écriture retirés jusqu'à la réponse ; se coupe seul une fois le plan rendu. Cliquer pour le couper.",
@@ -165,8 +159,8 @@
       "see_more": "Voir plus"
     },
     "more_pages": {
-      "library": "Bibliothèque",
-      "library_title": "Bibliothèque — images générées",
+      "studio": "Studio",
+      "studio_title": "Studio — créer et retoucher vos images et vidéos",
       "agents": "Agents",
       "agents_title": "Agents — sous-missions confiées par l'assistant"
     },
@@ -247,41 +241,6 @@
       "compact": "Compacter",
       "compact_title": "Résumer l'historique ancien",
       "compact_unavailable": "Conversation en cours, hors génération"
-    },
-    "image_bar": {
-      "exit_title": "Quitter le mode Images (Échap sur une saisie vide)",
-      "exit": "Quitter le mode Images",
-      "images": "Images",
-      "size": "Taille",
-      "format_title": "Format · {{w}}×{{h}}",
-      "format": "Format",
-      "square": "Carré",
-      "flip_title": "Portrait / paysage",
-      "flip": "Basculer portrait ou paysage",
-      "longest_side": "Plus grand côté",
-      "side_px": "{{value}} px",
-      "count": "Nombre d’images",
-      "enhance_title": "Le modèle du chat réécrit la description avant l’envoi",
-      "enhance": "Enrichir",
-      "seed_title": "Graine fixée : mêmes résultats à demande égale. Cliquer pour revenir à l’aléatoire.",
-      "seed_clear": "Retirer la graine fixée",
-      "seed_chip": "graine {{value}}",
-      "library_title": "Bibliothèque",
-      "library": "Ouvrir la bibliothèque d’images",
-      "advanced": "Options avancées",
-      "custom_title": "Largeur et hauteur au choix, arrondies à 64 px",
-      "custom": "Dimensions libres",
-      "width": "Largeur",
-      "height": "Hauteur",
-      "seed": "Graine",
-      "seed_placeholder": "Aléatoire",
-      "steps": "Étapes",
-      "steps_placeholder": "Modèle",
-      "negative": "À éviter",
-      "negative_placeholder": "flou, texte, filigrane",
-      "strength_title": "Faible : proche de l’original. Forte : s’en éloigne davantage.",
-      "strength": "Force · {{value}}",
-      "strength_label": "Force de la modification"
     },
     "sidebar": {
       "open_panel": "Ouvrir le panneau",
@@ -469,11 +428,6 @@
         "on": "Mode plan actif — outils d'écriture retirés jusqu'à la réponse.",
         "off": "Mode plan coupé."
       },
-      "image": {
-        "label": "Images",
-        "desc": "Générer une image : /image 16:9 x2 description",
-        "unavailable": "Génération d’images indisponible."
-      },
       "secret": {
         "label": "Secrets",
         "desc": "Secrets de la conversation : /secret, attach <name>…, detach <name>|--all",
@@ -634,34 +588,13 @@
       "iterations": "Itérations : {{n}}",
       "open_event": "Ouvrir {{label}} ({{id}})"
     },
-    "gallery": {
-      "label": "Bibliothèque d’images",
-      "title": "Bibliothèque",
-      "keep_title": "Images conservées ; au-delà, les plus anciennes sont effacées.",
-      "filter": "Filtre",
-      "all": "Toutes",
-      "this_chat": "Cette conversation",
-      "no_chat_open": "Aucune conversation ouverte",
-      "close_title": "Fermer (Échap)",
-      "close": "Fermer la galerie",
-      "expired": "Expirée",
-      "deleted": "Supprimée",
-      "enlarge": "Agrandir : {{name}}",
-      "image": "image",
-      "generated_image": "Image générée",
-      "download": "Télécharger l’image",
-      "delete": "Supprimer l’image",
-      "empty_chat": "Aucune image dans cette conversation.",
-      "empty": "Aucune image."
-    },
     "viewer": {
       "capture": "Capture du navigateur",
       "generated_image": "Image générée",
       "capture_expired": "Capture expirée",
       "previous": "Image précédente",
       "next": "Image suivante",
-      "close_title": "Fermer (Échap)",
-      "chat": "Conversation"
+      "close_title": "Fermer (Échap)"
     },
     "agent": {
       "title": "Agent {{name}}",
@@ -984,7 +917,6 @@
       "copied": "Réponse copiée",
       "details_title": "Détails : chronologie de l'exécution (outils, modèle, durées)",
       "details_label": "Détails de l'exécution",
-      "regenerate_images": "Régénérer les images",
       "regenerate": "Régénérer la réponse",
       "stop_reading": "Arrêter la lecture",
       "read_aloud": "Lire à voix haute",
@@ -1331,11 +1263,7 @@
       }
     },
     "send": {
-      "images_single": "Mode Images : une seule image jointe, celle à modifier.",
       "plan_unsafe": "Mode plan impossible à garantir (le serveur n'a pas créé la conversation) — message non envoyé. Réessayez, ou coupez le mode avec /plan off.",
-      "image_unavailable": "Génération d’images indisponible.",
-      "generation_running": "Une génération est en cours.",
-      "one_image": "Une seule image jointe, celle à modifier.",
       "copy_failed": "Impossible de copier : {{message}}",
       "field_required": "{{field}} requis"
     },
@@ -1410,8 +1338,6 @@
     },
     "flow": {
       "announce_stopped": "Génération interrompue",
-      "announce_image_failed": "Échec de la génération d’image",
-      "announce_image_done": "Image générée",
       "announce_done": "Réponse terminée",
       "plan_done": "Plan rendu — mode plan terminé, outils rétablis.",
       "not_saved_conflict": "Réponse non sauvegardée (conflit de chat). Copiez-la avant de recharger.",
@@ -1421,13 +1347,11 @@
     },
     "generation": {
       "too_many_requests": "Trop de requêtes pour le moment : réessayez dans un instant.",
-      "enhance_unavailable": "Enrichir indisponible : le modèle du chat ne répond pas. Décochez Enrichir ou réessayez.",
       "server_unavailable": "Serveur indisponible.",
       "pick_other_server": "Choisissez un autre serveur dans le sélecteur de modèle.",
       "compaction_running": "Compaction du contexte en cours — réessayez dans un instant.",
       "already_running": "Une génération est déjà en cours sur cette conversation — elle se rechargera à la fin.",
       "operation_running": "Une autre opération est en cours sur ce chat — réessayez dans un instant.",
-      "not_sent": "Demande non transmise au serveur.",
       "connection_error": "Erreur de connexion",
       "connection_lost": "Connexion interrompue — la génération se poursuit côté serveur. Cette conversation se rechargera automatiquement à la fin.",
       "connection_lost_resuming": "Connexion interrompue — la génération se poursuit côté serveur, reprise de l’affichage…",

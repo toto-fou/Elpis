@@ -201,11 +201,9 @@ export function createQuestionnaire(c: ChatCore, menuOpen: () => boolean = () =>
       return;
     }
     f.composeRestoreDraft = p.draft.trim() ? p.draft : null;
-    f.questionnaireSend = true;
     r.inputMessage.value = lines.join("\n\n");
-    // Neither Images mode nor a draft left in transit carries over to the next send.
+    // A draft left in transit does not carry over to the next send.
     void Promise.resolve(l.sendMessage()).finally(() => {
-      f.questionnaireSend = false;
       f.composeRestoreDraft = null;
     });
   }

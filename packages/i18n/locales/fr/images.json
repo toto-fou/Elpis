@@ -9,8 +9,6 @@
     "download_image": "Télécharger l’image",
     "delete_image": "Supprimer l’image",
     "copy_description": "Copier la description",
-    "variants_title": "Nouvelles images, même demande, autre graine",
-    "variants": "Variantes",
     "description_used": "Description utilisée"
   },
   "tile": {
@@ -32,9 +30,6 @@
   "ratio": {
     "square": "Carré"
   },
-  "command": {
-    "format_unavailable": "Format non proposé : {{format}}"
-  },
   "request": {
     "edit": "modification",
     "enhanced": "enrichie"
@@ -51,19 +46,9 @@
     "generating_elapsed": "Génération · {{elapsed}}"
   },
   "toasts": {
-    "prefs_not_saved": "Préférences d'images non enregistrées : demandez à votre administrateur.",
-    "disabled": "Images désactivées dans vos Paramètres.",
-    "no_engine": "Aucun moteur d’images disponible.",
-    "attachment_replaced": "Pièce jointe retirée : l'image à modifier la remplace.",
     "deleted": "Image supprimée.",
     "description_copied": "Description copiée.",
     "copy_failed": "Copie impossible.",
     "delete_failed": "Suppression impossible."
-  },
-  "format": {
-    "custom": "Libre"
-  },
-  "gallery": {
-    "unavailable": "Galerie indisponible."
   }
 }

@@ -1,0 +1,225 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- apps/frontend/src/components/studio/StudioGallery.vue — Studio gallery above its creation bar: originals grid (a video shows its first image and its duration) with versions badge and "⋯" menu, expired or deleted cells, pages on scroll, empty state, files dropped to import. -->
+<script setup lang="ts">
+import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
+import type { StoredImage } from "@elpis/contracts";
+
+import { useStudioDomain } from "../../features/studio/domain";
+import { clock, isVideo } from "../../features/studio/video";
+import { t } from "../../platform/i18n";
+import StudioCreate from "./StudioCreate.vue";
+
+const d = useStudioDomain();
+const scroller = useTemplateRef<HTMLElement>("scroller");
+const dropping = ref(false);
+/** The image whose shared menu is open. */
+const menuFor = computed(() =>
+  d.contextMenu.isOpen && d.contextMenu.type === "image" ? (d.contextMenu.item?.id ?? null) : null,
+);
+/** The open image, unless a running creation has its place in the panel. */
+const openId = computed(() => (d.studioRunning ? null : d.studioSelected?.id));
+
+/** An image just created opens at the top of the gallery, which shows it. */
+watch(
+  () => d.studioItems[0]?.id,
+  (id) => {
+    if (id === d.studioSelected?.id) scroller.value?.scrollTo({ top: 0 });
+  },
+);
+/** The focused tile was deleted: the focus goes to the open one. */
+watch(
+  () => d.studioItems,
+  (items) => {
+    const cell = globalThis.document.activeElement?.closest<HTMLElement>("[data-studio-cell]");
+    if (!cell || items.some((it) => it.id === cell.dataset["studioCell"])) return;
+    void nextTick(() => scroller.value?.querySelector<HTMLElement>("[aria-current]")?.focus());
+  },
+);
+
+const label = (it: StoredImage): string => it.prompt || t("studio:gallery.untitled");
+
+/** Close to the bottom, or a page too short to scroll: the next page. */
+function loadIfNearEnd(): void {
+  const el = scroller.value;
+  if (el && el.scrollTop + el.clientHeight >= el.scrollHeight - 240) void d.loadMoreStudio();
+}
+watch(
+  () => d.studioItems.length,
+  () => void nextTick(loadIfNearEnd),
+);
+
+/** The "⋯" button opens the shared menu on its image, or closes it. */
+function toggleMenu(id: string, e: MouseEvent): void {
+  if (menuFor.value === id) d.handleContextAction("close");
+  else d.openContextMenu(e, "image", { id });
+}
+
+const carriesFiles = (e: DragEvent): boolean => !!e.dataTransfer?.types.includes("Files");
+
+function onDragOver(e: DragEvent): void {
+  if (!carriesFiles(e)) return;
+  e.preventDefault();
+  dropping.value = true;
+}
+
+function onDragLeave(e: DragEvent): void {
+  const zone = e.currentTarget as HTMLElement;
+  if (!(e.relatedTarget instanceof Node) || !zone.contains(e.relatedTarget)) dropping.value = false;
+}
+
+function onDrop(e: DragEvent): void {
+  if (!carriesFiles(e)) return;
+  e.preventDefault();
+  dropping.value = false;
+  const files = [...(e.dataTransfer?.files ?? [])];
+  if (files.length) void d.importStudioFiles(files);
+}
+</script>
+
+<template>
+  <div
+    class="relative flex-1 min-w-0 flex flex-col"
+    data-studio-gallery
+    @dragover="onDragOver"
+    @dragleave="onDragLeave"
+    @drop="onDrop"
+  >
+    <div ref="scroller" class="flex-1 min-h-0 overflow-y-auto custom-scrollbar" @scroll="loadIfNearEnd">
+      <div
+        v-if="d.studioItems.length"
+        class="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2.5 p-4"
+      >
+        <div
+          v-for="it in d.studioItems"
+          :key="it.id"
+          class="elpis-studio-cell relative aspect-square rounded-xl overflow-hidden bg-slate-100"
+          :class="{ 'is-selected': openId === it.id, 'is-open': menuFor === it.id }"
+          :data-studio-cell="it.id"
+        >
+          <div
+            v-if="d.studioCellState(it.id)"
+            class="absolute inset-0 flex flex-col items-center justify-center gap-1 text-[12.5px] text-slate-500"
+            data-studio-cell-state
+          >
+            <i
+              class="ph text-[22px]"
+              :class="d.studioCellState(it.id) === 'expired' ? 'ph-image-broken' : 'ph-trash'"
+              aria-hidden="true"
+            ></i>
+            <span>{{
+              d.studioCellState(it.id) === "expired"
+                ? t("studio:gallery.expired")
+                : t("studio:gallery.deleted")
+            }}</span>
+          </div>
+          <template v-else>
+            <button
+              type="button"
+              class="absolute inset-0 w-full h-full"
+              :aria-label="t('studio:gallery.open', { name: label(it) })"
+              :aria-current="openId === it.id ? 'true' : undefined"
+              data-studio-open
+              @click="d.selectStudioImage(it.id)"
+            >
+              <video
+                v-if="isVideo(it)"
+                :src="`${it.url}#t=0.1`"
+                muted
+                playsinline
+                preload="metadata"
+                tabindex="-1"
+                class="w-full h-full object-cover"
+                @error="d.markStudioExpired(it.id)"
+              ></video>
+              <img
+                v-else
+                :src="it.thumb_url || it.url"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                class="w-full h-full object-cover"
+                @error="d.markStudioExpired(it.id)"
+              />
+            </button>
+            <span
+              v-if="isVideo(it)"
+              class="elpis-studio-badge absolute left-1.5 bottom-1.5 inline-flex items-center gap-1 h-5 px-1.5 rounded-md text-[11.5px] tabular-nums"
+              :title="t('studio:video.badge')"
+              data-studio-video-badge
+            >
+              <i class="ph ph-play" aria-hidden="true"></i>{{ clock(it.seconds ?? 0) }}
+            </span>
+            <span
+              v-else-if="it.versions > 0"
+              class="elpis-studio-badge absolute left-1.5 bottom-1.5 inline-flex items-center gap-1 h-5 px-1.5 rounded-md text-[11.5px] tabular-nums"
+              :title="t('studio:gallery.versions', { count: it.versions })"
+              data-studio-versions-badge
+            >
+              <i class="ph ph-stack" aria-hidden="true"></i>{{ it.versions + 1 }}
+            </span>
+            <div class="elpis-studio-cell__actions absolute right-1.5 top-1.5">
+              <button
+                type="button"
+                class="elpis-studio-badge w-7 h-7 rounded-md flex items-center justify-center text-[15px]"
+                :title="t('studio:menu.label')"
+                :aria-label="t('studio:menu.label')"
+                aria-haspopup="menu"
+                :aria-expanded="menuFor === it.id ? 'true' : 'false'"
+                :data-studio-menu-button="it.id"
+                @click.stop="toggleMenu(it.id, $event)"
+              >
+                <i class="ph ph-dots-three" aria-hidden="true"></i>
+              </button>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <div
+        v-else-if="!d.studioLoading && !d.studioError && !d.studioCreation.creations.length"
+        class="mx-auto my-20 max-w-[360px] px-4 text-center text-slate-500"
+        data-studio-empty
+      >
+        <i class="ph ph-images-square text-[40px] text-slate-400" aria-hidden="true"></i>
+        <h3 class="mt-2.5 mb-1 text-[15px] font-semibold text-slate-800">
+          {{ d.studioFilter === "chat" ? t("studio:gallery.empty_chat") : t("studio:gallery.empty") }}
+        </h3>
+        <p class="text-[13px]">{{ t("studio:gallery.empty_hint") }}</p>
+      </div>
+
+      <p
+        v-if="d.studioError"
+        role="alert"
+        class="flex items-center justify-center gap-3 py-6 text-[13px] text-red-600"
+        data-studio-error
+      >
+        {{ d.studioError }}
+        <button
+          type="button"
+          class="h-7 px-2.5 rounded-md text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
+          @click="d.loadMoreStudio()"
+        >
+          {{ t("common:actions.retry") }}
+        </button>
+      </p>
+      <p
+        v-if="d.studioLoading"
+        role="status"
+        class="flex items-center justify-center gap-2 py-6 text-[13px] text-slate-500"
+      >
+        <i class="ph ph-circle-notch animate-spin" aria-hidden="true"></i>{{ t("common:states.loading") }}
+      </p>
+    </div>
+    <StudioCreate v-if="d.studioEngine?.available" class="relative z-10" />
+
+    <Transition name="fade">
+      <div
+        v-if="dropping"
+        class="elpis-studio-drop absolute inset-2 rounded-xl flex items-center justify-center text-sm font-medium pointer-events-none"
+        data-studio-drop
+      >
+        {{ t("studio:gallery.drop") }}
+      </div>
+    </Transition>
+  </div>
+</template>

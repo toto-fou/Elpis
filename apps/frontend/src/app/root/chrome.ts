@@ -383,7 +383,7 @@ export function createContextMenu() {
     return menu ? [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')] : [];
   };
 
-  /** Opened by right click, or by keyboard from a "…" button (the row's position when the event has none). */
+  /** Opened at the pointer by right click, or under the "…" button clicked (the row's position when the event has none). */
   function openContextMenu(
     event: MouseEvent | KeyboardEvent,
     type: string,
@@ -392,7 +392,7 @@ export function createContextMenu() {
     let cx = "clientX" in event ? event.clientX : 0;
     let cy = "clientY" in event ? event.clientY : 0;
     const trigger = event.currentTarget instanceof Element ? event.currentTarget : null;
-    if (!cx && !cy && trigger) {
+    if (trigger && (event.type === "click" || (!cx && !cy))) {
       const r = trigger.getBoundingClientRect();
       cx = r.left;
       cy = r.bottom;

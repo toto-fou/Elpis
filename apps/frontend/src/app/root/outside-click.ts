@@ -32,7 +32,6 @@ export function createOutsideClick(s: OutsideClickState): (e: MouseEvent) => voi
     const settings = s.modules.settings;
     if (settings?.netMenuOpen.value && outside("[data-net-menu]")) settings.netMenuOpen.value = false;
     if (chat) {
-      if (chat.imagePop.value && outside("[data-image-pop]")) chat.imagePop.value = "";
       if (chat.todoPanelOpen.value && outside("[data-todo-flyout]")) chat.todoPanelOpen.value = false;
     }
     if (s.showExportMenu.value && outside("[data-export-menu]")) s.showExportMenu.value = false;

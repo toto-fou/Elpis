@@ -21,12 +21,16 @@ export const generatedImages: Table = {
     { name: "megapixels", type: "real", null: false, default: 0 },
     { name: "duration_s", type: "real", default: null },
     { name: "created_at", type: "real", null: false },
+    { name: "parent_id", type: "text" },
+    { name: "source", type: "text", null: false, default: "generated" },
+    { name: "pending", type: "int", null: false, default: 0 },
   ],
   fks: [{ cols: ["user_id"], table: "users", refCols: ["id"], onDelete: "CASCADE" }],
   indexes: [
     { name: "idx_generated_images_user", cols: ["user_id", "created_at"] },
     { name: "idx_generated_images_chat", cols: ["user_id", "chat_id"] },
     { name: "idx_generated_images_model", cols: ["model", "created_at"] },
+    { name: "idx_generated_images_parent", cols: ["user_id", "parent_id"] },
   ],
 };
 

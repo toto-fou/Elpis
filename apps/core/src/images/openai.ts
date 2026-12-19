@@ -144,7 +144,12 @@ export class OpenAIProvider implements ImageProvider {
           limit: LARGE_BYTES,
           multipart: {
             champs,
-            fichiers: [{ nom: "image", nomFichier: "source.png", type: "image/png", data: req.initImage }],
+            fichiers: [
+              { nom: "image", nomFichier: "source.png", type: "image/png", data: req.initImage },
+              ...(req.maskImage === null
+                ? []
+                : [{ nom: "mask", nomFichier: "mask.png", type: "image/png", data: req.maskImage }]),
+            ],
           },
           signal: controleur.signal,
         });

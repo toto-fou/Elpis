@@ -17,12 +17,10 @@ import { setupChatCompressionUI } from "../stream/compression";
 import { _thinkingTitle } from "../stream/thinking-title";
 import { createChatHistory } from "../history/history";
 import { createJobs } from "../jobs/jobs";
-import { imageInitialProgress } from "../../images/formats";
 import { HttpClient } from "../../../platform/http/client";
 import { createSecretsApi } from "../../secrets/api";
 import type { SecretsApi } from "../../secrets/api";
 import { createSecretsChat } from "../../secrets/chat";
-import type { ImageRequest } from "../../images/formats";
 import type { ImagesContext, ImagesRefs, SurfaceImages } from "../../images/images";
 import type { SamplingContext, SamplingRefs, SamplingSurface } from "../../settings/sampling";
 import type { VoiceContext, VoiceRefs, VoiceSurface } from "../../voice/voice";
@@ -54,7 +52,7 @@ import { createQuestionnaire, normalizeQuestions } from "./questionnaire";
 import { createStreamRender } from "./stream-render";
 import { createRuns } from "./runs";
 import { createViewSegments } from "./view-segments";
-import type { ChatContext, ChatMessageData, Dict, ChatRootRefs } from "./types";
+import type { ChatContext, Dict, ChatRootRefs } from "./types";
 import { createStreamView } from "./stream-view";
 import { log } from "../../../platform/log";
 import type { SessionTask } from "../tools/types";
@@ -129,7 +127,6 @@ export function setupChat(
     currentChatId,
     toast: ctx.showToast,
   });
-  let images: SurfaceImages | null = null;
   const composer = createComposer(
     Vue,
     { inputRef, inputMessage, attachedFiles: e.attachedFiles, isStreaming },
@@ -149,10 +146,8 @@ export function setupChat(
           chatId: currentChatId.value,
           isStreaming: isStreaming.value,
           planMode: e.planMode.value,
-          imageAvailable: !!images?.imageAvailable.value,
         };
       },
-      imageSlash: (raw: unknown) => send.runImageSlash(raw),
       openAssistant: (id: string, pre?: Record<string, string>) => send.openAssistant(id, pre),
       get jobs() {
         return jobs.jobsSlash;
@@ -184,15 +179,13 @@ export function setupChat(
       },
     },
   );
-  images = modules.images(
-    { settings, isStreaming, attachedFiles: e.attachedFiles, currentChatId },
+  const moduleImages = modules.images(
+    { settings },
     {
       showToast: ctx.showToast,
-      focusInput: () => void nextTick(() => inputRef.value?.focus()),
-      openChat: (id: unknown) => history.loadChat(String(id)),
+      openInStudio: (id) => ctx.openInStudio?.(id) ?? Promise.resolve(),
     },
   );
-  const moduleImages = images;
 
   const render = createStreamRender(c);
   const runs = createRuns(c, session);
@@ -324,7 +317,6 @@ export function setupChat(
       applyChatTools: tools.applyChatTools,
       defaultToolKeys: tools.defaultToolKeys,
       resetSlash: composerTyped.resetSlash,
-      resetImageCompose: moduleImages.closeImageMode,
       clearPinnedSkills: () => {
         composerTyped.pinnedSkills.value = [];
       },
@@ -359,7 +351,6 @@ export function setupChat(
     slashRun: composerTyped.slashRun,
     slashDismiss: composerTyped.slashDismiss,
     pinnedSkills: composerTyped.pinnedSkills,
-    images: moduleImages,
     ensureServerChat: (s) => generation.ensureServerChat(s),
     startNewChat: () => history.startNewChat(),
   });
@@ -492,14 +483,6 @@ export function setupChat(
     prefetchSandboxFile: help._prefetchSandboxFile,
     thinkingTitle: _thinkingTitle,
     voice: () => voice,
-    imageInitialProgress: (req: unknown) => imageInitialProgress(req as ImageRequest | null),
-    imageGenFor: (msgs: readonly unknown[]) => {
-      for (let i = msgs.length - 1; i >= 0; i--) {
-        const m = msgs[i] as ChatMessageData | undefined;
-        if (m && m.role === "user") return (m.image_request as Dict | undefined) || null;
-      }
-      return null;
-    },
     cleanSamplingOverride: () => sampling._cleanSamplingOverride(),
     thinkingBudget: () => sampling.samplingOverride.value.thinking_budget_tokens,
     excludedNames: tools.excludedNames,
@@ -901,8 +884,6 @@ export function setupChat(
     speakMessage: v.speakMessage,
     stopSpeaking: v.stopSpeaking,
     setMsgUi: render.setMsgUi,
-    imageVariants: send.imageVariants,
-    runImageSlash: send.runImageSlash,
     imagePromptFor: send.imagePromptFor,
     imageRequestFor: send.imageRequestFor,
     diffFilesFor: filesCard.diffFilesFor,

@@ -284,15 +284,11 @@ export function createStreamView(c: ChatCore) {
       log.warn("[compression] not applied:", reason);
   }
 
+  // Images of a chat come from the model's image tool: its progress tile, then its images.
   function onImageProgress(turn: Turn): void {
     const d = turn.data;
-    const tool = d["source"] === "tool";
     const cur = turn.msgs[turn.idx] || ({} as ChatMessageData);
-    const before = (
-      isObject(cur[tool ? "_toolImageProgress" : "_imageProgress"])
-        ? cur[tool ? "_toolImageProgress" : "_imageProgress"]
-        : {}
-    ) as Dict;
+    const before = (isObject(cur["_toolImageProgress"]) ? cur["_toolImageProgress"] : {}) as Dict;
     const preview = d["preview"];
     const prog = {
       state: string(d["state"]) || "generating",
@@ -309,46 +305,23 @@ export function createStreamView(c: ChatCore) {
           ? preview
           : before["preview"] || null,
     };
-    if (tool) l.patch(turn.idx, { _toolImageProgress: d["state"] === "done" ? null : prog });
-    else l.patch(turn.idx, { _imageTurn: true, _imageProgress: prog });
+    l.patch(turn.idx, { _toolImageProgress: d["state"] === "done" ? null : prog });
   }
 
   function onImage(turn: Turn): void {
     const items = Array.isArray(turn.data["items"]) ? (turn.data["items"] as unknown[]) : [];
-    if (turn.data["source"] === "tool") {
-      const cur = turn.msgs[turn.idx];
-      const before = Array.isArray(cur?.["tool_images"]) ? (cur["tool_images"] as unknown[]) : [];
-      l.patch(turn.idx, { _toolImageProgress: null, tool_images: before.concat(items) });
-    } else l.patch(turn.idx, { _imageTurn: true, _imageProgress: null, generated_images: items });
+    const cur = turn.msgs[turn.idx];
+    const before = Array.isArray(cur?.["tool_images"]) ? (cur["tool_images"] as unknown[]) : [];
+    l.patch(turn.idx, { _toolImageProgress: null, tool_images: before.concat(items) });
   }
 
   function onImageError(turn: Turn): void {
-    if (turn.data["source"] === "tool") {
-      l.patch(turn.idx, { _toolImageProgress: null });
-      return;
-    }
-    l.patch(turn.idx, {
-      _imageTurn: true,
-      _imageProgress: null,
-      _imageErrorLive: true,
-      image_error: {
-        code: string(turn.data["code"]) || "engine",
-        message: string(turn.data["message"]),
-        retryable: turn.data["retryable"] !== false,
-      },
-    });
+    l.patch(turn.idx, { _toolImageProgress: null });
   }
 
   function onStatus(turn: Turn): void {
     e.isThinking.value = true;
     e.statusText.value = turn.data.text || "";
-    if (
-      turn.data.type === "mode" &&
-      turn.data["kind"] === "image" &&
-      turn.idx >= 0 &&
-      !turn.msgs[turn.idx]?._imageTurn
-    )
-      l.patch(turn.idx, { _imageTurn: true });
     if (turn.idx < 0) return;
     const st = turn.data.text || "";
     if (!st || st === "Réflexion...") return;
@@ -405,45 +378,6 @@ export function createStreamView(c: ChatCore) {
       tool_calls_done: d["tool_limit_calls"] || m["tool_limit_calls"] || 0,
       stop_reason: m["tool_limit_stop_reason"] || "",
     };
-  }
-
-  function imageEnd(turn: Turn, cur: ChatMessageData): boolean {
-    const d = turn.data;
-    const image = !!(d["image"] || cur._imageTurn);
-    if (!image) return false;
-    const p: Dict = {
-      isTruncated: false,
-      toolLoopTruncated: false,
-      toolLoopStats: null,
-      _imageProgress: null,
-      _imageTurn: true,
-    };
-    const generated = d["generated_images"];
-    if (
-      Array.isArray(generated) &&
-      JSON.stringify(generated) !== JSON.stringify(cur["generated_images"] || [])
-    )
-      p["generated_images"] = generated;
-    if (d["revised_prompt"]) p["revised_prompt"] = d["revised_prompt"];
-    const m = isObject(d["metrics"]) ? d["metrics"] : null;
-    const meta =
-      d["image_meta"] ||
-      (m && (m["model"] || m["duration_s"])
-        ? { model: m["model"] || "", duration_s: m["duration_s"] || 0 }
-        : null);
-    if (meta) p["image_meta"] = meta;
-    if (d["image_error"]) {
-      p["image_error"] =
-        typeof d["image_error"] === "object"
-          ? d["image_error"]
-          : { code: "engine", message: "", retryable: true };
-      p["_imageErrorLive"] = true;
-    } else if (d["cancelled"] && !(Array.isArray(generated) && generated.length)) {
-      p["image_error"] = { code: "cancelled", message: "", retryable: true };
-      p["_imageErrorLive"] = true;
-    }
-    l.patch(turn.idx, p);
-    return true;
   }
 
   // End-of-turn todo: settled → disappears; touched (or turn cancelled) → collapsed; ignored → abandoned.
@@ -521,7 +455,6 @@ export function createStreamView(c: ChatCore) {
       toolLoopTruncated: !!d["tool_limit_reached"],
       toolLoopStats: loopStats(d),
     });
-    const image = imageEnd(turn, cur);
     const toolImages = d["tool_images"];
     if (Array.isArray(toolImages) && toolImages.length)
       l.patch(turn.idx, { tool_images: toolImages, _toolImageProgress: null });
@@ -549,17 +482,9 @@ export function createStreamView(c: ChatCore) {
       l.scrollToBottom();
       void l.loadAvailableModels();
     });
-    ctx.announce?.(
-      d["cancelled"]
-        ? t("chat:core.flow.announce_stopped")
-        : image
-          ? d["image_error"]
-            ? t("chat:core.flow.announce_image_failed")
-            : t("chat:core.flow.announce_image_done")
-          : t("chat:core.flow.announce_done"),
-    );
+    ctx.announce?.(d["cancelled"] ? t("chat:core.flow.announce_stopped") : t("chat:core.flow.announce_done"));
     try {
-      l.voice().onAssistantFinal(image ? "" : content, image || !!d["cancelled"]);
+      l.voice().onAssistantFinal(content, !!d["cancelled"]);
     } catch (err) {
       log.error("[voix]", err);
     }
@@ -1296,9 +1221,6 @@ export function createStreamView(c: ChatCore) {
         return onImageProgress(turn);
       case "image":
         return onImage(turn);
-      case "image_prompt":
-        l.patch(idx, { revised_prompt: data.text || "" });
-        return;
       case "image_error":
         return onImageError(turn);
       case "thinking":

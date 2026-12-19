@@ -14,7 +14,6 @@ export interface EditableMessage {
   content?: unknown;
   images?: unknown;
   files?: unknown;
-  image_request?: unknown;
   [key: string]: unknown;
 }
 
@@ -98,8 +97,6 @@ export function setupChatMessageEdit(vue: VueEdition, refs: EditingRefs, ctx: Ct
     const edited: EditableMessage = { role: "user", content: text };
     if (images && images.length) edited.images = images;
     if (files && files.length) edited.files = files;
-    if (orig.image_request && typeof orig.image_request === "object")
-      edited.image_request = { ...(orig.image_request as Record<string, unknown>) };
     messages.value.push(edited);
     cancelEditMessage();
     isUserScrolling.value = false;

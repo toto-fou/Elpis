@@ -103,7 +103,7 @@ interface RootSettings {
   setPrefRatio(ratio: string): void;
   flipPrefRatio(): void;
   ratioBox(ratio: string): Record<string, string>;
-  openImageGallery(mode?: string): unknown;
+  openStudio(): unknown;
 }
 
 /** Surface the templates see: refs unwrapped, internal functions (`_…`) removed. */
@@ -165,7 +165,7 @@ const KEYS: Readonly<Record<keyof RootSettings | "showSamplingPanel", true>> = {
   setPrefRatio: true,
   flipPrefRatio: true,
   ratioBox: true,
-  openImageGallery: true,
+  openStudio: true,
   showSamplingPanel: true,
 };
 

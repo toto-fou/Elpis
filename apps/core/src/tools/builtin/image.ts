@@ -1,23 +1,15 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/tools/builtin/image.ts — outil `generate_image` du tour : le modèle génère des images, plafonnées par tour, rangées comme celles du tour « Images » (llm_core/tools/image_tool.py). */
+/** apps/core/src/tools/builtin/image.ts — the turn's `generate_image` tool: the model creates square images or modifies an earlier one in its own format, bounded per turn, stored in the conversation. */
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { parseToolArguments } from "@elpis/mcp-tools";
 
 import type { SurEvenement } from "../../loop/evenements";
 import { journal } from "../../journal";
-import { cleanPrefs } from "../../images/acces";
 import { ImageError } from "../../images/base";
-import {
-  effectiveMaxN,
-  getImageConfig,
-  imageReady,
-  parseSize,
-  RATIOS,
-  sizeForRatio,
-} from "../../images/config";
-import type { ConfigImage } from "../../images/config";
-import { readBytes, validId } from "../../images/magasin";
+import { effectiveMaxN, getImageConfig, imageReady, sizeForSource } from "../../images/config";
+import { readEngineLimits } from "../../images/engine-reply-schema";
+import { readSource, validId } from "../../images/magasin";
 import type { RefImage } from "../../images/magasin";
 import { buildRequest, capabilities, generateAndStore, ProgressTracker } from "../../images/service";
 import type { OutilIntegre } from "../catalogue";
@@ -28,7 +20,7 @@ const log = journal("image");
 
 const TOOL_NAME = "generate_image";
 
-export function definitionOutilImage(maxN: number): Dict {
+export function imageToolDefinition(maxN: number): Dict {
   return {
     type: "function",
     function: {
@@ -37,8 +29,10 @@ export function definitionOutilImage(maxN: number): Dict {
         "Generate images from a text description with the image engine and show " +
         "them to the user in the chat. Use it when the user asks for a picture, an " +
         "illustration, a logo, a mock-up or any visual. The images appear under your " +
-        "message automatically: do not describe links or paste URLs. To modify an " +
-        "image generated earlier, pass its id as ref_image_id.",
+        "message automatically: do not describe links or paste URLs. New images are " +
+        "always square: when the user wants another format, tell them to create it in " +
+        "the Studio page. To modify an image generated earlier, pass its id as " +
+        "ref_image_id; it keeps its format.",
       parameters: {
         type: "object",
         properties: {
@@ -49,7 +43,6 @@ export function definitionOutilImage(maxN: number): Dict {
               "style, lighting, composition. Text to render goes in double " +
               "quotes, verbatim.",
           },
-          aspect_ratio: { type: "string", enum: [...RATIOS], description: "Width:height (default 1:1)." },
           n: { type: "integer", minimum: 1, maximum: maxN, description: "Number of images (default 1)." },
           ref_image_id: { type: "string", description: "Id of an image generated earlier, to modify it." },
         },
@@ -59,103 +52,91 @@ export function definitionOutilImage(maxN: number): Dict {
   };
 }
 
-checkBuiltinArguments(definitionOutilImage(1), generateImageArgumentsSchema);
+checkBuiltinArguments(imageToolDefinition(1), generateImageArgumentsSchema);
 
-/** Taille demandée : format × côté préféré, ou la taille fixe du moteur au format le plus proche. */
-export function tailleOutil(cfg: ConfigImage, ratio: string, side: number): string {
-  const [w, h] = sizeForRatio(ratio, Math.min(side, cfg.max_side));
-  if (cfg.size_policy !== "fixed") return `${w}x${h}`;
-  const voulu = w / h;
-  const tailles = (cfg.sizes ?? []).map((x) => parseSize(x)).filter((s): s is [number, number] => s !== null);
-  if (!tailles.length) return `${w}x${h}`;
-  let [bw, bh] = tailles[0]!;
-  for (const [tw, th] of tailles.slice(1))
-    if (Math.abs(tw / th - voulu) < Math.abs(bw / bh - voulu)) [bw, bh] = [tw, th];
-  return `${bw}x${bh}`;
-}
-
-interface OptionsOutilImage {
+interface ImageToolOptions {
   readonly base: Base;
   readonly userId: number;
   readonly chatId: string;
   readonly onEvent: SurEvenement;
   readonly signal?: AbortSignal;
   readonly sink: Dict;
-  readonly prefs: unknown;
 }
 
-const refus = (error: string): string => JSON.stringify({ ok: false, error });
+const refusal = (error: string): string => JSON.stringify({ ok: false, error });
 
-/** `{generate_image}` construit pour un tour, ou `{}` si le moteur n'est pas prêt ; appels et images comptés AVANT l'attente (appels parallèles compris). */
-export function buildImageBuiltinTool(o: OptionsOutilImage): Record<string, OutilIntegre> {
+/** `{generate_image}` built for a turn, or `{}` when the engine is not ready; calls and images are counted BEFORE the wait (parallel calls included). */
+export function buildImageBuiltinTool(o: ImageToolOptions): Record<string, OutilIntegre> {
   const cfg = getImageConfig();
   if (!imageReady(cfg)) return {};
-  const side = cleanPrefs(o.prefs, cfg).side;
-  const appels = { n: 0, images: 0 };
-  const emettre = async (ev: Dict): Promise<void> => void (await o.onEvent?.(ev));
+  const used = { calls: 0, images: 0 };
+  const emit = async (ev: Dict): Promise<void> => void (await o.onEvent?.(ev));
 
-  const run = async (brut: Dict): Promise<string> => {
-    const parsed = parseToolArguments(TOOL_NAME, generateImageArgumentsSchema, brut);
+  const run = async (raw: Dict): Promise<string> => {
+    const parsed = parseToolArguments(TOOL_NAME, generateImageArgumentsSchema, raw);
     if (!parsed.ok) return JSON.stringify(parsed.refusal);
-    const { aspect_ratio: ratio, ref_image_id: ref } = parsed.value;
+    const ref = parsed.value.ref_image_id;
     const prompt = parsed.value.prompt.trim();
     const live = getImageConfig();
-    if (!imageReady(live)) return refus("Image engine disabled.");
-    appels.n += 1;
-    if (appels.n > live.tool_max_calls)
-      return refus(
+    if (!imageReady(live)) return refusal("Image engine disabled.");
+    used.calls += 1;
+    if (used.calls > live.tool_max_calls)
+      return refusal(
         `Limit reached: at most ${live.tool_max_calls} image generations per turn. Show the user what you have.`,
       );
-    const reste = effectiveMaxN(live) - appels.images;
-    if (reste <= 0)
-      return refus(
+    const left = effectiveMaxN(live) - used.images;
+    if (left <= 0)
+      return refusal(
         `Limit reached: at most ${effectiveMaxN(live)} images per turn. Show the user what you have.`,
       );
-    const n = Math.max(1, Math.min(parsed.value.n, reste));
-    appels.images += n;
+    const n = Math.max(1, Math.min(parsed.value.n, left));
+    used.images += n;
     const t0 = performance.now();
     let refs: RefImage[];
     let meta: Dict;
     try {
-      let source: Uint8Array | null = null;
+      let source: Awaited<ReturnType<typeof readSource>> = null;
       if (ref) {
         if (!validId(ref)) throw new ImageError("Unknown ref_image_id.", { code: "invalid" });
-        source = await readBytes(o.base, o.userId, ref);
+        source = await readSource(o.base, o.userId, ref);
         if (source === null)
           throw new ImageError("Image to modify not found or expired.", { code: "invalid" });
       }
       const caps = await capabilities(live, o.signal);
-      const req = await buildRequest(live, prompt, { size: tailleOutil(live, ratio, side), n }, caps, source);
-      const suivi = new ProgressTracker(req);
-      await emettre(suivi.event("tool"));
+      const { width, height } = source ?? { width: live.default_side, height: live.default_side };
+      const size = sizeForSource(live, readEngineLimits(caps), width, height).join("x");
+      const req = await buildRequest(live, prompt, { size, n }, caps, source?.bytes ?? null);
+      const tracker = new ProgressTracker(req);
+      await emit(tracker.event("tool"));
       ({ refs, meta } = await generateAndStore(live, req, {
         userId: o.userId,
         chatId: o.chatId,
         prompt,
         caps,
-        onProgress: () => emettre(suivi.event("tool")),
+        onProgress: () => emit(tracker.event("tool")),
         ...(o.signal ? { signal: o.signal } : {}),
-        tracker: suivi,
+        tracker,
         extra: { source: "tool" },
+        earlier: source?.requests ?? null,
         base: o.base,
       }));
     } catch (e) {
       if (!(e instanceof ImageError)) throw e;
-      appels.images -= n;
-      if (e.detail) log.warn(`outil : ${e.message} — ${e.detail}`);
-      await emettre({ type: "image_error", source: "tool", ...e.payload() });
-      return refus(e.message);
+      used.images -= n;
+      if (e.detail) log.warn(`tool: ${e.message} (${e.detail})`);
+      await emit({ type: "image_error", source: "tool", ...e.payload() });
+      return refusal(e.message);
     }
     const images = (
       Array.isArray(o.sink["images"]) ? o.sink["images"] : (o.sink["images"] = [])
     ) as unknown[];
     images.push(...refs);
     if (Object.keys(meta).length) o.sink["meta"] = meta;
-    await emettre({ type: "image", source: "tool", items: refs, prompt });
+    await emit({ type: "image", source: "tool", items: refs, prompt });
     log.info(
-      `outil : user=${o.userId} chat=${Array.from(o.chatId ?? "")
+      `tool: user=${o.userId} chat=${Array.from(o.chatId ?? "")
         .slice(0, 12)
-        .join("")} : ${refs.length} image(s) en ${((performance.now() - t0) / 1000).toFixed(1)} s`,
+        .join("")}: ${refs.length} image(s) in ${((performance.now() - t0) / 1000).toFixed(1)} s`,
     );
     return JSON.stringify({
       ok: true,
@@ -165,6 +146,6 @@ export function buildImageBuiltinTool(o: OptionsOutilImage): Record<string, Outi
   };
 
   return {
-    [TOOL_NAME]: { definition: definitionOutilImage(effectiveMaxN(cfg)), handler: (args) => run(args) },
+    [TOOL_NAME]: { definition: imageToolDefinition(effectiveMaxN(cfg)), handler: (args) => run(args) },
   };
 }

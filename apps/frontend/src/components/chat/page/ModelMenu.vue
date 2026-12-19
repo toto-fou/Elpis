@@ -285,7 +285,7 @@ const ITEM =
 </script>
 
 <template>
-  <div v-show="!mod.imageMode" class="relative shrink-0 min-w-0" data-model-manager data-menu-modele>
+  <div class="relative shrink-0 min-w-0" data-model-manager data-menu-modele>
     <button
       ref="button"
       type="button"

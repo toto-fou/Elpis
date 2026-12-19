@@ -229,7 +229,7 @@ const isCurrent = (id: string): boolean =>
                    "New chat" = the only solid blue item (main action).
                    Then MCP / Sandbox (toggles) and Routines as lines of full
                    width, same visual language, tight rhythm; "More" groups the
-                   Library and Agents in a submenu (MorePagesMenu.vue).
+                   Studio and Agents in a submenu (MorePagesMenu.vue).
                    MCP/Editor toggle currentView -> 'chat' so as not to open
                    the panel hidden behind a full-page view. -->
         <div class="px-2 pt-0.5 shrink-0">

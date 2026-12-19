@@ -1181,11 +1181,11 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     surrogate: [400, "Corps JSON invalide."],
     extra: OK,
     textPlain: OK,
-    "paths=absent": OK,
+    "paths=absent": [400, "paths required"],
     "paths=null": [422, [{"type": "invalid_type", "loc": ["body", "paths"], "msg": "type invalide (liste attendu)", "input": null}]],
     "paths=\"a\"": [422, [{"type": "invalid_type", "loc": ["body", "paths"], "msg": "type invalide (liste attendu)", "input": null}]],
     "paths=[5]": [422, [{"type": "invalid_type", "loc": ["body", "paths", 0], "msg": "type invalide (texte attendu)", "input": null}]],
-    "paths=[]": OK,
+    "paths=[]": [400, "paths required"],
   },
   "git commit": {
     base: OK,

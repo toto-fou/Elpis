@@ -14,7 +14,6 @@ import type { FastifyInstance } from "fastify";
 import { creerAppToolhost } from "../src/app";
 import { RAPPEL_ABSENT } from "../src/files/commun";
 import {
-  insideRepo,
   hashArg,
   cloneName,
   pathsArg,
@@ -47,7 +46,6 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/git.json", import.meta.url
   refs: { entree: unknown; quoi: string; valeur?: string; statut?: number; detail?: string }[];
   hashs: { entree: unknown; valeur?: string; statut?: number; detail?: string }[];
   paths: { entree: unknown; valeur?: string[]; statut?: number; detail?: string }[];
-  dans_depot: { rel: string; p: string; valeur: string | null }[];
   porcelaine: { sortie: string; valeur: Record<string, string[]> }[];
   clones: { url: string; valeur: string }[];
   routes: Scenario[];
@@ -81,8 +79,7 @@ describe("gardes et analyses pures (enregistrement)", () => {
       ).toEqual(sansCle(c, "entree"));
   });
 
-  it("_dans_depot, _refs_porcelaine, nom du clone", () => {
-    for (const c of V.dans_depot) expect(insideRepo(c.rel, c.p), `${c.rel} ${c.p}`).toBe(c.valeur);
+  it("_refs_porcelaine, nom du clone", () => {
     for (const c of V.porcelaine) expect(porcelainRefs(c.sortie), c.sortie).toEqual(c.valeur);
     for (const c of V.clones) expect(cloneName(c.url), c.url).toBe(c.valeur);
   });

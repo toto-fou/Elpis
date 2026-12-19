@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/git-operation.test.ts — a repository stopped in a Git operation, end to end (real git, real sandbox agent): state read, files resolved, operation continued or aborted without losing other work. */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
@@ -57,6 +57,7 @@ function commit(files: Record<string, string | null>, message: string, cwd = p):
 const head = (cwd = p): string => git(cwd, "rev-parse", "HEAD").trim();
 const changes = (): string[] => git(p, "status", "--porcelain").split("\n").filter(Boolean);
 const stashes = (): number => git(p, "stash", "list").split("\n").filter(Boolean).length;
+const subjects = (): string[] => git(p, "log", "--format=%s").trim().split("\n");
 const parents = (): number => git(p, "log", "-1", "--format=%P").trim().split(" ").length;
 
 /** A git command that stops on conflicts, as typed in the terminal. */
@@ -182,6 +183,52 @@ describe.skipIf(!PYTHON)("stash applied with conflicts", { timeout: 60_000 }, ()
     expect([read("f.txt"), read("g.txt"), changes()]).toEqual(["head\n", "head\n", []]);
   });
 
+  it("a file the stash deletes, created again since: the abort is refused, and it stays", async () => {
+    await popInConflict();
+    write("gone.txt", "again\n");
+    const r = await post("abort");
+    expect([r.status, String(r.body["detail"]).includes("gone.txt")]).toEqual([409, true]);
+    expect([read("gone.txt"), read("f.txt")?.includes("<<<<<<<")]).toEqual(["again\n", true]);
+  });
+
+  it("a file resolved by its removal is given back, an ignored one goes back into the stash", async () => {
+    commit({ ".gitignore": "*.log\n" }, "ignore");
+    write("f.txt", "stashed\n");
+    write("run.log", "log\n");
+    rmSync(path.join(p, "gone.txt"));
+    git(p, "stash", "push", "-q", "-a");
+    commit({ "f.txt": "head\n", "gone.txt": "changed\n" }, "head");
+    expect((await post("stash", { action: "pop" })).body).toMatchObject({
+      conflicted_files: ["f.txt", "gone.txt"],
+    });
+    await post("merge-resolve", { strategy: "incoming", files: ["gone.txt"] });
+    expect([read("gone.txt"), read("run.log")]).toEqual([null, "log\n"]);
+    expect((await post("abort")).body).toEqual({ ok: true });
+    expect([read("f.txt"), read("gone.txt"), read("run.log")]).toEqual(["head\n", "changed\n", null]);
+    expect([changes(), stashes()]).toEqual([[], 1]);
+  });
+
+  it("more files than one git command takes", async () => {
+    for (let i = 0; i < 4200; i++) write(`many/${i}.txt`, `${i}\n`);
+    write("f.txt", "stashed\n");
+    git(p, "add", "-A");
+    git(p, "stash", "push", "-q");
+    commit({ "f.txt": "head\n" }, "head");
+    await post("stash", { action: "pop" });
+    expect((await post("abort")).body).toEqual({ ok: true });
+    expect([read("many/0.txt"), read("many/4199.txt"), changes()]).toEqual([null, null, []]);
+  });
+
+  it("another action is refused, its conflicts are not taken for the ones of the stash", async () => {
+    git(p, "branch", "feature");
+    await popInConflict();
+    const r = await post("merge", { branch: "feature" });
+    expect([r.status, r.body["detail"]]).toEqual([
+      400,
+      "A stash is in progress: finish it or abort it first",
+    ]);
+  });
+
   it("resolved: no commit, the changes stay staged and the stash is kept", async () => {
     await popInConflict();
     const before = head();
@@ -222,7 +269,7 @@ describe.skipIf(!PYTHON)("rebase stopped on conflicts", { timeout: 60_000 }, () 
     git(p, "switch", "-q", "topic");
   });
   const conflicted = { ok: false, conflicts: true, conflicted_files: ["f.txt"] };
-  const subjects = (): string[] => git(p, "log", "--format=%an %s").trim().split("\n");
+  const signed = (): string[] => git(p, "log", "--format=%an %s").trim().split("\n");
 
   it("the current branch is the one being rebased; the commits keep their author", async () => {
     expect((await post("rebase", { branch: "main" })).body).toMatchObject(conflicted);
@@ -230,7 +277,7 @@ describe.skipIf(!PYTHON)("rebase stopped on conflicts", { timeout: 60_000 }, () 
     const r = await post("merge-resolve", { strategy: "current", files: ["f.txt"] });
     expect(r.body).toEqual({ ok: true, resolved: 1, all_resolved: true, conflicted_files: [] });
     expect([read("f.txt"), git(p, "branch", "--show-current").trim()]).toEqual(["two\n", "topic"]);
-    expect(subjects()).toEqual(["t two", "t one", "t main", "t base"]);
+    expect(signed()).toEqual(["t two", "t one", "t main", "t base"]);
     expect((await state())["operation"]).toBeNull();
   });
 
@@ -240,7 +287,7 @@ describe.skipIf(!PYTHON)("rebase stopped on conflicts", { timeout: 60_000 }, () 
     expect(r.body).toEqual({ ok: true, resolved: 1, all_resolved: false, conflicted_files: ["f.txt"] });
     expect((await state())["operation"]).toBe("rebase");
     expect((await post("merge-resolve", { strategy: "current" })).body).toMatchObject({ all_resolved: true });
-    expect([read("f.txt"), subjects()]).toEqual(["two\n", ["t two", "t main", "t base"]]);
+    expect([read("f.txt"), signed()]).toEqual(["two\n", ["t two", "t main", "t base"]]);
   });
 
   it("aborted: the branch is back where it was", async () => {
@@ -423,11 +470,85 @@ describe.skipIf(!PYTHON)("operations started in the terminal", { timeout: 60_000
     expect(await state()).toMatchObject({ operation: null, conflicted: [{ path: "f.txt" }] });
     const marked = read("f.txt");
     expect([(await post("abort")).status, (await post("continue")).status]).toEqual([409, 409]);
+    expect((await post("merge", { branch: "side" })).body["detail"]).toBe(
+      "Files are in conflict: resolve them first",
+    );
     expect(read("f.txt")).toBe(marked);
     expect((await post("merge-resolve", { strategy: "incoming" })).body).toMatchObject({
       all_resolved: true,
     });
     expect([read("f.txt"), head(), changes()]).toEqual(["side\n", before, ["M  f.txt"]]);
+  });
+
+  it("a conflict on a file the last stash touches too is not its", async () => {
+    write("f.txt", "stashed\n");
+    git(p, "stash", "push", "-q");
+    diverge({ "f.txt": "side\n" }, { "f.txt": "main\n" });
+    stops("merge", "--squash", "side");
+    expect([(await state())["operation"], (await post("abort")).status]).toEqual([null, 409]);
+  });
+
+  it("a sequence whose next commit git refuses: said, that commit is not skipped, and undoing the last one leaves it", async () => {
+    git(p, "switch", "-q", "-c", "side");
+    commit({ "f.txt": "A\n" }, "A");
+    commit({ "other.txt": "B\n" }, "B");
+    commit({ "new.txt": "C\n" }, "C");
+    git(p, "switch", "-q", "main");
+    commit({ "f.txt": "main\n" }, "main");
+    write("other.txt", "my work\n");
+    stops("cherry-pick", "side~2", "side~1", "side");
+    const r = await post("merge-resolve", { strategy: "incoming" });
+    expect([r.status, String(r.body["detail"]).includes("other.txt")]).toEqual([400, true]);
+    const todo = read(".git/sequencer/todo");
+    expect([subjects(), / B$/mu.test(todo ?? "")]).toEqual([["A", "main", "base"], true]);
+    await post("stage", { paths: ["other.txt"] });
+    expect((await post("revert-last")).status).toBe(400);
+    expect([subjects(), read("other.txt"), read(".git/sequencer/todo")]).toEqual([
+      ["A", "main", "base"],
+      "my work\n",
+      todo,
+    ]);
+  });
+
+  it("a patch of `git am` is not a rebase: the current version is the one of the branch", async () => {
+    diverge({ "f.txt": "side\n" }, { "f.txt": "main\n" });
+    const patch = path.join(work, "side.patch");
+    writeFileSync(patch, git(p, "format-patch", "-1", "--stdout", "side"));
+    stops("am", "-3", patch);
+    expect(await state()).toMatchObject({ operation: null, conflicted: [{ path: "f.txt" }] });
+    await post("merge-resolve", { strategy: "current" });
+    expect([read("f.txt"), existsSync(path.join(p, ".git/rebase-apply/applying"))]).toEqual(["main\n", true]);
+  });
+
+  it("changes a rebase had set aside, back with conflicts: given, and undone as a stash", async () => {
+    diverge({ "f.txt": "side\n" }, { "f.txt": "main\n", "other.txt": "main\n" });
+    git(p, "switch", "-q", "side");
+    write("other.txt", "my work\n");
+    stops("rebase", "--autostash", "main");
+    const r = await post("merge-resolve", { strategy: "current" });
+    expect(r.body).toMatchObject({ all_resolved: false, conflicted_files: ["other.txt"] });
+    expect(await state()).toMatchObject({ operation: "stash", branch: "side" });
+    expect((await post("abort")).body).toEqual({ ok: true });
+    expect([read("other.txt"), stashes(), subjects()]).toEqual(["main\n", 1, ["side", "main", "base"]]);
+  });
+
+  it.each([
+    ["current", "3"],
+    ["incoming", "2"],
+  ])("a submodule in conflict, %s taken: the commit of that side", async (strategy, expected) => {
+    const link = (digit: string): void => {
+      git(p, "update-index", "--add", "--cacheinfo", `160000,${digit.repeat(40)},sub`);
+      git(p, "commit", "-q", "-m", digit);
+    };
+    mkdirSync(path.join(p, "sub"));
+    link("1");
+    git(p, "switch", "-q", "-c", "side");
+    link("2");
+    git(p, "switch", "-q", "main");
+    link("3");
+    stops("merge", "side");
+    expect((await post("merge-resolve", { strategy })).body).toMatchObject({ all_resolved: true });
+    expect(git(p, "rev-parse", "HEAD:sub").trim()).toBe(expected.repeat(40));
   });
 
   it("nothing in progress: abort and continue are refused, uncommitted work stays", async () => {
@@ -437,7 +558,169 @@ describe.skipIf(!PYTHON)("operations started in the terminal", { timeout: 60_000
   });
 });
 
+describe.skipIf(!PYTHON)("work done while an operation is stopped", { timeout: 60_000 }, () => {
+  const LINES = "1\n2\n3\n4\n5\n6\n7\n8\n";
+  const FIRST = LINES.replace("1", "one");
+
+  /** Stops `operation` on `f.txt`, `auto.txt` being merged by itself. */
+  function stop(operation: string): void {
+    commit({ "auto.txt": LINES }, "auto");
+    if (operation === "revert") {
+      commit({ "f.txt": "side\n", "auto.txt": FIRST }, "first");
+      commit({ "f.txt": "main\n", "auto.txt": FIRST.replace("8", "eight") }, "last");
+      stops("revert", "--no-edit", "HEAD~1");
+      return;
+    }
+    diverge(
+      { "f.txt": "side\n", "auto.txt": FIRST },
+      { "f.txt": "main\n", "auto.txt": LINES.replace("8", "eight") },
+    );
+    stops(operation, "side");
+  }
+
+  it.each(["merge", "cherry-pick", "revert"])(
+    "%s aborted after everything was staged: new files, edits and deletions stay",
+    async (operation) => {
+      stop(operation);
+      const before = head();
+      write("notes.txt", "notes\n");
+      write("other.txt", "edited\n");
+      write("auto.txt", `${read("auto.txt")}more\n`);
+      rmSync(path.join(p, "gone.txt"));
+      write("f.txt", "by hand\n");
+      expect((await post("stage")).status).toBe(200);
+      expect(await state()).toMatchObject({ operation, conflicted: [] });
+      expect((await post("abort")).body).toEqual({ ok: true });
+      expect([head(), read("f.txt"), (await state())["operation"]]).toEqual([before, "main\n", null]);
+      expect([read("notes.txt"), read("other.txt"), read("gone.txt")]).toEqual(["notes\n", "edited\n", null]);
+      expect(read("auto.txt")?.endsWith("more\n")).toBe(true);
+    },
+  );
+
+  it("an edit of a file the merge changed stays too; without one that file goes back", async () => {
+    stop("merge");
+    write("auto.txt", "mine\n");
+    expect((await post("abort")).body).toEqual({ ok: true });
+    expect([read("auto.txt"), read("f.txt"), changes()]).toEqual(["mine\n", "main\n", [" M auto.txt"]]);
+    git(p, "checkout", "-q", "--", "auto.txt");
+    stops("merge", "side");
+    expect((await post("abort")).body).toEqual({ ok: true });
+    expect(changes()).toEqual([]);
+  });
+
+  it("a rebase: new files stay; a change it would overwrite is named, and nothing moves", async () => {
+    diverge({ "f.txt": "side\n" }, { "f.txt": "main\n" });
+    git(p, "switch", "-q", "side");
+    const before = head();
+    await post("rebase", { branch: "main" });
+    write("notes.txt", "notes\n");
+    write("other.txt", "edited\n");
+    await post("stage", { paths: ["notes.txt"] });
+    const refused = await post("abort");
+    expect([refused.status, String(refused.body["detail"]).includes("other.txt")]).toEqual([409, true]);
+    expect([read("other.txt"), (await state())["operation"]]).toEqual(["edited\n", "rebase"]);
+    await post("discard", { paths: ["other.txt"] });
+    expect((await post("abort")).body).toEqual({ ok: true });
+    expect([head(), changes(), read("notes.txt")]).toEqual([before, ["?? notes.txt"], "notes\n"]);
+  });
+
+  it("switching, stashing, unstaging everything and the like are refused, and the merge stays whole", async () => {
+    write("clean.txt", "stashed\n");
+    git(p, "stash", "push", "-q");
+    git(p, "branch", "other");
+    stop("merge");
+    write("f.txt", "by hand\n");
+    await post("stage", { paths: ["f.txt"] });
+    for (const [route, data] of [
+      ["checkout", { branch: "other" }],
+      ["checkout", { branch: "new", create: true }],
+      ["merge", { branch: "other" }],
+      ["rebase", { branch: "other" }],
+      ["pull", {}],
+      ["stash", {}],
+      ["stash", { action: "pop" }],
+      ["stash", { action: "drop" }],
+      ["unstage", {}],
+      ["restore-commit", { hash: head(), force: true }],
+      ["revert-last", {}],
+    ] as const) {
+      const r = await post(route, data);
+      const answer = [400, "A merge is in progress: finish it or abort it first"];
+      expect([r.status, r.body["detail"]], `${route} ${JSON.stringify(data)}`).toEqual(answer);
+    }
+    expect((await post("continue")).body).toEqual({ ok: true });
+    expect([parents(), read("f.txt"), stashes()]).toEqual([2, "by hand\n", 1]);
+  });
+
+  it("a resolved file unstaged goes back to the conflict, with its text; another one is only unstaged", async () => {
+    stop("merge");
+    write("f.txt", "by hand\n");
+    write("other.txt", "edited\n");
+    await post("stage", { paths: ["f.txt", "other.txt"] });
+    expect((await post("unstage", { paths: ["f.txt", "other.txt"] })).status).toBe(200);
+    expect(await state()).toMatchObject({
+      conflicted: [{ path: "f.txt", status: "UU" }],
+      modified: [{ path: "other.txt" }],
+    });
+    expect((await post("continue")).body).toMatchObject({ ok: false, conflicted_files: ["f.txt"] });
+    expect(read("f.txt")).toBe("by hand\n");
+  });
+
+  it("a file that still holds conflict markers is not staged", async () => {
+    stop("merge");
+    for (const data of [{}, { paths: ["f.txt"] }]) {
+      const r = await post("stage", data);
+      expect([r.status, r.body["detail"]]).toEqual([400, "Conflict markers left in: f.txt"]);
+    }
+    write("f.txt", "by hand\n");
+    expect((await post("stage")).status).toBe(200);
+  });
+
+  it("discarding: a change goes; a file in conflict, an untracked one and no file at all are refused", async () => {
+    stop("merge");
+    const marked = read("f.txt");
+    write("other.txt", "edited\n");
+    write("notes.txt", "notes\n");
+    for (const data of [{ paths: ["f.txt"] }, { paths: ["notes.txt"] }, {}])
+      expect((await post("discard", data)).status, JSON.stringify(data)).toBe(400);
+    expect((await post("discard", { paths: ["other.txt"] })).status).toBe(200);
+    expect([read("f.txt"), read("notes.txt"), read("other.txt")]).toEqual([marked, "notes\n", "other\n"]);
+  });
+});
+
 describe.skipIf(!PYTHON)("restoring a commit", { timeout: 60_000 }, () => {
+  it("ignored files it would overwrite are saved first", async () => {
+    const target = commit({ ".env": "old\n", data: "a file\n" }, "tracked");
+    commit({ ".env": null, data: null, ".gitignore": ".env\ndata/\n" }, "ignored");
+    write(".env", "mine\n");
+    write("data/kept.txt", "kept\n");
+    expect(changes()).toEqual([]);
+    expect((await post("restore-commit", { hash: target })).status).toBe(409);
+    expect([read(".env"), read("data/kept.txt")]).toEqual(["mine\n", "kept\n"]);
+    const r = await post("restore-commit", { hash: target, force: true });
+    expect([r.status, read(".env"), read("data")]).toEqual([200, "old\n", "a file\n"]);
+    const backup = String(r.body["backup_ref"]);
+    expect([git(p, "show", `${backup}:.env`), git(p, "show", `${backup}:data/kept.txt`)]).toEqual([
+      "mine\n",
+      "kept\n",
+    ]);
+  });
+
+  it.skipIf(process.getuid?.() === 0).each([
+    ["a file that cannot be read", "secret.txt", 0o000],
+    ["a tag that cannot be written", ".git/refs/tags", 0o500],
+  ])("a backup that fails cancels it: %s", async (_why, name, mode) => {
+    const target = head();
+    const last = commit({ "f.txt": "two\n" }, "two");
+    write("f.txt", "my work\n");
+    write("secret.txt", "secret\n");
+    chmodSync(path.join(p, name), mode);
+    const r = await post("restore-commit", { hash: target, force: true });
+    chmodSync(path.join(p, name), 0o700);
+    expect([r.status, String(r.body["detail"]).includes("restore cancelled")]).toEqual([500, true]);
+    expect([head(), read("f.txt"), read("secret.txt")]).toEqual([last, "my work\n", "secret\n"]);
+  });
+
   it("gives exactly the files of that commit, the untracked ones stay; a forced one is saved first", async () => {
     const target = head();
     commit({ "f.txt": "two\n", "since.txt": "since\n", "gone.txt": null }, "two");

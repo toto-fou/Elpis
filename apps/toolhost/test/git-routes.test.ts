@@ -336,15 +336,15 @@ describe.skipIf(!PYTHON)("routes locales par l'agent", () => {
     expect(repos).toEqual({ a: "(HEAD)", "g/b": "dev", "w/arbre": "arbre" });
   }, 60_000);
 
-  it("init dans un sous-dossier ; abandon de modifications sans sortir du dépôt ni suivre un lien", async () => {
+  it("init dans un sous-dossier ; abandon de modifications : un fichier non suivi, hors du dépôt ou derrière un lien n'est jamais supprimé", async () => {
     let r = await appel("POST", "init", { dir: "neuf/sous", user_name: "Moi" });
     expect(r.statut, JSON.stringify(r.corps)).toBe(200);
     expect(existsSync(path.join(work, "neuf", "sous", ".git"))).toBe(true);
     writeFileSync(path.join(work, "neuf", "sous", "tmp.txt"), "x");
     writeFileSync(path.join(work, "garde.txt"), "x");
     r = await appel("POST", "discard", { repo: "neuf/sous", paths: ["tmp.txt", "../../garde.txt"] });
-    expect(r.statut).toBe(200);
-    expect(existsSync(path.join(work, "neuf", "sous", "tmp.txt"))).toBe(false);
+    expect(r.statut).toBe(400);
+    expect(existsSync(path.join(work, "neuf", "sous", "tmp.txt"))).toBe(true);
     expect(existsSync(path.join(work, "garde.txt"))).toBe(true);
 
     const p = depotLocal("r");
@@ -353,10 +353,10 @@ describe.skipIf(!PYTHON)("routes locales par l'agent", () => {
     symlinkSync("../autre", path.join(p, "lnk"));
     mkdirSync(path.join(p, "vrai"));
     writeFileSync(path.join(p, "vrai", "neuf.txt"), "x");
-    r = await appel("POST", "discard", { repo: "r", paths: ["lnk/precieux.txt", "vrai/neuf.txt"] });
-    expect(r.statut).toBe(200);
+    for (const chemin of ["lnk/precieux.txt", "vrai/neuf.txt"])
+      expect((await appel("POST", "discard", { repo: "r", paths: [chemin] })).statut, chemin).toBe(400);
     expect(existsSync(path.join(work, "autre", "precieux.txt"))).toBe(true);
-    expect(existsSync(path.join(p, "vrai", "neuf.txt"))).toBe(false);
+    expect(existsSync(path.join(p, "vrai", "neuf.txt"))).toBe(true);
   }, 60_000);
 
   it("gestes du panneau signés du compte, sans identité à saisir : dépôt neuf sans identité, et dépôt qui porte celle de l'assistant (elle reste dans sa configuration)", async () => {

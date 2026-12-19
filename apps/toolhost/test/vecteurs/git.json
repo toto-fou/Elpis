@@ -234,68 +234,6 @@
    ]
   }
  ],
- "dans_depot": [
-  {
-   "rel": "",
-   "p": "a/b",
-   "valeur": "a/b"
-  },
-  {
-   "rel": "p",
-   "p": "a/b",
-   "valeur": "p/a/b"
-  },
-  {
-   "rel": "p",
-   "p": "../x",
-   "valeur": null
-  },
-  {
-   "rel": "p",
-   "p": "a/../../x",
-   "valeur": null
-  },
-  {
-   "rel": "p",
-   "p": "a/./b//c",
-   "valeur": "p/a/b/c"
-  },
-  {
-   "rel": "p",
-   "p": "/abs",
-   "valeur": null
-  },
-  {
-   "rel": "p",
-   "p": "",
-   "valeur": null
-  },
-  {
-   "rel": "p",
-   "p": "a\u0000b",
-   "valeur": null
-  },
-  {
-   "rel": "p",
-   "p": "..",
-   "valeur": null
-  },
-  {
-   "rel": "p",
-   "p": "a/..",
-   "valeur": null
-  },
-  {
-   "rel": "",
-   "p": "../a",
-   "valeur": null
-  },
-  {
-   "rel": "p/q",
-   "p": "x/../y",
-   "valeur": "p/q/y"
-  }
- ],
  "porcelaine": [
   {
    "sortie": "To http://h/r.git\n \trefs/heads/main:refs/heads/main\tabc..def\nDone\n",
@@ -707,17 +645,6 @@
       true
      ],
      [
-      "stat",
-      [
-       "p/.git/rebase-merge",
-       "p/.git/rebase-apply",
-       "p/.git/MERGE_HEAD",
-       "p/.git/CHERRY_PICK_HEAD",
-       "p/.git/REVERT_HEAD"
-      ],
-      true
-     ],
-     [
       "git",
       "p",
       [
@@ -727,6 +654,17 @@
       ],
       30,
       8388608,
+      true
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
       true
      ]
     ]
@@ -894,7 +832,7 @@
       "stat",
       [
        "p/.git/rebase-merge",
-       "p/.git/rebase-apply",
+       "p/.git/rebase-apply/rebasing",
        "p/.git/MERGE_HEAD",
        "p/.git/CHERRY_PICK_HEAD",
        "p/.git/REVERT_HEAD"
@@ -1425,7 +1363,7 @@
       "stat",
       [
        "p/.git/rebase-merge",
-       "p/.git/rebase-apply",
+       "p/.git/rebase-apply/rebasing",
        "p/.git/MERGE_HEAD",
        "p/.git/CHERRY_PICK_HEAD",
        "p/.git/REVERT_HEAD"
@@ -1484,7 +1422,7 @@
         "--git-path",
         "rebase-merge",
         "--git-path",
-        "rebase-apply",
+        "rebase-apply/rebasing",
         "--git-path",
         "MERGE_HEAD",
         "--git-path",
@@ -1495,7 +1433,7 @@
       ],
       [
        0,
-       "/work/depot/.git/worktrees/t/rebase-merge\n/work/depot/.git/worktrees/t/rebase-apply\n/work/depot/.git/worktrees/t/MERGE_HEAD\n/work/depot/.git/worktrees/t/CHERRY_PICK_HEAD\n/work/depot/.git/worktrees/t/REVERT_HEAD\n"
+       "/work/depot/.git/worktrees/t/rebase-merge\n/work/depot/.git/worktrees/t/rebase-apply/rebasing\n/work/depot/.git/worktrees/t/MERGE_HEAD\n/work/depot/.git/worktrees/t/CHERRY_PICK_HEAD\n/work/depot/.git/worktrees/t/REVERT_HEAD\n"
       ]
      ]
     ]
@@ -1604,7 +1542,7 @@
        "--git-path",
        "rebase-merge",
        "--git-path",
-       "rebase-apply",
+       "rebase-apply/rebasing",
        "--git-path",
        "MERGE_HEAD",
        "--git-path",
@@ -1620,7 +1558,7 @@
       "stat",
       [
        "depot/.git/worktrees/t/rebase-merge",
-       "depot/.git/worktrees/t/rebase-apply",
+       "depot/.git/worktrees/t/rebase-apply/rebasing",
        "depot/.git/worktrees/t/MERGE_HEAD",
        "depot/.git/worktrees/t/CHERRY_PICK_HEAD",
        "depot/.git/worktrees/t/REVERT_HEAD"
@@ -3407,10 +3345,22 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "add",
        "-A"
       ],
-      30,
+      300,
       8388608,
       false
      ]
@@ -3452,8 +3402,8 @@
        [
         "add",
         "--",
-        "a",
-        "b c"
+        ":(literal)a",
+        ":(literal)b c"
        ]
       ],
       [
@@ -3484,12 +3434,24 @@
       "git",
       "p",
       [
-       "add",
-       "--",
-       "a",
-       "b c"
+       "ls-files",
+       "-u",
+       "-z"
       ],
       30,
+      8388608,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "add",
+       "--",
+       ":(literal)a",
+       ":(literal)b c"
+      ],
+      300,
       8388608,
       false
      ]
@@ -3655,12 +3617,35 @@
       "git",
       "p",
       [
-       "reset",
-       "HEAD",
-       "--",
-       "a"
+       "ls-files",
+       "-u",
+       "-z"
       ],
       30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "reset",
+       "-q",
+       "--",
+       ":(literal)a"
+      ],
+      300,
       8388608,
       false
      ]
@@ -3697,7 +3682,7 @@
        "p",
        [
         "reset",
-        "HEAD"
+        "-q"
        ]
       ],
       [
@@ -3728,10 +3713,33 @@
       "git",
       "p",
       [
-       "reset",
-       "HEAD"
+       "ls-files",
+       "-u",
+       "-z"
       ],
       30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "reset",
+       "-q"
+      ],
+      300,
       8388608,
       false
      ]
@@ -3764,9 +3772,9 @@
     ]
    },
    "sortie": {
-    "statut": 200,
+    "statut": 400,
     "corps": {
-     "ok": true
+     "detail": "paths required"
     },
     "appels": [
      [
@@ -3774,194 +3782,6 @@
       [
        "p",
        "p/.git"
-      ],
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "checkout",
-       "--",
-       "."
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "clean",
-       "-fd"
-      ],
-      30,
-      8388608,
-      false
-     ]
-    ]
-   }
-  },
-  {
-   "nom": "discard de chemins",
-   "methode": "POST",
-   "route": "/api/sandbox/git/discard",
-   "corps": {
-    "repo": "p",
-    "paths": [
-     "suivi.txt",
-     "neuf/x.txt",
-     "lnk/y",
-     "../hors",
-     "/abs"
-    ]
-   },
-   "agent": {
-    "stat": [
-     [
-      [
-       "p",
-       "p/.git"
-      ],
-      [
-       {
-        "kind": "dir"
-       },
-       {
-        "kind": "dir"
-       }
-      ]
-     ],
-     [
-      [
-       "p/neuf"
-      ],
-      [
-       {
-        "kind": "dir"
-       }
-      ]
-     ],
-     [
-      [
-       "p/lnk"
-      ],
-      [
-       {
-        "kind": "dir",
-        "link": true
-       }
-      ]
-     ]
-    ],
-    "git": [
-     [
-      [
-       "p",
-       [
-        "checkout",
-        "--",
-        "neuf/x.txt"
-       ]
-      ],
-      [
-       1,
-       "",
-       "",
-       false,
-       false
-      ]
-     ],
-     [
-      [
-       "p",
-       [
-        "checkout",
-        "--",
-        "lnk/y"
-       ]
-      ],
-      [
-       1,
-       "",
-       "",
-       false,
-       false
-      ]
-     ]
-    ]
-   },
-   "sortie": {
-    "statut": 200,
-    "corps": {
-     "ok": true
-    },
-    "appels": [
-     [
-      "stat",
-      [
-       "p",
-       "p/.git"
-      ],
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "checkout",
-       "--",
-       "suivi.txt"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "checkout",
-       "--",
-       "neuf/x.txt"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "stat",
-      [
-       "p/neuf"
-      ],
-      false
-     ],
-     [
-      "fsop",
-      "remove",
-      {
-       "path": "p/neuf/x.txt",
-       "recursive": true,
-       "missing_ok": true
-      }
-     ],
-     [
-      "git",
-      "p",
-      [
-       "checkout",
-       "--",
-       "lnk/y"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "stat",
-      [
-       "p/lnk"
       ],
       false
      ]
@@ -4010,91 +3830,6 @@
      ]
     },
     "appels": []
-   }
-  },
-  {
-   "nom": "discard d'un fichier \u00e0 la racine du d\u00e9p\u00f4t",
-   "methode": "POST",
-   "route": "/api/sandbox/git/discard",
-   "corps": {
-    "repo": "",
-    "paths": [
-     "n.txt"
-    ]
-   },
-   "agent": {
-    "stat": [
-     [
-      [
-       "",
-       ".git"
-      ],
-      [
-       {
-        "kind": "dir"
-       },
-       {
-        "kind": "dir"
-       }
-      ]
-     ]
-    ],
-    "git": [
-     [
-      [
-       "",
-       [
-        "checkout",
-        "--",
-        "n.txt"
-       ]
-      ],
-      [
-       1,
-       "",
-       "",
-       false,
-       false
-      ]
-     ]
-    ]
-   },
-   "sortie": {
-    "statut": 200,
-    "corps": {
-     "ok": true
-    },
-    "appels": [
-     [
-      "stat",
-      [
-       "",
-       ".git"
-      ],
-      false
-     ],
-     [
-      "git",
-      "",
-      [
-       "checkout",
-       "--",
-       "n.txt"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "fsop",
-      "remove",
-      {
-       "path": "n.txt",
-       "recursive": true,
-       "missing_ok": true
-      }
-     ]
-    ]
    }
   },
   {
@@ -4169,7 +3904,7 @@
        "--author",
        "alice <alice@elpis>"
       ],
-      30,
+      300,
       8388608,
       false
      ]
@@ -4227,7 +3962,7 @@
        "--author",
        "alice <alice@elpis>"
       ],
-      30,
+      300,
       8388608,
       false
      ]
@@ -4348,7 +4083,7 @@
        "--author",
        "alice <alice@elpis>"
       ],
-      30,
+      300,
       8388608,
       false
      ]
@@ -6308,6 +6043,29 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "branch",
        "--show-current"
       ],
@@ -6384,7 +6142,7 @@
        "u",
        "t"
       ],
-      60,
+      300,
       8388608
      ]
     ]
@@ -6470,6 +6228,29 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "branch",
        "--show-current"
       ],
@@ -6531,7 +6312,7 @@
       "",
       "--rebase",
       null,
-      60,
+      300,
       8388608
      ]
     ]
@@ -6617,6 +6398,29 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "branch",
        "--show-current"
       ],
@@ -6690,7 +6494,7 @@
       "",
       "--no-rebase",
       null,
-      60,
+      300,
       8388608
      ]
     ]
@@ -6776,6 +6580,29 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "branch",
        "--show-current"
       ],
@@ -6825,7 +6652,7 @@
       "",
       "--rebase",
       null,
-      60,
+      300,
       8388608
      ]
     ]
@@ -6911,6 +6738,29 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "branch",
        "--show-current"
       ],
@@ -6984,7 +6834,7 @@
       "",
       "--ff-only",
       null,
-      60,
+      300,
       8388608
      ]
     ]
@@ -7070,6 +6920,29 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "branch",
        "--show-current"
       ],
@@ -7143,7 +7016,7 @@
       "",
       "--no-rebase",
       null,
-      60,
+      300,
       8388608
      ]
     ]
@@ -7198,6 +7071,29 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "branch",
        "--show-current"
       ],
@@ -7212,7 +7108,7 @@
       "",
       "--rebase",
       null,
-      60,
+      300,
       8388608
      ],
      [
@@ -7309,6 +7205,29 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "branch",
        "--show-current"
       ],
@@ -7382,7 +7301,7 @@
       "",
       "--ff-only",
       null,
-      60,
+      300,
       8388608
      ]
     ]
@@ -7459,6 +7378,29 @@
       [
        "p",
        "p/.git"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
       ],
       false
      ],
@@ -7585,6 +7527,29 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "branch",
        "--show-current"
       ],
@@ -7634,7 +7599,7 @@
       "",
       "--ff-only",
       null,
-      60,
+      300,
       8388608
      ]
     ]
@@ -7693,6 +7658,29 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "branch",
        "--show-current"
       ],
@@ -7742,7 +7730,7 @@
       "",
       "--ff-only",
       null,
-      60,
+      300,
       8388608
      ]
     ]
@@ -7797,6 +7785,29 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "branch",
        "--show-current"
       ],
@@ -7846,7 +7857,7 @@
       "",
       "--ff-only",
       null,
-      60,
+      300,
       8388608
      ]
     ]
@@ -8317,11 +8328,34 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "checkout",
        "-b",
        "feat"
       ],
-      30,
+      300,
       8388608,
       false
      ]
@@ -8391,11 +8425,34 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "checkout",
        "--end-of-options",
        "x"
       ],
-      30,
+      300,
       8388608,
       false
      ]
@@ -8440,6 +8497,29 @@
       [
        "p",
        "p/.git"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
       ],
       false
      ]
@@ -8515,6 +8595,29 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "merge",
        "--no-edit",
        "-X",
@@ -8522,7 +8625,7 @@
        "--end-of-options",
        "dev"
       ],
-      30,
+      300,
       8388608,
       false
      ]
@@ -8674,12 +8777,35 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "merge",
        "--no-edit",
        "--end-of-options",
        "dev"
       ],
-      30,
+      300,
       8388608,
       false
      ],
@@ -9025,11 +9151,34 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "rebase",
        "--end-of-options",
        "dev"
       ],
-      30,
+      300,
       8388608,
       false
      ],
@@ -9128,12 +9277,35 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "stash",
        "push",
        "-m",
        "wip"
       ],
-      30,
+      300,
       8388608,
       false
      ]
@@ -9219,10 +9391,34 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "diff",
        "--name-only",
        "-z",
        "--no-renames",
+       "--ignore-submodules",
        "stash@{0}^1",
        "stash@{0}"
       ],
@@ -9238,6 +9434,7 @@
        "--name-only",
        "-z",
        "--no-renames",
+       "--ignore-submodules",
        "--cached"
       ],
       30,
@@ -9251,7 +9448,7 @@
        "stash",
        "pop"
       ],
-      30,
+      300,
       8388608,
       false
      ],
@@ -9356,7 +9553,7 @@
        "stash",
        "list"
       ],
-      30,
+      300,
       8388608,
       false
      ]
@@ -9443,10 +9640,33 @@
       "git",
       "p",
       [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "stash",
        "drop"
       ],
-      30,
+      300,
       8388608,
       false
      ]
@@ -10833,17 +11053,6 @@
       false
      ],
      [
-      "stat",
-      [
-       "p/.git/rebase-merge",
-       "p/.git/rebase-apply",
-       "p/.git/MERGE_HEAD",
-       "p/.git/CHERRY_PICK_HEAD",
-       "p/.git/REVERT_HEAD"
-      ],
-      false
-     ],
-     [
       "git",
       "p",
       [
@@ -10853,6 +11062,17 @@
       ],
       30,
       8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
       false
      ],
      [
@@ -10882,6 +11102,22 @@
       "git",
       "p",
       [
+       "diff",
+       "--name-only",
+       "-z",
+       "--no-renames",
+       "--diff-filter=D",
+       "0123456789abcdef",
+       "HEAD"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "restore",
        "--source=0123456789abcdef",
        "--staged",
@@ -10889,7 +11125,7 @@
        "--",
        "."
       ],
-      30,
+      300,
       8388608,
       false
      ],
@@ -10904,7 +11140,7 @@
        "alice <alice@elpis>",
        "--allow-empty"
       ],
-      30,
+      300,
       8388608,
       false
      ]
@@ -10975,7 +11211,7 @@
    "sortie": {
     "statut": 409,
     "corps": {
-     "detail": "The working tree holds uncommitted changes that the restore would overwrite. Commit them, discard them, or confirm the restore (force): a backup will be created."
+     "detail": "The working tree holds uncommitted changes or ignored files that the restore would overwrite. Commit them, discard them, or confirm the restore (force): a backup will be created."
     },
     "appels": [
      [
@@ -10983,17 +11219,6 @@
       [
        "p",
        "p/.git"
-      ],
-      false
-     ],
-     [
-      "stat",
-      [
-       "p/.git/rebase-merge",
-       "p/.git/rebase-apply",
-       "p/.git/MERGE_HEAD",
-       "p/.git/CHERRY_PICK_HEAD",
-       "p/.git/REVERT_HEAD"
       ],
       false
      ],
@@ -11007,6 +11232,17 @@
       ],
       30,
       8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
       false
      ],
      [
@@ -11027,6 +11263,22 @@
        "status",
        "--porcelain=v1",
        "-uall"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "diff",
+       "--name-only",
+       "-z",
+       "--no-renames",
+       "--diff-filter=D",
+       "0123456789abcdef",
+       "HEAD"
       ],
       30,
       8388608,
@@ -11133,17 +11385,6 @@
       false
      ],
      [
-      "stat",
-      [
-       "p/.git/rebase-merge",
-       "p/.git/rebase-apply",
-       "p/.git/MERGE_HEAD",
-       "p/.git/CHERRY_PICK_HEAD",
-       "p/.git/REVERT_HEAD"
-      ],
-      false
-     ],
-     [
       "git",
       "p",
       [
@@ -11153,6 +11394,17 @@
       ],
       30,
       8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
       false
      ],
      [
@@ -11182,10 +11434,26 @@
       "git",
       "p",
       [
+       "diff",
+       "--name-only",
+       "-z",
+       "--no-renames",
+       "--diff-filter=D",
+       "0123456789abcdef",
+       "HEAD"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "add",
        "-A"
       ],
-      30,
+      300,
       8388608,
       false
      ],
@@ -11201,7 +11469,7 @@
        "--allow-empty",
        "--no-verify"
       ],
-      30,
+      300,
       8388608,
       false
      ],
@@ -11224,7 +11492,7 @@
        "-q",
        "cafe"
       ],
-      30,
+      300,
       8388608,
       false
      ],
@@ -11239,7 +11507,7 @@
        "--",
        "."
       ],
-      30,
+      300,
       8388608,
       false
      ]
@@ -11344,17 +11612,6 @@
       false
      ],
      [
-      "stat",
-      [
-       "p/.git/rebase-merge",
-       "p/.git/rebase-apply",
-       "p/.git/MERGE_HEAD",
-       "p/.git/CHERRY_PICK_HEAD",
-       "p/.git/REVERT_HEAD"
-      ],
-      false
-     ],
-     [
       "git",
       "p",
       [
@@ -11364,6 +11621,17 @@
       ],
       30,
       8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
       false
      ],
      [
@@ -11393,10 +11661,26 @@
       "git",
       "p",
       [
+       "diff",
+       "--name-only",
+       "-z",
+       "--no-renames",
+       "--diff-filter=D",
+       "0123456789abcdef",
+       "HEAD"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "add",
        "-A"
       ],
-      30,
+      300,
       8388608,
       false
      ],
@@ -11412,7 +11696,7 @@
        "--allow-empty",
        "--no-verify"
       ],
-      30,
+      300,
       8388608,
       false
      ]
@@ -11495,17 +11779,6 @@
       false
      ],
      [
-      "stat",
-      [
-       "p/.git/rebase-merge",
-       "p/.git/rebase-apply",
-       "p/.git/MERGE_HEAD",
-       "p/.git/CHERRY_PICK_HEAD",
-       "p/.git/REVERT_HEAD"
-      ],
-      false
-     ],
-     [
       "git",
       "p",
       [
@@ -11515,6 +11788,17 @@
       ],
       30,
       8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
       false
      ],
      [
@@ -11602,17 +11886,6 @@
       false
      ],
      [
-      "stat",
-      [
-       "p/.git/rebase-merge",
-       "p/.git/rebase-apply",
-       "p/.git/MERGE_HEAD",
-       "p/.git/CHERRY_PICK_HEAD",
-       "p/.git/REVERT_HEAD"
-      ],
-      false
-     ],
-     [
       "git",
       "p",
       [
@@ -11622,6 +11895,17 @@
       ],
       30,
       8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
       false
      ],
      [
@@ -11675,6 +11959,29 @@
       [
        "p",
        "p/.git"
+      ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "ls-files",
+       "-u",
+       "-z"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
       ],
       false
      ]
@@ -11740,17 +12047,6 @@
       false
      ],
      [
-      "stat",
-      [
-       "p/.git/rebase-merge",
-       "p/.git/rebase-apply",
-       "p/.git/MERGE_HEAD",
-       "p/.git/CHERRY_PICK_HEAD",
-       "p/.git/REVERT_HEAD"
-      ],
-      false
-     ],
-     [
       "git",
       "p",
       [
@@ -11763,15 +12059,14 @@
       false
      ],
      [
-      "git",
-      "p",
+      "stat",
       [
-       "revert",
-       "HEAD",
-       "--no-edit"
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
       ],
-      30,
-      8388608,
       false
      ],
      [
@@ -11779,9 +12074,10 @@
       "p",
       [
        "revert",
-       "--abort"
+       "HEAD",
+       "--no-edit"
       ],
-      30,
+      300,
       8388608,
       false
      ]
@@ -11848,17 +12144,6 @@
       false
      ],
      [
-      "stat",
-      [
-       "p/.git/rebase-merge",
-       "p/.git/rebase-apply",
-       "p/.git/MERGE_HEAD",
-       "p/.git/CHERRY_PICK_HEAD",
-       "p/.git/REVERT_HEAD"
-      ],
-      false
-     ],
-     [
       "git",
       "p",
       [
@@ -11871,6 +12156,17 @@
       false
      ],
      [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
+      false
+     ],
+     [
       "git",
       "p",
       [
@@ -11878,7 +12174,7 @@
        "HEAD",
        "--no-edit"
       ],
-      30,
+      300,
       8388608,
       false
      ]

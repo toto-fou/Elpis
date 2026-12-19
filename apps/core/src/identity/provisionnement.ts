@@ -89,7 +89,7 @@ async function rattacherSansPreuve(c: Contexte, p: Extract<Plan, { type: "dispen
   if (obstacle !== null) return refus(raisonDeRefus(obstacle), uid);
   const tokens = await supprimerJetonsDuCompte(dep.base, uid);
   const nom = await getUsernameById(dep.base, uid);
-  const { oauth } = await revoquerTousAcces(dep.acces, uid);
+  const { grants } = await revoquerTousAcces(dep.acces, uid);
   effets.username = nom;
   effets.rattache = uid;
   c.audits.push(() =>
@@ -102,7 +102,7 @@ async function rattacherSansPreuve(c: Contexte, p: Extract<Plan, { type: "dispen
         methode: "waiver",
         subject: profil.subject,
         identifiantRecu: profil.extUsername,
-        jetons: { tokens, oauth },
+        jetons: { tokens, grants },
       },
       c.ip,
     ),

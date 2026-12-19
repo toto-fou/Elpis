@@ -146,15 +146,15 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
       await publierRevocation(cible);
       const cut = await revokeAccountAccess(auth, cible);
       const tokens = cut.revoked ? cut.tokens : cut.failure.tokens;
-      const oauth = cut.revoked ? cut.oauth : null;
+      const grants = cut.revoked ? cut.grants : null;
       dep.journal.warn(
-        `[security] per-user session revocation: uid=${cible} revoked by uid=${operateur} (jetons=${String(tokens)}, oauth=${String(oauth)})`,
+        `[security] per-user session revocation: uid=${cible} revoked by uid=${operateur} (jetons=${String(tokens)}, oauth=${String(grants)})`,
       );
       auditer(req, "admin.security.sessions.revoke_user", {
         target_user_id: cible,
         session_min_ts: t,
         tokens_revoked: tokens,
-        oauth_revoked: oauth,
+        oauth_revoked: grants,
       });
       if (!cut.revoked) {
         reportRevocationFailure(req, dep.journal, "session_revoke", cut.failure);

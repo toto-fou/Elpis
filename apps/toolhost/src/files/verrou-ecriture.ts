@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/verrou-ecriture.ts — PER-FILE write lock of the editor and fs tools: `flock` on `<APP_SANDBOX_DIR>/.write_locks/<sha1>.lock`, shared with the Python services, bounded fail-open. */
+/** apps/toolhost/src/files/verrou-ecriture.ts — PER-FILE write lock of the editor and fs tools: `flock` on `<APP_SANDBOX_DIR>/.write_locks/<sha256>.lock`, bounded fail-open. */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync } from "node:fs";
@@ -35,9 +35,9 @@ export function verrouillageActif(): boolean {
   return verrouillageVoulu() && locksBase() !== null;
 }
 
-/** `lock_name` : sha1 du chemin en UTF-8 (demi-paire → `?`, comme `errors="replace"`) + `.lock`. */
+/** Lock file of a path: its sha256 in UTF-8 (a lone surrogate counts as `?`) + `.lock`. */
 export function lockName(chemin: string): string {
-  return createHash("sha1").update(chemin.replace(DEMI_PAIRE, "?"), "utf8").digest("hex") + ".lock";
+  return createHash("sha256").update(chemin.replace(DEMI_PAIRE, "?"), "utf8").digest("hex") + ".lock";
 }
 
 export function sha256Bytes(donnees: Uint8Array): string {

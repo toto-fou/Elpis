@@ -8,6 +8,7 @@ import { deciderIdentite } from "../decision";
 import { nomPrisParRattaches } from "../nom";
 import type { Fournisseur } from "../reglages";
 import type { RetourVerifie } from "./echange";
+import { SECOND_FACTOR_MISSING } from "./refus";
 import type { RefusOidc } from "./refus";
 
 export const RAISON_REGLAGES_CHANGES = "settings_changed";
@@ -32,7 +33,8 @@ async function decider(
     decision: { outcome, username, reason },
     retraitDe: null,
   });
-  if (adminSansPreuve(f, r.groupesComplets, r.secondFacteur)) return issue("refuse", null, "mfa_required");
+  if (adminSansPreuve(f, r.groupesComplets, r.secondFacteur))
+    return issue("refuse", null, SECOND_FACTOR_MISSING.code);
   const p = await deciderIdentite(x, {
     fournisseur: f,
     profil: r.profil,
@@ -123,7 +125,7 @@ export function resultatEssaiEchoue(refus: RefusOidc, maintenant: number): Resul
     ok: false,
     claims: null,
     decision: {
-      outcome: refus.code === "mfa_required" ? "refuse" : "error",
+      outcome: refus.code === SECOND_FACTOR_MISSING.code ? "refuse" : "error",
       username: null,
       reason: raisonDEchec(refus),
     },

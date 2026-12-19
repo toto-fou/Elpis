@@ -5,14 +5,22 @@ import path from "node:path";
 import type { Dict } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Espace } from "../src/mcp/espace";
 import { gitAction } from "../src/mcp/git/action";
-import { GitAccount } from "../src/mcp/git/common";
+import type { GitAccount } from "../src/mcp/git/common";
 import { gitAbandon, gitCommit, gitInspect, gitStartWork, gitSubmit } from "../src/mcp/git/work";
 import type { PrPort } from "../src/mcp/git/work";
 import { PYTHON } from "./files/aides";
 import { git } from "./files/amont-git";
-import { commitFiles, headOf, LAN_ADDRESS, readFile, realHost, upstream, writeFile } from "./git-real-host";
+import {
+  agentAccount,
+  commitFiles,
+  headOf,
+  LAN_ADDRESS,
+  readFile,
+  realHost,
+  upstream,
+  writeFile,
+} from "./git-real-host";
 import type { RealHost, Upstream } from "./git-real-host";
 
 describe.skipIf(!PYTHON || !LAN_ADDRESS)("branches of the agent", { timeout: 60_000 }, () => {
@@ -28,13 +36,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("branches of the agent", { timeout: 60_
     git(up.bare, "branch", "-m", "main", "stable");
     git(up.bare, "symbolic-ref", "HEAD", "refs/heads/stable");
     p = path.join(host.work, "p");
-    vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(host.root, "history"));
-    vi.stubEnv("FSTOOLS_FLOCK", "0");
-    account = new GitAccount("alice", new Espace(host.work, 1, host.agent), {
-      gitCredential: async () => null,
-      connectorHosts: async () => [],
-      connectorScopes: async () => [],
-    });
+    account = agentAccount(host);
   });
   afterEach(async () => {
     vi.unstubAllEnvs();

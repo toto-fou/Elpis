@@ -7,11 +7,14 @@ import { networkInterfaces } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
+import { vi } from "vitest";
 
 import { creerAppToolhost } from "../src/app";
 import { AgentClient, arreterRelais, forgetLegacySeen } from "../src/files";
 import { RAPPEL_ABSENT } from "../src/files/commun";
 import { gitRoutes } from "../src/git/routes";
+import { Espace } from "../src/mcp/espace";
+import { GitAccount } from "../src/mcp/git/common";
 import { configTest, entetes, journalMuet } from "./aides";
 import { BacTest, dossierTemporaire } from "./files/aides";
 import { demarrerAmont, git } from "./files/amont-git";
@@ -72,6 +75,17 @@ export async function realHost(): Promise<RealHost> {
   };
 }
 
+/** Account of the agent's tools on that host; its settings are undone by `vi.unstubAllEnvs()`. */
+export function agentAccount(host: RealHost): GitAccount {
+  vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(host.root, "history"));
+  vi.stubEnv("FSTOOLS_FLOCK", "0");
+  return new GitAccount("alice", new Espace(host.work, 1, host.agent), {
+    gitCredential: async () => null,
+    connectorHosts: async () => [],
+    connectorScopes: async () => [],
+  });
+}
+
 export function writeFile(repo: string, name: string, text: string): void {
   mkdirSync(path.dirname(path.join(repo, name)), { recursive: true });
   writeFileSync(path.join(repo, name), text);
@@ -109,13 +123,16 @@ export interface Upstream {
   /** Public repository over HTTP, one commit on `main`; another bare repository put next to it is served too. */
   readonly url: string;
   readonly bare: string;
+  /** Method, path and `Authorization` of each request received. */
+  readonly seen: readonly (readonly [string, string, string | undefined])[];
   /** Commit of another contributor on a branch of `bare` (the upstream by default), created from the default one if it is new. */
   publish(branch: string, files: Record<string, string>, bare?: string): string;
   close(): Promise<void>;
 }
 
-export async function upstream(root: string): Promise<Upstream> {
-  const served = await demarrerAmont(root, false);
+/** `closed`: the upstream asks for the credentials of `amont-git.ts`. */
+export async function upstream(root: string, closed = false): Promise<Upstream> {
+  const served = await demarrerAmont(root, closed);
   const port = Number(new URL(served.url).port);
   const server = createServer((client) => {
     const target = connect(port, "127.0.0.1");
@@ -129,6 +146,7 @@ export async function upstream(root: string): Promise<Upstream> {
   return {
     url: `http://${LAN_ADDRESS}:${(server.address() as AddressInfo).port}/depot.git`,
     bare,
+    seen: served.vus,
     publish(branch, files, to = bare) {
       const known = git(to, "branch", "--list", branch).trim() !== "";
       git(served.src, "fetch", "-q", to, known ? branch : "HEAD");

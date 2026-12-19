@@ -92,12 +92,12 @@ describe("Git de l'éditeur", () => {
       Promise.resolve(url.includes("push") ? json({ detail: "Authentication failed" }, status) : json({})),
     );
     await v.api.gitPush(true);
-    expect(v.api.showGitPushAuth.value).toBe(true);
+    expect(v.api.showGitAuth.value).toBe(true);
     expect(v.toasts).toContain("Authentification requise");
-    v.api.showGitPushAuth.value = false;
+    v.api.showGitAuth.value = false;
     status = 409;
     await v.api.gitPush();
-    expect(v.api.showGitPushAuth.value).toBe(false);
+    expect(v.api.showGitAuth.value).toBe(false);
     expect(v.toasts).toContain("Authentication failed");
     expect(v.api.gitLoading.value).toBe(false);
     // Ce que git dit vraiment dans le bac (il ne peut pas demander d'identifiants) ouvre aussi la fenêtre ; une sortie de progression avec « 403 » non.
@@ -109,7 +109,7 @@ describe("Git de l'éditeur", () => {
       ),
     );
     await sandbox.api.gitPush();
-    expect(sandbox.api.showGitPushAuth.value).toBe(true);
+    expect(sandbox.api.showGitAuth.value).toBe(true);
     const progression = mount((url) =>
       Promise.resolve(
         url.includes("push")
@@ -118,7 +118,7 @@ describe("Git de l'éditeur", () => {
       ),
     );
     await progression.api.gitPush();
-    expect(progression.api.showGitPushAuth.value).toBe(false);
+    expect(progression.api.showGitAuth.value).toBe(false);
   });
 
   it("onglets du dépôt rechargés après un pull, onglets modifiés gardés puis vérifiés", async () => {

@@ -379,48 +379,16 @@
       [
        "p",
        [
-        "branch",
-        "--show-current"
-       ]
-      ],
-      [
-       0,
-       "main\n",
-       "",
-       false,
-       false
-      ]
-     ],
-     [
-      [
-       "p",
-       [
-        "rev-list",
-        "--left-right",
-        "--count",
-        "HEAD...@{upstream}"
-       ]
-      ],
-      [
-       0,
-       "2\t3\n",
-       "",
-       false,
-       false
-      ]
-     ],
-     [
-      [
-       "p",
-       [
         "status",
-        "--porcelain=v1",
+        "--porcelain=v2",
+        "--branch",
+        "-z",
         "-uall"
        ]
       ],
       [
        0,
-       "M  a.txt\n M b.txt\nMM c.txt\nA  d.txt\n?? e.txt\nR  vieux -> neuf.txt\nUU conflit.txt\nAA deux.txt\nDD x.txt\n D supprime.txt\nC  copie.txt\n!! ignore\nab\n?? dossier/f \u00e9.txt\n",
+       "# branch.oid aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000# branch.head main\u0000# branch.upstream origin/main\u0000# branch.ab +2 -3\u00001 M. N... 100644 100644 100644 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa a.txt\u00001 .M N... 100644 100644 100644 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b.txt\u00001 MM N... 100644 100644 100644 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa c.txt\u00001 A. N... 100644 100644 100644 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa d.txt\u0000? e.txt\u00002 R. N... 100644 100644 100644 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa R100 neuf.txt\u0000vieux\u0000u UU N... 100644 100644 100644 100644 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa conflit.txt\u0000u AA N... 100644 100644 100644 100644 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa deux.txt\u0000u DD N... 100644 100644 100644 100644 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa x.txt\u00001 .D N... 100644 100644 100644 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa supprime.txt\u00001 C. N... 100644 100644 100644 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa copie.txt\u0000! ignore\u0000? dossier/f \u00e9.txt\u0000",
        "",
        true,
        false
@@ -449,12 +417,13 @@
        [
         "diff",
         "--cached",
-        "--numstat"
+        "--numstat",
+        "-z"
        ]
       ],
       [
        0,
-       "1\t0\ta.txt\n3\t2\tc.txt\n-\t-\td.txt\n5\t0\tneuf.txt\n",
+       "1\t0\ta.txt\u00003\t2\tc.txt\u0000-\t-\td.txt\u00005\t0\tneuf.txt\u0000",
        "",
        false,
        false
@@ -465,12 +434,13 @@
        "p",
        [
         "diff",
-        "--numstat"
+        "--numstat",
+        "-z"
        ]
       ],
       [
        0,
-       "0\t4\tb.txt\n7\t1\tc.txt\n",
+       "0\t4\tb.txt\u00007\t1\tc.txt\u0000",
        "",
        false,
        false
@@ -577,32 +547,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--show-current"
-      ],
-      30,
-      8388608,
-      true
-     ],
-     [
-      "git",
-      "p",
-      [
-       "rev-list",
-       "--left-right",
-       "--count",
-       "HEAD...@{upstream}"
-      ],
-      30,
-      8388608,
-      true
-     ],
-     [
-      "git",
-      "p",
-      [
        "status",
-       "--porcelain=v1",
+       "--porcelain=v2",
+       "--branch",
+       "-z",
        "-uall"
       ],
       30,
@@ -627,7 +575,8 @@
       [
        "diff",
        "--cached",
-       "--numstat"
+       "--numstat",
+       "-z"
       ],
       30,
       8388608,
@@ -638,7 +587,8 @@
       "p",
       [
        "diff",
-       "--numstat"
+       "--numstat",
+       "-z"
       ],
       30,
       8388608,
@@ -699,16 +649,17 @@
       [
        "p",
        [
-        "rev-list",
-        "--left-right",
-        "--count",
-        "HEAD...@{upstream}"
+        "status",
+        "--porcelain=v2",
+        "--branch",
+        "-z",
+        "-uall"
        ]
       ],
       [
-       128,
+       0,
+       "# branch.oid aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000# branch.head (detached)\u0000",
        "",
-       "no upstream",
        false,
        false
       ]
@@ -761,32 +712,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--show-current"
-      ],
-      30,
-      8388608,
-      true
-     ],
-     [
-      "git",
-      "p",
-      [
-       "rev-list",
-       "--left-right",
-       "--count",
-       "HEAD...@{upstream}"
-      ],
-      30,
-      8388608,
-      true
-     ],
-     [
-      "git",
-      "p",
-      [
        "status",
-       "--porcelain=v1",
+       "--porcelain=v2",
+       "--branch",
+       "-z",
        "-uall"
       ],
       30,
@@ -811,7 +740,8 @@
       [
        "diff",
        "--cached",
-       "--numstat"
+       "--numstat",
+       "-z"
       ],
       30,
       8388608,
@@ -822,7 +752,8 @@
       "p",
       [
        "diff",
-       "--numstat"
+       "--numstat",
+       "-z"
       ],
       30,
       8388608,
@@ -1008,7 +939,9 @@
        "p",
        [
         "status",
-        "--porcelain=v1",
+        "--porcelain=v2",
+        "--branch",
+        "-z",
         "-uall"
        ]
       ],
@@ -1040,32 +973,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--show-current"
-      ],
-      30,
-      8388608,
-      true
-     ],
-     [
-      "git",
-      "p",
-      [
-       "rev-list",
-       "--left-right",
-       "--count",
-       "HEAD...@{upstream}"
-      ],
-      30,
-      8388608,
-      true
-     ],
-     [
-      "git",
-      "p",
-      [
        "status",
-       "--porcelain=v1",
+       "--porcelain=v2",
+       "--branch",
+       "-z",
        "-uall"
       ],
       30,
@@ -1090,7 +1001,8 @@
       [
        "diff",
        "--cached",
-       "--numstat"
+       "--numstat",
+       "-z"
       ],
       30,
       8388608,
@@ -1101,7 +1013,8 @@
       "p",
       [
        "diff",
-       "--numstat"
+       "--numstat",
+       "-z"
       ],
       30,
       8388608,
@@ -1225,13 +1138,15 @@
        "p",
        [
         "status",
-        "--porcelain=v1",
+        "--porcelain=v2",
+        "--branch",
+        "-z",
         "-uall"
        ]
       ],
       [
        0,
-       "M  a\n",
+       "# branch.oid aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000# branch.head (detached)\u00001 M. N... 100644 100644 100644 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa a\u0000",
        "",
        false,
        false
@@ -1243,12 +1158,13 @@
        [
         "diff",
         "--cached",
-        "--numstat"
+        "--numstat",
+        "-z"
        ]
       ],
       [
        0,
-       "x\t1\ta\n",
+       "x\t1\ta\u0000",
        "",
        false,
        false
@@ -1292,32 +1208,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--show-current"
-      ],
-      30,
-      8388608,
-      true
-     ],
-     [
-      "git",
-      "p",
-      [
-       "rev-list",
-       "--left-right",
-       "--count",
-       "HEAD...@{upstream}"
-      ],
-      30,
-      8388608,
-      true
-     ],
-     [
-      "git",
-      "p",
-      [
        "status",
-       "--porcelain=v1",
+       "--porcelain=v2",
+       "--branch",
+       "-z",
        "-uall"
       ],
       30,
@@ -1342,7 +1236,8 @@
       [
        "diff",
        "--cached",
-       "--numstat"
+       "--numstat",
+       "-z"
       ],
       30,
       8388608,
@@ -1353,7 +1248,8 @@
       "p",
       [
        "diff",
-       "--numstat"
+       "--numstat",
+       "-z"
       ],
       30,
       8388608,
@@ -1402,13 +1298,16 @@
       [
        "~",
        [
-        "branch",
-        "--show-current"
+        "status",
+        "--porcelain=v2",
+        "--branch",
+        "-z",
+        "-uall"
        ]
       ],
       [
        0,
-       "dev\n",
+       "# branch.oid aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000# branch.head dev\u0000",
        "",
        false,
        false
@@ -1467,32 +1366,10 @@
       "git",
       "~",
       [
-       "branch",
-       "--show-current"
-      ],
-      30,
-      8388608,
-      true
-     ],
-     [
-      "git",
-      "~",
-      [
-       "rev-list",
-       "--left-right",
-       "--count",
-       "HEAD...@{upstream}"
-      ],
-      30,
-      8388608,
-      true
-     ],
-     [
-      "git",
-      "~",
-      [
        "status",
-       "--porcelain=v1",
+       "--porcelain=v2",
+       "--branch",
+       "-z",
        "-uall"
       ],
       30,
@@ -1517,7 +1394,8 @@
       [
        "diff",
        "--cached",
-       "--numstat"
+       "--numstat",
+       "-z"
       ],
       30,
       8388608,
@@ -1528,7 +1406,8 @@
       "~",
       [
        "diff",
-       "--numstat"
+       "--numstat",
+       "-z"
       ],
       30,
       8388608,
@@ -2323,7 +2202,7 @@
         "--no-color",
         "--cached",
         "--",
-        "a.txt"
+        ":(literal)a.txt"
        ]
       ],
       [
@@ -2359,7 +2238,7 @@
        "--no-color",
        "--cached",
        "--",
-       "a.txt"
+       ":(literal)a.txt"
       ],
       30,
       8388608,
@@ -2835,8 +2714,9 @@
       "reseau",
       "",
       [
+       "-c",
+       "init.defaultBranch=main",
        "clone",
-       "--progress",
        "--",
        "https://h/o/d\u00e9p\u00f4t.git",
        "d\u00e9p\u00f4t"
@@ -2847,7 +2727,7 @@
        "u",
        "t"
       ],
-      120,
+      300,
       8388608
      ],
      [
@@ -2919,8 +2799,9 @@
       "reseau",
       "",
       [
+       "-c",
+       "init.defaultBranch=main",
        "clone",
-       "--progress",
        "--",
        "https://h/o/r.git",
        "cible"
@@ -2928,7 +2809,7 @@
       "https://h/o/r.git",
       null,
       null,
-      120,
+      300,
       8388608
      ]
     ]
@@ -2959,8 +2840,9 @@
    "reseau": [
     [
      [
+      "-c",
+      "init.defaultBranch=main",
       "clone",
-      "--progress",
       "--",
       "https://h/o/r.git",
       "c"
@@ -3002,8 +2884,9 @@
       "reseau",
       "",
       [
+       "-c",
+       "init.defaultBranch=main",
        "clone",
-       "--progress",
        "--",
        "https://h/o/r.git",
        "c"
@@ -3011,7 +2894,7 @@
       "https://h/o/r.git",
       null,
       null,
-      120,
+      300,
       8388608
      ],
      [
@@ -3044,8 +2927,9 @@
    "reseau": [
     [
      [
+      "-c",
+      "init.defaultBranch=main",
       "clone",
-      "--progress",
       "--",
       "https://h/o/r.git",
       "r"
@@ -3081,8 +2965,9 @@
       "reseau",
       "",
       [
+       "-c",
+       "init.defaultBranch=main",
        "clone",
-       "--progress",
        "--",
        "https://h/o/r.git",
        "r"
@@ -3090,7 +2975,7 @@
       "https://h/o/r.git",
       null,
       null,
-      120,
+      300,
       8388608
      ],
      [
@@ -3115,8 +3000,9 @@
    "reseau": [
     [
      [
+      "-c",
+      "init.defaultBranch=main",
       "clone",
-      "--progress",
       "--",
       "https://h/o/r.git",
       "r"
@@ -3155,8 +3041,9 @@
       "reseau",
       "",
       [
+       "-c",
+       "init.defaultBranch=main",
        "clone",
-       "--progress",
        "--",
        "https://h/o/r.git",
        "r"
@@ -3164,7 +3051,7 @@
       "https://h/o/r.git",
       null,
       null,
-      120,
+      300,
       8388608
      ],
      [
@@ -3189,8 +3076,9 @@
    "reseau": [
     [
      [
+      "-c",
+      "init.defaultBranch=main",
       "clone",
-      "--progress",
       "--",
       "https://h/o/r.git",
       "r"
@@ -3225,8 +3113,9 @@
       "reseau",
       "",
       [
+       "-c",
+       "init.defaultBranch=main",
        "clone",
-       "--progress",
        "--",
        "https://h/o/r.git",
        "r"
@@ -3234,7 +3123,7 @@
       "https://h/o/r.git",
       null,
       null,
-      120,
+      300,
       8388608
      ],
      [
@@ -4037,7 +3926,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "rien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien "
+     "detail": "rien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 v\n\u2026\n valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider"
     },
     "appels": [
      [
@@ -4489,7 +4378,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "erreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerr"
+     "detail": "erreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerr\n\u2026\neur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur"
     },
     "appels": [
      [
@@ -8203,10 +8092,22 @@
     "corps": {
      "ok": true,
      "skipped": [
-      "local",
-      "-x",
-      "multi",
-      "ssh"
+      {
+       "remote": "local",
+       "reason": "scheme"
+      },
+      {
+       "remote": "-x",
+       "reason": "urls"
+      },
+      {
+       "remote": "multi",
+       "reason": "urls"
+      },
+      {
+       "remote": "ssh",
+       "reason": "scheme"
+      }
      ]
     },
     "appels": [
@@ -8216,6 +8117,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ],
      [
@@ -8253,7 +8167,10 @@
       ],
       "https://h/o/r.git",
       null,
-      null,
+      [
+       "",
+       "t"
+      ],
       60,
       8388608
      ],
@@ -8393,6 +8310,19 @@
       "git",
       "p",
       [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "remote"
       ],
       30,
@@ -8459,7 +8389,8 @@
    "sortie": {
     "statut": 200,
     "corps": {
-     "ok": true
+     "ok": true,
+     "skipped": []
     },
     "appels": [
      [
@@ -8468,6 +8399,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ],
      [
@@ -9199,12 +9143,13 @@
        [
         "diff",
         "--numstat",
+        "-z",
         "HEAD...dev"
        ]
       ],
       [
        0,
-       "1\t2\ta\n-\t-\timg.png\nx\n",
+       "1\t2\ta\u0000-\t-\timg.png\u0000x\u0000",
        "",
        false,
        false
@@ -9271,6 +9216,7 @@
       [
        "diff",
        "--numstat",
+       "-z",
        "HEAD...dev"
       ],
       30,
@@ -10587,13 +10533,14 @@
         "--no-commit-id",
         "-r",
         "--name-status",
+        "-z",
         "--end-of-options",
         "abcd"
        ]
       ],
       [
        0,
-       "A\ta.txt\nM\tb c.txt\nR100\tx\ty\nseul\n",
+       "A\u0000a.txt\u0000M\u0000b c.txt\u0000",
        "",
        true,
        false
@@ -10650,10 +10597,6 @@
       {
        "status": "M",
        "path": "b c.txt"
-      },
-      {
-       "status": "R100",
-       "path": "x\ty"
       }
      ],
      "diff": "diff\n",
@@ -10680,6 +10623,7 @@
        "--no-commit-id",
        "-r",
        "--name-status",
+       "-z",
        "--end-of-options",
        "abcd"
       ],
@@ -10812,6 +10756,7 @@
        "--no-commit-id",
        "-r",
        "--name-status",
+       "-z",
        "--end-of-options",
        "abcd"
       ],

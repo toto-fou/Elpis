@@ -127,7 +127,7 @@ const ROOT_SURFACE = [
   "showEditorMore",
   "showGitCloneModal",
   "showGitMergeModal",
-  "showGitPushAuth",
+  "showGitAuth",
   "showGitRemoteModal",
   "showImportMenu",
   "showTabsOverflow",

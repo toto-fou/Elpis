@@ -311,7 +311,7 @@ describe("pseudo-language, editor", () => {
       gitCredToken: "",
       gitCredShowPwd: false,
       showGitRemoteModal: true,
-      showGitPushAuth: true,
+      showGitAuth: true,
       showGitMergeModal: true,
       gitRemoteForm: { url: "" },
       gitMergeBranch: "x",

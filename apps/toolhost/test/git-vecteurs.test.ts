@@ -287,9 +287,9 @@ describe("routes Git rejouées (enregistrement)", () => {
         },
         ...(s.methode === "POST" ? { payload: s.corps_brut ?? JSON.stringify(s.corps ?? null) } : {}),
       });
-      expect(r.statusCode, `${s.nom} : ${r.body}`).toBe(s.sortie.statut);
-      expect(r.json(), s.nom).toEqual(s.sortie.corps);
-      expect(appels, s.nom).toEqual(s.sortie.appels);
+      expect.soft(r.statusCode, `${s.nom} : ${r.body}`).toBe(s.sortie.statut);
+      expect.soft(r.json(), s.nom).toEqual(s.sortie.corps);
+      expect.soft(appels, s.nom).toEqual(s.sortie.appels);
     }
   });
 });

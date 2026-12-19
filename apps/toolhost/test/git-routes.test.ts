@@ -207,16 +207,17 @@ describe.skipIf(!PYTHON || !IP)("réseau par le relais (amont du réseau local)"
 
     git(path.join(work, "copie"), "remote", "add", "local", amont.src);
     amont.vus.length = 0;
-    r = await appel("POST", "fetch", { repo: "copie", ...IDS });
+    r = await appel("POST", "fetch", { repo: "copie" });
     expect(r.statut, JSON.stringify(r.corps)).toBe(400);
     expect(amont.vus.length).toBeGreaterThan(0);
     expect(amont.vus.every(([, , a]) => a === undefined)).toBe(true);
+    const lu = { statut: 200, corps: { ok: true, skipped: [{ remote: "local", reason: "scheme" }] } };
+    expect(await appel("POST", "fetch", { repo: "copie", ...IDS })).toEqual(lu);
     await app.close();
     app = await monter(bac, {
       gitCredential: async () => ({ username: "u", token: JETON, host: `${IP}:${relais.port}` }),
     });
-    r = await appel("POST", "fetch", { repo: "copie" });
-    expect(r).toEqual({ statut: 200, corps: { ok: true, skipped: ["local"] } });
+    expect(await appel("POST", "fetch", { repo: "copie" })).toEqual(lu);
   }, 90_000);
 
   it("dépôt public : des identifiants saisis ne lui sont jamais présentés, donc jamais enregistrés", async () => {

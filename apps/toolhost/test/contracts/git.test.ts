@@ -172,7 +172,10 @@ describe.skipIf(!PYTHON)("contrats REST : git du bac, routes locales (hôte d'ou
     await ok("POST", "restore-commit", { repo: "q", hash: dernier[2]?.hash ?? "" });
     await ok("POST", "revert-last", { repo: "q" });
     git(path.join(work, "q"), "remote", "add", "local", path.join(work, "p"));
-    expect((await ok("POST", "fetch", { repo: "q" })).corps).toEqual({ ok: true, skipped: ["local"] });
+    expect((await ok("POST", "fetch", { repo: "q" })).corps).toEqual({
+      ok: true,
+      skipped: [{ remote: "local", reason: "scheme" }],
+    });
     await ok("POST", "remote", { repo: "q", url: "http://192.0.2.50/x.git", name: "origin" });
   }, 90_000);
 

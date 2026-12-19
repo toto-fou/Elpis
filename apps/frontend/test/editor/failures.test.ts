@@ -209,8 +209,52 @@ describe("Git", () => {
       ),
     });
     await w.api.gitPush();
-    expect(w.api.showGitPushAuth.value).toBe(true);
+    expect(w.api.showGitAuth.value).toBe(true);
     expect(w.toasts).toEqual([["Authentification requise", "error"]]);
+  });
+
+  it("pull et fetch : même saisie qu'un push, puis l'opération refusée est relancée avec les identifiants", async () => {
+    for (const name of ["pull", "fetch"] as const) {
+      const bodies: Record<string, unknown>[] = [];
+      const w = git({
+        [`POST /api/sandbox/git/${name}`]: (_url: string, init: RequestInit | undefined) => {
+          bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+          return bodies.length === 1
+            ? json({ detail: "fatal: could not read Username for 'https://forge.lan'" }, 400)
+            : json(name === "fetch" ? { ok: true, skipped: [] } : { ok: true, message: "" });
+        },
+        "GET /api/sandbox/git/status": json({ is_repo: false }),
+      });
+      if (name === "pull") await w.api.gitPull(true);
+      else await w.api.gitFetch();
+      expect([w.api.showGitAuth.value, w.toasts], name).toEqual([
+        true,
+        [["Authentification requise", "error"]],
+      ]);
+      Object.assign(w.api.gitCredUser, { value: "u" });
+      Object.assign(w.api.gitCredToken, { value: "tok" });
+      await w.api.gitAfterAuth();
+      expect(w.api.showGitAuth.value, name).toBe(false);
+      expect(bodies[1], name).toMatchObject({ cred_user: "u", cred_token: "tok" });
+      if (name === "pull") expect(bodies[1]).toMatchObject({ rebase: true });
+    }
+  });
+
+  it("fetch : chaque dépôt distant laissé de côté est nommé, avec sa raison", async () => {
+    const w = git({
+      "POST /api/sandbox/git/fetch": json({
+        ok: true,
+        skipped: [
+          { remote: "backup", reason: "scheme" },
+          { remote: "dead", reason: "fatal: no route" },
+        ],
+      }),
+      "GET /api/sandbox/git/status": json({ is_repo: false }),
+    });
+    await w.api.gitFetch();
+    expect(w.toasts).toEqual([
+      ["Fetch terminé. backup ignoré : adresse autre que HTTP(S). dead ignoré : fatal: no route", "info"],
+    ]);
   });
 
   it("fusion : réponse illisible après l'envoi = « non confirmé », le statut est relu", async () => {

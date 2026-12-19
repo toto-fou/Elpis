@@ -204,7 +204,7 @@ def test_sandboxes_d_un_ancien_compte_donnees_a_l_hote_d_outils(depot):
         "run/charts/alice/abc.json": ("640", ("elpis-main", donnees)), "run/office_locks": ("700", (hote, donnees)),
         "run/office_locks/key-a.lock": ("600", (hote, donnees))}
     assert {p: _mode(mem / p) for p in ("", "alice", "alice/memory", "alice/memory/USER.md")} == {
-        "": "2770", "alice": "2770", "alice/memory": "2770", "alice/memory/USER.md": "660"}
+        "": "2770", "alice": "2770", "alice/memory": "2770", "alice/memory/USER.md": "640"}
     assert {p: (os.lstat(p).st_mode, os.lstat(p).st_ctime_ns) for p in intacts} == intacts
     assert _proprio(depot, cible) == (MOI, GROUPE) and _proprio(depot, dehors / "s") == (MOI, GROUPE)
     avant = _releve(depot)

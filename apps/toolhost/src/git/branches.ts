@@ -5,6 +5,9 @@ import { outputLines } from "./outputs";
 /** Runs `git <args>` in the repository: whether it succeeded, and what it printed. */
 export type RunGit = (args: readonly string[]) => Promise<{ readonly ok: boolean; readonly stdout: string }>;
 
+/** `git switch`, which by default overwrites the ignored files in its way. */
+export const SWITCH = ["switch", "--no-overwrite-ignore"];
+
 /** Default branches in use, when neither the remote nor its recorded HEAD tells. */
 const USUAL_NAMES = ["main", "master", "develop", "trunk"];
 
@@ -33,19 +36,19 @@ export async function tracking(
   return { branch, upstream: track === "gone" ? "" : upstream, remote, pushRemote };
 }
 
-/** Default branch of a repository: the remote's recorded HEAD, else what the remote answers (`network`, asked only then), else a usual name among its branches, then the local ones; `null` when nothing tells. */
+/** Default branch of a repository: what the remote answers (`network`), which it can change at any time, else its recorded HEAD, else a usual name among its branches, then the local ones; `null` when nothing tells. */
 export async function defaultBranch(git: RunGit, remote: string, network?: RunGit): Promise<string | null> {
   const scope = `refs/remotes/${remote}/`;
-  const recorded = await git(["rev-parse", "-q", "--verify", "--symbolic-full-name", `${scope}HEAD`]);
-  const head = recorded.stdout.trim();
-  if (recorded.ok && head.startsWith(scope)) return head.slice(scope.length);
   const answer = network ? (await network(["ls-remote", "--symref", remote, "HEAD"])).stdout : "";
   const name = /^ref: refs\/heads\/(.+)\tHEAD$/mu.exec(answer)?.[1];
   if (name !== undefined) {
-    // Recorded for the next time: known as soon as that branch is fetched.
+    // Recorded for the reads without network: known as soon as that branch is fetched.
     await git(["symbolic-ref", `${scope}HEAD`, scope + name]);
     return name;
   }
+  const recorded = await git(["rev-parse", "-q", "--verify", "--symbolic-full-name", `${scope}HEAD`]);
+  const head = recorded.stdout.trim();
+  if (recorded.ok && head.startsWith(scope)) return head.slice(scope.length);
   const candidates = [scope, "refs/heads/"].flatMap((s) => USUAL_NAMES.map((n) => s + n));
   const found = outputLines((await git(["for-each-ref", "--format=%(refname)", ...candidates])).stdout);
   const ref = candidates.find((c) => found.includes(c));

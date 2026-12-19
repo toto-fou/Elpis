@@ -6,7 +6,7 @@ import { ok } from "@elpis/mcp-tools";
 
 import { agentEnAnglais } from "../anglais";
 import { avecChangements } from "../changements";
-import { tracking } from "../../git/branches";
+import { SWITCH, tracking } from "../../git/branches";
 import { ToolRefusal } from "../../tool-refusal";
 import {
   containerCwd,
@@ -264,7 +264,7 @@ async function repoAction(c: GitAccount, act: string, a: GitActionArgs): Promise
     case "switch": {
       if (!a.branch) return gitError("branch required");
       const b = validBranch(a.branch);
-      return run(a.create ? ["git", "switch", "-c", b] : ["git", "switch", b]);
+      return run(["git", ...SWITCH, ...(a.create ? ["-c"] : []), b]);
     }
     case "stage":
       return run(a.paths.length ? ["git", "add", "--", ...a.paths.map(safePath)] : ["git", "add", "-A"]);

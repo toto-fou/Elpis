@@ -494,17 +494,14 @@ export async function pull(
   if (remote === ".") f = new GitResult({ returncode: 0, stdout: "", stderr: "" });
   else {
     const url = await remoteUrl(agent, cwd, remote);
-    f = await runNetwork(
-      agent,
-      cwd,
-      ["fetch", "--no-recurse-submodules", remote, ...(branch ? [branch] : [])],
-      {
-        ...o,
-        url,
-        timeoutS,
-        maxOut,
-      },
-    );
+    // A tag can bear the name of the branch; a followed branch deleted on the remote goes, else nothing would tell.
+    const what = branch ? [remote, `refs/heads/${branch}`] : ["--prune", remote];
+    f = await runNetwork(agent, cwd, ["fetch", "--no-recurse-submodules", ...what], {
+      ...o,
+      url,
+      timeoutS,
+      maxOut,
+    });
     if (!f.ok) return f;
   }
   const fetched = remote === "." ? `refs/heads/${branch}` : "FETCH_HEAD";

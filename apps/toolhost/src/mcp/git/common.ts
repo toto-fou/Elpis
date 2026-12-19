@@ -571,9 +571,9 @@ export interface Policy {
   allowed_agent_prefixes: string[];
 }
 
-/** Protected branches (the usual names and the default branch, asked to origin with `network` when it is not known) and agent prefixes: defaults that `.git-tool-policy.json` (64 KiB, read by the agent) can TIGHTEN, never loosen; agent unreachable → `ToolRefusal`. */
+/** Protected branches (the usual names and the default branch, asked to origin with `network`) and agent prefixes: defaults that `.git-tool-policy.json` (64 KiB, read by the agent) can TIGHTEN, never loosen; agent unreachable → `ToolRefusal`. */
 export async function repoPolicy(c: GitAccount, rp: string, network = false): Promise<Policy> {
-  const asked: RunGit = async (args) => outcome(await runGitRemote(c, rp, "origin", args, 30));
+  const asked: RunGit = async (args) => outcome(await runGitRemote(c, rp, "origin", args, 10));
   const default_branch = await defaultBranch(repoGit(c, rp), "origin", network ? asked : undefined);
   const pol: Policy = {
     default_branch,

@@ -42,7 +42,7 @@ import type { DefinitionRoute } from "../app";
 import { arbre, reponseJson, TREE_MAX_ENTRIES, uidDe, une } from "../files/commun";
 import type { ContexteFichiers } from "../files/commun";
 import { redactedCause } from "../redacted-cause";
-import { defaultBranch, isBranchName, tracking } from "./branches";
+import { defaultBranch, isBranchName, SWITCH, tracking } from "./branches";
 import {
   aheadBehind,
   inConflict,
@@ -250,23 +250,38 @@ async function refExists(d: Repo, ref: string): Promise<boolean> {
   return (await git(d, ["show-ref", "--verify", "-q", ref])).returncode === 0;
 }
 
+/** Remote of a branch that follows none: the only one, else origin. */
+async function usualRemote(d: Repo): Promise<string> {
+  const names = splitWords((await git(d, ["remote"])).stdout);
+  return names.length === 1 ? names.join("") : "origin";
+}
+
 /** Arguments of `git switch`: a new branch, a local one, or a remote one through the local branch of the same name, created to follow it. */
 async function switchArgs(
   d: Repo,
   branch: string,
   o: { create?: boolean | undefined; track?: boolean | undefined },
 ): Promise<string[]> {
-  if (o.create) return ["switch", "-c", branch];
-  if (!o.track) return ["switch", branch];
+  if (o.create) return [...SWITCH, "-c", branch];
+  if (!o.track) return [...SWITCH, branch];
   // A remote's name can hold a slash: the longest one that fits.
   const remote = splitWords((await gitOrFail(d, ["remote"])).stdout)
     .filter((name) => branch.startsWith(`${name}/`))
     .sort((a, b) => b.length - a.length)[0];
   if (remote === undefined) throw new HttpError(400, `No remote for the branch ${branch}`);
   const local = branch.slice(remote.length + 1);
-  return (await refExists(d, `refs/heads/${local}`))
-    ? ["switch", local]
-    : ["switch", "-c", local, "--track", `refs/remotes/${branch}`];
+  const ref = `refs/heads/${local}`;
+  const format = "--format=%(refname)%00%(upstream:lstrip=2)";
+  const rows = outputLines((await gitOrFail(d, ["for-each-ref", format, ref])).stdout);
+  const follows = rows.map((row) => row.split("\0")).find(([name]) => name === ref)?.[1];
+  // Without `--track`: it fails on a branch that a clone of a single one does not follow.
+  if (follows === undefined) return [...SWITCH, "-c", local, `refs/remotes/${branch}`];
+  if (follows && follows !== branch)
+    throw new HttpError(
+      409,
+      `The local branch '${local}' follows '${follows}', not '${branch}': rename it, or open that one under another name in the terminal (git switch -c <name> ${branch})`,
+    );
+  return [...SWITCH, local];
 }
 
 /** First pull of a repository without a commit: the remote's branch of the same name, else its default one, checked out and followed. */
@@ -276,8 +291,10 @@ async function firstPull(
   remote: string,
   data: TypedCredentials,
 ): Promise<Dict> {
+  if ((await gitOrFail(d, ["for-each-ref", "--count=1", "refs/heads"])).stdout)
+    throw new HttpError(400, "This branch has no commit yet: commit first, or switch to another one");
   const url = await relayed(() => remoteUrl(d.agent, d.rel, remote));
-  const run = (...args: string[]) => network(ctx, d, args, { url, data });
+  const run = (...args: string[]) => network(ctx, d, args, { url, data, timeoutS: 300 });
   const fetched = await run("fetch", "--no-recurse-submodules", "--end-of-options", remote);
   if (fetched.returncode !== 0) throw new HttpError(400, safeSlice(outputText(fetched), 0, 500));
   const branch = (await git(d, ["branch", "--show-current"])).stdout.trim();
@@ -288,8 +305,14 @@ async function firstPull(
         remote,
         (args) => run(...args),
       );
-  if (name === null) throw new HttpError(400, `'${remote}' has no branch yet: commit, then push`);
-  const r = await gitOrFail(d, ["switch", "-c", name, "--track", `refs/remotes/${remote}/${name}`]);
+  if (name === null) {
+    const some = (await gitOrFail(d, ["for-each-ref", "--count=1", `refs/remotes/${remote}`])).stdout;
+    const what = some
+      ? "has no default branch: switch to one of its branches"
+      : "has no branch yet: commit, then push";
+    throw new HttpError(400, `'${remote}' ${what}`);
+  }
+  const r = await gitOrFail(d, [...SWITCH, "-c", name, `refs/remotes/${remote}/${name}`]);
   return { ok: true, message: shortMessage(r) };
 }
 
@@ -633,7 +656,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       const t = await tracking((args) => git(d, args));
       if (!t) throw new HttpError(400, "Nothing to push yet: commit first");
       const followed = t.pushRemote === "." ? "" : t.pushRemote;
-      const remote = refArg(data.remote || followed || "origin", "remote");
+      const remote = refArg(data.remote || followed || (await usualRemote(d)), "remote");
       let branch = data.branch ? branchArg(data.branch) : "";
       const url = await relayed(() => remoteUrl(d.agent, d.rel, remote, { push: true }));
       const force = data.force === true;
@@ -654,9 +677,11 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
     }),
     withRepo("pull", gitPullBodySchema, async (d, data) => {
       const t = await tracking((args) => git(d, args));
-      const remote = refArg(t?.remote || "origin", "branch remote");
+      const remote = refArg(t?.remote || (await usualRemote(d)), "branch remote");
       if (!t) return firstPull(ctx, d, remote, data);
       if (!t.branch) throw new HttpError(400, "Detached HEAD: switch to a branch to pull");
+      if (remote === "." && !t.upstream)
+        throw new HttpError(400, `The local branch that '${t.branch}' follows no longer exists`);
       const mode = await pullMode(d, t.branch, data.rebase === true);
       // Without an upstream, the remote's branch of the same name, followed from then on.
       const named = t.upstream ? "" : t.branch;
@@ -675,6 +700,8 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       throwRelayRefusal(r);
       if (named && /couldn't find remote ref/u.test(r.stderr))
         throw new HttpError(400, `No branch '${named}' on '${remote}' yet: push it first`);
+      if (r.returncode !== 0 && t.upstream && !(await refExists(d, t.upstream)))
+        throw new HttpError(400, `The branch that '${t.branch}' follows no longer exists on '${remote}'`);
       const ref = `refs/remotes/${remote}/${named}`;
       if (named && (await refExists(d, ref))) {
         const followed = await git(d, ["branch", "-q", `--set-upstream-to=${ref}`, named]);

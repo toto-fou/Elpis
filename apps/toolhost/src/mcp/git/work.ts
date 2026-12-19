@@ -40,7 +40,8 @@ import {
 } from "./common";
 import type { GitAccount } from "./common";
 import { secretsDuDiff } from "./secrets";
-import { startPoint } from "../../git/branches";
+import { startPoint, SWITCH } from "../../git/branches";
+import type { RunGit } from "../../git/branches";
 import { readRepoStatus } from "../../git/outputs";
 import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
@@ -196,7 +197,7 @@ export function gitStartWork(
       const start = await startPoint(repoGit(c, rp), base);
       if (start === null) return noBase(c, rp, base, fetched);
       const newBranch = agentBranch(intent, prefix);
-      const creation = await runGit(c, rp, ["git", "switch", "-c", newBranch, "--no-track", start], {
+      const creation = await runGit(c, rp, ["git", ...SWITCH, "-c", newBranch, "--no-track", start], {
         timeout: 60,
       });
       if (!succeeded(creation))
@@ -613,7 +614,7 @@ async function backupBeforeAbandon(
   c: GitAccount,
   rp: string,
   br: string,
-  base: string,
+  start: string,
   keepBranch: boolean,
 ): Promise<AbandonBackup | { refusal: Dict }> {
   const ref = `${ABANDON_REF_PREFIX}${br}-${timestamp()}`;
@@ -624,7 +625,9 @@ async function backupBeforeAbandon(
       { branch: br },
     ),
   });
-  const st = await runGitReadOnly(c, rp, ["status", "--porcelain=v1"], { timeout: 10, maxOut: 100_000 });
+  // Whatever the settings of the repository hide: what is not listed here is not saved.
+  const args = ["status", "--porcelain=v1", "--untracked-files=normal"];
+  const st = await runGitReadOnly(c, rp, args, { timeout: 10, maxOut: 100_000 });
   if (!succeeded(st)) return refuse("git status", st);
   const head = await runGitReadOnly(c, rp, ["rev-parse", "HEAD"], { timeout: 4, maxOut: 200 });
   if (!succeeded(head)) return refuse("git rev-parse HEAD", head);
@@ -657,7 +660,7 @@ async function backupBeforeAbandon(
   }
   let branch: Dict | null = null;
   if (!keepBranch) {
-    const n = await runGitReadOnly(c, rp, ["rev-list", "--count", `${base}..${sha}`], {
+    const n = await runGitReadOnly(c, rp, ["rev-list", "--count", `${start}..${sha}`], {
       timeout: 10,
       maxOut: 200,
     });
@@ -669,6 +672,17 @@ async function backupBeforeAbandon(
     }
   }
   return { changes, branch };
+}
+
+/** `git switch` arguments to go back to the base: its local branch, the commit of that branch when another worktree holds it, else a new one from origin's. */
+async function backToBase(git: RunGit, base: string): Promise<string[]> {
+  const ref = `refs/heads/${base}`;
+  const { stdout } = await git(["for-each-ref", "--format=%(refname)%00%(worktreepath)", ref]);
+  const heldBy = gitLines(stdout)
+    .map((row) => row.split("\0"))
+    .find(([name]) => name === ref)?.[1];
+  if (heldBy === undefined) return [...SWITCH, "-c", base, `refs/remotes/origin/${base}`];
+  return heldBy ? [...SWITCH, "--detach", ref] : [...SWITCH, base];
 }
 
 /** Exact command that brings the abandoned work back: branch recreated (or found), then changes reapplied, staged. */
@@ -703,23 +717,25 @@ export function gitAbandon(c: GitAccount, a: { repo: string; keep_branch: boolea
           { branch: br },
         );
       const base = pol.default_branch;
-      if (base === null || (await startPoint(repoGit(c, rp), base)) === null)
+      const start = base === null ? null : await startPoint(repoGit(c, rp), base);
+      if (base === null || start === null)
         return gitError(
           "base_unknown",
           "The branch to go back to could not be determined; nothing was discarded. Switch to it with git_action(action='switch', branch='<name>') instead.",
           { branch: br },
         );
-      const backup = await backupBeforeAbandon(c, rp, br, base, a.keep_branch);
+      const backup = await backupBeforeAbandon(c, rp, br, start, a.keep_branch);
       if ("refusal" in backup) return backup.refusal;
-      await runGit(c, rp, ["git", "reset", "--hard", "HEAD"], { timeout: 6 });
-      await runGit(c, rp, ["git", "clean", "-fd"], { timeout: 6 });
-      const sw = await runGit(c, rp, ["git", "switch", base], { timeout: 6 });
-      if (!succeeded(sw))
-        return gitError(
-          "switch_base_failed",
-          `Couldn't switch to base ${JSON.stringify(base)}: ${field(sw, "stderr", 200)}`,
-          { saved: backup, recover: recoverCommand(br, backup, true) },
-        );
+      // All that was saved is staged, and goes with the reset; `clean` would also take files no longer ignored.
+      for (const args of [["reset", "--hard"], await backToBase(repoGit(c, rp), base)]) {
+        const r = await runGit(c, rp, ["git", ...args], { timeout: 60 });
+        if (!succeeded(r))
+          return gitError(
+            "switch_base_failed",
+            `Couldn't go back to base ${JSON.stringify(base)}: git ${args[0]}: ${reason(r)}`,
+            { saved: backup, recover: recoverCommand(br, backup, true) },
+          );
+      }
       let deleted: string | null = null;
       if (!a.keep_branch) {
         const dl = await runGit(c, rp, ["git", "branch", "-D", br], { timeout: 4 });

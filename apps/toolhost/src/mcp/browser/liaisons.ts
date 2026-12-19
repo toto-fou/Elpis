@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/liaisons.ts — sessions ouvertes pour un secret, liées par l'hôte d'outils à ce secret (nom, genre, origines, TLS, politique des sous-agents), par propriétaire du service et session ; oubliées à l'arrêt, au nettoyage, à l'expiration ou sur un déclencheur, bornées en mémoire. */
 
-import { oublierAuRelais } from "./bac";
+import { forgetAtRelay } from "./sandbox-service";
 
 /** Secret pour lequel une session a été ouverte. */
 export interface LiaisonSession {
@@ -18,7 +18,7 @@ export interface LiaisonSession {
 function retirer(k: string): void {
   const l = liaisons.get(k);
   liaisons.delete(k);
-  if (l?.relais) oublierAuRelais(l.relais.compte, l.relais.ids);
+  if (l?.relais) forgetAtRelay(l.relais.compte, l.relais.ids);
 }
 
 /** Liaisons gardées au plus : la plus ancienne part d'abord (une session oubliée refuse pw_login, jamais l'inverse). */

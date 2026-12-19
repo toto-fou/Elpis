@@ -22,7 +22,7 @@ import type { SousAgentHote } from "@elpis/security";
 
 import type { Journal } from "../../journal";
 import { bacDuCompteOutil } from "../espace";
-import { demarrageImpossible, ErreurNavigateurBac, injectionsNavigateurBac, serviceDuCompte } from "./bac";
+import { startFailure, BrowserUnavailable, browserOverrides, accountService } from "./sandbox-service";
 import { liaison } from "./liaisons";
 import { refusSecret } from "./secrets";
 import type { PortSecrets } from "./secrets";
@@ -79,12 +79,11 @@ export async function ouvrirAppel(
         "Leave this session to the main conversation and return your report; the user can allow sub-agents in the secret's policy (Settings › Secrets).",
       ),
     };
-  let service: Awaited<ReturnType<typeof serviceDuCompte>>;
+  let service: Awaited<ReturnType<typeof accountService>>;
   try {
-    service = await serviceDuCompte(username);
+    service = await accountService(username);
   } catch (e) {
-    const panne =
-      e instanceof ErreurNavigateurBac ? e : new ErreurNavigateurBac(demarrageImpossible(username, e));
+    const panne = e instanceof BrowserUnavailable ? e : new BrowserUnavailable(startFailure(username, e));
     return { refus: errPw("browser_sandbox_unavailable", "", { message: panne.message, fix: panne.fix }) };
   }
   return {
@@ -125,7 +124,7 @@ export async function refusUrlAppel(appel: Appel, url: unknown): Promise<Dict | 
   if (hote === "localhost" || hote.endsWith(".localhost") || /^127\./u.test(hote) || hote === "::1")
     return null;
   const port = Number(u.port || (u.protocol === "https:" ? 443 : 80));
-  let juge = injectionsNavigateurBac.juge?.(appel.username) ?? null;
+  let juge = browserOverrides.judge?.(appel.username) ?? null;
   if (juge === null) {
     const profil = (await bacDuCompteOutil(appel.username)).networkProfile;
     juge = jugeRelaisBac(() => profil);

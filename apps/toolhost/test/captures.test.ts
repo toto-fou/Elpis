@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { creerFamilleCaptures, sessionDeLaCapture } from "../src/captures";
 import { creerAppToolhost } from "../src/app";
-import { injectionsNavigateurBac } from "../src/mcp/browser/bac";
+import { browserOverrides } from "../src/mcp/browser/sandbox-service";
 import { configTest, dossierTemporaire, entetes, journalMuet } from "./aides";
 import "@elpis/browser/test";
 
@@ -76,7 +76,7 @@ describe("GET /api/playwright/screenshot/{filename}", () => {
     vi.stubEnv("PW_OWNERS_DIR", proprietaires);
   });
   afterAll(async () => {
-    injectionsNavigateurBac.service = null;
+    browserOverrides.service = null;
     vi.unstubAllEnvs();
     await new Promise<void>((fin) => service.close(() => fin()));
     fermerDossier();
@@ -84,7 +84,7 @@ describe("GET /api/playwright/screenshot/{filename}", () => {
 
   /** Hôte dont le service du bac de chaque compte est le faux service (ou un socket absent). */
   async function app(absent = false): ReturnType<typeof creerAppToolhost> {
-    injectionsNavigateurBac.service = (compte) => {
+    browserOverrides.service = (compte) => {
       comptes.push(compte);
       return { socket: absent ? `${socket}.absent` : socket, jeton: "" };
     };

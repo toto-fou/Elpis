@@ -43,19 +43,19 @@ export {
 export {
   BROWSER_CA_CERT,
   BROWSER_DATA,
+  BROWSER_HOST_NAMES,
+  BROWSER_MOUNTS,
   BROWSER_RELAY_SOCKET,
   BROWSER_SOCKET,
+  BROWSER_START_SCRIPT,
   BROWSER_STATES_DIR,
   BROWSER_UID,
   BROWSER_USER,
-  empreinteNavigateur,
-  MONTAGES_NAVIGATEUR,
-  montagesNavigateur,
-  NOMS_HOTE,
-  reglagesNavigateurBac,
-  SCRIPT_NAVIGATEUR,
-  sourcesNavigateur,
-} from "./navigateur";
+  browserFingerprint,
+  browserMounts,
+  browserMountSources,
+  browserSources,
+} from "./browser";
 export { entreePermise, FORMAT_ENTREE, PATH_COMPTE, PREFIXE_NPM, profilFiltre } from "./durcissement";
 export {
   adressesEpinglables,

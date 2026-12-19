@@ -11,7 +11,7 @@ import type { ContexteAppel } from "@elpis/mcp-tools";
 import type { SecretApplicable } from "../../rappel";
 import { ouvrirAppel } from "./appel";
 import type { ServicesBrowser } from "./appel";
-import { dureeLiaisonMs, lierAuRelais, relaisDe } from "./bac";
+import { bindingLifetimeMs, bindToRelay, relayOf } from "./sandbox-service";
 import { liaison } from "./liaisons";
 import type { LiaisonSession } from "./liaisons";
 import { applicables, conseilSecret, HORS_APPLICATION, refusSecret, resolutionDifferee } from "./secrets";
@@ -159,7 +159,7 @@ async function connexionParRelais(
   secret: SecretApplicable,
 ): Promise<unknown> {
   const compte = lien.relais?.compte ?? "";
-  const relais = relaisDe(compte);
+  const relais = relayOf(compte);
   const differee = resolutionDifferee(s.secrets ?? null, "web-login", origine, secret.name);
   if (differee === null) return HORS_APPLICATION;
   if (relais === null || !compte)
@@ -169,14 +169,14 @@ async function connexionParRelais(
     });
   const sub = substitut();
   const id = `login-${randomBytes(8).toString("hex")}`;
-  lierAuRelais(compte, {
+  bindToRelay(compte, {
     id,
     nom: secret.name,
     kind: "web-login",
     origines: secret.origins.length ? secret.origins : [origine],
     tls: lien.tls,
     substitut: sub,
-    dureeMs: dureeLiaisonMs(),
+    dureeMs: bindingLifetimeMs(),
     resoudre: differee,
   });
   lien.relais?.ids.push(id);

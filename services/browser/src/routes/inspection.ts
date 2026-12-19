@@ -4,13 +4,13 @@ import path from "path";
 
 import type { Application, Request, Response } from "express";
 
-import { LARGEUR_VISION, ecrireCapture, pasDeLAppel, visionDemandee } from "../captures.ts";
+import { VISION_WIDTH, writeScreenshot, callStep, visionRequested } from "../captures.ts";
 import type { ServiceContext } from "../contexte.ts";
 import { documentSansFragment } from "../evenements.ts";
 import { getAllFrames } from "../localisateur.ts";
 import { selecteurUnique, sourceDe } from "../page_util.ts";
 import type { Boite } from "../page_util.ts";
-import { SCREENSHOT_DIR } from "../reglages.ts";
+import { SCREENSHOT_DIR } from "../settings.ts";
 import { BUDGET_GESTE_MS, intercepteurs } from "../requete.ts";
 import { compactConsole } from "../result_util.ts";
 import { bestEffort } from "../best-effort.ts";
@@ -965,7 +965,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
         s._inspectSnapshots = s._inspectSnapshots || {}; // step -> Set<key>
         const currentKeys = new Set(data.interactives.map((it) => `${it.selector}|${it.type}|${it.text}`));
         // Snapshot the current state under the step of this call for future diffs.
-        const upcomingStep = pasDeLAppel(req);
+        const upcomingStep = callStep(req);
         s._inspectSnapshots[upcomingStep] = currentKeys;
         // Bound the snapshot history so it can't grow forever (keep last 20)
         const snapKeys = Object.keys(s._inspectSnapshots)
@@ -991,10 +991,10 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
         // Vision du modèle demandée par l'hôte d'outils : une capture réduite à 1024 px, prise avant la réponse dans ce qui reste du délai du client (sans marge : pas d'image, plutôt qu'une inspection hors délai) ; le core la relit par son nom.
         const resteMs = (req.recuA || Date.now()) + BUDGET_GESTE_MS - MARGE_VISION_MS - Date.now();
         const vision =
-          visionDemandee(req) && resteMs >= DELAI_VISION_MIN_MS
-            ? await ecrireCapture(ctx, page, req.sessionId, `vision_${req.sessionId}_${upcomingStep}.jpg`, {
-                largeur: LARGEUR_VISION,
-                delaiMs: Math.min(DELAI_VISION_MAX_MS, resteMs),
+          visionRequested(req) && resteMs >= DELAI_VISION_MIN_MS
+            ? await writeScreenshot(ctx, page, req.sessionId, `vision_${req.sessionId}_${upcomingStep}.jpg`, {
+                width: VISION_WIDTH,
+                timeoutMs: Math.min(DELAI_VISION_MAX_MS, resteMs),
               })
             : null;
 

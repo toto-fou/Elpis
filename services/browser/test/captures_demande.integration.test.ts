@@ -5,10 +5,10 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { demarrerService, raisonDeSauter } from "./aides/service.ts";
-import type { Service } from "./aides/service.ts";
+import { startService, skipReason } from "./helpers/service.ts";
+import type { Service } from "./helpers/service.ts";
 
-const SAUT = await raisonDeSauter();
+const SAUT = await skipReason();
 
 const SITE = "http://93.184.216.34";
 const OWNER = "essai";
@@ -44,14 +44,14 @@ async function appel(
   route: string,
   { corps, captures = false, vision = false }: OptionsAppel = {},
 ) {
-  const entetes: Record<string, string> = { Authorization: `Bearer ${svc.jeton}` };
+  const entetes: Record<string, string> = { Authorization: `Bearer ${svc.token}` };
   if (captures) entetes["x-elpis-captures"] = "1";
   if (vision) entetes["x-elpis-vision"] = "1";
-  const r = await svc.brute(methode, route, {
-    corps: methode === "GET" ? undefined : { owner: OWNER, session_id: sid, ...corps },
-    entetes,
+  const r = await svc.raw(methode, route, {
+    body: methode === "GET" ? undefined : { owner: OWNER, session_id: sid, ...corps },
+    headers: entetes,
   });
-  return { status: r.statut, corps: r.corps, entetes: r.entetes, texte: r.texte };
+  return { status: r.status, corps: r.body, entetes: r.headers, texte: r.text };
 }
 
 const inspecter = (params: Record<string, string> = {}, o: OptionsAppel = {}) =>
@@ -63,7 +63,7 @@ const inspecter = (params: Record<string, string> = {}, o: OptionsAppel = {}) =>
 
 const captures = () =>
   fs
-    .readdirSync(path.join(svc.dossier, "screenshots"))
+    .readdirSync(path.join(svc.folder, "screenshots"))
     .filter((f) => f.includes(sid))
     .sort();
 
@@ -80,7 +80,7 @@ function tailleJpeg(octets: Buffer) {
 }
 
 async function attendreFichier(nom: string, ms = 5000) {
-  const chemin = path.join(svc.dossier, "screenshots", nom);
+  const chemin = path.join(svc.folder, "screenshots", nom);
   for (const fin = Date.now() + ms; Date.now() < fin;) {
     if (fs.existsSync(chemin) && fs.statSync(chemin).size > 0) return fs.readFileSync(chemin);
     await new Promise((r) => setTimeout(r, 50));
@@ -90,10 +90,10 @@ async function attendreFichier(nom: string, ms = 5000) {
 
 before(async () => {
   if (SAUT) return;
-  svc = await demarrerService<Corps>();
+  svc = await startService<Corps>();
   const r = await svc.post("/start", { owner: OWNER, url: "about:blank", isolated: true });
-  assert.equal(r.statut, 200, r.texte);
-  sid = r.corps.session_id;
+  assert.equal(r.status, 200, r.text);
+  sid = r.body.session_id;
   await svc.post("/mock/add", {
     owner: OWNER,
     session_id: sid,
@@ -105,7 +105,7 @@ before(async () => {
 });
 
 after(async () => {
-  if (svc) await svc.arreter();
+  if (svc) await svc.stop();
 });
 
 test(
@@ -167,12 +167,12 @@ test(
       corps: { script: "window.scrollTo(0, 2400); window.scrollY" },
     });
     assert.equal(defile.status, 200, defile.texte);
-    for (const f of captures()) fs.unlinkSync(path.join(svc.dossier, "screenshots", f));
+    for (const f of captures()) fs.unlinkSync(path.join(svc.folder, "screenshots", f));
     const r = await inspecter({}, { vision: true });
     assert.equal(r.status, 200, r.texte);
     assert.equal(r.corps.vision_screenshot, `vision_${sid}_${r.corps.step}.jpg`);
     assert.equal(r.corps.screenshot_step, undefined);
-    const octets = fs.readFileSync(path.join(svc.dossier, "screenshots", r.corps.vision_screenshot));
+    const octets = fs.readFileSync(path.join(svc.folder, "screenshots", r.corps.vision_screenshot));
     assert.deepEqual(tailleJpeg(octets), [1024, 576]);
     // Page défilée : la capture montre la fenêtre (blocs colorés), pas le haut blanc du document.
     assert.ok(octets.length > 8000, `capture blanche (${octets.length} octets)`);
@@ -184,7 +184,7 @@ test(
   "captures explicites (screenshot, élément, som) : shot_<sid>_<pas>.png écrit avec ou sans captures d'étape, jamais d'étape en double",
   { skip: SAUT, timeout: 60000 },
   async () => {
-    for (const f of captures()) fs.unlinkSync(path.join(svc.dossier, "screenshots", f));
+    for (const f of captures()) fs.unlinkSync(path.join(svc.folder, "screenshots", f));
     const vue = await appel("POST", "/screenshot");
     assert.equal(vue.status, 200, vue.texte);
     const n = (await inspecter()).corps.step - 1;
@@ -203,7 +203,7 @@ test(
     assert.equal(som.corps.screenshot, `shot_${sid}_${som.corps.step}.png`);
     assert.equal(som.corps.screenshot_step, undefined);
     await new Promise((r) => setTimeout(r, 400));
-    const png = fs.readFileSync(path.join(svc.dossier, "screenshots", `shot_${sid}_${n}.png`));
+    const png = fs.readFileSync(path.join(svc.folder, "screenshots", `shot_${sid}_${n}.png`));
     assert.equal(png.readUInt32BE(0), 0x89504e47);
     assert.deepEqual(
       captures(),

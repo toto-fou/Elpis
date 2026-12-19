@@ -18,7 +18,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import {
   ErreurLancement,
-  reglagesNavigateurBac as montagesDuNavigateur,
+  browserMountSources as montagesDuNavigateur,
   sandboxAdminConfigDepuis,
   UserSandbox,
 } from "@elpis/sandbox";
@@ -27,16 +27,16 @@ import type { Regle } from "@elpis/sandbox/test";
 import { chargerAutorite, RelaisNavigateur, reglagesAutorite } from "@elpis/browser";
 
 import {
-  arreterNavigateursBac,
-  bacIndisponible,
-  balayerNavigateursBac,
-  dureeLiaisonMs,
-  poserCertificat,
-  poserRelaisPourTests,
-  reglagesNavigateurBac,
-  relaisDe,
-  serviceDuCompte,
-} from "../src/mcp/browser/bac";
+  closeBrowserRelays,
+  sandboxUnavailable,
+  sweepIdleRelays,
+  bindingLifetimeMs,
+  writeCertificate,
+  setRelayForTests,
+  browserTimings,
+  relayOf,
+  accountService,
+} from "../src/mcp/browser/sandbox-service";
 
 const dossier = mkdtempSync(path.join(tmpdir(), "nav-bac-"));
 afterAll(() => rmSync(dossier, { recursive: true, force: true }));
@@ -47,17 +47,17 @@ describe("certificat de l'autorité dans /run/elpis du bac", () => {
     writeFileSync(hote, "{}", { mode: 0o600 });
     const ca = path.join(dossier, "browser-ca.crt");
     symlinkSync(hote, ca);
-    expect(poserCertificat(ca, "PEM-1")).toBe(false);
+    expect(writeCertificate(ca, "PEM-1")).toBe(false);
     expect(readFileSync(hote, "utf8")).toBe("{}");
     expect(statSync(hote).mode & 0o777).toBe(0o600);
     expect(lstatSync(ca).isFile()).toBe(true);
     expect(readFileSync(ca, "utf8")).toBe("PEM-1");
     expect(statSync(ca).mode & 0o777).toBe(0o644);
-    expect(poserCertificat(ca, "PEM-1")).toBe(false);
-    expect(poserCertificat(ca, "PEM-2")).toBe(true);
+    expect(writeCertificate(ca, "PEM-1")).toBe(false);
+    expect(writeCertificate(ca, "PEM-2")).toBe(true);
     rmSync(ca);
     execFileSync("mkfifo", [ca]);
-    expect(poserCertificat(ca, "PEM-2")).toBe(false);
+    expect(writeCertificate(ca, "PEM-2")).toBe(false);
     expect(readFileSync(ca, "utf8")).toBe("PEM-2");
     expect(readdirSync(dossier).sort()).toEqual(["browser-ca.crt", "config.json"]);
   });
@@ -84,16 +84,16 @@ describe("relais d'un compte inactif et autorité", () => {
         resoudre: async () => null,
       });
       const t = Date.now();
-      poserRelaisPourTests("inactif", relais, t);
-      const terme = t + dureeLiaisonMs() + reglagesNavigateurBac.margeInactiviteMs;
-      expect(await balayerNavigateursBac(terme - 1)).toEqual([]);
-      expect(relaisDe("inactif")).toBe(relais);
-      expect(await balayerNavigateursBac(terme + 1)).toEqual(["inactif"]);
-      expect(relaisDe("inactif")).toBeNull();
+      setRelayForTests("inactif", relais, t);
+      const terme = t + bindingLifetimeMs() + browserTimings.idleMarginMs;
+      expect(await sweepIdleRelays(terme - 1)).toEqual([]);
+      expect(relayOf("inactif")).toBe(relais);
+      expect(await sweepIdleRelays(terme + 1)).toEqual(["inactif"]);
+      expect(relayOf("inactif")).toBeNull();
       expect(relais.ids()).toEqual([]);
       expect(relais.ecoute()).toBe(false);
     } finally {
-      await arreterNavigateursBac();
+      await closeBrowserRelays();
     }
   });
 
@@ -136,12 +136,12 @@ describe("bac qui ne peut pas servir le navigateur : l'outil renvoie vers l'admi
       [bac(), absent],
       [bac([{ motif: ["version"], rc: 1, err: "Cannot connect to the Docker daemon" }]), new Error("x")],
     ] as const)
-      expect(await bacIndisponible(b, panne)).toMatchObject(ADMINISTRATEUR);
+      expect(await sandboxUnavailable(b, panne)).toMatchObject(ADMINISTRATEUR);
     expect(
-      await bacIndisponible(bac([{ motif: ["image", "inspect"], rc: 1 }]), new Error("x")),
+      await sandboxUnavailable(bac([{ motif: ["image", "inspect"], rc: 1 }]), new Error("x")),
     ).toMatchObject(ADMINISTRATEUR);
     for (const panne of [new Error("boom"), null])
-      expect(await bacIndisponible(bac(), panne)).toMatchObject({
+      expect(await sandboxUnavailable(bac(), panne)).toMatchObject({
         message: "The browser of your sandbox could not be started.",
         fix: "Retry once; if it fails again, tell the user to ask their administrator.",
       });
@@ -150,13 +150,13 @@ describe("bac qui ne peut pas servir le navigateur : l'outil renvoie vers l'admi
   it("navigateur non installé (headless shell absent) : refus avant tout appel au bac", async () => {
     montagesDuNavigateur.playwright = path.join(dossier, "ms-playwright-absent");
     try {
-      await expect(serviceDuCompte("alice")).rejects.toMatchObject({
-        name: "ErreurNavigateurBac",
+      await expect(accountService("alice")).rejects.toMatchObject({
+        name: "BrowserUnavailable",
         ...ADMINISTRATEUR,
       });
     } finally {
       montagesDuNavigateur.playwright = null;
-      await arreterNavigateursBac();
+      await closeBrowserRelays();
     }
   });
 });

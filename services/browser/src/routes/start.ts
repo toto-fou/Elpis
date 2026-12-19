@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/routes/demarrage.ts — /start : session d'un propriétaire (réutilisation, état sauvegardé, options de contexte, quotas, éviction), première navigation. */
+/** services/browser/src/routes/start.ts — /start: session of an owner (reuse, saved state, context options, quotas, eviction), first navigation. */
 import fs from "fs";
 import path from "path";
 import { devices } from "playwright";
@@ -18,13 +18,13 @@ import {
 import { giveFile } from "../handover.ts";
 import { safeRemoveOverlays } from "../interaction.ts";
 import { authHint, cleanNavError } from "../nav_util.ts";
-import { LOCK_MAX_W, LOCK_WAIT_MS, PW_MUTEX, RECORDINGS_DIR } from "../reglages.ts";
+import { LOCK_MAX_W, LOCK_WAIT_MS, PW_MUTEX, RECORDINGS_DIR } from "../settings.ts";
 import { sansAnsi } from "../result_util.ts";
 import { origineDe } from "../secret_util.ts";
 import { acquireLock, isLockRejection, makeLock } from "../session_lock.ts";
 import type { ErreurVerrou, Liberer } from "../session_lock.ts";
 import { planSessionSlot, safeDownloadName, safeOwner } from "../session_util.ts";
-import type { PlanPlace } from "../session_util.ts";
+import type { SlotPlan } from "../session_util.ts";
 import {
   MAX_SESSIONS_PER_GROUP,
   MAX_SESSIONS_PER_OWNER,
@@ -35,8 +35,8 @@ import {
 } from "../sessions.ts";
 import { bestEffort, tolerated } from "../best-effort.ts";
 
-/** Corps de /start. */
-interface CorpsDemarrage {
+/** Body of /start. */
+interface StartBody {
   url: string;
   /** Cookies and storage the tool host kept for this owner. */
   storage_state?: Exclude<BrowserContextOptions["storageState"], string>;
@@ -56,30 +56,30 @@ interface CorpsDemarrage {
   relay_binding?: { key: string; origins: string[] } | null;
 }
 
-/** Première navigation d'une session démarrée : détails de la réponse, ou avertissement de navigation. */
-type NavDemarrage = Awaited<ReturnType<typeof detailsNavigation>> & { nav_warning?: string };
+/** First navigation of a started session: details of the reply, or navigation warning. */
+type StartNav = Awaited<ReturnType<typeof detailsNavigation>> & { nav_warning?: string };
 
-/** Liaison au relais d'une session : clé envoyée dans ENTETE_LIAISON, origines qui la reçoivent. */
-interface LiaisonRelais {
-  cle: string;
-  origines: ReadonlySet<string | null>;
+/** Relay binding of a session: key sent in BINDING_HEADER, origins that receive it. */
+interface RelayBinding {
+  key: string;
+  origins: ReadonlySet<string | null>;
 }
 
-/** Limite qui a fait céder une session. */
-type Limite = "owner" | "group";
+/** Limit that made a session give way. */
+type Limit = "owner" | "group";
 
-/** Fenêtre de Chrome, dont le script d'initialisation masque `chrome.runtime`. */
-type FenetreChrome = Window & { chrome?: { runtime?: unknown } };
+/** Chrome window, whose init script hides `chrome.runtime`. */
+type ChromeWindow = Window & { chrome?: { runtime?: unknown } };
 
-// Indice joint à un démarrage arrivé sur un 401/407.
-const indiceAuthDemarrage = (nav: { http_status?: number | null }) => {
+// Hint attached to a start that landed on a 401/407.
+const startAuthHint = (nav: { http_status?: number | null }) => {
   const h = authHint(nav.http_status ?? null);
   return h ? { auth_hint: h } : {};
 };
 
-// Liaison d'authentification HTTP du relais de l'hôte (clé et origines) ; la clé part dans l'en-tête ENTETE_LIAISON des seules requêtes de la session vers ces origines, le relais y ajoute Authorization.
-const ENTETE_LIAISON = "x-elpis-binding";
-function liaisonRelais(b: CorpsDemarrage): LiaisonRelais | null | undefined {
+// HTTP authentication binding of the host relay (key and origins): the key goes in the BINDING_HEADER header of the session's requests to these origins only, and the relay adds Authorization.
+const BINDING_HEADER = "x-elpis-binding";
+function relayBinding(b: StartBody): RelayBinding | null | undefined {
   const l = b.relay_binding;
   if (l === undefined || l === null) return null;
   if (
@@ -91,17 +91,17 @@ function liaisonRelais(b: CorpsDemarrage): LiaisonRelais | null | undefined {
     l.origins.some((o) => origineDe(o) !== o)
   )
     return undefined;
-  return { cle: l.key, origines: new Set(l.origins) };
+  return { key: l.key, origins: new Set(l.origins) };
 }
 
-// Refus (400) d'un démarrage au `tls` inconnu ou à la liaison du relais invalide, ou qui enregistrerait cette liaison (HAR, trace) ; null sinon.
-export function refusDemarrage(b: CorpsDemarrage) {
+// Refusal (400) of a start with an unknown `tls`, an invalid relay binding, or one that would record that binding (HAR, trace); null otherwise.
+export function startRefusal(b: StartBody) {
   if (b.tls !== undefined && b.tls !== null && b.tls !== "strict" && b.tls !== "insecure")
     return { error: "tls must be 'strict' or 'insecure'.", code: "invalid_option" };
-  const liaison = liaisonRelais(b);
-  if (liaison === undefined)
+  const binding = relayBinding(b);
+  if (binding === undefined)
     return { error: "relay_binding must be { key, origins }.", code: "invalid_option" };
-  if (liaison && (b.record_har || b.trace))
+  if (binding && (b.record_har || b.trace))
     return {
       error: "HAR and trace recordings would keep the relay binding of HTTP authentication.",
       code: "recording_with_credentials",
@@ -115,8 +115,8 @@ export function refusDemarrage(b: CorpsDemarrage) {
   return null;
 }
 
-// Options fixées à la création d'un contexte : sans effet sur une session reprise.
-const OPTIONS_DE_CREATION: (keyof CorpsDemarrage)[] = [
+// Options fixed when a context is created: no effect on a reused session.
+const CREATION_OPTIONS: (keyof StartBody)[] = [
   "record_har",
   "trace",
   "record_video",
@@ -127,54 +127,54 @@ const OPTIONS_DE_CREATION: (keyof CorpsDemarrage)[] = [
   "color_scheme",
   "touch",
 ];
-const optionsDeCreation = (b: CorpsDemarrage) =>
-  OPTIONS_DE_CREATION.filter((k) => (k === "touch" ? typeof b[k] === "boolean" : Boolean(b[k])));
+const creationOptions = (b: StartBody) =>
+  CREATION_OPTIONS.filter((k) => (k === "touch" ? typeof b[k] === "boolean" : Boolean(b[k])));
 
-// Plafond qui a fait céder une session, en clair pour le modèle.
-const LIMITES_SESSIONS: Record<Limite, () => string> = {
+// Limit that made a session give way, in plain words for the model.
+const SESSION_LIMITS: Record<Limit, () => string> = {
   owner: () => `at most ${MAX_SESSIONS_PER_OWNER} sessions per owner`,
   group: () => `at most ${MAX_SESSIONS_PER_GROUP} sessions for an account and its sub-agents`,
 };
 
-// Session qui va céder sa place : identifiant, adresse, inactivité et raison.
-function descriptionEviction(ctx: ServiceContext, sid: string, limite: Limite, now: number) {
+// Session about to give way: id, address, idle time and reason.
+function evictionDescription(ctx: ServiceContext, sid: string, limit: Limit, now: number) {
   const { sessions } = ctx;
   const s: Partial<Session> = sessions.get(sid) || {};
-  const url = bestEffort("demarrage.pageUrl", () => s.page?.url?.() || "") ?? "";
+  const url = bestEffort("start.pageUrl", () => s.page?.url?.() || "") ?? "";
   return {
     session_id: sid,
     url: url.substring(0, 120),
     idle_sec: Math.round((now - (s.lastActivity || now)) / 1000),
     isolated: Boolean(s.isolated),
-    reason: `closed to stay within ${(LIMITES_SESSIONS[limite] || LIMITES_SESSIONS.owner)()}`,
+    reason: `closed to stay within ${(SESSION_LIMITS[limit] || SESSION_LIMITS.owner)()}`,
   };
 }
 
-function avisEviction(evincees: ReturnType<typeof descriptionEviction>[]) {
+function evictionNotice(evicted: ReturnType<typeof evictionDescription>[]) {
   return (
-    `To open this session, ${evincees.length} older idle session(s) of yours were closed (${evincees.map((e) => e.session_id).join(", ")}): ` +
-    `${evincees[0]!.reason.replace(/^closed /, "")}. Their session_id no longer works; a session that is busy or opened for a secret is never closed.`
+    `To open this session, ${evicted.length} older idle session(s) of yours were closed (${evicted.map((e) => e.session_id).join(", ")}): ` +
+    `${evicted[0]!.reason.replace(/^closed /, "")}. Their session_id no longer works; a session that is busy or opened for a secret is never closed.`
   );
 }
 
-// Refus quand toutes les sessions du demandeur sont protégées (occupées ou liées à un secret) : lesquelles, et quoi faire.
-function refusSessionsProtegees(ctx: ServiceContext, slot: Extract<PlanPlace, { cause: "protegees" }>) {
+// Refusal when every session of the requester is protected (busy or bound to a secret): which ones, and what to do.
+function protectedSessionsRefusal(ctx: ServiceContext, slot: Extract<SlotPlan, { cause: "protegees" }>) {
   const { sessions } = ctx;
-  const protegees = (slot.protected || []).map((sid) => {
+  const protectedSessions = (slot.protected || []).map((sid) => {
     const s: Partial<Session> = sessions.get(sid) || {};
     return { session_id: sid, why: s.tls ? "opened for a secret" : "busy" };
   });
   return {
-    error: `Browser session limit reached (${(LIMITES_SESSIONS[slot.limit] || LIMITES_SESSIONS.owner)()}) and none of your sessions can be closed for this one: each is busy or opened for a secret.`,
+    error: `Browser session limit reached (${(SESSION_LIMITS[slot.limit] || SESSION_LIMITS.owner)()}) and none of your sessions can be closed for this one: each is busy or opened for a secret.`,
     code: "browser_quota",
-    protected_sessions: protegees,
+    protected_sessions: protectedSessions,
     fix: "Stop a session you no longer need with pw_session(action='stop', session_id=…), or reuse one: start without isolated=true reuses your main session (a new tab), and starting again for the same secret reuses its session.",
   };
 }
 
 export function registerStartRoutes(app: Application, ctx: ServiceContext) {
   const { sessions } = ctx;
-  app.post("/start", async (req: Request<CorpsDemarrage>, res: Response): Promise<Response | void> => {
+  app.post("/start", async (req: Request<StartBody>, res: Response): Promise<Response | void> => {
     let _startRelease: Liberer | null = null;
     try {
       const {
@@ -191,19 +191,18 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
         trace = false,
         record_video = false,
       } = req.body;
-      // Propriétaire obligatoire (2026-09-30) : c'est lui qui borne l'accès
-      // à la session, à ses états sauvegardés et à ses téléchargements.
+      // The owner is required: it bounds access to the session, its saved states and its downloads.
       const owner = safeOwner(req.body.owner);
-      if (!owner) return res.status(400).json({ error: "owner requis." });
-      // Groupe du quota : le compte d'un sous-agent à session isolée (absent : le propriétaire seul).
+      if (!owner) return res.status(400).json({ error: "owner required." });
+      // Quota group: the account of a sub-agent with an isolated session (absent: the owner alone).
       const group = safeOwner(req.body.group) || owner;
-      // Session ouverte pour un secret du coffre : politique TLS du secret (`tls`), contexte neuf, jamais reprise ensuite.
-      const refus = refusDemarrage(req.body);
-      if (refus) return res.status(400).json(refus);
+      // Session opened for a vault secret: TLS policy of the secret (`tls`), fresh context, never reused afterwards.
+      const refusal = startRefusal(req.body);
+      if (refusal) return res.status(400).json(refusal);
       const tls = req.body.tls || null;
       if (url) {
-        const motif = await refusUrl(url);
-        if (motif) return repondreRefus(res, url, motif);
+        const reason = await refusUrl(url);
+        if (reason) return repondreRefus(res, url, reason);
       }
 
       if (PW_MUTEX && owner && !isolated && !tls) {
@@ -211,49 +210,42 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
           _startRelease = await acquireLock(_ownerStartLock(ctx, owner), { waitMs: LOCK_WAIT_MS });
         } catch (e) {
           return res.status((e as ErreurVerrou).code === 429 ? 429 : 423).json({
-            error: "Un démarrage de session est déjà en cours pour cet utilisateur — réessaie.",
+            error: "A session start is already in progress for this user: try again.",
             retryable: true,
           });
         }
       }
 
-      // ── Une instance par utilisateur ────────────────────────────
-      // Si cet `owner` a déjà une session vivante, on la réutilise au
-      // lieu d'ouvrir un second contexte. L'URL demandée (le cas
-      // échéant) s'ouvre dans un NOUVEL ONGLET de l'instance existante :
-      // rien en cours n'est perdu, et l'utilisateur accumule des
-      // onglets entre lesquels il peut basculer (switch_tab).
+      // One instance per user: an owner with a live session reuses it instead of opening a second context; the requested URL opens in a NEW TAB of that instance, so nothing running is lost and tabs accumulate for switch_tab.
       if (owner && !isolated && !tls) {
-        // isolated=true ou politique TLS → contexte neuf, pas de réutilisation
+        // isolated=true or a TLS policy → fresh context, no reuse
         const existing = await findLiveSessionByOwner(ctx, owner);
         if (existing) {
           const [existingSid, s] = existing;
-          const sansEffet = optionsDeCreation(req.body);
-          if (sansEffet.length) {
+          const ineffective = creationOptions(req.body);
+          if (ineffective.length) {
             return res.status(409).json({
-              error: `A session is already open for this account (one per account): ${sansEffet.join(", ")} can only be set when a session is created, so they were NOT applied and nothing was opened.`,
+              error: `A session is already open for this account (one per account): ${ineffective.join(", ")} can only be set when a session is created, so they were NOT applied and nothing was opened.`,
               code: "session_options_need_new_session",
-              ignored_options: sansEffet,
+              ignored_options: ineffective,
               session_id: existingSid,
-              fix: `Start again with isolated=true to get a new separate session with these options, or close this one first (pw_session action='stop'), or drop ${sansEffet.join(", ")} to open the url in a new tab of the existing session.`,
+              fix: `Start again with isolated=true to get a new separate session with these options, or close this one first (pw_session action='stop'), or drop ${ineffective.join(", ")} to open the url in a new tab of the existing session.`,
             });
           }
-          // AUDIT 2026-06 — la mutation tabs/page se fait SOUS le mutex
-          // de la session réutilisée (une op en vol sur cette page ne
-          // doit pas voir s.page changer sous ses pieds).
+          // The tabs/page mutation runs UNDER the lock of the reused session: a running operation on that page must not see s.page change under its feet.
           let _reuseRelease: Liberer | null = null;
           if (PW_MUTEX && s._lock) {
             try {
               _reuseRelease = await acquireLock(s._lock, { waitMs: LOCK_WAIT_MS, maxWaiters: LOCK_MAX_W });
             } catch (e) {
               if (!isLockRejection(e)) throw e;
-              return res.status(423).json({ error: "Session occupée — réessaie.", retryable: true });
+              return res.status(423).json({ error: "Session busy: try again.", retryable: true });
             }
           }
           try {
             s.lastActivity = Date.now();
             let tabIndex = s.tabs.indexOf(s.page);
-            let nav: NavDemarrage = {};
+            let nav: StartNav = {};
             if (url) {
               const reusePage = await s.context.newPage();
               attachDialogHandler(reusePage, s.dialogState || (s.dialogState = makeDialogState()));
@@ -262,7 +254,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
               try {
                 const resp = await reusePage.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
                 await Promise.race([
-                  reusePage.waitForLoadState("networkidle").catch(tolerated("demarrage.waitForLoadState")),
+                  reusePage.waitForLoadState("networkidle").catch(tolerated("start.waitForLoadState")),
                   reusePage.waitForTimeout(3000),
                 ]);
                 nav = await detailsNavigation(resp, url, reusePage.url());
@@ -273,10 +265,10 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
               s.tabs.push(reusePage);
               s.page = reusePage;
               tabIndex = s.tabs.length - 1;
-              await reusePage.bringToFront().catch(tolerated("demarrage.bringToFront"));
+              await reusePage.bringToFront().catch(tolerated("start.bringToFront"));
             }
             console.log(
-              `[START] Réutilisation session ${existingSid.substring(0, 8)}… (owner=${owner}, tabs=${s.tabs.length})`,
+              `[START] Reusing session ${existingSid.substring(0, 8)}… (owner=${owner}, tabs=${s.tabs.length})`,
             );
             return res.json({
               status: "reused",
@@ -285,21 +277,20 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
               tab_index: tabIndex,
               total_tabs: s.tabs.length,
               url: s.page.url(),
-              title: await s.page.title().catch(tolerated("demarrage.title", "")),
+              title: await s.page.title().catch(tolerated("start.title", "")),
               ...nav,
-              ...indiceAuthDemarrage(nav),
+              ...startAuthHint(nav),
               note:
-                "Instance unique par utilisateur : session existante réutilisée" +
-                (url ? ", URL ouverte dans un nouvel onglet (utilisez switch_tab pour basculer)." : "."),
-              // Un état ne se pose qu'à la création du contexte : le
-              // dire plutôt que laisser croire la session chargée.
+                "One instance per user: existing session reused" +
+                (url ? ", URL opened in a new tab (use switch_tab to switch)." : "."),
+              // A state applies only when the context is created: say so rather than let the session look loaded.
               ...(storageState
                 ? {
                     state_loaded: false,
                     warning:
-                      "load_state_id non appliqué : la session déjà ouverte de ce compte " +
-                      "est réutilisée. Pour charger l'état : start avec isolated=true, " +
-                      "ou fermez d'abord cette session (action='stop').",
+                      "load_state_id not applied: the session already open for this account " +
+                      "is reused. To load the state: start with isolated=true, " +
+                      "or close this session first (action='stop').",
                   }
                 : {}),
             });
@@ -312,10 +303,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
       const browser = await ensureBrowser(ctx);
       const sessionId = uuidv4();
 
-      // ── Émulation device/viewport (V13) ─────────────────────────────
-      // device = preset Playwright ("iPhone 13", "Pixel 7", "iPad Mini"…) qui
-      // fixe viewport + UA + deviceScaleFactor + touch + isMobile. Les options
-      // explicites (viewport/locale/timezone/color_scheme/touch) surchargent.
+      // device = Playwright preset ("iPhone 13", "Pixel 7", "iPad Mini"…) that sets viewport + UA + deviceScaleFactor + touch + isMobile; explicit options (viewport/locale/timezone/color_scheme/touch) override it.
       const preset: Partial<(typeof devices)[string]> = device && devices[device] ? devices[device] : {};
       const contextOpts: BrowserContextOptions & { defaultBrowserType?: string } = {
         ...preset,
@@ -331,7 +319,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
         bypassCSP: true,
       };
       if (typeof touch === "boolean") contextOpts.hasTouch = touch;
-      delete contextOpts.defaultBrowserType; // clé du preset non valide pour newContext
+      delete contextOpts.defaultBrowserType; // preset key not valid for newContext
 
       // Complete once the context is closed, then given to the account (closeSession).
       const recordings = path.join(RECORDINGS_DIR, sessionId);
@@ -342,19 +330,18 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
 
       const context = await browser.newContext(contextOpts);
       await installerGarde(context);
-      const liaison = liaisonRelais(req.body);
-      if (liaison) {
+      const binding = relayBinding(req.body);
+      if (binding) {
         await context.route(
-          (u) => liaison.origines.has(origineDe(u.href)),
+          (u) => binding.origins.has(origineDe(u.href)),
           (route) =>
             route
-              .fallback({ headers: { ...route.request().headers(), [ENTETE_LIAISON]: liaison.cle } })
-              .catch(tolerated("demarrage.fallback")),
+              .fallback({ headers: { ...route.request().headers(), [BINDING_HEADER]: binding.key } })
+              .catch(tolerated("start.fallback")),
         );
       }
 
-      // Trace Playwright (Phase 5) : screenshots + snapshots DOM + sources,
-      // exportable en .zip ouvrable avec `npx playwright show-trace`.
+      // Playwright trace: screenshots + DOM snapshots + sources, exportable as a .zip for `npx playwright show-trace`.
       let _traceActive = false;
       if (trace) {
         try {
@@ -367,8 +354,8 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
 
       await context.addInitScript(() => {
         Object.defineProperty(Object.getPrototypeOf(navigator), "webdriver", { get: () => undefined });
-        if ((window as FenetreChrome).chrome) (window as FenetreChrome).chrome!.runtime = undefined;
-        // Expose clipboard API si manquant
+        if ((window as ChromeWindow).chrome) (window as ChromeWindow).chrome!.runtime = undefined;
+        // Expose the clipboard API when missing
         if (!navigator.clipboard) {
           (navigator as { clipboard: unknown }).clipboard = {
             readText: () => Promise.resolve(""),
@@ -377,23 +364,22 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
         }
       });
 
-      // Téléchargements rangés par compte (le groupe : un sous-agent range les siens avec ceux de son compte), pour TOUS les onglets.
-      // Chaque téléchargement est noté sur la session (début, fichier enregistré) : le geste qui l'a lancé le rapporte.
+      // Downloads filed by account (the group: a sub-agent files its own with its account's), for ALL tabs; each is noted on the session (start, saved file) so the gesture that triggered it reports it.
       context.on("page", (pg) =>
         pg.on("download", (download) => {
-          const nom = safeDownloadName(download.suggestedFilename());
-          const fini = (async () => {
-            // Sous-agent : un nom libre ; le compte garde le nom du site.
-            const given = await giveFile(`downloads/${group}`, nom, await download.path(), owner !== group);
-            await download.delete().catch(tolerated("demarrage.deleteDownload"));
+          const name = safeDownloadName(download.suggestedFilename());
+          const finished = (async () => {
+            // Sub-agent: a free name; the account keeps the name given by the site.
+            const given = await giveFile(`downloads/${group}`, name, await download.path(), owner !== group);
+            await download.delete().catch(tolerated("start.deleteDownload"));
             return given;
           })().catch((e: unknown) => ({
-            file: nom,
+            file: name,
             error: sansAnsi(e instanceof Error ? e.message : String(e)).split("\n")[0],
           }));
           const s = sessions.get(sessionId);
           if (s) {
-            s.downloads.push({ debut: Date.now(), nom, fini });
+            s.downloads.push({ debut: Date.now(), nom: name, fini: finished });
             if (s.downloads.length > 20) s.downloads.shift();
           }
         }),
@@ -415,8 +401,8 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
         now,
       });
       if (slot.refuse) {
-        await context.close().catch(tolerated("demarrage.close"));
-        if (slot.cause === "protegees") return res.status(503).json(refusSessionsProtegees(ctx, slot));
+        await context.close().catch(tolerated("start.close"));
+        if (slot.cause === "protegees") return res.status(503).json(protectedSessionsRefusal(ctx, slot));
         return res.status(503).json({
           error: `Browser session quota reached for this account (${MAX_SESSIONS_PER_GROUP} sessions, sub-agents included).`,
           code: "browser_quota",
@@ -425,8 +411,8 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
             "the account and its sub-agents share this quota. A sub-agent that hits it returns Status: blocked to its parent.",
         });
       }
-      // Session cédée pour rester sous le plafond : dite dans la réponse, jamais en silence.
-      const evincees = slot.evict ? [descriptionEviction(ctx, slot.evict, slot.limit, now)] : [];
+      // A session that gave way to stay under the limit is said in the reply, never silently.
+      const evicted = slot.evict ? [evictionDescription(ctx, slot.evict, slot.limit, now)] : [];
       if (slot.evict) await closeSession(ctx, slot.evict, "max_sessions");
 
       sessions.set(sessionId, {
@@ -450,11 +436,11 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
       });
       suivreOnglets(sessions.get(sessionId)!, page);
 
-      let nav: NavDemarrage = {};
+      let nav: StartNav = {};
       try {
         const resp = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
         await Promise.race([
-          page.waitForLoadState("networkidle").catch(tolerated("demarrage.waitForLoadState")),
+          page.waitForLoadState("networkidle").catch(tolerated("start.waitForLoadState")),
           page.waitForTimeout(3000),
         ]);
         nav = await detailsNavigation(resp, url, page.url());
@@ -471,10 +457,10 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
         status: "started",
         session_id: sessionId,
         url: page.url(),
-        title: await page.title().catch(tolerated("demarrage.title", "")),
+        title: await page.title().catch(tolerated("start.title", "")),
         ...nav,
-        ...(evincees.length ? { evicted_sessions: evincees, warning: avisEviction(evincees) } : {}),
-        ...indiceAuthDemarrage(nav),
+        ...(evicted.length ? { evicted_sessions: evicted, warning: evictionNotice(evicted) } : {}),
+        ...startAuthHint(nav),
         ...(tls ? { tls } : {}),
       });
     } catch (e) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/browser/session.ts — `pw_session` : ouverture (garde de l'adresse ; quand un secret attaché couvre l'origine, session ordinaire ouverte pour lui avec le TLS de sa politique et un `http-auth` appliqué, liée à ce secret et reprise pour lui ensuite ; propriété posée par l'outil), arrêt, état, liste, nettoyage ; aucun identifiant n'est accepté ni retenu. */
+/** apps/toolhost/src/mcp/browser/session.ts — `pw_session`: open (address guard; when an attached secret covers the origin, an ordinary session opened for it with the TLS of its policy and an applied `http-auth`, bound to that secret and resumed for it afterwards; ownership set by the tool), stop, state, list, cleanup; no credential is accepted nor kept. */
 import { estDict, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { randomBytes } from "node:crypto";
@@ -11,7 +11,7 @@ import type { SecretApplicable } from "../../rappel";
 import { listeDesSessions, ouvrirAppel, refusUrlAppel } from "./appel";
 import type { Appel, ServicesBrowser } from "./appel";
 import { lier, oublier, oublierProprietaire, sessionDuSecret } from "./liaisons";
-import { dureeLiaisonMs, lierAuRelais, oublierAuRelais } from "./bac";
+import { bindingLifetimeMs, bindToRelay, forgetAtRelay } from "./sandbox-service";
 import { applicables, HORS_APPLICATION, refusSecret, resolutionDifferee, SANS_IDENTIFIANT } from "./secrets";
 import { bestEffortQuiet } from "../../best-effort";
 import { keepState, savedState, STATE_DAYS } from "./saved-states";
@@ -20,17 +20,17 @@ import type { z } from "zod";
 
 type SessionArgs = z.output<typeof pwSessionArgumentsSchema>;
 
-/** Secret qui ouvre la session : désigné (`secret=`), sinon le seul attaché qui couvre l'origine (sans valeur). */
-interface SecretDeSession {
+/** Secret that opens the session: named (`secret=`), else the only attached one that covers the origin (without value). */
+interface SessionSecret {
   readonly secret: SecretApplicable;
-  readonly origine: string;
+  readonly origin: string;
 }
 
-/** Erreurs du service pour une session qui n'existe plus. */
-export const SESSION_DISPARUE = new Set(["session_not_found", "session_expired"]);
+/** Service errors for a session that no longer exists. */
+export const SESSION_GONE = new Set(["session_not_found", "session_expired"]);
 
-/** `viewport="LxH"` → `{width, height}`, `null` si illisible. */
-function fenetre(viewport: string): Dict | null {
+/** `viewport="WxH"` → `{width, height}`, `null` when unreadable. */
+function viewportSize(viewport: string): Dict | null {
   const v = viewport.toLowerCase();
   const i = v.indexOf("x");
   const width = i < 0 ? undefined : integerFromText(v.slice(0, i));
@@ -38,55 +38,56 @@ function fenetre(viewport: string): Dict | null {
   return width === undefined || height === undefined ? null : { width, height };
 }
 
-/** Secret de la session à ouvrir sur `url` : `secret=` contrôlé par le core, sinon le seul secret attaché qui couvre l'origine (plusieurs : `secret_ambiguous`) ; `null` : session ordinaire ; un `http-auth` sans nom d'utilisateur est refusé avant toute résolution. */
-async function secretDeSession(
+/** Secret of the session to open on `url`: `secret=` checked by the core, else the only attached secret that covers the origin (several: `secret_ambiguous`); `null`: an ordinary session; an `http-auth` without user name is refused before any resolution. */
+async function pickSessionSecret(
   s: ServicesBrowser,
   url: string,
-  demande: string,
-): Promise<{ refus: Dict } | { choix: SecretDeSession | null; avis?: string }> {
-  const nom = demande.trim() || null;
-  const origine = origineExacte(url);
-  if (!origine)
-    return nom === null
-      ? { choix: null }
+  requested: string,
+): Promise<{ refus: Dict } | { choice: SessionSecret | null; notice?: string }> {
+  const name = requested.trim() || null;
+  const origin = origineExacte(url);
+  if (!origin)
+    return name === null
+      ? { choice: null }
       : { refus: refusSecret("secret_scope_mismatch", "Secrets apply to http(s) origins only.") };
   const port = s.secrets ?? null;
-  const r = await applicables(port, origine, nom);
-  if (r === null) return { choix: null };
+  const r = await applicables(port, origin, name);
+  if (r === null) return { choice: null };
   if ("refus" in r) {
-    if (nom !== null || r.refus["error"] !== "secret_unavailable") return r;
+    if (name !== null || r.refus["error"] !== "secret_unavailable") return r;
     return {
-      choix: null,
-      avis: "The vault did not answer: this session was not opened for a secret, pw_login cannot be used in it.",
+      choice: null,
+      notice:
+        "The vault did not answer: this session was not opened for a secret, pw_login cannot be used in it.",
     };
   }
   if (r.valeur.length > 1)
     return {
       refus: refusSecret(
         "secret_ambiguous",
-        `Several attached secrets apply to ${origine}: ${r.valeur.map((x) => x.name).join(", ")}.`,
+        `Several attached secrets apply to ${origin}: ${r.valeur.map((x) => x.name).join(", ")}.`,
         `Start again with secret="<name>", one of: ${r.valeur.map((x) => x.name).join(", ")}.`,
       ),
     };
-  const choisi = r.valeur[0];
-  if (choisi === undefined) return { choix: null };
-  if (choisi.kind === "http-auth" && !choisi.username)
+  const chosen = r.valeur[0];
+  if (chosen === undefined) return { choice: null };
+  if (chosen.kind === "http-auth" && !chosen.username)
     return {
-      refus: refusSecret("secret_username_required", SANS_IDENTIFIANT(choisi.name), FIX_IDENTIFIANT),
+      refus: refusSecret("secret_username_required", SANS_IDENTIFIANT(chosen.name), FIX_USERNAME),
     };
-  return { choix: { secret: choisi, origine } };
+  return { choice: { secret: chosen, origin } };
 }
 
-const FIX_IDENTIFIANT =
+const FIX_USERNAME =
   "Ask the user to add the user name of this secret in Settings › Secrets, then start again; never ask for it or for a password in the chat.";
 
-/** Note jointe à une session ouverte pour un secret `web-login`. */
-const noteConnexion = (nom: string): string =>
-  `Session opened for secret '${nom}' (TLS of its policy): call pw_login(session_id, secret="${nom}") on its login page; every other tool works as usual.`;
+/** Note attached to a session opened for a `web-login` secret. */
+const loginNote = (name: string): string =>
+  `Session opened for secret '${name}' (TLS of its policy): call pw_login(session_id, secret="${name}") on its login page; every other tool works as usual.`;
 
-/** Options fixées à la création du contexte : sans effet sur une session reprise. */
-function optionsDeCreation(a: SessionArgs): string[] {
-  const noms = [
+/** Options fixed at context creation: no effect on a resumed session. */
+function creationOptions(a: SessionArgs): string[] {
+  const names = [
     "record_har",
     "trace",
     "record_video",
@@ -96,35 +97,35 @@ function optionsDeCreation(a: SessionArgs): string[] {
     "timezone",
     "color_scheme",
   ] as const;
-  return [...noms.filter((k) => a[k]), ...(typeof a.touch === "boolean" ? ["touch"] : [])];
+  return [...names.filter((k) => a[k]), ...(typeof a.touch === "boolean" ? ["touch"] : [])];
 }
 
-/** Session déjà ouverte par ce propriétaire pour le même secret, la même origine et le même TLS : l'adresse s'y ouvre (ni nouvelle session, ni usage du secret) ; `null` s'il n'y en a pas ou si elle n'existe plus ; avec des options de création, une liste des sessions illisible ou incomplète ne prouve pas son absence : refus, rien d'ouvert. */
-async function reprendreSession(
+/** Session already opened by this owner for the same secret, origin and TLS: the address opens in it (no new session, no use of the secret); `null` when there is none or it is gone; with creation options, an unreadable or incomplete session list does not prove its absence: refusal, nothing opened. */
+async function reuseSession(
   client: Appel["client"],
-  choix: SecretDeSession,
+  choice: SessionSecret,
   url: string,
-  sansEffet: string[],
+  ignoredOptions: string[],
 ): Promise<Dict | null> {
-  const sid = sessionDuSecret(client.owner, choix.secret.name, choix.origine, choix.secret.tls);
+  const sid = sessionDuSecret(client.owner, choice.secret.name, choice.origin, choice.secret.tls);
   if (sid === null) return null;
-  if (sansEffet.length) {
-    const vivantes = await client.req("GET", "/sessions");
-    if (estDict(vivantes) && vivantes["ok"] === false) return vivantes;
-    const liste = listeDesSessions(vivantes);
-    if (liste?.sessions.some((x) => x.fields.session_id === sid))
+  if (ignoredOptions.length) {
+    const live = await client.req("GET", "/sessions");
+    if (estDict(live) && live["ok"] === false) return live;
+    const list = listeDesSessions(live);
+    if (list?.sessions.some((x) => x.fields.session_id === sid))
       return errPw("session_options_need_new_session", "", {
-        message: `The session already open for secret '${choix.secret.name}' is reused (one per secret): ${sansEffet.join(", ")} can only be set when a session is created, so they were NOT applied and nothing was opened.`,
-        fix: `Close that session first (pw_session action='stop', session_id='${sid}') and start again with these options, or drop ${sansEffet.join(", ")} to open the url in a new tab of the existing session.`,
+        message: `The session already open for secret '${choice.secret.name}' is reused (one per secret): ${ignoredOptions.join(", ")} can only be set when a session is created, so they were NOT applied and nothing was opened.`,
+        fix: `Close that session first (pw_session action='stop', session_id='${sid}') and start again with these options, or drop ${ignoredOptions.join(", ")} to open the url in a new tab of the existing session.`,
       });
-    if (liste === null || !liste.complete)
+    if (list === null || !list.complete)
       return errPw("invalid_response", "", {
-        message: `The list of open browser sessions could not be read whole, so whether the session opened for secret '${choix.secret.name}' is still open is unknown: nothing was opened and ${sansEffet.join(", ")} were not applied.`,
+        message: `The list of open browser sessions could not be read whole, so whether the session opened for secret '${choice.secret.name}' is still open is unknown: nothing was opened and ${ignoredOptions.join(", ")} were not applied.`,
         fix: `Retry; if this comes back, close that session first (pw_session action='stop', session_id='${sid}') and start again with these options.`,
       });
   }
   const r = await client.req("POST", "/action", { json: { session_id: sid, type: "goto", url } });
-  if (estDict(r) && typeof r["error"] === "string" && SESSION_DISPARUE.has(r["error"])) {
+  if (estDict(r) && typeof r["error"] === "string" && SESSION_GONE.has(r["error"])) {
     oublier(client.owner, sid);
     return null;
   }
@@ -133,152 +134,150 @@ async function reprendreSession(
     status: estDict(r) && r["ok"] === false ? r["status"] : "reused",
     session_id: sid,
     reused: true,
-    tls: choix.secret.tls,
-    secret: choix.secret.name,
-    reuse_note: `The session already open for secret '${choix.secret.name}' was reused (one session per secret).`,
-    ...(choix.secret.kind === "web-login" ? { secret_note: noteConnexion(choix.secret.name) } : {}),
+    tls: choice.secret.tls,
+    secret: choice.secret.name,
+    reuse_note: `The session already open for secret '${choice.secret.name}' was reused (one session per secret).`,
+    ...(choice.secret.kind === "web-login" ? { secret_note: loginNote(choice.secret.name) } : {}),
   };
 }
 
-/** `start` : url exigée et autorisée, session ouverte pour le secret attaché qui couvre l'origine (TLS de sa politique ; `http-auth` appliqué au contexte, sans HAR ni trace), groupe du compte joint pour le quota d'un enfant isolé, propriété de la session posée. */
-async function demarrer(
+/** `start`: url required and allowed, session opened for the attached secret that covers the origin (TLS of its policy; `http-auth` applied to the context, no HAR nor trace), account group joined for an isolated child's quota, session owner set; the secret is bound to the host relay, which decrypts its origins and resolves the 401 challenges (an `http-auth` binding serves only this session, while it is active), so its value never enters the sandbox. */
+async function startSession(
   a: SessionArgs,
   s: ServicesBrowser,
-  appel: Awaited<ReturnType<typeof ouvrirAppel>>,
+  opened: Awaited<ReturnType<typeof ouvrirAppel>>,
 ): Promise<unknown> {
-  if (appel.refus !== null) return appel.refus;
-  const { client, username, portee } = appel.appel;
+  if (opened.refus !== null) return opened.refus;
+  const { client, username, portee: scope } = opened.appel;
   const url = a.url;
   if (!(url || "").trim())
     return errPw("url_required", "", {
       message: "pw_session(action='start') requires url= — starting IS the navigation.",
       fix: "call pw_session(action='start', url='https://…'). An already-open session is reused and the url opens in a NEW TAB (pw_page action='tabs'/'tab_switch'). On a session you already have, pw_act(action='goto', url='https://…') navigates the current tab.",
     });
-  const bloque = await refusUrlAppel(appel.appel, url);
-  if (bloque !== null) return bloque;
+  const blocked = await refusUrlAppel(opened.appel, url);
+  if (blocked !== null) return blocked;
   const state = a.load_state_id ? savedState(username, client.owner, a.load_state_id) : null;
   if (a.load_state_id && state === null)
     return errPw("state_not_found", "", {
       message: `No saved state '${a.load_state_id}' can be loaded for this account: nothing was opened.`,
       fix: `Pass the state_id that save_state returned (a state is kept ${STATE_DAYS} days), or start without load_state_id.`,
     });
-  const coffre = await secretDeSession(s, url, a.secret);
-  if ("refus" in coffre) return coffre.refus;
-  const choix = coffre.choix;
-  if (choix && (a.record_har || a.trace))
+  const vault = await pickSessionSecret(s, url, a.secret);
+  if ("refus" in vault) return vault.refus;
+  const choice = vault.choice;
+  if (choice && (a.record_har || a.trace))
     return errPw("recording_with_credentials", "", {
-      message: `Secret '${choix.secret.name}' is used in this session: a HAR or a trace would keep its session in clear.`,
+      message: `Secret '${choice.secret.name}' is used in this session: a HAR or a trace would keep its session in clear.`,
       fix: "Start again without record_har and trace.",
     });
-  if (choix !== null) {
-    const reprise = await reprendreSession(client, choix, url, optionsDeCreation(a));
-    if (reprise !== null) return reprise;
+  if (choice !== null) {
+    const resumed = await reuseSession(client, choice, url, creationOptions(a));
+    if (resumed !== null) return resumed;
   }
-  const tls = choix?.secret.tls ?? "strict";
-  // Le secret est lié au relais de l'hôte (origines déchiffrées, défis 401 résolus par lui) ; la valeur n'entre jamais dans le bac.
-  // http-auth : la liaison ne sert que la session ouverte ici (clé posée par le service sur ses seules requêtes), le temps de son activité.
-  let relais: { compte: string; ids: string[] } | undefined;
-  let liaisonService: { key: string; origins: string[] } | null = null;
-  if (choix !== null) {
-    const origines = choix.secret.origins.length ? choix.secret.origins : [choix.origine];
-    const differee =
-      choix.secret.kind === "http-auth"
-        ? resolutionDifferee(s.secrets ?? null, "http-auth", choix.origine, choix.secret.name)
+  const tls = choice?.secret.tls ?? "strict";
+  let relay: { compte: string; ids: string[] } | undefined;
+  let serviceBinding: { key: string; origins: string[] } | null = null;
+  if (choice !== null) {
+    const origins = choice.secret.origins.length ? choice.secret.origins : [choice.origin];
+    const deferred =
+      choice.secret.kind === "http-auth"
+        ? resolutionDifferee(s.secrets ?? null, "http-auth", choice.origin, choice.secret.name)
         : async () => null;
-    if (differee === null) return HORS_APPLICATION;
-    const id = `${choix.secret.kind}-${randomBytes(8).toString("hex")}`;
-    const cle = choix.secret.kind === "http-auth" ? randomBytes(24).toString("hex") : null;
+    if (deferred === null) return HORS_APPLICATION;
+    const id = `${choice.secret.kind}-${randomBytes(8).toString("hex")}`;
+    const bindingKey = choice.secret.kind === "http-auth" ? randomBytes(24).toString("hex") : null;
     if (
-      !lierAuRelais(username, {
+      !bindToRelay(username, {
         id,
-        nom: choix.secret.name,
-        kind: choix.secret.kind,
-        origines,
+        nom: choice.secret.name,
+        kind: choice.secret.kind,
+        origines: origins,
         tls,
         substitut: null,
-        cle,
-        dureeMs: dureeLiaisonMs(),
-        resoudre: differee,
+        cle: bindingKey,
+        dureeMs: bindingLifetimeMs(),
+        resoudre: deferred,
       })
     )
       return errPw("browser_sandbox_unavailable", "", {
         message: "The secret relay of your sandbox browser is not running.",
         fix: "Retry pw_session(action='start', ...).",
       });
-    relais = { compte: username, ids: [id] };
-    if (cle !== null) liaisonService = { key: cle, origins: [...origines] };
+    relay = { compte: username, ids: [id] };
+    if (bindingKey !== null) serviceBinding = { key: bindingKey, origins: [...origins] };
   }
-  const corps: Dict = {
+  const body: Dict = {
     url,
     record_har: a.record_har,
     owner: client.owner,
     ...(state === null ? {} : { storage_state: state }),
   };
-  if (choix !== null) {
-    corps["tls"] = tls;
-    if (liaisonService !== null) corps["relay_binding"] = liaisonService;
+  if (choice !== null) {
+    body["tls"] = tls;
+    if (serviceBinding !== null) body["relay_binding"] = serviceBinding;
   }
-  if (a.device) corps["device"] = a.device;
+  if (a.device) body["device"] = a.device;
   if (a.viewport) {
-    const f = fenetre(a.viewport);
-    if (f !== null) corps["viewport"] = f;
+    const f = viewportSize(a.viewport);
+    if (f !== null) body["viewport"] = f;
   }
-  for (const k of ["locale", "timezone", "color_scheme"] as const) if (a[k]) corps[k] = a[k];
-  if (portee === "isolee") corps["group"] = pwOwner(username);
-  if (a.touch !== null) corps["touch"] = a.touch;
+  for (const k of ["locale", "timezone", "color_scheme"] as const) if (a[k]) body[k] = a[k];
+  if (scope === "isolee") body["group"] = pwOwner(username);
+  if (a.touch !== null) body["touch"] = a.touch;
   for (const k of ["isolated", "trace", "record_video"] as const)
-    if (a[k] && !(k === "isolated" && portee === "compte-delegue")) corps[k] = true;
-  const depart = parseStartReply(await client.req("POST", "/start", { json: corps }));
-  if (depart === null) {
-    if (relais) oublierAuRelais(relais.compte, relais.ids);
+    if (a[k] && !(k === "isolated" && scope === "compte-delegue")) body[k] = true;
+  const started = parseStartReply(await client.req("POST", "/start", { json: body }));
+  if (started === null) {
+    if (relay) forgetAtRelay(relay.compte, relay.ids);
     return errPw("invalid_response", "", {
       message: "The browser service's reply to start could not be read, so no session was recorded for you.",
       fix: "Retry pw_session(action='start', ...).",
     });
   }
-  const resultat = depart.raw;
-  const sid = depart.fields.session_id || depart.fields.sid;
-  const ouverte = !depart.fields.error && depart.fields.ok !== false;
-  if (sid && username && ouverte)
+  const result = started.raw;
+  const sid = started.fields.session_id || started.fields.sid;
+  const isOpen = !started.fields.error && started.fields.ok !== false;
+  if (sid && username && isOpen)
     await bestEffortQuiet("browser: recording the session owner", () => recordPwSessionOwner(sid, username));
-  if (choix !== null && ouverte && sid) {
+  if (choice !== null && isOpen && sid) {
     lier(client.owner, sid, {
-      secret: choix.secret.name,
-      kind: choix.secret.kind,
-      origines: choix.secret.origins.length ? choix.secret.origins : [choix.origine],
+      secret: choice.secret.name,
+      kind: choice.secret.kind,
+      origines: choice.secret.origins.length ? choice.secret.origins : [choice.origin],
       tls,
-      sousAgents: choix.secret.subagents,
-      ...(relais ? { relais } : {}),
+      sousAgents: choice.secret.subagents,
+      ...(relay ? { relais: relay } : {}),
     });
-    resultat["secret"] = choix.secret.name;
-    if (choix.secret.kind === "web-login") resultat["secret_note"] = noteConnexion(choix.secret.name);
+    result["secret"] = choice.secret.name;
+    if (choice.secret.kind === "web-login") result["secret_note"] = loginNote(choice.secret.name);
   }
-  if (coffre.avis && ouverte) resultat["secret_warning"] = coffre.avis;
-  if (relais && !(choix !== null && ouverte && sid)) oublierAuRelais(relais.compte, relais.ids);
-  return resultat;
+  if (vault.notice && isOpen) result["secret_warning"] = vault.notice;
+  if (relay && !(choice !== null && isOpen && sid)) forgetAtRelay(relay.compte, relay.ids);
+  return result;
 }
 
-/** Un enfant sur la session du compte ne la ferme pas : `stop` et `cleanup` fermeraient le navigateur de l'utilisateur. */
-function refusFermetureCompte(action: string): Dict {
+/** Refusal for a child on the account's session: `stop` and `cleanup` would close the user's browser. */
+function refuseAccountClose(action: string): Dict {
   return errPw("user_session_protected", "", {
     message: `pw_session(action='${action}') is not available to a sub-agent working in the user's own browser session: it would close the user's browser.`,
     fix: "Leave the session open: the harness does not close it either. Return your report.",
   });
 }
 
-/** `pw_session` : `start` ne vérifie pas `session_id` (il retrouve l'instance du propriétaire), les autres actions si. */
+/** `pw_session`: `start` does not check `session_id` (it finds the owner's instance), the other actions do. */
 export function pwSession(s: ServicesBrowser) {
   return async (a: SessionArgs, ctx: ContexteAppel): Promise<unknown> => {
     const action = a.action;
-    const appel = await ouvrirAppel(ctx, s, action === "start" ? null : a.session_id);
-    if (action === "start") return demarrer(a, s, appel);
-    if (appel.refus !== null) return appel.refus;
-    const { client } = appel.appel;
+    const opened = await ouvrirAppel(ctx, s, action === "start" ? null : a.session_id);
+    if (action === "start") return startSession(a, s, opened);
+    if (opened.refus !== null) return opened.refus;
+    const { client } = opened.appel;
     if (
-      appel.appel.portee === "compte-delegue" &&
+      opened.appel.portee === "compte-delegue" &&
       (action === "stop" || action === "cleanup" || action === "cleanup_own")
     )
-      return refusFermetureCompte(action);
+      return refuseAccountClose(action);
     const sid = a.session_id;
     if (action === "stop") oublier(client.owner, sid);
     if (action === "stop" || action === "trace_export")
@@ -287,7 +286,11 @@ export function pwSession(s: ServicesBrowser) {
       const r = await client.req("POST", "/save_state", { json: { session_id: sid }, whole: true });
       if (estDict(r) && r["ok"] === false) return r;
       // Nothing of that reply goes to the model: it holds the cookies of the session.
-      if (estDict(r) && estDict(r["state"]) && keepState(appel.appel.username, client.owner, sid, r["state"]))
+      if (
+        estDict(r) &&
+        estDict(r["state"]) &&
+        keepState(opened.appel.username, client.owner, sid, r["state"])
+      )
         return { status: "saved", state_id: sid };
       return errPw("state_not_saved", "", {
         message: "The cookies and storage of this session could not be saved on the server.",
@@ -297,24 +300,24 @@ export function pwSession(s: ServicesBrowser) {
     if (action === "list") {
       const r = await client.req("GET", "/sessions");
       const f = a.url_filter.toLowerCase();
-      const liste = f ? listeDesSessions(r) : null;
-      if (liste === null || !estDict(r)) return r;
-      const retenues = liste.sessions
+      const list = f ? listeDesSessions(r) : null;
+      if (list === null || !estDict(r)) return r;
+      const kept = list.sessions
         .filter(({ fields }) => [fields.url, fields.origin ?? ""].some((t) => t.toLowerCase().includes(f)))
         .map((s) => s.raw);
       // A session that does not read is left out: `complete: false` says the list may lack it.
       return {
         ...r,
-        sessions: retenues,
-        filtered_count: retenues.length,
-        ...(liste.complete ? {} : { complete: false }),
+        sessions: kept,
+        filtered_count: kept.length,
+        ...(list.complete ? {} : { complete: false }),
       };
     }
-    if (action === "cleanup" || (action === "cleanup_own" && appel.appel.portee === "isolee"))
+    if (action === "cleanup" || (action === "cleanup_own" && opened.appel.portee === "isolee"))
       oublierProprietaire(client.owner);
     if (action === "cleanup") return client.req("POST", "/cleanup");
     if (action === "cleanup_own")
-      return appel.appel.portee === "isolee"
+      return opened.appel.portee === "isolee"
         ? client.req("POST", "/cleanup")
         : errPw("not_a_subagent", "", {
             message:

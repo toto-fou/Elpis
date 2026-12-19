@@ -18,7 +18,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { ClientBrut } from "@elpis/mcp-tools/test";
 import { familleBrowser } from "../src/mcp/browser";
-import { arreterNavigateursBac, poserRelaisPourTests } from "../src/mcp/browser/bac";
+import { closeBrowserRelays, setRelayForTests } from "../src/mcp/browser/sandbox-service";
 import { oublierTout } from "../src/mcp/browser/liaisons";
 import { ClientRappel } from "../src/rappel";
 import { journalMuet, SVC } from "./aides";
@@ -118,12 +118,12 @@ beforeEach(() => {
     juger: async () => ({ ok: false, motif: "non" }),
     autorite,
   });
-  poserRelaisPourTests("alice", relais, Date.now());
+  setRelayForTests("alice", relais, Date.now());
 });
 
 afterEach(async () => {
   oublierTout();
-  await arreterNavigateursBac();
+  await closeBrowserRelays();
   FauxNavigateur.debrancher();
   for (const c of ouvertes.splice(0)) await c.fermer();
   vi.unstubAllEnvs();

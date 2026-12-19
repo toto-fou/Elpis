@@ -98,7 +98,7 @@ ignored (one info line from the tool host at start).
   `/opt/elpis/browser-service/dist/main.mjs`; no source, token or other file of that folder),
   its resolved `node_modules` (Playwright) at `/opt/elpis/browser-service/node_modules`, the
   installation's Node runtime at `/opt/elpis/node` and the Playwright cache at
-  `/opt/elpis/ms-playwright` (`packages/sandbox/src/navigateur.ts`). The `elpis.browser` label (hash of
+  `/opt/elpis/ms-playwright` (`packages/sandbox/src/browser.ts`). The `elpis.browser` label (hash of
   the mounts and of their sources' inodes) recreates a container whose mounts changed or whose
   bundle was rebuilt by an update (a container created before the browser was installed is
   recreated once). The mounted files must be readable by every account of the container: `./elpis
@@ -107,8 +107,8 @@ ignored (one info line from the tool host at start).
   the agent's shell reads neither its memory nor its files, and the host refuses a socket that
   another account made (rootless Docker and `userns-remap` shift these numbers: the host reads the
   right one at each start). With `sudo`, the agent is root in its sandbox and reaches all of it.
-- **Start and stop.** The first `pw_*` call of the account (`serviceDuCompte`,
-  `apps/toolhost/src/mcp/browser/bac.ts`) makes sure the container runs, opens the account's
+- **Start and stop.** The first `pw_*` call of the account (`accountService`,
+  `apps/toolhost/src/mcp/browser/sandbox-service.ts`) makes sure the container runs, opens the account's
   secret relay, copies the relay CA certificate to `/run/elpis/browser-ca.crt`, then starts the
   bundle with `docker exec`; the start script trusts the CA in the service's own profile. The
   service only listens on `/run/elpis/browser.sock` and stops after `browser.sandbox_idle_minutes`

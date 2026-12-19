@@ -3,12 +3,7 @@
 import type { Application, Request, Response } from "express";
 
 import type { ServiceContext } from "../contexte.ts";
-import {
-  occupationGroupe,
-  ownerFromRequest,
-  sessionsANettoyer,
-  sessionsEnfantsAnciennes,
-} from "../session_util.ts";
+import { groupOccupancy, ownerFromRequest, sessionsToClean, oldChildSessions } from "../session_util.ts";
 import {
   MAX_SESSIONS_PER_GROUP,
   MAX_SESSIONS_PER_OWNER,
@@ -56,8 +51,8 @@ export function registerAdminRoutes(app: Application, ctx: ServiceContext) {
       });
     }
     // Plafonds : par propriétaire, par groupe (le compte et ses sous-agents), et ce que ce propriétaire peut encore ouvrir.
-    const groupe = owner ? occupationGroupe(sessions, owner) : { compte: 0, enfants: 0 };
-    const effectif = Math.max(0, Math.min(MAX_SESSIONS_PER_OWNER, MAX_SESSIONS_PER_GROUP - groupe.enfants));
+    const groupe = owner ? groupOccupancy(sessions, owner) : { account: 0, children: 0 };
+    const effectif = Math.max(0, Math.min(MAX_SESSIONS_PER_OWNER, MAX_SESSIONS_PER_GROUP - groupe.children));
     res.json({
       count: list.length,
       max_per_owner: MAX_SESSIONS_PER_OWNER,
@@ -73,8 +68,8 @@ export function registerAdminRoutes(app: Application, ctx: ServiceContext) {
   app.post("/cleanup", async (req: Request<CorpsNettoyage>, res: Response): Promise<Response | void> => {
     // Ferme les sessions du propriétaire appelant et celles des sous-agents de son groupe (jamais celles d'un autre compte).
     const owner = ownerFromRequest(req);
-    if (!owner) return res.status(400).json({ error: "owner requis." });
-    const siennes = sessionsANettoyer(sessions, owner);
+    if (!owner) return res.status(400).json({ error: "owner required." });
+    const siennes = sessionsToClean(sessions, owner);
     for (const sid of siennes) await closeSession(ctx, sid, "force_cleanup");
     killZombieProcesses();
     res.json({ cleaned: siennes.length });
@@ -87,7 +82,7 @@ export function registerAdminRoutes(app: Application, ctx: ServiceContext) {
       const ageMinMs = req.body?.older_than_ms;
       if (typeof ageMinMs !== "number" || !(ageMinMs >= 0))
         return res.status(400).json({ error: "older_than_ms requis (ms, >= 0)." });
-      const sids = sessionsEnfantsAnciennes(sessions, { ageMinMs });
+      const sids = oldChildSessions(sessions, { ageMinMs });
       for (const sid of sids) await closeSession(ctx, sid, "orphan_children");
       res.json({ cleaned: sids.length });
     },

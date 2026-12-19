@@ -7,7 +7,7 @@ import path from "node:path";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { dureeLiaisonMs } from "../src/mcp/browser/bac";
+import { bindingLifetimeMs } from "../src/mcp/browser/sandbox-service";
 
 const folder = mkdtempSync(path.join(tmpdir(), "browser-idle-"));
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
@@ -42,12 +42,12 @@ describe("browser relay lifetime without a call", () => {
       const seconds = ROWS.map(([v]) => {
         writeFileSync(file, JSON.stringify(v === undefined ? {} : { browser: { sandbox_idle_minutes: v } }));
         invalidateConfigCache();
-        return dureeLiaisonMs() / 1000;
+        return bindingLifetimeMs() / 1000;
       });
       expect(seconds).toEqual(ROWS.map(([, s]) => s));
       writeFileSync(file, JSON.stringify({ browser: "x" }));
       invalidateConfigCache();
-      expect(dureeLiaisonMs() / 1000).toBe(900);
+      expect(bindingLifetimeMs() / 1000).toBe(900);
     } finally {
       restore();
       invalidateConfigCache();

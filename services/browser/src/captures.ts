@@ -1,26 +1,27 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/captures.ts — captures d'écran à la demande : JPEG via Chromium (CDP), largeur de vision, fichiers d'une session, capture sur échec. */
+/** services/browser/src/captures.ts — screenshots on request: JPEG through Chromium (CDP), vision width, files of a session, screenshot on failure. */
 import type { Request } from "express";
 import fs from "fs";
 import path from "path";
 import type { CDPSession, Page } from "playwright";
 
 import type { ServiceContext } from "./contexte.ts";
-import { SCREENSHOT_DIR } from "./reglages.ts";
-import { sous } from "./session_util.ts";
+import { SCREENSHOT_DIR } from "./settings.ts";
+import { within } from "./session_util.ts";
 import { ignoreErrno, noteFailure, tolerated } from "./best-effort.ts";
 
-/** Largeur de la capture (`0` : aucune) et délai accordé pour la prendre. */
-interface OptionsCapture {
-  largeur?: number;
-  delaiMs?: number;
+/** Width of the screenshot (`0`: none) and time allowed to take it. */
+interface ScreenshotOptions {
+  width?: number;
+  timeoutMs?: number;
 }
 
-// ── Captures à la demande : en-têtes de l'hôte d'outils (réglage du compte, vision du modèle), jamais le corps de la requête.
-export const capturesDemandees = (req: Pick<Request, "get">): boolean => req.get("x-elpis-captures") === "1";
-export const visionDemandee = (req: Pick<Request, "get">): boolean => req.get("x-elpis-vision") === "1";
-// Pas de l'appel, réservé à sa première demande (nom d'une capture, repère de since_step) : deux appels qui se chevauchent n'ont jamais le même.
-export function pasDeLAppel(req: Pick<Request, "session" | "pas">): number {
+// On-request screenshots: headers of the tool host (account setting, model vision), never the request body.
+export const screenshotsRequested = (req: Pick<Request, "get">): boolean =>
+  req.get("x-elpis-captures") === "1";
+export const visionRequested = (req: Pick<Request, "get">): boolean => req.get("x-elpis-vision") === "1";
+// Step of the call, reserved at its first request (screenshot name, since_step mark): two overlapping calls never share one.
+export function callStep(req: Pick<Request, "session" | "pas">): number {
   if (req.pas === undefined) {
     const s = req.session;
     const n = (s?.screenshotCounter || 0) + 1;
@@ -29,80 +30,80 @@ export function pasDeLAppel(req: Pick<Request, "session" | "pas">): number {
   }
   return req.pas;
 }
-// Capture demandée par l'agent (pw_page screenshot, pw_observe som) : shot_<sid>_<n>.png, n le pas de l'appel ; toujours montrée dans le chat.
-export const nomCaptureExplicite = (req: Pick<Request, "session" | "sessionId" | "pas">): string =>
-  `shot_${req.sessionId}_${pasDeLAppel(req)}.png`;
-// JPEG q70 par Chromium (CDP) : 2 à 3 fois plus rapide qu'un PNG par page.screenshot (banc du 12/11) ; largeur de la vision.
-const QUALITE_JPEG = 70;
-export const LARGEUR_VISION = 1024;
-const _cdpDesPages = new WeakMap<Page, Promise<CDPSession>>();
+// Screenshot asked by the agent (pw_page screenshot, pw_observe som): shot_<sid>_<n>.png, n the step of the call; always shown in the chat.
+export const explicitScreenshotName = (req: Pick<Request, "session" | "sessionId" | "pas">): string =>
+  `shot_${req.sessionId}_${callStep(req)}.png`;
+// JPEG q70 by Chromium (CDP): 2 to 3 times faster than a PNG through page.screenshot; width of the vision.
+const JPEG_QUALITY = 70;
+export const VISION_WIDTH = 1024;
+const _cdpByPage = new WeakMap<Page, Promise<CDPSession>>();
 
-// Session CDP d'une page, ouverte à sa première capture et gardée avec elle.
-function cdpDe(page: Page): Promise<CDPSession> {
-  let c = _cdpDesPages.get(page);
+// CDP session of a page, opened at its first screenshot and kept with it.
+function cdpOf(page: Page): Promise<CDPSession> {
+  let c = _cdpByPage.get(page);
   if (!c) {
     c = page.context().newCDPSession(page);
-    _cdpDesPages.set(page, c);
+    _cdpByPage.set(page, c);
   }
   return c;
 }
 
-// Fenêtre visible en JPEG ; `largeur` : réduite par Chromium à cette largeur (cadre de la page défilée), sans réduction en deçà.
+// Visible window as JPEG; `width`: scaled down by Chromium to that width (frame of the scrolled page), never up.
 async function captureJpeg(
   page: Page,
-  { largeur = 0, delaiMs = 3000 }: OptionsCapture = {},
+  { width = 0, timeoutMs = 3000 }: ScreenshotOptions = {},
 ): Promise<Buffer> {
-  const capturer = async () => {
-    const cdp = await cdpDe(page);
+  const capture = async () => {
+    const cdp = await cdpOf(page);
     const opts: {
       format: "jpeg";
       quality: number;
       clip?: { x: number; y: number; width: number; height: number; scale: number };
-    } = { format: "jpeg", quality: QUALITE_JPEG };
-    if (largeur) {
+    } = { format: "jpeg", quality: JPEG_QUALITY };
+    if (width) {
       const v = (await cdp.send("Page.getLayoutMetrics")).cssVisualViewport;
-      if (v.clientWidth > largeur)
+      if (v.clientWidth > width)
         opts.clip = {
           x: v.pageX,
           y: v.pageY,
           width: v.clientWidth,
           height: v.clientHeight,
-          scale: largeur / v.clientWidth,
+          scale: width / v.clientWidth,
         };
     }
     return Buffer.from((await cdp.send("Page.captureScreenshot", opts)).data, "base64");
   };
-  let minuterie: ReturnType<typeof setTimeout> | undefined;
-  const delai = new Promise<never>((_, rejeter) => {
-    minuterie = setTimeout(() => rejeter(new Error(`capture timeout (${delaiMs} ms)`)), delaiMs);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`capture timeout (${timeoutMs} ms)`)), timeoutMs);
   });
   try {
-    return await Promise.race([capturer(), delai]);
+    return await Promise.race([capture(), timeout]);
   } catch (e) {
-    const c = _cdpDesPages.get(page);
-    _cdpDesPages.delete(page);
+    const c = _cdpByPage.get(page);
+    _cdpByPage.delete(page);
     c?.then((session) => session.detach()).catch(tolerated("captures.then"));
     throw e;
   } finally {
-    clearTimeout(minuterie);
+    clearTimeout(timer);
   }
 }
 
-// Capture écrite sous `nom` dans le dossier des captures ; aucune pendant une connexion par secret.
-export async function ecrireCapture(
+// Screenshot written under `name` in the screenshots folder; none during a secret login.
+export async function writeScreenshot(
   ctx: ServiceContext,
   page: Page | null | undefined,
   sid: string | undefined,
-  nom: string,
-  options?: OptionsCapture,
+  name: string,
+  options?: ScreenshotOptions,
 ): Promise<string | null> {
   const { sessions } = ctx;
   if (!page || !sid || sessions.get(sid)?._connexionEnCours) return null;
   try {
-    await fs.promises.writeFile(sous(SCREENSHOT_DIR, nom), await captureJpeg(page, options));
-    return nom;
+    await fs.promises.writeFile(within(SCREENSHOT_DIR, name), await captureJpeg(page, options));
+    return name;
   } catch (e) {
-    console.warn(`[captures] ${nom}: ${(e as Error).message}`);
+    console.warn(`[captures] ${name}: ${(e as Error).message}`);
     return null;
   }
 }

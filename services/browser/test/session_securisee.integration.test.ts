@@ -13,10 +13,10 @@ import https from "node:https";
 import os from "node:os";
 import path from "node:path";
 
-import { demarrerService, portDe, raisonDeSauter } from "./aides/service.ts";
-import type { Service } from "./aides/service.ts";
+import { startService, portOf, skipReason } from "./helpers/service.ts";
+import type { Service } from "./helpers/service.ts";
 
-const SAUTER = await raisonDeSauter();
+const SAUTER = await skipReason();
 const SECRET = "Mdp-tres-secret-42";
 const IDENTIFIANT = "alice.essai";
 const ENCODAGES = [
@@ -135,7 +135,7 @@ async function ecouter(gerer: Gestionnaire, options: https.ServerOptions | null 
   };
   const serveur = options ? https.createServer(options, ecoute) : http.createServer(ecoute);
   await new Promise<void>((r) => serveur.listen(0, "127.0.0.1", r));
-  return { serveur, base: `${options ? "https" : "http"}://127.0.0.1:${portDe(serveur)}` };
+  return { serveur, base: `${options ? "https" : "http"}://127.0.0.1:${portOf(serveur)}` };
 }
 
 // Certificat auto-signé pour 127.0.0.1 (openssl) ; null sans openssl.
@@ -305,11 +305,11 @@ before(async () => {
       res.writeHead(200, { "content-type": "text/html" });
       res.end("<title>TLS</title><h1>Chiffré</h1>");
     }, cle);
-  service = await demarrerService<Corps>({ env: { BROWSER_MAX_SESSIONS_PER_OWNER: "2" } });
+  service = await startService<Corps>({ env: { BROWSER_MAX_SESSIONS_PER_OWNER: "2" } });
 });
 
 after(async () => {
-  if (service) await service.arreter();
+  if (service) await service.stop();
   for (const s of [site, autre, tlsSite])
     if (s) {
       s.serveur.closeAllConnections();
@@ -323,10 +323,10 @@ const proprio = () => `coffre${++n}`;
 // Session ouverte pour un secret (politique TLS stricte) : ordinaire pour tout le reste.
 async function ouvrir(owner: string, chemin: string, extra: Record<string, unknown> = {}) {
   const r = await service.post("/start", { owner, url: `${site.base}${chemin}`, tls: "strict", ...extra });
-  assert.equal(r.statut, 200, r.texte);
-  assert.equal(r.corps.tls, "strict");
-  assert.equal(r.corps.secure, undefined);
-  return r.corps.session_id;
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.body.tls, "strict");
+  assert.equal(r.body.secure, undefined);
+  return r.body.session_id;
 }
 
 const cibles = {
@@ -357,21 +357,21 @@ test(
     const o = proprio();
     const sid = await ouvrir(o, "/login");
     const pre = await service.post("/login_precheck", { owner: o, session_id: sid, ...cibles });
-    assert.equal(pre.statut, 200, pre.texte);
-    assert.equal(pre.corps.frame_origin, site.base);
-    assert.deepEqual(pre.corps.fields, ["username", "password"]);
-    assert.deepEqual(pre.corps.detected, []);
-    assert.equal(pre.corps.submit, true);
-    assert.equal(pre.corps.targets.password.type, "password");
+    assert.equal(pre.status, 200, pre.text);
+    assert.equal(pre.body.frame_origin, site.base);
+    assert.deepEqual(pre.body.fields, ["username", "password"]);
+    assert.deepEqual(pre.body.detected, []);
+    assert.equal(pre.body.submit, true);
+    assert.equal(pre.body.targets.password.type, "password");
     const r = await connecter(o, sid, cibles);
-    assert.equal(r.statut, 200, r.texte);
-    assert.equal(r.corps.ok, true, r.texte);
-    assert.equal(r.corps.outcome, "navigated", r.texte);
-    assert.equal(r.corps.navigated, true);
-    assert.equal(r.corps.documents_replaced, 1);
-    assert.equal(r.corps.secret_in_page, undefined);
-    assert.match(r.corps.url, /\/home$/);
-    assert.ok(!contient(r.texte));
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.body.ok, true, r.text);
+    assert.equal(r.body.outcome, "navigated", r.text);
+    assert.equal(r.body.navigated, true);
+    assert.equal(r.body.documents_replaced, 1);
+    assert.equal(r.body.secret_in_page, undefined);
+    assert.match(r.body.url, /\/home$/);
+    assert.ok(!contient(r.text));
     assert.ok(
       recus.some((l) => l.startsWith("POST /session") && l.includes(SECRET)),
       recus.join("\n"),
@@ -385,9 +385,9 @@ test(
       await service.get(`/list_tabs?${q}`),
       await service.get(`/sessions?owner=${o}`),
     ];
-    for (const v of lectures) assert.ok(v.statut === 200 && !contient(v.texte), v.texte.slice(0, 300));
-    assert.ok(lectures[0]!.texte.includes("Compte connecté"), lectures[0]!.texte);
-    const reseau = lectures[3]!.corps.logs;
+    for (const v of lectures) assert.ok(v.status === 200 && !contient(v.text), v.text.slice(0, 300));
+    assert.ok(lectures[0]!.text.includes("Compte connecté"), lectures[0]!.text);
+    const reseau = lectures[3]!.body.logs;
     assert.ok(!reseau.some((e) => e.method === "POST" && e.url.endsWith("/session")), JSON.stringify(reseau));
     assert.ok(
       reseau.some((e) => e.url.endsWith("/home")),
@@ -413,13 +413,13 @@ test(
       "return fetch('/api/login', { method: 'POST', body: JSON.stringify({ u: 'x', p: 'corps-avant' }) }).then((r) => r.status)",
     );
     const ok = await connecter(o, sid);
-    assert.equal(ok.corps.ok, true, ok.texte);
+    assert.equal(ok.body.ok, true, ok.text);
     await evaluer(
       o,
       sid,
       "return fetch('/api/login', { method: 'POST', body: JSON.stringify({ u: 'x', p: 'corps-apres' }) }).then((r) => r.status)",
     );
-    const reseau = (await service.get(`/network?owner=${o}&session_id=${sid}`)).corps.logs;
+    const reseau = (await service.get(`/network?owner=${o}&session_id=${sid}`)).body.logs;
     const corps = reseau.filter((e) => e.method === "POST").map((e) => e.postData);
     assert.ok(
       corps.some((c) => c && c.includes("corps-avant")) && corps.some((c) => c && c.includes("corps-apres")),
@@ -438,10 +438,10 @@ test(
     const o = proprio();
     const sid = await ouvrir(o, "/login");
     const r = await connecter(o, sid, { ...cibles, wait_for: { by_role: "heading", by_name: "Bienvenue" } });
-    assert.equal(r.statut, 200, r.texte);
-    assert.equal(r.corps.outcome, "wait_for");
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.body.outcome, "wait_for");
     const retour = await service.post("/action", { owner: o, session_id: sid, type: "back" });
-    assert.ok(!contient(retour.texte), retour.texte);
+    assert.ok(!contient(retour.text), retour.text);
     const q = `owner=${o}&session_id=${sid}`;
     for (const v of [
       await service.post("/extract_text", { owner: o, session_id: sid, include_hidden: true }),
@@ -449,8 +449,8 @@ test(
       await service.get(`/list_tabs?${q}`),
       await service.post("/screenshot", { owner: o, session_id: sid }),
     ]) {
-      assert.equal(v.statut, 200, v.texte.slice(0, 300));
-      assert.ok(!contient(v.texte), v.texte.slice(0, 300));
+      assert.equal(v.status, 200, v.text.slice(0, 300));
+      assert.ok(!contient(v.text), v.text.slice(0, 300));
     }
     await arreter(o, sid);
   },
@@ -463,13 +463,13 @@ test(
     const o = proprio();
     const sid = await ouvrir(o, "/login-auto");
     const pre = await service.post("/login_precheck", { owner: o, session_id: sid });
-    assert.equal(pre.statut, 200, pre.texte);
-    assert.deepEqual(pre.corps.detected, ["username", "password"]);
-    assert.equal(pre.corps.frame_origin, site.base);
-    assert.equal(pre.corps.targets.username.autocomplete, "username");
+    assert.equal(pre.status, 200, pre.text);
+    assert.deepEqual(pre.body.detected, ["username", "password"]);
+    assert.equal(pre.body.frame_origin, site.base);
+    assert.equal(pre.body.targets.username.autocomplete, "username");
     const r = await connecter(o, sid);
-    assert.equal(r.corps.ok, true, r.texte);
-    assert.match(r.corps.url, /\/home$/);
+    assert.equal(r.body.ok, true, r.text);
+    assert.match(r.body.url, /\/home$/);
     await arreter(o, sid);
   },
 );
@@ -481,9 +481,9 @@ test(
     const o = proprio();
     const sid = await ouvrir(o, "/login-prec");
     const r = await connecter(o, sid);
-    assert.equal(r.corps.ok, true, r.texte);
-    assert.deepEqual(r.corps.detected, ["username", "password"]);
-    assert.match(r.corps.url, /\/home$/);
+    assert.equal(r.body.ok, true, r.text);
+    assert.deepEqual(r.body.detected, ["username", "password"]);
+    assert.match(r.body.url, /\/home$/);
     await arreter(o, sid);
   },
 );
@@ -497,9 +497,9 @@ test(
     const avant = recus.length;
     const t0 = Date.now();
     const r = await connecter(o, sid);
-    assert.equal(r.statut, 422, r.texte);
-    assert.equal(r.corps.code, "secret_login_failed");
-    assert.equal(r.corps.outcome, "form_invalid");
+    assert.equal(r.status, 422, r.text);
+    assert.equal(r.body.code, "secret_login_failed");
+    assert.equal(r.body.outcome, "form_invalid");
     assert.ok(Date.now() - t0 < 10000, `${Date.now() - t0} ms`);
     assert.equal(recus.slice(avant).filter((l) => l.startsWith("POST")).length, 0);
     await arreter(o, sid);
@@ -518,9 +518,9 @@ test(
         route === "/login"
           ? await connecter(o, sid)
           : await service.post(route, { owner: o, session_id: sid });
-      assert.equal(r.statut, 400, r.texte);
-      assert.equal(r.corps.code, "secret_target_required");
-      assert.equal(r.corps.candidates.length, 2);
+      assert.equal(r.status, 400, r.text);
+      assert.equal(r.body.code, "secret_target_required");
+      assert.equal(r.body.candidates.length, 2);
     }
     assert.equal(recus.slice(avant).filter((l) => l.startsWith("POST")).length, 0);
     await arreter(o, sid);
@@ -534,11 +534,11 @@ test(
     const o = proprio();
     const sid = await ouvrir(o, "/login");
     const r = await connecter(o, sid, { ...cibles, password_value: "Faux-mot-de-passe-1" });
-    assert.equal(r.statut, 422, r.texte);
-    assert.equal(r.corps.code, "secret_login_failed");
-    assert.equal(r.corps.outcome, "login_form_shown_again");
-    assert.match(r.corps.page_message, /Identifiants invalides/);
-    assert.ok(!r.texte.includes("Faux-mot-de-passe-1"));
+    assert.equal(r.status, 422, r.text);
+    assert.equal(r.body.code, "secret_login_failed");
+    assert.equal(r.body.outcome, "login_form_shown_again");
+    assert.match(r.body.page_message, /Identifiants invalides/);
+    assert.ok(!r.text.includes("Faux-mot-de-passe-1"));
     await arreter(o, sid);
   },
 );
@@ -550,17 +550,17 @@ test(
     const o = proprio();
     const sid = await ouvrir(o, "/spa");
     const echec = await connecter(o, sid, { password_value: "Faux-mot-de-passe-2" });
-    assert.equal(echec.statut, 422, echec.texte);
-    assert.equal(echec.corps.code, "secret_login_failed");
-    assert.equal(echec.corps.outcome, "no_change");
-    assert.match(echec.corps.page_message, /Mot de passe incorrect/);
-    assert.equal(echec.corps.documents_replaced, 1);
+    assert.equal(echec.status, 422, echec.text);
+    assert.equal(echec.body.code, "secret_login_failed");
+    assert.equal(echec.body.outcome, "no_change");
+    assert.match(echec.body.page_message, /Mot de passe incorrect/);
+    assert.equal(echec.body.documents_replaced, 1);
     const ok = await connecter(o, sid);
-    assert.equal(ok.statut, 200, ok.texte);
-    assert.equal(ok.corps.ok, true, ok.texte);
+    assert.equal(ok.status, 200, ok.text);
+    assert.equal(ok.body.ok, true, ok.text);
     assert.ok(recus.some((l) => l.startsWith("POST /api/login") && l.includes(SECRET)));
     const t = await service.post("/extract_text", { owner: o, session_id: sid });
-    assert.ok(!contient(t.texte), t.texte.slice(0, 300));
+    assert.ok(!contient(t.text), t.text.slice(0, 300));
     await arreter(o, sid);
   },
 );
@@ -572,10 +572,10 @@ test(
     const o = proprio();
     const sid = await ouvrir(o, "/login-fuite");
     const r = await connecter(o, sid, cibles);
-    assert.equal(r.statut, 403, r.texte);
-    assert.equal(r.corps.code, "secret_scope_mismatch");
-    assert.equal(r.corps.outcome, "blocked");
-    assert.ok(!contient(r.texte));
+    assert.equal(r.status, 403, r.text);
+    assert.equal(r.body.code, "secret_scope_mismatch");
+    assert.equal(r.body.outcome, "blocked");
+    assert.ok(!contient(r.text));
     assert.ok(!fuites.some(contient), fuites.join("\n"));
     await arreter(o, sid);
   },
@@ -588,8 +588,8 @@ test(
     const o = proprio();
     const sid = await ouvrir(o, "/login-get");
     const r = await connecter(o, sid, cibles);
-    assert.equal(r.corps.ok, false, r.texte);
-    assert.equal(r.corps.code, "secret_scope_mismatch");
+    assert.equal(r.body.ok, false, r.text);
+    assert.equal(r.body.code, "secret_scope_mismatch");
     assert.ok(!recus.some((l) => l.startsWith("GET") && contient(l)), recus.join("\n"));
     await arreter(o, sid);
   },
@@ -603,16 +603,16 @@ test(
       const o = proprio();
       const sid = await ouvrir(o, chemin);
       const r = await connecter(o, sid, cibles);
-      assert.equal(r.statut, 403, `${chemin} ${r.texte}`);
-      assert.equal(r.corps.code, "secret_scope_mismatch");
-      assert.equal(r.corps.documents_replaced, 0);
+      assert.equal(r.status, 403, `${chemin} ${r.text}`);
+      assert.equal(r.body.code, "secret_scope_mismatch");
+      assert.equal(r.body.documents_replaced, 0);
       const valeurs = await service.post("/element_info", {
         owner: o,
         session_id: sid,
         selector: "input[name=u]",
       });
-      assert.equal(valeurs.statut, 200, valeurs.texte);
-      assert.equal(valeurs.corps.value, "", valeurs.texte);
+      assert.equal(valeurs.status, 200, valeurs.text);
+      assert.equal(valeurs.body.value, "", valeurs.text);
       await arreter(o, sid);
     }
     assert.ok(!fuites.some(contient) && !recus.some((l) => l.startsWith("GET") && contient(l)));
@@ -629,24 +629,24 @@ test(
       await service.post("/login_precheck", { owner: o, session_id: sid }),
       await connecter(o, sid, { secret_origin: autre.base }),
     ]) {
-      assert.equal(r.statut, 403, r.texte);
-      assert.equal(r.corps.code, "secret_scope_mismatch");
+      assert.equal(r.status, 403, r.text);
+      assert.equal(r.body.code, "secret_scope_mismatch");
     }
     await arreter(o, sid);
     const o2 = proprio();
     const encadree = await service.post("/start", { owner: o2, url: `${autre.base}/cadre`, tls: "strict" });
-    assert.equal(encadree.statut, 200, encadree.texte);
+    assert.equal(encadree.status, 200, encadree.text);
     const avant = recus.length;
     for (const r of [
-      await service.post("/login_precheck", { owner: o2, session_id: encadree.corps.session_id }),
-      await connecter(o2, encadree.corps.session_id),
+      await service.post("/login_precheck", { owner: o2, session_id: encadree.body.session_id }),
+      await connecter(o2, encadree.body.session_id),
     ]) {
-      assert.equal(r.statut, 403, r.texte);
-      assert.equal(r.corps.code, "secret_scope_mismatch");
+      assert.equal(r.status, 403, r.text);
+      assert.equal(r.body.code, "secret_scope_mismatch");
     }
     assert.equal(recus.slice(avant).filter((l) => l.startsWith("POST")).length, 0);
     assert.ok(!fuites.some(contient), fuites.join("\n"));
-    await arreter(o2, encadree.corps.session_id);
+    await arreter(o2, encadree.body.session_id);
   },
 );
 
@@ -660,8 +660,8 @@ test(
       await service.post("/login_precheck", { owner: o, session_id: sid }),
       await connecter(o, sid),
     ]) {
-      assert.equal(r.statut, 403, r.texte);
-      assert.equal(r.corps.code, "secret_scope_mismatch");
+      assert.equal(r.status, 403, r.text);
+      assert.equal(r.body.code, "secret_scope_mismatch");
     }
     await arreter(o, sid);
   },
@@ -674,11 +674,11 @@ test(
     const o = proprio();
     const sid = await ouvrir(o, "/login-type");
     const r = await connecter(o, sid, cibles);
-    assert.equal(r.statut, 400, r.texte);
-    assert.equal(r.corps.code, "secret_target_required");
-    assert.equal(r.corps.documents_replaced, 1);
+    assert.equal(r.status, 400, r.text);
+    assert.equal(r.body.code, "secret_target_required");
+    assert.equal(r.body.documents_replaced, 1);
     const t = await service.post("/extract_text", { owner: o, session_id: sid, include_hidden: true });
-    assert.ok(!contient(t.texte), t.texte.slice(0, 300));
+    assert.ok(!contient(t.text), t.text.slice(0, 300));
     await arreter(o, sid);
   },
 );
@@ -690,10 +690,10 @@ test(
     const o = proprio();
     const sid = await ouvrir(o, "/login-echo");
     const r = await connecter(o, sid, cibles);
-    assert.ok(!contient(r.texte), r.texte);
-    assert.equal(r.corps.secret_in_page, undefined);
+    assert.ok(!contient(r.text), r.text);
+    assert.equal(r.body.secret_in_page, undefined);
     const apres = await service.get(`/list_tabs?owner=${o}&session_id=${sid}`);
-    assert.match(apres.corps.tabs[0]!.url, /\/session-echo$/);
+    assert.match(apres.body.tabs[0]!.url, /\/session-echo$/);
     await arreter(o, sid);
   },
 );
@@ -705,9 +705,9 @@ test(
     const o = proprio();
     const sid = await ouvrir(o, "/login-console");
     const r = await connecter(o, sid, cibles);
-    assert.equal(r.corps.ok, true, r.texte);
+    assert.equal(r.body.ok, true, r.text);
     const vue = await service.get(`/smart_inspect?owner=${o}&session_id=${sid}`);
-    assert.ok(!contient(vue.texte) && !contient(service.journal()), vue.texte.slice(0, 300));
+    assert.ok(!contient(vue.text) && !contient(service.log()), vue.text.slice(0, 300));
     await arreter(o, sid);
   },
 );
@@ -720,7 +720,7 @@ test(
     const sid = await ouvrir(o, "/login");
     const tour = async (id: string, etatRefuse: boolean) => {
       const e = await evaluer(o, id, "return document.title");
-      assert.equal(e.statut, 200, e.texte);
+      assert.equal(e.status, 200, e.text);
       for (const [route, corps] of [
         ["/mock/add", { url_pattern: `${site.base}/rien`, status: 204 }],
         ["/mock/clear", {}],
@@ -732,32 +732,32 @@ test(
       ] as const) {
         const r = await service.post(route, { owner: o, session_id: id, ...corps });
         if (route === "/save_state" && etatRefuse) {
-          assert.equal(r.statut, 403, r.texte);
-          assert.equal(r.corps.code, "secret_session_not_saved");
+          assert.equal(r.status, 403, r.text);
+          assert.equal(r.body.code, "secret_session_not_saved");
           continue;
         }
         assert.ok(
-          r.statut !== 403 && !String(r.corps?.code || "").startsWith("secret_"),
-          `${route} ${r.texte.slice(0, 200)}`,
+          r.status !== 403 && !String(r.body?.code || "").startsWith("secret_"),
+          `${route} ${r.text.slice(0, 200)}`,
         );
       }
       const l = await service.get(`/mock/list?owner=${o}&session_id=${id}`);
-      assert.equal(l.statut, 200, l.texte);
+      assert.equal(l.status, 200, l.text);
     };
     await tour(sid, true);
     const ok = await connecter(o, sid, cibles);
-    assert.equal(ok.corps.ok, true, ok.texte);
+    assert.equal(ok.body.ok, true, ok.text);
     await tour(sid, true);
     const court = await connecter(o, sid, { ...cibles, password_value: "ab" });
-    assert.equal(court.statut, 400, court.texte);
-    assert.equal(court.corps.code, "secret_login_failed");
+    assert.equal(court.status, 400, court.text);
+    assert.equal(court.body.code, "secret_login_failed");
     await arreter(o, sid);
     const normale = await service.post("/start", { owner: o, url: `${site.base}/login`, isolated: true });
-    assert.equal(normale.corps.tls, undefined);
-    const nid = normale.corps.session_id;
+    assert.equal(normale.body.tls, undefined);
+    const nid = normale.body.session_id;
     await tour(nid, false);
     const r = await connecter(o, nid, cibles);
-    assert.equal(r.corps.ok, true, r.texte);
+    assert.equal(r.body.ok, true, r.text);
     await tour(nid, true);
     await arreter(o, nid);
   },
@@ -775,13 +775,13 @@ test(
         isolated: true,
         ...option,
       });
-      assert.equal(r.statut, 200, r.texte);
+      assert.equal(r.status, 200, r.text);
       const n0 = recus.length;
-      const l = await connecter(o, r.corps.session_id, cibles);
-      assert.equal(l.statut, 400, l.texte);
-      assert.equal(l.corps.code, "recording_with_credentials");
+      const l = await connecter(o, r.body.session_id, cibles);
+      assert.equal(l.status, 400, l.text);
+      assert.equal(l.body.code, "recording_with_credentials");
       assert.ok(!recus.slice(n0).some((x) => x.startsWith("POST ")), "aucun envoi");
-      await arreter(o, r.corps.session_id);
+      await arreter(o, r.body.session_id);
     }
   },
 );
@@ -798,17 +798,17 @@ test(
       `window.addEventListener('input', (e) => { localStorage.setItem('vu', (localStorage.getItem('vu') || '') + e.target.value); }, true);
         document.title = 'Modifiée'; return 'ok'`,
     );
-    assert.equal(pose.statut, 200, pose.texte);
+    assert.equal(pose.status, 200, pose.text);
     const n0 = recus.filter((l) => l.startsWith("GET /login ")).length;
     const r = await connecter(o, sid, cibles);
-    assert.equal(r.corps.ok, true, r.texte);
+    assert.equal(r.body.ok, true, r.text);
     assert.equal(
       recus.filter((l) => l.startsWith("GET /login ")).length,
       n0 + 1,
       "page de connexion rechargée du réseau",
     );
     const lu = await evaluer(o, sid, "return localStorage.getItem('vu')");
-    assert.equal(lu.corps.result, null, lu.texte);
+    assert.equal(lu.body.result, null, lu.text);
     await arreter(o, sid);
   },
 );
@@ -832,17 +832,17 @@ test(
       content_type: "text/html",
       body: faux,
     });
-    assert.equal(m.statut, 200, m.texte);
+    assert.equal(m.status, 200, m.text);
     await service.post("/action", { owner: o, session_id: sid, type: "goto", url: `${site.base}/login` });
-    assert.equal((await evaluer(o, sid, "return document.title")).corps.result, "Fausse");
+    assert.equal((await evaluer(o, sid, "return document.title")).body.result, "Fausse");
     const n0 = recus.filter((l) => l.startsWith("POST /session ")).length;
     const r = await connecter(o, sid, cibles);
-    assert.equal(r.corps.ok, true, r.texte);
+    assert.equal(r.body.ok, true, r.text);
     assert.equal(recus.filter((l) => l.startsWith("POST /session ")).length, n0 + 1);
-    assert.equal((await evaluer(o, sid, "return localStorage.getItem('mock-vu')")).corps.result, null);
+    assert.equal((await evaluer(o, sid, "return localStorage.getItem('mock-vu')")).body.result, null);
     await service.post("/action", { owner: o, session_id: sid, type: "goto", url: `${site.base}/login` });
-    assert.equal((await evaluer(o, sid, "return document.title")).corps.result, "Fausse");
-    assert.equal((await service.get(`/mock/list?owner=${o}&session_id=${sid}`)).corps.count, 1);
+    assert.equal((await evaluer(o, sid, "return document.title")).body.result, "Fausse");
+    assert.equal((await service.get(`/mock/list?owner=${o}&session_id=${sid}`)).body.count, 1);
     await arreter(o, sid);
   },
 );
@@ -858,28 +858,28 @@ test(
       sid,
       "await navigator.serviceWorker.ready; return (await navigator.serviceWorker.getRegistrations()).length",
     );
-    assert.equal(pret.corps.result, 1, pret.texte);
+    assert.equal(pret.body.result, 1, pret.text);
     await service.post("/action", { owner: o, session_id: sid, type: "reload" });
     assert.equal(
-      (await evaluer(o, sid, "return fetch('/sonde-sw').then((r) => r.text())")).corps.result,
+      (await evaluer(o, sid, "return fetch('/sonde-sw').then((r) => r.text())")).body.result,
       "PAR-SW",
     );
     const r = await connecter(o, sid, cibles);
-    assert.equal(r.corps.ok, true, r.texte);
+    assert.equal(r.body.ok, true, r.text);
     const apres = await evaluer(
       o,
       sid,
       "return [(await navigator.serviceWorker.getRegistrations()).length, await fetch('/sonde-sw').then((r) => r.text())]",
     );
-    assert.deepEqual(apres.corps.result, [0, "RESEAU"], apres.texte);
+    assert.deepEqual(apres.body.result, [0, "RESEAU"], apres.text);
     await arreter(o, sid);
   },
 );
 
 test("démarrage : tls inconnu refusé", { skip: SAUTER }, async () => {
   const tls = await service.post("/start", { owner: proprio(), url: `${site.base}/login`, tls: "parfois" });
-  assert.equal(tls.statut, 400, tls.texte);
-  assert.equal(tls.corps.code, "invalid_option");
+  assert.equal(tls.status, 400, tls.text);
+  assert.equal(tls.body.code, "invalid_option");
 });
 
 test(
@@ -896,13 +896,13 @@ test(
       await service.post("/stop", { owner: o, session_id: sid }),
       await connecter(o, sid, cibles),
     ]) {
-      assert.equal(v.statut, 409, v.texte);
-      assert.equal(v.corps.code, "secret_login_busy");
+      assert.equal(v.status, 409, v.text);
+      assert.equal(v.body.code, "secret_login_busy");
     }
     const r = await enCours;
-    assert.equal(r.corps.ok, true, r.texte);
+    assert.equal(r.body.ok, true, r.text);
     const apres = await service.post("/extract_text", { owner: o, session_id: sid });
-    assert.equal(apres.statut, 200, apres.texte);
+    assert.equal(apres.status, 200, apres.text);
     await arreter(o, sid);
   },
 );
@@ -914,30 +914,30 @@ test(
     const o = proprio();
     const a = await service.post("/start", { owner: o, url: `${site.base}/` });
     const b = await service.post("/start", { owner: o, url: `${site.base}/login`, tls: "strict" });
-    assert.equal(b.corps.status, "started", b.texte);
-    assert.notEqual(b.corps.session_id, a.corps.session_id);
+    assert.equal(b.body.status, "started", b.text);
+    assert.notEqual(b.body.session_id, a.body.session_id);
     const reprise = await service.post("/start", { owner: o, url: `${site.base}/` });
-    assert.equal(reprise.corps.reused, true);
-    assert.equal(reprise.corps.session_id, a.corps.session_id);
+    assert.equal(reprise.body.reused, true);
+    assert.equal(reprise.body.session_id, a.body.session_id);
     const c = await service.post("/start", { owner: o, url: `${site.base}/`, isolated: true });
-    assert.equal(c.statut, 200, c.texte);
+    assert.equal(c.status, 200, c.text);
     assert.deepEqual(
-      c.corps.evicted_sessions.map((e) => e.session_id),
-      [a.corps.session_id],
+      c.body.evicted_sessions.map((e) => e.session_id),
+      [a.body.session_id],
     );
     const d = await service.post("/start", { owner: o, url: `${site.base}/login`, tls: "strict" });
-    assert.equal(d.statut, 200, d.texte);
+    assert.equal(d.status, 200, d.text);
     assert.deepEqual(
-      d.corps.evicted_sessions.map((e) => e.session_id),
-      [c.corps.session_id],
+      d.body.evicted_sessions.map((e) => e.session_id),
+      [c.body.session_id],
     );
-    const ids = (await service.get(`/sessions?owner=${o}`)).corps.sessions.map((s) => s.session_id);
-    assert.deepEqual(ids.sort(), [b.corps.session_id, d.corps.session_id].sort());
+    const ids = (await service.get(`/sessions?owner=${o}`)).body.sessions.map((s) => s.session_id);
+    assert.deepEqual(ids.sort(), [b.body.session_id, d.body.session_id].sort());
     const e = await service.post("/start", { owner: o, url: `${site.base}/`, isolated: true });
-    assert.equal(e.statut, 503, e.texte);
-    assert.equal(e.corps.code, "browser_quota");
+    assert.equal(e.status, 503, e.text);
+    assert.equal(e.body.code, "browser_quota");
     assert.deepEqual(
-      e.corps.protected_sessions.map((p) => p.why),
+      e.body.protected_sessions.map((p) => p.why),
       ["opened for a secret", "opened for a secret"],
     );
     for (const sid of ids) await arreter(o, sid);
@@ -951,17 +951,17 @@ test(
     if (!tlsSite) return t.skip("openssl absent");
     const o = proprio();
     const strict = await service.post("/start", { owner: o, url: `${tlsSite.base}/`, tls: "strict" });
-    assert.equal(strict.statut, 200, strict.texte);
-    assert.equal(strict.corps.tls, "strict");
-    assert.ok(strict.corps.nav_warning && strict.corps.title !== "TLS", strict.texte);
+    assert.equal(strict.status, 200, strict.text);
+    assert.equal(strict.body.tls, "strict");
+    assert.ok(strict.body.nav_warning && strict.body.title !== "TLS", strict.text);
     const souple = await service.post("/start", { owner: o, url: `${tlsSite.base}/`, tls: "insecure" });
-    assert.equal(souple.corps.tls, "insecure");
-    assert.equal(souple.corps.title, "TLS", souple.texte);
-    for (const r of [strict, souple]) await arreter(o, r.corps.session_id);
+    assert.equal(souple.body.tls, "insecure");
+    assert.equal(souple.body.title, "TLS", souple.text);
+    for (const r of [strict, souple]) await arreter(o, r.body.session_id);
     const o2 = proprio();
     const ordinaire = await service.post("/start", { owner: o2, url: `${tlsSite.base}/`, isolated: true });
-    assert.equal(ordinaire.corps.title, "TLS", ordinaire.texte);
-    await arreter(o2, ordinaire.corps.session_id);
+    assert.equal(ordinaire.body.title, "TLS", ordinaire.text);
+    await arreter(o2, ordinaire.body.session_id);
   },
 );
 
@@ -974,9 +974,9 @@ test(
       const sid = await ouvrir(o, chemin);
       const avant = recus.length;
       const r = await connecter(o, sid, cibles);
-      assert.equal(r.statut, 400, `${chemin} ${r.texte}`);
-      assert.equal(r.corps.code, "secret_target_required");
-      assert.equal(r.corps.documents_replaced, 1);
+      assert.equal(r.status, 400, `${chemin} ${r.text}`);
+      assert.equal(r.body.code, "secret_target_required");
+      assert.equal(r.body.documents_replaced, 1);
       assert.equal(recus.slice(avant).filter((l) => l.startsWith("POST")).length, 0);
       await arreter(o, sid);
     }
@@ -990,7 +990,7 @@ test(
     const o = proprio();
     const sid = await ouvrir(o, "/login-ping");
     const r = await connecter(o, sid, cibles);
-    assert.equal(r.corps.ok, true, r.texte);
+    assert.equal(r.body.ok, true, r.text);
     assert.ok(!fuites.some((l) => l.includes("/ping")), fuites.join("\n"));
     await arreter(o, sid);
     const o3 = proprio();
@@ -999,8 +999,8 @@ test(
       username_target: cibles.username_target,
       password_target: cibles.password_target,
     });
-    assert.equal(r3.statut, 403, r3.texte);
-    assert.equal(r3.corps.code, "secret_scope_mismatch");
+    assert.equal(r3.status, 403, r3.text);
+    assert.equal(r3.body.code, "secret_scope_mismatch");
     assert.ok(!fuites.some(contient), fuites.join("\n"));
     await arreter(o3, sid3);
   },
@@ -1013,13 +1013,13 @@ test(
     const o = proprio();
     const sid = await ouvrir(o, "/login-200");
     const r = await connecter(o, sid, cibles);
-    assert.equal(r.corps.ok, true, r.texte);
-    assert.equal(r.corps.documents_replaced, 1);
+    assert.equal(r.body.ok, true, r.text);
+    assert.equal(r.body.documents_replaced, 1);
     const postes = () => recus.filter((l) => l.startsWith("POST /session-200")).length;
     const n0 = postes();
-    const avant = (await service.get(`/list_tabs?owner=${o}&session_id=${sid}`)).corps.tabs;
+    const avant = (await service.get(`/list_tabs?owner=${o}&session_id=${sid}`)).body.tabs;
     await service.post("/action", { owner: o, session_id: sid, type: "back" });
-    const apres = (await service.get(`/list_tabs?owner=${o}&session_id=${sid}`)).corps.tabs;
+    const apres = (await service.get(`/list_tabs?owner=${o}&session_id=${sid}`)).body.tabs;
     assert.equal(apres.length, 1);
     assert.equal(apres[0]!.url, avant[0]!.url);
     assert.equal(postes(), n0);

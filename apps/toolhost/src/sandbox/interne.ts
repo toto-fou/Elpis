@@ -24,7 +24,7 @@ import { z } from "zod";
 
 import type { DefinitionRoute } from "../app";
 import { baseHote } from "../base-hote";
-import { serviceLu } from "../mcp/browser/bac";
+import { readService } from "../mcp/browser/sandbox-service";
 import { reponseJson } from "../socle";
 import { uidDe } from "./routes-me";
 import { redactedCause } from "../redacted-cause";
@@ -160,7 +160,7 @@ async function fermerEnfantsOrphelins(requete: FastifyRequest, reponse: FastifyR
   const age = parseBody(requete, cleanupBodySchema).older_than_ms;
   if (age < 0) throw new HttpError(400, "older_than_ms invalide");
   const username = await usernameFor(uidDe(requete));
-  const cleaned = await requeteService(serviceLu(username), "/cleanup_children", {
+  const cleaned = await requeteService(readService(username), "/cleanup_children", {
     methode: "POST",
     entetes: { "content-type": "application/json" },
     corps: JSON.stringify({ older_than_ms: age }),
@@ -183,7 +183,7 @@ async function urlDeSession(requete: FastifyRequest, reponse: FastifyReply): Pro
   const id = parseBody(requete, sessionUrlBodySchema).session_id;
   if (id === "") throw new HttpError(400, "session_id invalide");
   const username = await usernameFor(uidDe(requete));
-  const url = await urlCouranteDeSession(serviceLu(username), username, id).catch((e: unknown) => {
+  const url = await urlCouranteDeSession(readService(username), username, id).catch((e: unknown) => {
     warnThrottled("sandbox: reading the browser session URL", redactedCause(e));
     return null;
   });

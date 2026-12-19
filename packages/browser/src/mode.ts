@@ -3,7 +3,7 @@
 import { closeSync, constants, fstatSync, openSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { AGENT_RUN_DIR, BROWSER_STATES_DIR, BROWSER_UID, NOMS_HOTE } from "@elpis/sandbox";
+import { AGENT_RUN_DIR, BROWSER_HOST_NAMES, BROWSER_STATES_DIR, BROWSER_UID } from "@elpis/sandbox";
 import { isErrno, warnThrottled } from "@elpis/common";
 import { config, racineDepot, safeSandboxName } from "@elpis/config";
 import { O_PATH } from "@elpis/security";
@@ -51,9 +51,9 @@ export function cheminsNavigateurBac(username: string): {
   const run = path.posix.join(dossier, AGENT_RUN_DIR);
   return {
     dossier,
-    socket: path.posix.join(run, NOMS_HOTE.socket),
-    relais: path.posix.join(run, NOMS_HOTE.relais),
-    ca: path.posix.join(run, NOMS_HOTE.ca),
+    socket: path.posix.join(run, BROWSER_HOST_NAMES.socket),
+    relais: path.posix.join(run, BROWSER_HOST_NAMES.relay),
+    ca: path.posix.join(run, BROWSER_HOST_NAMES.ca),
     etats: path.posix.join(dossier, BROWSER_STATES_DIR),
     jeton: path.posix.join(dossierJetonsNavigateur(), `${safeSandboxName(username)}.service.token`),
     jetonRelais: path.posix.join(dossierJetonsNavigateur(), `${safeSandboxName(username)}.relay.token`),

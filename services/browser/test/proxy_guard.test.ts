@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import http from "http";
 import net from "net";
 import type { AddressInfo } from "net";
-import { demarrerRelais, entetesReponse } from "../src/proxy_guard.ts";
+import { startRelay, replyHeaders } from "../src/proxy_guard.ts";
 
 function serveurCible(): Promise<http.Server> {
   return new Promise((resolve) => {
@@ -66,7 +66,7 @@ function connect(relaisPort: number, cible: string): Promise<{ socket: net.Socke
 
 test("http : destination permise relayée, avec le nom d’origine", async () => {
   const cible = await serveurCible();
-  const relais = await demarrerRelais({ verifier });
+  const relais = await startRelay({ verify: verifier });
   try {
     const r = await viaRelais(
       relais.port,
@@ -82,7 +82,7 @@ test("http : destination permise relayée, avec le nom d’origine", async () =>
 });
 
 test("http : destination refusée → 403 avec message clair", async () => {
-  const relais = await demarrerRelais({ verifier });
+  const relais = await startRelay({ verify: verifier });
   try {
     const r = await viaRelais(relais.port, "http://127.0.0.1:9/secret");
     assert.equal(r.status, 403);
@@ -94,7 +94,7 @@ test("http : destination refusée → 403 avec message clair", async () => {
 
 test("tunnel CONNECT : permis → établi et fonctionnel ; refusé → 403", async () => {
   const cible = await serveurCible();
-  const relais = await demarrerRelais({ verifier });
+  const relais = await startRelay({ verify: verifier });
   try {
     const ok = await connect(relais.port, `permis.test:${(cible.address() as AddressInfo).port}`);
     assert.match(ok.entete, /200/);
@@ -126,7 +126,7 @@ test("un client qui coupe (RST) pendant le jugement ne fait pas tomber le servic
     await attente;
     return verifier(hote);
   };
-  const relais = await demarrerRelais({ verifier: lent });
+  const relais = await startRelay({ verify: lent });
   const erreurs: unknown[] = [];
   const capter = (e: unknown) => erreurs.push(e);
   process.on("uncaughtException", capter);
@@ -189,8 +189,8 @@ function ouvrir(port: number): Promise<net.Socket> {
   });
 }
 
-test("entetesReponse : un en-tête répété le reste, saut par saut retiré", () => {
-  const e = entetesReponse([
+test("replyHeaders : un en-tête répété le reste, saut par saut retiré", () => {
+  const e = replyHeaders([
     "WWW-Authenticate",
     "Negotiate",
     "Connection",
@@ -211,7 +211,7 @@ test("http : plusieurs WWW-Authenticate arrivent en lignes séparées (IIS : Neg
     res.end();
   });
   await new Promise<void>((r) => cible.listen(0, "127.0.0.1", r));
-  const relais = await demarrerRelais({ verifier });
+  const relais = await startRelay({ verify: verifier });
   const s = await ouvrir(relais.port);
   try {
     const lignes = await brut(s, "permis.test", (cible.address() as AddressInfo).port, "/");
@@ -233,7 +233,7 @@ test("http : une connexion amont par connexion cliente, jamais partagée entre c
     res.end(corps);
   });
   await new Promise<void>((r) => cible.listen(0, "127.0.0.1", r));
-  const relais = await demarrerRelais({ verifier });
+  const relais = await startRelay({ verify: verifier });
   const port = (cible.address() as AddressInfo).port;
   const amont = (lignes: string[]) => lignes.find((l) => /^x-amont:/i.test(l))!.split(": ")[1];
   const a = await ouvrir(relais.port);

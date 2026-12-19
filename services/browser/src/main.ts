@@ -7,15 +7,15 @@ import fs from "fs";
 
 import { safeDetail } from "./best-effort.ts";
 import { creerContexte } from "./contexte.ts";
-import { demarrerRelais } from "./proxy_guard.ts";
-import { creerDossiers, SCREENSHOT_DIR } from "./reglages.ts";
+import { startRelay } from "./proxy_guard.ts";
+import { createFolders, SCREENSHOT_DIR } from "./settings.ts";
 import { nettoyerSortie, normaliserErreur } from "./result_util.ts";
 import { registerActionRoutes } from "./routes/action.ts";
 import { registerAdminRoutes } from "./routes/administration.ts";
 import { registerChainRoutes } from "./routes/chaine.ts";
 import { registerLoginRoutes } from "./routes/connexion.ts";
-import { registerStartRoutes } from "./routes/demarrage.ts";
-import { registerMiscRoutes } from "./routes/divers.ts";
+import { registerStartRoutes } from "./routes/start.ts";
+import { registerMiscRoutes } from "./routes/misc.ts";
 import { registerRecorderRoutes } from "./routes/enregistreur.ts";
 import { registerInspectRoutes } from "./routes/inspection.ts";
 import { registerLocatorRoutes } from "./routes/localiser.ts";
@@ -24,7 +24,7 @@ import { registerTabRoutes } from "./routes/onglets.ts";
 import { registerPageRoutes } from "./routes/page.ts";
 import { registerMockRoutes } from "./routes/simulations.ts";
 import {
-  demarrerNettoyages,
+  startCleanups,
   gracefulShutdown,
   MAX_SESSIONS_PER_GROUP,
   MAX_SESSIONS_PER_OWNER,
@@ -96,7 +96,7 @@ app.use(
   express.static(SCREENSHOT_DIR),
 );
 
-creerDossiers();
+createFolders();
 
 // Every JSON response: errors with a stable code; messages and paths without ANSI sequences (page content untouched).
 app.use((req, res, next) => {
@@ -116,18 +116,18 @@ app.use((req, res, next) => {
 //  policy). Before a requested navigation (goto, new tab, /start), only the
 //  shape of the address is checked here.
 
-const relay = await demarrerRelais({
-  verifier: verifierBac(),
-  amont: {
+const relay = await startRelay({
+  verify: verifierBac(),
+  upstream: {
     socket: process.env.BROWSER_RELAY_SOCKET || "/run/elpis/browser-relay.sock",
-    jeton: RELAY_TOKEN,
+    token: RELAY_TOKEN,
   },
-  journal: (m) => console.warn(`[GUARD] ${m}`),
+  log: (m) => console.warn(`[GUARD] ${m}`),
 });
 console.log(`[GUARD] filtering relay on 127.0.0.1:${relay.port}`);
 const ctx = creerContexte(relay.port);
 
-demarrerNettoyages(ctx);
+startCleanups(ctx);
 process.on("SIGTERM", () => {
   void gracefulShutdown(ctx, "SIGTERM");
 });

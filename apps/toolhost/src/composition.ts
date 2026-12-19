@@ -44,7 +44,7 @@ import { creerFamilleJobs } from "./mcp/shell/jobs/routes";
 import { agentVeilleDuCompte, installerVeilleurJobs, VeilleurJobs } from "./mcp/shell/jobs/veilleur";
 import type { FabriqueNative, ServiceNatif } from "./mcp/natives";
 import { FABRIQUES_NATIVES } from "./mcp/registre";
-import { arreterNavigateursBac, autoriteInstance } from "./mcp/browser/bac";
+import { closeBrowserRelays, instanceAuthority } from "./mcp/browser/sandbox-service";
 import { arreterWorkerOffice } from "./mcp/office/famille";
 import { arreterOffice } from "./office/apercu";
 import { ClientRappel } from "./rappel";
@@ -174,14 +174,14 @@ export function composer(tc: ToolhostConfig, o: OptionsComposition): Composition
     cycle.alArret("worker Office", arreterWorkerOffice);
     cycle.alArret("abonnement docker events", arreterReadinessCache);
     cycle.auDemarrage("autorité du relais du navigateur des bacs", () => {
-      autoriteInstance();
+      instanceAuthority();
       const { mode, sandbox_users: sandboxUsers } = configFile().browser;
       if ((mode ?? null) !== null || (sandboxUsers ?? null) !== null)
         o.journal.info(
           "[browser] config.json: browser.mode and browser.sandbox_users are ignored, the browser always runs in each account's sandbox",
         );
     });
-    cycle.alArret("relais des navigateurs des bacs", arreterNavigateursBac);
+    cycle.alArret("relais des navigateurs des bacs", closeBrowserRelays);
     cycle.auDemarrage(
       "nettoyage des terminaux",
       () => balayer(nettoyerTerminaux, cycle.signalArret, o.journal),

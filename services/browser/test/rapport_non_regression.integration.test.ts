@@ -4,10 +4,10 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 
-import { demarrerService, portDe, raisonDeSauter } from "./aides/service.ts";
-import type { Service } from "./aides/service.ts";
+import { startService, portOf, skipReason } from "./helpers/service.ts";
+import type { Service } from "./helpers/service.ts";
 
-const SAUTER = await raisonDeSauter();
+const SAUTER = await skipReason();
 const OWNER = "rapport";
 const NOM_LONG = "Un bouton au nom vraiment long pour le rejeu du script enregistré";
 const BOUTON = (id: string, clic: string, texte: string) =>
@@ -101,22 +101,22 @@ function gestionnaire(req: http.IncomingMessage, res: http.ServerResponse) {
 const api = (route: string, corps: Record<string, unknown> = {}) =>
   service.post(route, { owner: OWNER, session_id: sid, ...corps });
 const ouvrir = (chemin: string) => api("/action", { type: "goto", url: `${base}${chemin}` });
-const evaluer = async (script: string) => (await api("/evaluate", { script })).corps.result;
+const evaluer = async (script: string) => (await api("/evaluate", { script })).body.result;
 const sortie = () => evaluer("document.getElementById('out').textContent");
 
 before(async () => {
   if (SAUTER) return;
   pages = http.createServer(gestionnaire);
   await new Promise<void>((r) => pages.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${portDe(pages)}`;
-  service = await demarrerService<Corps>();
+  base = `http://127.0.0.1:${portOf(pages)}`;
+  service = await startService<Corps>();
   const r = await service.post("/start", { owner: OWNER, url: `${base}/`, isolated: true });
-  assert.equal(r.statut, 200, r.texte);
-  sid = r.corps.session_id;
+  assert.equal(r.status, 200, r.text);
+  sid = r.body.session_id;
 });
 
 after(async () => {
-  if (service) await service.arreter();
+  if (service) await service.stop();
   if (pages) {
     pages.closeAllConnections();
     await new Promise((r) => pages.close(r));
@@ -135,15 +135,15 @@ test(
         { type: "wait", by_text: "Hello World!", selector: "Hello World!", timeout: 8000 },
       ],
     });
-    assert.equal(r.statut, 200, r.texte);
-    assert.equal(r.corps.ok, true, r.texte);
-    assert.equal(r.corps.results[1]!.success, true, r.texte);
-    assert.ok(r.corps.results[1]!.duration_ms >= 800, r.texte);
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.body.ok, true, r.text);
+    assert.equal(r.body.results[1]!.success, true, r.text);
+    assert.ok(r.body.results[1]!.duration_ms >= 800, r.text);
     // Texte seul, sans by_* (appel direct) : cherché comme un texte, pas comme un sélecteur CSS.
     const seul = await api("/chain", {
       actions: [{ type: "wait", selector: "Hello World!", timeout: 3000 }],
     });
-    assert.equal(seul.corps.ok, true, seul.texte);
+    assert.equal(seul.body.ok, true, seul.text);
   },
 );
 
@@ -155,17 +155,17 @@ test(
     const rang = await api("/chain", {
       actions: [{ type: "wait", by_text: "Result", nth: 2, selector: "Result", timeout: 6000 }],
     });
-    assert.equal(rang.corps.ok, true, rang.texte);
+    assert.equal(rang.body.ok, true, rang.text);
     assert.equal(await evaluer("document.querySelectorAll('li').length"), 3);
     await ouvrir("/flux");
     const css = await api("/chain", { actions: [{ type: "wait", selector: "div.result", timeout: 6000 }] });
-    assert.equal(css.corps.ok, true, css.texte);
-    assert.ok(css.corps.results[0]!.duration_ms >= 1000, css.texte);
+    assert.equal(css.body.ok, true, css.text);
+    assert.ok(css.body.results[0]!.duration_ms >= 1000, css.text);
     const jamais = await api("/chain", {
       actions: [{ type: "wait", by_text: "Absent", selector: "Absent", timeout: 1200 }],
       screenshot_on_fail: false,
     });
-    assert.equal(jamais.corps.results[0]!.code, "element_not_found", jamais.texte);
+    assert.equal(jamais.body.results[0]!.code, "element_not_found", jamais.text);
   },
 );
 
@@ -176,14 +176,14 @@ test(
     await ouvrir("/attente");
     const attente = { by_css: "#fin", condition: "text_contains", expected_text: "Hello World!" };
     const cache = await api("/wait_for_dynamic", { ...attente, timeout: 800 });
-    assert.equal(cache.statut, 408, cache.texte);
-    assert.equal(cache.corps.polled_value.visible, false, cache.texte);
-    assert.match(cache.corps.error, /the text is there, but the element is hidden/, cache.texte);
+    assert.equal(cache.status, 408, cache.text);
+    assert.equal(cache.body.polled_value.visible, false, cache.text);
+    assert.match(cache.body.error, /the text is there, but the element is hidden/, cache.text);
     await api("/action", { type: "click", by_css: "#go" });
     const vu = await api("/wait_for_dynamic", { ...attente, timeout: 6000 });
-    assert.equal(vu.statut, 200, vu.texte);
-    assert.equal(vu.corps.status, "matched", vu.texte);
-    assert.equal(vu.corps.polled_value.visible, true, vu.texte);
+    assert.equal(vu.status, 200, vu.text);
+    assert.equal(vu.body.status, "matched", vu.text);
+    assert.equal(vu.body.polled_value.visible, true, vu.text);
     // Conteneur sans hauteur dont le texte se voit (enfant flottant) : il compte.
     await ouvrir("/flottant");
     const flottant = await api("/wait_for_dynamic", {
@@ -192,7 +192,7 @@ test(
       expected_text: "Texte flottant",
       timeout: 3000,
     });
-    assert.equal(flottant.corps.status, "matched", flottant.texte);
+    assert.equal(flottant.body.status, "matched", flottant.text);
   },
 );
 
@@ -207,8 +207,8 @@ test(
     ]) {
       await ouvrir("/couvert");
       const r = await api("/chain", { actions: [etape], screenshot_on_fail: false });
-      assert.equal(r.corps.ok, false, r.texte);
-      assert.equal(r.corps.results[0]!.code, "click_intercepted", r.texte);
+      assert.equal(r.body.ok, false, r.text);
+      assert.equal(r.body.results[0]!.code, "click_intercepted", r.text);
       assert.equal(await evaluer("document.title"), "Couvert");
     }
     // Le troisième bouton, couvert, n'est jamais remplacé par le premier du même nom.
@@ -219,11 +219,11 @@ test(
       ],
       screenshot_on_fail: false,
     });
-    assert.equal(rang.corps.results[0]!.code, "click_intercepted", rang.texte);
+    assert.equal(rang.body.results[0]!.code, "click_intercepted", rang.text);
     assert.equal(await sortie(), "");
     await ouvrir("/masque");
     const passager = await api("/chain", { actions: [{ type: "click", by_css: "#b" }] });
-    assert.equal(passager.corps.ok, true, passager.texte);
+    assert.equal(passager.body.ok, true, passager.text);
     assert.equal(await evaluer("document.title"), "clic");
   },
 );
@@ -239,16 +239,16 @@ test(
         { type: "dblclick", by_css: "#d" },
       ],
     });
-    assert.equal(r.corps.ok, true, r.texte);
+    assert.equal(r.body.ok, true, r.text);
     assert.deepEqual(
-      r.corps.results.map((e) => e.action),
+      r.body.results.map((e) => e.action),
       ["rclick", "dblclick"],
     );
     assert.equal(await sortie(), "droit dbl ");
     // Clic droit par sélecteur seul : l'échelle de repli ne le change jamais en clic gauche.
     await ouvrir("/gestes");
     const seul = await api("/chain", { actions: [{ type: "rclick", selector: "#g", human: true }] });
-    assert.equal(seul.corps.ok, true, seul.texte);
+    assert.equal(seul.body.ok, true, seul.text);
     assert.equal(await sortie(), "droit ");
 
     const inconnu = await api("/chain", {
@@ -258,12 +258,12 @@ test(
         { type: "click", by_css: "#d" },
       ],
     });
-    assert.equal(inconnu.statut, 200, inconnu.texte);
-    assert.equal(inconnu.corps.ok, false, inconnu.texte);
-    assert.equal(inconnu.corps.failed, 1, inconnu.texte);
-    assert.equal(inconnu.corps.executed, 2, inconnu.texte);
-    assert.equal(inconnu.corps.results[1]!.code, "unknown_action", inconnu.texte);
-    assert.match(inconnu.corps.results[1]!.fix || "", /click, rclick, dblclick/, inconnu.texte);
+    assert.equal(inconnu.status, 200, inconnu.text);
+    assert.equal(inconnu.body.ok, false, inconnu.text);
+    assert.equal(inconnu.body.failed, 1, inconnu.text);
+    assert.equal(inconnu.body.executed, 2, inconnu.text);
+    assert.equal(inconnu.body.results[1]!.code, "unknown_action", inconnu.text);
+    assert.match(inconnu.body.results[1]!.fix || "", /click, rclick, dblclick/, inconnu.text);
   },
 );
 
@@ -273,19 +273,19 @@ test(
   async () => {
     await ouvrir("/cache");
     const r = await api("/locator", { by_css: "#z" });
-    assert.equal(r.statut, 200, r.texte);
-    assert.equal(r.corps.count, 0, r.texte);
-    assert.equal(r.corps.total, 1, r.texte);
-    assert.deepEqual(r.corps.matches, [], r.texte);
-    assert.equal(r.corps.hidden_matches!.length, 1, r.texte);
-    assert.equal(r.corps.hidden_matches![0]!.visible, false, r.texte);
-    assert.equal(r.corps.hidden_matches![0]!.text, "", r.texte);
-    assert.match(r.corps.hidden_matches![0]!.ref, /\S/, r.texte);
-    assert.match(r.corps.usage_hint, /hidden/, r.texte);
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.body.count, 0, r.text);
+    assert.equal(r.body.total, 1, r.text);
+    assert.deepEqual(r.body.matches, [], r.text);
+    assert.equal(r.body.hidden_matches!.length, 1, r.text);
+    assert.equal(r.body.hidden_matches![0]!.visible, false, r.text);
+    assert.equal(r.body.hidden_matches![0]!.text, "", r.text);
+    assert.match(r.body.hidden_matches![0]!.ref, /\S/, r.text);
+    assert.match(r.body.usage_hint, /hidden/, r.text);
     // Un élément visible : rien ne change, aucun élément caché n'est joint.
     const vu = await api("/locator", { by_css: "p" });
-    assert.equal(vu.corps.count, 1, vu.texte);
-    assert.equal(vu.corps.hidden_matches, undefined, vu.texte);
+    assert.equal(vu.body.count, 1, vu.text);
+    assert.equal(vu.body.hidden_matches, undefined, vu.text);
   },
 );
 
@@ -294,13 +294,13 @@ test(
   { skip: SAUTER, timeout: 60000 },
   async () => {
     await ouvrir("/long");
-    assert.equal((await api("/recorder/start")).statut, 200);
+    assert.equal((await api("/recorder/start")).status, 200);
     const coupe = `${NOM_LONG.slice(0, 30)}…`;
     const clic = await api("/action", { type: "click", by_role: "button", by_name: coupe });
-    assert.equal(clic.statut, 200, clic.texte);
+    assert.equal(clic.status, 200, clic.text);
     assert.equal(await evaluer("document.title"), "long");
     const dump = async (format: string) =>
-      (await service.get(`/recorder/dump?owner=${OWNER}&session_id=${sid}&format=${format}`)).corps.script;
+      (await service.get(`/recorder/dump?owner=${OWNER}&session_id=${sid}&format=${format}`)).body.script;
     const evenements = JSON.parse(await dump("json")) as { action: string; url?: string }[];
     assert.equal(evenements[0]!.action, "goto");
     assert.equal(evenements[0]!.url, `${base}/long`);
@@ -328,22 +328,22 @@ test(
         url: `${base}/telecharger`,
         isolated: true,
       });
-      assert.equal(r.statut, 200, r.texte);
+      assert.equal(r.status, 200, r.text);
       const clic = await service.post("/action", {
         owner: enfant,
-        session_id: r.corps.session_id,
+        session_id: r.body.session_id,
         type: "click",
         by_css: "#dl",
       });
-      assert.equal(clic.statut, 200, clic.texte);
-      return clic.corps.downloads![0]!;
+      assert.equal(clic.status, 200, clic.text);
+      return clic.body.downloads![0]!;
     };
     const premier = await telecharger("s_0123456789abcdef");
     assert.equal(premier.file, "f.txt");
     assert.equal(premier.path, `/work/downloads/${OWNER}/f.txt`);
     const second = await telecharger("s_fedcba9876543210");
     assert.equal(second.file, "f (1).txt");
-    for (const { path } of [premier, second]) assert.equal(service.fichier(path).toString(), "contenu");
+    for (const { path } of [premier, second]) assert.equal(service.file(path).toString(), "contenu");
   },
 );
 
@@ -351,7 +351,7 @@ test(
   "débit des appels borné : au-delà de la limite par seconde, 429 rate_limited, puis le service répond de nouveau",
   { skip: SAUTER, timeout: 60000 },
   async () => {
-    const borne = await demarrerService<Corps & { code?: string; retryable?: boolean }>({
+    const borne = await startService<Corps & { code?: string; retryable?: boolean }>({
       env: { PW_RATE_MAX_PER_S: "5" },
     });
     try {
@@ -360,14 +360,14 @@ test(
           borne.post("/recorder/status", { owner: OWNER, session_id: "aucune" }),
         ),
       );
-      const refuses = rafale.filter((r) => r.statut === 429);
+      const refuses = rafale.filter((r) => r.status === 429);
       assert.ok(refuses.length >= 20, `${refuses.length} refus`);
-      assert.equal(refuses[0]!.corps.code, "rate_limited", refuses[0]!.texte);
-      assert.equal(refuses[0]!.corps.retryable, true, refuses[0]!.texte);
+      assert.equal(refuses[0]!.body.code, "rate_limited", refuses[0]!.text);
+      assert.equal(refuses[0]!.body.retryable, true, refuses[0]!.text);
       await new Promise((r) => setTimeout(r, 1200));
-      assert.notEqual((await borne.get("/health")).statut, 429);
+      assert.notEqual((await borne.get("/health")).status, 429);
     } finally {
-      await borne.arreter();
+      await borne.stop();
     }
   },
 );

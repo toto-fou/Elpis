@@ -2,7 +2,7 @@
 // services/browser/src/url_guard.ts — forme des adresses du navigateur dans le bac (module PUR) : http(s)/ws(s) et page vide ; la boucle locale du bac est jointe directement, tout le reste est jugé par le relais de l'hôte.
 import net from "net";
 
-import type { Verificateur } from "./proxy_guard.ts";
+import type { Verifier } from "./proxy_guard.ts";
 
 /** Analyse d'une adresse : refus avec son motif, page vide, ou adresse http(s)/ws(s) et son hôte. */
 export type AnalyseUrl =
@@ -95,7 +95,7 @@ export function estBoucleLocale(hote: unknown): boolean {
 }
 
 /** Vérificateur du relais local : boucle locale du bac jointe directement, sans résolution DNS ; tout le reste part au relais de l'hôte (``amont``), qui résout, juge et injecte les secrets. */
-export function verifierBac(): Verificateur {
+export function verifierBac(): Verifier {
   return async (hote) => {
     if (!estBoucleLocale(hote)) return { ok: true, amont: true };
     const ip = normaliserIp(hote);

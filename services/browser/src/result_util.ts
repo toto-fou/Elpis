@@ -254,7 +254,7 @@ const CODES_MESSAGE: [RegExp, string][] = [
   [/^(page|frame)\.evaluate: /, "script_error"],
   [/^Session (introuvable|not found)/i, "session_not_found"],
   [/^Session expir/i, "session_expired"],
-  [/^File d'attente de la session pleine|^Session occupée/, "session_busy"],
+  [/^Session (queue full|busy)/, "session_busy"],
   [/PDF generation is only supported|Printing is not available/i, "pdf_unsupported"],
   [
     /Cannot (read|set) propert|is not a function|is not iterable|is not defined|undefined is not|null is not/,

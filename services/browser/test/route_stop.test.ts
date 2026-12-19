@@ -11,7 +11,7 @@ import { creerContexte } from "../src/contexte.ts";
 import type { ServiceContext, Session } from "../src/contexte.ts";
 import { gardeReseau } from "../src/routes/connexion.ts";
 import type { EtatGarde } from "../src/routes/connexion.ts";
-import { registerMiscRoutes } from "../src/routes/divers.ts";
+import { registerMiscRoutes } from "../src/routes/misc.ts";
 import { makeLock } from "../src/session_lock.ts";
 
 interface Fake {

@@ -17,7 +17,7 @@ import {
   netcfgHash,
   reglagesBac,
   reglagesMontages,
-  reglagesNavigateurBac,
+  browserMountSources,
   resolveNetworkProfileIdReglages,
   RUN_SPEC,
   sandboxAdminConfigDepuis,
@@ -114,13 +114,13 @@ function asSettings(r: unknown): { forced_network_profile_id: string; network_pr
 beforeAll(() => {
   reglagesMontages.agentDir = V.agent;
   // Recorded vectors, no browser : aucun montage du navigateur de la machine qui lance les essais.
-  reglagesNavigateurBac.playwright = "/nonexistent/ms-playwright";
+  browserMountSources.playwright = "/nonexistent/ms-playwright";
   vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
 });
 
 afterAll(() => {
   reglagesMontages.agentDir = null;
-  reglagesNavigateurBac.playwright = null;
+  browserMountSources.playwright = null;
   vi.unstubAllEnvs();
 });
 

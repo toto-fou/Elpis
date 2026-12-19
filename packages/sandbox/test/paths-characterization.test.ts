@@ -21,8 +21,8 @@ import {
   balayerPartsOrphelines,
   candidateTarPaths,
   racineTravail,
-  reglagesNavigateurBac,
-  sourcesNavigateur,
+  browserMountSources,
+  browserSources,
 } from "../src/index";
 import { motifMontages } from "../src/conteneur";
 
@@ -137,9 +137,9 @@ describe("racineTravail: SANDBOX_DIR and account name → work root", () => {
   });
 });
 
-describe("sourcesNavigateur: service folder → [service, modules] mount sources", () => {
+describe("browserSources: service folder → [service, modules] mount sources", () => {
   afterAll(() => {
-    Object.assign(reglagesNavigateurBac, { service: null, node: null, playwright: null });
+    Object.assign(browserMountSources, { service: null, node: null, playwright: null });
   });
 
   const rows: [string, (string | null)[]][] = [
@@ -153,12 +153,12 @@ describe("sourcesNavigateur: service folder → [service, modules] mount sources
     ["{T}/s\ud800vc", [null, null]],
   ];
   it.each(rows)("%j → %j", (service, expected) => {
-    Object.assign(reglagesNavigateurBac, {
+    Object.assign(browserMountSources, {
       service: at(service),
       node: at("{T}/node"),
       playwright: at("{T}/pw"),
     });
-    const s = sourcesNavigateur();
+    const s = browserSources();
     expect([shown(s.service), shown(s.modules)]).toEqual(expected);
   });
 });

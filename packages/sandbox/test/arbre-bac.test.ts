@@ -27,7 +27,7 @@ import {
   netcfgHash,
   reglagesBac,
   reglagesMontages,
-  reglagesNavigateurBac,
+  browserMountSources,
   RUN_SPEC,
   sandboxAdminConfigDepuis,
   UserSandbox,
@@ -283,7 +283,7 @@ describe("conteneur d'un compte, un compte par service", () => {
     mkdirSync(path.join(tmp, "agent"));
     writeFileSync(path.join(tmp, "agent", "demarrage.sh"), "#!/bin/sh\n");
     reglagesMontages.agentDir = path.join(tmp, "agent");
-    reglagesNavigateurBac.playwright = "/nonexistent/ms-playwright";
+    browserMountSources.playwright = "/nonexistent/ms-playwright";
     restaurer = surchargerConfig({ SANDBOX_DIR: S });
     vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
     vi.stubEnv("ELPIS_GROUPE_DONNEES", String(process.getgid?.() ?? 0));
@@ -298,7 +298,7 @@ describe("conteneur d'un compte, un compte par service", () => {
   afterEach(() => {
     definirFabriqueAgent(null);
     reglagesMontages.agentDir = null;
-    reglagesNavigateurBac.playwright = null;
+    browserMountSources.playwright = null;
     reglagesBac.attenteCreationMs = 800;
     restaurer();
   });

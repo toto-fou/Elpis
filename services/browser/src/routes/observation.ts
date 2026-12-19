@@ -4,13 +4,13 @@ import path from "path";
 
 import type { Application, Request, Response } from "express";
 
-import { nomCaptureExplicite, pasDeLAppel, screenshotOnFailure } from "../captures.ts";
+import { explicitScreenshotName, callStep, screenshotOnFailure } from "../captures.ts";
 import type { ServiceContext } from "../contexte.ts";
 import { locatorFromParams } from "../localisateur.ts";
 import { compilerMotif } from "../motif.ts";
 import { selecteurUnique, sourceDe } from "../page_util.ts";
 import type { Boite } from "../page_util.ts";
-import { SCREENSHOT_DIR } from "../reglages.ts";
+import { SCREENSHOT_DIR } from "../settings.ts";
 import { intercepteurs } from "../requete.ts";
 import { echapperDsl } from "../result_util.ts";
 import type { ParamsCible } from "../result_util.ts";
@@ -343,7 +343,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
         const params = req.body;
         const loc = await locatorFromParams(ctx, page, params, req.sessionId);
         if (!loc) return res.status(400).json({ error: "Provide ref/by_* params to identify the element" });
-        const fname = nomCaptureExplicite(req);
+        const fname = explicitScreenshotName(req);
         const fpath = path.join(SCREENSHOT_DIR, fname);
         try {
           await loc
@@ -607,7 +607,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
         // SoM screenshot pass + strip annotations
         let screenshot = null;
         if (mode === "som") {
-          const fname = nomCaptureExplicite(req);
+          const fname = explicitScreenshotName(req);
           const shot = await bestEffort("observation.screenshot", () =>
             page.screenshot({ path: path.join(SCREENSHOT_DIR, fname), fullPage: false }),
           );
@@ -620,7 +620,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
         // since_step diff (uses smart_inspect's snapshot store for cross-tool consistency)
         const s = req.session!;
         s._inspectSnapshots = s._inspectSnapshots || {};
-        const upcomingStep = pasDeLAppel(req);
+        const upcomingStep = callStep(req);
         s._inspectSnapshots[upcomingStep] = new Set(
           data.items.map((it) => `${it.selector}|${it.type}|${it.text}`),
         );

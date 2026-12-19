@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MIT
-// Propriété des sessions : normalisation du propriétaire, correspondance,
-// nom sûr d'un téléchargement ; verrou « au repos » (purge des verrous de démarrage).
+/** services/browser/test/ownership.test.ts — session ownership: normalized owner, matching, safe download name, idle lock (purge of start locks). */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { safeOwner, ownerFromRequest, ownerMatches, safeDownloadName } from "../src/session_util.ts";
 import { makeLock, acquireLock, lockIdle } from "../src/session_lock.ts";
 
-test("propriétaire normalisé et transmis", () => {
+test("owner normalized and passed on", () => {
   assert.equal(safeOwner("alice"), "alice");
   assert.equal(safeOwner("../bob"), "bob");
   assert.equal(safeOwner(null), "");
@@ -16,7 +15,7 @@ test("propriétaire normalisé et transmis", () => {
   assert.equal(ownerFromRequest({}), "");
 });
 
-test("une session ne se donne qu’à son propriétaire", () => {
+test("a session is given to its owner only", () => {
   const s = { owner: "alice" };
   assert.equal(ownerMatches(s, "alice"), true);
   assert.equal(ownerMatches(s, "bob"), false);
@@ -25,12 +24,12 @@ test("une session ne se donne qu’à son propriétaire", () => {
   assert.equal(ownerMatches(null, "alice"), false);
 });
 
-test("nom d'un téléchargement : jamais un chemin", () => {
+test("download name: never a path", () => {
   assert.equal(safeDownloadName("../../x/rapport.pdf"), "rapport.pdf");
   assert.equal(safeDownloadName(".."), "telechargement");
 });
 
-test("verrou au repos seulement quand personne ne le tient ni ne l’attend", async () => {
+test("lock idle only when nobody holds or awaits it", async () => {
   const l = makeLock();
   assert.equal(lockIdle(l), true);
   const rel = await acquireLock(l, { waitMs: 1000 });

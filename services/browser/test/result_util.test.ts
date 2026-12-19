@@ -190,8 +190,8 @@ test("normaliserErreur : code ajouté aux erreurs qui n'en ont pas, sauf envelop
   assert.deepEqual(normaliserErreur({ error: "Session introuvable." }, 404), {
     error: "Session introuvable.",
   });
-  assert.deepEqual(normaliserErreur({ error: "Session expirée (page crash)." }, 410), {
-    error: "Session expirée (page crash).",
+  assert.deepEqual(normaliserErreur({ error: "Session expired (page crash)." }, 410), {
+    error: "Session expired (page crash).",
   });
   assert.deepEqual(normaliserErreur({ status: "success" }, 200), { status: "success" });
   assert.equal(

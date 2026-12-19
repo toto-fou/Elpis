@@ -16,7 +16,7 @@ import {
   netcfgHash,
   reglagesBac,
   reglagesMontages,
-  reglagesNavigateurBac,
+  browserMountSources,
   RUN_SPEC,
   seuilsDisque,
   UserSandbox,
@@ -525,7 +525,7 @@ describe("stopped container: exit code read from docker inspect", () => {
     mkdirSync(path.join(dir, "agent"));
     writeFileSync(path.join(dir, "agent", "demarrage.sh"), "#!/bin/sh\n");
     reglagesMontages.agentDir = path.join(dir, "agent");
-    reglagesNavigateurBac.playwright = "/nonexistent/ms-playwright";
+    browserMountSources.playwright = "/nonexistent/ms-playwright";
     restoreDirs = surchargerConfig({ SANDBOX_DIR: path.join(dir, "sb") });
     vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
     wait = reglagesBac.attenteCreationMs;
@@ -541,7 +541,7 @@ describe("stopped container: exit code read from docker inspect", () => {
     definirFabriqueAgent(null);
     reglagesBac.attenteCreationMs = wait;
     reglagesMontages.agentDir = null;
-    reglagesNavigateurBac.playwright = null;
+    browserMountSources.playwright = null;
     restoreDirs();
     vi.unstubAllEnvs();
   });

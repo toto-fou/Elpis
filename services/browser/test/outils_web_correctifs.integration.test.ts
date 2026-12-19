@@ -5,10 +5,10 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import os from "node:os";
 
-import { demarrerService, portDe, portLibre, raisonDeSauter } from "./aides/service.ts";
-import type { Service } from "./aides/service.ts";
+import { startService, portOf, freePort, skipReason } from "./helpers/service.ts";
+import type { Service } from "./helpers/service.ts";
 
-const SAUTER = await raisonDeSauter();
+const SAUTER = await skipReason();
 const OWNER = "correctifs";
 // Script de tête servi après le délai du client (10 s) : DOMContentLoaded de /dcl n'arrive pas à temps.
 const SCRIPT_LENT_MS = 12000;
@@ -100,15 +100,15 @@ before(async () => {
   if (SAUTER) return;
   pages = http.createServer(gestionnaire);
   await new Promise<void>((r) => pages.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${portDe(pages)}`;
-  service = await demarrerService<Corps>();
+  base = `http://127.0.0.1:${portOf(pages)}`;
+  service = await startService<Corps>();
   const r = await service.post("/start", { owner: OWNER, url: `${base}/`, isolated: true });
-  assert.equal(r.statut, 200, r.texte);
-  sid = r.corps.session_id;
+  assert.equal(r.status, 200, r.text);
+  sid = r.body.session_id;
 });
 
 after(async () => {
-  if (service) await service.arreter();
+  if (service) await service.stop();
   if (pages) {
     pages.closeAllConnections();
     await new Promise((r) => pages.close(r));
@@ -128,42 +128,42 @@ test(
       const t0 = Date.now();
       const r = await api(route, corps);
       const ms = Date.now() - t0;
-      assert.equal(r.statut, 200, r.texte);
-      const res = route === "/chain" ? r.corps.results[0]! : r.corps;
-      assert.notEqual(res.success, false, r.texte);
+      assert.equal(r.status, 200, r.text);
+      const res = route === "/chain" ? r.body.results[0]! : r.body;
+      assert.notEqual(res.success, false, r.text);
       assert.ok(ms < maxMs, `${route} : ${ms} ms`);
-      assert.equal(res.url, `${base}/dcl`, r.texte);
-      assert.equal(res.navigated, true, r.texte);
-      assert.match(res.nav_warning || "", /^navigation still loading/, r.texte);
+      assert.equal(res.url, `${base}/dcl`, r.text);
+      assert.equal(res.navigated, true, r.text);
+      assert.match(res.nav_warning || "", /^navigation still loading/, r.text);
     }
     await ouvrir("/");
     const vite = await api("/action", { type: "click", by_css: "#vite" });
-    assert.equal(vite.corps.url, `${base}/cible`, vite.texte);
-    assert.equal(vite.corps.nav_warning, undefined, vite.texte);
+    assert.equal(vite.body.url, `${base}/cible`, vite.text);
+    assert.equal(vite.body.nav_warning, undefined, vite.text);
   },
 );
 
 // URL que montre vraiment l'onglet actif.
 async function urlActive() {
   const r = await service.get(`/list_tabs?owner=${OWNER}&session_id=${sid}`);
-  return r.corps.tabs.find((o) => o.active)!.url;
+  return r.body.tabs.find((o) => o.active)!.url;
 }
 
 test(
   "goto en échec : URL réelle de l'onglet, retour à la page précédente annoncé, jamais « intact » à tort",
   { skip: SAUTER, timeout: 90000 },
   async () => {
-    for (const cible of [`https://127.0.0.1:${await portLibre()}/`, "https://domaine-inexistant.invalid/"]) {
+    for (const cible of [`https://127.0.0.1:${await freePort()}/`, "https://domaine-inexistant.invalid/"]) {
       await ouvrir("/form");
       const r = await api("/action", { type: "goto", url: cible });
-      assert.equal(r.statut, 502, r.texte);
-      assert.equal(r.corps.code, "navigation_failed", r.texte);
-      assert.equal(r.corps.url, await urlActive(), r.texte);
-      assert.equal(r.corps.url, `${base}/form`, r.texte);
-      assert.doesNotMatch(r.corps.fix, /intact/, r.texte);
-      assert.match(r.corps.fix, /went back to the page it showed before/, r.texte);
+      assert.equal(r.status, 502, r.text);
+      assert.equal(r.body.code, "navigation_failed", r.text);
+      assert.equal(r.body.url, await urlActive(), r.text);
+      assert.equal(r.body.url, `${base}/form`, r.text);
+      assert.doesNotMatch(r.body.fix, /intact/, r.text);
+      assert.match(r.body.fix, /went back to the page it showed before/, r.text);
       const clic = await api("/action", { type: "click", by_css: "#envoyer" });
-      assert.equal(clic.statut, 200, clic.texte);
+      assert.equal(clic.status, 200, clic.text);
     }
   },
 );
@@ -179,17 +179,17 @@ test(
       ["#nouveau", "neuf-SECRET-2"],
       ["#confirme", "neuf-SECRET-2"],
     ])
-      assert.equal((await api("/action", { type: "fill", by_css: champ, text: valeur })).statut, 200);
+      assert.equal((await api("/action", { type: "fill", by_css: champ, text: valeur })).status, 200);
     const chaine = await api("/chain", {
       actions: [{ type: "fill", by_css: "#actuel", text: "ancien-SECRET-1" }],
     });
-    assert.equal(chaine.corps.ok, true, chaine.texte);
+    assert.equal(chaine.body.ok, true, chaine.text);
     assert.equal(
       (
         await api("/evaluate", {
           script: "document.querySelector('#actuel').value='hunter2-SECRET'; return 1",
         })
-      ).statut,
+      ).status,
       200,
     );
     assert.equal(
@@ -198,17 +198,17 @@ test(
           script: 'document.querySelector("#nouveau").value = "hunter3-SECRET"',
           in_all_frames: true,
         })
-      ).statut,
+      ).status,
       200,
     );
     const r = await ouvrir("/cible?token=SECRET-URL-123&page=2#access_token=SECRET-FRAG&state=ok");
-    assert.equal(r.statut, 200, r.texte);
+    assert.equal(r.status, 200, r.text);
     await api("/recorder/stop");
     for (const format of ["playwright", "cypress", "robot", "json"]) {
       const d = await service.get(`/recorder/dump?owner=${OWNER}&session_id=${sid}&format=${format}`);
-      assert.equal(d.statut, 200, d.texte);
-      assert.doesNotMatch(d.texte, /SECRET/, `${format} : ${d.corps.script}`);
-      assert.deepEqual(d.corps.secret_variables, ["PASSWORD", "PASSWORD_2", "PASSWORD_3"], format);
+      assert.equal(d.status, 200, d.text);
+      assert.doesNotMatch(d.text, /SECRET/, `${format} : ${d.body.script}`);
+      assert.deepEqual(d.body.secret_variables, ["PASSWORD", "PASSWORD_2", "PASSWORD_3"], format);
       if (format === "playwright") {
         for (const [champ, variable] of [
           ["#actuel", "PASSWORD"],
@@ -216,12 +216,12 @@ test(
           ["#confirme", "PASSWORD_3"],
         ])
           assert.match(
-            d.corps.script,
+            d.body.script,
             new RegExp(`locator\\('${champ}'\\)\\.fill\\(process\\.env\\.${variable} \\?\\? ''\\)`),
-            d.corps.script,
+            d.body.script,
           );
-        assert.equal(d.corps.script.match(/process\.env\.PASSWORD \?\?/g)!.length, 2, d.corps.script);
-        assert.match(d.corps.script, /token=\*\*\*&page=2#access_token=\*\*\*&state=ok/, d.corps.script);
+        assert.equal(d.body.script.match(/process\.env\.PASSWORD \?\?/g)!.length, 2, d.body.script);
+        assert.match(d.body.script, /token=\*\*\*&page=2#access_token=\*\*\*&state=ok/, d.body.script);
       }
     }
   },
@@ -230,7 +230,7 @@ test(
 // Bouton cliqué en dernier sur /boutons (vidé ensuite).
 async function clique() {
   const r = await api("/evaluate", { script: "const t = out.textContent; out.textContent = ''; return t" });
-  return r.corps.result;
+  return r.body.result;
 }
 
 test(
@@ -241,22 +241,22 @@ test(
     const cible = { by_role: "button", by_name: "Start" };
     const trouve = await api("/locator", { ...cible, nth: 1, visible_only: false });
     assert.deepEqual(
-      trouve.corps.matches.map((m) => m.xpath),
+      trouve.body.matches.map((m) => m.xpath),
       ['//*[@id="s2"]'],
-      trouve.texte,
+      trouve.text,
     );
     const actif = await api("/expect", { ...cible, nth: 1, assertion: "enabled", timeout_ms: 500 });
-    assert.equal(actif.corps.pass, true, actif.texte);
-    assert.equal((await api("/action", { type: "click", ...cible, nth: 1 })).statut, 200);
+    assert.equal(actif.body.pass, true, actif.text);
+    assert.equal((await api("/action", { type: "click", ...cible, nth: 1 })).status, 200);
     assert.equal(await clique(), "s2");
     const chaine = await api("/chain", { actions: [{ type: "click", ...cible, nth: 1 }] });
-    assert.equal(chaine.corps.ok, true, chaine.texte);
+    assert.equal(chaine.body.ok, true, chaine.text);
     assert.equal(await clique(), "s2");
     const tous = await api("/locator", { ...cible, visible_only: false });
     assert.deepEqual(
-      tous.corps.matches.map((m) => m.xpath),
+      tous.body.matches.map((m) => m.xpath),
       ['//*[@id="s1"]', '//*[@id="s2"]'],
-      tous.texte,
+      tous.text,
     );
     const premier = await api("/expect", {
       ...cible,
@@ -264,11 +264,11 @@ test(
       value: "Start",
       timeout_ms: 500,
     });
-    assert.equal(premier.corps.pass, true, premier.texte);
+    assert.equal(premier.body.pass, true, premier.text);
     const inactif = await api("/expect", { ...cible, assertion: "disabled", timeout_ms: 500 });
-    assert.equal(inactif.corps.pass, true, inactif.texte);
-    const parRef = await api("/action", { type: "click", ref: tous.corps.matches[1]!.ref });
-    assert.equal(parRef.statut, 200, parRef.texte);
+    assert.equal(inactif.body.pass, true, inactif.text);
+    const parRef = await api("/action", { type: "click", ref: tous.body.matches[1]!.ref });
+    assert.equal(parRef.status, 200, parRef.text);
     assert.equal(await clique(), "s2");
   },
 );
@@ -280,15 +280,15 @@ test(
     const cible = { by_role: "button", by_name: "Valider", timeout: 8000 };
     await ouvrir("/tardif");
     const chaine = await api("/chain", { actions: [{ type: "click", ...cible }] });
-    assert.equal(chaine.corps.ok, true, chaine.texte);
+    assert.equal(chaine.body.ok, true, chaine.text);
     assert.equal(await clique(), "v");
     await ouvrir("/tardif");
     const action = await api("/action", { type: "click", ...cible });
-    assert.equal(action.statut, 200, action.texte);
+    assert.equal(action.status, 200, action.text);
     assert.equal(await clique(), "v");
     await ouvrir("/tardif");
     const court = await api("/action", { type: "click", by_role: "button", by_name: "Valider" });
-    assert.equal(court.corps.code, "element_not_found", court.texte);
+    assert.equal(court.body.code, "element_not_found", court.text);
   },
 );
 
@@ -300,20 +300,20 @@ test(
     const vue = await service.get(
       `/observe?owner=${OWNER}&session_id=${sid}&mode=indexed&viewport_only=false`,
     );
-    const items = vue.corps.items.filter((it) => /^(Go|Stop)$/.test(it.text));
-    assert.equal(items.length, 5, vue.texte);
+    const items = vue.body.items.filter((it) => /^(Go|Stop)$/.test(it.text));
+    assert.equal(items.length, 5, vue.text);
     const cliques = [];
     for (const it of items) {
       assert.equal(it.target_dsl, `css=${it.selector}`);
       const n = await api("/locator", { by_css: it.selector, visible_only: false, max: 5 });
-      assert.equal(n.corps.total, 1, `${it.selector} : ${n.texte}`);
+      assert.equal(n.body.total, 1, `${it.selector} : ${n.text}`);
       await api("/evaluate", { script: "window.last = null; return 1" });
       assert.equal(
-        (await api("/action", { type: "click", by_css: it.selector, strict: true })).statut,
+        (await api("/action", { type: "click", by_css: it.selector, strict: true })).status,
         200,
         it.selector,
       );
-      cliques.push((await api("/evaluate", { script: "return window.last" })).corps.result);
+      cliques.push((await api("/evaluate", { script: "return window.last" })).body.result);
     }
     assert.deepEqual(cliques.sort(), ["1:Go", "1:Stop", "2:Go", "2:Stop", "clair:Go"]);
   },
@@ -326,13 +326,13 @@ test(
     await ouvrir("/chemins");
     const attendu = `Voir ${os.homedir()}/notes.txt ; dépôt http://git.lan${os.homedir()} ; fin`;
     const texte = await api("/extract_text", {});
-    assert.ok(texte.texte.includes(attendu), texte.texte);
+    assert.ok(texte.text.includes(attendu), texte.text);
     const lu = await api("/evaluate", { script: "return document.querySelector('#t').textContent" });
-    assert.equal(lu.corps.result, attendu);
+    assert.equal(lu.body.result, attendu);
     const objets = await api("/evaluate", {
       script: "return { quand: new Date(0), ou: new URL('http://a.lan/x'), liste: [new Date(86400000)] }",
     });
-    assert.deepEqual(objets.corps.result, {
+    assert.deepEqual(objets.body.result, {
       quand: "1970-01-01T00:00:00.000Z",
       ou: "http://a.lan/x",
       liste: ["1970-01-02T00:00:00.000Z"],

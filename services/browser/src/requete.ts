@@ -2,11 +2,11 @@
 /** services/browser/src/requete.ts — intergiciels par appel (session de l'appel, compteur d'étapes et capture, téléchargements et navigation lancés par un geste) et erreurs codées. */
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 
-import { capturesDemandees, ecrireCapture, nomCaptureExplicite, pasDeLAppel } from "./captures.ts";
+import { screenshotsRequested, writeScreenshot, explicitScreenshotName, callStep } from "./captures.ts";
 import type { ServiceContext } from "./contexte.ts";
 import { annoncerOnglets } from "./evenements.ts";
 import { GESTES_NAVIGANTS, champsNavigation, suivreNavigation } from "./geste_util.ts";
-import { LOCK_MAX_W, LOCK_WAIT_MS, PW_MUTEX } from "./reglages.ts";
+import { LOCK_MAX_W, LOCK_WAIT_MS, PW_MUTEX } from "./settings.ts";
 import { codeErreur } from "./result_util.ts";
 import { tolerated } from "./best-effort.ts";
 import { acquireLock, makeLock } from "./session_lock.ts";
@@ -45,7 +45,7 @@ async function getSession(
   const verdict = await pingPage(session.page, 3000);
   if (verdict === "crashed") {
     await closeSession(ctx, sid, "page_crash_on_request");
-    return res.status(410).json({ error: "Session expirée (page crash)." });
+    return res.status(410).json({ error: "Session expired (page crash)." });
   }
   touchSession(ctx, sid);
   // AUDIT 2026-06 — mutex par session : UN SEUL point d'intégration pour
@@ -61,8 +61,8 @@ async function getSession(
       return res.status(code).json({
         error:
           code === 429
-            ? "File d'attente de la session pleine — réessaie dans un instant."
-            : "Session occupée (opération longue en cours) — réessaie.",
+            ? "Session queue full: try again in a moment."
+            : "Session busy (long operation in progress): try again.",
         retryable: true,
       });
     }
@@ -70,7 +70,7 @@ async function getSession(
     // qu'on attendait notre tour.
     if (!sessions.has(sid)) {
       release();
-      return res.status(410).json({ error: "Session expirée." });
+      return res.status(410).json({ error: "Session expired." });
     }
     res.once("finish", release);
     res.once("close", release);
@@ -98,13 +98,13 @@ function autoSnapshot(ctx: ServiceContext, req: Appel, res: Response, next: Next
       const s = sessions.get(req.sessionId!);
       const page = req.session && req.session.page;
       if (ok && s && page && payload && typeof payload === "object" && !Array.isArray(payload)) {
-        const n = pasDeLAppel(req);
-        const explicite = (payload as { screenshot?: unknown }).screenshot === nomCaptureExplicite(req);
-        if (capturesDemandees(req) && !explicite) {
+        const n = callStep(req);
+        const explicite = (payload as { screenshot?: unknown }).screenshot === explicitScreenshotName(req);
+        if (screenshotsRequested(req) && !explicite) {
           (payload as { screenshot_step?: number }).screenshot_step = n;
           const nom = `step_${req.sessionId}_${n}.jpg`;
           setImmediate(() => {
-            void ecrireCapture(ctx, page, req.sessionId, nom);
+            void writeScreenshot(ctx, page, req.sessionId, nom);
           });
         }
       }

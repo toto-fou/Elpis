@@ -10,7 +10,7 @@ import { setTimeout as dormir } from "node:timers/promises";
 import type { Dict } from "@elpis/common";
 import type { ServiceNavigateur } from "@elpis/browser";
 
-import { injectionsNavigateurBac } from "../src/mcp/browser/bac";
+import { browserOverrides } from "../src/mcp/browser/sandbox-service";
 import "@elpis/browser/test";
 
 export interface RequeteNavigateur {
@@ -83,14 +83,14 @@ export class FauxNavigateur {
 
   /** Hôte d'outils branché sur ce service comme sur celui du bac de chaque compte (ni bac ni relais démarrés), toute destination admise. */
   brancher(): void {
-    injectionsNavigateurBac.service = () => this.service;
-    injectionsNavigateurBac.juge = () => async () => ({ ok: true, adresse: "" });
+    browserOverrides.service = () => this.service;
+    browserOverrides.judge = () => async () => ({ ok: true, adresse: "" });
   }
 
   /** Hôte d'outils rendu à ses bacs. */
   static debrancher(): void {
-    injectionsNavigateurBac.service = null;
-    injectionsNavigateurBac.juge = null;
+    browserOverrides.service = null;
+    browserOverrides.judge = null;
   }
 
   /** Page courante et requêtes relevées remises à zéro (un passage par service comparé). */

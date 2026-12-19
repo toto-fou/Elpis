@@ -17,8 +17,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { demarrerService, portDe, portLibre, raisonDeSauter } from "./aides/service.ts";
-import type { Service } from "./aides/service.ts";
+import { startService, portOf, freePort, skipReason } from "./helpers/service.ts";
+import type { Service } from "./helpers/service.ts";
 
 const GOLDEN = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -32,7 +32,7 @@ const GOLDEN = path.join(
   "browser",
   "browser.golden.json",
 );
-const SAUTER = await raisonDeSauter();
+const SAUTER = await skipReason();
 
 const PAGES: Record<string, string> = {
   "/":
@@ -145,7 +145,7 @@ async function ecouter(serveur: net.Server): Promise<Ecoute> {
   await new Promise<void>((r) => serveur.listen(0, "127.0.0.1", r));
   return {
     serveur,
-    base: `${serveur instanceof https.Server ? "https" : "http"}://127.0.0.1:${portDe(serveur)}`,
+    base: `${serveur instanceof https.Server ? "https" : "http"}://127.0.0.1:${portOf(serveur)}`,
   };
 }
 
@@ -224,19 +224,19 @@ function estObjet(v: unknown): v is Record<string, unknown> {
 // Session isolée (ou partagée) d'un compte ouverte sur une page d'essai.
 async function ouvrir(owner: string, url: string, isolated = true) {
   const r = await service.post("/start", { owner, url, isolated });
-  assert.equal(r.statut, 200, r.texte);
-  return r.corps;
+  assert.equal(r.status, 200, r.text);
+  return r.body;
 }
 
 before(async () => {
   if (SAUTER) return;
   pages = await ecouter(http.createServer(gestionnaire));
   tls = await serveurTlsExpire();
-  service = await demarrerService<Corps>();
+  service = await startService<Corps>();
 });
 
 after(async () => {
-  if (service) await service.arreter();
+  if (service) await service.stop();
   for (const s of [pages, tls]) if (s) await new Promise((r) => s.serveur.close(r));
   if (dossierTls) fs.rmSync(dossierTls, { recursive: true, force: true });
 });
@@ -245,23 +245,23 @@ test(
   "goto injoignable : navigation_failed sans séquences ANSI, session et onglet intacts, goto suivant réussi (session partagée puis isolée, 3 fois)",
   { skip: SAUTER, timeout: 240000 },
   async () => {
-    const ferme = `https://127.0.0.1:${await portLibre()}/`;
+    const ferme = `https://127.0.0.1:${await freePort()}/`;
     for (const isolated of [false, true]) {
       const owner = isolated ? "nav-isolee" : "nav-partagee";
       const { session_id: sid } = await ouvrir(owner, `${pages.base}/`, isolated);
       for (const cible of [ferme, "https://domaine-inexistant.invalid/", ferme]) {
         const r = await service.post("/action", { owner, session_id: sid, type: "goto", url: cible });
-        assert.equal(r.statut, 502, r.texte);
-        assert.equal(r.corps.code, "navigation_failed");
-        assert.ok(r.corps.error.startsWith(`Navigation to ${cible} failed: `), r.corps.error);
+        assert.equal(r.status, 502, r.text);
+        assert.equal(r.body.code, "navigation_failed");
+        assert.ok(r.body.error.startsWith(`Navigation to ${cible} failed: `), r.body.error);
         // eslint-disable-next-line no-control-regex -- ESC des séquences ANSI voulu.
-        assert.ok(!/\u001b|Call log/.test(r.texte), r.texte);
+        assert.ok(!/\u001b|Call log/.test(r.text), r.text);
         const onglets = await service.get(`/list_tabs?owner=${owner}&session_id=${sid}`);
-        assert.equal(onglets.statut, 200, `session perdue après l'échec : ${onglets.texte}`);
-        assert.equal(onglets.corps.count, 1);
+        assert.equal(onglets.status, 200, `session perdue après l'échec : ${onglets.text}`);
+        assert.equal(onglets.body.count, 1);
         const liste = await service.get(`/sessions?owner=${owner}`);
         assert.deepEqual(
-          liste.corps.sessions.map((x) => x.session_id),
+          liste.body.sessions.map((x) => x.session_id),
           [sid],
         );
         const suite = await service.post("/action", {
@@ -270,10 +270,10 @@ test(
           type: "goto",
           url: `${pages.base}/cible`,
         });
-        assert.equal(suite.statut, 200, suite.texte);
-        assert.equal(suite.corps.http_status, 200);
+        assert.equal(suite.status, 200, suite.text);
+        assert.equal(suite.body.http_status, 200);
       }
-      assert.ok(!/page_crash_on_request|owner_session_dead/.test(service.journal()), service.journal());
+      assert.ok(!/page_crash_on_request|owner_session_dead/.test(service.log()), service.log());
       await service.post("/stop", { owner, session_id: sid });
     }
   },
@@ -288,9 +288,9 @@ test(
     const clic = (css: string) =>
       service.post("/action", { owner, session_id: sid, type: "click", by_css: css });
     let r = await clic("#nouvel");
-    assert.equal(r.statut, 200, r.texte);
+    assert.equal(r.status, 200, r.text);
     assert.deepEqual(
-      { ...r.corps.opened_tab, note: undefined },
+      { ...r.body.opened_tab, note: undefined },
       {
         index: 1,
         url: `${pages.base}/fenetre`,
@@ -300,21 +300,21 @@ test(
       },
     );
     let onglets = await service.get(`/list_tabs?owner=${owner}&session_id=${sid}`);
-    assert.equal(onglets.corps.count, 2);
-    assert.equal(onglets.corps.active, 0);
+    assert.equal(onglets.body.count, 2);
+    assert.equal(onglets.body.active, 0);
     r = await clic("#ouvrir");
-    assert.equal(r.corps.opened_tab.index, 2);
-    assert.equal(r.corps.opened_tab.url, `${pages.base}/fenetre-script`);
+    assert.equal(r.body.opened_tab.index, 2);
+    assert.equal(r.body.opened_tab.url, `${pages.base}/fenetre-script`);
     r = await service.post("/switch_tab", { owner, session_id: sid, tab_index: 1 });
-    assert.equal(r.corps.active, 1);
+    assert.equal(r.body.active, 1);
     r = await service.post("/extract_text", { owner, session_id: sid });
-    assert.match(r.corps.text ?? r.corps.content ?? "", /New Window/);
+    assert.match(r.body.text ?? r.body.content ?? "", /New Window/);
     await service.post("/switch_tab", { owner, session_id: sid, tab_index: 0 });
-    const annonces = [(await clic("#ephemere")).corps];
+    const annonces = [(await clic("#ephemere")).body];
     const limite = Date.now() + 10000;
     do {
       onglets = await service.get(`/list_tabs?owner=${owner}&session_id=${sid}`);
-      annonces.push(onglets.corps);
+      annonces.push(onglets.body);
       if (annonces.some((a) => a.closed_tab)) break;
       await new Promise((res) => setTimeout(res, 200));
     } while (Date.now() < limite);
@@ -323,9 +323,9 @@ test(
       url: `${pages.base}/se-ferme`,
       active: 0,
     });
-    assert.equal(onglets.statut, 200);
-    assert.equal(onglets.corps.count, 3, onglets.texte);
-    assert.equal(onglets.corps.active, 0);
+    assert.equal(onglets.status, 200);
+    assert.equal(onglets.body.count, 3, onglets.text);
+    assert.equal(onglets.body.active, 0);
     await service.post("/stop", { owner, session_id: sid });
   },
 );
@@ -337,11 +337,11 @@ test(
     const owner = "onglets";
     const { session_id: sid } = await ouvrir(owner, `${pages.base}/`);
     let r = await service.post("/new_tab", { owner, session_id: sid, url: `${pages.base}/cible` });
-    assert.equal(r.statut, 200, r.texte);
-    assert.equal(r.corps.tab_index, 1);
-    assert.equal(r.corps.active, 0);
-    assert.equal(r.corps.switched, false);
-    assert.match(r.corps.note, /switch=true/);
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.body.tab_index, 1);
+    assert.equal(r.body.active, 0);
+    assert.equal(r.body.switched, false);
+    assert.match(r.body.note, /switch=true/);
     r = await service.post("/action", {
       owner,
       session_id: sid,
@@ -349,24 +349,24 @@ test(
       by_css: "#absent",
       timeout: 300,
     });
-    assert.ok(r.statut >= 400, r.texte);
-    assert.match(r.corps.tab_hint, /^Actions run on tab index 0 of 2 tabs /);
-    assert.equal(r.corps.active_tab, 0);
+    assert.ok(r.status >= 400, r.text);
+    assert.match(r.body.tab_hint, /^Actions run on tab index 0 of 2 tabs /);
+    assert.equal(r.body.active_tab, 0);
     r = await service.post("/new_tab", {
       owner,
       session_id: sid,
       url: `${pages.base}/fenetre`,
       switch: true,
     });
-    assert.equal(r.corps.active, 2);
-    assert.equal(r.corps.switched, true);
+    assert.equal(r.body.active, 2);
+    assert.equal(r.body.switched, true);
     r = await service.get(`/sessions?owner=${owner}`);
-    assert.equal(r.corps.sessions[0]!.active_tab, 2);
+    assert.equal(r.body.sessions[0]!.active_tab, 2);
     r = await service.post("/close_tab", { owner, session_id: sid, tab_index: 1 });
-    assert.equal(r.corps.remaining_tabs, 2);
-    assert.equal(r.corps.active, 1);
+    assert.equal(r.body.remaining_tabs, 2);
+    assert.equal(r.body.active, 1);
     r = await service.get(`/list_tabs?owner=${owner}&session_id=${sid}`);
-    assert.equal(r.corps.tabs[r.corps.active]!.url, `${pages.base}/fenetre`);
+    assert.equal(r.body.tabs[r.body.active]!.url, `${pages.base}/fenetre`);
     await service.post("/stop", { owner, session_id: sid });
   },
 );
@@ -391,14 +391,14 @@ test(
       ["/cible", 200],
     ] as const) {
       const r = await aller(chemin);
-      assert.equal(r.statut, 200, r.texte);
-      assert.equal(r.corps.status, "success");
-      assert.equal(r.corps.http_status, statut);
-      assert.equal(r.corps.final_url, undefined);
+      assert.equal(r.status, 200, r.text);
+      assert.equal(r.body.status, "success");
+      assert.equal(r.body.http_status, statut);
+      assert.equal(r.body.final_url, undefined);
     }
     const r = await aller("/redirige");
-    assert.equal(r.corps.http_status, 200);
-    assert.equal(r.corps.final_url, `${pages.base}/cible`);
+    assert.equal(r.body.http_status, 200);
+    assert.equal(r.body.final_url, `${pages.base}/cible`);
     await service.post("/stop", { owner, session_id: debut.session_id });
   },
 );
@@ -420,12 +420,12 @@ test(
       type: "goto",
       url: `${tls.base}/cible`,
     });
-    assert.equal(r.statut, 200, r.texte);
-    assert.equal(r.corps.http_status, 200);
-    assert.deepEqual(r.corps.tls_warning.problems, ["expired", "self_signed"]);
-    assert.equal(r.corps.tls_warning.issuer, "127.0.0.1");
-    assert.equal(r.corps.tls_warning.valid_to, "2021-01-01T00:00:00.000Z");
-    assert.match(r.corps.tls_warning.message, /certificate expired on 2021-01-01/);
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.body.http_status, 200);
+    assert.deepEqual(r.body.tls_warning.problems, ["expired", "self_signed"]);
+    assert.equal(r.body.tls_warning.issuer, "127.0.0.1");
+    assert.equal(r.body.tls_warning.valid_to, "2021-01-01T00:00:00.000Z");
+    assert.match(r.body.tls_warning.message, /certificate expired on 2021-01-01/);
     await service.post("/stop", { owner, session_id: debut.session_id });
   },
 );
@@ -440,14 +440,14 @@ test(
     const owner = "sante";
     const { session_id: sid } = await ouvrir(owner, "about:blank");
     const r = await service.get(`/health?owner=${owner}`);
-    assert.equal(r.statut, 200);
-    assert.deepEqual(ecartsSchema(outil.outputSchema, { result: r.corps }), []);
+    assert.equal(r.status, 200);
+    assert.deepEqual(ecartsSchema(outil.outputSchema, { result: r.body }), []);
     assert.deepEqual(
-      r.corps.sessions.map((s) => s.id),
+      r.body.sessions.map((s) => s.id),
       [`${sid.slice(0, 8)}…`],
     );
-    assert.equal(typeof r.corps.session_count, "number");
-    assert.equal(r.corps.engine, "chromium");
+    assert.equal(typeof r.body.session_count, "number");
+    assert.equal(r.body.engine, "chromium");
     assert.match(outil.description, /^Manage the Playwright browser session lifecycle \(headless Chromium\)/);
     await service.post("/stop", { owner, session_id: sid });
   },
@@ -459,18 +459,18 @@ test(
   async () => {
     const enfant = async (owner: string, group: string) => {
       const r = await service.post("/start", { owner, group, url: "about:blank" });
-      assert.equal(r.statut, 200, r.texte);
+      assert.equal(r.status, 200, r.text);
     };
-    const nombre = async (owner: string) => (await service.get(`/sessions?owner=${owner}`)).corps.count;
+    const nombre = async (owner: string) => (await service.get(`/sessions?owner=${owner}`)).body.count;
     await ouvrir("nettoie-a", "about:blank", false);
     await enfant("s_nettoie_a1", "nettoie-a");
     await ouvrir("nettoie-b", "about:blank", false);
     await enfant("s_nettoie_b1", "nettoie-b");
-    assert.equal((await service.post("/cleanup_children", {})).statut, 400);
-    assert.deepEqual((await service.post("/cleanup_children", { older_than_ms: 3600000 })).corps, {
+    assert.equal((await service.post("/cleanup_children", {})).status, 400);
+    assert.deepEqual((await service.post("/cleanup_children", { older_than_ms: 3600000 })).body, {
       cleaned: 0,
     });
-    assert.deepEqual((await service.post("/cleanup_children", { older_than_ms: 0 })).corps, { cleaned: 2 });
+    assert.deepEqual((await service.post("/cleanup_children", { older_than_ms: 0 })).body, { cleaned: 2 });
     assert.deepEqual(
       [
         await nombre("nettoie-a"),
@@ -482,9 +482,9 @@ test(
     );
     await enfant("s_nettoie_a1", "nettoie-a");
     await enfant("s_nettoie_b1", "nettoie-b");
-    assert.deepEqual((await service.post("/cleanup", { owner: "nettoie-a" })).corps, { cleaned: 2 });
+    assert.deepEqual((await service.post("/cleanup", { owner: "nettoie-a" })).body, { cleaned: 2 });
     assert.deepEqual([await nombre("nettoie-a"), await nombre("s_nettoie_a1")], [0, 0]);
     assert.deepEqual([await nombre("nettoie-b"), await nombre("s_nettoie_b1")], [1, 1]);
-    assert.deepEqual((await service.post("/cleanup", { owner: "nettoie-b" })).corps, { cleaned: 2 });
+    assert.deepEqual((await service.post("/cleanup", { owner: "nettoie-b" })).body, { cleaned: 2 });
   },
 );

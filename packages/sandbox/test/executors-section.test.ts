@@ -15,7 +15,7 @@ import {
   ExecError,
   reglagesBac,
   reglagesMontages,
-  reglagesNavigateurBac,
+  browserMountSources,
   sandboxAdminConfigDepuis,
   UserSandbox,
 } from "../src/index";
@@ -41,7 +41,7 @@ describe("an isolation setting that cannot be read creates no container", () => 
     mkdirSync(path.join(dir, "agent"));
     writeFileSync(path.join(dir, "agent", "demarrage.sh"), "#!/bin/sh\n");
     reglagesMontages.agentDir = path.join(dir, "agent");
-    reglagesNavigateurBac.playwright = "/nonexistent/ms-playwright";
+    browserMountSources.playwright = "/nonexistent/ms-playwright";
     restore = surchargerConfig({ SANDBOX_DIR: path.join(dir, "sb") });
     vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
     wait = reglagesBac.attenteCreationMs;
@@ -65,7 +65,7 @@ describe("an isolation setting that cannot be read creates no container", () => 
     brancherJournal(null);
     reglagesBac.attenteCreationMs = wait;
     reglagesMontages.agentDir = null;
-    reglagesNavigateurBac.playwright = null;
+    browserMountSources.playwright = null;
     restore();
     vi.unstubAllEnvs();
     cleanup();

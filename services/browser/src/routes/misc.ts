@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/routes/divers.ts — /evaluate, /save_state, /stop, /trace_export, /health, /wait_for_dynamic, /dialog. */
+/** services/browser/src/routes/misc.ts — /evaluate, /save_state, /stop, /trace_export, /health, /wait_for_dynamic, /dialog. */
 import fs from "fs";
 import path from "path";
 import type { Application, Request, Response } from "express";
@@ -9,19 +9,19 @@ import { recordEvent } from "../enregistrement.ts";
 import { DIALOG_DEFAULT_WHEN_UNARMED, makeDialogState } from "../evenements.ts";
 import { giveFile } from "../handover.ts";
 import { INDICE_PLAFOND, PLAFOND_SORTIE, locatorFromParams, smartResolveLocator } from "../localisateur.ts";
-import { RECORDINGS_DIR } from "../reglages.ts";
+import { RECORDINGS_DIR } from "../settings.ts";
 import { detailsErreur, erreurCodee, intercepteurs, repondreErreur } from "../requete.ts";
 import type { ErreurCodee } from "../requete.ts";
 import { bornerValeur, describeLocator } from "../result_util.ts";
 import type { ParamsCible } from "../result_util.ts";
-import { occupationGroupe, ownerFromRequest, placesEnfants } from "../session_util.ts";
+import { groupOccupancy, ownerFromRequest, childSlots } from "../session_util.ts";
 import { MAX_SESSIONS_PER_GROUP, SESSION_TTL_MS, closeSession } from "../sessions.ts";
 import { isExpectedBrowserError, tolerated, transient } from "../best-effort.ts";
 
 // ======================== EVALUATE JS ========================
-// Résultat d'un script tenu sous `max` caractères : chaîne coupée, liste ou objet réduit à ses premiers éléments, avec ce qui manque et un conseil.
-function resultatBorne(valeur: unknown, max: number) {
-  const b = bornerValeur(valeur, max);
+// Result of a script held under `max` characters: string cut, list or object reduced to its first items, with what is missing and a hint.
+function boundedResult(value: unknown, max: number) {
+  const b = bornerValeur(value, max);
   return {
     result: b.value,
     ...(b.truncated
@@ -34,82 +34,80 @@ function resultatBorne(valeur: unknown, max: number) {
   };
 }
 
-// Délai d'un script de pw_page eval, sous celui du client (10 s) : à l'échéance la réponse part et la session est rendue, la promesse abandonnée ne retient rien.
+// Timeout of a pw_page eval script, under the client's (10 s): at the deadline the reply goes out and the session is released, the abandoned promise holds nothing.
 const EVAL_TIMEOUT_MS = parseInt(process.env.PW_EVAL_TIMEOUT_MS || "8000", 10);
 
-// Script exécuté comme une expression s'il en est une (`document.title`), sinon comme le corps d'une fonction asynchrone (instructions, `return`, `throw`) : l'erreur rendue est la sienne.
-async function evaluerAvecDelai(cadre: Page | Frame, script: string, delaiMs: number): Promise<unknown> {
-  const enCours = cadre.evaluate(async (corps) => {
+// Script run as an expression when it is one (`document.title`), otherwise as the body of an async function (statements, `return`, `throw`): the error returned is its own.
+async function evaluateWithTimeout(frame: Page | Frame, script: string, timeoutMs: number): Promise<unknown> {
+  const running = frame.evaluate(async (body) => {
     let fn: () => Promise<unknown>;
     try {
-      fn = new Function(`return (async () => { return (${corps}\n); })();`) as () => Promise<unknown>;
+      fn = new Function(`return (async () => { return (${body}\n); })();`) as () => Promise<unknown>;
     } catch (e) {
       if (!(e instanceof SyntaxError)) throw e;
-      fn = new Function(`return (async () => { ${corps}\n })();`) as () => Promise<unknown>;
+      fn = new Function(`return (async () => { ${body}\n })();`) as () => Promise<unknown>;
     }
     return await fn();
   }, script);
-  enCours.catch(tolerated("divers.call"));
-  let minuterie: ReturnType<typeof setTimeout> | undefined;
-  const delai = new Promise((_, rejeter) => {
-    minuterie = setTimeout(
+  running.catch(tolerated("misc.call"));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(
       () =>
-        rejeter(
+        reject(
           erreurCodee(
             "eval_timeout",
-            `The script did not finish within ${Math.round(Math.max(0, delaiMs) / 1000)} s (a promise that never settles?); it was abandoned and may still run in the page.`,
+            `The script did not finish within ${Math.round(Math.max(0, timeoutMs) / 1000)} s (a promise that never settles?); it was abandoned and may still run in the page.`,
             {
               fix: "Make the script settle on its own (add a timeout to what it awaits, e.g. Promise.race with a timer), or wait in the page with pw_wait.",
             },
           ),
         ),
-      Math.max(0, delaiMs),
+      Math.max(0, timeoutMs),
     );
   });
   try {
-    return await Promise.race([enCours, delai]);
+    return await Promise.race([running, timeout]);
   } finally {
-    clearTimeout(minuterie);
+    clearTimeout(timer);
   }
 }
 
-// ======================== HEALTH ========================
-// Seul /health du service : état global (sans URL ni identifiant de
-// session), plus la liste des sessions du propriétaire s'il est indiqué.
-const _DEMARRAGE = Date.now();
+// The only /health of the service: global state (no URL or session id), plus the sessions of the owner when given.
+const _STARTED_AT = Date.now();
 
-/** Corps de /evaluate. */
-interface CorpsEvaluation {
+/** Body of /evaluate. */
+interface EvaluateBody {
   script?: string;
   in_all_frames?: boolean;
 }
 
-/** Corps de /save_state et /trace_export. */
-interface CorpsSession {
+/** Body of /save_state and /trace_export. */
+interface SessionBody {
   session_id: string;
 }
 
-/** État de l'élément attendu tel que /wait_for_dynamic le sonde (aussi la `baseline` que le client renvoie). */
-interface Sonde {
+/** State of the awaited element as /wait_for_dynamic probes it (also the `baseline` the client sends back). */
+interface ProbeState {
   count: number;
   text: string | null;
   attr: string | null;
   visible: boolean;
 }
 
-/** Corps de /wait_for_dynamic : la condition, et la cible (sélecteur, ref ou by_*). */
-interface CorpsAttenteDynamique extends ParamsCible {
+/** Body of /wait_for_dynamic: the condition, and the target (selector, ref or by_*). */
+interface WaitDynamicBody extends ParamsCible {
   condition?: string;
   expected_text?: string;
   attribute?: string;
   expected_value?: string;
   timeout?: number;
   poll_interval?: number;
-  baseline?: Sonde | null;
+  baseline?: ProbeState | null;
 }
 
-/** Corps de /dialog. */
-interface CorpsDialogue {
+/** Body of /dialog. */
+interface DialogBody {
   action?: string;
   input_text?: string;
   times?: number | string;
@@ -123,20 +121,20 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     "/evaluate",
     getSession,
     autoSnapshot,
-    async (req: Request<CorpsEvaluation>, res: Response): Promise<Response | void> => {
+    async (req: Request<EvaluateBody>, res: Response): Promise<Response | void> => {
       try {
         const { script, in_all_frames = false } = req.body;
         const { page } = req.session!;
         if (!script || typeof script !== "string") {
           return res.status(400).json({ error: "script (string) required" });
         }
-        const echeance = Date.now() + EVAL_TIMEOUT_MS;
+        const deadline = Date.now() + EVAL_TIMEOUT_MS;
         if (in_all_frames) {
           const results = [];
           for (const frame of page.frames()) {
             if (frame.isDetached()) continue;
             try {
-              const r = await evaluerAvecDelai(frame, script, echeance - Date.now());
+              const r = await evaluateWithTimeout(frame, script, deadline - Date.now());
               results.push({ frame: frame.url(), result: r });
             } catch (e) {
               results.push({ frame: frame.url(), error: (e as Error).message, ...detailsErreur(e) });
@@ -145,12 +143,12 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
           void recordEvent(req.session, { action: "eval", script, url: page.url(), in_all_frames: true });
           const part = Math.floor(PLAFOND_SORTIE / Math.max(1, results.length));
           return res.json({
-            results: results.map((x) => ("result" in x ? { ...x, ...resultatBorne(x.result, part) } : x)),
+            results: results.map((x) => ("result" in x ? { ...x, ...boundedResult(x.result, part) } : x)),
           });
         }
-        const result = await evaluerAvecDelai(page, script, EVAL_TIMEOUT_MS);
+        const result = await evaluateWithTimeout(page, script, EVAL_TIMEOUT_MS);
         void recordEvent(req.session, { action: "eval", script, url: page.url() });
-        res.json(resultatBorne(result, PLAFOND_SORTIE));
+        res.json(boundedResult(result, PLAFOND_SORTIE));
       } catch (e) {
         res
           .status((e as ErreurCodee).code === "eval_timeout" ? 408 : 500)
@@ -164,9 +162,9 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     "/save_state",
     getSession,
     autoSnapshot,
-    async (req: Request<CorpsSession>, res: Response): Promise<Response | void> => {
+    async (req: Request<SessionBody>, res: Response): Promise<Response | void> => {
       try {
-        // Les cookies d'une session ouverte pour un secret ne vont jamais sur disque ; les autres, gardés par l'hôte d'outils.
+        // Cookies of a session opened for a secret never reach the disk; the others are kept by the tool host.
         if (req.session!.tls || req.session!._aConnecte)
           return res.status(403).json({
             error: "This session was used with a vault secret: its cookies and storage are not saved.",
@@ -193,8 +191,7 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
           traceError = e;
         }
       }
-      // Même fermeture que le reaper (captures nettoyées, session retirée) ; le
-      // verrou de la session est déjà tenu par cette requête.
+      // Same closing as the reaper (screenshots cleaned, session removed); this request already holds the session lock.
       const recordings = await closeSession(ctx, req.sessionId!, "stop", { lockHeld: true });
       if (traceError !== null && !isExpectedBrowserError(traceError))
         throw traceError instanceof Error
@@ -206,15 +203,15 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     }
   });
 
-  // ======================== TRACE EXPORT (Phase 5) ========================
-  // Arrête le tracing et écrit un .zip ouvrable avec `npx playwright show-trace`.
+  // ======================== TRACE EXPORT ========================
+  // Stops the tracing and writes a .zip to open with `npx playwright show-trace`.
   app.post(
     "/trace_export",
     getSession,
-    async (req: Request<CorpsSession>, res: Response): Promise<Response | void> => {
+    async (req: Request<SessionBody>, res: Response): Promise<Response | void> => {
       try {
         if (!req.session!.traceActive)
-          return res.json({ ok: false, error: "tracing non actif (démarre la session avec trace=true)" });
+          return res.json({ ok: false, error: "tracing not active (start the session with trace=true)" });
         const file = `trace_${req.body.session_id}_${Date.now()}.zip`;
         // Among the recordings of the session: a trace its account did not get is given again when the session closes.
         const local = path.join(RECORDINGS_DIR, req.sessionId!, file);
@@ -243,22 +240,22 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
         active_tab: s.tabs ? s.tabs.indexOf(s.page) : 0,
       });
     }
-    // Propriétaire indiqué : places des sous-agents dans son groupe (le compte et ses enfants à session isolée).
-    const groupe = owner ? occupationGroupe(sessions, owner) : null;
+    // Owner given: slots of the sub-agents in its group (the account and its children with an isolated session).
+    const occupancy = owner ? groupOccupancy(sessions, owner) : null;
     res.json({
       ok: true,
       service: "browser",
       status: "running",
       engine: "chromium",
-      uptime_sec: Math.round((now - _DEMARRAGE) / 1000),
-      // ``sessions`` : celles du propriétaire (liste d'objets, comme /sessions) ; ``session_count`` : toutes celles du compte.
+      uptime_sec: Math.round((now - _STARTED_AT) / 1000),
+      // `sessions`: those of the owner (list of objects, as /sessions); `session_count`: all those of the account.
       sessions: sessionList,
       session_count: sessions.size,
-      ...(groupe
+      ...(occupancy
         ? {
-            group_sessions: groupe.compte + groupe.enfants,
+            group_sessions: occupancy.account + occupancy.children,
             max_sessions_per_group: MAX_SESSIONS_PER_GROUP,
-            child_slots_left: Math.max(0, placesEnfants(groupe, MAX_SESSIONS_PER_GROUP) - groupe.enfants),
+            child_slots_left: Math.max(0, childSlots(occupancy, MAX_SESSIONS_PER_GROUP) - occupancy.children),
           }
         : {}),
       session_ttl_min: SESSION_TTL_MS / 60000,
@@ -267,23 +264,12 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
   });
 
   // ======================== WAIT FOR DYNAMIC ELEMENT ========================
-  // Attend qu'un élément apparaisse / disparaisse / change, par polling.
-  //
-  // Audit tools web 2026-09-05 (P0) — les conditions texte/compte/attribut
-  // passaient par `document.querySelector(sel)` : toute syntaxe Playwright
-  // (`text=`, `label=`, `xpath=`, `css=#x`, ref) LEVAIT dans le evaluate, et
-  // l'exception était avalée par la boucle → attente expirée alors que
-  // `pw_expect text-contains` sur la MÊME cible passait en 8 ms. On résout
-  // maintenant EXACTEMENT comme /expect : locatorFromParams (by_*/ref) puis
-  // smartResolveLocator sur la chaîne. Chaque réponse — 200 comme 408 — porte
-  // `polled_value` (ce que l'élément montrait en dernier) et `via`.
-  // `baseline` : état initial repassé par le client entre deux tranches de
-  // polling, pour que text_changes/count_* ne repartent pas de zéro.
+  // Waits by polling for an element to appear / disappear / change. The target resolves EXACTLY as /expect (locatorFromParams by_*/ref, then smartResolveLocator on the string), so Playwright syntaxes (`text=`, `label=`, `xpath=`, `css=#x`, ref) work; every reply, 200 or 408, carries `polled_value` (what the element showed last) and `via`; `baseline` is the initial state the client sends back between two polling slices, so text_changes/count_* do not restart from zero.
   app.post(
     "/wait_for_dynamic",
     getSession,
     autoSnapshot,
-    async (req: Request<CorpsAttenteDynamique>, res: Response): Promise<Response | void> => {
+    async (req: Request<WaitDynamicBody>, res: Response): Promise<Response | void> => {
       try {
         const { page } = req.session!;
         const {
@@ -328,7 +314,7 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
         let via = loc ? "official" : null;
         if (!loc && selector) {
           const r = await smartResolveLocator(page, selector).catch(
-            transient("divers.smartResolveLocator", null),
+            transient("misc.smartResolveLocator", null),
           );
           if (r && r.locator) {
             loc = r.locator;
@@ -343,16 +329,16 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
         const first = loc.first();
         const label = selector || describeLocator(params, { first: false }) || "?";
 
-        let polled: Sonde | null = null;
-        let attrReel: string | null = null;
-        const probe = async (): Promise<Sonde> => {
-          const count = await loc.count().catch(transient("divers.count", 0));
+        let polled: ProbeState | null = null;
+        let actualAttr: string | null = null;
+        const probe = async (): Promise<ProbeState> => {
+          const count = await loc.count().catch(transient("misc.count", 0));
           if (!count) {
-            attrReel = null;
+            actualAttr = null;
             return { count: 0, text: null, attr: null, visible: false };
           }
           const text = (
-            (await first.textContent({ timeout: 800 }).catch(transient("divers.textContent", null))) || ""
+            (await first.textContent({ timeout: 800 }).catch(transient("misc.textContent", null))) || ""
           )
             .replace(/\s+/g, " ")
             .trim()
@@ -360,19 +346,19 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
           let attr = attribute
             ? await first
                 .getAttribute(attribute, { timeout: 800 })
-                .catch(transient("divers.getAttribute", null))
+                .catch(transient("misc.getAttribute", null))
             : null;
-          attrReel = attr;
-          // Attribut value d'un champ mot de passe : jamais rendu (masqué aussi si le contrôle échoue).
+          actualAttr = attr;
+          // The value attribute of a password field is never returned (hidden too when the check fails).
           if (
             attr !== null &&
             String(attribute).toLowerCase() === "value" &&
             (await first
               .evaluate((el: HTMLInputElement) => el.type === "password", undefined, { timeout: 800 })
-              .catch(tolerated("divers.evaluate", true)))
+              .catch(tolerated("misc.evaluate", true)))
           )
             attr = "[password value hidden]";
-          const visible = await first.isVisible().catch(transient("divers.isVisible", false));
+          const visible = await first.isVisible().catch(transient("misc.isVisible", false));
           return { count, text, attr, visible };
         };
         const done = (status: string, extra: object = {}) =>
@@ -396,7 +382,7 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
             ...extra,
           });
 
-        // Cas Playwright natif : états du locator
+        // Native Playwright case: locator states
         if (["visible", "hidden", "attached", "detached"].includes(condition)) {
           try {
             await first.waitFor({
@@ -406,7 +392,7 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
             polled = await probe();
             const box =
               condition === "visible"
-                ? await first.boundingBox().catch(tolerated("divers.boundingBox", null))
+                ? await first.boundingBox().catch(tolerated("misc.boundingBox", null))
                 : null;
             return done(condition === "visible" ? "found" : condition, box ? { box } : {});
           } catch {
@@ -427,21 +413,21 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
             hint: "visible|hidden|attached|detached|" + KNOWN.join("|"),
           });
 
-        // Ligne de base : celle du client (tranche précédente) sinon l'état courant
+        // Baseline: the client's (previous slice), otherwise the current state
         const initial = baseline && typeof baseline === "object" ? baseline : await probe();
         polled = initial;
         while (Date.now() - start < timeout) {
           const cur = await probe();
           polled = cur;
-          // Un texte présent dans un élément caché n'est pas affiché : la condition attend qu'il se voie.
+          // A text inside a hidden element is not displayed: the condition waits until it shows.
           if (condition === "text_contains" && cur.count && cur.text!.includes(expected_text)) {
-            // Conteneur sans hauteur (enfants flottants) : le texte peut se voir alors que le conteneur passe pour caché.
+            // Container without height (floating children): the text can show while the container counts as hidden.
             if (!cur.visible && expected_text)
               cur.visible = await first
                 .getByText(expected_text)
                 .first()
                 .isVisible()
-                .catch(transient("divers.isVisible", false));
+                .catch(transient("misc.isVisible", false));
             if (cur.visible) return done("matched", { text: cur.text });
           }
           if (condition === "text_changes" && cur.count && initial.text !== null && cur.text !== initial.text)
@@ -451,20 +437,20 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
           if (condition === "count_decreases" && cur.count < (initial.count || 0))
             return done("changed", { from: initial.count || 0, to: cur.count });
           if (condition === "attribute_changes" && attribute && cur.count) {
-            if (expected_value && attrReel === expected_value)
+            if (expected_value && actualAttr === expected_value)
               return done("matched", { attribute, value: cur.attr });
             if (!expected_value && initial.attr !== null && cur.attr !== initial.attr)
               return done("changed", { attribute, from: initial.attr, to: cur.attr });
           }
           await page.waitForTimeout(poll_interval);
         }
-        const cache =
+        const elementHidden =
           condition === "text_contains" &&
           polled.count &&
           !polled.visible &&
           polled.text!.includes(expected_text);
         return notYet(
-          `Timeout after ${timeout}ms — condition '${condition}' on '${label}' not met${cache ? " (the text is there, but the element is hidden)" : ""}`,
+          `Timeout after ${timeout}ms — condition '${condition}' on '${label}' not met${elementHidden ? " (the text is there, but the element is hidden)" : ""}`,
           { baseline: initial },
         );
       } catch (e) {
@@ -473,24 +459,19 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     },
   );
 
-  // ======================== DIALOGUE : POLITIQUE ARMABLE ====================
-  // Contrairement à une attente bloquante (qui retiendrait la réponse HTTP jusqu'à ce
-  // qu'un dialogue apparaisse — inutilisable pour un agent, qui doit rendre la
-  // main pour déclencher l'action qui l'ouvre), on arme et on rend la main tout
-  // de suite. Le handler global consulte la politique au moment voulu.
+  // ======================== DIALOG: ARMABLE POLICY ====================
+  // Arms a policy and returns at once instead of holding the HTTP reply until a dialog shows (unusable for an agent, which must hand back control to trigger the action that opens it); the global handler reads the policy when it applies.
   app.post(
     "/dialog",
     getSession,
-    async (req: Request<CorpsDialogue>, res: Response): Promise<Response | void> => {
+    async (req: Request<DialogBody>, res: Response): Promise<Response | void> => {
       try {
         const s = req.session!;
         s.dialogState = s.dialogState || makeDialogState();
         const st = s.dialogState;
         st.history = st.history || [];
         const { action = "status", input_text = "", times = 1, sticky = false } = req.body;
-        // Audit tools web 2026-09-05 — status disait {armed, last, seen} : ni ce
-        // qui s'applique quand rien n'est armé, ni l'historique, ni si le
-        // dernier dialogue a suivi la politique armée ou le défaut.
+        // The view tells what applies when nothing is armed, the history, and whether the last dialog followed the armed policy or the default.
         const view = () => ({
           armed: st.pending,
           last: st.last,

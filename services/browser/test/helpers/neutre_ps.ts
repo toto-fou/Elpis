@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// test/aides/neutre_ps.ts — préchargé (--import) par tout service lancé par les essais : `ps` rend une liste vide, le service ne tue donc aucun processus orphelin de la machine.
+// test/helpers/neutre_ps.ts — préchargé (--import) par tout service lancé par les essais : `ps` rend une liste vide, le service ne tue donc aucun processus orphelin de la machine.
 import cp from "node:child_process";
 import type { ExecSyncOptions } from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";

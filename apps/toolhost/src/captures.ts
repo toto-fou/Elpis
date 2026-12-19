@@ -7,7 +7,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { Famille } from "./app";
 import type { Journal } from "./journal";
-import { serviceLu } from "./mcp/browser/bac";
+import { readService } from "./mcp/browser/sandbox-service";
 
 const CHEMIN_CAPTURE = "/api/playwright/screenshot/:filename";
 // Étapes en JPEG (PNG avant 2026-11, toujours relues dans l'historique), vision en JPEG, le reste en PNG.
@@ -67,7 +67,7 @@ async function servirCapture(
   }
   const attendre = ctx.attendre ?? ((ms: number) => new Promise<void>((fin) => setTimeout(fin, ms)));
   // La capture est lue au service du bac du compte, par son socket.
-  const service = serviceLu(proprietaire);
+  const service = readService(proprietaire);
   try {
     for (let essai = 0; essai < ESSAIS; essai++) {
       const r = await requeteService(service, `/screenshots/${filename}`, { delaiMs: 5000 });

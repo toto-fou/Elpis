@@ -15,13 +15,13 @@ import {
   balayerPartsOrphelines,
   definirFabriqueAgent,
   ExecError,
-  MONTAGES_NAVIGATEUR,
+  BROWSER_MOUNTS,
   netcfgHash,
   configBacDepuis,
   PATH_COMPTE,
   reglagesBac,
   reglagesMontages,
-  reglagesNavigateurBac,
+  browserMountSources,
   RUN_SPEC,
   sandboxAdminConfigDepuis,
   UserSandbox,
@@ -57,12 +57,12 @@ let travail: string;
 let attente: number;
 
 beforeAll(() => {
-  reglagesNavigateurBac.playwright = "/nonexistent/ms-playwright";
+  browserMountSources.playwright = "/nonexistent/ms-playwright";
 });
 
 afterAll(() => {
   reglagesMontages.agentDir = null;
-  reglagesNavigateurBac.playwright = null;
+  browserMountSources.playwright = null;
 });
 
 beforeEach(() => {
@@ -349,10 +349,10 @@ describe("étapes root de l'hôte : exec -u 0:0 -e PATH=<système> -w /", () => 
 
   it("arrêt du navigateur", async () => {
     const { sb, cli } = bacDe(null);
-    await sb.stopNavigateur();
+    await sb.stopBrowser();
     const pkill = cli.appels.find((a) => a.includes("pkill")) as unknown[];
     expect(pkill.slice(0, 11)).toEqual(["exec", ...ROOT, CONTENEUR, "pkill", "-TERM", "-f"]);
-    expect(pkill[11]).toBe(MONTAGES_NAVIGATEUR.bundle);
+    expect(pkill[11]).toBe(BROWSER_MOUNTS.bundle);
   });
 
   it("balayage des parts orphelines", async () => {
@@ -477,11 +477,11 @@ describe("garde de l'entrée du conteneur", () => {
     return r;
   }
 
-  it("startAgent, startNavigateur, exec, purge : refus, aucun exec n'atteint docker", async () => {
+  it("startAgent, startBrowser, exec, purge : refus, aucun exec n'atteint docker", async () => {
     for (const appel of [
       (sb: UserSandbox) => sb.startAgent(),
       (sb: UserSandbox) => sb.startAgent(true),
-      (sb: UserSandbox) => sb.startNavigateur({ A: "1" }, ["s", "r"]),
+      (sb: UserSandbox) => sb.startBrowser({ A: "1" }, ["s", "r"]),
       (sb: UserSandbox) => sb.exec(["id"]),
       (sb: UserSandbox) => sb.purge(),
     ]) {
@@ -493,9 +493,9 @@ describe("garde de l'entrée du conteneur", () => {
     }
   });
 
-  it("stopNavigateur : retour silencieux, aucun pkill", async () => {
+  it("stopBrowser : retour silencieux, aucun pkill", async () => {
     const { sb, cli } = bacRefuse(NET_SANS_GAIN);
-    await expect(sb.stopNavigateur()).resolves.toBeUndefined();
+    await expect(sb.stopBrowser()).resolves.toBeUndefined();
     expect(cli.appels.filter((a) => a.includes("pkill"))).toEqual([]);
   });
 

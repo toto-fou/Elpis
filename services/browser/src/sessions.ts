@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/sessions.ts — vie des sessions : activité, fermeture, une session vivante par propriétaire, nettoyages (sessions inactives, processus orphelins, captures, artefacts), Chromium partagé, arrêt. */
+/** services/browser/src/sessions.ts — session life: activity, closing, one live session per owner, cleanups (idle sessions, orphan processes, screenshots, artifacts), shared Chromium, shutdown. */
 import { execSync } from "child_process";
 import fs from "fs";
 import path from "path";
@@ -11,27 +11,21 @@ import type { ServiceContext, Session } from "./contexte.ts";
 import { giveFile } from "./handover.ts";
 import type { GivenFile } from "./handover.ts";
 import { lirePs, orphelins } from "./proc_util.ts";
-import { PW_MUTEX, RECORDINGS_DIR, SCREENSHOT_DIR } from "./reglages.ts";
+import { PW_MUTEX, RECORDINGS_DIR, SCREENSHOT_DIR } from "./settings.ts";
 import { acquireLock, isLockRejection, lockIdle, makeLock } from "./session_lock.ts";
 import type { Verrou } from "./session_lock.ts";
-import { pingPage, planScreenshotQuota, quotasSessions } from "./session_util.ts";
-import type { EntreeCapture } from "./session_util.ts";
+import { pingPage, planScreenshotQuota, sessionQuotas } from "./session_util.ts";
+import type { ScreenshotEntry } from "./session_util.ts";
 import { ignoreErrno, noteFailure, tolerated } from "./best-effort.ts";
 
-// ==========================================
-// SESSION REAPER — Auto-cleanup (Feature 1)
-// ==========================================
+// Session reaper: closes idle sessions.
 export const SESSION_TTL_MS = 15 * 60 * 1000; // 15 minutes
 const REAPER_INTERVAL_MS = 60 * 1000; // check every 60s
-// Plafonds de sessions du compte (`quotasSessions`) : par propriétaire, et par groupe (le compte et les propriétaires dérivés
-// de ses enfants). Au plafond, la plus ancienne session du demandeur cède la place (jamais celle d'un autre propriétaire du
-// groupe) ; sans session à céder, le démarrage est refusé. Une place du groupe reste au compte : ses enfants n'ont que le reste.
-export const { maxPerOwner: MAX_SESSIONS_PER_OWNER, maxPerGroup: MAX_SESSIONS_PER_GROUP } = quotasSessions(
+// Session limits of the account (`sessionQuotas`): per owner, and per group (the account and the owners derived from its children). At the limit the oldest session of the requester gives way (never another owner's of the group); with none to give, the start is refused. A group slot stays with the account: its children get the rest.
+export const { maxPerOwner: MAX_SESSIONS_PER_OWNER, maxPerGroup: MAX_SESSIONS_PER_GROUP } = sessionQuotas(
   process.env,
 );
-// Budget accordé à la tentative « locator officiel » QUAND un selector de
-// repli est disponible. Court exprès : le repli smartResolveLocator doit
-// pouvoir s'exécuter dans le temps que le client accorde à la requête.
+// Budget of the "official locator" attempt WHEN a fallback selector exists; short on purpose so that smartResolveLocator can run within the time the client allows the request.
 export const OFFICIAL_TRY_MS = parseInt(process.env.PW_OFFICIAL_TRY_MS || "2500", 10);
 
 export function touchSession(ctx: ServiceContext, sid: string): void {
@@ -70,15 +64,9 @@ export async function closeSession(
   const s = sessions.get(sid);
   if (!s) return [];
   console.log(`[REAPER] Closing session ${sid.substring(0, 8)}… (reason: ${reason})`);
-  // AUDIT 2026-06 — ordre important :
-  //  1) delete AVANT d'attendre : plus aucune nouvelle requête ne mappe la
-  //     session (getSession → 404, waiters du mutex → re-check → 410) ;
-  //  2) on attend (borné 15 s) la fin de l'op en vol via le mutex, puis on
-  //     ferme. Si l'op est gelée, force-close : elle recevra l'erreur
-  //     Playwright « context closed », déjà gérée par les catch des handlers.
+  // Order matters: delete BEFORE waiting, so no new request maps the session (getSession → 404, lock waiters → re-check → 410); then wait (15 s max) for the running operation through the lock and close. A frozen operation is force-closed and gets Playwright's "context closed" error, which the handlers already catch.
   sessions.delete(sid);
-  // ``lockHeld`` : l'appelant (``/stop``) tient déjà le verrou de la
-  // session ; l'attendre ici bloquerait 15 s avant de forcer.
+  // `lockHeld`: the caller (`/stop`) already holds the session lock; waiting for it here would block 15 s before forcing.
   if (PW_MUTEX && s._lock && !lockHeld) {
     try {
       (await acquireLock(s._lock, { waitMs: 15000, maxWaiters: Infinity }))();
@@ -97,11 +85,7 @@ export async function closeSession(
   return giveRecordings(sid, s.group);
 }
 
-// ── Une instance par utilisateur ────────────────────────────────────
-// Retourne [sid, session] de la session vivante appartenant à `owner`,
-// ou null. Une session dont la page a crashé est fermée au passage afin
-// que l'appelant puisse en recréer une proprement. Une session ouverte avec
-// une politique TLS (pour un secret du coffre) n'est jamais reprise.
+// Live session of `owner` as [sid, session], or null; a session whose page crashed is closed on the way so the caller can create a clean one, and one opened with a TLS policy (for a vault secret) is never taken back.
 export async function findLiveSessionByOwner(
   ctx: ServiceContext,
   owner: string,
@@ -110,9 +94,7 @@ export async function findLiveSessionByOwner(
   if (!owner) return null;
   for (const [sid, s] of sessions) {
     if (s.owner !== owner || s.tls) continue;
-    // AUDIT 2026-06 — ping borné : une page gelée ne bloque plus la
-    // recherche. 'frozen' = fail-open (page sans doute juste occupée,
-    // les handlers ont leurs propres timeouts).
+    // Bounded ping, so a frozen page no longer blocks the search; 'frozen' fails open (the page is probably just busy, handlers have their own timeouts).
     const verdict = await pingPage(s.page, 3000);
     if (verdict === "crashed") {
       await closeSession(ctx, sid, "owner_session_dead");
@@ -126,7 +108,7 @@ export async function findLiveSessionByOwner(
 async function reapStaleSessions(ctx: ServiceContext): Promise<void> {
   const { sessions } = ctx;
   const now = Date.now();
-  // Track reasons per sid so we can log them after closeSession deletes the entry
+  // Reasons by sid, to log them after closeSession deletes the entry.
   const stale = new Map<string, string>(); // sid -> reason string
   for (const [sid, s] of sessions) {
     const idle = now - (s.lastActivity || s.createdAt || now);
@@ -135,10 +117,7 @@ async function reapStaleSessions(ctx: ServiceContext): Promise<void> {
       continue; // no need to ping a session we're already closing
     }
     // Also kill sessions with crashed pages.
-    // AUDIT 2026-06 — ping borné (avant : un evaluate non borné sur une
-    // page gelée bloquait TOUT le reaper). 'frozen' ne tue qu'après
-    // 3 cycles consécutifs : une page qui exécute du JS lourd ~60 s
-    // (dom.max_script_run_time) ne doit pas mourir au premier timeout.
+    // Bounded ping; 'frozen' kills only after 3 consecutive cycles: a page running heavy JS for ~60 s (dom.max_script_run_time) must not die at the first timeout.
     const verdict = await pingPage(s.page, 5000);
     if (verdict === "crashed") {
       stale.set(sid, "page_crash");
@@ -156,18 +135,15 @@ async function reapStaleSessions(ctx: ServiceContext): Promise<void> {
   if (stale.size > 0) console.log(`[REAPER] Cleaned ${stale.size} session(s). Active: ${sessions.size}`);
 }
 
-// Processus navigateur ORPHELINS seulement (cf. proc_util.js) : avant, tout
-// renderer de plus de 20 min était tué, onglets actifs compris.
+// Kills ORPHAN browser processes only (see proc_util), never the renderers of live tabs.
 export function killZombieProcesses(): void {
   try {
     const uid = typeof process.getuid === "function" ? process.getuid() : null;
     const cmd = uid === null ? "ps -eo pid=,ppid=,etimes=,args=" : `ps -u ${uid} -o pid=,ppid=,etimes=,args=`;
-    const texte = execSync(cmd, { timeout: 5000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-    // Rattachement par la chaîne des parents (zygote, serveur de fork) : pas
-    // besoin du PID du navigateur, que Playwright n'expose pas pour un
-    // ``Browser`` lancé (seulement pour un ``BrowserServer``).
-    const cibles = orphelins(lirePs(texte), { ageMinS: 1200, epargner: [process.pid] });
-    for (const pid of cibles) {
+    const text = execSync(cmd, { timeout: 5000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    // Matched through the chain of parents (zygote, fork server): Playwright does not expose the PID of a launched ``Browser``.
+    const targets = orphelins(lirePs(text), { ageMinS: 1200, epargner: [process.pid] });
+    for (const pid of targets) {
       try {
         process.kill(pid, "SIGKILL");
       } catch (e) {
@@ -175,44 +151,30 @@ export function killZombieProcesses(): void {
         /* already gone */
       }
     }
-    if (cibles.length) console.log(`[REAPER] ${cibles.length} processus navigateur orphelin(s) arrêté(s).`);
+    if (targets.length) console.log(`[REAPER] Killed ${targets.length} orphan browser process(es).`);
   } catch (e) {
     noteFailure("sessions.killZombieProcesses", e);
-    /* ps indisponible : rien à faire */
+    /* ps unavailable: nothing to do */
   }
 }
 
-// Verrous de démarrage par propriétaire : purgés quand ils sont au repos et
-// que le propriétaire n'a plus de session (la Map ne grossit plus sans fin).
+// Start locks per owner, purged once idle and the owner has no session left (the Map does not grow forever).
 function purgeOwnerStartLocks(ctx: ServiceContext): void {
   const { sessions, ownerStartLocks } = ctx;
-  const vivants = new Set([...sessions.values()].map((s) => s.owner).filter(Boolean));
+  const live = new Set([...sessions.values()].map((s) => s.owner).filter(Boolean));
   for (const [owner, lock] of ownerStartLocks) {
-    if (!vivants.has(owner) && lockIdle(lock)) ownerStartLocks.delete(owner);
+    if (!live.has(owner) && lockIdle(lock)) ownerStartLocks.delete(owner);
   }
 }
 
 // ==========================================
 // SCREENSHOT REAPER — disk-space safety net
 // ==========================================
-// Even with cleanupSessionScreenshots() being called on session close,
-// leaked files accumulate when:
-//   - the Node process crashes between screenshot write and session close
-//   - a session was abandoned with a broken WebSocket
-// This reaper catches both cases:
-//   (1) orphan screenshots — PNG files whose session_id is no longer in
-//       the active `sessions` Map AND whose mtime is older than the grace
-//       period (we avoid racing a screenshot write that just happened
-//       but hasn't been registered yet).
-//   (2) stale screenshots — files older than MAX_SCREENSHOT_AGE_MS even
-//       if their session is still active. Defends against a single
-//       long-lived session growing forever.
+// Deletes leaked files: orphans (session gone and mtime older than the grace period, to not race a write not yet registered) and stale ones (older than MAX_SCREENSHOT_AGE_MS, even for a live session).
 const SCREENSHOT_ORPHAN_GRACE_MS = 5 * 60 * 1000; // 5 min after session end before deletion
 const MAX_SCREENSHOT_AGE_MS = 4 * 60 * 60 * 1000; // 4h hard cap even for active sessions
 const SCREENSHOT_REAPER_INTERVAL_MS = 10 * 60 * 1000; // run every 10 min
-// AUDIT 2026-06 — quota PAR SESSION (count + bytes) pour les fichiers qui
-// s'accumulent (step_/shot_/fail_) : les caps d'âge ci-dessus laissaient
-// une session active < 4h accumuler sans limite.
+// Per-session quota (count + bytes) for the files that accumulate (step_/shot_/fail_): the age caps above let a live session under 4 h grow without limit.
 const MAX_SHOTS_PER_SESSION = parseInt(process.env.PW_MAX_SHOTS_PER_SESSION || "300", 10);
 const MAX_SHOTS_MB_PER_SESSION = parseInt(process.env.PW_MAX_SHOTS_MB_PER_SESSION || "200", 10);
 
@@ -231,7 +193,7 @@ function reapScreenshots(ctx: ServiceContext): void {
     stale = 0,
     quota = 0,
     bytesFreed = 0;
-  const survivors: EntreeCapture[] = []; // pour le quota par session (fichiers non supprimés)
+  const survivors: ScreenshotEntry[] = []; // files kept, for the per-session quota
 
   for (const f of files) {
     const m = SCREENSHOT_SID_RE.exec(f);
@@ -265,7 +227,7 @@ function reapScreenshots(ctx: ServiceContext): void {
     }
   }
 
-  // Quota par session sur les survivants (cf. session_util.js).
+  // Per-session quota on the survivors (see session_util).
   for (const name of planScreenshotQuota(survivors, {
     maxPerSession: MAX_SHOTS_PER_SESSION,
     maxBytesPerSession: MAX_SHOTS_MB_PER_SESSION * 1024 * 1024,
@@ -291,9 +253,9 @@ function reapScreenshots(ctx: ServiceContext): void {
 }
 
 /** Cleanups of the service: sessions, orphan processes and start locks every minute; screenshots at start, then every 10 min. */
-export function demarrerNettoyages(ctx: ServiceContext): void {
+export function startCleanups(ctx: ServiceContext): void {
   // Start reaper
-  // eslint-disable-next-line @typescript-eslint/no-misused-promises -- les erreurs sont attrapées à l'intérieur, le minuteur ignore la promesse
+  // eslint-disable-next-line @typescript-eslint/no-misused-promises -- errors are caught inside, the timer ignores the promise
   const _reaperInterval = setInterval(async () => {
     try {
       await reapStaleSessions(ctx);
@@ -321,12 +283,11 @@ export function demarrerNettoyages(ctx: ServiceContext): void {
   ctx.minuteries.push(_reaperInterval, _screenshotReaperInterval);
 }
 
-// Graceful shutdown. ``code`` ≠ 0 après une exception : le gestionnaire de
-// services doit voir un échec (et relancer), pas un arrêt voulu.
+// Graceful shutdown. `code` ≠ 0 after an exception: the service manager must see a failure (and restart), not a wanted stop.
 export async function gracefulShutdown(ctx: ServiceContext, signal: string, code = 0): Promise<void> {
   const { sessions } = ctx;
   console.log(`\n[SHUTDOWN] ${signal} received. Closing ${sessions.size} session(s)…`);
-  for (const minuterie of ctx.minuteries) clearInterval(minuterie);
+  for (const timer of ctx.minuteries) clearInterval(timer);
   for (const [sid] of sessions) {
     await closeSession(ctx, sid, "shutdown");
   }
@@ -346,40 +307,39 @@ export async function gracefulShutdown(ctx: ServiceContext, signal: string, code
 // ==========================================
 // BROWSER LIFECYCLE
 // ==========================================
-// Chromium headless sans channel (Playwright lance le headless shell) ; langue, téléchargements, HTTPS et CSP : contexte de /start.
+// Headless Chromium without channel (Playwright launches the headless shell); locale, downloads, HTTPS and CSP: context of /start.
 function buildLaunchOptions(ctx: ServiceContext): LaunchOptions {
   return {
     headless: true,
     args: [
       "--no-sandbox",
       "--disable-setuid-sandbox",
-      "--disable-dev-shm-usage", // stabilité en conteneur (/dev/shm petit)
-      "--disable-blink-features=AutomationControlled", // anti-détection
-      // WebRTC : pas d'UDP hors du relais (il ne passe qu'en TCP proxifié).
+      "--disable-dev-shm-usage", // stability in a container (small /dev/shm)
+      "--disable-blink-features=AutomationControlled", // anti-detection
+      // WebRTC: no UDP outside the relay (only proxied TCP goes through).
       "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
     ],
     proxy: ctx.proxy,
   };
 }
 
-// Une seule promesse de lancement : deux /start simultanés ne lancent plus
-// deux navigateurs (le second écrasait le premier, resté orphelin).
+// One launch promise: two simultaneous /start no longer launch two browsers (the second overwrote the first, left orphan).
 export async function ensureBrowser(ctx: ServiceContext): Promise<Browser> {
   if (ctx.navigateur && ctx.navigateur.isConnected()) return ctx.navigateur;
   if (ctx.lancement) return ctx.lancement;
-  ctx.lancement = _lancerNavigateur(ctx).finally(() => {
+  ctx.lancement = _launchBrowser(ctx).finally(() => {
     ctx.lancement = null;
   });
   return ctx.lancement;
 }
 
-async function _lancerNavigateur(ctx: ServiceContext): Promise<Browser> {
+async function _launchBrowser(ctx: ServiceContext): Promise<Browser> {
   if (!ctx.navigateur || !ctx.navigateur.isConnected()) {
-    console.log("[GLOBAL] Démarrage de Chromium (headless shell)");
-    const navigateur = await chromium.launch(buildLaunchOptions(ctx));
-    ctx.navigateur = navigateur;
-    navigateur.on("disconnected", () => {
-      console.warn("[GLOBAL] Browser déconnecté, reset...");
+    console.log("[GLOBAL] Starting Chromium (headless shell)");
+    const browser = await chromium.launch(buildLaunchOptions(ctx));
+    ctx.navigateur = browser;
+    browser.on("disconnected", () => {
+      console.warn("[GLOBAL] Browser disconnected, reset...");
       ctx.navigateur = null;
       const lost = [...ctx.sessions];
       ctx.sessions.clear();
@@ -393,10 +353,7 @@ async function _lancerNavigateur(ctx: ServiceContext): Promise<Browser> {
   return ctx.navigateur;
 }
 
-// AUDIT 2026-06 — deux /start concurrents du MÊME owner passaient tous deux
-// findLiveSessionByOwner(null) → double session (violation de « une instance
-// par utilisateur »). Verrou par owner le temps du start. Map bornée par le
-// nombre d'utilisateurs distincts (pas de fuite).
+// One start lock per owner while it starts: two concurrent /start of the SAME owner would both find no live session and create two (breaking "one instance per user"); the Map is bounded by the number of distinct users.
 export function _ownerStartLock(ctx: ServiceContext, owner: string): Verrou {
   const { ownerStartLocks } = ctx;
   if (!ownerStartLocks.has(owner)) ownerStartLocks.set(owner, makeLock());

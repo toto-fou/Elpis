@@ -11,7 +11,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { composer } from "../src/composition";
 import type { CycleDeVie } from "../src/cycle";
-import { injectionsNavigateurBac } from "../src/mcp/browser/bac";
+import { browserOverrides } from "../src/mcp/browser/sandbox-service";
 import { configTest } from "./aides";
 
 const folder = mkdtempSync(path.join(tmpdir(), "browser-retired-"));
@@ -51,7 +51,7 @@ describe("retired browser placement keys", () => {
       signalArret: new AbortController().signal,
     } as unknown as CycleDeVie;
     const c = composer(configTest(), { journal, cycle });
-    injectionsNavigateurBac.autorite = {} as Autorite;
+    browserOverrides.authority = {} as Autorite;
     try {
       const reported = ROWS.map(([content]) => {
         writeFileSync(file, JSON.stringify(content));
@@ -62,7 +62,7 @@ describe("retired browser placement keys", () => {
       });
       expect(reported).toEqual(ROWS.map(([, r]) => r));
     } finally {
-      injectionsNavigateurBac.autorite = null;
+      browserOverrides.authority = null;
       await c.fermer();
       restore();
       invalidateConfigCache();

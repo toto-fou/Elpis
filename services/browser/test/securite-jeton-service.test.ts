@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { refusAppel } from "../src/service_auth.ts";
-import { demarrerService, NEUTRE_PS, raisonDeSauter, SERVEUR } from "./aides/service.ts";
+import { startService, NEUTRAL_PS, skipReason, SERVICE_BUNDLE } from "./helpers/service.ts";
 
 const req = (headers = {}) => ({ socket: {}, headers });
 
@@ -22,8 +22,8 @@ test("Bearer exact exigé ; jamais d’appel admis sans jeton attendu", () => {
 
 test("sans socket ou sans jeton : arrêt au démarrage, message clair", async () => {
   assert.ok(
-    fs.existsSync(SERVEUR),
-    `${SERVEUR} absent : construire le service d'abord (npm run build:browser)`,
+    fs.existsSync(SERVICE_BUNDLE),
+    `${SERVICE_BUNDLE} absent : construire le service d'abord (npm run build:browser)`,
   );
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), "elpis-pw-sans-"));
   try {
@@ -37,7 +37,7 @@ test("sans socket ou sans jeton : arrêt au démarrage, message clair", async ()
     ] as const) {
       const base = { ...process.env };
       delete base.FIREFOX_SERVICE_SOCKET;
-      const enfant = spawn(process.execPath, ["--import", NEUTRE_PS, SERVEUR], {
+      const enfant = spawn(process.execPath, ["--import", NEUTRAL_PS, SERVICE_BUNDLE], {
         cwd: dossier,
         env: { ...base, ...env },
       });
@@ -57,9 +57,9 @@ test("sans socket ou sans jeton : arrêt au démarrage, message clair", async ()
 });
 
 test("service réel : routes, santé et captures refusées sans le jeton", async (t) => {
-  const raison = await raisonDeSauter();
+  const raison = await skipReason();
   if (raison) return t.skip(raison);
-  const svc = await demarrerService();
+  const svc = await startService();
   try {
     for (const [methode, route] of [
       ["GET", "/health"],
@@ -68,19 +68,19 @@ test("service réel : routes, santé et captures refusées sans le jeton", async
       ["GET", "/screenshots/live_x.png"],
     ] as const) {
       for (const entetes of [{}, { Authorization: "Bearer faux" }]) {
-        const r = await svc.brute(methode, route, { entetes });
-        assert.equal(r.statut, 401, `${methode} ${route}`);
-        assert.equal(r.corps.code, "unauthorized");
+        const r = await svc.raw(methode, route, { headers: entetes });
+        assert.equal(r.status, 401, `${methode} ${route}`);
+        assert.equal(r.body.code, "unauthorized");
       }
     }
     const bon = await svc.get("/health");
-    assert.equal(bon.statut, 200);
-    assert.equal(bon.corps.ok, true);
-    assert.equal(bon.corps.mode, undefined);
+    assert.equal(bon.status, 200);
+    assert.equal(bon.body.ok, true);
+    assert.equal(bon.body.mode, undefined);
     assert.equal(fs.statSync(svc.socket).mode & 0o777, 0o666);
     // The environment of a process is readable from outside it.
-    assert.ok(!fs.readFileSync(`/proc/${svc.pid}/environ`, "utf8").includes(svc.jeton));
+    assert.ok(!fs.readFileSync(`/proc/${svc.pid}/environ`, "utf8").includes(svc.token));
   } finally {
-    await svc.arreter();
+    await svc.stop();
   }
 });

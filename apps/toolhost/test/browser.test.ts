@@ -15,7 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import { ClientBrut } from "@elpis/mcp-tools/test";
 import { familleBrowser } from "../src/mcp/browser";
-import { injectionsNavigateurBac } from "../src/mcp/browser/bac";
+import { browserOverrides } from "../src/mcp/browser/sandbox-service";
 import { journalMuet } from "./aides";
 import { FauxNavigateur, SESSION, SITE } from "./faux-navigateur";
 
@@ -181,7 +181,7 @@ describe("famille browser servie par l'hôte", () => {
     expect(texte(await attendre())).toContain('"error":"session_expired"');
     faux.imposees.set("POST /wait_for_dynamic", [[500, { error: { cause: "x" } }]]);
     expect(texte(await attendre())).toContain(`"message":"wait failed (500)"`);
-    injectionsNavigateurBac.service = () => faux.absent;
+    browserOverrides.service = () => faux.absent;
     expect(texte(await attendre())).toContain('"message":"connection_refused"');
   });
 
@@ -306,7 +306,7 @@ describe("famille browser servie par l'hôte", () => {
 
   it("adresse refusée par le profil du bac : le modèle lit ce que refuse le réseau, jamais l'identifiant du profil", async () => {
     const b = await client();
-    injectionsNavigateurBac.juge = () =>
+    browserOverrides.judge = () =>
       jugeRelaisBac(() => ({ id: "profil_2", mode: "none", ips: [], domains: [], ports: [] }));
     const r = await b.appeler(
       "pw_session",

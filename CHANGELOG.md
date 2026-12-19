@@ -6,6 +6,21 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.6 — 2026-12-19
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.** The desktop agents and the voice service installed on other machines get their fixes when they are updated there.
+
+### Removed
+
+- **Folder of uploaded MCP servers** (`../mcp_custom_servers`), with its setting (`mcp.servers_dir`, `MCP_SERVERS_DIR`), its route and the **MCP servers** choice of backups and restores. Elpis has run no local MCP server since 0.2.0. A setting still in place is ignored, and an older archive still restores and says how many of these files it left out. The folder left on the machine can be deleted. Remote MCP servers and the built-in tools do not change.
+
+### Fixed
+
+- **Desktop agent health check** answers with a fixed text when its driver fails; the cause is in the agent's log.
+- **Voice service:** a very long voice name answers that the voice is absent (404), no longer an internal error.
+
 ## 0.4.5 — 2026-12-19
 
 ### Upgrading

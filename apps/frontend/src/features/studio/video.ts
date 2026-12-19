@@ -15,7 +15,8 @@ export type VideoBody = z.input<typeof videoGenerateBodySchema>;
 interface VideoDeps {
   readonly http: HttpClient;
   onDone(images: readonly StoredImage[]): void;
-  onFailed(message: string): void;
+  /** `prompt`: the description of the job that failed; no message when there is nothing to say (session ended). */
+  onFailed(message: string | null, prompt: string): void;
 }
 
 const POLL_MS = 2000;
@@ -32,6 +33,7 @@ export function createVideoJob(deps: VideoDeps) {
   const phase = shallowRef<JobPhase | null>(null);
   /** Seconds since the job was sent. */
   const elapsed = ref(0);
+  const prompt = ref("");
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** Changes when the job followed is no longer the one of an answer on its way. */
   let turn = 0;
@@ -60,10 +62,11 @@ export function createVideoJob(deps: VideoDeps) {
   function follow(job: VideoJobResponse["job"]): void {
     if (job === null) {
       end();
-      deps.onFailed(t("studio:video.lost"));
+      deps.onFailed(t("studio:video.lost"), prompt.value);
       return;
     }
     const { state } = job;
+    prompt.value = job.prompt;
     if (state.event === "queued" || state.event === "progress") {
       phase.value = phaseOf(state);
       elapsed.value = job.elapsed_s;
@@ -72,7 +75,7 @@ export function createVideoJob(deps: VideoDeps) {
     }
     end();
     if (state.event === "done") deps.onDone(state.images);
-    else deps.onFailed(state.message);
+    else deps.onFailed(state.message, prompt.value);
   }
 
   /** A failed poll is tried again: the job goes on without the page; an ended session stops the polling. */
@@ -89,6 +92,7 @@ export function createVideoJob(deps: VideoDeps) {
     if (phase.value !== null) return;
     const mine = ++turn;
     elapsed.value = 0;
+    prompt.value = body.prompt;
     phase.value = JOB_SENT;
     const r = await inOrder("POST", body);
     if (mine !== turn) return;
@@ -97,8 +101,7 @@ export function createVideoJob(deps: VideoDeps) {
       return;
     }
     end();
-    const message = refusalMessage(r, t("studio:job.failed"));
-    if (message !== null) deps.onFailed(message);
+    deps.onFailed(refusalMessage(r, t("studio:job.failed")), body.prompt);
   }
 
   /** Finds again a job started before the page was opened. */
@@ -112,11 +115,18 @@ export function createVideoJob(deps: VideoDeps) {
   }
 
   async function stop(): Promise<void> {
+    const stopped = prompt.value;
     end();
     const r = await inOrder("DELETE");
     const message = refusalMessage(r, t("studio:video.not_stopped"));
-    if (message !== null) deps.onFailed(message);
+    if (message !== null) deps.onFailed(message, stopped);
   }
 
-  return { phase, elapsed, start, resume, stop, forget: end };
+  /** The account signs out: the job goes on without being followed. */
+  function forget(): void {
+    end();
+    prompt.value = "";
+  }
+
+  return { phase, elapsed, prompt, start, resume, stop, forget };
 }

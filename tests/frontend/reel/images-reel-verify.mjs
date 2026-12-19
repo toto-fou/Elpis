@@ -6,7 +6,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { attendreMontage, contexteConnecte, demarrerCoreReel, lancerNavigateur, verifications } from "../lib/core-reel.mjs";
 import { startFakeImages } from "../lib/fake-images.mjs";
-import { openStudio } from "../lib/studio.mjs";
+import { confirmDeletion, openStudio } from "../lib/studio.mjs";
 
 const v = verifications("images-reel");
 const engine = await startFakeImages();
@@ -68,12 +68,13 @@ try {
 
   await cells.nth(1).locator("[data-studio-open]").click();
   const deletion = page.waitForResponse((r) => /\/api\/images\/[a-f0-9]{32}$/.test(r.url()) && r.request().method() === "DELETE");
-  const remove = page.locator("[data-studio-delete]");
-  await remove.click();
-  v.ok("delete armed in place", (await remove.innerText()).trim() === "Confirmer");
-  await remove.click();
+  await cells.nth(1).hover();
+  await cells.nth(1).locator("[data-studio-menu-button]").click();
+  await page.locator('[data-menu-action="delete"]').click();
+  v.ok("deletion from the menu asked in the shared window", (await confirmDeletion(page)) === "Supprimer cette image ?");
   v.ok("deletion accepted", (await deletion).ok());
   await page.waitForFunction(() => document.querySelectorAll("[data-studio-cell]").length === 2);
+  v.ok("focus on the open image once its neighbour is gone", await page.waitForFunction(() => document.activeElement?.matches("[data-studio-open][aria-current]"), null, { timeout: 3000 }).then(() => true, () => false));
   v.ok("image deleted on the server", (await gallery()).total === 2);
 
   const text = page.locator("[data-studio-create-text]");
@@ -82,12 +83,20 @@ try {
   await text.fill("Un phare sous l’orage");
   await text.press("Enter");
   await waiting.first().waitFor({ state: "visible" });
-  v.ok("waiting cell first in the gallery", (await waiting.count()) === 1);
+  v.ok("creation followed in the panel, not among the images", (await waiting.count()) === 1 && (await cells.count()) === 2);
+  v.ok("bar emptied at once", (await text.inputValue()) === "");
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: path.join(process.env.SHOTS_DIR, "images-creating.png") });
+  await cells.first().locator("[data-studio-open]").click();
+  const line = page.locator('[data-studio-running="image"]');
+  v.ok("another image opened: the creation stays on a line", (await line.count()) === 1 && (await waiting.count()) === 0);
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: path.join(process.env.SHOTS_DIR, "images-creating-line.png") });
+  await line.click();
+  await waiting.waitFor({ state: "visible" });
   await engine.received(1);
   v.ok("engine asked for the description", /phare/.test(engine.requests[0].prompt ?? ""));
   release();
   await page.waitForFunction(() => document.querySelectorAll("[data-studio-cell]").length === 3);
-  v.ok("image in the gallery, waiting cell gone", (await waiting.count()) === 0);
+  v.ok("image in the gallery, creation over", (await waiting.count()) === 0);
   const [created] = (await gallery()).items;
   v.ok(
     "image stored without a conversation",
@@ -95,18 +104,17 @@ try {
     JSON.stringify(created),
   );
   v.ok("new image shown in the panel", (await page.locator("[data-studio-shown]").getAttribute("data-studio-shown")) === created.id);
-  v.ok("description emptied", (await text.inputValue()) === "");
 
   await page.locator("[data-studio-reuse]").click();
   v.ok("prompt put back in the bar", (await text.inputValue()) === "Un phare sous l’orage");
   release = engine.hold();
   await page.locator("[data-studio-create-start]").click();
   await engine.received(2);
-  await page.locator("[data-studio-create-stop]").click();
-  await page.locator("[data-studio-create-start]").waitFor({ state: "visible" });
+  await page.locator("[data-studio-creating-stop]").click();
+  await waiting.waitFor({ state: "detached" });
   v.ok("stopped: the engine's request is dropped", await engine.abandoned());
   release();
-  v.ok("stopped: text kept, no message", (await text.inputValue()) !== "" && (await page.locator("[data-studio-create-error]").count()) === 0);
+  v.ok("stopped: text given back, no message", (await text.inputValue()) !== "" && (await page.locator("[data-studio-create-error]").count()) === 0);
   v.ok("stopped: nothing stored", (await gallery()).total === 3);
 
   await page.keyboard.press("Escape");

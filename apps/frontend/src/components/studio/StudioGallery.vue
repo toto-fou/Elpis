@@ -1,41 +1,38 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/studio/StudioGallery.vue — Studio gallery above its creation bar: images and video being created, originals grid (a video shows its first image and its duration) with versions badge and "⋯" menu, expired or deleted cells, pages on scroll, empty state, files dropped to import. -->
+<!-- apps/frontend/src/components/studio/StudioGallery.vue — Studio gallery above its creation bar: originals grid (a video shows its first image and its duration) with versions badge and "⋯" menu, expired or deleted cells, pages on scroll, empty state, files dropped to import. -->
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import type { StoredImage } from "@elpis/contracts";
 
 import { useStudioDomain } from "../../features/studio/domain";
-import { jobLabel } from "../../features/studio/job";
-import type { JobPhase } from "../../features/studio/job";
 import { clock, isVideo } from "../../features/studio/video";
 import { t } from "../../platform/i18n";
-import TransitionMenu from "../common/TransitionMenu.vue";
 import StudioCreate from "./StudioCreate.vue";
-import StudioTileMenu from "./StudioTileMenu.vue";
 
 const d = useStudioDomain();
 const scroller = useTemplateRef<HTMLElement>("scroller");
 const dropping = ref(false);
-const anchor = ref<HTMLElement | null>(null);
-const menuImage = computed(() => d.studioItems.find((it) => it.id === d.studioMenuFor) ?? null);
+/** The image whose shared menu is open. */
+const menuFor = computed(() =>
+  d.contextMenu.isOpen && d.contextMenu.type === "image" ? (d.contextMenu.item?.id ?? null) : null,
+);
+/** The open image, unless a running creation has its place in the panel. */
+const openId = computed(() => (d.studioRunning ? null : d.studioSelected?.id));
 
-/** The running creations: one waiting cell per image, one for the video with the time it has taken. */
-const creating = computed(() => {
-  const { phase, expected, videoJob } = d.studioCreation;
-  const cell = (p: JobPhase, note: string) => ({
-    label: jobLabel(p),
-    note,
-    percent: p.phase === "running" ? p.percent : null,
-  });
-  return [
-    ...(videoJob.phase ? [cell(videoJob.phase, clock(videoJob.elapsed))] : []),
-    ...(phase ? Array.from({ length: expected }, () => cell(phase, "")) : []),
-  ];
-});
+/** An image just created opens at the top of the gallery, which shows it. */
 watch(
-  () => creating.value.length,
-  (now, before) => {
-    if (now > before) scroller.value?.scrollTo({ top: 0 });
+  () => d.studioItems[0]?.id,
+  (id) => {
+    if (id === d.studioSelected?.id) scroller.value?.scrollTo({ top: 0 });
+  },
+);
+/** The focused tile was deleted: the focus goes to the open one. */
+watch(
+  () => d.studioItems,
+  (items) => {
+    const cell = globalThis.document.activeElement?.closest<HTMLElement>("[data-studio-cell]");
+    if (!cell || items.some((it) => it.id === cell.dataset["studioCell"])) return;
+    void nextTick(() => scroller.value?.querySelector<HTMLElement>("[aria-current]")?.focus());
   },
 );
 
@@ -51,9 +48,10 @@ watch(
   () => void nextTick(loadIfNearEnd),
 );
 
+/** The "⋯" button opens the shared menu on its image, or closes it. */
 function toggleMenu(id: string, e: MouseEvent): void {
-  anchor.value = e.currentTarget as HTMLElement;
-  d.toggleStudioMenu(id);
+  if (menuFor.value === id) d.handleContextAction("close");
+  else d.openContextMenu(e, "image", { id });
 }
 
 const carriesFiles = (e: DragEvent): boolean => !!e.dataTransfer?.types.includes("Files");
@@ -88,37 +86,15 @@ function onDrop(e: DragEvent): void {
   >
     <div ref="scroller" class="flex-1 min-h-0 overflow-y-auto custom-scrollbar" @scroll="loadIfNearEnd">
       <div
-        v-if="d.studioItems.length || creating.length"
+        v-if="d.studioItems.length"
         class="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2.5 p-4"
         data-studio-grid
       >
         <div
-          v-for="(job, k) in creating"
-          :key="`creating-${k}`"
-          class="aspect-square rounded-xl bg-slate-100 flex flex-col items-center justify-center gap-2 px-2 text-center text-[12.5px] text-slate-600"
-          data-studio-creating
-        >
-          <i
-            class="ph ph-circle-notch text-[22px] animate-spin motion-reduce:animate-none"
-            aria-hidden="true"
-          ></i>
-          <span :role="k === 0 ? 'status' : undefined">{{ job.label }}</span>
-          <span v-if="job.note" class="tabular-nums" data-studio-creating-time>{{ job.note }}</span>
-          <span
-            v-if="job.percent !== null"
-            class="w-24 h-1 rounded-full bg-slate-200 overflow-hidden"
-            aria-hidden="true"
-            ><span
-              class="block h-full bg-blue-600 transition-[width] motion-reduce:transition-none"
-              :style="{ width: `${job.percent}%` }"
-            ></span
-          ></span>
-        </div>
-        <div
           v-for="it in d.studioItems"
           :key="it.id"
           class="elpis-studio-cell relative aspect-square rounded-xl overflow-hidden bg-slate-100"
-          :class="{ 'is-selected': d.studioSelected?.id === it.id, 'is-open': d.studioMenuFor === it.id }"
+          :class="{ 'is-selected': openId === it.id, 'is-open': menuFor === it.id }"
           :data-studio-cell="it.id"
         >
           <div
@@ -142,7 +118,7 @@ function onDrop(e: DragEvent): void {
               type="button"
               class="absolute inset-0 w-full h-full"
               :aria-label="t('studio:gallery.open', { name: label(it) })"
-              :aria-current="d.studioSelected?.id === it.id ? 'true' : undefined"
+              :aria-current="openId === it.id ? 'true' : undefined"
               data-studio-open
               @click="d.selectStudioImage(it.id)"
             >
@@ -189,9 +165,9 @@ function onDrop(e: DragEvent): void {
                 :title="t('studio:menu.label')"
                 :aria-label="t('studio:menu.label')"
                 aria-haspopup="menu"
-                :aria-expanded="d.studioMenuFor === it.id ? 'true' : 'false'"
+                :aria-expanded="menuFor === it.id ? 'true' : 'false'"
                 :data-studio-menu-button="it.id"
-                @click="toggleMenu(it.id, $event)"
+                @click.stop="toggleMenu(it.id, $event)"
               >
                 <i class="ph ph-dots-three" aria-hidden="true"></i>
               </button>
@@ -201,7 +177,7 @@ function onDrop(e: DragEvent): void {
       </div>
 
       <div
-        v-else-if="!d.studioLoading && !d.studioError"
+        v-else-if="!d.studioLoading && !d.studioError && !d.studioCreation.creations.length"
         class="mx-auto my-20 max-w-[360px] px-4 text-center text-slate-500"
         data-studio-empty
       >
@@ -246,9 +222,5 @@ function onDrop(e: DragEvent): void {
         {{ t("studio:gallery.drop") }}
       </div>
     </Transition>
-
-    <TransitionMenu>
-      <StudioTileMenu v-if="menuImage && anchor" :key="menuImage.id" :image="menuImage" :anchor="anchor" />
-    </TransitionMenu>
   </div>
 </template>

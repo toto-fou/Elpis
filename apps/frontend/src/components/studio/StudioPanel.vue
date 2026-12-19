@@ -1,38 +1,24 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/studio/StudioPanel.vue — open image or video of the Studio: preview (full screen on click) or player, edit, start a video from it, reuse of its prompt, prompt typed and sent, details, versions, download, copy, delete confirmed in place, previous and next. -->
+<!-- apps/frontend/src/components/studio/StudioPanel.vue — right panel of the Studio: the creation followed, or the open image or video: preview (full screen on click) or player, edit, start a video from it, reuse of its prompt, prompt typed and sent, details, versions, download, copy, delete, previous and next; any other running creation stays on a line at the top. -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, watch } from "vue";
+import { computed } from "vue";
 
 import { useStudioDomain } from "../../features/studio/domain";
+import { jobLabel } from "../../features/studio/job";
 import { clock, isVideo } from "../../features/studio/video";
 import { formatDateTime } from "../../platform/format";
 import { t } from "../../platform/i18n";
+import StudioRunning from "./StudioRunning.vue";
 
 const d = useStudioDomain();
 const shown = computed(() => d.studioShown);
 const original = computed(() => d.studioSelected);
-const armed = computed(() => !!shown.value && d.isStudioArmed("panel", shown.value.id));
 /** The image the shown video starts from, while it is in the gallery. */
 const start = computed(() => d.studioItems.find((it) => it.id === shown.value?.start_image));
 const chatTitle = computed(() => {
   const id = shown.value?.chat_id;
   return d.chats.find((c) => c.id === id)?.title || t("studio:panel.open_chat");
 });
-
-/** Press outside the armed button: disarmed. */
-function outside(e: Event): void {
-  if (!(e.target instanceof Element) || !e.target.closest("[data-studio-delete]")) d.disarmStudioDelete();
-}
-watch(armed, (on) => {
-  if (on) globalThis.document.addEventListener("pointerdown", outside, true);
-  else globalThis.document.removeEventListener("pointerdown", outside, true);
-});
-onBeforeUnmount(() => globalThis.document.removeEventListener("pointerdown", outside, true));
-
-/** Focus leaving the armed button for another control: disarmed. */
-function onDeleteBlur(e: FocusEvent): void {
-  if (armed.value && e.relatedTarget) d.disarmStudioDelete();
-}
 
 const BUTTON =
   "inline-flex items-center gap-1.5 h-[30px] px-3 rounded-lg text-[13px] font-medium whitespace-nowrap transition-colors";
@@ -47,8 +33,22 @@ const ICON =
     :aria-label="t('studio:panel.label')"
     data-studio-panel
   >
+    <button
+      v-for="c in d.studioOtherRunning"
+      :key="c.kind"
+      type="button"
+      class="h-11 shrink-0 flex items-center gap-2 px-3.5 border-b border-slate-200 text-[12.5px] text-slate-700 hover:bg-slate-50 transition-colors"
+      :title="t('studio:panel.show_running')"
+      :data-studio-running="c.kind"
+      @click="d.followStudioCreation(c.kind)"
+    >
+      <i class="ph ph-circle-notch animate-spin motion-reduce:animate-none" aria-hidden="true"></i>
+      <span class="truncate">{{ jobLabel(c.phase) }}</span>
+      <span class="ml-auto tabular-nums text-slate-500">{{ clock(c.elapsed) }}</span>
+    </button>
+    <StudioRunning v-if="d.studioRunning" :key="d.studioRunning.kind" :creation="d.studioRunning" />
     <div
-      v-if="!shown || !original"
+      v-else-if="!shown || !original"
       class="flex-1 flex flex-col items-center justify-center gap-2 p-6 text-center text-[13px] text-slate-500"
       data-studio-panel-empty
     >
@@ -249,25 +249,14 @@ const ICON =
           </button>
         </div>
       </div>
-      <div class="shrink-0 flex items-center justify-between gap-3 px-3.5 py-2.5 border-t border-slate-200">
-        <span class="text-[12px] text-slate-500" aria-live="polite" data-studio-delete-note>{{
-          armed && shown.parent_id === null && shown.versions > 0
-            ? t("studio:panel.delete_versions", { count: shown.versions })
-            : ""
-        }}</span>
+      <div class="shrink-0 flex justify-end px-3.5 py-2.5 border-t border-slate-200">
         <button
           type="button"
-          :class="[
-            BUTTON,
-            'shrink-0 min-w-[104px] justify-center text-red-700',
-            armed ? 'bg-red-50' : 'hover:bg-red-50',
-          ]"
+          :class="[BUTTON, 'text-red-700 hover:bg-red-50']"
           data-studio-delete
-          @click="d.requestStudioDelete(shown, 'panel')"
-          @blur="onDeleteBlur"
+          @click="d.deleteStudioImage(shown)"
         >
-          <i class="ph ph-trash text-[15px]" aria-hidden="true"></i
-          >{{ armed ? t("common:actions.confirm") : t("common:actions.delete") }}
+          <i class="ph ph-trash text-[15px]" aria-hidden="true"></i>{{ t("common:actions.delete") }}
         </button>
       </div>
     </template>

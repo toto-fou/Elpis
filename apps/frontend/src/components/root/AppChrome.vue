@@ -11,6 +11,7 @@ import { HEADER_DOMAIN_KEY } from "../../features/chat/page/domains";
 import A11yAnnouncer from "../A11yAnnouncer.vue";
 import ChatMenu from "../chat/page/ChatMenu.vue";
 import TransitionMenu from "../common/TransitionMenu.vue";
+import StudioTileMenu from "../studio/StudioTileMenu.vue";
 import { t } from "../../platform/i18n";
 
 const c = rootDomain(CHROME_KEY);
@@ -231,7 +232,7 @@ function chatAction(action: ChatAction): void {
     </div>
   </Transition>
 
-  <!-- Context menu (chats, files, folders, explorer background): role=menu, focus on the first entry,
+  <!-- Context menu (chats, Studio images, files, folders, explorer background): role=menu, focus on the first entry,
        up/down arrows; Escape goes through the global cascade. -->
   <TransitionMenu>
     <div
@@ -245,6 +246,9 @@ function chatAction(action: ChatAction): void {
     >
       <div v-if="c.contextMenu.type === 'chat'" class="px-1 w-56">
         <ChatMenu @action="chatAction" />
+      </div>
+      <div v-if="c.contextMenu.type === 'image'" class="px-1 w-56" data-studio-menu>
+        <StudioTileMenu :image-id="c.contextMenu.item?.id ?? ''" @close="c.handleContextAction('close')" />
       </div>
       <div v-if="['file', 'folder', 'explorer-bg'].includes(c.contextMenu.type)" class="px-1">
         <!-- Multiple selection (Ctrl/Shift + click): group actions only. -->

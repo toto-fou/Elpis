@@ -55,6 +55,13 @@ export function readyStatus(edit = true): ImageStatusResponse {
 export const page = (items: StoredImage[], next: number | null = null, total = items.length) =>
   json({ items, next_before: next, total, keep: 50 });
 
+/** The root's shared menu, closed, for the pages whose test does not open it. */
+export const closedMenu = () => ({
+  contextMenu: ref({ isOpen: false, type: "", item: null }),
+  openContextMenu: () => undefined,
+  handleContextAction: () => undefined,
+});
+
 type Routes = Parameters<typeof faireClient>[0];
 
 /** The Studio module over `routes`; the fake chat records its calls and holds the shared cell states. */

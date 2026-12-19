@@ -10,7 +10,7 @@ import { STUDIO_KEY } from "../../src/features/studio/domain";
 import { clock, createVideoJob } from "../../src/features/studio/video";
 import { json } from "../aides";
 import { demonter, monter } from "../chat/page/montage";
-import { bench, image, page, readyStatus } from "./fixtures";
+import { bench, closedMenu, image, page, readyStatus } from "./fixtures";
 
 const ENGINE = {
   ratios: ["1:1", "16:9", "9:16"],
@@ -142,7 +142,7 @@ describe("a video from the bar", () => {
     expect(s.toasts.map(([m]) => m)).toEqual(["Vidéo créée dans le Studio"]);
   });
 
-  it("stop asks the server and keeps the text; nothing is polled afterwards", async () => {
+  it("stop asks the server and gives the text back; nothing is polled afterwards", async () => {
     const s = await open({
       "POST /api/images/video": job(RUNNING),
       "DELETE /api/images/video": NONE,
@@ -150,7 +150,8 @@ describe("a video from the bar", () => {
     s.bar.chooseKind("video");
     s.bar.text = "waves";
     await s.bar.start();
-    s.bar.stop();
+    expect(s.bar.text).toBe("");
+    s.bar.stop("video");
     await flush();
     expect([sent(s, "DELETE").length, s.bar.running, s.bar.text, s.bar.error]).toEqual([
       1,
@@ -186,7 +187,7 @@ describe("a video from the bar", () => {
     expect(order).toEqual(["POST", "DELETE", "POST"]);
   });
 
-  it("a refusal, an engine failure and a server restart are told, the text kept", async () => {
+  it("a refusal, an engine failure and a server restart are told, the text given back", async () => {
     const s = await open({
       "POST /api/images/video": [
         json({ detail: { code: "busy", message: "Already one." } }, 409),
@@ -231,7 +232,9 @@ describe("from an image, and back in the bar", () => {
     s.bar.chooseSide(512);
     s.bar.text = "it drives off";
     s.bar.toggleEnhance();
-    await s.bar.start();
+    const run = s.bar.start();
+    expect([s.bar.text, s.bar.startImage]).toEqual(["", null]);
+    await run;
     expect(sent(s, "POST")).toEqual([
       {
         prompt: "it drives off",
@@ -241,6 +244,22 @@ describe("from an image, and back in the bar", () => {
         enhance: { model: "qwen", connector_id: "7" },
       },
     ]);
+  });
+
+  it("a refused video gives back its movement and its start image", async () => {
+    const s = await open({ "POST /api/images/video": json({ detail: "x" }, 500) });
+    s.bar.animate(PHOTO);
+    s.bar.text = "it drives off";
+    await s.bar.start();
+    expect([s.bar.text, s.bar.startImage?.id, s.bar.kind]).toEqual(["it drives off", "photo", "video"]);
+  });
+
+  it("a session that ends at the launch gives the text back without a message", async () => {
+    const s = await open({ "POST /api/images/video": json({ detail: "Session expired" }, 401) });
+    s.bar.chooseKind("video");
+    s.bar.text = "waves";
+    await s.bar.start();
+    expect([s.bar.text, s.bar.error, s.bar.running]).toEqual(["waves", "", false]);
   });
 
   it("Reuse brings a video back with its duration, its size and its start image", async () => {
@@ -269,6 +288,7 @@ describe("videos on the page", () => {
       currentChatTitle: ref(""),
       chats: ref([]),
       imgZoom: ref<string | null>(null),
+      ...closedMenu(),
     });
     const host = monter(StudioPage, [[STUDIO_KEY as InjectionKey<object>, d]]);
     await flush();
@@ -291,7 +311,7 @@ describe("videos on the page", () => {
     expect(host.querySelector("[data-studio-shown]")?.getAttribute("data-studio-shown")).toBe("photo");
   });
 
-  it("Animate puts the image in the bar, which then asks for the movement; its cell tells the time taken", async () => {
+  it("Animate puts the image in the bar, which then asks for the movement; the panel tells the time taken", async () => {
     const { host } = await show({
       "POST /api/images/video": job(RUNNING, 75),
       "GET /api/images/video": [NONE, job(RUNNING, 77)],
@@ -308,7 +328,7 @@ describe("videos on the page", () => {
     await flush();
     await click(host, "[data-studio-create-start]");
     expect(host.querySelector("[data-studio-creating-time]")?.textContent).toBe("1:15");
-    await click(host, "[data-studio-create-start-image-remove]");
+    expect(host.querySelector("[data-studio-create-start-image]")).toBeNull();
     expect(host.querySelector("[data-studio-create-format]")).not.toBeNull();
   });
 

@@ -3,7 +3,7 @@
 // Run: PERF_PORT=8934 node tests/frontend/image-server.mjs & PERF_PORT=8934 [SHOTS_DIR=…] node tests/frontend/image-verify.mjs
 import fs from "node:fs";
 import { BASE_URL, gotoApp, launch } from "../perf/lib/harness.mjs";
-import { openStudio } from "./lib/studio.mjs";
+import { confirmDeletion, openStudio } from "./lib/studio.mjs";
 
 const SHOTS = process.env.SHOTS_DIR;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -130,10 +130,8 @@ try {
   await page.locator('[data-studio-filter] button:has-text("Ce chat")').click();
   ok("this chat only", await until(async () => (await cells.count()) === 30));
   await cells.nth(1).locator("[data-studio-open]").click();
-  const remove = page.locator("[data-studio-delete]");
-  await remove.click();
-  ok("delete armed in place", (await textOf(remove)) === "Confirmer");
-  await remove.click();
+  await page.locator("[data-studio-delete]").click();
+  ok("deletion asked in the shared window", (await confirmDeletion(page)) === "Supprimer cette image ?");
   ok("image deleted", await until(async () => (await cells.count()) === 29));
   await page.locator("[data-studio-preview]").click();
   await page.waitForTimeout(300);
@@ -175,8 +173,8 @@ try {
   await description.fill("Un phare au matin");
   await description.press("Enter");
   await waiting.first().waitFor({ state: "visible" });
-  ok("one waiting cell per image, first in the gallery", (await waiting.count()) === 2);
-  ok("Stop in place of Create", (await bar("stop").count()) === 1 && (await bar("start").count()) === 0);
+  ok("the creation followed in the panel, with its description", (await waiting.count()) === 1 && /Un phare au matin/.test(await textOf(waiting)));
+  ok("bar emptied at once, Create waits", (await description.inputValue()) === "" && (await bar("start").isDisabled()));
   await shot("studio-creating");
   ok("images created", await until(async () => (await waiting.count()) === 0 && (await cells.first().getAttribute("data-studio-cell")).startsWith("new")));
   const [asked] = (await calls()).creations;
@@ -194,13 +192,13 @@ try {
   await page.locator("[data-studio-reuse]").click();
   ok("Reuse fills the bar", (await description.inputValue()) === "Un phare au matin");
   await bar("start").click();
-  ok("failure told under the bar, text kept", await until(async () => (await bar("error").count()) === 1) && (await textOf(bar("error"))) === "Délai dépassé" && (await description.inputValue()) !== "");
+  ok("failure told in the bar, text given back", await until(async () => (await bar("error").count()) === 1) && (await textOf(bar("error"))) === "Délai dépassé" && (await description.inputValue()) !== "");
   await scenario({ scenario: "refused" });
   await bar("start").click();
   ok("refusal told", await until(async () => /non autorisées/.test(await bar("error").innerText().catch(() => ""))));
   await scenario({ scenario: "slow", delay: 50 });
   await bar("start").click();
-  await bar("stop").click();
+  await page.locator("[data-studio-creating-stop]").click();
   ok("stopped: request dropped, no message", await until(async () => (await calls()).dropped === 1) && (await bar("error").count()) === 0 && (await waiting.count()) === 0);
 
   await bar("recent").click();

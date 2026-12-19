@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/studio/studio.ts — Studio page: the creation bar, the account's originals by pages, the open image and its versions, the tile menu, deletion confirmed in place, imports, the editing space and the links to the chat. */
+/** apps/frontend/src/features/studio/studio.ts — Studio page: the creation bar, the account's originals by pages, the open image and its versions, the running creation followed in its place, deletion, imports, the editing space and the links to the chat. */
 import { computed, markRaw, reactive, ref, shallowRef } from "vue";
 import type { Ref } from "vue";
 import type { StoredImage } from "@elpis/contracts";
@@ -10,14 +10,13 @@ import { failureMessage } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import { createImageCreation } from "./creation";
+import type { CreationKind } from "./creation";
 import type { ImageEditorHost } from "./editor/domain";
 import type { EditorTool, ReadyImageStatus } from "./editor/editor";
 import { refusalMessage } from "./job";
 import { isVideo } from "./video";
 
 type StudioFilter = "all" | "chat";
-/** Where a deletion is confirmed: the panel's button or the tile menu's entry. */
-type DeletePlace = "panel" | "menu";
 
 /** What the Studio uses of the chat: its picked model, opening a conversation, and the shared image actions. */
 export interface StudioChat {
@@ -92,8 +91,8 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
   const studioVersionsError = ref("");
   let versionsSeq = 0;
 
-  const studioMenuFor = ref<string | null>(null);
-  const studioArmed = ref<{ place: DeletePlace; id: string } | null>(null);
+  /** The running creation the panel shows in place of the open image. */
+  const followed = ref<CreationKind | null>(null);
   const studioEditing = shallowRef<{ image: StoredImage; tool?: EditorTool } | null>(null);
   let editorEscape: (() => boolean) | null = null;
   /** Raw: the HTTP client has private fields, which a reactive proxy cannot read. */
@@ -122,7 +121,10 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
       settings: refs.settings,
       mainModel: () => studioEditorHost.mainModel(),
       savePreferences: (prefs) => api.savePreferences(prefs),
-      onStart: () => setStudioFilter("all"),
+      onStart(kind) {
+        setStudioFilter("all");
+        followed.value = kind;
+      },
       onCreated: addCreated,
       findImage: (id) => studioItems.value.find((it) => it.id === id),
       showToast: ctx.showToast,
@@ -130,7 +132,9 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
   );
   const studioModelLabel = computed(() => ctx.chat()?.selectedModelLabel.value ?? "");
   const studioRecentPrompts = computed(() =>
-    [...new Set(studioItems.value.map((it) => it.prompt).filter(Boolean))].slice(0, RECENT_PROMPTS),
+    [
+      ...new Set([studioCreation.setAside, ...studioItems.value.map((it) => it.prompt)].filter(Boolean)),
+    ].slice(0, RECENT_PROMPTS),
   );
 
   const studioImports = ref<ImportEntry[]>([]);
@@ -145,6 +149,14 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
   );
   const studioShown = computed(
     () => (shownId.value && studioVersions.value.find((v) => v.id === shownId.value)) || studioSelected.value,
+  );
+  /** The creation shown large in the panel: the one followed, or any when no image is open. */
+  const studioRunning = computed(() => {
+    const all = studioCreation.creations;
+    return all.find((c) => c.kind === followed.value) ?? (studioSelected.value ? null : (all[0] ?? null));
+  });
+  const studioOtherRunning = computed(() =>
+    studioCreation.creations.filter((c) => c.kind !== studioRunning.value?.kind),
   );
   const studioPosition = computed(() => ({
     index: usable.value.findIndex((it) => it.id === selectedId.value),
@@ -174,7 +186,7 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
   function ensureSelection(): void {
     if (studioSelected.value) return;
     const first = usable.value[0];
-    if (first) selectStudioImage(first.id);
+    if (first) showImage(first.id);
     else {
       selectedId.value = null;
       shownId.value = null;
@@ -223,8 +235,6 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     if (filter === studioFilter.value) return;
     if (filter === "chat" && !currentChatId.value) return;
     studioFilter.value = filter;
-    studioArmed.value = null;
-    studioMenuFor.value = null;
     void reloadStudio();
   }
 
@@ -244,16 +254,25 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     if (i >= 0) studioItems.value[i] = r.value.original;
   }
 
-  function selectStudioImage(id: string): void {
+  function showImage(id: string): void {
     selectedId.value = id;
     shownId.value = null;
-    studioArmed.value = null;
     versionsSeq++;
     studioVersions.value = [];
     studioVersionsLoading.value = false;
     studioVersionsError.value = "";
     const original = studioItems.value.find((it) => it.id === id);
     if (original && original.versions > 0) void loadVersions(original);
+  }
+
+  /** An image opened by the user takes the place of the creation followed. */
+  function selectStudioImage(id: string): void {
+    followed.value = null;
+    showImage(id);
+  }
+
+  function followStudioCreation(kind: CreationKind): void {
+    followed.value = kind;
   }
 
   function stepStudio(delta: number): void {
@@ -264,38 +283,21 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
 
   function showStudioVersion(id: string): void {
     shownId.value = id === selectedId.value ? null : id;
-    studioArmed.value = null;
   }
 
-  function toggleStudioMenu(id: string): void {
-    const open = studioMenuFor.value !== id;
-    studioMenuFor.value = open ? id : null;
-    studioArmed.value = null;
-    if (open && selectedId.value !== id) selectStudioImage(id);
-  }
-
-  function closeStudioMenu(): void {
-    studioMenuFor.value = null;
-    if (studioArmed.value?.place === "menu") studioArmed.value = null;
-  }
-
-  function isStudioArmed(place: DeletePlace, id: string): boolean {
-    const a = studioArmed.value;
-    return !!a && a.place === place && a.id === id;
-  }
-
-  function disarmStudioDelete(): void {
-    studioArmed.value = null;
-  }
-
-  /** First press arms the button in place, the second one deletes. */
-  function requestStudioDelete(image: StoredImage, place: DeletePlace): void {
-    if (!isStudioArmed(place, image.id)) {
-      studioArmed.value = { place, id: image.id };
-      return;
-    }
-    studioArmed.value = null;
-    void removeImage(image);
+  /** Deletion confirmed in the shared window, which says when versions go with the original. */
+  async function deleteStudioImage(image: StoredImage): Promise<void> {
+    const version = image.parent_id !== null;
+    const kept = isVideo(image) ? "studio:panel.delete_video_title" : "studio:panel.delete_title";
+    const confirmed = await ctx.openConfirm(
+      t(version ? "studio:panel.delete_version_title" : kept),
+      image.versions > 0 && !version
+        ? t("studio:panel.delete_versions", { count: image.versions })
+        : t("studio:panel.delete_text"),
+      true,
+      t("common:actions.delete"),
+    );
+    if (confirmed) await removeImage(image);
   }
 
   function forgetOriginal(image: StoredImage): void {
@@ -303,11 +305,10 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     const i = list.findIndex((it) => it.id === image.id);
     studioItems.value = studioItems.value.filter((it) => it.id !== image.id);
     studioTotal.value = Math.max(0, studioTotal.value - 1 - image.versions);
-    if (studioMenuFor.value === image.id) studioMenuFor.value = null;
     if (selectedId.value !== image.id) return;
     const rest = usable.value;
     const neighbour = rest[Math.min(Math.max(i, 0), rest.length - 1)];
-    if (neighbour) selectStudioImage(neighbour.id);
+    if (neighbour) showImage(neighbour.id);
     else ensureSelection();
   }
 
@@ -332,8 +333,6 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
 
   function openStudioEditor(image: StoredImage, tool?: EditorTool): void {
     if (!studioEngine.value) return;
-    studioMenuFor.value = null;
-    studioArmed.value = null;
     studioEditing.value = { image, tool };
   }
 
@@ -361,20 +360,23 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     ensureSelection();
   }
 
-  /** New images first in the gallery, the first one opened; said by a toast when the page is closed. */
+  /** New images first in the gallery, the first one opened in place of its creation; said by a toast when the user is elsewhere. */
   function addCreated(images: readonly StoredImage[]): void {
     const known = new Set(studioItems.value.map((it) => it.id));
     const added = images.filter((it) => !known.has(it.id));
     studioItems.value = [...added, ...studioItems.value];
     studioTotal.value += added.length;
     const [first] = images;
-    if (currentView.value !== "studio")
+    const followedHere =
+      followed.value === (first && isVideo(first) ? "video" : "image") || !studioSelected.value;
+    const opened = followedHere && !studioEditing.value;
+    if (first && opened) selectStudioImage(first.id);
+    if (!opened || currentView.value !== "studio")
       ctx.showToast(
         first && isVideo(first)
           ? t("studio:video.ready")
           : t("studio:create.ready", { count: images.length }),
       );
-    else if (first && !studioEditing.value) selectStudioImage(first.id);
   }
 
   async function sendImport(entry: ImportEntry, file: File): Promise<boolean> {
@@ -438,8 +440,6 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
   function openStudio(): Promise<ReadyImageStatus | null> {
     currentView.value = "studio";
     studioFilter.value = "all";
-    studioMenuFor.value = null;
-    studioArmed.value = null;
     studioEditing.value = null;
     void reloadStudio();
     return loadEngine();
@@ -461,8 +461,6 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
   }
 
   function closeStudio(): void {
-    studioMenuFor.value = null;
-    studioArmed.value = null;
     studioEditing.value = null;
     currentView.value = "chat";
   }
@@ -472,8 +470,7 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     gallerySeq++;
     engineSeq++;
     studioCreation.reset();
-    studioMenuFor.value = null;
-    studioArmed.value = null;
+    followed.value = null;
     studioEditing.value = null;
     studioItems.value = [];
     studioTotal.value = 0;
@@ -481,18 +478,10 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     studioEngine.value = null;
   }
 
-  /** Escape on the page: menus, then armed deletion, then the editing space, then back to the chat. */
+  /** Escape on the page: the bar's menu, then the editing space, then back to the chat. */
   function studioEscape(): boolean {
     if (studioCreation.menu) {
       studioCreation.closeMenu();
-      return true;
-    }
-    if (studioMenuFor.value) {
-      closeStudioMenu();
-      return true;
-    }
-    if (studioArmed.value) {
-      studioArmed.value = null;
       return true;
     }
     if (studioEditing.value) return editorEscape?.() ?? false;
@@ -542,12 +531,10 @@ export function createStudio(api: StudioApi, refs: StudioRefs, ctx: StudioContex
     studioVersionsLoading,
     studioVersionsError,
     showStudioVersion,
-    studioMenuFor,
-    toggleStudioMenu,
-    closeStudioMenu,
-    isStudioArmed,
-    requestStudioDelete,
-    disarmStudioDelete,
+    studioRunning,
+    studioOtherRunning,
+    followStudioCreation,
+    deleteStudioImage,
     studioEngine,
     studioCanEdit,
     studioCanEditWithAi,

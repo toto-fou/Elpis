@@ -471,7 +471,9 @@ To create an image:
 
 1. Describe it in the bar, at the bottom of the page.
 2. Set the format, the size and the number of images if needed. **Options avancées** (Advanced options) gives, depending on the engine, **Dimensions libres** (Free dimensions), **Graine** (Seed), **Étapes** (Steps) and **À éviter** (Avoid).
-3. Click **Créer** (Create) or press `Enter` (`Shift+Enter` starts a new line). The image arrives at the top of the gallery.
+3. Click **Créer** (Create) or press `Enter` (`Shift+Enter` starts a new line). The bar empties and the creation shows on the right, with its progress and **Arrêter** (Stop). The image then opens in the same place, at the top of the gallery.
+
+Open another image meanwhile: the creation stays on a line at the top of the panel, a click shows it again. Stopped or failed, it puts its description back in the bar.
 
 **Enrichir** (Enhance) has the chat model rewrite your description before sending; **Prompt envoyé** (Prompt sent), in the panel on the right, shows the text it wrote. **Récents** (Recent) takes up one of your latest prompts. **Reprendre** (Reuse), on an image, puts its prompt and format back in the bar. Your settings are kept from one time to the next.
 
@@ -516,7 +518,7 @@ What to know:
 - **Enrichir** (Enhance) has the chat model rewrite the instruction, knowing the earlier requests on this image. **Consigne utilisée** (Instruction used) shows the text sent to the engine.
 - An edit by the engine starts from a saved image: your retouches are first saved as a version, after your agreement.
 - A variant that you do not keep is deleted.
-- Deleting an original also deletes its versions; the button says how many.
+- Deleting an original also deletes its versions; the confirmation window says how many.
 - Versions count among the images kept. Beyond the limit, the oldest original goes with its versions.
 - `Ctrl+Z` undoes, `Ctrl+Shift+Z` redoes, **Comparer** (Compare) shows the starting image.
 

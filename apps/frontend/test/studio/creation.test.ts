@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/studio/creation.test.ts — creation bar: the request sent, waiting cells and phases, images put in the gallery, failures and stop, account preferences, reuse of an image, recent prompts. */
+/** apps/frontend/test/studio/creation.test.ts — creation bar: the request sent, the creation followed in the panel, images put in the gallery, failures and stop, account preferences, reuse of an image, recent prompts. */
 import { nextTick, proxyRefs, ref } from "vue";
 import type { ImageStatusResponse, StoredImage } from "@elpis/contracts";
 import type { InjectionKey } from "vue";
@@ -10,7 +10,7 @@ import { STUDIO_KEY } from "../../src/features/studio/domain";
 import { json } from "../aides";
 import { demonter, monter } from "../chat/page/montage";
 import { ndjson } from "./editor/fixtures";
-import { bench, image, page, readyStatus, settle } from "./fixtures";
+import { bench, closedMenu, image, page, readyStatus, settle } from "./fixtures";
 
 const OLD = image("old", { prompt: "a red car" });
 const made = (id: string, extra: Partial<StoredImage> = {}): StoredImage =>
@@ -87,7 +87,7 @@ describe("creation", () => {
     expect(sent(s)).toEqual([{ prompt: "a fox", size: "704x1024", n: 1, seed: 42 }]);
   });
 
-  it("a failure is shown and keeps the text; the main model not answering is said", async () => {
+  it("a failure is shown and gives the text back; the main model not answering is said", async () => {
     const s = await open({
       "POST /api/images/generate": [
         ndjson([line({ event: "error", message: "Engine busy." })]),
@@ -112,14 +112,48 @@ describe("creation", () => {
     });
     s.bar.text = "a fox";
     const run = s.bar.start();
+    expect(s.bar.text).toBe("");
     await settle();
-    expect(s.bar.phase).toEqual({ phase: "queued", position: 2 });
-    s.bar.stop();
+    expect(s.bar.creations).toMatchObject([
+      { kind: "image", prompt: "a fox", phase: { phase: "queued", position: 2 }, count: 2 },
+    ]);
+    s.bar.stop("image");
     await run;
     expect([s.bar.running, s.bar.error, s.bar.text]).toEqual([false, "", "a fox"]);
     const second = s.bar.start();
     s.studio.closeStudio();
     await second;
+    expect(s.toasts.map(([m]) => m)).toEqual(["1 image créée dans le Studio"]);
+  });
+
+  it("stopped while another description is typed: the first one waits in the recent prompts", async () => {
+    const s = await open({
+      "POST /api/images/generate": (_url: string, init?: RequestInit) =>
+        ndjson([line({ event: "queued", position: 1 })], init?.signal, true),
+    });
+    s.bar.text = "a fox";
+    const run = s.bar.start();
+    await settle();
+    s.bar.text = "a whale";
+    expect([s.bar.running, s.bar.canStart]).toEqual([true, false]);
+    s.bar.stop("image");
+    await run;
+    expect(s.bar.text).toBe("a whale");
+    expect(s.studio.studioRecentPrompts.value).toEqual(["a fox", "a red car"]);
+  });
+
+  it("another image opened meanwhile stays open when the new one lands, said by a toast", async () => {
+    const s = await open({
+      "POST /api/images/generate": ndjson([DONE(made("n1", { revised_prompt: "x" }))]),
+    });
+    s.bar.text = "a fox";
+    const run = s.bar.start();
+    expect([s.studio.studioRunning.value?.prompt, s.studio.studioOtherRunning.value]).toEqual(["a fox", []]);
+    s.studio.selectStudioImage("old");
+    expect([s.studio.studioRunning.value, s.studio.studioOtherRunning.value.length]).toEqual([null, 1]);
+    await run;
+    expect(s.studio.studioItems.value.map((i) => i.id)).toEqual(["n1", "old"]);
+    expect(s.studio.studioSelected.value?.id).toBe("old");
     expect(s.toasts.map(([m]) => m)).toEqual(["1 image créée dans le Studio"]);
   });
 
@@ -208,7 +242,7 @@ describe("options of the bar", () => {
 });
 
 describe("the bar on the page", () => {
-  it("typed and sent with Enter: one waiting cell per image, then the images", async () => {
+  it("typed and sent with Enter: the creation in the panel, then its first image at the same place", async () => {
     let finish = (): void => undefined;
     const ready = new Promise<void>((r) => (finish = r));
     const s = bench({
@@ -235,6 +269,7 @@ describe("the bar on the page", () => {
       currentChatTitle: ref(""),
       chats: ref([]),
       imgZoom: ref<string | null>(null),
+      ...closedMenu(),
     });
     await s.studio.openStudio();
     const host = monter(StudioPage, [[STUDIO_KEY as InjectionKey<object>, d]]);
@@ -256,9 +291,24 @@ describe("the bar on the page", () => {
     expect(sent(s)).toHaveLength(0);
     field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
     await settle();
-    expect(host.querySelectorAll("[data-studio-creating]")).toHaveLength(2);
-    expect(host.querySelector("[data-studio-creating]")?.textContent).toContain("Création en cours");
-    expect(host.querySelector("[data-studio-create-stop]")).not.toBeNull();
+    const running = host.querySelector("[data-studio-panel] [data-studio-creating]");
+    expect(running?.textContent).toContain("Création en cours");
+    expect(running?.textContent).toContain("a lighthouse");
+    expect(running?.textContent).toContain("1024 × 576");
+    expect(running?.querySelector("[data-studio-creating-stop]")).not.toBeNull();
+    expect([field.value, start?.disabled, start?.title]).toEqual([
+      "",
+      true,
+      "Une création est déjà en cours",
+    ]);
+    expect(host.querySelector("[aria-current]")).toBeNull();
+    host.querySelector<HTMLButtonElement>('[data-studio-cell="old"] [data-studio-open]')?.click();
+    await nextTick();
+    expect(host.querySelector("[data-studio-creating]")).toBeNull();
+    expect(host.querySelector("[data-studio-shown]")?.getAttribute("data-studio-shown")).toBe("old");
+    host.querySelector<HTMLButtonElement>('[data-studio-running="image"]')?.click();
+    await nextTick();
+    expect(host.querySelector("[data-studio-creating]")).not.toBeNull();
     finish();
     await settle();
     expect(host.querySelectorAll("[data-studio-creating]")).toHaveLength(0);
@@ -275,6 +325,7 @@ describe("the bar on the page", () => {
       currentChatTitle: ref(""),
       chats: ref([]),
       imgZoom: ref<string | null>(null),
+      ...closedMenu(),
     });
     const host = monter(StudioPage, [[STUDIO_KEY as InjectionKey<object>, d]]);
     await settle();

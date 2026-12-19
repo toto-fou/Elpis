@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/root/scrollbars.test.ts — barres de défilement discrètes : marque d'une seconde après un défilement ; règles CSS. */
+/** apps/frontend/test/root/scrollbars.test.ts — discreet scrollbars: mark of one second after a scroll; CSS rules. */
 import path from "node:path";
 import type { InjectionKey } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -24,7 +24,7 @@ const chrome = () =>
     contextMenu: { isOpen: false, x: 0, y: 0, type: "", item: null },
   });
 
-function defiler(): HTMLElement {
+function scrolledZone(): HTMLElement {
   monter(ChromeApp, [[CHROME_KEY as InjectionKey<object>, chrome()]]);
   const zone = document.createElement("div");
   document.body.appendChild(zone);
@@ -32,10 +32,10 @@ function defiler(): HTMLElement {
   return zone;
 }
 
-describe("barres de défilement discrètes", () => {
-  it("la zone qui défile porte .elpis-defile pendant une seconde, relancée à chaque défilement", () => {
+describe("discreet scrollbars", () => {
+  it("the area that scrolls carries .elpis-defile for one second, restarted by each scroll", () => {
     vi.useFakeTimers();
-    const zone = defiler();
+    const zone = scrolledZone();
     expect(zone.classList.contains("elpis-defile")).toBe(true);
     vi.advanceTimersByTime(800);
     zone.dispatchEvent(new Event("scroll"));
@@ -45,13 +45,13 @@ describe("barres de défilement discrètes", () => {
     expect(zone.classList.contains("elpis-defile")).toBe(false);
   });
 
-  it("règles CSS : transparentes au repos, visibles au survol, au focus et au défilement, gouttière stable", () => {
+  it("CSS rules: transparent at rest, visible on hover, focus and scroll, stable gutter", () => {
     const css = readSheet(path.resolve(__dirname, "../../css/style.css"));
-    const bloc = css.slice(css.indexOf("/* Barres de défilement discrètes"));
-    expect(bloc).toContain("* { scrollbar-width: thin; scrollbar-color: transparent transparent; }");
-    expect(bloc).toContain(":is(:hover, :focus-within, .elpis-defile)");
-    expect(bloc).toContain("scrollbar-gutter: stable");
-    const regles = bloc.split("\n").filter((l) => l.includes("{"));
-    expect(regles.length).toBe(4);
+    const block = css.slice(css.indexOf("/* Discreet scrollbars"));
+    expect(block).toContain("* { scrollbar-width: thin; scrollbar-color: transparent transparent; }");
+    expect(block).toContain(":is(:hover, :focus-within, .elpis-defile)");
+    expect(block).toContain("scrollbar-gutter: stable");
+    const rules = block.split("\n").filter((l) => l.includes("{"));
+    expect(rules.length).toBe(4);
   });
 });

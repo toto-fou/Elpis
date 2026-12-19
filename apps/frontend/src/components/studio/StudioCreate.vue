@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/studio/StudioCreate.vue — creation bar at the bottom of the Studio: image or video, the description, the image a video starts from, format, size, count or duration, rewriting by the main model, recent prompts, advanced options, create or stop. -->
+<!-- apps/frontend/src/components/studio/StudioCreate.vue — creation bar at the bottom of the Studio: image or video, the description, the image a video starts from, format, size, count or duration, rewriting by the main model, recent prompts, advanced options, create. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, useTemplateRef, watch } from "vue";
 
@@ -374,19 +374,10 @@ function ratioBox(ratio: string): { width: string; height: string } {
         </TransitionMenu>
       </div>
       <button
-        v-if="c.running"
-        type="button"
-        class="ml-auto inline-flex items-center justify-center h-8 min-w-[92px] px-3 rounded-lg text-[13px] font-medium bg-slate-100 text-slate-800 hover:bg-slate-200 transition-colors"
-        data-studio-create-stop
-        @click="c.stop()"
-      >
-        {{ t("studio:create.stop") }}
-      </button>
-      <button
-        v-else
         type="submit"
         class="ml-auto inline-flex items-center justify-center gap-1.5 h-8 min-w-[92px] px-3 rounded-lg text-[13px] font-medium bg-blue-600 text-white hover:bg-blue-700 transition-colors disabled:opacity-45 disabled:pointer-events-none"
         :disabled="!c.canStart"
+        :title="c.running ? t('studio:create.busy') : undefined"
         data-studio-create-start
       >
         <i class="ph ph-sparkle text-[15px]" aria-hidden="true"></i>{{ t("studio:create.start") }}

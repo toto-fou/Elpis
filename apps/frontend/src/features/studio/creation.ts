@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/studio/creation.ts — creation bar of the Studio, for an image or a video: the description, its format and options, the image a video starts from, the account's preferences, one creation of each kind at a time. */
+/** apps/frontend/src/features/studio/creation.ts — creation bar of the Studio, for an image or a video: the description, its format and options, the image a video starts from, the account's preferences, one creation of each kind at a time, followed until it lands or gives its description back. */
 import { computed, ref, shallowRef } from "vue";
 import type { Ref } from "vue";
 import type { StoredImage, imageGenerateBodySchema } from "@elpis/contracts";
@@ -26,13 +26,32 @@ import type { ReadyImageStatus } from "./editor/editor";
 import { JOB_SENT, runImageJob } from "./job";
 import type { JobPhase } from "./job";
 import { createVideoJob, isVideo } from "./video";
-import type { VideoBody } from "./video";
 
-type CreationKind = "image" | "video";
+export type CreationKind = "image" | "video";
 type GenerateBody = z.input<typeof imageGenerateBodySchema>;
 type Size = { w: number; h: number };
 /** The bar's open popover. */
 type CreationMenu = "" | "format" | "recent" | "advanced";
+/** What left the bar with a creation. */
+interface Sent {
+  readonly prompt: string;
+  readonly size: Size;
+  readonly count: number;
+  readonly startImage: StoredImage | null;
+  readonly enhanced: boolean;
+}
+
+/** A creation on its way, as the panel shows it. */
+export interface RunningCreation {
+  readonly kind: CreationKind;
+  readonly prompt: string;
+  readonly phase: JobPhase;
+  /** Seconds since it was sent. */
+  readonly elapsed: number;
+  readonly count: number;
+  /** `null` for a video found again when the page opens. */
+  readonly size: Size | null;
+}
 
 interface CreationDeps {
   readonly http: HttpClient;
@@ -40,8 +59,8 @@ interface CreationDeps {
   readonly settings: Ref<{ image_prefs?: unknown }>;
   readonly mainModel: ImageEditorHost["mainModel"];
   savePreferences(prefs: ImagePreferences): Promise<void>;
-  /** A creation starts: the page shows where its images will land. */
-  onStart(): void;
+  /** A creation starts: the page shows it and where its images will land. */
+  onStart(kind: CreationKind): void;
   onCreated(images: readonly StoredImage[]): void;
   findImage(id: string): StoredImage | undefined;
   showToast(message: string, type?: string): void;
@@ -78,12 +97,16 @@ export function createImageCreation(deps: CreationDeps) {
   const negative = ref("");
   const menu = ref<CreationMenu>("");
   const phase = shallowRef<JobPhase | null>(null);
-  /** Images the running creation will give. */
-  const expected = ref(0);
+  const elapsed = ref(0);
+  const sentImage = shallowRef<Sent | null>(null);
+  const sentVideo = shallowRef<Sent | null>(null);
+  /** The description of a creation that made nothing while another one was typed. */
+  const setAside = ref("");
   const error = ref("");
   /** Raised when a prompt is put back in the bar: the field takes the focus. */
   const focusRequests = ref(0);
   let aborter: AbortController | null = null;
+  let ticking: ReturnType<typeof setInterval> | undefined;
 
   const video = computed(() => engine.value?.video ?? null);
   const ofVideo = computed(() => kind.value === "video" && video.value !== null);
@@ -128,22 +151,38 @@ export function createImageCreation(deps: CreationDeps) {
   const formatLabel = computed(() =>
     custom.value ? `${size.value.w} × ${size.value.h}` : imageRatioName(ratio.value),
   );
-  let sentVideo: VideoBody | null = null;
   const videoJob = createVideoJob({
     http: deps.http,
     onDone(images) {
-      const [made] = images;
-      if (made && text.value.trim() === made.prompt) {
-        text.value = "";
-        startImage.value = null;
-      }
-      finish(images, sentVideo?.enhance !== undefined);
-      sentVideo = null;
+      const enhanced = sentVideo.value?.enhanced === true;
+      sentVideo.value = null;
+      finish(images, enhanced);
     },
-    onFailed(message) {
-      sentVideo = null;
-      error.value = message;
+    onFailed(message, prompt) {
+      giveBack("video", prompt);
+      if (message !== null) error.value = message;
     },
+  });
+  const creations = computed<RunningCreation[]>(() => {
+    const { phase: videoPhase, elapsed: videoElapsed, prompt } = videoJob;
+    const image = sentImage.value;
+    return [
+      ...(image && phase.value
+        ? [{ ...image, kind: "image" as const, phase: phase.value, elapsed: elapsed.value }]
+        : []),
+      ...(videoPhase.value
+        ? [
+            {
+              kind: "video" as const,
+              prompt: prompt.value,
+              phase: videoPhase.value,
+              elapsed: videoElapsed.value,
+              count: 1,
+              size: sentVideo.value?.size ?? null,
+            },
+          ]
+        : []),
+    ];
   });
   const running = computed(() => (ofVideo.value ? videoJob.phase.value : phase.value) !== null);
   const canStart = computed(() => !running.value && engine.value !== null && text.value.trim() !== "");
@@ -272,26 +311,36 @@ export function createImageCreation(deps: CreationDeps) {
     deps.onCreated(images);
   }
 
-  async function start(): Promise<void> {
-    if (!canStart.value) return;
-    const prompt = text.value.trim();
-    if (ofVideo.value) {
-      const start = startImage.value;
-      sentVideo = { ...request(prompt), seconds: seconds.value, ...(start ? { start_image: start.id } : {}) };
-      closeMenu();
-      error.value = "";
-      deps.onStart();
-      await videoJob.start(sentVideo);
+  /** A creation that made nothing puts its description back in the bar, or first in the recent ones when another is being typed. */
+  function giveBack(from: CreationKind, prompt: string): void {
+    const sent = from === "video" ? sentVideo : sentImage;
+    const start = sent.value?.startImage ?? null;
+    sent.value = null;
+    const typed = text.value.trim();
+    if (typed === prompt) return;
+    if (typed || startImage.value) {
+      setAside.value = prompt;
       return;
     }
-    const body: GenerateBody = { ...request(prompt), n: count.value };
+    if (kind.value !== from) chooseKind(from);
+    text.value = prompt;
+    startImage.value = start;
+  }
+
+  function endImage(): void {
+    clearInterval(ticking);
+    aborter = null;
+    phase.value = null;
+  }
+
+  async function startImageJob(body: GenerateBody, sent: Sent): Promise<void> {
     const controller = new AbortController();
     aborter = controller;
-    menu.value = "";
-    error.value = "";
-    expected.value = count.value;
+    sentImage.value = sent;
     phase.value = JOB_SENT;
-    deps.onStart();
+    elapsed.value = 0;
+    const since = performance.now();
+    ticking = setInterval(() => (elapsed.value = (performance.now() - since) / 1000), 1000);
     const outcome = await runImageJob(
       deps.http,
       "/api/images/generate",
@@ -299,27 +348,69 @@ export function createImageCreation(deps: CreationDeps) {
       controller.signal,
       (p) => (phase.value = p),
     );
-    aborter = null;
-    phase.value = null;
+    // Signed out meanwhile: nothing of it is for the next account.
+    if (aborter !== controller) return;
+    endImage();
+    if (outcome.type === "done") {
+      sentImage.value = null;
+      finish(outcome.images, sent.enhanced);
+      return;
+    }
+    giveBack("image", sent.prompt);
     if (outcome.type === "failed") error.value = outcome.message;
-    if (outcome.type !== "done") return;
-    if (text.value.trim() === prompt) text.value = "";
-    finish(outcome.images, body.enhance !== undefined);
   }
 
-  /** Stops the creation of the kind shown; dropping an image's request cancels its job on the server. */
-  function stop(): void {
-    if (ofVideo.value) void videoJob.stop();
-    else aborter?.abort();
+  /** Sends what the bar holds and empties it: the next description can be typed. */
+  async function start(): Promise<void> {
+    if (!canStart.value) return;
+    const prompt = text.value.trim();
+    const asked = request(prompt);
+    const made: CreationKind = ofVideo.value ? "video" : "image";
+    const from = made === "video" ? startImage.value : null;
+    const sent: Sent = {
+      prompt,
+      size: size.value,
+      count: made === "video" ? 1 : count.value,
+      startImage: from,
+      enhanced: asked.enhance !== undefined,
+    };
+    text.value = "";
+    startImage.value = null;
+    error.value = "";
+    closeMenu();
+    if (made === "image") {
+      const job = startImageJob({ ...asked, n: sent.count }, sent);
+      deps.onStart(made);
+      return job;
+    }
+    sentVideo.value = sent;
+    const job = videoJob.start({
+      ...asked,
+      seconds: seconds.value,
+      ...(from ? { start_image: from.id } : {}),
+    });
+    deps.onStart(made);
+    return job;
+  }
+
+  /** Stops a running creation; dropping an image's request cancels its job on the server. */
+  function stop(which: CreationKind): void {
+    if (which === "image") {
+      aborter?.abort();
+      return;
+    }
+    void videoJob.stop();
+    giveBack("video", videoJob.prompt.value);
   }
 
   /** The account signs out: its image stops, its video goes on to its gallery, its text and options do not wait for the next one. */
   function reset(): void {
     aborter?.abort();
+    endImage();
     videoJob.forget();
-    startImage.value = null;
+    for (const sent of [sentImage, sentVideo, startImage]) sent.value = null;
     chooseKind("image");
-    for (const field of [text, seed, steps, negative, error]) field.value = "";
+    for (const field of [text, seed, steps, negative, error, setAside]) field.value = "";
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = null;
   }
@@ -385,8 +476,8 @@ export function createImageCreation(deps: CreationDeps) {
     steps,
     negative,
     menu,
-    phase,
-    expected,
+    creations,
+    setAside,
     error,
     focusRequests,
     maxCount,

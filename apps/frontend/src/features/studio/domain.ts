@@ -6,13 +6,20 @@ import type { InjectionKey, ShallowUnwrapRef } from "vue";
 import { log } from "../../platform/log";
 import type { StudioSurface } from "./studio";
 
-/** Root keys (navigation, chat list, full-screen image) read by the Studio templates. */
+/** Root keys (navigation, chat list, full-screen image, shared menu) read by the Studio templates. */
 interface StudioRoot {
   currentView: string;
   readonly currentChatId: string | null;
   readonly currentChatTitle: string;
   readonly chats: readonly { readonly id: string; readonly title: string }[];
   imgZoom: string | null;
+  readonly contextMenu: {
+    readonly isOpen: boolean;
+    readonly type: string;
+    readonly item: { readonly id?: string } | null;
+  };
+  openContextMenu(event: MouseEvent, type: string, item: { id: string }): void;
+  handleContextAction(action: string): void;
 }
 
 export type StudioDomain = ShallowUnwrapRef<StudioSurface> & StudioRoot;
@@ -26,6 +33,9 @@ const ROOT_KEYS: Readonly<Record<keyof StudioRoot | "openStudio", true>> = {
   currentChatTitle: true,
   chats: true,
   imgZoom: true,
+  contextMenu: true,
+  openContextMenu: true,
+  handleContextAction: true,
   openStudio: true,
 };
 

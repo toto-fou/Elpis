@@ -55,7 +55,8 @@
     "sent_as_typed": "Description not enhanced: sent as typed.",
     "ready_one": "{{count}} image created in the Studio",
     "ready_other": "{{count}} images created in the Studio",
-    "prefs_not_saved": "Image preferences not saved: ask your administrator."
+    "prefs_not_saved": "Image preferences not saved: ask your administrator.",
+    "busy": "A creation is already running"
   },
   "video": {
     "kind": "Type",
@@ -122,15 +123,17 @@
     "copy_prompt": "Copy the prompt",
     "deleted": "Image deleted",
     "delete_versions_one": "Its version will be deleted too.",
-    "delete_versions_other": "Its {{count}} versions will be deleted too."
+    "delete_versions_other": "Its {{count}} versions will be deleted too.",
+    "delete_title": "Delete this image?",
+    "delete_video_title": "Delete this video?",
+    "delete_version_title": "Delete this version?",
+    "delete_text": "This cannot be undone.",
+    "show_running": "Show the creation in progress"
   },
   "menu": {
     "label": "Actions",
     "open": "Open",
-    "edit_ai": "Edit with AI",
-    "confirm_delete": "Confirm deletion",
-    "delete_versions_one": "Its version too",
-    "delete_versions_other": "Its {{count}} versions too"
+    "edit_ai": "Edit with AI"
   },
   "editor": {
     "region": "Image editing",

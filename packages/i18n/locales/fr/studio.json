@@ -57,7 +57,8 @@
     "ready_one": "{{count}} image créée dans le Studio",
     "ready_many": "{{count}} images créées dans le Studio",
     "ready_other": "{{count}} images créées dans le Studio",
-    "prefs_not_saved": "Préférences d'images non enregistrées : demandez à votre administrateur."
+    "prefs_not_saved": "Préférences d'images non enregistrées : demandez à votre administrateur.",
+    "busy": "Une création est déjà en cours"
   },
   "video": {
     "kind": "Type",
@@ -126,16 +127,17 @@
     "deleted": "Image supprimée",
     "delete_versions_one": "Sa version sera aussi supprimée.",
     "delete_versions_many": "Ses {{count}} versions seront aussi supprimées.",
-    "delete_versions_other": "Ses {{count}} versions seront aussi supprimées."
+    "delete_versions_other": "Ses {{count}} versions seront aussi supprimées.",
+    "delete_title": "Supprimer cette image ?",
+    "delete_video_title": "Supprimer cette vidéo ?",
+    "delete_version_title": "Supprimer cette version ?",
+    "delete_text": "Cette action est irréversible.",
+    "show_running": "Afficher la création en cours"
   },
   "menu": {
     "label": "Actions",
     "open": "Ouvrir",
-    "edit_ai": "Modifier par IA",
-    "confirm_delete": "Confirmer la suppression",
-    "delete_versions_one": "Sa version aussi",
-    "delete_versions_many": "Ses {{count}} versions aussi",
-    "delete_versions_other": "Ses {{count}} versions aussi"
+    "edit_ai": "Modifier par IA"
   },
   "editor": {
     "region": "Édition de l’image",

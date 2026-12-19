@@ -471,7 +471,9 @@ Pour créer une image :
 
 1. Décrivez-la dans la barre, en bas de la page.
 2. Réglez au besoin le format, la taille et le nombre d'images. **Options avancées** donne, selon le moteur, **Dimensions libres**, **Graine**, **Étapes** et **À éviter**.
-3. Cliquez sur **Créer** ou appuyez sur `Entrée` (`Maj+Entrée` passe à la ligne). L'image arrive en tête de la galerie.
+3. Cliquez sur **Créer** ou appuyez sur `Entrée` (`Maj+Entrée` passe à la ligne). La barre se vide et la création s'affiche à droite, avec son avancement et **Arrêter**. L'image s'ouvre ensuite à la même place, en tête de la galerie.
+
+Ouvrez une autre image pendant ce temps : la création reste sur une ligne en haut du panneau, un clic l'affiche de nouveau. Arrêtée ou en échec, elle remet sa description dans la barre.
 
 **Enrichir** fait réécrire votre description par le modèle du chat avant l'envoi ; **Prompt envoyé**, dans le panneau de droite, montre le texte obtenu. **Récents** reprend un de vos derniers prompts. **Reprendre**, sur une image, remet son prompt et son format dans la barre. Vos réglages sont gardés d'une fois à l'autre.
 
@@ -516,7 +518,7 @@ Pour changer un élément avec **Zone** :
 - **Enrichir** fait réécrire la consigne par le modèle du chat, qui tient compte des demandes précédentes sur cette image. **Consigne utilisée** montre le texte envoyé au moteur.
 - Une modification par le moteur part d'une image enregistrée : vos retouches sont d'abord enregistrées comme version, après votre accord.
 - Une variante que vous ne gardez pas est supprimée.
-- Supprimer une originale supprime aussi ses versions ; le bouton dit combien.
+- Supprimer une originale supprime aussi ses versions ; la fenêtre de confirmation dit combien.
 - Les versions comptent dans les images gardées. Au-delà de la limite, l'originale la plus ancienne part avec ses versions.
 - `Ctrl+Z` annule, `Ctrl+Maj+Z` rétablit, **Comparer** montre l'image de départ.
 

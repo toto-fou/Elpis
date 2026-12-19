@@ -87,7 +87,7 @@ describe("Studio gallery", () => {
 });
 
 describe("Studio deletion", () => {
-  it("arms in place, then deletes the original with its versions", async () => {
+  it("asks in the shared window, then deletes the original with its versions", async () => {
     const s = bench({
       "GET /api/images": page([A, B, C], null, 7),
       "/api/images/a/versions": VERSIONS,
@@ -95,12 +95,8 @@ describe("Studio deletion", () => {
     });
     void s.studio.openStudio();
     await settle();
-    s.studio.requestStudioDelete(A, "panel");
-    expect(s.studio.isStudioArmed("panel", "a")).toBe(true);
-    expect(s.studio.isStudioArmed("menu", "a")).toBe(false);
-    expect(s.calls.some((c) => c.init?.method === "DELETE")).toBe(false);
-    s.studio.requestStudioDelete(A, "panel");
-    await settle();
+    await s.studio.deleteStudioImage(A);
+    expect(s.confirmations).toEqual(["Supprimer cette image ?"]);
     expect(s.calls.filter((c) => c.init?.method === "DELETE").map((c) => c.url)).toEqual(["/api/images/a"]);
     expect(s.studio.studioItems.value.map((it) => it.id)).toEqual(["b", "c"]);
     expect(s.studio.studioTotal.value).toBe(4);
@@ -108,13 +104,20 @@ describe("Studio deletion", () => {
     expect(s.toasts.at(-1)).toEqual([t("studio:panel.deleted"), undefined]);
   });
 
+  it("nothing is deleted when the window is cancelled", async () => {
+    const s = bench({ "GET /api/images": page([B]) }, { confirm: false });
+    void s.studio.openStudio();
+    await settle();
+    await s.studio.deleteStudioImage(B);
+    expect(s.calls.some((c) => c.init?.method === "DELETE")).toBe(false);
+    expect(s.studio.studioItems.value.map((it) => it.id)).toEqual(["b"]);
+  });
+
   it("keeps the image and says so when the deletion fails", async () => {
     const s = bench({ "GET /api/images": page([B]), "DELETE /api/images/b": json({ detail: "x" }, 500) });
     void s.studio.openStudio();
     await settle();
-    s.studio.requestStudioDelete(B, "menu");
-    s.studio.requestStudioDelete(B, "menu");
-    await settle();
+    await s.studio.deleteStudioImage(B);
     expect(s.studio.studioItems.value.map((it) => it.id)).toEqual(["b"]);
     expect(s.toasts.at(-1)).toEqual([t("images:toasts.delete_failed"), "error"]);
   });
@@ -131,9 +134,8 @@ describe("Studio deletion", () => {
     const version = s.studio.studioShown.value;
     expect(version?.id).toBe("a1");
     if (!version) return;
-    s.studio.requestStudioDelete(version, "panel");
-    s.studio.requestStudioDelete(version, "panel");
-    await settle();
+    await s.studio.deleteStudioImage(version);
+    expect(s.confirmations).toEqual(["Supprimer cette version ?"]);
     expect(s.studio.studioVersions.value.map((v) => v.id)).toEqual(["a", "a2"]);
     expect(s.studio.studioSelected.value?.versions).toBe(1);
     expect(s.studio.studioShown.value?.id).toBe("a");
@@ -215,18 +217,10 @@ describe("Studio editing space", () => {
 });
 
 describe("Studio Escape and chat links", () => {
-  it("closes the menu, then disarms, leaves the editing space to itself, then returns to the chat", async () => {
+  it("leaves the editing space to itself, then returns to the chat", async () => {
     const s = bench({ "GET /api/images": page([A, B]), "/api/images/a/versions": VERSIONS });
     void s.studio.openStudio();
     await settle();
-    s.studio.toggleStudioMenu("b");
-    expect([s.studio.studioMenuFor.value, s.studio.studioSelected.value?.id]).toEqual(["b", "b"]);
-    s.studio.requestStudioDelete(B, "menu");
-    expect(s.studio.studioEscape()).toBe(true);
-    expect([s.studio.studioMenuFor.value, s.studio.isStudioArmed("menu", "b")]).toEqual([null, false]);
-    s.studio.requestStudioDelete(B, "panel");
-    expect(s.studio.studioEscape()).toBe(true);
-    expect(s.studio.isStudioArmed("panel", "b")).toBe(false);
     s.studio.openStudioEditor(B);
     expect(s.studio.studioEscape()).toBe(false);
     let handled = 0;

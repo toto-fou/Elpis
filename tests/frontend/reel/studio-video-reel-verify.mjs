@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { apparait, attendreMontage, contexteConnecte, demarrerCoreReel, lancerNavigateur, verifications } from "../lib/core-reel.mjs";
 import { makePng, startFakeSdServer } from "../lib/fake-sd-server.mjs";
-import { openStudio } from "../lib/studio.mjs";
+import { confirmDeletion, openStudio } from "../lib/studio.mjs";
 
 const v = verifications("studio-video-reel");
 const shots = process.env.SHOTS_DIR;
@@ -74,13 +74,17 @@ try {
   await bar("text").fill("la caméra avance");
   const release = videos.hold();
   await bar("start").click();
-  v.ok("waiting cell with the time taken", await apparait(page.locator("[data-studio-creating-time]")));
+  v.ok("creation followed in the panel with the time taken", await apparait(page.locator("[data-studio-creating-time]")));
+  v.ok("bar emptied: text and start image", (await bar("text").inputValue()) === "" && (await bar("start-image").count()) === 0);
   await shot("2-creating");
 
   await page.reload();
   await attendreMontage(page);
   await openStudio(page);
-  v.ok("job found again after a reload", await apparait(page.locator("[data-studio-creating-time]")));
+  const line = page.locator('[data-studio-running="video"]');
+  v.ok("job found again after a reload, on a line of the panel", await apparait(line));
+  await line.click();
+  v.ok("its line opens it", await apparait(page.locator('[data-studio-creating="video"]')));
   const [sent] = videos.state.requests;
   v.ok(
     "engine asked for three seconds, at the image's format, from the image",
@@ -126,15 +130,14 @@ try {
   await bar("start").click();
   await page.locator("[data-studio-creating]").waitFor({ state: "visible" });
   for (let i = 0; i < 50 && videos.state.requests.length === before; i++) await page.waitForTimeout(100);
-  await bar("stop").click();
+  await page.locator("[data-studio-creating-stop]").click();
   for (let i = 0; i < 50 && videos.state.cancelled.length === 0; i++) await page.waitForTimeout(100);
   v.ok("stopped: the engine's job is cancelled", videos.state.cancelled.length === 1);
   hold();
-  v.ok("stopped: no cell left, nothing stored", (await page.locator("[data-studio-creating]").count()) === 0 && (await items()).length === 2);
+  v.ok("stopped: nothing left running, nothing stored, text given back", (await page.locator("[data-studio-creating], [data-studio-running]").count()) === 0 && (await items()).length === 2 && (await bar("text").inputValue()) === "la caméra avance");
 
-  const remove = page.locator("[data-studio-delete]");
-  await remove.click();
-  await remove.click();
+  await page.locator("[data-studio-delete]").click();
+  v.ok("deletion of a video asked", (await confirmDeletion(page)) === "Supprimer cette vidéo ?");
   await page.locator("[data-studio-video-badge]").waitFor({ state: "detached" });
   v.ok("video deleted, its image kept", (await items()).map((it) => it.id).join() === source.id);
   v.ok("no page error, nothing refused by the security policy", errors.length === 0, errors.join(" | "));

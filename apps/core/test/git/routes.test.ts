@@ -33,8 +33,8 @@ const V = JSON.parse(TEXTE) as {
 const ETAPES = (JSON.parse(TEXTE) as { etapes: [string, string, string, unknown][] }).etapes;
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 /** Changing the host (64) or the type (66) without entering a token erases the stored token; entered again after step 64, it is kept. */
-const ETAPE_HOTE_SANS_JETON = 64;
-const ETAPE_TYPE_SANS_JETON = 66;
+const ETAPE_HOTE_SANS_JETON = 53;
+const ETAPE_TYPE_SANS_JETON = 55;
 function fauxServeur(): Promise<Server> {
   const srv = createServer((req, res) => {
     let regle = V.serveur[req.url ?? ""];

@@ -400,36 +400,6 @@ describe("notifications", () => {
 });
 
 describe("git", () => {
-  it("POST /api/git/connectors/parse", async () => {
-    expect(
-      await bodies("POST", "/api/git/connectors/parse", {
-        ok: { url: "https://github.com/a/b" },
-        "url absent": {},
-        "url null": { url: null },
-        "url number": { url: 5 },
-        "provider_type number": { url: "https://github.com/a/b", provider_type: 5 },
-      }),
-    ).toMatchInlineSnapshot(`
-      {
-        "empty": "422 invalid_type body: champ requis",
-        "invalid": "400 Corps JSON invalide.",
-        "list": "422 invalid_type body: type invalide (objet attendu)",
-        "lone surrogate": "400 Corps JSON invalide.",
-        "nan": "400 Corps JSON invalide.",
-        "not utf-8": "400 Corps JSON invalide.",
-        "null": "422 invalid_type body: type invalide (objet attendu)",
-        "ok": "200 {"ok":true,"host":"github.com","path":"a/b","detected_provider_type":"github","api_base":"https://api.github.com","scheme":"https"}",
-        "provider_type number": "422 invalid_type body.provider_type: type invalide (texte attendu)",
-        "text": "422 invalid_type body: type invalide (objet attendu)",
-        "text/plain": "200 {"ok":false}",
-        "url absent": "200 {"ok":false}",
-        "url null": "200 {"ok":false}",
-        "url number": "422 invalid_type body.url: type invalide (texte attendu)",
-        "utf-16": "400 Corps JSON invalide.",
-      }
-    `);
-  });
-
   it("POST /api/git/connectors and PUT /api/git/connectors/:cid", async () => {
     const base = { provider_type: "github", host: "github.com", token: "tok" };
     expect(

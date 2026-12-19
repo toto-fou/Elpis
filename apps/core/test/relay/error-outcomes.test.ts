@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { checkPreviewToken, makePreviewToken, previewPathUid } from "../../src/relay/apercu";
 import { isLoopback } from "../../src/relay/hotes";
-import { normalizeHost } from "../../src/git/detection";
 import { FauxToolhost, JETON, monterBanc } from "./aides";
 import type { Banc } from "./aides";
 
@@ -110,11 +109,11 @@ describe("a preview token whose signature is not in the canonical form", () => {
 
 describe("the URL readers fail with RangeError only", () => {
   const EXPECTED: Record<string, string[]> = {
-    "http://[::1": ["RangeError", "RangeError", "RangeError"],
-    "http://a]b/": ["RangeError", "RangeError", "RangeError"],
-    "http://[::1]x/": ["RangeError", "RangeError", "RangeError"],
-    "http://h:99999/": ["-", "RangeError", "-"],
-    "http://h:abc/": ["-", "RangeError", "-"],
+    "http://[::1": ["RangeError", "RangeError"],
+    "http://a]b/": ["RangeError", "RangeError"],
+    "http://[::1]x/": ["RangeError", "RangeError"],
+    "http://h:99999/": ["-", "RangeError"],
+    "http://h:abc/": ["-", "RangeError"],
   };
   const BAD_URLS = Object.keys(EXPECTED);
 
@@ -128,12 +127,8 @@ describe("the URL readers fail with RangeError only", () => {
     }
   };
 
-  it.each(BAD_URLS)("%s: urlsplit, port and normalizeHost raise RangeError or nothing", (url) => {
-    const classNames = [
-      raises(() => urlsplit(url)),
-      raises(() => port(urlsplit(url))),
-      raises(() => normalizeHost(url)),
-    ];
+  it.each(BAD_URLS)("%s: urlsplit and port raise RangeError or nothing", (url) => {
+    const classNames = [raises(() => urlsplit(url)), raises(() => port(urlsplit(url)))];
     expect(classNames).toEqual(EXPECTED[url]);
     expect(isLoopback(url)).toBe(false);
   });
@@ -141,6 +136,5 @@ describe("the URL readers fail with RangeError only", () => {
   it("the helpers that read a good URL do not raise", () => {
     const u = urlsplit("http://[::1]:8080/x");
     expect([hostname(u), port(u), urlunsplit(u)]).toEqual(["::1", 8080, "http://[::1]:8080/x"]);
-    expect(() => normalizeHost("https://Exemple.org:443/a")).not.toThrow();
   });
 });

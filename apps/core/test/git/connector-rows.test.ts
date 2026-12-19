@@ -83,7 +83,7 @@ const ASKED: readonly string[] = [
 const SERVED: Readonly<Record<string, string | null>> = {
   "https://github.com/o/r.git": "github",
   "https://GitHub.com/o/r": "github",
-  "https://github.com:443/o/r": null,
+  "https://github.com:443/o/r": "github",
   "https://github.com./o/r": null,
   "https://u:p@github.com/o/r": "github",
   "git@github.com:o/r.git": "github",
@@ -98,7 +98,7 @@ const SERVED: Readonly<Record<string, string | null>> = {
   "https://gitlab.acme.io/g/sub/r": "gl-sub",
   "https://gitlab.acme.io/g/other/r": "gl-g",
   "https://gitlab.acme.io/other/r": "gl-all",
-  "https://gitlab.acme.io/g": null,
+  "https://gitlab.acme.io/g": "gl-g",
   "https://gitlab.acme.io/G/Sub/R": "gl-sub",
   "https://gen.example/Org/Repo": "generic",
   "https://gen.example/org/repo": null,
@@ -229,11 +229,11 @@ describe("stored git accounts: rows, verdicts and scopes", () => {
     expect(view).not.toHaveProperty("text-secret");
     expect(await getConnector(t.base, uid, ids.get("text-secret") as number)).toBeNull();
     expect((await getConnector(t.base, uid, ids.get("dangling") as number))?.secret_id).toBe(99999);
-    expect((await findForHost(t.base, uid, "GITLAB.acme.io")).accounts.map((c) => c.path).sort()).toEqual([
-      "",
-      "g",
-      "g/sub",
-    ]);
+    expect(
+      (await findForHost(t.base, uid, { scheme: "https", host: "gitlab.acme.io" })).accounts
+        .map((c) => c.path)
+        .sort(),
+    ).toEqual(["", "g", "g/sub"]);
   });
 });
 
@@ -243,10 +243,10 @@ const LEGACY: readonly (readonly [string, unknown, number, readonly string[]])[]
   ["provider key in any case", { GitLab: { token: "t" } }, 1, ["gitlab.com||gitlab"]],
   ["unknown provider key without address", { corp: { token: "t" } }, 0, []],
   [
-    "address gives the host, port and user info dropped",
+    "address gives the host and its port, user info dropped",
     { x: { token: "t", url: "https://u:p@Git.Acme.IO:8443/p" } },
     1,
-    ["git.acme.io||generic"],
+    ["git.acme.io:8443||generic"],
   ],
   ["token is trimmed, never empty", { github: { token: "  t  " } }, 1, ["github.com||github"]],
   ["empty or missing token", { github: { token: "" }, gitlab: {}, bitbucket: { token: null } }, 0, []],
@@ -369,7 +369,7 @@ describe("an account row that cannot be read", () => {
     expect(await ask("https://g.example/org/r")).toBeNull();
     expect(await ask("https://g.example/x/r")).toBeNull();
     expect(await ask("https://other.example/o/r")).not.toBeNull();
-    expect((await findForHost(t.base, uid, "g.example")).unreadable).toBe(1);
+    expect((await findForHost(t.base, uid, { scheme: "https", host: "g.example" })).unreadable).toBe(1);
   });
 
   it("is never rewritten by a read, and the vault reference stays as stored", async () => {

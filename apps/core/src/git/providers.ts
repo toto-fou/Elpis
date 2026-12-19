@@ -2,6 +2,7 @@
 /** apps/core/src/git/providers.ts — git providers (GitHub, GitLab, Bitbucket Cloud and Server, Gitea, generic): API address, connection test, accessible repositories, pull request opening and compare URL. */
 import { adresseIpOuNul, encodeUtf8Strict, estGlobaleIp, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { forgeApi, forgeOfHost, INTERNAL_SUFFIXES } from "@elpis/common/repo-url";
 
 import {
   bodyText,
@@ -66,25 +67,18 @@ export type PrResult =
 
 export interface Provider {
   readonly providerType: string;
-  apiBase(host: string, override?: string): string;
   testConnection(http: Http, apiBase: string, token: string, username: string): Promise<ConnectionResult>;
   listRepos(http: Http, apiBase: string, token: string, username: string): Promise<ListResult>;
   createPr(http: Http, d: PrRequest): Promise<PrResult>;
   compareUrl(c: Comparison): string;
 }
 
-const INTERNAL_SUFFIXES = [".local", ".internal", ".lan", ".home", ".corp", ".intranet"];
-
 /** `Basic base64("user:token")` in UTF-8 (a half pair throws). */
 function basicAuthHeader(user: string, token: string): string {
   return "Basic " + encodeUtf8Strict(`${user}:${token}`).toString("base64");
 }
 
-function withoutTrailingSlash(s: string): string {
-  return trimEndChars(s, "/");
-}
-
-/** Gitea host: non-global IP, `localhost` or internal suffix, port and IPv6 brackets removed. */
+/** Host of a local network: non-global IP, `localhost` or internal suffix, port and IPv6 brackets removed. */
 export function hostIsPrivate(host: string): boolean {
   const hp = (host || "").trim();
   let h: string;
@@ -152,12 +146,6 @@ async function listGithubRepos(
 
 const github: Provider = {
   providerType: "github",
-  apiBase(host, override = "") {
-    if (override) return withoutTrailingSlash(override);
-    return (host || "github.com").toLowerCase() === "github.com"
-      ? "https://api.github.com"
-      : `https://${host}/api/v3`;
-  },
   async testConnection(http, apiBase, token) {
     const r = readApiReply(await http(`${apiBase}/user`, { headers: githubHeaders(token) }));
     const user = r.ok ? readUser(r.body) : null;
@@ -200,9 +188,6 @@ function githubHeaders(token: string): Record<string, string> {
 
 const gitlab: Provider = {
   providerType: "gitlab",
-  apiBase(host, override = "") {
-    return override ? withoutTrailingSlash(override) : `https://${host}/api/v4`;
-  },
   async testConnection(http, apiBase, token) {
     const r = readApiReply(await http(`${apiBase}/user`, { headers: { "PRIVATE-TOKEN": token } }));
     const user = r.ok ? readUser(r.body) : null;
@@ -265,10 +250,6 @@ function giteaHeaders(username: string, token: string): Record<string, string> {
 
 const gitea: Provider = {
   providerType: "gitea",
-  apiBase(host, override = "") {
-    if (override) return withoutTrailingSlash(override);
-    return `${hostIsPrivate(host) ? "http" : "https"}://${host}/api/v1`;
-  },
   async testConnection(http, apiBase, token, username) {
     const r = readApiReply(await http(`${apiBase}/user`, { headers: giteaHeaders(username, token) }));
     const user = r.ok ? readUser(r.body) : null;
@@ -307,9 +288,6 @@ function bitbucketHeaders(username: string, token: string): Record<string, strin
 
 const bitbucketCloud: Provider = {
   providerType: "bitbucket-cloud",
-  apiBase(_host, override = "") {
-    return override ? withoutTrailingSlash(override) : "https://api.bitbucket.org/2.0";
-  },
   async testConnection(http, apiBase, token, username) {
     const r = readApiReply(await http(`${apiBase}/user`, { headers: bitbucketHeaders(username, token) }));
     const user = r.ok ? readUser(r.body) : null;
@@ -355,9 +333,6 @@ const bitbucketCloud: Provider = {
 
 const bitbucketServer: Provider = {
   providerType: "bitbucket-server",
-  apiBase(host, override = "") {
-    return override ? withoutTrailingSlash(override) : `https://${host}/rest/api/1.0`;
-  },
   async testConnection(http, apiBase, token, username) {
     const r = readApiReply(
       await http(`${apiBase}/projects?limit=1`, { headers: { Authorization: `Bearer ${token}` } }),
@@ -403,9 +378,6 @@ const bitbucketServer: Provider = {
 
 const generic: Provider = {
   providerType: "generic",
-  apiBase(_host, override = "") {
-    return override ? withoutTrailingSlash(override) : "";
-  },
   testConnection() {
     return Promise.resolve({ ok: false, error: "no_api" });
   },
@@ -429,11 +401,6 @@ const generic: Provider = {
 
 const PROVIDERS: readonly Provider[] = [github, gitlab, bitbucketCloud, bitbucketServer, gitea, generic];
 const REGISTRY: ReadonlyMap<string, Provider> = new Map(PROVIDERS.map((f) => [f.providerType, f]));
-const DETECTED_TO_COMPARISON: ReadonlyMap<string, string> = new Map([
-  ["github", "github"],
-  ["gitlab", "gitlab"],
-  ["bitbucket", "bitbucket-cloud"],
-]);
 
 /** Provider of the type (case-insensitive), generic by default. */
 export function getProvider(providerType: string | null | undefined): Provider {
@@ -444,13 +411,13 @@ export function providerTypes(): string[] {
   return PROVIDERS.map((f) => f.providerType);
 }
 
-/** Fallback web URL (no token); the connector's type takes precedence over the detected host; `""` when none applies. */
-export function compareUrlFor(detected: string, c: Comparison, providerType = ""): string {
-  const key = (providerType || "").toLowerCase();
-  let f = key ? REGISTRY.get(key) : undefined;
-  if (f === undefined) {
-    const type = DETECTED_TO_COMPARISON.get((detected || "").toLowerCase());
-    f = type ? REGISTRY.get(type) : undefined;
-  }
-  return f === undefined ? "" : f.compareUrl(c);
+/** API an account of this type calls: the address given, else the usual one of its server (a Gitea of a local network: over http). */
+export function apiBaseOf(type: string, host: string, given = ""): string {
+  const scheme = type === "gitea" && hostIsPrivate(host) ? "http" : "https";
+  return given ? trimEndChars(given, "/") : forgeApi(type, { scheme, host });
+}
+
+/** Page where the user opens the pull request themselves: the type of the account decides, else the name of the server; `""` when neither says. */
+export function compareUrlFor(c: Comparison, providerType?: string): string {
+  return getProvider(providerType || forgeOfHost(c.host)).compareUrl(c);
 }

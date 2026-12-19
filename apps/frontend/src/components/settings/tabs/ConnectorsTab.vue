@@ -130,7 +130,6 @@ function neighborLevel(step: number): void {
           class="set-input mt-0.5 font-mono"
           data-url
           @input="settings.readGitConnUrl()"
-          @change="settings.parseGitRepoUrl()"
         />
         <p id="git-url-aide" class="text-xs text-slate-500 mt-1 leading-snug">
           {{ t("settings:git.form.url_help") }}
@@ -258,7 +257,7 @@ function neighborLevel(step: number): void {
           <input
             id="git-api"
             v-model="settings.gitConnForm.api_base"
-            :placeholder="t('settings:git.form.api_placeholder')"
+            :placeholder="settings.usualGitApi() || t('settings:git.form.api_placeholder')"
             aria-describedby="git-api-aide"
             class="set-input mt-0.5 font-mono"
           />

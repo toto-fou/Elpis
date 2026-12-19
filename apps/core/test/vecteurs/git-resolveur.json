@@ -2,18 +2,18 @@
   "etapes": [
     ["save", 1, "https://github.com/o/r.git", "u", " t1 ", ""],
     ["save", 1, "https://github.com/o/r.git", "", "t2", "gitlab"],
-    ["save", 1, "git.lan:3000", "v", "t3", ""],
+    ["save", 1, "https://git.lan:3000/o/r", "v", "t3", ""],
     ["save", 1, "https://gitlab.example.com/a/b", "w", "t4", ""],
-    ["save", 1, "https://h.lan/a/b", "x", "t5", "GENERIC "],
+    ["save", 1, "https://h.lan/a/b", "x", "t5", "GENERIC"],
     ["save", 1, "https://bitbucket.org/a/b", "y", "t6", "nope"],
     ["save", 1, "", "z", "t", ""],
     ["save", 1, "x", "z", "   ", ""],
     ["save", 0, "https://github.com/o/r", "z", "t", ""],
     ["save", 2, "https://GitHub.com/o/r", "u2", "t7", ""],
-    ["save", 1, "ssh://git@host.lan:2222/o/r.git", "s", "t8", ""],
-    ["save", 1, "git@github.com:o/r.git", "nouveau", "t9", ""],
+    ["save", 1, "https://host.lan:2222/o/r.git", "s", "t8", ""],
+    ["save", 1, "https://github.com/o/r.git", "nouveau", "t9", ""],
     ["save", 1, "https://user@Depot.Lan:8443/o/r", "", "t10", "Gitea"],
-    ["save", 1, "depot.lan/o/r", "d", "t11", ""],
+    ["save", 1, "https://depot.lan/o/r", "d", "t11", ""],
     [
       "import",
       1,
@@ -32,7 +32,7 @@
     ["import", 3, "{\"github\": {\"token\": \"q\", \"url\": \"http://[::1\"}}"],
     ["import", 2, "{\"GitHub\": {\"token\": \"k\"}, \"github\": {\"token\": \"k2\"}}"]
   ],
-  "valeurs": [1, 1, 2, 3, 4, 5, null, null, null, 6, 7, 1, 8, 9, 2, 0, 0, -1, 0, 2, 0, -1, 0],
+  "valeurs": [1, 1, 2, 3, 4, 5, null, null, null, 6, 7, 1, 8, 9, 1, 0, 0, -1, 0, 2, 0, 0, 0],
   "lignes": [
     {
       "id": 1,
@@ -136,16 +136,6 @@
     },
     {
       "id": 11,
-      "owner_user_id": 1,
-      "provider_type": "generic",
-      "host": "git.lan",
-      "api_base": "",
-      "label": "imported",
-      "username": "",
-      "token": "e"
-    },
-    {
-      "id": 12,
       "owner_user_id": 3,
       "provider_type": "bitbucket-cloud",
       "host": "bitbucket.org",
@@ -155,7 +145,7 @@
       "token": "b"
     },
     {
-      "id": 13,
+      "id": 12,
       "owner_user_id": 3,
       "provider_type": "gitlab",
       "host": "gitlab.com",

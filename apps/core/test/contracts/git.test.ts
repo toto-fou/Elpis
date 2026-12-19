@@ -23,25 +23,12 @@ afterAll(async () => {
 });
 
 describe("contrats REST : connecteurs git (core réel)", () => {
-  it("liste vide, analyse d'URL, création validée, mise à jour, suppression", async () => {
+  it("liste vide, création validée, mise à jour, suppression", async () => {
     const vide = schemaReponseConnecteursGit.parse(
       await core.appeler("GET", "/api/git/connectors", { cookie }),
     );
     expect(vide.connectors).toEqual([]);
     expect(vide.provider_types.length).toBeGreaterThan(0);
-    expect(
-      await core.appeler("POST", "/api/git/connectors/parse", {
-        cookie,
-        corps: { url: "https://github.com/acme/app.git" },
-      }),
-    ).toMatchObject({ ok: true, host: "github.com" });
-    expect(await core.appeler("POST", "/api/git/connectors/parse", { cookie, corps: { url: "" } })).toEqual({
-      ok: false,
-    });
-    await core.appeler("POST", "/api/git/connectors/parse", {
-      cookie,
-      corps: { url: "http://gitea.lan:3000/x/y", provider_type: "gitea" },
-    });
     await core.appeler("POST", "/api/git/connectors", {
       cookie,
       corps: { provider_type: "inconnu", host: "h", token: "t" },

@@ -52,7 +52,13 @@ describe("ce que dit l'adresse", () => {
   it("compte que le serveur prendra : le plus précis de l'hôte, même sans jeton (il n'en essaie pas d'autre) ; jamais un compte sans portée ; autre schéma : invalide", () => {
     expect(cloneAccess("  ", ALL)).toEqual({ state: "empty" });
     expect(cloneAccess("git@github.com:acme/api.git", ALL)).toEqual({ state: "invalid" });
-    expect(cloneAccess("HTTPS://github.com/acme/api.git", ALL)).toEqual({ state: "invalid" });
+    // Schéma en majuscules, port par défaut écrit : le même serveur.
+    for (const url of ["HTTPS://github.com/acme/api.git", "https://github.com:443/acme/api"])
+      expect(cloneAccess(url, ALL), url).toMatchObject({
+        state: "account",
+        host: "github.com",
+        account: ROBOT,
+      });
     expect(cloneAccess("https://github.com/Acme/API.git", ALL)).toMatchObject({
       state: "account",
       host: "github.com",
@@ -69,6 +75,7 @@ describe("ce que dit l'adresse", () => {
     });
     expect(cloneAccess("https://ailleurs.lan/a/b.git", ALL)).toEqual({
       state: "none",
+      scheme: "https",
       host: "ailleurs.lan",
       origin: "https://ailleurs.lan",
       cleartext: false,
@@ -78,9 +85,9 @@ describe("ce que dit l'adresse", () => {
       origin: "http://ailleurs.lan",
       cleartext: true,
     });
-    // Dépôt à la racine de l'hôte, ou « @ » dans le chemin : le serveur ne leur cherche aucun compte, même celui de tout l'hôte.
-    expect(cloneAccess("https://github.com/projet.git", [CUSTOM])).toMatchObject({ state: "none" });
-    expect(cloneAccess("https://github.com/@scope/pkg.git", [CUSTOM])).toMatchObject({ state: "none" });
+    // Dépôt à la racine du serveur, ou « @ » dans le chemin : le compte de tout le serveur les couvre.
+    for (const url of ["https://github.com/projet.git", "https://github.com/@scope/pkg.git"])
+      expect(cloneAccess(url, [CUSTOM]), url).toMatchObject({ state: "account", account: CUSTOM });
     // En http, un jeton enregistré ne part que vers le réseau local, ou si l'API du compte est en http.
     expect(cloneAccess("http://github.com/autre/depot", [CUSTOM])).toMatchObject({
       state: "none",
@@ -108,13 +115,9 @@ describe("ce que dit l'adresse", () => {
       state: "no-token",
       account: empty,
     });
-    // Hôte lu tel qu'écrit, port compris : un port explicite n'est pas l'hôte du compte.
-    expect(cloneAccess("https://github.com:443/acme/api", ALL)).toMatchObject({
-      state: "none",
-      host: "github.com:443",
-    });
-    // Adresse illisible sur un hôte découpé en portées : aucun compte.
-    expect(cloneAccess("https://github.com/acme/api?x=1", ALL)).toMatchObject({ state: "none" });
+    // Chemin sans portée possible sur un hôte découpé en portées : aucun compte. Une requête : refusée.
+    expect(cloneAccess("https://github.com/acme//api", ALL)).toMatchObject({ state: "none" });
+    expect(cloneAccess("https://github.com/acme/api?x=1", ALL)).toEqual({ state: "invalid" });
     expect(cloneAccess("https://github.com/acme/api", [NO_SCOPE])).toMatchObject({ state: "none" });
     expect(cloneAccess("https://github.com/acme/api", null)).toMatchObject({ state: "none" });
     expect(usableAccounts(ALL).map((c) => c.id)).toEqual([1, 2]);
@@ -138,11 +141,7 @@ describe("ce que dit l'adresse", () => {
     expect(readAddress("http://[::1]:3000/a/b.git")).toMatchObject({ state: "read", host: "[::1]:3000" });
     for (const ssh of ["git@github.com:acme/api.git", "ssh://git@forge.lan:2222/acme/api.git"])
       expect(readAddress(ssh), ssh).toEqual({ state: "ssh" });
-    for (const withCredentials of [
-      "https://u:p@forge.lan/a/b.git",
-      "https://jeton@forge.lan/a/b",
-      "https://@forge.lan/a/b",
-    ])
+    for (const withCredentials of ["https://u:p@forge.lan/a/b.git", "https://jeton@forge.lan/a/b"])
       expect(readAddress(withCredentials), withCredentials).toEqual({ state: "credentials" });
     for (const other of [
       "git://forge.lan/a/b.git",
@@ -207,6 +206,13 @@ describe("ce que dit l'adresse", () => {
       null,
     ]);
     expect(p("https://github.com/seul.git", [CUSTOM])).toEqual({
+      choices: [
+        { value: "", label: "github.com", replaces: "github.com · perso", closed: false },
+        { value: "seul", label: "github.com/seul", replaces: null, closed: false },
+      ],
+      defaultScope: "seul",
+    });
+    expect(p("https://github.com/a//b", [CUSTOM])).toEqual({
       choices: [{ value: "", label: "github.com", replaces: "github.com · perso", closed: false }],
       defaultScope: null,
     });
@@ -216,7 +222,7 @@ describe("ce que dit l'adresse", () => {
     expect(closed.choices.map((c) => c.closed)).toEqual([false, true, false]);
     // La portée d'office tomberait sur ce compte : la plus proche ouverte, plus précise d'abord.
     expect(closed.defaultScope).toBe("acme/api");
-    const only = p("https://import.lan/seul.git", [account(9, "import.lan", "", { to_verify: true })]);
+    const only = p("https://import.lan/a//b", [account(9, "import.lan", "", { to_verify: true })]);
     expect(only.defaultScope).toBeNull();
     expect(p("https://github.com/seul.git", []).defaultScope).toBe("");
     expect(p("pas une adresse", ALL)).toEqual({ choices: [], defaultScope: null });
@@ -626,11 +632,13 @@ describe("fenêtre montée", () => {
     await v.type("#clone-url", "https://github.com/acme/api.git?x=1");
     expect(v.q("[data-acces]")?.textContent?.trim()).toBe("—");
     expect(button().disabled).toBe(true);
-    // Schéma en majuscules : cloné par le serveur, mais aucun compte n'est annoncé ni promis.
+    // Schéma en majuscules : la même adresse, donc le même compte.
     await v.type("#clone-url", "HTTPS://github.com/acme/api.git");
     expect(read()).toBe("acme/api sur github.com");
-    expect(v.q("[data-acces]")?.textContent?.trim()).toBe("—");
+    expect(v.q("[data-acces]")?.getAttribute("data-etat")).toBe("account");
     expect(button().disabled).toBe(false);
+    // Adresse refusée : aucune saisie n'est offerte, donc pas conseillée.
+    await v.type("#clone-url", "https://github.com/acme/api.git?x=1");
     v.state.gitError.value = GIT_REFUSAL;
     Object.assign(v.state.gitCloneCreds.value, { open: true, refused: true });
     await nextTick();
@@ -745,7 +753,7 @@ describe("fenêtre montée", () => {
       "github.com/acme/api — met à jour ce compte",
     ]);
     // Même hôte : le bloc reste ouvert.
-    await v.type("#clone-url", "https://github.com/seul.git");
+    await v.type("#clone-url", "https://github.com/a//seul.git");
     expect(v.q("[data-acces]")?.getAttribute("data-etat")).toBe("none");
     expect(v.q("#clone-portee")).toBeNull();
     expect(v.q("[data-non-enregistres]")?.textContent).toContain("Non enregistrés");

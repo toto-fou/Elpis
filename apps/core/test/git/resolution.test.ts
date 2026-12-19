@@ -78,10 +78,11 @@ describe("résolution d'un identifiant git : hôte exact du connecteur", () => {
       expect(await jeton(url), url).toBeNull();
   });
 
-  it("port compris : un autre port ou l'absence de port ne correspond pas", async () => {
+  it("port compris : un autre port ou l'absence de port ne correspond pas, sauf le port par défaut", async () => {
     expect(await jeton("http://10.0.0.42/a/b.git")).toBeNull();
     expect(await jeton("http://10.0.0.42:3001/a/b.git")).toBeNull();
-    expect(await jeton("https://github.com:443/o/r")).toBeNull();
+    expect(await jeton("https://github.com:443/o/r")).toBe("ghp");
+    expect(await jeton("http://github.com:443/o/r")).toBeNull();
   });
 
   it("dépôt en http : jeton seulement pour un hôte du réseau local ou une API en http (écart voulu)", async () => {

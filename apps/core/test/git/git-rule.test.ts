@@ -222,13 +222,13 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
     expect(await accountGitRule(t.base, alice)).toEqual({
       access: "servers",
       scopes: [
-        { host: "forge.lan", path: "" },
-        { host: "github.com", path: "Acme", exact: true },
+        { host: "forge.lan", path: "", exact: true },
+        { host: "github.com", path: "Acme", exact: false },
       ],
     });
     expect(await profileServers(t.base, alice)).toEqual([
-      { host: "forge.lan", path: "" },
-      { host: "github.com", path: "Acme" },
+      { host: "forge.lan", path: "", exact: true },
+      { host: "github.com", path: "Acme", exact: false },
     ]);
     await choisir(alice, "comptes");
     expect(await accountGitRule(t.base, alice)).toEqual({

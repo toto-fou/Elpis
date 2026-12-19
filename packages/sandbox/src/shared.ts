@@ -32,6 +32,6 @@ export {
 } from "./suppression";
 export { oublierOccupations, sandboxUsageBytes, tailleBac } from "./occupation";
 export type { ProfilReseau } from "./profils";
-export { gitServerKey, profileGitRule, ruleCovers } from "./git-rule";
+export { profileGitRule, ruleCovers, scopeCovers } from "./git-rule";
 export type { GitRule, GitScope } from "./git-rule";
 export { parseRepoUrl, RelayRefused } from "./repo-url";

@@ -16,6 +16,7 @@ import {
   warnNameOnly,
 } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
+import { readRepoUrl, serverKey } from "@elpis/common/repo-url";
 import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/sandbox/shared";
 import type { ProfilReseau } from "@elpis/sandbox/shared";
 import { adresseCritique, blockRemoteUrlReason, hostAddresses, surLaMachine } from "@elpis/security";
@@ -27,7 +28,7 @@ import type { AgentClient, ResultatGitAgent } from "./agent";
 import type { GitCredential } from "./git-credential-schema";
 import { avecTicket, basicAuth, montrer, RECEIVE, UPLOAD } from "./relais-git";
 import type { VerdictDepot } from "./relais-git";
-import { parseRepoUrl, gitServerKey, ruleCovers, profileGitRule, RelayRefused } from "@elpis/sandbox/shared";
+import { parseRepoUrl, ruleCovers, profileGitRule, RelayRefused } from "@elpis/sandbox/shared";
 import type { GitScope, GitRule } from "@elpis/sandbox/shared";
 
 /** Relayed schemes (smart HTTP); `git://` has neither authentication nor relay. */
@@ -189,8 +190,8 @@ export async function repoGuard(
   const n = port(p);
   const shielded = protections.local || protections.machine || protections.metadata;
   const scheme = p.scheme === "https" ? "https" : "http";
-  const key = gitServerKey(n ? `${host.includes(":") ? `[${host}]` : host}:${n}` : host, scheme);
-  const exempt = [...protections.allowed].some((x) => gitServerKey(x, scheme) === key);
+  const key = serverKey(n ? `${host.includes(":") ? `[${host}]` : host}:${n}` : host, scheme);
+  const exempt = [...protections.allowed].some((x) => serverKey(x, scheme) === key);
   const refused = (ip: AdresseIp): boolean => {
     const m = surLaMachine(ip, h);
     if (adresseCritique(ip) || m.conteneurs) return true;
@@ -239,11 +240,6 @@ export async function remoteBlockReason(
   return (await repoGuard(url, account, source)).motif;
 }
 
-/** `host[:port]` the relay reaches for `url` (form of a connector's host). */
-function reachedHost(url: string): string {
-  return parseRepoUrl(url)[0].replace(/^https?:\/\//u, "");
-}
-
 /** (username, token) of the git account of the EXACT host of the repo (returned by the core to the signed account), otherwise `["", ""]`; a credential of another host is dropped. */
 export async function credential(
   source: GitSource,
@@ -263,9 +259,9 @@ export async function credential(
     cred = null;
   }
   if (cred === null) return ["", ""];
-  const expected = reachedHost(url);
+  const expected = readRepoUrl(url)?.host;
   if (cred.host.toLowerCase() !== expected) {
-    journalDe("git").warn(`[git] credential dropped: connector of a host other than ${expected}`);
+    journalDe("git").warn(`[git] credential dropped: connector of a host other than ${expected ?? "?"}`);
     return ["", ""];
   }
   return [cred.username ?? "", cred.token];
@@ -414,8 +410,9 @@ export async function runNetwork(
 ): Promise<GitResult> {
   const timeoutS = o.timeoutS ?? 120;
   const account = networkAccount(o);
-  // URL read first: a malformed URL keeps its reason, neither the rule nor the guard decides on it.
+  // URL read first: a malformed one keeps its reason; the rule, the guard and the account are asked about the address the relay joins.
   parseRepoUrl(o.url);
+  const url = readRepoUrl(o.url)?.url ?? o.url;
   // Git rule of the profile read once, in the context of the call, then applied before any guard, at each relay request.
   const profile = agent.sandbox.networkProfile;
   const rule = await profileGitRule(profile, accountScopes(o.source, account));
@@ -424,7 +421,7 @@ export async function runNetwork(
     (async (u) => repoGuard(u, account, o.source, undefined, undefined, profileProtections(profile, rule)));
   const guard: RepoGuard = async (u, uid) =>
     ruleCovers(rule, u) ? ssrfGuard(u, uid) : { motif: `git_rule (${rule.access})`, adresses: null };
-  const verdict = await guard(o.url, o.uid);
+  const verdict = await guard(url, o.uid);
   if (verdict.motif?.startsWith("git_rule"))
     throw new RelayRefused(
       "git_rule",
@@ -438,7 +435,7 @@ export async function runNetwork(
   const entered = Boolean(o.auth && o.auth[1]);
   const [user, token] = entered
     ? (o.auth as readonly [string, string])
-    : await credential(o.source, account, o.url);
+    : await credential(o.source, account, url);
   const service = o.pushRefs === undefined ? UPLOAD : RECEIVE;
   let d: ResultatGitAgent | null = null;
   let refusals: string[] = [];
@@ -453,7 +450,7 @@ export async function runNetwork(
       dureeS: timeoutS + 60,
       auth: token ? basicAuth(user, token) : "",
       authOnChallenge: entered,
-      garde: () => guard(o.url, o.uid),
+      garde: () => guard(url, o.uid),
     },
     async (relay, relayRefusals, challenged) => {
       d = await agent.git(cwd, [...args], {

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { RelayRefused } from "@elpis/sandbox/shared";
+import { cloneSource } from "../src/git/clone";
 import { AgentError, GitResult } from "../src/files";
 import type { AgentClient } from "../src/files";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -13,15 +14,7 @@ import type { FastifyInstance } from "fastify";
 
 import { creerAppToolhost } from "../src/app";
 import { RAPPEL_ABSENT } from "../src/files/commun";
-import {
-  hashArg,
-  cloneName,
-  pathsArg,
-  refArg,
-  porcelainRefs,
-  gitNetwork,
-  gitRoutes,
-} from "../src/git/routes";
+import { hashArg, pathsArg, refArg, porcelainRefs, gitNetwork, gitRoutes } from "../src/git/routes";
 import { configTest, entetes, journalMuet } from "./aides";
 import { withoutLockOptions } from "./git-fake-host";
 
@@ -82,7 +75,7 @@ describe("gardes et analyses pures (enregistrement)", () => {
 
   it("_refs_porcelaine, nom du clone", () => {
     for (const c of V.porcelaine) expect(porcelainRefs(c.sortie), c.sortie).toEqual(c.valeur);
-    for (const c of V.clones) expect(cloneName(c.url), c.url).toBe(c.valeur);
+    for (const c of V.clones) expect(cloneSource(c.url).folder, c.url).toBe(c.valeur);
   });
 });
 

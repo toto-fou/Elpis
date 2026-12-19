@@ -317,32 +317,12 @@
    "valeur": "depot"
   },
   {
-   "url": "https://h/",
-   "valeur": "h"
-  },
-  {
-   "url": "https://h",
-   "valeur": "h"
-  },
-  {
    "url": "https://h/o/d\u00e9p\u00f4t.git",
    "valeur": "d\u00e9p\u00f4t"
   },
   {
    "url": "http://h/a.git.git",
    "valeur": "a.git"
-  },
-  {
-   "url": "x",
-   "valeur": "repo"
-  },
-  {
-   "url": "/a/b",
-   "valeur": "b"
-  },
-  {
-   "url": "https://h/o/.git",
-   "valeur": ".git"
   },
   {
    "url": "https://h/o/x.gitx",

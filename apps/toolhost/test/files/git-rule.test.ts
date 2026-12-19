@@ -65,8 +65,8 @@ describe("règle d'un profil", () => {
       {
         access: "servers",
         scopes: [
-          { host: "git.lan:3000", path: "" },
-          { host: "github.com", path: "acme/api", exact: true },
+          { host: "git.lan:3000", path: "", exact: true },
+          { host: "github.com", path: "acme/api", exact: false },
         ],
       },
     );

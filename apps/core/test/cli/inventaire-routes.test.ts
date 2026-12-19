@@ -130,6 +130,8 @@ const DESKTOP_STUDIO_ROUTES: readonly string[] = [
 ];
 /** Aborting a merge, replaced by `/api/sandbox/git/abort` for any stopped Git operation: its recorded state stays "ts". */
 const MERGE_ABORT_ROUTES: readonly string[] = ["POST /api/sandbox/git/merge-abort"];
+/** Reading a repository address, now done in the page by the reader it shares with the server: its recorded state stays "ts". */
+const ADDRESS_ROUTES: readonly string[] = ["POST /api/git/connectors/parse"];
 const RETIRED_AFTER_RECORDING: readonly string[] = [
   ...RAG_ROUTES,
   ...DAILY_REPORT_ROUTES,
@@ -139,6 +141,7 @@ const RETIRED_AFTER_RECORDING: readonly string[] = [
   ...MULTI_DOWNLOAD_ROUTES,
   ...DESKTOP_STUDIO_ROUTES,
   ...MERGE_ABORT_ROUTES,
+  ...ADDRESS_ROUTES,
 ];
 
 /** Routes du Python non portées, avec leur raison (une ligne par route). */
@@ -166,6 +169,7 @@ const RETIREES: Readonly<Record<string, string>> = {
   ),
   ...Object.fromEntries(DESKTOP_STUDIO_ROUTES.map((k) => [k, "the desktop Studio is removed"])),
   ...Object.fromEntries(MERGE_ABORT_ROUTES.map((k) => [k, "any stopped Git operation is aborted by /abort"])),
+  ...Object.fromEntries(ADDRESS_ROUTES.map((k) => [k, "the page reads the address itself"])),
   ...Object.fromEntries(REMOTE_CODE.map((k) => [k, "Remote code et distribution d'opencode retirés"])),
 };
 

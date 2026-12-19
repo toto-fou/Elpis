@@ -1,21 +1,17 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/git/purs.test.ts — détection d'hébergeur, hôte saisi, adresses d'API, appels des fournisseurs, ouverture de PR et URL de comparaison rejoués sur des vecteurs figés. */
+/** apps/core/test/git/purs.test.ts — adresses d'API, appels des fournisseurs, ouverture de PR et URL de comparaison rejoués sur des vecteurs figés. */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { defaultProviderType, detectProvider, normalizeHost } from "../../src/git/detection";
-import { compareUrlFor, getProvider, hostIsPrivate, providerTypes } from "../../src/git/providers";
+import { apiBaseOf, compareUrlFor, getProvider, hostIsPrivate, providerTypes } from "../../src/git/providers";
 import type { PrRequest, CallOptions } from "../../src/git/providers";
 import type { Dict } from "@elpis/common";
 
 const V = JSON.parse(readFileSync(new URL("../vecteurs/git.json", import.meta.url), "utf-8")) as {
   types: string[];
-  detections: [string, Dict | null][];
-  saisies: [string, { hote?: string; erreur?: string }][];
-  defauts: [string | null, string][];
   prives: [string, boolean][];
-  bases: [string | null, string, string, string, string][];
+  bases: [string, string, string, string, string][];
   reponses: Dict[];
   appels: [
     string,
@@ -35,23 +31,12 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/git.json", import.meta.ur
     string,
     { sortie?: unknown; erreur?: string; message?: string; appels: unknown[] },
   ][];
-  comparaisons: [string | null, string, string][];
+  comparaisons: [string, string, string][];
 };
 
 function typeErreur(e: unknown): string {
   return e instanceof Error ? e.name : String(e);
 }
-
-describe("détection et saisie d'hôte (vecteurs)", () => {
-  it("`detect_provider`, `default_provider_type`, `normalize_host`", () => {
-    for (const [url, attendu] of V.detections) expect(detectProvider(url) ?? {}, url).toEqual(attendu);
-    for (const [d, attendu] of V.defauts) expect(defaultProviderType(d), String(d)).toBe(attendu);
-    for (const [s, attendu] of V.saisies) {
-      if (attendu.erreur !== undefined) expect(() => normalizeHost(s), s).toThrow(attendu.erreur);
-      else expect(normalizeHost(s), s).toBe(attendu.hote);
-    }
-  });
-});
 
 describe("fournisseurs (vecteurs)", () => {
   it("registre, adresses d'API et hôtes privés de Gitea", () => {
@@ -59,7 +44,7 @@ describe("fournisseurs (vecteurs)", () => {
     for (const [h, attendu] of V.prives) expect(hostIsPrivate(h), h).toBe(attendu);
     for (const [t, h, o, type, base] of V.bases) {
       expect(getProvider(t).providerType, `${t} ${h}`).toBe(type);
-      expect(getProvider(t).apiBase(h, o), `${t} ${h} ${o}`).toBe(base);
+      expect(apiBaseOf(t, h, o), `${t} ${h} ${o}`).toBe(base);
     }
   });
 
@@ -111,9 +96,9 @@ describe("ouverture de PR (vecteurs)", () => {
     }
   });
 
-  it("`compare_url_for` : le type du connecteur prime, sinon l'hébergeur détecté", () => {
-    const c = { host: "Git.H:3000", owner: "o", repo: "g/r", head: "agent/x", base: "main" };
-    for (const [d, t, attendu] of V.comparaisons)
-      expect(compareUrlFor(d ?? "", c, t), `${String(d)} ${t}`).toBe(attendu);
+  it("page de la PR : le type du connecteur prime, sinon la forge que dit l'hôte", () => {
+    const c = { owner: "o", repo: "g/r", head: "agent/x", base: "main" };
+    for (const [host, t, attendu] of V.comparaisons)
+      expect(compareUrlFor({ ...c, host }, t), `${host} ${t}`).toBe(attendu);
   });
 });

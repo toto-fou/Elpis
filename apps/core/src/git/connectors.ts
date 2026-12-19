@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/connectors.ts — git accounts (connectors) per user: token write-only in the "Secrets" vault (kind `git`, scope: the host, with an optional organization or repository path), read server-side only, never rendered by public views; the most specific account covering a repository serves it. */
-import { hostname, port, urlsplit, bestEffort, warnThrottled, trimEndChars } from "@elpis/common";
+import { bestEffort, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { coveringAccount, pathForType, readRepoUrl, serverKey, webAddress } from "@elpis/common/repo-url";
+import type { RepoUrl } from "@elpis/common/repo-url";
 import { nomDeriveCoffre } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
-import { urlNonAmbigue } from "@elpis/security";
 
 import { ErreurSecret } from "../secrets/erreurs";
-import { cheminCouvre, cheminExact, hoteExact, porteeGit, validerIdentifiant } from "../secrets/portee";
+import { hoteExact, porteeGit, validerIdentifiant } from "../secrets/portee";
 import {
   creerSecret,
   dechiffrerLigne,
@@ -22,8 +23,7 @@ import type { Acteur, LigneSecret } from "../secrets/stockage";
 import { lireSecretPourUsage, permisPourContexte } from "../secrets/usage";
 import { parseConnectorRow, parseConnectorRows } from "./connector-row-schema";
 import type { ConnectorRow } from "./connector-row-schema";
-import { detectProvider } from "./detection";
-import { getProvider, hostIsPrivate } from "./providers";
+import { apiBaseOf, hostIsPrivate } from "./providers";
 
 export const PROVIDER_TYPES: readonly string[] = [
   "github",
@@ -69,7 +69,7 @@ export function userContext(actor: Acteur): GitContext {
 /** Origin of a token no human typed: the sandbox's `/work/.git-credentials.json` file, which the agent can write. */
 type TokenSource = "sandbox-file";
 
-/** Public columns of an account (never the token nor the vault reference); dates in seconds. */
+/** Public columns of an account (never the token nor the vault reference), the API it reaches; dates in seconds. */
 function publicColumns(l: ConnectorRow): Dict {
   return {
     id: l.id,
@@ -77,7 +77,7 @@ function publicColumns(l: ConnectorRow): Dict {
     provider_type: l.provider_type,
     host: l.host,
     path: l.path,
-    api_base: l.api_base,
+    api_base: effectiveApi(l),
     label: l.label,
     username: l.username,
     token_scheme: l.token_scheme,
@@ -318,7 +318,7 @@ export type ConnectorFields = Partial<
 
 /** API the account's token reaches: the one of its type for its host (override included). */
 function effectiveApi(l: ConnectorRow): string {
-  return getProvider(l.provider_type).apiBase(l.host, l.api_base || "");
+  return apiBaseOf(l.provider_type, l.host, l.api_base);
 }
 
 /** Non-null fields replaced (`path` normalized, lowercased per the type; scope taken by another account: `ScopeTaken`), token only if non-empty (in the vault); a host or effective API (type included) changed without a new token erases the token (vault secret or old clear one not yet migrated), which never follows the account elsewhere; a widened path without a new token is refused by the vault (`secret_value_required`); false if nothing to do or not found. */
@@ -401,17 +401,17 @@ export async function deleteConnector(base: Base, uid: number, cid: number, acto
   });
 }
 
-/** The git accounts of the host (every scope, accounts without scope included), without token, most recently used first; `unreadable` counts the rows of the host that cannot be read (skipped, traced), which still count as declared accounts. */
+/** The git accounts of the server (every scope, accounts without scope included), without token, most recently used first; `unreadable` counts its rows that cannot be read (skipped, traced), which still count as declared accounts. */
 export async function findForHost(
   x: Executeur,
   uid: number,
-  host: string,
+  { scheme, host }: Pick<RepoUrl, "scheme" | "host">,
 ): Promise<{ accounts: ConnectorRow[]; unreadable: number }> {
   const rows = await x.all<Record<string, unknown>>(
-    "SELECT * FROM git_connectors WHERE owner_user_id=? AND host=? ORDER BY COALESCE(last_used,0) DESC, created_at DESC",
-    [uid, (host || "").toLowerCase()],
+    "SELECT * FROM git_connectors WHERE owner_user_id=? ORDER BY COALESCE(last_used,0) DESC, created_at DESC",
+    [uid],
   );
-  return readRows(rows);
+  return readRows(rows.filter((l) => typeof l["host"] === "string" && serverKey(l["host"], scheme) === host));
 }
 
 /** Exact host (port included) already registered by the account or by an admin (`is_admin = 1`). */
@@ -494,93 +494,20 @@ export interface GitCredential {
   connector_id: number;
 }
 
-/** Detected host if it is the one a connection to the URL joins (`host[:port]` of `urlsplit`, same WHATWG reading), else `""`. */
-export function joinedHost(remoteUrl: string, detected: string): string {
-  const url = remoteUrl.trim();
-  if (!url.includes("://")) return detected;
-  try {
-    const p = urlsplit(url);
-    const h = hostname(p) ?? "";
-    const n = port(p);
-    const joined = `${h.includes(":") ? `[${h}]` : h}${n === null ? "" : `:${n}`}`;
-    return joined === detected && urlNonAmbigue(url) ? detected : "";
-  } catch (e) {
-    if (e instanceof RangeError) return "";
-    throw e;
-  }
-}
-
-/** Repository over `http://`: the credential goes in the clear only to a local-network host or a connector whose API is http. */
-function cleartextAllowed(remoteUrl: string, host: string, apiBase: string): boolean {
-  return (
-    !remoteUrl.trim().toLowerCase().startsWith("http://") ||
-    hostIsPrivate(host) ||
-    apiBase.startsWith("http://")
-  );
-}
-
-/** Path as an account of this type compares it: ignoring case for forges that ignore it, exact for a generic service. */
-export function pathForType(path: string, type: string): string {
-  return type === "generic" ? path : path.toLowerCase();
-}
-
-/** Repository path of a URL, read as the git relay joins it (URL path, trailing slashes and one `.git` removed, nothing else), case kept; SSH form: the one from `detectProvider`; `null` if it is not made of simple segments (query, encoding, `@`, empty segment, second `.git`) or has only one. */
-export function repoPathOfUrl(remoteUrl: string): string | null {
-  const url = (remoteUrl || "").trim();
-  let raw: string;
-  if (url.includes("://")) {
-    let path: string;
-    try {
-      const p = urlsplit(url);
-      if (p.query || p.fragment || !p.path.startsWith("/")) return null;
-      path = trimEndChars(p.path, "/");
-    } catch (e) {
-      if (e instanceof RangeError) return null;
-      throw e;
-    }
-    raw = (path.endsWith(".git") ? path.slice(0, -4) : path).slice(1);
-  } else {
-    const info = detectProvider(url);
-    if (!info) return null;
-    raw = `${info.owner}/${info.repo}`;
-  }
-  const read = cheminExact(raw);
-  return read !== null && read.includes("/") ? read : null;
-}
-
-/** Most specific account covering `path` among a host's: the longest path, compared per each account's type; an account without a scope does not serve; an unreadable repository (`null`) has an account only if no account of the host is bounded to a path; `undefined` if none. */
-export function coveringAccount(
-  accounts: readonly ConnectorRow[],
-  path: string | null,
-): ConnectorRow | undefined {
-  if (path === null && accounts.some((l) => Boolean(l.path))) return undefined;
-  let best: ConnectorRow | undefined;
-  for (const l of accounts) {
-    if (l.path === null) continue;
-    if (!cheminCouvre(l.path, path === null ? null : pathForType(path, l.provider_type))) continue;
-    if (best === undefined || l.path.length > (best.path ?? "").length) best = l;
-  }
-  return best;
-}
-
-/** Git account of the repository's exact host, port included (no fallback by type), the most specific covering its path, and its API; `null` without an account, or if the credential would go in the clear to a public host. */
+/** Git account of the repository's server covering it the most precisely, and its API; `null` without one, or if its token would go in the clear to a public server. */
 async function accountOfRepo(
   base: Base,
   uid: number,
   remoteUrl: string,
 ): Promise<{ l: ConnectorRow; host: string; apiBase: string; path: string | null } | null> {
-  if (!uid || !remoteUrl) return null;
-  const info = detectProvider(remoteUrl);
-  if (!info) return null;
-  const host = joinedHost(remoteUrl, (info.host || "").toLowerCase());
-  const path = repoPathOfUrl(remoteUrl);
-  const accounts = host ? await findForHost(base, uid, host) : null;
-  if (accounts === null || accounts.unreadable > 0) return null;
-  const l = coveringAccount(accounts.accounts, path);
+  const r = readRepoUrl(webAddress(remoteUrl));
+  if (!uid || !r?.repo) return null;
+  const { accounts, unreadable } = await findForHost(base, uid, r);
+  const l = unreadable > 0 ? undefined : coveringAccount(accounts, r);
   if (!l) return null;
-  const apiBase = getProvider(l.provider_type).apiBase(host, l.api_base || "");
-  const target = path === null ? null : pathForType(path, l.provider_type);
-  return cleartextAllowed(remoteUrl, host, apiBase) ? { l, host, apiBase, path: target } : null;
+  const apiBase = apiBaseOf(l.provider_type, r.host, l.api_base);
+  if (r.scheme === "http" && !hostIsPrivate(r.host) && !apiBase.startsWith("http://")) return null;
+  return { l, host: r.host, apiBase, path: r.path && pathForType(r.path, l.provider_type) };
 }
 
 /** Git account of the repository's exact host covering its path, never in the clear to a public host; token read from the vault for this repository (counted, journaled), `last_used` updated; `null` without an account or usable token. */

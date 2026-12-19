@@ -447,8 +447,8 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
   it("hôte que WHATWG lirait autrement (IP déguisée) : refusé avant tout transfert", () => {
     for (const url of ["http://127.0.0.%31/x.git", "http://0x7f.1/x.git", "http://h%2e/x.git"])
       expect(() => amontDe(url), url).toThrow(RelayRefused);
-    expect(amontDe("https://Bücher.example/o/r.git")[0]).toBe("https://bücher.example");
-    expect(amontDe("http://h:0/r")[0]).toBe("http://h");
+    expect(amontDe("https://Bücher.example/o/r.git")[0]).toBe("https://xn--bcher-kva.example");
+    expect(amontDe("http://h:0/r")[0]).toBe("http://h:0");
   });
 
   it("GIT_SSL_CAINFO au format TRUSTED CERTIFICATE : le certificat est retenu", () => {

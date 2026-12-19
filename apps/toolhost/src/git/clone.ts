@@ -1,8 +1,18 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/git/clone.ts — clone of a remote repository, shared by the Git panel and the agent's tools: its options, and its folder once it failed. */
+/** apps/toolhost/src/git/clone.ts — clone of a remote repository, shared by the Git panel and the agent's tools: its address and folder, its options, and its folder once it failed. */
 import { bestEffort } from "@elpis/common";
+import { readRepoUrl } from "@elpis/common/repo-url";
 
 import type { AgentClient } from "../files";
+
+/** Address git is given for a typed one (as typed when the relay is to refuse it), and the folder a clone creates (empty without a repository name). */
+export function cloneSource(typed: string): { url: string; folder: string } {
+  const r = readRepoUrl(typed);
+  return {
+    url: r === null || r.credentials ? typed.trim() : r.url,
+    folder: r?.repo.split("/").at(-1) ?? "",
+  };
+}
 
 /** Arguments of a clone: every branch, even a shallow one; `main` in an empty repository whose server names no branch. */
 export function cloneArgs(

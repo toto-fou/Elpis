@@ -2,13 +2,13 @@
 /** apps/core/src/git/pr.ts — pull request opening for the tool host (PR block of `git_submit`): account credential resolved by host, repository and branches checked before the API, api_base guarded as `criticalOnly`, call by the hardened client under a deadline, fallback URL; the API token never leaves main. */
 import { safeSlice, Utf8EncodeError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { forgeOfHost, readRepoUrl, webAddress } from "@elpis/common/repo-url";
 import type { Base } from "@elpis/db";
 import { GIT_REMOTE_SCHEMES } from "@elpis/security";
 import type { Resolveur } from "@elpis/security";
 
 import { resolveGitCredential } from "./connectors";
 import type { GitContext, GitCredential } from "./connectors";
-import { detectProvider } from "./detection";
 import { gitGuard } from "./guard";
 import { httpJson } from "./http";
 import { compareUrlFor, getProvider } from "./providers";
@@ -66,10 +66,16 @@ export async function openPrForHost(
   },
 ): Promise<Dict> {
   try {
-    const info = detectProvider(d.remote_url);
-    const provider = info?.provider ?? "unknown";
-    const host = info?.host ?? "";
-    const cmp = { host, owner: info?.owner ?? "", repo: info?.repo ?? "", head: d.head, base: d.base };
+    const address = readRepoUrl(webAddress(d.remote_url));
+    const host = address?.host ?? "";
+    const [owner = "", ...names] = address?.repo.split("/") ?? [];
+    const cmp = { host, owner, repo: names.join("/"), head: d.head, base: d.base };
+    const unsafe = {
+      outcome: "error",
+      message: "unsafe_pr_target",
+      hint: `Pushed, but origin (${cmp.owner}/${cmp.repo}) or the branches (${d.head} → ${d.base}) contain characters refused by the PR API: open the PR manually.`,
+    };
+    if (address === null) return unsafe;
     let cred: GitCredential | null = null;
     try {
       cred = await resolveGitCredential(base, uid, d.remote_url, o.context);
@@ -77,18 +83,18 @@ export async function openPrForHost(
       o.report?.(e);
     }
     if (!cred || !cred.token)
-      return { outcome: "fallback", provider, host, fallback_url: compareUrlFor(provider, cmp) };
+      return {
+        outcome: "fallback",
+        provider: forgeOfHost(host) ?? "unknown",
+        host,
+        fallback_url: compareUrlFor(cmp),
+      };
     const type = cred.provider_type;
-    const fallback = compareUrlFor(provider, cmp, type);
+    const fallback = compareUrlFor(cmp, type);
     const f = getProvider(type);
     if (f.providerType === "generic")
       return { outcome: "no_api", provider_type: type, fallback_url: fallback };
-    if (!isSafeTarget(cmp.owner, cmp.repo, d.head, d.base, f.providerType))
-      return {
-        outcome: "error",
-        message: "unsafe_pr_target",
-        hint: `Pushed, but origin (${cmp.owner}/${cmp.repo}) or the branches (${d.head} → ${d.base}) contain characters refused by the PR API: open the PR manually.`,
-      };
+    if (!isSafeTarget(cmp.owner, cmp.repo, d.head, d.base, f.providerType)) return unsafe;
     const apiBase = cred.api_base || "";
     const allowed = host ? [host] : [];
     const resolution = o.resoudre ? { resoudre: o.resoudre } : {};

@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/routes.ts — `/api/git/connectors*`: the user's git accounts and their scope (the whole host, an organization or a repository), token write-only in the "Secrets" vault, test and repositories server-side under the SSRF guard. */
-import { HttpError, urlsplit, safeSlice } from "@elpis/common";
+import { HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import {
-  schemaCorpsAnalyseUrlGit,
-  schemaCorpsConnecteurGit,
-  schemaCorpsMajConnecteurGit,
-} from "@elpis/contracts";
+import { readRepoUrl, readScope, serverKey, typedPath } from "@elpis/common/repo-url";
+import { schemaCorpsConnecteurGit, schemaCorpsMajConnecteurGit } from "@elpis/contracts";
 import type { CodeErreurSecret } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import type { auditEvent } from "@elpis/security";
 import type { Resolveur } from "@elpis/security";
-import { gitServerKey } from "@elpis/sandbox/shared";
+import { scopeCovers } from "@elpis/sandbox/shared";
+import type { GitScope } from "@elpis/sandbox/shared";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 
@@ -21,18 +19,15 @@ import {
   deleteConnector,
   getConnector,
   listConnectors,
-  pathForType,
   PROVIDER_TYPES,
-  repoPathOfUrl,
   ScopeTaken,
   updateConnector,
   userContext,
 } from "./connectors";
 import type { ConnectorFields, GitContext } from "./connectors";
 import type { ConnectorRow } from "./connector-row-schema";
-import { defaultProviderType, detectProvider, normalizeHost } from "./detection";
 import { gitGuard } from "./guard";
-import { getProvider } from "./providers";
+import { apiBaseOf, getProvider } from "./providers";
 import { profileServers, serverAllowed } from "./rule";
 import type { Http, Provider } from "./providers";
 import { httpJson } from "./http";
@@ -40,7 +35,6 @@ import type { HttpOptions } from "./http";
 import { auditerRequete, ipDeRequete } from "../audit-log/auditer";
 import type { Famille } from "../routes";
 import { refusDeCle } from "../secrets/erreurs";
-import { cheminCouvre, cheminDepot } from "../secrets/portee";
 import { utilisateur } from "../accounts/routes";
 import { intParam, parseBody, parseParams } from "@elpis/http";
 import type { CoreModule } from "../core-module";
@@ -72,7 +66,7 @@ async function prepare(
   row: ConnectorRow,
 ): Promise<{ prov: Provider; apiBase: string; reason: string | null; http: Http }> {
   const prov = getProvider(row.provider_type);
-  const apiBase = prov.apiBase(row.host, row.api_base || "");
+  const apiBase = apiBaseOf(row.provider_type, row.host, row.api_base);
   const resolution = dep.resoudre ? { resoudre: dep.resoudre } : {};
   const options = { ssrfAllowHosts: [row.host], ssrfAllowSchemes: ["https"], ...resolution };
   const reason = apiBase
@@ -80,17 +74,6 @@ async function prepare(
     : null;
   const client = dep.http ?? httpJson;
   return { prov, apiBase, reason, http: (url, o) => client(url, { ...options, headers: o.headers }) };
-}
-
-/** `http` or `https` scheme of the pasted URL, `https` by default or if `urlsplit` throws. */
-function httpScheme(url: string): string {
-  try {
-    const s = (urlsplit(url).scheme || "").toLowerCase();
-    return s === "http" ? s : "https";
-  } catch (e) {
-    if (e instanceof RangeError) return "https";
-    throw e;
-  }
 }
 
 function setIfAbsent(d: Dict, key: string, value: unknown): void {
@@ -109,8 +92,7 @@ const VAULT_REFUSALS: Readonly<Partial<Record<CodeErreurSecret, readonly [number
 
 /** Entered scope (`organization` or `organization/repository`, absent or empty: the whole host), normalized, never truncated; unreadable or too long: 400. */
 function enteredScope(raw: string | null | undefined): string {
-  if (raw === null || raw === undefined) return "";
-  const path = raw.length <= 300 ? cheminDepot(raw) : null;
+  const path = typedPath(raw ?? "");
   if (path === null)
     throw new HttpError(400, "Invalid scope: an organization or organization/repository, without spaces.");
   return path;
@@ -125,18 +107,19 @@ function repoPath(d: unknown): string | null {
   if (!ref.success) return null;
   const { clone_url: url, full_name: name } = ref.data;
   return (
-    (typeof url === "string" ? repoPathOfUrl(url) : null) ??
-    (typeof name === "string" ? cheminDepot(name) || null : null)
+    (typeof url === "string" ? readRepoUrl(url)?.path : null) ||
+    (typeof name === "string" ? typedPath(name) : null) ||
+    null
   );
 }
 
-/** Repositories of a list that the account's scope covers (by clone address, else full name), compared per its type. */
-function coveredRepos(repos: unknown, l: ConnectorRow): unknown {
-  const path = l.path ?? "";
-  if (!path || !Array.isArray(repos)) return repos;
+/** Repositories of a list that the account's scope covers, and one of the servers the administrator chose (`null`: every server). */
+function coveredRepos(repos: unknown, l: ConnectorRow, servers: readonly GitScope[] | null): unknown {
+  if (!Array.isArray(repos)) return repos;
+  const own = { host: l.host, path: l.path ?? "", exact: l.provider_type === "generic" };
   return repos.filter((d) => {
-    const read = repoPath(d);
-    return cheminCouvre(path, read === null ? null : pathForType(read, l.provider_type));
+    const r = { scheme: "https", host: serverKey(l.host), path: repoPath(d) } as const;
+    return scopeCovers(own, r) && (servers === null || servers.some((s) => scopeCovers(s, r)));
   });
 }
 
@@ -144,20 +127,6 @@ function coveredRepos(repos: unknown, l: ConnectorRow): unknown {
 async function requireAllowedServer(base: Base, uid: number, host: string): Promise<void> {
   if (!(await serverAllowed(base, uid, host)))
     throw new HttpError(403, "This Git server is not allowed for your account. Ask your administrator.");
-}
-
-/** Repositories of a list that the chosen servers cover for the account's host (parent or equal path, with its case). */
-function allowedRepos(
-  repos: unknown,
-  l: ConnectorRow,
-  servers: readonly { host: string; path: string }[],
-): unknown {
-  const scopes = servers.filter((s) => gitServerKey(s.host) === gitServerKey(l.host)).map((s) => s.path);
-  if (!Array.isArray(repos)) return repos;
-  return repos.filter((d) => {
-    const read = repoPath(d);
-    return scopes.some((p) => cheminCouvre(p, read));
-  });
 }
 
 /** Write to the vault; a vault refusal or a scope already taken becomes an `HttpError` the interface can read. */
@@ -222,34 +191,11 @@ export function createGitFamily(dep: GitDeps): Famille {
         const uid = utilisateur(req);
         return { connectors: await listConnectors(base, uid), provider_types: [...PROVIDER_TYPES] };
       }),
-      route("POST", "/api/git/connectors/parse", (req) => {
-        utilisateur(req);
-        const data = parseBody(req, schemaCorpsAnalyseUrlGit);
-        const url = clean(data.url, 500);
-        if (!url) return { ok: false };
-        const info = detectProvider(url);
-        const host = (info?.host || normalizeHost(url) || "").toLowerCase();
-        if (!host) return { ok: false };
-        const scheme = httpScheme(url);
-        const detected = defaultProviderType(info?.provider ?? "");
-        const type = clean(data.provider_type) || detected;
-        let apiBase = getProvider(type).apiBase(host, "");
-        if (scheme === "http" && apiBase && apiBase.includes(`://${host}`))
-          apiBase = apiBase.replace("https://", "http://");
-        return {
-          ok: true,
-          host,
-          path: pathForType(repoPathOfUrl(url) ?? "", type),
-          detected_provider_type: detected,
-          api_base: apiBase,
-          scheme,
-        };
-      }),
       route("POST", "/api/git/connectors", async (req) => {
         const uid = utilisateur(req);
         const data = parseBody(req, schemaCorpsConnecteurGit);
         const type = clean(data.provider_type);
-        const host = normalizeHost(clean(data.host, 400));
+        const host = readScope(clean(data.host, 400))?.host;
         const token = data.token.trim();
         if (!PROVIDER_TYPES.includes(type))
           throw new HttpError(
@@ -286,7 +232,7 @@ export function createGitFamily(dep: GitDeps): Famille {
         for (const k of EDITABLE_FIELDS) {
           if (data[k] === undefined) continue;
           const v = clean(data[k], k === "api_base" ? 400 : MAX);
-          fields[k] = k === "host" ? normalizeHost(v) : v;
+          fields[k] = k === "host" ? (readScope(v)?.host ?? "") : v;
         }
         if (fields.provider_type && !PROVIDER_TYPES.includes(fields.provider_type))
           throw new HttpError(400, "invalid provider_type");
@@ -319,9 +265,7 @@ export function createGitFamily(dep: GitDeps): Famille {
         const res: Dict = { ...(await prov.listRepos(http, apiBase, token, row.username || "")) };
         setIfAbsent(res, "host", row.host);
         setIfAbsent(res, "repos", []);
-        res["repos"] = coveredRepos(res["repos"], row);
-        const servers = await profileServers(base, uid);
-        if (servers !== null) res["repos"] = allowedRepos(res["repos"], row, servers);
+        res["repos"] = coveredRepos(res["repos"], row, await profileServers(base, uid));
         const repos = res["repos"];
         record(req, uid, "git.connector.list_repos", {
           connector_id: id,

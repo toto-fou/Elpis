@@ -9,8 +9,6 @@ import { blockRemoteUrlReason, cibleNonAmbigue } from "@elpis/security";
 import { MACHINE, resolve } from "@elpis/security/test";
 
 import { court } from "../../src/admin/vue";
-import { repoPathOfUrl, joinedHost } from "../../src/git/connectors";
-import { normalizeHost } from "../../src/git/detection";
 import { hostIsPrivate } from "../../src/git/providers";
 import { gitGuard } from "../../src/git/guard";
 import { shouldDropCredentials } from "../../src/git/http";
@@ -42,11 +40,6 @@ function parseTargetAsRecorded(u: string): unknown {
     );
     throw new RangeError(swapped, { cause: e });
   }
-}
-
-/** Authority of `scheme://` as a plain reading finds it, userinfo left out: the host a connector would be registered under. */
-function plainAuthority(u: string): string {
-  return /^[A-Za-z][A-Za-z0-9+.-]*:\/\/(?:[^@/?#]*@)?([^/?#]*)/u.exec(u)?.[1] ?? "";
 }
 
 const REQUEST = {
@@ -82,9 +75,6 @@ export const URL_COLUMNS: Readonly<Record<string, (u: string) => unknown>> = {
   "core.parseTarget": (u) => parseTargetAsRecorded(u),
   "core.urlSansSecret": (u) => urlSansSecret(u),
   "core.masquerAdresse": (u) => masquerAdresse(`failed: ${u} | example.com:443 | 10.0.0.5 | localhost`, u),
-  "core.hoteJoint": (u) => joinedHost(u, plainAuthority(u)),
-  "core.cheminDeLUrl": (u) => repoPathOfUrl(u),
-  "core.normalizeHost": (u) => normalizeHost(u),
   "core.retirerIdentifiants.to": (u) => shouldDropCredentials("https://example.com/a", u),
   "core.retirerIdentifiants.from": (u) => shouldDropCredentials(u, "https://example.com/b"),
   "core.reecrireUrlLocale": (u) => reecrireUrlLocale(u, REQUEST),

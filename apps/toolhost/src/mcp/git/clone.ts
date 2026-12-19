@@ -19,7 +19,7 @@ import {
 } from "./common";
 import type { GitAccount } from "./common";
 import { defaultBranch } from "../../git/branches";
-import { cloneArgs, removeFailedClone } from "../../git/clone";
+import { cloneArgs, cloneSource, removeFailedClone } from "../../git/clone";
 import { gitSettings } from "../../git/repo";
 import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
@@ -55,8 +55,8 @@ function cloneAdvice(failure: Dict, reason: string, credentialed: boolean, shall
 /** `git_clone`: folder inferred from the URL, clone through the relay (which asks the core for the token of the host's Git account); whether there is a token, checked without reading it, decides the advice given on a failure. */
 export async function gitClone(c: GitAccount, a: CloneRequest): Promise<Dict> {
   try {
-    const url = (a.url || "").trim();
-    const dest = a.into_path || /\/([^/]+?)(?:\.git)?\/?$/u.exec(url)?.[1];
+    const { url, folder: name } = cloneSource(a.url);
+    const dest = a.into_path || name;
     if (!dest) return gitError("cannot_infer_path", "Pass into_path='<dir>' explicitly.");
     const parts = dest.split("/").filter((x) => x !== "" && x !== ".");
     if (!parts.length || parts.includes("..") || /^[/~]/u.test(dest))

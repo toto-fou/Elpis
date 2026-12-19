@@ -12,6 +12,7 @@ import {
 import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { readRepoUrl } from "@elpis/common/repo-url";
 import { ruleCovers } from "@elpis/sandbox/shared";
 import { intParam, parseBody, parseParams, premierEntete, textParam } from "@elpis/http";
 import { IDENTITY_HEADER, verify } from "@elpis/security";
@@ -27,7 +28,6 @@ import {
   resolveGitCredential,
 } from "../git/connectors";
 import type { GitContext } from "../git/connectors";
-import { detectProvider, normalizeHost } from "../git/detection";
 import { openPrForHost } from "../git/pr";
 import { accountGitRule, serverAllowed } from "../git/rule";
 import { importLegacyGitCredentials, saveGitCredential } from "../git/resolver";
@@ -108,16 +108,6 @@ const B64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u;
 /** Base64 standard strict (`b64decode(validate=True)`), `null` s'il est mal formé. */
 function base64Strict(s: string): Buffer | null {
   return B64.test(s) ? Buffer.from(s, "base64") : null;
-}
-
-/** Hôte d'un identifiant enregistré au clone de l'éditeur : détecté, sinon saisi nu, en minuscules ; `""` s'il ne se lit pas. */
-function hoteSaisi(cible: string): string {
-  try {
-    return (detectProvider(cible)?.host || normalizeHost(cible) || "").toLowerCase();
-  } catch (e) {
-    if (e instanceof RangeError) return "";
-    throw e;
-  }
 }
 
 export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
@@ -335,7 +325,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
             ok: true,
             saved: id !== null,
             connector_id: id,
-            host: id === null ? "" : hoteSaisi(cible),
+            host: id === null ? "" : (readRepoUrl(cible)?.host ?? ""),
           };
         },
       },

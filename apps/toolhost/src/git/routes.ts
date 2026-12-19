@@ -44,7 +44,7 @@ import { arbre, reponseJson, TREE_MAX_ENTRIES, uidDe, une } from "../files/commu
 import type { ContexteFichiers } from "../files/commun";
 import { redactedCause } from "../redacted-cause";
 import { defaultBranch, isBranchName, SWITCH, tracking } from "./branches";
-import { cloneArgs, removeFailedClone } from "./clone";
+import { cloneArgs, cloneSource, removeFailedClone } from "./clone";
 import {
   inConflict,
   nulFields,
@@ -92,7 +92,6 @@ const HASH_RE = /^[0-9a-fA-F]{4,64}$/u;
 const NOT_WHILE_STOPPED: ReadonlySet<string> = new Set([
   ...["checkout", "merge", "pull", "rebase", "restore-commit", "revert-last"],
 ]);
-const CLONE_NAME = /\/([^/]+?)(?:\.git)?\/?$/u;
 const TREE_MAX_DEPTH = 40;
 const PUSH_KINDS: Readonly<Record<string, string>> = {
   " ": "updated",
@@ -155,11 +154,6 @@ export function porcelainRefs(output: string): Record<string, string[]> {
     if (dst.startsWith("refs/")) result[kind]?.push(dst);
   }
   return result;
-}
-
-/** Folder name of a clone from its URL (`…/name.git` → `name`), `repo` by default. */
-export function cloneName(url: string): string {
-  return CLONE_NAME.exec(url)?.[1] ?? "repo";
 }
 
 /** Credentials typed in the request, which take precedence over the connector's. */
@@ -557,11 +551,10 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
     }),
     route("POST", "clone", async (q, uid) => {
       const data = parseBody(q, gitCloneBodySchema);
-      const url = data.url.trim();
+      const { url, folder } = cloneSource(data.url);
       if (!url) throw new HttpError(400, "URL required");
       await checkUrl(ctx, url, uid);
-      let dir = (data.dir ?? "").trim();
-      if (!dir) dir = cloneName(url);
+      const dir = (data.dir ?? "").trim() || folder || "repo";
       if (dir.includes("/") || dir.includes("\\") || dir.split("/").includes(".."))
         throw new HttpError(400, "Invalid folder name");
       const root: Repo = { uid, agent: await ctx.bac.agent(uid), rel: "", ownGitFolder: true };

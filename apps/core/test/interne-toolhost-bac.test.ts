@@ -209,7 +209,7 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
       expect(await jetonDuCoffre(l?.["id"])).toBe("secret");
       r = await enregistrer({
         origine: "editeur",
-        target: "Forge.LAN:3000",
+        target: "https://Forge.LAN:3000/o/r.git",
         token: "autre",
       });
       const second = r.json() as { connector_id: number };
@@ -381,12 +381,16 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
       expect(await jetonDuCoffre(propre)).toBe("p");
       expect(await jetonDuCoffre(auto)).toBe("q");
       // Depuis l'éditeur : un serveur déjà pris et aucun dépôt lisible, rien n'est enregistré d'office ; le serveur demandé, son compte est rafraîchi.
-      const dOffice = await enregistrer({ origine: "editeur", target: "propre.lan", token: "saisi" });
+      const dOffice = await enregistrer({
+        origine: "editeur",
+        target: "https://propre.lan/o//r",
+        token: "saisi",
+      });
       expect(dOffice.json()).toMatchObject({ saved: false, connector_id: null });
       expect(await jetonDuCoffre(propre)).toBe("p");
       const editeur = await enregistrer({
         origine: "editeur",
-        target: "propre.lan",
+        target: "https://propre.lan/o//r",
         token: "saisi",
         scope: "",
       });

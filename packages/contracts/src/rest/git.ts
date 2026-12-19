@@ -30,24 +30,6 @@ export const schemaReponseConnecteursGit = z.object({
   provider_types: z.array(z.string()),
 });
 
-/** `null` stands for an absent field. */
-export const schemaCorpsAnalyseUrlGit = z.object({
-  url: z.string().nullable().optional(),
-  provider_type: z.string().nullable().optional(),
-});
-/** Analyse d'une URL de dépôt : hôte, chemin du dépôt (vide s'il ne se lit pas), type détecté et base d'API ; `{ok: false}` si l'URL ne dit rien. */
-export const schemaReponseAnalyseUrlGit = z.union([
-  z.object({
-    ok: z.literal(true),
-    host: z.string(),
-    path: z.string(),
-    detected_provider_type: z.string(),
-    api_base: z.string(),
-    scheme: z.string(),
-  }),
-  z.object({ ok: z.literal(false) }),
-]);
-
 /** `null` stands for an absent optional field (`path`: the whole host). */
 export const schemaCorpsConnecteurGit = z.object({
   provider_type: z.string(),

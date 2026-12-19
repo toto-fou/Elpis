@@ -16,12 +16,13 @@ const menu = useTemplateRef<HTMLElement>("menu");
 const position = ref({ left: 0, top: 0 });
 const armed = computed(() => d.isStudioArmed("menu", props.image.id));
 
-/** Under the button, right edges aligned; above it when the window lacks room below. */
+/** Under the button, right edges aligned, never left of the Studio (the sidebar would cover it); above the button when the window lacks room below. */
 function place(): void {
   const r = props.anchor.getBoundingClientRect();
   const width = menu.value?.offsetWidth ?? 0;
   const height = menu.value?.offsetHeight ?? 0;
-  const left = Math.max(8, Math.min(r.right - width, globalThis.innerWidth - width - 8));
+  const studio = props.anchor.closest("[data-studio]")?.getBoundingClientRect().left ?? 0;
+  const left = Math.max(studio + 8, Math.min(r.right - width, globalThis.innerWidth - width - 8));
   const below = r.bottom + 4;
   const top = below + height > globalThis.innerHeight - 8 ? Math.max(8, r.top - height - 4) : below;
   position.value = { left, top };

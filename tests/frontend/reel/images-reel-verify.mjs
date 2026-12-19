@@ -53,6 +53,19 @@ try {
   v.ok("Studio opened as a page", (await page.locator('[data-studio][role="region"]').count()) === 1);
   v.ok("three images listed", (await cells.count()) === 3 && (await gallery()).total === 3);
 
+  await cells.first().hover();
+  await cells.first().locator("[data-studio-menu-button]").click();
+  await page.locator("[data-studio-menu]").waitFor({ state: "visible" });
+  const menu = await page.evaluate(() => {
+    const box = document.querySelector("[data-studio-menu]").getBoundingClientRect();
+    const studio = document.querySelector("[data-studio]").getBoundingClientRect();
+    const seen = document.elementFromPoint(box.left + 4, box.top + box.height / 2)?.closest("[data-studio-menu]") !== null;
+    return { left: box.left, studio: studio.left, seen };
+  });
+  v.ok("menu of the first image inside the Studio, not under the sidebar", menu.left >= menu.studio && menu.seen, JSON.stringify(menu));
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: path.join(process.env.SHOTS_DIR, "images-tile-menu.png") });
+  await page.keyboard.press("Escape");
+
   await cells.nth(1).locator("[data-studio-open]").click();
   const deletion = page.waitForResponse((r) => /\/api\/images\/[a-f0-9]{32}$/.test(r.url()) && r.request().method() === "DELETE");
   const remove = page.locator("[data-studio-delete]");

@@ -56,6 +56,7 @@ function environnement(port: number, plus: NodeJS.ProcessEnv = {}): NodeJS.Proce
     HOME: dossier,
     ELPIS_RACINE: path.resolve(import.meta.dirname, "..", "..", ".."),
     TOOLHOST_CONFIG: path.join(dossier, "absent.json"),
+    ELPIS_DATA_DIR: dossier,
     APP_CONFIG_PATH: path.join(dossier, "config.json"),
     APP_DB_PATH: path.join(dossier, "app.db"),
     APP_MCP_MANIFEST: path.join(dossier, "absent-mcp.json"),

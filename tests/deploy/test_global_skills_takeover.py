@@ -113,3 +113,16 @@ def test_prompt_edits_copied_to_the_override_folder_never_overwritten_nor_follow
     assert f"{old}/AX_MEMORY_HEADER.md laissé (lien ou fichier spécial)" in r.stdout
     assert f"{shipped}/VISION_READ.md laissé : {overrides}/VISION_READ.md existe déjà" in r.stdout
     assert "Prompt modifié repris" in r.stdout and (tmp_path / "outside.md").read_text(encoding="utf-8") == "secret\n"
+
+
+def test_an_old_shipped_prompt_is_not_taken_for_a_console_edit(tmp_path):
+    old, shipped, overrides = tmp_path / "system_prompts", tmp_path / "shipped", tmp_path / "user_db/systems"
+    for d in (old, shipped, tmp_path / "user_db"):
+        d.mkdir(parents=True)
+    text = 'Read and transcribe ALL the visible text in this image, exactly as shown, preserving the reading order and line breaks. Do not translate, summarize, or add any comment. If there is no readable text, reply exactly: (no text).\n'
+    (shipped / "VISION_READ.md").write_text("new text\n", encoding="utf-8")
+    (old / "VISION_READ.md").write_text(text, encoding="utf-8")
+    (old / "FRAGMENT_WEB.md").write_text(text + "edited\n", encoding="utf-8")
+    r = _droits("prompt-edits", str(overrides), str(shipped), str(old / "VISION_READ.md"), str(old / "FRAGMENT_WEB.md"))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert [p.name for p in overrides.iterdir()] == ["FRAGMENT_WEB.md"]

@@ -14,6 +14,7 @@ import {
   schemaReponseDiagnostics,
   gitCommitDiffResponseSchema,
   gitDiffResponseSchema,
+  gitFetchResponseSchema,
   schemaReponseDocx,
   schemaReponseEnregistrement,
   gitFileResponseSchema,
@@ -122,6 +123,7 @@ export const gitDiffSchema = gitDiffResponseSchema;
 /** Clone first: the init shape would also accept it, minus `credentials_saved`. */
 export const gitRepoCreatedSchema = z.union([gitCloneResponseSchema, gitInitResponseSchema]);
 export const gitMergeSchema = gitMergeResponseSchema;
+export const gitFetchSchema = gitFetchResponseSchema;
 export const gitConflictsSchema = gitConflictsResponseSchema;
 export const gitRestoredSchema = gitRestoreCommitResponseSchema;
 export const gitResolutionSchema = gitResolveResponseSchema;

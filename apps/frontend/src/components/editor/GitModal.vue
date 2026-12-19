@@ -1,11 +1,24 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/editor/GitModal.vue — Git modals (remote repo, push credentials, merge with conflict resolution); adding a repo (clone, init) has its own window, CloneModal. -->
+<!-- apps/frontend/src/components/editor/GitModal.vue — Git modals (remote repo, credentials, merge with conflict resolution); adding a repo (clone, init) has its own window, CloneModal. -->
 <script setup lang="ts">
+import { computed } from "vue";
+
 import { useEditorDomain } from "../../features/editor/domain";
 import { t } from "../../platform/i18n";
 import CloneModal from "./CloneModal.vue";
 
 const ed = useEditorDomain();
+
+/** Branches that can be merged into the current one, local then remote. */
+const mergeable = computed(() =>
+  [
+    {
+      label: t("editor:git_panel.local"),
+      branches: ed.gitBranches.local.filter((b) => b !== ed.gitStatus?.branch),
+    },
+    { label: t("editor:git_panel.remote"), branches: ed.gitBranches.remote },
+  ].filter((group) => group.branches.length),
+);
 
 /** Enter in the username: focus moves to the token field. */
 function nextField(e: KeyboardEvent): void {
@@ -83,10 +96,10 @@ function nextField(e: KeyboardEvent): void {
   </Transition>
   <Transition name="modal">
     <div
-      v-if="ed.showGitPushAuth"
+      v-if="ed.showGitAuth"
       class="fixed inset-0 z-[5000] flex items-center justify-center bg-slate-900/80 p-4"
-      @click.self="ed.showGitPushAuth = false"
-      @keydown.esc="ed.showGitPushAuth = false"
+      @click.self="ed.showGitAuth = false"
+      @keydown.esc="ed.showGitAuth = false"
     >
       <div
         class="bg-white rounded-2xl shadow-2xl ring-1 ring-slate-200 w-96 max-w-full overflow-hidden"
@@ -107,7 +120,7 @@ function nextField(e: KeyboardEvent): void {
           <button
             :aria-label="t('common:actions.close')"
             class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition-colors flex items-center justify-center shrink-0"
-            @click="ed.showGitPushAuth = false"
+            @click="ed.showGitAuth = false"
           >
             <i class="ph ph-x text-lg" aria-hidden="true"></i>
           </button>
@@ -138,7 +151,7 @@ function nextField(e: KeyboardEvent): void {
                 :placeholder="t('editor:git_modal.token_placeholder')"
                 class="set-input font-mono"
                 style="padding-right: 2.25rem"
-                @keydown.enter="ed.gitPushAfterAuth()"
+                @keydown.enter="ed.gitAfterAuth()"
               />
               <button
                 type="button"
@@ -166,10 +179,10 @@ function nextField(e: KeyboardEvent): void {
                   ? 'bg-blue-600/70 text-white cursor-wait'
                   : 'bg-slate-100 text-slate-400 cursor-not-allowed'
             "
-            @click="ed.gitPushAfterAuth()"
+            @click="ed.gitAfterAuth()"
           >
             <i v-if="ed.gitLoading" class="ph ph-spinner-gap animate-spin" aria-hidden="true"></i
-            ><i v-else class="ph ph-arrow-up" aria-hidden="true"></i> {{ t("editor:git_modal.push") }}
+            ><i v-else class="ph ph-check" aria-hidden="true"></i> {{ t("common:actions.validate") }}
           </button>
           <p class="text-[10px] text-slate-400 text-center">
             {{ t("editor:git_modal.auth_session_only") }}
@@ -222,13 +235,9 @@ function nextField(e: KeyboardEvent): void {
               @change="ed.gitLoadMergePreview(ed.gitMergeBranch)"
             >
               <option value="" disabled>{{ t("editor:git_modal.select_branch") }}</option>
-              <option
-                v-for="b in ed.gitBranches.local.filter((b) => b !== (ed.gitStatus && ed.gitStatus.branch))"
-                :key="b"
-                :value="b"
-              >
-                {{ b }}
-              </option>
+              <optgroup v-for="group in mergeable" :key="group.label" :label="group.label">
+                <option v-for="b in group.branches" :key="b" :value="b">{{ b }}</option>
+              </optgroup>
             </select>
           </div>
 

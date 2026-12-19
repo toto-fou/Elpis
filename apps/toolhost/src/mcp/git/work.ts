@@ -21,6 +21,7 @@ import {
   isHeadPristine,
   isHeadUnborn,
   isProtected,
+  networkReason,
   output,
   parseGitNumber,
   readCurrentBranch,
@@ -136,11 +137,6 @@ function fetchBase(c: GitAccount, rp: string, base: string): Promise<Dict> {
   return runGitRemote(c, rp, "origin", ["fetch", "--no-recurse-submodules", "origin", refspec], 60);
 }
 
-/** Why a network command failed: the line git gives, or the refusal of the relay. */
-function reason(r: Dict): string {
-  return r["ok"] === true ? failureLine(r) : String(r["fix"] || r["message"] || r["error"]);
-}
-
 /** Refusal without a branch to work from: no commit yet, unknown default branch, base that could not be fetched. */
 async function noBase(c: GitAccount, rp: string, base: string | null, fetched: Dict = {}): Promise<Dict> {
   if (await isHeadUnborn(c, rp))
@@ -156,7 +152,7 @@ async function noBase(c: GitAccount, rp: string, base: string | null, fetched: D
       )
     : gitError(
         "base_unavailable",
-        `Base branch ${JSON.stringify(base)} could not be taken from origin: ${reason(fetched)}. ${list} and pass one that exists there as base; a branch that exists only here must first be pushed by the user.`,
+        `Base branch ${JSON.stringify(base)} could not be taken from origin: ${networkReason(fetched)}. ${list} and pass one that exists there as base; a branch that exists only here must first be pushed by the user.`,
         { base },
       );
 }
@@ -207,7 +203,7 @@ export function gitStartWork(
         );
       const sha = await runGitReadOnly(c, rp, ["rev-parse", "HEAD"], { timeout: 3, maxOut: 200 });
       let pull = "ok";
-      if (!succeeded(fetched)) pull = `skipped (${safeSlice(reason(fetched), 0, 200)})`;
+      if (!succeeded(fetched)) pull = `skipped (${safeSlice(networkReason(fetched), 0, 200)})`;
       else if (start.startsWith("refs/heads/"))
         pull = `ok; started from the local ${base}, which has commits that origin does not`;
       return ok({
@@ -732,7 +728,7 @@ export function gitAbandon(c: GitAccount, a: { repo: string; keep_branch: boolea
         if (!succeeded(r))
           return gitError(
             "switch_base_failed",
-            `Couldn't go back to base ${JSON.stringify(base)}: git ${args[0]}: ${reason(r)}`,
+            `Couldn't go back to base ${JSON.stringify(base)}: git ${args[0]}: ${networkReason(r)}`,
             { saved: backup, recover: recoverCommand(br, backup, true) },
           );
       }

@@ -74,7 +74,7 @@ export function createKeyboard(s: KeyboardState) {
       isOn(a?.showAxModal) ||
       isOn(e?.showGitCloneModal) ||
       isOn(e?.showGitRemoteModal) ||
-      isOn(e?.showGitPushAuth) ||
+      isOn(e?.showGitAuth) ||
       isOn(e?.showGitMergeModal) ||
       isOn(a?.resetTarget) ||
       isOn(m.auth?.showNewUserModal) ||
@@ -224,7 +224,7 @@ export function createKeyboard(s: KeyboardState) {
     for (const modal of [
       ed?.showGitCloneModal,
       ed?.showGitRemoteModal,
-      ed?.showGitPushAuth,
+      ed?.showGitAuth,
       ed?.showGitMergeModal,
     ]) {
       if (modal?.value) {

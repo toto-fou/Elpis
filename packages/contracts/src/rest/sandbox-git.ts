@@ -110,6 +110,11 @@ export const gitPullBodySchema = z.object({
   cred_user: z.string().optional(),
   cred_token: z.string().optional(),
 });
+export const gitFetchBodySchema = z.object({
+  ...repoField,
+  cred_user: z.string().optional(),
+  cred_token: z.string().optional(),
+});
 export const gitMergeBodySchema = z.object({
   ...repoField,
   branch: z.string(),
@@ -155,7 +160,8 @@ export const gitCloneResponseSchema = z.object({
 export const gitMessageResponseSchema = z.object({ ok: z.literal(true), message: z.string() });
 export const gitFetchResponseSchema = z.object({
   ok: z.literal(true),
-  skipped: z.array(z.string()).optional(),
+  /** Remotes left aside: `scheme` (not http(s)), `urls` (no address, or several), else the text of their failure. */
+  skipped: z.array(z.object({ remote: z.string(), reason: z.string() })),
 });
 /** An action stopped on conflicts, with the files to resolve. */
 export const gitConflictsResponseSchema = z.object({

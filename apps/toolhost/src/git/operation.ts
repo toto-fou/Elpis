@@ -2,12 +2,12 @@
 /** apps/toolhost/src/git/operation.ts — the Git operation a repository is stopped in (merge, rebase, cherry-pick, revert, stash applied with conflicts): reading it, staging and resolving its files, continuing it, aborting it without touching other work. */
 import { posix } from "node:path";
 
-import { HttpError, safeSlice } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import type { GitOperation } from "@elpis/contracts";
 
 import type { ContexteFichiers } from "../files/commun";
 import { nulFields, outputLines } from "./outputs";
-import { git, gitBatches, gitOnPaths, gitOrFail, inTheWay, outputText, relativePath, relayed } from "./repo";
+import { failureText, git, gitBatches, gitOnPaths, gitOrFail, inTheWay, relativePath, relayed } from "./repo";
 import type { Repo } from "./repo";
 
 /** Files git keeps while an operation is stopped; a rebase comes first, it can hold the marker of another one (`git am` shares `rebase-apply`, and is not one). */
@@ -158,7 +158,7 @@ async function nextStep(d: Repo, operation: GitOperation): Promise<string[]> {
   const r = await git(d, operation === "merge" ? ["commit", "--no-edit"] : step);
   // Read after a success too: the changes a rebase had set aside can come back with conflicts.
   const left = [...(await conflictedFiles(d)).keys()];
-  if (r.returncode !== 0 && !left.length) throw new HttpError(400, safeSlice(outputText(r), 0, 500));
+  if (r.returncode !== 0 && !left.length) throw new HttpError(400, failureText(r));
   return left;
 }
 

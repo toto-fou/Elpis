@@ -10,6 +10,7 @@ import {
   gitCloneBodySchema,
   gitCommitBodySchema,
   gitConfigBodySchema,
+  gitFetchBodySchema,
   gitRepoBodySchema,
   gitMergeBodySchema,
   gitInitBodySchema,
@@ -43,8 +44,8 @@ import { arbre, reponseJson, TREE_MAX_ENTRIES, uidDe, une } from "../files/commu
 import type { ContexteFichiers } from "../files/commun";
 import { redactedCause } from "../redacted-cause";
 import { defaultBranch, isBranchName, SWITCH, tracking } from "./branches";
+import { cloneArgs, removeFailedClone } from "./clone";
 import {
-  aheadBehind,
   inConflict,
   nulFields,
   outputLines,
@@ -52,8 +53,8 @@ import {
   readLog,
   readNameStatus,
   readNumstat,
+  readRepoStatus,
   readShortLog,
-  readStatus,
   splitWords,
 } from "./outputs";
 import {
@@ -69,6 +70,7 @@ import {
   unstage,
 } from "./operation";
 import {
+  failureText,
   git,
   gitOnPaths,
   gitOrFail,
@@ -76,7 +78,6 @@ import {
   identity,
   inTheWay,
   openRepo,
-  outputText,
   relativePath,
   relayed,
 } from "./repo";
@@ -199,7 +200,7 @@ async function network(
       env: identity(d.uid),
     }),
   );
-  if (r.timed_out) throw new HttpError(504, `git ${args[0] ?? ""}: timed out`);
+  if (r.timed_out) throw new HttpError(504, `git ${args.find((a) => !/^-|=/u.test(a)) ?? ""}: timed out`);
   throwRelayRefusal(r);
   return r;
 }
@@ -227,12 +228,11 @@ async function pushedRefs(
     data: o.data,
     pushRefs: [],
   });
-  if (trial.returncode !== 0 && trial.returncode !== 1)
-    throw new HttpError(400, safeSlice(outputText(trial), 0, 500));
+  if (trial.returncode !== 0 && trial.returncode !== 1) throw new HttpError(400, failureText(trial));
   const p = porcelainRefs(trial.stdout);
   const n = (k: string): string[] => p[k] ?? [];
   if (n("refused").length || (trial.returncode === 1 && !n("updated").length && !n("forced").length))
-    throw new HttpError(400, safeSlice(outputText(trial), 0, 500) || "Push refused by the remote repository");
+    throw new HttpError(400, failureText(trial) || "Push refused by the remote repository");
   if (n("deleted").length)
     throw new HttpError(409, `Git relay: deletion of ${n("deleted").slice(0, 5).join(", ")} refused`);
   if (n("forced").length && !o.force)
@@ -296,7 +296,7 @@ async function firstPull(
   const url = await relayed(() => remoteUrl(d.agent, d.rel, remote));
   const run = (...args: string[]) => network(ctx, d, args, { url, data, timeoutS: 300 });
   const fetched = await run("fetch", "--no-recurse-submodules", "--end-of-options", remote);
-  if (fetched.returncode !== 0) throw new HttpError(400, safeSlice(outputText(fetched), 0, 500));
+  if (fetched.returncode !== 0) throw new HttpError(400, failureText(fetched));
   const branch = (await git(d, ["branch", "--show-current"])).stdout.trim();
   const name = (await refExists(d, `refs/remotes/${remote}/${branch}`))
     ? branch
@@ -365,15 +365,13 @@ async function currentBranches(agent: AgentClient, repos: readonly string[]): Pr
 }
 
 const STATUS_ARGS: readonly (readonly string[])[] = [
-  ["branch", "--show-current"],
-  ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
-  ["status", "--porcelain=v1", "-uall"],
+  ["status", "--porcelain=v2", "--branch", "-z", "-uall"],
   ["remote", "get-url", "origin"],
-  ["diff", "--cached", "--numstat"],
-  ["diff", "--numstat"],
+  ["diff", "--cached", "--numstat", "-z"],
+  ["diff", "--numstat", "-z"],
 ];
 
-async function readRepoStatus(ctx: ContexteFichiers, uid: number, repo: string): Promise<Dict> {
+async function repoStatus(ctx: ContexteFichiers, uid: number, repo: string): Promise<Dict> {
   let d: Repo;
   try {
     d = await openRepo(ctx, uid, repo, true);
@@ -381,17 +379,19 @@ async function readRepoStatus(ctx: ContexteFichiers, uid: number, repo: string):
     if (e instanceof HttpError && [400, 403, 404].includes(e.statusCode)) return { is_repo: false };
     throw e;
   }
-  const [branch, ab, st, remote, ns, ns2] = (await Promise.all(
-    STATUS_ARGS.map((a) => git(d, a, { passive: true })),
-  )) as [GitResult, GitResult, GitResult, GitResult, GitResult, GitResult];
-  const [ahead, behind] = ab.returncode === 0 ? aheadBehind(ab.stdout) : [0, 0];
+  const [st, remote, ns, ns2] = (await Promise.all(STATUS_ARGS.map((a) => git(d, a, { passive: true })))) as [
+    GitResult,
+    GitResult,
+    GitResult,
+    GitResult,
+  ];
+  const state = readRepoStatus(st.stdout);
   const staged: Dict[] = [];
   const modified: Dict[] = [];
   const untracked: Dict[] = [];
   const conflicted: Dict[] = [];
-  for (const line of readStatus(st.stdout)) {
-    const { index: x, worktree: y } = line;
-    const fpath = line.path.includes(" -> ") ? (line.path.split(" -> ").at(-1) ?? "") : line.path;
+  for (const line of state.files) {
+    const { index: x, worktree: y, path: fpath } = line;
     if (inConflict(line)) {
       conflicted.push({ path: fpath, status: x + y });
       continue;
@@ -423,9 +423,9 @@ async function readRepoStatus(ctx: ContexteFichiers, uid: number, repo: string):
   return {
     is_repo: true,
     repo: repo || ".",
-    branch: branch.stdout.trim() || "(detached HEAD)",
-    ahead,
-    behind,
+    branch: state.branch || "(detached HEAD)",
+    ahead: state.ahead ?? 0,
+    behind: state.behind ?? 0,
     remote_url: remoteText,
     staged,
     modified,
@@ -451,7 +451,7 @@ function conflictsReply(files: readonly string[]): Dict | null {
 async function doneOrConflicts(d: Repo, r: GitResult, done: Dict): Promise<Dict> {
   const reply = conflictsReply([...(await conflictedFiles(d)).keys()]);
   if (reply) return reply;
-  if (r.returncode !== 0) throw new HttpError(400, safeSlice(outputText(r), 0, 500));
+  if (r.returncode !== 0) throw new HttpError(400, failureText(r));
   return { ok: true, ...done };
 }
 
@@ -511,7 +511,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       };
     }),
     route("GET", "status", (q, uid) =>
-      readRepoStatus(ctx, uid, parseParams(q, { query: REPO_QUERY }).query.repo),
+      repoStatus(ctx, uid, parseParams(q, { query: REPO_QUERY }).query.repo),
     ),
     route("GET", "branches", async (q, uid) => {
       const d = await openRepo(ctx, uid, parseParams(q, { query: REPO_QUERY }).query.repo);
@@ -547,7 +547,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       const file = p.path;
       const args = ["diff", "--no-color"];
       if (p.staged === "1") args.push("--cached");
-      if (file) args.push("--", file);
+      if (file) args.push("--", `:(literal)${file}`);
       const r = await git(d, args);
       return { diff: r.stdout, truncated: r.truncated };
     }),
@@ -593,22 +593,15 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
         throw new HttpError(409, `Folder '${dir}' already exists and is not empty`);
       let accepted: boolean;
       try {
-        const r = await network(ctx, root, ["clone", "--progress", "--", url, rel], {
+        const r = await network(ctx, root, cloneArgs(url, rel), {
           url,
           data,
-          timeoutS: 120,
+          timeoutS: gitSettings.cloneTimeoutS,
         });
-        if (r.returncode !== 0) throw new HttpError(400, safeSlice(outputText(r), 0, 500));
+        if (r.returncode !== 0) throw new HttpError(400, failureText(r));
         accepted = r.credentialsRequested;
       } catch (e) {
-        if (e instanceof HttpError) {
-          try {
-            await root.agent.fsop("remove", { path: rel, recursive: true, missing_ok: true });
-            if (existed) await root.agent.fsop("mkdir", { path: rel, parents: true });
-          } catch (ex) {
-            if (!estErreurAgent(ex)) throw ex;
-          }
-        }
+        if (e instanceof HttpError) await removeFailedClone(root.agent, rel, existed);
         throw e;
       }
       // Only credentials the upstream asked for (and accepted: the clone succeeded) are saved; a public repository never saw them.
@@ -649,7 +642,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       const msg = data.message.trim();
       if (!msg) throw new HttpError(400, "Message required");
       const r = await git(d, ["commit", "-m", msg, "--author", author(d.uid)]);
-      if (r.returncode !== 0) throw new HttpError(400, safeSlice(r.stderr.trim() || r.stdout.trim(), 0, 500));
+      if (r.returncode !== 0) throw new HttpError(400, failureText(r));
       return { ok: true, message: safeSlice(r.stdout.trim(), 0, 200) };
     }),
     withRepo("push", gitPushBodySchema, async (d, data) => {
@@ -672,7 +665,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       const refs = await pushedRefs(ctx, d, args, { url, data, force });
       if (!refs.size) return { ok: true, message: "Already up to date" };
       const r = await network(ctx, d, ["push", ...args], { url, data, pushRefs: refs });
-      if (r.returncode !== 0) throw new HttpError(400, safeSlice(outputText(r), 0, 500));
+      if (r.returncode !== 0) throw new HttpError(400, failureText(r));
       return { ok: true, message: safeSlice((r.stderr || r.stdout).trim(), 0, 200) };
     }),
     withRepo("pull", gitPullBodySchema, async (d, data) => {
@@ -705,30 +698,32 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       const ref = `refs/remotes/${remote}/${named}`;
       if (named && (await refExists(d, ref))) {
         const followed = await git(d, ["branch", "-q", `--set-upstream-to=${ref}`, named]);
-        if (!followed.ok) warnThrottled("git: upstream of a pulled branch", new Error(outputText(followed)));
+        if (!followed.ok) warnThrottled("git: upstream of a pulled branch", new Error(failureText(followed)));
       }
       return doneOrConflicts(d, r, { message: shortMessage(r) });
     }),
-    withRepo("fetch", gitRepoBodySchema, async (d) => {
-      const skipped: string[] = [];
-      for (const name of splitWords((await git(d, ["remote"])).stdout)) {
-        const urls =
-          name.startsWith("-") || !REF_RE.test(name)
-            ? []
-            : await relayed(() => remoteUrls(d.agent, d.rel, name));
-        if (urls.length !== 1 || !REMOTE_SCHEMES.includes(urlsplit(urls[0] as string).scheme)) {
-          skipped.push(name);
-          continue;
-        }
-        const r = await network(
-          ctx,
-          d,
-          ["fetch", "--prune", "--no-recurse-submodules", "--end-of-options", name],
-          { url: urls[0] as string, data: {} },
-        );
-        if (r.returncode !== 0) throw new HttpError(400, safeSlice((r.stderr || "").trim(), 0, 300));
+    withRepo("fetch", gitFetchBodySchema, async (d, data) => {
+      const followed = (await tracking((args) => git(d, args)))?.remote || "origin";
+      const names = splitWords((await gitOrFail(d, ["remote"])).stdout);
+      const skipped: { remote: string; reason: string }[] = [];
+      // The followed remote first: typed credentials are for it alone, and only its failure is the action's.
+      for (const name of names.sort((a, b) => Number(b === followed) - Number(a === followed))) {
+        const known = !name.startsWith("-") && REF_RE.test(name);
+        const [url = "", ...others] = known ? await relayed(() => remoteUrls(d.agent, d.rel, name)) : [];
+        if (!url || others.length) skipped.push({ remote: name, reason: "urls" });
+        else if (!REMOTE_SCHEMES.includes(urlsplit(url).scheme))
+          skipped.push({ remote: name, reason: "scheme" });
+        else
+          try {
+            const args = ["fetch", "--prune", "--no-recurse-submodules", "--end-of-options", name];
+            const r = await network(ctx, d, args, { url, data: name === followed ? data : {} });
+            if (!r.ok) throw new HttpError(400, failureText(r));
+          } catch (e) {
+            if (name === followed || !(e instanceof HttpError)) throw e;
+            skipped.push({ remote: name, reason: String(e.detail) });
+          }
       }
-      return { ok: true, ...(skipped.length ? { skipped: skipped } : {}) };
+      return { ok: true, skipped };
     }),
     withRepo("checkout", gitCheckoutBodySchema, async (d, data) => {
       const r = await gitOrFail(d, await switchArgs(d, branchArg(data.branch), data));
@@ -762,8 +757,8 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       const branch = branchArg(p.branch);
       const rLog = await git(d, ["log", "--oneline", `HEAD..${branch}`, "--format=%h%x00%s%x00%an"]);
       const commits = readShortLog(rLog.stdout.trim());
-      const rStat = await git(d, ["diff", "--numstat", `HEAD...${branch}`]);
-      const files = readNumstat(rStat.stdout.trim());
+      const rStat = await git(d, ["diff", "--numstat", "-z", `HEAD...${branch}`]);
+      const files = readNumstat(rStat.stdout);
       return {
         branch: branch,
         commits,
@@ -799,7 +794,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
         r = await git(d, ["stash", "list"]);
         return { ok: true, stashes: outputLines(r.stdout.trim()) };
       } else r = await git(d, ["stash", "drop"]);
-      if (r.returncode !== 0) throw new HttpError(400, safeSlice(outputText(r), 0, 500));
+      if (r.returncode !== 0) throw new HttpError(400, failureText(r));
       return { ok: true, message: shortMessage(r) };
     }),
     withRepo("remote", gitRemoteBodySchema, async (d, data) => {
@@ -809,7 +804,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       await checkUrl(ctx, url, d.uid);
       let r = await git(d, ["remote", "set-url", name, url]);
       if (r.returncode !== 0) r = await git(d, ["remote", "add", name, url]);
-      if (r.returncode !== 0) throw new HttpError(400, safeSlice((r.stderr || "").trim(), 0, 300));
+      if (r.returncode !== 0) throw new HttpError(400, failureText(r));
       return { ok: true };
     }),
     withRepo("config", gitConfigBodySchema, async (d, data) => {
@@ -845,10 +840,11 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
         "--no-commit-id",
         "-r",
         "--name-status",
+        "-z",
         "--end-of-options",
         h,
       ]);
-      const files = readNameStatus(filesResult.stdout.trim());
+      const files = readNameStatus(filesResult.stdout);
       const r2 = await git(d, ["show", "--no-color", "--format=", "--end-of-options", h]);
       const diff = r2.returncode === 0 ? r2.stdout : "";
       const rInfo = await git(d, ["log", "-1", "--format=%s%x00%an%x00%at", "--end-of-options", h]);
@@ -885,7 +881,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       const orCancel = async (what: string, args: readonly string[]): Promise<GitResult> => {
         const r = await git(d, args);
         if (r.returncode === 0) return r;
-        throw new HttpError(500, `${what}; restore cancelled: ${safeSlice(outputText(r), 0, 200)}`);
+        throw new HttpError(500, `${what}; restore cancelled: ${failureText(r)}`);
       };
       const unread = "Could not check the state of the working tree";
       const st = await orCancel(unread, ["status", "--porcelain=v1", "-uall"]);
@@ -916,7 +912,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
         }
       }
       const r = await git(d, ["restore", `--source=${h}`, "--staged", "--worktree", "--", "."]);
-      if (r.returncode !== 0) throw new HttpError(400, safeSlice((r.stderr || "").trim(), 0, 300));
+      if (r.returncode !== 0) throw new HttpError(400, failureText(r));
       const r2 = await git(d, [
         "commit",
         "-m",

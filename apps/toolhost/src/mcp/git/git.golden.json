@@ -476,7 +476,7 @@
     {
       "name": "git_action",
       "title": "Git Action",
-      "description": "Safe git workflow (NO commit, NO push in this version).\n\nActions:\n  init          : initialize a new repo. repo=<n>. Fails if repo exists.\n                  Creates <repo>/ at your sandbox root (/work) with `.git/`\n                  inside, and MATERIALIZES the initial branch with an empty\n                  scaffold commit (so `switch`/`start_work` work right away).\n                  branch=<n> sets initial branch (default 'main').\n  clone         : clone an HTTPS git URL into <repo>. target=<https-url>\n                  (only https:// allowed for safety \u2014 no ssh, no file://).\n                  branch=<n> optional (clones a specific branch only).\n  switch        : switch branch. branch=name. create=True to create.\n  stage         : git add. paths=[...] or empty for -A.\n  unstage       : git reset HEAD -- <paths>. paths optional (all).\n  restore       : git restore <paths> (undo worktree changes). paths required.\n  fetch         : git fetch. target=remote (default 'origin').\n  pull          : git pull (ff-only by default). target=remote, branch=name.\n                  strategy='ff-only'|'merge'|'rebase'.\n  stash         : git stash push -u. message optional.\n  stash_pop     : git stash pop.\n  stash_list    : git stash list.\n  merge         : git merge <branch> --ff-only (safe). branch required.\n                  strategy='ff-only' (default) | 'no-ff' | 'squash'.\n  cherry_check  : dry-run check if `target`=ref can be cherry-picked cleanly.\n                  (Does not actually apply \u2014 inspect conflicts first.)\n\ndry_run=True   : show what would happen without executing side-effecting ops.",
+      "description": "Safe git workflow (NO commit, NO push in this version).\n\nActions:\n  init          : initialize a new repo. repo=<n>. Fails if repo exists.\n                  Creates <repo>/ at your sandbox root (/work) with `.git/`\n                  inside, and MATERIALIZES the initial branch with an empty\n                  scaffold commit (so `switch`/`start_work` work right away).\n                  branch=<n> sets initial branch (default 'main').\n  clone         : clone an HTTPS git URL into <repo>. target=<https-url>\n                  (only https:// allowed for safety \u2014 no ssh, no file://).\n                  branch=<n> optional: the branch checked out. Takes the last\n                  50 commits of every branch (git_clone: the whole history).\n  switch        : switch branch. branch=name. create=True to create.\n  stage         : git add. paths=[...] or empty for -A.\n  unstage       : git reset HEAD -- <paths>. paths optional (all).\n  restore       : git restore <paths> (undo worktree changes). paths required.\n  fetch         : git fetch. target=remote (default 'origin').\n  pull          : git pull (ff-only by default). target=remote, branch=name.\n                  strategy='ff-only'|'merge'|'rebase'.\n  stash         : git stash push -u. message optional.\n  stash_pop     : git stash pop.\n  stash_list    : git stash list.\n  merge         : git merge <branch> --ff-only (safe). branch required.\n                  strategy='ff-only' (default) | 'no-ff' | 'squash'.\n  cherry_check  : dry-run check if `target`=ref can be cherry-picked cleanly.\n                  (Does not actually apply \u2014 inspect conflicts first.)\n\ndry_run=True   : show what would happen without executing side-effecting ops.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -697,7 +697,8 @@
         },
         "policy": {
           "serial": true,
-          "replay_safe": false
+          "replay_safe": false,
+          "timeout_s": 360
         },
         "fastmcp": {
           "tags": [
@@ -2116,7 +2117,8 @@
         },
         "policy": {
           "serial": true,
-          "replay_safe": false
+          "replay_safe": false,
+          "timeout_s": 360
         },
         "fastmcp": {
           "tags": [

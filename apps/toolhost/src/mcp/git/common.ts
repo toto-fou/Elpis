@@ -504,6 +504,11 @@ export function failureLine(r: Dict): string {
   return safeSlice(line ?? `exit code ${typeof rc === "number" ? rc : "unknown"}`, 0, 300);
 }
 
+/** Why a network command failed: the line git gives, or the refusal of the relay. */
+export function networkReason(r: Dict): string {
+  return r["ok"] === true ? failureLine(r) : String(r["fix"] || r["message"] || r["error"]);
+}
+
 /** git command that exited non-zero: stable-code error, command and outputs kept; any other envelope returned as is. */
 export function gitFailure(r: Dict, code: string, hint = "", kw: Dict = {}): Dict {
   const rc = r["returncode"];

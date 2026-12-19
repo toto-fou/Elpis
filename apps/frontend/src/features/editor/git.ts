@@ -23,6 +23,7 @@ import {
   gitDiffSchema,
   gitCommitDiffSchema,
   gitFileSchema,
+  gitFetchSchema,
   gitMergeSchema,
   gitConflictsSchema,
   gitRestoredSchema,
@@ -148,9 +149,10 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   const showGitMergeModal = ref(false);
   const gitMergePreview: Ref<MergePreview | null> = ref(null);
   const gitMergeBranch = ref("");
-  const showGitPushAuth = ref(false);
+  const showGitAuth = ref(false);
   const gitCredShowPwd = ref(false);
-  let pushForcePending = false;
+  /** Operation refused for lack of access, run again once the credentials are typed. */
+  let afterAuth: () => Promise<void> = () => Promise.resolve();
   const gitTree: Ref<TreeNode[]> = shallowRef([]);
   const gitLog: Ref<GitCommit[]> = ref([]);
   const gitDiffData: Ref<DiffCommit | null> = ref(null);
@@ -165,7 +167,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     gitCloneCreds.value = emptyCloneCreds();
     showGitCloneModal.value = false;
     gitCredShowPwd.value = false;
-    showGitPushAuth.value = false;
+    showGitAuth.value = false;
     showGitMergeModal.value = false;
     gitStatus.value = null;
     gitBranches.value = { ...EMPTY_BRANCHES };
@@ -204,17 +206,34 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   const postText = (url: string, body: Record<string, unknown>): Promise<ApiResult<string>> =>
     http.text(url, POST, { json: body });
 
-  /** Status and server text of an HTTP failure (Git access refusal recognized by its text), or `null` (network, session end…). */
-  function httpRefusal(r: ApiResult<unknown>): { status: number; detail: string } | null {
-    if (r.type === "rejected" || r.type === "forbidden" || r.type === "conflict" || r.type === "server")
-      return { status: r.status, detail: r.error.detail ?? "" };
-    return null;
+  /** Access refusal, recognized by Git's text; a 409 is a relay refusal (asking for credentials again would loop). */
+  function accessRefused(r: ApiResult<unknown>): boolean {
+    return (
+      (r.type === "rejected" || r.type === "forbidden" || r.type === "conflict" || r.type === "server") &&
+      isAccessRefusal(r.status, r.error.detail ?? "")
+    );
+  }
+
+  /** Failure of an operation with a remote (connector credentials are tried first, server-side): after an access refusal, the typed ones are asked for and `retry` runs. */
+  function showRemoteFailure(r: ApiResult<unknown>, fallback: string, retry: () => Promise<void>): void {
+    if (!accessRefused(r)) {
+      showFailure(r, fallback);
+      return;
+    }
+    afterAuth = retry;
+    showGitAuth.value = true;
+    showToast(t("editor:git.auth_required"), "error");
   }
 
   /** Operation failure: the Git or relay text for a refusal, else the fallback; nothing after a session end. */
   function showFailure(r: ApiResult<unknown>, fallback: string): void {
     reportFailure(showToast, r, withAdvice(fallback), { detail: true });
   }
+
+  const failure =
+    (fallback: string) =>
+    (r: ApiResult<unknown>): void =>
+      showFailure(r, fallback);
 
   /** Operation holding `gitLoading`; a local exception is logged and shown. */
   async function runBusy(fn: () => Promise<void>): Promise<void> {
@@ -361,9 +380,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
         const message = failureMessage(r, withAdvice(t("editor:git.clone_failed")), { detail: true });
         if (message === null) return;
         gitError.value = message;
-        const refusal = httpRefusal(r);
-        if (refusal && isAccessRefusal(refusal.status, refusal.detail))
-          Object.assign(gitCloneCreds.value, { open: true, refused: true });
+        if (accessRefused(r)) Object.assign(gitCloneCreds.value, { open: true, refused: true });
         showToast(message, "error");
       }
     });
@@ -450,8 +467,8 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   async function replay(
     url: string,
     body: Record<string, unknown>,
-    fallback: string,
     done: string,
+    failed: (r: ApiResult<unknown>) => void,
   ): Promise<void> {
     await runBusy(async () => {
       const r = await postText(url, body);
@@ -459,7 +476,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
         const stopped = decodeJson(r.value, gitConflictsSchema);
         if (stopped) showConflicts(stopped.conflicted_files);
         else showToast(done);
-      } else showFailure(r, fallback);
+      } else failed(r);
       await gitRefresh();
       if (r.type === "ok") afterDiskChange();
     });
@@ -511,47 +528,53 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     );
   }
 
-  /** Tries first (connector credentials server-side); the auth window opens only after an authentication refusal. */
   async function gitPush(force?: boolean): Promise<void> {
     await runBusy(async () => {
       const r = await post("/api/sandbox/git/push", gcreds(gb({ force: !!force })));
-      if (r.type === "ok") {
-        showToast(t("editor:git.pushed"));
-        await gitRefresh();
+      if (r.type !== "ok") {
+        showRemoteFailure(r, t("editor:git.push_failed"), () => gitPush(force));
         return;
       }
-      // Authentication refusal recognized by Git's text; a 409 is a relay refusal (asking for credentials again would loop).
-      const refusal = httpRefusal(r);
-      if (refusal && isAccessRefusal(refusal.status, refusal.detail)) {
-        pushForcePending = !!force;
-        showGitPushAuth.value = true;
-        showToast(t("editor:git.auth_required"), "error");
-      } else showFailure(r, t("editor:git.push_failed"));
+      showToast(t("editor:git.pushed"));
+      await gitRefresh();
     });
   }
 
-  async function gitPushAfterAuth(): Promise<void> {
-    showGitPushAuth.value = false;
-    if (!gitCredUser.value || !gitCredToken.value) {
-      showToast(t("editor:git.credentials_required"), "error");
-      return;
-    }
-    await gitPush(pushForcePending);
+  async function gitAfterAuth(): Promise<void> {
+    showGitAuth.value = false;
+    if (gitCredUser.value && gitCredToken.value) await afterAuth();
+    else showToast(t("editor:git.credentials_required"), "error");
   }
 
   const gitPull = (rebase?: boolean): Promise<void> =>
-    replay(
-      "/api/sandbox/git/pull",
-      gcreds(gb({ rebase: !!rebase })),
-      t("editor:git.pull_failed"),
-      t("editor:git.pulled"),
+    replay("/api/sandbox/git/pull", gcreds(gb({ rebase: !!rebase })), t("editor:git.pulled"), (r) =>
+      showRemoteFailure(r, t("editor:git.pull_failed"), () => gitPull(rebase)),
     );
 
-  const gitFetch = (): Promise<void> =>
-    operation("/api/sandbox/git/fetch", gb({}), t("editor:git.fetch_failed"), async () => {
-      showToast(t("editor:git.fetched"));
+  /** Why a remote was left out of a fetch: a reason known here, else the text of its failure. */
+  function skipReason(reason: string): string {
+    if (reason === "scheme") return t("editor:git.skip_scheme");
+    return reason === "urls" ? t("editor:git.skip_urls") : reason;
+  }
+
+  async function gitFetch(): Promise<void> {
+    await runBusy(async () => {
+      const r = await http.request("/api/sandbox/git/fetch", POST, {
+        json: gcreds(gb()),
+        schema: gitFetchSchema,
+      });
+      if (r.type !== "ok") {
+        showRemoteFailure(r, t("editor:git.fetch_failed"), gitFetch);
+        return;
+      }
+      const skipped = r.value.skipped.map(({ remote, reason }) =>
+        t("editor:git.fetch_skipped", { remote, reason: skipReason(reason) }),
+      );
+      showToast([t("editor:git.fetched"), ...skipped].join(". "), skipped.length ? "info" : "success");
+      await gitRefresh();
       await gitLoadBranches();
     });
+  }
 
   /** Switches branch: `create` makes a new one, `track` takes a remote one through the local branch that follows it. */
   async function gitCheckout(branch: string, o: { create?: boolean; track?: boolean } = {}): Promise<void> {
@@ -584,8 +607,8 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     await replay(
       "/api/sandbox/git/rebase",
       gb({ branch }),
-      t("editor:git.rebase_failed"),
       t("editor:git.rebased"),
+      failure(t("editor:git.rebase_failed")),
     );
   }
 
@@ -604,7 +627,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     const body = gb({ action, message });
     const pop = action === "pop";
     const done = pop ? t("editor:git.stash_applied") : t("editor:git.stash_created");
-    await replay("/api/sandbox/git/stash", body, t("editor:git.stash_failed"), done);
+    await replay("/api/sandbox/git/stash", body, done, failure(t("editor:git.stash_failed")));
   }
 
   async function gitSetRemote(): Promise<void> {
@@ -703,12 +726,22 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
       t("editor:git_panel.abort"),
     );
     if (!ok) return;
-    await replay("/api/sandbox/git/abort", gb({}), t("editor:git.abort_failed"), t("editor:git.aborted"));
+    await replay(
+      "/api/sandbox/git/abort",
+      gb({}),
+      t("editor:git.aborted"),
+      failure(t("editor:git.abort_failed")),
+    );
     if (gitMergePreview.value && !gitStatus.value?.operation) gitMergePreview.value.conflicts = null;
   }
 
   const gitContinue = (): Promise<void> =>
-    replay("/api/sandbox/git/continue", gb({}), t("editor:git.continue_failed"), t("editor:git.continued"));
+    replay(
+      "/api/sandbox/git/continue",
+      gb({}),
+      t("editor:git.continued"),
+      failure(t("editor:git.continue_failed")),
+    );
 
   async function gitMergeResolve(strategy: "current" | "incoming", files: string[] = []): Promise<void> {
     const stash = gitStatus.value?.operation === "stash";
@@ -1049,7 +1082,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     showGitMergeModal,
     gitMergePreview,
     gitMergeBranch,
-    showGitPushAuth,
+    showGitAuth,
     gitCredShowPwd,
     gitTree,
     gitLog,
@@ -1072,7 +1105,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     gitDiscard,
     gitCommit,
     gitPush,
-    gitPushAfterAuth,
+    gitAfterAuth,
     gitPull,
     gitFetch,
     gitCheckout,

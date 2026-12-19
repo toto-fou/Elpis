@@ -38,19 +38,6 @@ export function splitWords(text: string): string[] {
   return text.split(/\p{White_Space}+/u).filter((w) => w !== "");
 }
 
-/** `[ahead, behind]` of `git rev-list --left-right --count`; `[0, 0]` when git printed anything else. */
-export function aheadBehind(output: string): [number, number] {
-  const words = splitWords(output);
-  if (words.length !== 2) return [0, 0];
-  const ahead = integerFromText(words[0] ?? "");
-  const behind = integerFromText(words[1] ?? "");
-  if (ahead === undefined || behind === undefined) {
-    skipped("the ahead and behind counts", "not integers");
-    return [0, 0];
-  }
-  return [ahead, behind];
-}
-
 interface FileChange {
   readonly path: string;
   readonly add: number;
@@ -62,38 +49,29 @@ function changeCount(text: string): number | undefined {
   return text === "-" ? 0 : integerFromText(text);
 }
 
-/** The files of a `--numstat` output, in order; a line with fewer than three columns or an unreadable count is skipped. */
+/** The files of a `--numstat -z` output, in order, a renamed one under its new name; an entry with an unreadable count is skipped. */
 export function readNumstat(output: string): FileChange[] {
   const files: FileChange[] = [];
-  for (const line of outputLines(output)) {
-    const columns = line.split("\t");
-    const [added, removed, path] = columns;
-    if (columns.length < 3 || path === undefined) continue;
-    const add = changeCount(added ?? "");
-    const del = changeCount(removed ?? "");
-    if (add === undefined || del === undefined) skipped("a numstat", "count is not an integer");
+  const entries = output.split("\0");
+  for (let i = 0; i < entries.length; i++) {
+    const [added = "", removed = "", name] = splitFields(entries[i] ?? "", "\t", 2);
+    if (name === undefined) continue;
+    // A renamed file: no name, then its previous name and its new one.
+    const path = name || entries[(i += 2)];
+    const add = changeCount(added);
+    const del = changeCount(removed);
+    if (path === undefined || add === undefined || del === undefined)
+      skipped("a numstat", "cut, or not a count");
     else files.push({ path, add, del });
   }
   return files;
 }
 
-/** One line of `git status --porcelain=v1`: the two status columns and the path text after them. */
+/** A file of the status: its two status columns and its path. */
 interface StatusLine {
   readonly index: string;
   readonly worktree: string;
   readonly path: string;
-}
-
-/** The lines of a porcelain status long enough to hold a path (columns, a space, one character); the others are skipped. */
-export function readStatus(output: string): StatusLine[] {
-  const lines: StatusLine[] = [];
-  for (const line of outputLines(output)) {
-    const chars = Array.from(line);
-    const [index, worktree] = chars;
-    if (chars.length >= 4 && index !== undefined && worktree !== undefined)
-      lines.push({ index, worktree, path: chars.slice(3).join("") });
-  }
-  return lines;
 }
 
 /** State of a repository: branch (empty on a detached HEAD), branch it follows and the commits each has that the other does not (`null` without one, or once it is gone), changed files. */
@@ -208,12 +186,8 @@ export function readShortLog(output: string): { short: string; message: string; 
   return commits;
 }
 
-/** The files of `git diff-tree --name-status`: status, a tab, the path; a line without a tab is skipped. */
+/** The files of `git diff-tree --name-status -z`: the status, then the path. */
 export function readNameStatus(output: string): { status: string; path: string }[] {
-  const files: { status: string; path: string }[] = [];
-  for (const line of outputLines(output)) {
-    const [status, path] = splitFields(line, "\t", 1);
-    if (status !== undefined && path !== undefined) files.push({ status, path });
-  }
-  return files;
+  const fields = nulFields(output);
+  return fields.flatMap((path, i) => (i % 2 ? [{ status: fields[i - 1] ?? "", path }] : []));
 }

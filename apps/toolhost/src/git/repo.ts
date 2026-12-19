@@ -10,8 +10,8 @@ import type { AgentClient, GitResult, StatEntry } from "../files";
 import type { ContexteFichiers } from "../files/commun";
 import { nulFields } from "./outputs";
 
-/** Output kept from one git command (diff, show…); tests can change it. */
-export const gitSettings = { maxOutput: 8 << 20 };
+/** Output kept from one git command (diff, show…) and time left to a clone; tests can change them. */
+export const gitSettings = { maxOutput: 8 << 20, cloneTimeoutS: 300 };
 /** Repository of a request: the agent of the account's sandbox and its path relative to /work (`""`: the root). */
 export interface Repo {
   readonly uid: number;
@@ -114,8 +114,10 @@ export async function git(
   return r;
 }
 
-export function outputText(r: GitResult): string {
-  return (r.stderr || r.stdout || "").trim();
+/** What a failed git says, 500 characters at most: its beginning, and its end where the cause often is. */
+export function failureText(r: GitResult): string {
+  const text = (r.stderr || r.stdout || "").trim();
+  return text.length <= 500 ? text : `${safeSlice(text, 0, 248)}\n…\n${safeSlice(text, text.length - 248)}`;
 }
 
 interface Outcome {
@@ -127,7 +129,7 @@ interface Outcome {
 /** `git <args>` that must succeed; 400 with git's text otherwise. */
 export async function gitOrFail(d: Repo, args: readonly string[], o: Outcome = {}): Promise<GitResult> {
   const r = await git(d, args, o);
-  if (!(o.codes ?? [0]).includes(r.returncode)) throw new HttpError(400, safeSlice(outputText(r), 0, 500));
+  if (!(o.codes ?? [0]).includes(r.returncode)) throw new HttpError(400, failureText(r));
   return r;
 }
 

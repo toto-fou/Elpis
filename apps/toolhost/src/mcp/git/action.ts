@@ -6,6 +6,7 @@ import { ok } from "@elpis/mcp-tools";
 
 import { agentEnAnglais } from "../anglais";
 import { avecChangements } from "../changements";
+import { gitClone } from "./clone";
 import { SWITCH, tracking } from "../../git/branches";
 import { ToolRefusal } from "../../tool-refusal";
 import {
@@ -21,7 +22,6 @@ import {
   repoGit,
   repoPolicy,
   runGit,
-  runGitNetwork,
   runGitPull,
   runGitReadOnly,
   runGitRemote,
@@ -140,6 +140,15 @@ async function initOrClone(c: GitAccount, act: string, a: GitActionArgs): Promis
   const refusal = repoNameRefusal(a.repo);
   if (refusal) return refusal;
   const repo = a.repo;
+  if (act === "clone") {
+    if (!a.target)
+      return gitError(
+        "target required",
+        "Pass target='<https-url>' (https:// only). Example: target='https://github.com/user/repo.git'",
+      );
+    const { target: url, branch, dry_run } = a;
+    return gitClone(c, { url, into_path: repo, branch, depth: 50, dry_run });
+  }
   let exists: boolean;
   try {
     exists = (await c.space.stat(repo))["kind"] !== "missing";
@@ -147,76 +156,28 @@ async function initOrClone(c: GitAccount, act: string, a: GitActionArgs): Promis
     if (!(e instanceof AgentError)) throw e;
     return gitError(e.code, agentEnAnglais(e.code, e.message));
   }
-  if (act === "init") {
-    if (exists)
-      return gitError(
-        `repo_exists: ${repo}`,
-        `Folder already exists. Use a different repo name or remove it first via manage_files(action='delete', path=${JSON.stringify(repo)}, recursive=True).`,
-      );
-    const branch = a.branch ? validBranch(a.branch) : "main";
-    const cmd = ["git", "init", "-q", "-b", branch, "--", repo];
-    if (a.dry_run)
-      return ok({ dry_run: true, action: "init", repo, would_run: cmd, would_create: containerCwd(repo) });
-    const lookalike = await c.space.jumeauUnicode(repo);
-    const r = await runGit(c, "", cmd);
-    if (succeeded(r)) {
-      await ensureConfig(c, repo);
-      const scaffold = await runGit(c, repo, ["git", "commit", "--allow-empty", "-m", INIT_SCAFFOLD_MSG]);
-      r["repo"] = repo;
-      r["repo_path"] = containerCwd(repo);
-      r["initial_branch"] = branch;
-      r["branch_materialized"] = succeeded(scaffold);
-      r["hint"] =
-        `Repo initialized — branch '${branch}' exists (scaffold commit). Add files with git_write(repo='${repo}', action='write', path='...', content='...'), then commit with git_commit (the FIRST real commit is allowed directly on '${branch}'; afterwards use git_start_work).`;
-      if (lookalike) r["warning"] = lookalike;
-    }
-    return r;
-  }
-  if (!a.target)
-    return gitError(
-      "target required",
-      "Pass target='<https-url>' (https:// only). Example: target='https://github.com/user/repo.git'",
-    );
-  const url = a.target.trim();
   if (exists)
     return gitError(
       `repo_exists: ${repo}`,
-      `Folder already exists at ${repo}. Pick another repo name or delete it first.`,
+      `Folder already exists. Use a different repo name or remove it first via manage_files(action='delete', path=${JSON.stringify(repo)}, recursive=True).`,
     );
-  const cmd = ["git", "clone", "--depth", "50"];
-  if (a.branch) cmd.push("--branch", validBranch(a.branch), "--single-branch");
-  cmd.push("--", url, repo);
+  const branch = a.branch ? validBranch(a.branch) : "main";
+  const cmd = ["git", "init", "-q", "-b", branch, "--", repo];
   if (a.dry_run)
-    return ok({
-      dry_run: true,
-      action: "clone",
-      repo,
-      url,
-      would_run: cmd,
-      would_create: containerCwd(repo),
-    });
+    return ok({ dry_run: true, action: "init", repo, would_run: cmd, would_create: containerCwd(repo) });
   const lookalike = await c.space.jumeauUnicode(repo);
-  const r = await runGitNetwork(c, "", cmd.slice(1), { url, timeout: 120 });
-  if (r["error"] === "git_rule") return gitError(`git_rule_refused: ${String(r["fix"] || r["message"])}`);
-  if (["blocked_remote", "scheme_not_relayed", "malformed_url"].includes(String(r["error"])))
-    return gitError(
-      `clone_url_blocked: ${String(r["fix"] || r["message"])}`,
-      "Only http(s) URLs are accepted: no ssh/file, no embedded credentials, and the host must not resolve to a loopback or link-local address (SSRF protection).",
-    );
-  if (!succeeded(r)) {
-    const detail = String(r["stderr"] || r["stdout"] || r["fix"] || r["error"] || "");
-    return gitError("clone_failed", `git clone failed: ${[...detail].slice(0, 400).join("")}`, {
-      remote: url,
-      repo,
-      returncode: r["returncode"] ?? null,
-    });
+  const r = await runGit(c, "", cmd);
+  if (succeeded(r)) {
+    await ensureConfig(c, repo);
+    const scaffold = await runGit(c, repo, ["git", "commit", "--allow-empty", "-m", INIT_SCAFFOLD_MSG]);
+    r["repo"] = repo;
+    r["repo_path"] = containerCwd(repo);
+    r["initial_branch"] = branch;
+    r["branch_materialized"] = succeeded(scaffold);
+    r["hint"] =
+      `Repo initialized — branch '${branch}' exists (scaffold commit). Add files with git_write(repo='${repo}', action='write', path='...', content='...'), then commit with git_commit (the FIRST real commit is allowed directly on '${branch}'; afterwards use git_start_work).`;
+    if (lookalike) r["warning"] = lookalike;
   }
-  r["repo"] = repo;
-  r["repo_path"] = containerCwd(repo);
-  r["url"] = url;
-  r["hint"] =
-    `Cloned successfully. List files with git_query(repo='${repo}', action='files') or browse with list_files(path='${repo}').`;
-  if (lookalike) r["warning"] = lookalike;
   return r;
 }
 

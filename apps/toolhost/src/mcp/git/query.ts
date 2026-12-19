@@ -245,21 +245,18 @@ async function repoQuery(c: GitAccount, act: string, a: QueryArgs): Promise<Dict
         "--oneline",
         "--decorate",
       ];
-      if (target) args.push(safeRef(target));
-      return runGitReadOnly(c, rp, args);
+      // `--`: a reference is never read as the file of the same name.
+      return runGitReadOnly(c, rp, [...args, ...(target ? [safeRef(target)] : []), "--"]);
     }
     case "diff": {
       const rev: string[] = [];
       if (target && target2) rev.push(`${safeRef(target)}..${safeRef(target2)}`);
-      else if (target) {
-        const tl = target.toLowerCase();
-        rev.push(tl.includes("staged") || tl.includes("cached") ? "--staged" : safeRef(target));
-      }
+      else if (target) rev.push(/^(?:--)?(?:staged|cached)$/iu.test(target) ? "--staged" : safeRef(target));
       return boundedDiff(
         c,
         rp,
-        ["diff", "-U1", ...rev],
-        ["diff", "--stat=200", "--stat-graph-width=20", ...rev],
+        ["diff", "-U1", ...rev, "--"],
+        ["diff", "--stat=200", "--stat-graph-width=20", ...rev, "--"],
       );
     }
     case "show": {
@@ -268,8 +265,8 @@ async function repoQuery(c: GitAccount, act: string, a: QueryArgs): Promise<Dict
       return boundedDiff(
         c,
         rp,
-        ["show", ref],
-        ["show", "--stat=200", "--stat-graph-width=20", "--format=", ref],
+        ["show", ref, "--"],
+        ["show", "--stat=200", "--stat-graph-width=20", "--format=", ref, "--"],
       );
     }
     case "blame": {

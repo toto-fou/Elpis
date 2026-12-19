@@ -15,6 +15,13 @@ export const routes: readonly ContratRoute[] = [
   c(
     "admin-images",
     "POST",
+    "/api/admin/video/test",
+    adminImages.schemaReponseEssaiImages,
+    adminImages.schemaCorpsEssaiImages,
+  ),
+  c(
+    "admin-images",
+    "POST",
     "/api/admin/image/models",
     adminImages.schemaReponseModelesImages,
     adminImages.schemaCorpsEssaiImages,

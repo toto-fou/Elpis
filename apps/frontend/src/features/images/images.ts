@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/images/images.ts — chat Images mode: composer options, engine status, account preferences, viewer and gallery. */
+/** apps/frontend/src/features/images/images.ts — chat images: engine status, account preference helpers for Settings, viewer, shared image actions (open in the Studio, download, undoable delete). */
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import type { Ref } from "vue";
 
@@ -13,12 +13,8 @@ import {
   imageFlipRatio,
   imageFmtSec,
   imageIsPortrait,
-  imagePickFixed,
-  imageRatioName,
   imageRequestLabel,
-  imageSizeFor,
   imageSizeLabel,
-  imageInitialProgress,
   isImageMessage,
   normalizeImagePrefs,
   ratioParts,
@@ -36,11 +32,6 @@ export interface ToastOptions {
   onExpire?: () => unknown;
 }
 
-export interface ImageAttachment {
-  isImage?: boolean;
-  [key: string]: unknown;
-}
-
 export interface ImageSettings {
   image_ready?: boolean;
   image_enabled?: boolean;
@@ -50,30 +41,12 @@ export interface ImageSettings {
 
 export interface ImagesRefs {
   settings: Ref<ImageSettings>;
-  isStreaming?: Ref<boolean>;
-  attachedFiles?: Ref<ImageAttachment[]>;
-  currentChatId?: Ref<string | null>;
 }
 
 export interface ImagesContext {
   showToast(message: string, type?: string, options?: ToastOptions): void;
-  focusInput?: () => void;
-  openChat?: (id: string) => unknown;
-}
-
-interface ImageOptions {
-  ratio: string;
-  side: number;
-  n: number;
-  enhance: boolean;
-  fixed: string;
-  custom: boolean;
-  cw: number;
-  ch: number;
-  seed: string | number;
-  negative_prompt: string;
-  steps: string | number;
-  strength: number;
+  /** Opens an image in the Studio's editor. */
+  openInStudio(id: string): Promise<void>;
 }
 
 interface ViewerImage {
@@ -84,19 +57,6 @@ interface ViewerImage {
   meta: { model?: string; duration_s?: number } | null;
   captures: boolean;
 }
-
-export interface GalleryApi {
-  filter: "all" | "chat";
-  items: DisplayedImage[];
-  next: number | null;
-  total: number;
-  keep: number;
-  loading: boolean;
-  done: boolean;
-  error: string;
-}
-
-const PAGE_GALLERY = 48;
 
 interface PendingWindow {
   __elpisImageDeletes?: Set<string>;
@@ -149,15 +109,11 @@ function copyFallback(text: string): boolean {
   return ok;
 }
 
-/** Tab loops over the controls of the window (viewer, gallery). */
-function loopTab(e: KeyboardEvent, selector: string, visibleOnly: boolean): void {
+/** Tab loops over the controls of the viewer. */
+function loopTab(e: KeyboardEvent, selector: string): void {
   const root = e.currentTarget as HTMLElement | null;
-  let list = root ? Array.from(root.querySelectorAll<HTMLElement>(selector)) : [];
-  if (visibleOnly) list = list.filter((el) => el.offsetParent !== null);
-  if (!list.length) {
-    if (visibleOnly) e.preventDefault();
-    return;
-  }
+  const list = root ? Array.from(root.querySelectorAll<HTMLElement>(selector)) : [];
+  if (!list.length) return;
   const i = list.indexOf(document.activeElement as HTMLElement);
   let nextIndex = e.shiftKey ? i - 1 : i + 1;
   if (i < 0) nextIndex = e.shiftKey ? list.length - 1 : 0;
@@ -167,28 +123,16 @@ function loopTab(e: KeyboardEvent, selector: string, visibleOnly: boolean): void
   list[nextIndex]?.focus();
 }
 
-export function createImages(api: ApiImages, refs: ImagesRefs, ctx: ImagesContext) {
-  const { settings, isStreaming, attachedFiles, currentChatId } = refs;
+/** REST calls of the chat images; the engine status is read loosely. */
+type ChatImagesApi = Pick<ApiImages, "delete"> & {
+  status(known?: boolean): Promise<ImageEngineStatus | null>;
+};
+
+export function createImages(api: ChatImagesApi, refs: ImagesRefs, ctx: ImagesContext) {
+  const { settings } = refs;
   const { showToast } = ctx;
 
-  const imageMode = ref(false);
   const imageStatus = ref<ImageEngineStatus | null>(null);
-  const imagePop = ref("");
-  const imageOpts = reactive<ImageOptions>({
-    ratio: "1:1",
-    side: 1024,
-    n: 1,
-    enhance: false,
-    fixed: "",
-    custom: false,
-    cw: 1024,
-    ch: 1024,
-    seed: "",
-    negative_prompt: "",
-    steps: "",
-    strength: 0.75,
-  });
-  const imageEditRef = ref<{ id: string; url: string; thumb_url: string } | null>(null);
   const imageViewer = ref<ViewerImage | null>(null);
   const cellState = reactive<Record<string, string>>({});
 
@@ -196,70 +140,17 @@ export function createImages(api: ApiImages, refs: ImagesRefs, ctx: ImagesContex
     const s = settings.value || {};
     return !!s.image_ready && s.image_enabled !== false;
   });
-  const imageSeedSet = computed(() => {
-    const v = parseInt(String(imageOpts.seed).trim(), 10);
-    return Number.isFinite(v) && v >= 0;
-  });
 
-  let statusReadAt = 0;
-  let prefsApplied = false;
-  async function loadImageStatus(force?: boolean): Promise<ImageEngineStatus | null> {
-    if (!force && imageStatus.value && Date.now() - statusReadAt < 30000) return imageStatus.value;
-    const st = await api.status();
-    if (st) {
-      imageStatus.value = st;
-      statusReadAt = Date.now();
-      if (!prefsApplied) {
-        applyPrefs(st.prefs || (settings.value || {}).image_prefs);
-        prefsApplied = true;
-      }
-    }
-    return imageStatus.value;
+  /** Settings only show what the server knows: the engines are not asked at startup. */
+  async function loadImageStatus(): Promise<void> {
+    const st = await api.status(true);
+    if (st) imageStatus.value = st;
   }
 
-  function applyPrefs(p: unknown): void {
-    const n = normalizeImagePrefs(p, imageStatus.value);
-    imageOpts.ratio = n.ratio;
-    imageOpts.side = n.side;
-    imageOpts.n = n.n;
-    imageOpts.enhance = n.enhance;
-    const st: Partial<ImageEngineStatus> = imageStatus.value ?? {};
-    if (st.size_policy === "fixed") imageOpts.fixed = imagePickFixed(st.sizes, n.ratio, n.side);
-  }
-
-  function currentPrefs(): ImagePreferences {
-    return { ratio: imageOpts.ratio, side: imageOpts.side, n: imageOpts.n, enhance: !!imageOpts.enhance };
-  }
-
-  let prefsTimer: ReturnType<typeof setTimeout> | null = null;
-  function savePrefs(): void {
-    const p = currentPrefs();
-    if (settings.value) settings.value.image_prefs = p;
-    if (prefsTimer) clearTimeout(prefsTimer);
-    prefsTimer = setTimeout(() => {
-      prefsTimer = null;
-      api.savePreferences(p).catch((err: unknown) => {
-        log.warn("[images] preferences not saved", err);
-        showToast(t("images:toasts.prefs_not_saved"), "error");
-      });
-    }, 600);
-  }
-
-  watch(
-    () => JSON.stringify((settings.value || {}).image_prefs || null),
-    (v, previous) => {
-      if (v === previous || v === "null") return;
-      const p = (settings.value || {}).image_prefs;
-      if (JSON.stringify(currentPrefs()) === JSON.stringify(normalizeImagePrefs(p, imageStatus.value)))
-        return;
-      applyPrefs(p);
-    },
-  );
   watch(
     () => [!!(settings.value || {}).image_ready, (settings.value || {}).image_enabled !== false] as const,
     ([ready, checked]) => {
-      if (ready && checked) void loadImageStatus(true);
-      else if (imageMode.value) closeImageMode();
+      if (ready && checked) void loadImageStatus();
     },
   );
 
@@ -276,34 +167,10 @@ export function createImages(api: ApiImages, refs: ImagesRefs, ctx: ImagesContex
     return (st.sides || []).filter((s) => s <= max);
   });
   const imageMaxN = computed(() => Math.max(1, Number((imageStatus.value || {}).max_n) || 1));
-  const imageFeatures = computed(() => (imageStatus.value || {}).features || {});
   const imageFixedSizes = computed<unknown[]>(() => {
     const st: Partial<ImageEngineStatus> = imageStatus.value ?? {};
     return st.size_policy === "fixed" ? st.sizes || [] : [];
   });
-
-  const stepPx = (): number => Number((imageStatus.value || {}).step) || 64;
-  const maxSide = (): number => Number((imageStatus.value || {}).max_side) || 2048;
-
-  /** Size of the next request. */
-  function imageSize(over?: { ratio?: string | null; n?: number | null }): { w: number; h: number } {
-    const o = over || {};
-    if (imageFixedSizes.value.length) {
-      const choice =
-        (o.ratio ? imagePickFixed(imageFixedSizes.value, o.ratio, imageOpts.side) : "") ||
-        imageOpts.fixed ||
-        imagePickFixed(imageFixedSizes.value, imageOpts.ratio, imageOpts.side);
-      return parseSize(choice) || { w: 1024, h: 1024 };
-    }
-    if (imageOpts.custom && !o.ratio) {
-      const p = stepPx();
-      const maxPx = maxSide();
-      const roundTo = (v: number): number =>
-        Math.min(maxPx, Math.max(p, Math.round((Number(v) || 1024) / p) * p));
-      return { w: roundTo(imageOpts.cw), h: roundTo(imageOpts.ch) };
-    }
-    return imageSizeFor(o.ratio || imageOpts.ratio, Math.min(imageOpts.side, maxSide()), stepPx());
-  }
 
   /** CSS thumbnail of a ratio (box of 14 px at most). */
   function ratioBox(ratio: string): { width: string; height: string } {
@@ -315,88 +182,10 @@ export function createImages(api: ApiImages, refs: ImagesRefs, ctx: ImagesContex
     };
   }
 
-  function imageFormatLabel(): string {
-    if (imageFixedSizes.value.length) {
-      const d = imageSize();
-      return `${d.w}×${d.h}`;
-    }
-    if (imageOpts.custom) return t("images:format.custom");
-    return imageRatioName(imageOpts.ratio);
-  }
-
-  function markFixedSize(): void {
-    if (imageFixedSizes.value.length)
-      imageOpts.fixed = imagePickFixed(imageFixedSizes.value, imageOpts.ratio, imageOpts.side);
-  }
-
-  function setImageRatio(r: string): void {
-    const base = imageBaseRatio(r);
-    imageOpts.ratio = imageIsPortrait(imageOpts.ratio) && base !== "1:1" ? imageFlipRatio(base) : base;
-    imageOpts.custom = false;
-    markFixedSize();
-    imagePop.value = "";
-    savePrefs();
-  }
-  function flipImageRatio(): void {
-    if (imageOpts.custom) {
-      const w = imageOpts.cw;
-      imageOpts.cw = imageOpts.ch;
-      imageOpts.ch = w;
-      return;
-    }
-    if (imageOpts.ratio === "1:1") return;
-    imageOpts.ratio = imageFlipRatio(imageOpts.ratio);
-    markFixedSize();
-    savePrefs();
-  }
-  function setImageSide(v: unknown): void {
-    const n = parseInt(String(v), 10);
-    if (!n) return;
-    imageOpts.side = n;
-    savePrefs();
-  }
-  function setImageFixed(size: string): void {
-    const d = parseSize(size);
-    if (!d) return;
-    imageOpts.fixed = `${d.w}x${d.h}`;
-    let best = imageOpts.ratio;
-    let gap = Infinity;
-    for (const r of IMAGE_RATIOS_ALL) {
-      const p = ratioParts(r);
-      if (!p) continue;
-      const e = Math.abs(Math.log(d.w / d.h / (p[0] / p[1])));
-      if (e < gap) {
-        gap = e;
-        best = r;
-      }
-    }
-    imageOpts.ratio = best;
-    imageOpts.side = Math.max(d.w, d.h);
-    savePrefs();
-  }
-  function setImageN(v: unknown): void {
-    imageOpts.n = Math.max(1, Math.min(parseInt(String(v), 10) || 1, imageMaxN.value));
-    savePrefs();
-  }
-  function toggleImageEnhance(): void {
-    imageOpts.enhance = !imageOpts.enhance;
-    savePrefs();
-  }
-  function setImageCustom(on: boolean): void {
-    if (on && !imageOpts.custom) {
-      const d = imageSize();
-      imageOpts.cw = d.w;
-      imageOpts.ch = d.h;
-    }
-    imageOpts.custom = !!on;
-  }
-  function clearImageSeed(): void {
-    imageOpts.seed = "";
-  }
-
   function prefsForm(): Record<string, unknown> {
     const s = settings.value || {};
-    if (!s.image_prefs || typeof s.image_prefs !== "object") s.image_prefs = currentPrefs();
+    if (!s.image_prefs || typeof s.image_prefs !== "object")
+      s.image_prefs = normalizeImagePrefs(null, imageStatus.value);
     return s.image_prefs as Record<string, unknown>;
   }
   function setPrefRatio(r: string): void {
@@ -407,113 +196,6 @@ export function createImages(api: ApiImages, refs: ImagesRefs, ctx: ImagesContex
   function flipPrefRatio(): void {
     const p = prefsForm();
     if (p["ratio"] && p["ratio"] !== "1:1") p["ratio"] = imageFlipRatio(p["ratio"]);
-  }
-  function toggleImagePop(name: string): void {
-    imagePop.value = imagePop.value === name ? "" : name;
-  }
-
-  async function toggleImageMode(on?: boolean): Promise<boolean> {
-    const nextIndex = on === undefined ? !imageMode.value : !!on;
-    if (nextIndex) {
-      const st = await loadImageStatus();
-      if (!st || !st.available) {
-        showToast(st && st.ready ? t("images:toasts.disabled") : t("images:toasts.no_engine"), "info");
-        imageMode.value = false;
-        return false;
-      }
-      if (imageOpts.n > imageMaxN.value) imageOpts.n = imageMaxN.value;
-    } else {
-      imageEditRef.value = null;
-    }
-    imageMode.value = nextIndex;
-    imagePop.value = "";
-    if (nextIndex && ctx.focusInput) ctx.focusInput();
-    return nextIndex;
-  }
-
-  function closeImageMode(): void {
-    imageMode.value = false;
-    imagePop.value = "";
-    imageEditRef.value = null;
-  }
-
-  /** Escape: closes the popover, else leaves the mode when the field is empty and focused; true if the key was taken. */
-  function imageEscape(emptyField: boolean, inputFocused: boolean): boolean {
-    if (imagePop.value) {
-      imagePop.value = "";
-      return true;
-    }
-    if (imageMode.value && emptyField && inputFocused) {
-      closeImageMode();
-      return true;
-    }
-    return false;
-  }
-
-  if (attachedFiles) {
-    watch(
-      () => attachedFiles.value.length,
-      (n, previous) => {
-        if (!imageMode.value || !(n > (previous || 0))) return;
-        const list = attachedFiles.value;
-        const images = list.filter((f) => f && f.isImage);
-        if (images.length !== list.length || images.length > 1) {
-          const last = images[images.length - 1];
-          attachedFiles.value = last ? [last] : [];
-          showToast(t("chat:core.send.images_single"), "info");
-        }
-        if (attachedFiles.value.length) imageEditRef.value = null;
-      },
-    );
-  }
-
-  async function editGeneratedImage(r: DisplayedImage | null | undefined): Promise<void> {
-    if (!r || !r.id) return;
-    if (!imageMode.value && !(await toggleImageMode(true))) return;
-    if (attachedFiles && attachedFiles.value.length) {
-      attachedFiles.value = [];
-      showToast(t("images:toasts.attachment_replaced"), "info");
-    }
-    imageEditRef.value = { id: r.id, url: r.url || `/api/images/${r.id}`, thumb_url: r.thumb_url || "" };
-    if (ctx.focusInput) ctx.focusInput();
-  }
-  function clearImageEditRef(): void {
-    imageEditRef.value = null;
-  }
-
-  /** Options of the message to send (`image_request`); `over`: ratio and count for this request only (/image command). */
-  function buildImageRequest(
-    withSource?: boolean,
-    over?: { ratio?: string | null; n?: number | null },
-  ): ImageRequest {
-    const o = over || {};
-    const st: Partial<ImageEngineStatus> = imageStatus.value ?? {};
-    const f = st.features || {};
-    const req: ImageRequest = {
-      n: Math.max(1, Math.min(parseInt(String(o.n || imageOpts.n), 10) || 1, imageMaxN.value)),
-    };
-    const d = imageSize(o);
-    req.size = `${d.w}x${d.h}`;
-    if (!imageFixedSizes.value.length && (o.ratio || !imageOpts.custom)) {
-      req.ratio = o.ratio || imageOpts.ratio;
-      req.side = Math.max(d.w, d.h);
-    }
-    if (imageOpts.enhance && st.enhance_enabled !== false) req.enhance = true;
-    if (imageEditRef.value) req.ref_image_id = imageEditRef.value.id;
-    if (f.strength && (imageEditRef.value || withSource)) {
-      const v = Number(imageOpts.strength);
-      if (v >= 0.05 && v <= 1) req.strength = Math.round(v * 100) / 100;
-    }
-    if (f.seed && imageSeedSet.value) req.seed = parseInt(String(imageOpts.seed).trim(), 10);
-    if (f.steps) {
-      const s = parseInt(String(imageOpts.steps).trim(), 10);
-      if (Number.isFinite(s) && s > 0) req.steps = s;
-    }
-    if (f.negative) {
-      const neg = String(imageOpts.negative_prompt || "").trim();
-      if (neg) req.negative_prompt = neg;
-    }
-    return req;
   }
 
   /** Width, height and count of a request (error tile after a reload). */
@@ -683,102 +365,19 @@ export function createImages(api: ApiImages, refs: ImagesRefs, ctx: ImagesContex
       return;
     }
     if (e.key !== "Tab") return;
-    loopTab(e, "button:not([disabled])", false);
+    loopTab(e, "button:not([disabled])");
   }
 
-  const imageGallery = ref<GalleryApi | null>(null);
-  let gallerySeq = 0;
-  let galleryReturnFocus: HTMLElement | null = null;
-  async function loadMoreGallery(): Promise<void> {
-    const g = imageGallery.value;
-    if (!g || g.loading || g.done) return;
-    const seq = gallerySeq;
-    imageGallery.value = Object.assign({}, g, { loading: true, error: "" });
-    const chat =
-      g.filter === "chat" && currentChatId && currentChatId.value ? String(currentChatId.value) : null;
-    const res = await api.gallery({ limit: PAGE_GALLERY, before: g.next, chat });
-    if (seq !== gallerySeq || !imageGallery.value) return;
-    const cur = imageGallery.value;
-    if (!res) {
-      imageGallery.value = Object.assign({}, cur, { loading: false, error: t("images:gallery.unavailable") });
-      return;
-    }
-    const items = cur.items.concat((res.items || []).filter((it) => it && it.id));
-    const next = res.next_before === null || res.next_before === undefined ? null : res.next_before;
-    imageGallery.value = Object.assign({}, cur, {
-      items,
-      next,
-      done: next === null,
-      loading: false,
-      total: Number(res.total) || items.length,
-      keep: Number(res.keep) || 0,
-    });
-  }
-  async function openImageGallery(filterName?: string): Promise<void> {
-    gallerySeq++;
-    if (!imageGallery.value) galleryReturnFocus = (document.activeElement as HTMLElement | null) || null;
-    imageGallery.value = {
-      filter: filterName === "chat" ? "chat" : "all",
-      items: [],
-      next: null,
-      total: 0,
-      keep: 0,
-      loading: false,
-      done: false,
-      error: "",
-    };
-    void nextTick(() => {
-      const el = document.querySelector<HTMLElement>("[data-image-gallery]");
-      if (el && el.focus) el.focus();
-    });
-    await loadMoreGallery();
-  }
-  function setGalleryFilter(filterName: "all" | "chat"): void {
-    const g = imageGallery.value;
-    if (!g || g.filter === filterName) return;
-    if (filterName === "chat" && !(currentChatId && currentChatId.value)) return;
-    void openImageGallery(filterName);
-  }
-  function closeImageGallery(): void {
-    gallerySeq++;
-    imageGallery.value = null;
-    const el = galleryReturnFocus;
-    galleryReturnFocus = null;
-    try {
-      if (el && el.focus) el.focus();
-    } catch (err) {
-      log.debug("[images] gallery focus not restored", err);
-    }
-  }
-  function imageGalleryKeydown(e: KeyboardEvent | null | undefined): void {
-    if (!e || e.key !== "Tab" || imageViewer.value) return;
-    loopTab(
-      e,
-      'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      true,
-    );
-  }
-  function onGalleryScroll(e: Event | null | undefined): void {
-    const el = e && (e.target as HTMLElement | null);
-    if (el && el.scrollTop + el.clientHeight >= el.scrollHeight - 240) void loadMoreGallery();
-  }
-  function openGalleryItem(i: number): void {
-    const g = imageGallery.value;
-    if (g) openImageViewer(g.items, i, {});
-  }
-  function openImageChat(chatId: string | null | undefined): void {
-    if (!chatId) return;
-    imageViewer.value = null;
-    closeImageGallery();
-    if (ctx.openChat) void ctx.openChat(chatId);
+  /** "Edit": opens the image in the Studio's editor. */
+  function openImageInStudio(r: DisplayedImage | null | undefined): void {
+    if (r && r.id) void ctx.openInStudio(r.id);
   }
 
-  const canEdit = computed(() => imageAvailable.value && !(isStreaming && isStreaming.value));
   setImagesApi({
     state: cellState,
-    canEdit,
+    canEdit: imageAvailable,
     openViewer: openImageViewer,
-    edit: (r) => void editGeneratedImage(r),
+    edit: openImageInStudio,
     download: downloadImage,
     remove: removeImage,
     markExpired: markImageExpired,
@@ -786,47 +385,22 @@ export function createImages(api: ApiImages, refs: ImagesRefs, ctx: ImagesContex
   });
 
   return {
-    imageMode,
     imageStatus,
-    imagePop,
-    imageOpts,
-    imageEditRef,
     imageAvailable,
-    imageSeedSet,
     imageBaseRatios,
     imageSides,
     imageMaxN,
-    imageFeatures,
     imageFixedSizes,
-    loadImageStatus,
-    toggleImageMode,
-    closeImageMode,
-    imageEscape,
-    toggleImagePop,
-    imageSize,
     ratioBox,
-    imageFormatLabel,
     imageIsPortrait,
     imageBaseRatio,
     imageFlipRatio,
-    setImageRatio,
-    flipImageRatio,
-    setImageSide,
-    setImageFixed,
-    setImageN,
-    toggleImageEnhance,
-    setImageCustom,
-    clearImageSeed,
     setPrefRatio,
     flipPrefRatio,
-    editGeneratedImage,
-    clearImageEditRef,
-    buildImageRequest,
+    openImageInStudio,
     imageReqDims,
     imageRequestLabel,
-    imageSizeLabel,
     isImageMessage,
-    imageInitialProgress,
     markImageExpired,
     imageCellState,
     downloadImage,
@@ -837,20 +411,11 @@ export function createImages(api: ApiImages, refs: ImagesRefs, ctx: ImagesContex
     imageViewerInfo,
     imageViewerPrompt,
     imageViewerNamePrompt,
-    imageGallery,
-    openImageGallery,
-    loadMoreGallery,
-    setGalleryFilter,
-    closeImageGallery,
-    onGalleryScroll,
-    openGalleryItem,
-    openImageChat,
-    imageGalleryKeydown,
     openImageViewer,
     closeImageViewer,
     imageViewerStep,
     imageViewerKeydown,
-    imageCanEdit: canEdit,
+    imageCanEdit: imageAvailable,
   };
 }
 

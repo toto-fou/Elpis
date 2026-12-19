@@ -9,8 +9,6 @@
     "download_image": "Download the image",
     "delete_image": "Delete the image",
     "copy_description": "Copy the description",
-    "variants_title": "New images, same request, another seed",
-    "variants": "Variants",
     "description_used": "Description used"
   },
   "tile": {
@@ -32,9 +30,6 @@
   "ratio": {
     "square": "Square"
   },
-  "command": {
-    "format_unavailable": "Format not offered: {{format}}"
-  },
   "request": {
     "edit": "edit",
     "enhanced": "enhanced"
@@ -51,19 +46,9 @@
     "generating_elapsed": "Generating · {{elapsed}}"
   },
   "toasts": {
-    "prefs_not_saved": "Image preferences not saved: ask your administrator.",
-    "disabled": "Images are turned off in your Settings.",
-    "no_engine": "No image engine available.",
-    "attachment_replaced": "Attachment removed: the image to edit replaces it.",
     "deleted": "Image deleted.",
     "description_copied": "Description copied.",
     "copy_failed": "Copy failed.",
     "delete_failed": "Could not delete."
-  },
-  "format": {
-    "custom": "Custom"
-  },
-  "gallery": {
-    "unavailable": "Gallery unavailable."
   }
 }

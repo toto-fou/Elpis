@@ -94,7 +94,6 @@ export interface RenderState {
   readonly logTruncated: boolean;
   readonly images: number;
   readonly imageProgressionPct: number | null;
-  readonly imagePrompt: string;
   readonly imageError: string | null;
   readonly annotation: string | null;
   readonly notice: readonly Notice[];
@@ -145,7 +144,6 @@ export function initialState(generation: number, chatId: string | null, replay =
     logTruncated: false,
     images: 0,
     imageProgressionPct: null,
-    imagePrompt: "",
     imageError: null,
     annotation: null,
     notice: [],
@@ -268,7 +266,7 @@ function modelLoaded(state: RenderState): RenderState {
 function apply(state: RenderState, ev: EvenementFlux): RenderState {
   switch (ev.type) {
     case "mode":
-      return { ...state, mode: ev.text, image: state.image || ev.kind === "image" };
+      return { ...state, mode: ev.text };
     case "iteration":
       return { ...state, iteration: { n: ev.n, max: ev.max } };
     case "thinking":
@@ -401,8 +399,6 @@ function apply(state: RenderState, ev: EvenementFlux): RenderState {
       return { ...state, image: true, imageProgressionPct: ev.pct };
     case "image":
       return { ...state, image: true, images: state.images + ev.items.length, imageProgressionPct: null };
-    case "image_prompt":
-      return { ...state, imagePrompt: ev.text };
     case "image_error":
       return { ...state, imageError: ev.code, imageProgressionPct: null };
     case "info":

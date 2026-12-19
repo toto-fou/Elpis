@@ -808,6 +808,17 @@ const image = section({
   enhance_enabled: flag(true),
 });
 
+/** Video engine of the Studio: a sd-server running a video model, open to the accounts that have images. */
+const video = section({
+  enabled: guardFlag(false, false),
+  url: failClosed(text(""), ""),
+  verify: failClosed(flag(true), true),
+  ca_pem: failClosed(text(""), ""),
+  timeout_sec: int(3600),
+  max_side: failClosed(int(1280), 256),
+  max_seconds: failClosed(int(5), 1),
+});
+
 /** Speech services: `stt` (dictation) and `tts` (read aloud) each have an address (an unreadable one is no address: the service is off), a dialect, limits and TLS verification. */
 const voiceService = {
   endpoint_url: failClosed(text(""), ""),
@@ -928,6 +939,7 @@ export const configFileSchema = z.object({
   auth: z.unknown().optional(),
   security,
   image,
+  video,
   voice,
   features: table(BOOLEAN_FORMS),
   executors,

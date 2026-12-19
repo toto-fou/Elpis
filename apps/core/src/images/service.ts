@@ -17,8 +17,8 @@ import { cleImages } from "./cle";
 import { effectiveMaxN, features, parseSize, roundStep } from "./config";
 import type { ConfigImage, EngineConfig } from "./config";
 import { readEngineLimits } from "./engine-reply-schema";
-import { recentTimings, saveImages } from "./magasin";
-import type { RefImage } from "./magasin";
+import { recentTimings, requestsAfter, saveImages } from "./magasin";
+import type { ImageLineage, RefImage } from "./magasin";
 import { OpenAIProvider } from "./openai";
 import { fileImages, PREFIXE_SERVEUR_IMAGES, reglerCapacite } from "./ports";
 import { SdcppProvider } from "./sdcpp";
@@ -32,83 +32,89 @@ export { SOURCE_MAX_BYTES } from "@elpis/images";
 const CAPS_TTL = 60.0;
 const CAPS_FAIL_TTL = 10.0;
 const capsCache = new Map<string, [number, Dict | ImageError]>();
-/** « Modèle » unique d'un serveur d'images dans la file : un changement de modèle ne fait pas attendre les calculs en cours. */
-const MODELE_FILE = "image";
+/** The one model name of an image server in the queue: changing its model does not make the running jobs wait. */
+const QUEUE_MODEL = "image";
 
 const sec = (): number => performance.now() / 1000;
 
-/** Client du moteur configuré, avec la clé que porte `cfg` (`api_key` : formulaire de la console, ou clé du coffre posée par `avecCle`). */
+/** Client of the configured engine, with the key `cfg` carries (`api_key`: the console's form, or the vault's key set by `withKey`). */
 export function getProvider(cfg: Readonly<EngineConfig>, horloges?: Horloges): ImageProvider {
-  const commun = {
+  const common = {
     timeoutSec: cfg.timeout_sec,
     verify: cfg.verify,
     caPem: cfg.ca_pem,
     apiKey: cfg.api_key ?? "",
     ...(horloges === undefined ? {} : { horloges }),
   };
-  if (cfg.provider === "openai") return new OpenAIProvider(cfg.url, { model: cfg.model, ...commun });
-  return new SdcppProvider(cfg.url, commun);
+  if (cfg.provider === "openai") return new OpenAIProvider(cfg.url, { model: cfg.model, ...common });
+  return new SdcppProvider(cfg.url, common);
 }
 
-/** `cfg` complétée de la clé du coffre pour son adresse, sauf clé déjà donnée (formulaire de la console). */
-async function avecCle(cfg: Readonly<EngineConfig>): Promise<Readonly<EngineConfig>> {
+/** `cfg` with the vault's key for its address, unless one is already given (the console's form). */
+async function withKey(cfg: Readonly<EngineConfig>): Promise<Readonly<EngineConfig>> {
   return cfg.api_key !== undefined ? cfg : { ...cfg, api_key: await cleImages(cfg) };
 }
 
-function cleCapacites(cfg: Readonly<EngineConfig>): string {
+function capsKey(cfg: Readonly<EngineConfig>): string {
   const ca = createHash("sha256").update(cfg.ca_pem, "utf-8").digest("hex").slice(0, 12);
   return JSON.stringify([cfg.url, cfg.provider, String(cfg.verify), ca]);
 }
 
-/** Capacités de sd-server gardées 60 s (un échec de connexion 10 s) ; `{}` pour un service OpenAI ou une réponse inattendue. */
+/** A sd-server's capabilities, kept 60 s (a failed connection 10 s); `{}` for an OpenAI service or an unexpected answer. */
 export async function capabilities(cfg: Readonly<EngineConfig>, signal?: AbortSignal): Promise<Dict> {
   if (cfg.provider !== "sdcpp") return {};
-  const k = cleCapacites(cfg);
-  const maintenant = sec();
-  const connu = capsCache.get(k);
-  if (connu !== undefined) {
-    const age = maintenant - connu[0];
-    if (connu[1] instanceof ImageError) {
-      if (age < CAPS_FAIL_TTL) throw connu[1];
-    } else if (age < CAPS_TTL) return connu[1];
+  const k = capsKey(cfg);
+  const now = sec();
+  const known = capsCache.get(k);
+  if (known !== undefined) {
+    const age = now - known[0];
+    if (known[1] instanceof ImageError) {
+      if (age < CAPS_FAIL_TTL) throw known[1];
+    } else if (age < CAPS_TTL) return known[1];
   }
   let caps: Dict;
   try {
-    caps = await getProvider(await avecCle(cfg)).capabilities(signal);
+    caps = await getProvider(await withKey(cfg)).capabilities(signal);
   } catch (e) {
     if (e instanceof ImageError) {
       if (e.code === "unavailable" || e.code === "timeout") {
-        capsCache.set(k, [maintenant, e]);
+        capsCache.set(k, [now, e]);
         throw e;
       }
-      log.info(`capacités indisponibles : ${e.detail || e.message}`);
+      log.info(`capabilities unavailable: ${e.detail || e.message}`);
       return {};
     }
     throw e;
   }
-  capsCache.set(k, [maintenant, caps]);
+  capsCache.set(k, [now, caps]);
   return caps;
 }
 
-/** Après un changement de configuration (test de la console). */
+/** The last capabilities a sd-server gave, however old, without asking it; `null` when there are none. */
+export function knownCapabilities(cfg: Readonly<EngineConfig>): Dict | null {
+  const known = capsCache.get(capsKey(cfg))?.[1];
+  return known === undefined || known instanceof ImageError ? null : known;
+}
+
+/** After a change of configuration (the console's test). */
 export function forgetCapabilities(): void {
   capsCache.clear();
 }
 
-/** An integer option written as a number or as number text; anything else gives `defaut`. */
-function entierOu(v: unknown, defaut: number): number {
+/** An integer option written as a number or as number text; anything else gives `fallback`. */
+function wholeOr(v: unknown, fallback: number): number {
   const n =
     typeof v === "number"
       ? v
       : typeof v === "string"
         ? integerFromText(v, { zeroFraction: true })
         : undefined;
-  return n !== undefined && Number.isSafeInteger(n) ? n : defaut;
+  return n !== undefined && Number.isSafeInteger(n) ? n : fallback;
 }
 
-const refus = (message: string): ImageError => new ImageError(message, { code: "invalid", status: 400 });
+const refusal = (message: string): ImageError => new ImageError(message, { code: "invalid", status: 400 });
 
-/** Valide la demande (`ImageError` invalid, 400) ; les options que le moteur ne comprend pas sont ignorées. */
+/** Checks the request (`ImageError` invalid, 400); the options the engine does not understand are ignored. */
 export async function buildRequest(
   cfg: Readonly<EngineConfig>,
   prompt: unknown,
@@ -116,131 +122,131 @@ export async function buildRequest(
   caps: Readonly<Dict> | null = null,
   source: Uint8Array | null = null,
 ): Promise<ImageRequest> {
-  const texte = (typeof prompt === "string" ? prompt : "").trim();
-  if (!texte) throw refus("Décrivez l'image à générer.");
-  if (texte.length > PROMPT_MAX) throw refus(`Description trop longue (${PROMPT_MAX} caractères au plus).`);
-  const cote = cfg.default_side;
+  const text = (typeof prompt === "string" ? prompt : "").trim();
+  if (!text) throw refusal("Décrivez l'image à générer.");
+  if (text.length > PROMPT_MAX) throw refusal(`Description trop longue (${PROMPT_MAX} caractères au plus).`);
+  const side = cfg.default_side;
   const wh = parseSize(
-    typeof opts["size"] === "string" && opts["size"] !== "" ? opts["size"] : `${cote}x${cote}`,
+    typeof opts["size"] === "string" && opts["size"] !== "" ? opts["size"] : `${side}x${side}`,
   );
-  if (wh === null) throw refus("Format d'image invalide.");
+  if (wh === null) throw refusal("Format d'image invalide.");
   let [w, h] = wh;
   if (cfg.size_policy === "fixed") {
     if (!cfg.sizes.includes(`${w}x${h}`))
-      throw refus("Taille non proposée par ce moteur : " + cfg.sizes.join(", ") + ".");
+      throw refusal("Taille non proposée par ce moteur : " + cfg.sizes.join(", ") + ".");
   } else {
     [w, h] = [roundStep(w), roundStep(h)];
     const maxSide = cfg.max_side;
-    if (Math.max(w, h) > maxSide) throw refus(`Image trop grande : ${maxSide} px au plus par côté.`);
+    if (Math.max(w, h) > maxSide) throw refusal(`Image trop grande : ${maxSide} px au plus par côté.`);
   }
-  const limites = readEngineLimits(caps);
-  for (const [val, bas, haut, label] of [
-    [w, limites.min_width, limites.max_width, "Largeur"],
-    [h, limites.min_height, limites.max_height, "Hauteur"],
+  const limits = readEngineLimits(caps);
+  for (const [val, low, high, label] of [
+    [w, limits.min_width, limits.max_width, "Largeur"],
+    [h, limits.min_height, limits.max_height, "Hauteur"],
   ] as const) {
-    if ((bas && val < bas) || (haut && val > haut))
-      throw refus(`${label} ${val} hors des limites du moteur (${bas}–${haut}).`);
+    if ((low && val < low) || (high && val > high))
+      throw refusal(`${label} ${val} hors des limites du moteur (${low}–${high}).`);
   }
-  const n = entierOu(opts["n"] ?? null, 1);
+  const n = wholeOr(opts["n"] ?? null, 1);
   let maxN = effectiveMaxN(cfg);
-  const lot = limites.max_batch_count;
-  if (lot) maxN = Math.min(maxN, lot);
-  if (!(1 <= n && n <= maxN)) throw refus(`Nombre d'images entre 1 et ${maxN}.`);
-  const req = imageRequest({ prompt: texte, width: w, height: h, n });
-  const traits = features(cfg);
+  const batch = limits.max_batch_count;
+  if (batch) maxN = Math.min(maxN, batch);
+  if (!(1 <= n && n <= maxN)) throw refusal(`Nombre d'images entre 1 et ${maxN}.`);
+  const req = imageRequest({ prompt: text, width: w, height: h, n });
+  const traits = features(cfg, caps);
   if (source !== null && source.length > 0) {
     req.initImage = await prepareSource(source, w, h);
     req.editMode = cfg.edit_mode;
-    const force = opts["strength"];
+    const given = opts["strength"];
     const st =
-      typeof force === "number" ? force : typeof force === "string" ? (decimalFromText(force) ?? 0.0) : 0.0;
+      typeof given === "number" ? given : typeof given === "string" ? (decimalFromText(given) ?? 0.0) : 0.0;
     req.strength = 0.05 <= st && st <= 1.0 ? st : 0.75;
   }
   if (traits.seed) {
-    const graine = entierOu(opts["seed"] ?? null, -1);
-    req.seed = 0 <= graine && graine < 2 ** 31 ? graine : -1;
+    const chosen = wholeOr(opts["seed"] ?? null, -1);
+    req.seed = 0 <= chosen && chosen < 2 ** 31 ? chosen : -1;
   }
   if (traits.negative) {
-    const negatif = opts["negative_prompt"];
-    req.negativePrompt = safeSlice((typeof negatif === "string" ? negatif : "").trim(), 0, NEGATIVE_MAX);
+    const avoid = opts["negative_prompt"];
+    req.negativePrompt = safeSlice((typeof avoid === "string" ? avoid : "").trim(), 0, NEGATIVE_MAX);
   }
   if (traits.steps) {
-    const etapes = entierOu(opts["steps"] ?? null, 0);
-    req.steps = 0 < etapes && etapes <= 200 ? etapes : 0;
+    const steps = wholeOr(opts["steps"] ?? null, 0);
+    req.steps = 0 < steps && steps <= 200 ? steps : 0;
   }
   return req;
 }
 
 /** Slot of an OpenAI service in the image queue; kept after a Stop until the remote computation's estimated end. */
-class Creneau {
-  private rendu = false;
+class QueueSlot {
+  private released = false;
   private readonly slot: Slot;
 
   constructor(slot: Slot) {
     this.slot = slot;
   }
 
-  rendre(): void {
-    if (this.rendu) return;
-    this.rendu = true;
+  release(): void {
+    if (this.released) return;
+    this.released = true;
     this.slot.release();
   }
 
-  rendreApres(secondes: number): void {
-    if (secondes <= 0) {
-      this.rendre();
+  releaseAfter(seconds: number): void {
+    if (seconds <= 0) {
+      this.release();
       return;
     }
-    this.rendu = true;
-    setTimeout(() => this.slot.release(), secondes * 1000).unref();
+    this.released = true;
+    setTimeout(() => this.slot.release(), seconds * 1000).unref();
   }
 }
 
-const annule = (): ImageError => new ImageError("Génération annulée.", { code: "cancelled" });
+const cancelled = (): ImageError => new ImageError("Génération annulée.", { code: "cancelled" });
 
-/** `slots.acquire` : un des `cap` créneaux du serveur ; `onWait` une fois s'ils sont tous pris ; Stop → cancelled ; au-delà de `QUEUE_MAX_S` → busy. */
-export async function prendreCreneau(
+/** One of the server's `cap` slots; `onWait` once when they are all taken; Stop → cancelled; beyond `maxWaitS` → busy. */
+export async function takeSlot(
   url: string,
   cap: number,
   priorite: Priorite,
   signal: AbortSignal | undefined,
   onWait: () => unknown,
-  attenteMaxS = QUEUE_MAX_S,
-): Promise<Creneau> {
+  maxWaitS = QUEUE_MAX_S,
+): Promise<QueueSlot> {
   const server = PREFIXE_SERVEUR_IMAGES + url;
   reglerCapacite(server, cap);
-  const controleur = new AbortController();
-  let delaiDepasse = false;
-  const minuterie = setTimeout(() => {
-    delaiDepasse = true;
-    controleur.abort();
-  }, attenteMaxS * 1000);
-  minuterie.unref();
-  const relais = (): void => controleur.abort(signal?.reason);
-  signal?.addEventListener("abort", relais, { once: true });
-  let attente: Promise<Slot> | undefined;
+  const controller = new AbortController();
+  let tooLong = false;
+  const timer = setTimeout(() => {
+    tooLong = true;
+    controller.abort();
+  }, maxWaitS * 1000);
+  timer.unref();
+  const relay = (): void => controller.abort(signal?.reason);
+  signal?.addEventListener("abort", relay, { once: true });
+  let waiting: Promise<Slot> | undefined;
   try {
-    if (signal?.aborted) throw annule();
-    attente = fileImages().acquire({
+    if (signal?.aborted) throw cancelled();
+    waiting = fileImages().acquire({
       server,
-      model: MODELE_FILE,
+      model: QUEUE_MODEL,
       priority: priorite,
-      signal: controleur.signal,
+      signal: controller.signal,
     });
-    let pris = false;
-    attente.then(
-      () => (pris = true),
+    let taken = false;
+    waiting.then(
+      () => (taken = true),
       (e: unknown) => {
         if (!(e instanceof LLMQueueAborted)) warnThrottled("[images] queue slot wait failed", e);
       },
     );
     await new Promise<void>((ok) => setImmediate(ok));
-    if (!pris) await onWait();
-    return new Creneau(await attente);
+    if (!taken) await onWait();
+    return new QueueSlot(await waiting);
   } catch (e) {
-    if (attente !== undefined) {
-      controleur.abort();
-      attente.then(
+    if (waiting !== undefined) {
+      controller.abort();
+      waiting.then(
         (s) => s.release(),
         (e2: unknown) => {
           if (e2 !== e && !(e2 instanceof LLMQueueAborted))
@@ -249,17 +255,17 @@ export async function prendreCreneau(
       );
     }
     if (e instanceof LLMQueueAborted)
-      throw delaiDepasse
+      throw tooLong
         ? new ImageError("Moteur d'images occupé trop longtemps.", { code: "busy" })
-        : annule();
+        : cancelled();
     throw e;
   } finally {
-    clearTimeout(minuterie);
-    signal?.removeEventListener("abort", relais);
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", relay);
   }
 }
 
-type OptionsGeneration = { etaS?: number | null; priorite?: Priorite; horloges?: Horloges };
+type GenerationOptions = { etaS?: number | null; priorite?: Priorite; horloges?: Horloges };
 
 /** Generates `req.n` images; an OpenAI service goes through the image queue (sd-server keeps its own queue and publishes the position). */
 export async function runGeneration(
@@ -267,11 +273,11 @@ export async function runGeneration(
   req: ImageRequest,
   onProgress: SuiviProgres,
   signal?: AbortSignal,
-  options: OptionsGeneration = {},
+  options: GenerationOptions = {},
 ): Promise<ImageResult[]> {
-  const provider = getProvider(await avecCle(cfg), options.horloges);
+  const provider = getProvider(await withKey(cfg), options.horloges);
   if (cfg.provider !== "openai") return provider.generate(req, onProgress, signal);
-  const creneau = await prendreCreneau(cfg.url, cfg.max_concurrent, options.priorite ?? "high", signal, () =>
+  const slot = await takeSlot(cfg.url, cfg.max_concurrent, options.priorite ?? "high", signal, () =>
     onProgress("waiting", null),
   );
   const t0 = sec();
@@ -279,43 +285,43 @@ export async function runGeneration(
     return await provider.generate(req, onProgress, signal);
   } catch (e) {
     if (e instanceof ImageError && e.code === "cancelled") {
-      const reste = (options.etaS ? options.etaS : 30.0) - (sec() - t0);
-      creneau.rendreApres(Math.min(Math.max(0.0, reste), cfg.timeout_sec));
+      const left = (options.etaS ? options.etaS : 30.0) - (sec() - t0);
+      slot.releaseAfter(Math.min(Math.max(0.0, left), cfg.timeout_sec));
     }
     throw e;
   } finally {
-    creneau.rendre();
+    slot.release();
   }
 }
 
-/** Médiane des secondes par mégapixel × mégapixels demandés (au moins 1 s) ; `null` sans historique. */
-export function estimerDepuisHistorique(
+/** Median of the seconds per megapixel × the megapixels asked (1 s at least); `null` without history. */
+export function estimateFromHistory(
   hist: readonly (readonly [number, number])[],
   req: ImageRequest,
 ): number | null {
   if (hist.length === 0) return null;
-  const taux = hist
+  const rates = hist
     .filter(([, mp]) => mp > 0)
     .map(([d, mp]) => d / mp)
     .sort((a, b) => a - b);
-  if (taux.length === 0) return null;
-  const rate = taux[Math.trunc(taux.length / 2)] ?? 0;
+  if (rates.length === 0) return null;
+  const rate = rates[Math.trunc(rates.length / 2)] ?? 0;
   return Math.max(1.0, rate * ((req.width * req.height * Math.max(1, req.n)) / 1e6));
 }
 
-/** Durée de calcul attendue d'après les lots précédents du même modèle ; `null` plutôt qu'une estimation inventée. */
+/** Computing time expected from the same model's earlier batches; `null` rather than an invented estimate. */
 export async function estimateSeconds(base: Base, model: string, req: ImageRequest): Promise<number | null> {
   let hist: [number, number][];
   try {
     hist = await recentTimings(base, model, req.steps);
   } catch (e) {
-    log.info(`historique de durées illisible : ${String(e)}`);
+    log.info(`timing history unreadable: ${String(e)}`);
     return null;
   }
-  return estimerDepuisHistorique(hist, req);
+  return estimateFromHistory(hist, req);
 }
 
-/** Avancée d'une génération pour la tuile du chat : pourcentage seulement s'il est réel, sinon temps écoulé et durée attendue. */
+/** Progress of a generation for the chat's tile: a percentage only when it is real, else the time elapsed and expected. */
 export class ProgressTracker {
   readonly w: number;
   readonly h: number;
@@ -348,7 +354,7 @@ export class ProgressTracker {
     if (info?.preview) this.preview = info.preview;
   }
 
-  /** Événement `image_progress` ; l'aperçu n'est envoyé qu'une fois par nouvelle image (il pèse). */
+  /** The `image_progress` event; a preview is sent once per new image (it is heavy). */
   event(source?: string): Dict {
     const ev: Dict = {
       type: "image_progress",
@@ -375,13 +381,13 @@ export class ProgressTracker {
   }
 }
 
-/** Nom du modèle : celui que sd-server annonce, sinon celui de la configuration. */
+/** The model's name: the one a sd-server announces, else the configured one. */
 export function modelName(cfg: Readonly<Pick<ConfigImage, "model">>, caps: Readonly<Dict> | null): string {
-  const annonce = caps?.["model"];
-  return typeof annonce === "string" && annonce !== "" ? annonce : cfg.model;
+  const announced = caps?.["model"];
+  return typeof announced === "string" && announced !== "" ? announced : cfg.model;
 }
 
-type OptionsStockage = {
+type StoreOptions = {
   userId: number;
   chatId: string | null;
   prompt: string;
@@ -392,27 +398,31 @@ type OptionsStockage = {
   extra?: Dict | null;
   priorite?: Priorite;
   base?: Base;
+  /** Where the images go: generated originals when absent. */
+  lineage?: ImageLineage;
+  /** The requests of the image being edited; absent for a new image. */
+  earlier?: readonly string[] | null;
 };
 
-/** Génère puis range les images du compte (même moteur, même magasin, même rétention pour le tour « Images » et l'outil) ; l'écriture finit même après un Stop. */
+/** Generates then stores the account's images (same engine, store and retention for the Studio and the chat's tool); a write under way ends even after a Stop. */
 export async function generateAndStore(
   cfg: Readonly<EngineConfig>,
   req: ImageRequest,
-  o: OptionsStockage,
+  o: StoreOptions,
 ): Promise<{ refs: RefImage[]; meta: Dict }> {
   const base = o.base ?? baseApp();
   const model = modelName(cfg, o.caps);
   if (o.tracker.etaS === null) o.tracker.etaS = await estimateSeconds(base, model, req);
-  const progres: SuiviProgres = async (state, qp = null, info = null) => {
+  const follow: SuiviProgres = async (state, qp = null, info = null) => {
     o.tracker.update(state, qp, info);
     await o.onProgress(state, qp, info);
   };
-  const results = await runGeneration(cfg, req, progres, o.signal, {
+  const results = await runGeneration(cfg, req, follow, o.signal, {
     etaS: o.tracker.etaS,
     ...(o.priorite === undefined ? {} : { priorite: o.priorite }),
   });
   const gs = o.tracker.genSeconds();
-  const duree = gs && gs > 0.2 ? Number(fixedText(gs, 2)) : null;
+  const duration = gs && gs > 0.2 ? Number(fixedText(gs, 2)) : null;
   const params: Dict = {
     size: `${req.width}x${req.height}`,
     provider: cfg.provider,
@@ -421,6 +431,7 @@ export async function generateAndStore(
     edit: req.initImage !== null && req.initImage.length > 0,
   };
   if (o.extra) Object.assign(params, { ...o.extra });
+  if (o.earlier) params["requests"] = requestsAfter(o.earlier, String(params["revised_prompt"] ?? o.prompt));
   const keep = cfg.keep_per_user;
   const refs = await saveImages(base, o.userId, o.chatId, o.prompt, {
     model,
@@ -428,9 +439,10 @@ export async function generateAndStore(
     results,
     keep,
     steps: req.steps,
-    durationS: duree,
+    durationS: duration,
+    ...(o.lineage === undefined ? {} : { lineage: o.lineage }),
   });
   const meta: Dict = { model };
-  if (duree !== null) meta["duration_s"] = Number(fixedText(duree, 1));
+  if (duration !== null) meta["duration_s"] = Number(fixedText(duration, 1));
   return { refs, meta };
 }

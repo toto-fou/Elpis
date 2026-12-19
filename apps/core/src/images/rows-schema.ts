@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/rows-schema.ts — the rows of `generated_images` as the code reads them, on both database engines (STORE): a row that does not read is skipped with one throttled warning and is never repaired, rewritten or deleted for that; `params_json` is read apart, its seed and revised prompt being all the code uses of it. */
+/** apps/core/src/images/rows-schema.ts — the rows of `generated_images` as the code reads them, on both database engines (STORE): a row that does not read is skipped with one throttled warning and is never repaired, rewritten or deleted for that; `params_json` is read apart, its seed, revised prompt, earlier requests, playing time and start image being all the code uses of it. */
+import { imageSourceSchema } from "@elpis/contracts";
 import { z } from "zod";
 
 import { parseStoredJson, readEach, readOne, warnThrottled } from "@elpis/common";
@@ -14,13 +15,15 @@ const textOrNothing = z
   .nullish()
   .transform((v) => v ?? "");
 
-/** Every column the code reads of a stored image (`COLONNES`). */
+const textOrNull = z
+  .string()
+  .nullish()
+  .transform((v) => (v === undefined || v === "" ? null : v));
+
+/** Every column the code reads of a stored image (`COLUMNS`); `pending` is 0 or 1 in the table. */
 const storedImageSchema = z.object({
   id: z.string(),
-  chat_id: z
-    .string()
-    .nullish()
-    .transform((v) => (v === undefined || v === "" ? null : v)),
+  chat_id: textOrNull,
   prompt: textOrNothing,
   params_json: textOrNothing,
   model: textOrNothing,
@@ -30,18 +33,32 @@ const storedImageSchema = z.object({
   rel_path: z.string(),
   thumb_rel_path: textOrNothing,
   created_at: count,
+  parent_id: textOrNull,
+  source: imageSourceSchema,
+  pending: count.transform((v) => v !== 0),
 });
 
 export type StoredImage = z.output<typeof storedImageSchema>;
 
-/** The columns a retention sweep or a deletion needs of a row. */
+/** A row of the gallery: a stored image and the count of its saved versions. */
+const galleryRowSchema = storedImageSchema.extend({ versions: count });
+
+type GalleryRow = z.output<typeof galleryRowSchema>;
+
+/** The columns a retention sweep or a deletion needs of a row (`parent_id` null when the query does not select it). */
 const staleRowSchema = z.object({
   id: z.string(),
   rel_path: z.string(),
   thumb_rel_path: textOrNothing,
+  parent_id: textOrNull,
 });
 
 export type StaleRow = z.output<typeof staleRowSchema>;
+
+/** An original and how many saved versions it has, oldest first, as the retention reads them. */
+const groupRowSchema = staleRowSchema.extend({ versions: count });
+
+type GroupRow = z.output<typeof groupRowSchema>;
 
 const timingRowSchema = z.object({ duration_s: count, megapixels: count });
 
@@ -62,8 +79,12 @@ const countRowSchema = z.object({ n: count });
 
 export const readImageRows = (rows: readonly unknown[]): StoredImage[] =>
   readEach(storedImageSchema, rows, "[images] generated_images row");
+export const readGalleryRows = (rows: readonly unknown[]): GalleryRow[] =>
+  readEach(galleryRowSchema, rows, "[images] generated_images gallery row");
 export const readStaleRows = (rows: readonly unknown[]): StaleRow[] =>
   readEach(staleRowSchema, rows, "[images] generated_images stale row");
+export const readGroupRows = (rows: readonly unknown[]): GroupRow[] =>
+  readEach(groupRowSchema, rows, "[images] generated_images group row");
 export const readTimingRows = (rows: readonly unknown[]): TimingRow[] =>
   readEach(timingRowSchema, rows, "[images] generated_images timing row");
 /** The ids of the rows; a row without a readable id throws, since an account folder would otherwise be taken for a deleted account's. */
@@ -86,11 +107,22 @@ export function readCount(row: unknown): number {
 const paramsSchema = z.object({
   seed: lenient(z.number().int(), "[images] image params seed"),
   revised_prompt: lenient(z.string(), "[images] image params revised_prompt"),
+  requests: lenient(z.array(z.string()), "[images] image params requests"),
+  seconds: lenient(count, "[images] image params seconds"),
+  start_image: lenient(z.string(), "[images] image params start_image"),
 });
 
-type StoredParams = { seed: number | null; revisedPrompt: string };
+type StoredParams = {
+  seed: number | null;
+  revisedPrompt: string;
+  requests: string[];
+  /** Playing time of a video. */
+  seconds: number | null;
+  /** The image a video starts from. */
+  startImage: string | null;
+};
 
-/** What a row's `params_json` says of its seed and revised prompt; text that is not a JSON object has neither. */
+/** What a row's `params_json` says of its seed, revised prompt, requests, playing time and start image; text that is not a JSON object has none. */
 export function readParams(text: string): StoredParams {
   let decoded: unknown = {};
   if (text !== "")
@@ -101,6 +133,13 @@ export function readParams(text: string): StoredParams {
       warnThrottled("[images] image params_json", new Error("unreadable: not JSON"));
     }
   const parsed = readOne(paramsSchema, decoded, "[images] image params_json");
-  if (parsed === null) return { seed: null, revisedPrompt: "" };
-  return { seed: parsed.seed ?? null, revisedPrompt: parsed.revised_prompt ?? "" };
+  if (parsed === null)
+    return { seed: null, revisedPrompt: "", requests: [], seconds: null, startImage: null };
+  return {
+    seed: parsed.seed ?? null,
+    revisedPrompt: parsed.revised_prompt ?? "",
+    requests: parsed.requests ?? [],
+    seconds: parsed.seconds ?? null,
+    startImage: parsed.start_image ?? null,
+  };
 }

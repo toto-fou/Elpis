@@ -44,7 +44,7 @@ const erreurImage = {
   retryable: z.boolean(),
 };
 
-/** Issue d'un sous-agent : la déclaration de sa ligne `Status:` (`done`, `partial`, `blocked`, ou `unknown` s'il n'en a pas écrit de lisible) corrigée par les limites que le harnais constate (`budget_exhausted`, `timeout`, `unavailable`, `error`, `cancelled`). */
+/** Outcome of a sub-agent: the declaration of its `Status:` line (`done`, `partial`, `blocked`, or `unknown` when it wrote no readable one) corrected by the limits the harness observes (`budget_exhausted`, `timeout`, `unavailable`, `error`, `cancelled`). */
 export const STATUTS_TACHE = [
   "done",
   "partial",
@@ -58,7 +58,7 @@ export const STATUTS_TACHE = [
 ] as const;
 export type StatutTache = (typeof STATUTS_TACHE)[number];
 
-/** Issue d'une vérification (agent `verify`) déclarée sur la ligne `Verdict:` de tête de son rapport ; `Status` dit seulement si le travail est fait. */
+/** Outcome of a check (`verify` agent) declared on the `Verdict:` line at the head of its report; `Status` only says whether the work is done. */
 export const VERDICTS_TACHE = ["pass", "fail", "inconclusive"] as const;
 export type VerdictTache = (typeof VERDICTS_TACHE)[number];
 
@@ -70,41 +70,41 @@ export const schemaFichierTache = z.strictObject({
 });
 export type FichierTache = z.infer<typeof schemaFichierTache>;
 
-/** Bloc de métadonnées du harnais joint au résultat de `task` (`<task_meta>`), à l'étape finale et au run persisté. */
+/** Metadata block of the harness joined to the result of `task` (`<task_meta>`), to the final step and to the stored run. */
 export const schemaBilanTache = z.strictObject({
-  /** Légende des champs pour le modèle, en tête du premier `<task_meta>` de la conversation seulement (jamais dans l'étape finale ni le run persisté). */
+  /** Legend of the fields for the model, at the head of the conversation's first `<task_meta>` only (never in the final step nor the stored run). */
   legend: z.string().optional(),
   status: z.enum(STATUTS_TACHE),
   stop_reason: z.string().optional(),
-  /** Appels d'outils de ce lancement, puis cumulés sur les reprises par `task_id`. */
+  /** Tool calls of this launch, then cumulated over the resumptions by `task_id`. */
   tool_calls: entier,
   tool_calls_total: entier,
-  /** Points d'étape `<harness_status>` envoyés à l'agent : appels faits à l'envoi (`at`), texte sans balises. */
+  /** `<harness_status>` checkpoints sent to the agent: calls made when sent (`at`), text without tags. */
   budget_warnings: z.array(z.strictObject({ at: entier, text: z.string() })).optional(),
   iterations: entier,
   resumed: z.boolean(),
   duration_s: z.number(),
-  /** Attente avant la place au moteur (s), depuis l'appel `task` : l'échéance de `max_seconds` compte `queued_s + duration_s` ; absent sur les anciens runs et les refus. */
+  /** Wait for a place at the engine (s), from the `task` call: the deadline of `max_seconds` counts `queued_s + duration_s`; absent from old runs and refusals. */
   queued_s: z.number().optional(),
-  /** Fichiers écrits par les outils de fichiers ou git de l'agent, ou relevés par son shell. */
+  /** Files written by the agent's file or git tools, or noticed by its shell. */
   files_changed: z.array(schemaFichierTache),
-  /** Un autre run du compte qui peut écrire a tourné pendant celui-ci : `files_changed` peut contenir ses fichiers. */
+  /** Another run of the account that can write ran during this one: `files_changed` may hold its files. */
   concurrent: z.literal(true).optional(),
   git: z.strictObject({
     branch: z.string().optional(),
     commits: z.array(z.string()),
-    /** Index git changé par `git_action` (stage, unstage, stash, stash_pop, merge) : le relevé des fichiers ne le voit pas. */
+    /** Git index changed by `git_action` (stage, unstage, stash, stash_pop, merge): the record of the files does not see it. */
     index_changed: z.literal(true).optional(),
-    /** Chemins passés à `git_action(stage)` (`.` : toutes les modifications) ; un `unstage` peut en avoir retiré. */
+    /** Paths given to `git_action(stage)` (`.`: every change); an `unstage` may have removed some. */
     staged: z.array(z.string()).optional(),
   }),
   errors: entier,
   read_only: z.boolean(),
   remaining_work: z.string().optional(),
-  /** Ligne `Verdict:` de tête d'un rapport `verify` (`fail` : un test ou une commande a échoué, même si le travail est `done`) ; absent si l'agent n'en a pas écrit de lisible. */
+  /** `Verdict:` line at the head of a `verify` report (`fail`: a test or a command failed, even if the work is `done`); absent when the agent wrote no readable one. */
   verdict: z.enum(VERDICTS_TACHE).optional(),
   report_chars: entier,
-  /** Rapport plus long que le plafond : texte complet sauvé dans le bac à ce chemin. */
+  /** Report longer than the cap: full text saved in the sandbox at this path. */
   report_saved_to: z.string().optional(),
   secrets_masked: entier.optional(),
 });
@@ -113,7 +113,7 @@ export type BilanTache = z.infer<typeof schemaBilanTache>;
 const etapeCommune = {
   child_id: z.string(),
   agent: z.string(),
-  /** Appel `task` du parent (TS, toujours posé) : la ligne du chat s'y rattache ; `child_id` vide : refus avant lancement. */
+  /** `task` call of the parent (always set): the chat's line hangs on it; empty `child_id`: refused before launch. */
   call_id: z.string().nullable().optional(),
 };
 const etapeOutil = {
@@ -124,7 +124,7 @@ const etapeOutil = {
   tokens: entier,
 };
 
-/** Consommation rapportée par le moteur (TS) : entrée (part en cache comprise), sortie (réflexion comprise), part en cache, réflexion. */
+/** Usage reported by the engine: input (cached part included), output (reasoning included), cached part, reasoning. */
 const consoEtape = {
   input_tokens: entier,
   output_tokens: entier,
@@ -133,7 +133,7 @@ const consoEtape = {
 };
 
 const taskStep = z.discriminatedUnion("status", [
-  /** `background` : lancé en fond (`task(background=true)`), il survit au tour (TS). */
+  /** `background`: launched in the background (`task(background=true)`), it outlives the turn. */
   ev("task_step", {
     ...etapeCommune,
     status: z.literal("spawned"),
@@ -141,7 +141,7 @@ const taskStep = z.discriminatedUnion("status", [
     depth: entier,
     background: z.literal(true).optional(),
   }),
-  /** `tokens` : occupation du contexte de l'enfant ; la consommation cumulée suit chaque requête ; `started` : l'enfant a sa place au moteur, son horloge part (TS). */
+  /** `tokens`: occupancy of the child's context; the cumulated usage follows each request; `started`: the child has its place at the engine, its clock starts. */
   ev("task_step", {
     ...etapeCommune,
     status: z.literal("tick"),
@@ -152,7 +152,7 @@ const taskStep = z.discriminatedUnion("status", [
     output_tokens: entier.optional(),
   }),
   ev("task_step", { ...etapeCommune, status: z.literal("text"), text: z.string() }),
-  /** Message du parent remis à l'enfant en fond (`task_send`), avant sa requête suivante au moteur. */
+  /** Message of the parent handed to the background child (`task_send`), before its next request to the engine. */
   ev("task_step", { ...etapeCommune, status: z.literal("parent"), text: z.string() }),
   ev("task_step", { ...etapeCommune, status: z.literal("running"), ...etapeOutil, args_preview: z.string() }),
   ev("task_step", {
@@ -169,7 +169,7 @@ const taskStep = z.discriminatedUnion("status", [
     steps_total: entier,
     context_tokens: entier,
     ...consoEtape,
-    /** Jetons de réflexion mesurés (ou estimés) de l'enfant ; absent sur les anciens runs. */
+    /** Reasoning tokens of the child, measured (or estimated); absent from old runs. */
     think_tokens: entier.optional(),
     duration_ms: entier,
     transcript: z.array(
@@ -193,7 +193,7 @@ const taskStep = z.discriminatedUnion("status", [
 const cheminCompression = z.enum(["endpoint", "external_model", "self"]);
 
 export const SCHEMAS_EVENEMENTS = {
-  mode: ev("mode", { ...texte, kind: z.literal("image").optional() }),
+  mode: ev("mode", texte),
   iteration: ev("iteration", { n: entier, max: entier, tokens_used: entier, context_tokens: entier }),
   thinking: ev("thinking", texte),
   thinking_token: ev("thinking_token", { ...texte, n: entier.optional() }),
@@ -353,7 +353,6 @@ export const SCHEMAS_EVENEMENTS = {
     preview: z.string().optional(),
   }),
   image: ev("image", { items: z.array(schemaImageRef), prompt: z.string(), source: outil.optional() }),
-  image_prompt: ev("image_prompt", texte),
   image_error: ev("image_error", { ...erreurImage, source: outil.optional() }),
   info: ev("info", texte),
   notice: ev("notice", { level: z.literal("warn"), message: z.string() }),
@@ -397,11 +396,6 @@ export const SCHEMAS_EVENEMENTS = {
     tool_images: z.array(schemaImageRef).optional(),
     tool_meta: schemaMetaOutils.optional(),
     plan_mode_done: z.literal(true).optional(),
-    generated_images: z.array(schemaImageRef).optional(),
-    image: z.literal(true).optional(),
-    revised_prompt: z.string().optional(),
-    image_meta: dict.optional(),
-    image_error: z.strictObject(erreurImage).optional(),
   }),
   ping: ev("ping", {}),
   run_started: ev("run_started", {
@@ -412,7 +406,6 @@ export const SCHEMAS_EVENEMENTS = {
     is_continue: z.boolean(),
     base_count: entier,
     user_message: z.string(),
-    image_request: dict.optional(),
     origin: schemaOrigineTour.optional(),
     wake: schemaResumeReveil.optional(),
   }),
@@ -435,7 +428,7 @@ export type EvenementFlux = {
 }[StreamEventType];
 export type EvenementDe<T extends StreamEventType> = z.infer<(typeof SCHEMAS_EVENEMENTS)[T]>;
 
-/** Émis dans le process et interceptés par le tour : jamais sur le fil ni dans le journal. */
+/** Emitted in the process and intercepted by the turn: never on the wire nor in the journal. */
 export const EVENEMENTS_INTERNES: ReadonlySet<StreamEventType> = new Set<StreamEventType>([
   "tool_history_partial",
   "llm_user_suffix",

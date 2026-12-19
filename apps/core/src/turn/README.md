@@ -13,8 +13,7 @@ The background-task waker (`apps/core/src/jobs/service.ts`) also opens turns, th
 `ouvrirTour`: wake message with role `user` (`origin: "job_wake"`), `data` built on the server side, resumable
 run consumed without a client, at most `wake_concurrency` (1) at a time per account.
 
-A body that carries `image_gen` is an "Images" turn (`apps/core/src/turn/image.ts`), after the same guards. The
-other chat routes:
+The other chat routes:
 
 - `apps/core/src/chat/routes-controle.ts`: Stop, state, attaching to a run through
   `apps/core/src/turn/suivi-run.ts`;

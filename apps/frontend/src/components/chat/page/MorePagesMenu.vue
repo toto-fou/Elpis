@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/page/MorePagesMenu.vue — "More" entry of the side panel (collapsed rail or expanded view) and its submenu to the right of the panel: Library (image gallery), Agents; shown only when one of them is; arrows, Escape via the root cascade, outside click, focus return. -->
+<!-- apps/frontend/src/components/chat/page/MorePagesMenu.vue — "More" entry of the side panel (collapsed rail or expanded view) and its submenu to the right of the panel: Studio (the account's images), Agents; shown only when one of them is; arrows, Escape via the root cascade, outside click, focus return. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 
@@ -36,7 +36,7 @@ const title = computed(() =>
   t("chat:page.more_menu.title", { pages: pages.value.map((p) => t(p.label)).join(", ") }),
 );
 const openPage: Record<MorePage["view"], () => unknown> = {
-  bibliotheque: () => b.openImageGallery("all"),
+  studio: () => b.openStudio(),
   agents: () => b.openAgentsPage(),
 };
 
@@ -56,7 +56,7 @@ function onKeyboard(e: KeyboardEvent): void {
   }
 }
 
-/** Opens the chosen page and closes the submenu; focus goes to the trigger, where the gallery will return it. */
+/** Opens the chosen page and closes the submenu; focus goes to the trigger. */
 function choose(p: MorePage): void {
   b.pagesMenuOpen = false;
   trigger.value?.focus();

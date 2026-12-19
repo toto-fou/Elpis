@@ -274,7 +274,6 @@ sequenceDiagram
 | `turn/persistance.ts` | turn or partial message (`messageAssistant`, `messagePartiel`), optimistic write, end-of-turn `meta_json` writes |
 | `turn/historique.ts` | client ↔ database ↔ model history (`normalizeClientMessages`, `expandHistoryForLlm`), "Continue" (`splitForContinue`) |
 | `turn/journal-run.ts`, `turn/suivi-run.ts` | journal of a run's events, readable to reattach, including after a restart |
-| `turn/image.ts` | "Images" turn (body with `image_gen`): after the same guards as the model turn, handed to the image engine (`apps/core/src/images/`); same presence lock, same resumable journal, `kind=image` run; events `image_progress`, `image`, `image_prompt`, `image_error` |
 
 **Main interfaces**
 

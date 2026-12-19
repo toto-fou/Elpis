@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/page/types.ts — domains of the chat page (header, thread, composer, models, images), read and changed by its components. */
+/** apps/frontend/src/features/chat/page/types.ts — domains of the chat page (header, thread, composer, models), read and changed by its components. */
 import type { Secret } from "@elpis/contracts";
 
 import type { SurfaceChat } from "../core/chat";
@@ -166,8 +166,6 @@ export interface ComposerDomain {
   sharedSelectMode: boolean;
   sharedSelected: (string | number)[];
   readonly inboxCount: number;
-  readonly imageAvailable: boolean;
-  readonly imageMode: boolean;
   /** `secret:<name>` chips for the secrets attached to the conversation; the cross detaches them. */
   readonly secretsAttaches: readonly Secret[];
   detachSecret(id: number): unknown;
@@ -178,7 +176,6 @@ export interface ComposerDomain {
   readonly sharedPromptsList: readonly SharedPrompt[];
   refreshInboxCount(): unknown;
   triggerFileUpload(): void;
-  toggleImageMode(): void;
   loadSharedPrompts(): unknown;
   deleteSelectedSharedPrompts(): unknown;
   clearAllSharedPrompts(): unknown;
@@ -288,7 +285,6 @@ export interface ContextUsage {
 
 /** Models: picker (built-in and connectors), loading, reasoning effort, turn statistics. */
 export interface ModelsDomain {
-  readonly imageMode: boolean;
   showModelManager: boolean;
   readonly selectedModel: string;
   readonly selectedModelLabel: string;
@@ -340,61 +336,6 @@ export interface ModelsDomain {
   /** Cache taken over (tokens read, total input, share) on the open conversation; null without a measure. */
   readonly cacheConversation: CacheConversation | null;
   fmtCtxUsage(u: ContextUsage): string;
-}
-
-interface ImageOptions {
-  ratio: string;
-  side: number;
-  n: number;
-  enhance: boolean;
-  fixed: string;
-  custom: boolean;
-  cw: number;
-  ch: number;
-  seed: string | number;
-  negative_prompt: string;
-  steps: string | number;
-  strength: number;
-}
-
-interface ImageToEdit {
-  url: string;
-  thumb_url?: string;
-}
-
-/** Composer Images mode: request options, image to edit, gallery. */
-export interface ImageDomain {
-  readonly imageMode: boolean;
-  readonly imageEditRef: ImageToEdit | null;
-  readonly imageOpts: ImageOptions;
-  readonly imagePop: string;
-  readonly imageStatus: { enhance_enabled?: boolean; max_side?: number; step?: number } | null;
-  readonly imageFeatures: { seed?: boolean; steps?: boolean; negative?: boolean; strength?: boolean };
-  readonly imageFixedSizes: readonly string[];
-  readonly imageSides: readonly number[];
-  readonly imageBaseRatios: readonly string[];
-  readonly imageMaxN: number;
-  readonly imageSeedSet: boolean;
-  readonly attachedFiles: readonly Attachment[];
-  clearImageEditRef(): void;
-  closeImageMode(): void;
-  setImageFixed(v: string): void;
-  toggleImagePop(name: string): void;
-  imageSize(): { w: number; h: number };
-  ratioBox(r: string): Record<string, string>;
-  imageFormatLabel(): string;
-  imageBaseRatio(r: string): string;
-  imageIsPortrait(r: string): boolean;
-  imageFlipRatio(r: string): string;
-  setImageRatio(r: string): void;
-  flipImageRatio(): void;
-  setImageSide(v: string): void;
-  setImageN(v: string): void;
-  imageSizeLabel(sz: string): string;
-  toggleImageEnhance(): void;
-  clearImageSeed(): void;
-  openImageGallery(filter: string): void;
-  setImageCustom(v: boolean): void;
 }
 
 export interface ChatListItem {
@@ -488,11 +429,11 @@ export type BarDomain = Pick<
   openContextMenu(e: Event, type: string, item: ChatListItem): unknown;
   toggleEditor(): unknown;
   openRoutinesPage(): unknown;
-  /** "More" submenu of the open panel (Library, Agents). */
+  /** "More" submenu of the open panel (Studio, Agents). */
   pagesMenuOpen: boolean;
-  /** Image generation available: the "Library" entry opens the gallery. */
+  /** Image generation available: the "Studio" entry shows the account's images. */
   readonly imageAvailable: boolean;
-  openImageGallery(filter: string): unknown;
+  openStudio(): unknown;
   openAgentsPage(): unknown;
   openSettings(): unknown;
   goToAdmin(tab?: unknown): unknown;
@@ -518,7 +459,6 @@ export type PageDomain = Pick<
   | "handleFileUpload"
   | "handleInputInput"
   | "handleInputKeydown"
-  | "imageMode"
   | "jobsChat"
   | "jobsOpen"
   | "jobsWakeQueue"

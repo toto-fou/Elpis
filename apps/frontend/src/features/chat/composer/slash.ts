@@ -19,7 +19,6 @@ interface EnvSlash {
   chatId?: string | null;
   isStreaming?: boolean;
   planMode?: boolean;
-  imageAvailable?: boolean;
   [key: string]: unknown;
 }
 
@@ -125,7 +124,6 @@ export interface SlashContext {
   openSettingsTab?: (tab: string | null) => unknown;
   openHelp?: () => unknown;
   setPlanMode?: (on: boolean) => unknown;
-  imageSlash?: (raw: string) => Promise<CommandResult> | CommandResult;
   openAssistant?: (id: string, pre?: Record<string, string>) => unknown;
   jobs?: JobsSlash;
   secrets?: SecretSlash | null;
@@ -396,23 +394,6 @@ export function createSlashMenu(vue: SlashVueApi, refs: RefsSlash, ctx: SlashCon
           msg: on ? t("chat:composer.slash.plan.on") : t("chat:composer.slash.plan.off"),
         };
       },
-    },
-    {
-      name: "image",
-      get label() {
-        return t("chat:composer.slash.image.label");
-      },
-      icon: "ph-image",
-      get desc() {
-        return t("chat:composer.slash.image.desc");
-      },
-      hidden: (e) => !e.imageAvailable,
-      when: (e) => !e.isStreaming,
-      get whenLabel() {
-        return t("chat:composer.slash.not_generating");
-      },
-      run: async (_a, raw) =>
-        ctx.imageSlash ? ctx.imageSlash(raw) : { ok: false, msg: t("chat:composer.slash.image.unavailable") },
     },
     {
       name: "secret",

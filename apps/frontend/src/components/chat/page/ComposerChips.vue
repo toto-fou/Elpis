@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/page/ComposerChips.vue — composer row status chips: plan mode, session tasks, Images mode, context (tokens, block, percentage or ring, per Settings); discreet buttons, shortened when the row is narrow. -->
+<!-- apps/frontend/src/components/chat/page/ComposerChips.vue — composer row status chips: plan mode, session tasks, context (tokens, block, percentage or ring, per Settings); discreet buttons, shortened when the row is narrow. -->
 <script setup lang="ts">
 import { computed } from "vue";
 
@@ -8,7 +8,6 @@ import { countTasks, contextChip } from "../../../features/chat/page/chips";
 import { useChatPreferences } from "../../../features/settings/chat-display";
 import { t } from "../../../platform/i18n";
 import TransitionMenu from "../../common/TransitionMenu.vue";
-import ImageBar from "./ImageBar.vue";
 import ContextTokens from "./ContextTokens.vue";
 import ContextGauge from "./ContextGauge.vue";
 
@@ -19,16 +18,10 @@ const mod = useDomain(MODELS_DOMAIN_KEY);
 const pref = useChatPreferences();
 
 // "Tokens" shape: the original display, which also shows duration and rate during the turn; otherwise the gauge.
-const tokens = computed(
-  () => pref.context === "tokens" && !mod.imageMode && (!!mod.liveGen || !!mod.ctxUsage?.total),
-);
-const chip = computed(() =>
-  mod.imageMode || pref.context === "tokens" ? null : contextChip(mod.liveGen, mod.ctxUsage),
-);
+const tokens = computed(() => pref.context === "tokens" && (!!mod.liveGen || !!mod.ctxUsage?.total));
+const chip = computed(() => (pref.context === "tokens" ? null : contextChip(mod.liveGen, mod.ctxUsage)));
 const tasks = computed(() => countTasks(p.todoList ?? []));
-const visible = computed(
-  () => p.planMode || tasks.value.total > 0 || p.imageMode || !!chip.value || tokens.value,
-);
+const visible = computed(() => p.planMode || tasks.value.total > 0 || !!chip.value || tokens.value);
 const BULLET =
   "inline-flex items-center gap-1 h-7 px-1.5 rounded-lg text-xs font-medium text-slate-500 transition-colors";
 </script>
@@ -122,8 +115,6 @@ const BULLET =
         </div>
       </TransitionMenu>
     </div>
-
-    <ImageBar />
 
     <ContextTokens v-if="tokens" />
     <ContextGauge v-else-if="chip" :context="chip" :shape="pref.context" :narrow="props.narrow" />

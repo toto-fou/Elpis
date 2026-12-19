@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/chat/routes-controle.ts — pilotage d'un tour en cours : « Répondre maintenant », Stop, arrêt d'un sous-agent, état et suivi NDJSON du run (chatbot_app/routes/chat_control.py). */
+/** apps/core/src/chat/routes-controle.ts — control of a running turn: "Answer now", Stop, stop of a sub-agent, state and NDJSON follow-up of the run. */
 import { getUsernameById, metaSession, revaliderFlux } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { CancelledError, estDict, HttpError } from "@elpis/common";
+import { CancelledError, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import {
@@ -42,7 +42,7 @@ import { utilisateur } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 
 const log = journal("uvicorn.error");
-/** Clé d'un run de routine (`runChatKey`) : son arrêt passe par le planificateur, qui tient ses propres drapeaux. */
+/** Key of a routine run (`runChatKey`): its stop goes through the scheduler, which holds its own flags. */
 const RUN_DE_ROUTINE = /^routine:(-?\d+):run:(-?\d+)$/u;
 
 interface DependancesChatControle {
@@ -59,7 +59,7 @@ function chatDuChemin(req: FastifyRequest): string {
   return parseParams(req, { path: { chat_id: textParam() } }).path.chat_id;
 }
 
-/** Ferme le raisonnement de la complétion en cours sur le serveur qui la porte (re-résolu pour l'appelant) ; `ok: false` + raison sinon. */
+/** Closes the reasoning of the running completion on the server that carries it (resolved again for the caller); `ok: false` and a reason otherwise. */
 async function reasoningEnd(dep: DependancesChatControle, req: FastifyRequest): Promise<Dict> {
   const uid = utilisateur(req);
   const chatId = parseBody(req, schemaCorpsFinRaisonnement.optional())?.chat_id ?? "";
@@ -83,7 +83,7 @@ async function reasoningEnd(dep: DependancesChatControle, req: FastifyRequest): 
   return { ok, reason: ok ? "" : "engine_refused" };
 }
 
-/** Stop : drapeau d'annulation, contrôleur du tour abandonné, session du moteur arrêtée ; sans `chat_id`, seuls les tours sans chat. */
+/** Stop: cancellation flag, controller of the turn aborted, engine session stopped; without `chat_id`, only the turns without a chat. */
 /** Stop of a routine run: only if it belongs to the account and to this routine. */
 async function arreterRoutine(base: Base, uid: number, chatId: string): Promise<void> {
   const m = RUN_DE_ROUTINE.exec(chatId);
@@ -137,7 +137,7 @@ async function taskCancel(dep: DependancesChatControle, req: FastifyRequest): Pr
   return { status: "cancelled", active };
 }
 
-/** Obsolète : la compression est faite par le serveur pendant le flux ; renvoie les messages tels quels. */
+/** Obsolete: the server compresses during the stream; gives the messages back as they are. */
 function compress(req: FastifyRequest): Dict {
   const uid = utilisateur(req);
   const body = parseBody(req, schemaCorpsCompressionObsolete.optional());
@@ -154,7 +154,7 @@ function compress(req: FastifyRequest): Dict {
   };
 }
 
-/** Génération en cours ou non, et de quoi se rattacher au run (journal non terminé), avec l'heure du serveur pour lire ses horodatages. */
+/** Whether a generation runs, and what it takes to reattach to the run (journal not finished), with the server's clock to read its timestamps. */
 function generationStatus(req: FastifyRequest): Dict {
   const uid = utilisateur(req);
   const chatId = chatDuChemin(req);
@@ -174,7 +174,6 @@ function generationStatus(req: FastifyRequest): Dict {
         user_message: cur.user_message,
         engine_key: cur.engine_key,
       });
-      if (estDict(cur.image_request)) out["image_request"] = cur.image_request;
     }
   } catch (e) {
     log.debug(`[chat.generation_status.journal] ${String(e).slice(0, 120)}`);
@@ -182,7 +181,7 @@ function generationStatus(req: FastifyRequest): Dict {
   return out;
 }
 
-/** Rejoue puis suit le run en NDJSON ; dossier indexé par le compte de la SESSION (jamais le run d'un autre compte). */
+/** Replays then follows the run as NDJSON; the folder is indexed by the account of the SESSION (never another account's run). */
 async function runEvents(
   dep: DependancesChatControle,
   req: FastifyRequest,

@@ -7,7 +7,6 @@ import type {
   ChatDomain,
   ComposerDomain,
   HeaderDomain,
-  ImageDomain,
   ModelsDomain,
   PageDomain,
 } from "../../features/chat/page/types";
@@ -16,6 +15,7 @@ import type { EditorDomain } from "../../features/editor/domain";
 import type { RoutinesDomain } from "../../features/routines/domain";
 import type { SettingsDomain } from "../../features/settings/domain";
 import type { SkillsDomain } from "../../features/skills/domain";
+import type { StudioDomain } from "../../features/studio/domain";
 import type { ChromeDomain, LoginDomain } from "./domain";
 import type { createRoot } from "./root";
 
@@ -29,13 +29,12 @@ type None<T extends never> = T;
 export type RootCarriesItsDomains = [
   None<Missing<ChromeDomain & LoginDomain>>,
   None<Missing<MessageContext & ListContext>>,
-  None<
-    Missing<ComposerDomain & ChatDomain & HeaderDomain & ImageDomain & BarDomain & ModelsDomain & PageDomain>
-  >,
+  None<Missing<ComposerDomain & ChatDomain & HeaderDomain & BarDomain & ModelsDomain & PageDomain>>,
   None<Missing<ChatModalsDomain>>,
   None<Missing<SettingsDomain>>,
   None<Missing<EditorDomain>>,
   None<Missing<RoutinesDomain>>,
   None<Missing<SkillsDomain>>,
+  None<Missing<StudioDomain>>,
   None<Missing<AdminDomain>>,
 ];

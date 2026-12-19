@@ -95,7 +95,7 @@ erDiagram
 | **Desktop** | `editor_action_cache` (memory of live-targeting anchors) |
 | **Connectors** | `git_connectors`, `llm_connectors`, `llm_engine_policies`, `mcp_shared_servers` |
 | **Secrets** | `vault_secrets` (one row per secret of an account, or of the instance when `user_id` is `NULL`; value encrypted, see [Secrets vault](secrets.md#secrets-vault)) |
-| **Images** | `generated_images` (one row per image: account, conversation, model, relative path of the file and its thumbnail, duration measurements) |
+| **Images** | `generated_images` (one row per image: account, conversation, model, relative path of the file and its thumbnail, duration measurements; `parent_id`: original of a version, `source`: `generated`, `edited` or `imported`, `pending`: variant not kept yet) |
 | **Misc** | `notifications`, `terminal_sessions`, `sandbox_placements`, `ax_nodes` / `ax_selectors` / `ax_transitions` / `ax_credentials` |
 
 Reference schemas:

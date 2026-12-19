@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/messages.ts — champs « image » des messages du chat, assainis à chaque aller-retour : références refaites depuis l'id, demande, méta, erreur, légende lue par le modèle (shared_infra/image/messages.py). */
+/** apps/core/src/images/messages.ts — image fields of the chat messages, sanitised at every round trip: references rebuilt from the id, request, meta, error. */
 import { estDict, safeSlice, fixedText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { urlFor, validId } from "./magasin";
 
-/** Plafond des références d'un message : au-delà de ce qu'un tour peut produire. */
+/** Cap on the references of a message: beyond what a turn can produce. */
 const MAX_REFS = 64;
-const CAPTION_PROMPT_MAX = 300;
 const ERROR_CODES: readonly string[] = [
   "unavailable",
   "forbidden",
@@ -19,21 +18,6 @@ const ERROR_CODES: readonly string[] = [
   "cancelled",
   "too_large",
 ];
-/** Légende persistée : le fil la montre sous l'image, le modèle la lit aux tours suivants à la place de l'image. */
-export function caption(prompt: string, n: number): string {
-  let p = (prompt || "")
-    .split(/\p{White_Space}+/u)
-    .filter((word) => word !== "")
-    .join(" ");
-  if (p.length > CAPTION_PROMPT_MAX) p = safeSlice(p, 0, CAPTION_PROMPT_MAX).trimEnd() + "…";
-  const tete = n <= 1 ? "Image générée" : `${n} images générées`;
-  return `[${tete} : « ${p} »]`;
-}
-
-export function failureCaption(message: string): string {
-  return `[Échec de la génération d'image : ${message}]`;
-}
-
 function entier(v: unknown): number | null {
   return typeof v === "number" && Number.isInteger(v) ? v : null;
 }
@@ -42,7 +26,7 @@ function nombre(v: unknown): number | null {
   return typeof v === "number" ? v : null;
 }
 
-/** Références d'images venues du client : champs connus, URL refaites. */
+/** Image references sent by the client: known fields, URLs rebuilt. */
 function sanitizeRefs(value: unknown): Dict[] {
   const out: Dict[] = [];
   if (!Array.isArray(value)) return out;
@@ -62,7 +46,7 @@ function sanitizeRefs(value: unknown): Dict[] {
   return out;
 }
 
-/** Options d'un message « Images » (demande de l'utilisateur). */
+/** Options of an image request in an old conversation. */
 export function sanitizeRequest(value: unknown): Dict | null {
   if (!estDict(value)) return null;
   const out: Dict = {};
@@ -105,7 +89,7 @@ function sanitizeError(value: unknown): Dict | null {
   };
 }
 
-/** Recopie dans `dst` les champs « image » assainis de `src`. */
+/** Copies the sanitised image fields of `src` into `dst`. */
 export function copyFields(src: Dict, dst: Dict): void {
   if (src["role"] === "user") {
     const req = sanitizeRequest(src["image_request"]);

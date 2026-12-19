@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/images/ImageGrid.vue — results of an image generation: grid, per-image actions (enlarge, edit, download, delete), footer (description, variants). -->
+<!-- apps/frontend/src/components/images/ImageGrid.vue — results of an image generation: grid, per-image actions (enlarge, edit in the Studio, download, delete), footer (description). -->
 <script setup lang="ts">
 import { computed } from "vue";
 
@@ -16,11 +16,9 @@ const props = withDefaults(
     meta?: { model?: string; duration_s?: number } | null;
     tool?: boolean;
     reveal?: boolean;
-    variants?: boolean;
   }>(),
-  { items: () => [], prompt: "", revised: "", meta: null, tool: false, reveal: false, variants: false },
+  { items: () => [], prompt: "", revised: "", meta: null, tool: false, reveal: false },
 );
-defineEmits<{ variants: [] }>();
 
 const cellState = (): Record<string, string> => imagesApi()?.state ?? {};
 
@@ -151,16 +149,6 @@ function copy(): void {
           @click="copy()"
         >
           <i class="ph ph-copy" aria-hidden="true"></i><span>{{ t("common:actions.copy") }}</span>
-        </button>
-        <button
-          v-if="variants && !tool"
-          type="button"
-          class="elpis-img-link"
-          :title="t('images:grid.variants_title')"
-          data-image-variants
-          @click="$emit('variants')"
-        >
-          <i class="ph ph-shuffle" aria-hidden="true"></i><span>{{ t("images:grid.variants") }}</span>
         </button>
       </span>
     </div>

@@ -236,8 +236,6 @@ export interface StreamState {
   pendingReattach: string | null;
   pendingAskUser: QuestionAsk[] | null;
   composeRestoreDraft: string | null;
-  /** Set by the questionnaire: the next send goes as a chat message, even in Images mode. */
-  questionnaireSend: boolean;
   todoTouchedThisTurn: boolean;
   shellPend: Map<string, { chunk: string; seq: number }>;
 }
@@ -262,7 +260,6 @@ export function createStreamState(): StreamState {
     pendingReattach: null,
     pendingAskUser: null,
     composeRestoreDraft: null,
-    questionnaireSend: false,
     todoTouchedThisTurn: false,
     shellPend: new Map(),
   };

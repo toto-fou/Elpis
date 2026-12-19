@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/journal-run.ts — journal des événements d'un run de chat, relisible pour se rattacher au run (y compris après redémarrage) : un dossier par compte et chat, lignes `{"s", "t", "e"}` (numéro, heure d'émission en ms, événement ; port de shared_infra/runtime/run_journal.py). */
+/** apps/core/src/turn/journal-run.ts — journal of a chat run's events, readable to reattach to the run (after a restart too): one folder per account and chat, lines `{"s", "t", "e"}` (number, time of emission in ms, event). */
 import { createHash } from "node:crypto";
 import {
   closeSync,
@@ -37,9 +37,9 @@ import { countOf, textOf, wholeNumber } from "./fields";
 
 const log = journal("uvicorn.error");
 
-/** Journal terminé : supprimé après ce délai (le tour est en base depuis). */
+/** Finished journal: deleted after this delay (the turn has been in the database since). */
 const RETENTION_S = 600.0;
-/** Journal jamais terminé (processus tué) : supprimé après ce délai. */
+/** Journal never finished (process killed): deleted after this delay. */
 const ORPHAN_S = 24 * 3600.0;
 const FLUSH_INTERVAL_S = 0.1;
 const FLUSH_MAX_EVENTS = 64;
@@ -58,7 +58,7 @@ const DROPPABLE: ReadonlySet<string> = new Set([
   "ping",
 ]);
 
-/** Horloge, attente et dossier : remplaçables par les tests (horloge logique, journal écrit à la demande). */
+/** Clock, wait and folder: replaceable by the tests (logical clock, journal written on demand). */
 interface ReglagesJournal {
   dossier: string | null;
   flushIntervalS: number;
@@ -88,17 +88,17 @@ export function reglerJournalPourTests(r: Partial<ReglagesJournal> | null): void
   reglages = r === null ? { ...DEFAUTS } : { ...reglages, ...r };
 }
 
-/** Heure du journal en secondes : celle de `started_at` et des `t` de ses lignes. */
+/** Time of the journal in seconds: that of `started_at` and of the `t` of its lines. */
 export function heureJournal(): number {
   return reglages.maintenant();
 }
 
-/** `RUN_DIR` : surcharge du canal, sinon `ELPIS_RUNTIME_DIR/chat_runs`, sinon le chemin historique. */
+/** `RUN_DIR`: override of the channel, else `ELPIS_RUNTIME_DIR/chat_runs`, else the historical path. */
 export function runDir(): string {
   return reglages.dossier ?? cheminExecution("chat_runs", "ELPIS_CHAT_RUNS_DIR", "/tmp/elpis_chat_runs");
 }
 
-/** Clé de fusion de deux événements consécutifs (`null` : jamais fusionné). */
+/** Merge key of two consecutive events (`null`: never merged). */
 function mergeKey(ev: Dict): unknown[] | null {
   const t = ev["type"];
   if (typeof t === "string" && COALESCABLE.has(t) && (!("text" in ev) || typeof ev["text"] === "string"))
@@ -107,7 +107,7 @@ function mergeKey(ev: Dict): unknown[] | null {
   return null;
 }
 
-/** `asyncio.Event` : `set` réveille l'attente en cours ou la prochaine, `clear` le réarme. */
+/** `set` wakes the current wait or the next one, `clear` arms it again. */
 class Reveil {
   private pose = false;
   private attentes = new Set<AbortController>();
@@ -122,7 +122,7 @@ class Reveil {
     this.pose = false;
   }
 
-  /** Jusqu'au réveil ou au délai ; `signal` donné : aussi jusqu'à son abandon. */
+  /** Until the wake-up or the delay; with `signal`: until it is aborted too. */
   async attendre(s: number, signal?: AbortSignal): Promise<void> {
     if (this.pose) return;
     const a = new AbortController();
@@ -145,7 +145,7 @@ function memesCles(a: unknown[] | null, b: unknown[] | null): boolean {
 
 interface EnAttente extends Dict {
   _parts?: string[] | [string[], string[]];
-  /** Heure d'émission (ms), écrite en `t` sur la ligne : celle du premier événement d'une fusion. */
+  /** Time of emission (ms), written as `t` on the line: that of the first event of a merge. */
   _t?: number;
 }
 
@@ -173,7 +173,7 @@ function maxBytes(): number {
   return journalCapBytes(configFile().llm.run_journal_max_mb);
 }
 
-/** La racine appartient-elle à ce compte, sans droits pour les autres ? Sinon le journal est désactivé (un tiers injecterait des événements). */
+/** Does the root belong to this account, without rights for the others? Otherwise the journal is off (a third party would inject events). */
 function baseOk(creer: boolean): boolean {
   const base = runDir();
   if (creer) {
@@ -229,7 +229,7 @@ function supprimer(chemin: string): void {
   }
 }
 
-/** Journal d'UN run : `append` ne bloque jamais, l'écriture part par lots. */
+/** Journal of ONE run: `append` never blocks, the writing goes in batches. */
 export class RunJournal {
   readonly userId: number;
   readonly chatId: string;
@@ -257,7 +257,7 @@ export class RunJournal {
     this.path = join(this.dir, `${this.runId}.jsonl`);
   }
 
-  /** Crée le journal, pose `current.json` et écrit `run_started` ; `false` : journal indisponible, le tour continue. */
+  /** Creates the journal, sets `current.json` and writes `run_started`; `false`: journal unavailable, the turn goes on. */
   async open(started: Dict): Promise<boolean> {
     if (!this.runId) return false;
     try {
@@ -328,7 +328,7 @@ export class RunJournal {
     if (this.pending.length >= FLUSH_MAX_EVENTS && this.ok) this.reveil.set();
   }
 
-  /** Écrit `run_end` et la marque de fin ; idempotent. */
+  /** Writes `run_end` and the end mark; idempotent. */
   async close(status = "done"): Promise<void> {
     if (!this.ok || this.closed) return;
     this.append({ type: "run_end", status: status || "done" });
@@ -354,7 +354,7 @@ export class RunJournal {
     }
   }
 
-  /** Écrit les événements en attente (fusionnés, bornés au plafond du journal). */
+  /** Writes the waiting events (merged, bounded to the journal's cap). */
   async flush(): Promise<void> {
     if (!this.pending.length) return;
     const tour = this.ecriture.then(() => this.ecrireLot());
@@ -399,7 +399,7 @@ export class RunJournal {
 
 // ── Lecture ──────────────────────────────────────────────────────────────
 
-/** `current.json` d'un dossier de chat ; `null` quand il manque, illisible (tracé) sinon. */
+/** `current.json` of a chat folder; `null` when missing, or unreadable (logged). */
 function lireCourant(d: string): unknown {
   try {
     return JSON.parse(readFileSync(join(d, "current.json"), "utf8")) as unknown;
@@ -420,10 +420,9 @@ interface CurrentRun {
   readonly engine_key: string;
   readonly started_at: unknown;
   readonly base_count: unknown;
-  readonly image_request: unknown;
 }
 
-/** Pointeur du dernier run de ce chat, enrichi de `ended` ; `null` sans journal. */
+/** Pointer of this chat's last run, completed with `ended`; `null` without a journal. */
 export function currentRun(userId: number, chatId: string): CurrentRun | null {
   if (!baseOk(false)) return null;
   const d = chatDir(userId, chatId);
@@ -440,11 +439,10 @@ export function currentRun(userId: number, chatId: string): CurrentRun | null {
     engine_key: typeof engine === "string" && engine !== "" ? engine : "builtin",
     started_at: data["started_at"],
     base_count: data["base_count"],
-    image_request: data["image_request"],
   };
 }
 
-/** Runs du chat dont le journal n'a ni marque de fin ni marque d'annonce (process mort sans l'avoir clos), les plus récemment écrits d'abord, `max` au plus ; `exclure` : le run qui commence. */
+/** Runs of the chat whose journal has neither an end mark nor an announcement mark (process dead before closing it), the latest written first, `max` at most; `exclure`: the run that starts. */
 export function runsSansFin(userId: number, chatId: string, exclure = "", max = 8): string[] {
   if (!baseOk(false)) return [];
   const d = chatDir(userId, chatId);
@@ -467,7 +465,7 @@ export function runsSansFin(userId: number, chatId: string, exclure = "", max = 
     .map(([rid]) => rid);
 }
 
-/** Pose la marque « annoncé » d'un run interrompu : ses sous-agents ne sont plus annoncés aux tours suivants ; best-effort. */
+/** Marks an interrupted run as announced: its sub-agents are not announced to the next turns; best effort. */
 export function marquerAnnonce(userId: number, chatId: string, runId: string): void {
   const rid = safeRunId(runId);
   if (!rid || !baseOk(false)) return;
@@ -494,7 +492,7 @@ export function lineNumber(line: JournalLine): number {
   return wholeNumber(line["s"]) ?? 0;
 }
 
-/** Lignes ENTIÈRES à partir de `offset` (octets) → `[entrées, nouvel offset]` ; une ligne partielle attend la lecture suivante. */
+/** WHOLE lines from `offset` (bytes) → `[entries, new offset]`; a partial line waits for the next read. */
 export function readLines(chemin: string, offset: number, max = READ_CHUNK_BYTES): [JournalLine[], number] {
   const fd = openSync(chemin, "r");
   let morceau: Buffer;
@@ -543,7 +541,7 @@ function isJournalLine(item: unknown): item is JournalLine {
   return estDict(item) && estDict(item["e"]);
 }
 
-/** Chats du compte dont un run est EN COURS : journal non terminé et verrou de présence tenu. */
+/** Chats of the account with a run IN PROGRESS: journal not finished and presence lock held. */
 export function listActiveChatIds(userId: number): string[] {
   const out: string[] = [];
   if (!baseOk(false)) return out;
@@ -566,7 +564,7 @@ export function listActiveChatIds(userId: number): string[] {
   return out;
 }
 
-/** Supprime les journaux terminés depuis `RETENTION_S` et les orphelins de plus de `ORPHAN_S` ; rend le nombre de runs supprimés. */
+/** Deletes the journals finished for `RETENTION_S` and the orphans older than `ORPHAN_S`; gives the number of runs deleted. */
 export function sweep(now: number = reglages.maintenant()): number {
   let supprimes = 0;
   let dossiers: string[];

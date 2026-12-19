@@ -114,6 +114,7 @@ type RootSettings = Required<
   Pick<UserSettings, "enable_editor" | "enable_preview" | "editor_ratio" | "skin" | "system_prompt">
 > & {
   chat_width: number;
+  image_prefs?: unknown;
   enable_model_selector: boolean;
   assistant_name: string;
   mcp_servers: unknown[];
@@ -157,6 +158,8 @@ interface OptionalModules {
   editor?(c: ModuleContext): NonNullable<Modules["editor"]>;
   skills?(c: ModuleContext): NonNullable<Modules["skills"]>;
   routines?(c: ModuleContext): NonNullable<Modules["routines"]>;
+  /** The Studio reads the chat when it acts (its picked model, a conversation to open). */
+  studio?(c: ModuleContext, chat: () => Modules["chat"]): NonNullable<Modules["studio"]>;
   mascot?(c: ModuleContext): NonNullable<Modules["mascot"]>;
 }
 
@@ -172,6 +175,7 @@ const EMPTY_MODULES = (): Modules => ({
   settings: null,
   skills: null,
   routines: null,
+  studio: null,
   mascot: null,
 });
 
@@ -253,6 +257,10 @@ function createCtx(l: CtxLinks) {
     },
     openInEditor(path: string, line?: number, column?: number): unknown {
       return m.editor?.openPathFromChat(path, line, column);
+    },
+    /** Image shown in a chat, opened in the Studio's editor. */
+    openInStudio(id: string): Promise<void> {
+      return m.studio?.openStudioImage(id) ?? Promise.resolve();
     },
     get user() {
       return refs.user;
@@ -551,7 +559,7 @@ export function createRoot(options: RootOptions = {}) {
   const systemAlert = ref("");
   const showInfoModal = ref(false);
   const showExportMenu = ref(false);
-  // "More" submenu of the side panel (Library, Agents): the Escape cascade closes it.
+  // "More" submenu of the side panel (Studio, Agents): the Escape cascade closes it.
   const pagesMenuOpen = ref(false);
   const imgZoom = ref<string | null>(null);
   // A single live log: the system stream writes to it, the console reads it.
@@ -746,6 +754,11 @@ export function createRoot(options: RootOptions = {}) {
       "setupRoutinesMenu",
       optional.routines && (() => optional.routines?.(moduleContext) ?? null),
     ) ?? null;
+  m.studio =
+    mountModule(
+      "setupStudio",
+      optional.studio && (() => optional.studio?.(moduleContext, () => m.chat) ?? null),
+    ) ?? null;
   m.mascot =
     mountModule("setupMascotte", optional.mascot && (() => optional.mascot?.(moduleContext) ?? null)) ?? null;
 
@@ -838,8 +851,6 @@ export function createRoot(options: RootOptions = {}) {
     showNotifPanel: n.showNotifPanel,
     pagesMenuOpen,
     currentView,
-    inputMessage,
-    inputRef,
     handleModalCancel: modal.handleModalCancel,
     closeContextMenu: menu.closeContextMenu,
   });
@@ -941,6 +952,7 @@ export function createRoot(options: RootOptions = {}) {
     }
     attempt(() => ctx.resetChatOnLogout());
     attempt(() => ctx.resetEditorOnLogout());
+    attempt(() => m.studio?.resetStudioOnLogout());
     isStreaming.value = false;
     attempt(() => m.admin?.stopDashboardPolling());
     attempt(() => m.admin?.stopOverviewPolling());
@@ -1016,6 +1028,7 @@ export function createRoot(options: RootOptions = {}) {
     ...m.settings,
     ...m.skills,
     ...m.routines,
+    ...m.studio,
     ...m.mascot,
     openAgentsPage: ctx.openAgentsPage,
     closeAgentsPage: ctx.closeAgentsPage,

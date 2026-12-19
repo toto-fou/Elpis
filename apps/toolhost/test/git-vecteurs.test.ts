@@ -13,6 +13,7 @@ import type { FastifyInstance } from "fastify";
 
 import { creerAppToolhost } from "../src/app";
 import { RAPPEL_ABSENT } from "../src/files/commun";
+import { LOCK_FREE } from "../src/git/repo";
 import {
   hashArg,
   cloneName,
@@ -186,7 +187,7 @@ function fauxAgent(sc: Scenario, appels: unknown[]): AgentClient {
       args: Iterable<string>,
       o: { timeoutS?: number; maxOut?: number; passive?: boolean } = {},
     ) {
-      const g = [...args].map((x) => x.replaceAll("%x00", "|"));
+      const g = [...args].filter((x) => !LOCK_FREE.includes(x)).map((x) => x.replaceAll("%x00", "|"));
       appels.push(["git", cwd, g, o.timeoutS ?? 60, o.maxOut ?? 1 << 20, o.passive ?? false]);
       const v = trouve(a.git, [cwd, g]);
       leve(v);

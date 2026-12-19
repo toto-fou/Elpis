@@ -6,6 +6,7 @@ import type { FastifyInstance } from "fastify";
 
 import { creerAppToolhost } from "../src/app";
 import { RAPPEL_ABSENT } from "../src/files/commun";
+import { LOCK_FREE } from "../src/git/repo";
 import { gitNetwork, gitRoutes } from "../src/git/routes";
 import { configTest, entetes, journalMuet } from "./aides";
 
@@ -91,7 +92,7 @@ export async function fakeHost(): Promise<FakeHost> {
       return {};
     },
     async git(cwd: string, args: Iterable<string>) {
-      const g = [...args];
+      const g = [...args].filter((x) => !LOCK_FREE.includes(x));
       calls.push(["git", cwd, g]);
       return gitResult(script.git?.[g.join(" ")]);
     },

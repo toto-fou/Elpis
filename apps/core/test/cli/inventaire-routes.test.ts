@@ -128,6 +128,8 @@ const DESKTOP_STUDIO_ROUTES: readonly string[] = [
   "POST /api/desktop/select-monitor",
   "POST /api/desktop/wait-window",
 ];
+/** Aborting a merge, replaced by `/api/sandbox/git/abort` for any stopped Git operation: its recorded state stays "ts". */
+const MERGE_ABORT_ROUTES: readonly string[] = ["POST /api/sandbox/git/merge-abort"];
 const RETIRED_AFTER_RECORDING: readonly string[] = [
   ...RAG_ROUTES,
   ...DAILY_REPORT_ROUTES,
@@ -136,6 +138,7 @@ const RETIRED_AFTER_RECORDING: readonly string[] = [
   ...BACKUP_DOWNLOAD_ROUTES,
   ...MULTI_DOWNLOAD_ROUTES,
   ...DESKTOP_STUDIO_ROUTES,
+  ...MERGE_ABORT_ROUTES,
 ];
 
 /** Routes du Python non portées, avec leur raison (une ligne par route). */
@@ -162,6 +165,7 @@ const RETIREES: Readonly<Record<string, string>> = {
     MULTI_DOWNLOAD_ROUTES.map((k) => [k, "a selection downloads as one job, its folders kept whole"]),
   ),
   ...Object.fromEntries(DESKTOP_STUDIO_ROUTES.map((k) => [k, "the desktop Studio is removed"])),
+  ...Object.fromEntries(MERGE_ABORT_ROUTES.map((k) => [k, "any stopped Git operation is aborted by /abort"])),
   ...Object.fromEntries(REMOTE_CODE.map((k) => [k, "Remote code et distribution d'opencode retirés"])),
 };
 
@@ -174,9 +178,11 @@ const HOTE_SEUL: Readonly<Record<string, string>> = {
 
 /** Tool host routes of the TS alone under a prefix main relays (`/api/sandbox/*`): expected access and gap. */
 const ADDED_RELAYED: Readonly<Record<string, { acces: string; ecart: string }>> = Object.fromEntries(
-  ["POST /api/sandbox/download/job", "GET /api/sandbox/download/job/{id}", "POST /api/sandbox/tree"].map(
-    (k) => [k, { acces: "enveloppe", ecart: "downloads in place, tree read by folder" }],
-  ),
+  [
+    ["downloads in place", "POST /api/sandbox/download/job", "GET /api/sandbox/download/job/{id}"],
+    ["tree read by folder", "POST /api/sandbox/tree"],
+    ["stopped Git operation", "POST /api/sandbox/git/abort", "POST /api/sandbox/git/continue"],
+  ].flatMap(([ecart = "", ...routes]) => routes.map((k) => [k, { acces: "enveloppe", ecart }])),
 );
 
 /** Routes de l'hôte d'outils propres au TS (absentes du Python) : accès attendu et écart ; jamais sous un préfixe relayé par main. */

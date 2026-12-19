@@ -123,15 +123,29 @@ describe("accounts' memory and instance skills", () => {
     expect(texts["backup-warnings.txt"]).toContain(`${former} — `);
   });
 
-  it("a link in place of the folder, which a service could set: never followed, and the archive is incomplete", async () => {
-    write("victim/secret.txt", "secret");
-    symlinkSync(join(root, "victim"), join(root, "user_db", "memoire"));
-    // The settings resolve links when they load.
-    restores.push(surchargerConfig({ MEMORY_DIR: join(root, "victim") }));
-    const { name, texts } = await archive();
-    expect(name).toContain("_incomplet");
-    expect(Object.keys(texts)).toEqual(["backup-warnings.txt"]);
-    expect(texts["backup-warnings.txt"]).toContain(`${join(root, "user_db", "memoire")} — lien symbolique`);
+  it.each([
+    ["before the settings load, which resolve it", "victim"],
+    ["while the console runs", "user_db/memoire"],
+  ])(
+    "a link set in place of the folder %s: never followed, the archive is incomplete",
+    async (_case, dir) => {
+      write("victim/alice/memory/secret.txt", "secret");
+      symlinkSync(join(root, "victim"), join(root, "user_db", "memoire"));
+      restores.push(surchargerConfig({ MEMORY_DIR: join(root, dir) }));
+      const { name, texts } = await archive();
+      expect(name).toContain("_incomplet");
+      expect(Object.keys(texts)).toEqual(["backup-warnings.txt"]);
+      expect(texts["backup-warnings.txt"]).toContain(`${join(root, "user_db", "memoire")} — lien symbolique`);
+    },
+  );
+
+  it("a memory folder shared with the sandboxes: the accounts' memory alone", async () => {
+    restores.push(surchargerConfig({ MEMORY_DIR: join(root, "sb") }));
+    write("sb/alice/memory/MEMORY.md", "likes tea");
+    write("sb/alice/work/project/big.bin", "data");
+    write("sb/alice/.work-modes-v1", "marker");
+    write("sb/notes.txt", "other");
+    expect((await archive()).texts).toEqual({ "user_db/memoire/alice/memory/MEMORY.md": "likes tea" });
   });
 
   it.skipIf(process.getuid?.() === 0)("unreadable outside user_db: the archive is incomplete", async () => {
@@ -168,6 +182,24 @@ describe("one account per service", () => {
       expect((await restoreFromZip(incoming(entries), "db", instanceFolders(), base)).errors).toEqual([]);
       const modes = Object.keys(entries).map((f) => (statSync(join(root, f)).mode & 0o777).toString(8));
       expect(modes).toEqual(["660", "660", "660", "600"]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe("keys at the root of user_db/", () => {
+  it.each([
+    ["with a dot", () => "user_db/./.session_secret"],
+    ["through a folder", () => "user_db/avatars/../.session_secret"],
+    ["as an absolute path", () => `user_db/${root}/user_db/.session_secret`],
+  ])("one account per service, entry written %s: private whatever the spelling", async (_case, entry) => {
+    vi.stubEnv("ELPIS_GROUPE_DONNEES", String(process.getgid?.() ?? 0));
+    mkdirSync(join(root, "user_db", "avatars"));
+    try {
+      const zip = incoming({ [entry()]: "secret" });
+      expect((await restoreFromZip(zip, "db", instanceFolders(), base)).errors).toEqual([]);
+      expect((statSync(join(root, "user_db", ".session_secret")).mode & 0o777).toString(8)).toBe("600");
     } finally {
       vi.unstubAllEnvs();
     }

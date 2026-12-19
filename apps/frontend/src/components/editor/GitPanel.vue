@@ -16,6 +16,37 @@ const OPERATION_TITLE = {
   revert: "editor:git_panel.reverting",
   stash: "editor:git_panel.stash_conflict",
 } as const;
+
+function toggleLog(): void {
+  ed.gitSectionOpen.log = !ed.gitSectionOpen.log;
+  if (ed.gitSectionOpen.log && !ed.gitLog.length) void ed.gitLoadLog();
+}
+
+/** Entries of the actions menu, by group: icon, label, what it does. */
+const ACTIONS = [
+  [
+    ["ph-cloud-arrow-down text-slate-500", "editor:git_panel.fetch", () => ed.gitFetch()],
+    ["ph-arrow-down text-slate-500", "editor:git_panel.pull_rebase", () => ed.gitPull(true)],
+    ["ph-arrow-fat-up text-yellow-500", "editor:git_panel.push_force", () => ed.gitPush(true)],
+  ],
+  [
+    ["ph-git-merge text-slate-500", "editor:git_panel.merge", () => ed.gitPromptMerge()],
+    ["ph-git-pull-request text-slate-500", "editor:git_panel.rebase", () => ed.gitPromptRebase()],
+  ],
+  [
+    ["ph-archive text-amber-400", "editor:git_panel.stash", () => ed.gitStash("push")],
+    ["ph-archive text-green-400", "editor:git_panel.stash_pop", () => ed.gitStash("pop")],
+  ],
+  [
+    ["ph-globe text-blue-400", "editor:git_panel.remote_menu", () => (ed.showGitRemoteModal = true)],
+    ["ph-clock-counter-clockwise text-blue-400", "editor:explorer.views.history", toggleLog],
+    [
+      "ph-arrow-counter-clockwise text-red-400",
+      "editor:git_panel.undo_last_commit",
+      () => ed.gitRevertLast(),
+    ],
+  ],
+] as const;
 </script>
 
 <template>
@@ -223,100 +254,20 @@ const OPERATION_TITLE = {
                 v-if="ed.showGitMoreMenu"
                 class="menu-ancre-droite absolute right-0 top-full mt-1 w-48 bg-[#1e1e1e] border border-white/10 rounded-lg shadow-xl z-50 py-1"
               >
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="
-                    ed.showGitMoreMenu = false;
-                    ed.gitFetch();
-                  "
-                >
-                  <i class="ph ph-cloud-arrow-down text-slate-500 text-sm"></i>
-                  {{ t("editor:git_panel.fetch") }}
-                </button>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="
-                    ed.showGitMoreMenu = false;
-                    ed.gitPull(true);
-                  "
-                >
-                  <i class="ph ph-arrow-down text-slate-500 text-sm"></i>
-                  {{ t("editor:git_panel.pull_rebase") }}
-                </button>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="
-                    ed.showGitMoreMenu = false;
-                    ed.gitPush(true);
-                  "
-                >
-                  <i class="ph ph-arrow-fat-up text-yellow-500 text-sm"></i>
-                  {{ t("editor:git_panel.push_force") }}
-                </button>
-                <div class="h-px bg-white/5 my-1"></div>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="ed.gitPromptMerge()"
-                >
-                  <i class="ph ph-git-merge text-slate-500 text-sm"></i> {{ t("editor:git_panel.merge") }}
-                </button>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="ed.gitPromptRebase()"
-                >
-                  <i class="ph ph-git-pull-request text-slate-500 text-sm"></i>
-                  {{ t("editor:git_panel.rebase") }}
-                </button>
-                <div class="h-px bg-white/5 my-1"></div>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="
-                    ed.showGitMoreMenu = false;
-                    ed.gitStash('push');
-                  "
-                >
-                  <i class="ph ph-archive text-amber-400 text-sm"></i> {{ t("editor:git_panel.stash") }}
-                </button>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="
-                    ed.showGitMoreMenu = false;
-                    ed.gitStash('pop');
-                  "
-                >
-                  <i class="ph ph-archive text-green-400 text-sm"></i> {{ t("editor:git_panel.stash_pop") }}
-                </button>
-                <div class="h-px bg-white/5 my-1"></div>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="
-                    ed.showGitMoreMenu = false;
-                    ed.showGitRemoteModal = true;
-                  "
-                >
-                  <i class="ph ph-globe text-blue-400 text-sm"></i> {{ t("editor:git_panel.remote_menu") }}
-                </button>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="
-                    ed.showGitMoreMenu = false;
-                    ed.gitSectionOpen.log = !ed.gitSectionOpen.log;
-                    if (ed.gitSectionOpen.log && !ed.gitLog.length) ed.gitLoadLog();
-                  "
-                >
-                  <i class="ph ph-clock-counter-clockwise text-blue-400 text-sm"></i>
-                  {{ t("editor:explorer.views.history") }}
-                </button>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="
-                    ed.showGitMoreMenu = false;
-                    ed.gitRevertLast();
-                  "
-                >
-                  <i class="ph ph-arrow-counter-clockwise text-red-400 text-sm"></i>
-                  {{ t("editor:git_panel.undo_last_commit") }}
-                </button>
+                <template v-for="(group, i) in ACTIONS" :key="i">
+                  <div v-if="i" class="h-px bg-white/5 my-1"></div>
+                  <button
+                    v-for="[icon, label, run] in group"
+                    :key="label"
+                    class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
+                    @click="
+                      ed.showGitMoreMenu = false;
+                      run();
+                    "
+                  >
+                    <i class="ph text-sm" :class="icon"></i> {{ t(label) }}
+                  </button>
+                </template>
               </div>
             </TransitionMenu>
           </div>
@@ -596,7 +547,7 @@ const OPERATION_TITLE = {
             <div class="flex items-center justify-between px-2.5 py-1.5">
               <span
                 class="text-[10px] font-mono text-blue-400 font-bold truncate flex-1"
-                :title="ed.gitDiffData.message ?? undefined"
+                :title="ed.gitDiffData.message"
                 >{{ ed.gitDiffData.hash.substring(0, 8) }} — {{ ed.gitDiffData.message }}</span
               >
               <div class="flex gap-1 shrink-0">
@@ -713,7 +664,7 @@ const OPERATION_TITLE = {
                 :key="c.hash"
                 class="flex items-center gap-1.5 px-2.5 py-1 hover:bg-white/5 cursor-pointer group text-[11px] transition"
                 :class="ed.gitDiffData && ed.gitDiffData.hash === c.hash ? 'bg-blue-500/10' : ''"
-                @click="ed.gitViewCommitDiff(c.hash)"
+                @click="ed.gitViewCommitDiff(c)"
               >
                 <span
                   class="font-mono shrink-0"

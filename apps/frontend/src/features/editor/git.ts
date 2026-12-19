@@ -71,14 +71,7 @@ export interface GitCallbacks {
 type Status = z.infer<typeof gitStatusSchema>;
 type Branches = z.infer<typeof gitBranchesSchema>;
 type MergePreview = z.infer<typeof gitMergePreviewSchema> & { conflicts?: string[] | null };
-interface DiffCommit {
-  hash: string;
-  files: Array<{ path: string; status?: string | undefined }>;
-  diff: string | null | undefined;
-  message: string | null | undefined;
-  author: string | null | undefined;
-  timestamp: number | null | undefined;
-}
+type CommitFiles = Pick<GitCommit, "hash" | "message"> & z.infer<typeof gitCommitDiffSchema>;
 interface ConnectedRepo {
   full_name?: string;
   description?: string;
@@ -155,7 +148,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   let afterAuth: () => Promise<void> = () => Promise.resolve();
   const gitTree: Ref<TreeNode[]> = shallowRef([]);
   const gitLog: Ref<GitCommit[]> = ref([]);
-  const gitDiffData: Ref<DiffCommit | null> = ref(null);
+  const gitDiffData: Ref<CommitFiles | null> = ref(null);
   const gitCredUser = ref("");
   const gitCredToken = ref("");
   /** Server (`scheme://host[:port]`) of these credentials, the one of the shown repo until another one asks for them: they go to no other. */
@@ -578,8 +571,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
         t("editor:git.fetch_skipped", { remote, reason: skipReason(reason) }),
       );
       showToast([t("editor:git.fetched"), ...skipped].join(". "), skipped.length ? "info" : "success");
-      await gitRefresh();
-      await gitLoadBranches();
+      await Promise.all([gitRefresh(), gitLoadBranches()]);
     });
   }
 
@@ -591,9 +583,8 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
       gb({ branch, ...o }),
       t("editor:git.checkout_failed"),
       async () => {
-        await gitRefresh();
+        await Promise.all([gitRefresh(), gitLoadBranches()]);
         showToast(t("editor:git.branch_toast", { branch: gitStatus.value?.branch ?? branch }));
-        await gitLoadBranches();
         afterDiskChange();
       },
     );
@@ -633,8 +624,8 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     if (branch && branch.trim()) void gitRebase(branch.trim());
   }
 
-  async function gitStash(action = "push", message = ""): Promise<void> {
-    const body = gb({ action, message });
+  async function gitStash(action: "push" | "pop"): Promise<void> {
+    const body = gb({ action });
     const pop = action === "pop";
     const done = pop ? t("editor:git.stash_applied") : t("editor:git.stash_created");
     await replay("/api/sandbox/git/stash", body, done, failure(t("editor:git.stash_failed")));
@@ -826,7 +817,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     if (r instanceof Promise) r.catch((err: unknown) => log.warn("[editor] repo file open failed:", err));
   }
 
-  async function gitViewCommitDiff(hash: string): Promise<void> {
+  async function gitViewCommitDiff({ hash, message }: GitCommit): Promise<void> {
     gitLoading.value = true;
     try {
       const r = await http.request(
@@ -834,17 +825,8 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
         {},
         { schema: gitCommitDiffSchema },
       );
-      if (r.type === "ok") {
-        const d = r.value;
-        gitDiffData.value = {
-          hash,
-          files: d.files ?? [],
-          diff: d.diff,
-          message: d.message,
-          author: d.author,
-          timestamp: d.timestamp,
-        };
-      } else {
+      if (r.type === "ok") gitDiffData.value = { hash, message, files: r.value.files };
+      else {
         log.warn("[editor] commit diff unavailable:", r.type);
         reportFailure(showToast, r, withAdvice(t("editor:git.commit_diff_unavailable")));
       }
@@ -1015,7 +997,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   /** Background status: tree badges, status-bar branch, code margin. */
   async function gitBackgroundInit(): Promise<void> {
     await gitLoadRepos();
-    if (gitCurrentRepo.value) await gitRefresh();
+    await gitRefresh();
   }
 
   // After save, rename or delete: status (debounced 600 ms), repo tree if the Git view is open.
@@ -1024,12 +1006,9 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(() => {
       if (!gitRepos.value.length) {
-        void gitLoadRepos().then(() => {
-          if (gitCurrentRepo.value) void gitRefresh();
-        });
+        void gitBackgroundInit();
         return;
       }
-      if (!gitCurrentRepo.value) return;
       void gitRefresh();
       if (explorerTab.value === "git") void gitLoadTree();
     }, 600);

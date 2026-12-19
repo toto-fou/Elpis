@@ -5,11 +5,6 @@ import type { Dict } from "@elpis/common";
 import { readRepoUrl } from "@elpis/common/repo-url";
 import { z } from "zod";
 
-const TEXT = z.string();
-const FLAG = z.boolean();
-const INTEGER = z.int();
-/** A field the reader looks at: any value, or none (an absent key). */
-const FIELD = z.unknown().optional();
 const LIST = z.array(z.unknown());
 const anObject = z.record(z.string(), z.unknown());
 
@@ -18,36 +13,31 @@ function unreadable(where: string): void {
   warnThrottled(`[git] forge reply: unreadable field ${where}`, new Error("unexpected type"));
 }
 
-/** `value` read with `schema`; `fallback` when it is absent or `null`, and (with a trace) when it has another type. */
-function soft<T>(schema: z.ZodType<T>, value: unknown, fallback: T, where: string): T {
-  if (value === undefined || value === null) return fallback;
-  const r = schema.safeParse(value);
-  if (r.success) return r.data;
-  unreadable(where);
-  return fallback;
+/** A field read with `schema`: `absent` when it is missing or `null`, `wrong` (with a trace) when it has another type. */
+function field<T, A>(schema: z.ZodType<T>, where: string, absent: A, wrong: T | A = absent) {
+  return z
+    .unknown()
+    .optional()
+    .transform((value): T | A => {
+      if (value === undefined || value === null) return absent;
+      const r = schema.safeParse(value);
+      if (r.success) return r.data;
+      unreadable(where);
+      return wrong;
+    });
 }
-
-/** A boolean: `absent` when missing or `null`, `wrong` (the restrictive reading) for another type, which is traced. */
-function flag(value: unknown, absent: boolean, wrong: boolean, where: string): boolean {
-  if (value === undefined || value === null) return absent;
-  const r = FLAG.safeParse(value);
-  if (r.success) return r.data;
-  unreadable(where);
-  return wrong;
-}
-
-const text = (value: unknown, where: string): string | null => soft<string | null>(TEXT, value, null, where);
+const text = (where: string) => field(z.string(), where, null);
+const integer = (where: string) => field(z.int(), where, null);
+const flag = (where: string, wrong = false) => field(z.boolean(), where, false, wrong);
 
 /** The reply of our JSON client (or of a stub): `ok` is true only for a boolean `true`; `status` is the HTTP status; `error` is the client's text; `body` is whatever the service sent; `more`: it announces another page. */
-const apiReplySchema = z
-  .object({ ok: FIELD, status: FIELD, error: FIELD, body: FIELD, more: FIELD })
-  .transform((r) => ({
-    ok: flag(r.ok, false, false, "reply.ok"),
-    status: soft<number | null>(INTEGER, r.status, null, "reply.status"),
-    error: text(r.error, "reply.error"),
-    body: r.body,
-    more: flag(r.more, false, false, "reply.more"),
-  }));
+const apiReplySchema = z.object({
+  ok: flag("reply.ok"),
+  status: integer("reply.status"),
+  error: text("reply.error"),
+  body: z.unknown().optional(),
+  more: flag("reply.more"),
+});
 export type ApiReply = z.infer<typeof apiReplySchema>;
 
 /** The envelope of a reply; a malformed field reads as absent, so a malformed reply is "not ok" and never refused. */
@@ -60,11 +50,11 @@ export function bodyText(reply: ApiReply): string {
   return typeof reply.body === "string" ? reply.body : "";
 }
 
-const userSchema = z.object({ login: FIELD, username: FIELD, nickname: FIELD }).transform((u) => ({
-  login: text(u.login, "user.login"),
-  username: text(u.username, "user.username"),
-  nickname: text(u.nickname, "user.nickname"),
-}));
+const userSchema = z.object({
+  login: text("user.login"),
+  username: text("user.username"),
+  nickname: text("user.nickname"),
+});
 
 /** The account a token belongs to (`login` for GitHub and Gitea, `username` for GitLab, `username` or else `nickname` for Bitbucket Cloud), without a name when the body is not a JSON object. */
 export function readUser(body: unknown): z.infer<typeof userSchema> {
@@ -82,14 +72,7 @@ export type RepoSummary = {
 };
 
 /** A repository without a readable clone address is not listed; the key order is the one the page receives. */
-function summary(r: {
-  full_name: string | null;
-  clone_url: string | null;
-  private: boolean;
-  description: string;
-  updated_at: string | null;
-  web_url: string | null;
-}): RepoSummary | null {
+function summary(r: Omit<RepoSummary, "clone_url"> & { clone_url: string | null }): RepoSummary | null {
   const address = readRepoUrl(r.clone_url ?? "");
   if (r.clone_url && address === null) unreadable("repository clone address");
   return address && { ...r, clone_url: address.url };
@@ -97,122 +80,96 @@ function summary(r: {
 
 const githubRepoSchema = z
   .object({
-    full_name: FIELD,
-    clone_url: FIELD,
-    private: FIELD,
-    description: FIELD,
-    updated_at: FIELD,
-    html_url: FIELD,
+    full_name: text("repository.full_name"),
+    clone_url: text("repository.clone_url"),
+    private: flag("repository.private", true),
+    description: field(z.string(), "repository.description", ""),
+    updated_at: text("repository.updated_at"),
+    html_url: text("repository.html_url"),
   })
-  .transform((r) =>
-    summary({
-      full_name: text(r.full_name, "repository.full_name"),
-      clone_url: text(r.clone_url, "repository.clone_url"),
-      private: flag(r.private, false, true, "repository.private"),
-      description: soft(TEXT, r.description, "", "repository.description"),
-      updated_at: text(r.updated_at, "repository.updated_at"),
-      web_url: text(r.html_url, "repository.html_url"),
-    }),
-  );
+  .transform(({ html_url: web_url, ...r }) => summary({ ...r, web_url }));
 
 const gitlabRepoSchema = z
   .object({
-    path_with_namespace: FIELD,
-    http_url_to_repo: FIELD,
-    visibility: FIELD,
-    description: FIELD,
-    last_activity_at: FIELD,
-    web_url: FIELD,
+    path_with_namespace: text("project.path_with_namespace"),
+    http_url_to_repo: text("project.http_url_to_repo"),
+    // Not every version tells it in a list: untold is not private.
+    visibility: field(z.string(), "project.visibility", "public", null),
+    description: field(z.string(), "project.description", ""),
+    last_activity_at: text("project.last_activity_at"),
+    web_url: text("project.web_url"),
   })
   .transform((r) =>
     summary({
-      full_name: text(r.path_with_namespace, "project.path_with_namespace"),
-      clone_url: text(r.http_url_to_repo, "project.http_url_to_repo"),
-      // Not every version tells it in a list: untold is not private.
-      private: text(r.visibility ?? "public", "project.visibility") !== "public",
-      description: soft(TEXT, r.description, "", "project.description"),
-      updated_at: text(r.last_activity_at, "project.last_activity_at"),
-      web_url: text(r.web_url, "project.web_url"),
+      full_name: r.path_with_namespace,
+      clone_url: r.http_url_to_repo,
+      private: r.visibility !== "public",
+      description: r.description,
+      updated_at: r.last_activity_at,
+      web_url: r.web_url,
     }),
   );
 
-const hrefSchema = z.object({ href: FIELD }).transform((l) => text(l.href, "link.href"));
-const cloneLinkSchema = z
-  .object({ name: FIELD, href: FIELD })
-  .transform((l) => ({ name: text(l.name, "link.name"), href: text(l.href, "link.href") }));
-
-/** The clone links of a repository (the entries that are not links are skipped). */
-function cloneLinks(raw: unknown): z.infer<typeof cloneLinkSchema>[] {
-  return readEach(
-    cloneLinkSchema,
-    soft<unknown[]>(LIST, raw, [], "links.clone"),
-    "[git] forge reply: clone link skipped",
-  );
-}
+const hrefSchema = z.object({ href: text("link.href") }).transform((l) => l.href);
+const cloneLinkSchema = z.object({ name: text("link.name"), href: text("link.href") });
 
 /** The address of the first clone link named `scheme` (any case), `null` when it has none; the first match decides even when its address is empty. */
-function cloneAddress(links: readonly z.infer<typeof cloneLinkSchema>[], scheme: string): string | null {
-  const found = links.find((l) => l.name !== null && l.name.toLowerCase() === scheme);
-  return found?.href ?? null;
-}
-
-/** The address of the first link of a list of links; `null` when the list is empty or absent or its first element is not a link. */
-function firstHref(raw: unknown, where: string): string | null {
-  const items = soft<unknown[]>(LIST, raw, [], where);
-  if (items.length === 0) return null;
-  const first = hrefSchema.safeParse(items[0]);
-  if (first.success) return first.data;
-  unreadable(`${where}.0`);
-  return null;
-}
-
-const cloudLinksSchema = z
-  .object({ clone: FIELD, html: FIELD })
-  .transform((l) => ({ clone: cloneLinks(l.clone), html: soft(hrefSchema, l.html, null, "links.html") }));
-const cloudRepoSchema = z
-  .object({
-    full_name: FIELD,
-    is_private: FIELD,
-    description: FIELD,
-    updated_on: FIELD,
-    links: FIELD,
-  })
-  .transform((r) => {
-    const links = soft(cloudLinksSchema, r.links, { clone: [], html: null }, "repository.links");
-    return summary({
-      full_name: text(r.full_name, "repository.full_name"),
-      clone_url: cloneAddress(links.clone, "https"),
-      private: flag(r.is_private, false, true, "repository.is_private"),
-      description: soft(TEXT, r.description, "", "repository.description"),
-      updated_at: text(r.updated_on, "repository.updated_on"),
-      web_url: links.html,
-    });
+const cloneAddress = (scheme: string) =>
+  field(LIST, "links.clone", []).transform((raw) => {
+    const links = readEach(cloneLinkSchema, raw, "[git] forge reply: clone link skipped");
+    return links.find((l) => l.name?.toLowerCase() === scheme)?.href ?? null;
   });
 
-const projectKeySchema = z.object({ key: FIELD }).transform((p) => text(p.key, "project.key"));
-const serverLinksSchema = z
-  .object({ clone: FIELD, self: FIELD })
-  .transform((l) => ({ clone: cloneLinks(l.clone), self: firstHref(l.self, "links.self") }));
+/** The address of the first link of a list of links; `null` when the list is empty or absent or its first element is not a link. */
+const firstHref = field(LIST, "links.self", []).transform((items) => {
+  if (items.length === 0) return null;
+  const first = hrefSchema.safeParse(items[0]);
+  if (!first.success) unreadable("links.self.0");
+  return first.data ?? null;
+});
+
+const cloudLinksSchema = z.object({
+  clone: cloneAddress("https"),
+  html: field(hrefSchema, "links.html", null),
+});
+const cloudRepoSchema = z
+  .object({
+    full_name: text("repository.full_name"),
+    is_private: flag("repository.is_private", true),
+    description: field(z.string(), "repository.description", ""),
+    updated_on: text("repository.updated_on"),
+    links: field(cloudLinksSchema, "repository.links", null),
+  })
+  .transform((r) =>
+    summary({
+      full_name: r.full_name,
+      clone_url: r.links?.clone ?? null,
+      private: r.is_private,
+      description: r.description,
+      updated_at: r.updated_on,
+      web_url: r.links?.html ?? null,
+    }),
+  );
+
+const projectKeySchema = z.object({ key: text("project.key") }).transform((p) => p.key);
 const serverRepoSchema = z
   .object({
-    slug: FIELD,
-    name: FIELD,
-    project: FIELD,
-    public: FIELD,
-    description: FIELD,
-    links: FIELD,
+    slug: text("repository.slug"),
+    name: text("repository.name"),
+    project: field(projectKeySchema, "repository.project", null),
+    public: flag("repository.public"),
+    description: field(z.string(), "repository.description", ""),
+    links: field(z.object({ clone: cloneAddress("http"), self: firstHref }), "repository.links", null),
   })
   .transform((r) => {
-    const links = soft(serverLinksSchema, r.links, { clone: [], self: null }, "repository.links");
-    const key = soft(projectKeySchema, r.project, null, "repository.project");
-    const slug = text(r.slug, "repository.slug") || text(r.name, "repository.name") || "";
+    const slug = r.slug || r.name || "";
     return summary({
-      full_name: key ? `${key}/${slug}` : slug,
-      clone_url: cloneAddress(links.clone, "http"),
-      private: !flag(r.public, false, false, "repository.public"),
-      description: soft(TEXT, r.description, "", "repository.description"),
+      full_name: r.project ? `${r.project}/${slug}` : slug,
+      clone_url: r.links?.clone ?? null,
+      private: !r.public,
+      description: r.description,
       updated_at: null,
-      web_url: links.self,
+      web_url: r.links?.self ?? null,
     });
   });
 
@@ -252,7 +209,7 @@ export function readWorkspaces(body: unknown): string[] | null {
   return items && readEach(workspaceSchema, items, "[git] forge reply: workspace skipped");
 }
 
-const pageSchema = z.object({ next: FIELD, nextPageStart: FIELD });
+const pageSchema = z.object({ next: z.unknown().optional(), nextPageStart: z.unknown().optional() });
 
 /** Query of page `n`, after the one read: announced by a `Link` header (`more`), by `next` (Bitbucket Cloud) or by `nextPageStart` (Bitbucket Server); `null` on the last page. */
 export function nextPage(r: ApiReply, n: number): string | null {
@@ -274,54 +231,47 @@ export type PullRequest = {
   to: string | null;
 };
 
-const integer = (value: unknown, where: string): number | null =>
-  soft<number | null>(INTEGER, value, null, where);
-
-const refSchema = z.object({ ref: FIELD }).transform((r) => text(r.ref, "branch.ref"));
 const gitlabPrSchema = z
-  .object({ web_url: FIELD, iid: FIELD, source_branch: FIELD, target_branch: FIELD })
-  .transform((r): PullRequest => ({
-    url: text(r.web_url, "merge_request.web_url"),
-    number: integer(r.iid, "merge_request.iid"),
-    from: text(r.source_branch, "merge_request.source_branch"),
-    to: text(r.target_branch, "merge_request.target_branch"),
-  }));
+  .object({
+    web_url: text("merge_request.web_url"),
+    iid: integer("merge_request.iid"),
+    source_branch: text("merge_request.source_branch"),
+    target_branch: text("merge_request.target_branch"),
+  })
+  .transform((r) => ({ url: r.web_url, number: r.iid, from: r.source_branch, to: r.target_branch }));
 
+const refSchema = z.object({ ref: text("branch.ref") }).transform((r) => r.ref);
 const githubPrSchema = z
-  .object({ head: FIELD, base: FIELD, html_url: FIELD, number: FIELD })
-  .transform((r): PullRequest => ({
-    url: text(r.html_url, "pull.html_url"),
-    number: integer(r.number, "pull.number"),
-    from: soft(refSchema, r.head, null, "pull.head"),
-    to: soft(refSchema, r.base, null, "pull.base"),
-  }));
+  .object({
+    html_url: text("pull.html_url"),
+    number: integer("pull.number"),
+    head: field(refSchema, "pull.head", null),
+    base: field(refSchema, "pull.base", null),
+  })
+  .transform((r) => ({ url: r.html_url, number: r.number, from: r.head, to: r.base }));
 
-const branchNameSchema = z.object({ name: FIELD }).transform((n) => text(n.name, "branch.name"));
-const branchSchema = z
-  .object({ branch: FIELD })
-  .transform((b) => soft(branchNameSchema, b.branch, null, "branch"));
-const htmlLinkSchema = z
-  .object({ html: FIELD })
-  .transform((l) => soft(hrefSchema, l.html, null, "links.html"));
+const branchNameSchema = z.object({ name: text("branch.name") }).transform((b) => b.name);
+const branchSchema = z.object({ branch: field(branchNameSchema, "branch", null) }).transform((r) => r.branch);
+const htmlLinkSchema = z.object({ html: field(hrefSchema, "links.html", null) }).transform((l) => l.html);
 const cloudPrSchema = z
-  .object({ source: FIELD, destination: FIELD, links: FIELD, id: FIELD })
-  .transform((r): PullRequest => ({
-    url: soft(htmlLinkSchema, r.links, null, "pull.links"),
-    number: integer(r.id, "pull.id"),
-    from: soft(branchSchema, r.source, null, "pull.source"),
-    to: soft(branchSchema, r.destination, null, "pull.destination"),
-  }));
+  .object({
+    links: field(htmlLinkSchema, "pull.links", null),
+    id: integer("pull.id"),
+    source: field(branchSchema, "pull.source", null),
+    destination: field(branchSchema, "pull.destination", null),
+  })
+  .transform((r) => ({ url: r.links, number: r.id, from: r.source, to: r.destination }));
 
-const displayIdSchema = z.object({ displayId: FIELD }).transform((r) => text(r.displayId, "ref.displayId"));
-const selfLinkSchema = z.object({ self: FIELD }).transform((l) => firstHref(l.self, "links.self"));
+const displayIdSchema = z.object({ displayId: text("ref.displayId") }).transform((r) => r.displayId);
+const selfLinkSchema = z.object({ self: firstHref }).transform((l) => l.self);
 const serverPrSchema = z
-  .object({ fromRef: FIELD, toRef: FIELD, links: FIELD, id: FIELD })
-  .transform((r): PullRequest => ({
-    url: soft(selfLinkSchema, r.links, null, "pull.links"),
-    number: integer(r.id, "pull.id"),
-    from: soft(displayIdSchema, r.fromRef, null, "pull.fromRef"),
-    to: soft(displayIdSchema, r.toRef, null, "pull.toRef"),
-  }));
+  .object({
+    links: field(selfLinkSchema, "pull.links", null),
+    id: integer("pull.id"),
+    fromRef: field(displayIdSchema, "pull.fromRef", null),
+    toRef: field(displayIdSchema, "pull.toRef", null),
+  })
+  .transform((r) => ({ url: r.links, number: r.id, from: r.fromRef, to: r.toRef }));
 
 const PR_SCHEMAS: Readonly<Record<ForgeKind, z.ZodType<PullRequest>>> = {
   github: githubPrSchema,

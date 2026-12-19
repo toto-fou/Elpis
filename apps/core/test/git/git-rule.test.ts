@@ -270,9 +270,8 @@ describe.each(MOTEURS)("règle Git du profil réseau (%s)", (moteur) => {
   it("route interne des hôtes : hôtes et portées des comptes du compte signé", async () => {
     const r = await interne("GET", "/api/internal/git/connector-hosts", bob, "bob");
     expect(r.statusCode).toBe(200);
-    const d = r.json() as { ok: boolean; hosts: string[]; scopes: Record<string, unknown>[] };
+    const d = r.json() as { ok: boolean; scopes: Record<string, unknown>[] };
     expect(d.ok).toBe(true);
-    expect(d.hosts).toEqual(expect.arrayContaining(["forge.lan", "gen.lan"]));
     expect(d.scopes).toEqual(
       expect.arrayContaining([
         { host: "gen.lan", path: "Acme/Api", exact: true },

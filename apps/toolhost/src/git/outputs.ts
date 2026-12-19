@@ -130,60 +130,17 @@ export function inConflict(line: StatusLine): boolean {
   );
 }
 
-interface LogEntry {
-  readonly hash: string;
-  readonly short: string;
-  readonly author: string;
-  readonly email: string;
-  readonly timestamp: number;
-  readonly message: string;
-}
+/** Fields of a commit the panel lists, in the order `readCommits` reads them. */
+export const COMMIT_FORMAT = "--format=%H%x00%h%x00%an%x00%s";
 
-/** The commits of `git log` with its fields (hash, short hash, author, email, date, subject) separated by NUL; a line with fewer fields or an unreadable date is skipped. */
-export function readLog(output: string): LogEntry[] {
-  const commits: LogEntry[] = [];
-  for (const line of outputLines(output)) {
-    const fields = splitFields(line, "\0", 5);
-    const [hash, short, author, email, date, message] = fields;
-    if (
-      fields.length < 6 ||
-      hash === undefined ||
-      short === undefined ||
-      author === undefined ||
-      email === undefined ||
-      message === undefined
-    )
-      continue;
-    const timestamp = integerFromText(date ?? "");
-    if (timestamp === undefined) skipped("the log", "date is not an integer");
-    else commits.push({ hash, short, author, email, timestamp, message });
-  }
-  return commits;
-}
-
-/** Subject, author and date of one commit, separated by NUL: message, author and date; `null` when git printed anything else. */
-export function readCommitInfo(
+/** The commits of a `git log` in `COMMIT_FORMAT`; a line with fewer fields is skipped. */
+export function readCommits(
   output: string,
-): { message: string; author: string; timestamp: number } | null {
-  const [message, author, date] = splitFields(output, "\0", 2);
-  if (message === undefined || author === undefined || date === undefined) return null;
-  const timestamp = integerFromText(date);
-  if (timestamp === undefined) {
-    skipped("the commit information", "date is not an integer");
-    return null;
-  }
-  return { message, author, timestamp };
-}
-
-/** The commits of `git log` with short hash, subject and author separated by NUL; a line with fewer fields is skipped. */
-export function readShortLog(output: string): { short: string; message: string; author: string }[] {
-  const commits: { short: string; message: string; author: string }[] = [];
-  for (const line of outputLines(output)) {
-    const [short, message, author] = splitFields(line, "\0", 2);
-    if (short !== undefined && message !== undefined && author !== undefined)
-      commits.push({ short, message, author });
-  }
-  return commits;
+): { hash: string; short: string; author: string; message: string }[] {
+  return outputLines(output).flatMap((line) => {
+    const [hash = "", short = "", author = "", message] = splitFields(line, "\0", 3);
+    return message === undefined ? [] : [{ hash, short, author, message }];
+  });
 }
 
 /** The files of `git diff-tree --name-status -z`: the status, then the path. */

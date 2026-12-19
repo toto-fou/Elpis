@@ -10,6 +10,7 @@ import { join } from "node:path";
 
 import { createUser, creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
+import { pathCovers, typedPath } from "@elpis/common/repo-url";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -28,7 +29,7 @@ import {
 } from "../../src/git/connectors";
 import { setForbiddenAddresses } from "../../src/git/guard";
 import { saveGitCredential } from "../../src/git/resolver";
-import { cheminCouvre, cheminDepot, cheminExact, elargit, normaliserPortee } from "../../src/secrets/portee";
+import { elargit, normaliserPortee } from "../../src/secrets/portee";
 import { portsMigrationsDuCore } from "../../src/secrets/reprise";
 import { COLONNES_SECRET, dechiffrerLigne, modifierSecret } from "../../src/secrets/stockage";
 import type { LigneSecret } from "../../src/secrets/stockage";
@@ -42,16 +43,13 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/portee-git.json", import.
 
 describe("chemins et portées (règles pures)", () => {
   it("chemin d'une portée : segments simples, casse gardée, barres des bords et un `.git` retirés ; vide = tout l'hôte ; illisible = null (vecteurs partagés avec l'interface)", () => {
-    for (const [brut, attendu] of V.chemins) expect(cheminDepot(brut), JSON.stringify(brut)).toBe(attendu);
-    expect(cheminDepot("x".repeat(201))).toBeNull();
-    expect(cheminExact("acme/api")).toBe("acme/api");
-    for (const brut of ["", "/acme/api", "acme/api/", " acme", "acme/api.git"])
-      expect(cheminExact(brut), JSON.stringify(brut)).toBeNull();
+    for (const [brut, attendu] of V.chemins) expect(typedPath(brut), JSON.stringify(brut)).toBe(attendu);
+    expect(typedPath("x".repeat(201))).toBeNull();
   });
 
   it("couverture : tout l'hôte, le chemin même ou un parent sur une frontière de segment, casse comprise ; un dépôt illisible n'est couvert que par tout l'hôte", () => {
     for (const [portee, chemin, attendu] of V.couverture)
-      expect(cheminCouvre(portee, chemin), JSON.stringify([portee, chemin])).toBe(attendu);
+      expect(pathCovers(portee, chemin), JSON.stringify([portee, chemin])).toBe(attendu);
   });
 
   it("portée du coffre : `path` facultatif, mis en forme, absent pour tout l'hôte ; clé inconnue ou chemin illisible refusés ; réduire n'élargit pas", () => {

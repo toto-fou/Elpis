@@ -15,7 +15,7 @@ import {
 import { config } from "@elpis/config";
 import { RelayRefused } from "@elpis/sandbox/shared";
 import { AgentError } from "../../files";
-import type { CallbackAccount, GitResult, GitSource } from "../../files";
+import type { CallbackAccount, GitResult, GitSource, NetworkOptions } from "../../files";
 import { err, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { current, lireSousAgent, userIdFor } from "@elpis/security";
@@ -37,7 +37,6 @@ const MAX_OUT = 20_000;
 export const MAX_FILE_READ = 1_500_000;
 export const MAX_FILE_WRITE = 400_000;
 export const MAX_FILES = 2000;
-const BAD_CHARS = ";|&><`$\n\r";
 export const USER_GIT_SUBDIR = "git_repos";
 const DEFAULT_PROTECTED_BRANCHES: readonly string[] = [
   "main",
@@ -96,14 +95,6 @@ export function truncate(s: string | null | undefined, n: number): [string, bool
   if (l <= n) return [t, false];
   const kept = safeSlice(t, 0, n);
   return [kept + `\n...[truncated: ${l - kept.length} of ${l} characters omitted]`, true];
-}
-
-/** Shell characters refused in the argv, except at the positions of free values. */
-export function reject(tokens: readonly string[], freePositions: ReadonlySet<number> = new Set()): void {
-  tokens.forEach((t, i) => {
-    if (!freePositions.has(i) && [...t].some((c) => BAD_CHARS.includes(c)))
-      throw new ToolRefusal("Shell chars forbidden in git args");
-  });
 }
 
 /** Path relative to the repo, without `/`, `~`, `:`, `..` or a leading dash; normalized form. */
@@ -246,10 +237,14 @@ export class GitAccount {
   }
 }
 
-/** A git account provides a token usable for `url` to this caller, without reading it (nothing is counted or journaled in the vault); a source without that callback: no. */
-export async function gitTokenAvailable(c: GitAccount, uid: number, url: string): Promise<boolean> {
-  const f = c.source.identifiantGitDisponible;
-  return f ? f.call(c.source, c.callbackAccount(uid), url) : false;
+/** Whether a Git account gives this caller a token for `url`, without reading it (nothing is counted or journaled in the vault): it decides the advice given on a failure. */
+export async function gitTokenAvailable(c: GitAccount, url: string): Promise<boolean> {
+  const uid = await c.uid();
+  if (!uid || !c.source.identifiantGitDisponible) return false;
+  return c.source.identifiantGitDisponible(c.callbackAccount(uid), url).catch((e: unknown) => {
+    warnThrottled("git: checking the stored credentials", redactedCause(e));
+    return false;
+  });
 }
 
 /** Repo `repo` (relative to /work, or the legacy `git_repos/` layout) holding `.git`, as seen by the agent; returns its path relative to /work. */
@@ -313,7 +308,6 @@ function normalizePosix(p: string): string {
 interface GitOptions {
   readonly timeout?: number;
   readonly maxOut?: number;
-  readonly freePositions?: ReadonlySet<number>;
 }
 
 /** Run result as an envelope: a timeout → `timeout` (124); otherwise truncated outputs, `cwd` in the container view. */
@@ -352,7 +346,6 @@ export async function runGit(
 ): Promise<Dict> {
   const timeout = o.timeout ?? TIMEOUT;
   const maxOut = o.maxOut ?? MAX_OUT;
-  reject(cmd, o.freePositions);
   if (!cmd.length || cmd[0] !== "git") throw new ToolRefusal("git command expected");
   let r: GitResult;
   try {
@@ -364,39 +357,38 @@ export async function runGit(
   return envelope(cmd, rel, r, timeout, maxOut);
 }
 
-/** Network command to `url` through the relay (credential added by the host, never in the sandbox). */
-export async function runGitNetwork(
+/** Network command run as the account of the call: its result as an envelope; a refusal of the relay or an agent failure → error envelope. */
+async function networkEnvelope(
   c: GitAccount,
   rel: string,
-  args: readonly string[],
-  o: {
-    url: string;
-    pushRefs?: Iterable<string>;
-    timeout?: number;
-  },
+  cmd: readonly string[],
+  timeout: number,
+  run: (account: Omit<NetworkOptions, "url" | "pushRefs">) => Promise<GitResult>,
 ): Promise<Dict> {
-  const cmd = ["git", ...args];
-  const timeout = o.timeout ?? 120;
-  let r: GitResult;
+  const { username, source } = c;
   try {
-    r = await c.space.gitReseau(rel, args, {
-      uid: await c.uid(),
-      username: c.username,
-      ...c.signed,
-      url: o.url,
-      source: c.source,
-      ...(o.pushRefs === undefined ? {} : { pushRefs: o.pushRefs }),
-      timeoutS: timeout,
-      maxOut: MAX_OUT * 4,
-    });
+    const own = { uid: await c.uid(), username, source, ...c.signed };
+    const r = await run({ ...own, timeoutS: timeout, maxOut: MAX_OUT * 4 });
+    r.stderr = enAnglais(r.stderr);
+    return envelope(cmd, rel, r, timeout, MAX_OUT);
   } catch (e) {
     if (e instanceof RelayRefused) return gitError(e.code, enAnglais(e.message), { cmd, returncode: 1 });
     if (e instanceof AgentError)
       return gitError(e.code, agentEnAnglais(e.code, e.message), { cmd, returncode: 1 });
     throw e;
   }
-  r.stderr = enAnglais(r.stderr);
-  return envelope(cmd, rel, r, timeout, MAX_OUT);
+}
+
+/** Network command to `url` through the relay (credential added by the host, never in the sandbox). */
+export function runGitNetwork(
+  c: GitAccount,
+  rel: string,
+  args: readonly string[],
+  { timeout = 120, ...o }: { url: string; pushRefs?: Iterable<string>; timeout?: number },
+): Promise<Dict> {
+  return networkEnvelope(c, rel, ["git", ...args], timeout, (account) =>
+    c.space.gitReseau(rel, args, { ...account, ...o }),
+  );
 }
 
 const outcome = (r: Dict): { ok: boolean; stdout: string } => ({ ok: succeeded(r), stdout: output(r) });
@@ -425,33 +417,18 @@ export async function runGitRemote(
 }
 
 /** `git pull <mode> <remote> [<branch>]`: fetch through the relay, then a local merge. */
-export async function runGitPull(
+export function runGitPull(
   c: GitAccount,
   rel: string,
   remote: string,
   branch: string,
   mode: string,
-  timeout = 120,
+  timeout: number,
 ): Promise<Dict> {
   const cmd = ["git", "pull", mode, remote, ...(branch ? [branch] : [])];
-  let r: GitResult;
-  try {
-    r = await c.space.gitPull(rel, remote, branch, mode, {
-      uid: await c.uid(),
-      username: c.username,
-      ...c.signed,
-      source: c.source,
-      timeoutS: timeout,
-      maxOut: MAX_OUT * 4,
-    });
-  } catch (e) {
-    if (e instanceof RelayRefused) return gitError(e.code, enAnglais(e.message), { cmd, returncode: 1 });
-    if (e instanceof AgentError)
-      return gitError(e.code, agentEnAnglais(e.code, e.message), { cmd, returncode: 1 });
-    throw e;
-  }
-  r.stderr = enAnglais(r.stderr);
-  return envelope(cmd, rel, r, timeout, MAX_OUT);
+  return networkEnvelope(c, rel, cmd, timeout, (account) =>
+    c.space.gitPull(rel, remote, branch, mode, account),
+  );
 }
 
 /** Line that says why a git command failed: `fatal:`, `error:` or `CONFLICT` first, otherwise the first line that is not a `hint:`. */

@@ -23,7 +23,6 @@ import { ancresDeLaBase, obsKey } from "../bureau";
 import {
   isHostRegistered,
   gitCredentialAvailable,
-  listConnectorHosts,
   listConnectorScopes,
   resolveGitCredential,
 } from "../git/connectors";
@@ -213,8 +212,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         acces: "service",
         traiter: async (req) => {
           const { uid } = await compteSigne(dep, req);
-          const [hosts, scopes] = [await listConnectorHosts(base, uid), await listConnectorScopes(base, uid)];
-          return { ok: true, hosts, scopes };
+          return { ok: true, scopes: await listConnectorScopes(base, uid) };
         },
       },
       {

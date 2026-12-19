@@ -14,17 +14,7 @@ export {
 export { DecimalJson } from "./json";
 export { ErreurValidation, HttpError } from "./erreurs-http";
 export type { Emplacement, ErreurPydantic } from "./erreurs-http";
-export {
-  hostname,
-  percentDecode,
-  port,
-  quoteLatin1,
-  urljoin,
-  urlparse,
-  urlsplit,
-  urlunparse,
-  urlunsplit,
-} from "./url";
+export { hostname, percentDecode, port, urljoin, urlparse, urlsplit, urlunparse, urlunsplit } from "./url";
 export type { UrlDecoupee } from "./url";
 export { estDict } from "./dict";
 export type { Dict } from "./dict";

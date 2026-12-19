@@ -3,7 +3,7 @@
 import { bacDeLOutil } from "@elpis/sandbox";
 import type { PortProfilRappel, UserSandbox } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
-import { AgentError, findRepos, importLegacyCredentials, pull, remoteUrl, run, runNetwork } from "../files";
+import { AgentError, findRepos, pull, remoteUrl, run, runNetwork } from "../files";
 import type {
   AgentClient,
   AgentListing,
@@ -162,11 +162,6 @@ export class Espace {
 
   gitDepots(o: Parameters<typeof findRepos>[1] = {}): Promise<string[]> {
     return findRepos(this.agent, o);
-  }
-
-  /** Import unique de l'ancien `/work/.git-credentials.json` pour le compte `uid`/`username`. */
-  gitAnciensIdentifiants(uid: number, username: string): Promise<void> {
-    return importLegacyCredentials(this.agent, uid, username);
   }
 
   /** Avertissement si créer `rel` introduit un nom qui ne diffère d'un voisin que par les accents ou la casse ; jamais bloquant. */

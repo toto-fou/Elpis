@@ -9,7 +9,6 @@ import {
   gitPathsBodySchema,
   gitCloneBodySchema,
   gitCommitBodySchema,
-  gitConfigBodySchema,
   gitFetchBodySchema,
   gitRepoBodySchema,
   gitMergeBodySchema,
@@ -46,15 +45,14 @@ import { redactedCause } from "../redacted-cause";
 import { defaultBranch, isBranchName, SWITCH, tracking } from "./branches";
 import { cloneArgs, cloneSource, removeFailedClone } from "./clone";
 import {
+  COMMIT_FORMAT,
   inConflict,
   nulFields,
   outputLines,
-  readCommitInfo,
-  readLog,
+  readCommits,
   readNameStatus,
   readNumstat,
   readRepoStatus,
-  readShortLog,
   splitWords,
 } from "./outputs";
 import {
@@ -90,7 +88,7 @@ const REF_RE = /^[A-Za-z0-9._/@~^+-]{1,255}$/u;
 const HASH_RE = /^[0-9a-fA-F]{4,64}$/u;
 /** Actions refused while an operation is stopped. */
 const NOT_WHILE_STOPPED: ReadonlySet<string> = new Set([
-  ...["checkout", "merge", "pull", "rebase", "restore-commit", "revert-last"],
+  ...["checkout", "merge", "pull", "rebase", "restore-commit", "revert-last", "stash"],
 ]);
 const TREE_MAX_DEPTH = 40;
 const PUSH_KINDS: Readonly<Record<string, string>> = {
@@ -192,17 +190,6 @@ async function network(
   if (r.timed_out) throw new HttpError(504, `git ${args.find((a) => !/^-|=/u.test(a)) ?? ""}: timed out`);
   throwRelayRefusal(r);
   return r;
-}
-
-/** 403 when `url` is not an allowed remote repository. */
-async function checkUrl(ctx: ContexteFichiers, url: string, uid: number): Promise<void> {
-  if (!url) throw new HttpError(400, "URL missing");
-  const reason = await gitNetwork.remoteBlockReason(
-    url,
-    { user_id: uid, username: resolveUsername(uid) ?? "" },
-    ctx.rappel,
-  );
-  if (reason) throw new HttpError(403, `URL refused (SSRF protection): ${reason}`);
 }
 
 /** Refs that `git push <args>` would update according to git itself; deletion, force not requested, rewritten tag: 409. */
@@ -380,14 +367,16 @@ async function repoStatus(ctx: ContexteFichiers, uid: number, repo: string): Pro
     if (y === "M" || y === "D") modified.push({ path: fpath, status: y });
     else if (y === "?" && x === "?") untracked.push({ path: fpath });
   }
-  let operation: GitOperation | null = null;
-  try {
-    const conflicts = conflicted.length ? await conflictedFiles(d, true) : new Map<string, never>();
-    operation = await currentOperation(ctx, d, conflicts, true);
-  } catch (e) {
-    // A linked worktree whose repository is outside the sandbox: its operation cannot be read.
-    if (!(e instanceof HttpError && e.statusCode === 403)) throw e;
-  }
+  const readOperation = async (): Promise<GitOperation | null> => {
+    try {
+      const conflicts = conflicted.length ? await conflictedFiles(d, true) : new Map<string, never>();
+      return await currentOperation(ctx, d, conflicts, true);
+    } catch (e) {
+      // A linked worktree whose repository is outside the sandbox: its operation cannot be read.
+      if (e instanceof HttpError && e.statusCode === 403) return null;
+      throw e;
+    }
+  };
   const remoteText = remote.returncode === 0 ? remote.stdout.trim() : "";
   const count = async (list: Dict[], ...options: string[]): Promise<void> => {
     if (!list.length) return;
@@ -399,7 +388,7 @@ async function repoStatus(ctx: ContexteFichiers, uid: number, repo: string): Pro
       f["del"] = s?.del ?? 0;
     }
   };
-  await Promise.all([count(staged, "--cached"), count(modified)]);
+  const [operation] = await Promise.all([readOperation(), count(staged, "--cached"), count(modified)]);
   return {
     is_repo: true,
     repo: repo || ".",
@@ -516,8 +505,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       const p = parseParams(q, { query: { ...REPO_QUERY, n: intParam().default(30) } }).query;
       const d = await openRepo(ctx, uid, p.repo);
       const n = Math.max(1, Math.min(p.n, 100));
-      const r = await git(d, ["log", `-${n}`, "--format=%H%x00%h%x00%an%x00%ae%x00%at%x00%s"]);
-      return { commits: readLog(r.stdout) };
+      return { commits: readCommits((await git(d, ["log", `-${n}`, COMMIT_FORMAT])).stdout) };
     }),
     route("GET", "diff", async (q, uid) => {
       const p = parseParams(q, {
@@ -544,17 +532,12 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       if (d.rel) await relayed(() => d.agent.fsop("mkdir", { path: d.rel, parents: true }));
       const r = await git(d, ["init", "-b", "main"]);
       if (r.returncode !== 0) throw new HttpError(500, r.stderr.trim());
-      const name = (data.user_name ?? "").trim();
-      const email = (data.user_email ?? "").trim();
-      if (name) await git(d, ["config", "user.name", name]);
-      if (email) await git(d, ["config", "user.email", email]);
       return { ok: true, repo: dir || ".", message: r.stdout.trim() };
     }),
     route("POST", "clone", async (q, uid) => {
       const data = parseBody(q, gitCloneBodySchema);
       const { url, folder } = cloneSource(data.url);
       if (!url) throw new HttpError(400, "URL required");
-      await checkUrl(ctx, url, uid);
       const dir = (data.dir ?? "").trim() || folder || "repo";
       if (dir.includes("/") || dir.includes("\\") || dir.split("/").includes(".."))
         throw new HttpError(400, "Invalid folder name");
@@ -733,14 +716,13 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       const d = await openRepo(ctx, uid, p.repo);
       const branch = branchArg(p.branch);
       const [rLog, rStat] = await Promise.all([
-        git(d, ["log", "--oneline", `HEAD..${branch}`, "--format=%h%x00%s%x00%an"]),
+        git(d, ["log", `HEAD..${branch}`, COMMIT_FORMAT]),
         git(d, ["diff", "--numstat", "-z", `HEAD...${branch}`]),
       ]);
-      const commits = readShortLog(rLog.stdout.trim());
       const files = readNumstat(rStat.stdout);
       return {
         branch: branch,
-        commits,
+        commits: readCommits(rLog.stdout),
         files,
         total_add: files.reduce((n, f) => n + f.add, 0),
         total_del: files.reduce((n, f) => n + f.del, 0),
@@ -751,46 +733,30 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       return doneOrConflicts(d, r, { message: shortMessage(r) });
     }),
     withRepo("stash", gitStashBodySchema, async (d, data) => {
-      const action = data.action ?? "push";
-      if (action !== "list") await refuseDuringOperation(ctx, d);
-      let r: GitResult;
-      if (action === "push") {
-        const msg = data.message ?? "";
-        r = await git(d, ["stash", "push", ...(msg ? ["-m", msg] : [])]);
-        // git calls it a success, and makes no stash.
-        if (r.stdout.startsWith("No local changes to save"))
-          throw new HttpError(400, "Nothing to stash: no change in a tracked file");
-      } else if (action === "pop") {
+      if (data.action === "pop") {
         const staged = await stagedInStash(d);
         if (staged.length)
           throw new HttpError(
             409,
             `Staged and also in the stash: ${firstNames(staged)}. Commit or unstage them first.`,
           );
-        r = await git(d, ["stash", "pop"]);
+        const r = await git(d, ["stash", "pop"]);
         return doneOrConflicts(d, r, { message: shortMessage(r) });
-      } else if (action === "list") {
-        r = await git(d, ["stash", "list"]);
-        return { ok: true, stashes: outputLines(r.stdout.trim()) };
-      } else r = await git(d, ["stash", "drop"]);
-      if (r.returncode !== 0) throw new HttpError(400, failureText(r));
+      }
+      const r = await gitOrFail(d, ["stash", "push"]);
+      // git calls it a success, and makes no stash.
+      if (r.stdout.startsWith("No local changes to save"))
+        throw new HttpError(400, "Nothing to stash: no change in a tracked file");
       return { ok: true, message: shortMessage(r) };
     }),
     withRepo("remote", gitRemoteBodySchema, async (d, data) => {
       const url = data.url.trim();
-      const name = refArg(data.name || "origin", "remote name");
       if (!url) throw new HttpError(400, "URL required");
-      await checkUrl(ctx, url, d.uid);
-      let r = await git(d, ["remote", "set-url", name, url]);
-      if (r.returncode !== 0) r = await git(d, ["remote", "add", name, url]);
+      const reason = await gitNetwork.remoteBlockReason(url);
+      if (reason) throw new HttpError(403, `URL refused (SSRF protection): ${reason}`);
+      let r = await git(d, ["remote", "set-url", "origin", url]);
+      if (r.returncode !== 0) r = await git(d, ["remote", "add", "origin", url]);
       if (r.returncode !== 0) throw new HttpError(400, failureText(r));
-      return { ok: true };
-    }),
-    withRepo("config", gitConfigBodySchema, async (d, data) => {
-      for (const key of ["user.name", "user.email"] as const) {
-        const val = (data[key] ?? "").trim();
-        if (val) await git(d, ["config", key, val]);
-      }
       return { ok: true };
     }),
     route("GET", "tree", async (q, uid) => {
@@ -812,21 +778,8 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
     route("GET", "commit-diff", async (q, uid) => {
       const p = parseParams(q, { query: { ...REPO_QUERY, hash: textParam().default("") } }).query;
       const d = await openRepo(ctx, uid, p.repo);
-      const h = hashArg(p.hash);
-      const [names, shown] = await Promise.all([
-        git(d, ["diff-tree", "--root", "--no-commit-id", "-r", "--name-status", "-z", "--end-of-options", h]),
-        git(d, ["show", "--no-color", "--format=%s%x00%an%x00%at", "--end-of-options", h]),
-      ]);
-      // The information on the first line, an empty one, then the diff.
-      const text = shown.returncode === 0 ? shown.stdout : "";
-      const end = text.indexOf("\n");
-      const info = readCommitInfo(text.slice(0, end)) ?? { message: "", author: "", timestamp: 0 };
-      return {
-        files: readNameStatus(names.stdout),
-        diff: text.slice(end + 2),
-        ...info,
-        truncated: shown.truncated || names.truncated,
-      };
+      const args = ["diff-tree", "--root", "--no-commit-id", "-r", "--name-status", "-z", "--end-of-options"];
+      return { files: readNameStatus((await git(d, [...args, hashArg(p.hash)])).stdout) };
     }),
     route("GET", "show-file", async (q, uid) => {
       const p = parseParams(q, {

@@ -463,13 +463,13 @@ describe.each(MOTEURS)("comptes git sur le coffre (%s)", (moteur) => {
     const hotes = "/api/internal/git/connector-hosts";
     expect((await interne("GET", `${hotes}?user_id=${bob}`, null)).statusCode).toBe(401);
     const deBob = (await interne("GET", `${hotes}?user_id=${alice}`, enveloppe(bob, "bob"))).json() as {
-      hosts: string[];
+      scopes: { host: string }[];
     };
-    expect(deBob.hosts).toContain("10.0.0.43:3000");
+    expect(deBob.scopes.map((s) => s.host)).toContain("10.0.0.43:3000");
     const dAlice = (await interne("GET", `${hotes}?user_id=${bob}`, enveloppe(alice, "alice"))).json() as {
-      hosts: string[];
+      scopes: { host: string }[];
     };
-    expect(dAlice.hosts).not.toContain("10.0.0.43:3000");
+    expect(dAlice.scopes.map((s) => s.host)).not.toContain("10.0.0.43:3000");
     expect((await appel(bob, "DELETE", `/api/git/connectors/${cid}`)).statusCode).toBe(200);
   });
 

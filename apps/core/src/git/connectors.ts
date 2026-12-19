@@ -25,15 +25,6 @@ import { parseConnectorRow, parseConnectorRows } from "./connector-row-schema";
 import type { ConnectorRow } from "./connector-row-schema";
 import { apiBaseOf, hostIsPrivate } from "./providers";
 
-export const PROVIDER_TYPES: readonly string[] = [
-  "github",
-  "gitlab",
-  "bitbucket-cloud",
-  "bitbucket-server",
-  "gitea",
-  "generic",
-];
-
 /** Token scheme: always in the vault (`token_enc` stays empty). */
 const VAULT_SCHEME = "vault";
 /** Policy of git secrets: sub-agents and routines use them, like the git accounts from before the vault (same rule as migration 0027). */
@@ -69,24 +60,6 @@ export function userContext(actor: Acteur): GitContext {
 /** Origin of a token no human typed: the sandbox's `/work/.git-credentials.json` file, which the agent can write. */
 type TokenSource = "sandbox-file";
 
-/** Public columns of an account (never the token nor the vault reference), the API it reaches; dates in seconds. */
-function publicColumns(l: ConnectorRow): Dict {
-  return {
-    id: l.id,
-    owner_user_id: l.owner_user_id,
-    provider_type: l.provider_type,
-    host: l.host,
-    path: l.path,
-    api_base: effectiveApi(l),
-    label: l.label,
-    username: l.username,
-    token_scheme: l.token_scheme,
-    created_at: l.created_at,
-    updated_at: l.updated_at,
-    last_used: l.last_used,
-  };
-}
-
 type AccountScope = Pick<ConnectorRow, "id" | "host" | "path">;
 
 /** Vault scope of a git account: its host, and its path if it has one. */
@@ -117,12 +90,23 @@ function isTokenReadable(s: LigneSecret | undefined, l: AccountScope): boolean {
   return tokenState(s, l) === "readable";
 }
 
-/** Public view without token (HTTP replies); `has_token` is true only if the vault token is usable, `token_unreadable` if the vault cannot decrypt it; `to_verify`: token imported from the sandbox, which its owner has not verified yet. */
+/** Public view without token nor vault reference (HTTP replies), with the API it reaches, dates in seconds; `has_token` is true only if the vault token is usable, `token_unreadable` if the vault cannot decrypt it; `to_verify`: token imported from the sandbox, which its owner has not verified yet. */
 function publicView(l: ConnectorRow, secrets: ReadonlyMap<number, LigneSecret>): Dict {
   const s = l.secret_id === null ? undefined : secrets.get(l.secret_id);
   const state = tokenState(s, l);
   return {
-    ...publicColumns(l),
+    id: l.id,
+    owner_user_id: l.owner_user_id,
+    provider_type: l.provider_type,
+    host: l.host,
+    path: l.path,
+    api_base: effectiveApi(l),
+    label: l.label,
+    username: l.username,
+    token_scheme: l.token_scheme,
+    created_at: l.created_at,
+    updated_at: l.updated_at,
+    last_used: l.last_used,
     has_token: state === "readable",
     to_verify: s?.state === "unverified",
     token_unreadable: state === "unreadable",
@@ -133,21 +117,13 @@ function now(): number {
   return Date.now() / 1000;
 }
 
-/** The accounts of the rows that can be read, and how many rows were skipped (traced). */
-function readRows(rows: readonly unknown[]): { accounts: ConnectorRow[]; unreadable: number } {
-  const accounts = parseConnectorRows(rows);
-  return { accounts, unreadable: rows.length - accounts.length };
-}
-
-const readableRows = (rows: readonly unknown[]): ConnectorRow[] => readRows(rows).accounts;
-
 export async function listConnectors(x: Executeur, uid: number): Promise<Dict[]> {
   const rows = await x.all<Record<string, unknown>>(
     "SELECT * FROM git_connectors WHERE owner_user_id=? ORDER BY host ASC, COALESCE(path, '') ASC, label ASC",
     [uid],
   );
   const secrets = new Map((await lignesDe(x, uid, "git")).map((s) => [Number(s.id), s] as const));
-  return readableRows(rows).map((l) => publicView(l, secrets));
+  return parseConnectorRows(rows).map((l) => publicView(l, secrets));
 }
 
 /** Git account `cid` of `uid`, without token; `null` when it does not exist or its row cannot be read (traced). */
@@ -411,7 +387,9 @@ export async function findForHost(
     "SELECT * FROM git_connectors WHERE owner_user_id=? ORDER BY COALESCE(last_used,0) DESC, created_at DESC",
     [uid],
   );
-  return readRows(rows.filter((l) => typeof l["host"] === "string" && serverKey(l["host"], scheme) === host));
+  const own = rows.filter((l) => typeof l["host"] === "string" && serverKey(l["host"], scheme) === host);
+  const accounts = parseConnectorRows(own);
+  return { accounts, unreadable: own.length - accounts.length };
 }
 
 /** Exact host (port included) already registered by the account or by an admin (`is_admin = 1`). */
@@ -445,25 +423,12 @@ export async function connectorToken(
   }
 }
 
-/** Registered hosts (SSRF allowlist); the callback to the app exists only on a tool host. */
-export async function listConnectorHosts(x: Executeur, uid: number): Promise<string[]> {
-  const rows = await x.all<{ host: unknown }>(
-    "SELECT DISTINCT host FROM git_connectors WHERE owner_user_id=?",
-    [uid],
-  );
-  return rows.flatMap((r) => {
-    if (typeof r.host === "string") return r.host === "" ? [] : [r.host];
-    warnThrottled("[git] git_connectors host skipped, unreadable column host", new Error("unexpected type"));
-    return [];
-  });
-}
-
 /** Scopes of the user's git accounts (the relay's "user's Git accounts" Git rule): host, path (`""`: the whole host; account without a path: its secret's) and exact case for a generic service; an account without either, or whose token is to verify (imported from the sandbox), gives none. */
 export async function listConnectorScopes(
   x: Executeur,
   uid: number,
 ): Promise<{ host: string; path: string; exact: boolean }[]> {
-  const rows = readableRows(
+  const rows = parseConnectorRows(
     await x.all<Record<string, unknown>>("SELECT * FROM git_connectors WHERE owner_user_id=?", [uid]),
   );
   const secrets = new Map((await lignesDe(x, uid, "git")).map((s) => [Number(s.id), s] as const));

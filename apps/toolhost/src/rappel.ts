@@ -19,7 +19,6 @@ import {
   availableReplySchema,
   axImportLineSchema,
   axImportReplySchema,
-  connectorHostsReplySchema,
   connectorScopeSchema,
   connectorScopesReplySchema,
   identityReplySchema,
@@ -231,18 +230,6 @@ export class ClientRappel {
     );
     const available = readReply(availableReplySchema, d)?.available === true;
     return this.retenir(cle, available, available);
-  }
-
-  /** Hôtes des comptes git du compte de l'enveloppe signée (liste blanche anti-SSRF). */
-  async connectorHosts(compte: CompteSigne): Promise<string[]> {
-    if (compte.user_id <= 0 || !compte.username) return [];
-    const signe = { user_id: Math.trunc(compte.user_id), username: compte.username };
-    const cle = `hosts:${JSON.stringify([signe.user_id, signe.username])}`;
-    const c = this.lu(cle);
-    if (c.trouve) return [...((c.valeur as string[] | null) ?? [])];
-    const d = await this.appeler("GET", "/api/internal/git/connector-hosts", undefined, undefined, signe);
-    const hotes = readReply(connectorHostsReplySchema, d)?.hosts ?? null;
-    return [...(this.retenir(cle, hotes, hotes !== null && hotes.length > 0) ?? [])];
   }
 
   /** Scopes of the git accounts of the signed account (Git rule "accounts"): host, path (`""`: the whole host), exact case; throws when the core does not give them. */

@@ -1,21 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/git/http.ts — JSON client of the git APIs: JSON GET or POST, redirects followed like urllib, SSRF guard on every hop over pinned addresses, connections kept for the calls that follow, credentials never sent to another host; never throws. */
+/** apps/core/src/git/http.ts — JSON client of the git APIs: JSON GET or POST, redirects of a GET followed, SSRF guard on every hop over pinned addresses, connections kept for the calls that follow, credentials never sent to another host; never throws. */
 import type { LookupFunction } from "node:net";
 import { createSecureContext } from "node:tls";
 
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
-import {
-  hostname,
-  port,
-  quoteLatin1,
-  urljoin,
-  urlparse,
-  urlsplit,
-  urlunparse,
-  safeSlice,
-} from "@elpis/common";
+import { hostname, port, urlsplit, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { autoritesTls } from "@elpis/http";
 import { cibleNonAmbigue } from "@elpis/security";
@@ -24,12 +15,7 @@ import type { Resolveur } from "@elpis/security";
 import { gitGuard } from "./guard";
 
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
-// Content headers dropped when a redirect turns a POST into a GET (as urllib does).
-const CONTENT_HEADERS: ReadonlySet<string> = new Set(["content-length", "content-type"]);
 const MAX_REDIRECTS = 10;
-const MAX_REPEATS = 4;
-const INF_MSG =
-  "The HTTP server returned a redirect error that would lead to an infinite loop.\nThe last 30x error message was:\n";
 // Headers carrying a credential: dropped when a redirect changes host or goes from https to http.
 const SECRET_HEADERS: ReadonlySet<string> = new Set(["authorization", "private-token"]);
 const DECODER = new TextDecoder("utf-8", { ignoreBOM: true });
@@ -197,7 +183,7 @@ export interface HttpOptions {
 
 const TOO_LARGE: Dict = { ok: false, status: 0, error: "Network: response of more than 8 MiB refused" };
 
-/** `{ok, status, body}` or `{ok: false, status, body?, error}`; SSRF guard before every request, redirects included; a POST redirected with 301-303 becomes a GET without body, with 307-308 an HTTP error (urllib). */
+/** `{ok, status, body}` or `{ok: false, status, body?, error}`; SSRF guard before every request, redirects included; a redirected POST is an HTTP error, nothing is sent again. */
 export async function httpJson(url: string, options: HttpOptions = {}): Promise<Dict> {
   const guard = {
     allowSchemes: [...(options.ssrfAllowSchemes ?? ["https"])],
@@ -207,28 +193,21 @@ export async function httpJson(url: string, options: HttpOptions = {}): Promise<
   let headers: Record<string, string> = {
     Accept: "application/json",
     "User-Agent": "elpis-git/1",
+    ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
     ...options.headers,
   };
-  let method = options.method ?? "GET";
-  let payload: string | undefined;
-  if (options.body !== undefined) {
-    payload = JSON.stringify(options.body);
-    if (!Object.keys(headers).some((k) => k.toLowerCase() === "content-type"))
-      headers["Content-Type"] = "application/json";
-  }
-  const visited = new Map<string, number>();
   let current = url;
   try {
     let verdict = await gitGuard(current, { ...guard, criticalOnly: options.ssrfCriticalOnly === true });
     if (verdict.motif) return { ok: false, status: 0, error: `blocked: ${verdict.motif}` };
-    for (;;) {
+    for (let hops = 0; ; hops++) {
       const target = whatwgTarget(current);
       if (typeof target === "string") return { ok: false, status: 0, error: target };
       if (verdict.adresses !== null) pin(target.hostname.toLowerCase(), verdict.adresses);
       const r = await request(target, {
-        method,
+        method: options.method ?? "GET",
         headers,
-        ...(payload === undefined ? {} : { body: payload }),
+        ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
         dispatcher: connections(),
         headersTimeout: TIMEOUT_MS,
         bodyTimeout: TIMEOUT_MS,
@@ -238,32 +217,17 @@ export async function httpJson(url: string, options: HttpOptions = {}): Promise<
       const reason = (r.statusText || "").trim();
       if (r.statusCode >= 200 && r.statusCode < 300)
         return accepted(r.statusCode, bytes, String(r.headers["link"] ?? ""));
-      const location = REDIRECT_STATUSES.has(r.statusCode)
-        ? (firstValue(r.headers["location"]) ?? firstValue(r.headers["uri"]))
-        : undefined;
-      if (location === undefined) return httpError(r.statusCode, reason, bytes);
-      const parts = urlparse(location);
-      if (!["http", "https", "ftp", ""].includes(parts.scheme))
-        return httpError(r.statusCode, `${reason} - Redirection to url '${location}' is not allowed`, bytes);
-      if (!parts.path && parts.netloc) parts.path = "/";
-      const next = urljoin(current, quoteLatin1(urlunparse(parts)));
+      const location = REDIRECT_STATUSES.has(r.statusCode) ? firstValue(r.headers["location"]) : undefined;
+      if (location === undefined || options.method === "POST") return httpError(r.statusCode, reason, bytes);
+      if (hops === MAX_REDIRECTS) return httpError(r.statusCode, `${reason} - too many redirects`, bytes);
+      // A header is read byte by byte: its text is in UTF-8.
+      const next = new URL(Buffer.from(location, "latin1").toString(), target).href;
       verdict = await gitGuard(next, guard);
       if (verdict.motif) return httpError(r.statusCode, `SSRF blocked redirect: ${verdict.motif}`, bytes);
-      if (method === "POST") {
-        if (r.statusCode === 307 || r.statusCode === 308) return httpError(r.statusCode, reason, bytes);
-        method = "GET";
-        payload = undefined;
-        headers = Object.fromEntries(
-          Object.entries(headers).filter(([k]) => !CONTENT_HEADERS.has(k.toLowerCase())),
-        );
-      }
       if (shouldDropCredentials(current, next))
         headers = Object.fromEntries(
           Object.entries(headers).filter(([k]) => !SECRET_HEADERS.has(k.toLowerCase())),
         );
-      if (visited.size > 0 && ((visited.get(next) ?? 0) >= MAX_REPEATS || visited.size >= MAX_REDIRECTS))
-        return httpError(r.statusCode, INF_MSG + reason, bytes);
-      visited.set(next, (visited.get(next) ?? 0) + 1);
       current = next;
     }
   } catch (e) {

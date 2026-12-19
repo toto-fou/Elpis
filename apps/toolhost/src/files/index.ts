@@ -37,7 +37,6 @@ export { parseGitCredential } from "./git-credential-schema";
 export type { GitCredential } from "./git-credential-schema";
 export * from "./ecritures";
 export {
-  connectorHosts,
   credential,
   findRepos,
   forgetLegacySeen,

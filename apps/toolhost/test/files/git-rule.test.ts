@@ -12,7 +12,7 @@ import type { HoteMachine } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AgentClient } from "../../src/files/agent";
-import { repoGuard, accountScopes, profileProtections, runNetwork } from "../../src/files/git";
+import { repoGuard, profileProtections, runNetwork } from "../../src/files/git";
 import type { GitSource } from "../../src/files/git";
 import { arreterRelais } from "../../src/files/relais-git";
 import { ruleCovers, profileGitRule, RelayRefused } from "@elpis/sandbox/shared";
@@ -83,22 +83,6 @@ describe("règle d'un profil", () => {
     await expect(
       profileGitRule(profilGit("accounts"), () => Promise.reject(new Error("core injoignable"))),
     ).rejects.toThrow("core injoignable");
-  });
-
-  it("accountScopes : demandées au core pour le compte signé, aucune sans compte", async () => {
-    const connectorScopes = vi.fn(async () => [{ host: "git.lan", path: "" }]);
-    const src: GitSource = { ...source(), connectorScopes };
-    expect(await accountScopes(src, { user_id: 7.9, username: "alice" })()).toEqual([
-      { host: "git.lan", path: "" },
-    ]);
-    expect(connectorScopes).toHaveBeenCalledWith({ user_id: 7, username: "alice" });
-    for (const compte of [
-      { user_id: 0, username: "alice" },
-      { user_id: 7, username: "" },
-    ])
-      expect(await accountScopes(src, compte)()).toEqual([]);
-    expect(connectorScopes).toHaveBeenCalledTimes(1);
-    await expect(accountScopes(source(new Error("panne")), BOB)()).rejects.toThrow("panne");
   });
 });
 
@@ -241,8 +225,6 @@ describe("repoGuard : protections du profil", () => {
     (
       await repoGuard(
         url,
-        BOB,
-        source(),
         async () => adresses,
         machine,
         protections && {
@@ -322,8 +304,6 @@ describe("repoGuard : protections du profil", () => {
     }
     const r = await repoGuard(
       "http://git.lan/o/r.git",
-      BOB,
-      source(),
       async () => ["2001:db8::5", "198.51.100.9"],
       machine,
       { local: true, machine: false, metadata: false, allowed: new Set() },

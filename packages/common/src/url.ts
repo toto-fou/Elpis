@@ -186,10 +186,6 @@ const USES_RELATIVE = new Set(["", "ftp", "http", "gopher", "nntp", "imap", "wai
 
 const USES_PARAMS = new Set(["", "ftp", "hdl", "prospero", "http", "imap", "https", "shttp", "rtsp", "rtsps", "rtspu", "sip", "sips", "mms", "sftp", "tel"]); // prettier-ignore
 
-const PONCTUATION = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
-
-const ALPHANUM = /[A-Za-z0-9]/u;
-
 interface UrlParsee extends UrlDecoupee {
   params: string;
 }
@@ -246,18 +242,4 @@ export function urljoin(base: string, url: string): string {
   const dernier = segments.at(-1);
   if (dernier === "." || dernier === "..") resolu.push("");
   return urlunparse({ ...u, netloc, path: resolu.join("/") || "/" });
-}
-
-/** `quote(url, encoding="iso-8859-1", safe=string.punctuation)` d'un en-tête lu en latin-1. */
-export function quoteLatin1(url: string): string {
-  let sortie = "";
-  for (const c of url) {
-    const code = c.codePointAt(0) ?? 0;
-    if (code > 0xff) throw new Error("character not encodable as Latin-1");
-    sortie +=
-      code < 0x80 && (ALPHANUM.test(c) || "_.-~".includes(c) || PONCTUATION.includes(c))
-        ? c
-        : "%" + code.toString(16).toUpperCase().padStart(2, "0");
-  }
-  return sortie;
 }

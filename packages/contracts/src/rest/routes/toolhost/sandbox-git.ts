@@ -32,9 +32,8 @@ export const routes: readonly ContratToolhost[] = [
   t("sandbox-git", "POST", `${G}/continue`, git.gitContinueResponseSchema, git.gitRepoBodySchema),
   t("sandbox-git", "POST", `${G}/merge-resolve`, git.gitResolveResponseSchema, git.gitResolveBodySchema),
   t("sandbox-git", "POST", `${G}/rebase`, git.gitReplayResponseSchema, git.gitRebaseBodySchema),
-  t("sandbox-git", "POST", `${G}/stash`, git.gitStashResponseSchema, git.gitStashBodySchema),
+  t("sandbox-git", "POST", `${G}/stash`, git.gitReplayResponseSchema, git.gitStashBodySchema),
   t("sandbox-git", "POST", `${G}/remote`, schemaOk, git.gitRemoteBodySchema),
-  t("sandbox-git", "POST", `${G}/config`, schemaOk, git.gitConfigBodySchema),
   t("sandbox-git", "POST", `${G}/revert-last`, git.gitMessageResponseSchema, git.gitRepoBodySchema),
   t(
     "sandbox-git",

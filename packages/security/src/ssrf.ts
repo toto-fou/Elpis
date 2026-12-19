@@ -47,7 +47,8 @@ export interface OptionsGardeUrl {
   resoudre?: Resolveur;
 }
 
-async function resoudreSysteme(hote: string): Promise<string[]> {
+/** Addresses of a host name, in the order of the system. */
+export async function resoudreSysteme(hote: string): Promise<string[]> {
   return (await lookup(hote, { all: true, order: "verbatim" })).map((r) => r.address);
 }
 

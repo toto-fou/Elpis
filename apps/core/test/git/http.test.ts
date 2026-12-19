@@ -240,16 +240,11 @@ describe("httpJson en POST (redirections d'urllib)", () => {
     ]);
   });
 
-  it("301-303 : GET sans corps ni Content-Type ; identifiants retirés si l'hôte change", async () => {
+  it("a redirected POST is an HTTP error: nothing is sent again, to this server or another", async () => {
     recus.length = 0;
-    expect((await poster("/p302"))["status"]).toBe(200);
-    expect((await poster("/p303-autre"))["status"]).toBe(200);
-    expect(recus.map((r) => [r.methode, r.url, r.auth, r.type, r.corps])).toEqual([
-      ["POST", "/p302", "Bearer secret", "application/json", '{"title":"é","draft":true}'],
-      ["GET", "/fin", "Bearer secret", "", ""],
-      ["POST", "/p303-autre", "Bearer secret", "application/json", '{"title":"é","draft":true}'],
-      ["GET", "/fin", "", "", ""],
-    ]);
+    expect((await poster("/p302"))["error"]).toBe("HTTP 302: Found");
+    expect((await poster("/p303-autre"))["error"]).toBe("HTTP 303: See Other");
+    expect(recus.map((r) => r.url)).toEqual(["/p302", "/p303-autre"]);
   });
 
   it("307 et 308 sur un POST : erreur HTTP, rien n'est renvoyé", async () => {

@@ -60,7 +60,6 @@ export const RAPPEL_ABSENT: RappelFichiers = {
   enregistrerIdentifiantGit: () => Promise.resolve(false),
   importAncien: () => Promise.resolve(-1),
   gitCredential: () => Promise.resolve(null),
-  connectorHosts: () => Promise.resolve([]),
   connectorScopes: () => Promise.resolve([]),
 };
 

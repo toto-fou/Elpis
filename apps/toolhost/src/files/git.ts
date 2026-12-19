@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/git.ts — git of a sandbox run by its agent: local command, network through the authenticating relay, `pull`, repos of the sandbox; the connector token goes only to the EXACT host of its connector. */
-import { lookup } from "node:dns/promises";
-
 import {
   adresseIpOuNul,
   dansReseau,
@@ -19,7 +17,13 @@ import type { AdresseIp, Reseau } from "@elpis/common";
 import { readRepoUrl, serverKey } from "@elpis/common/repo-url";
 import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/sandbox/shared";
 import type { ProfilReseau } from "@elpis/sandbox/shared";
-import { adresseCritique, blockRemoteUrlReason, hostAddressesRecent, surLaMachine } from "@elpis/security";
+import {
+  adresseCritique,
+  blockRemoteUrlReason,
+  hostAddressesRecent,
+  resoudreSysteme,
+  surLaMachine,
+} from "@elpis/security";
 import type { HoteMachine, Resolveur, SousAgentHote } from "@elpis/security";
 
 import { outputLines } from "../git/outputs";
@@ -79,22 +83,10 @@ export interface CallbackAccount {
   readonly subagent?: SousAgentHote | null;
 }
 
-/** What the host asks the core (`ClientRappel`: /api/internal/git/*): it never opens the database; git credential, hosts and scopes of the git accounts, for the account of the signed envelope only. */
+/** What the host asks the core (`ClientRappel`: /api/internal/git/*): it never opens the database; git credential and scopes of the git accounts, for the account of the signed envelope only. */
 export interface GitSource {
   gitCredential(account: CallbackAccount, remoteUrl: string): Promise<GitCredential | null>;
-  connectorHosts(account: CallbackAccount): Promise<string[]>;
   connectorScopes(account: CallbackAccount): Promise<GitScope[]>;
-}
-
-/** Scopes of the Git accounts of the signed account, asked to the core; without an account: none. */
-export function accountScopes(
-  source: GitSource,
-  account: CallbackAccount,
-): () => Promise<readonly GitScope[]> {
-  return async () =>
-    account.user_id && account.username
-      ? source.connectorScopes({ user_id: Math.trunc(account.user_id), username: account.username })
-      : [];
 }
 
 /** Protections of the network profile applied by the Git relay: local network, host machine, cloud metadata; `allowed`: `host[:port]` that escape the first two (servers chosen by the administrator). */
@@ -131,7 +123,7 @@ export function profileProtections(
 }
 
 /** Guard of a remote repo: reason for a refusal, or validated addresses to reach. */
-export type RepoGuard = (url: string, uid: number) => Promise<VerdictDepot>;
+export type RepoGuard = (url: string) => Promise<VerdictDepot>;
 
 /** `git <args>` in `cwd` (relative to /work); `passive`: probe (a stopped container is left as it is, `container_down`). */
 export async function run(
@@ -150,29 +142,10 @@ export async function run(
   );
 }
 
-/** Hosts of the connectors of the signed account (allowed despite a private address); empty without an account name or on a failure. */
-export async function connectorHosts(source: GitSource, account: CallbackAccount): Promise<Set<string>> {
-  if (!account.user_id || !account.username) return new Set();
-  try {
-    return new Set(
-      await source.connectorHosts({ user_id: Math.trunc(account.user_id), username: account.username }),
-    );
-  } catch (e) {
-    warnNameOnly("[git] connector hosts unavailable, none allowed", e);
-    return new Set();
-  }
-}
-
-async function resolveSystem(host: string): Promise<string[]> {
-  return (await lookup(host, { all: true, order: "verbatim" })).map((r) => r.address);
-}
-
-/** Anti-SSRF guard of a repo (`critical_only`: LAN allowed, loopback and metadata not, connectors allowed), then loopback, link-local and the container networks of the machine (the sandboxes) refused for ANY host, encapsulated IPv4 included; addresses kept for the connection. */
+/** Anti-SSRF guard of a repo (`critical_only`: LAN allowed, loopback and metadata not), then loopback, link-local and the container networks of the machine (the sandboxes) refused for ANY host, encapsulated IPv4 included; addresses kept for the connection. */
 export async function repoGuard(
   url: string,
-  account: CallbackAccount,
-  source: GitSource,
-  resolve: Resolveur = (h) => resolveSystem(h),
+  resolve: Resolveur = resoudreSysteme,
   machine: () => Promise<HoteMachine> = () => hostAddressesRecent(),
   protections: GitProtections = NO_PROTECTION,
 ): Promise<VerdictDepot> {
@@ -180,7 +153,6 @@ export async function repoGuard(
   let seen: string[] | null = null;
   const reason = await blockRemoteUrlReason(url, {
     allowSchemes: REMOTE_SCHEMES,
-    allowHosts: await connectorHosts(source, account),
     criticalOnly: true,
     resoudre: async (h, p) => (seen = await resolve(h, p)),
   });
@@ -232,12 +204,8 @@ export async function repoGuard(
 }
 
 /** Reason for refusing a remote repo, `null` when it is allowed. */
-export async function remoteBlockReason(
-  url: string,
-  account: CallbackAccount,
-  source: GitSource,
-): Promise<string | null> {
-  return (await repoGuard(url, account, source)).motif;
+export async function remoteBlockReason(url: string): Promise<string | null> {
+  return (await repoGuard(url)).motif;
 }
 
 /** (username, token) of the git account of the EXACT host of the repo (returned by the core to the signed account), otherwise `["", ""]`; a credential of another host is dropped. */
@@ -424,16 +392,15 @@ export async function runNetwork(
   const url = readRepoUrl(o.url)?.url ?? o.url;
   // Git rule of the profile read once, in the context of the call, then applied before any guard, at each relay request.
   const profile = agent.sandbox.networkProfile;
-  const rule = await profileGitRule(profile, accountScopes(o.source, account)).catch((e: unknown) => {
+  const rule = await profileGitRule(profile, () => o.source.connectorScopes(account)).catch((e: unknown) => {
     warnNameOnly("[git] scopes of the Git accounts unavailable", e);
     throw new RelayRefused("git_accounts_unavailable", "the user's Git accounts cannot be read: try again.");
   });
   const ssrfGuard: RepoGuard =
-    o.guard ??
-    (async (u) => repoGuard(u, account, o.source, undefined, undefined, profileProtections(profile, rule)));
-  const guard: RepoGuard = async (u, uid) =>
-    ruleCovers(rule, u) ? ssrfGuard(u, uid) : { motif: `git_rule (${rule.access})`, adresses: null };
-  const verdict = await guard(url, o.uid);
+    o.guard ?? ((u) => repoGuard(u, undefined, undefined, profileProtections(profile, rule)));
+  const guard: RepoGuard = async (u) =>
+    ruleCovers(rule, u) ? ssrfGuard(u) : { motif: `git_rule (${rule.access})`, adresses: null };
+  const verdict = await guard(url);
   if (verdict.motif?.startsWith("git_rule"))
     throw new RelayRefused(
       "git_rule",
@@ -460,7 +427,7 @@ export async function runNetwork(
       dureeS: timeoutS + 60,
       auth: token ? basicAuth(user, token) : "",
       authOnChallenge: entered !== null,
-      garde: () => guard(url, o.uid),
+      garde: () => guard(url),
     },
     async (relay, relayRefusals, challenged) => {
       d = await agent.git(cwd, [...args], {

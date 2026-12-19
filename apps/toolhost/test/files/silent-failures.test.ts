@@ -8,7 +8,7 @@ import { brancherJournal, journalStderr } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { connectorHosts, credential, repoGuard } from "../../src/files/git";
+import { credential, repoGuard } from "../../src/files/git";
 import { serveurRelais } from "../../src/files/relais-git";
 import { ruleCovers } from "@elpis/sandbox/shared";
 import { warnNameOnly, warnUnlessMissing } from "@elpis/common";
@@ -45,20 +45,6 @@ describe("trace helpers", () => {
 });
 
 describe("failures that fail closed", () => {
-  it("connector hosts unavailable: no host is allowed, and the failure is logged without its text", async () => {
-    const source = {
-      gitCredential: async () => null,
-      connectorScopes: async () => [],
-      connectorHosts: async (): Promise<string[]> => {
-        throw new Error("core unreachable password=SECRET123");
-      },
-    };
-    const hosts = await connectorHosts(source, { user_id: 1, username: "alice" });
-    expect(hosts.size).toBe(0);
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).not.toContain("SECRET123");
-  });
-
   it("a repository url that cannot be parsed is not covered by any rule, quietly (expected refusal)", () => {
     expect(ruleCovers({ access: "servers", scopes: [] }, "not a url")).toBe(false);
     expect(warnings).toEqual([]);
@@ -93,8 +79,6 @@ describe("repository guard", () => {
     };
     const v = await repoGuard(
       "https://gone.example/r.git",
-      { user_id: 1, username: "alice" },
-      source,
       async () => {
         throw new Error("ENOTFOUND gone.example");
       },

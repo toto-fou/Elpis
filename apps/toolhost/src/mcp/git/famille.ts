@@ -43,7 +43,6 @@ export type RappelGit = GitSource &
 
 const SANS_RAPPEL: GitSource = {
   gitCredential: async () => null,
-  connectorHosts: async () => [],
   connectorScopes: async () => [],
 };
 

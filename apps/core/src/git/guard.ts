@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/guard.ts — SSRF guard of git calls: validated addresses reused for the connection, loopback, link-local and the machine's container networks (the sandboxes) refused even for a registered host, unresolved host refused. */
-import { lookup } from "node:dns/promises";
-
 import { adresseIpOuNul, hostname, port, texteIp, urlsplit, warnThrottled } from "@elpis/common";
 import type { AdresseIp } from "@elpis/common";
-import { adresseCritique, blockRemoteUrlReason, hostAddressesRecent, surLaMachine } from "@elpis/security";
+import {
+  adresseCritique,
+  blockRemoteUrlReason,
+  hostAddressesRecent,
+  resoudreSysteme,
+  surLaMachine,
+} from "@elpis/security";
 import type { HoteMachine, Resolveur } from "@elpis/security";
 
 let forbidden: (ip: AdresseIp) => boolean = adresseCritique;
@@ -17,10 +21,6 @@ export const gitGuardSettings: { machine: () => Promise<HoteMachine> } = {
 /** Addresses refused even for a registered host; `null` restores `adresseCritique` (tests only). */
 export function setForbiddenAddresses(policy: ((ip: AdresseIp) => boolean) | null): void {
   forbidden = policy ?? adresseCritique;
-}
-
-async function systemResolve(host: string): Promise<string[]> {
-  return (await lookup(host, { all: true, order: "verbatim" })).map((r) => r.address);
 }
 
 interface GitGuardOptions {
@@ -41,7 +41,7 @@ const UNRESOLVED: GitVerdict = { motif: "unresolvable_host", adresses: null };
 
 /** `blockRemoteUrlReason` then loopback, link-local and container networks refused for every host; a single resolution, kept; no readable address: `unresolvable_host`. */
 export async function gitGuard(url: string, options: GitGuardOptions): Promise<GitVerdict> {
-  const resolve: Resolveur = options.resoudre ?? ((h) => systemResolve(h));
+  const resolve: Resolveur = options.resoudre ?? resoudreSysteme;
   const machine = await gitGuardSettings.machine();
   const refused = (ip: AdresseIp): boolean => forbidden(ip) || surLaMachine(ip, machine).conteneurs;
   const seen: { addresses: string[] | null } = { addresses: null };

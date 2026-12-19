@@ -8,7 +8,7 @@ import { agentEnAnglais } from "../anglais";
 import { avecChangements } from "../changements";
 import { gitClone } from "./clone";
 import { SWITCH, tracking } from "../../git/branches";
-import { outputLines } from "../../git/outputs";
+import { nulFields, outputLines, splitWords } from "../../git/outputs";
 import { ToolRefusal } from "../../tool-refusal";
 import {
   containerCwd,
@@ -53,7 +53,6 @@ const MUTATING_ACTIONS: ReadonlySet<string> = new Set([
   "stash",
   "stash_pop",
   "merge",
-  "cherry_check",
 ]);
 
 /** Snapshot of the changes around a mutating action outside `dry_run` (a tool without `action`: always). */
@@ -110,29 +109,11 @@ async function mergeFailure(c: GitAccount, rp: string, b: string, current: strin
 
 /** Refusal for an invalid name of the folder to create at the sandbox root (`init`, `clone`); `null` if valid. */
 function repoNameRefusal(repo: string): Dict | null {
-  if (!repo)
-    return gitError(
-      "repo required",
-      "Pass repo='<n>' — a folder name to create at your sandbox root (/work).",
-    );
-  if (repo.includes("/") || repo.includes("\\") || repo.includes(".."))
-    return gitError(
-      `invalid repo name: ${JSON.stringify(repo)}`,
-      "Repo name must be a single folder name (no slashes, no '..').",
-    );
-  if (!/^[A-Za-z0-9._-]+$/u.test(repo))
-    return gitError(
-      `invalid repo name: ${JSON.stringify(repo)}`,
-      "Allowed chars: letters, digits, dot, dash, underscore.",
-    );
-  if (repo.startsWith("-"))
-    return gitError(`invalid repo name: ${JSON.stringify(repo)}`, "Cannot start with '-'.");
-  if (repo.startsWith(".") || repo === ".git")
-    return gitError(
-      `invalid repo name: ${JSON.stringify(repo)}`,
-      "Cannot start with '.' or be named '.git'.",
-    );
-  return null;
+  if (/^[A-Za-z0-9_][A-Za-z0-9._-]*$/u.test(repo) && !repo.includes("..")) return null;
+  return gitError(
+    repo ? `invalid repo name: ${JSON.stringify(repo)}` : "repo required",
+    "Pass repo='<n>': a single folder to create at your sandbox root (/work), in letters, digits, dots, dashes and underscores, without '..', starting with a letter, a digit or an underscore.",
+  );
 }
 
 async function initOrClone(c: GitAccount, act: string, a: GitActionArgs): Promise<Dict> {
@@ -180,46 +161,34 @@ async function initOrClone(c: GitAccount, act: string, a: GitActionArgs): Promis
   return r;
 }
 
+/** Whether a commit picks cleanly on HEAD, told by their trees: neither the index nor the working tree is touched. */
 async function cherryCheck(c: GitAccount, rp: string, target: string): Promise<Dict> {
   if (!target) return gitError("target required (ref to pick)");
   const ref = safeRef(target);
-  const st = await runGit(c, rp, ["git", "status", "--porcelain=v1"], { timeout: 6, maxOut: 10_000 });
-  if (st["ok"] !== true) return st;
-  const dirtyLines = outputLines(output(st)).filter((l) => l.trim());
-  if (dirtyLines.length)
-    return gitError(
-      "dirty_tree",
-      "cherry_check undoes its trial pick with 'reset --hard', which would also discard your uncommitted changes. Commit or stash them first (action='stash'), then retry.",
-      { action: "cherry_check", target: ref, dirty: dirtyLines.slice(0, 50) },
-    );
-  const r = await runGit(c, rp, ["git", "cherry-pick", "--no-commit", ref]);
-  const unmerged = await runGit(c, rp, ["git", "diff", "--name-only", "--diff-filter=U"]);
-  const conflicts = outputLines(output(unmerged)).filter((l) => l.trim());
-  await runGit(c, rp, ["git", "cherry-pick", "--abort"]);
-  await runGit(c, rp, ["git", "reset", "--hard", "HEAD"]);
-  if (!conflicts.length && !succeeded(r))
-    return gitFailure(
-      r,
-      "cherry_check_failed",
-      "Pass a single non-merge commit as target (SHA, tag, branch); list them with git_query(action='log').",
-      { action: "cherry_check", target: ref },
-    );
-  return ok({
-    action: "cherry_check",
-    target: ref,
-    would_apply_cleanly: !conflicts.length,
-    conflicts,
-    note: "This was a simulation. No changes were kept.",
-    raw: r,
-  });
+  const about = { action: "cherry_check", target: ref };
+  const advice =
+    "Pass a single non-merge commit as target (SHA, tag, branch); list them with git_query(action='log').";
+  const commit = await runGit(c, rp, ["git", "rev-list", "--parents", "-1", ref, "--"]);
+  if (!succeeded(commit)) return gitFailure(commit, "cherry_check_failed", advice, about);
+  const [sha = "", base, ...others] = splitWords(output(commit));
+  if (base === undefined || others.length)
+    return gitError("cherry_check_failed: not a commit with a single parent", advice, about);
+  // The sandbox's git (2.39) takes no merge base: commits whose only parent is that base give it.
+  const as = ["git", "-c", "user.name=elpis", "-c", "user.email=agent@elpis.local", "commit-tree"];
+  const side = async (of: string): Promise<string> =>
+    output(await runGit(c, rp, [...as, `${of}^{tree}`, "-p", base, "-m", "side"])).trim();
+  const sides = await Promise.all(["HEAD", sha].map(side));
+  const merge = ["git", "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z"];
+  const r = await runGit(c, rp, [...merge, ...sides]);
+  if (r["returncode"] !== 1 && !succeeded(r)) return gitFailure(r, "cherry_check_failed", "", about);
+  const conflicts = nulFields(output(r)).slice(1);
+  return ok({ ...about, would_apply_cleanly: !conflicts.length, conflicts });
 }
 
 async function repoAction(c: GitAccount, act: string, a: GitActionArgs): Promise<Dict> {
   const rp = await safeRepo(c.space, a.repo);
-  const run = (cmd: string[], freePositions?: ReadonlySet<number>): Promise<Dict> =>
-    a.dry_run
-      ? Promise.resolve(ok({ dry_run: true, would_run: cmd }))
-      : runGit(c, rp, cmd, freePositions ? { freePositions } : {});
+  const run = (cmd: string[]): Promise<Dict> =>
+    a.dry_run ? Promise.resolve(ok({ dry_run: true, would_run: cmd })) : runGit(c, rp, cmd);
   switch (act) {
     case "switch": {
       if (!a.branch) return gitError("branch required");
@@ -271,14 +240,8 @@ async function repoAction(c: GitAccount, act: string, a: GitActionArgs): Promise
       );
     }
     case "stash": {
-      const cmd = ["git", "stash", "push", "-u"];
-      let freePositions: ReadonlySet<number> | undefined;
-      if (a.message) {
-        if ([...a.message].length > 200) return gitError("message too long (max 200)");
-        cmd.push("-m", a.message);
-        freePositions = new Set([cmd.length - 1]);
-      }
-      return run(cmd, freePositions);
+      if ([...a.message].length > 200) return gitError("message too long (max 200)");
+      return run(["git", "stash", "push", "-u", ...(a.message ? ["-m", a.message] : [])]);
     }
     case "stash_pop":
       return run(["git", "stash", "pop"]);

@@ -32,8 +32,6 @@ export const identityReplySchema = accountReplySchema.extend({
     .transform((v) => v ?? false),
 });
 
-export const connectorHostsReplySchema = z.object({ hosts: z.array(z.string()) });
-
 /** One Git account scope of `/api/internal/git/connector-hosts` (read item by item). */
 export const connectorScopeSchema = z.object({
   host: z.string().min(1),

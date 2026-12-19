@@ -1,20 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/secrets/usage.ts — `lireSecretPourUsage` : secret d'un propriétaire choisi par son nom ou par sa cible (origine, hôte, connecteur, serveur), contrôlé (genre, attachement à la conversation, état, portée), déchiffré, compté et journalisé ; `secretsApplicables` : les mêmes contrôles sans valeur, pour ouvrir une session pour un secret. */
+import { pathCovers, typedPath } from "@elpis/common/repo-url";
 import type { GenreSecret, PolitiqueSecret, SecretApplicable } from "@elpis/contracts";
 import type { Base, Executeur } from "@elpis/db";
 
 import { contexteDeConversation, genreAttachable, idsAttaches } from "./attache";
 import { ErreurSecret } from "./erreurs";
-import {
-  cheminCouvre,
-  cheminExact,
-  hoteExact,
-  lirePolitique,
-  origineExacte,
-  origines,
-  parOrigines,
-  porteeGit,
-} from "./portee";
+import { hoteExact, lirePolitique, origineExacte, origines, parOrigines, porteeGit } from "./portee";
 import { dechiffrerLigne, journaliser, lignesDe, lireLigneParNom, maintenant, porteeDe } from "./stockage";
 import type { Acteur, LigneSecret, Proprietaire } from "./stockage";
 
@@ -107,13 +99,12 @@ function partiesCibleGit(cible: string): [string, string] {
   return barre < 0 ? [cible, ""] : [cible.slice(0, barre), cible.slice(barre + 1)];
 }
 
-/** Cible git normalisée : hôte exact et chemin du dépôt, déjà en forme (`cheminExact`) ; tout autre chemin vaut l'hôte seul (que seule une portée de tout l'hôte couvre) ; hôte illisible : `null`. */
+/** Cible git normalisée : hôte exact et chemin du dépôt, déjà en forme ; tout autre chemin vaut l'hôte seul (que seule une portée de tout l'hôte couvre) ; hôte illisible : `null`. */
 function cibleGit(cible: string): string | null {
   const [brutHote, brutChemin] = partiesCibleGit(cible);
   const hote = hoteExact(brutHote);
   if (hote === null) return null;
-  const chemin = cheminExact(brutChemin);
-  return chemin === null ? hote : `${hote}/${chemin}`;
+  return brutChemin && typedPath(brutChemin) === brutChemin ? `${hote}/${brutChemin}` : hote;
 }
 
 /** Cible normalisée selon l'usage ; illisible : `null`. */
@@ -134,7 +125,7 @@ function couvre(l: LigneSecret, usage: GenreSecret, cible: string | number | nul
   if (usage === "git") {
     const [hote, chemin] = partiesCibleGit(String(cible));
     const g = porteeGit(p);
-    return g.host === hote && cheminCouvre(g.path, chemin);
+    return g.host === hote && pathCovers(g.path, chemin);
   }
   const champs = p as Record<string, unknown>;
   if (usage === "llm") return champs["connector_id"] === cible;

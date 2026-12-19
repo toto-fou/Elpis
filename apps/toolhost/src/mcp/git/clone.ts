@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/clone.ts — clone of the agent's tools (`git_clone`, `git_action clone`), through the authenticating relay with the token of the host's Git account, read by the core for the network operation only (no token is ever received from the agent). */
 import type { Dict } from "@elpis/common";
-import { warnThrottled } from "@elpis/common";
 import { AgentError } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
@@ -22,7 +21,6 @@ import { defaultBranch } from "../../git/branches";
 import { cloneArgs, cloneSource, removeFailedClone } from "../../git/clone";
 import { gitSettings } from "../../git/repo";
 import { ToolRefusal } from "../../tool-refusal";
-import { redactedCause } from "../../redacted-cause";
 
 /** What to do when a repository asks for credentials: only the user enters them, in the settings. */
 const NO_ACCOUNT =
@@ -77,15 +75,6 @@ export async function gitClone(c: GitAccount, a: CloneRequest): Promise<Dict> {
         : gitError("path_exists", `${dest} already exists. Pick a different folder or clean up first.`);
     const args = cloneArgs(url, rel, { branch: a.branch && validBranch(a.branch), depth: a.depth });
     if (a.dry_run) return ok({ dry_run: true, would_run: ["git", ...args], would_create: containerCwd(rel) });
-    const uid = await c.uid();
-    let credentialed = false;
-    if (uid)
-      try {
-        await c.space.gitAnciensIdentifiants(uid, c.username);
-        credentialed = await gitTokenAvailable(c, uid, url);
-      } catch (e) {
-        warnThrottled("git: checking the stored credentials", redactedCause(e));
-      }
     const lookalike = await c.space.jumeauUnicode(rel);
     const r = await runGitNetwork(c, "", args, { url, timeout: gitSettings.cloneTimeoutS });
     if (!succeeded(r)) {
@@ -98,6 +87,7 @@ export async function gitClone(c: GitAccount, a: CloneRequest): Promise<Dict> {
           `clone_url_blocked: ${reason}`,
           "Only http(s) URLs allowed (no ssh/file/git:, no embedded creds) and the host must not resolve to a loopback or link-local address (SSRF protection).",
         );
+      const credentialed = await gitTokenAvailable(c, url);
       const advice = cloneAdvice(r, reason, credentialed, !!a.depth);
       return gitError("clone_failed", `git clone failed: ${reason}. ${advice}`, {
         remote: url,

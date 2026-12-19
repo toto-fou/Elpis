@@ -343,15 +343,11 @@ const generic: Provider = {
 };
 
 const PROVIDERS: readonly Provider[] = [github, gitlab, bitbucketCloud, bitbucketServer, gitea, generic];
-const REGISTRY: ReadonlyMap<string, Provider> = new Map(PROVIDERS.map((f) => [f.providerType, f]));
+export const PROVIDER_TYPES: readonly string[] = PROVIDERS.map((f) => f.providerType);
 
 /** Provider of the type (case-insensitive), generic by default. */
 export function getProvider(providerType: string | null | undefined): Provider {
-  return REGISTRY.get((providerType || "").toLowerCase()) ?? generic;
-}
-
-export function providerTypes(): string[] {
-  return PROVIDERS.map((f) => f.providerType);
+  return PROVIDERS.find((f) => f.providerType === (providerType || "").toLowerCase()) ?? generic;
 }
 
 /** Type of an unknown server: the first forge whose API recognizes the credentials; `generic` when none does. */

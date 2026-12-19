@@ -148,22 +148,32 @@ async function tolerantText(space: Espace, rel: string, maxBytes: number): Promi
   return t.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
 }
 
-/** `git_query(action='repos')`: repos of the sandbox (depth ≤ 3), branch, base and cleanliness of each (partial entry if git fails), root as seen from the container. */
-async function repos(c: GitAccount): Promise<Dict> {
-  const found: Dict[] = [];
-  for (const rel of await c.space.gitDepots({ depth: 3, limit: 50 })) {
-    const entry: Dict = { path: rel };
-    await (async () => {
-      const args = ["git", "status", "--porcelain=v2", "--branch", "--no-ahead-behind", "-z"];
-      const st = await runGit(c, rel, args, { timeout: 10 });
-      const state = readRepoStatus(output(st));
-      entry["current_branch"] = state.branch || "?";
-      entry["default_branch"] = await defaultBranch(repoGit(c, rel), "origin");
-      entry["is_clean"] = st["ok"] === true && !state.files.length;
-    })().catch((e: unknown) => warnThrottled("git: reading a repository summary", redactedCause(e)));
-    if (rel.split("/").includes(USER_GIT_SUBDIR)) entry["legacy_layout"] = true;
-    found.push(entry);
+/** Branch, base and cleanliness of a repository (partial entry if git fails). */
+async function repoSummary(c: GitAccount, path: string): Promise<Dict> {
+  const entry: Dict = { path };
+  try {
+    const args = ["git", "status", "--porcelain=v2", "--branch", "--no-ahead-behind", "-z"];
+    const reads = [
+      runGit(c, path, args, { timeout: 10 }),
+      defaultBranch(repoGit(c, path), "origin"),
+    ] as const;
+    const [st, base] = await Promise.all(reads);
+    const state = readRepoStatus(output(st));
+    entry["current_branch"] = state.branch || "?";
+    entry["default_branch"] = base;
+    entry["is_clean"] = st["ok"] === true && !state.files.length;
+  } catch (e) {
+    warnThrottled("git: reading a repository summary", redactedCause(e));
   }
+  if (path.split("/").includes(USER_GIT_SUBDIR)) entry["legacy_layout"] = true;
+  return entry;
+}
+
+/** `git_query(action='repos')`: repos of the sandbox (depth ≤ 3), eight read at a time, root as seen from the container. */
+async function repos(c: GitAccount): Promise<Dict> {
+  const paths = await c.space.gitDepots({ depth: 3, limit: 50 });
+  const found: Dict[] = [];
+  while (paths.length) found.push(...(await Promise.all(paths.splice(0, 8).map((p) => repoSummary(c, p)))));
   return ok({ repos: found, count: found.length, sandbox_root: containerCwd("") });
 }
 
@@ -203,9 +213,8 @@ async function findText(
   if (a.ignore_case) args.push("-i");
   if (pattern.startsWith("re:")) args.push("-E", "--", pattern.slice(3));
   else args.push("-F", "--", pattern);
-  const freePositions = new Set([args.length - 1]);
   if (target) args.push(":(glob)" + target);
-  const r = await runGit(c, rp, args, { timeout: 15, freePositions });
+  const r = await runGit(c, rp, args, { timeout: 15 });
   if (r["ok"] !== true) return r;
   if (r["returncode"] !== 0 && (r["returncode"] !== 1 || String(r["stderr"] ?? "").trim()))
     return gitFailure(
@@ -292,9 +301,8 @@ async function repoQuery(c: GitAccount, act: string, a: QueryArgs): Promise<Dict
       const args = ["git", "grep", "-n", `--max-count=${Math.max(1, Math.min(a.max_count, 2000))}`];
       if (a.ignore_case) args.push("-i");
       args.push("--", pattern);
-      const freePositions = new Set([args.length - 1]);
       if (target) args.push(safePath(target));
-      return runGit(c, rp, args, { freePositions });
+      return runGit(c, rp, args);
     }
     case "files":
       return files(c, rp, pattern, a.max_count);

@@ -274,8 +274,8 @@ describe("routes Git rejouées (enregistrement)", () => {
         ]);
         return resultatReseau(s.pull);
       };
-      gitNetwork.remoteBlockReason = async (url, compte) => {
-        appels.push(["garde", url, compte.user_id]);
+      gitNetwork.remoteBlockReason = async (url) => {
+        appels.push(["garde", url, 1]);
         return s.gardes?.[url] ?? null;
       };
       gitNetwork.now = () => s.maintenant ?? 1700000000.5;

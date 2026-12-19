@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/identity/sortant.ts — client sortant des fournisseurs d'identité (https) : adresses jugées puis épinglées, ancres de confiance, TLS 1.2 au moins, ni redirection ni proxy, tailles et délais bornés. */
-import { lookup } from "node:dns/promises";
 import { checkServerIdentity, connect as tlsConnect } from "node:tls";
 import type { PeerCertificate, TLSSocket } from "node:tls";
 
@@ -14,6 +13,7 @@ import {
   rechercheEpinglee,
 } from "@elpis/http";
 import type { JugeHote } from "@elpis/http";
+import { resoudreSysteme } from "@elpis/security";
 import type { Resolveur } from "@elpis/security";
 
 import { gitGuard } from "../git/guard";
@@ -78,13 +78,9 @@ interface OptionsResolution {
   readonly simultanes?: number;
 }
 
-async function chercherSysteme(hote: string): Promise<string[]> {
-  return (await lookup(hote, { all: true, order: "verbatim" })).map((r) => r.address);
-}
-
 /** Résolveur à délai fixe et au plus N recherches du système en vol (le fil occupé n'est rendu que quand la recherche finit réellement) : le groupe de fils commun ne se sature pas. */
 export function creerResolutionBornee(o: OptionsResolution = {}): Resolveur {
-  const chercher = o.chercher ?? chercherSysteme;
+  const chercher = o.chercher ?? resoudreSysteme;
   const delai = o.delaiMs ?? DELAI_RESOLUTION_MS;
   const maximum = o.simultanes ?? RESOLUTIONS_SIMULTANEES;
   let enCours = 0;

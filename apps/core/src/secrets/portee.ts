@@ -2,6 +2,7 @@
 /** apps/core/src/secrets/portee.ts — règles d'un secret : nom (slug), portée selon le genre (origines exactes, hôte et chemin d'un dépôt, connecteur, serveur), politique, identifiant, valeur, métadonnées, AAD liée aux colonnes qui décident de son usage. */
 import { createHash } from "node:crypto";
 
+import { pathCovers, typedPath } from "@elpis/common/repo-url";
 import {
   GENRES_SECRET,
   ORIGINES_SECRET_MAX,
@@ -19,9 +20,6 @@ const META_MAX = 4096;
 const SERVEUR = /^[\x21-\x7e]{1,128}$/u;
 const HOTE_PORT = /^(\[[0-9A-Fa-f:.]+\]|[^:[\]]+)(?::(\d{1,5}))?$/u;
 const CONTROLE = /\p{Cc}/u;
-const SEGMENT_DEPOT = /^[A-Za-z0-9._~-]+$/u;
-const CHEMIN_DEPOT_MAX = 200;
-const SEGMENTS_DEPOT_MAX = 8;
 
 export function estGenre(v: unknown): v is GenreSecret {
   return typeof v === "string" && (GENRES_SECRET as readonly string[]).includes(v);
@@ -71,31 +69,6 @@ export function hoteExact(brut: string): string | null {
   const port = m[2];
   if (port !== undefined && (Number(port) < 1 || Number(port) > 65_535 || port.startsWith("0"))) return null;
   return port === undefined ? u.hostname : `${u.hostname}:${port}`;
-}
-
-/** Chemin déjà en forme : segments simples (`[A-Za-z0-9._~-]`, ni `.` ni `..`), sans barre aux bords ni `.git` final, casse gardée ; `null` sinon (aucune remise en forme : ce que joint le relais git est ce qui est lu). */
-export function cheminExact(brut: string): string | null {
-  if (brut === "" || brut.length > CHEMIN_DEPOT_MAX || brut.toLowerCase().endsWith(".git")) return null;
-  const segments = brut.split("/");
-  if (segments.length > SEGMENTS_DEPOT_MAX) return null;
-  return segments.every((s) => SEGMENT_DEPOT.test(s) && s !== "." && s !== "..") ? brut : null;
-}
-
-/** Chemin d'une organisation ou d'un dépôt saisi (`acme`, `acme/api`) : espaces et barres des bords et un `.git` final retirés, puis `cheminExact` ; `""` : tout l'hôte ; `null` s'il ne se lit pas. */
-export function cheminDepot(brut: string): string | null {
-  let debut = 0;
-  let fin = brut.length;
-  while (debut < fin && (brut[debut] === "/" || brut[debut] === " ")) debut++;
-  while (fin > debut && (brut[fin - 1] === "/" || brut[fin - 1] === " ")) fin--;
-  let t = brut.slice(debut, fin);
-  if (t.endsWith(".git")) t = t.slice(0, -4);
-  return t === "" ? "" : cheminExact(t);
-}
-
-/** Le chemin d'une portée couvre celui d'un dépôt : tout l'hôte (`""`), le chemin même, ou un de ses parents sur une frontière de segment ; un dépôt illisible (`null`) n'est couvert que par tout l'hôte. */
-export function cheminCouvre(portee: string, chemin: string | null): boolean {
-  if (portee === "") return true;
-  return chemin !== null && (chemin === portee || chemin.startsWith(`${portee}/`));
 }
 
 /** Hôte et chemin d'une portée git enregistrée (`path` absent : tout l'hôte). */
@@ -201,7 +174,7 @@ export function normaliserPortee(genre: GenreSecret, brut: unknown, titulaire?: 
     const hote = typeof p["host"] === "string" ? hoteExact(p["host"]) : null;
     const brutChemin = p["path"];
     const chemin =
-      brutChemin === undefined ? "" : typeof brutChemin === "string" ? cheminDepot(brutChemin) : null;
+      brutChemin === undefined ? "" : typeof brutChemin === "string" ? typedPath(brutChemin) : null;
     if (hote === null || chemin === null || cles.some((k) => k !== "host" && k !== "path"))
       throw refusPortee(
         "Invalid scope: 'host' is a git host name with an optional port, 'path' an optional organization or repository path.",
@@ -233,7 +206,7 @@ export function elargit(genre: GenreSecret, avant: PorteeSecret, apres: PorteeSe
   if (genre === "git") {
     const a = porteeGit(avant);
     const b = porteeGit(apres);
-    return a.host !== b.host || !cheminCouvre(a.path, b.path);
+    return a.host !== b.host || !pathCovers(a.path, b.path);
   }
   return JSON.stringify(avant) !== JSON.stringify(apres);
 }

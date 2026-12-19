@@ -63,7 +63,6 @@ describe("client de rappel", () => {
       expect(await c.introspectToken("ept_x")).toBeNull();
       expect(await c.identityForUsername("a")).toBeNull();
       expect(await c.gitCredential({ user_id: 1, username: "u" }, "https://h/r.git")).toBeNull();
-      expect(await c.connectorHosts({ user_id: 1, username: "u" })).toEqual([]);
       expect(await c.identifiantGitDisponible({ user_id: 1, username: "u" }, "https://h/r.git")).toBe(false);
     }
   });
@@ -98,7 +97,7 @@ describe("client de rappel", () => {
         200,
         '{"ok":true,"credential":{"username":"ci","token":"ghp_secret","host":"github.com"}}',
       ],
-      "/api/internal/git/connector-hosts": [200, '{"ok":true,"hosts":["github.com","10.0.0.2:3000"]}'],
+      "/api/internal/git/connector-hosts": [200, '{"ok":true,"scopes":[{"host":"github.com"}]}'],
     });
     const c = new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
     expect(await c.introspectToken("ept_abc")).toEqual({
@@ -119,7 +118,7 @@ describe("client de rappel", () => {
       token: "ghp_secret",
       host: "github.com",
     });
-    expect(await c.connectorHosts(bob)).toEqual(["github.com", "10.0.0.2:3000"]);
+    expect(await c.connectorScopes(bob)).toEqual([{ host: "github.com", path: "", exact: false }]);
     expect(c0.appels.map((a) => `${a.methode} ${a.url}`)).toEqual([
       "POST /api/internal/tokens/introspect",
       "GET /api/internal/identity?username=bob",
@@ -131,7 +130,7 @@ describe("client de rappel", () => {
     expect(verify(c0.appels[3]?.identite, SVC)).toMatchObject(bob);
     expect(JSON.parse(c0.appels[0]?.corps ?? "")).toEqual({ token: "ept_abc" });
     await c.identityForUsername("bob");
-    await c.connectorHosts(bob);
+    await c.connectorScopes(bob);
     await c.gitCredential(bob, "https://github.com/o/r.git");
     expect(c0.appels).toHaveLength(4);
     await c.gitCredential({ user_id: 7, username: "bob2" }, "https://github.com/o/r.git");
@@ -141,7 +140,7 @@ describe("client de rappel", () => {
     expect(await c.gitCredential({ user_id: 7, username: "" }, "https://github.com/o/r.git")).toBeNull();
     expect(c0.appels).toHaveLength(6);
     c.viderCache();
-    await c.connectorHosts(bob);
+    await c.connectorScopes(bob);
     expect(c0.appels).toHaveLength(7);
   });
 
@@ -279,7 +278,6 @@ describe("client de rappel", () => {
     expect(await c.introspectToken("ept_secret_du_client")).toBeNull();
     expect(await c.identityForUsername("x")).toBeNull();
     expect(await c.gitCredential({ user_id: 3, username: "x" }, "https://h/r.git?jeton=secret")).toBeNull();
-    expect(await c.connectorHosts({ user_id: 3, username: "x" })).toEqual([]);
     const mort = new ClientRappel({
       appUrl: "http://127.0.0.1:1",
       jeton: SVC,

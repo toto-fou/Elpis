@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { forgeOfHost } from "@elpis/common/repo-url";
 
-import { apiBaseOf, getProvider, hostIsPrivate, providerTypes } from "../../src/git/providers";
+import { apiBaseOf, getProvider, hostIsPrivate, PROVIDER_TYPES } from "../../src/git/providers";
 import type { PrRequest, CallOptions } from "../../src/git/providers";
 import type { Dict } from "@elpis/common";
 
@@ -42,7 +42,7 @@ function typeErreur(e: unknown): string {
 
 describe("fournisseurs (vecteurs)", () => {
   it("registre, adresses d'API et hôtes privés de Gitea", () => {
-    expect(providerTypes()).toEqual(V.types);
+    expect(PROVIDER_TYPES).toEqual(V.types);
     for (const [h, attendu] of V.prives) expect(hostIsPrivate(h), h).toBe(attendu);
     for (const [t, h, o, type, base] of V.bases) {
       expect(getProvider(t).providerType, `${t} ${h}`).toBe(type);

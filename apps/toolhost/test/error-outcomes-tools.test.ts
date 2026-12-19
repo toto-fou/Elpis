@@ -683,7 +683,6 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
       "Invalid path: \"a/../../b\". '..' (path traversal) is blocked. Use only paths inside the repo root.",
     );
     expect(refuse(() => repoFile("", ".")).message).toBe("path outside repo");
-    expect(refuse(() => reject(["git", "a;b"])).message).toBe("Shell chars forbidden in git args");
   });
 
   it("a command that does not start with git is refused before anything runs", async () => {

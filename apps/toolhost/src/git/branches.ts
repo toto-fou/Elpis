@@ -46,12 +46,11 @@ export async function defaultBranch(git: RunGit, remote: string, network?: RunGi
     await git(["symbolic-ref", `${scope}HEAD`, scope + name]);
     return name;
   }
-  const recorded = await git(["rev-parse", "-q", "--verify", "--symbolic-full-name", `${scope}HEAD`]);
-  const head = recorded.stdout.trim();
-  if (recorded.ok && head.startsWith(scope)) return head.slice(scope.length);
   const candidates = [scope, "refs/heads/"].flatMap((s) => USUAL_NAMES.map((n) => s + n));
-  const found = outputLines((await git(["for-each-ref", "--format=%(refname)", ...candidates])).stdout);
-  const ref = candidates.find((c) => found.includes(c));
+  const args = ["for-each-ref", "--format=%(refname)%00%(symref)", `${scope}HEAD`, ...candidates];
+  const found = new Map(outputLines((await git(args)).stdout).map((l) => l.split("\0") as [string, string]));
+  const head = found.get(`${scope}HEAD`);
+  const ref = head?.startsWith(scope) ? head : candidates.find((c) => found.has(c));
   return ref?.slice(ref.startsWith(scope) ? scope.length : "refs/heads/".length) ?? null;
 }
 

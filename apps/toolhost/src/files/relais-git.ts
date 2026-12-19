@@ -18,7 +18,8 @@ import { createServer } from "node:net";
 import type { Server, Socket } from "node:net";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { getCACertificates, rootCertificates } from "node:tls";
+import { createSecureContext, getCACertificates, rootCertificates } from "node:tls";
+import type { SecureContext } from "node:tls";
 
 import {
   bestEffort,
@@ -107,6 +108,8 @@ interface Ticket {
   /** Identifiants SAISIS : envoyés seulement après une demande de l'amont (401), comme git. */
   readonly authSurDefi: boolean;
   defie: boolean;
+  /** Connections to the upstream, kept for the requests of the operation. */
+  agent?: Agent;
 }
 
 const tickets = new Map<string, Ticket>();
@@ -223,7 +226,7 @@ function decouper(b: Buffer, sep: number): Buffer[] {
 }
 
 const NOM_CAPATH = /^[0-9a-f]{8}\.\d+$/u;
-const autorites = new Map<string, string[]>();
+const contextes = new Map<string, SecureContext>();
 
 /** Name of the error raised by a failed file read. */
 function nomOsError(e: unknown): string {
@@ -275,9 +278,6 @@ function certificats(texte: string): string[] {
 export function autoritesGit(): string[] {
   const cainfo = process.env["GIT_SSL_CAINFO"] || "";
   const capath = process.env["GIT_SSL_CAPATH"] || "";
-  const cle = JSON.stringify([cainfo, capath]);
-  const connues = autorites.get(cle);
-  if (connues !== undefined) return connues;
   let ca: string[];
   try {
     ca = [...getCACertificates("system")];
@@ -310,8 +310,15 @@ export function autoritesGit(): string[] {
       }
     }
   }
-  autorites.set(cle, ca);
   return ca;
+}
+
+/** TLS context over these authorities, built once per setting: reading hundreds of certificates blocks the process for tens of milliseconds. */
+function contexteTls(): SecureContext {
+  const cle = JSON.stringify([process.env["GIT_SSL_CAINFO"], process.env["GIT_SSL_CAPATH"]]);
+  const connu = contextes.get(cle) ?? createSecureContext({ ca: autoritesGit() });
+  contextes.set(cle, connu);
+  return connu;
 }
 
 /** Error name of an upstream failure. */
@@ -562,25 +569,25 @@ class ServeurRelais {
     corps: AsyncIterable<Uint8Array> | null,
     verdict: VerdictDepot,
   ): Promise<void> {
-    let ca: string[];
+    let secureContext: SecureContext;
     try {
-      ca = autoritesGit();
+      secureContext = contexteTls();
     } catch (e) {
       throw new Refus(
         502,
         `Relais Git : autorité de certification illisible (GIT_SSL_CAINFO / GIT_SSL_CAPATH : ${e instanceof Error ? e.message : String(e)})`,
       );
     }
-    const agent = new Agent({
+    const agent = (t.agent ??= new Agent({
       connect: {
-        ca,
+        secureContext,
         timeout: 30_000,
         ...(verdict.adresses ? { lookup: rechercheFigee(verdict.adresses) } : {}),
       },
       headersTimeout: 300_000,
       bodyTimeout: 300_000,
       allowH2: false,
-    });
+    }));
     let envoye = false;
     try {
       const methode = req.method === "POST" ? "POST" : "GET";
@@ -642,8 +649,6 @@ class ServeurRelais {
       t.refus.push(motif);
       if (!envoye && !res.headersSent) repondre(res, 502, motif);
       else req.socket.destroy();
-    } finally {
-      void agent.destroy();
     }
   }
 }
@@ -765,6 +770,7 @@ export async function avecTicket<T>(
     return await f({ socket: nom, ticket: jeton, origin: origine }, t.refus, () => t.defie);
   } finally {
     tickets.delete(jeton);
+    void t.agent?.destroy();
   }
 }
 

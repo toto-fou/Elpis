@@ -18,7 +18,6 @@ import {
   deleteConnector,
   getConnector,
   listConnectors,
-  PROVIDER_TYPES,
   ScopeTaken,
   updateConnector,
   userContext,
@@ -26,7 +25,7 @@ import {
 import type { ConnectorFields, GitContext } from "./connectors";
 import type { ConnectorRow } from "./connector-row-schema";
 import { gitGuard } from "./guard";
-import { apiBaseOf, getProvider, pathOnForge } from "./providers";
+import { apiBaseOf, getProvider, pathOnForge, PROVIDER_TYPES } from "./providers";
 import { profileServers, serverAllowed } from "./rule";
 import type { ApiAccount, Http, ListResult, Provider } from "./providers";
 import { httpJson, NOT_TLS, NOT_TRUSTED } from "./http";
@@ -196,7 +195,7 @@ export function createGitFamily(dep: GitDeps): Famille {
     routes: [
       route("GET", "/api/git/connectors", async (req) => {
         const uid = utilisateur(req);
-        return { connectors: await listConnectors(base, uid), provider_types: [...PROVIDER_TYPES] };
+        return { connectors: await listConnectors(base, uid), provider_types: PROVIDER_TYPES };
       }),
       route("POST", "/api/git/connectors", async (req) => {
         const uid = utilisateur(req);

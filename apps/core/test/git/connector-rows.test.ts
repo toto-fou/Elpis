@@ -14,7 +14,6 @@ import {
   createConnector,
   findForHost,
   getConnector,
-  listConnectorHosts,
   listConnectors,
   listConnectorScopes,
   resolveGitCredential,
@@ -165,7 +164,7 @@ describe("stored git accounts: rows, verdicts and scopes", () => {
       expect(await resolveGitCredential(t.base, other, url, userContext(acteur)), url).toBeNull();
   });
 
-  it("scopes of the accounts (the sandbox Git rule) and hosts of the allow list", async () => {
+  it("scopes of the accounts (the sandbox Git rule)", async () => {
     const scopes = (await listConnectorScopes(t.base, uid))
       .map((s) => `${s.host}|${s.path}|${s.exact}`)
       .sort();
@@ -182,19 +181,6 @@ describe("stored git accounts: rows, verdicts and scopes", () => {
       "gitlab.acme.io||false",
       "inactive.example|inactive|false",
       "plain.example|plain-api|false",
-    ]);
-    expect((await listConnectorHosts(t.base, uid)).sort()).toEqual([
-      "Mixed.Example",
-      "dangling.example",
-      "dates.example",
-      "dot.example.",
-      "gen.example",
-      "git.lan:8443",
-      "github.com",
-      "gitlab.acme.io",
-      "inactive.example",
-      "odd.example",
-      "plain.example",
     ]);
   });
 

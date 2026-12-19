@@ -46,8 +46,6 @@ export const gitCommitSchema = z.object({
   hash: z.string(),
   short: z.string(),
   author: z.string(),
-  email: z.string(),
-  timestamp: entier,
   message: z.string(),
 });
 export type SandboxGitCommit = z.infer<typeof gitCommitSchema>;
@@ -55,17 +53,12 @@ export const gitLogResponseSchema = z.object({ commits: z.array(gitCommitSchema)
 export const gitDiffResponseSchema = z.object({ diff: z.string(), truncated: z.boolean() });
 export const gitCommitDiffResponseSchema = z.object({
   files: z.array(z.object({ status: z.string(), path: z.string() })),
-  diff: z.string(),
-  message: z.string(),
-  author: z.string(),
-  timestamp: entier,
-  truncated: z.boolean(),
 });
 export const gitFileResponseSchema = z.object({ content: z.string() });
 export const gitTreeResponseSchema = z.object({ items: z.array(schemaNoeudArbre), truncated: z.boolean() });
 export const gitMergePreviewResponseSchema = z.object({
   branch: z.string(),
-  commits: z.array(z.object({ short: z.string(), message: z.string(), author: z.string() })),
+  commits: z.array(gitCommitSchema),
   files: z.array(z.object({ path: z.string(), add: entier, del: entier })),
   total_add: entier,
   total_del: entier,
@@ -81,8 +74,6 @@ const typedCredentials = {
 };
 export const gitInitBodySchema = z.object({
   dir: z.string().optional(),
-  user_name: z.string().optional(),
-  user_email: z.string().optional(),
 });
 export const gitCloneBodySchema = z.object({
   url: z.string(),
@@ -132,18 +123,11 @@ export const gitRebaseBodySchema = z.object({
 });
 export const gitStashBodySchema = z.object({
   ...repoField,
-  action: z.enum(["push", "pop", "list", "drop"]).optional(),
-  message: z.string().optional(),
+  action: z.enum(["push", "pop"]).optional(),
 });
 export const gitRemoteBodySchema = z.object({
   ...repoField,
   url: z.string(),
-  name: z.string().optional(),
-});
-export const gitConfigBodySchema = z.object({
-  ...repoField,
-  "user.name": z.string().optional(),
-  "user.email": z.string().optional(),
 });
 export const gitRestoreCommitBodySchema = z.object({
   ...repoField,
@@ -176,7 +160,7 @@ export const gitMergeResponseSchema = z.union([
   z.object({ ok: z.literal(true), conflicts: z.literal(false), message: z.string() }),
   gitConflictsResponseSchema,
 ]);
-/** Pull or rebase: git's message, or the conflicts it stopped on. */
+/** Pull, rebase or stash: git's message, or the conflicts it stopped on. */
 export const gitReplayResponseSchema = z.union([gitMessageResponseSchema, gitConflictsResponseSchema]);
 export const gitContinueResponseSchema = z.union([schemaOk, gitConflictsResponseSchema]);
 export const gitResolveResponseSchema = z.object({
@@ -186,12 +170,6 @@ export const gitResolveResponseSchema = z.object({
   /** Files still in conflict, those of the next commit of a rebase included. */
   conflicted_files: z.array(z.string()),
 });
-/** Stash: list of the stashes (`action: "list"`) or git's message. */
-export const gitStashResponseSchema = z.union([
-  z.object({ ok: z.literal(true), stashes: z.array(z.string()) }),
-  gitMessageResponseSchema,
-  gitConflictsResponseSchema,
-]);
 export const gitRestoreCommitResponseSchema = z.object({
   ok: z.literal(true),
   message: z.string(),

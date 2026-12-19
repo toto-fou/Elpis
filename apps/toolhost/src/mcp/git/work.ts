@@ -234,10 +234,12 @@ export function gitCommit(
     let msg = a.message.trim();
     if ([...msg].length > 2000) msg = safeSlice(msg, 0, 1997) + "...";
     const rp = await safeRepo(c.space, a.repo);
-    const pol = await repoPolicy(c, rp);
-    const br = await readCurrentBranch(c, rp);
-    await ensureConfig(c, rp);
-    const initial = await isHeadPristine(c, rp);
+    const [pol, br, initial] = await Promise.all([
+      repoPolicy(c, rp),
+      readCurrentBranch(c, rp),
+      isHeadPristine(c, rp),
+      ensureConfig(c, rp),
+    ]);
     if (!initial) {
       if (isProtected(br, pol))
         return gitError(
@@ -289,10 +291,7 @@ export function gitCommit(
         "Remove the secret (and rotate it if it is real) or keep its file out of the commit (.gitignore, scope='paths'), then commit again; the changes stay staged. For test fixtures or a false positive, pass allow_secrets=true.",
         { branch: br, findings: t.slice(0, 50), findings_total: t.length },
       );
-    const cm = await runGit(c, rp, ["git", "commit", "-m", msg], {
-      timeout: 10,
-      freePositions: new Set([3]),
-    });
+    const cm = await runGit(c, rp, ["git", "commit", "-m", msg], { timeout: 10 });
     if (!succeeded(cm)) return gitError("commit_failed", `git commit failed: ${field(cm, "stderr", 300)}`);
     const args = ["git", "log", "-1", "--format=%H", "--shortstat"];
     const [sha = "", ...stat] = outputLines(output(await runGit(c, rp, args, { timeout: 4, maxOut: 500 })));
@@ -386,15 +385,6 @@ export function gitSubmit(
       ahead = await runGit(c, rp, count, { timeout: 4, maxOut: 200 });
     }
     const uid = await c.uid();
-    let tokenAvailable = false;
-    if (uid)
-      try {
-        await c.space.gitAnciensIdentifiants(uid, c.username);
-        tokenAvailable = await gitTokenAvailable(c, uid, remote);
-      } catch (e) {
-        warnThrottled("git: checking the stored credentials", redactedCause(e));
-        tokenAvailable = false;
-      }
     let pushUrl: string;
     try {
       pushUrl = await c.space.gitRemoteUrl(rp, "origin", { push: true });
@@ -410,7 +400,7 @@ export function gitSubmit(
     if (push["error"] === "git_rule")
       return gitError(`git_rule_refused: ${String(push["fix"] || push["message"])}`);
     if (!succeeded(push)) {
-      const note = tokenAvailable ? "" : NO_TOKEN;
+      const note = (await gitTokenAvailable(c, remote)) ? "" : NO_TOKEN;
       if (push["error"] === "timeout" || push["returncode"] === 124)
         return gitError(
           "push_timeout",
@@ -599,7 +589,6 @@ async function backupBeforeAbandon(
     const msg = `git_abandon: uncommitted changes of ${br}`;
     const cm = await runGit(c, rp, ["git", "commit-tree", output(tree).trim(), "-p", sha, "-m", msg], {
       timeout: 30,
-      freePositions: new Set([6]),
     });
     if (!succeeded(cm)) return refuse("git commit-tree", cm);
     const saved = output(cm).trim();

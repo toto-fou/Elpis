@@ -7,12 +7,6 @@ import { describe, expect, it } from "vitest";
 import { repoGuard } from "../../src/files/git";
 import { montrer } from "../../src/files/relais-git";
 
-const ACCOUNT = { user_id: 1, username: "u" };
-const SOURCE = {
-  gitCredential: () => Promise.resolve(null),
-  connectorHosts: () => Promise.resolve(["git.corp.lan", "10.0.0.5:8443"]),
-  connectorScopes: () => Promise.resolve([]),
-};
 const PROTECTED = { local: true, machine: true, metadata: true, allowed: new Set(["git.corp.lan"]) };
 
 function relayRefusal(u: string): unknown {
@@ -26,9 +20,8 @@ function relayRefusal(u: string): unknown {
 
 const COLUMNS: Readonly<Record<string, (u: string) => unknown>> = {
   "fichiers.amont": relayRefusal,
-  "fichiers.gardeDepot": (u) => repoGuard(u, ACCOUNT, SOURCE, resolve, () => Promise.resolve(MACHINE)),
-  "fichiers.gardeDepot.protected": (u) =>
-    repoGuard(u, ACCOUNT, SOURCE, resolve, () => Promise.resolve(MACHINE), PROTECTED),
+  "fichiers.gardeDepot": (u) => repoGuard(u, resolve, () => Promise.resolve(MACHINE)),
+  "fichiers.gardeDepot.protected": (u) => repoGuard(u, resolve, () => Promise.resolve(MACHINE), PROTECTED),
   "fichiers.montrer": (u) => montrer(u, "https://git.example.com/"),
 };
 

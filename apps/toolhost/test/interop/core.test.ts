@@ -157,7 +157,6 @@ describe("core TS → hôte TS", () => {
       is_admin: false,
     });
     expect(await rappel.identityForUsername("inconnu")).toBeNull();
-    expect(await rappel.connectorHosts({ user_id: uid, username: "alice" })).toEqual([]);
     const faux = new ClientRappel({ appUrl: core, jeton: "faux", journal: journalMuet });
     expect(await faux.identityForUsername("alice")).toBeNull();
   }, 30_000);
@@ -268,7 +267,6 @@ describe("core TS → hôte TS", () => {
         expect(amont.vus.every(([, , a]) => a === undefined)).toBe(true);
         await createConnector(t.base, uid, "gitea", hote, { token: JETON, username: "u" }, acteur);
         rappel.viderCache();
-        expect(await rappel.connectorHosts({ user_id: uid, username: "alice" })).toEqual(["127.0.0.1", hote]);
         expect(await rappel.gitCredential({ user_id: uid, username: "mallory" }, url)).toBeNull();
         amont.vus.length = 0;
         r = await runNetwork(agent, "", ["clone", "-q", "--", url, "avec"], {

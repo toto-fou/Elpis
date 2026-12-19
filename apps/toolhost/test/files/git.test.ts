@@ -281,26 +281,18 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
       connectorHosts: async () => [hote],
       connectorScopes: async () => [],
     };
-    expect((await repoGuard(amont.url, BOB, source)).motif).toBe("blocked_ip (127.0.0.1)");
+    expect((await repoGuard(amont.url)).motif).toBe("blocked_ip (127.0.0.1)");
     const resoudre = async (): Promise<string[]> => ["10.1.2.3"];
-    expect(await repoGuard("http://git.lan:3000/o/r.git", BOB, sansConnecteur, resoudre)).toEqual({
+    expect(await repoGuard("http://git.lan:3000/o/r.git", resoudre)).toEqual({
       motif: null,
       adresses: ["10.1.2.3"],
     });
-    expect(
-      (
-        await repoGuard(
-          "http://git.lan:3000/o/r.git",
-          BOB,
-          { ...sansConnecteur, connectorHosts: async () => ["git.lan:3000"] },
-          async () => ["127.0.0.2"],
-        )
-      ).motif,
-    ).toBe("resolves_to_blocked (127.0.0.2)");
-    expect(
-      (await repoGuard("https://h.example/x.git", BOB, sansConnecteur, async () => ["169.254.169.254"]))
-        .motif,
-    ).toBe("resolves_to_blocked (169.254.169.254)");
+    expect((await repoGuard("http://git.lan:3000/o/r.git", async () => ["127.0.0.2"])).motif).toBe(
+      "resolves_to_blocked (127.0.0.2)",
+    );
+    expect((await repoGuard("https://h.example/x.git", async () => ["169.254.169.254"])).motif).toBe(
+      "resolves_to_blocked (169.254.169.254)",
+    );
   });
 
   it("garde : réseaux des conteneurs de la machine refusés, IPv4 encapsulée comprise ; ses autres adresses permises", async () => {
@@ -311,7 +303,7 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
       reseaux: [net("172.18.0.0/16"), net("172.17.0.0/16")],
     });
     const motif = async (url: string, adresses: string[] = []): Promise<string | null> =>
-      (await repoGuard(url, BOB, sansConnecteur, async () => adresses, machine)).motif;
+      (await repoGuard(url, async () => adresses, machine)).motif;
     expect(await motif("http://172.18.0.3:8080/x.git")).toMatch(/^blocked_ip /);
     expect(await motif("http://[::ffff:172.18.0.3]:8080/x.git")).toMatch(/^blocked_ip /);
     expect(await motif("http://[::ffff:ac12:3]:8080/x.git")).toMatch(/^blocked_ip /);
@@ -592,6 +584,6 @@ describe.skipIf(!PYTHON)("dépôts, pull local, anciens identifiants", () => {
       },
     };
     expect(await credential(panne, BOB, amont.url)).toEqual(["", ""]);
-    expect((await repoGuard("http://10.0.0.1/x.git", BOB, panne)).motif).toBeNull();
+    expect((await repoGuard("http://10.0.0.1/x.git")).motif).toBeNull();
   });
 });

@@ -37,14 +37,14 @@ import { baseALaDemande, journalCli, sortieArguments, sortiesProcessus } from ".
 import type { Sorties } from "./commun";
 import type { RetenirAudit } from "./journal-cli";
 
-const USAGE = "./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]";
+const USAGE = "./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]";
 
 export const BACKUP_HELP: CommandText = {
   prog: "./elpis backup",
   usage: USAGE,
   help:
     `usage: ${USAGE}\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n` +
-    "  {full,db,sandboxes,mcp}\n\noptions:\n" +
+    "  {full,db,sandboxes}\n\noptions:\n" +
     "  -h, --help            show this help message and exit\n" +
     "  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
 };

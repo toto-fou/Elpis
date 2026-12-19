@@ -223,9 +223,6 @@ const RSYNC = "rsync";
               <button class="adm-btn adm-tool" @click="adm.downloadBackup('sandboxes')">
                 <i class="ph ph-folder" aria-hidden="true"></i> {{ t("admin:maintenance.scope_sandboxes") }}
               </button>
-              <button class="adm-btn adm-tool" @click="adm.downloadBackup('mcp')">
-                <i class="ph ph-plug" aria-hidden="true"></i> {{ t("admin:maintenance.scope_mcp") }}
-              </button>
             </div>
           </div>
         </div>

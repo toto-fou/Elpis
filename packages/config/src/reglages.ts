@@ -17,14 +17,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import {
-  bestEffort,
-  bitsInterdits,
-  groupeDonnees,
-  realpathLenient,
-  trimEndChars,
-  trimWhiteSpace,
-} from "@elpis/common";
+import { bitsInterdits, groupeDonnees, realpathLenient, trimEndChars, trimWhiteSpace } from "@elpis/common";
 import { avecVerrouSync } from "@elpis/locks";
 
 import {
@@ -288,11 +281,6 @@ function defautDonnees(dbFolder: string, racine: string, nom: string, defautPyth
   const voisin = path.posix.join(dbFolder, nom);
   const ancien = resolvePath(defautPython, defautPython, racine);
   return !existsSync(voisin) && dossierNonVide(ancien) ? defautPython : voisin;
-}
-
-/** A folder that cannot be created does not prevent startup. */
-function creerDossierTolerant(chemin: string): void {
-  bestEffort("[config] create data folder", () => mkdirSync(chemin, { recursive: true }));
 }
 
 /** Prompt text, line ends brought to `\n` (the model reads it); missing or unreadable: empty. */
@@ -694,14 +682,6 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const LOCAL_MCP_CLIENT_TOKENS = parseClientTokens(tokensEnv, tokensFile);
   const LOCAL_MCP_CLIENT_TOKEN_FAMILIES = parseClientTokenFamilies(tokensEnv, tokensFile);
   const DB_PATH = resolveRel(DB_BRUT, racine);
-  const MCP_SERVERS_DIR = resolvePath(
-    envText(env, "MCP_SERVERS_DIR") ??
-      mcp.servers_dir ??
-      defautDonnees(dbFolder, racine, "mcp_custom_servers", "../mcp_custom_servers"),
-    "../mcp_custom_servers",
-    racine,
-  );
-  creerDossierTolerant(MCP_SERVERS_DIR);
 
   let DB_BACKEND =
     trimWhiteSpace(envText(env, "APP_DB_BACKEND") ?? database.backend).toLowerCase() || "sqlite";
@@ -933,7 +913,6 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     LOCAL_MCP_TOOL_FAMILIES,
     LOCAL_MCP_CLIENT_TOKENS,
     LOCAL_MCP_CLIENT_TOKEN_FAMILIES,
-    MCP_SERVERS_DIR,
     DB_PATH,
     DB_BACKEND,
     DB_BACKENDS_RETIRED,

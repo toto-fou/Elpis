@@ -46,7 +46,7 @@ environment goes through a file only root can read (`EnvironmentFile=`, removed 
 through the unit's properties. Older systemd: `runuser -u elpis-admin`. Root reads no path from `config.json`: the data folders it prepares come
 from `.env` (or root's environment) and the installation's defaults, and the units fix them for
 the services (`APP_SANDBOX_DIR`, `APP_DB_PATH`, `APP_MEMORY_DIR`,
-`APP_SKILLS_DIR`, `APP_USER_SKILLS_DIR`, `APP_SKINS_DIR`, `MCP_SERVERS_DIR`,
+`APP_SKILLS_DIR`, `APP_USER_SKILLS_DIR`, `APP_SKINS_DIR`,
 `APP_FILE_HISTORY_DIR`, `APP_OFFICE_CACHE_DIR`, `CHART_CACHE_DIR`), so that a path setting of
 `config.json` has no effect: `service install` and `./elpis doctor` warn about each one that
 differs, with the line to put in `.env`. A mounted remote backup destination outside these
@@ -132,9 +132,8 @@ Folders named by the settings (`.env`; with one account for every service, `conf
 are used by root, for rights and for the units' `ReadWritePaths=`, only if they are, inside the
 installation, one of its state folders (`user_db`, `user_sandboxes`, `logs`, `user_skins`,
 `user_skills`) or a folder below them and, elsewhere, a folder that already exists and belongs to
-`root:elpis-donnees` or to an Elpis account (the default MCP folder next to the installation is
-created); never `/`, the installation or one of its parents, a home folder, nor a system or Elpis
-folder. A refused folder is
+`root:elpis-donnees` or to an Elpis account; never `/`, the installation or one of its parents, a
+home folder, nor a system or Elpis folder. A refused folder is
 reported at each `service install` and left as it is: create it yourself
 (`sudo install -d -o root -g elpis-donnees -m 2770 /srv/elpis-data`), then run `service install`
 again. With one account for every service, a folder of that account is accepted too, and each

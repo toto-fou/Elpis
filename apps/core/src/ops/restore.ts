@@ -47,7 +47,6 @@ export interface RestoreFolders {
   readonly sandboxDir: string;
   readonly memoryDir: string;
   readonly globalSkillsDir: string;
-  readonly mcpDir: string;
   readonly skinsDir: string;
   readonly skillsDir: string;
 }
@@ -60,7 +59,6 @@ export function instanceFolders(): RestoreFolders {
     sandboxDir: config.SANDBOX_DIR,
     memoryDir: config.MEMORY_DIR,
     globalSkillsDir: config.SKILLS_DIR,
-    mcpDir: config.MCP_SERVERS_DIR,
     skinsDir: config.SKINS_DIR,
     skillsDir: config.USER_SKILLS_DIR,
   };
@@ -126,21 +124,14 @@ const MEMORY_PREFIX = `${MOVABLE_DIRS.memory}/`;
 const GLOBAL_SKILLS_PREFIX = `${MOVABLE_DIRS.globalSkills}/`;
 /** Snapshots of the sandboxes, under `sandboxes/` in the archive. */
 const SNAPSHOTS = "_snapshots";
+/** Uploaded MCP servers, in archives up to 0.4.5: nothing runs them any more (drop it once no such archive is restored). */
+const FORMER_MCP_PREFIX = "mcp_custom_servers/";
 
 /** Members of the scope read again (CRC) before any write: a damaged archive is refused whole, live database included. */
 const PREFIXES: Readonly<Record<BackupScope, readonly string[]>> = {
-  full: [
-    "db/",
-    "user_db/",
-    "generated_images/",
-    "sandboxes/",
-    "mcp_custom_servers/",
-    "user_skins/",
-    "user_skills/",
-  ],
+  full: ["db/", "user_db/", "generated_images/", "sandboxes/", "user_skins/", "user_skills/"],
   db: ["db/", "user_db/", "generated_images/"],
   sandboxes: ["sandboxes/"],
-  mcp: ["mcp_custom_servers/"],
 };
 
 interface RestoreResult {
@@ -243,6 +234,12 @@ export async function restoreFromZip(
       if (!isWriteRefusal(e)) throw e;
       errors.push(`${entry}: ${errorText(e)}`);
     }
+  };
+
+  /** Part of the archive left out on purpose: told to the administrator, and in the journal. */
+  const leaveOut = (reason: string): void => {
+    journal?.warn(`restauration : ${reason}`);
+    errors.push(reason);
   };
 
   const realUserDb = realpathLenient(d.userDbDir);
@@ -351,20 +348,18 @@ export async function restoreFromZip(
       }
       for (const [uid, batch] of workBatches)
         await getWorkPort().restore(uid, batch, (e) => zf.lireNom(e), restored, errors);
-      if (snapshots) {
-        const reason = `sandboxes/${SNAPSHOTS}/: ${snapshots} fichier(s) d'instantanés non restaurés (un compte par service)`;
-        journal?.warn(`restauration : ${reason}`);
-        errors.push(reason);
-      }
-    }
-
-    if (scope === "full" || scope === "mcp") {
-      for (const entry of names)
-        if (entry.startsWith("mcp_custom_servers/"))
-          write(entry, d.mcpDir, entry.slice("mcp_custom_servers/".length), await zf.lireNom(entry));
+      if (snapshots)
+        leaveOut(
+          `sandboxes/${SNAPSHOTS}/: ${snapshots} fichier(s) d'instantanés non restaurés (un compte par service)`,
+        );
     }
 
     if (scope === "full") {
+      const uploaded = names.filter((n) => n.startsWith(FORMER_MCP_PREFIX)).length;
+      if (uploaded)
+        leaveOut(
+          `${FORMER_MCP_PREFIX}: ${uploaded} fichier(s) non restaurés (les serveurs MCP déposés n'existent plus dans Elpis)`,
+        );
       for (const [prefix, root] of [
         ["user_skins/", d.skinsDir],
         ["user_skills/", d.skillsDir],

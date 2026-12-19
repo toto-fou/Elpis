@@ -170,7 +170,6 @@ export interface ConfigAdmin {
   };
   llm: { max_requests_per_user: number; [key: string]: unknown };
   mcp: {
-    servers_dir: string;
     tools_cache_ttl_sec: number;
     tokens: { tools_enabled: boolean; tools_families: string; max_days: number; max_per_user: number };
     oauth: { enabled: boolean; dcr_enabled: boolean; access_ttl_s: number; refresh_days: number };

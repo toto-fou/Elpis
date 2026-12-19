@@ -492,7 +492,7 @@ describe("composition du core", () => {
         level: "WARNING",
       });
       main.evenements.systemEvents.broadcast({ type: "log", message: "[LLM] essai", level: "info" });
-      const derniere = readFileSync(cheminJournalCommun(racine), "utf8").trimEnd().split("\n").at(-1);
+      const derniere = readFileSync(cheminJournalCommun(), "utf8").trimEnd().split("\n").at(-1);
       expect(JSON.parse(derniere ?? "null")).toMatchObject({
         service: serviceDuProcess("main"),
         level: "INFO",
@@ -514,13 +514,13 @@ describe("composition du core", () => {
     const cycle = new CycleDeVie(journalMuet);
     const restoreDataDir = surchargerConfig({ DATA_DIR: racine });
     try {
-      configurerJournalProcess("main", cheminJournalCommun(racine));
+      configurerJournalProcess("main", cheminJournalCommun());
       const main = await composer("main", t.base, journalMuet, dep, racine, { cycle });
       const appMain = await appTest(main);
       await appMain.inject({ method: "GET", url: "/api/inexistant?jeton=secret" });
       await appMain.inject({ method: "GET", url: "/api/health" });
       main.evenements.systemEvents.broadcast({ type: "log", message: "[LLM] essai", level: "info" });
-      const lignes = readFileSync(cheminJournalCommun(racine), "utf8")
+      const lignes = readFileSync(cheminJournalCommun(), "utf8")
         .trimEnd()
         .split("\n")
         .map((l) => JSON.parse(l) as Record<string, unknown>);

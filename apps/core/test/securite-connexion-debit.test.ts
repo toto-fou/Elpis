@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type * as Minuteurs from "node:timers/promises";
 
 import { createUser, dependancesParDefaut, revoquerOauthDuCompte } from "@elpis/auth";
-import { surchargerConfig } from "@elpis/config";
+import { config } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -64,8 +64,6 @@ afterAll(() => {
 
 describe("POST /api/login-lite : débit", () => {
   let t: BaseDeTest;
-  let racine: string;
-  let restoreDataDir: () => void;
   let app: FastifyInstance;
   let horloge = T0;
 
@@ -93,7 +91,7 @@ describe("POST /api/login-lite : débit", () => {
       revoquerOauth: (uid: number) => revoquerOauthDuCompte(t.base, uid, T0),
       maintenant: () => horloge,
     };
-    app = await appTest({ ...(await composer("main", t.base, journalMuet, dep, racine)) });
+    app = await appTest({ ...(await composer("main", t.base, journalMuet, dep)) });
   };
 
   beforeEach(async () => {
@@ -102,16 +100,12 @@ describe("POST /api/login-lite : débit", () => {
     suivi.delais.length = 0;
     t = ouvrirBaseDeTest("sqlite");
     await initialiserBase(t.base);
-    racine = mkdtempSync(join(tmpdir(), "elpis-racine-"));
-    restoreDataDir = surchargerConfig({ DATA_DIR: racine });
     await monter();
   });
 
   afterEach(async () => {
     await app.close();
     await t.fermer();
-    restoreDataDir();
-    rmSync(racine, { recursive: true, force: true });
   });
 
   it.each([
@@ -205,7 +199,7 @@ describe("POST /api/login-lite : débit", () => {
   it("amorçage distant : mot de passe initial accepté après les échecs, reste refusé pendant le blocage", async () => {
     for (let i = 0; i < PAR_NOM_ET_ADRESSE.capacite; i++)
       expect((await essai("admin", "devine")).statusCode).toBe(401);
-    const initial = readFileSync(join(racine, "user_db", ".bootstrap_admin"), "utf8").trim();
+    const initial = readFileSync(join(config.DATA_DIR, "user_db", ".bootstrap_admin"), "utf8").trim();
     expect((await essai("admin", initial)).statusCode).toBe(429);
     horloge += PAR_NOM_ET_ADRESSE.rechargeS;
     const ok = await essai("admin", initial);

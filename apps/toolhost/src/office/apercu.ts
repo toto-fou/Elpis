@@ -89,10 +89,13 @@ export function maxBytes(kind: string): number {
   return Math.trunc((mb > 1 ? mb : 1) * 1024 * 1024);
 }
 
-/** `cache_root` : racine du cache, créée en 0700, ramenée à 0700 si elle est à ce compte, refusée sinon : seul l'hôte d'outils y lit et y écrit. */
+/** Root of the cache (a relative setting starts from the data folder), created 0700, brought back to 0700 when this account owns it, refused otherwise: only the tool host reads and writes it. */
 export function cacheRoot(): string {
-  const brut = (process.env["APP_OFFICE_CACHE_DIR"] ?? "").trim() || officePreview().cache_dir.trim();
-  const racine = brut || path.join(String(config.SANDBOX_DIR), ".office-cache");
+  const brut =
+    (process.env["APP_OFFICE_CACHE_DIR"] ?? "").trim() ||
+    officePreview().cache_dir.trim() ||
+    path.join(config.SANDBOX_DIR, ".office-cache");
+  const racine = brut.startsWith("/") ? brut : path.join(config.DATA_DIR, brut);
   let st;
   try {
     mkdirSync(racine, { recursive: true, mode: 0o700 });

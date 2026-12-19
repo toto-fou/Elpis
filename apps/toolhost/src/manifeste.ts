@@ -2,6 +2,7 @@
 /** apps/toolhost/src/manifeste.ts — auto-description de l'hôte (`endpoints_view`, `export_mcp_servers` de toolhost/app.py) : comment joindre chaque famille depuis un applicatif tiers. */
 import { trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { stdioHostEnv } from "@elpis/mcp";
 
 import { HTTP_MOUNT_PATH, SSE_MOUNT_PATH } from "./porte";
 
@@ -52,7 +53,7 @@ export function exportMcpServers(vue: VueHote, transport = "http", baseUrl = "",
         type: "stdio",
         command: st.command,
         args: [...st.args],
-        env: { LOCAL_MCP_TRANSPORT: "stdio" },
+        env: stdioHostEnv(),
       };
     } else if (Object.hasOwn(eps, t) && eps[t]) {
       servers[nom] = { type: t, url: eps[t], headers: { Authorization: "Bearer <jeton de service>" } };

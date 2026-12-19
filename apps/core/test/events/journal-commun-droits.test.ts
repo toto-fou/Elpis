@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { config } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { cheminJournalCommun, ecrivainJournalCommun } from "../../src/events/journal-commun";
@@ -21,11 +22,9 @@ afterEach(() => {
 const ligne = { level: "INFO", category: "app", message: "m", logger: "t" };
 
 describe("journal technique commun", () => {
-  it("ELPIS_APP_LOG_DIR choisit le dossier ; sans lui, user_db/logs du dépôt", () => {
-    expect(cheminJournalCommun("/depot", { ELPIS_APP_LOG_DIR: "/var/log/elpis" })).toBe(
-      "/var/log/elpis/app.log.jsonl",
-    );
-    expect(cheminJournalCommun("/depot", {})).toBe("/depot/user_db/logs/app.log.jsonl");
+  it("ELPIS_APP_LOG_DIR choisit le dossier ; sans lui, user_db/logs du dossier des données", () => {
+    expect(cheminJournalCommun({ ELPIS_APP_LOG_DIR: "/var/log/elpis" })).toBe("/var/log/elpis/app.log.jsonl");
+    expect(cheminJournalCommun({})).toBe(path.join(config.DATA_DIR, "user_db/logs/app.log.jsonl"));
   });
 
   it("fichier créé en 0640 ; un ancien fichier en 0644 est resserré", () => {

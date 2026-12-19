@@ -29,10 +29,10 @@ describe("objet config du process", () => {
   it("calculé à l'import depuis process.env et config.json (absent : défauts)", () => {
     expect(config.PROJECT_ROOT).toBe(RACINE);
     expect(config.CONFIG_JSON_PATH).toBe(path.join(DOSSIER_TEST, "config.json"));
-    expect(config.DB_PATH).toBe(path.join(DOSSIER_TEST, "db", "app.db"));
+    expect(config.DB_PATH).toBe(path.join(DOSSIER_TEST, "user_db", "app.db"));
     expect(config.LLAMA_URL).toBe("http://127.0.0.1:8080/v1/chat/completions");
     expect(config.SESSION_SECRET).toMatch(/^ELPIS_[0-9a-f]{64}$/);
-    expect(statSync(path.join(DOSSIER_TEST, "db", ".session_secret")).mode & 0o777).toBe(0o600);
+    expect(statSync(path.join(DOSSIER_TEST, "user_db", ".session_secret")).mode & 0o777).toBe(0o600);
     expect(config.BUILD_ID).toMatch(/^\d+-[0-9a-f]{6}$/);
   });
 
@@ -87,13 +87,20 @@ describe("objet config du process", () => {
     expect(config.VISION_PASSES).toBe(2);
   });
 
-  it("propagerEnv fait comme os.environ.setdefault (une valeur vide est gardée)", () => {
-    const env: Record<string, string | undefined> = { APP_SANDBOX_DIR: "" };
+  it("propagerEnv: an unset store gets its folder, a relative one starts from the data folder, the rest is kept", () => {
+    const env: Record<string, string | undefined> = {
+      APP_SANDBOX_DIR: "",
+      APP_SKILLS_DIR: "library",
+      CHART_CACHE_DIR: "/run/charts",
+      ELPIS_AUDIT_DIR: "logs/audit",
+    };
     propagerEnv(env, config);
     expect(env).toEqual({
       APP_SANDBOX_DIR: "",
-      APP_SKILLS_DIR: config.SKILLS_DIR,
+      APP_SKILLS_DIR: path.join(config.DATA_DIR, "library"),
       APP_USER_SKILLS_DIR: config.USER_SKILLS_DIR,
+      CHART_CACHE_DIR: "/run/charts",
+      ELPIS_AUDIT_DIR: path.join(config.DATA_DIR, "logs/audit"),
     });
   });
 

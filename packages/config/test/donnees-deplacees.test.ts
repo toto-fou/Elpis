@@ -172,6 +172,7 @@ describe("ELPIS_DATA_DIR: one setting places the whole data folder", () => {
   let data: string;
   beforeEach(() => {
     data = path.join(tmp, "data");
+    mkdirSync(data);
   });
 
   it.each([{}, { ELPIS_DATA_DIR: "" }, { ELPIS_DATA_DIR: "  " }])(
@@ -221,10 +222,15 @@ describe("ELPIS_DATA_DIR: one setting places the whole data folder", () => {
     });
   });
 
-  it("a link is resolved; a relative value starts from the code folder", () => {
-    mkdirSync(data);
+  it("a link is resolved", () => {
     symlinkSync(data, path.join(tmp, "link"));
     expect(calculer({ ELPIS_DATA_DIR: path.join(tmp, "link") }).DATA_DIR).toBe(data);
-    expect(calculer({ ELPIS_DATA_DIR: "../data" }).DATA_DIR).toBe(data);
+  });
+
+  it("a relative value, a missing folder or a file stops the start: an empty instance would open instead", () => {
+    writeFileSync(path.join(tmp, "file"), "");
+    for (const value of ["../data", "~/data", path.join(tmp, "missing"), path.join(tmp, "file")])
+      expect(() => calculer({ ELPIS_DATA_DIR: value })).toThrow(`ELPIS_DATA_DIR: ${value} is not`);
+    expect(readdirSync(tmp).sort()).toEqual(["data", "file", "racine"]);
   });
 });

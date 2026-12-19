@@ -18,7 +18,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { surchargerConfig } from "@elpis/config";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   arreterAudit,
@@ -400,23 +401,16 @@ describe("robustesse et réglages", () => {
   it.skipIf(process.getuid?.() === 0)(
     "without a configuration nor a writable /var/lib/elpis/audit, the journal goes to logs/audit of the data folder",
     () => {
-      const before = process.env["ELPIS_AUDIT_DIR"];
-      delete process.env["ELPIS_AUDIT_DIR"];
-      process.env["ELPIS_DATA_DIR"] = dossier;
-      try {
-        oublierConfigurationAudit();
-        auditEvent({ userId: 1, username: "a", action: "x" });
-        expect(readdirSync(join(dossier, "logs", "audit"))).toHaveLength(1);
-      } finally {
-        oublierConfigurationAudit();
-        delete process.env["ELPIS_DATA_DIR"];
-        if (before !== undefined) process.env["ELPIS_AUDIT_DIR"] = before;
-      }
+      vi.stubEnv("ELPIS_AUDIT_DIR", undefined);
+      onTestFinished(() => void vi.unstubAllEnvs());
+      onTestFinished(surchargerConfig({ DATA_DIR: dossier }));
+      auditEvent({ userId: 1, username: "a", action: "x" });
+      expect(readdirSync(join(dossier, "logs", "audit"))).toHaveLength(1);
     },
   );
 
   it("emplacements par défaut : ELPIS_AUDIT_DIR et ELPIS_AUDIT_KEY_PATH prioritaires", () => {
-    expect(defaultAuditDir({ ELPIS_AUDIT_DIR: "/x/y" }, dossier)).toBe("/x/y");
+    expect(defaultAuditDir({ ELPIS_AUDIT_DIR: "/x/y" })).toBe("/x/y");
     expect(defaultAuditKeyPath({})).toBe("/etc/elpis/audit.key");
     expect(defaultAuditKeyPath({ ELPIS_AUDIT_KEY_PATH: "/k" })).toBe("/k");
     expect(defaultAuditKeyPath({ ELPIS_AUDIT_KEY_PATH: "" })).toBe("/etc/elpis/audit.key");

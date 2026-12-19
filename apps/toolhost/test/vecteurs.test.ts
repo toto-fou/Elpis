@@ -4,9 +4,9 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
+import { config, surchargerConfig } from "@elpis/config";
 import { oublierManifeste } from "@elpis/mcp";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { chargerConfig, publicDict } from "../src/config";
 import { parseFamiliesArgv } from "../src/lanceur";
@@ -177,6 +177,8 @@ describe("endpoints_view et export_mcp_servers (enregistrement)", () => {
           args: ["-m", "toolhost", "--stdio", "--families", f],
         }),
       };
+      // Recorded on an instance whose data is in the code folder.
+      onTestFinished(surchargerConfig({ DATA_DIR: config.PROJECT_ROOT }));
       expect(endpointsView(vue, m.entree.base_url)).toEqual(m.endpoints);
       expect(exportMcpServers(vue, m.entree.transport, m.entree.base_url)).toEqual(m.export);
     });

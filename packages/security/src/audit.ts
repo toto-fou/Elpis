@@ -14,13 +14,12 @@ import {
   openSync,
   readFileSync,
   readSync,
-  realpathSync,
   statSync,
   unlinkSync,
   writeSync,
 } from "node:fs";
 import { hostname } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
 import {
   bestEffort,
@@ -30,6 +29,7 @@ import {
   floatLiteral,
   modePartage,
 } from "@elpis/common";
+import { config } from "@elpis/config";
 
 import { journalDe } from "./ports";
 import { errnoIn } from "./trace";
@@ -130,12 +130,12 @@ function inscriptible(dossier: string): boolean {
   );
 }
 
-/** Folder of the journal: `ELPIS_AUDIT_DIR`, else /var/lib/elpis/audit when it can be written, else `<dataDir>/logs/audit`. */
-export function defaultAuditDir(env: NodeJS.ProcessEnv, dataDir: string): string {
+/** Folder of the journal: `ELPIS_AUDIT_DIR`, else /var/lib/elpis/audit when it can be written, else `<data>/logs/audit`. */
+export function defaultAuditDir(env: NodeJS.ProcessEnv): string {
   const explicite = env["ELPIS_AUDIT_DIR"];
   if (explicite) return explicite;
   if (inscriptible(DOSSIER_PROD)) return DOSSIER_PROD;
-  const repli = join(dataDir, "logs", "audit");
+  const repli = join(config.DATA_DIR, "logs", "audit");
   mkdirSync(repli, { recursive: true, mode: modePartage(0o750) });
   return repli;
 }
@@ -265,18 +265,11 @@ export function oublierConfigurationAudit(): void {
   ecrivain = nouvelEcrivain();
 }
 
-/** `config.DATA_DIR` of @elpis/config, which this package does not load: `ELPIS_DATA_DIR`, else the root of the repository (`ELPIS_RACINE`, else three levels above this file). */
-function defaultDataDir(): string {
-  const root = process.env["ELPIS_RACINE"] || resolve(import.meta.dirname, "..", "..", "..");
-  const dir = resolve(root, (process.env["ELPIS_DATA_DIR"] ?? "").trim());
-  return bestEffort("audit: realpath of the data folder", () => realpathSync(dir), DIRECTORY_UNUSABLE) ?? dir;
-}
-
 /** Sans `configureAudit`, réglages de l'environnement comme `_auto_configure` : un échec garde l'audit, sans HMAC. */
 function etatCourant(): Etat {
   if (etat === null) {
     const service = (process.env["APP_SERVICE"] ?? "main").toLowerCase() || "main";
-    const auditDir = defaultAuditDir(process.env, defaultDataDir());
+    const auditDir = defaultAuditDir(process.env);
     try {
       configureAudit({
         service,

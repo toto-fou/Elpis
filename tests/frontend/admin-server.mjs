@@ -233,7 +233,7 @@ http.createServer((req, res) => {
                      timeout_sec: 120, retries: 1, retry_backoff_sec: 0.6,
                      max_msgs: 30 },
             app: { db_path: 'user_db/app.db', max_recent_chats: 50,
-                   upload_dir: 'user_db/uploads', sandbox_dir: '../user_sandboxes',
+                   sandbox_dir: 'user_sandboxes',
                    enable_model_selector: true },
             app_info: { name: 'Elpis' },
             // Blocs regroupés par la page « Connexions » — présents ici pour

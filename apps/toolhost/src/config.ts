@@ -4,7 +4,7 @@ import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { isErrno, realpathLenient, warnThrottled, trimEndChars, trimWhiteSpace } from "@elpis/common";
+import { isErrno, warnThrottled, trimEndChars, trimWhiteSpace } from "@elpis/common";
 import { config, envInt, envText, resolveRel } from "@elpis/config";
 import {
   compilerSchema,
@@ -89,10 +89,6 @@ export function publicDict(tc: ToolhostConfig): Record<string, unknown> {
   };
 }
 
-function racine(): string {
-  return config.PROJECT_ROOT;
-}
-
 /** Expands `~` and `~/…`; an unknown `~user` is kept as is. */
 function expanduser(p: string): string {
   if (p !== "~" && !p.startsWith("~/")) return p;
@@ -102,9 +98,9 @@ function expanduser(p: string): string {
 /** `config_path()` : `TOOLHOST_CONFIG` (relatif à la racine du dépôt), sinon `<racine>/toolhost.json`. */
 export function configPath(env: NodeJS.ProcessEnv = process.env): string {
   const brut = (env["TOOLHOST_CONFIG"] ?? "").trim();
-  if (!brut) return path.posix.join(racine(), NOM_FICHIER);
+  if (!brut) return path.posix.join(config.PROJECT_ROOT, NOM_FICHIER);
   const p = expanduser(brut);
-  return p.startsWith("/") ? p : `${racine()}/${p}`;
+  return p.startsWith("/") ? p : `${config.PROJECT_ROOT}/${p}`;
 }
 
 /** A path setting (`~` expanded) read as the app's settings are: empty stays empty, absolute is kept as written, relative is resolved under the data folder. */
@@ -236,10 +232,10 @@ function decalage(file: ToolhostFile, warnings: string[]): number {
 export function erreursDuSchema(raw: unknown): string[] {
   let schema: unknown;
   try {
-    schema = JSON.parse(readFileSync(path.join(racine(), CHEMIN_SCHEMA), "utf-8"));
+    schema = JSON.parse(readFileSync(path.join(config.PROJECT_ROOT, CHEMIN_SCHEMA), "utf-8"));
   } catch (e) {
     warnUnlessAbsent("config: reading the toolhost schema", e);
-    return [`schéma : ${CHEMIN_SCHEMA} illisible sous ${racine()} : configuration non vérifiée`];
+    return [`schéma : ${CHEMIN_SCHEMA} illisible sous ${config.PROJECT_ROOT} : configuration non vérifiée`];
   }
   const valider = compilerSchema(schema);
   if (valider === null) return [];
@@ -313,9 +309,7 @@ export function chargerConfig(chemin?: string, env: NodeJS.ProcessEnv = process.
     warnings.push("jeton de service non ASCII : aucune requête ne peut le présenter, API fermée");
   const fams = familles(env, file, warnings);
   const sandboxDir = relatif(file.sandboxDir, env["APP_SANDBOX_DIR"] || config.SANDBOX_DIR || "");
-  let dbPath = relatif(file.dbPath, "");
-  if (source === "file" && !dbPath)
-    dbPath = realpathLenient(path.posix.join(config.DATA_DIR, "user_db/toolhost.db"));
+  const dbPath = relatif(file.dbPath, "") || (source === "file" ? relatif("user_db/toolhost.db", "") : "");
   const texte = (variable: string, valeur: string | undefined): string =>
     trimWhiteSpace(envText(env, variable) ?? valeur ?? "");
   signalerAmontObsolete(env, file, warnings);

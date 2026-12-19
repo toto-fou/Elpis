@@ -275,12 +275,20 @@ function dossierNonVide(chemin: string): boolean {
   return withFallback("[config] list data folder", () => readdirSync(chemin).length > 0, false, isAbsence);
 }
 
-/** Default of a data folder: `defautPython`, unless the instance moved (`dbFolder`, the base's physical folder, is not `<data>/user_db`) where it follows that folder; an old filled folder without a neighbour is kept. */
-function defautDonnees(dbFolder: string, dataDir: string, nom: string, defautPython: string): string {
-  if (dbFolder === realpathLenient(`${dataDir}/user_db`)) return defautPython;
+/** Folder of the instance's data, where every relative data path starts: `ELPIS_DATA_DIR`, else the code folder; a value that is not the absolute path of an existing folder throws, the service would start on an empty instance. */
+function readDataDir(env: Env, root: string): string {
+  const dir = trimWhiteSpace(envText(env, "ELPIS_DATA_DIR") ?? "");
+  if (dir === "") return root;
+  if (!dir.startsWith("/") || statSync(dir, { throwIfNoEntry: false })?.isDirectory() !== true)
+    throw new Error(`ELPIS_DATA_DIR: ${dir} is not the absolute path of an existing folder`);
+  return realpathLenient(dir);
+}
+
+/** Default of a data folder: `nom` in the data folder, unless the instance moved (`dbFolder`, the base's physical folder, is not `<data>/user_db`) where it follows that folder; an old filled folder without a neighbour is kept. */
+function defautDonnees(dbFolder: string, dataDir: string, nom: string): string {
+  if (dbFolder === realpathLenient(`${dataDir}/user_db`)) return nom;
   const voisin = path.posix.join(dbFolder, nom);
-  const ancien = resolvePath(defautPython, defautPython, dataDir);
-  return !existsSync(voisin) && dossierNonVide(ancien) ? defautPython : voisin;
+  return !existsSync(voisin) && dossierNonVide(realpathLenient(`${dataDir}/${nom}`)) ? nom : voisin;
 }
 
 /** Prompt text, line ends brought to `\n` (the model reads it); missing or unreadable: empty. */
@@ -582,8 +590,8 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const { llama, llm, desktop, mcp, database, app, maintenance, metrics, skills } = file;
 
   const PROJECT_ROOT = racine;
-  // Set by the installation: the folder every relative data path starts from; the code folder when unset.
-  const DATA_DIR = resolvePath(trimWhiteSpace(envText(env, "ELPIS_DATA_DIR") ?? ""), racine, racine);
+  const DATA_DIR = readDataDir(env, racine);
+  const inData = (p: string): string => resolvePath(p, "", DATA_DIR);
   const CONFIG_JSON_PATH = cheminConfig ?? resolveConfigJsonPath(env, racine);
   const BUILD_ID = buildIdDepuis(env["APP_BUILD_ID"]);
 
@@ -805,34 +813,18 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const AGENTS_ENABLED = task.enabled;
   const GIT_TOOL_TIMEOUT_S = clamp(5, 600, envInt(env, "APP_GIT_TOOL_TIMEOUT_S") ?? file.tools.git.timeout_s);
 
-  const SANDBOX_DIR = resolvePath(
-    envText(env, "APP_SANDBOX_DIR") ?? app.sandbox_dir,
-    "user_sandboxes",
-    DATA_DIR,
+  const SANDBOX_DIR = inData(envText(env, "APP_SANDBOX_DIR") ?? app.sandbox_dir);
+  const MEMORY_DIR = inData(
+    trimWhiteSpace(envText(env, "APP_MEMORY_DIR") ?? app.memory_dir) || "user_db/memoire",
   );
-  const MEMORY_DIR = resolvePath(
-    trimWhiteSpace(envText(env, "APP_MEMORY_DIR") ?? app.memory_dir),
-    "user_db/memoire",
-    DATA_DIR,
-  );
-  const SKILLS_DIR = resolvePath(
-    envText(env, "APP_SKILLS_DIR") ?? skills.dir,
-    "user_db/global_skills",
-    DATA_DIR,
-  );
-  const USER_SKILLS_DIR = resolvePath(
+  const SKILLS_DIR = inData(envText(env, "APP_SKILLS_DIR") ?? skills.dir);
+  const USER_SKILLS_DIR = inData(
     envText(env, "APP_USER_SKILLS_DIR") ??
       skills.user_dir ??
-      defautDonnees(dbFolder, DATA_DIR, "user_skills", "user_skills"),
-    "user_skills",
-    DATA_DIR,
+      defautDonnees(dbFolder, DATA_DIR, "user_skills"),
   );
-  const SKINS_DIR = resolvePath(
-    envText(env, "APP_SKINS_DIR") ??
-      file.skins.dir ??
-      defautDonnees(dbFolder, DATA_DIR, "user_skins", "user_skins"),
-    "user_skins",
-    DATA_DIR,
+  const SKINS_DIR = inData(
+    envText(env, "APP_SKINS_DIR") ?? file.skins.dir ?? defautDonnees(dbFolder, DATA_DIR, "user_skins"),
   );
   const SKILLS_CHAR_BUDGET = Math.max(0, envInt(env, "APP_SKILLS_CHAR_BUDGET") ?? skills.char_budget);
   const SKILLS_INDEX_BUDGET = Math.max(0, envInt(env, "APP_SKILLS_INDEX_BUDGET") ?? skills.index_budget);
@@ -986,12 +978,28 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
 
 export type Reglages = ReturnType<typeof calculerReglages>["reglages"];
 
-/** `os.environ.setdefault` de config.py : les sous-process (service MCP…) héritent des chemins absolus résolus. */
+/** Variables naming a folder of the instance's data, which other modules and child processes read by themselves. */
+const FOLDER_VARIABLES = [
+  "APP_SANDBOX_DIR",
+  "APP_SKILLS_DIR",
+  "APP_USER_SKILLS_DIR",
+  "APP_FILE_HISTORY_DIR",
+  "CHART_CACHE_DIR",
+  "ELPIS_APP_LOG_DIR",
+  "ELPIS_AUDIT_DIR",
+  "ELPIS_BROWSER_CA_DIR",
+  "ELPIS_CHAT_RUNS_DIR",
+  "ELPIS_TASK_RESUME_DIR",
+  "LLAMA_WATCH_DIR",
+];
+
+/** Folder variables as the settings resolve them: an unset store gets its folder, a relative value starts from the data folder. */
 export function propagerEnv(env: Record<string, string | undefined>, reglages: Reglages): void {
-  const chemins: readonly [string, string][] = [
-    ["APP_SANDBOX_DIR", reglages.SANDBOX_DIR],
-    ["APP_SKILLS_DIR", reglages.SKILLS_DIR],
-    ["APP_USER_SKILLS_DIR", reglages.USER_SKILLS_DIR],
-  ];
-  for (const [nom, valeur] of chemins) if (env[nom] === undefined) env[nom] = valeur;
+  env["APP_SANDBOX_DIR"] ??= reglages.SANDBOX_DIR;
+  env["APP_SKILLS_DIR"] ??= reglages.SKILLS_DIR;
+  env["APP_USER_SKILLS_DIR"] ??= reglages.USER_SKILLS_DIR;
+  for (const name of FOLDER_VARIABLES) {
+    const dir = env[name]?.trim();
+    if (dir && !dir.startsWith("/")) env[name] = path.posix.join(reglages.DATA_DIR, dir);
+  }
 }

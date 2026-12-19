@@ -5,7 +5,7 @@ import "./environnement";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 
 import { config, surchargerConfig } from "@elpis/config";
 import type { Reglages } from "@elpis/config";
@@ -20,6 +20,7 @@ import {
   reload,
   resolveExternalCfg,
   serviceUpstream,
+  stdioHostEnv,
   stripMcpPath,
   substitute,
 } from "../src";
@@ -234,20 +235,13 @@ describe("fonctions isolées", () => {
   });
 
   it("a relative ${file:…} starts from the data folder, ${root} stays the code folder", () => {
-    const data = racineTemporaire({ token: "service-token\n" });
-    const restoreConfig = surchargerConfig({ DATA_DIR: data });
-    const restoreRoot = reglerEnvironnementManifeste({ racine: null });
-    try {
-      expect(substitute({ token: "${file:token}", deep: ["${file:token}"], root: "${root}" })).toEqual({
-        token: "service-token",
-        deep: ["service-token"],
-        root: config.PROJECT_ROOT,
-      });
-    } finally {
-      restoreRoot();
-      restoreConfig();
-      rmSync(data, { recursive: true, force: true });
-    }
+    writeFileSync(path.join(config.DATA_DIR, "token"), "service-token\n");
+    onTestFinished(reglerEnvironnementManifeste({ racine: null }));
+    expect(substitute({ token: "${file:token}", deep: ["${file:token}"], root: "${root}" })).toEqual({
+      token: "service-token",
+      deep: ["service-token"],
+      root: config.PROJECT_ROOT,
+    });
   });
 
   it("_strip_mcp_path", () => {
@@ -270,6 +264,14 @@ describe("fonctions isolées", () => {
   });
 });
 
+describe("host started over stdio by another application", () => {
+  it("receives the data folder, except when it is the code folder", () => {
+    expect(stdioHostEnv()).toEqual({ LOCAL_MCP_TRANSPORT: "stdio", ELPIS_DATA_DIR: config.DATA_DIR });
+    onTestFinished(surchargerConfig({ DATA_DIR: config.PROJECT_ROOT }));
+    expect(stdioHostEnv()).toEqual({ LOCAL_MCP_TRANSPORT: "stdio" });
+  });
+});
+
 describe("scénarios complets", () => {
   for (const sc of V["scenarios"] as Dict[]) {
     it(sc["nom"] as string, () => {
@@ -278,7 +280,11 @@ describe("scénarios complets", () => {
       for (const k of ENV_MCP) delete process.env[k];
       Object.assign(process.env, sc["env"] as Dict);
       process.env["APP_MCP_MANIFEST"] = path.join(racine, "mcp.json");
-      const restaurerConfig = surchargerConfig(sc["reglages"] as Partial<Reglages>);
+      // Recorded on an instance whose data is in the code folder.
+      const restaurerConfig = surchargerConfig({
+        ...(sc["reglages"] as Partial<Reglages>),
+        DATA_DIR: config.PROJECT_ROOT,
+      });
       const restaurer = reglerEnvironnementManifeste({ racine, python: V["python"] as string, node: NODE });
       oublierManifeste();
       journal.length = 0;

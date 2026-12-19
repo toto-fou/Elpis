@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/securite-origine-console.test.ts — aucun document actif sur l'origine de la console : avatar servi seulement s'il est une image reconnue à sa signature, sous son type et en bac à sable (main et console) ; aucune origine CORS admise par la console. */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { creerGardes } from "@elpis/auth";
-import { surchargerConfig } from "@elpis/config";
+import { config } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -24,16 +23,12 @@ const ORIGINE = "http://outil.lan:3000";
 
 describe.each(["main", "admin"] as const)("avatars servis par %s", (mode) => {
   let t: BaseDeTest;
-  let racine: string;
-  let restoreDataDir: () => void;
   let app: FastifyInstance;
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
     await initialiserBase(t.base);
-    racine = mkdtempSync(join(tmpdir(), "elpis-avatars-"));
-    restoreDataDir = surchargerConfig({ DATA_DIR: racine });
-    const dossier = join(racine, "user_db", "avatars");
+    const dossier = join(config.DATA_DIR, "user_db", "avatars");
     mkdirSync(dossier, { recursive: true });
     const fichiers: Record<string, Buffer | string> = {
       "1_1.png": PNG,
@@ -48,7 +43,7 @@ describe.each(["main", "admin"] as const)("avatars servis par %s", (mode) => {
     const dep = dependancesAuth(t.base);
     app = await appTest({
       mode,
-      familles: [creerFamilleComptes({ auth: dep, racine, mandataires: [], journal: journalMuet, mode })],
+      familles: [creerFamilleComptes({ auth: dep, racine: "", mandataires: [], journal: journalMuet, mode })],
       gardes: creerGardes(dep),
     });
   });
@@ -56,8 +51,6 @@ describe.each(["main", "admin"] as const)("avatars servis par %s", (mode) => {
   afterAll(async () => {
     await app.close();
     await t.fermer();
-    restoreDataDir();
-    rmSync(racine, { recursive: true, force: true });
   });
 
   it("une image reconnue à sa signature : son type, quel que soit le nom, sans script et en bac à sable", async () => {

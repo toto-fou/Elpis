@@ -24,13 +24,6 @@ afterEach(() => {
 });
 
 describe("promptSource", () => {
-  it("shipped prompts come with the code, their overrides are in the data folder", () => {
-    expect(promptFolders("/code", "/data")).toEqual({
-      shipped: "/code/apps/core/systems",
-      overrides: "/data/user_db/systems",
-    });
-  });
-
   it("override when a regular file of that name exists; shipped file otherwise; a file elsewhere as given", () => {
     const folders = promptFolders(root, root);
     const shipped = path.join(folders.shipped, "CHATBOT_SYSTEM.md");

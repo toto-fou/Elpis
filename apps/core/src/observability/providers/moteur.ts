@@ -1121,8 +1121,7 @@ export function fournisseursMoteur(): Fournisseur[] {
           return (await bestEffort("[observability] storage size widget", f)) ?? 0;
         };
         tailles.push(["Sandboxes", await auMieux(() => c.systeme.tailleDossier(config.SANDBOX_DIR))]);
-        const logs = dirname(cheminJournalCommun(config.DATA_DIR));
-        tailles.push(["Logs", await auMieux(() => c.systeme.tailleDossier(logs))]);
+        tailles.push(["Logs", await auMieux(() => c.systeme.tailleDossier(dirname(cheminJournalCommun())))]);
         return {
           labels: tailles.map(([l]) => l),
           datasets: [

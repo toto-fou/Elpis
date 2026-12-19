@@ -129,6 +129,14 @@ export function pythonInterpreter(): string {
   return existsSync(venv) ? venv : "python3";
 }
 
+/** Environment of a tool host that another application starts over stdio: the data folder goes with it when it is not the code folder. */
+export function stdioHostEnv(): Record<string, string> {
+  return {
+    LOCAL_MCP_TRANSPORT: "stdio",
+    ...(config.DATA_DIR === config.PROJECT_ROOT ? {} : { ELPIS_DATA_DIR: config.DATA_DIR }),
+  };
+}
+
 /** Stdio fallback for host families: `main.mjs --stdio` of the TS host. */
 export function commandeStdioHote(familles: readonly string[]): RepliStdio {
   return {
@@ -140,7 +148,7 @@ export function commandeStdioHote(familles: readonly string[]): RepliStdio {
       "--families",
       familles.join(","),
     ],
-    env: { LOCAL_MCP_TRANSPORT: "stdio" },
+    env: stdioHostEnv(),
   };
 }
 

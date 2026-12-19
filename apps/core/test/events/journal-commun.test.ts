@@ -28,8 +28,7 @@ afterEach(() => {
 
 describe("journal commun (write_event)", () => {
   it("one line per event, byte for byte the Python line apart from `ts` and `pid` for a message within the bound; a longer message is cut at 2000 UTF-16 units; directory created on the fly", async () => {
-    const chemin = cheminJournalCommun(racineTemporaire());
-    expect(chemin.endsWith(path.join("user_db", "logs", "app.log.jsonl"))).toBe(true);
+    const chemin = cheminJournalCommun({ ELPIS_APP_LOG_DIR: path.join(racineTemporaire(), "logs") });
     const suivi = new FileTail(chemin);
     await suivi.skipToEnd();
     const ecrire = ecrivainJournalCommun(chemin, "main");
@@ -50,7 +49,7 @@ describe("journal commun (write_event)", () => {
 
   // Changed (F4.3): a lone surrogate is escaped (`\ud800`), the line stays valid UTF-8 and JSON; it was replaced by « ? ».
   it("a whole-second timestamp is written as an integer, a lone surrogate escaped, with the separators the rsyslog filter matches", () => {
-    const chemin = cheminJournalCommun(racineTemporaire());
+    const chemin = cheminJournalCommun({ ELPIS_APP_LOG_DIR: path.join(racineTemporaire(), "logs") });
     const horloge = vi.spyOn(Date, "now").mockReturnValue(1_759_843_045_000);
     try {
       ecrivainJournalCommun(
@@ -72,7 +71,7 @@ describe("journal commun (write_event)", () => {
 
   it("rotation : `.1` à `.3` gardés, le plus ancien supprimé ; contrôlée toutes les 256 lignes ; jamais d'exception", () => {
     const racine = racineTemporaire();
-    const chemin = cheminJournalCommun(racine);
+    const chemin = cheminJournalCommun({ ELPIS_APP_LOG_DIR: path.join(racine, "logs") });
     expect(LOG_MAX_BYTES).toBe(8 * 1024 * 1024);
     const ecrire = ecrivainJournalCommun(chemin, "admin", 1_000);
     for (let i = 0; i < 255; i++) ecrire({ level: "INFO", category: "app", message: `n${i}`, logger: "l" });

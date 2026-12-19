@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/audit-log/etat.test.ts — état du journal de sécurité : volume, écrivains, disque, certificats de la règle d'envoi (règle lue sur 256 Kio, FIFO ignorée), alertes (repli, signature, horloge, centralisation, gel, certificat, silence) ; latence de la boucle d'événements. */
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { bestEffort } from "@elpis/common";
+import { config } from "@elpis/config";
 
 import { auditEvent, configureAudit, demarrerAudit, oublierConfigurationAudit } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -56,7 +56,7 @@ let audit: string;
 let t = Date.UTC(2026, 10, 7, 12, 0, 0) / 1000;
 
 beforeEach(() => {
-  dossier = mkdtempSync(join(tmpdir(), "elpis-etat-"));
+  dossier = config.DATA_DIR;
   audit = join(dossier, "logs", "audit");
   mkdirSync(audit, { recursive: true });
   chmodSync(audit, 0o750);
@@ -93,7 +93,6 @@ describe("etatJournalSecurite", () => {
       reglages: REGLAGES,
       centralisation: sans,
       horloge: async () => true,
-      racine: dossier,
     });
     expect(e).toMatchObject({
       directory: audit,
@@ -118,7 +117,6 @@ describe("etatJournalSecurite", () => {
       reglages: REGLAGES,
       centralisation: sans,
       horloge: async () => true,
-      racine: dossier,
     });
     expect(ouvert).toMatchObject({ mode: "0755", world_readable: true });
     expect(ouvert.alerts.find((a) => a.id === "audit-perms")?.level).toBe("danger");
@@ -183,7 +181,6 @@ describe("etatJournalSecurite", () => {
       reglages: REGLAGES,
       centralisation: async () => ({ agent: "rsyslog" as const, actif: true, regle }),
       horloge: async () => true,
-      racine: dossier,
     });
     const fifo = join(dossier, "regle.fifo");
     execFileSync("mkfifo", [fifo]);
@@ -225,7 +222,6 @@ describe("cache de l'état", () => {
       reglages: REGLAGES,
       centralisation: sans,
       horloge: async () => true,
-      racine: dossier,
     };
     const e = await etatJournalSecurite(base);
     expect(e.files).toBe(154);

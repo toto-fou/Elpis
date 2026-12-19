@@ -19,12 +19,12 @@ import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { AgentClient } from "../src/files";
 import type { FastifyInstance } from "fastify";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { creerAppToolhost } from "../src/app";
 import { RAPPEL_ABSENT } from "../src/files/commun";
-import { attendreTachesOffice, oublierElagages } from "../src/office/apercu";
+import { attendreTachesOffice, cacheRoot, oublierElagages } from "../src/office/apercu";
 import {
   acquireFirst,
   buildArgv,
@@ -228,6 +228,13 @@ describe.skipIf(!PYTHON)("routes des aperçus Office (agent Python sans conteneu
     expect(pdf.body.startsWith("%PDF-")).toBe(true);
     const part = await lire(String(pages["url"]), { range: "bytes=0-3" });
     expect([part.statusCode, part.body]).toEqual([206, "%PDF"]);
+  });
+
+  it("a relative cache folder of config.json starts from the data folder", () => {
+    delete process.env["APP_OFFICE_CACHE_DIR"];
+    onTestFinished(surchargerConfig({ DATA_DIR: dossier }));
+    config({ office_preview: { cache_dir: "previews" } });
+    expect(cacheRoot()).toBe(path.join(dossier, "previews"));
   });
 
   it("une modification du fichier change la clé", async () => {

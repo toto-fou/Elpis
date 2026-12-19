@@ -19,7 +19,7 @@ const GRACE_APRES_FORCAGE_MS = 5_000;
 async function principal(): Promise<void> {
   const log = journal("startup");
   const mode = resoudreModeApp(process.env["APP_MODE"], log);
-  configurerJournalProcess(serviceDuProcess(mode), cheminJournalCommun(config.DATA_DIR));
+  configurerJournalProcess(serviceDuProcess(mode), cheminJournalCommun());
   const cycle = new CycleDeVie(journal("cycle"));
   configurerSecuriteDuCore();
   await demarrerBase(mode);

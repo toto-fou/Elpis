@@ -24,7 +24,7 @@ import path from "node:path";
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { config, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -346,7 +346,9 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
           .replaceAll(d, "<R>")
           .replaceAll(PY_FACTICE, "<PY>")
           .replaceAll(NODE_FACTICE, "<NODE>")
-          .replaceAll(DEPOT, "<DEPOT>");
+          .replaceAll(DEPOT, "<DEPOT>")
+          // Recorded on an instance whose data is in the code folder.
+          .replaceAll(`,"ELPIS_DATA_DIR":"${config.DATA_DIR}"`, "");
         for (const jeton of ["jeton-rag", "jeton-voix", "jeton-externe"]) expect(texte).not.toContain(jeton);
         if (!chemin.includes("with_token=1")) expect(texte).not.toContain("jeton-hote");
         expect({ statut: r.statusCode, corps: texte }, `step ${i}: ${methode} ${chemin}`).toEqual(

@@ -5,7 +5,6 @@ import type { ServerResponse } from "node:http";
 import { ipDuClient } from "@elpis/auth";
 import type { Reseau, Session } from "@elpis/auth";
 import { bestEffort, safeSlice } from "@elpis/common";
-import { config } from "@elpis/config";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
 import { cheminJournalCommun, ecrivainJournalCommun, masquerJetonsApercu } from "../events/journal-commun";
@@ -125,7 +124,7 @@ export function oublierJournalProcess(): void {
 function ecrivainCourant(): EcrivainJournal {
   if (processus === null) {
     const service = (process.env["APP_SERVICE"] ?? "main").toLowerCase();
-    const chemin = cheminJournalCommun(config.DATA_DIR);
+    const chemin = cheminJournalCommun();
     processus = { service, chemin, ecrire: ecrivainJournalCommun(chemin, service) };
   }
   return processus.ecrire;

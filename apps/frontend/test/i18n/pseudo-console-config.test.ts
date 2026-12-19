@@ -155,7 +155,7 @@ describe("pseudo-language, console configuration", () => {
         i18n: { default_language: "fr", preview: false },
         welcome: { type: "icon", icon: "ph-robot", width: 96, height: 96, image_b64: "" },
         login_page: { title: "", subtitle: "", icon: "ph-robot" },
-        app: { max_recent_chats: 50, upload_dir: "", sandbox_dir: "" },
+        app: { max_recent_chats: 50, sandbox_dir: "" },
         features: { office_preview: true },
       },
     });
@@ -169,7 +169,6 @@ describe("pseudo-language, console configuration", () => {
         "1.0.0",
         "px",
         "llama.cpp",
-        "user_db/uploads",
         "ph-robot",
         "user_sandboxes",
       ]),

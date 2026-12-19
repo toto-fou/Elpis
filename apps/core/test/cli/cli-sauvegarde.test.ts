@@ -105,7 +105,7 @@ afterAll(async () => {
 });
 
 describe("./elpis backup", () => {
-  it("backups/ du dépôt créé 0700, archive 0600, chemin sur stdout", async () => {
+  it("backups/ du dossier de données créé 0700, archive 0600, chemin sur stdout", async () => {
     retenus.length = 0;
     const r = await lancer(["db"]);
     expect(retenus).toEqual([{ scope: "db" }]);

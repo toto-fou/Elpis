@@ -3,7 +3,6 @@
 import { ligneUtilisateur } from "@elpis/auth";
 import { bestEffort, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
@@ -120,7 +119,7 @@ export function creerFamilleAdminVue(dep: DependancesAdminVue): Famille {
     const depuis = query.since_ts ?? null;
     let evenements: unknown[] = [];
     try {
-      evenements = await lireEvenementsRecents(cheminJournalCommun(config.DATA_DIR), {
+      evenements = await lireEvenementsRecents(cheminJournalCommun(), {
         limit: limite,
         services,
         levels: niveaux,

@@ -229,20 +229,9 @@ function avecDelai<T>(p: Promise<T>, ms: number): Promise<T> {
 
 /** Folders of Elpis's data (installation, data folder, config, sandboxes, memory, skills, skins, database), links resolved. */
 async function donneesElpis(): Promise<string[]> {
-  const c = config as unknown as Record<string, unknown>;
-  const texte = (k: string): string => (typeof c[k] === "string" ? (c[k] as string) : "");
-  const dossiers = [
-    "PROJECT_ROOT",
-    "DATA_DIR",
-    "SANDBOX_DIR",
-    "MEMORY_DIR",
-    "SKILLS_DIR",
-    "USER_SKILLS_DIR",
-    "SKINS_DIR",
-  ]
-    .map(texte)
-    .filter((d) => d !== "");
-  for (const k of ["DB_PATH", "CONFIG_JSON_PATH"]) if (texte(k)) dossiers.push(path.posix.dirname(texte(k)));
+  const { PROJECT_ROOT, DATA_DIR, SANDBOX_DIR, MEMORY_DIR, SKILLS_DIR, USER_SKILLS_DIR, SKINS_DIR } = config;
+  const dossiers = [PROJECT_ROOT, DATA_DIR, SANDBOX_DIR, MEMORY_DIR, SKILLS_DIR, USER_SKILLS_DIR, SKINS_DIR];
+  for (const p of [config.DB_PATH, config.CONFIG_JSON_PATH]) dossiers.push(path.posix.dirname(p));
   return Promise.all(
     dossiers.map(async (d) => {
       try {

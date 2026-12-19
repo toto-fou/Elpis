@@ -38,8 +38,6 @@ interface OptionsEtat {
   reglages?: ReglagesJournalLus;
   /** Lecture d'un fichier de règle ou de certificat (tests). */
   lire?: (chemin: string) => Promise<string>;
-  /** Data folder, to recognise the fallback folder `logs/audit`. */
-  racine?: string;
 }
 
 /** Incrémenté à chaque oubli : un calcul commencé avant ne repeuple pas le cache avec un état périmé. */
@@ -338,7 +336,7 @@ async function calculerEtat(o: OptionsEtat, partage: boolean): Promise<EtatJourn
   const limite = jourLimite(t, reglages.retention_days);
   const base: Omit<EtatJournal, "alerts"> = {
     directory: dossier,
-    fallback_directory: trimEndChars(dossier, "/") === join(o.racine ?? config.DATA_DIR, "logs", "audit"),
+    fallback_directory: trimEndChars(dossier, "/") === join(config.DATA_DIR, "logs", "audit"),
     mode: st ? (st.mode & 0o7777).toString(8).padStart(4, "0") : null,
     group_id: st ? st.gid : null,
     world_readable: st ? (st.mode & 0o004) !== 0 : false,

@@ -8,7 +8,7 @@ import {
   mandatairesDuJournal,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, Fraicheurs } from "@elpis/auth";
-import { config, racineDepot } from "@elpis/config";
+import { racineDepot } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import { auditCleRequise, configureAudit, defaultAuditDir, defaultAuditKeyPath } from "@elpis/security";
 
@@ -70,7 +70,7 @@ export function configurerAuditDuCore(
   try {
     configureAudit({
       service: serviceDuProcess(mode, env),
-      auditDir: defaultAuditDir(env, config.DATA_DIR),
+      auditDir: defaultAuditDir(env),
       hmacKeyPath: defaultAuditKeyPath(env),
       cleRequise: auditCleRequise(env),
     });
@@ -89,7 +89,7 @@ function brancherBus(
   hooks: BusHooks,
   arreterExecutions: (uid: number) => number,
 ): Evenements {
-  const cheminJournal = cheminJournalCommun(config.DATA_DIR);
+  const cheminJournal = cheminJournalCommun();
   let ecrireJournal = ecrivainDuProcess(cheminJournal);
   if (ecrireJournal === null) {
     const propre = ecrivainJournalCommun(cheminJournal, serviceDuProcess(mode));

@@ -3,7 +3,7 @@
 import { cheminDecode, installerCorpsBorne } from "@elpis/http";
 
 import type { Famille } from "../app";
-import { routesGit } from "../git/routes";
+import { gitRoutes } from "../git/routes";
 import { routesOffice } from "../office/routes";
 import type { ContexteFichiers } from "./commun";
 import { SAVE_MAX_BYTES, UPLOAD_CHUNK_HARD_CAP } from "./ecriture";
@@ -12,7 +12,7 @@ import { routesFichiers } from "./routes";
 export function creerFamilleFichiers(ctx: ContexteFichiers): Famille {
   return {
     nom: "fichiers",
-    routes: [...routesFichiers(ctx), ...routesGit(ctx), ...routesOffice(ctx)],
+    routes: [...routesFichiers(ctx), ...gitRoutes(ctx), ...routesOffice(ctx)],
     contexte: (app) =>
       installerCorpsBorne(app, (q) => {
         const chemin = cheminDecode(q);

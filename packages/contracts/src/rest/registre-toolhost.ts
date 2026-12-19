@@ -7,7 +7,7 @@ export type { ContratToolhost } from "./contrat";
 import { routes as bacFichiers } from "./routes/toolhost/bac-fichiers";
 import { routes as bacInstantanes } from "./routes/toolhost/bac-instantanes";
 import { routes as bacOffice } from "./routes/toolhost/bac-office";
-import { routes as bacGit } from "./routes/toolhost/bac-git";
+import { routes as sandboxGit } from "./routes/toolhost/sandbox-git";
 import { routes as bacTerminal } from "./routes/toolhost/bac-terminal";
 
 /** Domain lists in assembly order, as for `CONTRATS_REST`. */
@@ -15,7 +15,7 @@ export const CONTRATS_REST_TOOLHOST: readonly ContratToolhost[] = [
   bacFichiers,
   bacInstantanes,
   bacOffice,
-  bacGit,
+  sandboxGit,
   bacTerminal,
 ].flatMap((routes) => routes);
 

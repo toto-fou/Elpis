@@ -4,38 +4,38 @@ import { log } from "../../platform/log";
 import {
   schemaEvenementInstantane as snapshotEventContractSchema,
   schemaRefusEnregistrement as saveRefusalContractSchema,
-  schemaReponseApercuFusionGit,
+  gitMergePreviewResponseSchema,
   treeFoldersSchema,
-  schemaReponseArbreGit,
-  schemaReponseBranchesGit,
-  schemaReponseClonerGit,
-  schemaReponseDepotsBac,
+  gitTreeResponseSchema,
+  gitBranchesResponseSchema,
+  gitCloneResponseSchema,
+  sandboxReposResponseSchema,
   schemaReponseDepotsGit,
   schemaReponseDiagnostics,
-  schemaReponseDiffCommitGit,
-  schemaReponseDiffGit,
+  gitCommitDiffResponseSchema,
+  gitDiffResponseSchema,
   schemaReponseDocx,
   schemaReponseEnregistrement,
-  schemaReponseFichierGit,
+  gitFileResponseSchema,
   schemaReponseFormatage,
-  schemaReponseFusionGit,
+  gitMergeResponseSchema,
   schemaReponseHistoriqueFichier,
   schemaReponseHistoriqueSession,
-  schemaReponseInitGit,
+  gitInitResponseSchema,
   schemaReponseInstantanes,
-  schemaReponseJournalGit,
+  gitLogResponseSchema,
   schemaReponseQuotaFichiers,
   schemaReponseRechercheBac,
   schemaReponseRechercheContenu,
   schemaReponseRemplacement,
-  schemaReponseResoudreFusionGit,
-  schemaReponseStatutGit,
+  gitResolveResponseSchema,
+  gitStatusResponseSchema,
   schemaReponseVerifierEtats,
 } from "@elpis/contracts";
 import type {
-  CommitGitBac,
+  SandboxGitCommit,
   EvenementInstantane as SnapshotEventContract,
-  FichierGitBac,
+  SandboxGitFile,
   Instantane,
   NoeudArbre as TreeNodeContract,
   schemaClicheHistorique,
@@ -76,8 +76,8 @@ export function readRaw<S extends z.ZodType>(raw: unknown, schema: S): z.infer<S
   return r.success ? r.data : null;
 }
 
-export const gitReposSchema = schemaReponseDepotsBac;
-type GitFile = FichierGitBac;
+export const gitReposSchema = sandboxReposResponseSchema;
+type GitFile = SandboxGitFile;
 /** Git state as seen by the editor: outside a repo (`is_repo` false), the lists are empty. */
 export interface GitStatus {
   is_repo: boolean;
@@ -92,24 +92,24 @@ export interface GitStatus {
   conflicted: GitFile[];
   truncated?: boolean;
 }
-export const gitStatusSchema = schemaReponseStatutGit.transform((s): GitStatus =>
+export const gitStatusSchema = gitStatusResponseSchema.transform((s): GitStatus =>
   s.is_repo
     ? s
     : { is_repo: false, ahead: 0, behind: 0, staged: [], modified: [], untracked: [], conflicted: [] },
 );
-export const gitBranchesSchema = schemaReponseBranchesGit;
-export const gitTreeSchema = schemaReponseArbreGit;
-export type GitCommit = CommitGitBac;
-export const gitLogSchema = schemaReponseJournalGit;
-export const gitCommitDiffSchema = schemaReponseDiffCommitGit;
-export const gitFileSchema = schemaReponseFichierGit;
-export const gitDiffSchema = schemaReponseDiffGit;
+export const gitBranchesSchema = gitBranchesResponseSchema;
+export const gitTreeSchema = gitTreeResponseSchema;
+export type GitCommit = SandboxGitCommit;
+export const gitLogSchema = gitLogResponseSchema;
+export const gitCommitDiffSchema = gitCommitDiffResponseSchema;
+export const gitFileSchema = gitFileResponseSchema;
+export const gitDiffSchema = gitDiffResponseSchema;
 /** Repo creation: initialized (`init`) or cloned (`clone`). */
 /** Clone first: the init shape would also accept it, minus `credentials_saved`. */
-export const gitRepoCreatedSchema = z.union([schemaReponseClonerGit, schemaReponseInitGit]);
-export const gitMergeSchema = schemaReponseFusionGit;
-export const gitResolutionSchema = schemaReponseResoudreFusionGit;
-export const gitMergePreviewSchema = schemaReponseApercuFusionGit;
+export const gitRepoCreatedSchema = z.union([gitCloneResponseSchema, gitInitResponseSchema]);
+export const gitMergeSchema = gitMergeResponseSchema;
+export const gitResolutionSchema = gitResolveResponseSchema;
+export const gitMergePreviewSchema = gitMergePreviewResponseSchema;
 export const gitConnectorReposSchema = schemaReponseDepotsGit;
 /** Raw reply of the completion server (`/api/llm/infill`): the text produced. */
 export const completionSchema = z.looseObject({ content: z.unknown() });

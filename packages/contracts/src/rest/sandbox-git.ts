@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/bac-git.ts — git du bac relayé par l'hôte d'outils (`/api/sandbox/git/*`) : dépôts, état, branches, journal, diffs, écritures, fusion, remisage. */
+/** packages/contracts/src/rest/sandbox-git.ts — Git of the sandbox served by the tool host (`/api/sandbox/git/*`): repositories, status, branches, log, diffs, writes, merge, stash. */
 import { z } from "zod";
 
 import { schemaNoeudArbre } from "./bac-fichiers";
 import { entier } from "./commun";
 
-export const schemaReponseDepotsBac = z.object({
+export const sandboxReposResponseSchema = z.object({
   repos: z.array(z.object({ path: z.string(), name: z.string(), branch: z.string() })),
 });
 
-const schemaFichierGit = z.object({
+const gitFileEntrySchema = z.object({
   path: z.string(),
   status: z.string().optional(),
   add: entier.optional(),
   del: entier.optional(),
 });
-export type FichierGitBac = z.infer<typeof schemaFichierGit>;
-/** Hors dépôt : `{is_repo: false}` seul. */
-export const schemaReponseStatutGit = z.union([
+export type SandboxGitFile = z.infer<typeof gitFileEntrySchema>;
+/** Outside a repository: `{is_repo: false}` alone. */
+export const gitStatusResponseSchema = z.union([
   z.object({ is_repo: z.literal(false) }),
   z.object({
     is_repo: z.literal(true),
@@ -26,19 +26,19 @@ export const schemaReponseStatutGit = z.union([
     ahead: entier,
     behind: entier,
     remote_url: z.string(),
-    staged: z.array(schemaFichierGit),
-    modified: z.array(schemaFichierGit),
-    untracked: z.array(schemaFichierGit),
-    conflicted: z.array(schemaFichierGit),
+    staged: z.array(gitFileEntrySchema),
+    modified: z.array(gitFileEntrySchema),
+    untracked: z.array(gitFileEntrySchema),
+    conflicted: z.array(gitFileEntrySchema),
     truncated: z.boolean(),
   }),
 ]);
-export const schemaReponseBranchesGit = z.object({
+export const gitBranchesResponseSchema = z.object({
   current: z.string(),
   local: z.array(z.string()),
   remote: z.array(z.string()),
 });
-export const schemaCommitGitBac = z.object({
+export const gitCommitSchema = z.object({
   hash: z.string(),
   short: z.string(),
   author: z.string(),
@@ -46,10 +46,10 @@ export const schemaCommitGitBac = z.object({
   timestamp: entier,
   message: z.string(),
 });
-export type CommitGitBac = z.infer<typeof schemaCommitGitBac>;
-export const schemaReponseJournalGit = z.object({ commits: z.array(schemaCommitGitBac) });
-export const schemaReponseDiffGit = z.object({ diff: z.string(), truncated: z.boolean() });
-export const schemaReponseDiffCommitGit = z.object({
+export type SandboxGitCommit = z.infer<typeof gitCommitSchema>;
+export const gitLogResponseSchema = z.object({ commits: z.array(gitCommitSchema) });
+export const gitDiffResponseSchema = z.object({ diff: z.string(), truncated: z.boolean() });
+export const gitCommitDiffResponseSchema = z.object({
   files: z.array(z.object({ status: z.string(), path: z.string() })),
   diff: z.string(),
   message: z.string(),
@@ -57,9 +57,9 @@ export const schemaReponseDiffCommitGit = z.object({
   timestamp: entier,
   truncated: z.boolean(),
 });
-export const schemaReponseFichierGit = z.object({ content: z.string() });
-export const schemaReponseArbreGit = z.object({ items: z.array(schemaNoeudArbre), truncated: z.boolean() });
-export const schemaReponseApercuFusionGit = z.object({
+export const gitFileResponseSchema = z.object({ content: z.string() });
+export const gitTreeResponseSchema = z.object({ items: z.array(schemaNoeudArbre), truncated: z.boolean() });
+export const gitMergePreviewResponseSchema = z.object({
   branch: z.string(),
   commits: z.array(z.object({ short: z.string(), message: z.string(), author: z.string() })),
   files: z.array(z.object({ path: z.string(), add: entier, del: entier })),
@@ -67,14 +67,14 @@ export const schemaReponseApercuFusionGit = z.object({
   total_del: entier,
 });
 
-/** Champs communs : `repo` (dossier du dépôt, absent = racine du bac). */
-const depot = { repo: z.string().optional() };
-export const schemaCorpsInitGit = z.object({
+/** Common fields: `repo` (folder of the repository, absent = the sandbox root). */
+const repoField = { repo: z.string().optional() };
+export const gitInitBodySchema = z.object({
   dir: z.string().optional(),
   user_name: z.string().optional(),
   user_email: z.string().optional(),
 });
-export const schemaCorpsClonerGit = z.object({
+export const gitCloneBodySchema = z.object({
   url: z.string(),
   dir: z.string().optional(),
   cred_user: z.string().optional(),
@@ -82,79 +82,79 @@ export const schemaCorpsClonerGit = z.object({
   cred_scope: z.string().optional(),
   provider_type: z.string().optional(),
 });
-export const schemaCorpsCheminsGit = z.object({ ...depot, paths: z.array(z.string()).optional() });
-export const schemaCorpsCommitGit = z.object({ ...depot, message: z.string() });
-export const schemaCorpsBrancheGit = z.object({
-  ...depot,
+export const gitPathsBodySchema = z.object({ ...repoField, paths: z.array(z.string()).optional() });
+export const gitCommitBodySchema = z.object({ ...repoField, message: z.string() });
+export const gitCheckoutBodySchema = z.object({
+  ...repoField,
   branch: z.string(),
   create: z.boolean().optional(),
 });
-export const schemaCorpsDepotGit = z.object({ ...depot });
-export const schemaCorpsPousserGit = z.object({
-  ...depot,
+export const gitRepoBodySchema = z.object({ ...repoField });
+export const gitPushBodySchema = z.object({
+  ...repoField,
   remote: z.string().optional(),
   branch: z.string().optional(),
   force: z.boolean().optional(),
   cred_user: z.string().optional(),
   cred_token: z.string().optional(),
 });
-export const schemaCorpsTirerGit = z.object({
-  ...depot,
+export const gitPullBodySchema = z.object({
+  ...repoField,
   rebase: z.boolean().optional(),
   cred_user: z.string().optional(),
   cred_token: z.string().optional(),
 });
-export const schemaCorpsFusionGit = z.object({
-  ...depot,
+export const gitMergeBodySchema = z.object({
+  ...repoField,
   branch: z.string(),
   strategy: z.enum(["", "ours", "theirs"]).optional(),
 });
-export const schemaCorpsResoudreFusionGit = z.object({
-  ...depot,
+export const gitResolveBodySchema = z.object({
+  ...repoField,
   strategy: z.enum(["ours", "theirs"]).optional(),
   files: z.array(z.string()).optional(),
 });
-export const schemaCorpsRebaseGit = z.object({
-  ...depot,
+export const gitRebaseBodySchema = z.object({
+  ...repoField,
   branch: z.string().optional(),
   abort: z.boolean().optional(),
   continue: z.boolean().optional(),
 });
-export const schemaCorpsRemisageGit = z.object({
-  ...depot,
+export const gitStashBodySchema = z.object({
+  ...repoField,
   action: z.enum(["push", "pop", "list", "drop"]).optional(),
   message: z.string().optional(),
 });
-export const schemaCorpsRemoteGit = z.object({
-  ...depot,
+export const gitRemoteBodySchema = z.object({
+  ...repoField,
   url: z.string(),
   name: z.string().optional(),
 });
-export const schemaCorpsConfigGit = z.object({
-  ...depot,
+export const gitConfigBodySchema = z.object({
+  ...repoField,
   "user.name": z.string().optional(),
   "user.email": z.string().optional(),
 });
-export const schemaCorpsRestaurerCommitGit = z.object({
-  ...depot,
+export const gitRestoreCommitBodySchema = z.object({
+  ...repoField,
   hash: z.string(),
   force: z.boolean().optional(),
 });
 
-export const schemaReponseInitGit = z.object({ ok: z.literal(true), repo: z.string(), message: z.string() });
-export const schemaReponseClonerGit = z.object({
+export const gitInitResponseSchema = z.object({ ok: z.literal(true), repo: z.string(), message: z.string() });
+export const gitCloneResponseSchema = z.object({
   ok: z.literal(true),
   repo: z.string(),
   message: z.string(),
   credentials_saved: z.boolean(),
 });
-export const schemaReponseMessageGit = z.object({ ok: z.literal(true), message: z.string() });
-export const schemaReponseRecupererGit = z.object({
+export const gitMessageResponseSchema = z.object({ ok: z.literal(true), message: z.string() });
+export const gitFetchResponseSchema = z.object({
   ok: z.literal(true),
   skipped: z.array(z.string()).optional(),
 });
-/** Fusion réussie, ou arrêtée sur des conflits (`ok: false`, fichiers listés). */
-export const schemaReponseFusionGit = z.union([
+/** Merge done, or stopped on conflicts (`ok: false`, files listed). */
+export const gitMergeResponseSchema = z.union([
   z.object({ ok: z.literal(true), conflicts: z.literal(false), message: z.string() }),
   z.object({
     ok: z.literal(false),
@@ -163,17 +163,17 @@ export const schemaReponseFusionGit = z.union([
     message: z.string(),
   }),
 ]);
-export const schemaReponseResoudreFusionGit = z.object({
+export const gitResolveResponseSchema = z.object({
   ok: z.literal(true),
   resolved: entier,
   all_resolved: z.boolean(),
 });
-/** Remisage : liste des remises (`action: "list"`) ou message de git. */
-export const schemaReponseRemisageGit = z.union([
+/** Stash: list of the stashes (`action: "list"`) or git's message. */
+export const gitStashResponseSchema = z.union([
   z.object({ ok: z.literal(true), stashes: z.array(z.string()) }),
-  schemaReponseMessageGit,
+  gitMessageResponseSchema,
 ]);
-export const schemaReponseRestaurerCommitGit = z.object({
+export const gitRestoreCommitResponseSchema = z.object({
   ok: z.literal(true),
   message: z.string(),
   previous_head: z.string(),

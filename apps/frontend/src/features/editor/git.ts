@@ -347,7 +347,8 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
           : token
             ? t("editor:git.credentials_not_saved")
             : "";
-        showToast([d?.message || t("editor:git.cloned"), rest].filter(Boolean).join(" "));
+        const done = d?.repo ? t("editor:git.cloned_into", { dir: d.repo }) : t("editor:git.cloned");
+        showToast([done, rest].filter(Boolean).join(" "));
         gitCloneForm.value = { url: "", dir: "" };
         gitCloneCreds.value = emptyCloneCreds();
         await gitLoadRepos();
@@ -671,7 +672,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
           ...gitMergePreview.value,
           conflicts: d.conflicted_files,
         };
-        showToast(d.message || t("editor:git.conflicts_detected"), "error");
+        showToast(t("editor:git_modal.conflicts_detected", { count: d.conflicted_files.length }), "error");
       } else {
         showToast(t("editor:git.merged"));
         showGitMergeModal.value = false;

@@ -37,8 +37,8 @@ afterEach(() => {
 });
 
 describe("verrou d'écriture", () => {
-  it("sidecar sha1 du chemin dans <APP_SANDBOX_DIR résolu>/.write_locks ; demi-paire comme errors='replace'", () => {
-    expect(lockName("/srv/sb/u/work/a.txt")).toMatch(/^[0-9a-f]{40}\.lock$/u);
+  it("sidecar sha256 du chemin dans <APP_SANDBOX_DIR résolu>/.write_locks ; demi-paire comme errors='replace'", () => {
+    expect(lockName("/srv/sb/u/work/a.txt")).toMatch(/^[0-9a-f]{64}\.lock$/u);
     expect(lockName("x\ud800y")).toBe(lockName("x?y"));
     expect(lockName("😀")).not.toBe(lockName("??"));
     symlinkSync(racine, path.join(racine, "lien"));

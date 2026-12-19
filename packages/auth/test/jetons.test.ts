@@ -300,7 +300,7 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
       oauth.push(uid);
       return 2;
     };
-    expect(await revoquerTousAcces(dep, alice)).toEqual({ tokens: 2, oauth: 2 });
+    expect(await revoquerTousAcces(dep, alice)).toEqual({ tokens: 2, grants: 2 });
     expect(oauth).toEqual([alice]);
     const avis: string[] = [];
     dep.revoquerOauth = () => Promise.reject(new Error("oauth indisponible"));

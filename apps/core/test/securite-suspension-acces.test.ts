@@ -133,7 +133,7 @@ describe.each(MOTEURS)("suspension : accès non interactifs révoqués (%s)", (m
     const bilan = await suspendre(depEtat(), alice, "admin");
     expect(bilan.change).toBe(true);
     expect(bilan.access).toMatchObject({ revoked: true, tokens: 1 });
-    expect(bilan.access.revoked && bilan.access.oauth).toBeGreaterThan(0);
+    expect(bilan.access.revoked && bilan.access.grants).toBeGreaterThan(0);
     await reactiver({ base: t.base, maintenant: () => T0 + 1 }, alice);
     expect(await ok(jetonAlice)).toBe(false);
     expect(await verifyAccessToken(od, paireAlice["access_token"])).toBeNull();

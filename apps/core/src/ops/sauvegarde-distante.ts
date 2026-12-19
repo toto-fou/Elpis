@@ -58,7 +58,7 @@ import { lireConfigPourEcrire } from "../admin/aides";
 import { errorText, estErreurOs } from "./erreurs-os";
 import { readLastSend } from "./last-send-schema";
 import type { LastSend } from "./last-send-schema";
-import { backupIncomplete, creerTemporaire, estPortee, makeBackupZip, SCOPES } from "./sauvegarde";
+import { backupIncomplete, createTemporary, isBackupScope, makeBackupZip, SCOPES } from "./backup";
 
 const CONNECTORS = ["sftp", "mounted", "rsync"] as const;
 const SCHEDULE_UNITS: Readonly<Record<string, number>> = { hours: 3600, days: 86400 };
@@ -562,7 +562,7 @@ async function avecMotDePasse<T>(f: (env: NodeJS.ProcessEnv | null) => Promise<T
     if (!estErreurOs(e)) throw e;
     return f(null);
   }
-  const script = creerTemporaire(tmpdir(), ".sh", "elpis_askpass_");
+  const script = createTemporary(tmpdir(), ".sh", "elpis_askpass_");
   try {
     writeFileSync(script, SSH_ASKPASS_BODY);
     chmodSync(script, 0o700);
@@ -710,12 +710,12 @@ async function envoyer(base: Base, scope: unknown, trigger: string, journal?: Jo
   const [ok, err] = validateRemoteConfig(cfg);
   if (!ok) return { ok: false, error: err };
   const portee = scope === undefined || scope === null || scope === "" ? cfg.scope : scope;
-  if (!estPortee(portee)) return { ok: false, error: "Scope invalide" };
+  if (!isBackupScope(portee)) return { ok: false, error: "Scope invalide" };
   // Envoi planifié : le journal de sécurité n'y part que sur demande (sa copie de référence est celle du collecteur).
   const inclureAudit = configFile().backup.remote.include_audit;
-  const { chemin, nom } = await makeBackupZip(base, portee, {
+  const { file: chemin, name: nom } = await makeBackupZip(base, portee, {
     ...(journal ? { journal } : {}),
-    inclureAudit,
+    includeAudit: inclureAudit,
   });
   let res: SendResult;
   try {
@@ -766,8 +766,7 @@ async function envoyer(base: Base, scope: unknown, trigger: string, journal?: Jo
       ok: false,
       incomplete: true,
       error:
-        "Sauvegarde incomplète : /work d'au moins un compte non sauvegardé " +
-        "(sandboxes indisponibles ?) — voir backup-warnings.txt",
+        "Sauvegarde incomplète : des données n'ont pas pu être lues — voir backup-warnings.txt dans l'archive",
     };
   await recordLastSend(res.ok, res.filename ?? "", res.error, trigger, res.incomplete === true, journal);
   return res;

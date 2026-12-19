@@ -19,7 +19,7 @@ interface RevocationFailure {
 }
 
 export type AccessCut =
-  | { readonly revoked: true; readonly tokens: number; readonly oauth: number }
+  | { readonly revoked: true; readonly tokens: number; readonly grants: number }
   | { readonly revoked: false; readonly failure: RevocationFailure };
 
 /** Tool tokens then OAuth grants of the account revoked; a failed OAuth step is returned, any other error propagates. */

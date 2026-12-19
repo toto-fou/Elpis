@@ -298,15 +298,15 @@ export async function supprimerJetonsCompte(x: Executeur, userId: number): Promi
 export async function revoquerTousAcces(
   dep: DependancesJetons,
   userId: number,
-): Promise<{ tokens: number; oauth: number }> {
+): Promise<{ tokens: number; grants: number }> {
   const tokens = (await dep.base.run("DELETE FROM tool_tokens WHERE user_id=?", [userId])).changes;
-  let oauth: number;
+  let grants: number;
   try {
-    oauth = await dep.revoquerOauth(userId);
+    grants = await dep.revoquerOauth(userId);
   } catch (e) {
     throw new AccessRevocationError(userId, tokens, e);
   }
-  if (tokens || oauth)
-    dep.informer?.(`[tokens] compte ${userId} : ${tokens} jeton(s) et ${oauth} application(s) révoqués`);
-  return { tokens, oauth };
+  if (tokens || grants)
+    dep.informer?.(`[tokens] compte ${userId} : ${tokens} jeton(s) et ${grants} application(s) révoqués`);
+  return { tokens, grants };
 }

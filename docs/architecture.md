@@ -175,7 +175,7 @@ flowchart LR
         m["main :8001"]
         a["admin :8002"]
         s["toolhost :8765<br/>(apps/toolhost, Node)<br/>+ Office worker (Python)"]
-        d[["user_db/ · user_sandboxes/<br/>user_skills/ · mcp_custom_servers/"]]
+        d[["user_db/ · user_sandboxes/<br/>user_skills/ · user_skins/"]]
         dk[["dockerd — elpis-sb-&lt;user&gt;<br/>(browser-service inside)"]]
         c --> m & a
         m --- d

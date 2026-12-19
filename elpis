@@ -22,7 +22,7 @@
 #  ./elpis service remove
 #  ./elpis service print         affiche les unités sans rien installer
 #  ./elpis doctor                diagnostic de l'installation
-#  ./elpis backup [full|db|sandboxes|mcp]   sauvegarde dans backups/ (0600)
+#  ./elpis backup [full|db|sandboxes]   sauvegarde dans backups/ (0600)
 #  ./elpis upgrade [--no-backup] sauvegarde, git pull --ff-only, dépendances,
 #                                core et hôte d'outils Node reconstruits,
 #                                redémarrage (migrations au démarrage), doctor
@@ -622,7 +622,6 @@ chemins_separes() {
         "APP_SKILLS_DIR=$(chemin_absolu "${APP_SKILLS_DIR:-user_db/global_skills}")"
         "APP_USER_SKILLS_DIR=$(chemin_absolu "${APP_USER_SKILLS_DIR:-$(defaut_donnees "$base" user_skills user_skills)}")"
         "APP_SKINS_DIR=$(chemin_absolu "${APP_SKINS_DIR:-$(defaut_donnees "$base" user_skins user_skins)}")"
-        "MCP_SERVERS_DIR=$(chemin_absolu "${MCP_SERVERS_DIR:-$(defaut_donnees "$base" mcp_custom_servers ../mcp_custom_servers)}")"
         "APP_FILE_HISTORY_DIR=$(chemin_absolu "${APP_FILE_HISTORY_DIR:-user_db/file_history}")"
         "APP_OFFICE_CACHE_DIR=$(chemin_absolu "${APP_OFFICE_CACHE_DIR:-$SANDBOX_DIR/.office-cache}")")
     for e in "${CHEMINS_FIXES[@]}"; do _chemin_unite "${e%%=*} (.env)" "${e#*=}"; done
@@ -952,14 +951,14 @@ _chemins_hors_depot() {
     if [ "${MODE_COMPTES:-}" = separes ]; then
         for e in "${CHEMINS_FIXES[@]}"; do
             case "${e%%=*}" in
-                MCP_SERVERS_DIR|APP_MEMORY_DIR|APP_SKILLS_DIR|APP_USER_SKILLS_DIR|APP_SKINS_DIR) printf 'main admin\t%s\n' "${e#*=}" ;;
+                APP_MEMORY_DIR|APP_SKILLS_DIR|APP_USER_SKILLS_DIR|APP_SKINS_DIR) printf 'main admin\t%s\n' "${e#*=}" ;;
                 APP_FILE_HISTORY_DIR|APP_OFFICE_CACHE_DIR) printf 'toolhost\t%s\n' "${e#*=}" ;;
             esac
         done
         printf 'main admin\t%s\n' "$1"
         return 0
     fi
-    for nom in MCP_SERVERS_DIR MEMORY_DIR USER_SKILLS_DIR SKINS_DIR; do
+    for nom in MEMORY_DIR USER_SKILLS_DIR SKINS_DIR; do
         d="$(core_cmd config "$nom" 2>/dev/null)" || continue  # unset setting: skipped
         [ -z "$d" ] || printf 'main admin\t%s\n' "$d"
     done
@@ -1160,7 +1159,7 @@ avertir_chemins_config() {
         case "$cle" in
             app.sandbox_dir) nom=APP_SANDBOX_DIR ;; app.db_path) nom=APP_DB_PATH ;;
             app.memory_dir) nom=APP_MEMORY_DIR ;; skills.dir) nom=APP_SKILLS_DIR ;; skills.user_dir) nom=APP_USER_SKILLS_DIR ;;
-            skins.dir) nom=APP_SKINS_DIR ;; mcp.servers_dir) nom=MCP_SERVERS_DIR ;; office_preview.cache_dir) nom=APP_OFFICE_CACHE_DIR ;;
+            skins.dir) nom=APP_SKINS_DIR ;; office_preview.cache_dir) nom=APP_OFFICE_CACHE_DIR ;;
             backup.remote.dest_path)
                 rw=0
                 for d in "$ROOT/user_db" "$LOG_DIR"; do case "$v/" in "$d/"*) rw=1 ;; esac; done
@@ -1298,12 +1297,12 @@ chemin_etat_sur() {
     return 1
 }
 
-# Dossier d'état accepté d'après son chemin (chemin_etat_sur) mis à PROPRIO:GROUPE (root et le groupe des données par défaut) en MODE par deploy/droits.py, au moment même (aucun verdict gardé) ; ADMIS : propriétaires actuels admis ; dans le dépôt (et le dossier MCP par défaut, voisin du dépôt) ou sous SOUS (dossier géré qui le contient, déjà posé), créé s'il manque ; ailleurs, existant, à un compte d'Elpis, au compte unique (COMPTE_ETAT) ou à root:<groupe des données>.
+# Dossier d'état accepté d'après son chemin (chemin_etat_sur) mis à PROPRIO:GROUPE (root et le groupe des données par défaut) en MODE par deploy/droits.py, au moment même (aucun verdict gardé) ; ADMIS : propriétaires actuels admis ; dans le dépôt ou sous SOUS (dossier géré qui le contient, déjà posé), créé s'il manque ; ailleurs, existant, à un compte d'Elpis, au compte unique (COMPTE_ETAT) ou à root:<groupe des données>.
 dossier_donnees() {
     local opts=(--admis "$3" --creer)
     chemin_etat_sur "$1" || return 1
     case "$1/" in
-        "$ROOT/"*|"${ROOT%/*}/mcp_custom_servers/") ;;
+        "$ROOT/"*) ;;
         *) [ -n "${6:-}" ] || opts=(--admis "$UNIT_PREFIX-main $UNIT_PREFIX-admin $UNIT_PREFIX-toolhost ${COMPTE_ETAT:-}" --groupe-racine "$GROUPE_DONNEES") ;;
     esac
     poser_droits dossier "$1" "$2" "${4:-root}" "${5:-$GROUPE_DONNEES}" "${opts[@]}" ${6:+--sous "$6"}
@@ -2467,9 +2466,9 @@ cmd_backup() {
     [ "$(id -u)" -eq 0 ] || die "Un compte par service : seul root lit toutes les clés à sauvegarder ; lancez sudo ./elpis backup${*:+ $*}"
     case " $* " in *" --dest"*) die "Un compte par service : l'archive va dans backups/ (--dest refusé), copiez-la ensuite." ;; esac
     case "${1:-full}" in
-        full) libelle=complet ;; db|sandboxes|mcp) libelle="$1" ;;
+        full) libelle=complet ;; db|sandboxes) libelle="$1" ;;
         -h|--help) app_console "$NODE" "$CORE_DIST/exploitation.mjs" backup --help; return ;;
-        *) die "Usage : sudo ./elpis backup [full|db|sandboxes|mcp]" ;;
+        *) die "Usage : sudo ./elpis backup [full|db|sandboxes]" ;;
     esac
     op="${SUDO_USER:-}"; [ -n "$op" ] && [ "$op" != root ] || op="$(stat -c %U -- "$ROOT")"
     og="$(id -gn "$op")" || return 1

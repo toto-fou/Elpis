@@ -42,7 +42,7 @@ interface OptionsCoupure {
 }
 
 const ORIGINE_FOURNISSEUR = /^(provider|stale):/u;
-const NOTHING_REVOKED: AccessCut = { revoked: true, tokens: 0, oauth: 0 };
+const NOTHING_REVOKED: AccessCut = { revoked: true, tokens: 0, grants: 0 };
 
 /** Pose la suspension (voir `poserSuspension`) ; `remplace` rend l'origine posée par un fournisseur qu'une suspension d'administrateur a prise à sa place. */
 async function poserSuspensionDetaillee(

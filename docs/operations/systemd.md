@@ -33,7 +33,7 @@ MemoryMax=16G
 ```
 
 The units are rendered for the paths in force at `service install`. Data folders that may
-live outside the installation (`MCP_SERVERS_DIR`, the folder of `app.db_path`, `MEMORY_DIR`,
+live outside the installation (the folder of `app.db_path`, `MEMORY_DIR`,
 `USER_SKILLS_DIR`, `SKINS_DIR`, `APP_FILE_HISTORY_DIR`, `office_preview.cache_dir`, and
 `backup.remote.dest_path` of the "mounted" connector) are made writable for the services
 that write them; after changing one of them, run `sudo ./elpis service install` again (or add

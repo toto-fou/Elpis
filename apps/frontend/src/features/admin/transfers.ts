@@ -66,13 +66,11 @@ const BACKUP_TITLES: Readonly<Record<string, TextKey>> = Object.freeze({
   full: "admin:transfers.backup.title_full",
   db: "admin:transfers.backup.title_db",
   sandboxes: "admin:transfers.backup.title_sandboxes",
-  mcp: "admin:transfers.backup.title_mcp",
 });
 const RESTORE_TITLES: Readonly<Record<string, TextKey>> = Object.freeze({
   full: "admin:transfers.restore.title_full",
   db: "admin:transfers.restore.title_db",
   sandboxes: "admin:transfers.restore.title_sandboxes",
-  mcp: "admin:transfers.restore.title_mcp",
 });
 
 const emptyTransfer = (): TransferState => ({

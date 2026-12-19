@@ -213,7 +213,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
         propagated: bilan.propage,
         sandbox_stopped: bilan.bacArrete,
         tokens_revoked: access.revoked ? access.tokens : access.failure.tokens,
-        oauth_revoked: access.revoked ? access.oauth : null,
+        oauth_revoked: access.revoked ? access.grants : null,
         ...(bilan.remplace === null ? {} : { replaced_origin: bilan.remplace }),
       });
     if (!access.revoked) {
@@ -224,7 +224,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       ok: true,
       propagated: bilan.propage,
       tokens_revoked: access.tokens,
-      oauth_revoked: access.oauth,
+      oauth_revoked: access.grants,
     };
   }
 
@@ -513,9 +513,9 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     auditer(req, "admin.users.access.revoke", {
       target_user_id: cible,
       tokens: cut.tokens,
-      oauth: cut.oauth,
+      oauth: cut.grants,
     });
-    return { ok: true, tokens: cut.tokens, oauth: cut.oauth };
+    return { ok: true, tokens: cut.tokens, oauth: cut.grants };
   }
 
   async function groupes(): Promise<Dict> {

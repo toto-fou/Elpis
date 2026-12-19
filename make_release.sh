@@ -275,7 +275,7 @@ verifier_core() {
     port="$("$node" -e 'const s = require("net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); })')"
     env -i PATH="$PATH" HOME="$inst" APP_MODE=main ELPIS_RACINE="$ROOT" APP_CONFIG_PATH="$inst/config.json" \
         APP_DB_PATH="$inst/app.db" APP_SANDBOX_DIR="$inst/sandboxes" ELPIS_AUDIT_DIR="$inst/audit" \
-        ELPIS_AUDIT_KEY_PATH="$inst/audit.key" MCP_SERVERS_DIR="$inst/mcp_custom_servers" \
+        ELPIS_AUDIT_KEY_PATH="$inst/audit.key" \
         BIND="127.0.0.1:$port" "$node" "$core/main.mjs" > "$inst/core.log" 2>&1 &
     pid=$!
     for _ in $(seq 1 120); do

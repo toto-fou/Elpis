@@ -231,8 +231,7 @@ below. No service writes into a code folder.
 database password, uploads, `systems/` console versions of the prompts,
 `global_skills/` instance skill library with the `learned/` airlock), `user_sandboxes/` (one folder per
 user, mounted on `/work`), `user_skills/`, `user_skins/` (imported
-skins), `logs/`, and
-`../mcp_custom_servers/` (next to the repository).
+skins) and `logs/`.
 
 ## Database
 

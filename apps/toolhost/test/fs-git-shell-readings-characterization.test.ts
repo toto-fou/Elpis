@@ -16,7 +16,7 @@ import { faireDiff, statsDiff } from "../src/mcp/fs/texte";
 import { brancheValide, CompteGit, ligneEchec, politique } from "../src/mcp/git/commun";
 import { gitQuery } from "../src/mcp/git/requete";
 import type { ArgsRequete } from "../src/mcp/git/requete";
-import { gitInspect } from "../src/mcp/git/travail";
+import { gitInspect } from "../src/mcp/git/work";
 import { clipMarked, executeShell } from "../src/mcp/shell/outil";
 import type { AppuisShell } from "../src/mcp/shell/outil";
 import type { ExecuteShellArguments } from "../src/mcp/shell/shell-arguments-schema";

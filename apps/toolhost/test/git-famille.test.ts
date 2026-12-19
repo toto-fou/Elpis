@@ -20,7 +20,7 @@ import { errGit, intentionValide, slugIntention } from "../src/mcp/git/commun";
 import { familleGit } from "../src/mcp/git/famille";
 import { DIFF_APERCU } from "../src/mcp/git/requete";
 import type { RappelGit } from "../src/mcp/git/famille";
-import type { IssuePr } from "../src/mcp/git/travail";
+import type { PrOutcome } from "../src/mcp/git/work";
 
 /** Première IPv4 non locale : l'amont n'y est pas critique (la garde `critical_only` du relais refuse la boucle). */
 const LAN =
@@ -60,14 +60,14 @@ interface Faux {
   readonly enregistres: unknown[];
   /** Présences vérifiées sans lecture du jeton (messages des outils). */
   readonly presences: unknown[];
-  issue: IssuePr | null | undefined;
+  issue: PrOutcome | null | undefined;
 }
 
 /** Core simulé : identité d'alice, jeton du compte git pour l'hôte de l'amont seulement (compte signé noté), PR notées. */
 function faux(
   o: {
     jeton?: boolean;
-    issue?: IssuePr | null;
+    issue?: PrOutcome | null;
   } = {},
 ): Faux {
   const prs: unknown[] = [];
@@ -781,7 +781,7 @@ describe.skipIf(!PYTHON || !LAN)("réseau par le relais authentifiant", () => {
         [{ outcome: "error", message: "unsafe_pr_target", hint: "h" }, "unsafe_pr_target"],
         [{ outcome: "error", message: "unexpected: 'int' object has no attribute 'get'" }, "unexpected"],
       ] as const) {
-        f.issue = issue as unknown as IssuePr;
+        f.issue = issue as unknown as PrOutcome;
         const r = await appeler(c, "git_submit", { repo: "copie", title: "Corrige c" });
         expect(r, code).toMatchObject({ ok: false, error: code });
         expect(JSON.stringify(r), code).not.toContain("PR opened");

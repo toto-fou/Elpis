@@ -28,13 +28,13 @@ import { appelDe, CompteGit, errGit, strExc } from "./commun";
 import { gitWrite } from "./ecriture";
 import { gitQuery } from "./requete";
 import { gitRf } from "./rf";
-import { gitAbandon, gitCommit, gitInspect, gitStartWork, gitSubmit, refusSansRemote } from "./travail";
-import type { PortPr } from "./travail";
+import { gitAbandon, gitCommit, gitInspect, gitStartWork, gitSubmit, noRemoteRefusal } from "./work";
+import type { PrPort } from "./work";
 
 /** Ce que la famille demande au core : identifiants et hôtes des comptes git (présence sans lecture comprise), identité, profil réseau, PR. */
 export type RappelGit = SourceGit &
   PortProfilRappel &
-  Partial<PortPr> & {
+  Partial<PrPort> & {
     identityForUsername(
       username: string,
     ): Promise<{ readonly user_id: number; readonly network_profile_id: string } | null>;
@@ -51,7 +51,7 @@ const SANS_RAPPEL: SourceGit = {
 export function outilsGit(rappel: RappelGit | null = null): ToolDefinition[] {
   const g = goldenGit as Golden;
   const source: CompteGit["source"] = rappel ?? SANS_RAPPEL;
-  const pr: PortPr | null = rappel?.ouvrirPr ? { ouvrirPr: rappel.ouvrirPr.bind(rappel) } : null;
+  const pr: PrPort | null = rappel?.ouvrirPr ? { ouvrirPr: rappel.ouvrirPr.bind(rappel) } : null;
   const surCompte =
     <A>(f: (c: CompteGit, a: A, ctx: ContexteAppel) => Promise<Dict>, remoteDAbord?: (a: A) => string) =>
     async (a: A, ctx: ContexteAppel): Promise<Dict> => {
@@ -63,7 +63,7 @@ export function outilsGit(rappel: RappelGit | null = null): ToolDefinition[] {
         return errGit(`unexpected: ${strExc(e)}`);
       }
       if (remoteDAbord !== undefined && lireSousAgent(ctx.meta?.["subagent"])?.type === "pr") {
-        const refus = await refusSansRemote(c, remoteDAbord(a));
+        const refus = await noRemoteRefusal(c, remoteDAbord(a));
         if (refus !== null) return refus;
       }
       return f(c, a, ctx);

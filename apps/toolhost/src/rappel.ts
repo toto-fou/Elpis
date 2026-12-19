@@ -12,7 +12,7 @@ import type { z } from "zod";
 import type { Dispatcher } from "undici";
 
 import type { Journal } from "./journal";
-import type { IssuePr } from "./mcp/git/travail";
+import type { PrOutcome } from "./mcp/git/work";
 import { decrire } from "./decrire";
 import {
   applicableSecretSchema,
@@ -334,7 +334,7 @@ export class ClientRappel {
   async ouvrirPr(
     compte: CompteSigne,
     demande: { remote_url: string; head: string; base: string; title: string; body: string; draft: boolean },
-  ): Promise<IssuePr | null> {
+  ): Promise<PrOutcome | null> {
     const statut = { code: 0 };
     const d = await this.appeler(
       "POST",

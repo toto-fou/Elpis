@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/app/root/keyboard.ts — page-wide keyboard: Tab trap and focus keeper of the large modals, Esc cascade (topmost window first, the page last) and Ctrl+Shift+O. */
 import { computed, nextTick, watch } from "vue";
-import type { Ref } from "vue";
+import type { Ref, WatchSource } from "vue";
 
-import { closeOpenLayer } from "../../features/editor/layers";
 import { skinPreview, closeSkinPreview } from "../../features/settings/personal-skins";
 import { focusKeeper, trapTab, FOCUSABLE_SELECTOR } from "../../utils/focus";
+import { closeOpenLayer } from "../../utils/layers";
 import type { ModalState, ContextMenuState } from "./chrome";
 import type { Modules } from "./types";
 
@@ -32,12 +32,26 @@ interface CascadeEvent extends KeyboardEvent {
 const isOn = (r: { value: unknown } | null | undefined): boolean => !!r?.value;
 
 // A window fading out is no longer the open window: no focus, no Tab trap.
-const MODAL = "[data-a11y-modal]:not(.modal-leave-active)";
-const SKIN_PREVIEW = "[data-apercu-skin]:not(.modal-leave-active)";
+const MODAL = ":is([data-a11y-modal], [data-apercu-skin]):not(.modal-leave-active)";
+/** Window on top: the last of the page (Settings comes first in it). */
+const topWindow = (): HTMLElement | null => [...document.querySelectorAll<HTMLElement>(MODAL)].at(-1) ?? null;
+
+/** When `open` turns true the window on top takes the focus, unless it already has it; when it turns false the focus goes back. */
+function holdFocus(open: WatchSource<boolean>): void {
+  const keeper = focusKeeper();
+  watch(open, (on) => {
+    if (!on) return keeper.restore();
+    keeper.remember();
+    void nextTick(() => {
+      const top = topWindow();
+      if (!top?.contains(document.activeElement))
+        top?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus();
+    });
+  });
+}
 
 export function createKeyboard(s: KeyboardState) {
   const m = s.modules;
-  const keeper = focusKeeper();
 
   // Large windows (overlay [data-a11y-modal]): one shared keeper rather than one per window.
   const largeModalOpen = computed(() => {
@@ -56,6 +70,7 @@ export function createKeyboard(s: KeyboardState) {
       isOn(c?.toolInfo) ||
       isOn(c?.runDetails) ||
       !!c?.assistantForm.value.open ||
+      !!c?.templateFill.open ||
       isOn(a?.showAxModal) ||
       isOn(e?.showGitCloneModal) ||
       isOn(e?.showGitRemoteModal) ||
@@ -67,34 +82,15 @@ export function createKeyboard(s: KeyboardState) {
     );
   });
 
-  watch(largeModalOpen, (open) => {
-    if (!open) {
-      keeper.restore();
-      return;
-    }
-    keeper.remember();
-    void nextTick(() => {
-      const overlay = document.querySelector(MODAL);
-      // A window that already took the focus is not overridden.
-      if (!overlay || overlay.contains(document.activeElement)) return;
-      overlay.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus();
-    });
-  });
-
-  // Skin preview (z-[6000], above Settings): it takes the focus and wins the Tab trap while open.
-  const previewKeeper = focusKeeper();
-  watch(
-    () => skinPreview.value !== null,
-    (open) => {
-      if (!open) {
-        previewKeeper.restore();
-        return;
-      }
-      previewKeeper.remember();
-      void nextTick(() => {
-        document.querySelector(SKIN_PREVIEW)?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus();
-      });
-    },
+  holdFocus(largeModalOpen);
+  // Window over Settings (z-[6000]: skin preview, guide, share, template trial): it takes the focus and wins the Tab trap while open.
+  holdFocus(
+    () =>
+      skinPreview.value !== null ||
+      (isOn(m.settings?.showSettingsModal) &&
+        (isOn(m.settings?.showHelpModal) ||
+          isOn(m.settings?.isShareModalOpen) ||
+          !!m.chat?.templateFill.open)),
   );
 
   /** Esc: closes the topmost element and stops; true if it was consumed. */
@@ -182,20 +178,23 @@ export function createKeyboard(s: KeyboardState) {
       a?.closeTransferModal();
       return true;
     }
+    // Over Settings: the template window, the guide and the share window, then the menus and panels of its pages.
+    if (c?.templateFill.open) {
+      c.cancelTemplateFill();
+      return true;
+    }
+    for (const modal of [r?.showHelpModal, r?.isShareModalOpen]) {
+      if (modal?.value) {
+        modal.value = false;
+        return true;
+      }
+    }
     if (r?.showSettingsModal.value) {
-      void r.closeSettings();
+      if (!closeOpenLayer()) void r.closeSettings();
       return true;
     }
     if (r?.showMcpManagerModal.value) {
       r.closeMcpManager();
-      return true;
-    }
-    if (r?.isShareModalOpen.value) {
-      r.isShareModalOpen.value = false;
-      return true;
-    }
-    if (r?.showHelpModal.value) {
-      r.showHelpModal.value = false;
       return true;
     }
     if (s.showInfoModal.value) {
@@ -339,9 +338,7 @@ export function createKeyboard(s: KeyboardState) {
       !s.modalState.value.isOpen &&
       !s.contextMenu.value.isOpen
     ) {
-      const overlay =
-        document.querySelector<HTMLElement>(SKIN_PREVIEW) ?? document.querySelector<HTMLElement>(MODAL);
-      if (overlay) trapTab(e, overlay);
+      trapTab(e, topWindow());
     }
     if (e.key === "Escape" && !e.ctrlKey && !e.metaKey) {
       // No preventDefault: Monaco and the dropdown lists need it too.

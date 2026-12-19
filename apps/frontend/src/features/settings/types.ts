@@ -5,6 +5,7 @@ import type * as Vue from "vue";
 import type { Ref } from "vue";
 
 import type { HttpClient } from "../../platform/http/client";
+import type { Template } from "../chat/composer/templates";
 
 export type VueApi = Pick<typeof Vue, "computed" | "nextTick" | "ref" | "watch">;
 
@@ -131,7 +132,8 @@ export interface SettingsContext {
   checkExternalModsSoon?(delay: number): unknown;
   loadChatsList?(): unknown;
   autoResize?(): unknown;
-  openTemplate?(template: unknown): unknown;
+  /** Fills in a template and inserts it in the message; a trial only shows the window. */
+  openTemplate?(template: Template, trial?: boolean): unknown;
   stopSpeaking?(): unknown;
 }
 

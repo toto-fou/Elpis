@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { useSettingsDomain } from "../../../features/settings/domain";
 import { t } from "../../../platform/i18n";
+import TemplateForm from "../../templates/TemplateForm.vue";
 
 const TEMPLATE_COMMAND = "/template";
 
@@ -119,9 +120,9 @@ const settings = useSettingsDomain();
           :aria-label="t('settings:prompts.sort_label')"
           class="set-select set-control--sm shrink-0"
         >
-          <option value="recent">{{ t("settings:prompts.sort.newest") }}</option>
-          <option value="ancien">{{ t("settings:prompts.sort.oldest") }}</option>
-          <option value="titre">{{ t("settings:prompts.sort.title") }}</option>
+          <option value="newest">{{ t("settings:prompts.sort.newest") }}</option>
+          <option value="oldest">{{ t("settings:prompts.sort.oldest") }}</option>
+          <option value="title">{{ t("settings:prompts.sort.title") }}</option>
         </select>
       </div>
 
@@ -259,127 +260,41 @@ const settings = useSettingsDomain();
         </button>
       </div>
 
-      <div v-if="settings.templateForm" class="bg-slate-50 rounded-xl p-3 space-y-2.5" data-template-form>
-        <div class="flex gap-2">
-          <div class="w-40 shrink-0">
-            <label for="tpl-name" class="text-xs font-medium text-slate-500 block mb-1">{{
-              t("settings:prompts.form.shortcut")
-            }}</label>
-            <div class="relative">
-              <span
-                class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-mono pointer-events-none"
-                aria-hidden="true"
-                >/</span
-              >
-              <input
-                id="tpl-name"
-                v-model="settings.templateForm.name"
-                data-template-name
-                :placeholder="t('settings:prompts.form.shortcut_placeholder')"
-                maxlength="40"
-                autocomplete="off"
-                spellcheck="false"
-                class="set-input set-control--sm font-mono pl-6"
-              />
-            </div>
-          </div>
-          <div class="flex-1 min-w-0">
-            <label for="tpl-title" class="text-xs font-medium text-slate-500 block mb-1">{{
-              t("settings:prompts.form.title")
-            }}</label>
-            <input
-              id="tpl-title"
-              v-model="settings.templateForm.title"
-              data-template-title
-              :placeholder="t('settings:prompts.form.title_placeholder')"
-              maxlength="120"
-              class="set-input set-control--sm"
-              @blur="settings.templateTitleBlur()"
-            />
-          </div>
-        </div>
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <label for="tpl-content" class="text-xs font-medium text-slate-500">{{
-              t("settings:prompts.form.content")
-            }}</label>
-            <i
-              class="ph ph-question text-slate-400 text-sm cursor-default"
-              :title="settings.templateSyntaxHelp"
-              role="img"
-              :aria-label="t('settings:prompts.form.syntax_label')"
-              data-template-help
-            ></i>
-          </div>
-          <textarea
-            id="tpl-content"
-            v-model="settings.templateForm.content"
-            rows="7"
-            data-template-content
-            spellcheck="false"
-            :placeholder="t('settings:prompts.form.content_placeholder', { open: '{{', close: '}}' })"
-            class="set-textarea font-mono text-[12px] leading-relaxed"
-          ></textarea>
-        </div>
-        <div class="flex items-center gap-1.5 flex-wrap text-xs" data-template-vars>
-          <span class="text-slate-500">{{ t("settings:prompts.form.variables") }}</span>
-          <span
-            v-for="v in settings.templateFormVars.vars"
-            :key="'v' + v.name"
-            :title="v.required ? t('settings:prompts.form.var_required', { type: v.type }) : v.type"
-            class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-slate-600"
-            >{{ v.name }}</span
-          >
-          <span
-            v-for="k in settings.templateFormVars.system"
-            :key="'s' + k"
-            :title="t('settings:prompts.form.auto_filled')"
-            class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 font-mono"
-            >{{ k }}</span
-          >
-          <span
-            v-if="!settings.templateFormVars.vars.length && !settings.templateFormVars.system.length"
-            class="text-slate-400"
-            >{{ t("settings:prompts.form.none") }}</span
-          >
-        </div>
-        <p v-if="settings.templateFormError" class="text-xs text-red-600" role="alert" data-template-error>
-          {{ settings.templateFormError }}
-        </p>
-        <div class="flex justify-end gap-2">
-          <button
-            type="button"
-            :disabled="settings.templateSaving"
-            data-template-cancel
-            class="px-2.5 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-md text-xs font-medium text-slate-600 transition-colors"
-            @click="settings.cancelTemplateEdit()"
-          >
-            {{ t("common:actions.cancel") }}
-          </button>
-          <button
-            type="button"
-            :disabled="settings.templateSaving"
-            data-template-save
-            class="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-md text-xs font-medium text-white transition-colors inline-flex items-center gap-1.5"
-            @click="settings.saveTemplate()"
-          >
-            <i
-              class="ph"
-              :class="settings.templateSaving ? 'ph-spinner-gap animate-spin' : 'ph-check'"
-              aria-hidden="true"
-            ></i>
-            {{ t("common:actions.save") }}
-          </button>
-        </div>
-      </div>
+      <TemplateForm
+        v-if="settings.templateForm"
+        :key="settings.templateFormKey"
+        v-model="settings.templateForm"
+      />
 
       <div
         v-if="!settings.templatesList.length && !settings.templateForm"
-        class="text-center p-10 bg-slate-50 rounded-xl"
+        class="bg-slate-50 rounded-xl overflow-hidden"
         data-template-empty
       >
-        <i class="ph ph-brackets-curly text-3xl text-slate-300 block mb-2" aria-hidden="true"></i>
-        <p class="text-sm text-slate-500">{{ t("settings:prompts.none_templates") }}</p>
+        <div class="text-center p-6">
+          <i class="ph ph-brackets-curly text-3xl text-slate-300 block mb-2" aria-hidden="true"></i>
+          <p class="text-sm text-slate-500">{{ t("settings:templates.intro") }}</p>
+        </div>
+        <div class="border-t border-slate-200 py-2">
+          <div class="px-3 pb-1 text-[11px] font-semibold text-slate-500">
+            {{ t("settings:templates.examples.label") }}
+          </div>
+          <button
+            v-for="example in settings.templateExamples"
+            :key="example.name"
+            type="button"
+            class="w-full text-left flex items-center gap-2.5 px-3 py-2 hover:bg-white/60 transition-colors"
+            data-template-example
+            @click="settings.useTemplateExample(example)"
+          >
+            <span class="font-mono text-xs text-blue-600 shrink-0">/{{ example.name }}</span>
+            <span class="text-sm text-slate-800 shrink-0">{{ example.title }}</span>
+            <span class="flex-1 min-w-0 truncate text-right text-xs text-slate-500">{{
+              example.summary
+            }}</span>
+            <i class="ph ph-plus text-slate-400" aria-hidden="true"></i>
+          </button>
+        </div>
       </div>
       <div
         v-else-if="settings.templatesList.length && !settings.visibleTemplates.length"
@@ -410,18 +325,18 @@ const settings = useSettingsDomain();
               aria-hidden="true"
             ></i>
             <span class="font-mono text-xs text-blue-600 shrink-0">/{{ tpl.name }}</span>
-            <span class="flex-1 min-w-0 text-sm text-slate-800 truncate">{{ tpl.title }}</span>
-            <span
-              v-if="settings.templateVarsOf(tpl).vars.length"
-              class="text-xs text-slate-400 tabular-nums shrink-0"
-              :title="
-                settings
-                  .templateVarsOf(tpl)
-                  .vars.map((v) => v.name)
-                  .join(', ')
-              "
-              >{{ t("settings:prompts.vars_count", { n: settings.templateVarsOf(tpl).vars.length }) }}</span
-            >
+            <span class="text-sm text-slate-800 truncate">{{ tpl.title }}</span>
+            <i
+              v-if="tpl.flawed"
+              class="ph ph-warning text-amber-600 text-sm shrink-0"
+              :title="t('settings:templates.flawed')"
+              role="img"
+              :aria-label="t('settings:templates.flawed')"
+              data-template-flawed
+            ></i>
+            <span class="flex-1 min-w-0 truncate text-right text-xs text-slate-500" :title="tpl.summary">{{
+              tpl.summary
+            }}</span>
             <div
               class="flex gap-1 shrink-0 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-opacity"
             >

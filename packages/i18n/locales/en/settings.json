@@ -1109,16 +1109,10 @@
       "title": "Title",
       "title_placeholder": "Summary of a text",
       "content": "Content",
-      "syntax_label": "Variable syntax",
-      "content_placeholder": "Summarize {{open}}text | textarea{{close}} in {{open}}language | select:options=[\"French\",\"English\"]{{close}}.",
-      "variables": "Variables",
-      "var_required": "{{type}} · required",
-      "auto_filled": "Filled in automatically",
+      "content_placeholder": "Write your prompt. Type {{open}} to insert a variable.",
       "none": "none"
     },
-    "none_templates": "No templates.",
     "template_no_match": "No template matches “{{query}}”.",
-    "vars_count": "{{n}} vars",
     "edit": "Edit",
     "edit_label": "Edit the template",
     "delete_template_label": "Delete the template",
@@ -1167,9 +1161,92 @@
       "done_other": "{{count}} prompts deleted"
     },
     "shared": "Prompt shared",
-    "syntax_help": "Variables: {{open}}name{{close}} · {{open}}name | textarea{{close}} · {{open}}name | select:options=[\"a\",\"b\"]{{close}}\nOptions: :placeholder=\"…\" :default=\"…\" :required\nAutomatic: {{open}}date{{close}} {{open}}heure{{close}} {{open}}jour{{close}} {{open}}utilisateur{{close}} {{open}}presse_papier{{close}}\nIn the chat: /template <shortcut>",
     "no_group": "No group",
     "group": "Group"
+  },
+  "templates": {
+    "intro": "A reusable prompt with fields to fill in.",
+    "variables": "Variables",
+    "add": "Variable",
+    "add_title": "Insert a variable ({{open}})",
+    "guide": "Open the guide",
+    "test": "Test",
+    "fix": "Fix",
+    "fill_in": "Fill in",
+    "flawed": "Variable to fix",
+    "copied_text": "copied text",
+    "system_hint": "Automatic: {{value}}",
+    "same_value": "same value",
+    "groups": {
+      "fields": "To fill in",
+      "system": "Automatic",
+      "used": "In this template"
+    },
+    "types": {
+      "text": "Short text",
+      "textarea": "Long text",
+      "select": "List of choices"
+    },
+    "type_hints": {
+      "text": "one line",
+      "textarea": "several lines",
+      "select": "one value to choose"
+    },
+    "new_names": {
+      "text": "name",
+      "textarea": "text",
+      "select": "choice"
+    },
+    "new_choice": "choice {{n}}",
+    "sheet": "Variable {{name}}",
+    "name": "Name",
+    "type": "Type",
+    "choices": "Choices",
+    "choices_placeholder": "One choice per line",
+    "example": "Example",
+    "example_placeholder": "in gray in the empty field",
+    "default": "Default",
+    "default_placeholder": "value already filled in",
+    "required": "Required",
+    "done": "Done",
+    "errors": {
+      "name_required": "Name required.",
+      "name_reserved": "\"{{name}}\" is an automatic variable.",
+      "name_taken": "\"{{name}}\" already exists.",
+      "no_choice": "At least one choice."
+    },
+    "mistakes": {
+      "unclosed": "braces not closed",
+      "no_name": "name missing",
+      "name": "no space or punctuation in a name",
+      "bar": "bar | missing before the type",
+      "no_choice": "list without choices",
+      "unknown": "\"{{word}}\" not recognized",
+      "reserved": "\"{{word}}\" is filled in automatically"
+    },
+    "examples": {
+      "label": "Examples",
+      "summary": {
+        "title": "Summary",
+        "name": "summary",
+        "content": "Summarize this text in {{open}}length | select:options=[\"3 points\",\"10 lines\",\"one page\"]{{close}}:\n\n{{open}}text | textarea:required{{close}}"
+      },
+      "translation": {
+        "title": "Translation",
+        "name": "translate",
+        "content": "Translate this text into {{open}}language | select:options=[\"French\",\"Spanish\",\"German\"]{{close}}, in a {{open}}tone | select:options=[\"neutral\",\"formal\",\"friendly\"]{{close}} tone:\n\n{{open}}text | textarea:required{{close}}"
+      },
+      "email": {
+        "title": "Email",
+        "name": "email",
+        "content": "Write an email to {{open}}recipient | placeholder=\"e.g. the management\":required{{close}} about {{open}}subject | required{{close}}.\n\nPoints to cover:\n{{open}}points | textarea{{close}}\n\nSign it {{open}}user_name{{close}}."
+      },
+      "review": {
+        "title": "Proofreading",
+        "name": "proofread",
+        "content": "Proofread this text, correct the mistakes and list your changes:\n\n{{open}}clipboard{{close}}"
+      }
+    }
   },
   "skins": {
     "errors": {

@@ -67,5 +67,14 @@
     "loading": "Loading…",
     "copied": "Copied.",
     "saved": "Saved"
+  },
+  "variables": {
+    "date": "Date",
+    "time": "Time",
+    "datetime": "Date and time",
+    "weekday": "Weekday",
+    "user": "User",
+    "clipboard": "Clipboard",
+    "iso": "ISO date"
   }
 }

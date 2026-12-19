@@ -520,6 +520,7 @@ export function setupChat(
     runs.stopFollowRun();
     runs.forgetRuns();
     e.assistantForm.value = { open: false, id: "", values: {} };
+    composer.cancelTemplateFill();
     e.attachedFiles.value = [];
     questionnaire.resetAskUser();
     inputMessage.value = "";
@@ -748,11 +749,12 @@ export function setupChat(
     cataloguePrompts: composer.cataloguePrompts,
     preloadCatalogue: composer.preloadCatalogue,
     openTemplate: composer.openTemplate,
+    newTemplate: composer.newTemplate,
     templateFill: composer.templateFill,
     submitTemplateFill: composer.submitTemplateFill,
     cancelTemplateFill: composer.cancelTemplateFill,
     templateFillKeydown: composer.templateFillKeydown,
-    templateVarsLabel: composer.templateVarsLabel,
+    filledTemplate: composer.filledTemplate,
     planMode: e.planMode,
     setPlanMode: tools.setPlanMode,
     askUserPanel: e.askUserPanel,

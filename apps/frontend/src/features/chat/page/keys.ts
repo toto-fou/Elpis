@@ -208,6 +208,7 @@ const COMPOSER: Keys<ComposerDomain> = {
   templatesAll: true,
   preloadCatalogue: true,
   openTemplate: true,
+  newTemplate: true,
 };
 
 const MODELS: Keys<ModelsDomain> = {

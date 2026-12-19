@@ -71,7 +71,7 @@ body.elpis-dark-surface .hover\:border-slate-300:hover  { border-color: rgba(255
 
 /* Divide utilities — divide-slate-100/200 bridgés (deux modes) ;
    reste la variante /70 sans équivalent bridge. */
-body.elpis-dark-surface .divide-slate-200\/70 > * + *   { border-color: rgba(255, 255, 255, 0.07); }
+body.elpis-dark-surface .divide-slate-200\/70 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(255, 255, 255, 0.07); }
 
 /* ── Text colors ──────────────────────────────────────────────── *
  * Inversion du contraste : foncé → clair. On NE TOUCHE PAS aux

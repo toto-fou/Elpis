@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type * as Minuteurs from "node:timers/promises";
 
 import { createUser, dependancesParDefaut, revoquerOauthDuCompte } from "@elpis/auth";
+import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -64,6 +65,7 @@ afterAll(() => {
 describe("POST /api/login-lite : débit", () => {
   let t: BaseDeTest;
   let racine: string;
+  let restoreDataDir: () => void;
   let app: FastifyInstance;
   let horloge = T0;
 
@@ -101,12 +103,14 @@ describe("POST /api/login-lite : débit", () => {
     t = ouvrirBaseDeTest("sqlite");
     await initialiserBase(t.base);
     racine = mkdtempSync(join(tmpdir(), "elpis-racine-"));
+    restoreDataDir = surchargerConfig({ DATA_DIR: racine });
     await monter();
   });
 
   afterEach(async () => {
     await app.close();
     await t.fermer();
+    restoreDataDir();
     rmSync(racine, { recursive: true, force: true });
   });
 

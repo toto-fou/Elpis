@@ -166,7 +166,7 @@ function lireTexteUtf8(p: string): string {
   return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(p));
 }
 
-/** `${env:NAME}`, `${file:path}` (first line), `${python}`, `${root}`; recursive; an impossible substitution gives "" and a warning. */
+/** `${env:NAME}`, `${file:path}` (first line; a relative path starts from the data folder), `${python}`, `${root}`; recursive; an impossible substitution gives "" and a warning. */
 export function substitute(
   value: unknown,
   options: { root?: string; warnings?: string[] | null } = {},
@@ -174,9 +174,9 @@ export function substitute(
   const root = options.root ?? racineProjet();
   const warnings = options.warnings ?? null;
   if (estDict(value)) {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, substitute(v, { root, warnings })]));
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, substitute(v, options)]));
   }
-  if (Array.isArray(value)) return value.map((v) => substitute(v, { root, warnings }));
+  if (Array.isArray(value)) return value.map((v) => substitute(v, options));
   if (typeof value !== "string" || !value.includes("${")) return value;
   return replacePlaceholders(value, (kind, brut) => {
     const arg = (brut ?? "").trim();
@@ -187,7 +187,7 @@ export function substitute(
     }
     if (kind === "file") {
       try {
-        const contenu = lireTexteUtf8(underRoot(root, arg));
+        const contenu = lireTexteUtf8(underRoot(options.root ?? surcharges.racine ?? config.DATA_DIR, arg));
         return (contenu.split(/\r\n|\r|\n/u, 1)[0] ?? "").trim();
       } catch {
         warnings?.push(`fichier illisible : ${arg}`);
@@ -996,9 +996,8 @@ function construire(
   errors: string[],
   text = "",
 ): Manifest {
-  const root = racineProjet();
   const sousAvert: string[] = [];
-  const substituted = substitute(raw, { root, warnings: sousAvert });
+  const substituted = substitute(raw, { warnings: sousAvert });
   const rawSub: Dict = estDict(substituted) ? substituted : {};
   warnings.push(...sousAvert);
   const m = new Manifest();

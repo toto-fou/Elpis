@@ -88,7 +88,7 @@ beforeEach(async () => {
     CONFIG_JSON_PATH: join(R, "config.json"),
     DB_PATH: join(R, "i", "user_db", "app.db"),
     DB_BACKEND: "sqlite",
-    PROJECT_ROOT: join(R, "i"),
+    DATA_DIR: join(R, "i"),
   });
   invalidateConfigCache();
   base = ouvrirBase({ backend: "sqlite", path: join(R, "i", "user_db", "app.db") });

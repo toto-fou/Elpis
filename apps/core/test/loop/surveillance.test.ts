@@ -8,6 +8,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import type { Dict } from "@elpis/common";
+import { surchargerConfig } from "@elpis/config";
 
 import { readReportedTimings, readReportedUsage } from "../../src/llm/usage";
 import { recordLlmCall, report, watchLlmCall, watchToolCall } from "../../src/loop/surveillance";
@@ -60,6 +61,15 @@ describe("traceur contexte/perf", () => {
     writeFileSync(f, V.lignes.map((l) => JSON.stringify(l)).join("\n") + "\n");
     expect(report([f, path.join(d, "absent.ndjson")])).toBe(V.rapport);
     expect(report([])).toBe("aucun record (fichiers vides ou LLAMA_WATCH inactif)");
+  });
+
+  it("without LLAMA_WATCH_DIR the traces go to the data folder, whatever the current folder", () => {
+    const d = mkdtempSync(path.join(tmpdir(), "elpis-watch-"));
+    onTestFinished(surchargerConfig({ DATA_DIR: d }));
+    onTestFinished(() => rmSync(d, { recursive: true, force: true }));
+    process.env["LLAMA_WATCH"] = "1";
+    watchLlmCall(versAppel(V.appels[0]!));
+    expect(readdirSync(path.join(d, "traces", "llm-watch"))).toHaveLength(1);
   });
 
   it("écriture : rien sans LLAMA_WATCH ; sinon une ligne par appel et par outil, fichier du jour", () => {

@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { userInfo } from "node:os";
 
-import { racineDepot } from "@elpis/config";
+import { config } from "@elpis/config";
 import {
   arreterAudit,
   auditEvent,
@@ -29,7 +29,7 @@ interface ReglagesAuditCli {
 function ecrire(action: string, details: Record<string, unknown>, code: number, r: ReglagesAuditCli): void {
   try {
     const env = r.env ?? process.env;
-    const dossier = dossierAudit(env, r.racine ?? racineDepot());
+    const dossier = dossierAudit(env, r.racine ?? config.DATA_DIR);
     if (!existsSync(dossier)) {
       process.stderr.write(
         `journal de sécurité : ${dossier} absent, ligne ${action} non écrite (sudo ./elpis audit setup)\n`,

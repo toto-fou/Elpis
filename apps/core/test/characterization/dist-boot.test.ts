@@ -34,21 +34,10 @@ async function freePort(): Promise<number> {
   });
 }
 
-/** Writable folders and files of the core and toolhost (relative to the temporary folder): every one is redirected, none may stay under the repository. */
+/** Writable folders of the core and toolhost (relative to the temporary folder): `ELPIS_DATA_DIR` alone moves the instance's data, the others are the host's (security journal, run folders); none may stay under the repository. */
 const WRITABLE_DIRS: Readonly<Record<string, string>> = {
-  APP_SANDBOX_DIR: "sandboxes",
-  APP_MEMORY_DIR: "memory",
-  MCP_MEMORY_ROOT: "memory",
-  APP_SKILLS_DIR: "skills",
-  APP_USER_SKILLS_DIR: "user_skills",
-  APP_SKINS_DIR: "skins",
-  SKINS_DIR: "skins",
-  APP_FILE_HISTORY_DIR: "file-history",
-  APP_OFFICE_CACHE_DIR: "office-cache",
-  CHART_CACHE_DIR: "charts",
-  ELPIS_APP_LOG_DIR: "logs",
+  ELPIS_DATA_DIR: "data",
   ELPIS_AUDIT_DIR: "audit",
-  ELPIS_BROWSER_CA_DIR: "browser-ca",
   ELPIS_CHAT_LOCK_DIR: "chat-locks",
   ELPIS_CHAT_RUNS_DIR: "chat-runs",
   ELPIS_ENGINE_ACCESS_DIR: "engine-access",
@@ -59,7 +48,6 @@ const WRITABLE_DIRS: Readonly<Record<string, string>> = {
 const WRITABLE_FILES: Readonly<Record<string, string>> = {
   APP_CONFIG_PATH: "config.json",
   TOOLHOST_CONFIG: "config.json",
-  APP_DB_PATH: "db/app.db",
   APP_ENCRYPTION_KEY_PATH: "keys/encryption.key",
   APP_SESSION_SECRET_FILE: "keys/session.secret",
   ELPIS_AUDIT_KEY_PATH: "keys/audit.key",
@@ -74,7 +62,9 @@ const STATE_PATHS = [
   "toolhost.json*",
   "user_sandboxes",
   "user_skills",
-  "skins_utilisateur",
+  "user_skins",
+  "backups",
+  "traces",
   ".vault*",
 ];
 

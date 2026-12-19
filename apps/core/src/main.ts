@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/main.ts — point d'entrée d'un process du core (`APP_MODE`, écoute sur `BIND`, arrêt gracieux 300 s). */
-import { config, corsOrigins, racineDepot } from "@elpis/config";
+import { config, corsOrigins } from "@elpis/config";
 import { arreterAudit, demarrerAudit, viderRafalesAudit } from "@elpis/security";
 
 import { creerApp } from "./app";
@@ -19,7 +19,7 @@ const GRACE_APRES_FORCAGE_MS = 5_000;
 async function principal(): Promise<void> {
   const log = journal("startup");
   const mode = resoudreModeApp(process.env["APP_MODE"], log);
-  configurerJournalProcess(serviceDuProcess(mode), cheminJournalCommun(racineDepot()));
+  configurerJournalProcess(serviceDuProcess(mode), cheminJournalCommun(config.DATA_DIR));
   const cycle = new CycleDeVie(journal("cycle"));
   configurerSecuriteDuCore();
   await demarrerBase(mode);

@@ -3,6 +3,7 @@
 import { statSync } from "node:fs";
 
 import { fixedText, journalDe, safeSlice } from "@elpis/common";
+import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 import { appelDocker, decoderRemplace } from "./docker";
@@ -195,7 +196,7 @@ export async function ensureImageLoaded(
             .map((p) => `  • ${p}`)
             .join("\n") +
           "\n\nBuild l'image avec deploy/docker/sandbox/build_offline.sh " +
-          "et place le .tar.gz dans <app>/sandbox_images/.",
+          `et place le .tar.gz dans ${config.DATA_DIR}/sandbox_images/.`,
         progress_msg: "Archive introuvable",
       });
       return false;

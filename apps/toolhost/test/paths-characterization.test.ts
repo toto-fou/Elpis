@@ -39,14 +39,18 @@ afterEach(() => {
 
 const withT = (s: string): string => s.replaceAll("{T}", T);
 const shown = (s: string): string =>
-  s.replaceAll(T, "{T}").replaceAll(config.PROJECT_ROOT, "<root>").replaceAll(homedir(), "<HOME>");
+  s
+    .replaceAll(T, "{T}")
+    .replaceAll(config.DATA_DIR, "<data>")
+    .replaceAll(config.PROJECT_ROOT, "<root>")
+    .replaceAll(homedir(), "<HOME>");
 
-describe("toolhost.json path keys: absolute kept as written (empty and `.` parts dropped), relative resolved under the root", () => {
+describe("toolhost.json path keys: absolute kept as written (empty and `.` parts dropped), relative resolved under the data folder", () => {
   const rows: [string, string][] = [
     ["/abs//x/./y/", "/abs/x/y"],
     ["//abs/x", "/abs/x"],
     ["{T}/deep/../x", "{T}/deep/../x"],
-    ["./a//b/", "<root>/a/b"],
+    ["./a//b/", "<data>/a/b"],
     ["~/t", "<HOME>/t"],
   ];
   it.each(rows)("%j → %j", (value, expected) => {

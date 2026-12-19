@@ -107,9 +107,9 @@ export function configPath(env: NodeJS.ProcessEnv = process.env): string {
   return p.startsWith("/") ? p : `${racine()}/${p}`;
 }
 
-/** A path setting (`~` expanded) read as the app's settings are: empty stays empty, absolute is kept as written, relative is resolved under the root. */
+/** A path setting (`~` expanded) read as the app's settings are: empty stays empty, absolute is kept as written, relative is resolved under the data folder. */
 function relatif(valeur: string | undefined, defaut: string): string {
-  return resolveRel(expanduser(trimWhiteSpace(valeur ?? defaut)), racine());
+  return resolveRel(expanduser(trimWhiteSpace(valeur ?? defaut)), config.DATA_DIR);
 }
 
 /** `_read_token_file` : première ligne nettoyée, `""` si absent ; un fichier présent mais illisible refuse le démarrage. */
@@ -315,7 +315,7 @@ export function chargerConfig(chemin?: string, env: NodeJS.ProcessEnv = process.
   const sandboxDir = relatif(file.sandboxDir, env["APP_SANDBOX_DIR"] || config.SANDBOX_DIR || "");
   let dbPath = relatif(file.dbPath, "");
   if (source === "file" && !dbPath)
-    dbPath = realpathLenient(path.posix.join(racine(), "user_db/toolhost.db"));
+    dbPath = realpathLenient(path.posix.join(config.DATA_DIR, "user_db/toolhost.db"));
   const texte = (variable: string, valeur: string | undefined): string =>
     trimWhiteSpace(envText(env, variable) ?? valeur ?? "");
   signalerAmontObsolete(env, file, warnings);

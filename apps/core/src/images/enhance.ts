@@ -4,7 +4,7 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { isErrno, safeSlice, trimChars, warnThrottled } from "@elpis/common";
-import { promptFolders, promptSource, racineDepot } from "@elpis/config";
+import { config, promptFolders, promptSource, racineDepot } from "@elpis/config";
 
 import { journal } from "../journal";
 import { appelEnrichissement } from "./ports";
@@ -41,7 +41,7 @@ const fragments = new Map<string, [number, string]>();
 
 /** `apps/core/systems/<name>.md` (or its console version) read again when its date changes; `""` when missing or unreadable. */
 function fragment(name: string): string {
-  const folders = promptFolders(racineDepot());
+  const folders = promptFolders(racineDepot(), config.DATA_DIR);
   const file = promptSource(join(folders.shipped, `${name}.md`), folders);
   let mtime: number;
   try {

@@ -36,7 +36,7 @@ beforeEach(() => {
     DB_BACKEND: "sqlite",
     DB_PATH: join(dossier, "user_db", "app.db"),
     CONFIG_JSON_PATH: join(dossier, "config.json"),
-    PROJECT_ROOT: dossier,
+    DATA_DIR: dossier,
   });
   process.env["APP_ENCRYPTION_KEY"] = "cle-maitre-de-l-assistant";
   process.env["ELPIS_VAULT_KEY_PATH"] = join(dossier, "absente", "vault.key");

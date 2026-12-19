@@ -152,7 +152,7 @@ describe("what the interface sends reaches the handlers", () => {
   beforeAll(async () => {
     root = mkdtempSync(join(tmpdir(), "elpis-route-bodies-"));
     audit = journalDeTest("admin");
-    restore = surchargerConfig({ CONFIG_JSON_PATH: file(), PROJECT_ROOT: root });
+    restore = surchargerConfig({ CONFIG_JSON_PATH: file(), DATA_DIR: root });
     writeFileSync(file(), "{}");
     invalidateConfigCache();
     db = ouvrirBaseDeTest("sqlite");

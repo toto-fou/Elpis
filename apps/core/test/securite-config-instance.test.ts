@@ -68,13 +68,12 @@ describe("GET /api/config : sections d'instance rendues à un compte", () => {
     bob = await createUser(t.base, "bob", "mdp-de-bob", { isAdmin: 0 });
     admin = await createUser(t.base, "alice", "mdp-d-alice", { isAdmin: 1 });
     dossier = mkdtempSync(join(tmpdir(), "elpis-config-instance-"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: instance() });
+    restaurer = surchargerConfig({ CONFIG_JSON_PATH: instance(), DATA_DIR: dossier });
     const auth = dependancesParDefaut(t.base);
     app = await appTest({
       familles: [
         creerFamilleConfig({
           auth,
-          racine: dossier,
           uidSession: async (req) => Number(req.headers["x-uid"]),
         }),
       ],

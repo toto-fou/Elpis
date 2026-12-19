@@ -17,7 +17,7 @@ import {
   demarrerAudit,
 } from "@elpis/security";
 import { brancherJournal as brancherJournalVerrous, definirProcessus } from "@elpis/locks";
-import { rechargerConfig } from "@elpis/config";
+import { config, rechargerConfig } from "@elpis/config";
 
 import { creerAppToolhost } from "./app";
 import { fermerBaseHote, ouvrirBaseHote } from "./base-hote";
@@ -87,7 +87,7 @@ async function principal(argv: readonly string[]): Promise<number | null> {
   try {
     configureAudit({
       service: "toolhost",
-      auditDir: defaultAuditDir(process.env, path.resolve(import.meta.dirname, "..", "..", "..")),
+      auditDir: defaultAuditDir(process.env, config.DATA_DIR),
       hmacKeyPath: defaultAuditKeyPath(process.env),
       cleRequise: auditCleRequise(process.env),
     });

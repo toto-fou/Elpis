@@ -275,11 +275,11 @@ function dossierNonVide(chemin: string): boolean {
   return withFallback("[config] list data folder", () => readdirSync(chemin).length > 0, false, isAbsence);
 }
 
-/** Default of a data folder: `defautPython`, unless the instance moved (`dbFolder`, the base's physical folder, is not `<racine>/user_db`) where it follows that folder; an old filled folder without a neighbour is kept. */
-function defautDonnees(dbFolder: string, racine: string, nom: string, defautPython: string): string {
-  if (dbFolder === realpathLenient(`${racine}/user_db`)) return defautPython;
+/** Default of a data folder: `defautPython`, unless the instance moved (`dbFolder`, the base's physical folder, is not `<data>/user_db`) where it follows that folder; an old filled folder without a neighbour is kept. */
+function defautDonnees(dbFolder: string, dataDir: string, nom: string, defautPython: string): string {
+  if (dbFolder === realpathLenient(`${dataDir}/user_db`)) return defautPython;
   const voisin = path.posix.join(dbFolder, nom);
-  const ancien = resolvePath(defautPython, defautPython, racine);
+  const ancien = resolvePath(defautPython, defautPython, dataDir);
   return !existsSync(voisin) && dossierNonVide(ancien) ? defautPython : voisin;
 }
 
@@ -582,6 +582,8 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const { llama, llm, desktop, mcp, database, app, maintenance, metrics, skills } = file;
 
   const PROJECT_ROOT = racine;
+  // Set by the installation: the folder every relative data path starts from; the code folder when unset.
+  const DATA_DIR = resolvePath(trimWhiteSpace(envText(env, "ELPIS_DATA_DIR") ?? ""), racine, racine);
   const CONFIG_JSON_PATH = cheminConfig ?? resolveConfigJsonPath(env, racine);
   const BUILD_ID = buildIdDepuis(env["APP_BUILD_ID"]);
 
@@ -657,9 +659,9 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const LOCAL_MCP_PORT = envInt(env, "LOCAL_MCP_PORT") ?? mcp.local_port;
   const LOCAL_MCP_SERVERS_RAW = mcp.local_servers;
   const DB_BRUT = envText(env, "APP_DB_PATH") ?? app.db_path;
-  // The base file as written under the root, not resolved: the local token and the data folders follow its folder.
+  // The base file as written under the data folder, not resolved: the local token and the data folders follow its folder.
   const dbFolderAsWritten = path.posix.dirname(
-    resolveRel(DB_BRUT.startsWith("/") ? DB_BRUT : `${racine}/${DB_BRUT}`, racine),
+    resolveRel(DB_BRUT.startsWith("/") ? DB_BRUT : `${DATA_DIR}/${DB_BRUT}`, DATA_DIR),
   );
   const dbFolder = realpathLenient(dbFolderAsWritten);
   const LOCAL_MCP_TOKEN_FILE = realpathLenient(`${dbFolderAsWritten}/.local_mcp_token`);
@@ -681,7 +683,7 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const tokensFile = tokensEnv === undefined ? mcp.local_client_tokens : {};
   const LOCAL_MCP_CLIENT_TOKENS = parseClientTokens(tokensEnv, tokensFile);
   const LOCAL_MCP_CLIENT_TOKEN_FAMILIES = parseClientTokenFamilies(tokensEnv, tokensFile);
-  const DB_PATH = resolveRel(DB_BRUT, racine);
+  const DB_PATH = resolveRel(DB_BRUT, DATA_DIR);
 
   let DB_BACKEND =
     trimWhiteSpace(envText(env, "APP_DB_BACKEND") ?? database.backend).toLowerCase() || "sqlite";
@@ -739,7 +741,7 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const MAINTENANCE_HOUR = clamp(0, 23, envInt(env, "APP_MAINTENANCE_HOUR") ?? maintenance.hour);
 
   const prompts = app.system_prompts;
-  const promptDirs = promptFolders(racine);
+  const promptDirs = promptFolders(racine, DATA_DIR);
   const SYSTEM_PROMPT_DEFAULT_PATH = promptSource(
     resolveRel(envText(env, "APP_SYSTEM_PROMPT_DEFAULT") ?? prompts.default, racine),
     promptDirs,
@@ -806,31 +808,31 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const SANDBOX_DIR = resolvePath(
     envText(env, "APP_SANDBOX_DIR") ?? app.sandbox_dir,
     "user_sandboxes",
-    racine,
+    DATA_DIR,
   );
   const MEMORY_DIR = resolvePath(
     trimWhiteSpace(envText(env, "APP_MEMORY_DIR") ?? app.memory_dir),
     "user_db/memoire",
-    racine,
+    DATA_DIR,
   );
   const SKILLS_DIR = resolvePath(
     envText(env, "APP_SKILLS_DIR") ?? skills.dir,
     "user_db/global_skills",
-    racine,
+    DATA_DIR,
   );
   const USER_SKILLS_DIR = resolvePath(
     envText(env, "APP_USER_SKILLS_DIR") ??
       skills.user_dir ??
-      defautDonnees(dbFolder, racine, "user_skills", "user_skills"),
+      defautDonnees(dbFolder, DATA_DIR, "user_skills", "user_skills"),
     "user_skills",
-    racine,
+    DATA_DIR,
   );
   const SKINS_DIR = resolvePath(
     envText(env, "APP_SKINS_DIR") ??
       file.skins.dir ??
-      defautDonnees(dbFolder, racine, "user_skins", "user_skins"),
+      defautDonnees(dbFolder, DATA_DIR, "user_skins", "user_skins"),
     "user_skins",
-    racine,
+    DATA_DIR,
   );
   const SKILLS_CHAR_BUDGET = Math.max(0, envInt(env, "APP_SKILLS_CHAR_BUDGET") ?? skills.char_budget);
   const SKILLS_INDEX_BUDGET = Math.max(0, envInt(env, "APP_SKILLS_INDEX_BUDGET") ?? skills.index_budget);
@@ -860,6 +862,7 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
 
   const reglages = {
     PROJECT_ROOT,
+    DATA_DIR,
     CONFIG_JSON_PATH,
     BUILD_ID,
     LLAMA_IP,

@@ -55,7 +55,7 @@ export interface RestoreFolders {
 export function instanceFolders(): RestoreFolders {
   return {
     dbPath: config.DB_PATH,
-    userDbDir: path.posix.join(config.PROJECT_ROOT, "user_db"),
+    userDbDir: path.posix.join(config.DATA_DIR, "user_db"),
     sandboxDir: config.SANDBOX_DIR,
     memoryDir: config.MEMORY_DIR,
     globalSkillsDir: config.SKILLS_DIR,

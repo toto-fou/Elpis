@@ -120,6 +120,7 @@ describe("verifierMontages", () => {
     afterEach(() => restaurer());
 
     it.each([
+      ["DATA_DIR", "/data/partage/elpis"],
       ["SANDBOX_DIR", "/data/partage/bacs"],
       ["MEMORY_DIR", "/data/partage"],
       ["CONFIG_JSON_PATH", "/data/partage/config.json"],

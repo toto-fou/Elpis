@@ -115,7 +115,7 @@ function rejouer(cas: CasConfig): Record<string, unknown> {
     const cfg = Object.fromEntries(
       Object.entries({ ...CFG, ...(cas.entree.cfg ?? {}) }).map(([k, v]) => [k, remplacer(v)]),
     );
-    restaurations.push(surchargerConfig({ ...cfg, PROJECT_ROOT: racine }));
+    restaurations.push(surchargerConfig({ ...cfg, PROJECT_ROOT: racine, DATA_DIR: racine }));
     for (const [k, v] of Object.entries(cas.entree.env ?? {})) process.env[k] = remplacer(v) as string;
     if (cas.entree.mcp !== undefined) ecrire(path.join(tmp, "mcp.json"), cas.entree.mcp);
     if (cas.entree.fichier !== undefined)

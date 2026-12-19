@@ -136,7 +136,7 @@ describe("contrôles du doctor", () => {
       MEMORY_DIR: "/i/sb",
       SKILLS_DIR: "/i/skills",
       USER_SKILLS_DIR: "/i/user_skills",
-      PROJECT_ROOT: "/i",
+      DATA_DIR: "/i",
     });
     try {
       expect(cheminsDeDonnees({})).toEqual([

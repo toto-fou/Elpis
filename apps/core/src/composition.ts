@@ -8,7 +8,7 @@ import {
   mandatairesDuJournal,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, Fraicheurs } from "@elpis/auth";
-import { racineDepot } from "@elpis/config";
+import { config, racineDepot } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import { auditCleRequise, configureAudit, defaultAuditDir, defaultAuditKeyPath } from "@elpis/security";
 
@@ -61,7 +61,7 @@ export function serviceDuProcess(mode: ModeApp, env: NodeJS.ProcessEnv = process
   return (env["APP_SERVICE"] ?? mode).toLowerCase() || mode;
 }
 
-/** Journal d'audit du process : service `APP_SERVICE` (posé par `elpis`) ou le mode, dossier de repli sous la racine du dépôt. */
+/** Security journal of the process: the service is `APP_SERVICE` (set by `elpis`) or the mode, the fallback folder is in the data folder. */
 export function configurerAuditDuCore(
   mode: ModeApp,
   journal: Journal,
@@ -70,7 +70,7 @@ export function configurerAuditDuCore(
   try {
     configureAudit({
       service: serviceDuProcess(mode, env),
-      auditDir: defaultAuditDir(env, racineDepot()),
+      auditDir: defaultAuditDir(env, config.DATA_DIR),
       hmacKeyPath: defaultAuditKeyPath(env),
       cleRequise: auditCleRequise(env),
     });
@@ -85,12 +85,11 @@ function brancherBus(
   cycle: CycleDeVie,
   auth: DependancesAuth,
   journal: Journal,
-  racine: string,
   relais: Relais | undefined,
   hooks: BusHooks,
   arreterExecutions: (uid: number) => number,
 ): Evenements {
-  const cheminJournal = cheminJournalCommun(racine);
+  const cheminJournal = cheminJournalCommun(config.DATA_DIR);
   let ecrireJournal = ecrivainDuProcess(cheminJournal);
   if (ecrireJournal === null) {
     const propre = ecrivainJournalCommun(cheminJournal, serviceDuProcess(mode));
@@ -263,7 +262,7 @@ export async function composer(
   }
   reach("relay");
   wireModules(modules, ctx, "relay");
-  const bus = brancherBus(mode, cycle, auth, journal, racine, relais, moduleBusHooks(modules, ctx), (uid) =>
+  const bus = brancherBus(mode, cycle, auth, journal, relais, moduleBusHooks(modules, ctx), (uid) =>
     stopAccountEverywhere(modules, ctx, uid),
   );
   built.events = bus;

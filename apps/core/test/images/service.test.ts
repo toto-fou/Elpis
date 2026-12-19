@@ -414,9 +414,10 @@ describe("enrichissement de la description", () => {
     const root = mkdtempSync(join(tmpdir(), "elpis-fragments-"));
     onTestFinished(() => rmSync(root, { recursive: true, force: true }));
     mkdirSync(join(root, "apps/core/systems"), { recursive: true });
-    mkdirSync(join(root, "user_db/systems"), { recursive: true });
+    mkdirSync(join(root, "data/user_db/systems"), { recursive: true });
+    onTestFinished(surchargerConfig({ DATA_DIR: join(root, "data") }));
     writeFileSync(join(root, "apps/core/systems", "IMAGE_PROMPT_ENHANCE.md"), "Shipped");
-    writeFileSync(join(root, "user_db/systems", "IMAGE_PROMPT_ENHANCE.md"), "Edited");
+    writeFileSync(join(root, "data/user_db/systems", "IMAGE_PROMPT_ENHANCE.md"), "Edited");
     process.env["ELPIS_RACINE"] = root;
     try {
       expect(systemPrompt()).toBe("Edited");

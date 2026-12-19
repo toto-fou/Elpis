@@ -570,7 +570,7 @@ async function build(
           }
         }
       }
-      const userDb = path.posix.join(config.PROJECT_ROOT, "user_db");
+      const userDb = path.posix.join(config.DATA_DIR, "user_db");
       if (statIfPresent(userDb) !== undefined) {
         const real = realpathLenient(dbFile);
         const parent = path.dirname(real);

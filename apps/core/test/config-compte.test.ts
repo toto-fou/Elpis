@@ -60,13 +60,12 @@ describe.each(MOTEURS)("/api/config (%s)", (moteur) => {
     await initialiserBase(t.base);
     for (const [nom, admin] of V.comptes) await createUser(t.base, nom, `mdp-${nom}`, { isAdmin: admin });
     dossier = mkdtempSync(join(tmpdir(), "elpis-config-compte-"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json"), DATA_DIR: dossier });
     const auth = dependancesParDefaut(t.base);
     app = await appTest({
       familles: [
         creerFamilleConfig({
           auth,
-          racine: dossier,
           uidSession: async (req) =>
             req.headers["x-uid"] === undefined ? null : Number(req.headers["x-uid"]),
         }),
@@ -157,7 +156,7 @@ describe("`_session_uid_any` sur une vraie session", () => {
     uid = await createUser(t.base, "dora", "mdp-dora", { isAdmin: 0 });
     auth = { ...dependancesParDefaut(t.base), secret: () => "secret-de-test" };
     dossier = mkdtempSync(join(tmpdir(), "elpis-config-session-"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json"), DATA_DIR: dossier });
   });
 
   afterAll(async () => {
@@ -168,7 +167,7 @@ describe("`_session_uid_any` sur une vraie session", () => {
 
   it("GET /api/config avec un vrai cookie : clés de la session dans l'ordre du cookie", async () => {
     const app = await appTest({
-      familles: [creerFamilleConfig({ auth, racine: dossier })],
+      familles: [creerFamilleConfig({ auth })],
       extensions: [(a) => installerAuth(a, auth)],
     });
     try {

@@ -51,12 +51,12 @@ export function masquerJetonsApercu(texte: string): string {
   return texte.replace(JETON_APERCU, "$1<jeton>");
 }
 
-/** `app.log.jsonl` dans ELPIS_APP_LOG_DIR (installation : /var/log/elpis, lisible par rsyslog), sinon `user_db/logs` du dépôt. */
-export function cheminJournalCommun(racine: string, env: NodeJS.ProcessEnv = process.env): string {
+/** `app.log.jsonl` in `ELPIS_APP_LOG_DIR` (installation: /var/log/elpis, which rsyslog reads), else in `<dataDir>/user_db/logs`. */
+export function cheminJournalCommun(dataDir: string, env: NodeJS.ProcessEnv = process.env): string {
   const dossier = env["ELPIS_APP_LOG_DIR"];
   return dossier
     ? path.join(dossier, "app.log.jsonl")
-    : path.join(racine, "user_db", "logs", "app.log.jsonl");
+    : path.join(dataDir, "user_db", "logs", "app.log.jsonl");
 }
 
 /** `_rotate_if_needed` : `.3` supprimé, `.2` → `.3`, `.1` → `.2`, le journal → `.1` ; vrai si le journal a été tourné. */

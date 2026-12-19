@@ -117,7 +117,7 @@ describe("what the interface sends reaches the handler; an unknown key is droppe
     const config = { welcome: { type: "icon", size: 1.0 }, app_info: { name: "Elpis" }, llama: { ip: "x" } };
     const o = await call(h, h.main, json("PUT", "/api/config", { config, extra: 1 }, "carol"));
     expect(o.status).toBe(200);
-    expect(readFileSync(cheminConfigCompte(h.root, h.ids.carol), "utf8")).toBe(
+    expect(readFileSync(cheminConfigCompte(h.ids.carol), "utf8")).toBe(
       '{\n  "welcome": {\n    "type": "icon",\n    "size": 1\n  },\n  "app_info": {\n    "name": "Elpis"\n  }\n}',
     );
   });

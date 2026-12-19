@@ -455,6 +455,7 @@ describe("composition du core", () => {
   it("bus d'événements : flux sur main et admin, canal interne dans main seul, empreinte au démarrage ; journal du process dans l'historique, logs diffusés dans le journal commun", async () => {
     const racine = mkdtempSync(join(tmpdir(), "elpis-composition-bus-"));
     const cycle = new CycleDeVie(journalMuet);
+    const restoreDataDir = surchargerConfig({ DATA_DIR: racine });
     try {
       const admin = await composer("admin", t.base, journalMuet, dep, racine);
       const main = await composer("main", t.base, journalMuet, dep, racine, { cycle });
@@ -503,6 +504,7 @@ describe("composition du core", () => {
       await appMain.close();
       await appAdmin.close();
     } finally {
+      restoreDataDir();
       rmSync(racine, { recursive: true, force: true });
     }
   });
@@ -510,6 +512,7 @@ describe("composition du core", () => {
   it("journal du process configuré : ligne de démarrage, écrivain partagé avec le bus, une ligne d'accès par requête", async () => {
     const racine = mkdtempSync(join(tmpdir(), "elpis-composition-acces-"));
     const cycle = new CycleDeVie(journalMuet);
+    const restoreDataDir = surchargerConfig({ DATA_DIR: racine });
     try {
       configurerJournalProcess("main", cheminJournalCommun(racine));
       const main = await composer("main", t.base, journalMuet, dep, racine, { cycle });
@@ -534,6 +537,7 @@ describe("composition du core", () => {
       await appMain.close();
     } finally {
       oublierJournalProcess();
+      restoreDataDir();
       rmSync(racine, { recursive: true, force: true });
     }
   });

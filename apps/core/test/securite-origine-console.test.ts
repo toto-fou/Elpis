@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { creerGardes } from "@elpis/auth";
+import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -24,12 +25,14 @@ const ORIGINE = "http://outil.lan:3000";
 describe.each(["main", "admin"] as const)("avatars servis par %s", (mode) => {
   let t: BaseDeTest;
   let racine: string;
+  let restoreDataDir: () => void;
   let app: FastifyInstance;
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
     await initialiserBase(t.base);
     racine = mkdtempSync(join(tmpdir(), "elpis-avatars-"));
+    restoreDataDir = surchargerConfig({ DATA_DIR: racine });
     const dossier = join(racine, "user_db", "avatars");
     mkdirSync(dossier, { recursive: true });
     const fichiers: Record<string, Buffer | string> = {
@@ -53,6 +56,7 @@ describe.each(["main", "admin"] as const)("avatars servis par %s", (mode) => {
   afterAll(async () => {
     await app.close();
     await t.fermer();
+    restoreDataDir();
     rmSync(racine, { recursive: true, force: true });
   });
 

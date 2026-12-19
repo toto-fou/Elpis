@@ -184,11 +184,11 @@ function echeanceDe(pem: string): number {
   }
 }
 
-/** Dossier de l'autorité : `ELPIS_BROWSER_CA_DIR`, sinon `<racine>/user_db/browser-relay-ca`. */
+/** Folder of the authority: `ELPIS_BROWSER_CA_DIR`, else `<data>/user_db/browser-relay-ca`. */
 export function dossierAutorite(): string {
   return (
     (process.env["ELPIS_BROWSER_CA_DIR"] ?? "").trim() ||
-    path.posix.join(config.PROJECT_ROOT, "user_db", "browser-relay-ca")
+    path.posix.join(config.DATA_DIR, "user_db", "browser-relay-ca")
   );
 }
 

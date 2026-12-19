@@ -149,7 +149,7 @@ beforeAll(async () => {
   writeFileSync(join(root, "prompts", "demo.md"), "demo\n");
   restore = surchargerConfig({
     CONFIG_JSON_PATH: join(root, "config.json"),
-    PROJECT_ROOT: root,
+    DATA_DIR: root,
     DB_PATH: join(root, "app.db"),
   });
   undoPrompts = reglerSystemePourTests({
@@ -186,7 +186,6 @@ beforeAll(async () => {
       creerFamilleAdminVue({
         base: db.base,
         journal: journalMuet,
-        racine: root,
         sondes: {
           llm: none,
           connecteurs: none,

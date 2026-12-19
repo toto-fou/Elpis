@@ -125,14 +125,12 @@ function ecrireJsonAtomique(chemin: string, valeur: unknown): void {
 
 interface DependancesConfig {
   readonly auth: DependancesAuth;
-  /** Racine du projet (`PROJECT_ROOT`) : fichiers des comptes sous `user_db/configs/<uid>.json`. */
-  readonly racine: string;
   /** Lecture de l'uid de session (défaut : `_session_uid_any`). */
   readonly uidSession?: (req: FastifyRequest) => Promise<number | null>;
 }
 
-export function cheminConfigCompte(racine: string, uid: number): string {
-  return join(racine, "user_db", "configs", `${uid}.json`);
+export function cheminConfigCompte(uid: number): string {
+  return join(config.DATA_DIR, "user_db", "configs", `${uid}.json`);
 }
 
 export function creerFamilleConfig(dep: DependancesConfig): Famille {
@@ -162,7 +160,7 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
           const defaut = sectionsCompte(await vueConfigInstance());
           const username = await nomDe(uid);
           if (uid === null || !username) throw new HttpError(401, "not logged in");
-          const chemin = cheminConfigCompte(dep.racine, uid);
+          const chemin = cheminConfigCompte(uid);
           if (!(await existe(chemin))) ecrireJsonAtomique(chemin, defaut);
           const fichier = await lireJsonFichier(chemin);
           let cfgCompte: Dict = estDict(fichier) ? sectionsCompte(fichier) : {};
@@ -194,7 +192,7 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
           const uid = await compteConnecte(req);
           const { config: cfg } = parseBody(req, schemaCorpsConfigCompte);
           if (JSON.stringify(cfg).length > TAILLE_MAX_CONFIG) throw new HttpError(413, "config too large");
-          const chemin = cheminConfigCompte(dep.racine, uid);
+          const chemin = cheminConfigCompte(uid);
           ecrireJsonAtomique(chemin, sectionsCompte(cfg));
           return { ok: true, path: chemin };
         },
@@ -205,5 +203,5 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
 
 export const module: CoreModule = {
   name: "config",
-  routes: (ctx) => creerFamilleConfig({ auth: ctx.auth, racine: ctx.root }),
+  routes: (ctx) => creerFamilleConfig({ auth: ctx.auth }),
 };

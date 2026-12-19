@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
+import { config, surchargerConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
@@ -171,7 +171,11 @@ describe("empreintes, images, archives, profil des réglages", () => {
   });
   it("_candidate_tar_paths", () => {
     for (const c of V.archives)
-      expect(candidateTarPaths(c.image).map((p) => p.replace(racineDepot(), "{racine}"))).toEqual(c.chemins);
+      expect(
+        candidateTarPaths(c.image).map((p) =>
+          p.replace(config.DATA_DIR, "{data}").replace(racineDepot(), "{racine}"),
+        ),
+      ).toEqual(c.chemins);
   });
   it("resolve_network_profile_id", () => {
     for (const c of V.profil_reglages) {

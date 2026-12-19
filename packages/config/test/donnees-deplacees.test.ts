@@ -150,3 +150,81 @@ describe("dossiers de données par défaut", () => {
     expect(readdirSync(tmp).sort()).toEqual(["config.json", "racine"]);
   });
 });
+
+describe("ELPIS_DATA_DIR: one setting places the whole data folder", () => {
+  const paths = (r: ReturnType<typeof calculer>): Record<string, string> => ({
+    base: r.DB_PATH,
+    token: r.LOCAL_MCP_TOKEN_FILE,
+    sandboxes: r.SANDBOX_DIR,
+    memory: r.MEMORY_DIR,
+    instanceSkills: r.SKILLS_DIR,
+    ...dossiers(r),
+  });
+  const under = (dir: string): Record<string, string> => ({
+    base: path.join(dir, "user_db", "app.db"),
+    token: path.join(dir, "user_db", ".local_mcp_token"),
+    sandboxes: path.join(dir, "user_sandboxes"),
+    memory: path.join(dir, "user_db", "memoire"),
+    instanceSkills: path.join(dir, "user_db", "global_skills"),
+    skills: path.join(dir, "user_skills"),
+    skins: path.join(dir, "user_skins"),
+  });
+  let data: string;
+  beforeEach(() => {
+    data = path.join(tmp, "data");
+  });
+
+  it.each([{}, { ELPIS_DATA_DIR: "" }, { ELPIS_DATA_DIR: "  " }])(
+    "%j: the data stays in the code folder",
+    (env) => {
+      const r = calculer(env as Record<string, string>);
+      expect([r.DATA_DIR, paths(r)]).toEqual([racine, under(racine)]);
+    },
+  );
+
+  it("every data path follows it, the relative ones of config.json too; the code stays where it is", () => {
+    const file = {
+      app: { db_path: "user_db/app.db", sandbox_dir: "user_sandboxes", memory_dir: "user_db/memoire" },
+      skills: { dir: "user_db/global_skills", user_dir: "user_skills" },
+      skins: { dir: "user_skins" },
+    };
+    for (const config of [{}, file]) {
+      const r = calculer({ ELPIS_DATA_DIR: data }, config);
+      expect([r.DATA_DIR, r.PROJECT_ROOT, paths(r)]).toEqual([data, racine, under(data)]);
+      expect(r.SYSTEM_PROMPT_DEFAULT_PATH).toBe(path.join(racine, "apps/core/systems/CHATBOT_SYSTEM.md"));
+    }
+  });
+
+  it("a prompt edited from the console is read from the data folder, never from the code folder", () => {
+    for (const [dir, text] of [
+      [racine, "Code folder"],
+      [data, "Data folder"],
+    ] as const) {
+      mkdirSync(path.join(dir, "user_db/systems"), { recursive: true });
+      writeFileSync(path.join(dir, "user_db/systems/CHATBOT_SYSTEM.md"), text);
+    }
+    expect(calculer({ ELPIS_DATA_DIR: data }).SYSTEM_PROMPT_DEFAULT).toBe("Data folder");
+  });
+
+  it("an absolute path still wins, one by one; a base moved elsewhere keeps its neighbours", () => {
+    const r = calculer(
+      { ELPIS_DATA_DIR: data, APP_DB_PATH: path.join(tmp, "db", "app.db") },
+      { app: { sandbox_dir: path.join(tmp, "bays") } },
+    );
+    expect(paths(r)).toEqual({
+      ...under(data),
+      base: path.join(tmp, "db", "app.db"),
+      token: path.join(tmp, "db", ".local_mcp_token"),
+      sandboxes: path.join(tmp, "bays"),
+      skills: path.join(tmp, "db", "user_skills"),
+      skins: path.join(tmp, "db", "user_skins"),
+    });
+  });
+
+  it("a link is resolved; a relative value starts from the code folder", () => {
+    mkdirSync(data);
+    symlinkSync(data, path.join(tmp, "link"));
+    expect(calculer({ ELPIS_DATA_DIR: path.join(tmp, "link") }).DATA_DIR).toBe(data);
+    expect(calculer({ ELPIS_DATA_DIR: "../data" }).DATA_DIR).toBe(data);
+  });
+});

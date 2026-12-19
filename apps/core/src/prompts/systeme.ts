@@ -50,8 +50,8 @@ const PLAN_MODE_BLOCK =
   "user message runs with full tools again.";
 
 const reglages = {
-  dossierPrompts: (): string => promptFolders(racineDepot()).shipped,
-  overridesFolder: (): string => promptFolders(racineDepot()).overrides,
+  dossierPrompts: (): string => promptFolders(racineDepot(), config.DATA_DIR).shipped,
+  overridesFolder: (): string => promptFolders(racineDepot(), config.DATA_DIR).overrides,
   fragmentsManifeste: fragmentsDuManifeste,
 };
 
@@ -60,7 +60,7 @@ export function dossierPromptsSysteme(): string {
   return reglages.dossierPrompts();
 }
 
-/** Folder of the prompts edited from the console (`<root>/user_db/systems`). */
+/** Folder of the prompts edited from the console (`<data>/user_db/systems`). */
 export function promptOverridesDir(): string {
   return reglages.overridesFolder();
 }

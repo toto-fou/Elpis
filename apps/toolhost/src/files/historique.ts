@@ -41,10 +41,9 @@ export const KEEP_SESSIONS = 3;
 export const USER_CAP = 300 * 1024 * 1024;
 const DELAI_VERROU_MS = 5_000;
 
-/** `APP_FILE_HISTORY_DIR` (relu à chaque appel), sinon `<racine>/user_db/file_history` : dossier de ce compte seul (créé en 0700, ramené à 0700 s'il est à lui), refusé sinon. */
+/** `APP_FILE_HISTORY_DIR` (read at each call), else `<data>/user_db/file_history`: a folder of this account alone (created 0700, brought back to 0700 when it owns it), refused otherwise. */
 export function racineHistorique(): string {
-  const racine =
-    process.env["APP_FILE_HISTORY_DIR"] || path.join(config.PROJECT_ROOT, "user_db", "file_history");
+  const racine = process.env["APP_FILE_HISTORY_DIR"] || path.join(config.DATA_DIR, "user_db", "file_history");
   let st = null;
   try {
     mkdirSync(racine, { recursive: true, mode: 0o700 });

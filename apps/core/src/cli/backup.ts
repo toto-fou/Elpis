@@ -134,7 +134,7 @@ export async function runBackup(argv: readonly string[], deps: BackupDeps = {}):
     ? mkdtempSync(path.posix.join(buildFolder(), "elpis-sauvegarde-"))
     : typeof rawDest === "string" && rawDest
       ? rawDest
-      : path.posix.join(config.PROJECT_ROOT, "backups");
+      : path.posix.join(config.DATA_DIR, "backups");
   if (!statIfPresent(dest)?.isDirectory()) {
     mkdirSync(dest, { recursive: true });
     chmodSync(dest, 0o700);

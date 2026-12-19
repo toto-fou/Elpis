@@ -149,6 +149,7 @@ describe.each(MOTEURS)("les routes de réglages, de bout en bout (%s)", (moteur)
     writeFileSync(config, "{}");
     restaurer = surchargerConfig({
       CONFIG_JSON_PATH: config,
+      DATA_DIR: racine,
       SANDBOX_DIR: sb,
       SKINS_DIR: join(ici, "user_skins"),
     });

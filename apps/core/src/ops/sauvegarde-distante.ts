@@ -77,7 +77,7 @@ export function reglerSauvegardeDistantePourTests(o: { horloge?: (() => number) 
 }
 
 function userDb(): string {
-  return path.posix.join(config.PROJECT_ROOT, "user_db");
+  return path.posix.join(config.DATA_DIR, "user_db");
 }
 
 function defaultKeyPath(): string {

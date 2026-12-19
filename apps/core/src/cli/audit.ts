@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { racineDepot } from "@elpis/config";
+import { config } from "@elpis/config";
 import { defaultAuditKeyPath, JOUR_AUDIT, lireCleAudit, verifierJournalAudit } from "@elpis/security";
 import type { ResultatVerificationAudit } from "@elpis/security";
 
@@ -13,11 +13,11 @@ import type { RetenirAudit } from "./journal-cli";
 const USAGE =
   "usage : ./elpis audit verify [--from AAAA-MM-JJ] [--to AAAA-MM-JJ] [--key CHEMIN]… [--host NOM]\n";
 
-/** Dossier du journal sans rien créer (une commande lancée en root ne doit pas créer le dossier des services) : ELPIS_AUDIT_DIR, /var/lib/elpis/audit s'il existe, sinon logs/audit. */
-export function dossierAudit(env: NodeJS.ProcessEnv, racine: string): string {
+/** Folder of the journal, never created here (a command run as root must not create the services' folder): `ELPIS_AUDIT_DIR`, else /var/lib/elpis/audit when it exists, else `<dataDir>/logs/audit`. */
+export function dossierAudit(env: NodeJS.ProcessEnv, dataDir: string): string {
   const explicite = env["ELPIS_AUDIT_DIR"];
   if (explicite) return explicite;
-  return existsSync("/var/lib/elpis/audit") ? "/var/lib/elpis/audit" : join(racine, "logs", "audit");
+  return existsSync("/var/lib/elpis/audit") ? "/var/lib/elpis/audit" : join(dataDir, "logs", "audit");
 }
 
 function lireOptions(
@@ -148,7 +148,7 @@ export async function commandeAudit(
     s.erreur(`--from suit --to\n${USAGE}`);
     return 2;
   }
-  const dossier = dossierAudit(env, racineDepot());
+  const dossier = dossierAudit(env, config.DATA_DIR);
   const explicites = o.cles.length > 0;
   const lues = (explicites ? o.cles : [defaultAuditKeyPath(env)]).map((c) => cleVerification(c));
   const erreurs = lues.filter((c): c is string => typeof c === "string");

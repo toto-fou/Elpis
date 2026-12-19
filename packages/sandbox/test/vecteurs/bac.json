@@ -90,8 +90,8 @@
     {"valeur":"ELPIS/SANDBOX:1","image":"ELPIS/SANDBOX:1"}
   ],
   "archives": [
-    {"image":"elpis/sandbox:1.8.0","chemins":["{racine}/sandbox_images/elpis-sandbox-1.8.0.tar.gz","{racine}/sandbox_images/elpis-sandbox-1.8.0.tar","{racine}/deploy/docker/sandbox/elpis-sandbox-1.8.0.tar.gz","{racine}/deploy/docker/sandbox/elpis-sandbox-1.8.0.tar"]},
-    {"image":"registre:5000/a/b:c","chemins":["{racine}/sandbox_images/registre-5000-a-b-c.tar.gz","{racine}/sandbox_images/registre-5000-a-b-c.tar","{racine}/deploy/docker/sandbox/registre-5000-a-b-c.tar.gz","{racine}/deploy/docker/sandbox/registre-5000-a-b-c.tar"]}
+    {"image":"elpis/sandbox:1.8.0","chemins":["{data}/sandbox_images/elpis-sandbox-1.8.0.tar.gz","{data}/sandbox_images/elpis-sandbox-1.8.0.tar","{racine}/deploy/docker/sandbox/elpis-sandbox-1.8.0.tar.gz","{racine}/deploy/docker/sandbox/elpis-sandbox-1.8.0.tar"]},
+    {"image":"registre:5000/a/b:c","chemins":["{data}/sandbox_images/registre-5000-a-b-c.tar.gz","{data}/sandbox_images/registre-5000-a-b-c.tar","{racine}/deploy/docker/sandbox/registre-5000-a-b-c.tar.gz","{racine}/deploy/docker/sandbox/registre-5000-a-b-c.tar"]}
   ],
   "mib": [
     {"texte":".MiB","erreur":"ValueError","message":"could not convert string to float: '.'"},

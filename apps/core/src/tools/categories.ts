@@ -58,7 +58,7 @@ function expanduser(p: string): string {
 
 let cheminCache = expanduser(
   process.env["TOOL_CATEGORIES_CACHE_PATH"] ||
-    path.join(config.PROJECT_ROOT, "user_db", ".tool_categories_cache.json"),
+    path.join(config.DATA_DIR, "user_db", ".tool_categories_cache.json"),
 );
 let registre: CategoryRegistry | null = null;
 const sources = new Map<string, CategoryRegistry>();

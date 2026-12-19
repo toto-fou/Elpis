@@ -124,7 +124,7 @@ describe("backup of a file dated before 1980", () => {
     const file = join(dir, "user_db", "old.txt");
     writeFileSync(file, "x");
     utimesSync(file, 100, 100);
-    const undo = surchargerConfig({ PROJECT_ROOT: dir });
+    const undo = surchargerConfig({ DATA_DIR: dir });
     try {
       expect(await sauvegarde("db")).toMatchObject({
         state: "error",
@@ -146,7 +146,7 @@ describe("backup of a file with an impossible date", () => {
     const file = join(root, "user_db", "far.txt");
     writeFileSync(file, "x");
     utimesSync(file, 1e13, 1e13);
-    const undo = surchargerConfig({ PROJECT_ROOT: root });
+    const undo = surchargerConfig({ DATA_DIR: root });
     try {
       expect(await sauvegarde("db")).toMatchObject({
         state: "error",

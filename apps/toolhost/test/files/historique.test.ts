@@ -133,7 +133,7 @@ describe("sessions", () => {
   it("chemin du compte : uid entier, racine relue à chaque appel", () => {
     expect(dossierCompte(12)).toBe(path.join(racine, "12"));
     vi.stubEnv("APP_FILE_HISTORY_DIR", "");
-    const restore = surchargerConfig({ PROJECT_ROOT: racine });
+    const restore = surchargerConfig({ DATA_DIR: racine });
     try {
       expect(dossierCompte(12)).toBe(path.join(racine, "user_db", "file_history", "12"));
     } finally {

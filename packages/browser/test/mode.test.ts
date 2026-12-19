@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { AGENT_RUN_DIR } from "@elpis/sandbox";
-import { racineDepot, surchargerConfig } from "@elpis/config";
+import { config, surchargerConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -48,7 +48,7 @@ describe("résolveur du service navigateur", () => {
     expect(servicesDesBacs()).toEqual([{ socket: c.socket, jeton: "jeton-du-bac" }]);
   });
 
-  it("dossier des jetons : RUNTIME_DIRECTORY (première entrée), sinon <racine>/user_db/run ; jamais dans <P>", () => {
+  it("dossier des jetons : RUNTIME_DIRECTORY (première entrée), sinon <data>/user_db/run ; jamais dans <P>", () => {
     expect(dossierJetonsNavigateur()).toBe(path.join(tmp, "run", "navigateur"));
     process.env["RUNTIME_DIRECTORY"] = `${path.join(tmp, "autre")}:${path.join(tmp, "run")}`;
     expect(cheminsNavigateurBac("alice").jetonRelais).toBe(
@@ -56,7 +56,7 @@ describe("résolveur du service navigateur", () => {
     );
     expect(dossierJetonsNavigateur()).toBe(path.join(tmp, "autre", "navigateur"));
     delete process.env["RUNTIME_DIRECTORY"];
-    expect(dossierJetonsNavigateur()).toBe(path.join(racineDepot(), "user_db", "run", "navigateur"));
+    expect(dossierJetonsNavigateur()).toBe(path.join(config.DATA_DIR, "user_db", "run", "navigateur"));
     process.env["RUNTIME_DIRECTORY"] = path.join(tmp, "run");
   });
 

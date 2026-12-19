@@ -25,7 +25,7 @@ let n = 0;
 
 beforeAll(async () => {
   dir = mkdtempSync(path.join(tmpdir(), "elpis-security-view-"));
-  restore = surchargerConfig({ CONFIG_JSON_PATH: path.join(dir, "config.json"), PROJECT_ROOT: dir });
+  restore = surchargerConfig({ CONFIG_JSON_PATH: path.join(dir, "config.json"), DATA_DIR: dir });
   db = ouvrirBaseDeTest("sqlite");
   await initialiserBase(db.base);
 });

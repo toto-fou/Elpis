@@ -338,7 +338,7 @@ describe("account routes: the answer to each body, field and path form", () => {
   });
 
   it("account config: the file text written", () => {
-    expect(readFileSync(cheminConfigCompte(h.root, h.ids.carol), "utf8")).toBe(
+    expect(readFileSync(cheminConfigCompte(h.ids.carol), "utf8")).toBe(
       '{\n  "welcome": {\n    "size": 1,\n    "n": 100000000000000000000\n  }\n}',
     );
   });

@@ -144,8 +144,8 @@ const ROWS: Row[] = [
   {"name":"env LOCAL_MCP_TOOL_FAMILIES = \"\"","file":{},"env":{"LOCAL_MCP_TOOL_FAMILIES":""},"diff":{"families":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]}},
   {"name":"env LOCAL_MCP_TOOL_FAMILIES = \" \"","file":{},"env":{"LOCAL_MCP_TOOL_FAMILIES":" "},"diff":{"families":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"]}},
   {"name":"env LOCAL_MCP_TOOL_FAMILIES = \"bogus\"","file":{},"env":{"LOCAL_MCP_TOOL_FAMILIES":"bogus"},"diff":{"families":["fs","shell","git","chart","office","memory","skill","skill_run","todo","browser","desktop"],"warnings":["famille d'outils inconnue ignorée : \"bogus\"","aucune famille connue dans \"bogus\" → toutes les familles"]}},
-  {"name":"token_file = \"tok\"","file":{"token_file":"tok"},"diff":{"token_file":"<root>/tok"}},
-  {"name":"token_file = \" tok \"","file":{"token_file":" tok "},"diff":{"token_file":"<root>/tok"}},
+  {"name":"token_file = \"tok\"","file":{"token_file":"tok"},"diff":{"token_file":"<data>/tok"}},
+  {"name":"token_file = \" tok \"","file":{"token_file":" tok "},"diff":{"token_file":"<data>/tok"}},
   {"name":"token_file = \"/abs/tok\"","file":{"token_file":"/abs/tok"},"diff":{"token_file":"/abs/tok"}},
   {"name":"token_file = \"~/tok\"","file":{"token_file":"~/tok"},"diff":{"token_file":"<HOME>/tok"}},
   {"name":"token_file = \"\"","file":{"token_file":""},"diff":{}},
@@ -157,7 +157,7 @@ const ROWS: Row[] = [
   {"name":"token_file = []","file":{"token_file":[]},"diff":{"warnings":["schéma : token_file : [] is not of type \"string\"","toolhost.json: token_file: unreadable form, the default is used"]}},
   {"name":"token_file = {}","file":{"token_file":{}},"diff":{"warnings":["schéma : token_file : {} is not of type \"string\"","toolhost.json: token_file: unreadable form, the default is used"]}},
   {"name":"token_file = [\"a\"]","file":{"token_file":["a"]},"diff":{"warnings":["schéma : token_file : [\"a\"] is not of type \"string\"","toolhost.json: token_file: unreadable form, the default is used"]}},
-  {"name":"sandbox_dir = \"sb\"","file":{"sandbox_dir":"sb"},"diff":{"sandbox_dir":"<root>/sb"}},
+  {"name":"sandbox_dir = \"sb\"","file":{"sandbox_dir":"sb"},"diff":{"sandbox_dir":"<data>/sb"}},
   {"name":"sandbox_dir = \" /abs/sb \"","file":{"sandbox_dir":" /abs/sb "},"diff":{"sandbox_dir":"/abs/sb"}},
   {"name":"sandbox_dir = \"\"","file":{"sandbox_dir":""},"diff":{}},
   {"name":"sandbox_dir = null","file":{"sandbox_dir":null},"diff":{"warnings":["schéma : sandbox_dir : null is not of type \"string\""]}},
@@ -166,7 +166,7 @@ const ROWS: Row[] = [
   {"name":"sandbox_dir = []","file":{"sandbox_dir":[]},"diff":{"warnings":["schéma : sandbox_dir : [] is not of type \"string\"","toolhost.json: sandbox_dir: unreadable form, the default is used"]}},
   {"name":"sandbox_dir = {}","file":{"sandbox_dir":{}},"diff":{"warnings":["schéma : sandbox_dir : {} is not of type \"string\"","toolhost.json: sandbox_dir: unreadable form, the default is used"]}},
   {"name":"sandbox_dir = [\"a\"]","file":{"sandbox_dir":["a"]},"diff":{"warnings":["schéma : sandbox_dir : [\"a\"] is not of type \"string\"","toolhost.json: sandbox_dir: unreadable form, the default is used"]}},
-  {"name":"db_path = \"d.db\"","file":{"db_path":"d.db"},"diff":{"db_path":"<root>/d.db"}},
+  {"name":"db_path = \"d.db\"","file":{"db_path":"d.db"},"diff":{"db_path":"<data>/d.db"}},
   {"name":"db_path = \"/abs/d.db\"","file":{"db_path":"/abs/d.db"},"diff":{"db_path":"/abs/d.db"}},
   {"name":"db_path = \"\"","file":{"db_path":""},"diff":{}},
   {"name":"db_path = null","file":{"db_path":null},"diff":{"warnings":["schéma : db_path : null is not of type \"string\""]}},
@@ -281,7 +281,9 @@ function view(row: Row): Record<string, unknown> {
   const text = JSON.stringify(rest, (_k, v: unknown) =>
     typeof v === "number" && !Number.isFinite(v) ? String(v) : v,
   );
-  return JSON.parse(text.replaceAll(config.PROJECT_ROOT, "<root>")) as Record<string, unknown>;
+  return JSON.parse(
+    text.replaceAll(config.DATA_DIR, "<data>").replaceAll(config.PROJECT_ROOT, "<root>"),
+  ) as Record<string, unknown>;
 }
 
 describe("toolhost.json: the forms each key reads", () => {

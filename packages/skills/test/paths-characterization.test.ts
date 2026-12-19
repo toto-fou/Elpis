@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { racineDepot } from "@elpis/config";
+import { config, racineDepot } from "@elpis/config";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
@@ -127,7 +127,7 @@ describe("rglobTrie: every entry, links listed but never walked, sorted part by 
 
 describe("library roots (instance library physical, shipped as written) and the write lock (in normal form) from the environment", () => {
   const rows: [string | undefined, string][] = [
-    [undefined, "<repo>/user_db/global_skills"],
+    [undefined, "<data>/user_db/global_skills"],
     [" /srv/x ", "/srv/x"],
     ["/srv//x/./", "/srv/x"],
     ["/a/../b", "/b"],
@@ -135,7 +135,7 @@ describe("library roots (instance library physical, shipped as written) and the 
   ];
   it.each(rows)("APP_SKILLS_DIR %j → %j", (value, expected) => {
     vi.stubEnv("APP_SKILLS_DIR", value === undefined ? undefined : withS(value));
-    const shown = (p: string): string => String(withoutS(p)).replace(racineDepot(), "<repo>");
+    const shown = (p: string): string => String(withoutS(p)).replace(config.DATA_DIR, "<data>");
     expect(shown(racineSkillsGlobale())).toBe(expected);
     expect(shown(racineSkillsApprises())).toBe(`${expected}/learned`);
   });

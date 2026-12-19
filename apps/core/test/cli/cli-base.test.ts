@@ -40,7 +40,7 @@ beforeAll(async () => {
     CONFIG_JSON_PATH: join(racine, "config.json"),
     DB_PATH: join(racine, "user_db", "app.db"),
     DB_BACKEND: "sqlite",
-    PROJECT_ROOT: racine,
+    DATA_DIR: racine,
   });
   invalidateConfigCache();
   const b = ouvrirBase({ backend: "sqlite", path: join(racine, "user_db", "app.db") });

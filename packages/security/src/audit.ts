@@ -130,12 +130,12 @@ function inscriptible(dossier: string): boolean {
   );
 }
 
-/** `_default_audit_dir` : ELPIS_AUDIT_DIR, sinon /var/lib/elpis/audit s'il est inscriptible, sinon <racine>/logs/audit. */
-export function defaultAuditDir(env: NodeJS.ProcessEnv, racine: string): string {
+/** Folder of the journal: `ELPIS_AUDIT_DIR`, else /var/lib/elpis/audit when it can be written, else `<dataDir>/logs/audit`. */
+export function defaultAuditDir(env: NodeJS.ProcessEnv, dataDir: string): string {
   const explicite = env["ELPIS_AUDIT_DIR"];
   if (explicite) return explicite;
   if (inscriptible(DOSSIER_PROD)) return DOSSIER_PROD;
-  const repli = join(racine, "logs", "audit");
+  const repli = join(dataDir, "logs", "audit");
   mkdirSync(repli, { recursive: true, mode: modePartage(0o750) });
   return repli;
 }
@@ -265,20 +265,18 @@ export function oublierConfigurationAudit(): void {
   ecrivain = nouvelEcrivain();
 }
 
-/** Racine du dépôt comme `racineDepot()` de @elpis/config : `ELPIS_RACINE`, sinon trois niveaux au-dessus de ce fichier. */
-function racineParDefaut(): string {
-  const racine = process.env["ELPIS_RACINE"] || resolve(import.meta.dirname, "..", "..", "..");
-  return (
-    bestEffort("audit: realpath of the repository root", () => realpathSync(racine), DIRECTORY_UNUSABLE) ??
-    racine
-  );
+/** `config.DATA_DIR` of @elpis/config, which this package does not load: `ELPIS_DATA_DIR`, else the root of the repository (`ELPIS_RACINE`, else three levels above this file). */
+function defaultDataDir(): string {
+  const root = process.env["ELPIS_RACINE"] || resolve(import.meta.dirname, "..", "..", "..");
+  const dir = resolve(root, (process.env["ELPIS_DATA_DIR"] ?? "").trim());
+  return bestEffort("audit: realpath of the data folder", () => realpathSync(dir), DIRECTORY_UNUSABLE) ?? dir;
 }
 
 /** Sans `configureAudit`, réglages de l'environnement comme `_auto_configure` : un échec garde l'audit, sans HMAC. */
 function etatCourant(): Etat {
   if (etat === null) {
     const service = (process.env["APP_SERVICE"] ?? "main").toLowerCase() || "main";
-    const auditDir = defaultAuditDir(process.env, racineParDefaut());
+    const auditDir = defaultAuditDir(process.env, defaultDataDir());
     try {
       configureAudit({
         service,

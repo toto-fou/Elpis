@@ -24,11 +24,11 @@ describe("session sidecars: PW_OWNERS_DIR, else <ELPIS_RUNTIME_DIR or /tmp>/elpi
   });
 });
 
-describe("relay certificate authority: ELPIS_BROWSER_CA_DIR (trimmed), else <root>/user_db/browser-relay-ca", () => {
+describe("relay certificate authority: ELPIS_BROWSER_CA_DIR (trimmed), else <data>/user_db/browser-relay-ca", () => {
   it.each([
     [" /ca//x/ ", "/ca//x/"],
-    ["", `${config.PROJECT_ROOT}/user_db/browser-relay-ca`],
-    [undefined, `${config.PROJECT_ROOT}/user_db/browser-relay-ca`],
+    ["", `${config.DATA_DIR}/user_db/browser-relay-ca`],
+    [undefined, `${config.DATA_DIR}/user_db/browser-relay-ca`],
   ])("%j → %j", (value, expected) => {
     vi.stubEnv("ELPIS_BROWSER_CA_DIR", value);
     expect(dossierAutorite()).toBe(expected);

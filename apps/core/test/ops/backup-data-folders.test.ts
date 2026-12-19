@@ -71,7 +71,7 @@ beforeEach(async () => {
       CONFIG_JSON_PATH: join(root, "config.json"),
       DB_PATH: join(root, "user_db", "app.db"),
       DB_BACKEND: "sqlite",
-      PROJECT_ROOT: root,
+      DATA_DIR: root,
       SANDBOX_DIR: join(root, "sb"),
       MEMORY_DIR: join(root, "user_db", "memoire"),
       SKILLS_DIR: join(root, "user_db", "global_skills"),

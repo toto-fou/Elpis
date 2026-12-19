@@ -50,6 +50,7 @@ export async function openHarness(): Promise<Harness> {
   oublierConfigurationAudit();
   const restore = surchargerConfig({
     CONFIG_JSON_PATH: configPath,
+    DATA_DIR: root,
     SANDBOX_DIR: join(dir, "sb"),
     SKINS_DIR: join(dir, "user_skins"),
   });

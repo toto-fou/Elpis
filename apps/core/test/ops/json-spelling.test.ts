@@ -23,7 +23,7 @@ beforeAll(() => {
   mkdirSync(join(root, "user_db"));
   writeFileSync(join(root, "config.json"), "{}");
   restore = surchargerConfig({
-    PROJECT_ROOT: root,
+    DATA_DIR: root,
     CONFIG_JSON_PATH: join(root, "config.json"),
     DB_PATH: join(root, "user_db", "app.db"),
   });

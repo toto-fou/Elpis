@@ -19,6 +19,7 @@ import { join } from "node:path";
 import { creerJeton, dependancesParDefaut, mergeUserSettings, revoquerOauthDuCompte } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { decoderUtf8, HttpError, messageErreurOs } from "@elpis/common";
+import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -153,6 +154,7 @@ function cookie(r: LightMyRequestResponse): string {
 describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
   let t: BaseDeTest;
   let racine: string;
+  let restoreDataDir: () => void;
   let app: FastifyInstance;
   let config: Dict;
   let dep: DependancesAuth & DependancesJetons;
@@ -164,6 +166,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
     t = ouvrirBaseDeTest(moteur);
     await initialiserBase(t.base);
     racine = mkdtempSync(join(tmpdir(), "elpis-racine-"));
+    restoreDataDir = surchargerConfig({ DATA_DIR: racine });
     config = {};
     const defaut = dependancesParDefaut(t.base);
     dep = {
@@ -186,6 +189,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
   afterEach(async () => {
     await app.close();
     await t.fermer();
+    restoreDataDir();
     rmSync(racine, { recursive: true, force: true });
   });
 

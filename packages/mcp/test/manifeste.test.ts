@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { surchargerConfig } from "@elpis/config";
+import { config, surchargerConfig } from "@elpis/config";
 import type { Reglages } from "@elpis/config";
 
 import {
@@ -230,6 +230,23 @@ describe("fonctions isolées", () => {
       const out = substitute(c["valeur"], { root: racine, warnings: avert });
       expect(sansRacine(out, racine), JSON.stringify(c["valeur"])).toEqual(c["out"]);
       expect(avert, JSON.stringify(c["valeur"])).toEqual(c["warnings"]);
+    }
+  });
+
+  it("a relative ${file:…} starts from the data folder, ${root} stays the code folder", () => {
+    const data = racineTemporaire({ token: "service-token\n" });
+    const restoreConfig = surchargerConfig({ DATA_DIR: data });
+    const restoreRoot = reglerEnvironnementManifeste({ racine: null });
+    try {
+      expect(substitute({ token: "${file:token}", deep: ["${file:token}"], root: "${root}" })).toEqual({
+        token: "service-token",
+        deep: ["service-token"],
+        root: config.PROJECT_ROOT,
+      });
+    } finally {
+      restoreRoot();
+      restoreConfig();
+      rmSync(data, { recursive: true, force: true });
     }
   });
 

@@ -179,7 +179,7 @@ async function modeAmorcage(
   dep: DependancesComptes,
 ): Promise<"local" | "file" | null> {
   if (estLocalDirect(requete.socket.remoteAddress, requete.headers)) return "local";
-  const attendu = await secretAmorcage(join(dep.racine, "user_db", ".bootstrap_admin"), dep.journal);
+  const attendu = await secretAmorcage(join(config.DATA_DIR, "user_db", ".bootstrap_admin"), dep.journal);
   return attendu && compareDigest(Buffer.from(motDePasse, "utf8"), Buffer.from(attendu, "utf8"))
     ? "file"
     : null;
@@ -187,7 +187,7 @@ async function modeAmorcage(
 
 /** Dossier des avatars ouvert sans suivre de lien (`creer` : le crée) ; à refermer par l'appelant. */
 function ouvrirDossierAvatars(dep: DependancesComptes, creer = false): number {
-  const base = join(dep.racine, "user_db");
+  const base = join(config.DATA_DIR, "user_db");
   if (creer) mkdirSync(base, { recursive: true });
   return ouvrirDossierSous(base, "avatars", { creer });
 }
@@ -384,7 +384,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
                     isAdmin: 1,
                     mustChangePwd: mode === "file" ? 1 : 0,
                   });
-                  await rm(join(dep.racine, "user_db", ".bootstrap_admin"), { force: true });
+                  await rm(join(config.DATA_DIR, "user_db", ".bootstrap_admin"), { force: true });
                   auditEvent({
                     userId: cree,
                     username,

@@ -72,7 +72,7 @@ describe("secrets de config.json", () => {
     cookieBob = `mcpwebui_session=${signerSession({ user_id: bob, _login_ts: t0 - 10, _sid: "s", csrf: "x" }, "secret-de-test", t0)}`;
     dossier = mkdtempSync(join(tmpdir(), "elpis-secrets-config-"));
     fichier = join(dossier, "config.json");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: fichier });
+    restaurer = surchargerConfig({ CONFIG_JSON_PATH: fichier, DATA_DIR: dossier });
     admin = await appTest({
       mode: "admin",
       familles: [
@@ -88,7 +88,7 @@ describe("secrets de config.json", () => {
       },
     });
     main = await appTest({
-      familles: [creerFamilleConfig({ auth, racine: dossier })],
+      familles: [creerFamilleConfig({ auth })],
       extensions: [(a) => installerAuth(a, auth)],
     });
   });

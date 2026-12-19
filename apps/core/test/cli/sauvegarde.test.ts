@@ -290,7 +290,7 @@ beforeAll(async () => {
     CONFIG_JSON_PATH: join(racine, "config.json"),
     DB_PATH: join(R, "user_db", "app.db"),
     DB_BACKEND: "sqlite",
-    PROJECT_ROOT: R,
+    DATA_DIR: R,
     SANDBOX_DIR: join(R, "sb"),
     SKINS_DIR: join(R, "skins"),
     USER_SKILLS_DIR: join(R, "skills"),

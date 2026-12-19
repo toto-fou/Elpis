@@ -174,7 +174,7 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
     for (const [nom, admin] of V.comptes)
       await createUser(t.base, nom, `mdp-${nom}`, { isAdmin: admin, maintenant: V.t0 });
     dossier = mkdtempSync(join(tmpdir(), "elpis-admin-vue-"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json"), DATA_DIR: dossier });
     invalidateConfigCache();
     const sc = V.scenarios[1] as Scenario;
     const role = async (req: FastifyRequest, roles: number[], message: string): Promise<void> => {
@@ -190,7 +190,6 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
         creerFamilleAdminVue({
           base: t.base,
           journal: journalMuet,
-          racine: dossier,
           sondes: sondesDe(sc, compteur),
           faits: { ...faitsDe(sc), journalSecurite: async () => alertesJournal },
           cheminsRedemarrage: () => ["llama.port", "z.a"],

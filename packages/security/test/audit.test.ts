@@ -397,6 +397,24 @@ describe("robustesse et réglages", () => {
     expect(() => auditEvent({ userId: 1, username: "a", action: "x" })).not.toThrow();
   });
 
+  it.skipIf(process.getuid?.() === 0)(
+    "without a configuration nor a writable /var/lib/elpis/audit, the journal goes to logs/audit of the data folder",
+    () => {
+      const before = process.env["ELPIS_AUDIT_DIR"];
+      delete process.env["ELPIS_AUDIT_DIR"];
+      process.env["ELPIS_DATA_DIR"] = dossier;
+      try {
+        oublierConfigurationAudit();
+        auditEvent({ userId: 1, username: "a", action: "x" });
+        expect(readdirSync(join(dossier, "logs", "audit"))).toHaveLength(1);
+      } finally {
+        oublierConfigurationAudit();
+        delete process.env["ELPIS_DATA_DIR"];
+        if (before !== undefined) process.env["ELPIS_AUDIT_DIR"] = before;
+      }
+    },
+  );
+
   it("emplacements par défaut : ELPIS_AUDIT_DIR et ELPIS_AUDIT_KEY_PATH prioritaires", () => {
     expect(defaultAuditDir({ ELPIS_AUDIT_DIR: "/x/y" }, dossier)).toBe("/x/y");
     expect(defaultAuditKeyPath({})).toBe("/etc/elpis/audit.key");

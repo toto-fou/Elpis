@@ -6,6 +6,26 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.5 — 2026-12-19
+
+### Upgrading
+
+- **With one account per service, run `sudo ./elpis service install` once** after `./elpis upgrade`, then make a full backup. The command lets the console read the accounts' memory for the backups and closes that folder to the tool host. Until then, backups stay incomplete as before, the one made by the upgrade included. Other installs have nothing to do.
+
+### Changed
+
+- **The tool host no longer sees the accounts' memory** with one account per service.
+- **Backup and restore code in English.** Archives keep their format and their names.
+
+### Fixed
+
+- **Full backups with one account per service** hold the accounts' memory and no longer end as `…_incomplet.zip`.
+- **Restores from the console** leave avatars and instance skills that the services can read.
+- **Memory and instance skills moved by `APP_MEMORY_DIR` or `APP_SKILLS_DIR`** were left out of the backups without a word: they are saved, and restored where the instance keeps them.
+- **The `/work` of suspended accounts** is saved and restored.
+- **The browser relay's private key** is neither saved nor restored: it is created again when missing.
+- **An incomplete backup** says that data could not be read and lists it, instead of always blaming `/work`.
+
 ## 0.4.4 — 2026-12-19
 
 ### Upgrading

@@ -46,7 +46,7 @@ describe("skills, prompts and templates lists", () => {
     expect(m.toasts).toHaveLength(3);
     expect(m.toasts.join("|")).toContain("La liste des skills n'a pas pu être chargée");
     expect(m.toasts.join("|")).toContain("La liste des prompts n'a pas pu être chargée");
-    expect(m.toasts.join("|")).toContain("La liste des gabarits n'a pas pu être chargée");
+    expect(m.toasts.join("|")).toContain("La liste des templates n'a pas pu être chargée");
     expect(m.toasts.every((t) => t.includes("demandez à votre administrateur"))).toBe(true);
   });
 

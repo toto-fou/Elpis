@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/page/plus-catalog.test.ts — « + » en catalogue : entrées et raccourcis « / », sous-menus Skills, Prompts et Gabarits (préparés à l'ouverture, squelettes avant la première lecture), Secrets attachés sous « Conversation », mode plan, compactage ; l'alerte de contexte propose Compacter d'abord. */
+/** apps/frontend/test/chat/page/plus-catalog.test.ts — « + » en catalogue : entrées et raccourcis « / », sous-menus Skills, Prompts et Templits (préparés à l'ouverture, squelettes avant la première lecture), Secrets attachés sous « Conversation », mode plan, compactage ; l'alerte de contexte propose Compacter d'abord. */
 import { nextTick } from "vue";
 import type { InjectionKey } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
@@ -62,7 +62,7 @@ describe("catalogue du « + »", () => {
       "Partages reçus 2",
       "Skills /skills",
       "Prompts /prompt",
-      "Gabarits /template",
+      "Templates /template",
       "Secrets /secret",
       "Mode plan /plan",
       "Compacter /compact",
@@ -129,7 +129,7 @@ describe("catalogue du « + »", () => {
     expect(document.activeElement).toBe(skills);
   });
 
-  it("Prompts › ajoute au brouillon sans l'écraser ; Gabarits › ouvre le gabarit ; le menu se ferme", async () => {
+  it("Prompts › ajoute au brouillon sans l'écraser ; Templates › ouvre le template ou le formulaire ; le menu se ferme", async () => {
     const { hote, comp, p } = monterCatalogue();
     (hote.querySelector('[data-sous="prompts"]') as HTMLElement).click();
     await nextTick();
@@ -142,10 +142,20 @@ describe("catalogue du « + »", () => {
     expect((comp as unknown as { showComposerPlus: boolean }).showComposerPlus).toBe(false);
     (comp as unknown as { showComposerPlus: boolean }).showComposerPlus = true;
     await nextTick();
-    (hote.querySelector('[data-sous="gabarits"]') as HTMLElement).click();
+    (hote.querySelector('[data-sous="templates"]') as HTMLElement).click();
     await nextTick();
-    (hote.querySelector('[data-sous-menu="gabarits"] [role="menuitem"]') as HTMLElement).click();
+    (hote.querySelector('[data-sous-menu="templates"] [role="menuitem"]') as HTMLElement).click();
     expect(appelsDe("openTemplate")[0]?.[0]).toMatchObject({ name: "bug" });
+    (comp as unknown as { showComposerPlus: boolean }).showComposerPlus = true;
+    await nextTick();
+    (hote.querySelector('[data-sous="templates"]') as HTMLElement).click();
+    await nextTick();
+    const derniere = hote.querySelector(
+      '[data-sous-menu="templates"] [role="menuitem"]:last-child',
+    ) as HTMLElement;
+    expect(texte(derniere)).toBe("Nouveau template");
+    derniere.click();
+    expect(appelsDe("newTemplate")).toHaveLength(1);
   });
 
   it("ouvrir le « + » prépare le catalogue ; une liste jamais lue montre des lignes squelettes, jamais « Aucun … »", async () => {

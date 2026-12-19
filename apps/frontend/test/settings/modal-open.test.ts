@@ -174,11 +174,41 @@ describe("fermeture des Paramètres", () => {
     const ouverture = R.openSettings();
     repondre("/api/settings", {});
     await ouverture;
-    R.startNewTemplate();
+    await R.startNewTemplate();
     if (R.templateForm.value) R.templateForm.value.name = "brouillon";
     const fermeture = R.closeSettings();
     expect(R.showSettingsModal.value).toBe(true);
     await fermeture;
     expect(R.showSettingsModal.value).toBe(false);
+    expect(R.templateForm.value).toBeNull();
+  });
+
+  it("a saved template with copies of a list opens with a name for each, without a change to save", async () => {
+    const { R } = await monter({});
+    const list = '{{step | select:options=["a","b"]}}';
+    await R.editTemplate({ id: 5, name: "flow", title: "Flow", content: `${list} ${list}` } as never);
+    expect(R.templateForm.value?.content).toBe(`${list} {{step_2 | select:options=["a","b"]}}`);
+    expect(R.templateDirty.value).toBe(false);
+  });
+
+  it("an example keeps what the form holds: the template being edited, its title, the question before leaving", async () => {
+    const { R } = await monter({});
+    const example = { name: "resume", title: "Résumé", content: "Résume {{texte}}" };
+    await R.editTemplate({ id: 5, name: "mine", title: "Mine", content: "a\r\nb" } as never);
+    expect(R.templateForm.value?.content).toBe("a\nb");
+    expect(R.templateDirty.value).toBe(false);
+    if (R.templateForm.value) R.templateForm.value.content = "";
+    R.useTemplateExample(example);
+    expect(R.templateForm.value).toEqual({ id: 5, name: "mine", title: "Mine", content: "Résume {{texte}}" });
+    expect(R.templateDirty.value).toBe(true);
+    await R.startNewTemplate();
+    if (R.templateForm.value) R.templateForm.value.title = "Ma synthèse";
+    R.useTemplateExample(example);
+    expect(R.templateForm.value).toMatchObject({ id: null, name: "ma-synthese", title: "Ma synthèse" });
+    await R.cancelTemplateEdit();
+    expect(R.templateForm.value).toBeNull();
+    R.useTemplateExample(example);
+    expect(R.templateForm.value).toEqual({ id: null, ...example });
+    expect(R.templateDirty.value).toBe(false);
   });
 });

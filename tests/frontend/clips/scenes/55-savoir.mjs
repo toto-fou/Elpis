@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** tests/frontend/clips/scenes/55-savoir.mjs — clips du bloc « Le savoir du compte » : skills (bibliothèque, épingle, création), mémoire long terme, prompts sauvegardés et gabarits */
+/** tests/frontend/clips/scenes/55-savoir.mjs — clips du bloc « Le savoir du compte » : skills (bibliothèque, épingle, création), mémoire long terme et prompts sauvegardés */
 import { ouvrirPlateau, revenirAuDepart } from '../lib/tournage.mjs';
 
 const SAISIE = 'textarea[placeholder]';
@@ -20,20 +20,18 @@ const NOTES = ['Fenêtre de maintenance : le jeudi de 20 h à 22 h.', 'Les certi
 const FAIT = 'L’astreinte réseau change le lundi à 9 h.';
 const DEMANDE = 'Rédige le compte rendu de la réunion à partir de mes notes : décisions prises, actions avec responsable et échéance, points en suspens.';
 const REPONSE = 'Voici le compte rendu.\n\n**Décisions**\n\n- La migration du pare-feu de Lyon est fixée au jeudi 12.\n\n**Actions**\n\n- Préparer le plan de retour arrière — équipe réseau, avant mardi.\n\n**Points en suspens**\n\n- Le budget des liaisons de secours reste à valider.';
-const GABARIT = { name: 'resume', title: 'Résumé de document', content: 'Résume le document joint pour {{destinataire | placeholder="ex. la direction"}}, en {{longueur | select:options=["5 lignes","10 lignes","une page"]}}, sur un ton {{ton | select:options=["neutre","formel"]}}.' };
 
-// Remet le compte à zéro pour ce bloc : conversations des clips, skills personnels, prompts, gabarits, mémoire.
+// Remet le compte à zéro pour ce bloc : conversations des clips, skills personnels, prompts, mémoire.
 async function vider({ api, core }) {
     const fixes = new Set(core.chats.map((c) => c.id));
     for (const c of (await api.req('GET', '/api/saved/chats')).items.filter((x) => !fixes.has(x.id))) await api.req('DELETE', `/api/saved/chats/${c.id}`);
     for (const s of (await api.req('GET', '/api/skills?scope=user')).skills) await api.req('DELETE', `/api/skills/${encodeURIComponent(s.name)}?scope=user`);
     for (const p of (await api.req('GET', '/api/prompts')).items) await api.req('DELETE', `/api/prompts/${p.id}`);
-    for (const g of (await api.req('GET', '/api/prompt-templates')).items) await api.req('DELETE', `/api/prompt-templates/${g.id}`);
     for (const genre of ['user', 'memory']) await api.req('PUT', `/api/memory/state/${genre}`, { entries: [] });
 }
 
 // Quitte la conversation ouverte, vide le compte, pose ce que le clip demande, puis recharge l'écran d'accueil.
-async function poser(plateau, { skills = false, memoire = false, prompts = [], gabarit = false } = {}) {
+async function poser(plateau, { skills = false, memoire = false, prompts = [] } = {}) {
     const { api } = plateau;
     await accueil(plateau.page);
     await vider(plateau);
@@ -44,7 +42,6 @@ async function poser(plateau, { skills = false, memoire = false, prompts = [], g
         await api.req('PUT', '/api/memory/state/memory', { entries: NOTES });
     }
     for (const p of prompts) await api.req('POST', '/api/prompts', p);
-    if (gabarit) await api.req('POST', '/api/prompt-templates', GABARIT);
     await revenirAuDepart(plateau);
     await accueil(plateau.page);
 }
@@ -230,32 +227,6 @@ export default {
                 await pause(400);
                 await ligne.click();
                 await page.waitForFunction((t) => document.querySelector('.elpis-compose-card textarea')?.value === t, DEMANDE);
-                await saisie.hover();
-            },
-        },
-        {
-            nom: 'prompts-template',
-            cadre: CHAT,
-            max: 7,
-            async preparer(plateau) { await poser(plateau, { gabarit: true }); },
-            async jouer({ page }, { pause }) {
-                const saisie = page.locator(SAISIE).last();
-                await saisie.click();
-                await saisie.pressSequentially('/template', { delay: 20 });
-                await pause(300);
-                await saisie.press('Enter');
-                const ligne = page.locator('[data-slash-level="values"] li[data-slash-row]', { hasText: 'Résumé de document' });
-                await ligne.waitFor();
-                await pause(300);
-                await ligne.click();
-                await page.locator('[data-template-fill]').waitFor();
-                const destinataire = page.locator('#tpl-f-destinataire');
-                await destinataire.click();
-                await destinataire.pressSequentially('la direction', { delay: 20 });
-                await page.locator('#tpl-f-longueur').selectOption('10 lignes');
-                await pause(400);
-                await page.locator('[data-template-insert]').click();
-                await page.waitForFunction(() => (document.querySelector('.elpis-compose-card textarea')?.value || '').includes('la direction'));
                 await saisie.hover();
             },
         },

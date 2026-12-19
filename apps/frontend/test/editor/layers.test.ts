@@ -1,32 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/editor/layers.test.ts — menus de l'interface moderne : Échap ferme le menu du dessus, sinon la cascade continue ; explorateur posé sur le code. */
-import { afterEach, describe, expect, it, vi } from "vitest";
+/** apps/frontend/test/editor/layers.test.ts — menus gardés dans leur cadre ; explorateur posé sur le code. */
+import { afterEach, describe, expect, it } from "vitest";
 
-import { pushLayer, explorerOverlaid, closeOpenLayer, keepInFrame } from "../../src/features/editor/layers";
+import { explorerOverlaid, keepInFrame } from "../../src/features/editor/layers";
 
 afterEach(() => {
   document.body.innerHTML = "";
-});
-
-describe("Échap", () => {
-  it("rien d'ouvert : la cascade continue", () => {
-    expect(closeOpenLayer()).toBe(false);
-  });
-
-  it("le menu du dessus d'abord ; retiré, il ne se ferme plus", () => {
-    const below = vi.fn();
-    const above = vi.fn();
-    const removeBelow = pushLayer(below);
-    const removeAbove = pushLayer(above);
-    expect(closeOpenLayer()).toBe(true);
-    expect(above).toHaveBeenCalledOnce();
-    expect(below).not.toHaveBeenCalled();
-    removeAbove();
-    expect(closeOpenLayer()).toBe(true);
-    expect(below).toHaveBeenCalledOnce();
-    removeBelow();
-    expect(closeOpenLayer()).toBe(false);
-  });
 });
 
 describe("menu dans son cadre", () => {

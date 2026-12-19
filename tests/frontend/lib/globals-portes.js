@@ -37,7 +37,6 @@ function globalsChat() {
     elpisLineDiff: { ...src("utils/line-diff.ts") },
     elpisMinimalEdit: { ...src("utils/minimal-edit.ts") },
     elpisOffice: { ...src("utils/office-model.ts") },
-    elpisTemplates: src("features/chat/composer/templates.ts").elpisTemplates,
     copyImageFields: images.copyImageFields,
     parseImageCommand: images.parseImageCommand,
     imageVariantRequest: images.imageVariantRequest,

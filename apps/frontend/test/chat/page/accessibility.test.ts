@@ -194,6 +194,7 @@ describe("garde de focus des grandes fenêtres", () => {
       toolInfo: ref(null),
       showModelProps: ref(false),
       assistantForm: ref({ open: false, id: "", valeurs: {} }),
+      templateFill: { open: false },
     };
     const s = {
       modules: { chat } as unknown as KeyboardState["modules"],

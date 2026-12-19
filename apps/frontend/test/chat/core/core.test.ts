@@ -107,6 +107,18 @@ async function jusqua(fini: () => boolean): Promise<void> {
   for (let k = 0; k < 400 && !fini(); k++) await vi.advanceTimersByTimeAsync(25);
 }
 
+describe("sign-out", () => {
+  it("closes the template window: the next account sees neither the template nor the values typed", async () => {
+    const { api, scope } = monter(refs());
+    const fill = api["templateFill"] as { open: boolean; template: unknown; values: object };
+    await (api["openTemplate"] as (tpl: object) => Promise<boolean>)({ name: "t", content: "{{a}}" });
+    expect(fill.open).toBe(true);
+    (api["resetOnLogout"] as (explicit: boolean) => void)(true);
+    expect(fill).toMatchObject({ open: false, template: null, values: {} });
+    scope.stop();
+  });
+});
+
 beforeEach(() => {
   vi.useFakeTimers({
     toFake: [

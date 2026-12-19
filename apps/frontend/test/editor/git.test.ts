@@ -221,7 +221,7 @@ describe("a repo stopped in a Git operation", () => {
     const asked: string[] = [];
     const v = mount(
       (url, init) => {
-        if (url.includes(`/git/${action}`)) {
+        if (new RegExp(`/git/${action}(\\?|$)`, "u").test(url)) {
           sent.push(JSON.parse(String(init?.body)));
           return Promise.resolve(replies.shift() ?? null);
         }
@@ -324,5 +324,22 @@ describe("a repo stopped in a Git operation", () => {
     const v = panel("restore-commit", [json({ detail: "A merge is in progress" }, 400)], {}, [true]);
     await v.api.gitRestoreCommit("abcdef1234");
     expect([v.toasts, v.asked.length]).toEqual([["A merge is in progress"], 1]);
+  });
+
+  it("a remote branch: sent whole, the local one that follows it is named", async () => {
+    const v = panel("checkout", [json({ ok: true, message: "" })], { branch: "feat/x" });
+    await v.api.gitCheckout("origin/feat/x", { track: true });
+    expect(v.sent).toEqual([{ repo: "r", branch: "origin/feat/x", track: true }]);
+    expect(v.toasts).toEqual(["Branche : feat/x"]);
+  });
+
+  it.each([
+    [200, 1],
+    [400, 0],
+  ])("a remote answered %i: its branches fetched %i time(s)", async (code, times) => {
+    const v = panel("(remote|fetch)", [json({ ok: true, detail: "no" }, code), json({ ok: true })], {});
+    v.api.gitRemoteForm.value.url = "https://h/o/r.git";
+    await v.api.gitSetRemote();
+    expect(v.sent).toHaveLength(1 + times);
   });
 });

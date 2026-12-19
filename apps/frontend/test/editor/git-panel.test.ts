@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 /** The panel on a repo in the given state, and the calls its buttons make. */
-async function panel(status: object) {
+async function panel(status: object, more: object = {}) {
   const calls: unknown[][] = [];
   const state: Record<string, unknown> = reactive({
     explorerTab: "git",
@@ -49,6 +49,7 @@ async function panel(status: object) {
     showGitRepoMenu: false,
     showGitBranchMenu: false,
     showGitMoreMenu: false,
+    ...more,
   });
   const ed = new Proxy(state, {
     get(target, key: string) {
@@ -113,4 +114,15 @@ describe("Git panel of a repo stopped in an operation", () => {
     expect(host.textContent).toContain("Aucune modification");
     expect([button("Abandonner"), button("Garder")]).toEqual([undefined, undefined]);
   });
+});
+
+it("branch menu: a remote branch keeps its full name, and is followed", async () => {
+  const gitBranches = { current: "main", local: ["main", "dev"], remote: ["origin/feat/x", "up/main"] };
+  const { calls, button } = await panel({}, { showGitBranchMenu: true, gitBranches });
+  button("dev")?.click();
+  button("up/main")?.click();
+  expect(calls).toEqual([
+    ["gitCheckout", "dev"],
+    ["gitCheckout", "up/main", { track: true }],
+  ]);
 });

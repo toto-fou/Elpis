@@ -1,69 +1,27 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/git-operation.test.ts — a repository stopped in a Git operation, end to end (real git, real sandbox agent): state read, files resolved, operation continued or aborted without losing other work. */
 import { spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  utimesSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, existsSync, mkdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { creerAppToolhost } from "../src/app";
-import { AgentClient } from "../src/files";
-import { RAPPEL_ABSENT } from "../src/files/commun";
-import { gitRoutes } from "../src/git/routes";
-import { configTest, entetes, journalMuet } from "./aides";
-import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
+import { PYTHON } from "./files/aides";
 import { git } from "./files/amont-git";
+import { commitFiles, headOf, readFile, realHost, writeFile } from "./git-real-host";
+import type { RealHost } from "./git-real-host";
 
-let cleanup: () => void;
-let sandbox: BacTest;
-let app: FastifyInstance;
-let work = "";
+let host: RealHost;
 let p = "";
 
-async function call(method: "GET" | "POST", route: string, data: Dict) {
-  const query = method === "GET" ? `?${new URLSearchParams(data as Record<string, string>)}` : "";
-  const r = await app.inject({
-    method,
-    url: `/api/sandbox/git/${route}${query}`,
-    headers: {
-      ...entetes(1, "alice"),
-      ...(method === "POST" ? { "content-type": "application/json" } : {}),
-    },
-    ...(method === "POST" ? { payload: JSON.stringify(data) } : {}),
-  });
-  return { status: r.statusCode, body: r.json() as Dict };
-}
-const post = (route: string, data: Dict = {}) => call("POST", route, { repo: "p", ...data });
-const state = async (repo = "p") => (await call("GET", "status", { repo })).body;
-
-function write(name: string, text: string, cwd = p): void {
-  mkdirSync(path.dirname(path.join(cwd, name)), { recursive: true });
-  writeFileSync(path.join(cwd, name), text);
-}
-const read = (name: string, cwd = p): string | null =>
-  existsSync(path.join(cwd, name)) ? readFileSync(path.join(cwd, name), "utf-8") : null;
-
-/** Writes files (`null`: removes one), commits everything, and gives the new head. */
-function commit(files: Record<string, string | null>, message: string, cwd = p): string {
-  for (const [name, text] of Object.entries(files))
-    if (text === null) rmSync(path.join(cwd, name));
-    else write(name, text, cwd);
-  git(cwd, "add", "-A");
-  git(cwd, "commit", "-q", "-m", message);
-  return head(cwd);
-}
-const head = (cwd = p): string => git(cwd, "rev-parse", "HEAD").trim();
+const post = (route: string, data: Dict = {}) => host.call("POST", route, { repo: "p", ...data });
+const state = async (repo = "p") => (await host.call("GET", "status", { repo })).body;
+const write = (name: string, text: string, cwd = p): void => writeFile(cwd, name, text);
+const read = (name: string, cwd = p): string | null => readFile(cwd, name);
+const commit = (files: Record<string, string | null>, message: string, cwd = p): string =>
+  commitFiles(cwd, files, message);
+const head = (): string => headOf(p);
 const changes = (): string[] => git(p, "status", "--porcelain").split("\n").filter(Boolean);
 const stashes = (): number => git(p, "stash", "list").split("\n").filter(Boolean).length;
 const subjects = (): string[] => git(p, "log", "--format=%s").trim().split("\n");
@@ -85,35 +43,13 @@ function diverge(side: Record<string, string | null>, main: Record<string, strin
 }
 
 beforeEach(async () => {
-  let root: string;
-  [root, cleanup] = dossierTemporaire("elpis-git-operation-");
-  sandbox = new BacTest(root, "alice");
-  work = sandbox.sandboxPath;
-  const agent = new AgentClient(sandbox);
-  app = await creerAppToolhost({
-    tc: configTest(),
-    familles: [
-      {
-        nom: "git",
-        routes: gitRoutes({
-          bac: { racine: async () => work, agent: async () => agent },
-          rappel: RAPPEL_ABSENT,
-          journal: journalMuet,
-        }),
-      },
-    ],
-    journal: journalMuet,
-  });
-  p = path.join(work, "p");
-  git(work, "init", "-q", "-b", "main", "p");
+  host = await realHost();
+  p = path.join(host.work, "p");
+  git(host.work, "init", "-q", "-b", "main", "p");
   commit({ "f.txt": "base\n", "other.txt": "other\n", "clean.txt": "clean\n", "gone.txt": "gone\n" }, "base");
 });
 
-afterEach(async () => {
-  await app.close();
-  await sandbox.arreter();
-  cleanup();
-});
+afterEach(() => host.close());
 
 describe.skipIf(!PYTHON)("stash applied with conflicts", { timeout: 60_000 }, () => {
   /** Pops a stash that conflicts on `f.txt` and brings other changes along, next to the account's own work. */
@@ -453,15 +389,15 @@ describe.skipIf(!PYTHON)("merge stopped on conflicts", { timeout: 60_000 }, () =
   });
 
   it("in a linked worktree", async () => {
-    const w = path.join(work, "w");
+    const w = path.join(host.work, "w");
     git(p, "worktree", "add", "-q", "-b", "side", w);
     commit({ "f.txt": "side\n" }, "side", w);
     commit({ "f.txt": "main\n" }, "main");
-    expect((await call("POST", "merge", { repo: "w", branch: "main" })).body).toMatchObject({
+    expect((await host.call("POST", "merge", { repo: "w", branch: "main" })).body).toMatchObject({
       conflicted_files: ["f.txt"],
     });
     expect([(await state("w"))["operation"], (await state())["operation"]]).toEqual(["merge", null]);
-    expect((await call("POST", "abort", { repo: "w" })).body).toEqual({ ok: true });
+    expect((await host.call("POST", "abort", { repo: "w" })).body).toEqual({ ok: true });
     expect(read("f.txt", w)).toBe("side\n");
   });
 });
@@ -549,7 +485,7 @@ describe.skipIf(!PYTHON)("operations started in the terminal", { timeout: 60_000
 
   it("a patch of `git am` is not a rebase: the current version is the one of the branch", async () => {
     diverge({ "f.txt": "side\n" }, { "f.txt": "main\n" });
-    const patch = path.join(work, "side.patch");
+    const patch = path.join(host.work, "side.patch");
     writeFileSync(patch, git(p, "format-patch", "-1", "--stdout", "side"));
     stops("am", "-3", patch);
     expect(await state()).toMatchObject({ operation: null, conflicted: [{ path: "f.txt" }] });
@@ -688,7 +624,7 @@ describe.skipIf(!PYTHON)("work done while an operation is stopped", { timeout: 6
       commit({ "f.txt": "side\n" }, "side");
       git(p, "switch", "-q", "main");
       commit({ "f.txt": "main\n" }, "main");
-      const cwd = path.join(work, repo);
+      const cwd = path.join(host.work, repo);
       if (repo !== "p") git(p, "worktree", "add", "-q", "-b", "topic", cwd);
       stopsIn(cwd, operation, ...commits);
       write(".env", "my secrets\n", cwd);

@@ -1597,30 +1597,15 @@
       [
        "p",
        [
-        "branch",
-        "--format=%(refname:short)|%(HEAD)"
+        "for-each-ref",
+        "--format=%(HEAD)%00%(symref)%00%(refname)",
+        "refs/heads",
+        "refs/remotes"
        ]
       ],
       [
        0,
-       "dev| \nmain|*\n x |\n",
-       "",
-       false,
-       false
-      ]
-     ],
-     [
-      [
-       "p",
-       [
-        "branch",
-        "-r",
-        "--format=%(refname:short)"
-       ]
-      ],
-      [
-       0,
-       "origin/HEAD\norigin/main\n\n  origin/dev \n",
+       " \u0000\u0000refs/heads/dev\n*\u0000\u0000refs/heads/main\n \u0000\u0000refs/heads/x\n \u0000refs/remotes/origin/main\u0000refs/remotes/origin/HEAD\n \u0000\u0000refs/remotes/origin/main\n \u0000\u0000refs/remotes/origin/dev\n",
        "",
        false,
        false
@@ -1655,20 +1640,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--format=%(refname:short)|%(HEAD)"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "branch",
-       "-r",
-       "--format=%(refname:short)"
+       "for-each-ref",
+       "--format=%(HEAD)%00%(symref)%00%(refname)",
+       "refs/heads",
+       "refs/remotes"
       ],
       30,
       8388608,
@@ -1707,12 +1682,12 @@
        "p",
        [
         "branch",
-        "--format=%(refname:short)|%(HEAD)"
+        "--show-current"
        ]
       ],
       [
        0,
-       "(HEAD detached at abc)| \n",
+       " \n",
        "",
        false,
        false
@@ -1722,13 +1697,15 @@
       [
        "p",
        [
-        "branch",
-        "--show-current"
+        "for-each-ref",
+        "--format=%(HEAD)%00%(symref)%00%(refname)",
+        "refs/heads",
+        "refs/remotes"
        ]
       ],
       [
        0,
-       " \n",
+       " \u0000\u0000refs/heads/main\n",
        "",
        false,
        false
@@ -1741,7 +1718,7 @@
     "corps": {
      "current": "",
      "local": [
-      "(HEAD detached at abc)"
+      "main"
      ],
      "remote": []
     },
@@ -1758,8 +1735,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--format=%(refname:short)|%(HEAD)"
+       "for-each-ref",
+       "--format=%(HEAD)%00%(symref)%00%(refname)",
+       "refs/heads",
+       "refs/remotes"
       ],
       30,
       8388608,
@@ -1771,18 +1750,6 @@
       [
        "branch",
        "--show-current"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "branch",
-       "-r",
-       "--format=%(refname:short)"
       ],
       30,
       8388608,
@@ -2471,7 +2438,9 @@
       [
        "neuf/sous",
        [
-        "init"
+        "init",
+        "-b",
+        "main"
        ]
       ],
       [
@@ -2504,7 +2473,9 @@
       "git",
       "neuf/sous",
       [
-       "init"
+       "init",
+       "-b",
+       "main"
       ],
       30,
       8388608,
@@ -2536,7 +2507,9 @@
       [
        "",
        [
-        "init"
+        "init",
+        "-b",
+        "main"
        ]
       ],
       [
@@ -2559,7 +2532,9 @@
       "git",
       "",
       [
-       "init"
+       "init",
+       "-b",
+       "main"
       ],
       30,
       8388608,
@@ -4135,6 +4110,24 @@
        false,
        false
       ]
+     ],
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
+      ]
      ]
     ]
    },
@@ -4181,6 +4174,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ],
      [
@@ -4284,6 +4290,24 @@
        false,
        false
       ]
+     ],
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
+      ]
      ]
     ]
    },
@@ -4317,6 +4341,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ],
      [
@@ -4401,31 +4438,15 @@
       [
        "p",
        [
-        "rev-parse",
-        "--abbrev-ref",
-        "--symbolic-full-name",
-        "@{upstream}"
-       ]
-      ],
-      [
-       128,
-       "",
-       "",
-       false,
-       false
-      ]
-     ],
-     [
-      [
-       "p",
-       [
-        "branch",
-        "--show-current"
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
        ]
       ],
       [
        0,
-       "neuve\n",
+       "*\u0000neuve\u0000\u0000\u0000\u0000\n",
        "",
        false,
        false
@@ -4483,6 +4504,19 @@
       "git",
       "p",
       [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "remote",
        "get-url",
        "--all",
@@ -4497,33 +4531,9 @@
       "git",
       "p",
       [
-       "rev-parse",
-       "--abbrev-ref",
-       "--symbolic-full-name",
-       "@{upstream}"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
        "config",
        "--get-all",
        "remote.origin.push"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "branch",
-       "--show-current"
       ],
       30,
       8388608,
@@ -4613,6 +4623,24 @@
        false,
        false
       ]
+     ],
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
+      ]
      ]
     ]
    },
@@ -4661,6 +4689,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ],
      [
@@ -4760,6 +4801,24 @@
        false,
        false
       ]
+     ],
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
+      ]
      ]
     ]
    },
@@ -4792,6 +4851,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ],
      [
@@ -4872,6 +4944,24 @@
        false,
        false
       ]
+     ],
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
+      ]
      ]
     ]
    },
@@ -4904,6 +4994,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ],
      [
@@ -4985,6 +5088,24 @@
        false,
        false
       ]
+     ],
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
+      ]
      ]
     ]
    },
@@ -5018,6 +5139,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ],
      [
@@ -5099,6 +5233,24 @@
        false,
        false
       ]
+     ],
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
+      ]
      ]
     ]
    },
@@ -5131,6 +5283,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ],
      [
@@ -5211,6 +5376,24 @@
        false,
        false
       ]
+     ],
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
+      ]
      ]
     ]
    },
@@ -5243,6 +5426,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ],
      [
@@ -5323,6 +5519,24 @@
        false,
        false
       ]
+     ],
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
+      ]
      ]
     ]
    },
@@ -5362,6 +5576,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ],
      [
@@ -5442,6 +5669,24 @@
        false,
        false
       ]
+     ],
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
+      ]
      ]
     ]
    },
@@ -5474,6 +5719,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ],
      [
@@ -5533,6 +5791,26 @@
        }
       ]
      ]
+    ],
+    "git": [
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
+      ]
+     ]
     ]
    },
    "sortie": {
@@ -5547,6 +5825,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ],
      [
@@ -5610,6 +5901,24 @@
        false,
        false
       ]
+     ],
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
+      ]
      ]
     ]
    },
@@ -5625,6 +5934,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ],
      [
@@ -5668,6 +5990,26 @@
        }
       ]
      ]
+    ],
+    "git": [
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
+      ]
+     ]
     ]
    },
    "sortie": {
@@ -5682,6 +6024,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ]
     ]
@@ -5711,6 +6066,26 @@
        }
       ]
      ]
+    ],
+    "git": [
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
+      ]
+     ]
     ]
    },
    "sortie": {
@@ -5725,6 +6100,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ]
     ]
@@ -5774,6 +6162,24 @@
        false,
        false
       ]
+     ],
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
+      ]
      ]
     ]
    },
@@ -5808,6 +6214,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ],
      [
@@ -5888,6 +6307,24 @@
        false,
        false
       ]
+     ],
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
+      ]
      ]
     ]
    },
@@ -5921,6 +6358,19 @@
        "p",
        "p/.git"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
+      ],
+      30,
+      8388608,
       false
      ],
      [
@@ -5988,30 +6438,15 @@
       [
        "p",
        [
-        "branch",
-        "--show-current"
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
        ]
       ],
       [
        0,
-       "main\n",
-       "",
-       false,
-       false
-      ]
-     ],
-     [
-      [
-       "p",
-       [
-        "config",
-        "--get",
-        "branch.main.remote"
-       ]
-      ],
-      [
-       0,
-       "up\n",
+       "*\u0000main\u0000refs/remotes/up/main\u0000\u0000up\u0000up\n",
        "",
        false,
        false
@@ -6066,8 +6501,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--show-current"
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
       ],
       30,
       8388608,
@@ -6078,55 +6515,9 @@
       "p",
       [
        "config",
-       "--get",
-       "branch.main.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "pull.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "pull.ff"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "branch",
-       "--show-current"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "branch.main.remote"
+       "-z",
+       "--get-regexp",
+       "^(branch\\..*\\.rebase|pull\\.(rebase|ff))$"
       ],
       30,
       8388608,
@@ -6190,13 +6581,15 @@
       [
        "p",
        [
-        "branch",
-        "--show-current"
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
        ]
       ],
       [
        0,
-       "main\n",
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
        "",
        false,
        false
@@ -6207,13 +6600,14 @@
        "p",
        [
         "config",
-        "--get",
-        "pull.rebase"
+        "-z",
+        "--get-regexp",
+        "^(branch\\..*\\.rebase|pull\\.(rebase|ff))$"
        ]
       ],
       [
        0,
-       "true\n",
+       "pull.rebase\ntrue\u0000",
        "",
        false,
        false
@@ -6263,8 +6657,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--show-current"
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
       ],
       30,
       8388608,
@@ -6275,43 +6671,9 @@
       "p",
       [
        "config",
-       "--get",
-       "branch.main.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "pull.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "branch",
-       "--show-current"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "branch.main.remote"
+       "-z",
+       "--get-regexp",
+       "^(branch\\..*\\.rebase|pull\\.(rebase|ff))$"
       ],
       30,
       8388608,
@@ -6372,13 +6734,15 @@
       [
        "p",
        [
-        "branch",
-        "--show-current"
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
        ]
       ],
       [
        0,
-       "main\n",
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
        "",
        false,
        false
@@ -6389,13 +6753,14 @@
        "p",
        [
         "config",
-        "--get",
-        "pull.rebase"
+        "-z",
+        "--get-regexp",
+        "^(branch\\..*\\.rebase|pull\\.(rebase|ff))$"
        ]
       ],
       [
        0,
-       "False\n",
+       "pull.rebase\nFalse\u0000",
        "",
        false,
        false
@@ -6445,8 +6810,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--show-current"
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
       ],
       30,
       8388608,
@@ -6457,55 +6824,9 @@
       "p",
       [
        "config",
-       "--get",
-       "branch.main.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "pull.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "pull.ff"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "branch",
-       "--show-current"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "branch.main.remote"
+       "-z",
+       "--get-regexp",
+       "^(branch\\..*\\.rebase|pull\\.(rebase|ff))$"
       ],
       30,
       8388608,
@@ -6566,13 +6887,15 @@
       [
        "p",
        [
-        "branch",
-        "--show-current"
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
        ]
       ],
       [
        0,
-       "main\n",
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
        "",
        false,
        false
@@ -6583,13 +6906,14 @@
        "p",
        [
         "config",
-        "--get",
-        "branch.main.rebase"
+        "-z",
+        "--get-regexp",
+        "^(branch\\..*\\.rebase|pull\\.(rebase|ff))$"
        ]
       ],
       [
        0,
-       "merges\n",
+       "branch.main.rebase\nmerges\u0000",
        "",
        false,
        false
@@ -6639,8 +6963,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--show-current"
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
       ],
       30,
       8388608,
@@ -6651,31 +6977,9 @@
       "p",
       [
        "config",
-       "--get",
-       "branch.main.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "branch",
-       "--show-current"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "branch.main.remote"
+       "-z",
+       "--get-regexp",
+       "^(branch\\..*\\.rebase|pull\\.(rebase|ff))$"
       ],
       30,
       8388608,
@@ -6736,13 +7040,15 @@
       [
        "p",
        [
-        "branch",
-        "--show-current"
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
        ]
       ],
       [
        0,
-       "main\n",
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
        "",
        false,
        false
@@ -6753,13 +7059,14 @@
        "p",
        [
         "config",
-        "--get",
-        "pull.ff"
+        "-z",
+        "--get-regexp",
+        "^(branch\\..*\\.rebase|pull\\.(rebase|ff))$"
        ]
       ],
       [
        0,
-       "only\n",
+       "pull.ff\nonly\u0000",
        "",
        false,
        false
@@ -6809,8 +7116,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--show-current"
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
       ],
       30,
       8388608,
@@ -6821,55 +7130,9 @@
       "p",
       [
        "config",
-       "--get",
-       "branch.main.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "pull.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "pull.ff"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "branch",
-       "--show-current"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "branch.main.remote"
+       "-z",
+       "--get-regexp",
+       "^(branch\\..*\\.rebase|pull\\.(rebase|ff))$"
       ],
       30,
       8388608,
@@ -6930,13 +7193,15 @@
       [
        "p",
        [
-        "branch",
-        "--show-current"
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
        ]
       ],
       [
        0,
-       "main\n",
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
        "",
        false,
        false
@@ -6947,13 +7212,14 @@
        "p",
        [
         "config",
-        "--get",
-        "pull.ff"
+        "-z",
+        "--get-regexp",
+        "^(branch\\..*\\.rebase|pull\\.(rebase|ff))$"
        ]
       ],
       [
        0,
-       "true\n",
+       "pull.ff\ntrue\u0000",
        "",
        false,
        false
@@ -7003,8 +7269,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--show-current"
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
       ],
       30,
       8388608,
@@ -7015,55 +7283,9 @@
       "p",
       [
        "config",
-       "--get",
-       "branch.main.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "pull.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "pull.ff"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "branch",
-       "--show-current"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "branch.main.remote"
+       "-z",
+       "--get-regexp",
+       "^(branch\\..*\\.rebase|pull\\.(rebase|ff))$"
       ],
       30,
       8388608,
@@ -7118,6 +7340,26 @@
        }
       ]
      ]
+    ],
+    "git": [
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
+      ]
+     ]
     ]
    },
    "pull": [
@@ -7166,8 +7408,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--show-current"
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
       ],
       30,
       8388608,
@@ -7227,30 +7471,15 @@
       [
        "p",
        [
-        "branch",
-        "--show-current"
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
        ]
       ],
       [
        0,
-       "f\n",
-       "",
-       false,
-       false
-      ]
-     ],
-     [
-      [
-       "p",
-       [
-        "config",
-        "--get",
-        "branch.f.remote"
-       ]
-      ],
-      [
-       0,
-       ".\n",
+       "*\u0000f\u0000refs/heads/main\u0000\u0000.\u0000.\n",
        "",
        false,
        false
@@ -7300,8 +7529,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--show-current"
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
       ],
       30,
       8388608,
@@ -7312,55 +7543,9 @@
       "p",
       [
        "config",
-       "--get",
-       "branch.f.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "pull.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "pull.ff"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "branch",
-       "--show-current"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "branch.f.remote"
+       "-z",
+       "--get-regexp",
+       "^(branch\\..*\\.rebase|pull\\.(rebase|ff))$"
       ],
       30,
       8388608,
@@ -7420,30 +7605,15 @@
       [
        "p",
        [
-        "branch",
-        "--show-current"
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
        ]
       ],
       [
        0,
-       "f\n",
-       "",
-       false,
-       false
-      ]
-     ],
-     [
-      [
-       "p",
-       [
-        "config",
-        "--get",
-        "branch.f.remote"
-       ]
-      ],
-      [
-       0,
-       "-x\n",
+       "*\u0000f\u0000refs/remotes/-x/f\u0000\u0000-x\u0000-x\n",
        "",
        false,
        false
@@ -7492,67 +7662,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--show-current"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "branch.f.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "pull.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "pull.ff"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "branch",
-       "--show-current"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "branch.f.remote"
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
       ],
       30,
       8388608,
@@ -7582,6 +7695,26 @@
        {
         "kind": "dir"
        }
+      ]
+     ]
+    ],
+    "git": [
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
       ]
      ]
     ]
@@ -7634,8 +7767,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--show-current"
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
       ],
       30,
       8388608,
@@ -7646,31 +7781,9 @@
       "p",
       [
        "config",
-       "--get",
-       "pull.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "pull.ff"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "branch",
-       "--show-current"
+       "-z",
+       "--get-regexp",
+       "^(branch\\..*\\.rebase|pull\\.(rebase|ff))$"
       ],
       30,
       8388608,
@@ -7710,6 +7823,26 @@
        {
         "kind": "dir"
        }
+      ]
+     ]
+    ],
+    "git": [
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
       ]
      ]
     ]
@@ -7765,8 +7898,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--show-current"
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
       ],
       30,
       8388608,
@@ -7777,31 +7912,9 @@
       "p",
       [
        "config",
-       "--get",
-       "pull.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "pull.ff"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "branch",
-       "--show-current"
+       "-z",
+       "--get-regexp",
+       "^(branch\\..*\\.rebase|pull\\.(rebase|ff))$"
       ],
       30,
       8388608,
@@ -7841,6 +7954,26 @@
        {
         "kind": "dir"
        }
+      ]
+     ]
+    ],
+    "git": [
+     [
+      [
+       "p",
+       [
+        "for-each-ref",
+        "--points-at=HEAD",
+        "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+        "refs/heads"
+       ]
+      ],
+      [
+       0,
+       "*\u0000main\u0000refs/remotes/origin/main\u0000\u0000origin\u0000origin\n",
+       "",
+       false,
+       false
       ]
      ]
     ]
@@ -7892,8 +8025,10 @@
       "git",
       "p",
       [
-       "branch",
-       "--show-current"
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
       ],
       30,
       8388608,
@@ -7904,31 +8039,9 @@
       "p",
       [
        "config",
-       "--get",
-       "pull.rebase"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "--get",
-       "pull.ff"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "branch",
-       "--show-current"
+       "-z",
+       "--get-regexp",
+       "^(branch\\..*\\.rebase|pull\\.(rebase|ff))$"
       ],
       30,
       8388608,
@@ -8378,8 +8491,8 @@
       [
        "p",
        [
-        "checkout",
-        "-b",
+        "switch",
+        "-c",
         "feat"
        ]
       ],
@@ -8435,8 +8548,8 @@
       "git",
       "p",
       [
-       "checkout",
-       "-b",
+       "switch",
+       "-c",
        "feat"
       ],
       300,
@@ -8476,8 +8589,7 @@
       [
        "p",
        [
-        "checkout",
-        "--end-of-options",
+        "switch",
         "x"
        ]
       ],
@@ -8532,8 +8644,7 @@
       "git",
       "p",
       [
-       "checkout",
-       "--end-of-options",
+       "switch",
        "x"
       ],
       300,

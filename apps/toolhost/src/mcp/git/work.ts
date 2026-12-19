@@ -15,6 +15,7 @@ import {
   BILAN_STAT,
   brancheAgent,
   brancheCourante,
+  brancheValide,
   cheminSur,
   depotSur,
   errGit,
@@ -151,7 +152,7 @@ export function gitStartWork(
       const intent = intentionValide(a.branch_intent || "");
       const pol = await politique(c, rp);
       await assurerConfig(c, rp);
-      const base = (a.base || "").trim() || (await baseParDefaut(c, rp));
+      const base = brancheValide((a.base || "").trim() || (await baseParDefaut(c, rp)));
       if (!estProtegee(base, pol))
         return errGit(
           "base_not_protected",
@@ -442,7 +443,7 @@ export function gitSubmit(
         { branch: br, remote, returncode: push["returncode"] ?? null },
       );
     }
-    const base = (a.base || "").trim() || (await baseParDefaut(c, rp));
+    const base = brancheValide((a.base || "").trim() || (await baseParDefaut(c, rp)));
     const ahead = await lectureGit(c, rp, ["rev-list", "--count", `origin/${base}..HEAD`], {
       timeout: 4,
       maxOut: 200,

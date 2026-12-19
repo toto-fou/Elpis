@@ -121,6 +121,8 @@ function repoNameRefusal(repo: string): Dict | null {
       `invalid repo name: ${JSON.stringify(repo)}`,
       "Allowed chars: letters, digits, dot, dash, underscore.",
     );
+  if (repo.startsWith("-"))
+    return errGit(`invalid repo name: ${JSON.stringify(repo)}`, "Cannot start with '-'.");
   if (repo.startsWith(".") || repo === ".git")
     return errGit(`invalid repo name: ${JSON.stringify(repo)}`, "Cannot start with '.' or be named '.git'.");
   return null;
@@ -144,7 +146,7 @@ async function initOrClone(c: CompteGit, act: string, a: GitActionArgs): Promise
         `Folder already exists. Use a different repo name or remove it first via manage_files(action='delete', path=${JSON.stringify(repo)}, recursive=True).`,
       );
     const branch = a.branch ? brancheValide(a.branch) : "main";
-    const cmd = ["git", "init", "-q", "-b", branch, repo];
+    const cmd = ["git", "init", "-q", "-b", branch, "--", repo];
     if (a.dry_run)
       return ok({ dry_run: true, action: "init", repo, would_run: cmd, would_create: cwdConteneur(repo) });
     const lookalike = await c.esp.jumeauUnicode(repo);

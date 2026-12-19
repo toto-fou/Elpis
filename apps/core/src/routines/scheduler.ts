@@ -985,7 +985,10 @@ export class Scheduler {
         if (block) {
           const first = messages[0];
           if (first !== undefined && first.role === "system") first.content = `${first.content}\n\n${block}`;
-          else messages.unshift({ role: "system", content: block });
+          else {
+            const base = config.SYSTEM_PROMPT_DEFAULT.trim();
+            messages.unshift({ role: "system", content: base ? `${base}\n\n${block}` : block });
+          }
         }
         checkAborted();
         const runKey = runChatKey(routine.id, runId);

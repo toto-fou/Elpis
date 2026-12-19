@@ -47,7 +47,7 @@ describe("BUILD_ID", () => {
 
   it("APP_BUILD_ID hors forme sûre ignoré par les réglages", () => {
     const base = realpathSync(mkdtempSync(path.join(DOSSIER_TEST, "build-")));
-    const env = { APP_DB_PATH: path.join(base, "app.db"), MCP_SERVERS_DIR: path.join(base, "mcp") };
+    const env = { APP_DB_PATH: path.join(base, "app.db") };
     const avec = (v: string) =>
       calculerReglages({ ...env, APP_BUILD_ID: v }, {}, RACINE, path.join(base, "config.json")).reglages
         .BUILD_ID;

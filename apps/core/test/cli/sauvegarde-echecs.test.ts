@@ -108,7 +108,6 @@ function dossiers(): RestoreFolders {
     sandboxDir: join(R, "sb"),
     memoryDir: join(R, "memoire"),
     globalSkillsDir: join(R, "user_db", "global_skills"),
-    mcpDir: join(R, "mcp"),
     skinsDir: join(R, "skins"),
     skillsDir: join(R, "skills"),
   };
@@ -124,7 +123,6 @@ beforeEach(async () => {
     DB_BACKEND: "sqlite",
     PROJECT_ROOT: R,
     SANDBOX_DIR: join(R, "sb"),
-    MCP_SERVERS_DIR: join(R, "mcp"),
     SKINS_DIR: join(R, "skins"),
     USER_SKILLS_DIR: join(R, "skills"),
   });
@@ -287,15 +285,15 @@ describe("restauration : base vivante et cas limites", () => {
   it("membre au CRC faux : archive refusée (BadZipFile) avant toute écriture, base vivante comprise", async () => {
     const brut = zipDe([
       ["db/app.db", baseSqlite([[8, "remplaçante"]])],
-      ["mcp_custom_servers/a.py", "a"],
-      ["mcp_custom_servers/b.py", "bbbb"],
+      ["user_skins/a.css", "a"],
+      ["user_skins/b.css", "bbbb"],
     ]);
-    const i = brut.lastIndexOf(Buffer.from("mcp_custom_servers/b.py"));
+    const i = brut.lastIndexOf(Buffer.from("user_skins/b.css"));
     brut.writeUInt32LE((brut.readUInt32LE(i - 30) + 1) >>> 0, i - 30);
     const z = join(R, "r.zip");
     writeFileSync(z, brut);
     await expect(restoreFromZip(z, "full", dossiers(), base)).rejects.toMatchObject({ type: "BadZipFile" });
-    expect(existsSync(join(R, "mcp", "a.py"))).toBe(false);
+    expect(existsSync(join(R, "skins", "a.css"))).toBe(false);
     expect(await base.valeurs("SELECT id FROM users")).toEqual([[1]]);
     const r = await restoreFromZip(z, "db", dossiers(), base);
     expect([r.restored, r.dbReplaced]).toEqual([["db/app.db"], true]);
@@ -574,7 +572,7 @@ describe("envoi distant : clé SSH lisible par son groupe (comptes séparés)", 
     vi.stubEnv("FAUX_SSH_CODE", "1");
     expect((await runTest())["ok"]).toBe(false);
     vi.stubEnv("FAUX_SSH_CODE", "0");
-    expect((await runSend(base, "mcp"))["ok"]).toBe(true);
+    expect((await runSend(base, "sandboxes"))["ok"]).toBe(true);
     const copies = vus();
     expect(copies).toHaveLength(3);
     for (const [chemin, droits] of copies) {
@@ -649,7 +647,7 @@ describe("envoi distant : verrou et planificateur", () => {
     const autre = new VerrouFichier(sendLockPath(), { battement: true });
     expect(await autre.essayer()).toBe(true);
     try {
-      expect(await runSend(base, "mcp")).toEqual({ ok: false, error: "Un envoi est déjà en cours." });
+      expect(await runSend(base, "sandboxes")).toEqual({ ok: false, error: "Un envoi est déjà en cours." });
     } finally {
       await autre.rendre();
     }
@@ -664,7 +662,7 @@ describe("envoi distant : verrou et planificateur", () => {
       enabled: true,
       connector: "mounted",
       dest_path: dest,
-      scope: "mcp",
+      scope: "sandboxes",
       schedule_enabled: true,
       schedule_every: 2,
       schedule_unit: "hours",
@@ -684,7 +682,7 @@ describe("envoi distant : verrou et planificateur", () => {
     meneur = true;
     for (let n = 0; n < 200 && readdirSync(dest).length === 0; n++) await attendre(10);
     const deposes = readdirSync(dest);
-    expect(deposes).toEqual([expect.stringMatching(/^backup_mcp_[0-9]+\.zip$/u)]);
+    expect(deposes).toEqual([expect.stringMatching(/^backup_sandboxes_[0-9]+\.zip$/u)]);
     maintenant += 3600;
     await attendre(40);
     expect(readdirSync(dest)).toEqual(deposes);

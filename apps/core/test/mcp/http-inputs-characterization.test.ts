@@ -123,8 +123,6 @@ describe("/api/mcp request forms", () => {
       statuses[`PUT ${id}`] = (await send(admin, "PUT", `/api/mcp/shared-servers/${id}`, body))[0];
       statuses[`DELETE ${id}`] = (await send(admin, "DELETE", `/api/mcp/shared-servers/${id}`))[0];
     }
-    statuses["DELETE custom ../x"] = (await send(admin, "DELETE", "/api/mcp/custom-servers/..%2Fx"))[0];
-    statuses["DELETE custom absent"] = (await send(admin, "DELETE", "/api/mcp/custom-servers/absent"))[0];
     expect(statuses).toEqual({
       "PUT shared:999": 404,
       "DELETE shared:999": 404,
@@ -136,8 +134,6 @@ describe("/api/mcp request forms", () => {
       "DELETE shared:%2B1": 200,
       "PUT shared:1.0": 400,
       "DELETE shared:1.0": 400,
-      "DELETE custom ../x": 404,
-      "DELETE custom absent": 404,
     });
   });
 

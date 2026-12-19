@@ -42,7 +42,7 @@ function demarrer(base: string, env: Record<string, string> = {}) {
     return true;
   }) as typeof process.stderr.write);
   try {
-    const env2 = { APP_DB_PATH: path.join(base, "app.db"), MCP_SERVERS_DIR: path.join(base, "mcp"), ...env };
+    const env2 = { APP_DB_PATH: path.join(base, "app.db"), ...env };
     const { reglages } = calculerReglages(env2, {}, RACINE, path.join(base, "config.json"));
     return { secret: reglages.SESSION_SECRET, erreurs };
   } finally {
@@ -51,8 +51,8 @@ function demarrer(base: string, env: Record<string, string> = {}) {
 }
 
 const fichierSecret = (base: string): string => path.join(base, ".session_secret");
-/** Fichiers du dossier de la base, hors du dossier des serveurs MCP que le calcul crée. */
-const contenu = (base: string): string[] => readdirSync(base).filter((n) => n !== "mcp");
+/** Files of the base's folder. */
+const contenu = (base: string): string[] => readdirSync(base);
 
 describe("hôte d'outils (APP_SERVICE=toolhost)", () => {
   it("ne crée jamais le fichier", () => {
@@ -147,7 +147,6 @@ describe("APP_SESSION_SECRET_FILE (fichier explicite, lu seulement)", () => {
     try {
       const env = {
         APP_DB_PATH: path.join(base, "app.db"),
-        MCP_SERVERS_DIR: path.join(base, "mcp"),
         APP_SESSION_SECRET_FILE: explicite,
       };
       expect(() => calculerReglages(env, {}, RACINE, path.join(base, "config.json"))).toThrow(
@@ -177,7 +176,7 @@ describe("APP_SESSION_SECRET_FILE (fichier explicite, lu seulement)", () => {
     expect(demarrer(base, { APP_SESSION_SECRET_FILE: explicite, APP_SESSION_SECRET: FORT }).secret).toBe(
       FORT,
     );
-    const env = { APP_DB_PATH: path.join(base, "app.db"), MCP_SERVERS_DIR: path.join(base, "mcp") };
+    const env = { APP_DB_PATH: path.join(base, "app.db") };
     let erreurs = "";
     const espion = vi.spyOn(process.stderr, "write").mockImplementation(((m: string) => {
       erreurs += m;

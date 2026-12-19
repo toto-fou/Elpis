@@ -36,11 +36,11 @@
     },
     {
       "argv": [
-        "mcp"
+        "sandboxes"
       ],
       "valeurs": {
         "dest": null,
-        "scope": "mcp"
+        "scope": "sandboxes"
       }
     },
     {
@@ -49,7 +49,7 @@
       ],
       "code": 2,
       "stdout": "",
-      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: argument scope: invalid choice: 'tout' (choose from full, db, sandboxes, mcp)\n"
+      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n./elpis backup: error: argument scope: invalid choice: 'tout' (choose from full, db, sandboxes)\n"
     },
     {
       "argv": [
@@ -57,7 +57,7 @@
       ],
       "code": 2,
       "stdout": "",
-      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: argument scope: invalid choice: 'Full' (choose from full, db, sandboxes, mcp)\n"
+      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n./elpis backup: error: argument scope: invalid choice: 'Full' (choose from full, db, sandboxes)\n"
     },
     {
       "argv": [
@@ -65,7 +65,7 @@
       ],
       "code": 2,
       "stdout": "",
-      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: argument scope: invalid choice: '' (choose from full, db, sandboxes, mcp)\n"
+      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n./elpis backup: error: argument scope: invalid choice: '' (choose from full, db, sandboxes)\n"
     },
     {
       "argv": [
@@ -80,22 +80,22 @@
     {
       "argv": [
         "--dest=/tmp/b",
-        "mcp"
+        "sandboxes"
       ],
       "valeurs": {
         "dest": "/tmp/b",
-        "scope": "mcp"
+        "scope": "sandboxes"
       }
     },
     {
       "argv": [
-        "mcp",
+        "sandboxes",
         "--dest",
         "x"
       ],
       "valeurs": {
         "dest": "x",
-        "scope": "mcp"
+        "scope": "sandboxes"
       }
     },
     {
@@ -118,7 +118,7 @@
       ],
       "code": 2,
       "stdout": "",
-      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: argument --dest: expected one argument\n"
+      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n./elpis backup: error: argument --dest: expected one argument\n"
     },
     {
       "argv": [
@@ -127,7 +127,7 @@
       ],
       "code": 2,
       "stdout": "",
-      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: argument --dest: expected one argument\n"
+      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n./elpis backup: error: argument --dest: expected one argument\n"
     },
     {
       "argv": [
@@ -147,7 +147,7 @@
       ],
       "code": 2,
       "stdout": "",
-      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: argument --dest: expected one argument\n"
+      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n./elpis backup: error: argument --dest: expected one argument\n"
     },
     {
       "argv": [
@@ -168,7 +168,7 @@
       ],
       "code": 2,
       "stdout": "",
-      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: unrecognized arguments: db\n"
+      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n./elpis backup: error: unrecognized arguments: db\n"
     },
     {
       "argv": [
@@ -176,7 +176,7 @@
       ],
       "code": 2,
       "stdout": "",
-      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: unrecognized arguments: --vite\n"
+      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n./elpis backup: error: unrecognized arguments: --vite\n"
     },
     {
       "argv": [
@@ -184,7 +184,7 @@
       ],
       "code": 2,
       "stdout": "",
-      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: unrecognized arguments: -x\n"
+      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n./elpis backup: error: unrecognized arguments: -x\n"
     },
     {
       "argv": [
@@ -192,7 +192,7 @@
       ],
       "code": 2,
       "stdout": "",
-      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: argument scope: invalid choice: '-' (choose from full, db, sandboxes, mcp)\n"
+      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n./elpis backup: error: argument scope: invalid choice: '-' (choose from full, db, sandboxes)\n"
     },
     {
       "argv": [
@@ -211,7 +211,7 @@
       ],
       "code": 2,
       "stdout": "",
-      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: argument scope: invalid choice: '--dest' (choose from full, db, sandboxes, mcp)\n"
+      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n./elpis backup: error: argument scope: invalid choice: '--dest' (choose from full, db, sandboxes)\n"
     },
     {
       "argv": [
@@ -228,7 +228,7 @@
         "-h"
       ],
       "code": 0,
-      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
+      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
       "stderr": ""
     },
     {
@@ -236,7 +236,7 @@
         "--help"
       ],
       "code": 0,
-      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
+      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
       "stderr": ""
     },
     {
@@ -244,7 +244,7 @@
         "--he"
       ],
       "code": 2,
-      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
+      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
       "stderr": ""
     },
     {
@@ -253,7 +253,7 @@
         "-h"
       ],
       "code": 0,
-      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
+      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
       "stderr": ""
     },
     {
@@ -263,7 +263,7 @@
       ],
       "code": 0,
       "stdout": "",
-      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: argument scope: invalid choice: 'tout' (choose from full, db, sandboxes, mcp)\n"
+      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n./elpis backup: error: argument scope: invalid choice: 'tout' (choose from full, db, sandboxes)\n"
     },
     {
       "argv": [
@@ -271,7 +271,7 @@
         "tout"
       ],
       "code": 0,
-      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
+      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
       "stderr": ""
     },
     {
@@ -280,14 +280,14 @@
       ],
       "code": 2,
       "stdout": "",
-      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: argument -h/--help: ignored explicit argument '1'\n"
+      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n./elpis backup: error: argument -h/--help: ignored explicit argument '1'\n"
     },
     {
       "argv": [
         "-hx"
       ],
       "code": 2,
-      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
+      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
       "stderr": ""
     },
     {
@@ -306,7 +306,7 @@
       ],
       "code": 2,
       "stdout": "",
-      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: argument scope: invalid choice: 'été' (choose from full, db, sandboxes, mcp)\n"
+      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n./elpis backup: error: argument scope: invalid choice: 'été' (choose from full, db, sandboxes)\n"
     },
     {
       "argv": [
@@ -314,7 +314,7 @@
       ],
       "code": 2,
       "stdout": "",
-      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: argument scope: invalid choice: '-1' (choose from full, db, sandboxes, mcp)\n"
+      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]\n./elpis backup: error: argument scope: invalid choice: '-1' (choose from full, db, sandboxes)\n"
     },
     {
       "argv": [

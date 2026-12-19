@@ -97,7 +97,6 @@ describe("files placed beside the base: APP_DB_PATH spelling → base, local tok
       {
         DB_PATH: "{T}/deep/../db/app.db",
         LOCAL_MCP_TOKEN_FILE: "{T}/real/db/.local_mcp_token",
-        MCP_SERVERS_DIR: "{T}/real/db/mcp_custom_servers",
         USER_SKILLS_DIR: "{T}/real/db/user_skills",
         SKINS_DIR: "{T}/real/db/user_skins",
         secret: "{T}/real/db/.session_secret",
@@ -108,7 +107,6 @@ describe("files placed beside the base: APP_DB_PATH spelling → base, local tok
       {
         DB_PATH: "{T}/real/db/app.db",
         LOCAL_MCP_TOKEN_FILE: "{T}/real/db/.local_mcp_token",
-        MCP_SERVERS_DIR: "{T}/real/db/mcp_custom_servers",
         USER_SKILLS_DIR: "{T}/real/db/user_skills",
         SKINS_DIR: "{T}/real/db/user_skins",
         secret: "{T}/real/db/.session_secret",
@@ -119,7 +117,6 @@ describe("files placed beside the base: APP_DB_PATH spelling → base, local tok
       {
         DB_PATH: "{T}/real/db/app.db",
         LOCAL_MCP_TOKEN_FILE: "{T}/real/db/.local_mcp_token",
-        MCP_SERVERS_DIR: "{T}/real/db/mcp_custom_servers",
         USER_SKILLS_DIR: "{T}/real/db/user_skills",
         SKINS_DIR: "{T}/real/db/user_skins",
         secret: "{T}/real/db/.session_secret",
@@ -130,7 +127,6 @@ describe("files placed beside the base: APP_DB_PATH spelling → base, local tok
       {
         DB_PATH: "{T}/real/db/app.db",
         LOCAL_MCP_TOKEN_FILE: "{T}/real/db/.local_mcp_token",
-        MCP_SERVERS_DIR: "{T}/real/db/mcp_custom_servers",
         USER_SKILLS_DIR: "{T}/real/db/user_skills",
         SKINS_DIR: "{T}/real/db/user_skins",
         secret: "{T}/real/db/.session_secret",
@@ -141,7 +137,6 @@ describe("files placed beside the base: APP_DB_PATH spelling → base, local tok
       {
         DB_PATH: "{T}/root/user_db/app.db",
         LOCAL_MCP_TOKEN_FILE: "{T}/root/user_db/.local_mcp_token",
-        MCP_SERVERS_DIR: "{T}/mcp_custom_servers",
         USER_SKILLS_DIR: "{T}/root/user_skills",
         SKINS_DIR: "{T}/root/user_skins",
         secret: "{T}/root/user_db/.session_secret",
@@ -152,7 +147,6 @@ describe("files placed beside the base: APP_DB_PATH spelling → base, local tok
       {
         DB_PATH: "{T}/real/db",
         LOCAL_MCP_TOKEN_FILE: "{T}/real/.local_mcp_token",
-        MCP_SERVERS_DIR: "{T}/real/mcp_custom_servers",
         USER_SKILLS_DIR: "{T}/real/user_skills",
         SKINS_DIR: "{T}/real/user_skins",
         secret: "{T}/real/.session_secret",
@@ -165,7 +159,6 @@ describe("files placed beside the base: APP_DB_PATH spelling → base, local tok
     const got: Record<string, string> = {
       DB_PATH: reglages.DB_PATH,
       LOCAL_MCP_TOKEN_FILE: reglages.LOCAL_MCP_TOKEN_FILE,
-      MCP_SERVERS_DIR: reglages.MCP_SERVERS_DIR,
       USER_SKILLS_DIR: reglages.USER_SKILLS_DIR,
       SKINS_DIR: reglages.SKINS_DIR,
     };

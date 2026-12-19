@@ -4,13 +4,10 @@ import { DOSSIER_TEST } from "./environnement";
 
 import {
   chmodSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   realpathSync,
-  rmdirSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -173,20 +170,14 @@ function appel(fonction: () => unknown, j: [string, string][]): Appel {
   }
 }
 
-/** Défaut de `MCP_SERVERS_DIR` (`<dépôt>/../mcp_custom_servers`), créé par tout scénario qui n'en donne pas. */
-const MCP_PAR_DEFAUT = path.join(path.dirname(RACINE), "mcp_custom_servers");
-
 interface Prepare {
   tmp: string;
   env: Record<string, string>;
-  mcpAvant: boolean;
 }
 
-/** Temporaire du scénario supprimé, et le dossier MCP par défaut s'il est apparu pendant le scénario (vide). */
-function nettoyer({ tmp, mcpAvant }: Prepare): void {
+/** The scenario's temporary folder, removed. */
+function nettoyer({ tmp }: Prepare): void {
   rmSync(tmp, { recursive: true, force: true });
-  if (!mcpAvant && existsSync(MCP_PAR_DEFAUT) && readdirSync(MCP_PAR_DEFAUT).length === 0)
-    rmdirSync(MCP_PAR_DEFAUT);
 }
 
 function preparer(scenario: Scenario): Prepare {
@@ -208,7 +199,7 @@ function preparer(scenario: Scenario): Prepare {
   else if (scenario.config != null) writeFileSync(cheminConfig, sub(scenario.config));
   const env: Record<string, string> = { APP_CONFIG_PATH: cheminConfig };
   for (const [nom, valeur] of Object.entries(scenario.env ?? {})) env[nom] = sub(valeur);
-  return { tmp, env, mcpAvant: existsSync(MCP_PAR_DEFAUT) };
+  return { tmp, env };
 }
 
 interface Capture {
@@ -363,7 +354,7 @@ function rejouerScenario(scenario: Scenario, tmp: string, env: Record<string, st
 describe("recorded scenarios of the settings", () => {
   it(`covers ${vecteurs.scenarios.length} scenarios and ${vecteurs.cles.length} settings`, () => {
     expect(vecteurs.scenarios.length).toBeGreaterThanOrEqual(12);
-    expect(vecteurs.cles.length).toBe(148);
+    expect(vecteurs.cles.length).toBe(147);
     expect(vecteurs.scenarios[0]?.nom).toBe(vecteurs.reference.scenario);
   });
 

@@ -27,7 +27,6 @@ beforeEach(async () => {
     DB_BACKEND: "sqlite",
     PROJECT_ROOT: R,
     SANDBOX_DIR: join(R, "sb"),
-    MCP_SERVERS_DIR: join(R, "mcp"),
     SKINS_DIR: join(R, "skins"),
     USER_SKILLS_DIR: join(R, "skills"),
   });

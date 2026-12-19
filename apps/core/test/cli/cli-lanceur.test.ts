@@ -108,7 +108,7 @@ describe("dossiers d'écriture hors du dépôt", () => {
       lire({
         app: { sandbox_dir: "/srv/bacs", db_path: "donnees/app.db", memory_dir: "/x\nExecStartPre=+/bin/sh" },
         rag: { store_dir: "/srv/rag" },
-        mcp: { servers_dir: 42 },
+        skins: { dir: 42 },
         backup: { remote: { connector: "mounted", dest_path: "/mnt/s" } },
       }).split("\n"),
     ).toEqual([

@@ -1,18 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/mcp/routes-mcp.test.ts — famille `/api/mcp` : panneau rejoué sur les enregistrements (commande détectée, noms, chemins, corps partagés), dossiers déposés, catégories, manifeste, bibliothèque partagée (stdio refusé, secrets jamais rendus, invalidation), bouton « Tester » contre de faux serveurs MCP ; SQLite et PostgreSQL. */
+/** apps/core/test/mcp/routes-mcp.test.ts — famille `/api/mcp` : panneau rejoué sur les enregistrements (commande détectée, noms, chemins, corps partagés), catégories, manifeste, bibliothèque partagée (stdio refusé, secrets jamais rendus, invalidation), bouton « Tester » contre de faux serveurs MCP ; SQLite et PostgreSQL. */
 import "../llm/environnement-fournisseurs";
 
 import { randomBytes } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -215,7 +206,7 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
       systeme: path.join(racine, "absente.key"),
       repli: path.join(racine, ".vault.key"),
     });
-    restaurer = surchargerConfig({ MCP_SERVERS_DIR: racine, MAX_UPLOAD_BYTES: 64 });
+    restaurer = surchargerConfig({ MAX_UPLOAD_BYTES: 64 });
     evenements = [];
     desabonner = surInvalidationMcp((e) => {
       evenements.push(e);
@@ -232,52 +223,33 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
     await t.fermer();
   });
 
-  it("inventaire : les 8 routes de main (dépôt de dossier retiré = 404), écritures réservées à l'admin ; anonyme = 401, compte = 403 « Admin required »", async () => {
+  it("inventaire : les 7 routes de main (dépôt de dossier retiré = 404), écritures réservées à l'admin ; anonyme = 401, compte = 403 « Admin required »", async () => {
     const inventaire = JSON.parse(
       readFileSync(new URL("../vecteurs/routes-inventory.json", import.meta.url), "utf-8"),
     ) as { routes: { methodes: string[]; chemin: string; process: string[]; etat: string }[] };
     const attendues = inventaire.routes.filter(
       (r) => r.chemin.startsWith("/api/mcp/") && r.etat !== "retiré",
     );
-    expect(attendues).toHaveLength(8);
+    expect(attendues).toHaveLength(7);
     const montees = app.elpis.routes.filter((r) => r.famille === "mcp");
-    expect(montees).toHaveLength(8);
+    expect(montees).toHaveLength(7);
     expect((await appel(ADMIN, "POST", "/api/mcp/upload", {})).statusCode).toBe(404);
     const admin = new Set([
-      "DELETE /api/mcp/custom-servers/:name",
       "POST /api/mcp/shared-servers",
       "PUT /api/mcp/shared-servers/:server_id",
       "DELETE /api/mcp/shared-servers/:server_id",
     ]);
     for (const r of attendues) {
-      const chemin = r.chemin.replace("{name}", ":name").replace("{server_id}", ":server_id");
+      const chemin = r.chemin.replace("{server_id}", ":server_id");
       const cle = `${r.methodes[0]} ${chemin}`;
       const m = montees.find((x) => x.chemin === chemin && x.methodes.some((v) => v === r.methodes[0]));
       expect([r.process, m?.acces], cle).toEqual([["main"], admin.has(cle) ? "admin" : "session"]);
-      const url = chemin.replace(":name", "x").replace(":server_id", "shared:1");
+      const url = chemin.replace(":server_id", "shared:1");
       const anonyme = await app.inject({ method: r.methodes[0] as Methode, url });
       expect([anonyme.statusCode, anonyme.json()], cle).toEqual([401, { detail: "not logged in" }]);
       if (admin.has(cle))
         expect((await appel(BOB, r.methodes[0] as Methode, url, {})).json(), cle).toEqual(NON_ADMIN);
     }
-  });
-
-  it("suppression d'un dossier : nom contrôlé, lien sortant refusé, fichier = 500, puis 404", async () => {
-    mkdirSync(path.join(racine, "srv", "a"), { recursive: true });
-    writeFileSync(path.join(racine, "note"), "x");
-    const ailleurs = mkdtempSync(path.join(dossier, "cible-"));
-    symlinkSync(ailleurs, path.join(racine, "sortant"));
-    const supprimer = (nom: string) => appel(ADMIN, "DELETE", `/api/mcp/custom-servers/${nom}`);
-    for (const nom of ["a..b", "a%5Cb", "a%00b", "sortant"])
-      expect((await supprimer(nom)).json(), nom).toEqual({ detail: "Nom invalide" });
-    expect(existsSync(ailleurs)).toBe(true);
-    expect((await supprimer("absent")).json()).toEqual({ detail: "Serveur introuvable" });
-    expect((await supprimer("note")).json()).toEqual({
-      detail: `Erreur suppression: not a directory: "${realpathSync(path.join(racine, "note"))}"`,
-    });
-    expect((await supprimer("srv")).json()).toEqual({ ok: true });
-    expect(existsSync(path.join(racine, "srv"))).toBe(false);
-    expect((await supprimer("srv")).json()).toEqual({ detail: "Serveur introuvable" });
   });
 
   it("catégories : registre vivant sans les catégories cachées, outils détaillés en fin de fiche ; serveurs externes du manifeste", async () => {

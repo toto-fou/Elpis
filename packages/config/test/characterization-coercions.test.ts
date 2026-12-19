@@ -472,7 +472,7 @@ const BOOT_READ_PATHS_TODAY: readonly string[] = [
   "maintenance.routine_runs_retention_days", "maintenance.session_messages_retention_days",
   "maintenance.tool_metrics_retention_days", "maintenance.usage_events_retention_days",
   "mcp.local_client_tokens", "mcp.local_host", "mcp.local_port", "mcp.local_servers", "mcp.local_token",
-  "mcp.local_tool_families", "mcp.local_url", "mcp.servers_dir", "mcp.tools_cache_ttl_sec",
+  "mcp.local_tool_families", "mcp.local_url", "mcp.tools_cache_ttl_sec",
   "memory.enabled", "memory.memory_char_limit", "memory.user_char_limit",
   "metrics.business_hours.days", "metrics.business_hours.end", "metrics.business_hours.start",
   "metrics.timezone",
@@ -552,7 +552,6 @@ beforeAll(() => {
   baseEnv = {
     APP_SERVICE: "toolhost",
     APP_DB_PATH: path.join(tmp, "db", "app.db"),
-    MCP_SERVERS_DIR: path.join(tmp, "mcp"),
     APP_SANDBOX_DIR: path.join(tmp, "sandboxes"),
     APP_SKILLS_DIR: path.join(tmp, "skills"),
     APP_USER_SKILLS_DIR: path.join(tmp, "user_skills"),
@@ -677,7 +676,6 @@ describe("BOOT_READ_PATHS", () => {
         sandbox_dir: baseEnv["APP_SANDBOX_DIR"],
         memory_dir: baseEnv["APP_MEMORY_DIR"],
       },
-      mcp: { servers_dir: baseEnv["MCP_SERVERS_DIR"] },
       skills: { dir: baseEnv["APP_SKILLS_DIR"], user_dir: baseEnv["APP_USER_SKILLS_DIR"] },
       skins: { dir: baseEnv["APP_SKINS_DIR"] },
     };
@@ -697,7 +695,6 @@ describe("BOOT_READ_PATHS", () => {
       "app.db_path",
       "app.memory_dir",
       "app.sandbox_dir",
-      "mcp.servers_dir",
       "skills.dir",
       "skills.user_dir",
       "skins.dir",

@@ -231,8 +231,7 @@
   "scopes": [
    "full",
    "db",
-   "sandboxes",
-   "mcp"
+   "sandboxes"
   ],
   "restaurations": [
    [
@@ -409,19 +408,6 @@
     ]
    ],
    [
-    "mcp",
-    [
-     [
-      "mcp_custom_servers/m.py",
-      "m"
-     ],
-     [
-      "user_db/b.txt",
-      "b"
-     ]
-    ]
-   ],
-   [
     "sandboxes",
     [
      [
@@ -459,7 +445,7 @@
     "/api/admin/restore",
     {
      "form": {
-      "scope": "mcp"
+      "scope": "sandboxes"
      },
      "fichiers": []
     },
@@ -553,7 +539,7 @@
     "/api/admin/restore",
     {
      "form": {
-      "scope": "mcp"
+      "scope": "sandboxes"
      },
      "fichiers": [
       [
@@ -562,7 +548,7 @@
        {
         "zip": [
          [
-          "mcp_custom_servers/r.py",
+          "sandboxes/alice/r.txt",
           "r"
          ]
         ]
@@ -731,9 +717,11 @@
     "POST",
     "/api/admin/backup/remote/send",
     {
-     "scope": "mcp"
+     "scope": "sandboxes"
     },
-    null
+    {
+     "SANDBOX_DIR": "<R>/sb-vide"
+    }
    ],
    [
     "POST",
@@ -758,9 +746,11 @@
     "POST",
     "/api/admin/backup/remote/send",
     {
-     "scope": "mcp"
+     "scope": "sandboxes"
     },
-    null
+    {
+     "SANDBOX_DIR": "<R>/sb-vide"
+    }
    ],
    [
     "POST",
@@ -815,9 +805,11 @@
     "POST",
     "/api/admin/backup/remote/send",
     {
-     "scope": "mcp"
+     "scope": "sandboxes"
     },
-    null
+    {
+     "SANDBOX_DIR": "<R>/sb-vide"
+    }
    ],
    [
     "POST",
@@ -873,14 +865,44 @@
     "POST",
     "/api/admin/backup/remote/send",
     {
-     "scope": "mcp"
+     "scope": "sandboxes"
     },
-    null
+    {
+     "SANDBOX_DIR": "<R>/sb-vide"
+    }
    ],
    [
     "GET",
     "/api/admin/backup/remote",
     null,
+    null
+   ],
+   [
+    "POST",
+    "/api/admin/restore",
+    {
+     "form": {
+      "scope": "full"
+     },
+     "fichiers": [
+      [
+       "file",
+       "a.zip",
+       {
+        "zip": [
+         [
+          "mcp_custom_servers/r.py",
+          "r"
+         ],
+         [
+          "user_skins/clair/skin.css",
+          "s"
+         ]
+        ]
+       }
+      ]
+     ]
+    },
     null
    ]
   ],
@@ -1114,44 +1136,6 @@
      "methode": 8,
      "crc": "<db>",
      "taille": "<db>",
-     "drapeaux": 0,
-     "systeme": 3,
-     "version": 20,
-     "extraction": 20
-    },
-    {
-     "nom": "mcp_custom_servers/srv/req.txt",
-     "date": [
-      2023,
-      11,
-      14,
-      22,
-      28,
-      20
-     ],
-     "attr": 2175008768,
-     "methode": 0,
-     "crc": 2992096929,
-     "taille": 7,
-     "drapeaux": 0,
-     "systeme": 3,
-     "version": 20,
-     "extraction": 20
-    },
-    {
-     "nom": "mcp_custom_servers/srv/server.py",
-     "date": [
-      2023,
-      11,
-      14,
-      22,
-      26,
-      40
-     ],
-     "attr": 2179792896,
-     "methode": 0,
-     "crc": 3985680136,
-     "taille": 8,
      "drapeaux": 0,
      "systeme": 3,
      "version": 20,
@@ -1731,63 +1715,6 @@
      }
     ]
    ]
-  },
-  "mcp": {
-   "nom": "backup_mcp_1800000000.zip",
-   "mode": 384,
-   "membres": [
-    {
-     "nom": "mcp_custom_servers/srv/req.txt",
-     "date": [
-      2023,
-      11,
-      14,
-      22,
-      28,
-      20
-     ],
-     "attr": 2175008768,
-     "methode": 0,
-     "crc": 2992096929,
-     "taille": 7,
-     "drapeaux": 0,
-     "systeme": 3,
-     "version": 20,
-     "extraction": 20
-    },
-    {
-     "nom": "mcp_custom_servers/srv/server.py",
-     "date": [
-      2023,
-      11,
-      14,
-      22,
-      26,
-      40
-     ],
-     "attr": 2179792896,
-     "methode": 0,
-     "crc": 3985680136,
-     "taille": 8,
-     "drapeaux": 0,
-     "systeme": 3,
-     "version": 20,
-     "extraction": 20
-    }
-   ],
-   "textes": {},
-   "base": null,
-   "metriques": [
-    [
-     "backup_created",
-     1,
-     {
-      "scope": "mcp",
-      "skipped": 0,
-      "bytes": "<octets>"
-     }
-    ]
-   ]
   }
  },
  "restaurations": [
@@ -1803,7 +1730,6 @@
     "sandboxes/alice//y.txt",
     "sandboxes/alice/lien",
     "sandboxes/nouveau/a/b.txt",
-    "mcp_custom_servers/srv/server.py",
     "user_skins/s2/skin.json",
     "user_skills/k/SKILL.md"
    ],
@@ -1814,7 +1740,7 @@
     "sandboxes/../x: nom non canonique, ignoré",
     "sandboxes/alice/vers-bob/z.txt: symlink or non-directory on the path: \"alice/vers-bob\"",
     "sandboxes/alice/work/w.txt: agent_unavailable",
-    "mcp_custom_servers/../../hors: chemin hors du dossier cible"
+    "mcp_custom_servers/: 2 fichier(s) non restaurés (les serveurs MCP déposés n'existent plus dans Elpis)"
    ],
    "remplacee": true,
    "tables": [
@@ -2015,7 +1941,7 @@
      "mcp/srv/server.py",
      "f",
      493,
-     "print(2)"
+     "print(1)"
     ],
     [
      "skins/s1/skin.json",
@@ -2246,7 +2172,7 @@
      "mcp/srv/server.py",
      "f",
      493,
-     "print(2)"
+     "print(1)"
     ],
     [
      "skins/s1/skin.json",
@@ -2480,242 +2406,7 @@
      "mcp/srv/server.py",
      "f",
      493,
-     "print(2)"
-    ],
-    [
-     "skins/s1/skin.json",
-     "f",
-     420,
-     "{\"id\": \"s1\"}"
-    ],
-    [
-     "skins/s2/skin.json",
-     "f",
-     420,
-     "{}"
-    ],
-    [
-     "skills/k/SKILL.md",
-     "f",
-     420,
-     "# k2"
-    ],
-    [
-     "cible/generated_images/2/b.png",
-     "f",
-     384,
-     "png2"
-    ]
-   ]
-  },
-  {
-   "restored": [
-    "mcp_custom_servers/m.py"
-   ],
-   "errors": [],
-   "remplacee": false,
-   "tables": [
-    "avant"
-   ],
-   "users": null,
-   "arbre": [
-    [
-     "user_db/.config_boot.json",
-     "f",
-     384,
-     "{}"
-    ],
-    [
-     "user_db/.db_password",
-     "f",
-     384,
-     "pw"
-    ],
-    [
-     "user_db/a.txt",
-     "f",
-     384,
-     "a"
-    ],
-    [
-     "user_db/fifo",
-     "s"
-    ],
-    [
-     "user_db/illisible",
-     "f",
-     0,
-     null
-    ],
-    [
-     "user_db/lien-fichier",
-     "l",
-     "secret.key"
-    ],
-    [
-     "user_db/lien-mort",
-     "l",
-     "nulle-part"
-    ],
-    [
-     "user_db/nulle-part",
-     "f",
-     384,
-     "par le lien"
-    ],
-    [
-     "user_db/secret.key",
-     "f",
-     384,
-     "restauré"
-    ],
-    [
-     "user_db/été.txt",
-     "f",
-     420,
-     "accent"
-    ],
-    [
-     "user_db/configs/1.json",
-     "f",
-     420,
-     "{}"
-    ],
-    [
-     "user_db/generated_images/1/a.png",
-     "f",
-     384,
-     "png"
-    ],
-    [
-     "user_db/logs/a.log",
-     "f",
-     420,
-     "log"
-    ],
-    [
-     "user_db/run/main.pid",
-     "f",
-     420,
-     "1"
-    ],
-    [
-     "user_db/sub/profond.txt",
-     "f",
-     384,
-     "profond"
-    ],
-    [
-     "user_db/sub/logs/garde.txt",
-     "f",
-     416,
-     "gardé"
-    ],
-    [
-     "sb/top.txt",
-     "f",
-     420,
-     "racine"
-    ],
-    [
-     "sb/.dl_spool/y",
-     "f",
-     384,
-     "y"
-    ],
-    [
-     "sb/.elpis-relay/r",
-     "f",
-     384,
-     "r"
-    ],
-    [
-     "sb/alice/ancien.txt",
-     "f",
-     420,
-     "1970"
-    ],
-    [
-     "sb/alice/fifo",
-     "s"
-    ],
-    [
-     "sb/alice/illisible",
-     "f",
-     0,
-     null
-    ],
-    [
-     "sb/alice/lien",
-     "f",
-     420,
-     "écrase le lien"
-    ],
-    [
-     "sb/alice/notes.txt",
-     "f",
-     420,
-     "notes v2"
-    ],
-    [
-     "sb/alice/x.txt",
-     "f",
-     420,
-     "x"
-    ],
-    [
-     "sb/alice/y.txt",
-     "f",
-     420,
-     "y"
-    ],
-    [
-     "sb/alice/.cache/x.bin",
-     "f",
-     384,
-     "bin"
-    ],
-    [
-     "sb/alice/.elpis-agent/sock",
-     "f",
-     384,
-     "s"
-    ],
-    [
-     "sb/alice/sous/été.md",
-     "f",
-     420,
-     "é"
-    ],
-    [
-     "sb/alice/work/w.txt",
-     "f",
-     420,
-     "travail"
-    ],
-    [
-     "sb/nouveau/a/b.txt",
-     "f",
-     420,
-     "b"
-    ],
-    [
-     "mcp/m.py",
-     "f",
-     420,
-     "m"
-    ],
-    [
-     "mcp/srv/req.txt",
-     "f",
-     420,
-     "fastmcp"
-    ],
-    [
-     "mcp/srv/server.py",
-     "f",
-     493,
-     "print(2)"
+     "print(1)"
     ],
     [
      "skins/s1/skin.json",
@@ -2941,12 +2632,6 @@
      "b"
     ],
     [
-     "mcp/m.py",
-     "f",
-     420,
-     "m"
-    ],
-    [
      "mcp/srv/req.txt",
      "f",
      420,
@@ -2956,7 +2641,7 @@
      "mcp/srv/server.py",
      "f",
      493,
-     "print(2)"
+     "print(1)"
     ],
     [
      "skins/s1/skin.json",
@@ -3000,17 +2685,12 @@
    "config": "{}"
   },
   {
-   "statut": 200,
+   "statut": 400,
    "entetes": {
-    "content-type": "application/zip",
-    "content-disposition": "attachment; filename=\"backup_mcp_<ts>.zip\""
+    "content-type": "application/json"
    },
    "corps": {
-    "membres": [
-     "mcp_custom_servers/m.py",
-     "mcp_custom_servers/srv/req.txt",
-     "mcp_custom_servers/srv/server.py"
-    ]
+    "detail": "scope invalide"
    },
    "faux": [],
    "depot": [],
@@ -3134,7 +2814,7 @@
    },
    "corps": {
     "ok": true,
-    "scope": "mcp",
+    "scope": "sandboxes",
     "restored": 1,
     "errors": [],
     "restart_required": false
@@ -3683,11 +3363,11 @@
    "corps": {
     "ok": true,
     "error": "",
-    "filename": "backup_mcp_<ts>.zip"
+    "filename": "backup_sandboxes_<ts>.zip"
    },
    "faux": [],
    "depot": [
-    "backup_mcp_<ts>.zip"
+    "backup_sandboxes_<ts>.zip"
    ],
    "fichiers": {
     ".backup_ssh_key": [
@@ -3712,7 +3392,7 @@
    },
    "faux": [],
    "depot": [
-    "backup_mcp_<ts>.zip"
+    "backup_sandboxes_<ts>.zip"
    ],
    "fichiers": {
     ".backup_ssh_key": [
@@ -3746,7 +3426,7 @@
    "faux": [],
    "depot": [
     "backup_complet_<ts>_incomplet.zip",
-    "backup_mcp_<ts>.zip"
+    "backup_sandboxes_<ts>.zip"
    ],
    "fichiers": {
     ".backup_ssh_key": [
@@ -3774,7 +3454,7 @@
    "faux": [],
    "depot": [
     "backup_complet_<ts>_incomplet.zip",
-    "backup_mcp_<ts>.zip",
+    "backup_sandboxes_<ts>.zip",
     "backup_sandboxes_<ts>_incomplet.zip"
    ],
    "fichiers": {
@@ -3826,7 +3506,7 @@
    "faux": [],
    "depot": [
     "backup_complet_<ts>_incomplet.zip",
-    "backup_mcp_<ts>.zip",
+    "backup_sandboxes_<ts>.zip",
     "backup_sandboxes_<ts>_incomplet.zip"
    ],
    "fichiers": {
@@ -3880,7 +3560,7 @@
    "faux": [],
    "depot": [
     "backup_complet_<ts>_incomplet.zip",
-    "backup_mcp_<ts>.zip",
+    "backup_sandboxes_<ts>.zip",
     "backup_sandboxes_<ts>_incomplet.zip"
    ],
    "fichiers": {
@@ -3909,7 +3589,7 @@
    ],
    "depot": [
     "backup_complet_<ts>_incomplet.zip",
-    "backup_mcp_<ts>.zip",
+    "backup_sandboxes_<ts>.zip",
     "backup_sandboxes_<ts>_incomplet.zip"
    ],
    "fichiers": {
@@ -3932,14 +3612,14 @@
    "corps": {
     "ok": true,
     "error": "",
-    "filename": "backup_mcp_<ts>.zip"
+    "filename": "backup_sandboxes_<ts>.zip"
    },
    "faux": [
-    "rsync --timeout=300 -e ssh -p 2200 -o StrictHostKeyChecking=no -o UserKnownHostsFile=<R>/user_db/.backup_known_hosts -o ConnectTimeout=10 -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 -o LogLevel=ERROR -t -- <zip> u@h:/srv/b/backup_mcp_<ts>.zip pass=s3cret force=force"
+    "rsync --timeout=300 -e ssh -p 2200 -o StrictHostKeyChecking=no -o UserKnownHostsFile=<R>/user_db/.backup_known_hosts -o ConnectTimeout=10 -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 -o LogLevel=ERROR -t -- <zip> u@h:/srv/b/backup_sandboxes_<ts>.zip pass=s3cret force=force"
    ],
    "depot": [
     "backup_complet_<ts>_incomplet.zip",
-    "backup_mcp_<ts>.zip",
+    "backup_sandboxes_<ts>.zip",
     "backup_sandboxes_<ts>_incomplet.zip"
    ],
    "fichiers": {
@@ -3980,7 +3660,7 @@
      "last_send": {
       "at": 1800000000,
       "ok": true,
-      "filename": "backup_mcp_<ts>.zip",
+      "filename": "backup_sandboxes_<ts>.zip",
       "error": "",
       "trigger": "manual",
       "incomplete": false,
@@ -3993,7 +3673,7 @@
    "faux": [],
    "depot": [
     "backup_complet_<ts>_incomplet.zip",
-    "backup_mcp_<ts>.zip",
+    "backup_sandboxes_<ts>.zip",
     "backup_sandboxes_<ts>_incomplet.zip"
    ],
    "fichiers": {
@@ -4022,7 +3702,7 @@
    ],
    "depot": [
     "backup_complet_<ts>_incomplet.zip",
-    "backup_mcp_<ts>.zip",
+    "backup_sandboxes_<ts>.zip",
     "backup_sandboxes_<ts>_incomplet.zip"
    ],
    "fichiers": {
@@ -4049,7 +3729,7 @@
    "faux": [],
    "depot": [
     "backup_complet_<ts>_incomplet.zip",
-    "backup_mcp_<ts>.zip",
+    "backup_sandboxes_<ts>.zip",
     "backup_sandboxes_<ts>_incomplet.zip"
    ],
    "fichiers": {
@@ -4072,7 +3752,7 @@
    "faux": [],
    "depot": [
     "backup_complet_<ts>_incomplet.zip",
-    "backup_mcp_<ts>.zip",
+    "backup_sandboxes_<ts>.zip",
     "backup_sandboxes_<ts>_incomplet.zip"
    ],
    "fichiers": {
@@ -4109,7 +3789,7 @@
      "last_send": {
       "at": 1800000000,
       "ok": true,
-      "filename": "backup_mcp_<ts>.zip",
+      "filename": "backup_sandboxes_<ts>.zip",
       "error": "",
       "trigger": "manual",
       "incomplete": false,
@@ -4122,7 +3802,7 @@
    "faux": [],
    "depot": [
     "backup_complet_<ts>_incomplet.zip",
-    "backup_mcp_<ts>.zip",
+    "backup_sandboxes_<ts>.zip",
     "backup_sandboxes_<ts>_incomplet.zip"
    ],
    "fichiers": {
@@ -4147,7 +3827,7 @@
    ],
    "depot": [
     "backup_complet_<ts>_incomplet.zip",
-    "backup_mcp_<ts>.zip",
+    "backup_sandboxes_<ts>.zip",
     "backup_sandboxes_<ts>_incomplet.zip"
    ],
    "fichiers": {
@@ -4166,14 +3846,14 @@
    "corps": {
     "ok": true,
     "error": "",
-    "filename": "backup_mcp_<ts>.zip"
+    "filename": "backup_sandboxes_<ts>.zip"
    },
    "faux": [
-    "scp -q -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=<R>/user_db/.backup_known_hosts -o ConnectTimeout=10 -o PreferredAuthentications=publickey -o IdentitiesOnly=yes -i <R>/user_db/.backup_ssh_key -P 22 <zip> u@absent:/srv/backup_mcp_<ts>.zip"
+    "scp -q -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=<R>/user_db/.backup_known_hosts -o ConnectTimeout=10 -o PreferredAuthentications=publickey -o IdentitiesOnly=yes -i <R>/user_db/.backup_ssh_key -P 22 <zip> u@absent:/srv/backup_sandboxes_<ts>.zip"
    ],
    "depot": [
     "backup_complet_<ts>_incomplet.zip",
-    "backup_mcp_<ts>.zip",
+    "backup_sandboxes_<ts>.zip",
     "backup_sandboxes_<ts>_incomplet.zip"
    ],
    "fichiers": {
@@ -4211,7 +3891,7 @@
      "ok": true,
      "ok_at": 1800000000,
      "trigger": "manual",
-     "filename": "backup_mcp_<ts>.zip",
+     "filename": "backup_sandboxes_<ts>.zip",
      "error": ""
     },
     "key_present": true,
@@ -4221,7 +3901,35 @@
    "faux": [],
    "depot": [
     "backup_complet_<ts>_incomplet.zip",
-    "backup_mcp_<ts>.zip",
+    "backup_sandboxes_<ts>.zip",
+    "backup_sandboxes_<ts>_incomplet.zip"
+   ],
+   "fichiers": {
+    ".backup_ssh_key": [
+     384,
+     "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n"
+    ]
+   },
+   "config": "{\n  \"backup\": {\n    \"remote\": {\n      \"enabled\": true,\n      \"connector\": \"sftp\",\n      \"scope\": \"full\",\n      \"host\": \"absent\",\n      \"port\": 22,\n      \"user\": \"u\",\n      \"remote_path\": \"/srv\",\n      \"dest_path\": \"\",\n      \"strict_host_key_checking\": true,\n      \"schedule_enabled\": false,\n      \"schedule_every\": 1,\n      \"schedule_unit\": \"days\",\n      \"key_path\": \"<R>/user_db/.backup_ssh_key\",\n      \"known_hosts\": \"<R>/user_db/.backup_known_hosts\",\n      \"timeout_sec\": 300,\n      \"last_send\": {\n        \"at\": 0,\n        \"ok\": null,\n        \"ok_at\": 0,\n        \"trigger\": \"\",\n        \"filename\": \"\",\n        \"error\": \"\"\n      }\n    }\n  }\n}\n"
+  },
+  {
+   "statut": 200,
+   "entetes": {
+    "content-type": "application/json"
+   },
+   "corps": {
+    "ok": true,
+    "scope": "full",
+    "restored": 1,
+    "errors": [
+     "mcp_custom_servers/: 1 fichier(s) non restaurés (les serveurs MCP déposés n'existent plus dans Elpis)"
+    ],
+    "restart_required": false
+   },
+   "faux": [],
+   "depot": [
+    "backup_complet_<ts>_incomplet.zip",
+    "backup_sandboxes_<ts>.zip",
     "backup_sandboxes_<ts>_incomplet.zip"
    ],
    "fichiers": {

@@ -122,7 +122,6 @@ describe("verifierMontages", () => {
     it.each([
       ["SANDBOX_DIR", "/data/partage/bacs"],
       ["MEMORY_DIR", "/data/partage"],
-      ["MCP_SERVERS_DIR", "/data/partage/mcp"],
       ["CONFIG_JSON_PATH", "/data/partage/config.json"],
       ["DB_PATH", "/data/partage/app.db"],
     ])("%s dans la source ou la source elle-même : écartée", async (cle, valeur) => {

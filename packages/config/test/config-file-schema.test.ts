@@ -277,6 +277,14 @@ describe("accepted forms", () => {
     expect(Object.keys(reglages).filter((k) => /STUDIO|REPLAY|STALE_FRAME/u.test(k))).toEqual([]);
     expect(warnings).toEqual([]);
   });
+
+  it("the retired folder of uploaded MCP servers is dropped without a warning, whatever its form", () => {
+    for (const servers_dir of ["../mcp_custom_servers", 42, null]) {
+      const { file, fallbacks } = read({ mcp: { servers_dir, tools_cache_ttl_sec: 12 } });
+      expect([fallbacks, file.mcp.tools_cache_ttl_sec]).toEqual([[], 12]);
+      expect(Object.keys(file.mcp)).not.toContain("servers_dir");
+    }
+  });
 });
 
 describe("keys that guard a protection fail closed", () => {

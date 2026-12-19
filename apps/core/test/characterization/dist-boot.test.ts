@@ -43,7 +43,6 @@ const WRITABLE_DIRS: Readonly<Record<string, string>> = {
   APP_USER_SKILLS_DIR: "user_skills",
   APP_SKINS_DIR: "skins",
   SKINS_DIR: "skins",
-  MCP_SERVERS_DIR: "mcp",
   APP_FILE_HISTORY_DIR: "file-history",
   APP_OFFICE_CACHE_DIR: "office-cache",
   CHART_CACHE_DIR: "charts",

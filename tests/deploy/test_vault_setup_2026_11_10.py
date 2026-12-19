@@ -298,7 +298,7 @@ load_runtime() { :; }; need_core() { :; }; _db_local_unit() { :; }; _https_enabl
 svc_available() { :; }; chemin_etat_sur() { :; }; base_sure() { printf '%s\n' "$1"; }
 svc_spec() { SPEC_DIR="$ROOT"; SPEC_CMD=(/bin/true "$1"); SPEC_ENV=(A=1); }
 core_cmd() {
-    case "$*" in "config DB_PATH") echo /srv/donnees/app.db ;; "config MCP_SERVERS_DIR") echo /srv/mcp_custom_servers ;;
+    case "$*" in "config DB_PATH") echo /srv/donnees/app.db ;; "config USER_SKILLS_DIR") echo /srv/user_skills ;;
         "config SKINS_DIR") echo /srv/skins ;; esac
 }
 lanceur() { printf 'toolhost\t/srv/apercus\nmain admin\t/mnt/sauvegardes\n'; }
@@ -384,7 +384,7 @@ def test_unites_dossiers_hors_du_depot_selon_le_service(depot):
     u = _unites(depot)
     for s in ("main", "admin"):
         lignes = u[f"elpis-{s}.service"].splitlines()
-        for d in ("/srv/mcp_custom_servers", "/srv/skins", "/srv/donnees", "/mnt/sauvegardes"):
+        for d in ("/srv/user_skills", "/srv/skins", "/srv/donnees", "/mnt/sauvegardes"):
             assert f"ReadWritePaths=-{d}" in lignes, (s, d)
         assert "ReadWritePaths=-/srv/apercus" not in lignes, s
     lignes = u["elpis-toolhost.service"].splitlines()
@@ -431,7 +431,7 @@ def test_unites_chemin_a_espace_ou_pourcent_refuse_sans_rien_installer(depot, ch
     talons = f"""
 load_runtime() {{ :; }}; need_core() {{ :; }}; _db_local_unit() {{ :; }}; _https_enabled() {{ return 1; }}
 svc_available() {{ :; }}; chemin_etat_sur() {{ :; }}; base_sure() {{ printf '%s\n' "$1"; }}; svc_spec() {{ SPEC_DIR="$ROOT"; SPEC_CMD=(/bin/true); SPEC_ENV=(); }}
-core_cmd() {{ [ "$*" = "config MCP_SERVERS_DIR" ] && echo '{chemin}'; return 0; }}; lanceur() {{ :; }}
+core_cmd() {{ [ "$*" = "config SKINS_DIR" ] && echo '{chemin}'; return 0; }}; lanceur() {{ :; }}
 SERVICES=(main); VAULT_KEY_SYS=/etc/elpis/vault.key; AUDIT_KEY_SYS=/etc/elpis/audit.key; CONFIG_SYS=/etc/elpis/config
 SANDBOX_DIR=/srv/bacs; CHART_DIR=/srv/g; AUDIT_DIR_SYS=/a; APPLOG_DIR_SYS=/l; NODE=/n
 """

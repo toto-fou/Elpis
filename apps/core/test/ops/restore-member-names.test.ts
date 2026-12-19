@@ -35,7 +35,6 @@ const folders = (): RestoreFolders => ({
   sandboxDir: join(R, "i", "sb"),
   memoryDir: join(R, "i", "memory"),
   globalSkillsDir: join(R, "user_db", "global_skills"),
-  mcpDir: join(R, "i", "mcp"),
   skinsDir: join(R, "i", "skins"),
   skillsDir: join(R, "i", "skills"),
 });
@@ -107,7 +106,7 @@ afterEach(async () => {
 });
 
 describe("restore: member name → written place or refusal", () => {
-  it("user_db, images, MCP, skins and skills members: `..`, absolute names, links, a file on the path", async () => {
+  it("user_db, images, skins and skills members: `..`, absolute names, links, a file on the path; the former MCP servers left out and counted", async () => {
     const z = archive([
       ["user_db/../evil", "e"],
       ["user_db/a/../b.txt", "b"],
@@ -139,7 +138,6 @@ describe("restore: member name → written place or refusal", () => {
         "user_db/dead-inside",
         "user_db/new/deep/f.txt",
         "generated_images/1/a.png",
-        "mcp_custom_servers/srv/server.py",
         "user_skills/k/../SKILL.md",
       ],
       errors: [
@@ -152,12 +150,10 @@ describe("restore: member name → written place or refusal", () => {
         "user_db/secret.key/x: EEXIST: file already exists, mkdir '<R>/i/user_db/secret.key'",
         "user_db/secret.key/y/z: ENOTDIR: not a directory, mkdir '<R>/i/user_db/secret.key/y'",
         "generated_images/../x: chemin hors du dossier cible",
-        "mcp_custom_servers/../../out: chemin hors du dossier cible",
-        "mcp_custom_servers/srv/../../out2: chemin hors du dossier cible",
+        "mcp_custom_servers/: 3 fichier(s) non restaurés (les serveurs MCP déposés n'existent plus dans Elpis)",
         "user_skins/a/../../x: chemin hors du dossier cible",
       ],
       tree: [
-        "f i/mcp/srv/server.py py",
         "f i/skills/SKILL.md skill",
         "f i/user_db/abs-inside.txt abs-in",
         "f i/user_db/b.txt b",

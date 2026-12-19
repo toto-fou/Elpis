@@ -99,7 +99,7 @@ describe("verrous du démarrage tenus par un autre processus", () => {
       const autre = await tenir(verrou, 1.5);
       const t0 = performance.now();
       const { reglages } = calculerReglages(
-        { APP_DB_PATH: join(d, "app.db"), MCP_SERVERS_DIR: join(d, "mcp") },
+        { APP_DB_PATH: join(d, "app.db") },
         {},
         racineDepot(),
         join(d, "config.json"),

@@ -83,7 +83,6 @@ beforeAll(async () => {
     DB_BACKEND: "sqlite",
     PROJECT_ROOT: R,
     SANDBOX_DIR: join(R, "sb"),
-    MCP_SERVERS_DIR: join(R, "mcp"),
     SKINS_DIR: join(R, "skins"),
     USER_SKILLS_DIR: join(R, "skills"),
   });
@@ -123,7 +122,7 @@ describe("./elpis backup", () => {
     const partage = join(racine, "partage");
     mkdirSync(partage);
     chmodSync(partage, 0o775);
-    expect((await lancer(["mcp", "--dest", partage])).code).toBe(0);
+    expect((await lancer(["db", "--dest", partage])).code).toBe(0);
     expect(statSync(partage).mode & 0o777).toBe(0o775);
     const avant = readdirSync(partage);
     const casse: WorkPort = {
@@ -163,7 +162,7 @@ describe("./elpis backup", () => {
 
   it("sauvegarde réussie : métrique backup_created dans la base de l'instance", async () => {
     await base.run("DELETE FROM metric_events");
-    expect((await lancer(["mcp", "--dest", join(racine, "bm")])).code).toBe(0);
+    expect((await lancer(["db", "--dest", join(racine, "bm")])).code).toBe(0);
     const lignes = await base.all<{ event_type: string; tags_json: string }>(
       "SELECT event_type, tags_json FROM metric_events",
     );

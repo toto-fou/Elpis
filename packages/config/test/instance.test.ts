@@ -34,7 +34,6 @@ describe("objet config du process", () => {
     expect(config.SESSION_SECRET).toMatch(/^ELPIS_[0-9a-f]{64}$/);
     expect(statSync(path.join(DOSSIER_TEST, "db", ".session_secret")).mode & 0o777).toBe(0o600);
     expect(config.BUILD_ID).toMatch(/^\d+-[0-9a-f]{6}$/);
-    expect(existsSync(config.MCP_SERVERS_DIR)).toBe(true);
   });
 
   it("racine du dépôt déduite du paquet, ELPIS_RACINE prioritaire", () => {

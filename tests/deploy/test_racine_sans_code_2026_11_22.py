@@ -126,7 +126,7 @@ def test_b2_droits_par_descripteur_lien_et_parent_ouvert_refuses(tmp_path):
 # I1 — sauvegarde et commandes du core sous root : jamais root, toujours le compte de la console, chemins fixés.
 NODE_JOURNAL = r'''#!/bin/bash
 [ "$1" = -v ] && { echo v24.21.0; exit 0; }
-printf '%s|%s|%s|%s\n' "$USER" "${ELPIS_SAUVEGARDE_SUR_SORTIE:-}" "${MCP_SERVERS_DIR:-}" "$*" >> "$JOURNAL_NODE"
+printf '%s|%s|%s|%s\n' "$USER" "${ELPIS_SAUVEGARDE_SUR_SORTIE:-}" "${APP_SKINS_DIR:-}" "$*" >> "$JOURNAL_NODE"
 case "$2" in backup) printf 'ZIPDONNEES'; exit 3 ;; esac
 exit 0
 '''
@@ -138,7 +138,7 @@ def test_i1_sauvegarde_et_core_sous_la_console_jamais_sous_root(depot):
     journal = depot.parent / "journal-node"
     node = _executable(depot / "faux-node", NODE_JOURNAL)
     (depot / "apps/core/dist/exploitation.mjs").write_text("", encoding="utf-8")
-    (depot / "config.json").write_text(json.dumps({"mcp": {"servers_dir": "/etc/nologin"}}), encoding="utf-8")
+    (depot / "config.json").write_text(json.dumps({"skins": {"dir": "/etc/nologin"}}), encoding="utf-8")
     (depot / ".env").write_text(f"JOURNAL_NODE={journal}\nELPIS_NODE={node}\n", encoding="utf-8")
     (depot / ".env").chmod(0o600)
     talons = TALONS + 'need_exploitation() { :; }\nnode_bin() { echo "$ELPIS_NODE"; }\n'
@@ -148,7 +148,7 @@ def test_i1_sauvegarde_et_core_sous_la_console_jamais_sous_root(depot):
     assert len(archives) == 1 and archives[0].read_bytes() == b"ZIPDONNEES" and _mode(archives[0]) == "600"
     lignes = journal.read_text(encoding="utf-8").splitlines()
     assert len(lignes) == 2 and all(l.startswith("elpis-admin|") for l in lignes), lignes
-    assert lignes[0].split("|")[1] == "1" and lignes[0].split("|")[2] == f"{depot.parent}/mcp_custom_servers"
+    assert lignes[0].split("|")[1] == "1" and lignes[0].split("|")[2] == f"{depot}/user_skins"
     assert [l for l in _trace(depot) if l.startswith("runuser -u elpis-admin -- ")]
     assert not [l for l in _trace(depot) if "=" in l.split(" -- ", 1)[-1].split(" ")[0]], _trace(depot)
 

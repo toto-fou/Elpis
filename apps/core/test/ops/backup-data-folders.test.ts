@@ -75,7 +75,6 @@ beforeEach(async () => {
       SANDBOX_DIR: join(root, "sb"),
       MEMORY_DIR: join(root, "user_db", "memoire"),
       SKILLS_DIR: join(root, "user_db", "global_skills"),
-      MCP_SERVERS_DIR: join(root, "mcp"),
       SKINS_DIR: join(root, "skins"),
       USER_SKILLS_DIR: join(root, "skills"),
     }),

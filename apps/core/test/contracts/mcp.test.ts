@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/contracts/mcp.test.ts — contrats des serveurs MCP du panneau (dossiers, catégories, manifeste, bibliothèque partagée, test) rejoués contre le core TS réel et un faux serveur MCP. */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+/** apps/core/test/contracts/mcp.test.ts — contrats des serveurs MCP du panneau (catégories, manifeste, bibliothèque partagée, test) rejoués contre le core TS réel et un faux serveur MCP. */
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { config } from "@elpis/config";
 import { oublierManifeste } from "@elpis/mcp";
 import { configurerChiffrement } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -47,19 +46,13 @@ afterAll(async () => {
 });
 
 describe("contrats REST : serveurs MCP (core réel)", () => {
-  it("dossiers déposés : suppression réservée à l'administrateur ; plus de dépôt (404) ni de liste (404)", async () => {
-    const depot = await core.app.inject({ method: "POST", url: "/api/mcp/upload", headers: { cookie } });
-    expect(depot.statusCode).toBe(404);
-    const liste = await core.app.inject({
-      method: "GET",
-      url: "/api/mcp/custom-servers",
-      headers: { cookie },
-    });
-    expect(liste.statusCode).toBe(404);
-    mkdirSync(join(config.MCP_SERVERS_DIR, "srv"), { recursive: true });
-    await core.appeler("DELETE", "/api/mcp/custom-servers/srv", { cookie: cookieLou });
-    expect(await core.appeler("DELETE", "/api/mcp/custom-servers/srv", { cookie })).toEqual({ ok: true });
-    await core.appeler("DELETE", "/api/mcp/custom-servers/srv", { cookie });
+  it("uploaded MCP servers: no route left to add, list or delete one", async () => {
+    for (const [method, url] of [
+      ["POST", "/api/mcp/upload"],
+      ["GET", "/api/mcp/custom-servers"],
+      ["DELETE", "/api/mcp/custom-servers/srv"],
+    ] as const)
+      expect((await core.app.inject({ method, url, headers: { cookie } })).statusCode, url).toBe(404);
   });
 
   it("catégories d'outils et serveurs du manifeste", async () => {

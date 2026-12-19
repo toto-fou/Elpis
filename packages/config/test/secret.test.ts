@@ -28,7 +28,7 @@ function demarrer(base: string, env: Record<string, string> = {}, brut: Record<s
     return true;
   }) as typeof process.stderr.write);
   try {
-    const env2 = { APP_DB_PATH: path.join(base, "app.db"), MCP_SERVERS_DIR: path.join(base, "mcp"), ...env };
+    const env2 = { APP_DB_PATH: path.join(base, "app.db"), ...env };
     const { reglages } = calculerReglages(env2, brut, RACINE, path.join(base, "config.json"));
     return { secret: reglages.SESSION_SECRET, erreurs };
   } finally {
@@ -115,7 +115,7 @@ describe("fichier .session_secret", () => {
     writeFileSync(
       script,
       `import { calculerReglages } from ${JSON.stringify(module)};\n` +
-        `const { reglages } = calculerReglages({ APP_DB_PATH: process.argv[2], MCP_SERVERS_DIR: ${JSON.stringify(path.join(base, "mcp"))} }, {}, ${JSON.stringify(RACINE)}, "/absent/config.json");\n` +
+        `const { reglages } = calculerReglages({ APP_DB_PATH: process.argv[2] }, {}, ${JSON.stringify(RACINE)}, "/absent/config.json");\n` +
         "process.stdout.write(reglages.SESSION_SECRET);\n",
     );
     const lancer = (): Promise<string> =>

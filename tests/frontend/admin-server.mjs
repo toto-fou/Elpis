@@ -239,7 +239,7 @@ http.createServer((req, res) => {
             // Blocs regroupés par la page « Connexions » — présents ici pour
             // que la vérification porte sur des valeurs réelles, pas sur les
             // défauts injectés côté client.
-            mcp: { servers_dir: '../mcp_custom_servers', tools_cache_ttl_sec: 300 },
+            mcp: { tools_cache_ttl_sec: 300 },
             vision: { endpoint_url: 'http://127.0.0.1:9100/parse', format: 'omniparser', prompt: '', model: '', passes: 2 },
             desktop: { targets: [{ name: 'win-vm-01', os: 'win', agent_url: 'http://10.0.0.5:8765', default: true }],
                        screenshot_format: 'png', screenshot_quality: 85 },

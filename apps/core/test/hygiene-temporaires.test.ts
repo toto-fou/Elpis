@@ -8,16 +8,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import miseEnPlace from "../../../vitest.mise-en-place.mjs";
 import { DOSSIER_MOTEUR } from "./moteur-environnement";
 
-const AVANT = { mcp: process.env["MCP_SERVERS_DIR"], tmp: process.env["VITEST_ELPIS_TMP"] };
+const AVANT = { tmp: process.env["VITEST_ELPIS_TMP"] };
 
 afterEach(() => {
-  for (const [nom, valeur] of [
-    ["MCP_SERVERS_DIR", AVANT.mcp],
-    ["VITEST_ELPIS_TMP", AVANT.tmp],
-  ] as const) {
-    if (valeur === undefined) delete process.env[nom];
-    else process.env[nom] = valeur;
-  }
+  if (AVANT.tmp === undefined) delete process.env["VITEST_ELPIS_TMP"];
+  else process.env["VITEST_ELPIS_TMP"] = AVANT.tmp;
 });
 
 describe("temporaires d'environnement des tests", () => {
@@ -30,11 +25,10 @@ describe("temporaires d'environnement des tests", () => {
   it("la fin du run supprime ce qu'un fichier arrêté avant son nettoyage a laissé", () => {
     const fin = miseEnPlace();
     const run = process.env["VITEST_ELPIS_TMP"] ?? "";
-    const mcp = process.env["MCP_SERVERS_DIR"] ?? "";
     const laisse = path.join(run, "elpis-moteur-test-oublie", "user_db");
     mkdirSync(laisse, { recursive: true });
-    expect([existsSync(run), existsSync(mcp), existsSync(laisse)]).toEqual([true, true, true]);
+    expect([existsSync(run), existsSync(laisse)]).toEqual([true, true]);
     fin();
-    expect([existsSync(run), existsSync(mcp), existsSync(laisse)]).toEqual([false, false, false]);
+    expect([existsSync(run), existsSync(laisse)]).toEqual([false, false]);
   });
 });

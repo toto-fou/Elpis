@@ -651,13 +651,13 @@ def test_dossiers_d_etat_acceptes_ou_refuses_pour_root(depot):
     r = _harnais(depot, corps)
     assert {l.split(" ", 1)[1]: l.split(" ", 1)[0] for l in r.stdout.splitlines() if l[:4] in ("oui ", "non ")} == attendus
     assert r.stderr.count(f"Dossier {depot}/deploy refusé (dans le dépôt") == 1, r.stderr
-    # Sur le disque, au moment même (deploy/droits.py) : lien et dossier absent hors du dépôt refusés, dossier MCP par défaut créé.
+    # Sur le disque, au moment même (deploy/droits.py) : lien et dossier absent hors du dépôt refusés, l'ancien dossier MCP voisin compris.
     corps = "".join(f'dossier_donnees "{c}" 2770 "" && echo "oui {c}" || echo "non {c}"\n'
                     for c in (f"{depot.parent}/lien", f"{depot.parent}/absent", f"{depot.parent}/mcp_custom_servers"))
     r = _harnais(depot, corps)
     assert [l for l in r.stdout.splitlines() if l[:4] in ("oui ", "non ")] == [
-        f"non {depot.parent}/lien", f"non {depot.parent}/absent", f"oui {depot.parent}/mcp_custom_servers"], r.stderr
-    assert _mode(depot.parent / "mcp_custom_servers") == "2770" and not (depot.parent / "absent").exists()
+        f"non {depot.parent}/lien", f"non {depot.parent}/absent", f"non {depot.parent}/mcp_custom_servers"], r.stderr
+    assert not (depot.parent / "mcp_custom_servers").exists() and not (depot.parent / "absent").exists()
 
 
 def test_ecritures_des_unites_sans_dossier_refuse(depot):
@@ -690,7 +690,7 @@ def test_chemins_de_config_hors_des_dossiers_surs_sans_effet_sous_root(depot):
     assert r.returncode == 0, r.stdout + r.stderr
     assert {d: _mode(d) for d in avant} == avant
     assert (depot.parent / "cible").read_text(encoding="utf-8") == "secret de l'hôte" and not (victime / ".session_secret").exists()
-    assert str(victime) not in r.stderr and _mode(depot.parent / "mcp_custom_servers") == "2770"
+    assert str(victime) not in r.stderr and not (depot.parent / "mcp_custom_servers").exists()
 
 
 def test_base_de_confiance_d_app_db_path_ou_de_user_db(depot):

@@ -42,6 +42,15 @@ async function backup(scope: BackupScope): Promise<{ name: string; members: stri
   }
 }
 
+/** What a full archive holds of the skins folder: its members and its warnings. */
+async function skinsBackup(): Promise<{ members: string[]; warnings: string[] }> {
+  const { members, warnings } = await backup("full");
+  return {
+    members: members.filter((m) => m.startsWith("user_skins/")),
+    warnings: warnings.split("\n").filter((line) => line.startsWith("<R>/i/skins")),
+  };
+}
+
 beforeEach(async () => {
   R = realpathSync.native(mkdtempSync(join(tmpdir(), "elpis-backup-links-")));
   mkdirSync(join(R, "archives"));
@@ -56,21 +65,20 @@ beforeEach(async () => {
   symlinkSync(join(R, "outside", "target.txt"), join(userDb, "to-file"));
   symlinkSync(join(R, "outside"), join(userDb, "to-dir"));
   symlinkSync(".db_password", join(userDb, "password-alias"));
-  const mcp = join(R, "i", "mcp");
-  mkdirSync(join(mcp, "srv"), { recursive: true });
-  writeFileSync(join(mcp, "srv", "server.py"), "py");
-  symlinkSync("loop", join(mcp, "loop"));
-  symlinkSync(join(R, "outside", "absent.txt"), join(mcp, "dead"));
-  symlinkSync(join(R, "outside", "target.txt"), join(mcp, "to-file"));
-  symlinkSync(join(R, "outside"), join(mcp, "to-dir"));
+  const skins = join(R, "i", "skins");
+  mkdirSync(join(skins, "light"), { recursive: true });
+  writeFileSync(join(skins, "light", "skin.css"), "css");
+  symlinkSync("loop", join(skins, "loop"));
+  symlinkSync(join(R, "outside", "absent.txt"), join(skins, "dead"));
+  symlinkSync(join(R, "outside", "target.txt"), join(skins, "to-file"));
+  symlinkSync(join(R, "outside"), join(skins, "to-dir"));
   restoreConfig = surchargerConfig({
     CONFIG_JSON_PATH: join(R, "config.json"),
     DB_PATH: join(userDb, "app.db"),
     DB_BACKEND: "sqlite",
     PROJECT_ROOT: join(R, "i"),
     SANDBOX_DIR: join(R, "i", "sb"),
-    MCP_SERVERS_DIR: mcp,
-    SKINS_DIR: join(R, "i", "skins"),
+    SKINS_DIR: skins,
     USER_SKILLS_DIR: join(R, "i", "skills"),
   });
   invalidateConfigCache();
@@ -95,55 +103,37 @@ describe("backup: links in the walked folders", () => {
     });
   });
 
-  it("MCP folder (links followed): loop, dead link, link to a file, to a folder", async () => {
-    expect(await backup("mcp")).toEqual({
-      name: "backup_mcp_1800000000.zip",
-      members: ["mcp_custom_servers/srv/server.py py", "mcp_custom_servers/to-file outside-content"],
-      warnings:
-        "Fichiers ignorés (illisibles depuis l'hôte) :\n<R>/i/mcp/dead — fichier spécial ou lien mort\n<R>/i/mcp/loop — fichier spécial ou lien mort\n",
+  it("skins folder (links followed): loop, dead link, link to a file, to a folder", async () => {
+    expect(await skinsBackup()).toEqual({
+      members: ["user_skins/light/skin.css css", "user_skins/to-file outside-content"],
+      warnings: [
+        "<R>/i/skins/dead — fichier spécial ou lien mort",
+        "<R>/i/skins/loop — fichier spécial ou lien mort",
+      ],
     });
   });
 
-  it("MCP folder itself a looping link, a dead link, a file, absent", async () => {
-    const outcomes: unknown[] = [];
+  it("skins folder itself a looping link, a dead link, a file, absent", async () => {
+    const members: string[][] = [];
     for (const make of [
       (p: string) => symlinkSync(p, p),
       (p: string) => symlinkSync(join(R, "outside", "absent"), p),
       (p: string) => writeFileSync(p, "file"),
       () => undefined,
     ]) {
-      const p = join(R, "i", "mcp-odd");
+      const p = join(R, "i", "skins-odd");
       rmSync(p, { force: true });
       make(p);
-      const undo = surchargerConfig({ MCP_SERVERS_DIR: p });
+      const undo = surchargerConfig({ SKINS_DIR: p });
       try {
-        outcomes.push(await backup("mcp"));
+        const got = await skinsBackup();
+        expect(got.warnings).toEqual([]);
+        members.push(got.members);
       } finally {
         undo();
       }
     }
-    expect(outcomes).toEqual([
-      {
-        name: "backup_mcp_1800000000.zip",
-        members: [],
-        warnings: "",
-      },
-      {
-        name: "backup_mcp_1800000000.zip",
-        members: [],
-        warnings: "",
-      },
-      {
-        name: "backup_mcp_1800000000.zip",
-        members: ["mcp_custom_servers/mcp-odd file"],
-        warnings: "",
-      },
-      {
-        name: "backup_mcp_1800000000.zip",
-        members: [],
-        warnings: "",
-      },
-    ]);
+    expect(members).toEqual([[], [], ["user_skins/skins-odd file"], []]);
   });
 });
 
@@ -152,7 +142,7 @@ describe("./elpis backup --dest", () => {
     const outcomes: string[] = [];
     for (const dest of [`${R}/d1/./x//`, `${R}/d2/../y/`, `${R}/d3`]) {
       let out = "";
-      const code = await runBackup(["mcp", "--dest", dest], {
+      const code = await runBackup(["sandboxes", "--dest", dest], {
         base,
         recordAudit: () => undefined,
         outputs: { sortie: (t) => void (out += t), erreur: () => undefined },
@@ -165,9 +155,9 @@ describe("./elpis backup --dest", () => {
       );
     }
     expect(outcomes).toEqual([
-      "0 <R>/d1/x/backup_mcp_<ts>.zip",
-      "0 <R>/y/backup_mcp_<ts>.zip",
-      "0 <R>/d3/backup_mcp_<ts>.zip",
+      "0 <R>/d1/x/backup_sandboxes_<ts>.zip",
+      "0 <R>/y/backup_sandboxes_<ts>.zip",
+      "0 <R>/d3/backup_sandboxes_<ts>.zip",
     ]);
   });
 });

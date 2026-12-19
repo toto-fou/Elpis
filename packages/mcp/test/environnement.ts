@@ -18,7 +18,6 @@ mkdirSync(path.join(DOSSIER_TEST, "db"), { recursive: true });
 writeFileSync(path.join(DOSSIER_TEST, "config.json"), "{}");
 process.env["APP_CONFIG_PATH"] = path.join(DOSSIER_TEST, "config.json");
 process.env["APP_DB_PATH"] = path.join(DOSSIER_TEST, "db", "app.db");
-process.env["MCP_SERVERS_DIR"] = path.join(DOSSIER_TEST, "mcp");
 process.env["APP_SANDBOX_DIR"] = path.join(DOSSIER_TEST, "sandboxes");
 process.env["APP_SKILLS_DIR"] = path.join(DOSSIER_TEST, "skills");
 process.env["APP_USER_SKILLS_DIR"] = path.join(DOSSIER_TEST, "user_skills");

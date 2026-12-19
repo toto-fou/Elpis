@@ -144,6 +144,7 @@ const RETIREES: Readonly<Record<string, string>> = {
     "plus de code MCP déposé sur le serveur : un serveur MCP se branche par son adresse (HTTP ou SSE)",
   "GET /api/mcp/custom-servers":
     "liste de dossiers de serveurs MCP à lancer : plus aucune commande n'est lancée depuis la configuration",
+  "DELETE /api/mcp/custom-servers/{name}": "the folder of uploaded MCP servers is removed",
   "GET /api/cli/ca.crt": "CA locale servie par GET /api/desktop/ca.crt",
   "POST /api/admin/security/sessions/clear-user-revocation/{user_id}":
     "sans effet ni appelant : lever une coupure ne ressuscite jamais d'anciennes sessions",

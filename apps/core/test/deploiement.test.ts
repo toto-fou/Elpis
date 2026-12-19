@@ -61,7 +61,6 @@ function environnement(instance: string, extra: Record<string, string> = {}): No
     APP_SANDBOX_DIR: path.join(instance, "sandboxes"),
     ELPIS_AUDIT_DIR: path.join(instance, "audit"),
     ELPIS_AUDIT_KEY_PATH: path.join(instance, "audit.key"),
-    MCP_SERVERS_DIR: path.join(instance, "mcp_custom_servers"),
     MAIN_INTERNAL_URL: "http://127.0.0.1:9",
     MAIN_PUBLIC_URL: "http://127.0.0.1:9",
     ...extra,

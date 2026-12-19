@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** packages/config/test/donnees-deplacees.test.ts — défauts des dossiers de données (MCP perso, skills perso, skins) : ceux de l'installation standard, voisins de la base quand l'instance est déplacée ; env et config.json toujours prioritaires. */
+/** packages/config/test/donnees-deplacees.test.ts — défauts des dossiers de données (skills perso, skins) : ceux de l'installation standard, voisins de la base quand l'instance est déplacée ; env et config.json toujours prioritaires. */
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -42,18 +43,16 @@ function calculer(env: Record<string, string>, config?: Record<string, unknown>)
 }
 
 function dossiers(r: ReturnType<typeof calculer>): Record<string, string> {
-  return { mcp: r.MCP_SERVERS_DIR, skills: r.USER_SKILLS_DIR, skins: r.SKINS_DIR };
+  return { skills: r.USER_SKILLS_DIR, skins: r.SKINS_DIR };
 }
 
 describe("dossiers de données par défaut", () => {
-  it("installation standard (base sous <racine>/user_db) : défauts d'origine, rien créé près de la base", () => {
+  it("installation standard (base sous <racine>/user_db) : défauts d'origine", () => {
     const r = calculer({});
     expect(dossiers(r)).toEqual({
-      mcp: path.join(tmp, "mcp_custom_servers"),
       skills: path.join(racine, "user_skills"),
       skins: path.join(racine, "user_skins"),
     });
-    expect(existsSync(path.join(racine, "user_db", "mcp_custom_servers"))).toBe(false);
   });
 
   it("<racine>/user_db lien vers un autre dossier : toujours l'installation standard", () => {
@@ -61,7 +60,6 @@ describe("dossiers de données par défaut", () => {
     symlinkSync(path.join(tmp, "ailleurs"), path.join(racine, "user_db"));
     const r = calculer({});
     expect(dossiers(r)).toEqual({
-      mcp: path.join(tmp, "mcp_custom_servers"),
       skills: path.join(racine, "user_skills"),
       skins: path.join(racine, "user_skins"),
     });
@@ -80,16 +78,13 @@ describe("dossiers de données par défaut", () => {
     }
   });
 
-  it("base déplacée par APP_DB_PATH : les trois dossiers suivent le dossier de la base, le dossier MCP y est créé et rien n'est créé hors des données", () => {
+  it("base déplacée par APP_DB_PATH : les deux dossiers suivent le dossier de la base, rien n'est créé hors des données", () => {
     const base = path.join(tmp, "donnees", "db");
     const r = calculer({ APP_DB_PATH: path.join(base, "app.db") });
     expect(dossiers(r)).toEqual({
-      mcp: path.join(base, "mcp_custom_servers"),
       skills: path.join(base, "user_skills"),
       skins: path.join(base, "user_skins"),
     });
-    expect(existsSync(path.join(base, "mcp_custom_servers"))).toBe(true);
-    expect(existsSync(path.join(tmp, "mcp_custom_servers"))).toBe(false);
     expect(existsSync(path.join(racine, "user_skills"))).toBe(false);
   });
 
@@ -97,7 +92,6 @@ describe("dossiers de données par défaut", () => {
     const r = calculer({}, { app: { db_path: "donnees/app.db" } });
     const base = path.join(racine, "donnees");
     expect(dossiers(r)).toEqual({
-      mcp: path.join(base, "mcp_custom_servers"),
       skills: path.join(base, "user_skills"),
       skins: path.join(base, "user_skins"),
     });
@@ -109,10 +103,7 @@ describe("dossiers de données par défaut", () => {
     mkdirSync(path.join(racine, "user_skills"));
     writeFileSync(path.join(racine, "user_skills", "alice"), "");
     mkdirSync(path.join(racine, "user_skins"));
-    mkdirSync(path.join(tmp, "mcp_custom_servers"));
-    writeFileSync(path.join(tmp, "mcp_custom_servers", "srv"), "");
     expect(dossiers(calculer(env))).toEqual({
-      mcp: path.join(tmp, "mcp_custom_servers"),
       skills: path.join(racine, "user_skills"),
       skins: path.join(base, "user_skins"),
     });
@@ -132,26 +123,30 @@ describe("dossiers de données par défaut", () => {
   it("env et config.json restent prioritaires, un par un, même sur une base déplacée", () => {
     const base = path.join(tmp, "donnees");
     const r = calculer(
-      { APP_DB_PATH: path.join(base, "app.db"), MCP_SERVERS_DIR: path.join(tmp, "mes-mcp") },
+      { APP_DB_PATH: path.join(base, "app.db") },
       { skills: { user_dir: "mes-skills" }, skins: { dir: path.join(tmp, "mes-skins") } },
     );
     expect(dossiers(r)).toEqual({
-      mcp: path.join(tmp, "mes-mcp"),
       skills: path.join(racine, "mes-skills"),
       skins: path.join(tmp, "mes-skins"),
     });
-    const env = calculer(
-      {
-        APP_DB_PATH: path.join(base, "app.db"),
-        APP_USER_SKILLS_DIR: path.join(tmp, "s"),
-        APP_SKINS_DIR: "peaux",
-      },
-      { mcp: { servers_dir: path.join(tmp, "m") } },
-    );
+    const env = calculer({
+      APP_DB_PATH: path.join(base, "app.db"),
+      APP_USER_SKILLS_DIR: path.join(tmp, "s"),
+      APP_SKINS_DIR: "peaux",
+    });
     expect(dossiers(env)).toEqual({
-      mcp: path.join(tmp, "m"),
       skills: path.join(tmp, "s"),
       skins: path.join(racine, "peaux"),
     });
+  });
+
+  it("former folder of uploaded MCP servers: its variable and its setting are ignored, nothing is created", () => {
+    const r = calculer(
+      { MCP_SERVERS_DIR: path.join(tmp, "from-env") },
+      { mcp: { servers_dir: path.join(tmp, "from-file") } },
+    );
+    expect(Object.keys(r)).not.toContain("MCP_SERVERS_DIR");
+    expect(readdirSync(tmp).sort()).toEqual(["config.json", "racine"]);
   });
 });

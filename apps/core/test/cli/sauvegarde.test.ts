@@ -292,7 +292,6 @@ beforeAll(async () => {
     DB_BACKEND: "sqlite",
     PROJECT_ROOT: R,
     SANDBOX_DIR: join(R, "sb"),
-    MCP_SERVERS_DIR: join(R, "mcp"),
     SKINS_DIR: join(R, "skins"),
     USER_SKILLS_DIR: join(R, "skills"),
   });
@@ -327,7 +326,7 @@ afterAll(async () => {
 });
 
 describe("sauvegarde, restauration et envoi distant (vecteurs)", () => {
-  it("archives des quatre périmètres : mêmes membres, dates, droits, avertissements, base, nom et traces", async () => {
+  it("archives des trois périmètres : mêmes membres, dates, droits, avertissements, base, nom et traces", async () => {
     for (const scope of V.entree.scopes) {
       metriques = [];
       const { file: chemin, name: nom } = await makeBackupZip(base, scope, { now: () => V.entree.now });
@@ -372,7 +371,6 @@ describe("sauvegarde, restauration et envoi distant (vecteurs)", () => {
           sandboxDir: join(R, "sb"),
           memoryDir: join(R, "memoire"),
           globalSkillsDir: join(R, "user_db", "global_skills"),
-          mcpDir: join(R, "mcp"),
           skinsDir: join(R, "skins"),
           skillsDir: join(R, "skills"),
         },
@@ -427,7 +425,13 @@ describe("sauvegarde, restauration et envoi distant (vecteurs)", () => {
     try {
       for (const [i, [methode, chemin, corps, envEtape]] of V.entree.routes.entries()) {
         for (const k of Object.keys(env)) delete env[k];
-        Object.assign(env, envEtape ?? {});
+        const { SANDBOX_DIR, ...stepEnv } = envEtape ?? {};
+        Object.assign(env, stepEnv);
+        // A step can name another sandboxes folder: the recorded one holds a /work no host can read here.
+        const undo =
+          SANDBOX_DIR === undefined
+            ? undefined
+            : surchargerConfig({ SANDBOX_DIR: SANDBOX_DIR.replace("<R>", R) });
         const headers: Record<string, string> = { "x-uid": "2" };
         // The console's traced reads need its header.
         if (methode === "GET" && /^\/api\/admin\/backup(\?|$)/u.test(chemin))
@@ -465,6 +469,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs)", () => {
                 headers,
                 ...(payload === undefined ? {} : { payload }),
               });
+        undo?.();
         const attendu = V.routes[i] ?? {};
         const { premiere, ...suite } = attendu;
         if (premiere !== undefined) {

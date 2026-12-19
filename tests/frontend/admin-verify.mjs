@@ -743,8 +743,8 @@ try {
     ok('compression : enregistrée', await pageClean());
 
     await goPage('Modèles & services', 'Outils MCP');
-    ok('mcp : dossier des serveurs chargé depuis config.json',
-       (await page.locator('#cnx-mcp-dir').inputValue().catch(() => '')) === '../mcp_custom_servers');
+    ok('mcp : cache de la liste d’outils chargé depuis config.json',
+       (await page.locator('#cnx-mcp-ttl').inputValue().catch(() => '')) === '300');
     // Autorisation OAuth des clients MCP (EXT.4) : réglages + clients enregistrés.
     ok('mcp : carte OAuth (défauts du serveur)',
        await bodyHas(/Autorisation OAuth des clients MCP/)
@@ -1195,9 +1195,9 @@ try {
     await tModal.locator('button:has-text("Fermer")').click();
     await page.waitForTimeout(150);
 
-    // ── Restauration (périmètre MCP → pas de reload) ──
+    // ── Restauration (périmètre des sandboxes → pas de reload) ──
     fs.writeFileSync('/tmp/admin-restore-test.zip', Buffer.alloc(64 * 1024, 3));
-    await page.locator('#restore-scope').selectOption('mcp');
+    await page.locator('#restore-scope').selectOption('sandboxes');
     await page.locator('#restore button:has-text("Restaurer")').click();
     await page.waitForTimeout(300);
     const confirmDlg = page.locator('div.z-\\[7000\\]');

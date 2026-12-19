@@ -44,7 +44,6 @@ beforeEach(async () => {
     DB_BACKEND: "sqlite",
     PROJECT_ROOT: root,
     SANDBOX_DIR: join(root, "sb"),
-    MCP_SERVERS_DIR: join(root, "mcp"),
     SKINS_DIR: join(root, "skins"),
     USER_SKILLS_DIR: join(root, "skills"),
   });
@@ -169,7 +168,6 @@ describe("restore of entries whose names hold a NUL or a lone surrogate", () => 
         sandboxDir: join(root, "sb"),
         memoryDir: join(root, "memoire"),
         globalSkillsDir: join(root, "user_db", "global_skills"),
-        mcpDir: join(root, "mcp"),
         skinsDir: join(root, "skins"),
         skillsDir: join(root, "skills"),
       },
@@ -214,7 +212,6 @@ async function restoreDatabaseOnly(config: string) {
       sandboxDir: join(root, "sb"),
       memoryDir: join(root, "memoire"),
       globalSkillsDir: join(root, "user_db", "global_skills"),
-      mcpDir: join(root, "mcp"),
       skinsDir: join(root, "skins"),
       skillsDir: join(root, "skills"),
     },

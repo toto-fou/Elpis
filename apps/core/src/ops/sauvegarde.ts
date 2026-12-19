@@ -24,6 +24,7 @@ import Database from "better-sqlite3";
 import { logMetric } from "../loop/ports";
 import { root as racineImages } from "../images/magasin";
 import type { Journal } from "../journal";
+import { LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR } from "../memory/portee";
 import { cibleActive } from "./bascule";
 import { errorLine, errorText, estErreurOs } from "./erreurs-os";
 import {
@@ -50,8 +51,10 @@ export const HOST_ONLY = [
   ".backup_send.lock",
   ".backup_send.lock.reprise",
 ] as const;
-/** Sub-folders of `user_db/` neither backed up nor restored: running state (logs, PIDs), `rag-cache` left by the removed RAG (drop it once no install keeps one), file history (tool host only). */
-export const RUNTIME_DIRS = ["logs", "run", "rag-cache", "file_history"] as const;
+/** Sub-folders of `user_db/` neither backed up nor restored: running state (logs, PIDs), `rag-cache` left by the removed RAG (drop it once no install keeps one), file history and browser relay authority (tool host only; the authority is created again when missing). */
+export const RUNTIME_DIRS = ["logs", "run", "rag-cache", "file_history", "browser-relay-ca"] as const;
+/** Data folders a setting can move: archived as `user_db/<name>/`, their default place, wherever the instance keeps them. */
+export const MOVABLE_DIRS = { memory: "memoire", globalSkills: "global_skills" } as const;
 export const WORK_SUBDIR = "work";
 export const AGENT_RUN_DIR = ".elpis-agent";
 const RELAY_DIR = ".elpis-relay";
@@ -78,7 +81,7 @@ export function estPortee(scope: unknown): scope is Portee {
   return typeof scope === "string" && (SCOPES as readonly string[]).includes(scope);
 }
 
-/** `backup_incomplete` : le /work d'au moins un compte manque à cette archive. */
+/** True if some data of the instance could not be read into this archive (`backup-warnings.txt` lists it). */
 export function backupIncomplete(nom: string): boolean {
   return nom.endsWith(`${BACKUP_INCOMPLETE_SUFFIX}.zip`);
 }
@@ -138,6 +141,12 @@ export class BackupTimestampError extends Error {
     super("timestamp out of range for platform time_t");
     this.name = "BackupTimestampError";
   }
+}
+
+/** Entry of the memory folder that holds an account's memory, `<account>/memory/`: the folder can be shared with other data, such as the sandboxes. */
+function isMemory(rel: string, folder: boolean): boolean {
+  const sub = rel.split("/")[1];
+  return sub === undefined ? folder : sub === MEMORY_SUBDIR || sub === LEGACY_MEMORY_SUBDIR;
 }
 
 /** `_date_zip` : `time.localtime(t)[:6]` bornée à la plage du format (1980-2107). */
@@ -391,12 +400,12 @@ async function construire(
     }
   };
 
-  /** `_add_path` : fichier seul, ou arbre parcouru comme `os.walk` (liens vers des dossiers non descendus ; sansLien : liens vers des fichiers non suivis). */
+  /** A single file, or a walked tree: links to folders are not entered; `sansLien`: links to files are not followed; `take`: the entries wanted, by path under `p`. */
   const ajouterChemin = async (
     p: string,
     arcroot: string,
     exclus: ReadonlySet<string> | null = null,
-    sauter: readonly string[] = [],
+    take: ((rel: string, folder: boolean) => boolean) | null = null,
     sansLien = false,
   ): Promise<void> => {
     const found = statIfPresent(p);
@@ -416,14 +425,14 @@ async function construire(
         signaler(top, e);
         continue;
       }
-      let dossiers: string[] = [];
+      const dossiers: string[] = [];
       const fichiers: { nom: string; lien: boolean }[] = [];
       for (const e of entrees) {
         const dossier = e.lien ? versDossier(`${top}/${e.name}`) : e.dossier;
+        if (take && !take(relatif(p, `${top}/${e.name}`), dossier)) continue;
         if (dossier) dossiers.push(e.name);
         else fichiers.push({ nom: e.name, lien: e.lien });
       }
-      if (sauter.length && top === p) dossiers = dossiers.filter((d) => !sauter.includes(d));
       let reelTop: string | null = null;
       for (const f of fichiers) {
         const abs = `${top}/${f.nom}`;
@@ -433,8 +442,24 @@ async function construire(
         if (exclus && exclus.has(reel())) continue;
         await ecrireFichier(abs, `${arcroot}/${relatif(p, abs)}`, sansLien);
       }
-      for (const d of dossiers.toReversed()) if (!estLien(`${top}/${d}`)) pile.push(`${top}/${d}`);
+      for (const d of dossiers.toReversed())
+        if (!estLien(`${top}/${d}`) && !exclus?.has(`${(reelTop ??= realpathLenient(top))}/${d}`))
+          pile.push(`${top}/${d}`);
     }
+  };
+
+  /** Folder `dir` of the instance archived as `user_db/<name>/`; a link in its usual place, which the services write, is never followed, set before the settings resolved it or since. */
+  const addMovable = async (dir: string, name: string, userDb: string): Promise<void> => {
+    const usual = path.posix.join(userDb, name);
+    const inPlace = dir === path.posix.join(realpathLenient(userDb), name);
+    if (estLien(usual) && (inPlace || realpathLenient(usual) === dir)) {
+      consigner(usual, "lien symbolique, non suivi");
+      return;
+    }
+    if (!inPlace && statIfPresent(usual) !== undefined)
+      skipped.push(`${usual} — ancien dossier, remplacé par ${dir} : non sauvegardé`);
+    critiques.push(dir);
+    await ajouterChemin(dir, `user_db/${name}`, null, name === MOVABLE_DIRS.memory ? isMemory : null, true);
   };
 
   /** `_zip_copy` : fichier ouvert copié en flux, date bornée, mode conservé. */
@@ -550,6 +575,12 @@ async function construire(
         const exclus = new Set<string>(["", ...DB_ANNEXES].map((s) => reel + s));
         const userDbReel = realpathLenient(userDb);
         for (const n of HOST_ONLY) exclus.add(path.posix.join(userDbReel, n));
+        const movable = [
+          [config.MEMORY_DIR, MOVABLE_DIRS.memory],
+          [config.SKILLS_DIR, MOVABLE_DIRS.globalSkills],
+        ] as const;
+        for (const [dir, name] of movable)
+          exclus.add(path.posix.join(userDbReel, name)).add(realpathLenient(dir));
         if (statIfPresent(parent) !== undefined) {
           const voisins =
             bestEffort("[backup] list sibling folders", () => readdirSync(parent), estErreurOs) ?? [];
@@ -561,7 +592,10 @@ async function construire(
         // user_db/ est écrit par les services : un lien vers un fichier n'y est jamais suivi (il ferait entrer dans l'archive un fichier hors de user_db).
         critiques.push(userDb);
         partie("user_db");
-        await ajouterChemin(userDb, "user_db", exclus, RUNTIME_DIRS, true);
+        const kept = (rel: string, folder: boolean): boolean =>
+          !(folder && (RUNTIME_DIRS as readonly string[]).includes(rel));
+        await ajouterChemin(userDb, "user_db", exclus, kept, true);
+        for (const [dir, name] of movable) await addMovable(dir, name, userDb);
       }
       const images = racineImages();
       const dansUserDb =

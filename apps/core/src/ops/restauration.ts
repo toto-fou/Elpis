@@ -31,6 +31,7 @@ import {
   DB_ANNEXES,
   HORS_SAUVEGARDE,
   HOST_ONLY,
+  MOVABLE_DIRS,
   portTravail,
   RUNTIME_DIRS,
   WORK_SUBDIR,
@@ -45,6 +46,7 @@ export interface DossiersRestauration {
   readonly userDbDir: string;
   readonly sandboxDir: string;
   readonly memoryDir: string;
+  readonly globalSkillsDir: string;
   readonly mcpDir: string;
   readonly skinsDir: string;
   readonly skillsDir: string;
@@ -57,6 +59,7 @@ export function dossiersInstance(): DossiersRestauration {
     userDbDir: path.posix.join(config.PROJECT_ROOT, "user_db"),
     sandboxDir: config.SANDBOX_DIR,
     memoryDir: config.MEMORY_DIR,
+    globalSkillsDir: config.SKILLS_DIR,
     mcpDir: config.MCP_SERVERS_DIR,
     skinsDir: config.SKINS_DIR,
     skillsDir: config.USER_SKILLS_DIR,
@@ -118,8 +121,9 @@ async function remettreAJour(base: Base, journal?: Journal): Promise<string | nu
   }
 }
 
-/** Dossier de la mémoire par défaut, sous `user_db/` dans l'archive. */
-const MEMOIRE_USER_DB = "memoire/";
+/** Accounts' memory and instance skills, under `user_db/` in the archive. */
+const MEMORY_PREFIX = `${MOVABLE_DIRS.memory}/`;
+const GLOBAL_SKILLS_PREFIX = `${MOVABLE_DIRS.globalSkills}/`;
 /** Instantanés des bacs, sous `sandboxes/` dans l'archive. */
 const INSTANTANES = "_snapshots";
 
@@ -145,15 +149,15 @@ interface ResultatRestauration {
   dbReplaced: boolean;
 }
 
-/** Fichier privé restauré en 0600 par un nouveau fichier renommé ; un dossier ou le fichier d'un autre compte sont refusés comme une écriture en place (EISDIR, EACCES), jamais écrits. */
-function ecrirePrive(dest: string, donnees: Buffer): void {
+/** File restored through a new one, renamed: 0600, or open to the data group when `shared`; a folder, or a private file of another account, is refused like a write in place (EISDIR, EACCES). */
+function ecrirePrive(dest: string, donnees: Buffer, shared: boolean): void {
   let st: Stats | undefined;
   try {
     st = lstatSync(dest);
   } catch (e) {
     if ((e as { code?: unknown }).code !== "ENOENT") throw e;
   }
-  if (st !== undefined && (st.isDirectory() || st.uid !== process.geteuid?.())) {
+  if (st !== undefined && (st.isDirectory() || (!shared && st.uid !== process.geteuid?.()))) {
     const [code, errno, text] = st.isDirectory()
       ? ["EISDIR", -21, "illegal operation on a directory"]
       : ["EACCES", -13, "permission denied"];
@@ -164,7 +168,7 @@ function ecrirePrive(dest: string, donnees: Buffer): void {
       path: dest,
     });
   }
-  ecrireSecret(dest, donnees, 0o600);
+  ecrireSecret(dest, donnees, shared ? modePartage(0o600) : 0o600);
 }
 
 function estRefusEcriture(e: unknown): boolean {
@@ -220,7 +224,7 @@ export async function restoreFromZip(
     racine: string,
     rel: string,
     donnees: Buffer,
-    options: { prive?: boolean; dessous?: boolean; modeDefaut?: number } = {},
+    options: { prive?: boolean; dessous?: boolean; modeFichier?: number } = {},
   ): void => {
     try {
       if (options.dessous) {
@@ -229,12 +233,14 @@ export async function restoreFromZip(
           racine,
           rel,
           donnees,
-          options.modeDefaut === undefined ? {} : { modeDefaut: options.modeDefaut },
+          options.modeFichier === undefined ? {} : { modeFichier: options.modeFichier },
         );
       } else {
         const dest = destSous(racine, rel);
         mkdirSync(path.dirname(dest), { recursive: true });
-        if (options.prive) ecrirePrive(dest, donnees);
+        // One account per service: what main keeps in the folders of user_db/ is shared; the keys at its root are not, whatever the entry's spelling.
+        if (options.prive)
+          ecrirePrive(dest, donnees, groupeDonnees() !== null && path.dirname(dest) !== realUserDb);
         else writeFileSync(dest, donnees);
       }
       restored.push(entree);
@@ -244,7 +250,8 @@ export async function restoreFromZip(
     }
   };
 
-  const memoire = { dessous: true, modeDefaut: modePartage(0o600) };
+  const realUserDb = realpathLenient(d.userDbDir);
+  const memoire = { dessous: true, modeFichier: modePartage(0o600) };
   const zf = await LecteurZip.ouvrir(zipPath);
   try {
     const noms = zf.noms().filter((n) => !n.endsWith("/"));
@@ -294,8 +301,18 @@ export async function restoreFromZip(
           (RUNTIME_DIRS as readonly string[]).includes(rel.split("/")[0] as string)
         )
           continue;
-        if (rel.startsWith(MEMOIRE_USER_DB))
-          ecrire(entree, d.memoryDir, rel.slice(MEMOIRE_USER_DB.length), await zf.lireNom(entree), memoire);
+        if (rel.startsWith(MEMORY_PREFIX))
+          ecrire(entree, d.memoryDir, rel.slice(MEMORY_PREFIX.length), await zf.lireNom(entree), memoire);
+        else if (rel.startsWith(GLOBAL_SKILLS_PREFIX))
+          ecrire(
+            entree,
+            d.globalSkillsDir,
+            rel.slice(GLOBAL_SKILLS_PREFIX.length),
+            await zf.lireNom(entree),
+            {
+              prive: true,
+            },
+          );
         else ecrire(entree, d.userDbDir, rel, await zf.lireNom(entree), { prive: true });
       }
       const images = `${path.posix.dirname(d.dbPath)}/generated_images`;

@@ -175,7 +175,7 @@ export async function sauvegarder(argv: readonly string[], dep: DependancesSauve
       return 1;
     }
     if (backupIncomplete(nom)) {
-      s.erreur("sauvegarde incomplète : /work d'au moins un compte non sauvegardé\n");
+      s.erreur("sauvegarde incomplète : des données n'ont pas pu être lues (liste ci-dessus)\n");
       return 3;
     }
     return 0;

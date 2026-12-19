@@ -969,13 +969,14 @@ _chemins_hors_depot() {
 
 # Dossiers d'état d'un service : lignes ReadWritePaths= (ceux de _chemins_hors_depot, passés en 2e argument, que ce service écrit compris ; pour main et la console, ceux de la racine, config.json étant chez la console, et en mode séparé ni le dossier des sandboxes ni ceux de l'hôte d'outils, en lecture seule même dans user_db) ; chaque chemin validé d'abord (_chemin_unite), puis un dossier refusé d'après son chemin (chemin_etat_sur) est écarté.
 _ecritures_du_service() {
-    local d s l=() vu=" " ro=()
+    local d s l=() vu=" " ro=() closed=""
     case "$1" in
         main|admin) l=("$ROOT/user_db" "$LOG_DIR" "$ROOT/user_skins" "$ROOT/user_skills" "$CHART_DIR"
                        "$AUDIT_DIR_SYS" "$APPLOG_DIR_SYS")
                     if [ "$MODE_COMPTES" = separes ]; then ro=("$(fixe APP_FILE_HISTORY_DIR)" "$(fixe APP_OFFICE_CACHE_DIR)"); else l+=("$SANDBOX_DIR"); fi
                     [ "$1" = main ] || l+=("$CONFIG_SYS") ;;
-        toolhost)   l=("$ROOT/user_db" "$LOG_DIR" "$SANDBOX_DIR" "$CHART_DIR" "$AUDIT_DIR_SYS") ;;
+        toolhost)   l=("$ROOT/user_db" "$LOG_DIR" "$SANDBOX_DIR" "$CHART_DIR" "$AUDIT_DIR_SYS")
+                    [ "$MODE_COMPTES" != separes ] || closed="$(fixe APP_MEMORY_DIR)" ;;
     esac
     while IFS=$'\t' read -r s d; do
         case " $s " in *" $1 "*) l+=("$d") ;; esac
@@ -993,6 +994,9 @@ _ecritures_du_service() {
         _chemin_unite "Dossier en lecture seule de $1" "$d"
         printf 'ReadOnlyPaths=-%s\n' "$d"
     done
+    # Accounts' memory closed to the tool host, unless that folder holds one it writes.
+    for d in "${l[@]}"; do [[ -z "$closed" || "$d/" != "$closed/"* ]] || closed=""; done
+    [ -z "$closed" ] || printf 'InaccessiblePaths=-%s\n' "$closed"
 }
 
 # ProtectHome : « read-only » si le dépôt, un dossier d'état, le compte des services, les navigateurs de Playwright ou un chemin donné (Node, Python, autorités, dossiers de données) sont sous /home, /root ou /run/user ; sinon « yes ».
@@ -1329,7 +1333,8 @@ droits_separes() {
     local fixes=("$U" "$LOG_DIR" "$ROOT/backups") commun=() hors=() geres=() hote=() sauf_hote=() bacs=() motifs=() c charts=()
     commun=(--comptes "$legs" --comptes-dossiers root
             --prive "$UNIT_PREFIX-main:$U/run/chat_runs" --prive "$UNIT_PREFIX-main:$U/run/task_resume"
-            --prive "$UNIT_PREFIX-toolhost:$U/run/office_locks" --prive "$UNIT_PREFIX-toolhost:$U/run/navigateur")
+            --prive "$UNIT_PREFIX-toolhost:$U/run/office_locks" --prive "$UNIT_PREFIX-toolhost:$U/run/navigateur"
+            --regle "$UNIT_PREFIX-main:$G:g+r,g-w,o-rwx:g+rwXs,o-rwx:$(fixe APP_MEMORY_DIR)")
     for c in "${BACS_COMPTES[@]}"; do
         motifs+=(--sauf "$c/work" --sauf "$c/.elpis-agent/*" --regle "$UNIT_PREFIX-toolhost:-:-:1707:$c/.elpis-agent")
     done
@@ -2978,10 +2983,9 @@ cmd_upgrade() {
         local rc=0
         # Un compte par service : la sauvegarde passe par root (sudo), le reste de la mise à jour reste à l'opérateur.
         if [ "$(mode_installe)" = separes ] && [ "$(id -u)" -ne 0 ]; then sudo "$ROOT/elpis" backup full || rc=$?; else cmd_backup full || rc=$?; fi
-        # 3 : sauvegarde faite, mais sans le /work d'au moins un compte
-        # (sandbox illisible) : la base y est, la mise à jour continue.
+        # 3 : sauvegarde faite, mais des données (le /work d'un compte, un fichier) n'ont pas pu être lues : la base y est, la mise à jour continue.
         if [ "$rc" -eq 3 ]; then
-            warn "Sauvegarde incomplète (/work d'au moins un compte) : la mise à jour continue."
+            warn "Sauvegarde incomplète (données non lues listées ci-dessus) : la mise à jour continue."
         elif [ "$rc" -ne 0 ]; then
             die "Sauvegarde échouée : mise à jour annulée (--no-backup pour passer outre)."
         fi

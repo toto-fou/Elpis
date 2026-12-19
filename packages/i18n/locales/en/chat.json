@@ -1071,6 +1071,8 @@
       "routine_save": "Creates the routine",
       "agent_save": "Creates the agent",
       "generate_image": "Generates",
+      "edit_image": "Edits the image",
+      "view_image": "Looks at the image",
       "task_status": "Checks on the agent's progress",
       "task_wait": "Waits for the agent",
       "task_send": "Writes to the agent",

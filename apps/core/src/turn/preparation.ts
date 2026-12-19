@@ -38,6 +38,7 @@ import { diffusion, ErreurPortAbsent } from "../llm/ports";
 import { buildDefaultManager } from "../memory/gestionnaire";
 import type { MemoryManager } from "../memory/gestionnaire";
 import { hasActiveAgents } from "../tools/builtin/task/roster";
+import { VIEW_IMAGE } from "../tools/builtin/view-image";
 import { assembleSystemMessages } from "../prompts/systeme";
 import { annonceSecretsDuTour, annonceVisibleSecrets, derniereAnnonceSecrets } from "../secrets/annonce";
 import { idsDemandes, remplacerSecretsAttaches, secretsAttaches } from "../secrets/attache";
@@ -419,7 +420,7 @@ export async function prepareTurn(
     agentsOn = false;
   }
   // Without MCP, the native families stay (memory, skills) but nothing runs in the sandbox.
-  let denyTools: Set<string> | null = mcpOn ? null : new Set(["todowrite", "skill_run_script"]);
+  let denyTools: Set<string> | null = mcpOn ? null : new Set(["todowrite", "skill_run_script", VIEW_IMAGE]);
   if (uiExcl.length) denyTools = new Set([...(denyTools ?? []), ...uiExcl]);
 
   const chatId = chatIdDemande || tokenHex(12);
@@ -447,7 +448,14 @@ export async function prepareTurn(
     ? await getChatPlanMode(base, uid, chatId)
     : (existingChat?.plan_mode ?? false);
   if (planMode)
-    denyTools = new Set([...(denyTools ?? []), "task", "generate_image", "routine_save", "agent_save"]);
+    denyTools = new Set([
+      ...(denyTools ?? []),
+      "task",
+      "generate_image",
+      "edit_image",
+      "routine_save",
+      "agent_save",
+    ]);
   let imageToolOn = false;
   if (mcpOn && !planMode && toolEnabledIn(settings)) {
     try {

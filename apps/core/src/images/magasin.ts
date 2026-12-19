@@ -333,6 +333,21 @@ export async function getImage(
   };
 }
 
+/** Id of the latest image of a conversation made from `since` on, saved versions included; `null` without one (a video is not one). */
+export async function lastImageId(
+  base: Executeur,
+  userId: number,
+  chatId: string | null,
+  since: number,
+): Promise<string | null> {
+  const row = await base.get(
+    `SELECT ${COLUMNS} FROM generated_images WHERE user_id=? AND chat_id=? AND pending=0 ` +
+      "AND mime LIKE 'image/%' AND created_at>=? ORDER BY created_at DESC LIMIT 1",
+    [Math.trunc(userId), chatId, since],
+  );
+  return row === undefined ? null : (readImageRows([row])[0]?.id ?? null);
+}
+
 /** What an image without a request of its own is called in front of the main model. */
 const UNDESCRIBED = "An image provided by the user, not described.";
 const REQUESTS_MAX = 6;

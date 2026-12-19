@@ -6,8 +6,9 @@ import { estDict } from "@elpis/common";
 import { dimensionsImage } from "@elpis/images";
 
 import { journal } from "../journal";
+import { cibleDuContexte } from "./cible";
 import { ClientHttp, delais } from "./client-http";
-import { metaHasProjector, parseModelList } from "./engine-replies-schema";
+import { metaHasProjector, parseLlamaProps, parseModelList } from "./engine-replies-schema";
 import type { ModelEntry } from "./engine-replies-schema";
 import {
   LAST_SCREENSHOT,
@@ -19,15 +20,18 @@ import {
 import { builtinEngine, currentEngine } from "./moteurs";
 import type { EngineRef } from "./moteurs";
 import { images } from "./ports";
+import { apiRoot, buildHeaders } from "./providers/anthropic";
 
 const log = journal("vision");
 
-/** Vision declared by a `/v1/models` entry (the successive forms of llama.cpp). */
+/** Vision declared by a `/v1/models` entry (the successive forms of llama.cpp, and those of the providers). */
 export function entryHasVision(entry: ModelEntry): boolean {
   return (
     entry.multimodal === true ||
     (entry.capabilities?.includes("vision") ?? false) ||
     (entry.modalities?.includes("image") ?? false) ||
+    (entry.architecture?.input_modalities?.includes("image") ?? false) ||
+    entry.supports_image_in === true ||
     metaHasProjector(entry.meta)
   );
 }
@@ -39,7 +43,8 @@ export function entryHasCapabilityMeta(entry: ModelEntry): boolean {
   if (
     Object.hasOwn(raw, "multimodal") ||
     Object.hasOwn(raw, "capabilities") ||
-    Object.hasOwn(raw, "modalities")
+    Object.hasOwn(raw, "modalities") ||
+    Object.hasOwn(raw, "supports_image_in")
   )
     return true;
   return estDict(entry.meta) && Object.keys(entry.meta).length > 0;
@@ -62,38 +67,50 @@ export function visionFlagFromEntry(entry: ModelEntry): boolean {
   return vision;
 }
 
-/** Vision d'un modèle : cache, puis `/v1/models` du serveur de la cible, puis motif du nom. */
+/** Address and headers of the model list of the turn's server, in its dialect. */
+function modelListRequest(eng: EngineRef): [string, Record<string, string>] {
+  const target = cibleDuContexte();
+  return target?.wire === "anthropic"
+    ? [`${apiRoot(target)}/v1/models?limit=1000`, buildHeaders(target)]
+    : [eng.url(eng.profil.chemins.modeles), eng.headerDict()];
+}
+
+/** What the server says of a model: its entry of the model list, then the `/props` of llama.cpp (read without loading the model); `null` when it does not say. */
+async function declaredVision(eng: EngineRef, modelName: string): Promise<boolean | null> {
+  const c = new ClientHttp({ delais: delais(3.0) });
+  try {
+    const [url, headers] = modelListRequest(eng);
+    const list = await c.get(url, { headers });
+    const entry =
+      list.statusCode === 200 ? parseModelList(list.json())?.find((m) => m.id === modelName) : undefined;
+    if (entry !== undefined && entryHasVision(entry)) return true;
+    if (!eng.isLlamacpp) return entry === undefined ? null : false;
+    const path = `/props?model=${encodeURIComponent(modelName)}&autoload=false`;
+    const props = await c.get(eng.url(path), { headers });
+    return props.statusCode === 200 ? (parseLlamaProps(props.json())?.modalities?.vision ?? null) : null;
+  } catch (e) {
+    log.debug(`model vision lookup failed: ${String(e)}`);
+    return null;
+  } finally {
+    await c.aclose();
+  }
+}
+
+/** Whether a model sees images: cache, then what its server says, then its name; a "no" the server did not confirm is asked again at the next turn. */
 export async function modelSupportsVision(modelName: string): Promise<boolean> {
   if (!modelName) return false;
-  let eng: EngineRef | null;
+  let eng: EngineRef;
   try {
     eng = currentEngine();
   } catch {
-    eng = null;
+    eng = builtinEngine();
   }
-  const cle = eng !== null ? eng.cacheKey(modelName) : modelName;
-  const connu = VISION_CAPABILITY_CACHE.get(cle);
-  if (connu !== undefined) return connu;
-  let vision = false;
-  try {
-    const moteur = eng === null || eng.isBuiltin ? builtinEngine() : eng;
-    const h = moteur.headerDict();
-    const entetes = Object.keys(h).length > 0 ? h : null;
-    const c = new ClientHttp({ delais: delais(3.0) });
-    try {
-      const r = await c.get(moteur.url(moteur.profil.chemins.modeles), { headers: entetes });
-      if (r.statusCode === 200) {
-        const found = (parseModelList(r.json()) ?? []).find((m) => m.id === modelName);
-        if (found !== undefined) vision = entryHasVision(found);
-      }
-    } finally {
-      await c.aclose();
-    }
-  } catch (e) {
-    log.debug(`/v1/models query failed: ${String(e)}`);
-  }
-  if (!vision) vision = parNom(modelName);
-  VISION_CAPABILITY_CACHE.set(cle, vision);
+  const key = eng.cacheKey(modelName);
+  const known = VISION_CAPABILITY_CACHE.get(key);
+  if (known !== undefined) return known;
+  const declared = await declaredVision(eng, modelName);
+  const vision = declared === true || parNom(modelName);
+  if (vision || declared === false) VISION_CAPABILITY_CACHE.set(key, vision);
   if (vision) log.info(`Modèle ${modelName} détecté comme vision-capable`);
   return vision;
 }

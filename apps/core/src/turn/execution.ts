@@ -42,7 +42,7 @@ import { etatFile } from "../llm/scheduler/process";
 import { LLMFailure, llmErrorKind } from "../llm/reprises";
 import { usageScope } from "../observability/usage-contexte";
 import type { OutilIntegre } from "../tools/catalogue";
-import { buildImageBuiltinTool } from "../tools/builtin/image";
+import { buildImageBuiltinTools } from "../tools/builtin/image";
 import { buildQuestionBuiltinTool } from "../tools/builtin/question";
 import { buildAgentBuiltinTool } from "../tools/builtin/agent-save";
 import { buildRoutineBuiltinTool } from "../tools/builtin/routine";
@@ -551,13 +551,14 @@ export async function* runTurn(
             })
           : {};
         const imageBuiltin: Record<string, OutilIntegre> = plan.imageToolOn
-          ? buildImageBuiltinTool({
+          ? buildImageBuiltinTools({
               base: db,
               userId: uid,
               chatId,
               onEvent,
               signal: controleur.signal,
               sink: imageSink,
+              messages: plan.msgsForLlm,
             })
           : {};
         const routineBuiltin: Record<string, OutilIntegre> = plan.routineToolOn

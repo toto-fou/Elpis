@@ -16,7 +16,7 @@ import type { Dict } from "@elpis/common";
 import { LLAMA_TOOL_PARALLELISM } from "../llm/constantes";
 import { journal } from "../journal";
 import { isJsonReadError } from "./json-errors";
-import type { ContexteParent } from "../tools/catalogue";
+import type { ContexteParent, ShowImage } from "../tools/catalogue";
 import { categorize } from "../tools/categories";
 import { flattenExceptionMessage } from "../tools/mcp/clients";
 import { toolTraits } from "../tools/traits";
@@ -50,6 +50,8 @@ export interface RappelsOutil {
   onLog?: ((params: Dict) => void | Promise<void>) | null;
   /** Un outil intégré y enregistre le résultat à rendre si le tour est annulé pendant l'appel (cf. `AppelIntegre`). */
   rendreSiAnnule?: ((fournir: () => string | null) => void) | null;
+  /** Shows an image to the model after the round's results (cf. `AppelIntegre`). */
+  show?: ShowImage | null;
   signal?: AbortSignal | undefined;
 }
 

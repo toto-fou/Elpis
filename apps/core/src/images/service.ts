@@ -156,7 +156,7 @@ export async function buildRequest(
   const traits = features(cfg, caps);
   if (source !== null && source.length > 0) {
     req.initImage = await prepareSource(source, w, h);
-    req.editMode = cfg.edit_mode;
+    req.editMode = traits.edit ? "ref" : "init";
     const given = opts["strength"];
     const st =
       typeof given === "number" ? given : typeof given === "string" ? (decimalFromText(given) ?? 0.0) : 0.0;

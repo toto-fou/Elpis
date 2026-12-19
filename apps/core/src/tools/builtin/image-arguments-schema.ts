@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/tools/builtin/image-arguments-schema.ts — what `generate_image` accepts from the model, as its definition publishes it; the count is bounded by the handler (per-turn budget), not here. */
+/** apps/core/src/tools/builtin/image-arguments-schema.ts — what the image tools accept from the model, as their definitions publish it; the count is bounded by the handler (per-turn budget), not here. */
 import { integer, text } from "@elpis/mcp-tools";
 import { z } from "zod";
+
+const image = text()
+  .nullish()
+  .transform((v) => v ?? "");
 
 export const generateImageArgumentsSchema = z.object({
   prompt: text(),
   n: integer()
     .nullish()
     .transform((v) => v ?? 1),
-  ref_image_id: text().nullish(),
 });
+
+export const editImageArgumentsSchema = z.object({ prompt: text(), image });
+
+export const viewImageArgumentsSchema = z.object({ image });

@@ -243,7 +243,14 @@ export const TASK_RESULT_PERSIST_CAP = 256 * 1024;
 /** Capacité vision par modèle (`/v1/models`), vidée avec les caches de modèles. */
 export const VISION_CAPABILITY_CACHE = new Map<string, boolean>();
 
+/** Names that tell the vision of a model whose server does not (OpenAI, Google, a proxy). */
 export const VISION_MODEL_PATTERNS: readonly string[] = [
+  "claude-",
+  "gemini-",
+  "gpt-4o",
+  "gpt-4.1",
+  "gpt-5",
+  "gpt-6",
   "-vl-",
   "vl-instruct",
   "vision",

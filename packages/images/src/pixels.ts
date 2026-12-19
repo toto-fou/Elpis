@@ -649,17 +649,35 @@ export async function preparerSource(
   return encoderPng(r, 6, o.icc);
 }
 
+/** At most `maxSide` pixels per side (lanczos, ratio kept), never enlarged. */
+function within(t: Trame, maxSide: number): Trame {
+  const scale = Math.min(1, maxSide / Math.max(t.largeur, t.hauteur));
+  if (scale === 1) return t;
+  const side = (v: number): number => Math.min(maxSide, Math.max(1, Math.round(v * scale)));
+  return redimensionner(t, side(t.largeur), side(t.hauteur), LANCZOS);
+}
+
+/** An image as a model is shown it: orientation applied, transparency on white, at most `maxSide` per side, JPEG. */
+async function encodeView(data: Uint8Array, maxSide: number, quality: number): Promise<Uint8Array> {
+  const o = await ouvrir(data);
+  const rgba = convertir(o, 4);
+  const sens = orientation(o);
+  const t = within(sens >= 2 && sens <= 8 ? transposer(rgba, sens) : rgba, maxSide);
+  const px = versRvba(t);
+  for (let i = 0; i < px.length; i += 4) {
+    const opacity = (px[i + 3] ?? 255) / 255;
+    for (let c = i; c < i + 3; c++) px[c] = Math.round((px[c] ?? 0) * opacity + 255 * (1 - opacity));
+  }
+  return encoderJpegBrut({ width: t.largeur, height: t.hauteur, data: px }, quality).data;
+}
+
 /** An upload re-encoded in its own format: orientation applied, alpha kept, at most `maxSide` per side (lanczos, ratio kept), metadata dropped but the PNG colour profile. */
 async function reencodeImport(data: Uint8Array, maxSide: number): Promise<Uint8Array> {
   const o = await ouvrir(data);
   let t = convertir(o, ["RGBA", "LA", "P"].includes(o.mode) ? 4 : 3);
   const sens = orientation(o);
   if (sens >= 2 && sens <= 8) t = transposer(t, sens);
-  const scale = Math.min(1, maxSide / Math.max(t.largeur, t.hauteur));
-  if (scale < 1) {
-    const side = (v: number): number => Math.min(maxSide, Math.max(1, Math.round(v * scale)));
-    t = redimensionner(t, side(t.largeur), side(t.hauteur), LANCZOS);
-  }
+  t = within(t, maxSide);
   if (o.format === "JPEG")
     return encoderJpegBrut({ width: t.largeur, height: t.hauteur, data: versRvba(t) }, 92).data;
   if (o.format === "WEBP") return encoderWebp(t, 90, 4);
@@ -788,6 +806,7 @@ export const OPERATIONS = {
   vignetter,
   reduireEnPng,
   reduireEnJpeg,
+  encodeView,
   signatureCapture,
   recadrerCapture,
 };

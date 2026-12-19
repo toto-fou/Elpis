@@ -182,6 +182,24 @@ export async function normalizeUpload(
   return { data: out, mime, width: dims[0], height: dims[1] };
 }
 
+/** Longest side of an image shown to a model: what the providers keep of a larger one. */
+const VIEW_MAX_SIDE = 1568;
+
+/** An image as a model is shown it (JPEG), with the size it has and the size it is shown at; `ImageError` invalid (400, 413 when too large) otherwise. */
+export async function imageView(
+  data: Uint8Array,
+): Promise<{ jpeg: Uint8Array; width: number; height: number; reduced: boolean }> {
+  checkHeader(data, UPLOAD_MAX_BYTES, "Image");
+  let jpeg: Uint8Array;
+  try {
+    jpeg = await executer("encodeView", data, VIEW_MAX_SIDE, 85);
+  } catch (e) {
+    throw invalid("Image: unreadable.", 400, e);
+  }
+  const [width, height] = dimensionsImage(data, IMAGE_FORMATS) ?? [0, 0];
+  return { jpeg, width, height, reduced: Math.max(width, height) > VIEW_MAX_SIDE };
+}
+
 /** A zone mask (PNG, white = repaint) fitted to `width × height`: one channel, or for `alpha` transparent where white; `ImageError` invalid (400, 413 when too large) otherwise. */
 export async function prepareMask(
   data: Uint8Array,

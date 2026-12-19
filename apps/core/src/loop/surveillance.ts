@@ -21,7 +21,7 @@ import type { ReportedTimings, ReportedUsage } from "../llm/usage";
 
 const HEAD_CHARS = 160;
 const PRUNE_MARKER = "chars omitted — tool history compaction";
-const VISION_MARKER = "previous screenshot elided";
+const VISION_MARKER = "previous image elided";
 const VRAIS = new Set(["1", "true", "yes", "on"]);
 
 function drapeau(nom: string): boolean {

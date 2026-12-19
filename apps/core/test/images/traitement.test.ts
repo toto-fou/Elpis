@@ -8,6 +8,7 @@ import { ImageError } from "../../src/images/base";
 import { dimensionsImage, UPLOAD_MAX_BYTES } from "@elpis/images";
 import { LIBWEBP_MIN, versionLibwebp } from "@elpis/images/pixels";
 import {
+  imageView,
   modePixels,
   pixelsSurPlace,
   prepareSource,
@@ -31,6 +32,27 @@ async function erreur(p: Promise<unknown>): Promise<ImageError> {
 
 afterAll(async () => {
   await pixelsSurPlace(false);
+});
+
+describe("image shown to a model", () => {
+  it("JPEG, transparency on white, EXIF orientation applied, at most 1568 pixels per side; refused beyond the pixel bound", async () => {
+    const clear = await imageView(png(20, 10, [0, 0, 0, 0], true));
+    expect(clear).toMatchObject({ width: 20, height: 10, reduced: false });
+    expect(lireJpeg(clear.jpeg).pixel(5, 5)[0]).toBeGreaterThan(250);
+    const turned = lireJpeg((await imageView(jpeg(40, 20, ROUGE, 95, 6))).jpeg);
+    expect([turned.largeur, turned.hauteur]).toEqual([20, 40]);
+    const wide = await imageView(png(3136, 100, ROUGE));
+    expect([wide.reduced, lireJpeg(wide.jpeg).largeur, lireJpeg(wide.jpeg).hauteur]).toEqual([
+      true,
+      1568,
+      50,
+    ]);
+    const huge = png(1, 1, ROUGE);
+    huge.writeUInt32BE(7000, 16);
+    huge.writeUInt32BE(7000, 20);
+    huge.writeUInt32BE(crc32(huge.subarray(12, 29)), 29);
+    expect((await erreur(imageView(huge))).status).toBe(413);
+  });
 });
 
 describe("image source d'une édition", () => {
@@ -101,9 +123,17 @@ describe("vignette et réductions", () => {
 
   it("capture vision : JPEG à la largeur maximale, transparence retirée ; illisible : null", async () => {
     const reduite = await reduireCapture(png(2000, 1000, [200, 30, 30, 128], true), 1280, 70);
-    expect(lireJpeg(reduite ?? new Uint8Array(0))).toEqual({ largeur: 1280, hauteur: 640, composantes: 3 });
+    expect(lireJpeg(reduite ?? new Uint8Array(0))).toMatchObject({
+      largeur: 1280,
+      hauteur: 640,
+      composantes: 3,
+    });
     const etroite = await reduireCapture(png(300, 200, ROUGE), 1280, 70);
-    expect(lireJpeg(etroite ?? new Uint8Array(0))).toEqual({ largeur: 300, hauteur: 200, composantes: 3 });
+    expect(lireJpeg(etroite ?? new Uint8Array(0))).toMatchObject({
+      largeur: 300,
+      hauteur: 200,
+      composantes: 3,
+    });
     expect(await reduireCapture(Buffer.from("x"), 1280, 70)).toBeNull();
   });
 

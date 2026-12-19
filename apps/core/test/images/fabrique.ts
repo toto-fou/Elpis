@@ -69,7 +69,7 @@ export function lirePng(octets: Uint8Array) {
 }
 
 /** JPEG relu : taille et nombre de composantes (SOF). */
-export function lireJpeg(octets: Uint8Array): { largeur: number; hauteur: number; composantes: number } {
+export function lireJpeg(octets: Uint8Array) {
   const r = decoderJpeg(octets, { useTArray: true });
   let composantes = 0;
   for (let i = 2; i + 4 < octets.length;) {
@@ -81,7 +81,10 @@ export function lireJpeg(octets: Uint8Array): { largeur: number; hauteur: number
     }
     i += 2 + n;
   }
-  return { largeur: r.width, hauteur: r.height, composantes };
+  const pixel = (x: number, y: number): number[] => [
+    ...r.data.subarray((y * r.width + x) * 4).subarray(0, 4),
+  ];
+  return { largeur: r.width, hauteur: r.height, composantes, pixel };
 }
 
 /** WebP : alpha annoncé (VP8X, ou bit du VP8L). */

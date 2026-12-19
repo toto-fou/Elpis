@@ -464,6 +464,60 @@ describe("vision", () => {
     }
   });
 
+  it("vision as each provider declares it: Anthropic in its dialect, Moonshot, OpenRouter, llama.cpp by its properties", async () => {
+    const other = await FauxServeur.demarrer();
+    const seen = (model: string, o: { wire?: string; providerType: string; connectorId: number }) =>
+      m.cible.useLlmTarget(
+        new m.cible.LlmTarget({ isDefault: false, baseUrl: other.url, apiKey: "sk", ...o }),
+        () => m.vision.modelSupportsVision(model),
+      );
+    try {
+      const anthropic = { wire: "anthropic", providerType: "anthropic", connectorId: 11 };
+      other.json("GET /v1/models", {
+        data: [
+          { id: "opus-next", capabilities: { image_input: { supported: true } } },
+          { id: "text-next", capabilities: { image_input: { supported: false } } },
+          { id: "kimi-k3", supports_image_in: true },
+          { id: "kimi-text", supports_image_in: false },
+          { id: "routed", architecture: { input_modalities: ["text", "image"] } },
+        ],
+      });
+      expect(await seen("opus-next", anthropic)).toBe(true);
+      expect(other.requetes[0]?.entetes["x-api-key"]).toBe("sk");
+      expect(await seen("text-next", anthropic)).toBe(false);
+      const moonshot = { providerType: "moonshot", connectorId: 12 };
+      expect(await seen("kimi-k3", moonshot)).toBe(true);
+      expect(await seen("kimi-text", moonshot)).toBe(false);
+      expect(await seen("routed", moonshot)).toBe(true);
+      const llama = { providerType: "llamacpp", connectorId: 13 };
+      other.json("GET /props", { modalities: { vision: true } });
+      expect(await seen("local", llama)).toBe(true);
+      expect(other.requetes.at(-1)?.chemin).toBe("/props?model=local&autoload=false");
+    } finally {
+      await other.arreter();
+    }
+  });
+
+  it("a server that does not answer leaves the question open: asked again at the next turn, the name decides meanwhile", async () => {
+    const other = await FauxServeur.demarrer();
+    const target = new m.cible.LlmTarget({
+      isDefault: false,
+      providerType: "moonshot",
+      baseUrl: other.url,
+      connectorId: 21,
+    });
+    const seen = (model: string) => m.cible.useLlmTarget(target, () => m.vision.modelSupportsVision(model));
+    try {
+      other.texte("GET /v1/models", "busy", 503);
+      expect(await seen("kimi-k3")).toBe(false);
+      expect(await seen("claude-haiku-5-5")).toBe(true);
+      other.json("GET /v1/models", { data: [{ id: "kimi-k3", supports_image_in: true }] });
+      expect(await seen("kimi-k3")).toBe(true);
+    } finally {
+      await other.arreter();
+    }
+  });
+
   it("captures : réduction par le port d'images (absent = PNG tel quel, en échec = rien), LRU de 32", async () => {
     const png = path.join(DOSSIER_MOTEUR, "capture.png");
     writeFileSync(png, Buffer.from([137, 80, 78, 71]));

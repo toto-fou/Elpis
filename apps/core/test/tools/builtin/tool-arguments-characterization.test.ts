@@ -25,7 +25,7 @@ import { getRoutine } from "../../../src/routines/store";
 import { invalidateSkillsScanCache } from "../../../src/skills/bibliotheque";
 import { installerPortsSkills } from "../../../src/skills/routes";
 import { buildAgentBuiltinTool } from "../../../src/tools/builtin/agent-save";
-import { buildImageBuiltinTool } from "../../../src/tools/builtin/image";
+import { buildImageBuiltinTools } from "../../../src/tools/builtin/image";
 import { buildQuestionBuiltinTool } from "../../../src/tools/builtin/question";
 import { buildRoutineBuiltinTool } from "../../../src/tools/builtin/routine";
 import { buildTaskBuiltinTool } from "../../../src/tools/builtin/task";
@@ -182,16 +182,17 @@ const corrected = (tool: string, message: string): Dict => ({
 
 describe("generate_image", () => {
   /** What the engine was asked for (prompt, size, count, edited image), or the refusal. */
-  async function image(json: string): Promise<unknown> {
+  async function image(json: string, tool = "generate_image"): Promise<unknown> {
     engine.requests.length = 0;
-    const tools = buildImageBuiltinTool({
+    const tools = buildImageBuiltinTools({
       base: t.base,
       userId: uid,
       chatId: "c1",
       onEvent: null,
       sink: {},
+      messages: [],
     });
-    const r = await dispatch(tools, "generate_image", json);
+    const r = await dispatch(tools, tool, json);
     if (JSON.stringify(r) !== JSON.stringify(OK_IMAGE)) return r;
     return engine.requests[0];
   }
@@ -250,19 +251,21 @@ describe("generate_image", () => {
     }
   });
 
-  it("ref_image_id: text, an image id of the account; empty and null mean none; anything else refused", async () => {
+  it("edit_image, image: text, an image id of the account; absent, empty and null mean the latest one; anything else refused", async () => {
+    const none = { ok: false, error: "This conversation has no image yet: give the path of a file." };
+    const refused = (message: string): Dict => corrected("edit_image", message);
     const table: readonly (readonly [string, unknown])[] = [
       [`"${"a".repeat(32)}"`, asked("x", { source: "png" })],
-      [`"${"b".repeat(32)}"`, { ok: false, error: "Image to modify not found or expired." }],
-      ['"zz"', { ok: false, error: "Unknown ref_image_id." }],
-      ["5", fix("ref_image_id: expected text, got 5")],
-      ['""', asked("x")],
-      ["0", fix("ref_image_id: expected text, got 0")],
-      ["false", fix("ref_image_id: expected text, got false")],
-      ["null", asked("x")],
+      [`"${"b".repeat(32)}"`, { ok: false, error: "Image not found or expired." }],
+      ['"../zz"', { ok: false, error: "Not a file of the sandbox: ../zz" }],
+      ["5", refused("image: expected text, got 5")],
+      ["false", refused("image: expected text, got false")],
+      ['""', none],
+      ["null", none],
     ];
     for (const [form, expected] of table)
-      expect(await image(`{"prompt": "x", "ref_image_id": ${form}}`), form).toStrictEqual(expected);
+      expect(await image(`{"prompt": "x", "image": ${form}}`, "edit_image"), form).toStrictEqual(expected);
+    expect(await image('{"prompt": "x"}', "edit_image")).toStrictEqual(none);
   });
 });
 

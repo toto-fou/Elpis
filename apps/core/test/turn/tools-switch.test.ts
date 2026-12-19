@@ -89,7 +89,7 @@ describe("enable_mcp switch", () => {
       expect(p.activeMcpServers[0]).toMatchObject(NATIF);
       expect(p.uiToolCats).toEqual([]);
       expect(p.mcpOn).toBe(false);
-      expect([...(p.denyTools ?? [])].sort()).toEqual(["skill_run_script", "todowrite"]);
+      expect([...(p.denyTools ?? [])].sort()).toEqual(["skill_run_script", "todowrite", "view_image"]);
     }
   });
 

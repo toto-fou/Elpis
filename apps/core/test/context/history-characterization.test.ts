@@ -927,7 +927,7 @@ const EXPECTED_RUNTIME_CONTEXT: Groups = [
 const EXPECTED_PARTS: Groups = [
   [
     ["image_url"],
-    '[false,false,false,false,true,true] ¦ [{"type":"text","text":"q"},{"type":"text","text":"[previous screenshot elided to save context — call desktop_observe to see the current screen]"}] ¦ [{"role":"system","content":"q\\n\\n---\\n\\nOP"}] ¦ 0:c65739c0d5785e43 ¦ [{"type":"text","text":"q"},{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA"}},{"type":"text","text":"S"}]',
+    '[false,false,false,false,true,true] ¦ [{"type":"text","text":"q"},{"type":"text","text":"[previous image elided to save context — look at it again if you need it]"}] ¦ [{"role":"system","content":"q\\n\\n---\\n\\nOP"}] ¦ 0:c65739c0d5785e43 ¦ [{"type":"text","text":"q"},{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA"}},{"type":"text","text":"S"}]',
   ],
   [
     ["image"],
@@ -1286,7 +1286,7 @@ const EXPECTED_LONG = {
   keys: [361, 22, "d01f35960bd96a07"],
   fitted: [
     132,
-    "0702574e31683e0f",
+    "efd075fbb6fda239",
     {
       fastpath: false,
       dropped: 701,

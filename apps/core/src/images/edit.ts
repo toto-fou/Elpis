@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { HttpError } from "@elpis/common";
 import type { imageEditBodySchema } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
-import { prepareMask, prepareSource, SOURCE_MAX_BYTES } from "@elpis/images";
+import { prepareMask, SOURCE_MAX_BYTES } from "@elpis/images";
 import type { z } from "zod";
 
 import { dataUrlBytes } from "./base";
@@ -45,9 +45,8 @@ export async function prepareEdit(
     const limits = readEngineLimits(caps);
     const [width, height] = sizeForSource(cfg, limits, image.width, image.height);
     const n = Math.min(body.n, effectiveMaxN(cfg), limits.max_batch_count || body.n);
-    const req = await buildRequest(cfg, body.prompt, { size: `${width}x${height}`, n }, caps);
-    req.initImage = await prepareSource(readFileSync(image.path), width, height);
-    req.editMode = "ref";
+    const source = readFileSync(image.path);
+    const req = await buildRequest(cfg, body.prompt, { size: `${width}x${height}`, n }, caps, source);
     if (body.mask !== undefined) {
       const form = cfg.provider === "openai" ? "alpha" : "gray";
       const mask = dataUrlBytes(body.mask, SOURCE_MAX_BYTES, "Mask");

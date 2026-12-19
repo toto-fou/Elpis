@@ -1033,7 +1033,7 @@
       "mcp": "MCP"
     },
     "images": {
-      "by_model_title": "Le modèle peut créer une image pendant une réponse (outil generate_image).",
+      "by_model_title": "Le modèle peut créer ou modifier une image pendant une réponse (outils generate_image et edit_image).",
       "by_model": "Par le modèle",
       "format": "Format",
       "square": "Carré",

@@ -9,8 +9,12 @@ import { describe, expect, it } from "vitest";
 
 import { definitionOutilAgent } from "../../../src/tools/builtin/agent-save";
 import { agentSaveArgumentsSchema } from "../../../src/tools/builtin/agent-save-arguments-schema";
-import { imageToolDefinition } from "../../../src/tools/builtin/image";
-import { generateImageArgumentsSchema } from "../../../src/tools/builtin/image-arguments-schema";
+import { EDIT_DEFINITION, imageToolDefinition } from "../../../src/tools/builtin/image";
+import {
+  editImageArgumentsSchema,
+  generateImageArgumentsSchema,
+  viewImageArgumentsSchema,
+} from "../../../src/tools/builtin/image-arguments-schema";
 import { definitionOutilQuestion } from "../../../src/tools/builtin/question";
 import { askUserArgumentsSchema } from "../../../src/tools/builtin/question-arguments-schema";
 import { definitionOutilRoutine } from "../../../src/tools/builtin/routine";
@@ -23,6 +27,7 @@ import {
   DEFINITION_TASK_STATUS,
   DEFINITION_TASK_WAIT,
 } from "../../../src/tools/builtin/task/definition";
+import { VIEW_DEFINITION } from "../../../src/tools/builtin/view-image";
 import {
   taskArgumentsSchema,
   taskSendArgumentsSchema,
@@ -46,9 +51,10 @@ describe("built-in tools: argument schemas agree with their published definition
         // Published 1..maxN, read unbounded and clamped by the handler to the turn's remaining images.
         "n: 0 accepted, not published",
         "n: 5 accepted, not published",
-        ...nullAsAbsent("ref_image_id"),
       ],
     ],
+    ["edit_image", EDIT_DEFINITION, editImageArgumentsSchema, nullAsAbsent("image")],
+    ["view_image", VIEW_DEFINITION, viewImageArgumentsSchema, nullAsAbsent("image")],
     [
       "ask_user",
       definitionOutilQuestion(),

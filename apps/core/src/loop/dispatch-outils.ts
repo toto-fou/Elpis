@@ -412,6 +412,7 @@ async function appelerOutil(
         callId: o.callId ?? null,
         ...(o.parent ? { parent: o.parent } : {}),
         ...(o.rendreSiAnnule ? { rendreSiAnnule: o.rendreSiAnnule } : {}),
+        ...(o.show ? { show: o.show } : {}),
         signal: abandon.signal,
       });
       if (bh instanceof Promise) {
@@ -1091,6 +1092,18 @@ async function arretSiCompteSuspendu(userId: number | null | undefined): Promise
   if (await compteSuspenduLu(userId, (m) => log.error(m))) throw new CancelledError("compte suspendu");
 }
 
+/** An image as the loop shows it to the model: a message of the run, never stored. */
+function visionFrame(caption: string, url: string): Dict {
+  return {
+    role: "user",
+    content: [
+      { type: "text", text: caption },
+      { type: "image_url", image_url: { url } },
+    ],
+    _ephemeral: true,
+  };
+}
+
 /** Noyau commun aux deux canaux : annulation, `tool_call`, exécution (série ou parallèle), post-traitement dans l'ordre du modèle, anti-boucle. */
 export async function runToolBatch(
   channel: ChannelSpec,
@@ -1123,6 +1136,8 @@ export async function runToolBatch(
   const resultsOut = rec.ouvrirLot(prepared);
   const bornes = await bornesDuLot(prepared, username);
   const lecteurParent = (): ContexteParent => contexteParent(rec);
+  const seesImages = channel.vision && ctx.c.modelHasVision;
+  const shown = new Map<string, Dict>();
   const resultats = await executeToolBatch(prepared, {
     resultsOut,
     executeSingle: (nom, args, r) => {
@@ -1139,6 +1154,15 @@ export async function runToolBatch(
         sousAgent: ctx.c.subagent ?? null,
         conclure: ctx.c.conclure ?? null,
         ...(nom === "task" ? { parent: lecteurParent } : {}),
+        ...(seesImages
+          ? {
+              show: (caption: string, jpeg: Uint8Array) =>
+                void shown.set(
+                  r.callId ?? "",
+                  visionFrame(caption, `data:image/jpeg;base64,${Buffer.from(jpeg).toString("base64")}`),
+                ),
+            }
+          : {}),
       });
     },
     recordMetric: deps.recordMetric,
@@ -1238,11 +1262,13 @@ export async function runToolBatch(
     workingMessages.push(toolMsg);
     rec.runToolHistory.push(toolMsg);
 
-    if (!channel.vision) continue;
+    if (!seesImages) continue;
+    const frame = shown.get(callId);
+    if (frame !== undefined) visionsDifferees.push(frame);
     const inspect =
       (toolName === "pw_page" && port?.pwVerbOf("pw_page", finalArgs) === "inspect") ||
       toolName === "desktop_observe";
-    if (ctx.c.modelHasVision && inspect && port) {
+    if (inspect && port) {
       if (toolName === "pw_page")
         await garde(suivreVisionPw(port, ctx.c.userId, chatKey, finalArgs, resultat));
       const img = port.getLastScreenshotB64(chatKey);
@@ -1253,14 +1279,7 @@ export async function runToolBatch(
         const legende =
           bestEffort("[loop] vision caption override", () => CTX.override("vision.image_caption", defaut)) ??
           defaut;
-        visionsDifferees.push({
-          role: "user",
-          content: [
-            { type: "text", text: legende },
-            { type: "image_url", image_url: { url: img } },
-          ],
-          _ephemeral: true,
-        });
+        visionsDifferees.push(visionFrame(legende, img));
         log.info(
           `[vision] Screenshot injectée après pw_page('inspect') (~${Math.floor(img.length / 1024)} KB)`,
         );

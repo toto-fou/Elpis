@@ -140,6 +140,7 @@ const llamaPropsSchema = z.object({
   model: name,
   model_path: name,
   chat_template: name,
+  modalities: z.preprocess(unset, z.object({ vision: strictFlag }).optional()),
   build_info: z.preprocess(unset, z.string().optional()),
 });
 
@@ -222,8 +223,26 @@ const modelEntrySchema = z.object({
   /** Relayed to the console as the engine sent it. */
   meta: z.unknown().optional(),
   multimodal: z.preprocess(unset, z.boolean().optional()),
-  capabilities: z.preprocess(unset, z.array(z.string()).optional()),
+  /** A list of names, or an object of `{supported}` by name (Anthropic). */
+  capabilities: z.preprocess(
+    unset,
+    z
+      .union([
+        z.array(z.string()),
+        z
+          .object({ image_input: z.object({ supported: z.boolean() }).optional() })
+          .transform((c) => (c.image_input?.supported === true ? ["vision"] : [])),
+      ])
+      .optional(),
+  ),
   modalities: z.preprocess(unset, z.array(z.string()).optional()),
+  /** OpenRouter. */
+  architecture: z.preprocess(
+    unset,
+    z.object({ input_modalities: z.preprocess(unset, z.array(z.string()).optional()) }).optional(),
+  ),
+  /** Moonshot. */
+  supports_image_in: strictFlag,
 });
 
 export interface ModelEntry extends z.output<typeof modelEntrySchema> {

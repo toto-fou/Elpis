@@ -3,9 +3,11 @@
 import { randomBytes } from "node:crypto";
 
 import { bestEffortDetached, dormirMs } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { ErreurPortAbsent } from "../llm/ports";
 import { LLMFailure } from "../llm/reprises";
+import type { OutilIntegre } from "../tools/catalogue";
 
 /** `shared_infra.observability.usage_ctx` : compte de l'appelant courant (`current_usage_ctx().user_id`), `null` s'il est inconnu. */
 interface PortContexteUsage {
@@ -144,6 +146,23 @@ export function installerVisionBureau(impl: PortVisionBureau | null): void {
 
 export function portVisionBureau(): PortVisionBureau | null {
   return visionBureau;
+}
+
+/** Builds `view_image` for a run; absent, the run goes without it. */
+type ImageViewer = (o: {
+  userId: number;
+  chatId: string | null;
+  messages: readonly Dict[];
+}) => Readonly<Record<string, OutilIntegre>>;
+
+let viewer: ImageViewer | null = null;
+
+export function installImageViewer(build: ImageViewer | null): void {
+  viewer = build;
+}
+
+export function imageViewer(): ImageViewer | null {
+  return viewer;
 }
 
 /** Ligne `tool_call_metrics` (observabilité, B1-32) : le compte est résolu par l'implémentation. */

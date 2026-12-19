@@ -43,7 +43,8 @@ export function toolTimeoutS(nom: string): number {
   if (v > 0) return v;
   if (nom === "task") return TASK_CHILD_TIMEOUT_S + 60;
   if (nom === "task_wait") return ATTENTE_MAX_S + 60;
-  if (nom === "generate_image") return QUEUE_MAX_S + getImageConfig().timeout_sec + 60;
+  if (nom === "generate_image" || nom === "edit_image")
+    return QUEUE_MAX_S + getImageConfig().timeout_sec + 60;
   const p = politique(nom);
   if (p > 0) return p;
   return DEFAUTS[nom] ?? LLAMA_TOOL_TIMEOUT_S;

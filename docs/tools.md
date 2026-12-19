@@ -81,7 +81,7 @@ host, local or remote, therefore updates together with the core** (like the brow
 service), otherwise an older host writes the invisible joiner into files,
 commands and pages. In the core,
 `executeSingleToolCall` also restores the arguments of **third-party MCP tools** and
-built-in ones (`generate_image`, `ask_user`) before sending. Only
+built-in ones (`generate_image`, `view_image`, `ask_user`) before sending. Only
 `OUTILS_SANS_RESTAURATION` keep the joiner, because what they write ends up in
 another turn's prompt: `memory`, `skill_save` (skill body), `todowrite`
 (task reminder at the start of a turn), `task` (a subagent's brief), `task_send` (message to a
@@ -247,6 +247,13 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   off, `skill_run_script` is refused; `skill_save` and `skill_delete` stay in the chat (denied to
   routines and subagents). `ask_user` (non-blocking question; **refused** to subagents) is a
   built-in core tool, outside this family.
+- **`view_image`** (built-in core tool, `tools/builtin/view-image.ts`) — the model looks at an image
+  itself: a sandbox file, a page capture by its `screenshot_url`, an image of the conversation by its
+  id, or by default the latest one. Offered by the loop to **every** run (chat, subagent, routine) while
+  MCP is on. The file comes through the tool host's `/api/sandbox/serve/`, is decoded, reduced to 1568
+  pixels per side and shown as a frame of the run (never stored, the older ones elided). A model not
+  known to see images gets a refusal that says so (`llm/vision.ts`: what its server declares, then
+  its name).
 - **`todo`** (main) — `todowrite`: session todo list, **hidden** category, always included while MCP
   is on. An ephemeral `<todo_status>` is re-injected each turn while tasks are open.
 

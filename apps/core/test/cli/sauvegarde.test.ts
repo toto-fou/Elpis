@@ -31,9 +31,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { installerMetriquesBoucle } from "../../src/loop/ports";
 import { creerFamilleSauvegarde } from "../../src/admin/routes-sauvegarde";
-import { restoreFromZip } from "../../src/ops/restauration";
-import { dossierConstruction, makeBackupZip } from "../../src/ops/sauvegarde";
-import type { Portee } from "../../src/ops/sauvegarde";
+import { restoreFromZip } from "../../src/ops/restore";
+import { buildFolder, makeBackupZip } from "../../src/ops/backup";
+import type { BackupScope } from "../../src/ops/backup";
 import {
   buildRsyncSendArgv,
   buildRsyncTestArgv,
@@ -56,8 +56,8 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/sauvegarde.json", import.
   entree: {
     now: number;
     arbre: unknown[][];
-    scopes: Portee[];
-    restaurations: [Portee, Entree[]][];
+    scopes: BackupScope[];
+    restaurations: [BackupScope, Entree[]][];
     /** Method, path, body, environment and, for a refused request, the body that is sent next. */
     routes: [string, string, unknown, Record<string, string> | null, string?][];
     binaires: Record<string, string>;
@@ -94,10 +94,7 @@ const avant = {
 
 /** Archive temporaire `<dossier de construction>/tmpXXXX.zip` ($TMPDIR, sinon /var/tmp). */
 function zipTemporaire(): RegExp {
-  return new RegExp(
-    `${dossierConstruction().replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}/tmp[a-z0-9_]+\\.zip`,
-    "gu",
-  );
+  return new RegExp(`${buildFolder().replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}/tmp[a-z0-9_]+\\.zip`, "gu");
 }
 
 function norm(s: string): string {
@@ -333,7 +330,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs)", () => {
   it("archives des quatre périmètres : mêmes membres, dates, droits, avertissements, base, nom et traces", async () => {
     for (const scope of V.entree.scopes) {
       metriques = [];
-      const { chemin, nom } = await makeBackupZip(base, scope, { maintenant: () => V.entree.now });
+      const { file: chemin, name: nom } = await makeBackupZip(base, scope, { now: () => V.entree.now });
       const attendu = V.sauvegardes[scope];
       const [m, textes, baseLue] = await membres(chemin);
       const mode = statSync(chemin).mode & 0o777;
@@ -579,7 +576,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs)", () => {
     try {
       writeFileSync(join(audit, "audit-2026-11-07.jsonl"), "{}\n");
       const noms = async (): Promise<string[]> => {
-        const { chemin } = await makeBackupZip(base, "full", { maintenant: () => V.entree.now });
+        const { file: chemin } = await makeBackupZip(base, "full", { now: () => V.entree.now });
         const zf = await LecteurZip.ouvrir(chemin);
         const n = zf.noms().filter((x) => x.startsWith("audit/"));
         await zf.fermer();

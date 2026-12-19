@@ -4,7 +4,7 @@ export { remplacerBase } from "../src/base";
 export { upsertChat, mergeMetaJson } from "../src/chat/stockage";
 export { createConnector, getConnector, listConnectors } from "../src/git/connecteurs";
 export { buildCallMeta } from "../src/loop/dispatch-outils";
-export { portTravailHote } from "../src/ops/travail-hote";
+export { toolHostWorkPort } from "../src/ops/tool-host-work";
 export { EcrivainZip, LecteurZip } from "../src/ops/zip-disque";
 export { creerFamilleInterneToolhost } from "../src/relay/http-routes";
 export { runChatKey } from "../src/routines/scheduler";

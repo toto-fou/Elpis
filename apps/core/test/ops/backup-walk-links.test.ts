@@ -9,9 +9,9 @@ import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { sauvegarder } from "../../src/cli/sauvegarde";
-import { makeBackupZip } from "../../src/ops/sauvegarde";
-import type { Portee } from "../../src/ops/sauvegarde";
+import { runBackup } from "../../src/cli/backup";
+import { makeBackupZip } from "../../src/ops/backup";
+import type { BackupScope } from "../../src/ops/backup";
 import { LecteurZip } from "../../src/ops/zip-disque";
 import { journalMuet } from "../aides";
 
@@ -20,11 +20,11 @@ let base: Base;
 let restoreConfig: () => void = () => undefined;
 
 /** Name, members (`<name> <content>`, the database member by name only) and warnings of an archive of `scope`. */
-async function backup(scope: Portee): Promise<{ name: string; members: string[]; warnings: string }> {
-  const { chemin, nom } = await makeBackupZip(base, scope, {
-    dossier: join(R, "archives"),
+async function backup(scope: BackupScope): Promise<{ name: string; members: string[]; warnings: string }> {
+  const { file: chemin, name: nom } = await makeBackupZip(base, scope, {
+    folder: join(R, "archives"),
     journal: journalMuet,
-    maintenant: () => 1_800_000_000,
+    now: () => 1_800_000_000,
   });
   const zf = await LecteurZip.ouvrir(chemin);
   try {
@@ -152,10 +152,10 @@ describe("./elpis backup --dest", () => {
     const outcomes: string[] = [];
     for (const dest of [`${R}/d1/./x//`, `${R}/d2/../y/`, `${R}/d3`]) {
       let out = "";
-      const code = await sauvegarder(["mcp", "--dest", dest], {
+      const code = await runBackup(["mcp", "--dest", dest], {
         base,
-        retenirAudit: () => undefined,
-        sorties: { sortie: (t) => void (out += t), erreur: () => undefined },
+        recordAudit: () => undefined,
+        outputs: { sortie: (t) => void (out += t), erreur: () => undefined },
       });
       outcomes.push(
         `${code} ${out

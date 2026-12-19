@@ -10,7 +10,7 @@ import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Journal } from "../../src/journal";
-import { makeBackupZip } from "../../src/ops/sauvegarde";
+import { makeBackupZip } from "../../src/ops/backup";
 import { LecteurZip } from "../../src/ops/zip-disque";
 
 let R: string;
@@ -54,9 +54,9 @@ describe("backup of an unreadable folder", () => {
       chmodSync(secret, 0o000);
       const warn = vi.fn();
       try {
-        const { chemin, nom } = await makeBackupZip(base, "db", {
-          dossier: R,
-          maintenant: () => 1_800_000_000,
+        const { file: chemin, name: nom } = await makeBackupZip(base, "db", {
+          folder: R,
+          now: () => 1_800_000_000,
           journal: { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() } as unknown as Journal,
         });
         const zf = await LecteurZip.ouvrir(chemin);

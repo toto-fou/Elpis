@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { fermerToutesSessions } from "../../src/ops/restauration";
+import { closeAllSessions } from "../../src/ops/restore";
 import type { RemoteConfig } from "../../src/ops/sauvegarde-distante";
 import { nextRunAt, normalizeRemoteConfig } from "../../src/ops/sauvegarde-distante";
 import { coerce, ErreurCoercition } from "../../src/ops/transfert";
@@ -152,7 +152,7 @@ describe("the session cut-off written to a config file", () => {
     const read = async (stored: unknown): Promise<unknown> => {
       const chemin = path.join(dossier, "config.json");
       writeFileSync(chemin, JSON.stringify({ security: { session: { global_min_ts: stored } } }));
-      await fermerToutesSessions(chemin, 1000);
+      await closeAllSessions(chemin, 1000);
       return (JSON.parse(readFileSync(chemin, "utf-8")) as { security: { session: Record<string, unknown> } })
         .security.session["global_min_ts"];
     };

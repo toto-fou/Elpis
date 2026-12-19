@@ -8,7 +8,7 @@ import { surchargerConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { cheminDrapeau, cheminJob, jobStatus, lireDrapeau } from "../../src/ops/bascule";
-import { fermerToutesSessions } from "../../src/ops/restauration";
+import { closeAllSessions } from "../../src/ops/restore";
 import {
   lastSendPath,
   recordLastSend,
@@ -40,7 +40,7 @@ describe("config.json rewritten by the session cut of a restore", () => {
 
   it("keeps non-ASCII text, writes numbers as plain JSON numbers, long integers rounded, with a final newline", async () => {
     writeFileSync(file(), '{"app": {"name": "Élise", "ratio": 1.0, "big": 12345678901234567890}}\n');
-    await fermerToutesSessions(file(), 1000);
+    await closeAllSessions(file(), 1000);
     expect(readFileSync(file(), "utf-8")).toBe(
       '{\n  "app": {\n    "name": "Élise",\n    "ratio": 1,\n    "big": 12345678901234567000\n  },\n' +
         '  "security": {\n    "session": {\n      "global_min_ts": 1000\n    }\n  }\n}\n',
@@ -49,10 +49,10 @@ describe("config.json rewritten by the session cut of a restore", () => {
 
   it("refuses a bare NaN and text that is not JSON, leaving the file", async () => {
     writeFileSync(file(), '{"x": NaN}');
-    await expect(fermerToutesSessions(file(), 1000.5)).rejects.toThrow(SyntaxError);
+    await expect(closeAllSessions(file(), 1000.5)).rejects.toThrow(SyntaxError);
     expect(readFileSync(file(), "utf-8")).toBe('{"x": NaN}');
     writeFileSync(file(), "{ broken");
-    await expect(fermerToutesSessions(file(), 1000)).rejects.toThrow(SyntaxError);
+    await expect(closeAllSessions(file(), 1000)).rejects.toThrow(SyntaxError);
     expect(readFileSync(file(), "utf-8")).toBe("{ broken");
   });
 });

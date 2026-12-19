@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Exit } from "../../src/cli/arguments";
 import { commandeBase } from "../../src/cli/base";
-import { lireLigneSauvegarde, TEXTE_SAUVEGARDE } from "../../src/cli/sauvegarde";
+import { parseBackupLine, BACKUP_HELP } from "../../src/cli/backup";
 
 interface Case {
   argv: string[];
@@ -22,7 +22,7 @@ describe("./elpis backup", () => {
   for (const c of V["backup"] ?? []) {
     const key = JSON.stringify(c.argv);
     it(key, () => {
-      const read = lireLigneSauvegarde(c.argv);
+      const read = parseBackupLine(c.argv);
       const code = c.code;
       if (c.valeurs && code === undefined) {
         expect(read).toEqual({ scope: c.valeurs["scope"], dest: c.valeurs["dest"] });
@@ -30,7 +30,7 @@ describe("./elpis backup", () => {
         expect(read).toMatchObject({ code });
         if (code === 2)
           expect((read as Exit).stderr).toMatch(/^usage: \.\/elpis backup .*\n\.\/elpis backup: error: /u);
-        if (code === 0) expect((read as Exit).stdout).toBe(TEXTE_SAUVEGARDE.help);
+        if (code === 0) expect((read as Exit).stdout).toBe(BACKUP_HELP.help);
       }
     });
   }

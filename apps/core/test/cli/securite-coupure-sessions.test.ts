@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { fermerToutesSessions } from "../../src/ops/restauration";
+import { closeAllSessions } from "../../src/ops/restore";
 
 describe("config.json : coupure globale des sessions", () => {
   const dossier = mkdtempSync(join(tmpdir(), "elpis-coupure-sessions-"));
@@ -18,18 +18,18 @@ describe("config.json : coupure globale des sessions", () => {
 
   it("toutes les sessions coupées : global_min_ts porté à l'heure dite sans toucher au reste, jamais abaissé, fichier créé s'il manque, JSON illisible refusé", async () => {
     ecrire({ llama: { url: "http://x" }, security: { session: { max_age_sec: 3600 } } });
-    await fermerToutesSessions(chemin, 1_800_000_000.5);
+    await closeAllSessions(chemin, 1_800_000_000.5);
     expect(lire()).toEqual({
       llama: { url: "http://x" },
       security: { session: { max_age_sec: 3600, global_min_ts: 1_800_000_000.5 } },
     });
-    await fermerToutesSessions(chemin, 1_700_000_000);
+    await closeAllSessions(chemin, 1_700_000_000);
     expect(lire()).toMatchObject({ security: { session: { global_min_ts: 1_800_000_000.5 } } });
     rmSync(chemin);
-    await fermerToutesSessions(chemin, 1_800_000_000);
+    await closeAllSessions(chemin, 1_800_000_000);
     expect(lire()).toEqual({ security: { session: { global_min_ts: 1_800_000_000 } } });
     writeFileSync(chemin, "{ cassé");
-    await expect(fermerToutesSessions(chemin, 1_900_000_000)).rejects.toThrow();
+    await expect(closeAllSessions(chemin, 1_900_000_000)).rejects.toThrow();
     expect(readFileSync(chemin, "utf-8")).toBe("{ cassé");
   });
 });

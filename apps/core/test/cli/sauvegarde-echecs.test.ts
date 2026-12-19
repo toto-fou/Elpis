@@ -33,9 +33,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { savePassword, startJob } from "../../src/ops/bascule";
 import type { Cible } from "../../src/ops/transfert";
 import { ligneSession } from "@elpis/auth";
-import { restoreFromZip } from "../../src/ops/restauration";
-import type { DossiersRestauration } from "../../src/ops/restauration";
-import { brancherTravail, makeBackupZip } from "../../src/ops/sauvegarde";
+import { restoreFromZip } from "../../src/ops/restore";
+import type { RestoreFolders } from "../../src/ops/restore";
+import { setWorkPort, makeBackupZip } from "../../src/ops/backup";
 import {
   boucleSauvegarde,
   dueNow,
@@ -101,7 +101,7 @@ async function baseElpis(lignes: [number, string][]): Promise<Buffer> {
   return octets;
 }
 
-function dossiers(): DossiersRestauration {
+function dossiers(): RestoreFolders {
   return {
     dbPath: join(R, "user_db", "app.db"),
     userDbDir: join(R, "user_db"),
@@ -150,7 +150,7 @@ describe("sauvegarde : échecs", () => {
     utimesSync(join(R, "user_db", "ancien.txt"), 100, 100);
     const dossier = join(R, "archives");
     mkdirSync(dossier);
-    await expect(makeBackupZip(base, "db", { dossier })).rejects.toThrow(
+    await expect(makeBackupZip(base, "db", { folder: dossier })).rejects.toThrow(
       "ZIP does not support timestamps before 1980",
     );
     expect(readdirSync(dossier)).toEqual([]);
@@ -160,7 +160,10 @@ describe("sauvegarde : échecs", () => {
     await base.fermer();
     writeFileSync(join(R, "user_db", "app.db"), "pas une base");
     base = ouvrirBase({ backend: "sqlite", path: join(R, "user_db", "vide.db") });
-    const { chemin, nom } = await makeBackupZip(base, "db", { dossier: R, maintenant: () => 1_800_000_000 });
+    const { file: chemin, name: nom } = await makeBackupZip(base, "db", {
+      folder: R,
+      now: () => 1_800_000_000,
+    });
     const zf = await LecteurZip.ouvrir(chemin);
     const avert = (await zf.lireNom("backup-warnings.txt")).toString();
     expect([nom, zf.noms().some((n) => n.startsWith("db/")), avert]).toEqual([
@@ -192,14 +195,14 @@ describe("restauration : base vivante et cas limites", () => {
         ["sandboxes/zoe/work/a.txt", "a"],
       ]),
     );
-    brancherTravail({
-      sauvegarder: () => Promise.resolve(false),
-      restaurer: () => Promise.reject(new Error("agent perdu")),
+    setWorkPort({
+      backUp: () => Promise.resolve(false),
+      restore: () => Promise.reject(new Error("agent perdu")),
     });
     try {
       await expect(restoreFromZip(z, "full", dossiers(), base)).rejects.toThrow("agent perdu");
     } finally {
-      brancherTravail(null);
+      setWorkPort(null);
     }
     expect(await base.valeurs("SELECT username FROM users")).toEqual([["zoe"]]);
     const cfg = JSON.parse(readFileSync(join(R, "config.json"), "utf8")) as {
@@ -330,12 +333,12 @@ describe("restauration : base vivante et cas limites", () => {
     mkdirSync(join(R, "user_db", "file_history", "1"), { recursive: true });
     writeFileSync(join(R, "user_db", "file_history", "1", "index.json"), "{}");
     const archive = await makeBackupZip(base, "db");
-    const lu = await LecteurZip.ouvrir(archive.chemin);
+    const lu = await LecteurZip.ouvrir(archive.file);
     try {
       expect(lu.noms().filter((n) => n.includes("file_history"))).toEqual([]);
     } finally {
       await lu.fermer();
-      rmSync(archive.chemin);
+      rmSync(archive.file);
     }
     const z = join(R, "r.zip");
     writeFileSync(
@@ -381,7 +384,7 @@ describe("restauration : base vivante et cas limites", () => {
       writeFileSync(join(R, "sb", f), "v");
       if (!f.startsWith("alice")) chmodSync(join(R, "sb", f), 0o000);
     }
-    const { chemin } = await makeBackupZip(base, "sandboxes", { dossier: R });
+    const { file: chemin } = await makeBackupZip(base, "sandboxes", { folder: R });
     const zf = await LecteurZip.ouvrir(chemin);
     try {
       const avert = zf.noms().includes("backup-warnings.txt")
@@ -415,9 +418,9 @@ describe("restauration : base vivante et cas limites", () => {
   it("un compte par service : du dossier des bacs, seules la mémoire et /work (par l'hôte d'outils) sont restaurées, instantanés signalés", async () => {
     vi.stubEnv("ELPIS_GROUPE_DONNEES", String(process.getgid?.() ?? 0));
     const lots: [number, string[]][] = [];
-    brancherTravail({
-      sauvegarder: () => Promise.resolve(false),
-      restaurer: (uid, lot, _lire, restored) => {
+    setWorkPort({
+      backUp: () => Promise.resolve(false),
+      restore: (uid, lot, _lire, restored) => {
         lots.push([uid, lot.map(([, rel]) => rel)]);
         for (const [entree] of lot) restored.push(entree);
         return Promise.resolve();
@@ -457,7 +460,7 @@ describe("restauration : base vivante et cas limites", () => {
         false,
       ]);
     } finally {
-      brancherTravail(null);
+      setWorkPort(null);
       vi.unstubAllEnvs();
     }
   });
@@ -770,9 +773,9 @@ describe.skipIf(!PG_DE_TEST)("PostgreSQL : instantané de la base active", () =>
         DB_TIMEOUT: 20,
       });
       try {
-        const { chemin, nom } = await makeBackupZip(base, "db", {
-          dossier: R,
-          maintenant: () => 1_800_000_000,
+        const { file: chemin, name: nom } = await makeBackupZip(base, "db", {
+          folder: R,
+          now: () => 1_800_000_000,
         });
         expect(nom).toBe("backup_db_1800000000.zip");
         const zf = await LecteurZip.ouvrir(chemin);

@@ -20,9 +20,9 @@ import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { dossiersInstance, restoreFromZip } from "../../src/ops/restauration";
-import { makeBackupZip } from "../../src/ops/sauvegarde";
-import type { Portee } from "../../src/ops/sauvegarde";
+import { instanceFolders, restoreFromZip } from "../../src/ops/restore";
+import { makeBackupZip } from "../../src/ops/backup";
+import type { BackupScope } from "../../src/ops/backup";
 import { LecteurZip } from "../../src/ops/zip-disque";
 
 let root: string;
@@ -36,8 +36,8 @@ function write(rel: string, text: string): string {
   return file;
 }
 
-async function archive(scope: Portee = "db"): Promise<{ name: string; texts: Record<string, string> }> {
-  const { chemin, nom } = await makeBackupZip(base, scope, { dossier: root });
+async function archive(scope: BackupScope = "db"): Promise<{ name: string; texts: Record<string, string> }> {
+  const { file: chemin, name: nom } = await makeBackupZip(base, scope, { folder: root });
   const zip = await LecteurZip.ouvrir(chemin);
   try {
     const texts: Record<string, string> = {};
@@ -147,7 +147,7 @@ describe("accounts' memory and instance skills", () => {
     restores.push(
       surchargerConfig({ MEMORY_DIR: join(root, "new", "memory"), SKILLS_DIR: join(root, "new", "library") }),
     );
-    expect((await restoreFromZip(incoming(CONTENT), "db", dossiersInstance(), base)).errors).toEqual([]);
+    expect((await restoreFromZip(incoming(CONTENT), "db", instanceFolders(), base)).errors).toEqual([]);
     expect(readFileSync(join(root, "new/memory/alice/memory/MEMORY.md"), "utf8")).toBe("likes tea");
     expect(readFileSync(join(root, "new/library/report/SKILL.md"), "utf8")).toBe("skill");
     expect(existsSync(join(root, "user_db", "global_skills"))).toBe(false);
@@ -165,7 +165,7 @@ describe("one account per service", () => {
         "user_db/global_skills/report/SKILL.md": "skill",
         "user_db/.session_secret": "secret",
       };
-      expect((await restoreFromZip(incoming(entries), "db", dossiersInstance(), base)).errors).toEqual([]);
+      expect((await restoreFromZip(incoming(entries), "db", instanceFolders(), base)).errors).toEqual([]);
       const modes = Object.keys(entries).map((f) => (statSync(join(root, f)).mode & 0o777).toString(8));
       expect(modes).toEqual(["660", "660", "660", "600"]);
     } finally {
@@ -189,7 +189,7 @@ describe("browser relay authority", () => {
   it("of an older archive: never restored over the one in use", async () => {
     write("user_db/browser-relay-ca/ca.key", "in use");
     const zip = incoming({ "user_db/browser-relay-ca/ca.key": "older" });
-    expect(await restoreFromZip(zip, "db", dossiersInstance(), base)).toMatchObject({
+    expect(await restoreFromZip(zip, "db", instanceFolders(), base)).toMatchObject({
       restored: [],
       errors: [],
     });

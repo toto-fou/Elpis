@@ -21,7 +21,7 @@ import { AgentClient } from "../../src/files";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { oublierManifeste } from "@elpis/mcp";
 
-import { EcrivainZip, LecteurZip, portTravailHote, remplacerBase } from "@elpis/core/test";
+import { EcrivainZip, LecteurZip, toolHostWorkPort, remplacerBase } from "@elpis/core/test";
 import { BacTest, PYTHON } from "../files/aides";
 import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";
@@ -120,7 +120,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : /work des comptes", () => {
     writeFileSync(chemin, "");
     const zip = await EcrivainZip.ouvrir(chemin);
     const skipped: string[] = [];
-    const ok = await portTravailHote(t.base).sauvegarder(1, "sandboxes/alice/work", zip, skipped);
+    const ok = await toolHostWorkPort(t.base).backUp(1, "sandboxes/alice/work", zip, skipped);
     await zip.fermer();
     const zf = await LecteurZip.ouvrir(chemin);
     try {
@@ -148,7 +148,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : /work des comptes", () => {
     const restored: string[] = [];
     const errors: string[] = [];
     const contenus: Record<string, string> = { e1: "un", e2: "deux" };
-    await portTravailHote(t.base).restaurer(
+    await toolHostWorkPort(t.base).restore(
       1,
       [
         ["e1", "neuf/un.txt"],
@@ -174,7 +174,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : /work des comptes", () => {
       "sandboxes/alice/work — hôte d'outils injoignable (démarrez-le : ./elpis start) : /work non sauvegardé",
     ]);
     const errors: string[] = [];
-    await portTravailHote(t.base).restaurer(
+    await toolHostWorkPort(t.base).restore(
       1,
       [["e1", "x.txt"]],
       () => Promise.resolve(Buffer.from("x")),

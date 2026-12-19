@@ -25,11 +25,11 @@ import { oublierManifeste } from "@elpis/mcp";
 
 import { remplacerBase } from "../../src/base";
 import { CycleDeVie } from "../../src/cycle";
-import { sauvegarder } from "../../src/cli/sauvegarde";
+import { runBackup } from "../../src/cli/backup";
 import { Journal } from "../../src/journal";
-import { brancherTravail, makeBackupZip, nettoyerTemporaires, portTravail } from "../../src/ops/sauvegarde";
-import type { PortTravail } from "../../src/ops/sauvegarde";
-import { brancherTravailDesComptes, portTravailHote } from "../../src/ops/travail-hote";
+import { setWorkPort, makeBackupZip, removeTemporaries, getWorkPort } from "../../src/ops/backup";
+import type { WorkPort } from "../../src/ops/backup";
+import { connectWorkPort, toolHostWorkPort } from "../../src/ops/tool-host-work";
 import { EcrivainZip, LecteurZip } from "../../src/ops/zip-disque";
 import { FauxToolhost, JETON } from "../relay/aides";
 
@@ -44,14 +44,14 @@ const retenus: Record<string, unknown>[] = [];
 
 async function lancer(
   argv: string[],
-  travail?: PortTravail,
+  travail?: WorkPort,
 ): Promise<{ code: number; sortie: string; erreur: string }> {
   const r = { code: 0, sortie: "", erreur: "" };
-  r.code = await sauvegarder(argv, {
+  r.code = await runBackup(argv, {
     base,
-    retenirAudit: (d) => void retenus.push(d),
-    ...(travail ? { travail } : {}),
-    sorties: { sortie: (t) => void (r.sortie += t), erreur: (t) => void (r.erreur += t) },
+    recordAudit: (d) => void retenus.push(d),
+    ...(travail ? { workPort: travail } : {}),
+    outputs: { sortie: (t) => void (r.sortie += t), erreur: (t) => void (r.erreur += t) },
   });
   return r;
 }
@@ -65,12 +65,12 @@ async function membres(chemin: string): Promise<string[]> {
   }
 }
 
-const sansTravail: PortTravail = {
-  sauvegarder: (_u, arcroot, _z, skipped) => {
+const sansTravail: WorkPort = {
+  backUp: (_u, arcroot, _z, skipped) => {
     skipped.push(`${arcroot} — agent_unavailable: absent : /work non sauvegardé`);
     return Promise.resolve(false);
   },
-  restaurer: () => Promise.resolve(),
+  restore: () => Promise.resolve(),
 };
 
 beforeAll(async () => {
@@ -126,9 +126,9 @@ describe("./elpis backup", () => {
     expect((await lancer(["mcp", "--dest", partage])).code).toBe(0);
     expect(statSync(partage).mode & 0o777).toBe(0o775);
     const avant = readdirSync(partage);
-    const casse: PortTravail = {
+    const casse: WorkPort = {
       ...sansTravail,
-      sauvegarder: () => Promise.reject(new Error("disque plein")),
+      backUp: () => Promise.reject(new Error("disque plein")),
     };
     await expect(lancer(["sandboxes", "--dest", partage], casse)).rejects.toThrow("disque plein");
     expect(readdirSync(partage)).toEqual(avant);
@@ -200,10 +200,10 @@ describe("./elpis backup", () => {
     let code: number;
     let apres: string[];
     try {
-      code = await sauvegarder(["db"], {
+      code = await runBackup(["db"], {
         base,
-        fdSortie: fd,
-        sorties: { sortie: (t) => void (r.sortie += t), erreur: (t) => void (r.erreur += t) },
+        outputFd: fd,
+        outputs: { sortie: (t) => void (r.sortie += t), erreur: (t) => void (r.erreur += t) },
       });
       apres = readdirSync(tmpdir()).filter((n) => n.startsWith("elpis-sauvegarde-"));
     } finally {
@@ -227,12 +227,12 @@ describe("./elpis backup", () => {
 
 describe("process du core", () => {
   it("/work des comptes par l'hôte d'outils jusqu'à l'arrêt du process", async () => {
-    const absent = portTravail();
+    const absent = getWorkPort();
     const cycle = new CycleDeVie(new Journal({ niveau: "silent" }));
-    brancherTravailDesComptes(cycle, base, new Journal({ niveau: "silent" }));
-    expect(portTravail()).not.toBe(absent);
+    connectWorkPort(cycle, base, new Journal({ niveau: "silent" }));
+    expect(getWorkPort()).not.toBe(absent);
     await cycle.executerArrets();
-    expect(portTravail()).toBe(absent);
+    expect(getWorkPort()).toBe(absent);
   });
 });
 
@@ -285,7 +285,7 @@ describe("flux de l'hôte d'outils", () => {
     writeFileSync(chemin, "");
     const zip = await EcrivainZip.ouvrir(chemin);
     const skipped: string[] = [];
-    const ok = await portTravailHote(base).sauvegarder(1, "w", zip, skipped);
+    const ok = await toolHostWorkPort(base).backUp(1, "w", zip, skipped);
     await zip.fermer();
     const zf = await LecteurZip.ouvrir(chemin);
     try {
@@ -346,7 +346,7 @@ describe("flux de l'hôte d'outils", () => {
         r.end(JSON.stringify({ ok: true }));
       });
       const [restored, errors]: [string[], string[]] = [[], []];
-      await portTravailHote(base).restaurer(
+      await toolHostWorkPort(base).restore(
         1,
         [["w/a.txt", "a.txt"]],
         () => Promise.resolve(Buffer.from("ab")),
@@ -419,7 +419,7 @@ describe("flux de l'hôte d'outils", () => {
     });
     const restored: string[] = [];
     const errors: string[] = [];
-    await portTravailHote(base).restaurer(
+    await toolHostWorkPort(base).restore(
       1,
       [
         ["e1", "neuf/un.txt"],
@@ -434,7 +434,7 @@ describe("flux de l'hôte d'outils", () => {
     expect(hote.requetes.map((q) => q.url)).toEqual(Array(3).fill("/api/internal/sandbox/work-file"));
     await hote.arreter();
     const restes: string[] = [];
-    await portTravailHote(base).restaurer(
+    await toolHostWorkPort(base).restore(
       1,
       [
         ["e4", "x"],
@@ -455,25 +455,25 @@ describe("arrêt par signal", () => {
     mkdirSync(dest);
     let liberer: () => void = () => undefined;
     const attente = new Promise<void>((ok) => (liberer = ok));
-    const lent: PortTravail = {
-      sauvegarder: async () => {
+    const lent: WorkPort = {
+      backUp: async () => {
         await attente;
         return true;
       },
-      restaurer: () => Promise.resolve(),
+      restore: () => Promise.resolve(),
     };
     try {
-      brancherTravail(lent);
-      const enCours = makeBackupZip(base, "sandboxes", { dossier: dest });
+      setWorkPort(lent);
+      const enCours = makeBackupZip(base, "sandboxes", { folder: dest });
       for (let i = 0; i < 500 && readdirSync(dest).length === 0; i++)
         await new Promise((ok) => setTimeout(ok, 10));
       expect(readdirSync(dest)).toHaveLength(1);
-      nettoyerTemporaires();
+      removeTemporaries();
       expect(readdirSync(dest)).toEqual([]);
       liberer();
       await Promise.allSettled([enCours]);
     } finally {
-      brancherTravail(null);
+      setWorkPort(null);
       liberer();
       rmSync(d, { recursive: true, force: true });
     }

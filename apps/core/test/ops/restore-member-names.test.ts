@@ -21,15 +21,15 @@ import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { restoreFromZip } from "../../src/ops/restauration";
-import type { DossiersRestauration } from "../../src/ops/restauration";
+import { restoreFromZip } from "../../src/ops/restore";
+import type { RestoreFolders } from "../../src/ops/restore";
 import { journalMuet } from "../aides";
 
 let R = "";
 let base: Base;
 let restoreConfig: () => void = () => undefined;
 
-const folders = (): DossiersRestauration => ({
+const folders = (): RestoreFolders => ({
   dbPath: join(R, "i", "user_db", "app.db"),
   userDbDir: join(R, "i", "user_db"),
   sandboxDir: join(R, "i", "sb"),

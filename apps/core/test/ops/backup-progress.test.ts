@@ -9,9 +9,9 @@ import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { sauvegarder } from "../../src/cli/sauvegarde";
-import { dossierConstruction, makeBackupZip } from "../../src/ops/sauvegarde";
-import type { ProgresSauvegarde } from "../../src/ops/sauvegarde";
+import { runBackup } from "../../src/cli/backup";
+import { buildFolder, makeBackupZip } from "../../src/ops/backup";
+import type { BackupProgress } from "../../src/ops/backup";
 
 let R: string;
 let base: Base;
@@ -49,15 +49,15 @@ afterEach(async () => {
 
 describe("where a backup is built", () => {
   it("$TMPDIR when set, else /var/tmp (disk), never /tmp", () => {
-    expect(dossierConstruction()).toBe(join(R, "construction"));
+    expect(buildFolder()).toBe(join(R, "construction"));
     vi.stubEnv("TMPDIR", "");
-    expect(dossierConstruction()).toBe("/var/tmp");
+    expect(buildFolder()).toBe("/var/tmp");
   });
 
   it("the archive and the database snapshot go there", async () => {
     const vus: string[] = [];
-    const { chemin } = await makeBackupZip(base, "db", {
-      progression: () => void vus.push(...readdirSync(join(R, "construction"))),
+    const { file: chemin } = await makeBackupZip(base, "db", {
+      onProgress: () => void vus.push(...readdirSync(join(R, "construction"))),
     });
     expect(chemin.startsWith(`${join(R, "construction")}/`)).toBe(true);
     expect(vus.some((n) => n.endsWith(".db"))).toBe(true);
@@ -66,8 +66,8 @@ describe("where a backup is built", () => {
 
 describe("progress and abort", () => {
   it("reports each part, then members and bytes read", async () => {
-    const etapes: ProgresSauvegarde[] = [];
-    await makeBackupZip(base, "full", { progression: (p) => void etapes.push(p), inclureAudit: false });
+    const etapes: BackupProgress[] = [];
+    await makeBackupZip(base, "full", { onProgress: (p) => void etapes.push(p), includeAudit: false });
     expect([...new Set(etapes.map((p) => p.step))]).toEqual([
       "base de données",
       "user_db",
@@ -77,7 +77,7 @@ describe("progress and abort", () => {
       "compétences",
       "fin de l'archive",
     ]);
-    const fin = etapes.at(-1) as ProgresSauvegarde;
+    const fin = etapes.at(-1) as BackupProgress;
     expect(fin.files).toBe(4);
     expect(fin.bytes).toBeGreaterThan(1500);
   });
@@ -87,7 +87,7 @@ describe("progress and abort", () => {
     await expect(
       makeBackupZip(base, "db", {
         signal: arret.signal,
-        progression: (p) => {
+        onProgress: (p) => {
           if (p.step === "user_db") arret.abort();
         },
       }),
@@ -102,11 +102,11 @@ describe("progress and abort", () => {
     ] as const) {
       let t = 0;
       let erreur = "";
-      const code = await sauvegarder(["db"], {
+      const code = await runBackup(["db"], {
         base,
         terminal,
-        maintenant: () => (t += pas),
-        sorties: { sortie: () => undefined, erreur: (x) => void (erreur += x) },
+        now: () => (t += pas),
+        outputs: { sortie: () => undefined, erreur: (x) => void (erreur += x) },
       });
       expect(code).toBe(0);
       const lignes = erreur.split(terminal ? "\r\x1b[K" : "\n").filter(Boolean);

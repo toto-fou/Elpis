@@ -20,8 +20,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ecrireZip } from "@elpis/common";
 
 import { writeDatabaseConfig } from "../../src/ops/bascule";
-import { restoreFromZip } from "../../src/ops/restauration";
-import { makeBackupZip } from "../../src/ops/sauvegarde";
+import { restoreFromZip } from "../../src/ops/restore";
+import { makeBackupZip } from "../../src/ops/backup";
 import {
   rsyncPasswordPath,
   runTest,
@@ -132,7 +132,7 @@ describe("backup of a file with an impossible date", () => {
     utimesSync(file, 1e13, 1e13);
     const folder = join(root, "archives");
     mkdirSync(folder);
-    await expect(makeBackupZip(base, "db", { dossier: folder })).rejects.toThrow(
+    await expect(makeBackupZip(base, "db", { folder: folder })).rejects.toThrow(
       "timestamp out of range for platform time_t",
     );
     expect(readdirSync(folder)).toEqual([]);

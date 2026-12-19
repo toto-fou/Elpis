@@ -17,6 +17,7 @@ function json(body: unknown, status = 200): Response {
 function mount(
   respond: (url: string, init?: RequestInit) => Promise<Response | null>,
   callbacks: GitCallbacks = {},
+  openConfirm: (title: string) => Promise<boolean> = () => Promise.resolve(true),
 ) {
   const toasts: string[] = [];
   const openTabs = ref<Tab[]>([]);
@@ -29,7 +30,7 @@ function mount(
       showToast: (m) => toasts.push(m),
       http: clientSurFetch(respond),
       openPrompt: () => Promise.resolve(""),
-      openConfirm: () => Promise.resolve(true),
+      openConfirm,
     },
     callbacks,
   );
@@ -56,6 +57,7 @@ describe("Git de l'éditeur", () => {
               modified: [],
               untracked: [],
               conflicted: [],
+              operation: null,
               truncated: false,
             }),
           ),
@@ -76,6 +78,7 @@ describe("Git de l'éditeur", () => {
         modified: [],
         untracked: [],
         conflicted: [],
+        operation: null,
         truncated: false,
       }),
     );
@@ -186,5 +189,140 @@ describe("remplacerContenu", () => {
     expect(m.operations).toBe(n);
     m.released = true;
     expect(replaceContent(m, "x")).toBe(false);
+  });
+});
+
+describe("a repo stopped in a Git operation", () => {
+  const status = (over: object = {}) => ({
+    is_repo: true,
+    repo: "r",
+    branch: "main",
+    ahead: 0,
+    behind: 0,
+    remote_url: "",
+    staged: [],
+    modified: [],
+    untracked: [],
+    conflicted: [],
+    operation: null,
+    truncated: false,
+    ...over,
+  });
+  const stopped = {
+    ok: false,
+    conflicts: true,
+    conflicted_files: ["f.txt"],
+    message: "1 file(s) in conflict",
+  };
+
+  /** The panel on a fake server: the replies of one action in order, the status read afterwards, the answers given to the confirmation windows. */
+  function panel(action: string, replies: Response[], after: object, answers: boolean[] = []) {
+    const sent: unknown[] = [];
+    const asked: string[] = [];
+    const v = mount(
+      (url, init) => {
+        if (url.includes(`/git/${action}`)) {
+          sent.push(JSON.parse(String(init?.body)));
+          return Promise.resolve(replies.shift() ?? null);
+        }
+        const reads: Record<string, object> = {
+          status: status(after),
+          tree: { items: [], truncated: false },
+          log: { commits: [] },
+        };
+        return Promise.resolve(json(reads[/\/git\/(\w+)/u.exec(url)?.[1] ?? ""] ?? {}));
+      },
+      {},
+      (title) => {
+        asked.push(title);
+        return Promise.resolve(answers.shift() ?? false);
+      },
+    );
+    v.api.gitCurrentRepo.value = "r";
+    return { ...v, sent, asked };
+  }
+
+  it.each([
+    ["pull", "rebase", (api: ReturnType<typeof mount>["api"]) => api.gitPull(true)],
+    ["rebase", "rebase", (api: ReturnType<typeof mount>["api"]) => api.gitRebase("dev")],
+    ["stash", "stash", (api: ReturnType<typeof mount>["api"]) => api.gitStash("pop")],
+    ["continue", "rebase", (api: ReturnType<typeof mount>["api"]) => api.gitContinue()],
+  ] as const)(
+    "%s stopped on conflicts: said, and the state is read again",
+    async (action, operation, run) => {
+      const v = panel(action, [json(stopped)], { operation, conflicted: [{ path: "f.txt", status: "UU" }] });
+      await run(v.api);
+      expect(v.toasts).toEqual(["1 conflit détecté"]);
+      expect(v.api.gitStatus.value).toMatchObject({ operation, conflicted: [{ path: "f.txt" }] });
+    },
+  );
+
+  it("a refused action still reads the state again", async () => {
+    const v = panel("rebase", [json({ detail: "fatal: no" }, 400)], { operation: "rebase" });
+    await v.api.gitRebase("dev");
+    expect(v.toasts).toEqual(["fatal: no"]);
+    expect(v.api.gitStatus.value?.operation).toBe("rebase");
+  });
+
+  it("aborting asks first: refused, nothing is sent; accepted, the state follows", async () => {
+    const v = panel("abort", [json({ ok: true })], {}, [false, true]);
+    await v.api.gitAbort();
+    expect(v.sent).toEqual([]);
+    await v.api.gitAbort();
+    expect([v.sent, v.asked.length, v.toasts]).toEqual([[{ repo: "r" }], 2, ["Opération abandonnée"]]);
+    expect(v.api.gitStatus.value?.operation).toBeNull();
+  });
+
+  it("resolving sends the side and the file; a kept stash is said", async () => {
+    const done = { ok: true, resolved: 1, all_resolved: true, conflicted_files: [] };
+    const v = panel("merge-resolve", [json(done), json(done)], { operation: "stash" });
+    await v.api.gitResolveFile("incoming", "f.txt");
+    await v.api.gitResolveFile("current", "f.txt");
+    expect(v.sent).toEqual([
+      { repo: "r", strategy: "incoming", files: ["f.txt"] },
+      { repo: "r", strategy: "current", files: ["f.txt"] },
+    ]);
+    expect(v.toasts).toEqual(["Conflits résolus", "Conflits résolus, stash conservé"]);
+  });
+
+  it("the merge window keeps the files still in conflict, those of the next commit included", async () => {
+    const left = { ok: true, resolved: 1, all_resolved: false, conflicted_files: ["g.txt"] };
+    const v = panel("merge-resolve", [json(left)], { operation: "merge" });
+    v.api.gitMergePreview.value = {
+      branch: "dev",
+      commits: [],
+      files: [],
+      total_add: 0,
+      total_del: 0,
+      conflicts: ["f.txt", "g.txt"],
+    };
+    await v.api.gitResolveFile("current", "f.txt");
+    expect(v.api.gitMergePreview.value?.conflicts).toEqual(["g.txt"]);
+    expect(v.toasts).toEqual(["1 fichier résolu"]);
+  });
+
+  it("restoring over uncommitted changes: a second question, then the forced restore names its backup", async () => {
+    const restored = { ok: true, message: "", previous_head: "c", backup_ref: "restore-backup-1" };
+    const v = panel(
+      "restore-commit",
+      [json({ detail: "dirty" }, 409), json({ detail: "dirty" }, 409), json(restored)],
+      {},
+      [true, false, true, true],
+    );
+    await v.api.gitRestoreCommit("abcdef1234");
+    expect([v.sent, v.toasts]).toEqual([[{ repo: "r", hash: "abcdef1234", force: false }], []]);
+    await v.api.gitRestoreCommit("abcdef1234");
+    expect(v.sent.slice(1)).toEqual([
+      { repo: "r", hash: "abcdef1234", force: false },
+      { repo: "r", hash: "abcdef1234", force: true },
+    ]);
+    expect(v.toasts).toEqual(["Restauré, sauvegarde : restore-backup-1"]);
+    expect(v.asked).toHaveLength(4);
+  });
+
+  it("restoring refused for another reason: the server's text, no second question", async () => {
+    const v = panel("restore-commit", [json({ detail: "A merge is in progress" }, 400)], {}, [true]);
+    await v.api.gitRestoreCommit("abcdef1234");
+    expect([v.toasts, v.asked.length]).toEqual([["A merge is in progress"], 1]);
   });
 });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/git-famille.test.ts — famille git de l'hôte : définitions du golden, outils contre le vrai agent Python et le relais (sans conteneur), PR et identifiants par rappel au core, jeton jamais hors de l'hôte exact. */
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import path from "node:path";
 
@@ -238,6 +238,34 @@ describe("codes d'erreur stables (harnais B-07)", () => {
 });
 
 describe.skipIf(!PYTHON)("codes stables de bout en bout (harnais B-07)", () => {
+  it("a repo name or a base that reads as a git option is refused, and nothing runs", async () => {
+    const { c, fermer } = await client(faux().rappel);
+    try {
+      for (const action of ["init", "clone"]) {
+        const r = await appeler(c, "git_action", { repo: "--bare", action, target: "https://h/o/r.git" });
+        expect(r["ok"], action).toBe(false);
+        expect(String(r["message"]), action).toContain("invalid repo name");
+      }
+      expect(readdirSync(bac.sandboxPath)).toEqual([]);
+      const made = await appeler(c, "git_action", { repo: "proj", action: "init" });
+      expect(made["ok"], JSON.stringify(made)).toBe(true);
+      // The policy file is the repository's: it can hold any name.
+      writeFileSync(
+        path.join(travail("proj"), ".git-tool-policy.json"),
+        JSON.stringify({ protected_branches: ["main", "-Cmain"] }),
+      );
+      const head = git(travail("proj"), "rev-parse", "main");
+      const r = await appeler(c, "git_start_work", { repo: "proj", branch_intent: "x-y", base: "-Cmain" });
+      expect([r["ok"], String(r["message"])]).toEqual([false, 'Invalid branch name: "-Cmain"']);
+      expect([
+        git(travail("proj"), "rev-parse", "main"),
+        git(travail("proj"), "branch", "--show-current"),
+      ]).toEqual([head, "main\n"]);
+    } finally {
+      await fermer();
+    }
+  });
+
   it("codes stables de bout en bout : intention, regex, dépôt absent", async () => {
     const { c, fermer } = await client(faux().rappel);
     try {

@@ -297,6 +297,7 @@ describe("pseudo-language, editor", () => {
         modified: [{ path: "m.py", status: "M" }],
         untracked: [{ path: "u.py", status: "U" }],
         conflicted: [{ path: "c.py" }],
+        operation: "merge",
         remote_url: "https://x/y.git",
       },
       gitCommitMsg: "",

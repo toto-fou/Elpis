@@ -406,9 +406,16 @@ const GIT_BODIES: Readonly<Record<string, BodyRoute>> = {
     base: { branch: "b", strategy: "" },
     fields: { branch: "string", strategy: ["5", "null", '"theirs"', '"other"'] },
   },
-  mergeAbort: {
+  abort: {
     method: "POST",
-    url: "merge-abort",
+    url: "abort",
+    base: {},
+    fields: {},
+    forms: ["empty", "null", "list", "invalid"],
+  },
+  continue: {
+    method: "POST",
+    url: "continue",
     base: {},
     fields: {},
     forms: ["empty", "null", "list", "invalid"],
@@ -416,14 +423,14 @@ const GIT_BODIES: Readonly<Record<string, BodyRoute>> = {
   mergeResolve: {
     method: "POST",
     url: "merge-resolve",
-    base: { strategy: "ours", files: ["a"] },
+    base: { strategy: "current", files: ["a"] },
     fields: { strategy: ["absent", "5", "null", '"other"'], files: "array" },
   },
   rebase: {
     method: "POST",
     url: "rebase",
     base: { branch: "b" },
-    fields: { branch: "string", abort: "bool", continue: ["1", '"yes"'] },
+    fields: { branch: "string" },
   },
   stash: {
     method: "POST",
@@ -474,6 +481,7 @@ const GIT_PARAMS: readonly (readonly [string, string])[] = [
 /** What a file route answers once its checks pass: the fake agent is down. */
 const AGENT_DOWN = [503, "Environnement sandbox arrêté — nouvelle tentative dans quelques instants."];
 const OK = [200, "ok"];
+const NOT_IN_CONFLICT = [409, "Not in conflict: a"];
 
 /** Outcome of each row, by route: `[status, detail]`, plus what the fakes received when they were reached. */
 // prettier-ignore
@@ -1290,15 +1298,22 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     "strategy=\"theirs\"": OK,
     "strategy=\"other\"": [422, [{"type": "invalid_value", "loc": ["body", "strategy"], "msg": "valeur non permise", "input": null}]],
   },
-  "git mergeAbort": {
-    base: OK,
+  "git abort": {
+    base: [409, "No Git operation to abort"],
+    empty: [422, [{"type": "invalid_type", "loc": ["body"], "msg": "champ requis", "input": null}]],
+    null: [422, [{"type": "invalid_type", "loc": ["body"], "msg": "type invalide (objet attendu)", "input": null}]],
+    list: [422, [{"type": "invalid_type", "loc": ["body"], "msg": "type invalide (objet attendu)", "input": null}]],
+    invalid: [400, "Corps JSON invalide."],
+  },
+  "git continue": {
+    base: [409, "No Git operation to continue"],
     empty: [422, [{"type": "invalid_type", "loc": ["body"], "msg": "champ requis", "input": null}]],
     null: [422, [{"type": "invalid_type", "loc": ["body"], "msg": "type invalide (objet attendu)", "input": null}]],
     list: [422, [{"type": "invalid_type", "loc": ["body"], "msg": "type invalide (objet attendu)", "input": null}]],
     invalid: [400, "Corps JSON invalide."],
   },
   "git mergeResolve": {
-    base: OK,
+    base: NOT_IN_CONFLICT,
     empty: [422, [{"type": "invalid_type", "loc": ["body"], "msg": "champ requis", "input": null}]],
     null: [422, [{"type": "invalid_type", "loc": ["body"], "msg": "type invalide (objet attendu)", "input": null}]],
     list: [422, [{"type": "invalid_type", "loc": ["body"], "msg": "type invalide (objet attendu)", "input": null}]],
@@ -1307,13 +1322,13 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     utf16: [400, "Corps JSON invalide."],
     nan: [400, "Corps JSON invalide."],
     surrogate: [400, "Corps JSON invalide."],
-    extra: OK,
-    textPlain: OK,
-    "strategy=absent": OK,
+    extra: NOT_IN_CONFLICT,
+    textPlain: NOT_IN_CONFLICT,
+    "strategy=absent": [422, [{"type": "invalid_value", "loc": ["body", "strategy"], "msg": "valeur non permise", "input": null}]],
     "strategy=5": [422, [{"type": "invalid_value", "loc": ["body", "strategy"], "msg": "valeur non permise", "input": null}]],
     "strategy=null": [422, [{"type": "invalid_value", "loc": ["body", "strategy"], "msg": "valeur non permise", "input": null}]],
     "strategy=\"other\"": [422, [{"type": "invalid_value", "loc": ["body", "strategy"], "msg": "valeur non permise", "input": null}]],
-    "files=absent": OK,
+    "files=absent": [409, "Not in conflict: no file"],
     "files=null": [422, [{"type": "invalid_type", "loc": ["body", "files"], "msg": "type invalide (liste attendu)", "input": null}]],
     "files=\"a\"": [422, [{"type": "invalid_type", "loc": ["body", "files"], "msg": "type invalide (liste attendu)", "input": null}]],
     "files=[5]": [422, [{"type": "invalid_type", "loc": ["body", "files", 0], "msg": "type invalide (texte attendu)", "input": null}]],
@@ -1330,16 +1345,10 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     surrogate: [400, "Corps JSON invalide."],
     extra: OK,
     textPlain: OK,
-    "branch=absent": [400, "Branch required"],
+    "branch=absent": [422, [{"type": "invalid_type", "loc": ["body", "branch"], "msg": "champ requis", "input": null}]],
     "branch=null": [422, [{"type": "invalid_type", "loc": ["body", "branch"], "msg": "type invalide (texte attendu)", "input": null}]],
     "branch=5": [422, [{"type": "invalid_type", "loc": ["body", "branch"], "msg": "type invalide (texte attendu)", "input": null}]],
-    "branch=\"\"": [400, "Branch required"],
-    "abort=absent": OK,
-    "abort=null": [422, [{"type": "invalid_type", "loc": ["body", "abort"], "msg": "type invalide (booléen attendu)", "input": null}]],
-    "abort=1": [422, [{"type": "invalid_type", "loc": ["body", "abort"], "msg": "type invalide (booléen attendu)", "input": null}]],
-    "abort=\"true\"": [422, [{"type": "invalid_type", "loc": ["body", "abort"], "msg": "type invalide (booléen attendu)", "input": null}]],
-    "continue=1": [422, [{"type": "invalid_type", "loc": ["body", "continue"], "msg": "type invalide (booléen attendu)", "input": null}]],
-    "continue=\"yes\"": [422, [{"type": "invalid_type", "loc": ["body", "continue"], "msg": "type invalide (booléen attendu)", "input": null}]],
+    "branch=\"\"": [400, "Invalid branch"],
   },
   "git stash": {
     base: OK,

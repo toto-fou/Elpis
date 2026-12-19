@@ -18,7 +18,8 @@ import type { Amont } from "./files/amont-git";
 import { creerAppToolhost } from "../src/app";
 import { RAPPEL_ABSENT } from "../src/files/commun";
 import type { RappelFichiers } from "../src/files/commun";
-import { gitSettings, gitRoutes } from "../src/git/routes";
+import { gitSettings } from "../src/git/repo";
+import { gitRoutes } from "../src/git/routes";
 import { configTest, entetes, journalMuet } from "./aides";
 
 const IDS = { cred_user: "u", cred_token: JETON };

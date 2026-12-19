@@ -155,7 +155,7 @@ const CONTRACT_BODIES: readonly (readonly [string, z.ZodObject, readonly string[
     ["repo", "rebase", "cred_user", "cred_token"],
     [{ rebase: true, repo: "p" }],
   ],
-  ["git fetch, merge-abort, revert-last", gitRepoBodySchema, ["repo"], [{ repo: "p" }, {}]],
+  ["git fetch, abort, continue, revert-last", gitRepoBodySchema, ["repo"], [{ repo: "p" }, {}]],
   [
     "git checkout",
     gitCheckoutBodySchema,
@@ -172,9 +172,12 @@ const CONTRACT_BODIES: readonly (readonly [string, z.ZodObject, readonly string[
     "git merge-resolve",
     gitResolveBodySchema,
     ["repo", "strategy", "files"],
-    [{ strategy: "theirs", files: ["a"] }, { strategy: "ours" }],
+    [
+      { strategy: "incoming", files: ["a"] },
+      { strategy: "current", files: [] },
+    ],
   ],
-  ["git rebase", gitRebaseBodySchema, ["repo", "branch", "abort", "continue"], [{ branch: "b" }]],
+  ["git rebase", gitRebaseBodySchema, ["repo", "branch"], [{ branch: "b" }]],
   ["git stash", gitStashBodySchema, ["repo", "action", "message"], [{ action: "push", message: "" }]],
   ["git remote", gitRemoteBodySchema, ["repo", "url", "name"], [{ url: "https://h/x.git" }]],
   [

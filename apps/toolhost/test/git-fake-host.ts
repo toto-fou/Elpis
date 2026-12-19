@@ -12,7 +12,7 @@ import { configTest, entetes, journalMuet } from "./aides";
 export type Call = unknown[];
 
 export interface Script {
-  /** Replies of `stat` by the joined paths (default: every path is a folder). */
+  /** Replies of `stat` by the joined paths (default: every path is a folder, nothing inside `.git`). */
   stat?: Record<string, unknown[]>;
   /** Git replies by the joined arguments (default: success, empty output). */
   git?: Record<string, { rc?: number; out?: string; err?: string; truncated?: boolean }>;
@@ -72,7 +72,10 @@ export async function fakeHost(): Promise<FakeHost> {
     async stat(paths: Iterable<string>) {
       const p = [...paths];
       calls.push(["stat", p]);
-      return script.stat?.[p.join(",")] ?? p.map((x) => ({ path: x, kind: "dir" }));
+      return (
+        script.stat?.[p.join(",")] ??
+        p.map((x) => ({ path: x, kind: /(?:^|\/)\.git\//u.test(x) ? "missing" : "dir" }))
+      );
     },
     async list(path = "") {
       calls.push(["list", path]);

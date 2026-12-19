@@ -141,9 +141,15 @@ describe.skipIf(!PYTHON)("contrats REST : git du bac, routes locales (hôte d'ou
     expect(apercu["commits"]).toHaveLength(1);
     const fusion = (await ok("POST", "merge", { repo: "q", branch: "autre" })).corps;
     expect(fusion).toMatchObject({ ok: false, conflicts: true, conflicted_files: ["f.txt"] });
-    await ok("POST", "merge-abort", { repo: "q" });
+    await ok("POST", "abort", { repo: "q" });
     await ok("POST", "merge", { repo: "q", branch: "autre" });
-    expect((await ok("POST", "merge-resolve", { repo: "q", strategy: "theirs" })).corps).toMatchObject({
+    writeFileSync(path.join(work, "q", "f.txt"), "à la main\n");
+    await ok("POST", "stage", { repo: "q", paths: ["f.txt"] });
+    expect((await ok("GET", "status", { repo: "q" })).corps).toMatchObject({ operation: "merge" });
+    expect((await ok("POST", "continue", { repo: "q" })).corps).toEqual({ ok: true });
+    git(path.join(work, "q"), "reset", "-q", "--hard", "HEAD~1");
+    await ok("POST", "merge", { repo: "q", branch: "autre" });
+    expect((await ok("POST", "merge-resolve", { repo: "q", strategy: "incoming" })).corps).toMatchObject({
       resolved: 1,
       all_resolved: true,
     });

@@ -31,8 +31,6 @@ import { createVoice } from "../../features/voice/voice";
 import { HttpClient } from "../../platform/http/client";
 import { log } from "../../platform/log";
 import { attachSessionDisplay } from "../../features/auth/session-guard";
-import { createHttpLegacy } from "../../platform/http/legacy";
-import type { HttpLegacy } from "../../platform/http/legacy";
 import { storedMotionChoice } from "../../platform/motion";
 import { createAnnouncer, createModal, createContextMenu, createToasts } from "./chrome";
 import type { ContextMenuItem } from "./chrome";
@@ -160,13 +158,6 @@ interface OptionalModules {
   skills?(c: ModuleContext): NonNullable<Modules["skills"]>;
   routines?(c: ModuleContext): NonNullable<Modules["routines"]>;
   mascot?(c: ModuleContext): NonNullable<Modules["mascot"]>;
-  studio?(c: ModuleContext): NonNullable<Modules["studio"]>;
-  studioChat?(c: ModuleContext, menu: Modules["studio"]): NonNullable<Modules["studioChat"]>;
-  studioAuto?(
-    c: ModuleContext,
-    menu: Modules["studio"],
-    dialogue: Modules["studioChat"],
-  ): NonNullable<Modules["studioAuto"]>;
 }
 
 type RootCtx = ReturnType<typeof createCtx>;
@@ -181,9 +172,6 @@ const EMPTY_MODULES = (): Modules => ({
   settings: null,
   skills: null,
   routines: null,
-  studio: null,
-  studioChat: null,
-  studioAuto: null,
   mascot: null,
 });
 
@@ -206,8 +194,6 @@ interface CtxLinks {
     ReturnType<typeof createModal>;
   /** Typed REST client: features read it from the context (`ctx.http`). */
   readonly http: HttpClient;
-  /** Legacy client (`Response | null`): read by Studio only (frozen zone); no other feature receives it. */
-  readonly fetchAuth: HttpLegacy["fetchAuth"];
   readonly handleSessionExpired: () => void;
   readonly state: {
     systemAlert: Ref<string>;
@@ -225,14 +211,13 @@ interface CtxLinks {
 
 // Context handed to the modules: the modules are read at call time (they do not exist yet when it is created).
 function createCtx(l: CtxLinks) {
-  const { m, refs, chrome, http, fetchAuth, state, handleSessionExpired } = l;
+  const { m, refs, chrome, http, state, handleSessionExpired } = l;
   const leaveFullscreen = (): void => {
     if (m.editor?.editorFullscreen.value) m.editor.exitEditorFullscreen();
   };
   return {
     showToast: chrome.showToast,
     http,
-    fetchAuth,
     announce: chrome.announce,
     openConfirm: chrome.openConfirm,
     openPrompt: chrome.openPrompt,
@@ -513,16 +498,7 @@ function createCtx(l: CtxLinks) {
     notifyChatError(id: string, title: string, detail?: unknown): void {
       l.notifs().notifyChatError(id, title, detail);
     },
-    onAnnotationFrame(data: unknown): unknown {
-      return m.studio?.applyFrame(data as never);
-    },
-    currentModelId(): string | null {
-      return m.chat ? m.chat.selectedModel.value : null;
-    },
-    currentConnectorId(): string | number | null {
-      return m.chat?.selectedConnector.value || null;
-    },
-    /** Models of an inference server (Studio, routines); the chat's server without an id. */
+    /** Models of an inference server (routines); the chat's server without an id. */
     engineModels(connector: unknown): unknown[] {
       if (!m.chat) return [];
       if (!connector) return m.chat.availableModels.value || [];
@@ -575,7 +551,7 @@ export function createRoot(options: RootOptions = {}) {
   const systemAlert = ref("");
   const showInfoModal = ref(false);
   const showExportMenu = ref(false);
-  // "More" submenu of the side panel (Library, Studio, Agents): the Escape cascade closes it.
+  // "More" submenu of the side panel (Library, Agents): the Escape cascade closes it.
   const pagesMenuOpen = ref(false);
   const imgZoom = ref<string | null>(null);
   // A single live log: the system stream writes to it, the console reads it.
@@ -633,13 +609,6 @@ export function createRoot(options: RootOptions = {}) {
       return true;
     },
   });
-  const httpLegacy = createHttpLegacy({
-    session,
-    showToast: toasts.showToast,
-    showSignedOut,
-    handleSessionExpired: sessionGuard.handleSessionExpired,
-  });
-  const fetchAuth = httpLegacy.fetchAuth;
 
   // Split mode with no known address: same deduction as the server (paired port, otherwise the proxy's /admin).
   function inferredConsoleAddress(): string {
@@ -719,7 +688,6 @@ export function createRoot(options: RootOptions = {}) {
     refs,
     chrome: { ...toasts, ...announcer, ...modal },
     http,
-    fetchAuth,
     handleSessionExpired: sessionGuard.handleSessionExpired,
     state: { systemAlert, liveLogs, appInfo, showExportMenu, adminAppUrl, mainAppUrl },
     notifs: () => notifs as ReturnType<typeof createNotifications>,
@@ -778,37 +746,8 @@ export function createRoot(options: RootOptions = {}) {
       "setupRoutinesMenu",
       optional.routines && (() => optional.routines?.(moduleContext) ?? null),
     ) ?? null;
-  m.studio =
-    mountModule("setupStudioMenu", optional.studio && (() => optional.studio?.(moduleContext) ?? null)) ??
-    null;
   m.mascot =
     mountModule("setupMascotte", optional.mascot && (() => optional.mascot?.(moduleContext) ?? null)) ?? null;
-  m.studioChat =
-    mountModule(
-      "setupStudioChat",
-      optional.studioChat && (() => optional.studioChat?.(moduleContext, m.studio) ?? null),
-    ) ?? null;
-  m.studioAuto =
-    mountModule(
-      "setupStudioAutomation",
-      optional.studioAuto && (() => optional.studioAuto?.(moduleContext, m.studio, m.studioChat) ?? null),
-    ) ?? null;
-
-  // Leaving Studio by any path stops its mini-chat and an armed drag.
-  watch(currentView, (v, before) => {
-    if (before === "studio" && v !== "studio") {
-      try {
-        m.studioChat?.studioChatStop();
-      } catch (err) {
-        log.debug("[app] studio chat already stopped", err);
-      }
-      try {
-        m.studioChat?.cancelStudioDrag();
-      } catch (err) {
-        log.debug("[app] studio drag not armed", err);
-      }
-    }
-  });
 
   // ── Context menu: actions (chats, files, folders, explorer background) ──
   function handleContextAction(action: string): void {
@@ -1013,8 +952,6 @@ export function createRoot(options: RootOptions = {}) {
     }
     attempt(() => ctx.closeSettings(true));
     currentView.value = "chat";
-    attempt(() => m.studio?.clearStudio());
-    attempt(() => m.studioAuto?.resetAutomation());
     // Diagram zoom (outside Vue) and image zoom: they survived above the sign-in screen.
     try {
       document
@@ -1079,12 +1016,9 @@ export function createRoot(options: RootOptions = {}) {
     ...m.settings,
     ...m.skills,
     ...m.routines,
-    ...m.studio,
     ...m.mascot,
     openAgentsPage: ctx.openAgentsPage,
     closeAgentsPage: ctx.closeAgentsPage,
-    ...m.studioChat,
-    ...m.studioAuto,
     ...m.editor,
     ...m.chat,
     openingChat,

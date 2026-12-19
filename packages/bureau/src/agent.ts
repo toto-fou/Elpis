@@ -93,14 +93,6 @@ export async function resolveTarget(name: string, username = ""): Promise<Cible 
   return cibles[0] ?? null;
 }
 
-/** `_resolve_target_strict` : un nom explicite inconnu ne retombe jamais sur une autre machine. */
-export async function resolveTargetStrict(name: string, username = ""): Promise<Cible | null> {
-  const cible = await resolveTarget(name, username);
-  const nom = stripPy(strPy(name ?? ""));
-  if (cible && nom && cible.name !== nom) return null;
-  return cible;
-}
-
 export function noTargetErr(): Dict {
   return err("no_target", "no desktop control target is configured", {
     fix: "add one in Admin → Vision & Desktop (name, OS, agent URL)",
@@ -108,28 +100,18 @@ export function noTargetErr(): Dict {
   });
 }
 
-export function unknownTargetErr(name: string): Dict {
-  if (!stripPy(strPy(name ?? ""))) return noTargetErr();
-  return err("no_target", `cible inconnue : « ${name} »`, {
-    fix: "use a target name from Admin → Vision & Desktop (exact spelling)",
-    retryable: false,
-  });
-}
-
 /** Points de terminaison en lecture pure : rejoués sur erreur réseau ; tout le reste est mutant (jamais rejoué). */
 export const RETRY_ON_CONN: ReadonlySet<string> = new Set([
   "/health",
-  "/monitors",
   "/screenshot",
   "/ui_tree",
   "/windows",
   "/clipboard_get",
   "/wait_window",
-  "/wait_element",
 ]);
-/** Sur délai de lecture, les `/wait_*` ne sont pas rejoués : l'attente aurait doublé. */
+/** On a read timeout, `/wait_window` is not replayed: the wait would double. */
 export const RETRY_ON_TIMEOUT: ReadonlySet<string> = new Set(
-  [...RETRY_ON_CONN].filter((e) => e !== "/wait_window" && e !== "/wait_element"),
+  [...RETRY_ON_CONN].filter((e) => e !== "/wait_window"),
 );
 const CONNEXION = new Set(["ConnectionError", "ConnectTimeout", "SSLError", "ProxyError"]);
 const DELAI = new Set(["ReadTimeout", "Timeout"]);

@@ -444,7 +444,7 @@ export async function* runTurn(
 
   /** Question écrite dès le début d'un tour reprenable (sous la garde optimiste), base recalée. */
   const persisterQuestion = async (): Promise<void> => {
-    if (!plan.resumable || plan.ephemeral || plan.chatReadFailed || plan.isContinue) return;
+    if (!plan.resumable || plan.chatReadFailed || plan.isContinue) return;
     try {
       const tot = await avecEtatCompression([...plan.msgs]);
       const ts = Date.now() / 1000;
@@ -522,7 +522,7 @@ export async function* runTurn(
       let thinkingText = "";
       const qstatus = await reglages.etatFile(selectedModel, target);
       // The title starts after the model state is read: its own request does not count in it.
-      if (plan.titleWasGenerated && !plan.ephemeral && !plan.chatReadFailed) titre = lancerTitre();
+      if (plan.titleWasGenerated && !plan.chatReadFailed) titre = lancerTitre();
       // A model being loaded: its watch clears the state, and the client clears it at the `final` anyway.
       if (qstatus["kind"] === "loading") {
         await onEvent({ type: "queue_status", ...qstatus });
@@ -554,7 +554,7 @@ export async function* runTurn(
           ? buildImageBuiltinTool({
               base: db,
               userId: uid,
-              chatId: plan.ephemeral ? null : chatId,
+              chatId,
               onEvent,
               signal: controleur.signal,
               sink: imageSink,
@@ -603,7 +603,6 @@ export async function* runTurn(
           compactionThreshold: plan.compactionThreshold,
           compactionMaxRounds: plan.compactionMaxRounds,
           pruneKeys: plan.prunedKeys,
-          ephemeral: plan.ephemeral,
           denyToolNames: plan.denyTools,
           readOnly: plan.planMode,
           userSuffixRoom: SUFFIXE_LLM_MAX - (suffixeTour ? suffixeTour.length + 2 : 0),
@@ -646,7 +645,7 @@ export async function* runTurn(
       let chatEffectif = chatId;
       try {
         tourPersiste = true;
-        let ret: boolean | null;
+        let ret: boolean;
         [ret, finalTitle] = await persistTurn(res.persistChat, uid, chatId, finalTitle, full, {
           baselineUpdatedAt,
           baselineMessages,
@@ -689,12 +688,12 @@ export async function* runTurn(
       }
       if (persisted) finalTitle = await rattraperTitre(finalTitle, chatEffectif);
       const doPrune = persisted && nouvellesClesElaguees.length > 0;
-      const doTools = persisted && !plan.ephemeral && plan.mcpOn && plan.origin !== "job_wake";
-      const planOff = planModeShouldEnd(plan.planMode, persisted, plan.ephemeral, metrics);
-      const doCtx = persisted && !plan.ephemeral && ctxSnap !== null;
+      const doTools = persisted && plan.mcpOn && plan.origin !== "job_wake";
+      const planOff = planModeShouldEnd(plan.planMode, persisted, metrics);
+      const doCtx = persisted && ctxSnap !== null;
       let suffixes: Dict | null = null;
       let rangSuffixe: number | null = null;
-      if (persisted && !plan.ephemeral && !plan.isContinue) {
+      if (persisted && !plan.isContinue) {
         try {
           [suffixes, rangSuffixe] = suffixeQuestion(plan.messages, plan.existingChat, nouveauSuffixe);
         } catch (e) {
@@ -702,10 +701,7 @@ export async function* runTurn(
         }
       }
       const doMemory =
-        persisted &&
-        !plan.ephemeral &&
-        plan.memorySnapshot !== undefined &&
-        !(plan.memorySuffix && suffixes === null);
+        persisted && plan.memorySnapshot !== undefined && !(plan.memorySuffix && suffixes === null);
       let planDone = false;
       if (persisted && plan.isContinue)
         for (const run of plan.runsAnnonces ?? []) marquerAnnonce(uid, chatId, run);
@@ -813,7 +809,7 @@ export async function* runTurn(
           let persiste = false;
           let erreur: string | null = null;
           try {
-            let r: boolean | null;
+            let r: boolean;
             [r, titrePartiel] = await persistTurn(
               res.persistChat,
               uid,
@@ -825,7 +821,7 @@ export async function* runTurn(
             if (r === false) erreur = "conflict";
             else persiste = issueJobs.message = issueJobs.reponse = true;
             if (persiste) titrePartiel = await rattraperTitre(titrePartiel, chatId);
-            if (persiste && !plan.ephemeral && nouvellesClesElaguees.length)
+            if (persiste && nouvellesClesElaguees.length)
               await bestEffortUnlessAborted("[turn] partial pruned keys", () =>
                 finalizeTurnMeta(db, uid, chatId, { prunedKeys: [...nouvellesClesElaguees] }),
               );

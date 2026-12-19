@@ -33,7 +33,6 @@ export type OptionsObservation = {
   use_tree: boolean;
   persist_frame?: boolean;
 };
-export type OptionsLancement = { app: string; timeout_ms: number };
 export type OptionsAttenteFenetre = {
   title_re: string;
   auto_id: unknown;
@@ -46,9 +45,7 @@ export interface PrimitivesBureau {
   grab(username: string, target: string): Promise<unknown>;
   probeTree(username: string, target: string): Promise<unknown>;
   observe(username: string, target: string, options: OptionsObservation): Promise<unknown>;
-  act(username: string, target: string, kw: Dict): Promise<unknown>;
   readText(username: string, target: string, options: { element_id?: string }): Promise<unknown>;
-  launch(username: string, target: string, options: OptionsLancement): Promise<unknown>;
   waitWindow(username: string, target: string, options: OptionsAttenteFenetre): Promise<unknown>;
 }
 
@@ -107,30 +104,19 @@ function errSansCatalogue(code: string, message: string, o: OptionsErreur = {}):
   return Object.assign(e, contexte);
 }
 
-/** Services des outils `desktop_*` ; `lireSandbox` lit dans la sandbox du compte (garde de l'Espace, sans suivre de lien), en UTF-8 strict, borné à `maxOctets` ; un échec rend le repli de Python. */
-export interface ServicesOutilsBureau {
-  idCompte(username: string): Promise<number | null>;
-  /** Le cœur refuse ce compte (inconnu ou suspendu) ; faux si le cœur ne répond pas. */
-  compteRefuse?(username: string): Promise<boolean>;
-  lireSandbox(username: string, chemin: string, maxOctets: number): Promise<string>;
-  notifier(compte: { user_id: number; username: string }, titre: string, corps: string): Promise<void>;
-}
-
 export type SocleBureau = {
   images: ImagesBureau | null;
   err: ErreurOutil;
   agentUtilisateur: string;
-  services: ServicesOutilsBureau | null;
 };
 
 const socle: SocleBureau = {
   images: null,
   err: errSansCatalogue,
   agentUtilisateur: "elpis-core",
-  services: null,
 };
 
-/** Pose les dépendances fixes de l'application (images, erreur d'outil, `User-Agent`, services des outils) ; les absentes gardent leur défaut. */
+/** Sets the application's fixed dependencies (images, tool error, `User-Agent`); the absent ones keep their default. */
 export function installerSocleBureau(s: Partial<SocleBureau>): void {
   Object.assign(socle, s);
 }
@@ -147,8 +133,4 @@ export function err(code: string, message: string, o: OptionsErreur = {}): Dict 
 
 export function agentUtilisateur(): string {
   return socle.agentUtilisateur;
-}
-
-export function servicesOutilsBureau(): ServicesOutilsBureau | null {
-  return socle.services;
 }

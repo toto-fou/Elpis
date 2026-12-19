@@ -218,7 +218,6 @@ export const SCHEMAS_EVENEMENTS = {
     call_id: z.string(),
     result: z.string(),
     duration_ms: entier.nullable(),
-    desktop: z.strictObject({ sig: z.string().optional(), elements: z.array(dict).optional() }).optional(),
     files: z.array(schemaFichierModifie).optional(),
     path: z.string().optional(),
     dry_run: z.literal(true).optional(),

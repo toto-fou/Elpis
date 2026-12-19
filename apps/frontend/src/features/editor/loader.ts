@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/editor/loader.ts — Monaco loaded on demand (separate chunk), shared by the editor and the Studio, in the interface language of its first load. */
+/** apps/frontend/src/features/editor/loader.ts — Monaco loaded on demand (separate chunk), in the interface language of its first load. */
 import { findLanguage } from "@elpis/i18n";
 
 import { activeLanguage } from "../../platform/i18n";

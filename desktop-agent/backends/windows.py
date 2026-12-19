@@ -1311,38 +1311,6 @@ def kill_process_tree(pid) -> None:
         pass
 
 
-def release_stuck_inputs() -> list:
-    """Relâche les touches de modification et boutons de souris restés ENFONCÉS : un
-    script arrêté (TerminateProcess) en plein ``click(modifiers="ctrl")`` ou glisser ne
-    passe pas par son ``finally`` — Ctrl restait appuyé pour toute la session. Seules les
-    touches réellement enfoncées sont relâchées (GetAsyncKeyState). Renvoie leurs noms."""
-    try:
-        import ctypes
-        u = ctypes.windll.user32
-    except Exception:
-        return []
-    keys = {"shift": 0x10, "ctrl": 0x11, "alt": 0x12, "lwin": 0x5B, "rwin": 0x5C}
-    buttons = {"lbutton": (0x01, MOUSEEVENTF_LEFTUP), "rbutton": (0x02, MOUSEEVENTF_RIGHTUP)}
-    desc, released = [], []
-    for name, vk in keys.items():
-        try:
-            if u.GetAsyncKeyState(vk) & 0x8000:
-                desc.append({"kind": "key", "vk": vk, "scan": 0, "flags": KEYEVENTF_KEYUP})
-                released.append(name)
-        except Exception:
-            pass
-    for name, (vk, flag) in buttons.items():
-        try:
-            if u.GetAsyncKeyState(vk) & 0x8000:
-                desc.append({"kind": "mouse", "dx": 0, "dy": 0, "data": 0, "flags": flag})
-                released.append(name)
-        except Exception:
-            pass
-    if desc:
-        _sendinput(desc)
-    return released
-
-
 class WindowsBackend(DesktopBackend):
     name = "windows"
 
@@ -2058,14 +2026,12 @@ class WindowsBackend(DesktopBackend):
             clicks = max(clicks, 2)
         clicklike = action in ("click", "invoke", "left_click", "double_click")
         dbl = clicks >= 2
-        # Un clic SIMPLE (gauche, une fois) passe par les patterns : Toggle / Select
-        # / Invoke font ce que le clic aurait fait, sans souris. Un DOUBLE (ou
-        # triple) clic, un clic DROIT ou MILIEU sont des GESTES : jamais un pattern.
-        # Avant, un double-clic sur un item de liste devenait un simple Select (le
-        # projet ne s'ouvrait pas) et un clic droit sur un bouton devenait Invoke
-        # (l'action au lieu du menu contextuel) — « les clics ne marchent pas à
-        # 100 % » vu du Studio. Le geste part sur le contrôle RE-RÉSOLU (sa
-        # position courante), sinon aux coordonnées de repli.
+        # A SINGLE left click goes through the patterns (Toggle / Select / Invoke do what the
+        # click would have done, without the mouse). A double or triple click, a right or
+        # middle click are GESTURES, never a pattern (a double-click on a list item would
+        # only Select it, a right-click on a button would Invoke it instead of opening its
+        # context menu). The gesture lands on the RE-RESOLVED control (its current position),
+        # else on the fallback coordinates.
         gesture = clicklike and (dbl or button != "left")
         # Boucle de RÉSILIENCE : sur COMError transitoire (élément périmé / RPC
         # occupé), on RE-RÉSOUT le contrôle et on rejoue la MÊME action sémantique
@@ -2199,45 +2165,14 @@ class WindowsBackend(DesktopBackend):
                                     text=text, x=ax, y=ay)
             if r is not None:
                 return r
-            # Ni pywinauto ni UIA ne l'ont trouvé : taper « quelque part » serait
-            # pire que d'échouer — l'appelant (runtime) clique le champ puis tape.
+            # Neither pywinauto nor UIA found it: typing "somewhere" would be worse
+            # than failing, the caller clicks the field then types.
             raise NotSupported("set_value: control not found (%s)" % (auto_id or name or control_type))
         # Repli : focus + TOUT sélectionner + frappe. Sans Ctrl+A, la frappe s'ajoutait
         # à l'ancien contenu (« 12 » dans un champ qui valait « 7 » donnait « 712 »).
         self.key("ctrl+a")
         self.type_text(text)
         return {"method": "type"}
-
-    def element_text(self, *, auto_id="", name="", control_type="", x=None, y=None) -> Dict[str, Any]:
-        """Texte d'un contrôle par UIA (comtypes) : ValuePattern sinon TextPattern
-        (Bloc-notes, RichEdit, zones de code n'exposent QUE TextPattern → la
-        valeur de l'arbre est vide alors que le texte est là)."""
-        auto = _automation()
-        if auto is None or _UIA_MOD is None:
-            raise NotSupported("element_text: UIA unavailable")
-        ax, ay = self._abs_point(x, y)
-        el = _uia_find(auto, _UIA_MOD, auto_id=auto_id, name=name, control_type=control_type, x=ax, y=ay)
-        if el is None:
-            raise NotSupported("element_text: control not found")
-        vp = _uia_pattern(_UIA_MOD, el, "value")
-        if vp is not None:
-            try:
-                v = vp.CurrentValue
-                if v:
-                    return {"text": str(v), "method": "value"}
-            except Exception:
-                pass
-        try:
-            raw = el.GetCurrentPattern(10014)              # UIA_TextPatternId
-            tp = raw.QueryInterface(_UIA_MOD.IUIAutomationTextPattern) if raw else None
-        except Exception:
-            tp = None
-        if tp is None:
-            raise NotSupported("element_text: neither ValuePattern nor TextPattern")
-        try:
-            return {"text": str(tp.DocumentRange.GetText(-1) or ""), "method": "text"}
-        except Exception as e:
-            raise NotSupported("element_text: TextPattern failed (%s)" % e)
 
     def launch(self, target, *, args="", timeout_ms=15000) -> Dict[str, Any]:
         """Lance ``target`` (exe/lnk/URI/protocole) via ShellExecuteW et attend
@@ -2349,13 +2284,12 @@ class WindowsBackend(DesktopBackend):
     # Surface LÉGÈRE (~0 token) : le modèle voit/atteint les AUTRES applis sans payer
     # le sous-arbre complet de chacune. Complète le scope=focus de ui_tree.
     def list_windows(self, max_items: int = 60, include_desktop: bool = False) -> Dict[str, Any]:
-        """Fenêtres top-level VISIBLES (titre + état + premier plan), SANS parcourir
-        leur sous-arbre. Réutilise le scaffold EnumWindows de la couche C (argtypes
-        déclarés → HWND 64-bit non tronqués). Ignore le bureau (Progman/WorkerW) et
-        les fenêtres sans titre (bruit : tooltips, shells) — sauf ``include_desktop``
-        : le bureau (Progman, « Program Manager ») est alors AJOUTÉ en fin de liste,
-        marqué ``desktop:true`` — c'est la racine UIA que voit l'enregistreur quand
-        on double-clique une icône du bureau, un script doit pouvoir l'activer."""
+        """VISIBLE top-level windows (title + state + foreground), WITHOUT walking their
+        subtree. Reuses the EnumWindows scaffold of layer C (argtypes declared, so 64-bit
+        HWNDs are not truncated). Skips the desktop (Progman/WorkerW) and untitled windows
+        (noise: tooltips, shells), except with ``include_desktop``: the desktop (Progman,
+        "Program Manager") is then APPENDED to the list, marked ``desktop:true``, so it can
+        be activated."""
         import ctypes
         from ctypes import wintypes
         u = ctypes.WinDLL("user32")   # instance dédiée (pas de mutation du singleton)
@@ -2374,9 +2308,8 @@ class WindowsBackend(DesktopBackend):
             fg = 0
         wins: List[Dict[str, Any]] = []
         desk: List[Dict[str, Any]] = []
-        # Une appli UWP fermée/suspendue laisse une fenêtre « Calculatrice » VISIBLE
-        # pour Win32 mais MASQUÉE par DWM (cloaked) : un script la prenait pour la
-        # vraie (require/focus), puis ne trouvait aucun bouton. On l'écarte.
+        # A closed/suspended UWP app leaves a "Calculatrice" window VISIBLE to Win32 but
+        # CLOAKED by DWM: it would pass for the real one (focus) and show no button. Skip it.
         try:
             dwm = ctypes.WinDLL("dwmapi")
             dwm.DwmGetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
@@ -2569,30 +2502,6 @@ class WindowsBackend(DesktopBackend):
             if time.monotonic() >= deadline:
                 return {"found": False, "degraded": True}
             time.sleep(0.25)
-
-    def wait_element(self, *, auto_id="", name="", control_type="", state="exists",
-                     timeout_ms=15000) -> Dict[str, Any]:
-        try:
-            dlg = self._foreground_dialog()
-        except Exception:
-            return {"found": False}
-        kw = {}
-        if auto_id:
-            kw["auto_id"] = auto_id
-        if name:
-            kw["title"] = name
-        if control_type:
-            kw["control_type"] = control_type
-        if not kw:
-            raise NotSupported("wait_element: specify auto_id/name/control_type")
-        crit = {"exists": "exists", "visible": "exists visible",
-                "enabled": "exists visible enabled",
-                "ready": "exists visible enabled ready"}.get(state, "exists")
-        try:
-            dlg.child_window(**kw).wait(crit, timeout=max(0.1, timeout_ms / 1000.0))
-            return {"found": True}
-        except Exception:
-            return {"found": False}
 
     def _launch_wait_win32(self, info, before, timeout_ms) -> Dict[str, Any]:
         """Attente d'une NOUVELLE fenêtre visible sans pywinauto (EnumWindows)."""

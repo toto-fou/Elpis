@@ -112,7 +112,7 @@ De haut en bas :
 - **MCP** : ouvre à droite le panneau des outils que l'assistant peut utiliser. Voir [Les outils et le panneau MCP](#les-outils-et-le-panneau-mcp).
 - **Sandbox** : ouvre à droite votre espace de fichiers, avec l'éditeur de code et le terminal. Voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code).
 - **Routines** : vos tâches planifiées. Voir [Les routines](#les-routines).
-- **Plus** : un sous-menu vers **Bibliothèque** (vos images générées), **Studio** et **Agents**.
+- **Plus** : un sous-menu vers **Bibliothèque** (vos images générées) et **Agents**.
 - **Conversations** : vos conversations, de la plus récente à la plus ancienne. La loupe cherche une conversation ; l'icône voisine permet d'en cocher plusieurs. Voir [Les conversations](#les-conversations).
 - **En bas** : votre nom (le menu du compte), la cloche des [Notifications](#notifications), la roue dentée des [Paramètres](#paramètres). Un bouclier s'ajoute si vous êtes administrateur ou modérateur.
 
@@ -1464,88 +1464,6 @@ Les noms anglais `{{CURRENT_DATE}}`, `{{USER_NAME}}` et `{{CLIPBOARD}}` sont aus
 - Un prompt dit **quoi** demander. Pour apprendre à l'assistant **comment** faire une tâche, écrivez plutôt un skill : voir [Les skills](#les-skills).
 - `/settings prompts` ouvre la page des prompts depuis le chat.
 
-## Le Studio
-<!-- aide: studio -->
-
-Le Studio pilote l'écran d'une autre machine, Windows ou Linux, depuis l'application. Vous voyez son écran, vous agissez sur ses boutons et ses champs, et vous en tirez des automatisations rejouables. Il sert, par exemple, à automatiser une application qui n'offre que son interface.
-
-Le Studio a besoin d'une **machine cible**, déclarée par votre administrateur. Sans elle, la page affiche « Aucune machine cible configurée » : demandez à votre administrateur.
-
-[Capturer l'écran d'une machine cible, puis cliquer un élément à distance](../media/aide/studio.webm)
-
-### L'essentiel
-
-1. Dans la barre latérale, ouvrez **Plus** puis **Studio**.
-2. Choisissez la machine dans la liste **Choisir une cible…**, en haut à droite.
-3. Cliquez sur **Capturer**. L'écran de la machine s'affiche ; chaque élément reconnu est encadré.
-4. Cliquez un élément. Un menu propose les actions : **Clics** puis **Cliquer** envoie le clic à la machine.
-5. La capture se rafraîchit : vous voyez le résultat.
-
-Vous pouvez aussi demander l'action en français dans l'onglet **Assistant**, à droite : « ouvre le menu Fichier », « clique sur Enregistrer ».
-
-### Simple ou Expert
-
-Deux boutons en haut de la page règlent le niveau d'outillage.
-
-- **Simple** : la cible, la capture, l'assistant et le script. C'est le niveau de départ.
-- **Expert** : tous les outils. Les modes **Inspecter**, **Zone** et **Glisser**, les **Plans** et l'**Arbre** des éléments apparaissent.
-
-### Capturer l'écran
-
-- **Capturer** prend une image de la machine et relève ses éléments. Le témoin **LIVE** signale une image fraîche.
-- La flèche à côté de **Capturer** ouvre **Lire (OCR)**, qui lit le texte visible, et **Vider**, qui efface la scène.
-- La roue dentée ouvre les réglages de capture. **Annoter par vision** fait encadrer les éléments par le modèle de vision ; éteint, la capture s'accompagne de l'arbre d'éléments de la machine, plus rapide. **Quoi annoter ?** limite l'annotation à ce que vous décrivez. **Écran capturé / piloté** choisit l'écran quand la machine en a plusieurs.
-
-### Agir sur un élément
-
-Cliquez un cadre : le menu s'ouvre sur cet élément. Son nom et son rôle sont rappelés en tête.
-
-- **Clics** : **Cliquer**, **Double-cliquer**, **Triple-cliquer**, **Clic droit**, **Clic milieu**.
-- **Contrôle (fiable)** : **Cocher**, **Décocher**, **Sélectionner (liste/onglet)**, **Déplier**, **Replier**, **Définir la valeur…**. L'action passe par l'élément lui-même, pas par ses coordonnées.
-- **Saisie** : **Taper…**, **Coller…**, **Copier**.
-- **Touches** : les raccourcis clavier courants.
-- **Souris** : **Survoler (déplacer)**, **Glisser-déposer depuis ici…**, défilement.
-- **Lecture** : **Lire (OCR) la zone** et **Demander au modèle…**.
-
-Un clic droit ailleurs sur la capture ouvre le même menu pour le point visé. Sous la capture, une barre montre l'élément choisi, ses parents et la façon dont un script le désignera.
-
-En **Expert**, trois modes s'ajoutent près du titre : **Inspecter** pour survoler et cliquer, **Zone** pour tracer un rectangle à lire ou à soumettre au modèle, **Glisser** pour un glisser-déposer. **Plans** n'affiche que certaines fenêtres. L'**Arbre** liste tous les éléments, avec un filtre, un **Audit** des contrôles sans nom ni identifiant, et un export CSV.
-
-### Écrire une automatisation
-
-L'onglet **Script** transforme vos gestes en un script Python, rejouable sur la machine.
-
-1. Ouvrez l'onglet **Script** et donnez un **Nom du script**.
-2. Cliquez sur **Enregistrer**, à gauche du nom : le bouton passe en **REC**. Chaque action faite sur la capture s'écrit dans le code, au curseur.
-3. Complétez avec les blocs : dans l'onglet **Script**, le menu d'un élément gagne une entrée **Script** (**Si présent…**, **Si absent…**, **Répéter**, **Attendre l'élément**, **Vérifier présent**, **Lire sa valeur (variable)**, **Note…**).
-4. Cliquez sur le second **Enregistrer**, marqué d'une disquette : le script est rangé dans votre sandbox, dossier `automations`.
-5. Cliquez sur **Exécuter** pour le lancer sur la machine cible. Un rapport liste chaque étape.
-
-La flèche à côté d'**Exécuter** offre trois autres modes :
-
-- **Essai sans action** : le script cherche chaque élément sur la machine, sans rien cliquer ni taper.
-- **Exécuter avec trace** : une capture à chaque étape, à revoir dans le rapport.
-- **Sur plusieurs machines** : cochez les cibles, puis **Lancer la matrice**.
-
-Le script se télécharge seul, ou avec ce qu'il faut pour tourner hors de l'application.
-
-### Pour en tirer le maximum
-
-- **Composer par l'IA**, dans l'onglet **Assistant** : décrivez l'objectif. L'assistant agit pas à pas et chaque action réussie devient une ligne du script.
-- Préférez **Contrôle (fiable)** aux clics quand l'élément le permet : le script retrouve une case ou une liste même si la fenêtre a bougé. Dans le script, un geste par coordonnées est le plus fragile.
-- Lancez toujours un **Essai sans action** avant une vraie exécution : il révèle les éléments introuvables sans toucher à la machine.
-- Laissez **Annoter par vision** éteint tant que l'application cible expose ses éléments : la capture est plus rapide. Activez-le pour une application qui n'en expose aucun.
-- Dans **Quoi annoter ?**, appuyez sur `Entrée` pour capturer aussitôt avec votre description.
-- Quand une étape échoue, le rapport en montre la capture. Vous pouvez demander au modèle une ligne de remplacement depuis le rapport.
-- La barre du script a un aide-mémoire des instructions disponibles et un bouton pour copier le code.
-- En **Expert**, lancez l'**Audit** de l'arbre avant d'automatiser une application : il liste les boutons sans nom ni identifiant, ceux qu'un script aura du mal à retrouver.
-
-### Comment ça marche
-
-Un petit programme de contrôle tourne sur la machine cible. Il envoie des captures et la liste des éléments de l'écran, et exécute les gestes que vous ou l'assistant demandez. Les machines que vous pouvez piloter sont choisies par votre administrateur.
-
-Un script désigne ses éléments par leur identifiant, à défaut par leur nom et leur rôle, et en dernier recours par leurs coordonnées. Plus la désignation est précise, mieux le script résiste aux changements de l'écran.
-
 ## Notifications
 <!-- aide: notifications -->
 
@@ -2289,7 +2207,7 @@ Transmettez le mot de passe temporaire à la personne : elle devra le changer à
 
 Sur la ligne d'un compte :
 
-- **Modifier** déplie ses réglages. **Compte** : **Rôle**, **Groupes** (avec un filtre) et **État**. **Inférence** : les **Serveurs** autorisés (**Groupes**, **Tous** ou **Liste**), le droit de gérer les **Modèles** (**Groupes**, **Oui** ou **Non**) et le **Résultat** : chaque serveur, ouvert ou non, et ce qui l'ouvre. **Sandbox et machines** : le **Quota** en Mo (0 = illimité), le profil **Réseau**, les **Machines** pilotables dans le Studio et les **Jetons**. Validez par **Enregistrer**.
+- **Modifier** déplie ses réglages. **Compte** : **Rôle**, **Groupes** (avec un filtre) et **État**. **Inférence** : les **Serveurs** autorisés (**Groupes**, **Tous** ou **Liste**), le droit de gérer les **Modèles** (**Groupes**, **Oui** ou **Non**) et le **Résultat** : chaque serveur, ouvert ou non, et ce qui l'ouvre. **Sandbox et machines** : le **Quota** en Mo (0 = illimité), le profil **Réseau**, les **Machines** que l'assistant peut piloter et les **Jetons**. Validez par **Enregistrer**.
 - La clé réinitialise le mot de passe. Le compte devra le changer à sa prochaine connexion.
 - La corbeille supprime le compte, après confirmation. La console demande ensuite s'il faut garder sa sandbox.
 
@@ -2322,7 +2240,7 @@ Ce qu'il faut savoir :
 
 - **Vue d'ensemble** : **À traiter**, l'état des **Services** avec **Tout tester**, les chiffres des **Dernières 24 h** et l'**Installation**.
 - **Supervision** : **Métriques** (widgets au choix, export CSV, collecte Prometheus), **Activité** (onglets **Exécutions** et **Appels d'outils**, avec recherche, tri et filtres des erreurs), **Journaux** (onglet **Technique**, et onglet **Sécurité** pour les administrateurs).
-- **Modèles & services** : **Inférence** (moteurs, connecteurs partagés), **Compression**, **Vision & machines** (annotation, machines cibles du Studio), **Voix**, **Images**, **Outils MCP**, **Prompts** (prompts système par catégorie ; un prompt que vous modifiez est marqué « modifié », et **Texte livré** revient au texte livré avec l'application), **Secrets** (ceux de l'instance).
+- **Modèles & services** : **Inférence** (moteurs, connecteurs partagés), **Compression**, **Vision & machines** (annotation, machines cibles), **Voix**, **Images**, **Outils MCP**, **Prompts** (prompts système par catégorie ; un prompt que vous modifiez est marqué « modifié », et **Texte livré** revient au texte livré avec l'application), **Secrets** (ceux de l'instance).
 - **Utilisateurs & accès** : **Comptes**, **Groupes**, **Droits par défaut** (fonctionnalités, fournisseurs ouverts aux comptes), **Mots de passe & sessions**, **SSO OpenID Connect** (fournisseurs d'authentification unique, comptes à rattacher).
 - **Sandbox** : **Limites & politique** (mémoire, processeur, processus, durée d'une commande, arrêt d'inactivité), **Réseau** (profils), **Hôtes d'outils**, **Conteneurs**, **Sous-agents**.
 - **Système** : **Instance** (identité, écran d'accueil, page de connexion), **Apparence** (habillages proposés), **Accès HTTPS**, **Données** (sauvegarde, base de données, restauration), **Journalisation**, **Entretien** (entretien périodique, redémarrage, purge des métriques).
@@ -2346,7 +2264,7 @@ La **Vue d'ensemble** signale ce qui manque à une installation neuve. Dans l'or
 - **Sessions** (**Mots de passe & sessions**) : durée de connexion, déconnexion sur inactivité, **Révoquer toutes les sessions** pour déconnecter tout le monde sauf vous.
 - **Journal de sécurité** (**Supervision**, page **Journaux**, onglet **Sécurité**) : connexions, comptes, droits, réglages, sauvegardes, exports. Filtrez par période, catégorie, compte ou résultat ; **Plus ancien** remonte le temps. **Exporter** produit un fichier CSV ou JSONL, 366 jours au plus ; chaque export est lui-même journalisé. **Vérifier l'intégrité** contrôle signatures et continuité sur la période.
 - **Journalisation** (**Système**) : durée de conservation du journal de sécurité (365 jours par défaut), état de la centralisation vers le syslog de l'hôte, **Écrire un événement de test**. **Geler la purge** garde tous les fichiers pendant une enquête : motif obligatoire, confirmation en tapant `GELER`, levée en tapant `LEVER`. La mise en place côté serveur se fait par `sudo ./elpis audit setup`.
-- **Une sandbox sans aucune sortie** (**Sandbox**, page **Réseau**) : **Tout bloquer** coupe le réseau de la sandbox, et le navigateur piloté le suit. Les outils Git de l'assistant passent encore par le relais Git de l'hôte, qui suit la règle **Relais Git** du profil, **Tous** par défaut. Pour que rien ne sorte par le réseau, choisissez **Serveurs choisis** sans lister de serveur : la carte du profil affiche alors **Dépôts Git** refusés. Avec **Sudo** permis (**Limites & politique**), root dans une telle sandbox n'a toujours aucun réseau. Le réseau change à la prochaine utilisation de la sandbox, qui est alors recréée ; la règle Git s'applique tout de suite. Les serveurs MCP distants et les machines du Studio sont pilotés par l'application, hors de la sandbox, et suivent leurs propres réglages.
+- **Une sandbox sans aucune sortie** (**Sandbox**, page **Réseau**) : **Tout bloquer** coupe le réseau de la sandbox, et le navigateur piloté le suit. Les outils Git de l'assistant passent encore par le relais Git de l'hôte, qui suit la règle **Relais Git** du profil, **Tous** par défaut. Pour que rien ne sorte par le réseau, choisissez **Serveurs choisis** sans lister de serveur : la carte du profil affiche alors **Dépôts Git** refusés. Avec **Sudo** permis (**Limites & politique**), root dans une telle sandbox n'a toujours aucun réseau. Le réseau change à la prochaine utilisation de la sandbox, qui est alors recréée ; la règle Git s'applique tout de suite. Les serveurs MCP distants et les machines de bureau sont pilotés par l'application, hors de la sandbox, et suivent leurs propres réglages.
 - **Ce que l'assistant en sait** (**Sandbox**, page **Réseau**) : à chaque tour, son contexte donne le niveau réseau du profil du compte avec ses domaines et ports permis, et les serveurs Git choisis pour le relais ; les plages d'adresses et les résolveurs DNS d'une liste sont seulement comptés. Avec un fournisseur de modèles externe, ce texte part avec la conversation.
 
 ### Pour en tirer le maximum

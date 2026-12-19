@@ -250,7 +250,7 @@ function refusEnveloppe(r: Refus): Dict {
 export const PAS_ICI = (): Dict =>
   err(
     "not_available_here",
-    "Background jobs need a saved conversation: not available in a sub-agent, routine, webhook or ephemeral chat.",
+    "Background jobs need a saved conversation: not available in a sub-agent, routine or webhook.",
     { fix: "Use execute_shell instead (background=true starts a detached process without wake-up)." },
   );
 
@@ -766,7 +766,7 @@ async function queue(agent: AgentJobs, rel: string, n: number): Promise<Dict> {
   return { lines: lignes, truncated: tronque };
 }
 
-/** Compte et conversation de l'appel ; `null` hors conversation enregistrée (sous-agent, routine, éphémère : le core tranche). */
+/** Account and chat of the call; `null` without a chat in the call's meta (the core refuses sub-agents and routines). */
 export async function compteDuChat(
   ctx: ContexteAppel,
   a: AppuisJobs,

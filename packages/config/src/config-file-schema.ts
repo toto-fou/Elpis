@@ -546,8 +546,6 @@ const vision = section({
 const desktop = section({
   agent_timeout_sec: int(30),
   transport_retries: int(1),
-  replay_self_heal_max: int(10),
-  stale_frame_ham: int(10),
   // Frames of an unknown owner refused: an unreadable value keeps the check.
   frame_strict_owner: guardFlag(true, true),
   act_settle_quiet_ms: int(350),
@@ -556,8 +554,6 @@ const desktop = section({
   screenshot_quality: int(85),
   max_elements: int(0),
   max_elements_chat: int(0),
-  studio_max_nodes: int(2000),
-  studio_act_settle_ms: int(1500),
   observe_scope: text("focus"),
   tool_result_max_chars: int(60000),
   tool_result_max_tokens: int(0),

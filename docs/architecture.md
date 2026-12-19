@@ -35,7 +35,7 @@ Diagrams are written in **Mermaid** (rendered inline by GitHub, GitLab and VS Co
 - [API and tools](#api-and-tools) (the contracts, [api-rules.md](api-rules.md), [tools.md](tools.md), [browser-tool.md](browser-tool.md))
 
 ### Subsystems
-- [Studio and desktop agent](#studio-and-desktop-agent)
+- [Desktop agent](#desktop-agent)
 - [Periodic maintenance](#periodic-maintenance)
 - [Cross-cutting security](#cross-cutting-security)
 
@@ -56,7 +56,7 @@ Multi-process application:
 
 | Process | Port | Role |
 |---|---|---|
-| **main** | 8001 | Chat, sandbox, editor, routines, Studio, static files. TypeScript core (`apps/core/dist/main.mjs`), one process, unprivileged account |
+| **main** | 8001 | Chat, sandbox, editor, routines, static files. TypeScript core (`apps/core/dist/main.mjs`), one process, unprivileged account |
 | **admin** | 8002 | Only `/api/admin/*` and the console. Same core, one process, under its own account `elpis-admin` in separated mode (same account as main in single-account mode), never root; see `docs/operations/service-accounts.md` |
 | **toolhost** | 8765 | Host for the local MCP tools (`apps/toolhost`, Node bundle): streamable HTTP `/mcp[/<family>]` and SSE, sandbox and terminal API; Office family through a Python worker (`services/office/`) |
 | **llama-server** | 8080 | Local inference engine, standalone |
@@ -278,15 +278,15 @@ An npm workspace at the root (Node 24, strict TypeScript, ESM):
    `APP_MODE=admin` (console, `/api/admin/*`). `src/main.ts` (process,
    signals), `composition.ts` (dependency wiring), `modules.ts` (the list of
    features in boot and mount order; each feature folder holds its routes in
-   `routes.ts` or `http-routes.ts`; `familles/` only holds the frozen
-   `bureau.ts`). One line per folder of `src/`:
+   `routes.ts` or `http-routes.ts`). One line per folder of `src/`:
    - chat: `turn/` (admission, preparation, execution, NDJSON pump,
      persistence), `loop/` (agent loop), `chat/` (storage, prompts,
      templates), `prompts/` (prompt texts and console edits);
    - LLM: `llm/` (providers, scheduler, health), `context/` (budget, pruning,
      compression, tokens);
    - tools and content: `tools/` (catalog, MCP pool, OpenAPI, built-in tools),
-     `relay/` (to the tool host), `memory/`, `skills/`, `charts/`, `images/`,
+     `relay/` (to the tool host), `desktop/` (desktop machines, agent
+     archive and installers), `memory/`, `skills/`, `charts/`, `images/`,
      `voice/`, `appearance/` (skins, mascots), `web/` (pages, static
      files, Vite manifest);
    - accounts and security: `accounts/`, `identity/` (SSO, directory,
@@ -525,21 +525,15 @@ subsystems with their own pages ([Git accounts](secrets.md#git-accounts), [Voice
 
 # Subsystems
 
-## Studio and desktop agent
+## Desktop agent
 
-- **The code is the document** (`apps/frontend/src/features/studio/automation.ts`):
-  the editor contains a Python script for the `elpis_auto` runtime
-  (`desktop-agent/elpis_auto/`); each action performed on the capture (REC
-  mode) or from the mini-chat inserts its line at the cursor. Scripts are
-  sandbox files (`automations/`).
-- **Execution** (`apps/core/src/familles/bureau.ts`, `/api/desktop/run-automation`): the script, its `lib/` and
-  `assets/` are pushed to the target's agent and launched in the interactive
-  session; the report (captures, steps) is re-read through
-  `/api/desktop/run-file`.
-- **Freshness guard**: a coordinate-based Studio action is refused
-  (`stale_frame`) if the screen has changed by ≥ `DESKTOP_STALE_FRAME_HAM` bits (64-bit
-  dHash) since the clicked capture. Affects **only** the Studio path.
-- `desktop-agent/` — Python server on the target VM (port 8765 by default, no authentication); pywinauto
+- **Core routes** (`apps/core/src/desktop/routes.ts`): the account's desktop machines and
+  active target (`/api/desktop/targets`, `/api/desktop/active-target`), the agent's archive
+  (`/api/desktop/agent-bundle`), its installers (`/api/desktop/install.sh`,
+  `/api/desktop/install.ps1`, `/agent`, `/agent.ps1`) and the local CA
+  (`/api/desktop/ca.crt`). The chat drives the machines through the `desktop_*` tools of
+  the tool host (`apps/toolhost/src/mcp/desktop.ts`, [Screen control](tools.md#screen-control-desktop)).
+- `desktop-agent/` — Python server on the target VM (port 8765 by default, shared bearer token); pywinauto
   (Windows, IUIAutomation in MTA via comtypes) and AT-SPI (Linux) backends. Offline bundle
   + `.sh`/`.ps1`/`.bat` installers.
 - ⚠ The COM code is **not** testable outside a Windows VM.
@@ -586,9 +580,10 @@ independent of the state of the Routines feature.
 | **Toolhost** | `apps/toolhost/src/porte.ts` | Outside `/health`, two proofs: service token as Bearer (`user_db/.local_mcp_token`) and signed identity (`X-Elpis-Identity`, HMAC of the token, bounded timestamp, `packages/security/src/identite.ts`). `/mcp*` requires the Bearer |
 | **Shell boundary** | Docker container | The sandbox **is** the boundary; no application policy |
 
-> ⚠ **Unauthenticated desktop agent.** `desktop-agent` has no authentication
-> layer: it assumes a trusted network. Its boundary is the
-> network (and the `DESKTOP_DISABLE_SHELL` kill switch); do not expose it outside the LAN.
+> ⚠ **Desktop agent.** `desktop-agent` checks a shared bearer token only
+> (`DESKTOP_AGENT_TOKEN`; `DESKTOP_AGENT_INSECURE=1` starts it without one) and assumes a
+> trusted network. Its boundary is the network (and the `DESKTOP_DISABLE_SHELL` kill switch);
+> do not expose it outside the LAN.
 
 [↑ Contents](#contents)
 

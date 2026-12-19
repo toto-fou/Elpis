@@ -172,8 +172,6 @@ export interface ChampsRun {
   isCancelled: (() => boolean) | null;
   signal: AbortSignal | undefined;
   compressionEnabled: boolean | null;
-  /** Tour éphémère : aucune indexation pour session_search. */
-  ephemeral?: boolean;
   compactionMaxRounds: number | null;
   priority: string;
   liveShell: boolean;

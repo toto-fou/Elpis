@@ -76,8 +76,8 @@ and whose disconnect is a **detach**.
 > `apps/core/src/turn/persistance.ts`) and signals the frontend with
 > `plan_mode_done` in the `final` event. A
 > **truncation** (token cap / tool limit) does NOT clear it: "Continue"
-> must resume IN plan mode. Cancellation, error, failed persist, ephemeral
-> session: the mode stays set.
+> must resume IN plan mode. Cancellation, error, failed persist: the
+> mode stays set.
 >
 > The **`notice`** role is an INTERFACE marker ("conversation compacted")
 > that must travel through the client round trip to stay in the thread, but
@@ -149,8 +149,7 @@ non-admin accounts (PERSONAL connectors) or refused by the access policy
 never a silent fallback to the built-in server.
 
 **What carries the chosen server**: the chat (`connector_id` of the POST),
-manual compaction, the mini-chat and the Studio AI helper (they reuse the
-chat's server), and **routines** via their `connector_id` column — validated
+manual compaction (it reuses the chat's server), and **routines** via their `connector_id` column — validated
 at save time (existence, activation, owner's access policy) and
 set in the task context at run time, so it is followed by the probes
 and the calls.
@@ -208,13 +207,6 @@ TTL purge.
 
 > The webhook applies a coarse per-IP rate limit
 > (120 requests / 60 s, 429 beyond); a global bound is the front end's job.
-
-## Studio
-
-The Studio is an editor for **automation code**: a Python script for the
-agent's `elpis_auto` runtime, saved as a file in the sandbox
-(`automations/`), not in the database (the old replayable scenarios were
-removed by migration `0017_drop_scenarios`).
 
 ## System events
 

@@ -65,7 +65,6 @@ export interface TurnPlan {
   readonly chatId: string;
   readonly username: string;
   readonly userSettings: StoredSettings;
-  readonly ephemeral: boolean;
   readonly isContinue: boolean;
   readonly resumable: boolean;
   readonly runId: string;
@@ -103,7 +102,7 @@ export interface TurnPlan {
   readonly titleContent: string | null;
   readonly imageToolOn: boolean;
   readonly routineToolOn: boolean;
-  /** `agent_save` : outils actifs, hors mode plan et tour éphémère, sous-agents permis par l'administrateur (refusé à l'appel au réveil). */
+  /** `agent_save`: tools on, outside plan mode, sub-agents allowed by the administrator (refused when called in a wake-up turn). */
   readonly agentToolOn: boolean;
   readonly questionToolOn: boolean;
   /** Tour de réveil ouvert par le serveur (`job_wake`), absent pour un message de l'utilisateur. */
@@ -125,7 +124,7 @@ export interface TurnPlan {
   readonly instantane?: Readonly<Dict>;
 }
 
-/** Persistance (vide en session éphémère), mémoire (fermée par le worker). */
+/** Chat writer and memory (closed by the worker). */
 export interface TurnResources {
   readonly persistChat: Persister;
   readonly memManager: MemoryManager | null;
@@ -381,10 +380,8 @@ export async function prepareTurn(
       reason: "forbidden",
       message: "Ce serveur ne vous est pas ouvert.",
     });
-  const ephemeral = data.ephemeral;
-  const persistChat: Persister = ephemeral
-    ? async () => null
-    : (u, c, titre, messages, ts, attendu) => upsertChat(base, u, c, titre, messages, ts, attendu);
+  const persistChat: Persister = (u, c, title, messages, ts, expected) =>
+    upsertChat(base, u, c, title, messages, ts, expected);
   const samplingOverride = data.sampling_override;
   if (
     target.isDefault &&
@@ -451,8 +448,6 @@ export async function prepareTurn(
     : (existingChat?.plan_mode ?? false);
   if (planMode)
     denyTools = new Set([...(denyTools ?? []), "task", "generate_image", "routine_save", "agent_save"]);
-  // An ephemeral turn leaves nothing behind: no skill written.
-  if (ephemeral) denyTools = new Set([...(denyTools ?? []), "skill_save", "skill_delete"]);
   let imageToolOn = false;
   if (mcpOn && !planMode && toolEnabledIn(settings)) {
     try {
@@ -461,7 +456,7 @@ export async function prepareTurn(
       log.debug(`[chat.image_tool_gate] ${String(e)}`);
     }
   }
-  const routineToolOn = mcpOn && !planMode && !ephemeral && settings.routine_tool_enabled;
+  const routineToolOn = mcpOn && !planMode && settings.routine_tool_enabled;
   // The built-in server is always there: its hidden families (skills, tasks, memory) pass any filter.
   if (!activeMcpServers.some((s) => s.command === BUILTIN_SENTINEL))
     activeMcpServers = [...activeMcpServers, builtinClientCfg([])];
@@ -482,7 +477,7 @@ export async function prepareTurn(
     throw new HttpError(400, "messages: aucun message valide dans le payload");
   const isContinue = data.is_continue;
   const derniereQuestion = lastUserText(messages);
-  const resumable = data.resumable && !ephemeral;
+  const resumable = data.resumable;
   const runId = tokenHex(8);
   const execId = `chat-${runId}`;
   const epingles = data.pinned_skills.filter((s): s is string => typeof s === "string" && s !== "");
@@ -516,7 +511,7 @@ export async function prepareTurn(
     ? { bloc: figee?.text ?? "", annonce: null }
     : memoireDuTour(memoireLue, figee, {
         round: typeof manche === "number" ? manche : 0,
-        garder: !ephemeral && !chatReadFailed,
+        garder: !chatReadFailed,
         annoncer: !isContinue && reveil === null,
       });
   const n = new Date();
@@ -566,7 +561,7 @@ export async function prepareTurn(
   }
 
   const secretsSuffix =
-    ephemeral || reveil !== null || chatReadFailed
+    reveil !== null || chatReadFailed
       ? null
       : await secretsDuTour(base, data, {
           uid,
@@ -602,8 +597,8 @@ export async function prepareTurn(
   }
   let jobSuffix: string | null = null;
   let runsAnnonces: string[] = [];
-  if (!ephemeral && reveil === null) jobsTour()?.tourUtilisateur(uid, chatId);
-  if (!ephemeral && !isContinue && reveil === null) {
+  if (reveil === null) jobsTour()?.tourUtilisateur(uid, chatId);
+  if (!isContinue && reveil === null) {
     try {
       jobSuffix = (await jobsTour()?.prendrePourMessage(uid, chatId, runId)) ?? null;
     } catch (e) {
@@ -619,7 +614,7 @@ export async function prepareTurn(
       log.debug(`[chat.enfants_interrompus] ${String(e)}`);
     }
   }
-  if (!ephemeral && isContinue && reveil === null)
+  if (isContinue && reveil === null)
     try {
       const perdus = preparerAnnonceEnfants(uid, chatId, username, runId);
       if (perdus !== null && joindreALaReprise(msgsForLlm, perdus.texte)) runsAnnonces = perdus.runs;
@@ -633,7 +628,6 @@ export async function prepareTurn(
     chatId,
     username,
     userSettings: settings,
-    ephemeral,
     isContinue,
     resumable,
     runId,
@@ -669,8 +663,8 @@ export async function prepareTurn(
     titleContent,
     imageToolOn,
     routineToolOn,
-    agentToolOn: mcpOn && !planMode && !ephemeral && Boolean(config.AGENTS_ENABLED),
-    questionToolOn: mcpOn && !ephemeral,
+    agentToolOn: mcpOn && !planMode && Boolean(config.AGENTS_ENABLED),
+    questionToolOn: mcpOn,
     origin: reveil === null ? "user" : "job_wake",
     wake: reveil?.wake ?? null,
     depth: reveil?.depth ?? 0,
@@ -689,7 +683,6 @@ export async function prepareTurn(
       sampling_override: samplingOverride,
       plan_mode: planMode,
       depth: reveil?.depth ?? 0,
-      ephemeral,
     },
   };
   const ex = existingChat;

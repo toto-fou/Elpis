@@ -294,7 +294,6 @@ export interface ChatContext {
   notifyChatDone?: (id: string, title: string) => void;
   refreshNotifBadge?: () => void;
   onNotificationEvent?: (data: unknown) => void;
-  onAnnotationFrame?: (data: unknown) => void;
   openSettingsTab?: (tab: string) => unknown;
   openHelp?: (section?: string) => unknown;
   closeSettings?: (withoutConfirm?: boolean) => unknown;

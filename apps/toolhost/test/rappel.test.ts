@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { IMPORT_GARDE } from "../src/files";
+import { IMPORT_KEPT } from "../src/files";
 import { IDENTITY_HEADER, verify } from "@elpis/security";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -357,7 +357,7 @@ describe("client de rappel", () => {
     const r = new ClientRappel({ appUrl: refuse.url, jeton: SVC, journal: journalMuet });
     expect(await r.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "jeton-secret", "")).toBe(false);
     expect(await r.importAncien(bob, Buffer.from('{"gitea":{"token":"t","url":"https://h"}}'))).toBe(
-      IMPORT_GARDE,
+      IMPORT_KEPT,
     );
     expect(verify(c0.appels[3]?.identite, SVC)).toMatchObject(bob);
     expect(JSON.parse(c0.appels[3]?.corps ?? "")).toEqual({

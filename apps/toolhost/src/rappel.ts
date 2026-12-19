@@ -2,7 +2,7 @@
 /** apps/toolhost/src/rappel.ts — rappels de l'hôte vers l'API interne du core (`/api/internal/*`, shared_infra/toolhost/client.py) : jeton de service, cache court, jamais d'exception ; secrets du coffre (résolution, recherche, déclencheur, reprise AX) jamais gardés ni journalisés. */
 import { estDict, readEach, readOne, stringifyExactInts, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { IMPORT_GARDE, parseGitCredential } from "./files";
+import { IMPORT_KEPT, parseGitCredential } from "./files";
 import type { PorteeGit } from "@elpis/sandbox/shared";
 import type { GitCredential } from "./files";
 import { creerIdentite, IDENTITY_HEADER, sign, sousAgentEnDict } from "@elpis/security";
@@ -315,7 +315,7 @@ export class ClientRappel {
     return saved !== null && saved.saved && (saved.connector_id ?? 0) > 0;
   }
 
-  /** `import_legacy_git_credentials` par le core pour `compte` (enveloppe signée) : connecteurs créés, `-1` si l'import a échoué, `IMPORT_GARDE` si des hôtes ont été refusés (fichier gardé dans les deux cas). */
+  /** `import_legacy_git_credentials` par le core pour `compte` (enveloppe signée) : connecteurs créés, `-1` si l'import a échoué, `IMPORT_KEPT` si des hôtes ont été refusés (fichier gardé dans les deux cas). */
   async importAncien(compte: CompteSigne, donnees: Buffer): Promise<number> {
     if (compte.user_id <= 0 || !compte.username) return -1;
     const d = await this.appeler(
@@ -327,7 +327,7 @@ export class ClientRappel {
     );
     const report = readReply(legacyImportReplySchema, d);
     if (report === null || report.created < 0) return -1;
-    return (report.refused ?? 0) > 0 ? IMPORT_GARDE : report.created;
+    return (report.refused ?? 0) > 0 ? IMPORT_KEPT : report.created;
   }
 
   /** PR ouverte par le core pour `compte` (`/api/internal/git/pr`) : issue `{outcome, …}`, `rejected` si le core refuse la demande (4xx) ; `null` : core injoignable. Le jeton de l'API de PR ne quitte jamais main. */

@@ -40,21 +40,21 @@ export {
   connectorHosts,
   credential,
   findRepos,
-  gardeDepot,
+  forgetLegacySeen,
   GitResult,
   importLegacyCredentials,
-  IMPORT_GARDE,
-  installerImportAncien,
-  oublierAnciensVus,
+  IMPORT_KEPT,
+  installLegacyImport,
   pull,
   REMOTE_SCHEMES,
   remoteBlockReason,
   remoteUrl,
   remoteUrls,
+  repoGuard,
   run,
   runNetwork,
 } from "./git";
-export type { CompteRappel, GardeDepot, ImportAncien, OptionsReseau, SourceGit } from "./git";
+export type { CallbackAccount, GitSource, LegacyImport, NetworkOptions, RepoGuard } from "./git";
 export {
   currentSession,
   dossierCompte,

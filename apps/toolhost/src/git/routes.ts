@@ -175,7 +175,7 @@ function auth(data: TypedCredentials): [string, string] | null {
 
 /** Request refused by the relay (policy, not authentication): 409 with its reasons. */
 function throwRelayRefusal(r: GitResult): void {
-  if (r.refus.length && !r.ok) throw new HttpError(409, safeSlice(r.refus.join("\n"), 0, 500));
+  if (r.refusals.length && !r.ok) throw new HttpError(409, safeSlice(r.refusals.join("\n"), 0, 500));
 }
 
 /** Network command to `url` through the relay; timeout: 504, refusal of the relay: 409. */
@@ -590,7 +590,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
           timeoutS: 120,
         });
         if (r.returncode !== 0) throw new HttpError(400, safeSlice(outputText(r), 0, 500));
-        accepted = r.identifiantsDemandes;
+        accepted = r.credentialsRequested;
       } catch (e) {
         if (e instanceof HttpError) {
           try {

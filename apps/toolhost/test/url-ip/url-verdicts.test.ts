@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/url-ip/url-verdicts.test.ts — verdict or text of the host-side Git URL callers (`amont`, `gardeDepot`, `montrer`) over the corpus shared with the core suite. */
+/** apps/toolhost/test/url-ip/url-verdicts.test.ts — verdict or text of the host-side Git URL callers (`amont`, `repoGuard`, `montrer`) over the corpus shared with the core suite. */
 import { amont } from "@elpis/sandbox/shared";
 import { differences, GOLDEN, MACHINE, resolve } from "@elpis/security/test";
 import { describe, expect, it } from "vitest";
 
-import { gardeDepot } from "../../src/files/git";
+import { repoGuard } from "../../src/files/git";
 import { montrer } from "../../src/files/relais-git";
 
 const ACCOUNT = { user_id: 1, username: "u" };
@@ -13,7 +13,7 @@ const SOURCE = {
   connectorHosts: () => Promise.resolve(["git.corp.lan", "10.0.0.5:8443"]),
   connectorScopes: () => Promise.resolve([]),
 };
-const PROTECTED = { local: true, machine: true, metadonnees: true, permis: new Set(["git.corp.lan"]) };
+const PROTECTED = { local: true, machine: true, metadata: true, allowed: new Set(["git.corp.lan"]) };
 
 function relayRefusal(u: string): unknown {
   try {
@@ -26,9 +26,9 @@ function relayRefusal(u: string): unknown {
 
 const COLUMNS: Readonly<Record<string, (u: string) => unknown>> = {
   "fichiers.amont": relayRefusal,
-  "fichiers.gardeDepot": (u) => gardeDepot(u, ACCOUNT, SOURCE, resolve, () => Promise.resolve(MACHINE)),
+  "fichiers.gardeDepot": (u) => repoGuard(u, ACCOUNT, SOURCE, resolve, () => Promise.resolve(MACHINE)),
   "fichiers.gardeDepot.protected": (u) =>
-    gardeDepot(u, ACCOUNT, SOURCE, resolve, () => Promise.resolve(MACHINE), PROTECTED),
+    repoGuard(u, ACCOUNT, SOURCE, resolve, () => Promise.resolve(MACHINE), PROTECTED),
   "fichiers.montrer": (u) => montrer(u, "https://git.example.com/"),
 };
 

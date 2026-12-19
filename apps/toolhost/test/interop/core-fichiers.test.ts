@@ -13,7 +13,7 @@ import { composer as composerCore, creerApp, Journal } from "@elpis/core";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { AgentClient, importLegacyCredentials, oublierAnciensVus } from "../../src/files";
+import { AgentClient, importLegacyCredentials, forgetLegacySeen } from "../../src/files";
 import { oublierManifeste } from "@elpis/mcp";
 import { configurerCoffre } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
@@ -168,7 +168,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : routes de fichiers", () => {
   }, 30_000);
 
   it("ancien .git-credentials.json : gardé pour un hôte sans connecteur enregistré, importé dans les connecteurs du core puis supprimé pour un hôte d'admin", async () => {
-    oublierAnciensVus();
+    forgetLegacySeen();
     const ancien = path.join(bac.sandboxPath, ".git-credentials.json");
     writeFileSync(
       ancien,
@@ -186,7 +186,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : routes de fichiers", () => {
       { token: "glpat-admin" },
       { userId: admin, username: "admin-git" },
     );
-    oublierAnciensVus();
+    forgetLegacySeen();
     await importLegacyCredentials(agent, uid, "alice");
     const connecteurs = await listConnectors(t.base, uid);
     expect(connecteurs.map((c) => [c["host"], c["label"]])).toEqual([["git.exemple.lan", "imported"]]);

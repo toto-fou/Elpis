@@ -12,8 +12,8 @@ import type { HoteMachine } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AgentClient } from "../../src/files/agent";
-import { gardeDepot, porteesDuCompte, protectionsDuProfil, runNetwork } from "../../src/files/git";
-import type { SourceGit } from "../../src/files/git";
+import { repoGuard, accountScopes, profileProtections, runNetwork } from "../../src/files/git";
+import type { GitSource } from "../../src/files/git";
 import { arreterRelais } from "../../src/files/relais-git";
 import { regleCouvre, regleDuProfil, RelayRefused } from "@elpis/sandbox/shared";
 import type { PorteeGit, RegleGit } from "@elpis/sandbox/shared";
@@ -22,7 +22,7 @@ import { demarrerAmont, JETON } from "./amont-git";
 import type { Amont } from "./amont-git";
 
 const BOB = { user_id: 1, username: "bob" };
-const source = (portees: PorteeGit[] | Error = []): SourceGit => ({
+const source = (portees: PorteeGit[] | Error = []): GitSource => ({
   gitCredential: async () => null,
   connectorHosts: async () => [],
   connectorScopes: async () => {
@@ -84,10 +84,10 @@ describe("règle d'un profil", () => {
     ).toEqual({ acces: "accounts", portees: [] });
   });
 
-  it("porteesDuCompte : demandées au core pour le compte signé, aucune sans compte", async () => {
+  it("accountScopes : demandées au core pour le compte signé, aucune sans compte", async () => {
     const connectorScopes = vi.fn(async () => [{ host: "git.lan", path: "" }]);
-    const src: SourceGit = { ...source(), connectorScopes };
-    expect(await porteesDuCompte(src, { user_id: 7.9, username: "alice" })()).toEqual([
+    const src: GitSource = { ...source(), connectorScopes };
+    expect(await accountScopes(src, { user_id: 7.9, username: "alice" })()).toEqual([
       { host: "git.lan", path: "" },
     ]);
     expect(connectorScopes).toHaveBeenCalledWith({ user_id: 7, username: "alice" });
@@ -95,9 +95,9 @@ describe("règle d'un profil", () => {
       { user_id: 0, username: "alice" },
       { user_id: 7, username: "" },
     ])
-      expect(await porteesDuCompte(src, compte)()).toEqual([]);
+      expect(await accountScopes(src, compte)()).toEqual([]);
     expect(connectorScopes).toHaveBeenCalledTimes(1);
-    await expect(porteesDuCompte(source(new Error("panne")), BOB)()).rejects.toThrow("panne");
+    await expect(accountScopes(source(new Error("panne")), BOB)()).rejects.toThrow("panne");
   });
 });
 
@@ -225,7 +225,7 @@ describe("regleCouvre", () => {
   });
 });
 
-describe("gardeDepot : protections du profil", () => {
+describe("repoGuard : protections du profil", () => {
   const lue = (t: string): AdresseIp => adresseIpOuNul(t) as AdresseIp;
   const net = (t: string): Reseau => parseNetwork(t) as Reseau;
   const machine = async (): Promise<HoteMachine> => ({
@@ -234,11 +234,11 @@ describe("gardeDepot : protections du profil", () => {
   });
   const garde = async (
     url: string,
-    protections: { local?: boolean; machine?: boolean; metadonnees?: boolean; permis?: string[] } | undefined,
+    protections: { local?: boolean; machine?: boolean; metadata?: boolean; allowed?: string[] } | undefined,
     adresses: string[] = [],
   ): Promise<string | null> =>
     (
-      await gardeDepot(
+      await repoGuard(
         url,
         BOB,
         source(),
@@ -247,9 +247,9 @@ describe("gardeDepot : protections du profil", () => {
         protections && {
           local: false,
           machine: false,
-          metadonnees: false,
+          metadata: false,
           ...protections,
-          permis: new Set(protections.permis ?? []),
+          allowed: new Set(protections.allowed ?? []),
         },
       )
     ).motif;
@@ -285,9 +285,9 @@ describe("gardeDepot : protections du profil", () => {
     expect(await garde("http://198.51.100.9/o/r.git", { local: true })).toBeNull();
   });
 
-  it("hôte de `permis` : échappe aux deux protections, avec son port tel que joint", async () => {
-    const permis = ["10.1.2.3:3000", "git.lan", "192.0.2.7:8080"];
-    const tout = { local: true, machine: true, permis };
+  it("hôte de `allowed` : échappe aux deux protections, avec son port tel que joint", async () => {
+    const allowed = ["10.1.2.3:3000", "git.lan", "192.0.2.7:8080"];
+    const tout = { local: true, machine: true, allowed };
     expect(await garde("http://10.1.2.3:3000/o/r.git", tout)).toBeNull();
     expect(await garde("http://10.1.2.3:3001/o/r.git", tout)).toMatch(/^blocked_ip /);
     expect(await garde("http://10.1.2.3/o/r.git", tout)).toMatch(/^blocked_ip /);
@@ -297,7 +297,7 @@ describe("gardeDepot : protections du profil", () => {
     expect(await garde("http://192.0.2.7:8081/o/r.git", tout)).toMatch(/^blocked_ip /);
     expect(await garde("http://autre.lan/o/r.git", tout, ["10.9.9.9"])).toMatch(/^resolves_to_blocked /);
     expect(await garde("http://git.lan:80/o/r.git", tout, ["10.9.9.9"])).toBeNull();
-    const https = { local: true, machine: true, permis: ["git.lan:443"] };
+    const https = { local: true, machine: true, allowed: ["git.lan:443"] };
     expect(await garde("https://git.lan/o/r.git", https, ["10.9.9.9"])).toBeNull();
     expect(await garde("http://git.lan/o/r.git", https, ["10.9.9.9"])).toMatch(/^resolves_to_blocked /);
   });
@@ -305,50 +305,50 @@ describe("gardeDepot : protections du profil", () => {
   it("métadonnées du cloud : refusées si la protection est cochée, même pour un hôte permis", async () => {
     for (const ip of ["100.100.100.200", "168.63.129.16"]) {
       expect(await garde(`http://${ip}/o/r.git`, undefined), ip).toBeNull();
-      expect(await garde(`http://${ip}/o/r.git`, { metadonnees: true, permis: [ip] }), ip).toMatch(
+      expect(await garde(`http://${ip}/o/r.git`, { metadata: true, allowed: [ip] }), ip).toMatch(
         /^blocked_ip /,
       );
-      expect(await garde("http://git.lan/o/r.git", { metadonnees: true }, [ip]), ip).toMatch(
+      expect(await garde("http://git.lan/o/r.git", { metadata: true }, [ip]), ip).toMatch(
         /^resolves_to_blocked /,
       );
     }
   });
 
   it("profil protégé : IPv6 refusée, un nom qui n'a que de l'IPv6 refusé, ses adresses IPv4 seules gardées", async () => {
-    for (const p of [{ local: true }, { machine: true }, { metadonnees: true }]) {
+    for (const p of [{ local: true }, { machine: true }, { metadata: true }]) {
       expect(await garde("http://[2001:db8::5]/o/r.git", p), JSON.stringify(p)).toMatch(/^blocked_ip /);
       expect(await garde("http://git.lan/o/r.git", p, ["2001:db8::5"])).toBe("ipv6_only");
     }
-    const r = await gardeDepot(
+    const r = await repoGuard(
       "http://git.lan/o/r.git",
       BOB,
       source(),
       async () => ["2001:db8::5", "198.51.100.9"],
       machine,
-      { local: true, machine: false, metadonnees: false, permis: new Set() },
+      { local: true, machine: false, metadata: false, allowed: new Set() },
     );
     expect(r).toEqual({ motif: null, adresses: ["198.51.100.9"] });
     expect(await garde("http://git.lan/o/r.git", undefined, ["2001:db8::5"])).toBeNull();
   });
 
-  it("protectionsDuProfil : profil ouvert seulement ; seuls les serveurs choisis échappent, jamais les comptes Git", () => {
+  it("profileProtections : profil ouvert seulement ; seuls les serveurs choisis échappent, jamais les comptes Git", () => {
     const ouvert = { mode: "bridge", block_metadata: true, block_lan: true, block_host: false } as const;
-    expect(protectionsDuProfil({ ...ouvert, mode: "allowlist_ip" }, { acces: "all" })).toEqual({
+    expect(profileProtections({ ...ouvert, mode: "allowlist_ip" }, { acces: "all" })).toEqual({
       local: false,
       machine: false,
-      metadonnees: false,
-      permis: new Set(),
+      metadata: false,
+      allowed: new Set(),
     });
     expect(
-      protectionsDuProfil(ouvert, { acces: "servers", portees: [{ host: "git.lan:3000", path: "acme" }] }),
-    ).toEqual({ local: true, machine: false, metadonnees: true, permis: new Set(["git.lan:3000"]) });
+      profileProtections(ouvert, { acces: "servers", portees: [{ host: "git.lan:3000", path: "acme" }] }),
+    ).toEqual({ local: true, machine: false, metadata: true, allowed: new Set(["git.lan:3000"]) });
     expect(
-      protectionsDuProfil(ouvert, { acces: "accounts", portees: [{ host: "git.lan", path: "" }] }),
+      profileProtections(ouvert, { acces: "accounts", portees: [{ host: "git.lan", path: "" }] }),
     ).toEqual({
       local: true,
       machine: false,
-      metadonnees: true,
-      permis: new Set(),
+      metadata: true,
+      allowed: new Set(),
     });
   });
 
@@ -356,7 +356,7 @@ describe("gardeDepot : protections du profil", () => {
     const tout = {
       local: true,
       machine: true,
-      permis: ["172.18.0.5", "127.0.0.1", "169.254.169.254", "git.lan", "git.lan:3000"],
+      allowed: ["172.18.0.5", "127.0.0.1", "169.254.169.254", "git.lan", "git.lan:3000"],
     };
     expect(await garde("http://172.18.0.5/o/r.git", tout)).toMatch(/^blocked_ip /);
     expect(await garde("http://127.0.0.1/o/r.git", tout)).toMatch(/^blocked_ip /);
@@ -389,14 +389,14 @@ describe.skipIf(!PYTHON)("runNetwork : règle Git du profil", () => {
   });
 
   const hote = (): string => amont.url.slice("http://".length, amont.url.indexOf("/", "http://".length));
-  const clone = (src: SourceGit, extra: Record<string, unknown> = {}, url = amont.url, dest = "copie") =>
+  const clone = (src: GitSource, extra: Record<string, unknown> = {}, url = amont.url, dest = "copie") =>
     runNetwork(agent, "", ["clone", "-q", "--", url, dest], {
       uid: 1,
       username: "bob",
       url,
       source: src,
       auth: ["u", JETON],
-      garde: async () => ({ motif: null, adresses: null }),
+      guard: async () => ({ motif: null, adresses: null }),
       ...extra,
     });
   const refus = async (p: Promise<unknown>): Promise<RelayRefused> => {
@@ -419,7 +419,7 @@ describe.skipIf(!PYTHON)("runNetwork : règle Git du profil", () => {
     bac.networkProfile = profilGit("servers", [hote()]);
     const vus: string[] = [];
     const r = await clone(source(), {
-      garde: async (u: string) => {
+      guard: async (u: string) => {
         vus.push(u);
         return { motif: null, adresses: null };
       },
@@ -432,10 +432,10 @@ describe.skipIf(!PYTHON)("runNetwork : règle Git du profil", () => {
   it("serveurs choisis : un autre serveur est refusé (git_rule) avant la garde, sans requête à l'amont", async () => {
     bac.networkProfile = profilGit("servers", ["autre.lan"]);
     const garde = vi.fn(async () => ({ motif: null, adresses: null }));
-    const e = await refus(clone(source(), { garde }));
+    const e = await refus(clone(source(), { guard: garde }));
     expect([e.code, e.message]).toEqual([
       "git_rule",
-      "Dépôt refusé : ce dépôt n'est pas autorisé pour votre sandbox. Demandez à votre administrateur.",
+      "repository refused: this repository is not allowed for this sandbox; only the administrator can allow it.",
     ]);
     expect(garde).not.toHaveBeenCalled();
     expect(amont.vus).toEqual([]);
@@ -454,7 +454,7 @@ describe.skipIf(!PYTHON)("runNetwork : règle Git du profil", () => {
       const e = await refus(clone(source(portees), {}, amont.url, "copie2"));
       expect([e.code, e.message]).toEqual([
         "git_rule",
-        "Dépôt refusé : aucun de vos comptes Git ne couvre ce dépôt. Ajoutez-en un dans Paramètres › Secrets › Comptes Git, ou demandez à votre administrateur.",
+        "repository refused: none of the user's Git accounts covers it; the user can add one in Settings › Secrets › Git accounts, or ask the administrator.",
       ]);
     }
   }, 30_000);
@@ -496,8 +496,8 @@ describe.skipIf(!PYTHON)("runNetwork : règle Git du profil", () => {
       ),
       "p",
     );
-    const e = await refus(clone(source(), { garde: undefined }));
+    const e = await refus(clone(source(), { guard: undefined }));
     expect(e.code).toBe("blocked_remote");
-    expect(e.message).toMatch(/^Dépôt refusé \(anti-SSRF\) : /u);
+    expect(e.message).toMatch(/^repository refused \(SSRF protection\): /u);
   });
 });

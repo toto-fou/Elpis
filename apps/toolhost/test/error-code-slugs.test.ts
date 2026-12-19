@@ -2,7 +2,7 @@
 /** apps/toolhost/test/error-code-slugs.test.ts — stable error codes of the shell and git tools: the message head turned into `[a-z0-9_]`, 40 at most. */
 import { describe, expect, it } from "vitest";
 
-import { codeGit } from "../src/mcp/git/commun";
+import { gitErrorCode } from "../src/mcp/git/common";
 import { codeErreur } from "../src/mcp/shell/outil";
 
 const ROWS: readonly (readonly [string, string])[] = [
@@ -27,11 +27,11 @@ describe("error code slugs", () => {
   });
 
   it.each(ROWS)("git: %j gives %j (or the fallback)", (message, code) => {
-    expect(codeGit(message)).toBe(code || "git_error");
+    expect(gitErrorCode(message)).toBe(code || "git_error");
   });
 
   it("known messages keep their table code", () => {
     expect(codeErreur("lone surrogate, not encodable as UTF-8")).toBe("invalid_text");
-    expect(codeGit("repo must be a RELATIVE path")).toBe("repo_not_relative");
+    expect(gitErrorCode("repo must be a RELATIVE path")).toBe("repo_not_relative");
   });
 });

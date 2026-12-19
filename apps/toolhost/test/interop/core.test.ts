@@ -262,7 +262,7 @@ describe("core TS → hôte TS", () => {
           username: "alice",
           url,
           source: rappel,
-          garde: libre,
+          guard: libre,
         });
         expect(r.ok).toBe(false);
         expect(amont.vus.every(([, , a]) => a === undefined)).toBe(true);
@@ -276,7 +276,7 @@ describe("core TS → hôte TS", () => {
           username: "alice",
           url,
           source: rappel,
-          garde: libre,
+          guard: libre,
         });
         expect(r.ok, r.stderr).toBe(true);
         expect(amont.vus.length).toBeGreaterThan(0);

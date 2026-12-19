@@ -12,8 +12,8 @@ import type { Jeton } from "../fs/code/jetons-py";
 import { lireModule } from "../fs/code/python";
 import { textLines } from "../fs/lines";
 import { MAX_WALK } from "../fs/liste";
-import { depotSur, errGit, fichierDuDepot, strExc } from "./commun";
-import type { CompteGit } from "./commun";
+import { gitError, repoFile, safeRepo, strExc } from "./common";
+import type { GitAccount } from "./common";
 import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
@@ -477,15 +477,15 @@ const SELENIUM = new Set(
   ].map(norm),
 );
 
-async function rfDepot(c: CompteGit, act: string, a: ArgsRf): Promise<Dict> {
-  const rp = await depotSur(c.esp, a.repo);
+async function rfDepot(c: GitAccount, act: string, a: ArgsRf): Promise<Dict> {
+  const rp = await safeRepo(c.space, a.repo);
   if (act === "scan") {
     let sr = rp;
     if (a.subfolder) {
-      sr = fichierDuDepot(rp, a.subfolder);
-      if ((await c.esp.stat(sr))["kind"] !== "dir") return errGit(`subfolder not found: ${a.subfolder}`);
+      sr = repoFile(rp, a.subfolder);
+      if ((await c.space.stat(sr))["kind"] !== "dir") return gitError(`subfolder not found: ${a.subfolder}`);
     }
-    const libs = await bibliotheques(c.esp, sr, rp);
+    const libs = await bibliotheques(c.space, sr, rp);
     const catalogue: string[] = [];
     for (const l of libs) {
       catalogue.push(
@@ -507,10 +507,10 @@ async function rfDepot(c: CompteGit, act: string, a: ArgsRf): Promise<Dict> {
     });
   }
   if (act === "find") {
-    if (!a.keyword_name) return errGit("keyword_name required");
+    if (!a.keyword_name) return gitError("keyword_name required");
     const aiguille = norm(a.keyword_name);
     const trouves: Dict[] = [];
-    for (const lib of await bibliotheques(c.esp, rp, rp))
+    for (const lib of await bibliotheques(c.space, rp, rp))
       for (const kw of lib["keywords"] as Dict[]) {
         const kn = norm(String(kw["name"]));
         if (kn === aiguille || (a.fuzzy && kn.includes(aiguille)))
@@ -531,9 +531,9 @@ async function rfDepot(c: CompteGit, act: string, a: ArgsRf): Promise<Dict> {
     return ok({ found: trouves.length > 0, query: a.keyword_name, count: trouves.length, matches: trouves });
   }
   if (act === "settings") {
-    if (!a.keywords_used.length) return errGit("keywords_used list required");
+    if (!a.keywords_used.length) return gitError("keywords_used list required");
     const index = new Map<string, Dict[]>();
-    for (const l of await bibliotheques(c.esp, rp, rp))
+    for (const l of await bibliotheques(c.space, rp, rp))
       for (const kw of l["keywords"] as Dict[]) {
         const n = norm(String(kw["name"]));
         if (!index.has(n)) index.set(n, []);
@@ -565,15 +565,15 @@ async function rfDepot(c: CompteGit, act: string, a: ArgsRf): Promise<Dict> {
     }
     return ok({ settings_block: lignes.join("\n"), resolved: resolus, unresolved: nonResolus });
   }
-  return errGit("unknown action", "scan|find|settings");
+  return gitError("unknown action", "scan|find|settings");
 }
 
 /** `git_rf`. */
-export async function gitRf(c: CompteGit, a: ArgsRf): Promise<Dict> {
+export async function gitRf(c: GitAccount, a: ArgsRf): Promise<Dict> {
   try {
     return await rfDepot(c, (a.action || "").trim().toLowerCase(), a);
   } catch (e) {
-    if (e instanceof ToolRefusal) return errGit(e.message);
-    return errGit(`unexpected: ${strExc(e)}`);
+    if (e instanceof ToolRefusal) return gitError(e.message);
+    return gitError(`unexpected: ${strExc(e)}`);
   }
 }

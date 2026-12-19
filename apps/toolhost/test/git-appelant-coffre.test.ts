@@ -12,7 +12,7 @@ import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import type { CompteRappel } from "../src/files";
+import type { CallbackAccount } from "../src/files";
 import {
   avecIdentite,
   configurerCoffre,
@@ -33,7 +33,7 @@ import {
   modifierSecret,
   runChatKey,
 } from "@elpis/core/test";
-import { appelDe, CompteGit } from "../src/mcp/git/commun";
+import { callerOf, GitAccount } from "../src/mcp/git/common";
 import { ClientRappel } from "../src/rappel";
 import { journalMuet } from "./aides";
 
@@ -80,8 +80,10 @@ describe.each(MOTEURS)("appelant d'un outil git signé comme l'hôte le signe (%
     }) as Dict;
 
   /** Compte du rappel tel que l'hôte le construit : identité de l'appel posée depuis le `_meta`, appelant lu par la famille git. */
-  const compte = (m: Dict): CompteRappel =>
-    avecIdentite(fromMeta(m), () => new CompteGit("bob", null, rappel, appelDe({ meta: m })).compte(bob));
+  const compte = (m: Dict): CallbackAccount =>
+    avecIdentite(fromMeta(m), () =>
+      new GitAccount("bob", null, rappel, callerOf({ meta: m })).callbackAccount(bob),
+    );
 
   const politique = (p: { subagents: boolean; routines: boolean }): Promise<unknown> =>
     modifierSecret(t.base, bob, sid, { policy: p }, acteur());

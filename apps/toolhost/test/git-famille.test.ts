@@ -16,9 +16,9 @@ import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { BASIC, demarrerAmont, git, JETON } from "./files/amont-git";
 import type { Amont } from "./files/amont-git";
 import { brancherRappelProfil, Espace, installerFabriqueEspace } from "../src/mcp/espace";
-import { errGit, intentionValide, slugIntention } from "../src/mcp/git/commun";
+import { gitError, validIntent, intentSlug } from "../src/mcp/git/common";
 import { familleGit } from "../src/mcp/git/famille";
-import { DIFF_APERCU } from "../src/mcp/git/requete";
+import { DIFF_PREVIEW } from "../src/mcp/git/query";
 import type { RappelGit } from "../src/mcp/git/famille";
 import type { PrOutcome } from "../src/mcp/git/work";
 
@@ -229,11 +229,11 @@ describe("codes d'erreur stables (harnais B-07)", () => {
       ["repo path may not contain '..' (path traversal). Got: \"a/..\".", "repo_traversal"],
       ["target required (ref to pick)", "target_required"],
       ["lone surrogate '\\ud800' at position 3, not encodable as UTF-8", "invalid_text"],
-      ["clone_url_blocked: Dépôt refusé (anti-SSRF) : credentials_in_url", "clone_url_blocked"],
+      ["clone_url_blocked: repository refused (SSRF protection): credentials_in_url", "clone_url_blocked"],
       ["protected_branch", "protected_branch"],
       ["", "git_error"],
     ] as const)
-      expect([message, errGit(message)]).toEqual([message, { ok: false, error: code, message }]);
+      expect([message, gitError(message)]).toEqual([message, { ok: false, error: code, message }]);
   });
 });
 
@@ -303,14 +303,14 @@ describe("branch_intent mis en slug avant validation (harnais B-17)", () => {
       ["add/csv:export!", "addcsvexport"],
       ["--déjà--fait--", "deja-fait"],
     ] as const)
-      expect([brut, slugIntention(brut), intentionValide(brut)]).toEqual([brut, slug, slug]);
+      expect([brut, intentSlug(brut), validIntent(brut)]).toEqual([brut, slug, slug]);
     const long = "a".repeat(30) + " " + "b".repeat(30);
-    expect(() => intentionValide(long)).toThrow(`Try branch_intent="${"a".repeat(30)}-${"b".repeat(10)}".`);
+    expect(() => validIntent(long)).toThrow(`Try branch_intent="${"a".repeat(30)}-${"b".repeat(10)}".`);
     for (const brut of ["?!", "é", "ab"]) {
-      expect(() => intentionValide(brut)).toThrow(/^Invalid branch_intent .* Examples:/u);
-      expect(() => intentionValide(brut)).not.toThrow(/Try branch_intent/u);
+      expect(() => validIntent(brut)).toThrow(/^Invalid branch_intent .* Examples:/u);
+      expect(() => validIntent(brut)).not.toThrow(/Try branch_intent/u);
     }
-    expect(() => intentionValide("   ")).toThrow(/^branch_intent required/u);
+    expect(() => validIntent("   ")).toThrow(/^branch_intent required/u);
   });
 });
 
@@ -542,7 +542,7 @@ describe.skipIf(!PYTHON)("diff et show bornés", () => {
         const [montre, marque] = String(d["stdout"]).split("...[truncated: ");
         expect(montre?.endsWith("\n")).toBe(true);
         expect(montre?.length).toBe(d["shown_chars"]);
-        expect(Number(d["shown_chars"])).toBeLessThanOrEqual(DIFF_APERCU);
+        expect(Number(d["shown_chars"])).toBeLessThanOrEqual(DIFF_PREVIEW);
         expect(marque).toBe(
           `${Number(d["total_chars"]) - Number(d["shown_chars"])} of ${String(d["total_chars"])} characters omitted]`,
         );

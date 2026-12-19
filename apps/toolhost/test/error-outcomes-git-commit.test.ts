@@ -9,15 +9,15 @@ import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { cheminSur } from "../src/mcp/git/commun";
+import type { safePath } from "../src/mcp/git/common";
 
-vi.mock("../src/mcp/git/commun", async (original) => {
-  const commun = await original<Record<string, unknown> & { cheminSur: typeof cheminSur }>();
+vi.mock("../src/mcp/git/common", async (original) => {
+  const common = await original<Record<string, unknown> & { safePath: typeof safePath }>();
   return {
-    ...commun,
-    cheminSur: (rel: string): string => {
+    ...common,
+    safePath: (rel: string): string => {
       if (rel === "boom") throw new RangeError("guard broke");
-      return commun.cheminSur(rel);
+      return common.safePath(rel);
     },
   };
 });

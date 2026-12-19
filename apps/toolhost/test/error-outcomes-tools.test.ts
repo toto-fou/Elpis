@@ -12,19 +12,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
 import { outilsFs } from "../src/mcp/fs/famille";
-import {
-  cheminSur,
-  depotSur,
-  executer,
-  fichierDuDepot,
-  politique,
-  refSure,
-  rejeter,
-} from "../src/mcp/git/commun";
-import type { CompteGit } from "../src/mcp/git/commun";
+import { reject, repoFile, repoPolicy, runGit, safePath, safeRef, safeRepo } from "../src/mcp/git/common";
+import type { GitAccount } from "../src/mcp/git/common";
 import { ToolRefusal } from "../src/tool-refusal";
 import { familleGit } from "../src/mcp/git/famille";
-import { octetsSous } from "../src/mcp/git/requete";
+import { bytesUnder } from "../src/mcp/git/query";
 
 const META = { username: "alice", user_id: "7" };
 
@@ -679,23 +671,23 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
   };
 
   it("each guard refuses with a ToolRefusal and a text without data; the messages are what the tools above show", () => {
-    expect(refuse(() => refSure("")).message).toBe("ref required");
-    expect(refuse(() => refSure("-x")).message).toBe("ref cannot start with '-'");
-    expect(refuse(() => cheminSur("")).message).toBe(
+    expect(refuse(() => safeRef("")).message).toBe("ref required");
+    expect(refuse(() => safeRef("-x")).message).toBe("ref cannot start with '-'");
+    expect(refuse(() => safePath("")).message).toBe(
       "path required — pass a path RELATIVE to the repo root, e.g. path='src/main.py' or path='README.md'",
     );
-    expect(refuse(() => fichierDuDepot("proj", "..")).message).toBe(
+    expect(refuse(() => repoFile("proj", "..")).message).toBe(
       "Invalid path: \"..\". '..' (path traversal) is blocked. Use only paths inside the repo root.",
     );
-    expect(refuse(() => fichierDuDepot("", "a/../../b")).message).toBe(
+    expect(refuse(() => repoFile("", "a/../../b")).message).toBe(
       "Invalid path: \"a/../../b\". '..' (path traversal) is blocked. Use only paths inside the repo root.",
     );
-    expect(refuse(() => fichierDuDepot("", ".")).message).toBe("path outside repo");
-    expect(refuse(() => rejeter(["git", "a;b"])).message).toBe("Shell chars forbidden in git args");
+    expect(refuse(() => repoFile("", ".")).message).toBe("path outside repo");
+    expect(refuse(() => reject(["git", "a;b"])).message).toBe("Shell chars forbidden in git args");
   });
 
   it("a command that does not start with git is refused before anything runs", async () => {
-    const e = await executer({} as unknown as CompteGit, "proj", ["ls"]).then(
+    const e = await runGit({} as unknown as GitAccount, "proj", ["ls"]).then(
       () => null,
       (x: unknown) => x,
     );
@@ -705,9 +697,9 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
 
   it("an agent failure while reading the branch policy is a ToolRefusal policy_unreadable; a missing policy file gives the defaults", async () => {
     const space = new Espace(sandbox.sandboxPath, 7, new AgentClient(sandbox));
-    const account = { esp: space } as unknown as CompteGit;
+    const account = { space } as unknown as GitAccount;
     const read = vi.spyOn(space, "lire").mockRejectedValue(new AgentError("agent_down", "x"));
-    const e = await politique(account, "proj").then(
+    const e = await repoPolicy(account, "proj").then(
       () => null,
       (x: unknown) => x,
     );
@@ -716,13 +708,13 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
       "policy_unreadable: agent_down — the branch policy of this repo could not be read; retry in a moment",
     );
     read.mockRejectedValue(new AgentError("not_found", "x"));
-    expect((await politique(account, "proj")).protected_branches).toContain("main");
+    expect((await repoPolicy(account, "proj")).protected_branches).toContain("main");
   });
 
-  it("depotSur refuses a repo that starts with ~ with the not-relative refusal", async () => {
+  it("safeRepo refuses a repo that starts with ~ with the not-relative refusal", async () => {
     const space = new Espace(sandbox.sandboxPath, 7, new AgentClient(sandbox));
     const stats = vi.spyOn(space, "stats");
-    const e = await depotSur(space, "~no_such_account_x/p").then(
+    const e = await safeRepo(space, "~no_such_account_x/p").then(
       () => null,
       (x: unknown) => x,
     );
@@ -736,7 +728,7 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
   it("an unreachable agent while locating the repo is repo_unavailable with its code", async () => {
     const space = new Espace(sandbox.sandboxPath, 7, new AgentClient(sandbox));
     vi.spyOn(space, "stats").mockRejectedValue(new AgentError("agent_down", "x"));
-    const e = await depotSur(space, "proj").then(
+    const e = await safeRepo(space, "proj").then(
       () => null,
       (x: unknown) => x as Error,
     );
@@ -751,7 +743,7 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
     writeFileSync(work("proj/a.txt"), "12345");
     const space = new Espace(sandbox.sandboxPath, 7, new AgentClient(sandbox));
     const readBack = (rel: string, max: number): Promise<{ name: string; message: string } | Buffer> =>
-      octetsSous(space, rel, max).catch((x: unknown) => ({
+      bytesUnder(space, rel, max).catch((x: unknown) => ({
         name: (x as Error).name,
         message: (x as Error).message,
       }));

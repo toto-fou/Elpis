@@ -8,7 +8,7 @@ import type { AgentListing } from "../src/files";
 import { Espace } from "../src/mcp/espace";
 import { trouverAvecContexte } from "../src/mcp/fs/edition";
 import { parseSince } from "../src/mcp/fs/since";
-import { CompteGit } from "../src/mcp/git/commun";
+import { GitAccount } from "../src/mcp/git/common";
 import { gitRf } from "../src/mcp/git/rf";
 import { BacTest, dossierTemporaire } from "./files/aides";
 
@@ -124,7 +124,7 @@ describe("cells of a Robot Framework file (git_rf scan)", () => {
   }
 
   const scan = async (text: string): Promise<unknown> => {
-    const account = new CompteGit("alice", new RobotSpace(text), {
+    const account = new GitAccount("alice", new RobotSpace(text), {
       gitCredential: async () => null,
       connectorHosts: async () => [],
       connectorScopes: async () => [],

@@ -8,7 +8,7 @@ import { networkInterfaces } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { AgentClient, arreterRelais, oublierAnciensVus } from "../src/files";
+import { AgentClient, arreterRelais, forgetLegacySeen } from "../src/files";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -132,7 +132,7 @@ beforeEach(async () => {
   bac = new BacTest(racine, "alice");
   work = bac.sandboxPath;
   enregistres.length = 0;
-  oublierAnciensVus();
+  forgetLegacySeen();
   app = await monter(bac);
 });
 
@@ -315,11 +315,11 @@ describe.skipIf(!PYTHON)("routes locales par l'agent", () => {
     depotLocal();
     let r = await appel("POST", "push", { repo: "p" });
     expect(r.statut).toBe(400);
-    expect(r.corps["detail"]).toContain("introuvable");
+    expect(r.corps["detail"]).toContain("not found");
     git(path.join(work, "p"), "remote", "add", "origin", "http://169.254.169.254/x.git");
     r = await appel("POST", "push", { repo: "p" });
     expect(r.statut).toBe(403);
-    expect(r.corps["detail"]).toContain("anti-SSRF");
+    expect(r.corps["detail"]).toContain("SSRF protection");
     expect((await appel("POST", "remote", { repo: "p", url: "file:///etc/passwd" })).statut).toBe(403);
     expect((await appel("POST", "remote", { repo: "p", url: "http://127.0.0.1:9/x.git" })).statut).toBe(403);
   }, 60_000);

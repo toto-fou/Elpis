@@ -9,7 +9,7 @@ import { AgentError } from "../src/files";
 import { describe, expect, it } from "vitest";
 
 import { agentEnAnglais, enAnglais, strErreurAnglais } from "../src/mcp/anglais";
-import { tronquer } from "../src/mcp/git/commun";
+import { truncate } from "../src/mcp/git/common";
 
 describe("textes du bac, de l'agent et du relais en anglais (harnais B-13)", () => {
   it("messages connus du bac et du relais traduits, le reste inchangé", () => {
@@ -28,19 +28,6 @@ describe("textes du bac, de l'agent et du relais en anglais (harnais B-13)", () 
       [
         "La sandbox doit être relancée. Si le problème persiste, demandez à votre administrateur.",
         "the sandbox must be restarted; if the problem persists, the administrator must check it.",
-      ],
-      ["Remote « origin » introuvable", "remote 'origin' not found"],
-      [
-        "Dépôt refusé (anti-SSRF) : blocked_ip (127.0.0.1)",
-        "repository refused (SSRF protection): blocked_ip (127.0.0.1)",
-      ],
-      [
-        "Dépôt refusé : ce dépôt n'est pas autorisé pour votre sandbox. Demandez à votre administrateur.",
-        "repository refused: this repository is not allowed for this sandbox; only the administrator can allow it.",
-      ],
-      [
-        "Dépôt refusé : aucun de vos comptes Git ne couvre ce dépôt. Ajoutez-en un dans Paramètres › Secrets › Comptes Git, ou demandez à votre administrateur.",
-        "repository refused: none of the user's Git accounts covers it; the user can add one in Settings › Secrets › Git accounts, or ask the administrator.",
       ],
       [
         "URL de dépôt invalide (identifiants, requête ou hôte)",
@@ -73,7 +60,7 @@ describe("textes du bac, de l'agent et du relais en anglais (harnais B-13)", () 
     expect(strErreurAnglais(erreurAgent("agent_unavailable", "client de l'agent non installé"))).toBe(
       "agent_unavailable: sandbox agent unavailable",
     );
-    expect(strErreurAnglais(new RelayRefused("no_remote", "Remote « up » introuvable"))).toBe(
+    expect(strErreurAnglais(new RelayRefused("no_remote", "remote 'up' not found"))).toBe(
       "no_remote: remote 'up' not found",
     );
     expect(strErreurAnglais(new Error("Container elpis-sb-b n'a pas pu démarrer"))).toBe(
@@ -82,9 +69,9 @@ describe("textes du bac, de l'agent et du relais en anglais (harnais B-13)", () 
   });
 
   it("coupe des sorties git en anglais", () => {
-    expect(tronquer("abcdef", 2)).toEqual(["ab\n...[truncated: 4 of 6 characters omitted]", true]);
+    expect(truncate("abcdef", 2)).toEqual(["ab\n...[truncated: 4 of 6 characters omitted]", true]);
     // A pair straddling the cut is dropped whole and the marker counts the units really omitted.
-    expect(tronquer("é😀xyz", 2)).toEqual(["é\n...[truncated: 5 of 6 characters omitted]", true]);
+    expect(truncate("é😀xyz", 2)).toEqual(["é\n...[truncated: 5 of 6 characters omitted]", true]);
   });
 
   it("aucun littéral français dans les sources des familles shell et git (commentaires et journaux exceptés)", () => {

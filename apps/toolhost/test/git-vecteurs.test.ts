@@ -265,7 +265,7 @@ describe("routes Git rejouées (enregistrement)", () => {
         ]);
         // Only credentials the upstream asked for are saved; the fake network assumes they were asked.
         const resultat = resultatReseau(trouve(s.reseau, g));
-        resultat.identifiantsDemandes = Boolean(o.auth);
+        resultat.credentialsRequested = Boolean(o.auth);
         return resultat;
       };
       gitNetwork.pull = async (_a, cwd, remote, branche = "", mode = "--ff-only", o) => {

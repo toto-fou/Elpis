@@ -10,7 +10,7 @@ import type {
   AgentRead,
   GitResult,
   ListEntry,
-  OptionsReseau,
+  NetworkOptions,
   StatEntry,
 } from "../files";
 import { foldConfusable, twinMessage } from "@elpis/mcp-tools";
@@ -141,7 +141,7 @@ export class Espace {
   }
 
   /** Commande réseau par le relais authentifiant (`git_ops.run_network`). */
-  gitReseau(rel: string, args: Iterable<string>, o: OptionsReseau): Promise<GitResult> {
+  gitReseau(rel: string, args: Iterable<string>, o: NetworkOptions): Promise<GitResult> {
     return runNetwork(this.agent, rel, args, o);
   }
 
@@ -151,7 +151,7 @@ export class Espace {
     remote: string,
     branche: string,
     mode: string,
-    o: Omit<OptionsReseau, "url" | "pushRefs">,
+    o: Omit<NetworkOptions, "url" | "pushRefs">,
   ): Promise<GitResult> {
     return pull(this.agent, rel, remote, branche, mode, o);
   }

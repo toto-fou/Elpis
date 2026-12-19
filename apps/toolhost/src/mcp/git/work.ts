@@ -3,41 +3,41 @@
 import type { Dict } from "@elpis/common";
 import { warnThrottled, safeSlice } from "@elpis/common";
 import { RelayRefused } from "@elpis/sandbox/shared";
-import type { CompteRappel } from "../../files";
+import type { CallbackAccount } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
 import { enAnglais } from "../anglais";
 import { avecChangements } from "../changements";
 import { changesSnapshot } from "./action";
 import {
-  assurerConfig,
-  baseParDefaut,
-  BILAN_STAT,
-  brancheAgent,
-  brancheCourante,
-  brancheValide,
-  cheminSur,
-  depotSur,
-  errGit,
-  estBrancheAgent,
-  estProtegee,
-  executer,
-  executerReseau,
+  agentBranch,
+  defaultBase,
+  ensureConfig,
+  failureLine,
+  gitError,
   gitLines,
-  intentionValide,
-  jetonDisponible,
-  lectureGit,
-  ligneEchec,
+  gitTokenAvailable,
+  isAgentBranch,
+  isHeadPristine,
+  isHeadUnborn,
+  isProtected,
+  output,
   parseGitNumber,
-  politique,
-  reussi,
-  sortie,
+  readCurrentBranch,
+  repoPolicy,
+  runGit,
+  runGitNetwork,
+  runGitPull,
+  runGitReadOnly,
+  safePath,
+  safeRepo,
+  STAT_SUMMARY,
   strExc,
-  teteNonNee,
-  tetePristine,
-  tirer,
-} from "./commun";
-import type { CompteGit } from "./commun";
+  succeeded,
+  validBranch,
+  validIntent,
+} from "./common";
+import type { GitAccount } from "./common";
 import { secretsDuDiff } from "./secrets";
 import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
@@ -66,22 +66,22 @@ async function guard(f: () => Promise<Dict>): Promise<Dict> {
   try {
     return await f();
   } catch (e) {
-    if (e instanceof ToolRefusal) return errGit(e.message);
-    return errGit(`unexpected: ${strExc(e)}`);
+    if (e instanceof ToolRefusal) return gitError(e.message);
+    return gitError(`unexpected: ${strExc(e)}`);
   }
 }
 
 /** `git_inspect`: branch, base, policy, dirty state, ahead/behind, last 5 commits, remotes. */
-export function gitInspect(c: CompteGit, a: { repo: string }): Promise<Dict> {
+export function gitInspect(c: GitAccount, a: { repo: string }): Promise<Dict> {
   return guard(async () => {
-    const rp = await depotSur(c.esp, a.repo);
-    const br = (await brancheCourante(c, rp)) || "";
-    const base = await baseParDefaut(c, rp);
-    const pol = await politique(c, rp);
-    const st = await lectureGit(c, rp, ["status", "--porcelain=v1"], { timeout: 6, maxOut: 10_000 });
+    const rp = await safeRepo(c.space, a.repo);
+    const br = (await readCurrentBranch(c, rp)) || "";
+    const base = await defaultBase(c, rp);
+    const pol = await repoPolicy(c, rp);
+    const st = await runGitReadOnly(c, rp, ["status", "--porcelain=v1"], { timeout: 6, maxOut: 10_000 });
     let [staged, unstaged, untracked] = [0, 0, 0];
     const files: Dict[] = [];
-    for (const line of gitLines(sortie(st))) {
+    for (const line of gitLines(output(st))) {
       if (!line) continue;
       const xy = safeSlice(line, 0, 2);
       let p = stripQuotes([...line].slice(3).join("").trim());
@@ -93,23 +93,23 @@ export function gitInspect(c: CompteGit, a: { repo: string }): Promise<Dict> {
       if (files.length < 30) files.push({ xy, path: p });
     }
     let [ahead, behind] = [0, 0];
-    const ab = await lectureGit(c, rp, ["rev-list", "--left-right", "--count", "@{u}...HEAD"], {
+    const ab = await runGitReadOnly(c, rp, ["rev-list", "--left-right", "--count", "@{u}...HEAD"], {
       timeout: 4,
       maxOut: 200,
     });
-    if (reussi(ab)) {
-      const parts = words(sortie(ab));
+    if (succeeded(ab)) {
+      const parts = words(output(ab));
       const [g, d] = parts.map(parseGitNumber);
       if (parts.length === 2 && g !== null && g !== undefined && d !== null && d !== undefined)
         [behind, ahead] = [g, d];
     }
-    const log = await lectureGit(c, rp, ["log", "-n", "5", "--pretty=format:%H%x7c%s%x7c%an%x7c%ar"], {
+    const log = await runGitReadOnly(c, rp, ["log", "-n", "5", "--pretty=format:%H%x7c%s%x7c%an%x7c%ar"], {
       timeout: 4,
       maxOut: 3000,
     });
     const commits: Dict[] = [];
     if (log["ok"] === true)
-      for (const line of gitLines(sortie(log))) {
+      for (const line of gitLines(output(log))) {
         const p = line.split("|");
         if (p.length < 4) continue;
         commits.push({
@@ -119,18 +119,18 @@ export function gitInspect(c: CompteGit, a: { repo: string }): Promise<Dict> {
           when: p.slice(3).join("|"),
         });
       }
-    const rem = await lectureGit(c, rp, ["remote", "-v"], { timeout: 3, maxOut: 2000 });
+    const rem = await runGitReadOnly(c, rp, ["remote", "-v"], { timeout: 3, maxOut: 2000 });
     const remotes = new Map<string, string>();
     if (rem["ok"] === true)
-      for (const line of gitLines(sortie(rem))) {
+      for (const line of gitLines(output(rem))) {
         const p = words(line);
         if (p.length >= 2 && !remotes.has(p[0] as string)) remotes.set(p[0] as string, p[1] as string);
       }
     return ok({
       branch: br,
       default_branch: base,
-      is_protected_branch: estProtegee(br, pol),
-      is_agent_branch: estBrancheAgent(br, pol),
+      is_protected_branch: isProtected(br, pol),
+      is_agent_branch: isAgentBranch(br, pol),
       dirty: { staged, unstaged, untracked, files },
       ahead,
       behind,
@@ -143,23 +143,23 @@ export function gitInspect(c: CompteGit, a: { repo: string }): Promise<Dict> {
 
 /** `git_start_work`: git config, protected base, non-fatal ff-only pull, branch `agent/<intent>-<8 hex>` (reused if already on it). */
 export function gitStartWork(
-  c: CompteGit,
+  c: GitAccount,
   a: { repo: string; branch_intent: string; base: string },
 ): Promise<Dict> {
   return avecChangements("git", changesSnapshot(c, undefined, false), () =>
     guard(async () => {
-      const rp = await depotSur(c.esp, a.repo);
-      const intent = intentionValide(a.branch_intent || "");
-      const pol = await politique(c, rp);
-      await assurerConfig(c, rp);
-      const base = brancheValide((a.base || "").trim() || (await baseParDefaut(c, rp)));
-      if (!estProtegee(base, pol))
-        return errGit(
+      const rp = await safeRepo(c.space, a.repo);
+      const intent = validIntent(a.branch_intent || "");
+      const pol = await repoPolicy(c, rp);
+      await ensureConfig(c, rp);
+      const base = validBranch((a.base || "").trim() || (await defaultBase(c, rp)));
+      if (!isProtected(base, pol))
+        return gitError(
           "base_not_protected",
           `Base branch ${JSON.stringify(base)} is not in protected_branches. Agent branches must be cut from a protected branch (main/master/develop/etc). Either pass base='main' explicitly, or update .git-tool-policy.json.`,
           { base, protected: pol.protected_branches },
         );
-      const cur = await brancheCourante(c, rp);
+      const cur = await readCurrentBranch(c, rp);
       const prefix = pol.allowed_agent_prefixes[0] ?? "agent/";
       if (cur && cur.startsWith(prefix)) {
         const rest = cur.slice(prefix.length);
@@ -173,32 +173,32 @@ export function gitStartWork(
       }
       let baseSha = "";
       let pullNote: string;
-      if (await teteNonNee(c, rp)) {
+      if (await isHeadUnborn(c, rp)) {
         if (cur && cur !== base)
-          return errGit(
+          return gitError(
             "empty_repo_base_mismatch",
             `Repo has no commit yet and HEAD is on unborn branch ${JSON.stringify(cur)}, not ${JSON.stringify(base)} — an unborn branch cannot be switched to. Pass base=${JSON.stringify(cur)}, or make a first commit on ${JSON.stringify(base)} first.`,
             { branch: cur, base },
           );
         pullNote = "skipped (empty repo — no commit yet)";
       } else {
-        const sw = await executer(c, rp, ["git", "switch", base], { timeout: 8 });
-        if (!reussi(sw))
-          return errGit(
+        const sw = await runGit(c, rp, ["git", "switch", base], { timeout: 8 });
+        if (!succeeded(sw))
+          return gitError(
             "switch_base_failed",
             `Couldn't switch to base branch ${JSON.stringify(base)}. Check for uncommitted changes (use git_inspect first to see dirty state). stderr: ${field(sw, "stderr", 200)}`,
           );
-        const pl = await tirer(c, rp, "origin", base, "--ff-only", 20);
-        pullNote = reussi(pl)
+        const pl = await runGitPull(c, rp, "origin", base, "--ff-only", 20);
+        pullNote = succeeded(pl)
           ? "ok"
           : `skipped (${safeSlice(String(pl["stderr"] || pl["fix"] || pl["error"] || "unknown"), 0, 80)})`;
-        const sha = await lectureGit(c, rp, ["rev-parse", "HEAD"], { timeout: 3, maxOut: 200 });
-        baseSha = sha["ok"] === true ? safeSlice(sortie(sha).trim(), 0, 8) : "";
+        const sha = await runGitReadOnly(c, rp, ["rev-parse", "HEAD"], { timeout: 3, maxOut: 200 });
+        baseSha = sha["ok"] === true ? safeSlice(output(sha).trim(), 0, 8) : "";
       }
-      const newBranch = brancheAgent(intent, prefix);
-      const creation = await executer(c, rp, ["git", "switch", "-c", newBranch], { timeout: 6 });
-      if (!reussi(creation))
-        return errGit(
+      const newBranch = agentBranch(intent, prefix);
+      const creation = await runGit(c, rp, ["git", "switch", "-c", newBranch], { timeout: 6 });
+      if (!succeeded(creation))
+        return gitError(
           "create_branch_failed",
           `Could not create branch ${JSON.stringify(newBranch)}. stderr: ${field(creation, "stderr", 200)}`,
         );
@@ -215,12 +215,12 @@ export function gitStartWork(
 }
 
 /** `pr` sub-agent: `origin` remote checked BEFORE branching or committing; `null` if it exists. */
-export function noRemoteRefusal(c: CompteGit, repo: string): Promise<Dict | null> {
+export function noRemoteRefusal(c: GitAccount, repo: string): Promise<Dict | null> {
   return guard(async () => {
-    const rp = await depotSur(c.esp, repo);
-    const rem = await lectureGit(c, rp, ["remote", "get-url", "origin"], { timeout: 3, maxOut: 1000 });
-    if (sortie(rem).trim()) return {};
-    return errGit(
+    const rp = await safeRepo(c.space, repo);
+    const rem = await runGitReadOnly(c, rp, ["remote", "get-url", "origin"], { timeout: 3, maxOut: 1000 });
+    if (output(rem).trim()) return {};
+    return gitError(
       "no_remote: no 'origin' remote configured; checked before branching or committing, nothing was changed",
       "Return status blocked to the parent: the repository needs an 'origin' remote (added by the user) before a pull request can be opened.",
     );
@@ -229,31 +229,31 @@ export function noRemoteRefusal(c: CompteGit, repo: string): Promise<Dict | null
 
 /** `git_commit`: stages according to `scope` then commits; refused outside an agent branch, except the first commit of a fresh repo. */
 export function gitCommit(
-  c: CompteGit,
+  c: GitAccount,
   a: { repo: string; message: string; scope: string; paths: string[]; allow_secrets?: boolean },
 ): Promise<Dict> {
   return guard(async () => {
     if (!a.message || !a.message.trim())
-      return errGit(
+      return gitError(
         "message_empty",
         "Commit message required (imperative mood, e.g. 'Fix login redirect on 401').",
       );
     let msg = a.message.trim();
     if ([...msg].length > 2000) msg = safeSlice(msg, 0, 1997) + "...";
-    const rp = await depotSur(c.esp, a.repo);
-    const pol = await politique(c, rp);
-    const br = (await brancheCourante(c, rp)) || "";
-    await assurerConfig(c, rp);
-    const initial = await tetePristine(c, rp);
+    const rp = await safeRepo(c.space, a.repo);
+    const pol = await repoPolicy(c, rp);
+    const br = (await readCurrentBranch(c, rp)) || "";
+    await ensureConfig(c, rp);
+    const initial = await isHeadPristine(c, rp);
     if (!initial) {
-      if (estProtegee(br, pol))
-        return errGit(
+      if (isProtected(br, pol))
+        return gitError(
           "protected_branch",
           `HEAD is on protected branch ${JSON.stringify(br)}. Cannot commit. Call git_start_work(repo=${JSON.stringify(a.repo)}, branch_intent='<describe-task>') to create an agent branch first.`,
           { branch: br },
         );
-      if (!estBrancheAgent(br, pol))
-        return errGit(
+      if (!isAgentBranch(br, pol))
+        return gitError(
           "not_agent_branch",
           `Branch ${JSON.stringify(br)} doesn't match an allowed agent prefix (${JSON.stringify(pol.allowed_agent_prefixes)}). The agent can only commit on branches it created via git_start_work.`,
           { branch: br },
@@ -261,31 +261,34 @@ export function gitCommit(
     }
     const scope = (a.scope || "auto").toLowerCase();
     if (scope === "auto") {
-      const stg = await executer(c, rp, ["git", "add", "-A"], { timeout: 10 });
-      if (!reussi(stg)) return errGit("stage_failed", `git add -A failed: ${field(stg, "stderr", 200)}`);
+      const stg = await runGit(c, rp, ["git", "add", "-A"], { timeout: 10 });
+      if (!succeeded(stg)) return gitError("stage_failed", `git add -A failed: ${field(stg, "stderr", 200)}`);
     } else if (scope === "paths") {
-      if (!a.paths.length) return errGit("paths_required", "scope='paths' requires paths=[...].");
+      if (!a.paths.length) return gitError("paths_required", "scope='paths' requires paths=[...].");
       const safePaths: string[] = [];
       for (const p of a.paths) {
         try {
-          safePaths.push(cheminSur(p));
+          safePaths.push(safePath(p));
         } catch (e) {
           if (!(e instanceof ToolRefusal)) throw e;
-          return errGit("bad_path", e.message, { path: p });
+          return gitError("bad_path", e.message, { path: p });
         }
       }
-      const stg = await executer(c, rp, ["git", "add", "--", ...safePaths], { timeout: 10 });
-      if (!reussi(stg)) return errGit("stage_failed", `git add failed: ${field(stg, "stderr", 200)}`);
+      const stg = await runGit(c, rp, ["git", "add", "--", ...safePaths], { timeout: 10 });
+      if (!succeeded(stg)) return gitError("stage_failed", `git add failed: ${field(stg, "stderr", 200)}`);
     }
-    const chk = await lectureGit(c, rp, ["diff", "--cached", "--name-only"], { timeout: 4, maxOut: 10_000 });
-    if (!gitLines(sortie(chk)).some((l) => l.trim()))
-      return errGit(
+    const chk = await runGitReadOnly(c, rp, ["diff", "--cached", "--name-only"], {
+      timeout: 4,
+      maxOut: 10_000,
+    });
+    if (!gitLines(output(chk)).some((l) => l.trim()))
+      return gitError(
         "nothing_to_commit",
         `No staged changes for scope=${JSON.stringify(scope)}. If you expected changes, check git_inspect to see the dirty state. For untracked files, use scope='auto' or stage explicitly via scope='paths'.`,
       );
     let incomplete = false;
     if (!a.allow_secrets) {
-      const d = await executer(
+      const d = await runGit(
         c,
         rp,
         [
@@ -301,33 +304,36 @@ export function gitCommit(
         ],
         { timeout: 30, maxOut: SCANNED_DIFF_MAX },
       );
-      if (!reussi(d))
-        return errGit("secret_scan_failed", `git diff --cached failed: ${field(d, "stderr", 200)}`);
+      if (!succeeded(d))
+        return gitError("secret_scan_failed", `git diff --cached failed: ${field(d, "stderr", 200)}`);
       incomplete = d["truncated"] === true;
-      const t = secretsDuDiff(sortie(d));
+      const t = secretsDuDiff(output(d));
       if (t.length)
-        return errGit(
+        return gitError(
           `secrets_detected: ${t.length} potential secret(s) in the staged changes; nothing was committed`,
           "Remove the secret (and rotate it if it is real) or keep its file out of the commit (.gitignore, scope='paths'), then commit again; the changes stay staged. For test fixtures or a false positive, pass allow_secrets=true.",
           { branch: br, findings: t.slice(0, 50), findings_total: t.length },
         );
     }
-    const cm = await executer(c, rp, ["git", "commit", "-m", msg], { timeout: 10, libres: new Set([3]) });
-    if (!reussi(cm)) return errGit("commit_failed", `git commit failed: ${field(cm, "stderr", 300)}`);
-    const sha = await lectureGit(c, rp, ["rev-parse", "HEAD"], { timeout: 3, maxOut: 200 });
-    const stat = await lectureGit(c, rp, ["log", "-1", "--pretty=format:", "--stat", "--shortstat"], {
+    const cm = await runGit(c, rp, ["git", "commit", "-m", msg], {
+      timeout: 10,
+      freePositions: new Set([3]),
+    });
+    if (!succeeded(cm)) return gitError("commit_failed", `git commit failed: ${field(cm, "stderr", 300)}`);
+    const sha = await runGitReadOnly(c, rp, ["rev-parse", "HEAD"], { timeout: 3, maxOut: 200 });
+    const stat = await runGitReadOnly(c, rp, ["log", "-1", "--pretty=format:", "--stat", "--shortstat"], {
       timeout: 4,
       maxOut: 5000,
     });
     let [n, insertions, deletions] = [0, 0, 0];
-    for (const line of gitLines(sortie(stat))) {
-      const m = BILAN_STAT.exec(line);
+    for (const line of gitLines(output(stat))) {
+      const m = STAT_SUMMARY.exec(line);
       if (!m) continue;
       [n, insertions, deletions] = [Number(m[1]), Number(m[2] ?? 0), Number(m[3] ?? 0)];
       break;
     }
     const out = ok({
-      sha: sha["ok"] === true ? safeSlice(sortie(sha).trim(), 0, 8) : "",
+      sha: sha["ok"] === true ? safeSlice(output(sha).trim(), 0, 8) : "",
       branch: br,
       files_changed: n,
       insertions,
@@ -357,7 +363,7 @@ export interface PrOutcome {
 /** What the host asks the core to open the PR (signed account and caller): the PR API token never leaves main. */
 export interface PrPort {
   ouvrirPr(
-    account: CompteRappel,
+    account: CallbackAccount,
     request: { remote_url: string; head: string; base: string; title: string; body: string; draft: boolean },
   ): Promise<PrOutcome | null>;
 }
@@ -370,36 +376,37 @@ const NO_TOKEN =
 
 /** `git_submit`: agent branch pushed through the relay (only it may move), then PR opened by the core or a fallback URL. */
 export function gitSubmit(
-  c: CompteGit,
+  c: GitAccount,
   pr: PrPort | null,
   a: { repo: string; title: string; body: string; base: string; draft: boolean },
 ): Promise<Dict> {
   return guard(async () => {
-    if (!a.title || !a.title.trim()) return errGit("title_required", "PR title is required (max 256 chars).");
+    if (!a.title || !a.title.trim())
+      return gitError("title_required", "PR title is required (max 256 chars).");
     const title = safeSlice(a.title.trim(), 0, 256);
-    const rp = await depotSur(c.esp, a.repo);
-    const pol = await politique(c, rp);
-    const br = (await brancheCourante(c, rp)) || "";
-    if (estProtegee(br, pol))
-      return errGit(
+    const rp = await safeRepo(c.space, a.repo);
+    const pol = await repoPolicy(c, rp);
+    const br = (await readCurrentBranch(c, rp)) || "";
+    if (isProtected(br, pol))
+      return gitError(
         "protected_branch",
         `HEAD on ${JSON.stringify(br)} is protected. Submit only from agent branches.`,
         {
           branch: br,
         },
       );
-    if (!estBrancheAgent(br, pol))
-      return errGit(
+    if (!isAgentBranch(br, pol))
+      return gitError(
         "not_agent_branch",
         `Branch ${JSON.stringify(br)} doesn't match agent prefix. Use git_start_work first.`,
         {
           branch: br,
         },
       );
-    const rem = await lectureGit(c, rp, ["remote", "get-url", "origin"], { timeout: 3, maxOut: 1000 });
-    const remote = sortie(rem).trim();
+    const rem = await runGitReadOnly(c, rp, ["remote", "get-url", "origin"], { timeout: 3, maxOut: 1000 });
+    const remote = output(rem).trim();
     if (!remote)
-      return errGit(
+      return gitError(
         "no_remote",
         "No 'origin' remote configured. Add one via `git remote add origin <url>` (currently not exposed as a tool — ask the user to do it).",
       );
@@ -407,61 +414,61 @@ export function gitSubmit(
     let tokenAvailable = false;
     if (uid)
       try {
-        await c.esp.gitAnciensIdentifiants(uid, c.username);
-        tokenAvailable = await jetonDisponible(c, uid, remote);
+        await c.space.gitAnciensIdentifiants(uid, c.username);
+        tokenAvailable = await gitTokenAvailable(c, uid, remote);
       } catch (e) {
         warnThrottled("git: checking the stored credentials", redactedCause(e));
         tokenAvailable = false;
       }
     let pushUrl: string;
     try {
-      pushUrl = await c.esp.gitRemoteUrl(rp, "origin", { push: true });
+      pushUrl = await c.space.gitRemoteUrl(rp, "origin", { push: true });
     } catch (e) {
-      if (e instanceof RelayRefused) return errGit(e.code, enAnglais(e.message));
+      if (e instanceof RelayRefused) return gitError(e.code, enAnglais(e.message));
       throw e;
     }
-    const push = await executerReseau(c, rp, ["push", "--no-follow-tags", "-u", "origin", "HEAD"], {
+    const push = await runGitNetwork(c, rp, ["push", "--no-follow-tags", "-u", "origin", "HEAD"], {
       url: pushUrl,
       pushRefs: [`refs/heads/${br}`],
       timeout: 30,
     });
     if (push["error"] === "git_rule")
-      return errGit(`git_rule_refused: ${String(push["fix"] || push["message"])}`);
-    if (!reussi(push)) {
+      return gitError(`git_rule_refused: ${String(push["fix"] || push["message"])}`);
+    if (!succeeded(push)) {
       const note = tokenAvailable ? "" : NO_TOKEN;
       if (push["error"] === "timeout" || push["returncode"] === 124)
-        return errGit(
+        return gitError(
           "push_timeout",
           `'git push' to ${JSON.stringify(remote)} did not answer within 30s: the remote is probably unreachable (host or network down) or stuck on authentication${note}. Check that origin answers before retrying (retrying unchanged hits the same timeout).`,
           { branch: br, remote, returncode: push["returncode"] ?? null, timed_out: true },
         );
       let detail = String(push["stderr"] || push["stdout"] || push["fix"] || push["message"] || "").trim();
       if (!detail) detail = `git returned no output: probably a silent authentication failure${note}`;
-      return errGit(
+      return gitError(
         "push_failed",
         `git push failed: ${safeSlice(detail, 0, 400)}. Common causes: missing credentials (ask the user to add a Git account for this host in Settings › Secrets › Git accounts), force-push required (NOT enabled automatically), or a remote that refuses.`,
         { branch: br, remote, returncode: push["returncode"] ?? null },
       );
     }
-    const base = brancheValide((a.base || "").trim() || (await baseParDefaut(c, rp)));
-    const ahead = await lectureGit(c, rp, ["rev-list", "--count", `origin/${base}..HEAD`], {
+    const base = validBranch((a.base || "").trim() || (await defaultBase(c, rp)));
+    const ahead = await runGitReadOnly(c, rp, ["rev-list", "--count", `origin/${base}..HEAD`], {
       timeout: 4,
       maxOut: 200,
     });
-    const commitsPushed = parseGitNumber(sortie(ahead) || "0") ?? 0;
+    const commitsPushed = parseGitNumber(output(ahead) || "0") ?? 0;
     let body: string;
     if (!a.body || !a.body.trim()) {
-      const cm = await lectureGit(c, rp, ["log", `origin/${base}..HEAD`, "--pretty=format:* %s"], {
+      const cm = await runGitReadOnly(c, rp, ["log", `origin/${base}..HEAD`, "--pretty=format:* %s"], {
         timeout: 4,
         maxOut: 4000,
       });
       body =
         "(auto-generated by Elpis git_submit)\n\n" +
-        `## Commits in this PR\n${sortie(cm)}\n\n` +
+        `## Commits in this PR\n${output(cm)}\n\n` +
         "## Notes\nEdit this description with context, validation steps, and screenshots if applicable.";
     } else body = a.body.trim();
     if (!uid)
-      return errGit(
+      return gitError(
         "unknown_account",
         `Pushed to origin/${br}, but the account ${JSON.stringify(c.username)} is unknown to the application: PR not opened, open it manually.`,
         { branch: br, commits_pushed: commitsPushed },
@@ -477,12 +484,12 @@ export function gitSubmit(
     const outcome =
       pr === null
         ? null
-        : await pr.ouvrirPr(c.compte(uid), request).catch((e: unknown) => {
+        : await pr.ouvrirPr(c.callbackAccount(uid), request).catch((e: unknown) => {
             warnThrottled("git: opening the pull request", redactedCause(e));
             return null;
           });
     if (outcome === null)
-      return errGit(
+      return gitError(
         "pr_service_unavailable",
         `Pushed to origin/${br}, but the application could not be reached to open the PR: run git_submit again later, or open it manually.`,
         { branch: br, commits_pushed: commitsPushed },
@@ -500,13 +507,13 @@ function submitReply(r: PrOutcome, br: string, commitsPushed: number, base: stri
   };
   switch (r.outcome) {
     case "error":
-      return errGit(
+      return gitError(
         s("message") || "unexpected: pr_service_error",
         s("hint"),
         s("hint") ? { branch: br, commits_pushed: commitsPushed } : {},
       );
     case "rejected":
-      return errGit(
+      return gitError(
         "pr_request_rejected",
         `Pushed to origin/${br}, but the application refused the PR request (HTTP ${shown("status", "?")}): open the PR manually.`,
         { branch: br, commits_pushed: commitsPushed },
@@ -527,7 +534,7 @@ function submitReply(r: PrOutcome, br: string, commitsPushed: number, base: stri
       });
     }
     case "blocked_api_base":
-      return errGit(
+      return gitError(
         "blocked_api_base",
         `The Git account API (${JSON.stringify(s("api_base"))}) is refused by the SSRF guard: ${s("reason")}. Ask the user to fix its API base in Settings › Secrets › Git accounts.`,
         { branch: br, commits_pushed: commitsPushed, fallback_url: s("fallback_url") },
@@ -541,7 +548,7 @@ function submitReply(r: PrOutcome, br: string, commitsPushed: number, base: stri
         message: `Connector ${JSON.stringify(s("provider_type"))} has no PR API — open the PR via fallback_url.`,
       });
     case "failed":
-      return errGit(
+      return gitError(
         typeof r["error_code"] === "string" ? r["error_code"] : "pr_open_failed",
         `PR API call failed: ${shown("error", "unknown")}. Status: ${shown("status", "none")}. Push succeeded though — you can open the PR manually via fallback_url.`,
         {
@@ -564,7 +571,7 @@ function submitReply(r: PrOutcome, br: string, commitsPushed: number, base: stri
         message: `PR opened: ${shown("pr_url", "unknown")} (draft=${String(draft)}). Hand this URL to a human for review/merge.`,
       });
     default:
-      return errGit(
+      return gitError(
         "pr_service_error",
         `Pushed to origin/${br}, but the application returned an unknown PR outcome (${JSON.stringify(r.outcome)}): open the PR manually.`,
         { branch: br, commits_pushed: commitsPushed },
@@ -590,7 +597,7 @@ interface AbandonBackup {
 
 /** Backups made before any discard: uncommitted changes (staged, unstaged, untracked) as a commit outside the branches, head of an unmerged branch to delete; a failed step returns the refusal, nothing is discarded. */
 async function backupBeforeAbandon(
-  c: CompteGit,
+  c: GitAccount,
   rp: string,
   br: string,
   base: string,
@@ -598,36 +605,36 @@ async function backupBeforeAbandon(
 ): Promise<AbandonBackup | { refusal: Dict }> {
   const ref = `${ABANDON_REF_PREFIX}${br}-${timestamp()}`;
   const refuse = (step: string, r: Dict): { refusal: Dict } => ({
-    refusal: errGit(
-      `abandon_not_saved: ${step} failed (${r["ok"] === true ? ligneEchec(r) : typeof r["message"] === "string" ? r["message"] : ""}); nothing was discarded`,
+    refusal: gitError(
+      `abandon_not_saved: ${step} failed (${r["ok"] === true ? failureLine(r) : typeof r["message"] === "string" ? r["message"] : ""}); nothing was discarded`,
       "The branch and its changes are untouched (uncommitted changes may now be staged). Fix the cause, or keep the work with git_commit, then retry git_abandon.",
       { branch: br },
     ),
   });
-  const st = await lectureGit(c, rp, ["status", "--porcelain=v1"], { timeout: 10, maxOut: 100_000 });
-  if (!reussi(st)) return refuse("git status", st);
-  const head = await lectureGit(c, rp, ["rev-parse", "HEAD"], { timeout: 4, maxOut: 200 });
-  if (!reussi(head)) return refuse("git rev-parse HEAD", head);
-  const sha = sortie(head).trim();
-  const dirtyLines = gitLines(sortie(st)).filter((l) => l.trim());
+  const st = await runGitReadOnly(c, rp, ["status", "--porcelain=v1"], { timeout: 10, maxOut: 100_000 });
+  if (!succeeded(st)) return refuse("git status", st);
+  const head = await runGitReadOnly(c, rp, ["rev-parse", "HEAD"], { timeout: 4, maxOut: 200 });
+  if (!succeeded(head)) return refuse("git rev-parse HEAD", head);
+  const sha = output(head).trim();
+  const dirtyLines = gitLines(output(st)).filter((l) => l.trim());
   let changes: Dict | null = null;
   if (dirtyLines.length) {
-    await assurerConfig(c, rp);
-    const added = await executer(c, rp, ["git", "add", "-A"], { timeout: 60 });
-    if (!reussi(added)) return refuse("git add -A", added);
-    const tree = await executer(c, rp, ["git", "write-tree"], { timeout: 30 });
-    if (!reussi(tree)) return refuse("git write-tree", tree);
+    await ensureConfig(c, rp);
+    const added = await runGit(c, rp, ["git", "add", "-A"], { timeout: 60 });
+    if (!succeeded(added)) return refuse("git add -A", added);
+    const tree = await runGit(c, rp, ["git", "write-tree"], { timeout: 30 });
+    if (!succeeded(tree)) return refuse("git write-tree", tree);
     const msg = `git_abandon: uncommitted changes of ${br}`;
-    const cm = await executer(c, rp, ["git", "commit-tree", sortie(tree).trim(), "-p", sha, "-m", msg], {
+    const cm = await runGit(c, rp, ["git", "commit-tree", output(tree).trim(), "-p", sha, "-m", msg], {
       timeout: 30,
-      libres: new Set([6]),
+      freePositions: new Set([6]),
     });
-    if (!reussi(cm)) return refuse("git commit-tree", cm);
-    const saved = sortie(cm).trim();
-    const update = await executer(c, rp, ["git", "update-ref", `${ref}-changes`, saved, ""], {
+    if (!succeeded(cm)) return refuse("git commit-tree", cm);
+    const saved = output(cm).trim();
+    const update = await runGit(c, rp, ["git", "update-ref", `${ref}-changes`, saved, ""], {
       timeout: 10,
     });
-    if (!reussi(update)) return refuse("git update-ref", update);
+    if (!succeeded(update)) return refuse("git update-ref", update);
     changes = {
       ref: `${ref}-changes`,
       sha: safeSlice(saved, 0, 8),
@@ -637,14 +644,14 @@ async function backupBeforeAbandon(
   }
   let branch: Dict | null = null;
   if (!keepBranch) {
-    const n = await lectureGit(c, rp, ["rev-list", "--count", `${base}..${sha}`], {
+    const n = await runGitReadOnly(c, rp, ["rev-list", "--count", `${base}..${sha}`], {
       timeout: 10,
       maxOut: 200,
     });
-    const unmergedCommits = reussi(n) ? parseGitNumber(sortie(n)) : null;
+    const unmergedCommits = succeeded(n) ? parseGitNumber(output(n)) : null;
     if (unmergedCommits !== 0) {
-      const update = await executer(c, rp, ["git", "update-ref", ref, sha, ""], { timeout: 10 });
-      if (!reussi(update)) return refuse("git update-ref", update);
+      const update = await runGit(c, rp, ["git", "update-ref", ref, sha, ""], { timeout: 10 });
+      if (!succeeded(update)) return refuse("git update-ref", update);
       branch = { ref, sha: safeSlice(sha, 0, 8), unmerged_commits: unmergedCommits };
     }
   }
@@ -664,40 +671,40 @@ function recoverCommand(br: string, s: AbandonBackup, branchExists: boolean): st
 }
 
 /** `git_abandon`: pending changes and unmerged commits saved under `refs/elpis/abandoned/`, then dropped; back to the base, agent branch deleted (except `keep_branch`). */
-export function gitAbandon(c: CompteGit, a: { repo: string; keep_branch: boolean }): Promise<Dict> {
+export function gitAbandon(c: GitAccount, a: { repo: string; keep_branch: boolean }): Promise<Dict> {
   return avecChangements("git", changesSnapshot(c, undefined, false), () =>
     guard(async () => {
-      const rp = await depotSur(c.esp, a.repo);
-      const pol = await politique(c, rp);
-      const br = (await brancheCourante(c, rp)) || "";
-      if (estProtegee(br, pol))
-        return errGit(
+      const rp = await safeRepo(c.space, a.repo);
+      const pol = await repoPolicy(c, rp);
+      const br = (await readCurrentBranch(c, rp)) || "";
+      if (isProtected(br, pol))
+        return gitError(
           "protected_branch",
           `HEAD is on protected ${JSON.stringify(br)}. Nothing to abandon — you're already on the base.`,
           { branch: br },
         );
-      if (!estBrancheAgent(br, pol))
-        return errGit(
+      if (!isAgentBranch(br, pol))
+        return gitError(
           "not_agent_branch",
           `Branch ${JSON.stringify(br)} isn't an agent branch (no allowed prefix match). Refusing to discard — use a fine-grained tool if this is intentional.`,
           { branch: br },
         );
-      const base = await baseParDefaut(c, rp);
+      const base = await defaultBase(c, rp);
       const backup = await backupBeforeAbandon(c, rp, br, base, a.keep_branch);
       if ("refusal" in backup) return backup.refusal;
-      await executer(c, rp, ["git", "reset", "--hard", "HEAD"], { timeout: 6 });
-      await executer(c, rp, ["git", "clean", "-fd"], { timeout: 6 });
-      const sw = await executer(c, rp, ["git", "switch", base], { timeout: 6 });
-      if (!reussi(sw))
-        return errGit(
+      await runGit(c, rp, ["git", "reset", "--hard", "HEAD"], { timeout: 6 });
+      await runGit(c, rp, ["git", "clean", "-fd"], { timeout: 6 });
+      const sw = await runGit(c, rp, ["git", "switch", base], { timeout: 6 });
+      if (!succeeded(sw))
+        return gitError(
           "switch_base_failed",
           `Couldn't switch to base ${JSON.stringify(base)}: ${field(sw, "stderr", 200)}`,
           { saved: backup, recover: recoverCommand(br, backup, true) },
         );
       let deleted: string | null = null;
       if (!a.keep_branch) {
-        const dl = await executer(c, rp, ["git", "branch", "-D", br], { timeout: 4 });
-        if (reussi(dl)) deleted = br;
+        const dl = await runGit(c, rp, ["git", "branch", "-D", br], { timeout: 4 });
+        if (succeeded(dl)) deleted = br;
       }
       const wasSaved = backup.changes !== null || backup.branch !== null;
       return ok({

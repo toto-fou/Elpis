@@ -17,17 +17,17 @@ import { AgentClient } from "../../src/files/agent";
 import {
   credential,
   findRepos,
-  gardeDepot,
+  repoGuard,
   importLegacyCredentials,
-  IMPORT_GARDE,
-  installerImportAncien,
-  oublierAnciensVus,
+  IMPORT_KEPT,
+  installLegacyImport,
+  forgetLegacySeen,
   pull,
   run,
   runNetwork,
 } from "../../src/files/git";
 import type { GitCredential } from "../../src/files/git-credential-schema";
-import type { SourceGit } from "../../src/files/git";
+import type { GitSource } from "../../src/files/git";
 import {
   activesDuTicket,
   arreterRelais,
@@ -43,7 +43,7 @@ import { BASIC, demarrerAmont, git, JETON } from "./amont-git";
 import type { Amont } from "./amont-git";
 
 const libre = async (): Promise<{ motif: null; adresses: null }> => ({ motif: null, adresses: null });
-const sansConnecteur: SourceGit = {
+const sansConnecteur: GitSource = {
   gitCredential: async () => null,
   connectorHosts: async () => [],
   connectorScopes: async () => [],
@@ -63,12 +63,12 @@ beforeEach(async () => {
   bac = new BacTest(racine);
   agent = new AgentClient(bac);
   amont = await demarrerAmont(racine);
-  oublierAnciensVus();
+  forgetLegacySeen();
 });
 
 afterEach(async () => {
   Object.assign(reglagesRelais, reglages);
-  installerImportAncien(null);
+  installLegacyImport(null);
   vi.unstubAllEnvs();
   await amont.fermer();
   await bac.arreter();
@@ -83,7 +83,7 @@ function reseau(extra: Partial<Parameters<typeof runNetwork>[3]> = {}) {
     url: amont.url,
     source: sansConnecteur,
     auth: ["u", JETON] as const,
-    garde: libre,
+    guard: libre,
     ...extra,
   };
 }
@@ -129,7 +129,7 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
       uid: 1,
       source: sansConnecteur,
       auth: ["u", JETON],
-      garde: libre,
+      guard: libre,
     });
     expect(r.ok, r.stderr).toBe(true);
     const fetchHead = readFileSync(path.join(bac.sandboxPath, "copie", ".git", "FETCH_HEAD"), "utf-8");
@@ -175,7 +175,7 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
   it("identifiant du connecteur de l'hôte EXACT : envoyé d'emblée", async () => {
     const hote = amont.url.slice("http://".length, amont.url.indexOf("/", "http://".length));
     const appels: [number, string, string][] = [];
-    const source: SourceGit = {
+    const source: GitSource = {
       gitCredential: async (compte, url) => {
         appels.push([compte.user_id, compte.username, url]);
         return { username: "u", token: JETON, host: hote };
@@ -212,14 +212,14 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
       hote + "0",
       "localhost:" + hote.split(":")[1],
     ]) {
-      const source: SourceGit = {
+      const source: GitSource = {
         gitCredential: async () => ({ username: "u", token: JETON, host: autre }),
         connectorHosts: async () => [],
         connectorScopes: async () => [],
       };
       expect(await credential(source, BOB, amont.url), autre).toEqual(["", ""]);
     }
-    const source: SourceGit = {
+    const source: GitSource = {
       gitCredential: async () => ({ username: "u", token: JETON, host: "ailleurs.lan" }),
       connectorHosts: async () => [],
       connectorScopes: async () => [],
@@ -235,7 +235,7 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
   }, 30_000);
 
   it("hôte du connecteur en majuscules ou avec IPv6 : comparé à l'hôte joint, normalisé", async () => {
-    const source = (host: string): SourceGit => ({
+    const source = (host: string): GitSource => ({
       gitCredential: async () => ({ username: "", token: "t", host }),
       connectorHosts: async () => [],
       connectorScopes: async () => [],
@@ -261,7 +261,7 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
         uid: 1,
         url,
         source: sansConnecteur,
-        ...(garde ? { garde } : {}),
+        ...(garde ? { guard: garde } : {}),
       }).then(
         () => null,
         (x: unknown) => x,
@@ -273,20 +273,20 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
 
   it("garde par défaut : boucle refusée même pour un hôte de connecteur enregistré (écart plus strict)", async () => {
     const hote = amont.url.slice("http://".length, amont.url.indexOf("/", "http://".length));
-    const source: SourceGit = {
+    const source: GitSource = {
       gitCredential: async () => null,
       connectorHosts: async () => [hote],
       connectorScopes: async () => [],
     };
-    expect((await gardeDepot(amont.url, BOB, source)).motif).toBe("blocked_ip (127.0.0.1)");
+    expect((await repoGuard(amont.url, BOB, source)).motif).toBe("blocked_ip (127.0.0.1)");
     const resoudre = async (): Promise<string[]> => ["10.1.2.3"];
-    expect(await gardeDepot("http://git.lan:3000/o/r.git", BOB, sansConnecteur, resoudre)).toEqual({
+    expect(await repoGuard("http://git.lan:3000/o/r.git", BOB, sansConnecteur, resoudre)).toEqual({
       motif: null,
       adresses: ["10.1.2.3"],
     });
     expect(
       (
-        await gardeDepot(
+        await repoGuard(
           "http://git.lan:3000/o/r.git",
           BOB,
           { ...sansConnecteur, connectorHosts: async () => ["git.lan:3000"] },
@@ -295,7 +295,7 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
       ).motif,
     ).toBe("resolves_to_blocked (127.0.0.2)");
     expect(
-      (await gardeDepot("https://h.example/x.git", BOB, sansConnecteur, async () => ["169.254.169.254"]))
+      (await repoGuard("https://h.example/x.git", BOB, sansConnecteur, async () => ["169.254.169.254"]))
         .motif,
     ).toBe("resolves_to_blocked (169.254.169.254)");
   });
@@ -308,7 +308,7 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
       reseaux: [net("172.18.0.0/16"), net("172.17.0.0/16")],
     });
     const motif = async (url: string, adresses: string[] = []): Promise<string | null> =>
-      (await gardeDepot(url, BOB, sansConnecteur, async () => adresses, machine)).motif;
+      (await repoGuard(url, BOB, sansConnecteur, async () => adresses, machine)).motif;
     expect(await motif("http://172.18.0.3:8080/x.git")).toMatch(/^blocked_ip /);
     expect(await motif("http://[::ffff:172.18.0.3]:8080/x.git")).toMatch(/^blocked_ip /);
     expect(await motif("http://[::ffff:ac12:3]:8080/x.git")).toMatch(/^blocked_ip /);
@@ -490,8 +490,8 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
       const r = await runNetwork(agent, "", ["clone", "-q", "--", url, "c4"], reseau({ url }));
       expect(r.ok).toBe(false);
       expect(
-        r.refus.some((m) => m.includes("redirige (301 vers https://ailleurs.lan/depot.git)")),
-        r.refus.join("|"),
+        r.refusals.some((m) => m.includes("redirige (301 vers https://ailleurs.lan/depot.git)")),
+        r.refusals.join("|"),
       ).toBe(true);
     } finally {
       srv.closeAllConnections();
@@ -503,7 +503,7 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
     vi.stubEnv("GIT_SSL_CAINFO", "/nulle/part/ca.pem");
     const r = await runNetwork(agent, "", ["clone", "-q", "--", amont.url, "c5"], reseau());
     expect(r.ok).toBe(false);
-    expect(r.refus).toContain(
+    expect(r.refusals).toContain(
       "Relais Git : autorité de certification illisible (GIT_SSL_CAINFO / GIT_SSL_CAPATH : FileNotFoundError)",
     );
     expect(amont.vus).toEqual([]);
@@ -541,7 +541,7 @@ describe.skipIf(!PYTHON)("dépôts, pull local, anciens identifiants", () => {
       (await run(agent, "p", ["rev-parse", "main"])).stdout,
     );
     await expect(pull(agent, "p", ".", "", "--squash", { uid: 1, source: sansConnecteur })).rejects.toThrow(
-      "mode non pris en charge",
+      "unsupported mode",
     );
   });
 
@@ -554,7 +554,7 @@ describe.skipIf(!PYTHON)("dépôts, pull local, anciens identifiants", () => {
     expect(statSync(path.join(bac.sandboxPath, ".git-credentials.json")).isFile()).toBe(true);
     expect(() => statSync(path.join(bac.sandboxPath, ".git-credentials.json.imported"))).toThrow();
     const recus: [unknown, string][] = [];
-    installerImportAncien(async (compte, d: Buffer) => {
+    installLegacyImport(async (compte, d: Buffer) => {
       recus.push([compte, d.toString()]);
       return 1;
     });
@@ -567,9 +567,9 @@ describe.skipIf(!PYTHON)("dépôts, pull local, anciens identifiants", () => {
       path.join(bac.sandboxPath, ".git-credentials.json"),
       '{"gitea": {"token": "t", "url": "https://x.lan"}}',
     );
-    installerImportAncien(async (compte, d: Buffer) => {
+    installLegacyImport(async (compte, d: Buffer) => {
       recus.push([compte, d.toString()]);
-      return IMPORT_GARDE;
+      return IMPORT_KEPT;
     });
     for (let i = 0; i < 2; i++) await importLegacyCredentials(agent, 4, "dave");
     expect(recus).toHaveLength(2);
@@ -577,7 +577,7 @@ describe.skipIf(!PYTHON)("dépôts, pull local, anciens identifiants", () => {
   });
 
   it("source des connecteurs en panne : aucun identifiant, aucun hôte permis", async () => {
-    const panne: SourceGit = {
+    const panne: GitSource = {
       gitCredential: async (): Promise<GitCredential | null> => {
         throw new Error("core injoignable");
       },
@@ -589,6 +589,6 @@ describe.skipIf(!PYTHON)("dépôts, pull local, anciens identifiants", () => {
       },
     };
     expect(await credential(panne, BOB, amont.url)).toEqual(["", ""]);
-    expect((await gardeDepot("http://10.0.0.1/x.git", BOB, panne)).motif).toBeNull();
+    expect((await repoGuard("http://10.0.0.1/x.git", BOB, panne)).motif).toBeNull();
   });
 });

@@ -13,9 +13,9 @@ import { verifierRegexSure } from "../fs/edition";
 import { compilePattern, PatternError } from "../fs/pattern";
 import type { ModelPattern } from "../fs/pattern";
 import { statsDiff } from "../fs/texte";
-import { depotSur, errGit, fichierDuDepot, MAX_FILE_READ, MAX_FILE_WRITE, strExc } from "./commun";
-import type { CompteGit } from "./commun";
-import { octetsSous } from "./requete";
+import { gitError, MAX_FILE_READ, MAX_FILE_WRITE, repoFile, safeRepo, strExc } from "./common";
+import type { GitAccount } from "./common";
+import { bytesUnder } from "./query";
 import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
@@ -62,7 +62,7 @@ function longueurStricte(s: string): number {
 
 /** `_read_text_exact` : UTF-8 STRICT, fins de ligne conservées ; un fichier non UTF-8 n'est jamais réécrit. */
 async function texteExact(esp: Espace, rel: string): Promise<string> {
-  const brut = await octetsSous(esp, rel, MAX_FILE_READ);
+  const brut = await bytesUnder(esp, rel, MAX_FILE_READ);
   try {
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(brut);
   } catch {
@@ -118,8 +118,8 @@ function fichiersChanges(rel: string, avant: ContenuHistorique, apres: ContenuHi
 }
 
 /** Écrit puis note l'écriture dans l'historique de session du compte (id du compte résolu, jamais 0 sur l'hôte). */
-async function ecrireEtNoter(c: CompteGit, rel: string, contenu: string): Promise<Dict> {
-  const esp = new Espace(c.esp.racine, await c.uid(), c.esp.agent);
+async function ecrireEtNoter(c: GitAccount, rel: string, contenu: string): Promise<Dict> {
+  const esp = new Espace(c.space.racine, await c.uid(), c.space.agent);
   const avant = await contenuHistorique(esp, rel);
   await ecrireAtomique(esp, rel, contenu);
   const apres = await contenuHistorique(esp, rel);
@@ -127,32 +127,32 @@ async function ecrireEtNoter(c: CompteGit, rel: string, contenu: string): Promis
   return fichiersChanges(rel, avant, apres);
 }
 
-async function ecrireDepot(c: CompteGit, a: ArgsEcritureGit): Promise<Dict> {
-  const rp = await depotSur(c.esp, a.repo);
+async function ecrireDepot(c: GitAccount, a: ArgsEcritureGit): Promise<Dict> {
+  const rp = await safeRepo(c.space, a.repo);
   const act = (a.action || "").trim().toLowerCase();
-  const rel = fichierDuDepot(rp, a.path);
-  if (await dansDossierGit(c.esp, rel))
-    return errGit(
+  const rel = repoFile(rp, a.path);
+  if (await dansDossierGit(c.space, rel))
+    return gitError(
       "path_in_git_dir: git_write does not write inside a git directory",
       "Edit work-tree files only; repository state (config, hooks, refs) is managed by git_action, git_start_work and git_commit.",
       { path: a.path },
     );
   if (act === "write") {
     const mode = (a.mode || "overwrite").trim().toLowerCase();
-    if (mode !== "overwrite" && mode !== "append") return errGit("invalid_mode", "Use: overwrite|append");
+    if (mode !== "overwrite" && mode !== "append") return gitError("invalid_mode", "Use: overwrite|append");
     let nouveau = a.content || "";
-    const existe = (await c.esp.stat(rel))["kind"] !== "missing";
-    if (mode === "append" && existe) nouveau = (await texteExact(c.esp, rel)) + nouveau;
+    const existe = (await c.space.stat(rel))["kind"] !== "missing";
+    if (mode === "append" && existe) nouveau = (await texteExact(c.space, rel)) + nouveau;
     const n = octetsRemplaces(nouveau).length;
-    if (n > MAX_FILE_WRITE) return errGit("too_large", `Max ${MAX_FILE_WRITE} bytes.`);
+    if (n > MAX_FILE_WRITE) return gitError("too_large", `Max ${MAX_FILE_WRITE} bytes.`);
     if (a.dry_run)
       return ok({ path: a.path, action: mode, dry_run: true, bytes_after: n, exists_before: existe });
     const fc = await ecrireEtNoter(c, rel, nouveau);
     return ok({ path: a.path, bytes: n, action: mode, ...fc });
   }
   if (act === "replace") {
-    if (!a.find) return errGit("find required");
-    const texte = await texteExact(c.esp, rel);
+    if (!a.find) return gitError("find required");
+    const texte = await texteExact(c.space, rel);
     let nouveau: string;
     let n: number;
     if (!a.regex) {
@@ -167,14 +167,14 @@ async function ecrireDepot(c: CompteGit, a: ArgsEcritureGit): Promise<Dict> {
         m = compilePattern(a.find);
       } catch (e) {
         if (e instanceof PatternError)
-          return errGit(`bad_regex: ${e.message}`, "Escape special chars with \\ .");
+          return gitError(`bad_regex: ${e.message}`, "Escape special chars with \\ .");
         throw e;
       }
       try {
         [nouveau, n] = await avecFilCalcul((fil) => fil.subn(m, a.replace, texte));
       } catch (e) {
         if (e instanceof PatternError)
-          return errGit(
+          return gitError(
             `bad_regex: bad replacement (${e.message})`,
             "Use \\1, \\g<name> or \\g<0>; $ is literal.",
           );
@@ -194,15 +194,15 @@ async function ecrireDepot(c: CompteGit, a: ArgsEcritureGit): Promise<Dict> {
     const fc = await ecrireEtNoter(c, rel, nouveau);
     return ok({ path: a.path, replacements: n, changed: true, ...fc });
   }
-  return errGit("unknown action", "Use: write|replace");
+  return gitError("unknown action", "Use: write|replace");
 }
 
 /** `git_write`: a `ToolRefusal` or `Utf8EncodeError` → enveloppe de leur message ; toute autre panne → `unexpected: …`. */
-export async function gitWrite(c: CompteGit, a: ArgsEcritureGit): Promise<Dict> {
+export async function gitWrite(c: GitAccount, a: ArgsEcritureGit): Promise<Dict> {
   try {
     return await ecrireDepot(c, a);
   } catch (e) {
-    if (e instanceof ToolRefusal || e instanceof Utf8EncodeError) return errGit(e.message);
-    return errGit(`unexpected: ${strExc(e)}`);
+    if (e instanceof ToolRefusal || e instanceof Utf8EncodeError) return gitError(e.message);
+    return gitError(`unexpected: ${strExc(e)}`);
   }
 }

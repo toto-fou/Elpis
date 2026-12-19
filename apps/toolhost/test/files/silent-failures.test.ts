@@ -8,7 +8,7 @@ import { brancherJournal, journalStderr } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { connectorHosts, credential, gardeDepot } from "../../src/files/git";
+import { connectorHosts, credential, repoGuard } from "../../src/files/git";
 import { serveurRelais } from "../../src/files/relais-git";
 import { regleCouvre } from "@elpis/sandbox/shared";
 import { warnNameOnly, warnUnlessMissing } from "@elpis/common";
@@ -91,7 +91,7 @@ describe("repository guard", () => {
       connectorScopes: async () => [],
       connectorHosts: async (): Promise<string[]> => [],
     };
-    const v = await gardeDepot(
+    const v = await repoGuard(
       "https://gone.example/r.git",
       { user_id: 1, username: "alice" },
       source,

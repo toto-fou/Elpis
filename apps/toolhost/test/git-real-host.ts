@@ -9,7 +9,7 @@ import path from "node:path";
 import type { Dict } from "@elpis/common";
 
 import { creerAppToolhost } from "../src/app";
-import { AgentClient, arreterRelais, oublierAnciensVus } from "../src/files";
+import { AgentClient, arreterRelais, forgetLegacySeen } from "../src/files";
 import { RAPPEL_ABSENT } from "../src/files/commun";
 import { gitRoutes } from "../src/git/routes";
 import { configTest, entetes, journalMuet } from "./aides";
@@ -29,7 +29,7 @@ export async function realHost(): Promise<RealHost> {
   const [root, cleanup] = dossierTemporaire("elpis-git-real-");
   const sandbox = new BacTest(root, "alice");
   const work = sandbox.sandboxPath;
-  oublierAnciensVus();
+  forgetLegacySeen();
   const agent = new AgentClient(sandbox);
   const app = await creerAppToolhost({
     tc: configTest(),

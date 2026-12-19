@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/git/famille.ts — famille `git` servie par l'hôte (llm_core/tools/git_tools.py) : 10 outils, définitions figées par le golden, compte de l'appel, identifiants (lus, jamais reçus) et PR par rappel au core. */
 import type { PortProfilRappel } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
-import type { CompteRappel, SourceGit } from "../../files";
+import type { CallbackAccount, GitSource } from "../../files";
 import { getUsername, typedToolFromGolden } from "@elpis/mcp-tools";
 import type { ContexteAppel, Golden, ToolDefinition } from "@elpis/mcp-tools";
 import type { z } from "zod";
@@ -24,24 +24,24 @@ import { lireSousAgent } from "@elpis/security";
 import { brancherRappelProfil, Espace } from "../espace";
 import { gitAction } from "./action";
 import { gitClone } from "./clone";
-import { appelDe, CompteGit, errGit, strExc } from "./commun";
+import { callerOf, GitAccount, gitError, strExc } from "./common";
 import { gitWrite } from "./ecriture";
-import { gitQuery } from "./requete";
+import { gitQuery } from "./query";
 import { gitRf } from "./rf";
 import { gitAbandon, gitCommit, gitInspect, gitStartWork, gitSubmit, noRemoteRefusal } from "./work";
 import type { PrPort } from "./work";
 
 /** Ce que la famille demande au core : identifiants et hôtes des comptes git (présence sans lecture comprise), identité, profil réseau, PR. */
-export type RappelGit = SourceGit &
+export type RappelGit = GitSource &
   PortProfilRappel &
   Partial<PrPort> & {
     identityForUsername(
       username: string,
     ): Promise<{ readonly user_id: number; readonly network_profile_id: string } | null>;
-    identifiantGitDisponible?(compte: CompteRappel, remoteUrl: string): Promise<boolean>;
+    identifiantGitDisponible?(compte: CallbackAccount, remoteUrl: string): Promise<boolean>;
   };
 
-const SANS_RAPPEL: SourceGit = {
+const SANS_RAPPEL: GitSource = {
   gitCredential: async () => null,
   connectorHosts: async () => [],
   connectorScopes: async () => [],
@@ -50,17 +50,17 @@ const SANS_RAPPEL: SourceGit = {
 /** Outils de la famille `git`, dans l'ordre de `register` (git_tools.py), chacun sur le bac du compte de l'appel (panne de l'espace → `unexpected: …`). */
 export function outilsGit(rappel: RappelGit | null = null): ToolDefinition[] {
   const g = goldenGit as Golden;
-  const source: CompteGit["source"] = rappel ?? SANS_RAPPEL;
+  const source: GitAccount["source"] = rappel ?? SANS_RAPPEL;
   const pr: PrPort | null = rappel?.ouvrirPr ? { ouvrirPr: rappel.ouvrirPr.bind(rappel) } : null;
   const surCompte =
-    <A>(f: (c: CompteGit, a: A, ctx: ContexteAppel) => Promise<Dict>, remoteDAbord?: (a: A) => string) =>
+    <A>(f: (c: GitAccount, a: A, ctx: ContexteAppel) => Promise<Dict>, remoteDAbord?: (a: A) => string) =>
     async (a: A, ctx: ContexteAppel): Promise<Dict> => {
       const username = getUsername(ctx);
-      let c: CompteGit;
+      let c: GitAccount;
       try {
-        c = new CompteGit(username, await Espace.pour(username), source, appelDe(ctx));
+        c = new GitAccount(username, await Espace.pour(username), source, callerOf(ctx));
       } catch (e) {
-        return errGit(`unexpected: ${strExc(e)}`);
+        return gitError(`unexpected: ${strExc(e)}`);
       }
       if (remoteDAbord !== undefined && lireSousAgent(ctx.meta?.["subagent"])?.type === "pr") {
         const refus = await noRemoteRefusal(c, remoteDAbord(a));

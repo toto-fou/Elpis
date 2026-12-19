@@ -5816,7 +5816,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "Remote \u00ab origin \u00bb introuvable"
+     "detail": "remote 'origin' not found"
     },
     "appels": [
      [
@@ -5925,7 +5925,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "Remote \u00ab up \u00bb : plusieurs URL, non prises en charge par le relais"
+     "detail": "remote 'up' has several URLs, which the relay does not support"
     },
     "appels": [
      [
@@ -6341,7 +6341,7 @@
      {
       "refus_relais": [
        "blocked_remote",
-       "D\u00e9p\u00f4t refus\u00e9 (anti-SSRF) : boucle"
+       "repository refused (SSRF protection): boucle"
       ]
      }
     ]
@@ -6349,7 +6349,7 @@
    "sortie": {
     "statut": 403,
     "corps": {
-     "detail": "D\u00e9p\u00f4t refus\u00e9 (anti-SSRF) : boucle"
+     "detail": "repository refused (SSRF protection): boucle"
     },
     "appels": [
      [
@@ -7981,13 +7981,13 @@
    "pull": {
     "refus_relais": [
      "no_remote",
-     "Remote \u00ab origin \u00bb introuvable"
+     "remote 'origin' not found"
     ]
    },
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "Remote \u00ab origin \u00bb introuvable"
+     "detail": "remote 'origin' not found"
     },
     "appels": [
      [

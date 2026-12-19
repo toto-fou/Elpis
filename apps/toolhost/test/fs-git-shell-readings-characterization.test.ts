@@ -13,9 +13,9 @@ import { outline, trouverReferences } from "../src/mcp/fs/code";
 import { trouverAvecContexte } from "../src/mcp/fs/edition";
 import { parseSince } from "../src/mcp/fs/since";
 import { faireDiff, statsDiff } from "../src/mcp/fs/texte";
-import { brancheValide, CompteGit, ligneEchec, politique } from "../src/mcp/git/commun";
-import { gitQuery } from "../src/mcp/git/requete";
-import type { ArgsRequete } from "../src/mcp/git/requete";
+import { validBranch, GitAccount, failureLine, repoPolicy } from "../src/mcp/git/common";
+import { gitQuery } from "../src/mcp/git/query";
+import type { QueryArgs } from "../src/mcp/git/query";
 import { gitInspect } from "../src/mcp/git/work";
 import { clipMarked, executeShell } from "../src/mcp/shell/outil";
 import type { AppuisShell } from "../src/mcp/shell/outil";
@@ -58,8 +58,8 @@ class ScriptedSpace extends Espace {
   }
 }
 
-const account = (s: Espace): CompteGit =>
-  new CompteGit("alice", s, {
+const account = (s: Espace): GitAccount =>
+  new GitAccount("alice", s, {
     gitCredential: async () => null,
     connectorHosts: async () => [],
     connectorScopes: async () => [],
@@ -274,7 +274,7 @@ describe("git tools: outputs of git", () => {
     expect(r["remotes"]).toEqual(expected);
   });
 
-  const query = (action: string, extra: Partial<ArgsRequete> = {}): ArgsRequete => ({
+  const query = (action: string, extra: Partial<QueryArgs> = {}): QueryArgs => ({
     repo: "p",
     action,
     target: "",
@@ -359,7 +359,7 @@ describe("git tools: outputs of git", () => {
     [{ stderr: 5, stdout: null, returncode: 3 }, "exit code 3"],
   ];
   it.each(FAILURES)("failure line of %j", (r, expected) => {
-    expect(ligneEchec(r)).toBe(expected);
+    expect(failureLine(r)).toBe(expected);
   });
 
   const BRANCHES: readonly [string, boolean][] = [
@@ -383,8 +383,8 @@ describe("git tools: outputs of git", () => {
     ["", false],
   ];
   it.each(BRANCHES)("branch name %j accepted: %s", (name, accepted) => {
-    if (accepted) expect(brancheValide(name)).toBe(name);
-    else expect(() => brancheValide(name)).toThrow(`Invalid branch name: ${JSON.stringify(name)}`);
+    if (accepted) expect(validBranch(name)).toBe(name);
+    else expect(() => validBranch(name)).toThrow(`Invalid branch name: ${JSON.stringify(name)}`);
   });
 });
 
@@ -429,13 +429,13 @@ describe("git tools: the branch policy file .git-tool-policy.json", () => {
     ["not json", PROTECTED, PREFIXES],
   ];
   it.each(POLICIES)("policy %j", async (text, protectedBranches, prefixes) => {
-    const pol = await politique(account(new ScriptedSpace({}, { "./.git-tool-policy.json": text })), "");
+    const pol = await repoPolicy(account(new ScriptedSpace({}, { "./.git-tool-policy.json": text })), "");
     expect(pol).toEqual({ protected_branches: protectedBranches, allowed_agent_prefixes: prefixes });
   });
 
   it("bytes that are not UTF-8 read as the defaults", async () => {
     const bytes = Buffer.from([0xff, 0xfe, 0x7b]);
-    const pol = await politique(account(new ScriptedSpace({}, { "./.git-tool-policy.json": bytes })), "");
+    const pol = await repoPolicy(account(new ScriptedSpace({}, { "./.git-tool-policy.json": bytes })), "");
     expect(pol).toEqual({ protected_branches: PROTECTED, allowed_agent_prefixes: PREFIXES });
   });
 
@@ -443,7 +443,10 @@ describe("git tools: the branch policy file .git-tool-policy.json", () => {
     "agent refusal %s: the defaults",
     async (code) => {
       const failure = new AgentError(code, "x");
-      const pol = await politique(account(new ScriptedSpace({}, { "./.git-tool-policy.json": failure })), "");
+      const pol = await repoPolicy(
+        account(new ScriptedSpace({}, { "./.git-tool-policy.json": failure })),
+        "",
+      );
       expect(pol).toEqual({ protected_branches: PROTECTED, allowed_agent_prefixes: PREFIXES });
     },
   );
@@ -451,7 +454,7 @@ describe("git tools: the branch policy file .git-tool-policy.json", () => {
   it("any other agent failure refuses the call", async () => {
     const failure = new AgentError("timeout", "slow");
     await expect(
-      politique(account(new ScriptedSpace({}, { "./.git-tool-policy.json": failure })), ""),
+      repoPolicy(account(new ScriptedSpace({}, { "./.git-tool-policy.json": failure })), ""),
     ).rejects.toThrow("policy_unreadable: timeout");
   });
 });

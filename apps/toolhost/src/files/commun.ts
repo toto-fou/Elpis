@@ -4,7 +4,7 @@ import { bacDuCompte } from "@elpis/sandbox";
 
 import { envInt } from "@elpis/config";
 import { AgentClient, AgentError, parAgent as parAgentFichiers } from ".";
-import type { GrepFileHit, GrepHit, ListEntry, SourceGit, StatEntry } from ".";
+import type { GitSource, GrepFileHit, GrepHit, ListEntry, StatEntry } from ".";
 import type { FastifyReply } from "fastify";
 
 import { BAC_DU_COMPTE } from "../apercu-fichiers";
@@ -36,7 +36,7 @@ export const BAC_REGISTRE: BacFichiers = {
 };
 
 /** Rappels vers le core (`/api/internal/*`) dont ont besoin ces routes ; `ClientRappel` les fournit. */
-export interface RappelFichiers extends SourceGit {
+export interface RappelFichiers extends GitSource {
   /** `sandbox_quota_mb` des réglages du compte, `null` sans surcharge ; `undefined` : inconnu (core injoignable). */
   quotaCompte(uid: number): Promise<number | null | undefined>;
   /** `save_git_credential` pour le compte de l'enveloppe : identifiant saisi au clone enregistré pour l'hôte du dépôt ; vrai s'il l'a été. */
@@ -48,7 +48,7 @@ export interface RappelFichiers extends SourceGit {
     typeFournisseur: string,
     portee?: string | null,
   ): Promise<boolean>;
-  /** `import_legacy_git_credentials` : connecteurs créés, `-1` si l'import a échoué, `IMPORT_GARDE` si des hôtes ont été refusés (fichier gardé). */
+  /** `import_legacy_git_credentials` : connecteurs créés, `-1` si l'import a échoué, `IMPORT_KEPT` si des hôtes ont été refusés (fichier gardé). */
   importAncien(
     compte: { readonly user_id: number; readonly username: string },
     donnees: Buffer,

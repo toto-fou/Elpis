@@ -379,13 +379,12 @@
        "p",
        [
         "remote",
-        "get-url",
-        "origin"
+        "-v"
        ]
       ],
       [
        0,
-       "https://h/o/r.git\n",
+       "origin\thttps://h/o/r.git (fetch)\norigin\thttps://h/o/r.git (push)\n",
        "",
        false,
        false
@@ -542,8 +541,7 @@
       "p",
       [
        "remote",
-       "get-url",
-       "origin"
+       "-v"
       ],
       30,
       8388608,
@@ -559,17 +557,6 @@
       ],
       30,
       8388608,
-      true
-     ],
-     [
-      "stat",
-      [
-       "p/.git/rebase-merge",
-       "p/.git/rebase-apply/rebasing",
-       "p/.git/MERGE_HEAD",
-       "p/.git/CHERRY_PICK_HEAD",
-       "p/.git/REVERT_HEAD"
-      ],
       true
      ],
      [
@@ -595,6 +582,17 @@
       ],
       30,
       8388608,
+      true
+     ],
+     [
+      "stat",
+      [
+       "p/.git/rebase-merge",
+       "p/.git/rebase-apply/rebasing",
+       "p/.git/MERGE_HEAD",
+       "p/.git/CHERRY_PICK_HEAD",
+       "p/.git/REVERT_HEAD"
+      ],
       true
      ]
     ]
@@ -649,13 +647,12 @@
        "p",
        [
         "remote",
-        "get-url",
-        "origin"
+        "-v"
        ]
       ],
       [
        2,
-       "x",
+       "",
        "",
        false,
        false
@@ -707,8 +704,7 @@
       "p",
       [
        "remote",
-       "get-url",
-       "origin"
+       "-v"
       ],
       30,
       8388608,
@@ -943,8 +939,7 @@
       "p",
       [
        "remote",
-       "get-url",
-       "origin"
+       "-v"
       ],
       30,
       8388608,
@@ -1153,8 +1148,20 @@
       "p",
       [
        "remote",
-       "get-url",
-       "origin"
+       "-v"
+      ],
+      30,
+      8388608,
+      true
+     ],
+     [
+      "git",
+      "p",
+      [
+       "diff",
+       "--cached",
+       "--numstat",
+       "-z"
       ],
       30,
       8388608,
@@ -1169,19 +1176,6 @@
        "p/.git/CHERRY_PICK_HEAD",
        "p/.git/REVERT_HEAD"
       ],
-      true
-     ],
-     [
-      "git",
-      "p",
-      [
-       "diff",
-       "--cached",
-       "--numstat",
-       "-z"
-      ],
-      30,
-      8388608,
       true
      ]
     ]
@@ -1299,8 +1293,7 @@
       "~",
       [
        "remote",
-       "get-url",
-       "origin"
+       "-v"
       ],
       30,
       8388608,
@@ -1562,12 +1555,12 @@
        [
         "log",
         "-3",
-        "--format=%H|%h|%an|%ae|%at|%s"
+        "--format=%H|%h|%an|%s"
        ]
       ],
       [
        0,
-       "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|aaaaaaa|Alice|a@x|1700000000|msg | avec | barres\nincomplet|x\n",
+       "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|aaaaaaa|Alice|msg | avec | barres\nincomplet|x\n",
        "",
        false,
        false
@@ -1583,8 +1576,6 @@
        "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
        "short": "aaaaaaa",
        "author": "Alice",
-       "email": "a@x",
-       "timestamp": 1700000000,
        "message": "msg | avec | barres"
       }
      ]
@@ -1604,7 +1595,7 @@
       [
        "log",
        "-3",
-       "--format=%H|%h|%an|%ae|%at|%s"
+       "--format=%H|%h|%an|%s"
       ],
       30,
       8388608,
@@ -1659,7 +1650,7 @@
       [
        "log",
        "-1",
-       "--format=%H|%h|%an|%ae|%at|%s"
+       "--format=%H|%h|%an|%s"
       ],
       30,
       8388608,
@@ -1714,7 +1705,7 @@
       [
        "log",
        "-100",
-       "--format=%H|%h|%an|%ae|%at|%s"
+       "--format=%H|%h|%an|%s"
       ],
       30,
       8388608,
@@ -1988,79 +1979,6 @@
    }
   },
   {
-   "nom": "log : horodatage illisible",
-   "methode": "GET",
-   "route": "/api/sandbox/git/log",
-   "query": {
-    "repo": "p"
-   },
-   "agent": {
-    "stat": [
-     [
-      [
-       "p",
-       "p/.git"
-      ],
-      [
-       {
-        "kind": "dir"
-       },
-       {
-        "kind": "dir"
-       }
-      ]
-     ]
-    ],
-    "git": [
-     [
-      [
-       "p",
-       [
-        "log",
-        "-30",
-        "--format=%H|%h|%an|%ae|%at|%s"
-       ]
-      ],
-      [
-       0,
-       "a|b|c|d|x|s\n",
-       "",
-       false,
-       false
-      ]
-     ]
-    ]
-   },
-   "sortie": {
-    "statut": 200,
-    "corps": {
-     "commits": []
-    },
-    "appels": [
-     [
-      "stat",
-      [
-       "p",
-       "p/.git"
-      ],
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "log",
-       "-30",
-       "--format=%H|%h|%an|%ae|%at|%s"
-      ],
-      30,
-      8388608,
-      false
-     ]
-    ]
-   }
-  },
-  {
    "nom": "diff index\u00e9 d'un fichier",
    "methode": "GET",
    "route": "/api/sandbox/git/diff",
@@ -2200,9 +2118,7 @@
    "methode": "POST",
    "route": "/api/sandbox/git/init",
    "corps": {
-    "dir": " neuf/sous ",
-    "user_name": " Moi ",
-    "user_email": ""
+    "dir": " neuf/sous "
    },
    "agent": {
     "git": [
@@ -2248,18 +2164,6 @@
        "init",
        "-b",
        "main"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "neuf/sous",
-      [
-       "config",
-       "user.name",
-       "Moi"
       ],
       30,
       8388608,
@@ -2414,9 +2318,6 @@
    "corps": {
     "url": "http://169.254.169.254/x.git"
    },
-   "gardes": {
-    "http://169.254.169.254/x.git": "blocked_ip (169.254.169.254)"
-   },
    "sortie": {
     "statut": 403,
     "corps": {
@@ -2424,12 +2325,58 @@
     },
     "appels": [
      [
-      "garde",
+      "stat",
+      [
+       "x"
+      ],
+      false
+     ],
+     [
+      "reseau",
+      "",
+      [
+       "-c",
+       "init.defaultBranch=main",
+       "clone",
+       "--",
+       "http://169.254.169.254/x.git",
+       "x"
+      ],
       "http://169.254.169.254/x.git",
-      1
+      null,
+      null,
+      300,
+      8388608
+     ],
+     [
+      "fsop",
+      "remove",
+      {
+       "path": "x",
+       "recursive": true,
+       "missing_ok": true
+      }
      ]
     ]
-   }
+   },
+   "reseau": [
+    [
+     [
+      "-c",
+      "init.defaultBranch=main",
+      "clone",
+      "--",
+      "http://169.254.169.254/x.git",
+      "x"
+     ],
+     {
+      "refus_relais": [
+       "blocked_remote",
+       "URL refused (SSRF protection): blocked_ip (169.254.169.254)"
+      ]
+     }
+    ]
+   ]
   },
   {
    "nom": "clone : nom invalide",
@@ -2444,13 +2391,7 @@
     "corps": {
      "detail": "Invalid folder name"
     },
-    "appels": [
-     [
-      "garde",
-      "https://h/o/r.git",
-      1
-     ]
-    ]
+    "appels": []
    }
   },
   {
@@ -2493,11 +2434,6 @@
      "detail": "Folder 'r' already exists and is not empty"
     },
     "appels": [
-     [
-      "garde",
-      "https://h/o/r.git",
-      1
-     ],
      [
       "stat",
       [
@@ -2544,11 +2480,6 @@
     },
     "appels": [
      [
-      "garde",
-      "https://h/o/r.git",
-      1
-     ],
-     [
       "stat",
       [
        "r"
@@ -2591,11 +2522,6 @@
      "credentials_saved": true
     },
     "appels": [
-     [
-      "garde",
-      "https://h/o/d\u00e9p\u00f4t.git",
-      1
-     ],
      [
       "stat",
       [
@@ -2667,11 +2593,6 @@
      "credentials_saved": false
     },
     "appels": [
-     [
-      "garde",
-      "https://h/o/r.git",
-      1
-     ],
      [
       "stat",
       [
@@ -2752,11 +2673,6 @@
      "detail": "fatal: introuvable"
     },
     "appels": [
-     [
-      "garde",
-      "https://h/o/r.git",
-      1
-     ],
      [
       "stat",
       [
@@ -2842,11 +2758,6 @@
     },
     "appels": [
      [
-      "garde",
-      "https://h/o/r.git",
-      1
-     ],
-     [
       "stat",
       [
        "r"
@@ -2918,11 +2829,6 @@
     },
     "appels": [
      [
-      "garde",
-      "https://h/o/r.git",
-      1
-     ],
-     [
       "stat",
       [
        "r"
@@ -2989,11 +2895,6 @@
      "detail": "URL de d\u00e9p\u00f4t mal form\u00e9e"
     },
     "appels": [
-     [
-      "garde",
-      "https://h/o/r.git",
-      1
-     ],
      [
       "stat",
       [
@@ -3798,7 +3699,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "rien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 v\n\u2026\n valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider"
+     "detail": "rien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider\nrien \u00e0 valider"
     },
     "appels": [
      [
@@ -3899,7 +3800,7 @@
       "--porcelain",
       "--end-of-options",
       "origin",
-      "main"
+      "refs/heads/main"
      ],
      [
       0,
@@ -3912,7 +3813,7 @@
       "push",
       "--end-of-options",
       "origin",
-      "main"
+      "refs/heads/main"
      ],
      [
       0,
@@ -3972,7 +3873,7 @@
        "--porcelain",
        "--end-of-options",
        "origin",
-       "main"
+       "refs/heads/main"
       ],
       "https://h/o/r.git",
       [],
@@ -3990,7 +3891,7 @@
        "push",
        "--end-of-options",
        "origin",
-       "main"
+       "refs/heads/main"
       ],
       "https://h/o/r.git",
       [
@@ -4079,7 +3980,7 @@
       "--porcelain",
       "--end-of-options",
       "origin",
-      "main"
+      "refs/heads/main"
      ],
      [
       0,
@@ -4139,7 +4040,7 @@
        "--porcelain",
        "--end-of-options",
        "origin",
-       "main"
+       "refs/heads/main"
       ],
       "https://h/o/r.git",
       [],
@@ -4223,7 +4124,7 @@
       "--set-upstream",
       "--end-of-options",
       "origin",
-      "neuve"
+      "refs/heads/neuve"
      ],
      [
       0,
@@ -4237,7 +4138,7 @@
       "--set-upstream",
       "--end-of-options",
       "origin",
-      "neuve"
+      "refs/heads/neuve"
      ],
      [
       1,
@@ -4249,7 +4150,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "erreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerr\n\u2026\neur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur"
+     "detail": "erreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\ne\n\u2026\nur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur\nerreur"
     },
     "appels": [
      [
@@ -4319,7 +4220,7 @@
        "--set-upstream",
        "--end-of-options",
        "origin",
-       "neuve"
+       "refs/heads/neuve"
       ],
       "https://h/o/r.git",
       [],
@@ -4335,7 +4236,7 @@
        "--set-upstream",
        "--end-of-options",
        "origin",
-       "neuve"
+       "refs/heads/neuve"
       ],
       "https://h/o/r.git",
       [
@@ -4423,7 +4324,7 @@
       "--force-with-lease",
       "--end-of-options",
       "origin",
-      "main"
+      "refs/heads/main"
      ],
      [
       0,
@@ -4437,7 +4338,7 @@
       "--force-with-lease",
       "--end-of-options",
       "origin",
-      "main"
+      "refs/heads/main"
      ],
      [
       0,
@@ -4498,7 +4399,7 @@
        "--force-with-lease",
        "--end-of-options",
        "origin",
-       "main"
+       "refs/heads/main"
       ],
       "https://h/o/r.git",
       [],
@@ -4514,7 +4415,7 @@
        "--force-with-lease",
        "--end-of-options",
        "origin",
-       "main"
+       "refs/heads/main"
       ],
       "https://h/o/r.git",
       [
@@ -4600,7 +4501,7 @@
       "--porcelain",
       "--end-of-options",
       "origin",
-      "main"
+      "refs/heads/main"
      ],
      [
       0,
@@ -4659,7 +4560,7 @@
        "--porcelain",
        "--end-of-options",
        "origin",
-       "main"
+       "refs/heads/main"
       ],
       "https://h/o/r.git",
       [],
@@ -4743,7 +4644,7 @@
       "--porcelain",
       "--end-of-options",
       "origin",
-      "main"
+      "refs/heads/main"
      ],
      [
       0,
@@ -4802,7 +4703,7 @@
        "--porcelain",
        "--end-of-options",
        "origin",
-       "main"
+       "refs/heads/main"
       ],
       "https://h/o/r.git",
       [],
@@ -4888,7 +4789,7 @@
       "--force-with-lease",
       "--end-of-options",
       "origin",
-      "v1"
+      "refs/heads/v1"
      ],
      [
       0,
@@ -4948,7 +4849,7 @@
        "--force-with-lease",
        "--end-of-options",
        "origin",
-       "v1"
+       "refs/heads/v1"
       ],
       "https://h/o/r.git",
       [],
@@ -5032,7 +4933,7 @@
       "--porcelain",
       "--end-of-options",
       "origin",
-      "main"
+      "refs/heads/main"
      ],
      [
       1,
@@ -5091,7 +4992,7 @@
        "--porcelain",
        "--end-of-options",
        "origin",
-       "main"
+       "refs/heads/main"
       ],
       "https://h/o/r.git",
       [],
@@ -5175,7 +5076,7 @@
       "--porcelain",
       "--end-of-options",
       "origin",
-      "main"
+      "refs/heads/main"
      ],
      [
       128,
@@ -5187,7 +5088,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": ""
+     "detail": "git gave no reason (exit code 128)"
     },
     "appels": [
      [
@@ -5234,7 +5135,7 @@
        "--porcelain",
        "--end-of-options",
        "origin",
-       "main"
+       "refs/heads/main"
       ],
       "https://h/o/r.git",
       [],
@@ -5318,7 +5219,7 @@
       "--porcelain",
       "--end-of-options",
       "origin",
-      "main"
+      "refs/heads/main"
      ],
      [
       128,
@@ -5384,7 +5285,7 @@
        "--porcelain",
        "--end-of-options",
        "origin",
-       "main"
+       "refs/heads/main"
       ],
       "https://h/o/r.git",
       [],
@@ -5468,7 +5369,7 @@
       "--porcelain",
       "--end-of-options",
       "origin",
-      "main"
+      "refs/heads/main"
      ],
      [
       1,
@@ -5480,7 +5381,7 @@
    "sortie": {
     "statut": 400,
     "corps": {
-     "detail": "Push refused by the remote repository"
+     "detail": "git gave no reason (exit code 1)"
     },
     "appels": [
      [
@@ -5527,7 +5428,7 @@
        "--porcelain",
        "--end-of-options",
        "origin",
-       "main"
+       "refs/heads/main"
       ],
       "https://h/o/r.git",
       [],
@@ -5961,7 +5862,7 @@
       "--porcelain",
       "--end-of-options",
       "origin",
-      "main"
+      "refs/heads/main"
      ],
      [
       124,
@@ -6022,7 +5923,7 @@
        "--porcelain",
        "--end-of-options",
        "origin",
-       "main"
+       "refs/heads/main"
       ],
       "https://h/o/r.git",
       [],
@@ -6106,7 +6007,7 @@
       "--porcelain",
       "--end-of-options",
       "origin",
-      "main"
+      "refs/heads/main"
      ],
      {
       "refus_relais": [
@@ -6166,7 +6067,7 @@
        "--porcelain",
        "--end-of-options",
        "origin",
-       "main"
+       "refs/heads/main"
       ],
       "https://h/o/r.git",
       [],
@@ -7996,10 +7897,7 @@
       "git",
       "p",
       [
-       "for-each-ref",
-       "--points-at=HEAD",
-       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
-       "refs/heads"
+       "remote"
       ],
       30,
       8388608,
@@ -8009,7 +7907,10 @@
       "git",
       "p",
       [
-       "remote"
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
       ],
       30,
       8388608,
@@ -8183,10 +8084,7 @@
       "git",
       "p",
       [
-       "for-each-ref",
-       "--points-at=HEAD",
-       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
-       "refs/heads"
+       "remote"
       ],
       30,
       8388608,
@@ -8196,7 +8094,10 @@
       "git",
       "p",
       [
-       "remote"
+       "for-each-ref",
+       "--points-at=HEAD",
+       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
+       "refs/heads"
       ],
       30,
       8388608,
@@ -8260,10 +8161,9 @@
     ]
    },
    "sortie": {
-    "statut": 200,
+    "statut": 400,
     "corps": {
-     "ok": true,
-     "skipped": []
+     "detail": "No remote repository: set its address first"
     },
     "appels": [
      [
@@ -8272,19 +8172,6 @@
        "p",
        "p/.git"
       ],
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "for-each-ref",
-       "--points-at=HEAD",
-       "--format=%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)",
-       "refs/heads"
-      ],
-      30,
-      8388608,
       false
      ],
      [
@@ -8657,6 +8544,37 @@
       "git",
       "p",
       [
+       "for-each-ref",
+       "--format=%(refname)%00%(refname:short)",
+       "refs/heads/dev",
+       "refs/remotes/dev"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "diff",
+       "--name-only",
+       "--no-renames",
+       "--ignore-submodules",
+       "-z",
+       "--cached",
+       "--diff-filter=D",
+       "dev",
+       "--"
+      ],
+      60,
+      16777216,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "merge",
        "--no-edit",
        "-X",
@@ -8851,6 +8769,37 @@
       "git",
       "p",
       [
+       "for-each-ref",
+       "--format=%(refname)%00%(refname:short)",
+       "refs/heads/dev",
+       "refs/remotes/dev"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "diff",
+       "--name-only",
+       "--no-renames",
+       "--ignore-submodules",
+       "-z",
+       "--cached",
+       "--diff-filter=D",
+       "dev",
+       "--"
+      ],
+      60,
+      16777216,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "merge",
        "--no-edit",
        "--end-of-options",
@@ -8997,14 +8946,13 @@
        "p",
        [
         "log",
-        "--oneline",
         "HEAD..dev",
-        "--format=%h|%s|%an"
+        "--format=%H|%h|%an|%s"
        ]
       ],
       [
        0,
-       "\nabc|msg|bob\nseul\nd|a|b|c\n",
+       "\nabcabc|abc|bob|msg\nseul\ndd|d|b|a|c\n",
        "",
        false,
        false
@@ -9036,14 +8984,16 @@
      "branch": "dev",
      "commits": [
       {
+       "hash": "abcabc",
        "short": "abc",
-       "message": "msg",
-       "author": "bob"
+       "author": "bob",
+       "message": "msg"
       },
       {
+       "hash": "dd",
        "short": "d",
-       "message": "a",
-       "author": "b|c"
+       "author": "b",
+       "message": "a|c"
       }
      ],
      "files": [
@@ -9074,10 +9024,22 @@
       "git",
       "p",
       [
+       "for-each-ref",
+       "--format=%(refname)%00%(refname:short)",
+       "refs/heads/dev",
+       "refs/remotes/dev"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "log",
-       "--oneline",
        "HEAD..dev",
-       "--format=%h|%s|%an"
+       "--format=%H|%h|%an|%s"
       ],
       30,
       8388608,
@@ -9227,6 +9189,32 @@
       "git",
       "p",
       [
+       "for-each-ref",
+       "--format=%(refname)%00%(refname:short)",
+       "refs/heads/dev",
+       "refs/remotes/dev"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "merge-base",
+       "--is-ancestor",
+       "dev",
+       "HEAD"
+      ],
+      60,
+      1048576,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "rebase",
        "--end-of-options",
        "dev"
@@ -9256,8 +9244,7 @@
    "route": "/api/sandbox/git/stash",
    "corps": {
     "repo": "p",
-    "action": "push",
-    "message": "wip"
+    "action": "push"
    },
    "agent": {
     "stat": [
@@ -9277,22 +9264,6 @@
      ]
     ],
     "git": [
-     [
-      [
-       "p",
-       [
-        "stash",
-        "list"
-       ]
-      ],
-      [
-       0,
-       "stash@{0}: wip\nstash@{1}: x\n",
-       "",
-       false,
-       false
-      ]
-     ],
      [
       [
        "p",
@@ -9353,10 +9324,25 @@
       "git",
       "p",
       [
+       "diff",
+       "--name-only",
+       "--no-renames",
+       "--ignore-submodules",
+       "-z",
+       "--diff-filter=D",
+       "HEAD",
+       "--"
+      ],
+      60,
+      16777216,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "stash",
-       "push",
-       "-m",
-       "wip"
+       "push"
       ],
       300,
       8388608,
@@ -9371,8 +9357,7 @@
    "route": "/api/sandbox/git/stash",
    "corps": {
     "repo": "p",
-    "action": "pop",
-    "message": "wip"
+    "action": "pop"
    },
    "agent": {
     "stat": [
@@ -9392,22 +9377,6 @@
      ]
     ],
     "git": [
-     [
-      [
-       "p",
-       [
-        "stash",
-        "list"
-       ]
-      ],
-      [
-       0,
-       "stash@{0}: wip\nstash@{1}: x\n",
-       "",
-       false,
-       false
-      ]
-     ],
      [
       [
        "p",
@@ -9498,6 +9467,24 @@
       "git",
       "p",
       [
+       "diff",
+       "--name-only",
+       "--no-renames",
+       "--ignore-submodules",
+       "-z",
+       "--cached",
+       "--diff-filter=D",
+       "stash@{0}",
+       "--"
+      ],
+      60,
+      16777216,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "stash",
        "pop"
       ],
@@ -9521,219 +9508,12 @@
    }
   },
   {
-   "nom": "stash list",
-   "methode": "POST",
-   "route": "/api/sandbox/git/stash",
-   "corps": {
-    "repo": "p",
-    "action": "list",
-    "message": "wip"
-   },
-   "agent": {
-    "stat": [
-     [
-      [
-       "p",
-       "p/.git"
-      ],
-      [
-       {
-        "kind": "dir"
-       },
-       {
-        "kind": "dir"
-       }
-      ]
-     ]
-    ],
-    "git": [
-     [
-      [
-       "p",
-       [
-        "stash",
-        "list"
-       ]
-      ],
-      [
-       0,
-       "stash@{0}: wip\nstash@{1}: x\n",
-       "",
-       false,
-       false
-      ]
-     ],
-     [
-      [
-       "p",
-       [
-        "stash",
-        "pop"
-       ]
-      ],
-      [
-       1,
-       "",
-       "conflit\n",
-       false,
-       false
-      ]
-     ]
-    ]
-   },
-   "sortie": {
-    "statut": 200,
-    "corps": {
-     "ok": true,
-     "stashes": [
-      "stash@{0}: wip",
-      "stash@{1}: x"
-     ]
-    },
-    "appels": [
-     [
-      "stat",
-      [
-       "p",
-       "p/.git"
-      ],
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "stash",
-       "list"
-      ],
-      300,
-      8388608,
-      false
-     ]
-    ]
-   }
-  },
-  {
-   "nom": "stash drop",
-   "methode": "POST",
-   "route": "/api/sandbox/git/stash",
-   "corps": {
-    "repo": "p",
-    "action": "drop",
-    "message": "wip"
-   },
-   "agent": {
-    "stat": [
-     [
-      [
-       "p",
-       "p/.git"
-      ],
-      [
-       {
-        "kind": "dir"
-       },
-       {
-        "kind": "dir"
-       }
-      ]
-     ]
-    ],
-    "git": [
-     [
-      [
-       "p",
-       [
-        "stash",
-        "list"
-       ]
-      ],
-      [
-       0,
-       "stash@{0}: wip\nstash@{1}: x\n",
-       "",
-       false,
-       false
-      ]
-     ],
-     [
-      [
-       "p",
-       [
-        "stash",
-        "pop"
-       ]
-      ],
-      [
-       1,
-       "",
-       "conflit\n",
-       false,
-       false
-      ]
-     ]
-    ]
-   },
-   "sortie": {
-    "statut": 200,
-    "corps": {
-     "ok": true,
-     "message": ""
-    },
-    "appels": [
-     [
-      "stat",
-      [
-       "p",
-       "p/.git"
-      ],
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "ls-files",
-       "-u",
-       "-z"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "stat",
-      [
-       "p/.git/rebase-merge",
-       "p/.git/rebase-apply/rebasing",
-       "p/.git/MERGE_HEAD",
-       "p/.git/CHERRY_PICK_HEAD",
-       "p/.git/REVERT_HEAD"
-      ],
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "stash",
-       "drop"
-      ],
-      300,
-      8388608,
-      false
-     ]
-    ]
-   }
-  },
-  {
    "nom": "stash autre",
    "methode": "POST",
    "route": "/api/sandbox/git/stash",
    "corps": {
     "repo": "p",
-    "action": "autre",
-    "message": "wip"
+    "action": "autre"
    },
    "agent": {
     "stat": [
@@ -9753,22 +9533,6 @@
      ]
     ],
     "git": [
-     [
-      [
-       "p",
-       [
-        "stash",
-        "list"
-       ]
-      ],
-      [
-       0,
-       "stash@{0}: wip\nstash@{1}: x\n",
-       "",
-       false,
-       false
-      ]
-     ],
      [
       [
        "p",
@@ -9811,8 +9575,7 @@
    "route": "/api/sandbox/git/stash",
    "corps": {
     "repo": "p",
-    "action": 3,
-    "message": "wip"
+    "action": 3
    },
    "agent": {
     "stat": [
@@ -9832,22 +9595,6 @@
      ]
     ],
     "git": [
-     [
-      [
-       "p",
-       [
-        "stash",
-        "list"
-       ]
-      ],
-      [
-       0,
-       "stash@{0}: wip\nstash@{1}: x\n",
-       "",
-       false,
-       false
-      ]
-     ],
      [
       [
        "p",
@@ -9890,8 +9637,7 @@
    "route": "/api/sandbox/git/remote",
    "corps": {
     "repo": "p",
-    "url": " https://h/r.git ",
-    "name": "up"
+    "url": " https://h/r.git "
    },
    "agent": {
     "stat": [
@@ -9910,26 +9656,7 @@
       ]
      ]
     ],
-    "git": [
-     [
-      [
-       "p",
-       [
-        "remote",
-        "set-url",
-        "up",
-        "https://h/r.git"
-       ]
-      ],
-      [
-       2,
-       "",
-       "",
-       false,
-       false
-      ]
-     ]
-    ]
+    "git": []
    },
    "sortie": {
     "statut": 200,
@@ -9954,10 +9681,7 @@
       "git",
       "p",
       [
-       "remote",
-       "set-url",
-       "up",
-       "https://h/r.git"
+       "remote"
       ],
       30,
       8388608,
@@ -9969,7 +9693,7 @@
       [
        "remote",
        "add",
-       "up",
+       "origin",
        "https://h/r.git"
       ],
       30,
@@ -10035,8 +9759,7 @@
    "methode": "POST",
    "route": "/api/sandbox/git/remote",
    "corps": {
-    "repo": "p",
-    "name": "a b"
+    "repo": "p"
    },
    "agent": {
     "stat": [
@@ -10104,15 +9827,12 @@
       [
        "p",
        [
-        "remote",
-        "set-url",
-        "origin",
-        "https://h/r.git"
+        "remote"
        ]
       ],
       [
-       2,
-       "",
+       0,
+       "origin\n",
        "",
        false,
        false
@@ -10123,7 +9843,7 @@
        "p",
        [
         "remote",
-        "add",
+        "set-url",
         "origin",
         "https://h/r.git"
        ]
@@ -10161,79 +9881,20 @@
       "git",
       "p",
       [
+       "remote"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "remote",
        "set-url",
        "origin",
        "https://h/r.git"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "remote",
-       "add",
-       "origin",
-       "https://h/r.git"
-      ],
-      30,
-      8388608,
-      false
-     ]
-    ]
-   }
-  },
-  {
-   "nom": "config",
-   "methode": "POST",
-   "route": "/api/sandbox/git/config",
-   "corps": {
-    "repo": "p",
-    "user.name": " N ",
-    "user.email": ""
-   },
-   "agent": {
-    "stat": [
-     [
-      [
-       "p",
-       "p/.git"
-      ],
-      [
-       {
-        "kind": "dir"
-       },
-       {
-        "kind": "dir"
-       }
-      ]
-     ]
-    ]
-   },
-   "sortie": {
-    "statut": 200,
-    "corps": {
-     "ok": true
-    },
-    "appels": [
-     [
-      "stat",
-      [
-       "p",
-       "p/.git"
-      ],
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "config",
-       "user.name",
-       "N"
       ],
       30,
       8388608,
@@ -10407,6 +10068,7 @@
         "-r",
         "--name-status",
         "-z",
+        "--diff-merges=first-parent",
         "--end-of-options",
         "abcd"
        ]
@@ -10416,25 +10078,6 @@
        "A\u0000a.txt\u0000M\u0000b c.txt\u0000",
        "",
        true,
-       false
-      ]
-     ],
-     [
-      [
-       "p",
-       [
-        "show",
-        "--no-color",
-        "--format=%s|%an|%at",
-        "--end-of-options",
-        "abcd"
-       ]
-      ],
-      [
-       0,
-       "msg|bob|1700000001\n\ndiff\n",
-       "",
-       false,
        false
       ]
      ]
@@ -10452,12 +10095,7 @@
        "status": "M",
        "path": "b c.txt"
       }
-     ],
-     "diff": "diff\n",
-     "message": "msg",
-     "author": "bob",
-     "timestamp": 1700000001,
-     "truncated": true
+     ]
     },
     "appels": [
      [
@@ -10478,20 +10116,7 @@
        "-r",
        "--name-status",
        "-z",
-       "--end-of-options",
-       "abcd"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "show",
-       "--no-color",
-       "--format=%s|%an|%at",
+       "--diff-merges=first-parent",
        "--end-of-options",
        "abcd"
       ],
@@ -10532,17 +10157,21 @@
       [
        "p",
        [
-        "show",
-        "--no-color",
-        "--format=%s|%an|%at",
+        "diff-tree",
+        "--root",
+        "--no-commit-id",
+        "-r",
+        "--name-status",
+        "-z",
+        "--diff-merges=first-parent",
         "--end-of-options",
         "abcd"
        ]
       ],
       [
        128,
-       "x",
        "",
+       "fatal: bad object abcd\n",
        false,
        false
       ]
@@ -10550,14 +10179,9 @@
     ]
    },
    "sortie": {
-    "statut": 200,
+    "statut": 400,
     "corps": {
-     "files": [],
-     "diff": "",
-     "message": "",
-     "author": "",
-     "timestamp": 0,
-     "truncated": false
+     "detail": "fatal: bad object abcd"
     },
     "appels": [
      [
@@ -10578,20 +10202,7 @@
        "-r",
        "--name-status",
        "-z",
-       "--end-of-options",
-       "abcd"
-      ],
-      30,
-      8388608,
-      false
-     ],
-     [
-      "git",
-      "p",
-      [
-       "show",
-       "--no-color",
-       "--format=%s|%an|%at",
+       "--diff-merges=first-parent",
        "--end-of-options",
        "abcd"
       ],
@@ -12005,6 +11616,24 @@
       [
        "p",
        [
+        "rev-parse",
+        "-q",
+        "--verify",
+        "HEAD^2"
+       ]
+      ],
+      [
+       1,
+       "",
+       "",
+       false,
+       false
+      ]
+     ],
+     [
+      [
+       "p",
+       [
         "revert",
         "HEAD",
         "--no-edit"
@@ -12061,6 +11690,37 @@
       "git",
       "p",
       [
+       "diff",
+       "--name-only",
+       "--no-renames",
+       "--ignore-submodules",
+       "-z",
+       "--cached",
+       "--diff-filter=D",
+       "HEAD^",
+       "--"
+      ],
+      60,
+      16777216,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "rev-parse",
+       "-q",
+       "--verify",
+       "HEAD^2"
+      ],
+      30,
+      8388608,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
        "revert",
        "HEAD",
        "--no-edit"
@@ -12097,6 +11757,24 @@
      ]
     ],
     "git": [
+     [
+      [
+       "p",
+       [
+        "rev-parse",
+        "-q",
+        "--verify",
+        "HEAD^2"
+       ]
+      ],
+      [
+       1,
+       "",
+       "",
+       false,
+       false
+      ]
+     ],
      [
       [
        "p",
@@ -12152,6 +11830,37 @@
        "p/.git/CHERRY_PICK_HEAD",
        "p/.git/REVERT_HEAD"
       ],
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "diff",
+       "--name-only",
+       "--no-renames",
+       "--ignore-submodules",
+       "-z",
+       "--cached",
+       "--diff-filter=D",
+       "HEAD^",
+       "--"
+      ],
+      60,
+      16777216,
+      false
+     ],
+     [
+      "git",
+      "p",
+      [
+       "rev-parse",
+       "-q",
+       "--verify",
+       "HEAD^2"
+      ],
+      30,
+      8388608,
       false
      ],
      [

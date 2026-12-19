@@ -26,7 +26,7 @@ import {
 } from "@elpis/security";
 import type { HoteMachine, Resolveur, SousAgentHote } from "@elpis/security";
 
-import { outputLines } from "../git/outputs";
+import { firstNames, nulFields, outputLines } from "../git/outputs";
 import { AgentError } from "./agent";
 import type { AgentClient, ResultatGitAgent } from "./agent";
 import type { GitCredential } from "./git-credential-schema";
@@ -141,6 +141,108 @@ export async function run(
     }),
   );
 }
+
+/** Files that a diff or a log names, whatever their names; `null` when git knows no such commit. A submodule is left out: its folder keeps its files. */
+async function filesNamed(
+  agent: AgentClient,
+  cwd: string,
+  command: "diff" | "log",
+  which: readonly string[],
+  paths: readonly string[] = [],
+): Promise<string[] | null> {
+  const names = ["--name-only", "--no-renames", "--ignore-submodules", "-z"];
+  const r = await run(agent, cwd, [command, ...names, ...which, "--", ...paths], { maxOut: 16 << 20 });
+  // From a list cut short, a file would be lost without a word.
+  if (r.truncated || (!r.ok && r.returncode !== 128))
+    throw new AgentError("bad_response", `git ${command}: ${r.stderr.trim() || "too many files"}`);
+  return r.ok ? nulFields(r.stdout) : null;
+}
+
+/** Files on disk that git does not track and that writing `paths` would replace; `ignored`: only those it ignores, for a command that keeps the others. */
+export async function untrackedAt(
+  agent: AgentClient,
+  cwd: string,
+  paths: readonly string[],
+  ignored = false,
+): Promise<string[]> {
+  const folders = new Set(
+    paths.flatMap((p) => [...p.matchAll(/\//gu)].map((slash) => p.slice(0, slash.index))),
+  );
+  const places = [...paths, ...folders];
+  const which = ignored ? ["--ignored", "--exclude-standard"] : [];
+  const args = ["--literal-pathspecs", "ls-files", "--others", "-z", ...which, "--"];
+  const found: string[] = [];
+  // By batches: the sandbox agent takes 4096 arguments at most, and 10,000 places.
+  for (let i = 0; i < places.length; i += 1000) {
+    const batch = places.slice(i, i + 1000);
+    const entries = await agent.stat(batch.map((p) => (cwd ? `${cwd}/${p}` : p)));
+    // A folder where one is needed is no obstacle, a link to a folder is.
+    const there = batch.filter((p, n) => {
+      const e = entries[n];
+      return e !== undefined && e.kind !== "missing" && !(e.kind === "dir" && !e.link && folders.has(p));
+    });
+    if (!there.length) continue;
+    const r = await run(agent, cwd, [...args, ...there], { maxOut: 8 << 20 });
+    if (!r.ok) throw new AgentError("bad_response", `git ls-files: ${r.stderr.trim()}`);
+    found.push(...nulFields(r.stdout));
+  }
+  return found;
+}
+
+/** Same files, where `git diff <which>` names what a command writes back (a restore, a stash, a reset). */
+export async function untrackedInPlaceOf(
+  agent: AgentClient,
+  cwd: string,
+  which: readonly string[],
+  o: { paths?: readonly string[]; ignored?: boolean } = {},
+): Promise<string[]> {
+  return untrackedAt(agent, cwd, (await filesNamed(agent, cwd, "diff", which, o.paths)) ?? [], o.ignored);
+}
+
+/** What a commit has and the index does not. */
+export const NOT_IN_INDEX = ["--cached", "--diff-filter=D"] as const;
+/** The last stash. */
+export const STASH = "stash@{0}";
+
+/** Same files, where a merge of `target` writes (`brings`: the diff of what it brings): git spares none it ignores. */
+export async function overwrittenBy(
+  agent: AgentClient,
+  cwd: string,
+  target: string,
+  brings: readonly string[] = [`HEAD...${target}`],
+): Promise<string[]> {
+  const absent = (await filesNamed(agent, cwd, "diff", [...NOT_IN_INDEX, target])) ?? [];
+  if (!absent.length) return [];
+  // A file that only this side removed does not come back; on a branch without a commit, they all come.
+  const brought = new Set((await filesNamed(agent, cwd, "diff", ["--diff-filter=d", ...brings])) ?? absent);
+  return untrackedAt(
+    agent,
+    cwd,
+    absent.filter((p) => brought.has(p)),
+  );
+}
+
+/** Same files, where applying the last stash writes. */
+export const overwrittenByStash = (agent: AgentClient, cwd: string): Promise<string[]> =>
+  overwrittenBy(agent, cwd, STASH, [`${STASH}^1`, STASH]);
+
+/** Same files, where a rebase on `target` writes: what it has, then what each replayed commit had; none when there is nothing to replay on. */
+export async function overwrittenByRebase(
+  agent: AgentClient,
+  cwd: string,
+  target: string,
+): Promise<string[]> {
+  if ((await run(agent, cwd, ["merge-base", "--is-ancestor", target, "HEAD"])).ok) return [];
+  const names = await Promise.all([
+    filesNamed(agent, cwd, "diff", [...NOT_IN_INDEX, target]),
+    filesNamed(agent, cwd, "log", ["--format=", "--diff-filter=d", `${target}..HEAD`]),
+  ]);
+  return untrackedAt(agent, cwd, [...new Set(names.flatMap((n) => n ?? []))]);
+}
+
+/** Refusal of a command that would replace files git does not track. */
+export const overwriting = (files: readonly string[]): string =>
+  `Git does not track these files and would overwrite them: ${firstNames(files)}. Move or rename them first.`;
 
 /** Anti-SSRF guard of a repo (`critical_only`: LAN allowed, loopback and metadata not), then loopback, link-local and the container networks of the machine (the sandboxes) refused for ANY host, encapsulated IPv4 included; addresses kept for the connection. */
 export async function repoGuard(
@@ -478,10 +580,19 @@ export async function pull(
   }
   const fetched = remote === "." ? `refs/heads/${branch}` : "FETCH_HEAD";
   const target = branch ? fetched : "@{upstream}";
+  const lost = await (mode === "--rebase" ? overwrittenByRebase : overwrittenBy)(agent, cwd, target);
+  if (lost.length) {
+    const stderr = `${f.stderr}error: ${overwriting(lost)}\n`;
+    return new GitResult({ returncode: 1, stdout: f.stdout, stderr, duration_ms: f.duration_ms });
+  }
   let last: GitResult | null = null;
   for (const attempt of attempts) {
-    last = await run(agent, cwd, [...attempt, target], { timeoutS, maxOut });
-    if (last.ok) break;
+    last = await run(agent, cwd, [...attempt, target], {
+      timeoutS,
+      maxOut,
+      ...(o.env ? { env: o.env } : {}),
+    });
+    if (last.ok || last.timed_out) break;
   }
   const l = last as GitResult;
   return new GitResult({

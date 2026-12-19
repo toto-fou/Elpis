@@ -21,10 +21,8 @@ import { BacTest, dossierTemporaire, PYTHON } from "./aides";
 import { demarrerAmont, JETON } from "./amont-git";
 import type { Amont } from "./amont-git";
 
-const BOB = { user_id: 1, username: "bob" };
 const source = (portees: GitScope[] | Error = []): GitSource => ({
   gitCredential: async () => null,
-  connectorHosts: async () => [],
   connectorScopes: async () => {
     if (portees instanceof Error) throw portees;
     return portees;

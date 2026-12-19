@@ -146,10 +146,10 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("branches of the agent", { timeout: 60_
     git(p, "switch", "-q", "--detach");
     git(p, "branch", "-q", "-D", "stable");
     const none = await start({ base: "stable", branch_intent: "other" });
-    expect([none["error"], String(none["fix"]).includes("could not be taken from origin: fatal: ")]).toEqual([
-      "base_unavailable",
-      true,
-    ]);
+    expect([
+      none["error"],
+      /could not be taken from origin: Git relay: ./u.test(String(none["fix"])),
+    ]).toEqual(["base_unavailable", true]);
   });
 
   it("the default branch is protected like the usual ones: nothing merged into it, another one is no base", async () => {

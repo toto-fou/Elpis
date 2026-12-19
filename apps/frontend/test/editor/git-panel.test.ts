@@ -127,3 +127,9 @@ it("branch menu: a remote branch keeps its full name, and is followed", async ()
     ["gitCheckout", "up/main", { track: true }],
   ]);
 });
+
+it("a nested repository is listed under its name, and a list cut short is said", async () => {
+  const { host } = await panel({ untracked: [{ path: "libs/nested/" }], truncated: true });
+  expect(host.textContent).toContain("nested");
+  expect(host.textContent).toContain("Trop de changements");
+});

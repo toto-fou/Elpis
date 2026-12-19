@@ -68,7 +68,7 @@ export async function playRow(row: RappelRow): Promise<{ result: unknown; hits: 
   try {
     const call = CALLS[row.call];
     if (call === undefined) throw new Error(`no call ${row.call}`);
-    const outcome = () => call(client).catch((e: Error) => ({ thrown: e.message }));
+    const outcome = () => call(client).catch((e: unknown) => ({ thrown: (e as Error).message }));
     const result = await outcome();
     offset = 6000;
     await outcome();

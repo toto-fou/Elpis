@@ -35,7 +35,7 @@ describe("the text of a failed git", () => {
     expect(failed("  fatal: no\n")).toBe("fatal: no");
     const long = failed(`error: these files\n${"x.txt\n".repeat(500)}fatal: the cause`);
     expect([
-      long.length <= 500,
+      long.length <= 1000,
       long.startsWith("error: these files"),
       long.endsWith("fatal: the cause"),
     ]).toEqual([true, true, true]);

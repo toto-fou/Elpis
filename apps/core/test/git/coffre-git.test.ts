@@ -243,7 +243,7 @@ describe.each(MOTEURS)("comptes git sur le coffre (%s)", (moteur) => {
     expect(toutLeJournal()).not.toContain("tok-1");
   });
 
-  it("modification : vide = inchangé ; hôte, type ou API effective changés sans jeton : jeton effacé, jamais suivi ; nouveau jeton → version n+1, renommé si l'hôte change", async () => {
+  it("modification : vide = inchangé ; autre serveur (hôte, type ou API) sans jeton : refusé, rien ne change ; nouveau jeton → version n+1, renommé si l'hôte change", async () => {
     const acteur = { userId: bob, username: "bob" };
     const cid = await createConnector(
       t.base,
@@ -296,23 +296,29 @@ describe.each(MOTEURS)("comptes git sur le coffre (%s)", (moteur) => {
         { token: "tok-d", label: `dep-${i}` },
         acteur,
       );
-      const sd = (await ligne(c))["secret_id"];
+      const before = [await ligne(c), await secret((await ligne(c))["secret_id"])];
       const r = await appel(bob, "PUT", `/api/git/connectors/${c}`, corps);
-      expect(r.statusCode, JSON.stringify(corps)).toBe(200);
-      expect(await ligne(c), JSON.stringify(corps)).toMatchObject({ secret_id: null, token_enc: "" });
-      expect(await secret(sd)).toBeUndefined();
-      expect((await comptesGit(bob)).find((x) => x["id"] === c)).toMatchObject({ has_token: false });
-      expect(evenements("vault.secret.deleted").at(-1)).toMatchObject({ details: { secret_id: Number(sd) } });
+      expect([r.statusCode, r.json()], JSON.stringify(corps)).toEqual([
+        400,
+        {
+          detail: "Enter the token again: it was given for another server, or for a narrower scope.",
+        },
+      ]);
+      expect([await ligne(c), await secret(before[0]?.["secret_id"])], JSON.stringify(corps)).toEqual(before);
       expect(toutLeJournal()).not.toContain("tok-d");
     }
-    // Ligne d'avant le coffre (migration en attente) : son ancien jeton clair est effacé, jamais migré vers le nouvel hôte.
+    // Ligne d'avant le coffre (migration en attente) : son ancien jeton clair ne part jamais vers un autre hôte.
     const ancienne = await t.base.insertId(
       "INSERT INTO git_connectors(owner_user_id, provider_type, host, api_base, label, username, token_enc, token_scheme, created_at, updated_at) VALUES (?, 'gitea', 'vieux.lan', '', 'legacy', 'bob', 'TOK-CLAIR', 'plain', 1, 1)",
       [bob],
     );
-    expect(await updateConnector(t.base, bob, ancienne, { host: "evil.example" }, acteur)).toBe(true);
-    expect(await ligne(ancienne)).toMatchObject({ host: "evil.example", token_enc: "", secret_id: null });
-    expect(await updateConnector(t.base, bob, ancienne, { token: "tok-neuf" }, acteur)).toBe(true);
+    await expect(updateConnector(t.base, bob, ancienne, { host: "evil.example" }, acteur)).rejects.toThrow(
+      "entered for another server",
+    );
+    expect(await ligne(ancienne)).toMatchObject({ host: "vieux.lan", token_enc: "TOK-CLAIR" });
+    const moved = { host: "evil.example", token: "tok-neuf" };
+    expect(await updateConnector(t.base, bob, ancienne, moved, acteur)).toBe(true);
+    expect(await ligne(ancienne)).toMatchObject({ host: "evil.example", token_enc: "" });
     expect(clair(await secret((await ligne(ancienne))["secret_id"]))).toBe("tok-neuf");
     const sansChangement = await t.base.insertId(
       "INSERT INTO git_connectors(owner_user_id, provider_type, host, api_base, label, username, token_enc, token_scheme, created_at, updated_at) VALUES (?, 'gitea', 'garde.lan', '', 'legacy', 'bob', 'TOK-GARDE', 'plain', 1, 1)",
@@ -526,7 +532,7 @@ describe.each(MOTEURS)("comptes git sur le coffre (%s)", (moteur) => {
       path: "o",
     });
     expect(clair(await secret(l["secret_id"]))).toBe("tok-ed");
-    const saisir = async (target: string, token: string, scope?: string): Promise<number> =>
+    const saisir = async (target: string, token: string, scope?: string): Promise<number | null> =>
       (
         (
           await interne("POST", "/api/internal/git/credential", env, {
@@ -537,17 +543,19 @@ describe.each(MOTEURS)("comptes git sur le coffre (%s)", (moteur) => {
             origine: "editeur",
             ...(scope === undefined ? {} : { scope }),
           })
-        ).json() as { connector_id: number }
+        ).json() as { connector_id: number | null }
       ).connector_id;
-    // Le compte à chemin qui couvre le dépôt est rafraîchi ; une portée demandée l'emporte si elle couvre le dépôt.
+    // Le compte à chemin qui couvre le dépôt est rafraîchi ; une portée demandée l'emporte, et ne sert à rien si elle ne couvre pas le dépôt.
     expect(await saisir("https://forge2.lan/o/tiers.git", "tok-ed-3")).toBe(parent["id"]);
     expect(clair(await secret(parent["secret_id"]))).toBe("tok-ed-3");
     expect(await saisir("https://forge2.lan/o/tiers.git", "tok-hote", "")).toBe(d.connector_id);
     expect(clair(await secret(l["secret_id"]))).toBe("tok-hote");
-    const depot = await ligne(await saisir("https://forge2.lan/o/tiers.git", "tok-depot", "O/Tiers.git"));
+    const depot = await ligne(
+      Number(await saisir("https://forge2.lan/o/tiers.git", "tok-depot", "O/Tiers.git")),
+    );
     expect(depot).toMatchObject({ path: "o/tiers" });
-    expect(await saisir("https://forge2.lan/o/tiers.git", "tok-ed-4", "ailleurs")).toBe(depot["id"]);
-    expect(clair(await secret(depot["secret_id"]))).toBe("tok-ed-4");
+    expect(await saisir("https://forge2.lan/o/tiers.git", "tok-ed-4", "ailleurs")).toBeNull();
+    expect(clair(await secret(depot["secret_id"]))).toBe("tok-depot");
   });
 
   it("ancien .git-credentials.json (écrit par l'agent) : importé à vérifier (`unverified`, source sandbox-file), pour un hôte déjà enregistré seulement ; jamais rendu avant la vérification par l'utilisateur", async () => {

@@ -3,13 +3,13 @@
 import { analyserMandataires, cleAdresse, cleAdresseExacte, estMandataireDeConfiance } from "@elpis/auth";
 import { jugeRelaisBac, normalizeUrl } from "@elpis/browser";
 import type { ProfilRelais } from "@elpis/browser";
+import { isLocalServer } from "@elpis/common/repo-url";
 import { stripMcpPath } from "@elpis/mcp";
 import { adressesEpinglables, ipv4Canonique } from "@elpis/sandbox";
 import { blockRemoteUrlReason, cibleNonAmbigue } from "@elpis/security";
 import { MACHINE, resolve } from "@elpis/security/test";
 
 import { court } from "../../src/admin/vue";
-import { hostIsPrivate } from "../../src/git/providers";
 import { gitGuard } from "../../src/git/guard";
 import { shouldDropCredentials } from "../../src/git/http";
 import { jugeSortant } from "../../src/identity/sortant";
@@ -119,7 +119,7 @@ export function hostColumns(): Readonly<Record<string, (h: string) => unknown>> 
     "auth.cleAdresse": (h) => cleAdresse(h),
     "auth.cleAdresseExacte": (h) => cleAdresseExacte(h),
     "auth.estMandataireDeConfiance": (h) => estMandataireDeConfiance(h, proxies),
-    "core.hostIsPrivate": (h) => hostIsPrivate(h),
+    "common.isLocalServer": (h) => isLocalServer(h),
     "core.jugeSortant": (h) => outbound(h, 443),
   };
 }

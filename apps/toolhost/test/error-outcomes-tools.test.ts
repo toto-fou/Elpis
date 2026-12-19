@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
 import { outilsFs } from "../src/mcp/fs/famille";
-import { reject, repoFile, repoPolicy, runGit, safePath, safeRef, safeRepo } from "../src/mcp/git/common";
+import { repoFile, repoPolicy, runGit, safePath, safeRef, safeRepo } from "../src/mcp/git/common";
 import type { GitAccount } from "../src/mcp/git/common";
 import { ToolRefusal } from "../src/tool-refusal";
 import { familleGit } from "../src/mcp/git/famille";

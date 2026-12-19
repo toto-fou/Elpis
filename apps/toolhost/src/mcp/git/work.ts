@@ -3,6 +3,7 @@
 import type { Dict } from "@elpis/common";
 import { warnThrottled, safeSlice } from "@elpis/common";
 import { RelayRefused } from "@elpis/sandbox/shared";
+import { overwriting, untrackedInPlaceOf } from "../../files";
 import type { CallbackAccount } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
@@ -12,23 +13,22 @@ import { changesSnapshot } from "./action";
 import {
   agentBranch,
   ensureConfig,
-  failureLine,
+  failureReason,
   gitError,
   gitFailure,
   gitTokenAvailable,
   isAgentBranch,
   isHeadPristine,
   isProtected,
-  networkReason,
   output,
   parseGitNumber,
+  pathspec,
   readCurrentBranch,
   repoGit,
   repoPolicy,
   runGit,
   runGitNetwork,
   runGitRemote,
-  safePath,
   safeRepo,
   STAT_SUMMARY,
   strExc,
@@ -40,12 +40,14 @@ import type { GitAccount } from "./common";
 import { secretsDuDiff } from "./secrets";
 import { startPoint, SWITCH } from "../../git/branches";
 import type { RunGit } from "../../git/branches";
-import { outputLines, readRepoStatus, splitWords } from "../../git/outputs";
+import { outputLines, readRemotes, readRepoStatus } from "../../git/outputs";
 import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
 /** Staged diff read for the secret search (characters); beyond it, the scan is reported incomplete. */
 const SCANNED_DIFF_MAX = 2_000_000;
+/** Time left to a command that writes the index or runs hooks, in seconds: killed, it leaves its lock; twice this stays under what the core waits for a tool. */
+const WRITE_TIMEOUT = 120;
 
 /** First `n` characters of the string field `key` of an envelope (empty if absent or not a string). */
 function field(r: Dict, key: string, n: number): string {
@@ -72,30 +74,16 @@ export function gitInspect(c: GitAccount, a: { repo: string }): Promise<Dict> {
     const [pol, r, log, rem] = await Promise.all([
       repoPolicy(c, rp),
       run(10, 1_000_000, "status", "--porcelain=v2", "--branch", "-z"),
-      run(4, 3000, "log", "-n", "5", "--pretty=format:%H%x7c%s%x7c%an%x7c%ar"),
+      run(4, 3000, "log", "-n", "5", "--format=%H%x00%s%x00%an%x00%ar"),
       run(3, 2000, "remote", "-v"),
     ]);
     if (!succeeded(r)) return gitFailure(r, "status_failed");
     const { default_branch, ...policy } = pol;
     const { branch, upstream, ahead, behind, files } = readRepoStatus(output(r));
-    const commits: Dict[] = [];
-    if (log["ok"] === true)
-      for (const line of outputLines(output(log))) {
-        const p = line.split("|");
-        if (p.length < 4) continue;
-        commits.push({
-          sha: safeSlice(p[0] ?? "", 0, 8),
-          subject: p[1],
-          author: p[2],
-          when: p.slice(3).join("|"),
-        });
-      }
-    const remotes = new Map<string, string>();
-    if (rem["ok"] === true)
-      for (const line of outputLines(output(rem))) {
-        const p = splitWords(line);
-        if (p.length >= 2 && !remotes.has(p[0] as string)) remotes.set(p[0] as string, p[1] as string);
-      }
+    const commits = outputLines(output(log)).flatMap((line) => {
+      const [sha = "", subject, author, when] = line.split("\0");
+      return when === undefined ? [] : [{ sha: sha.slice(0, 8), subject, author, when }];
+    });
     return ok({
       branch,
       default_branch,
@@ -111,7 +99,7 @@ export function gitInspect(c: GitAccount, a: { repo: string }): Promise<Dict> {
       ahead,
       behind,
       recent_commits: commits,
-      remotes: [...remotes].map(([name, url]) => ({ name, url })),
+      remotes: [...readRemotes(output(rem))].map(([name, url]) => ({ name, url })),
       policy,
     });
   });
@@ -144,7 +132,7 @@ async function noBase(c: GitAccount, rp: string, base: string | null, fetched: D
       )
     : gitError(
         "base_unavailable",
-        `Base branch ${JSON.stringify(base)} could not be taken from origin: ${networkReason(fetched)}. ${list} and pass one that exists there as base; a branch that exists only here must first be pushed by the user.`,
+        `Base branch ${JSON.stringify(base)} could not be taken from origin: ${failureReason(fetched)}. ${list} and pass one that exists there as base; a branch that exists only here must first be pushed by the user.`,
         { base },
       );
 }
@@ -171,7 +159,7 @@ export function gitStartWork(
         );
       const cur = await readCurrentBranch(c, rp);
       const prefix = pol.allowed_agent_prefixes[0] ?? "agent/";
-      if (cur.startsWith(`${prefix}${intent}-`))
+      if (cur.slice(0, -9) === prefix + intent && /-[0-9a-f]{8}$/u.test(cur))
         return ok({
           branch: cur,
           base,
@@ -192,7 +180,7 @@ export function gitStartWork(
         );
       const sha = await runGit(c, rp, ["git", "rev-parse", "HEAD"], { timeout: 3, maxOut: 200 });
       let pull = "ok";
-      if (!succeeded(fetched)) pull = `skipped (${safeSlice(networkReason(fetched), 0, 200)})`;
+      if (!succeeded(fetched)) pull = `skipped (${safeSlice(failureReason(fetched), 0, 200)})`;
       else if (start.startsWith("refs/heads/"))
         pull = `ok; started from the local ${base}, which has commits that origin does not`;
       return ok({
@@ -256,21 +244,21 @@ export function gitCommit(
     }
     const scope = (a.scope || "auto").toLowerCase();
     if (scope === "auto") {
-      const stg = await runGit(c, rp, ["git", "add", "-A"], { timeout: 10 });
-      if (!succeeded(stg)) return gitError("stage_failed", `git add -A failed: ${field(stg, "stderr", 200)}`);
+      const stg = await runGit(c, rp, ["git", "add", "-A"], { timeout: WRITE_TIMEOUT });
+      if (!succeeded(stg)) return gitError("stage_failed", `git add -A failed: ${failureReason(stg)}`);
     } else if (scope === "paths") {
       if (!a.paths.length) return gitError("paths_required", "scope='paths' requires paths=[...].");
       const safePaths: string[] = [];
       for (const p of a.paths) {
         try {
-          safePaths.push(safePath(p));
+          safePaths.push(pathspec(p));
         } catch (e) {
           if (!(e instanceof ToolRefusal)) throw e;
           return gitError("bad_path", e.message, { path: p });
         }
       }
-      const stg = await runGit(c, rp, ["git", "add", "--", ...safePaths], { timeout: 10 });
-      if (!succeeded(stg)) return gitError("stage_failed", `git add failed: ${field(stg, "stderr", 200)}`);
+      const stg = await runGit(c, rp, ["git", "add", "--", ...safePaths], { timeout: WRITE_TIMEOUT });
+      if (!succeeded(stg)) return gitError("stage_failed", `git add failed: ${failureReason(stg)}`);
     }
     const options = ["--cached", "-U0", "--no-color", "--no-ext-diff", "--no-textconv"];
     const d = await runGit(c, rp, ["git", "-c", "core.quotePath=false", "diff", ...options], {
@@ -278,8 +266,11 @@ export function gitCommit(
       maxOut: SCANNED_DIFF_MAX,
     });
     if (!succeeded(d) && !a.allow_secrets)
-      return gitError("secret_scan_failed", `git diff --cached failed: ${field(d, "stderr", 200)}`);
-    if (succeeded(d) && !output(d))
+      return gitError("secret_scan_failed", `git diff --cached failed: ${failureReason(d)}`);
+    // A merge resolved with one's own side changes nothing, and still has to be finished.
+    const merging = async (): Promise<boolean> =>
+      succeeded(await runGit(c, rp, ["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"]));
+    if (succeeded(d) && !output(d) && !(await merging()))
       return gitError(
         "nothing_to_commit",
         `No staged changes for scope=${JSON.stringify(scope)}. If you expected changes, check git_inspect to see the dirty state. For untracked files, use scope='auto' or stage explicitly via scope='paths'.`,
@@ -291,8 +282,9 @@ export function gitCommit(
         "Remove the secret (and rotate it if it is real) or keep its file out of the commit (.gitignore, scope='paths'), then commit again; the changes stay staged. For test fixtures or a false positive, pass allow_secrets=true.",
         { branch: br, findings: t.slice(0, 50), findings_total: t.length },
       );
-    const cm = await runGit(c, rp, ["git", "commit", "-m", msg], { timeout: 10 });
-    if (!succeeded(cm)) return gitError("commit_failed", `git commit failed: ${field(cm, "stderr", 300)}`);
+    const cm = await runGit(c, rp, ["git", "commit", "-m", msg], { timeout: WRITE_TIMEOUT });
+    if (!succeeded(cm))
+      return gitError("commit_failed", `git commit failed: ${field(cm, "stderr", 300) || failureReason(cm)}`);
     const args = ["git", "log", "-1", "--format=%H", "--shortstat"];
     const [sha = "", ...stat] = outputLines(output(await runGit(c, rp, args, { timeout: 4, maxOut: 500 })));
     const [, n, insertions, deletions] = STAT_SUMMARY.exec(stat.at(-1) ?? "") ?? [];
@@ -470,7 +462,9 @@ function submitReply(r: PrOutcome, br: string, commitsPushed: number, base: stri
       return gitError(
         s("message") || "unexpected: pr_service_error",
         s("hint"),
-        s("hint") ? { branch: br, commits_pushed: commitsPushed } : {},
+        s("hint")
+          ? { branch: br, commits_pushed: commitsPushed, fallback_url: r["fallback_url"] ?? null }
+          : {},
       );
     case "rejected":
       return gitError(
@@ -518,18 +512,21 @@ function submitReply(r: PrOutcome, br: string, commitsPushed: number, base: stri
           api_response: s("api_response"),
         },
       );
-    case "opened":
+    case "opened": {
+      const [isDraft, already] = [r["draft"] === true, r["already_open"] === true];
+      const refused = draft && !isDraft && !already ? ", this server made it an ordinary one" : "";
       return ok({
         branch: br,
         commits_pushed: commitsPushed,
         provider: s("provider_type"),
         pr_url: r["pr_url"] ?? null,
         pr_number: r["pr_number"] ?? null,
-        draft,
-        already_open: r["already_open"] ?? false,
+        draft: isDraft,
+        already_open: already,
         base,
-        message: `PR opened: ${shown("pr_url", "unknown")} (draft=${String(draft)}). Hand this URL to a human for review/merge.`,
+        message: `${already ? "PR already open" : "PR opened"}: ${shown("pr_url", "unknown")} (draft=${isDraft}${refused}). Hand this URL to a human for review/merge.`,
       });
+    }
     default:
       return gitError(
         "pr_service_error",
@@ -566,18 +563,25 @@ async function backupBeforeAbandon(
   const ref = `${ABANDON_REF_PREFIX}${br}-${timestamp()}`;
   const refuse = (step: string, r: Dict): { refusal: Dict } => ({
     refusal: gitError(
-      `abandon_not_saved: ${step} failed (${r["ok"] === true ? failureLine(r) : typeof r["message"] === "string" ? r["message"] : ""}); nothing was discarded`,
+      `abandon_not_saved: ${step} failed (${failureReason(r)}); nothing was discarded`,
       "The branch and its changes are untouched (uncommitted changes may now be staged). Fix the cause, or keep the work with git_commit, then retry git_abandon.",
       { branch: br },
     ),
   });
   // Whatever the settings of the repository hide: what is not listed here is not saved.
-  const args = ["git", "status", "--porcelain=v1", "--untracked-files=normal"];
+  const args = ["git", "-c", "core.quotePath=false", "status", "--porcelain=v1", "--untracked-files=normal"];
   const st = await runGit(c, rp, args, { timeout: 10, maxOut: 100_000 });
   if (!succeeded(st)) return refuse("git status", st);
   const head = await runGit(c, rp, ["git", "rev-parse", "HEAD"], { timeout: 4, maxOut: 200 });
   if (!succeeded(head)) return refuse("git rev-parse HEAD", head);
   const sha = output(head).trim();
+  const ignored = await untrackedInPlaceOf(c.space.agent, rp, ["--diff-filter=D", "HEAD"], {
+    ignored: true,
+  });
+  if (ignored.length)
+    return {
+      refusal: gitError("would_overwrite", `${overwriting(ignored)} Nothing was discarded.`, { branch: br }),
+    };
   const dirtyLines = outputLines(output(st)).filter((l) => l.trim());
   let changes: Dict | null = null;
   if (dirtyLines.length) {
@@ -677,7 +681,7 @@ export function gitAbandon(c: GitAccount, a: { repo: string; keep_branch: boolea
         if (!succeeded(r))
           return gitError(
             "switch_base_failed",
-            `Couldn't go back to base ${JSON.stringify(base)}: git ${args[0]}: ${networkReason(r)}`,
+            `Couldn't go back to base ${JSON.stringify(base)}: git ${args[0]}: ${failureReason(r)}`,
             { saved: backup, recover: recoverCommand(br, backup, true) },
           );
       }

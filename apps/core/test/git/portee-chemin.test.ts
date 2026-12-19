@@ -334,7 +334,7 @@ describe.each(MOTEURS)("comptes git à portée par chemin (%s)", (moteur) => {
       const r = await appel(bob, "PUT", `/api/git/connectors/${cid}`, { path: chemin });
       expect([r.statusCode, r.json()], chemin).toEqual([
         400,
-        { detail: "Enter the token again to widen the account's scope." },
+        { detail: "Enter the token again: it was given for another server, or for a narrower scope." },
       ]);
       expect(await ligne(cid), chemin).toMatchObject({ path: "acme/api" });
       expect(await portee(cid), chemin).toEqual({ host: "modif.lan", path: "acme/api" });

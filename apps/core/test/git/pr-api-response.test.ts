@@ -35,7 +35,7 @@ const CASES: readonly (readonly [string, Reply, Record<string, unknown>])[] = [
     {
       outcome: "failed",
       error_code: "gitea_api_error",
-      error: "HTTP 422: Unprocessable Entity",
+      error: "HTTP 422: Unprocessable Entity (Validation Failed)",
       status: 422,
       api_response: '{"message":"Validation Failed"}',
     },

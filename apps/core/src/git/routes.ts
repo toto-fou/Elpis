@@ -28,7 +28,7 @@ import { gitGuard } from "./guard";
 import { apiBaseOf, getProvider, pathOnForge, PROVIDER_TYPES } from "./providers";
 import { profileServers, serverAllowed } from "./rule";
 import type { ApiAccount, Http, ListResult, Provider } from "./providers";
-import { httpJson, NOT_TLS, NOT_TRUSTED } from "./http";
+import { httpJson, NOT_TLS, NOT_TRUSTED, TLS_REFUSED } from "./http";
 import type { HttpOptions } from "./http";
 import { auditerRequete, ipDeRequete } from "../audit-log/auditer";
 import type { Famille } from "../routes";
@@ -72,7 +72,7 @@ async function apiCall(
   context: GitContext,
 ): Promise<ApiCall | { error: string }> {
   const apiBase = apiBaseOf(row.provider_type, row.host, row.api_base);
-  if (!apiBase) return { error: "no_api" };
+  if (!apiBase || row.provider_type === "generic") return { error: "no_api" };
   const resolution = dep.resoudre ? { resoudre: dep.resoudre } : {};
   const guarded = { allowSchemes: ["https"], allowHosts: [row.host], ...resolution };
   const { motif } = await gitGuard(apiBase, guarded);
@@ -94,7 +94,10 @@ const VAULT_REFUSALS: Readonly<Partial<Record<CodeErreurSecret, readonly [number
   secret_undecryptable: [409, "Token unreadable with the vault's current key: enter it again."],
   secret_value_invalid: [400, "Invalid token: 16,384 characters at most."],
   secret_scope_invalid: [400, "Invalid host or scope for a Git account."],
-  secret_value_required: [400, "Enter the token again to widen the account's scope."],
+  secret_value_required: [
+    400,
+    "Enter the token again: it was given for another server, or for a narrower scope.",
+  ],
   secret_limit: [409, "Too many secrets for this account: delete some in Settings › Secrets."],
 };
 
@@ -155,6 +158,7 @@ function hint(status: number | null, error: string, apiBase: string): string | n
     return "401/403: credentials refused by the API. For GitLab/GitHub a Personal Access Token is REQUIRED (the password does not work for the API). For Gitea, check the login/password, or use a token if 2FA is on.";
   if (error.includes(NOT_TRUSTED))
     return "The certificate of this server is not trusted here: ask your administrator to add its authority.";
+  if (error.includes(TLS_REFUSED)) return "The https of this server is faulty: ask its administrator.";
   if (error.includes(NOT_TLS))
     return `${apiBase} does not answer in https: if this server is in http, write its URL with http://.`;
   if (!status) return `No response from ${apiBase}: wrong host or port, or service unreachable from the app.`;
@@ -283,7 +287,8 @@ export function createGitFamily(dep: GitDeps): Famille {
         const call = await apiCall(dep, row, userContext(actor(req, uid)));
         if ("error" in call) return { ok: false, error: call.error };
         const { apiBase } = call.account;
-        const test = await call.prov.testConnection(call.http, call.account);
+        const scope = pathOnForge(row.provider_type, apiBase, row.path ?? "");
+        const test = await call.prov.testConnection(call.http, call.account, scope);
         const status = test.ok ? null : (test.status ?? null);
         const advice = test.ok ? null : hint(status, test.error, apiBase);
         record(req, uid, "git.connector.test", { connector_id: id, ok: test.ok, status });

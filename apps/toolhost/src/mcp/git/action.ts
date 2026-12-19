@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/action.ts — `git_action`: init, clone, switch, stage, unstage, restore, fetch, pull, stash, merge, cherry_check; no commit and no push here. */
 import type { Dict } from "@elpis/common";
-import { AgentError } from "../../files";
+import { AgentError, overwriting, overwrittenBy, overwrittenByStash, untrackedInPlaceOf } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
 import { agentEnAnglais } from "../anglais";
 import { avecChangements } from "../changements";
 import { gitClone } from "./clone";
-import { SWITCH, tracking } from "../../git/branches";
-import { nulFields, outputLines, splitWords } from "../../git/outputs";
+import { branchName, SWITCH, tracking } from "../../git/branches";
+import { nulFields, splitWords } from "../../git/outputs";
 import { ToolRefusal } from "../../tool-refusal";
 import {
+  CONFLICTED,
   containerCwd,
   ensureConfig,
   gitError,
@@ -18,13 +19,13 @@ import {
   INIT_SCAFFOLD_MSG,
   isProtected,
   output,
+  pathspec,
   readCurrentBranch,
   repoGit,
   repoPolicy,
   runGit,
   runGitPull,
   runGitRemote,
-  safePath,
   safeRef,
   safeRepo,
   strExc,
@@ -96,8 +97,7 @@ async function mergeFailure(c: GitAccount, rp: string, b: string, current: strin
       `${JSON.stringify(headName)} and ${JSON.stringify(b)} have diverged, so a fast-forward is impossible; nothing was changed. Either create a merge commit: git_action(action='merge', branch=${JSON.stringify(b)}, strategy='no-ff') (or strategy='squash', then git_commit), or rebase ${JSON.stringify(headName)} onto ${JSON.stringify(b)} instead of merging (\`git rebase ${b}\` with execute_shell).`,
       { branch: b, current_branch: headName },
     );
-  const unmerged = await runGit(c, rp, ["git", "diff", "--name-only", "--diff-filter=U"]);
-  const conflicts = outputLines(output(unmerged)).filter((l) => l.trim());
+  const conflicts = nulFields(output(await runGit(c, rp, CONFLICTED)));
   if (conflicts.length)
     return gitFailure(r, "merge_conflict", MERGE_CONFLICT_ADVICE, {
       branch: b,
@@ -189,6 +189,12 @@ async function repoAction(c: GitAccount, act: string, a: GitActionArgs): Promise
   const rp = await safeRepo(c.space, a.repo);
   const run = (cmd: string[]): Promise<Dict> =>
     a.dry_run ? Promise.resolve(ok({ dry_run: true, would_run: cmd })) : runGit(c, rp, cmd);
+  const { agent } = c.space;
+  /** Refusal of an action that would replace files git does not track; `null` without any. */
+  const refusal = async (files: Promise<string[]>): Promise<Dict | null> => {
+    const lost = await files;
+    return lost.length ? gitError("would_overwrite", overwriting(lost), { files: lost.slice(0, 50) }) : null;
+  };
   switch (act) {
     case "switch": {
       if (!a.branch) return gitError("branch required");
@@ -196,12 +202,17 @@ async function repoAction(c: GitAccount, act: string, a: GitActionArgs): Promise
       return run(["git", ...SWITCH, ...(a.create ? ["-c"] : []), b]);
     }
     case "stage":
-      return run(a.paths.length ? ["git", "add", "--", ...a.paths.map(safePath)] : ["git", "add", "-A"]);
+      return run(a.paths.length ? ["git", "add", "--", ...a.paths.map(pathspec)] : ["git", "add", "-A"]);
     case "unstage":
-      return run(["git", "reset", "HEAD", "--", ...a.paths.map(safePath)]);
-    case "restore":
+      return run(["git", "reset", "HEAD", "--", ...a.paths.map(pathspec)]);
+    case "restore": {
       if (!a.paths.length) return gitError("paths required", "paths=[...] to restore.");
-      return run(["git", "restore", "--", ...a.paths.map(safePath)]);
+      const paths = a.paths.map(pathspec);
+      return (
+        (await refusal(untrackedInPlaceOf(agent, rp, ["--diff-filter=D"], { paths }))) ??
+        run(["git", "restore", "--", ...paths])
+      );
+    }
     case "fetch":
     case "pull": {
       const remote = a.target || "origin";
@@ -241,10 +252,14 @@ async function repoAction(c: GitAccount, act: string, a: GitActionArgs): Promise
     }
     case "stash": {
       if ([...a.message].length > 200) return gitError("message too long (max 200)");
-      return run(["git", "stash", "push", "-u", ...(a.message ? ["-m", a.message] : [])]);
+      // `-u` keeps the others in the stash.
+      return (
+        (await refusal(untrackedInPlaceOf(agent, rp, ["--diff-filter=D", "HEAD"], { ignored: true }))) ??
+        run(["git", "stash", "push", "-u", ...(a.message ? ["-m", a.message] : [])])
+      );
     }
     case "stash_pop":
-      return run(["git", "stash", "pop"]);
+      return (await refusal(overwrittenByStash(agent, rp))) ?? run(["git", "stash", "pop"]);
     case "stash_list":
       return runGit(c, rp, ["git", "stash", "list"]);
     case "merge": {
@@ -261,13 +276,15 @@ async function repoAction(c: GitAccount, act: string, a: GitActionArgs): Promise
           `Changes reach a protected branch through review: from the agent branch, git_submit(repo, title, body) pushes it and opens a pull request. Only if the user explicitly asks for a local merge, run \`git merge ${b}\` with execute_shell.`,
           { branch: currentBranch, merge_branch: b },
         );
-      const cmd = ["git", "merge", option, b];
+      const cmd = ["git", "merge", option, await branchName(repoGit(c, rp), b)];
       if (a.dry_run)
         return ok({
           dry_run: true,
           would_run: cmd,
           hint: "Merge is destructive; inspect 'conflicts' action after if strategy!=ff-only.",
         });
+      const lost = await refusal(overwrittenBy(agent, rp, cmd.at(-1) ?? b));
+      if (lost) return lost;
       const r = await runGit(c, rp, cmd);
       return r["ok"] === true && !succeeded(r) ? mergeFailure(c, rp, b, currentBranch, r) : r;
     }

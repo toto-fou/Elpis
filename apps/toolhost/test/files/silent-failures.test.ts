@@ -72,11 +72,6 @@ describe("write locks base", () => {
 
 describe("repository guard", () => {
   it("a name that does not resolve is refused, and the log carries no URL", async () => {
-    const source = {
-      gitCredential: async () => null,
-      connectorScopes: async () => [],
-      connectorHosts: async (): Promise<string[]> => [],
-    };
     const v = await repoGuard(
       "https://gone.example/r.git",
       async () => {
@@ -93,7 +88,6 @@ describe("repository guard", () => {
         throw new Error("core down");
       },
       connectorScopes: async () => [],
-      connectorHosts: async (): Promise<string[]> => [],
     };
     expect(
       await credential(source, { user_id: 1, username: "alice" }, "https://u:pw-SECRET@host.example/r.git"),

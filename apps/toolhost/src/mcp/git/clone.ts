@@ -9,7 +9,7 @@ import {
   containerCwd,
   gitError,
   gitTokenAvailable,
-  networkReason,
+  failureReason,
   repoGit,
   runGitNetwork,
   strExc,
@@ -42,6 +42,8 @@ function cloneAdvice(failure: Dict, reason: string, credentialed: boolean, shall
     return shallow
       ? "The repository is very large or the network too slow."
       : "git_action(action='clone') takes the last commits only, which is much faster on a large repository.";
+  if (/remote branch .* not found/iu.test(reason))
+    return "Pass a branch that exists there, or none to clone the default one.";
   // A forge also answers "not found" for a private repository it does not want to reveal.
   if (!/\b40[134]\b|authenticat|could not read|denied|not found/iu.test(reason))
     return "Check the URL and that its server can be reached.";
@@ -80,7 +82,7 @@ export async function gitClone(c: GitAccount, a: CloneRequest): Promise<Dict> {
     if (!succeeded(r)) {
       await removeFailedClone(c.space, rel);
       const code = String(r["error"]);
-      const reason = networkReason(r);
+      const reason = failureReason(r);
       if (code === "git_rule") return gitError(`git_rule_refused: ${reason}`);
       if (["blocked_remote", "scheme_not_relayed", "malformed_url"].includes(code))
         return gitError(

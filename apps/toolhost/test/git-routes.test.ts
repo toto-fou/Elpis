@@ -337,7 +337,7 @@ describe.skipIf(!PYTHON)("routes locales par l'agent", () => {
   }, 60_000);
 
   it("init dans un sous-dossier ; abandon de modifications : un fichier non suivi, hors du dépôt ou derrière un lien n'est jamais supprimé", async () => {
-    let r = await appel("POST", "init", { dir: "neuf/sous", user_name: "Moi" });
+    let r = await appel("POST", "init", { dir: "neuf/sous" });
     expect(r.statut, JSON.stringify(r.corps)).toBe(200);
     expect(existsSync(path.join(work, "neuf", "sous", ".git"))).toBe(true);
     writeFileSync(path.join(work, "neuf", "sous", "tmp.txt"), "x");
@@ -406,9 +406,7 @@ describe.skipIf(!PYTHON)("routes locales par l'agent", () => {
     const p = depotLocal();
     const h = spawnSync("git", ["rev-parse", "HEAD"], { cwd: p, encoding: "utf-8" }).stdout.trim();
     r = await appel("GET", "commit-diff", { repo: "p", hash: h });
-    expect(r.corps["files"]).toEqual([{ status: "A", path: "a.txt" }]);
-    expect(r.corps["truncated"]).toBe(false);
-    expect(r.corps["author"]).toBe("t");
+    expect(r.corps).toEqual({ files: [{ status: "A", path: "a.txt" }] });
     writeFileSync(path.join(p, "gros.txt"), "x".repeat(5000));
     git(p, "add", "gros.txt");
     git(p, "commit", "-q", "-m", "gros");
@@ -483,7 +481,7 @@ describe.skipIf(!PYTHON)("routes locales par l'agent", () => {
   }, 60_000);
 });
 
-describe.skipIf(!PYTHON)("log, commit-diff and merge-preview with separators inside a field", () => {
+describe.skipIf(!PYTHON)("log and merge-preview with separators inside a field", () => {
   function commit(cwd: string, author: string, subject: string, date: string): string {
     const env = {
       ...process.env,
@@ -498,21 +496,19 @@ describe.skipIf(!PYTHON)("log, commit-diff and merge-preview with separators ins
     return spawnSync("git", ["rev-parse", "HEAD"], { cwd, encoding: "utf-8" }).stdout.trim();
   }
 
-  it("a `|`, a tab or a quote in an author or a subject is kept; dates and authors are the right ones", async () => {
+  it("a `|`, a tab or a quote in an author or a subject is kept", async () => {
     git(work, "init", "-q", "-b", "main", "p");
     const p = path.join(work, "p");
     commit(p, "A | B", "first | with pipe", "1700000000");
-    const hash = commit(p, "C", 'tab\there "quoted"', "1700000100");
+    commit(p, "C", 'tab\there "quoted"', "1700000100");
     git(p, "switch", "-q", "-c", "dev");
     commit(p, "D | E", "side | change", "1700000200");
     git(p, "switch", "-q", "main");
     const log = await appel("GET", "log", { repo: "p" });
     expect(log.corps["commits"]).toMatchObject([
-      { author: "C", message: 'tab\there "quoted"', timestamp: 1700000100 },
-      { author: "A | B", message: "first | with pipe", timestamp: 1700000000 },
+      { author: "C", message: 'tab\there "quoted"' },
+      { author: "A | B", message: "first | with pipe" },
     ]);
-    const info = await appel("GET", "commit-diff", { repo: "p", hash });
-    expect(info.corps).toMatchObject({ message: 'tab\there "quoted"', author: "C", timestamp: 1700000100 });
     const preview = await appel("GET", "merge-preview", { repo: "p", branch: "dev" });
     expect(preview.corps["commits"]).toMatchObject([{ message: "side | change", author: "D | E" }]);
   }, 60_000);

@@ -91,7 +91,6 @@ function faux(
       presences.push([compte, url]);
       return Promise.resolve(Boolean(o.jeton && amont && hote(url) === hote(amont.url)));
     },
-    connectorHosts: () => Promise.resolve([]),
     connectorScopes: () => Promise.resolve([]),
     ouvrirPr: (compte, d) => {
       prs.push([compte, d]);
@@ -103,6 +102,7 @@ function faux(
               pr_url: "http://forge/o/r/pulls/1",
               pr_number: 1,
               already_open: false,
+              draft: d.draft,
             }
           : f.issue,
       );
@@ -756,11 +756,8 @@ describe.skipIf(!PYTHON || !LAN)("réseau par le relais authentifiant", () => {
       expect(git(path.join(amont.racine, "depot.git"), "branch", "--list")).toContain(br);
       expect(amont.vus.every(([, , a]) => a === undefined || a === BASIC)).toBe(true);
       expect(amont.vus.some(([, , a]) => a === BASIC)).toBe(true);
-      // Présence vérifiée sans lecture par clone et submit ; jeton lu pour les seules opérations réseau (clone, push).
-      expect(f.presences).toEqual([
-        [{ user_id: 7, username: "alice" }, amont.url],
-        [{ user_id: 7, username: "alice" }, amont.url],
-      ]);
+      // The token is read by the network operations alone (clone, push); whether one exists is asked after a failure only.
+      expect(f.presences).toEqual([]);
       expect(f.enregistres.every((e) => (e as unknown[])[1] === amont?.url)).toBe(true);
     } finally {
       await fermer();

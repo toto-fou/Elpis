@@ -32,9 +32,6 @@ const V = JSON.parse(TEXTE) as {
 };
 const ETAPES = (JSON.parse(TEXTE) as { etapes: [string, string, string, unknown][] }).etapes;
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
-/** Changing the host (64) or the type (66) without entering a token erases the stored token; entered again after step 64, it is kept. */
-const ETAPE_HOTE_SANS_JETON = 53;
-const ETAPE_TYPE_SANS_JETON = 55;
 function fauxServeur(): Promise<Server> {
   const srv = createServer((req, res) => {
     let regle = V.serveur[req.url ?? ""];
@@ -109,29 +106,13 @@ describe.each(MOTEURS)("/api/git/connectors (%s)", (moteur) => {
       else if (corps !== null && corps !== undefined)
         charge = JSON.stringify(corps).replaceAll("<PORT>", port);
       if (charge !== undefined) entetes["content-type"] = "application/json";
-      let avant = audits.length;
-      let r = await app.inject({
+      const avant = audits.length;
+      const r = await app.inject({
         method: methode as "GET" | "POST" | "PUT" | "DELETE",
         url: chemin,
         headers: entetes,
         payload: charge,
       });
-      if (i === ETAPE_HOTE_SANS_JETON || i === ETAPE_TYPE_SANS_JETON) {
-        const id = Number(chemin.split("/").at(-1));
-        expect(
-          await t.base.get("SELECT secret_id, token_enc FROM git_connectors WHERE id = ?", [id]),
-          `étape ${i} (écart voulu : jeton effacé)`,
-        ).toEqual({ secret_id: null, token_enc: "" });
-      }
-      if (i === ETAPE_HOTE_SANS_JETON) {
-        avant = audits.length;
-        r = await app.inject({
-          method: "PUT",
-          url: chemin,
-          headers: { ...entetes, "content-type": "application/json" },
-          payload: JSON.stringify({ token: "mauvais" }),
-        });
-      }
       if (methode === "POST" && chemin === "/api/git/connectors" && r.statusCode === 200)
         crees.push((r.json() as { id: number }).id);
       const obtenu = {

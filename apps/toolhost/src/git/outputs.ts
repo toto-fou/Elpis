@@ -19,6 +19,15 @@ export function nulFields(output: string): string[] {
   return output.split("\0").filter((f) => f !== "");
 }
 
+/** First names of a list, for a message. */
+export const firstNames = (files: Iterable<string>): string => [...new Set(files)].slice(0, 5).join(", ");
+
+/** Addresses `git remote -v` gives to fetch from, by remote. */
+export function readRemotes(output: string): Map<string, string> {
+  const lines = outputLines(output).map((l) => /^(.+?)\t(.*) \(fetch\)/u.exec(l));
+  return new Map(lines.flatMap((m) => (m ? [[m[1] ?? "", m[2] ?? ""]] : [])));
+}
+
 /** `text` cut at the first `max` occurrences of `separator`: at most `max + 1` fields, the last one holding the rest. */
 function splitFields(text: string, separator: string, max: number): string[] {
   const fields: string[] = [];

@@ -45,7 +45,6 @@ import type { Amont } from "./amont-git";
 const libre = async (): Promise<{ motif: null; adresses: null }> => ({ motif: null, adresses: null });
 const sansConnecteur: GitSource = {
   gitCredential: async () => null,
-  connectorHosts: async () => [],
   connectorScopes: async () => [],
 };
 /** Compte des rappels signés au core (identifiant git). */
@@ -183,7 +182,6 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
         appels.push([compte.user_id, compte.username, url]);
         return { username: "u", token: JETON, host: hote };
       },
-      connectorHosts: async () => [hote],
       connectorScopes: async () => [],
     };
     const r = await runNetwork(
@@ -217,14 +215,12 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
     ]) {
       const source: GitSource = {
         gitCredential: async () => ({ username: "u", token: JETON, host: autre }),
-        connectorHosts: async () => [],
         connectorScopes: async () => [],
       };
       expect(await credential(source, BOB, amont.url), autre).toEqual(["", ""]);
     }
     const source: GitSource = {
       gitCredential: async () => ({ username: "u", token: JETON, host: "ailleurs.lan" }),
-      connectorHosts: async () => [],
       connectorScopes: async () => [],
     };
     const r = await runNetwork(
@@ -240,7 +236,6 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
   it("hôte du connecteur en majuscules ou avec IPv6 : comparé à l'hôte joint, normalisé", async () => {
     const source = (host: string): GitSource => ({
       gitCredential: async () => ({ username: "", token: "t", host }),
-      connectorHosts: async () => [],
       connectorScopes: async () => [],
     });
     expect(
@@ -275,12 +270,6 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
   });
 
   it("garde par défaut : boucle refusée même pour un hôte de connecteur enregistré (écart plus strict)", async () => {
-    const hote = amont.url.slice("http://".length, amont.url.indexOf("/", "http://".length));
-    const source: GitSource = {
-      gitCredential: async () => null,
-      connectorHosts: async () => [hote],
-      connectorScopes: async () => [],
-    };
     expect((await repoGuard(amont.url)).motif).toBe("blocked_ip (127.0.0.1)");
     const resoudre = async (): Promise<string[]> => ["10.1.2.3"];
     expect(await repoGuard("http://git.lan:3000/o/r.git", resoudre)).toEqual({
@@ -574,9 +563,6 @@ describe.skipIf(!PYTHON)("dépôts, pull local, anciens identifiants", () => {
   it("source des connecteurs en panne : aucun identifiant, aucun hôte permis", async () => {
     const panne: GitSource = {
       gitCredential: async (): Promise<GitCredential | null> => {
-        throw new Error("core injoignable");
-      },
-      connectorHosts: async () => {
         throw new Error("core injoignable");
       },
       connectorScopes: async () => {

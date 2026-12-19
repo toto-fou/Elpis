@@ -6,7 +6,6 @@ import {
   gitPathsBodySchema,
   gitCloneBodySchema,
   gitCommitBodySchema,
-  gitConfigBodySchema,
   schemaCorpsCopie,
   schemaCorpsCreerInstantane,
   schemaCorpsCreerSessionTerminal,
@@ -126,7 +125,7 @@ const CONTRACT_BODIES: readonly (readonly [string, z.ZodObject, readonly string[
     [{ mode: "docker", network_profile_id: "web" }, { mode: "docker" }],
   ],
   ["snapshot create", schemaCorpsCreerInstantane, ["name"], [{ name: "avant" }]],
-  ["git init", gitInitBodySchema, ["dir", "user_name", "user_email"], [{ dir: "projet" }]],
+  ["git init", gitInitBodySchema, ["dir"], [{ dir: "projet" }]],
   [
     "git clone",
     gitCloneBodySchema,
@@ -178,14 +177,8 @@ const CONTRACT_BODIES: readonly (readonly [string, z.ZodObject, readonly string[
     ],
   ],
   ["git rebase", gitRebaseBodySchema, ["repo", "branch"], [{ branch: "b" }]],
-  ["git stash", gitStashBodySchema, ["repo", "action", "message"], [{ action: "push", message: "" }]],
-  ["git remote", gitRemoteBodySchema, ["repo", "url", "name"], [{ url: "https://h/x.git" }]],
-  [
-    "git config",
-    gitConfigBodySchema,
-    ["repo", "user.name", "user.email"],
-    [{ "user.name": "u", "user.email": "e" }],
-  ],
+  ["git stash", gitStashBodySchema, ["repo", "action"], [{ action: "push" }, { action: "pop" }]],
+  ["git remote", gitRemoteBodySchema, ["repo", "url"], [{ url: "https://h/x.git" }]],
   [
     "git restore-commit",
     gitRestoreCommitBodySchema,

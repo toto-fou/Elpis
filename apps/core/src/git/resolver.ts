@@ -6,6 +6,7 @@ import {
   credentialScope,
   forgeApi,
   forgeOfHost,
+  isLocalServer,
   pathForType,
   readRepoUrl,
   readScope,
@@ -33,7 +34,7 @@ const LEGACY_FORGES: Readonly<Record<string, readonly [string, string]>> = {
   bitbucket: ["bitbucket.org", "bitbucket-cloud"],
 };
 
-/** Git account of the retained scope (`credentialScope`) refreshed (token in the vault, username given), else created: its type is the one of the account that covered the repository, of a known name, or of the API that recognizes the credentials (editor clone); its id, `null` without token or host, when nothing is to be stored, for a repository in the clear on a public server, or when the account of this scope awaits verification. */
+/** Git account of the retained scope (`credentialScope`) refreshed (token in the vault, username given), else created: its type (and API) is the one of the account that covered the repository, of a known name, or of the API that recognizes the credentials (editor clone); its id, `null` without token or host, when nothing is to be stored, for a repository in the clear on a public server, or when the account of this scope awaits verification. */
 export async function saveGitCredential(
   base: Base,
   uid: number,
@@ -60,11 +61,13 @@ export async function saveGitCredential(
   }
   const http: Http =
     o.http ?? ((url, a) => httpJson(url, { ...a, ssrfAllowHosts: [r.host], ssrfCriticalOnly: true }));
-  const type =
-    coveringAccount(accounts, r)?.provider_type ??
-    forgeOfHost(r.host) ??
-    (await forgeBehind(http, r, trimmed, username));
-  const fields = { token: trimmed, path, username, label: "auto", apiBase: forgeApi(type, r) };
+  const wider = coveringAccount(accounts, r);
+  const type = wider?.provider_type ?? forgeOfHost(r.host) ?? (await forgeBehind(http, r, trimmed, username));
+  const inherited = wider?.api_base ?? "";
+  // Typed for an address in https, a token does not leave in clear for the API of another account.
+  const apiBase =
+    (isLocalServer(r.host) ? inherited : inherited.replace(/^http:/u, "https:")) || forgeApi(type, r);
+  const fields = { token: trimmed, path, username, label: "auto", apiBase };
   return createConnector(base, uid, type, r.host, fields, actor);
 }
 

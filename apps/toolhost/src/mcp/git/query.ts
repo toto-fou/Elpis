@@ -12,6 +12,7 @@ import { MAX_WALK } from "../fs/liste";
 import { textLines } from "../fs/lines";
 import { cleParcours, comparerCles } from "../fs/texte";
 import {
+  CONFLICTED,
   containerCwd,
   gitError,
   gitFailure,
@@ -19,6 +20,7 @@ import {
   MAX_FILES,
   output,
   parseGitNumber,
+  pathspec,
   repoFile,
   repoGit,
   runGit,
@@ -32,7 +34,7 @@ import {
 } from "./common";
 import type { GitAccount } from "./common";
 import { defaultBranch } from "../../git/branches";
-import { outputLines, readRepoStatus } from "../../git/outputs";
+import { nulFields, outputLines, readRepoStatus } from "../../git/outputs";
 import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
@@ -161,7 +163,7 @@ async function repoSummary(c: GitAccount, path: string): Promise<Dict> {
     const state = readRepoStatus(output(st));
     entry["current_branch"] = state.branch || "?";
     entry["default_branch"] = base;
-    entry["is_clean"] = st["ok"] === true && !state.files.length;
+    entry["is_clean"] = succeeded(st) && !state.files.length;
   } catch (e) {
     warnThrottled("git: reading a repository summary", redactedCause(e));
   }
@@ -287,9 +289,9 @@ async function repoQuery(c: GitAccount, act: string, a: QueryArgs): Promise<Dict
     case "remotes":
       return runGit(c, rp, ["git", "remote", "-v"]);
     case "conflicts": {
-      const r = await runGit(c, rp, ["git", "diff", "--name-only", "--diff-filter=U"]);
+      const r = await runGit(c, rp, CONFLICTED);
       if (!succeeded(r)) return gitFailure(r, "conflicts_failed");
-      const list = outputLines(output(r)).filter((l) => l.trim());
+      const list = nulFields(output(r));
       return ok({
         count: list.length,
         files: list,
@@ -301,7 +303,7 @@ async function repoQuery(c: GitAccount, act: string, a: QueryArgs): Promise<Dict
       const args = ["git", "grep", "-n", `--max-count=${Math.max(1, Math.min(a.max_count, 2000))}`];
       if (a.ignore_case) args.push("-i");
       args.push("--", pattern);
-      if (target) args.push(safePath(target));
+      if (target) args.push(pathspec(target));
       return runGit(c, rp, args);
     }
     case "files":

@@ -15,13 +15,13 @@
     ["8.8.8.8", false],
     ["[2606:4700::1111]:443", false],
     ["x.corp", true],
-    ["corp", false],
+    ["corp", true],
     ["Foo.LOCAL", true],
     ["127.0.0.1", true],
     ["  10.1.1.1  ", true],
     ["0x7f.1", false],
     ["fd00::1", false],
-    ["intranet", false]
+    ["intranet", true]
   ],
   "bases": [
     ["github", "github.com", "", "github", "https://api.github.com"],
@@ -11098,7 +11098,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -11140,7 +11141,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -11183,7 +11185,8 @@
           "ok": true,
           "pr_url": "u1",
           "pr_number": 7,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [
@@ -11209,7 +11212,8 @@
           "ok": true,
           "pr_url": "u1",
           "pr_number": 7,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [
@@ -11235,7 +11239,8 @@
           "ok": true,
           "pr_url": "g",
           "pr_number": 9,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [
@@ -11261,7 +11266,8 @@
           "ok": true,
           "pr_url": "g",
           "pr_number": 9,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [
@@ -11286,7 +11292,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -11328,7 +11335,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -11370,7 +11378,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -11412,7 +11421,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -11454,7 +11464,7 @@
         "sortie": {
           "ok": false,
           "error_code": "github_api_error",
-          "error": "HTTP 422: Unprocessable Entity",
+          "error": "HTTP 422: Unprocessable Entity (Validation Failed)",
           "status": 422,
           "body": "{\"message\":\"Validation Failed\"}"
         },
@@ -11498,7 +11508,7 @@
         "sortie": {
           "ok": false,
           "error_code": "github_api_error",
-          "error": "HTTP 422: Unprocessable Entity",
+          "error": "HTTP 422: Unprocessable Entity (Validation Failed)",
           "status": 422,
           "body": "{\"message\":\"Validation Failed\"}"
         },
@@ -11894,7 +11904,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -11936,7 +11947,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -11978,7 +11990,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -12020,7 +12033,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -12062,7 +12076,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -12104,7 +12119,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -12146,7 +12162,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -12188,7 +12205,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -12230,7 +12248,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -12272,7 +12291,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -12314,7 +12334,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -12357,7 +12378,8 @@
           "ok": true,
           "pr_url": "u1",
           "pr_number": 7,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [
@@ -12382,7 +12404,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -12425,7 +12448,8 @@
           "ok": true,
           "pr_url": "u1",
           "pr_number": 7,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [
@@ -12450,7 +12474,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -12493,7 +12518,8 @@
           "ok": true,
           "pr_url": "u1",
           "pr_number": 7,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [
@@ -12518,7 +12544,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -12557,7 +12584,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -12596,7 +12624,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -12635,7 +12664,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -12674,7 +12704,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -12713,7 +12744,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -12752,7 +12784,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -12791,7 +12824,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -12830,7 +12864,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -12869,7 +12904,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -12908,7 +12944,7 @@
         "sortie": {
           "ok": false,
           "error_code": "gitlab_api_error",
-          "error": "HTTP 422: Unprocessable Entity",
+          "error": "HTTP 422: Unprocessable Entity (Validation Failed)",
           "status": 422,
           "body": "{\"message\":\"Validation Failed\"}"
         },
@@ -12949,7 +12985,7 @@
         "sortie": {
           "ok": false,
           "error_code": "gitlab_api_error",
-          "error": "HTTP 422: Unprocessable Entity",
+          "error": "HTTP 422: Unprocessable Entity (Validation Failed)",
           "status": 422,
           "body": "{\"message\":\"Validation Failed\"}"
         },
@@ -13318,7 +13354,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -13357,7 +13394,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -13396,7 +13434,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -13435,7 +13474,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -13474,7 +13514,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -13513,7 +13554,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -13552,7 +13594,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -13591,7 +13634,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -13630,7 +13674,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -13669,7 +13714,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -13708,7 +13754,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -13724,7 +13771,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "WIP: déjà",
+                "title": "Draft: WIP: déjà",
                 "description": "",
                 "source_branch": "agent/x",
                 "target_branch": "main"
@@ -13747,7 +13794,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -13763,7 +13811,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "WIP: déjà",
+                "title": "Draft: WIP: déjà",
                 "description": "",
                 "source_branch": "agent/x",
                 "target_branch": "main"
@@ -13786,7 +13834,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -13825,7 +13874,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -13864,7 +13914,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -13903,7 +13954,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/g/p/-/merge_requests/2",
-          "pr_number": 2
+          "pr_number": 2,
+          "draft": false
         },
         "appels": [
           [
@@ -13942,7 +13994,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -13969,7 +14022,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -13989,7 +14043,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -14016,7 +14071,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14036,7 +14092,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -14063,7 +14120,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14083,7 +14141,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -14110,7 +14169,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14130,7 +14190,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -14157,7 +14218,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14177,7 +14239,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -14204,7 +14267,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14225,7 +14289,8 @@
           "ok": true,
           "pr_url": "bbh",
           "pr_number": 4,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [
@@ -14250,7 +14315,8 @@
           "ok": true,
           "pr_url": "bbh",
           "pr_number": 4,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [
@@ -14274,7 +14340,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -14301,7 +14368,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14321,7 +14389,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -14348,7 +14417,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14367,7 +14437,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "HTTP 422: Unprocessable Entity",
+          "error": "HTTP 422: Unprocessable Entity (Validation Failed)",
           "status": 422,
           "error_code": "bitbucket_api_error",
           "body": "{\"message\":\"Validation Failed\"}"
@@ -14397,7 +14467,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14416,7 +14487,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "HTTP 422: Unprocessable Entity",
+          "error": "HTTP 422: Unprocessable Entity (Validation Failed)",
           "status": 422,
           "error_code": "bitbucket_api_error",
           "body": "{\"message\":\"Validation Failed\"}"
@@ -14446,7 +14517,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14495,7 +14567,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14544,7 +14617,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14593,7 +14667,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14642,7 +14717,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14691,7 +14767,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14740,7 +14817,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14789,7 +14867,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14838,7 +14917,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14858,7 +14938,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -14885,7 +14966,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14905,7 +14987,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -14932,7 +15015,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14952,7 +15036,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -14979,7 +15064,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -14999,7 +15085,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15026,7 +15113,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15046,7 +15134,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15073,7 +15162,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15093,7 +15183,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15120,7 +15211,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15140,7 +15232,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15167,7 +15260,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15187,7 +15281,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15214,7 +15309,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15234,7 +15330,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15261,7 +15358,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15281,7 +15379,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15308,7 +15407,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15328,7 +15428,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15355,7 +15456,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15375,7 +15477,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15402,7 +15505,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15422,7 +15526,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15449,7 +15554,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": false
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15469,7 +15575,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bb/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15496,7 +15603,8 @@
                   "branch": {
                     "name": "main"
                   }
-                }
+                },
+                "draft": false
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15516,7 +15624,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15539,7 +15648,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15559,7 +15669,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15582,7 +15693,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15602,7 +15714,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15625,7 +15738,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15645,7 +15759,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15668,7 +15783,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15688,7 +15804,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15711,7 +15828,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15731,7 +15849,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15754,7 +15873,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15775,7 +15895,8 @@
           "ok": true,
           "pr_url": "bbs",
           "pr_number": 4,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [
@@ -15800,7 +15921,8 @@
           "ok": true,
           "pr_url": "bbs",
           "pr_number": 4,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [
@@ -15824,7 +15946,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15847,7 +15970,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15867,7 +15991,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -15890,7 +16015,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15909,7 +16035,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "HTTP 422: Unprocessable Entity",
+          "error": "HTTP 422: Unprocessable Entity (Validation Failed)",
           "status": 422,
           "error_code": "bitbucket_server_api_error",
           "body": "{\"message\":\"Validation Failed\"}"
@@ -15935,7 +16061,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -15954,7 +16081,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "HTTP 422: Unprocessable Entity",
+          "error": "HTTP 422: Unprocessable Entity (Validation Failed)",
           "status": 422,
           "error_code": "bitbucket_server_api_error",
           "body": "{\"message\":\"Validation Failed\"}"
@@ -15980,7 +16107,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16025,7 +16153,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16070,7 +16199,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16115,7 +16245,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16160,7 +16291,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16205,7 +16337,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16250,7 +16383,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16295,7 +16429,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16340,7 +16475,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16360,7 +16496,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -16383,7 +16520,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16403,7 +16541,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -16426,7 +16565,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16446,7 +16586,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -16469,7 +16610,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16489,7 +16631,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -16512,7 +16655,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16532,7 +16676,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -16555,7 +16700,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16575,7 +16721,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -16598,7 +16745,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16618,7 +16766,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -16641,7 +16790,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16661,7 +16811,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -16684,7 +16835,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16704,7 +16856,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -16727,7 +16880,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16747,7 +16901,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -16770,7 +16925,8 @@
                 },
                 "toRef": {
                   "id": "refs/heads/main"
-                }
+                },
+                "draft": true
               },
               "headers": {
                 "Authorization": "Bearer tok"
@@ -16790,7 +16946,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -16833,7 +16990,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://bbs/pr/3",
-          "pr_number": 3
+          "pr_number": 3,
+          "draft": false
         },
         "appels": [
           [
@@ -16876,7 +17034,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -16892,7 +17051,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -16915,7 +17074,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -16931,7 +17091,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -16955,7 +17115,8 @@
           "ok": true,
           "pr_url": "u1",
           "pr_number": 7,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [
@@ -16980,7 +17141,8 @@
           "ok": true,
           "pr_url": "u1",
           "pr_number": 7,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [
@@ -17005,7 +17167,8 @@
           "ok": true,
           "pr_url": "g",
           "pr_number": 9,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [
@@ -17030,7 +17193,8 @@
           "ok": true,
           "pr_url": "g",
           "pr_number": 9,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [
@@ -17054,7 +17218,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -17070,7 +17235,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17093,7 +17258,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -17109,7 +17275,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17132,7 +17298,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -17148,7 +17315,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17171,7 +17338,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -17187,7 +17355,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17209,7 +17377,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "HTTP 422: Unprocessable Entity",
+          "error": "HTTP 422: Unprocessable Entity (Validation Failed)",
           "status": 422,
           "error_code": "gitea_api_error",
           "body": "{\"message\":\"Validation Failed\"}"
@@ -17228,7 +17396,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17250,7 +17418,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "HTTP 422: Unprocessable Entity",
+          "error": "HTTP 422: Unprocessable Entity (Validation Failed)",
           "status": 422,
           "error_code": "gitea_api_error",
           "body": "{\"message\":\"Validation Failed\"}"
@@ -17269,7 +17437,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17310,7 +17478,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17359,7 +17527,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17408,7 +17576,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17449,7 +17617,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17490,7 +17658,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17531,7 +17699,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17572,7 +17740,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17613,7 +17781,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17636,7 +17804,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -17652,7 +17821,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17675,7 +17844,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -17691,7 +17861,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17714,7 +17884,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -17730,7 +17901,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17753,7 +17924,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -17769,7 +17941,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17792,7 +17964,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -17808,7 +17981,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17831,7 +18004,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -17847,7 +18021,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17870,7 +18044,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -17886,7 +18061,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17909,7 +18084,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -17925,7 +18101,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "Ajoute X",
+                "title": "WIP: Ajoute X",
                 "body": "corps",
                 "head": "agent/x",
                 "base": "main"
@@ -17948,7 +18124,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -17988,7 +18165,8 @@
           "ok": true,
           "pr_url": "u1",
           "pr_number": 7,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [
@@ -18012,7 +18190,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -18028,7 +18207,7 @@
             {
               "method": "POST",
               "body": {
-                "title": "DRAFT: x",
+                "title": "WIP: DRAFT: x",
                 "body": "b",
                 "head": "agent/x",
                 "base": "main"
@@ -18052,7 +18231,8 @@
           "ok": true,
           "pr_url": "u1",
           "pr_number": 7,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [
@@ -18076,7 +18256,8 @@
         "sortie": {
           "ok": true,
           "pr_url": "https://h/o/r/pull/1",
-          "pr_number": 1
+          "pr_number": 1,
+          "draft": false
         },
         "appels": [
           [
@@ -18116,7 +18297,8 @@
           "ok": true,
           "pr_url": "u1",
           "pr_number": 7,
-          "already_open": true
+          "already_open": true,
+          "draft": false
         },
         "appels": [
           [

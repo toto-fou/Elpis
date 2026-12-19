@@ -2,7 +2,16 @@
 /** apps/core/src/git/connectors.ts — git accounts (connectors) per user: token write-only in the "Secrets" vault (kind `git`, scope: the host, with an optional organization or repository path), read server-side only, never rendered by public views; the most specific account covering a repository serves it. */
 import { bestEffort, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { coveringAccount, pathForType, readRepoUrl, serverKey, webAddress } from "@elpis/common/repo-url";
+import {
+  coveringAccount,
+  forgeApi,
+  forgeOfHost,
+  isLocalServer,
+  pathForType,
+  readRepoUrl,
+  serverKey,
+  webAddress,
+} from "@elpis/common/repo-url";
 import type { RepoUrl } from "@elpis/common/repo-url";
 import { nomDeriveCoffre } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
@@ -23,7 +32,7 @@ import type { Acteur, LigneSecret } from "../secrets/stockage";
 import { lireSecretPourUsage, permisPourContexte } from "../secrets/usage";
 import { parseConnectorRow, parseConnectorRows } from "./connector-row-schema";
 import type { ConnectorRow } from "./connector-row-schema";
-import { apiBaseOf, hostIsPrivate } from "./providers";
+import { apiBaseOf } from "./providers";
 
 /** Token scheme: always in the vault (`token_enc` stays empty). */
 const VAULT_SCHEME = "vault";
@@ -297,7 +306,18 @@ function effectiveApi(l: ConnectorRow): string {
   return apiBaseOf(l.provider_type, l.host, l.api_base);
 }
 
-/** Non-null fields replaced (`path` normalized, lowercased per the type; scope taken by another account: `ScopeTaken`), token only if non-empty (in the vault); a host or effective API (type included) changed without a new token erases the token (vault secret or old clear one not yet migrated), which never follows the account elsewhere; a widened path without a new token is refused by the vault (`secret_value_required`); false if nothing to do or not found. */
+/** The token of an account goes nowhere new: no API, the one it already reached, one on the server of the account, or the one a public server is known for. */
+function staysOnItsServer(before: ConnectorRow, after: ConnectorRow): boolean {
+  const { host } = after;
+  const usual = forgeApi(forgeOfHost(host) ?? "", { scheme: "https", host });
+  const known = [effectiveApi(before), usual, `https://${host}`, isLocalServer(host) ? `http://${host}` : ""];
+  const originOf = (url: string): string => (URL.canParse(url) ? new URL(url).origin : "");
+  const api = effectiveApi(after);
+  const same = serverKey(host) === serverKey(before.host);
+  return same && (!api || known.map(originOf).includes(originOf(api)));
+}
+
+/** Non-null fields replaced (`path` normalized, lowercased per the type; scope taken by another account: `ScopeTaken`), token only if non-empty (in the vault); without a new token, another server (host or API) or a wider path is refused (`secret_value_required`): a token never follows its account elsewhere; false if nothing to do or not found. */
 export async function updateConnector(
   base: Base,
   uid: number,
@@ -335,18 +355,16 @@ export async function updateConnector(
     if (scopeChanged)
       await requireFreeScope(base, uid, after.host, after.path as string, after.provider_type, cid);
     const secret = await secretOf(base, before);
-    const movedElsewhere = after.host !== before.host || effectiveApi(after) !== effectiveApi(before);
-    const erase = !token && movedElsewhere && (secret !== null || before.token_enc !== "");
-    if (erase) sets.push("secret_id=NULL", "token_enc=''", `token_scheme='${VAULT_SCHEME}'`);
+    const hasToken = secret !== null || before.token_enc !== "";
+    if (!token && hasToken && !staysOnItsServer(before, after))
+      throw new ErreurSecret(400, "secret_value_required", "The token was entered for another server.");
     if (sets.length > 0) {
       sets.push("updated_at=?");
       vals.push(now(), cid, uid);
       await base.run(`UPDATE git_connectors SET ${sets.join(", ")} WHERE id=? AND owner_user_id=?`, vals);
     } else await base.run("UPDATE git_connectors SET updated_at=? WHERE id=?", [now(), cid]);
     if (token) await writeToken(base, after, token, actor);
-    else if (erase) {
-      if (secret !== null) await supprimerSecret(base, uid, Number(secret.id), actor);
-    } else if (secret !== null) {
+    else if (secret !== null) {
       const pathChanged = after.path !== before.path && after.path !== null;
       const loginChanged = after.username !== before.username && isTokenReadable(secret, before);
       if (pathChanged || loginChanged)
@@ -461,7 +479,7 @@ export interface GitCredential {
 
 /** A stored token would go in the clear to a public server: refused, unless the API of the account is itself over http. */
 export function isRefusedInClear({ scheme, host }: RepoUrl, l: ConnectorRow | undefined): boolean {
-  return scheme === "http" && !hostIsPrivate(host) && !(l && effectiveApi(l).startsWith("http://"));
+  return scheme === "http" && !isLocalServer(host) && !(l && effectiveApi(l).startsWith("http://"));
 }
 
 /** Git account of the repository's server covering it the most precisely, and its API; `null` without one, or if its token would go in the clear to a public server. */

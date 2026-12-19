@@ -167,6 +167,66 @@ describe("repositories of a scope", () => {
     expect(r).toMatchObject({ ok: true, repos: names.map((full_name) => ({ full_name })) });
   });
 
+  it("a list refused or unknown gives way to the next one; only what is in the scope is kept", async () => {
+    const orgs = `/orgs/acme/repos?${GH}`;
+    const list = (replies: Record<string, Dict>) =>
+      getProvider("github").listRepos(forge(replies).http, ACCOUNT, "acme");
+    const refusal = {
+      ok: false,
+      status: 403,
+      error: "HTTP 403: Forbidden",
+      body: '{"message":"SSO needed"}',
+    };
+    const all = ok([named("Acme/a"), named("bob/b"), named("acme-labs/c")]);
+    expect((await list({ [orgs]: refusal, [GH_ALL]: all })).repos.map((r) => r.full_name)).toEqual([
+      "Acme/a",
+    ]);
+    // Nothing of the scope in the wider list: the refusal is the answer, not an empty list.
+    const error = "HTTP 403: Forbidden (SSO needed)";
+    expect(await list({ [orgs]: refusal, [GH_ALL]: ok([named("bob/b")]) })).toEqual({
+      ...{ ok: false, status: 403, error },
+      repos: [],
+    });
+    expect(await list({ [orgs]: ok([]) })).toEqual({ ok: true, repos: [] });
+    const down = forge({ [orgs]: { ok: false, status: 500, error: "HTTP 500: x" }, [GH_ALL]: all });
+    expect(await getProvider("github").listRepos(down.http, ACCOUNT, "acme")).toMatchObject({ status: 500 });
+    expect(down.calls).toHaveLength(1);
+  });
+
+  it("GitLab: a user without any repository has an empty list, though no group bears that name", async () => {
+    const mine = "/users/alice/projects?simple=true&per_page=100&order_by=last_activity_at";
+    const list = (replies: Record<string, Dict>) =>
+      getProvider("gitlab").listRepos(forge(replies).http, ACCOUNT, "alice");
+    expect(await list({ [mine]: ok([]) })).toEqual({ ok: true, repos: [] });
+    expect(await list({})).toMatchObject({ ok: false, status: 404 });
+  });
+
+  it("Gitea: those shared with the account in an organization it is not in", async () => {
+    const f = forge({ "/user/repos?limit=50": ok([named("acme/shared"), named("bob/b")]) });
+    const r = await getProvider("gitea").listRepos(f.http, ACCOUNT, "acme");
+    expect(f.calls).toEqual(
+      ["/orgs/acme/repos", "/users/acme/repos", "/user/repos"].map((path) => `GET ${path}?limit=50`),
+    );
+    expect(r.repos.map((d) => d.full_name)).toEqual(["acme/shared"]);
+  });
+
+  it("Bitbucket Cloud: a workspace that refuses is named, the others are listed", async () => {
+    const workspaces = (...names: string[]): Record<string, Dict> => ({
+      "/user/workspaces?pagelen=100": ok({ values: names.map((slug) => ({ workspace: { slug } })) }),
+    });
+    const refusal = { ok: false, status: 403, error: "HTTP 403: Forbidden" };
+    const some = { ...workspaces("w1", "w2"), [`/repositories/w1?${WS}`]: refusal };
+    const w2 = { [`/repositories/w2?${WS}`]: ok({ values: [cloud("w2/b")] }) };
+    const list = (replies: Record<string, Dict>) =>
+      getProvider("bitbucket-cloud").listRepos(forge(replies).http, ACCOUNT, "");
+    expect(await list({ ...some, ...w2 })).toMatchObject({
+      ...{ ok: true, error: "w1: HTTP 403: Forbidden" },
+      repos: [{ full_name: "w2/b" }],
+    });
+    expect(await list(some)).toMatchObject({ ok: false, error: "w1: HTTP 403: Forbidden", repos: [] });
+    expect(await list(workspaces())).toEqual({ ok: true, repos: [] });
+  });
+
   it("the user name some forges write in a clone address is left out", async () => {
     const all = await Promise.all([
       getProvider("bitbucket-cloud").listRepos(
@@ -224,14 +284,18 @@ describe("page after page", () => {
         values: [cloud("w/a")],
         next: "https://elsewhere.example/steal?page=2",
       }),
-      [`/repositories/w?${WS}&page=2`]: ok({ values: [cloud("w/b")] }),
+      [`/repositories/w?${WS}&page=2`]: ok({
+        values: [cloud("w/b")],
+        next: "https://api.x/repositories/w?page=bmV4dA%3D%3D&pagelen=100",
+      }),
+      [`/repositories/w?${WS}&page=bmV4dA%3D%3D`]: ok({ values: [cloud("w/c")] }),
       "/repos?limit=100": ok({ values: [server("T", "a")], isLastPage: false, nextPageStart: 130 }),
       "/repos?limit=100&start=130": ok({ values: [server("T", "b")], isLastPage: true, nextPageStart: null }),
     });
     const cloudRepos = await getProvider("bitbucket-cloud").listRepos(f.http, ACCOUNT, "w");
     const serverRepos = await getProvider("bitbucket-server").listRepos(f.http, ACCOUNT, "");
     expect([cloudRepos, serverRepos].map((r) => r.repos.map((d) => d.full_name))).toEqual([
-      ["w/a", "w/b"],
+      ["w/a", "w/b", "w/c"],
       ["T/a", "T/b"],
     ]);
   });
@@ -242,7 +306,7 @@ describe("a reply that is not the one of the API", () => {
 
   it("connection test: a success tells the account, or it is none", async () => {
     const test = (type: string, body: unknown) =>
-      getProvider(type).testConnection(() => Promise.resolve(ok(body)), { ...ACCOUNT, username: "ci" });
+      getProvider(type).testConnection(() => Promise.resolve(ok(body)), { ...ACCOUNT, username: "ci" }, "");
     expect(await test("github", { login: "octo" })).toEqual({ ok: true, login: "octo" });
     expect(await test("gitlab", { username: "tanuki" })).toEqual({ ok: true, login: "tanuki" });
     expect(await test("bitbucket-cloud", { nickname: "bb" })).toEqual({ ok: true, login: "bb" });
@@ -254,6 +318,35 @@ describe("a reply that is not the one of the API", () => {
           error: unexpected,
           status: 200,
         });
+  });
+
+  it("what the service says of a refusal is told with it, whatever its length", async () => {
+    const error = "HTTP 401: Unauthorized";
+    const test = async (body: unknown) =>
+      (await getProvider("github").testConnection(
+        () => Promise.resolve({ ok: false, status: 401, error, body }),
+        ACCOUNT,
+        "",
+      )) as { error: string };
+    expect((await test('{"message":"Bad \\"token\\"","documentation_url":"x"}')).error).toBe(
+      `${error} (Bad "token")`,
+    );
+    expect((await test(`{"message":"Expired","errors":"${"x".repeat(500)}`)).error).toBe(
+      `${error} (Expired)`,
+    );
+    expect((await test('{"error":"invalid_token","error_description":"Revoked"}')).error).toBe(
+      `${error} (Revoked)`,
+    );
+    for (const body of [
+      '{"message":"C:\\Forge"}',
+      "<html>message</html>",
+      '{"message":{"a":1}}',
+      '{"message":"cut',
+      "",
+      undefined,
+      5,
+    ])
+      expect((await test(body)).error, String(body)).toBe(error);
   });
 
   it("a list that is none, or a repository without an address, is a failure and not an empty list", async () => {
@@ -314,6 +407,7 @@ describe("pull request of a branch", () => {
       ok: true,
       pr_url: "https://h/o/r/pulls/2",
       pr_number: 2,
+      draft: false,
       already_open: true,
     });
     const created = forge({
@@ -324,7 +418,73 @@ describe("pull request of a branch", () => {
       ok: true,
       pr_url: "https://h/o/r/pulls/3",
       pr_number: 3,
+      draft: false,
     });
+  });
+
+  it("the open one of a fork that has a branch of the same name is not the one of this branch", async () => {
+    const search = "/repos/o/r/pulls?state=open&sort=recentupdate&limit=50";
+    const of = (repo: string, n: number): Dict => {
+      const p = pull("agent/x", n) as Record<"head" | "base", Dict>;
+      return { ...p, head: { ...p.head, repo: named(repo) }, base: { ...p.base, repo: named("o/r") } };
+    };
+    const f = forge({ [search]: ok([of("bob/r", 1), of("o/r", 2)]) });
+    expect(await getProvider("gitea").createPr(f.http, d)).toMatchObject({
+      pr_number: 2,
+      already_open: true,
+    });
+    const alone = forge({ [search]: ok([of("bob/r", 1)]), "POST /repos/o/r/pulls": ok(of("o/r", 3)) });
+    expect(await getProvider("gitea").createPr(alone.http, d)).toMatchObject({ pr_number: 3 });
+  });
+
+  it.each([
+    ["github", "/repos/o/r/pulls", { title: "T", draft: true }, { draft: true }, true],
+    ["gitlab", "/projects/o%2Fr/merge_requests", { title: "Draft: T" }, { title: "Draft: T" }, true],
+    ["gitea", "/repos/o/r/pulls", { title: "WIP: T" }, { title: "WIP: T" }, true],
+    ["bitbucket-cloud", "/repositories/o/r/pullrequests", { title: "T", draft: true }, { draft: true }, true],
+    // A version that does not know drafts opens an ordinary one, and that is said.
+    ["bitbucket-server", "/projects/o/repos/r/pull-requests", { title: "T", draft: true }, {}, false],
+  ])(
+    "%s: a draft is asked in its terms, and told as it was opened",
+    async (type, path, asked, reply, draft) => {
+      const f = forge({ [`POST ${path}`]: ok({ number: 1, iid: 1, id: 1, ...reply }) });
+      expect(await getProvider(type).createPr(f.http, { ...d, draft: true })).toMatchObject({
+        ok: true,
+        draft,
+      });
+      expect(f.sent.at(-1)?.body).toMatchObject(asked);
+      const ordinary = forge({ [`POST ${path}`]: ok({ number: 1, iid: 1, id: 1 }) });
+      expect(await getProvider(type).createPr(ordinary.http, d)).toMatchObject({ draft: false });
+      expect(ordinary.sent.at(-1)?.body).toMatchObject({ title: "T" });
+    },
+  );
+
+  it("a title holds the mark of the forge itself, not of another one; what the reply says wins over the title", async () => {
+    const title = async (type: string, path: string, typed: string, reply: Dict = {}) => {
+      const f = forge({ [`POST ${path}`]: ok({ number: 1, iid: 1, ...reply }) });
+      const r = await getProvider(type).createPr(f.http, { ...d, draft: true, title: typed });
+      return [(f.sent.at(-1)?.body as { title: string }).title, (r as { draft?: boolean }).draft];
+    };
+    const [gitea, gitlab] = ["/repos/o/r/pulls", "/projects/o%2Fr/merge_requests"];
+    expect(await title("gitea", gitea, "Draft: T", { title: "x" })).toEqual(["WIP: Draft: T", false]);
+    expect(await title("gitea", gitea, "wip: T", { draft: true })).toEqual(["wip: T", true]);
+    expect(await title("gitlab", gitlab, "WIP: T", { title: "Draft: WIP: T" })).toEqual([
+      "Draft: WIP: T",
+      true,
+    ]);
+    expect(await title("gitlab", gitlab, "T", { title: "Draft: T", draft: false })).toEqual([
+      "Draft: T",
+      false,
+    ]);
+  });
+
+  it("a branch name is one value of the address, whatever it holds", async () => {
+    for (const type of ["github", "gitlab", "bitbucket-server"]) {
+      const f = forge({});
+      await getProvider(type).createPr(f.http, { ...d, head: "agent/fix#12&state=all", base: "1.x" });
+      expect(f.calls[0], type).toContain("agent/fix%2312%26state%3Dall");
+      expect(JSON.stringify(f.sent.at(-1)?.body), type).toContain("agent/fix#12&state=all");
+    }
   });
 
   it("Gitea: a 404 means disabled pull requests only when the repository says so", async () => {
@@ -355,6 +515,25 @@ describe("type of an unknown server", () => {
     ["bitbucket-server", "https://git.lan:3000/rest/api/1.0/projects?limit=1", { values: [] }],
   ])("%s: its API recognizes the credentials", async (type, url, body) => {
     expect((await ask({ [url]: body })).type).toBe(type);
+  });
+
+  it("refused in the terms of one API: that one; of several, or in a page: generic", async () => {
+    const refusing = (...urls: string[]): Promise<string> =>
+      forgeBehind(
+        (url) =>
+          Promise.resolve({
+            ...{ ok: false, status: 403, error: "HTTP 403: Forbidden" },
+            body: urls.some((end) => url.endsWith(end))
+              ? '{"message":"insufficient scope"}'
+              : "<html></html>",
+          }),
+        { scheme: "https", host: "git.lan" },
+        "tok",
+        "",
+      );
+    expect(await refusing("/api/v1/user")).toBe("gitea");
+    expect(await refusing("/api/v1/user", "/api/v3/user")).toBe("generic");
+    expect(await refusing()).toBe("generic");
   });
 
   it("generic when none does; the credentials go to that server alone, in its scheme", async () => {

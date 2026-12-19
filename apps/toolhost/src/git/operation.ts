@@ -5,9 +5,20 @@ import { posix } from "node:path";
 import { HttpError } from "@elpis/common";
 import type { GitOperation } from "@elpis/contracts";
 
+import { NOT_IN_INDEX, STASH, untrackedInPlaceOf } from "../files";
 import type { ContexteFichiers } from "../files/commun";
-import { nulFields, outputLines } from "./outputs";
-import { failureText, git, gitBatches, gitOnPaths, gitOrFail, inTheWay, relativePath, relayed } from "./repo";
+import { firstNames, nulFields, outputLines } from "./outputs";
+import {
+  failureText,
+  git,
+  gitBatches,
+  gitOnPaths,
+  gitOrFail,
+  inTheWay,
+  refuseOverwriting,
+  relativePath,
+  relayed,
+} from "./repo";
 import type { Repo } from "./repo";
 
 /** Files git keeps while an operation is stopped; a rebase comes first, it can hold the marker of another one (`git am` shares `rebase-apply`, and is not one). */
@@ -18,7 +29,6 @@ const MARKERS: readonly (readonly [string, GitOperation])[] = [
   ["CHERRY_PICK_HEAD", "cherry-pick"],
   ["REVERT_HEAD", "revert"],
 ];
-const STASH = "stash@{0}";
 
 /** The step an operation is stopped on: the side it brings in, and its base when git does not find it alone. */
 const STEPS: Readonly<Record<GitOperation, { readonly theirs: string; readonly base?: string }>> = {
@@ -40,9 +50,6 @@ const CHANGED = ["diff", "--name-only", "-z", "--no-renames", "--ignore-submodul
 
 /** Files in conflict, with the versions git holds of each: `mode,object` by stage (1 base, 2 ours, 3 theirs). */
 type Conflicts = ReadonlyMap<string, ReadonlyMap<string, string>>;
-
-/** First names of a list, for a message. */
-export const firstNames = (files: Iterable<string>): string => [...new Set(files)].slice(0, 5).join(", ");
 
 /** Entries `mode object stage<TAB>path` of `ls-files -u` and `merge-tree`. */
 function readConflicts(entries: readonly string[]): Conflicts {
@@ -137,6 +144,7 @@ async function takeSide(
   const version = (path: string): string | undefined => conflicts.get(path)?.get(side);
   const kept = paths.filter((p) => version(p) !== undefined);
   const removed = paths.filter((p) => version(p) === undefined);
+  await refuseOverwriting(inTheWay(d, kept));
   await gitOnPaths(d, ["rm", "-q"], removed);
   // The working tree first: a file it refuses stays in conflict.
   await gitBatches(d, ["checkout-index", "-f", `--stage=${side}`, "--"], kept);
@@ -305,16 +313,13 @@ async function setOwnChangesAside(d: Repo, operation: GitOperation): Promise<voi
   await gitOnPaths(d, ["reset", "-q"], [...own]);
 }
 
-/** 409 when aborting would put a file back over one on disk that git does not track: it spares no ignored file. */
-async function refuseOverwriting(ctx: ContexteFichiers, d: Repo, operation: GitOperation): Promise<void> {
+/** Files an abort would put back over ones on disk that git does not track: it spares no ignored file. */
+async function putBackOver(ctx: ContexteFichiers, d: Repo, operation: GitOperation): Promise<string[]> {
   const names = STARTS[operation];
   const files = names ? await gitFiles(ctx, d, names) : [];
   const texts = files.length ? await relayed(() => d.agent.readMany(files)) : null;
   const start = files.map((f) => texts?.get(f)?.toString().trim()).find(Boolean) ?? "HEAD";
-  const back = await gitOrFail(d, [...CHANGED, "--cached", "--diff-filter=D", start, "--"]);
-  const kept = await inTheWay(d, nulFields(back.stdout));
-  if (kept.length)
-    throw new HttpError(409, `Aborting would overwrite: ${firstNames(kept)}. Move these files away first.`);
+  return untrackedInPlaceOf(d.agent, d.rel, [...NOT_IN_INDEX, start]);
 }
 
 /** Aborts the stopped operation, and nothing else; 409 when there is none, when the conflicts come from something else, or when work done since would be lost. */
@@ -322,7 +327,7 @@ export async function abortOperation(ctx: ContexteFichiers, d: Repo): Promise<vo
   const operation = await currentOperation(ctx, d, await conflictedFiles(d));
   if (operation === null) throw new HttpError(409, "No Git operation to abort");
   if (operation === "stash") return abortStash(d);
-  await refuseOverwriting(ctx, d, operation);
+  await refuseOverwriting(putBackOver(ctx, d, operation));
   await setOwnChangesAside(d, operation);
   await gitOrFail(d, [operation, "--abort"]);
 }

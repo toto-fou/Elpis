@@ -44,6 +44,11 @@ export {
   importLegacyCredentials,
   IMPORT_KEPT,
   installLegacyImport,
+  overwriting,
+  NOT_IN_INDEX,
+  overwrittenBy,
+  overwrittenByRebase,
+  overwrittenByStash,
   pull,
   REMOTE_SCHEMES,
   remoteBlockReason,
@@ -52,6 +57,9 @@ export {
   repoGuard,
   run,
   runNetwork,
+  STASH,
+  untrackedAt,
+  untrackedInPlaceOf,
 } from "./git";
 export type {
   CallbackAccount,

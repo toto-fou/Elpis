@@ -123,6 +123,7 @@ function httpError(code: number, reason: string, bytes: Buffer): Dict {
 
 export const NOT_TLS = "the server does not answer in https";
 export const NOT_TRUSTED = "certificate verify failed";
+export const TLS_REFUSED = "secure connection failed";
 
 const NETWORK_ERRORS: Readonly<Record<string, string>> = {
   ENOTFOUND: "name or service not known",
@@ -131,6 +132,8 @@ const NETWORK_ERRORS: Readonly<Record<string, string>> = {
   EHOSTUNREACH: "no route to host",
   ENETUNREACH: "network is unreachable",
   UND_ERR_CONNECT_TIMEOUT: "timed out",
+  ERR_SSL_WRONG_VERSION_NUMBER: NOT_TLS,
+  ERR_SSL_PACKET_LENGTH_TOO_LONG: NOT_TLS,
 };
 
 function errorCode(e: unknown): string {
@@ -143,13 +146,12 @@ function networkError(e: unknown): Dict {
   const c = errorCode(e) || errorCode((e as { cause?: unknown } | null)?.cause);
   const network = Object.hasOwn(NETWORK_ERRORS, c) ? NETWORK_ERRORS[c] : undefined;
   if (network !== undefined) return { ok: false, status: 0, error: `Network: ${network}` };
-  if (/^(?:EPROTO$|ERR_SSL_)/u.test(c)) return { ok: false, status: 0, error: `Network: ${NOT_TLS}` };
-  if (/CERT|SSL|TLS|SELF_SIGNED|UNABLE_TO_|HOSTNAME|ALTNAME/u.test(c))
-    return {
-      ok: false,
-      status: 0,
-      error: `Network: ${NOT_TRUSTED}: ${e instanceof Error ? e.message : String(e)}`,
-    };
+  if (/^(?:EPROTO$|UNABLE_TO_|HOSTNAME_)|CERT|SSL|TLS/u.test(c)) {
+    // An expired certificate or another name is the server's fault; an unknown authority is added here.
+    const what = /^UNABLE_TO_|SELF_SIGNED/u.test(c) ? NOT_TRUSTED : TLS_REFUSED;
+    const { reason, message } = e as { reason?: string; message: string };
+    return { ok: false, status: 0, error: `Network: ${what}: ${reason ?? message}` };
+  }
   if (c === "UND_ERR_HEADERS_TIMEOUT" || c === "UND_ERR_BODY_TIMEOUT")
     return { ok: false, status: 0, error: "Timeout: timed out" };
   if (c === "ECONNRESET")
@@ -183,7 +185,7 @@ export interface HttpOptions {
 
 const TOO_LARGE: Dict = { ok: false, status: 0, error: "Network: response of more than 8 MiB refused" };
 
-/** `{ok, status, body}` or `{ok: false, status, body?, error}`; SSRF guard before every request, redirects included; a redirected POST is an HTTP error, nothing is sent again. */
+/** `{ok, status, body}` or `{ok: false, status, body?, error}`; SSRF guard before every request, redirects included; a redirected POST is an HTTP error that names the new address, nothing is sent again. */
 export async function httpJson(url: string, options: HttpOptions = {}): Promise<Dict> {
   const guard = {
     allowSchemes: [...(options.ssrfAllowSchemes ?? ["https"])],
@@ -218,10 +220,11 @@ export async function httpJson(url: string, options: HttpOptions = {}): Promise<
       if (r.statusCode >= 200 && r.statusCode < 300)
         return accepted(r.statusCode, bytes, String(r.headers["link"] ?? ""));
       const location = REDIRECT_STATUSES.has(r.statusCode) ? firstValue(r.headers["location"]) : undefined;
-      if (location === undefined || options.method === "POST") return httpError(r.statusCode, reason, bytes);
-      if (hops === MAX_REDIRECTS) return httpError(r.statusCode, `${reason} - too many redirects`, bytes);
+      if (location === undefined) return httpError(r.statusCode, reason, bytes);
       // A header is read byte by byte: its text is in UTF-8.
       const next = new URL(Buffer.from(location, "latin1").toString(), target).href;
+      if (options.method === "POST") return httpError(r.statusCode, `${reason}: moved to ${next}`, bytes);
+      if (hops === MAX_REDIRECTS) return httpError(r.statusCode, `${reason} - too many redirects`, bytes);
       verdict = await gitGuard(next, guard);
       if (verdict.motif) return httpError(r.statusCode, `SSRF blocked redirect: ${verdict.motif}`, bytes);
       if (shouldDropCredentials(current, next))

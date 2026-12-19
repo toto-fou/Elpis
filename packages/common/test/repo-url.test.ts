@@ -3,10 +3,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  cloneFolder,
   coveringAccount,
   credentialScope,
   forgeApi,
   forgeOfHost,
+  isLocalServer,
   pathCovers,
   pathForType,
   readRepoUrl,
@@ -111,6 +113,26 @@ describe("scope as typed or pasted", () => {
       expect(typedPath(typed), typed).toBe(path);
   });
 
+  it("a repository beyond the limits of a scope is still covered by a shorter one, and gives none of its own", () => {
+    const all = [{ host: "h", path: "" }];
+    for (const repo of ["a/b/c/d/e/f/g/h/i/j", `a/${"x".repeat(200)}/y`]) {
+      const r = readRepoUrl(`https://h/${repo}`);
+      expect(r, repo).toMatchObject({ repo, path: repo });
+      expect(pathCovers("a", r?.path ?? null), repo).toBe(true);
+      expect([credentialScope(all, r!), credentialScope(all, r!, "a")], repo).toEqual([null, "a"]);
+    }
+  });
+
+  it("the folder of a clone: the last segment, never hidden", () => {
+    for (const [repo, folder] of [
+      ["acme/api", "api"],
+      ["acme/.github", "github"],
+      ["g/sub/..x", "x"],
+      ["", ""],
+    ] as const)
+      expect(cloneFolder(repo), repo).toBe(folder);
+  });
+
   it("server alone, server and path, web or SSH address", () => {
     for (const [typed, host, path] of [
       ["GitHub.com", "github.com", ""],
@@ -134,6 +156,28 @@ describe("scope as typed or pasted", () => {
 });
 
 describe("servers and forges", () => {
+  it("a server of the local network: a short or internal name, a private address, whatever its port", () => {
+    for (const host of [
+      ...["localhost:3000", "gitea", "forge.lan", "Git.CORP:8443", "a.home", "x.intranet", " git.local "],
+      ...[
+        "127.0.0.1",
+        "10.2.3.4",
+        "192.168.50.20:3000",
+        "172.20.0.1",
+        "169.254.1.2",
+        "100.64.0.1",
+        "0.0.0.0",
+      ],
+      ...["[::1]:3000", "[fd00::1]", "[fe80::1]:80"],
+    ])
+      expect(isLocalServer(host), host).toBe(true);
+    for (const host of [
+      ...["", "github.com", "git.example.org:8443", "lan.example.org", "10.example.org", "2130706433"],
+      ...["8.8.8.8", "172.32.0.1", "100.128.0.1", "192.169.0.1", "[2001:db8::1]", "10.1", "10.0.0.1.org"],
+    ])
+      expect(isLocalServer(host), host).toBe(false);
+  });
+
   it("the default port of the scheme, or of either one, is not part of a server", () => {
     expect(serverKey("H:443", "https")).toBe("h");
     expect(serverKey("h:443", "http")).toBe("h:443");
@@ -231,12 +275,12 @@ describe("scope of typed credentials", () => {
     expect(scope(taken(""), "project")).toBe("project");
   });
 
-  it("the requested one if it covers the repository, in the case of the address", () => {
+  it("the requested one, in the case of the address; nowhere when it does not cover the repository", () => {
     const all = taken("", "acme", "acme/api");
     expect(scope(all, "acme/web", "")).toBe("");
     expect(scope(all, "Acme/Web", "acme/web.git")).toBe("Acme/Web");
-    expect(scope(all, "acme/web", "elsewhere")).toBe("acme");
-    expect(scope(all, "acme/web", "a b")).toBe("acme");
+    for (const other of ["elsewhere", "acme/api", "a b"])
+      expect(scope(all, "acme/web", other), other).toBeNull();
   });
 
   it("a path that cannot be compared: the whole server if it has no account, never in place of one", () => {

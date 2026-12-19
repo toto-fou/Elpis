@@ -84,7 +84,6 @@ function faux(): Faux {
       ),
     identifiantGitDisponible: (_compte, url) =>
       Promise.resolve(Boolean(amont && hote(url) === hote(amont.url))),
-    connectorHosts: () => Promise.resolve([]),
     connectorScopes: () => {
       f.appelsPortees += 1;
       return Promise.resolve(f.portee);

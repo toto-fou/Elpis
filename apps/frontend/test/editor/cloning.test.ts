@@ -11,12 +11,13 @@ import {
   proposedAccount,
   listableAccounts,
   usableAccounts,
-  cloneFolder,
+  folderOf,
   exampleAddress,
   readAddress,
   accountName,
   credentialScopes,
   isAccessRefusal,
+  refusingServer,
 } from "../../src/features/editor/cloning";
 import type { CloneAccount } from "../../src/features/editor/cloning";
 import { provideEditorDomain } from "../../src/features/editor/domain";
@@ -185,9 +186,9 @@ describe("ce que dit l'adresse", () => {
   });
 
   it("dossier créé : dernier segment sans `.git` ; portées des identifiants : de l'hôte au dépôt, celle d'un compte existant signalée, proposée comme le serveur ; rien d'office pour une adresse illisible sur un hôte déjà pris", () => {
-    expect(cloneFolder("https://github.com/acme/api.git")).toBe("api");
-    expect(cloneFolder(" https://github.com/acme/api/ ")).toBe("api");
-    expect(cloneFolder("")).toBe("");
+    expect(folderOf("https://github.com/acme/api.git")).toBe("api");
+    expect(folderOf(" https://github.com/acme/api/ ")).toBe("api");
+    expect(folderOf("")).toBe("");
     const p = (url: string, accounts: CloneAccount[]) =>
       credentialScopes(cloneAccess(url, accounts), accounts);
     expect(p("https://forge.lan/acme/api.git", [])).toEqual({
@@ -256,6 +257,19 @@ describe("ce que dit l'adresse", () => {
       "error: unable to write file src/unauthorized.ts: No space left on device",
     ])
       expect(isAccessRefusal(400, message), message).toBe(false);
+  });
+
+  it("the server a refusal names is the one the credentials are typed for", () => {
+    for (const [message, server] of [
+      ["fatal: Authentication failed for 'https://Forge.lan:443/a/b.git/'", "https://forge.lan"],
+      [
+        "fatal: could not read Username for 'http://u@forge.lan:3000': terminal prompts disabled",
+        "http://forge.lan:3000",
+      ],
+      ["remote: HTTP Basic: Access denied", ""],
+      ["fatal: Authentication failed for '/srv/repo.git'", ""],
+    ] as const)
+      expect(refusingServer(message), message).toBe(server);
   });
 });
 

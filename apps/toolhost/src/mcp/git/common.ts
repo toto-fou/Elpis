@@ -57,6 +57,8 @@ const DEFAULT_AGENT_BRANCH_PREFIXES: readonly string[] = [
   "fix/agent-",
   "feature/agent-",
 ];
+/** Files in conflict, one per NUL field: git would otherwise quote a name with an accent. */
+export const CONFLICTED = ["git", "diff", "--name-only", "-z", "--diff-filter=U"];
 export const INIT_SCAFFOLD_MSG = "chore: initialize repository";
 
 /** Message of a carried error (AgentError: `code: message`). */
@@ -125,6 +127,12 @@ export function safePath(rel: string): string {
       `Invalid path: ${JSON.stringify(s)}. Paths starting with '-' are blocked (could be misinterpreted as a CLI flag). Try './${s}' if the file genuinely starts with a dash.`,
     );
   return s;
+}
+
+/** `safePath` for a command that takes patterns: `app/[id].tsx` names that file, not `app/i.tsx`; with a `*`, a pattern. */
+export function pathspec(rel: string): string {
+  const path = safePath(rel);
+  return path.includes("[") && !/[*?]/u.test(path) ? `:(literal)${path}` : path;
 }
 
 /** Alphanumerics and `/._-@~^`, never a leading dash. */
@@ -441,9 +449,10 @@ export function failureLine(r: Dict): string {
   return safeSlice(line ?? `exit code ${typeof rc === "number" ? rc : "unknown"}`, 0, 300);
 }
 
-/** Why a network command failed: the line git gives, or the refusal of the relay. */
-export function networkReason(r: Dict): string {
-  return r["ok"] === true ? failureLine(r) : String(r["fix"] || r["message"] || r["error"]);
+/** Why a command failed: the timeout or the refusal that stopped it, the reason the relay gives, else the line of git. */
+export function failureReason(r: Dict): string {
+  if (r["ok"] !== true) return String(r["fix"] || r["message"] || r["error"]);
+  return /^Git relay: .+$/mu.exec(String(r["stderr"] ?? ""))?.[0] ?? failureLine(r);
 }
 
 /** git command that exited non-zero: stable-code error, command and outputs kept; any other envelope returned as is. */
@@ -581,7 +590,10 @@ export function agentBranch(intent: string, prefix = "agent/"): string {
 /** Local user.email and user.name set when missing. */
 export async function ensureConfig(c: GitAccount, rp: string): Promise<void> {
   const keys = ["git", "config", "--local", "--get-regexp", "^user\\."];
-  const present = output(await runGit(c, rp, keys, { timeout: 3 }));
+  const read = await runGit(c, rp, keys, { timeout: 3 });
+  // 1: no such key. Any other failure, of the agent too, says nothing of the user's identity, which must stay.
+  if (read["ok"] !== true || ![0, 1].includes(Number(read["returncode"]))) return;
+  const present = output(read);
   const wanted = { email: `${c.username}@elpis.local`, name: `${c.username} (Elpis agent)` };
   for (const [key, value] of Object.entries(wanted))
     if (!new RegExp(`^user\\.${key} .*\\S`, "mu").test(present))

@@ -15,6 +15,7 @@ import {
   urlsplit,
 } from "@elpis/common";
 import type { AdresseIp, UrlDecoupee } from "@elpis/common";
+import { INTERNAL_SUFFIXES } from "@elpis/common/repo-url";
 
 import { traceFailure } from "./trace";
 
@@ -26,7 +27,6 @@ const isResolutionFailure = (e: unknown): boolean =>
   ) ||
     /not known/iu.test(e.message));
 
-const SUFFIXES_INTERNES = [".local", ".internal", ".lan", ".home", ".corp", ".intranet"];
 const HOTES_BOUCLE: ReadonlySet<string> = new Set([
   "localhost",
   "localhost.localdomain",
@@ -101,7 +101,8 @@ export async function blockRemoteUrlReason(
   if (!host) return "no_host";
   const permis = new Set([...(options.allowHosts ?? [])].filter(Boolean).map((h) => h.toLowerCase()));
   const portUrl = port(p);
-  const candidats = [host, ...(portUrl ? [`${host}:${portUrl}`] : [])];
+  const name = host.includes(":") ? `[${host}]` : host;
+  const candidats = [name, ...(portUrl ? [`${name}:${portUrl}`] : [])];
   const autorise = candidats.some((c) => permis.has(c));
   const schemas = new Set([...(options.allowSchemes ?? ["https"])].map((s) => s.toLowerCase()));
   if (autorise) for (const s of GIT_REMOTE_SCHEMES) schemas.add(s);
@@ -112,7 +113,7 @@ export async function blockRemoteUrlReason(
   if (litterale !== null) return ipBloquee(litterale, critique) ? `blocked_ip (${texteIp(litterale)})` : null;
   if (HOTES_BOUCLE.has(host)) return `blocked_host (${host})`;
   if (!critique) {
-    for (const suffixe of SUFFIXES_INTERNES)
+    for (const suffixe of INTERNAL_SUFFIXES)
       if (host === suffixe.slice(1) || host.endsWith(suffixe)) return `internal_suffix (${suffixe})`;
   }
   let adresses: string[];

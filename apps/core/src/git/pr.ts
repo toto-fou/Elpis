@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/git/pr.ts — pull request opening for the tool host (PR block of `git_submit`): account credential resolved by host, repository and branches checked before the API, api_base guarded as `criticalOnly`, call by the hardened client under a deadline, fallback URL; the API token never leaves main. */
+/** apps/core/src/git/pr.ts — pull request opening for the tool host (PR block of `git_submit`): account credential resolved by host, repository checked before the API, api_base guarded as `criticalOnly`, call by the hardened client under a deadline, fallback URL; the API token never leaves main. */
 import { safeSlice, Utf8EncodeError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { forgeOfHost, readRepoUrl, webAddress } from "@elpis/common/repo-url";
@@ -11,7 +11,7 @@ import { resolveGitCredential } from "./connectors";
 import type { GitContext, GitCredential } from "./connectors";
 import { gitGuard } from "./guard";
 import { httpJson } from "./http";
-import { forgeFolder, getProvider, pathOnForge } from "./providers";
+import { branchInUrl, forgeFolder, getProvider, pathOnForge } from "./providers";
 import type { Http, PrResult } from "./providers";
 
 /** What the host sends: remote repository, branches, title, body, draft; never a credential. */
@@ -31,22 +31,15 @@ function errorMessage(e: unknown): string {
   return refusal ? text : `unexpected: ${text}`;
 }
 
-// Branch without a character that would change the path or the query of the API.
-const BRANCH = /^[A-Za-z0-9_./-]+$/u;
 // Deadline of the call to the PR APIs, under the host's timeout (60 s).
 const DEADLINE_MS = 45_000;
-
-/** Branch name without `..` nor a leading dash or slash. */
-function isSafeBranch(x: string): boolean {
-  return x.length <= 255 && BRANCH.test(x) && !/^[-/]/u.test(x) && !x.includes("..") && !x.includes("//");
-}
 
 /** api_base reduced to the host, without the credentials of a `scheme://user:secret@host` input. */
 function withoutCredentials(url: string): string {
   return url.replace(/^([A-Za-z][A-Za-z0-9+.-]*:\/\/)[^/?#]*@/u, "$1***@");
 }
 
-/** PR outcome (`outcome`: fallback, blocked_api_base, no_api, failed, opened, error), messages composed by the host; generic connector → `no_api` directly. */
+/** PR outcome (`outcome`: fallback, blocked_api_base, no_api, failed, opened, error), messages composed by the host; generic account → `no_api` directly. */
 export async function openPrForHost(
   base: Base,
   uid: number,
@@ -64,7 +57,7 @@ export async function openPrForHost(
     const unsafe = {
       outcome: "error",
       message: "unsafe_pr_target",
-      hint: `Pushed, but origin (${address?.repo ?? ""}) or the branches (${d.head} → ${d.base}) contain characters refused by the PR API: open the PR manually.`,
+      hint: `Pushed, but the address of origin (${address?.repo ?? ""}) is not one the PR API accepts: open the PR manually.`,
     };
     if (address === null) return unsafe;
     const { host } = address;
@@ -80,12 +73,17 @@ export async function openPrForHost(
     const [owner = "", ...names] = pathOnForge(type, apiBase, address.repo).split("/");
     const target = { owner, repo: names.join("/"), head: d.head, base: d.base };
     const f = getProvider(type);
-    const fallback = f.compareUrl({ ...target, web: `${address.scheme}://${host}${folder && `/${folder}`}` });
+    const fallback = f.compareUrl({
+      ...target,
+      head: branchInUrl(d.head),
+      base: branchInUrl(d.base),
+      web: `${address.scheme}://${host}${folder && `/${folder}`}`,
+    });
     if (!cred?.token) return { outcome: "fallback", provider: type, host, fallback_url: fallback };
     if (f.providerType === "generic")
       return { outcome: "no_api", provider_type: type, fallback_url: fallback };
-    const safe = address.path !== null && isSafeBranch(d.head) && isSafeBranch(d.base);
-    if (!safe || names.length === 0 || (names.length > 1 && type !== "gitlab")) return unsafe;
+    if (address.path === null || names.length === 0 || (names.length > 1 && type !== "gitlab"))
+      return { ...unsafe, fallback_url: fallback };
     const allowed = [host];
     const resolution = o.resoudre ? { resoudre: o.resoudre } : {};
     const verdict = await gitGuard(apiBase, {
@@ -126,8 +124,6 @@ export async function openPrForHost(
     const { title, body, draft } = d;
     const call = f.createPr(http, { ...target, apiBase, token, username, title, body, draft });
     const r = await Promise.race([call, deadline]).finally(() => clearTimeout(timer));
-    if (!r.ok && r.error_code === "no_api")
-      return { outcome: "no_api", provider_type: type, fallback_url: fallback };
     if (!r.ok)
       return {
         outcome: "failed",
@@ -142,6 +138,7 @@ export async function openPrForHost(
       provider_type: type,
       pr_url: r.pr_url,
       pr_number: r.pr_number,
+      draft: r.draft,
       already_open: r.already_open ?? false,
     };
   } catch (e) {

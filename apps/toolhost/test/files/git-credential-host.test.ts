@@ -26,7 +26,6 @@ afterEach(() => brancherJournal(null));
 
 const sourceOf = (reply: GitCredential | null): GitSource => ({
   gitCredential: async () => reply,
-  connectorHosts: async () => [],
   connectorScopes: async () => [],
 });
 
@@ -83,7 +82,6 @@ describe("the credential the callback returns", () => {
         called++;
         return complete();
       },
-      connectorHosts: async () => [],
       connectorScopes: async () => [],
     };
     for (const c of [

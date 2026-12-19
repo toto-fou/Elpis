@@ -2,8 +2,10 @@
 /** apps/frontend/src/features/editor/cloning.ts — clone window: what the typed address says (host, repo, git account, folder, credential scopes) and access-refusal detection. */
 
 import {
+  cloneFolder,
   coveringAccount,
   credentialScope,
+  isLocalServer,
   pathForType,
   readRepoUrl,
   serverKey,
@@ -11,7 +13,7 @@ import {
 import type { RepoUrl } from "@elpis/common/repo-url";
 
 import { t } from "../../platform/i18n";
-import { accountTarget, isPrivateHost, scopeLevels } from "../../utils/git-scope";
+import { accountTarget, scopeLevels } from "../../utils/git-scope";
 
 /** What the window reads from a git account. */
 export interface CloneAccount {
@@ -71,7 +73,7 @@ export function cloneAccess(url: string, accounts: readonly CloneAccount[] | nul
   const account = coveringAccount(accounts ?? [], repo);
   // Over http, the server only lets a stored token leave for a local-network host, or if the account API is itself http.
   const plainRefused =
-    scheme === "http" && !isPrivateHost(host) && !(account?.api_base ?? "").startsWith("http://");
+    scheme === "http" && !isLocalServer(host) && !(account?.api_base ?? "").startsWith("http://");
   const origin = repoOrigin(url);
   const common = { scheme, host, path, origin, cleartext: scheme === "http", savable: !plainRefused };
   if (account === undefined || plainRefused) return { state: "none", ...common };
@@ -111,10 +113,8 @@ export function exampleAddress(accounts: readonly CloneAccount[] | null | undefi
   return t("editor:clone.example_account", { scheme: schema, host: c.host, owner });
 }
 
-/** Folder the clone creates from the address (last segment without `.git`, as the server does); `""` without a readable address. */
-export function cloneFolder(url: string): string {
-  return readRepoUrl(url)?.repo.split("/").at(-1) ?? "";
-}
+/** Folder the clone of an address creates; `""` without a readable address. */
+export const folderOf = (url: string): string => cloneFolder(readRepoUrl(url)?.repo ?? "");
 
 /** Scope where typed credentials can be stored: its value, its label, the account it would update, and `closed` when that account awaits verification (the server stores nothing there). */
 interface ScopeChoice {
@@ -179,9 +179,9 @@ function errorLines(message: string): string[] {
     .filter((l) => l && !/objects:|\d+%|not found/iu.test(l));
 }
 
-/** Server a git refusal names (`fatal: Authentication failed for 'https://forge.lan/a.git/'`); `null` without one. */
-export function refusingServer(message: string): string | null {
-  return /'(https?:\/\/[^/'\s]+)/iu.exec(message)?.[1] ?? null;
+/** Server a git refusal names (`fatal: Authentication failed for 'https://forge.lan/a.git/'`), as `repoOrigin` writes it; `""` without one. */
+export function refusingServer(message: string): string {
+  return repoOrigin(/'(https?:\/\/[^/'\s]+)/iu.exec(message)?.[1] ?? "");
 }
 
 /** Failure due to missing or refused credentials (not a relay refusal, 409): typing them may fix it. */

@@ -5,7 +5,7 @@ import { HttpError, safeSlice } from "@elpis/common";
 import { RelayRefused } from "@elpis/sandbox/shared";
 import { ErreurCheminBac, lexicalRel, resolveUsername } from "@elpis/security";
 
-import { AgentError, agentHttp, run } from "../files";
+import { AgentError, agentHttp, overwriting, run, untrackedAt } from "../files";
 import type { AgentClient, GitResult, StatEntry } from "../files";
 import type { ContexteFichiers } from "../files/commun";
 import { nulFields } from "./outputs";
@@ -114,10 +114,10 @@ export async function git(
   return r;
 }
 
-/** What a failed git says, 500 characters at most: its beginning, and its end where the cause often is. */
+/** What a failed git says, 1000 characters at most: its beginning, and its end where the cause or the command to use often is. */
 export function failureText(r: GitResult): string {
-  const text = (r.stderr || r.stdout || "").trim();
-  return text.length <= 500 ? text : `${safeSlice(text, 0, 248)}\n…\n${safeSlice(text, text.length - 248)}`;
+  const text = (r.stderr || r.stdout).trim() || `git gave no reason (exit code ${r.returncode})`;
+  return text.length <= 1000 ? text : `${safeSlice(text, 0, 400)}\n…\n${safeSlice(text, text.length - 590)}`;
 }
 
 interface Outcome {
@@ -146,20 +146,14 @@ export async function gitBatches(
   return fields.flat();
 }
 
-/** Files on disk that git does not track, ignored ones included, and that writing `paths` would replace. */
-export async function inTheWay(d: Repo, paths: readonly string[]): Promise<string[]> {
-  if (!paths.length) return [];
-  const folders = new Set(
-    paths.flatMap((p) => [...p.matchAll(/\//gu)].map((slash) => p.slice(0, slash.index))),
-  );
-  const places = [...paths, ...folders];
-  const base = d.rel ? `${d.rel}/` : "";
-  const entries = await relayed(() => d.agent.stat(places.map((p) => base + p)));
-  const there = places.filter((p, i) => {
-    const kind = entries[i]?.kind;
-    return kind !== "missing" && (kind !== "dir" || !folders.has(p));
-  });
-  return gitOnPaths(d, ["ls-files", "--others", "-z"], there);
+/** Files on disk that git does not track and that writing `paths` in the repository would replace. */
+export const inTheWay = (d: Repo, paths: readonly string[]): Promise<string[]> =>
+  relayed(() => untrackedAt(d.agent, d.rel, paths));
+
+/** 409 naming the files git does not track that an action would replace. */
+export async function refuseOverwriting(files: Promise<string[]>): Promise<void> {
+  const lost = await relayed(() => files);
+  if (lost.length) throw new HttpError(409, overwriting(lost));
 }
 
 /** `git <args> -- <paths>`, each path taken as it is written, whatever characters it holds. */

@@ -126,7 +126,6 @@ describe("cells of a Robot Framework file (git_rf scan)", () => {
   const scan = async (text: string): Promise<unknown> => {
     const account = new GitAccount("alice", new RobotSpace(text), {
       gitCredential: async () => null,
-      connectorHosts: async () => [],
       connectorScopes: async () => [],
     });
     const r = await gitRf(account, {

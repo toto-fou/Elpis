@@ -204,7 +204,10 @@ describe("arbitrary replies: a typed result or the declared absence, never a thr
         const open = readOpenPrs(kind, body);
         expect(snapshot(body)).toBe(before);
         for (const pr of created === null ? open : [created, ...open]) {
-          expect(isText(pr.url) && isText(pr.from) && isText(pr.to)).toBe(true);
+          expect([isText(pr.url), typeof pr.draft]).toEqual([true, "boolean"]);
+          for (const end of [pr.from, pr.to])
+            if (end !== null)
+              expect(isText(end.branch) && (isText(end.repo) || isInteger(end.repo))).toBe(true);
           expect(isInteger(pr.number)).toBe(true);
         }
       }
@@ -255,6 +258,7 @@ describe("what the consumers read is in the results", () => {
     expect(readCreatedPr("github", { html_url: "https://h/o/r/pull/1", number: 1 })).toEqual({
       url: "https://h/o/r/pull/1",
       number: 1,
+      draft: false,
       from: null,
       to: null,
     });

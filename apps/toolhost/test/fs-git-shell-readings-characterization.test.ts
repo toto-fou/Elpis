@@ -61,7 +61,6 @@ class ScriptedSpace extends Espace {
 const account = (s: Espace): GitAccount =>
   new GitAccount("alice", s, {
     gitCredential: async () => null,
-    connectorHosts: async () => [],
     connectorScopes: async () => [],
   });
 
@@ -195,21 +194,25 @@ describe("list_files since=", () => {
 });
 
 describe("git tools: outputs of git", () => {
-  const LOG = "log -n 5 --pretty=format:%H%x7c%s%x7c%an%x7c%ar";
+  const LOG = "log -n 5 --format=%H%x00%s%x00%an%x00%ar";
   const LOGS: readonly [string, unknown][] = [
     [
-      "aaaaaaaaaa|subj|me|now\nbbbbbbbbbb|s|b|c\n",
+      "aaaaaaaaaa\0subj\0me\0now\nbbbbbbbbbb\0s\0b\0c\n",
       [
         { sha: "aaaaaaaa", subject: "subj", author: "me", when: "now" },
         { sha: "bbbbbbbb", subject: "s", author: "b", when: "c" },
       ],
     ],
-    ["aaaaaaaaaa|a\u2028b|me|now\n", [{ sha: "aaaaaaaa", subject: "a\u2028b", author: "me", when: "now" }]],
     [
-      "aaaaaaaaaa|a\rb|me|now\r\nbbbbbbbbbb|x|y|z\r\n",
+      "aaaaaaaaaa\0a\u2028b\0me\0now\n",
+      [{ sha: "aaaaaaaa", subject: "a\u2028b", author: "me", when: "now" }],
+    ],
+    [
+      "aaaaaaaaaa\0a\rb\0me\0now\r\nbbbbbbbbbb\0x\0y\0z\r\n",
       [{ sha: "bbbbbbbb", subject: "x", author: "y", when: "z" }],
     ],
-    ["aaaaaaaaaa|p|q|r|s\n", [{ sha: "aaaaaaaa", subject: "p", author: "q", when: "r|s" }]],
+    ["aaaaaaaaaa\0p|q\0r|s\0t\n", [{ sha: "aaaaaaaa", subject: "p|q", author: "r|s", when: "t" }]],
+    ["aaaaaaaaaa\0cut\0me\n", []],
   ];
   it.each(LOGS)("git_inspect recent commits of %j", async (out, expected) => {
     const r = await gitInspect(account(new ScriptedSpace({ [LOG]: { out } })), { repo: "p" });
@@ -218,14 +221,13 @@ describe("git tools: outputs of git", () => {
 
   const REMOTES: readonly [string, unknown][] = [
     [
-      "origin\thttps://h/r.git (fetch)\norigin\thttps://h/r.git (push)\nup  x (fetch)\n",
+      "origin\thttps://h/r.git (fetch)\norigin\thttps://h/p.git (push)\nup\tx y (fetch) [blob:none]\n",
       [
         { name: "origin", url: "https://h/r.git" },
-        { name: "up", url: "x" },
+        { name: "up", url: "x y" },
       ],
     ],
-    ["o\u00a0u\n", [{ name: "o", url: "u" }]],
-    ["a\x1cb c\n", [{ name: "a\x1cb", url: "c" }]],
+    ["only\tpushed (push)\nnothing\n", []],
   ];
   it.each(REMOTES)("git_inspect remotes of %j", async (out, expected) => {
     const r = await gitInspect(account(new ScriptedSpace({ "remote -v": { out } })), { repo: "p" });
@@ -274,13 +276,13 @@ describe("git tools: outputs of git", () => {
   });
 
   const CONFLICTS: readonly [string, string[]][] = [
-    ["a\n\n b \nc", ["a", " b ", "c"]],
-    ["x\u2028y\n", ["x\u2028y"]],
+    ["a\0 b \0c\nd\0", ["a", " b ", "c\nd"]],
+    ["x\u2028y\0", ["x\u2028y"]],
     ["", []],
   ];
   it.each(CONFLICTS)("git_query conflicts of %j", async (out, expected) => {
     const r = await gitQuery(
-      account(new ScriptedSpace({ "diff --name-only --diff-filter=U": { out } })),
+      account(new ScriptedSpace({ "diff --name-only -z --diff-filter=U": { out } })),
       query("conflicts"),
     );
     expect(r["files"]).toEqual(expected);

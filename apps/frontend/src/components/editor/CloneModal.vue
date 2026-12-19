@@ -7,7 +7,7 @@ import {
   cloneAccess,
   proposedAccount,
   listableAccounts,
-  cloneFolder,
+  folderOf,
   exampleAddress,
   readAddress,
   accountName,
@@ -51,7 +51,7 @@ const refused = computed(() => ["ssh", "credentials", "invalid"].includes(readin
 const example = computed(() => exampleAddress(ed.gitConnectors));
 const repoAccess = computed(() => cloneAccess(ed.gitCloneForm.url, ed.gitConnectors));
 const scopes = computed(() => credentialScopes(repoAccess.value, ed.gitConnectors));
-const folder = computed(() => cloneFolder(ed.gitCloneForm.url));
+const folder = computed(() => folderOf(ed.gitCloneForm.url));
 /** Scheme and host of the address: where typed credentials would be sent. */
 const origin = computed(() => ("origin" in repoAccess.value ? repoAccess.value.origin : ""));
 /** Several accounts on the repo's server: the window says why this one is taken. */

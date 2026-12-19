@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/git/clone.ts — clone of a remote repository, shared by the Git panel and the agent's tools: its address and folder, its options, and its folder once it failed. */
 import { bestEffort } from "@elpis/common";
-import { readRepoUrl } from "@elpis/common/repo-url";
+import { cloneFolder, readRepoUrl } from "@elpis/common/repo-url";
 
 import type { AgentClient } from "../files";
 
@@ -10,7 +10,7 @@ export function cloneSource(typed: string): { url: string; folder: string } {
   const r = readRepoUrl(typed);
   return {
     url: r === null || r.credentials ? typed.trim() : r.url,
-    folder: r?.repo.split("/").at(-1) ?? "",
+    folder: cloneFolder(r?.repo ?? ""),
   };
 }
 

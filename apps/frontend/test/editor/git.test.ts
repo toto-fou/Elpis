@@ -8,7 +8,7 @@ import type { Tab } from "../../src/features/editor/files";
 import { setupEditorGit } from "../../src/features/editor/git";
 import type { GitCallbacks } from "../../src/features/editor/git";
 import { FakeModel } from "./fake-model";
-import { clientSurFetch } from "../aides";
+import { clientSurFetch, vider } from "../aides";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -397,5 +397,208 @@ describe("a repo stopped in a Git operation", () => {
     v.api.gitRemoteForm.value.url = "https://h/o/r.git";
     await v.api.gitSetRemote();
     expect(v.sent).toHaveLength(1 + times);
+  });
+});
+
+describe("the repo shown changes while something is under way", () => {
+  const status = (repo: string, over: object = {}): Response =>
+    json({
+      ...{ is_repo: true, repo, branch: "main", ahead: 0, behind: 0 },
+      remote_url: `https://forge.lan/o/${repo}.git`,
+      ...{ staged: [], modified: [], untracked: [], conflicted: [], operation: null, truncated: false },
+      ...over,
+    });
+  const repoOf = (url: string): string => new URL(url, "http://x").searchParams.get("repo") ?? "";
+  const usual = (url: string): Response => {
+    const repo = repoOf(url);
+    const commit = { hash: repo.repeat(40), short: repo, author: "x", message: `commit of ${repo}` };
+    if (url.includes("/status")) return status(repo);
+    if (url.includes("/branches")) return json({ current: "main", local: ["main", repo], remote: [] });
+    return json(url.includes("/log") ? { commits: [commit] } : { ok: true, message: "" });
+  };
+
+  /** The panel on two repos, `a` shown; a request whose address holds `held` waits for `release`. */
+  async function panel(
+    held: string,
+    answer: (url: string) => Response | null = () => null,
+    confirm?: () => Promise<boolean>,
+  ) {
+    const sent: { url: string; body: Record<string, unknown> }[] = [];
+    const waiting: ((r: Response) => void)[] = [];
+    const v = mount(
+      (url, init) => {
+        if (init?.body) sent.push({ url, body: JSON.parse(String(init.body)) as Record<string, unknown> });
+        if (held && url.includes(held)) return new Promise<Response>((r) => waiting.push(r));
+        return Promise.resolve(answer(url) ?? usual(url));
+      },
+      {},
+      confirm,
+    );
+    v.api.gitSectionOpen.value.log = true;
+    v.api.gitSelectRepo("a");
+    await vider();
+    const release = (body: unknown, code = 200): void => waiting.shift()?.(json(body, code));
+    return {
+      ...v,
+      sent,
+      release,
+      bodies: (route: string) => sent.filter((s) => s.url.endsWith(route)).map((s) => s.body),
+    };
+  }
+
+  it("nothing of the former one stays on screen, not even until the new one is read", async () => {
+    const v = await panel("");
+    const { api } = v;
+    await api.gitViewCommitDiff({ hash: "a".repeat(40), short: "a", author: "x", message: "m" });
+    api.gitRemoteForm.value.url = "https://forge.lan/o/a.git";
+    expect([api.gitStatus.value?.repo, api.gitBranches.value.local, api.gitLog.value.length]).toEqual([
+      "a",
+      ["main", "a"],
+      1,
+    ]);
+    api.gitSelectRepo("b");
+    expect([
+      api.gitStatus.value,
+      api.gitBranches.value.local,
+      api.gitLog.value,
+      api.gitDiffData.value,
+    ]).toEqual([null, [], [], null]);
+    expect(api.gitRemoteForm.value.url).toBe("");
+    await vider();
+    expect(api.gitLog.value.map((c) => c.message)).toEqual(["commit of b"]);
+  });
+
+  it("a commit opened, or a branch compared, that answers too late is not shown", async () => {
+    const opened = await panel("/commit-diff");
+    const commit = { hash: "a".repeat(40), short: "a", author: "x", message: "of a" };
+    const reading = opened.api.gitViewCommitDiff(commit);
+    opened.api.gitSelectRepo("b");
+    opened.release({ files: [{ status: "M", path: "x" }] });
+    await reading;
+    expect(opened.api.gitDiffData.value).toBeNull();
+    const compared = await panel("/merge-preview");
+    const replies = ["big", "small"].map((branch) => compared.api.gitLoadMergePreview(branch));
+    const preview = (branch: string) => ({ branch, commits: [], files: [], total_add: 0, total_del: 0 });
+    compared.release(preview("big"));
+    await replies[0];
+    expect(compared.api.gitMergePreview.value).toBeNull();
+    compared.release(preview("small"));
+    await replies[1];
+    expect(compared.api.gitMergePreview.value?.branch).toBe("small");
+  });
+
+  it("an operation goes to the repo it was asked for, and its refusal asks nothing for another one", async () => {
+    const v = await panel("/push", undefined, () => {
+      v.api.gitCurrentRepo.value = "b";
+      return Promise.resolve(true);
+    });
+    const push = v.api.gitPush(true);
+    await vider();
+    const confirmed = {
+      "/discard": () => v.api.gitDiscard(["f.txt"]),
+      "/abort": () => v.api.gitAbort(),
+      "/revert-last": () => v.api.gitRevertLast(),
+      "/restore-commit": () => v.api.gitRestoreCommit("abc"),
+    };
+    for (const [route, run] of Object.entries(confirmed)) {
+      v.api.gitCurrentRepo.value = "a";
+      await run();
+      expect(v.bodies(route), route).toMatchObject([{ repo: "a" }]);
+    }
+    v.release(
+      { detail: "fatal: could not read Username for 'https://forge.lan': terminal prompts disabled" },
+      400,
+    );
+    await push;
+    expect([v.api.showGitAuth.value, v.bodies("/push")]).toEqual([false, [{ force: true, repo: "a" }]]);
+  });
+
+  it("busy until the last operation ends", async () => {
+    const v = await panel("/pull");
+    const pull = v.api.gitPull();
+    await vider();
+    await v.api.gitStage(["x"]);
+    expect(v.api.gitLoading.value).toBe(true);
+    v.release({ ok: true, message: "" });
+    await pull;
+    expect(v.api.gitLoading.value).toBe(false);
+  });
+
+  it("a state that cannot be read keeps the last one; an operation out of time is told as such", async () => {
+    let broken = false;
+    const v = await panel("", (url) =>
+      broken && /\/(?:status|stash)/u.test(url) ? json({ detail: "git stash: timed out" }, 504) : null,
+    );
+    broken = true;
+    await v.api.gitStash("pop");
+    expect(v.api.gitStatus.value?.repo).toBe("a");
+    expect(v.toasts[0]).toContain("Temps dépassé");
+  });
+
+  it("a created repo is shown with its own history; a logout closes its windows and empties their fields", async () => {
+    const repos = ["a", "new"].map((name) => ({ path: name, name, branch: "main" }));
+    const v = await panel("", (url) =>
+      url.endsWith("/clone")
+        ? json({ ok: true, repo: "new", message: "", credentials_saved: false })
+        : url.endsWith("/repos")
+          ? json({ repos })
+          : null,
+    );
+    v.api.gitCloneForm.value = { url: "https://forge.lan/o/new.git", dir: "" };
+    await v.api.gitClone();
+    await vider();
+    expect([v.api.gitCurrentRepo.value, v.api.gitLog.value.map((c) => c.message)]).toEqual([
+      "new",
+      ["commit of new"],
+    ]);
+    v.api.gitInitForm.value.dir = "mine";
+    v.api.gitRemoteForm.value.url = "https://private.lan/x.git";
+    v.api.showGitRemoteModal.value = true;
+    v.api.resetOnLogout();
+    expect([
+      v.api.gitInitForm.value.dir,
+      v.api.gitRemoteForm.value.url,
+      v.api.showGitRemoteModal.value,
+    ]).toEqual(["", "", false]);
+  });
+
+  it("the repos of the account chosen last; those a service could not give are said", async () => {
+    const v = await panel("/connectors/");
+    const repo = (full_name: string) => ({
+      ok: true,
+      repos: [{ full_name, clone_url: `https://h/${full_name}` }],
+    });
+    const lists = ["1", "2"].map((id) => {
+      v.api.gitCloneConnectorId.value = id;
+      return v.api.gitLoadConnectorRepos(id);
+    });
+    v.release(repo("first/a"));
+    await lists[0];
+    expect([v.api.gitCloneRepos.value, v.api.gitCloneReposLoading.value]).toEqual([[], true]);
+    v.release({ ...repo("second/b"), error: "w1: HTTP 403: Forbidden" });
+    await lists[1];
+    expect(v.api.gitCloneRepos.value.map((r) => r.full_name)).toEqual(["second/b"]);
+    expect([v.api.gitCloneReposLoading.value, v.toasts]).toEqual([
+      false,
+      ["Liste incomplète : w1: HTTP 403: Forbidden"],
+    ]);
+  });
+
+  it("a version that cannot be read is an error, never an empty file; one the commit does not have is empty", async () => {
+    const shown: string[] = [];
+    let code = 504;
+    const v = mount(
+      (url) =>
+        Promise.resolve(
+          url.includes(encodeURIComponent("h~1")) ? json({ detail: "x" }, code) : json({ content: "now" }),
+        ),
+      { _modelOk: () => true, showDiffForMessage: (_p, before) => shown.push(before) },
+    );
+    v.models["f.py"] = new FakeModel("live");
+    await v.api.gitShowFileDiff("h", "f.py");
+    expect([shown, v.models["f.py"]?.getValue(), v.toasts.length]).toEqual([[], "live", 1]);
+    code = 404;
+    await v.api.gitShowFileDiff("h", "f.py");
+    expect([shown, v.models["f.py"]?.getValue()]).toEqual([[""], "now"]);
   });
 });

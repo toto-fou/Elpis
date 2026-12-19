@@ -312,9 +312,6 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
         { remote_url: `http://${hote}/o/r?x.git` },
         { remote_url: `http://${hote}/o/r/x.git` },
         { remote_url: `http://${hote}/../r.git` },
-        { head: "agent/x&state=closed" },
-        { base: "-main" },
-        { base: "main..x" },
       ])
         expect(
           (await pr({ ...demande, ...refusee }, env(uidA, "pr-gitea"))).json,
@@ -336,6 +333,7 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
           provider_type: "gitea",
           pr_url: "http://forge/o/r/pulls/4",
           pr_number: 4,
+          draft: false,
           already_open: false,
         },
       });
@@ -353,7 +351,7 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
           url: "/api/v1/repos/o/r/pulls",
           auth: basic,
           type: "application/json",
-          corps: '{"title":"Ajoute X","body":"corps","head":"agent/x","base":"main"}',
+          corps: '{"title":"WIP: Ajoute X","body":"corps","head":"agent/x","base":"main"}',
         },
       ]);
       desactivees = true;

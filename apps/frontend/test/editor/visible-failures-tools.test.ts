@@ -70,7 +70,7 @@ describe("git repositories list", () => {
 describe("commit diff", () => {
   it("a 500 shows a toast and releases the loading flag", async () => {
     const v = mountGit({ current: () => json({}, 500) });
-    await v.api.gitViewCommitDiff("abc");
+    await v.api.gitViewCommitDiff({ hash: "abc", short: "abc", author: "x", message: "m" });
     expect(v.toasts).toEqual([["Diff du commit indisponible. " + SUITE, "error"]]);
     expect(v.api.gitLoading.value).toBe(false);
     expect(v.api.gitDiffData.value).toBeNull();

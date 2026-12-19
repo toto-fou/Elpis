@@ -19,14 +19,15 @@ describe("gitGuard", () => {
     const cas: [string, string, string | null][] = [
       ["http://127.0.0.1:3000/x", "127.0.0.1:3000", "blocked_ip (127.0.0.1)"],
       ["http://127.8.9.10/x", "127.8.9.10", "blocked_ip (127.8.9.10)"],
-      ["http://[::1]:3000/x", "::1", "blocked_ip (::1)"],
+      ["http://[::1]:3000/x", "[::1]:3000", "blocked_ip (::1)"],
       ["http://169.254.169.254/x", "169.254.169.254", "blocked_ip (169.254.169.254)"],
-      ["http://[fe80::1]/x", "fe80::1", "blocked_ip (fe80::1)"],
-      ["http://[::ffff:127.0.0.1]/x", "::ffff:127.0.0.1", "blocked_ip (::ffff:127.0.0.1)"],
+      ["http://[fe80::1]/x", "[fe80::1]", "blocked_ip (fe80::1)"],
+      ["http://[::ffff:127.0.0.1]/x", "[::ffff:127.0.0.1]", "blocked_ip (::ffff:127.0.0.1)"],
       ["http://0.0.0.0/x", "0.0.0.0", "blocked_ip (0.0.0.0)"],
       ["http://10.0.0.5/x", "10.0.0.5", null],
       ["http://192.168.0.10:3000/x", "192.168.0.10:3000", null],
-      ["http://[fd00::5]/x", "fd00::5", null],
+      ["http://[fd00::5]/x", "[fd00::5]", null],
+      ["http://[fd00::5]:3000/x", "[fd00::5]:3000", null],
     ];
     for (const [url, hote, motif] of cas)
       expect((await gitGuard(url, { allowSchemes: ["https"], allowHosts: [hote] })).motif, url).toBe(motif);
@@ -142,7 +143,7 @@ describe("gitGuard", () => {
       expect((await garde("http://172.18.0.3:3000/api/v1", "172.18.0.3:3000")).motif).toBe(
         "blocked_ip (172.18.0.3)",
       );
-      expect((await garde("http://[::ffff:172.18.0.3]/api/v1", "::ffff:172.18.0.3")).motif).toMatch(
+      expect((await garde("http://[::ffff:172.18.0.3]/api/v1", "[::ffff:172.18.0.3]")).motif).toMatch(
         /^blocked_ip /,
       );
       expect((await garde("http://forge.lan/api/v1", "forge.lan", ["172.18.0.9"])).motif).toBe(

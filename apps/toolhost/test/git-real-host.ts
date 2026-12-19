@@ -81,7 +81,6 @@ export function agentAccount(host: RealHost): GitAccount {
   vi.stubEnv("FSTOOLS_FLOCK", "0");
   return new GitAccount("alice", new Espace(host.work, 1, host.agent), {
     gitCredential: async () => null,
-    connectorHosts: async () => [],
     connectorScopes: async () => [],
   });
 }

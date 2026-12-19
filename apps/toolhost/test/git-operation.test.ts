@@ -652,7 +652,6 @@ describe.skipIf(!PYTHON)("work done while an operation is stopped", { timeout: 6
       ["pull", {}],
       ["stash", {}],
       ["stash", { action: "pop" }],
-      ["stash", { action: "drop" }],
       ["unstage", {}],
       ["restore-commit", { hash: head(), force: true }],
       ["revert-last", {}],

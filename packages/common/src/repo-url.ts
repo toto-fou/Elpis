@@ -4,6 +4,15 @@ import { trimChars, trimEndChars } from "./text-slicing";
 
 /** Ends of the names only a local network serves. */
 export const INTERNAL_SUFFIXES = [".local", ".internal", ".lan", ".home", ".corp", ".intranet"] as const;
+const PRIVATE_ADDRESS =
+  /^(?:(?:(?:0|10|127)\.\d{1,3}|169\.254|192\.168|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))(?:\.\d{1,3}){2}$|\[(?:::1?\]|f[cd]|fe[89ab]))/u;
+
+/** A server of the local network, where plain http is usual: a name without a dot or with an internal suffix, or a private address. */
+export function isLocalServer(host: string): boolean {
+  const name = host.trim().toLowerCase().replace(/:\d+$/u, "");
+  const named = /^[a-z][\w-]*$/u.test(name) || INTERNAL_SUFFIXES.some((s) => name.endsWith(s));
+  return named || PRIVATE_ADDRESS.test(name);
+}
 
 const PLAIN_SEGMENT = /^[A-Za-z0-9._~-]+$/u;
 const PATH_MAX = 200;
@@ -15,10 +24,10 @@ function plainPath(path: string): string | null {
   return path === "" || (plain && !/\.git$/iu.test(path)) ? path : null;
 }
 
-/** Path of an organization or a repository as typed: spaces and slashes at both ends and a final `.git` removed; empty: the whole server; `null` if it cannot be read. */
+/** Path of an organization or a repository as typed: spaces and slashes at both ends and a final `.git` removed; empty: the whole server; `null` if it cannot be read, or is beyond the limits of a scope. */
 export function typedPath(raw: string): string | null {
-  const path = trimChars(raw, " /").replace(/\.git$/u, "");
-  return path.length > PATH_MAX || path.split("/").length > SEGMENTS_MAX ? null : plainPath(path);
+  const path = plainPath(trimChars(raw, " /").replace(/\.git$/u, ""));
+  return path !== null && path.length <= PATH_MAX && path.split("/").length <= SEGMENTS_MAX ? path : null;
 }
 
 /** An `http` or `https` address, of a repository or of its server alone. */
@@ -56,6 +65,9 @@ export function readRepoUrl(text: string): RepoUrl | null {
   const credentials = user !== "" && user !== ":";
   return { scheme, host, repo, path: plainPath(repo), credentials, url: `${scheme}://${host}${path}` };
 }
+
+/** Folder a clone of a repository goes to: its last segment, without the leading dot that would hide it. */
+export const cloneFolder = (repo: string): string => (repo.split("/").at(-1) ?? "").replace(/^\.+/u, "");
 
 const SSH = /^(?:ssh:\/\/(?:[^@/]*@)?([^@/:]+)(?::\d+)?\/|[^@/:\s]+@([^@/:]+):\/?)(.+)$/iu;
 
@@ -137,21 +149,21 @@ export function coveringAccount<C extends AccountScope>(accounts: readonly C[], 
     .sort((a, b) => size(b) - size(a))[0];
 }
 
-/** Scope where credentials typed for a repository are saved, in the case of its address: the requested one if it covers it; else the one of the account with a path covering it, the whole server when no account covers it, or the parent of the repository when an account holds the whole server; `null` (saved nowhere) when the repository cannot be read and its server has an account. */
+/** Scope where credentials typed for a repository are saved, in the case of its address: the requested one; without a request, the one of the account with a path covering it, the whole server when no account covers it, or the parent of the repository when an account holds the whole server; `null` (saved nowhere) when the requested one does not cover it, when it cannot be read and its server has an account, or beyond the limits of a scope. */
 export function credentialScope(
   accounts: readonly AccountScope[],
   r: RepoPlace,
   requested?: string | null,
 ): string | null {
   const segments = (r.path ?? "").split("/");
-  const wanted = typedPath(requested ?? "\0");
-  if (wanted === "") return "";
-  if (wanted !== null && pathCovers(wanted.toLowerCase(), r.path && r.path.toLowerCase()))
-    return segments.slice(0, wanted.split("/").length).join("/");
+  if (typeof requested === "string") {
+    const wanted = typedPath(requested)?.toLowerCase();
+    if (wanted === undefined || !pathCovers(wanted, r.path && r.path.toLowerCase())) return null;
+    return segments.slice(0, wanted ? wanted.split("/").length : 0).join("/");
+  }
   if (r.path === null) return ofServer(accounts, r).length > 0 ? null : "";
   const account = coveringAccount(accounts, r);
   if (account === undefined) return "";
-  return segments
-    .slice(0, account.path ? account.path.split("/").length : Math.max(1, segments.length - 1))
-    .join("/");
+  const size = account.path ? account.path.split("/").length : Math.max(1, segments.length - 1);
+  return typedPath(segments.slice(0, size).join("/"));
 }

@@ -20,6 +20,14 @@ export function isBranchName(name: string): boolean {
   );
 }
 
+/** Name git reads as this branch, a local one first, then a remote one: a tag of the same name would otherwise be taken instead; as given when no branch has it, which git then says. */
+export async function branchName(git: RunGit, branch: string): Promise<string> {
+  const refs = [`refs/heads/${branch}`, `refs/remotes/${branch}`];
+  const { stdout } = await git(["for-each-ref", "--format=%(refname)%00%(refname:short)", ...refs]);
+  const names = new Map(outputLines(stdout).map((l) => l.split("\0") as [string, string]));
+  return refs.map((ref) => names.get(ref)).find((name) => name !== undefined) ?? branch;
+}
+
 const TRACKING =
   "%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)";
 

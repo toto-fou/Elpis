@@ -5,11 +5,10 @@ import { describe, expect, it } from "vitest";
 import {
   inConflict,
   outputLines,
-  readCommitInfo,
-  readLog,
+  readCommits,
   readNameStatus,
   readNumstat,
-  readShortLog,
+  readRemotes,
   readRepoStatus,
   splitWords,
 } from "../src/git/outputs";
@@ -59,36 +58,25 @@ describe("git output readers", () => {
       expect(inConflict({ index: code[0] ?? "", worktree: code[1] ?? "", path: "p" }), code).toBe(false);
   });
 
-  it("readLog keeps the commits with six fields and a readable date; the message keeps its separators", () => {
-    expect(
-      readLog(
-        "h\u0000s\u0000A | B\u0000a@x\u00001700000000\u0000a | b\tc\nh\u0000s\u0000An\u0000a@x\u0000-5\u0000\nshort\u0000x\nh\u0000s\u0000An\u0000a@x\u0000x\u0000m\nh\u0000s\u0000An\u0000a@x\u00001_0\u0000m\n",
-      ),
-    ).toEqual([
-      { hash: "h", short: "s", author: "A | B", email: "a@x", timestamp: 1700000000, message: "a | b\tc" },
-      { hash: "h", short: "s", author: "An", email: "a@x", timestamp: -5, message: "" },
+  it("readCommits keeps the commits with their four fields; the message keeps its separators", () => {
+    const lines = ["h\0s\0A | B\0a | b\tc", "h\0s\0An\0", "short\0x\0An", "h\0s\0An\0m\0n"];
+    expect(readCommits(`${lines.join("\n")}\n`)).toEqual([
+      { hash: "h", short: "s", author: "A | B", message: "a | b\tc" },
+      { hash: "h", short: "s", author: "An", message: "" },
+      { hash: "h", short: "s", author: "An", message: "m\0n" },
     ]);
   });
 
-  it("readCommitInfo reads message, author and date, or nothing", () => {
-    expect(readCommitInfo("msg | x\u0000bob\u00001700000001")).toEqual({
-      message: "msg | x",
-      author: "bob",
-      timestamp: 1700000001,
-    });
-    expect(readCommitInfo("a\u0000b\u0000c\u00001")).toBeNull();
-    expect(readCommitInfo("m\u0000b")).toBeNull();
-    expect(readCommitInfo("m\u0000b\u0000x")).toBeNull();
-  });
-
-  it("readShortLog and readNameStatus keep the lines with all their fields", () => {
-    expect(readShortLog("abc\u0000msg\u0000bob\nseul\nd\u0000a | x\u0000b | c\n")).toEqual([
-      { short: "abc", message: "msg", author: "bob" },
-      { short: "d", message: "a | x", author: "b | c" },
-    ]);
+  it("readNameStatus keeps the entries with both fields; readRemotes, the address to fetch from", () => {
     expect(readNameStatus("A\0a b.txt\0M\0x\ty\0alone\0")).toEqual([
       { status: "A", path: "a b.txt" },
       { status: "M", path: "x\ty" },
+    ]);
+    const remotes =
+      "origin\thttps://h/a b.git (fetch)\norigin\tssh://h/b (push)\nup/s\t/srv/x (fetch) [blob:none]\n";
+    expect([...readRemotes(remotes)]).toEqual([
+      ["origin", "https://h/a b.git"],
+      ["up/s", "/srv/x"],
     ]);
   });
 
@@ -119,15 +107,12 @@ describe("git output readers", () => {
     ];
     for (let i = 0; i < 10_000; i++) {
       const text = Array.from({ length: Math.floor(random() * 40) }, () => pick(random, alphabet)).join("");
-      const counts = [
-        ...readNumstat(text).flatMap((f) => [f.add, f.del]),
-        ...readLog(text).map((c) => c.timestamp),
-      ];
+      const counts = readNumstat(text).flatMap((f) => [f.add, f.del]);
       for (const n of counts) expect(Number.isSafeInteger(n), text).toBe(true);
       readRepoStatus(text).files.forEach((l) => inConflict(l));
-      readCommitInfo(text);
-      readShortLog(text);
+      readCommits(text);
       readNameStatus(text);
+      readRemotes(text);
     }
   });
 });

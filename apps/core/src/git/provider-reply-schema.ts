@@ -50,6 +50,14 @@ export function bodyText(reply: ApiReply): string {
   return typeof reply.body === "string" ? reply.body : "";
 }
 
+const REFUSAL =
+  /"(?:message|error_description)"\s*:\s*("(?:[^"\\\p{Cc}]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*")/u;
+
+/** What the service itself says of a refusal: the first message of its JSON reply, which can be cut; empty without one. */
+export function refusalMessage(reply: ApiReply): string {
+  return z.string().parse(JSON.parse(REFUSAL.exec(bodyText(reply))?.[1] ?? '""'));
+}
+
 const userSchema = z.object({
   login: text("user.login"),
   username: text("user.username"),
@@ -94,7 +102,7 @@ const gitlabRepoSchema = z
     path_with_namespace: text("project.path_with_namespace"),
     http_url_to_repo: text("project.http_url_to_repo"),
     // Not every version tells it in a list: untold is not private.
-    visibility: field(z.string(), "project.visibility", "public", null),
+    visibility: field(z.string(), "project.visibility", "public", ""),
     description: field(z.string(), "project.description", ""),
     last_activity_at: text("project.last_activity_at"),
     web_url: text("project.web_url"),
@@ -211,11 +219,12 @@ export function readWorkspaces(body: unknown): string[] | null {
 
 const pageSchema = z.object({ next: z.unknown().optional(), nextPageStart: z.unknown().optional() });
 
-/** Query of page `n`, after the one read: announced by a `Link` header (`more`), by `next` (Bitbucket Cloud) or by `nextPageStart` (Bitbucket Server); `null` on the last page. */
+/** Query of page `n`, after the one read: announced by a `Link` header (`more`), by `next` (Bitbucket Cloud, which names it) or by `nextPageStart` (Bitbucket Server); `null` on the last page. */
 export function nextPage(r: ApiReply, n: number): string | null {
   const page = Array.isArray(r.body) ? undefined : pageSchema.safeParse(r.body).data;
   if (typeof page?.nextPageStart === "number") return `&start=${page.nextPageStart}`;
-  return r.more || page?.next ? `&page=${n}` : null;
+  const named = /[?&]page=([^&#]+)/u.exec(typeof page?.next === "string" ? page.next : "")?.[1];
+  return r.more || page?.next ? `&page=${named ?? n}` : null;
 }
 
 /** The repository of a Gitea reply says its pull requests are disabled. */
@@ -223,55 +232,93 @@ export function pullRequestsOff(body: unknown): boolean {
   return anObject.safeParse(body).data?.["has_pull_requests"] === false;
 }
 
-/** A pull request (merge request): its address for the user, its number, and the branches it goes from and to. */
+/** An end of a pull request: its branch, and what tells its repository from another one. */
+type End = { branch: string | null; repo: string | number | null };
+
+/** A pull request (merge request): its address for the user, its number, whether it is a draft, and what it goes from and to (a fork can have a branch of the same name). */
 export type PullRequest = {
   url: string | null;
   number: number | null;
-  from: string | null;
-  to: string | null;
+  draft: boolean;
+  from: End | null;
+  to: End | null;
 };
+
+/** A draft, as GitHub, GitLab or Gitea tells it; their older versions, by its title alone. */
+const draftOf = (r: { draft: boolean | null; title: string }): boolean =>
+  r.draft ?? /^(?:draft|wip):/iu.test(r.title);
+const DRAFT = { draft: field(z.boolean(), "pull.draft", null), title: field(z.string(), "pull.title", "") };
 
 const gitlabPrSchema = z
   .object({
+    ...DRAFT,
     web_url: text("merge_request.web_url"),
     iid: integer("merge_request.iid"),
     source_branch: text("merge_request.source_branch"),
     target_branch: text("merge_request.target_branch"),
+    source_project_id: integer("merge_request.source_project_id"),
+    target_project_id: integer("merge_request.target_project_id"),
   })
-  .transform((r) => ({ url: r.web_url, number: r.iid, from: r.source_branch, to: r.target_branch }));
+  .transform((r) => ({
+    url: r.web_url,
+    number: r.iid,
+    draft: draftOf(r),
+    from: { branch: r.source_branch, repo: r.source_project_id },
+    to: { branch: r.target_branch, repo: r.target_project_id },
+  }));
 
-const refSchema = z.object({ ref: text("branch.ref") }).transform((r) => r.ref);
+const fullNameSchema = z.object({ full_name: text("repository.full_name") }).transform((r) => r.full_name);
+const refSchema = z
+  .object({ ref: text("branch.ref"), repo: field(fullNameSchema, "branch.repo", null) })
+  .transform((r) => ({ branch: r.ref, repo: r.repo }));
 const githubPrSchema = z
   .object({
+    ...DRAFT,
     html_url: text("pull.html_url"),
     number: integer("pull.number"),
     head: field(refSchema, "pull.head", null),
     base: field(refSchema, "pull.base", null),
   })
-  .transform((r) => ({ url: r.html_url, number: r.number, from: r.head, to: r.base }));
+  .transform((r) => ({ url: r.html_url, number: r.number, draft: draftOf(r), from: r.head, to: r.base }));
 
 const branchNameSchema = z.object({ name: text("branch.name") }).transform((b) => b.name);
-const branchSchema = z.object({ branch: field(branchNameSchema, "branch", null) }).transform((r) => r.branch);
+const branchSchema = z
+  .object({
+    branch: field(branchNameSchema, "branch", null),
+    repository: field(fullNameSchema, "branch.repository", null),
+  })
+  .transform((r) => ({ branch: r.branch, repo: r.repository }));
 const htmlLinkSchema = z.object({ html: field(hrefSchema, "links.html", null) }).transform((l) => l.html);
 const cloudPrSchema = z
   .object({
+    ...DRAFT,
     links: field(htmlLinkSchema, "pull.links", null),
     id: integer("pull.id"),
     source: field(branchSchema, "pull.source", null),
     destination: field(branchSchema, "pull.destination", null),
   })
-  .transform((r) => ({ url: r.links, number: r.id, from: r.source, to: r.destination }));
+  .transform((r) => ({
+    url: r.links,
+    number: r.id,
+    draft: r.draft === true,
+    from: r.source,
+    to: r.destination,
+  }));
 
-const displayIdSchema = z.object({ displayId: text("ref.displayId") }).transform((r) => r.displayId);
+const idSchema = z.object({ id: integer("repository.id") }).transform((r) => r.id);
+const displayIdSchema = z
+  .object({ displayId: text("ref.displayId"), repository: field(idSchema, "ref.repository", null) })
+  .transform((r) => ({ branch: r.displayId, repo: r.repository }));
 const selfLinkSchema = z.object({ self: firstHref }).transform((l) => l.self);
 const serverPrSchema = z
   .object({
+    ...DRAFT,
     links: field(selfLinkSchema, "pull.links", null),
     id: integer("pull.id"),
     fromRef: field(displayIdSchema, "pull.fromRef", null),
     toRef: field(displayIdSchema, "pull.toRef", null),
   })
-  .transform((r) => ({ url: r.links, number: r.id, from: r.fromRef, to: r.toRef }));
+  .transform((r) => ({ url: r.links, number: r.id, draft: r.draft === true, from: r.fromRef, to: r.toRef }));
 
 const PR_SCHEMAS: Readonly<Record<ForgeKind, z.ZodType<PullRequest>>> = {
   github: githubPrSchema,

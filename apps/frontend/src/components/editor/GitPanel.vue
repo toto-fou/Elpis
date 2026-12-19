@@ -17,6 +17,9 @@ const OPERATION_TITLE = {
   stash: "editor:git_panel.stash_conflict",
 } as const;
 
+/** Name of a file, or of an untracked folder (`nested/`), as the lists show it. */
+const nameOf = (path: string): string => path.replace(/\/$/u, "").split("/").pop() ?? path;
+
 function toggleLog(): void {
   ed.gitSectionOpen.log = !ed.gitSectionOpen.log;
   if (ed.gitSectionOpen.log && !ed.gitLog.length) void ed.gitLoadLog();
@@ -108,14 +111,15 @@ const ACTIONS = [
                     ? 'text-blue-400 bg-blue-500/10'
                     : 'text-slate-300 hover:bg-white/5'
                 "
+                :title="rr.branch"
                 @click="ed.gitSelectRepo(rr.path)"
               >
                 <i
                   class="ph ph-folder-notch text-[10px]"
                   :class="rr.path === ed.gitCurrentRepo ? 'text-blue-400' : 'text-slate-500'"
                 ></i>
-                <span class="font-mono truncate flex-1">{{ rr.name }}</span>
-                <span class="text-[9px] text-slate-600 font-mono">{{ rr.branch }}</span>
+                <span class="font-mono truncate shrink-0 max-w-[65%]">{{ rr.name }}</span>
+                <span class="ml-auto truncate text-[9px] text-slate-600 font-mono">{{ rr.branch }}</span>
               </button>
               <div class="h-px bg-white/5 my-1"></div>
               <button
@@ -363,36 +367,38 @@ const ACTIONS = [
               <div
                 v-for="f in ed.gitStatus.conflicted"
                 :key="'c:' + f.path"
-                class="group flex items-center gap-2 pl-3 pr-2 py-1 hover:bg-white/5 cursor-pointer border-l-2 border-rose-500 transition-colors"
+                class="group flex flex-wrap items-center gap-x-2 pl-3 pr-2 py-1 hover:bg-white/5 cursor-pointer border-l-2 border-rose-500 transition-colors"
                 :title="f.path"
                 @click="ed.gitOpenRepoFile(f.path)"
               >
                 <i class="ph ph-file text-[12px] text-rose-400 shrink-0"></i>
-                <span class="text-[12px] text-slate-200 truncate flex-1">{{ f.path.split("/").pop() }}</span>
-                <button
-                  class="text-[10px] px-1 rounded text-slate-400 hover:text-white hover:bg-white/10"
-                  :disabled="ed.gitLoading"
-                  :title="t('editor:git_panel.keep_current')"
-                  @click.stop="ed.gitMergeResolve('current', [f.path])"
-                >
-                  {{ t("editor:git_panel.keep") }}
-                </button>
-                <button
-                  class="text-[10px] px-1 rounded text-slate-400 hover:text-white hover:bg-white/10"
-                  :disabled="ed.gitLoading"
-                  :title="t('editor:git_panel.take_incoming')"
-                  @click.stop="ed.gitMergeResolve('incoming', [f.path])"
-                >
-                  {{ t("editor:git_panel.take") }}
-                </button>
-                <button
-                  class="text-slate-500 hover:text-green-400"
-                  :disabled="ed.gitLoading"
-                  :title="t('editor:git_panel.mark_resolved')"
-                  @click.stop="ed.gitStage([f.path])"
-                >
-                  <i class="ph ph-check text-[11px]"></i>
-                </button>
+                <span class="text-[12px] text-slate-200 truncate flex-1 min-w-28">{{ nameOf(f.path) }}</span>
+                <div class="ml-auto flex items-center gap-2">
+                  <button
+                    class="text-[10px] px-1 rounded text-slate-400 hover:text-white hover:bg-white/10"
+                    :disabled="ed.gitLoading"
+                    :title="t('editor:git_panel.keep_current')"
+                    @click.stop="ed.gitMergeResolve('current', [f.path])"
+                  >
+                    {{ t("editor:git_panel.keep") }}
+                  </button>
+                  <button
+                    class="text-[10px] px-1 rounded text-slate-400 hover:text-white hover:bg-white/10"
+                    :disabled="ed.gitLoading"
+                    :title="t('editor:git_panel.take_incoming')"
+                    @click.stop="ed.gitMergeResolve('incoming', [f.path])"
+                  >
+                    {{ t("editor:git_panel.take") }}
+                  </button>
+                  <button
+                    class="text-slate-500 hover:text-green-400"
+                    :disabled="ed.gitLoading"
+                    :title="t('editor:git_panel.mark_resolved')"
+                    @click.stop="ed.gitStage([f.path])"
+                  >
+                    <i class="ph ph-check text-[11px]"></i>
+                  </button>
+                </div>
               </div>
             </template>
 
@@ -418,7 +424,7 @@ const ACTIONS = [
                 @click="ed.gitOpenChange(f.path, f.status === 'A' ? 'U' : (f.status ?? ''))"
               >
                 <i class="ph ph-file text-[12px] text-green-400 shrink-0"></i>
-                <span class="text-[12px] text-slate-200 truncate flex-1">{{ f.path.split("/").pop() }}</span>
+                <span class="text-[12px] text-slate-200 truncate flex-1">{{ nameOf(f.path) }}</span>
                 <span v-if="f.add || f.del" class="text-[9px] font-mono shrink-0 flex gap-1"
                   ><span class="text-green-400">+{{ f.add }}</span
                   ><span class="text-red-400">-{{ f.del }}</span></span
@@ -467,7 +473,7 @@ const ACTIONS = [
                 @click="ed.gitOpenChange(f.path, f.status ?? '')"
               >
                 <i class="ph ph-file text-[12px] text-yellow-400 shrink-0"></i>
-                <span class="text-[12px] text-slate-200 truncate flex-1">{{ f.path.split("/").pop() }}</span>
+                <span class="text-[12px] text-slate-200 truncate flex-1">{{ nameOf(f.path) }}</span>
                 <span v-if="f.add || f.del" class="text-[9px] font-mono shrink-0 flex gap-1"
                   ><span class="text-green-400">+{{ f.add }}</span
                   ><span class="text-red-400">-{{ f.del }}</span></span
@@ -518,7 +524,7 @@ const ACTIONS = [
                 @click="ed.gitOpenRepoFile(f.path)"
               >
                 <i class="ph ph-file text-[12px] text-slate-500 shrink-0"></i>
-                <span class="text-[12px] text-slate-400 truncate flex-1">{{ f.path.split("/").pop() }}</span>
+                <span class="text-[12px] text-slate-400 truncate flex-1">{{ nameOf(f.path) }}</span>
                 <button
                   class="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-slate-500 hover:text-green-400 shrink-0 transition"
                   :title="t('editor:git_panel.stage')"
@@ -542,6 +548,10 @@ const ACTIONS = [
               {{ t("editor:git_panel.no_changes") }}
             </div>
           </div>
+
+          <p v-if="ed.gitStatus.truncated" class="px-3 pb-2 text-[11px] text-amber-400">
+            {{ t("editor:git_panel.truncated") }}
+          </p>
 
           <div v-if="ed.gitDiffData" class="border-t border-white/5 bg-blue-500/5">
             <div class="flex items-center justify-between px-2.5 py-1.5">

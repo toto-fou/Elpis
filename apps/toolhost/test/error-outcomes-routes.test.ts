@@ -69,10 +69,7 @@ describe.skipIf(!PYTHON)("git routes: a body or an agent answer of the wrong sha
         ],
       });
     expect(await post("/api/sandbox/git/clone", { url: 5 })).toEqual({ status: 422, text: item("url") });
-    expect(await post("/api/sandbox/git/init", { user_name: 5 })).toEqual({
-      status: 422,
-      text: item("user_name"),
-    });
+    expect(await post("/api/sandbox/git/init", { dir: 5 })).toEqual({ status: 422, text: item("dir") });
   });
 
   it("an agent that answers a stat with the wrong number of entries is a plain 500", async () => {

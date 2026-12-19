@@ -242,8 +242,10 @@ describe("httpJson en POST (redirections d'urllib)", () => {
 
   it("a redirected POST is an HTTP error: nothing is sent again, to this server or another", async () => {
     recus.length = 0;
-    expect((await poster("/p302"))["error"]).toBe("HTTP 302: Found");
-    expect((await poster("/p303-autre"))["error"]).toBe("HTTP 303: See Other");
+    expect((await poster("/p302"))["error"]).toBe(`HTTP 302: Found: moved to http://127.0.0.1:${port}/fin`);
+    expect((await poster("/p303-autre"))["error"]).toBe(
+      `HTTP 303: See Other: moved to http://localhost:${port}/fin`,
+    );
     expect(recus.map((r) => r.url)).toEqual(["/p302", "/p303-autre"]);
   });
 
@@ -253,13 +255,13 @@ describe("httpJson en POST (redirections d'urllib)", () => {
       ok: false,
       status: 307,
       body: "redirigé",
-      error: "HTTP 307: Temporary Redirect",
+      error: `HTTP 307: Temporary Redirect: moved to http://127.0.0.1:${port}/fin`,
     });
     expect(await poster("/p308")).toEqual({
       ok: false,
       status: 308,
       body: "redirigé",
-      error: "HTTP 308: Permanent Redirect",
+      error: `HTTP 308: Permanent Redirect: moved to http://127.0.0.1:${port}/fin`,
     });
     expect(recus.map((r) => r.url)).toEqual(["/p307", "/p308"]);
   });

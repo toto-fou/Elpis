@@ -132,6 +132,8 @@ const DESKTOP_STUDIO_ROUTES: readonly string[] = [
 const MERGE_ABORT_ROUTES: readonly string[] = ["POST /api/sandbox/git/merge-abort"];
 /** Reading a repository address, now done in the page by the reader it shares with the server: its recorded state stays "ts". */
 const ADDRESS_ROUTES: readonly string[] = ["POST /api/git/connectors/parse"];
+/** Author written in a repository, which no page asks for: its recorded state stays "ts". */
+const GIT_CONFIG_ROUTES: readonly string[] = ["POST /api/sandbox/git/config"];
 const RETIRED_AFTER_RECORDING: readonly string[] = [
   ...RAG_ROUTES,
   ...DAILY_REPORT_ROUTES,
@@ -142,6 +144,7 @@ const RETIRED_AFTER_RECORDING: readonly string[] = [
   ...DESKTOP_STUDIO_ROUTES,
   ...MERGE_ABORT_ROUTES,
   ...ADDRESS_ROUTES,
+  ...GIT_CONFIG_ROUTES,
 ];
 
 /** Routes du Python non portées, avec leur raison (une ligne par route). */
@@ -170,6 +173,7 @@ const RETIREES: Readonly<Record<string, string>> = {
   ...Object.fromEntries(DESKTOP_STUDIO_ROUTES.map((k) => [k, "the desktop Studio is removed"])),
   ...Object.fromEntries(MERGE_ABORT_ROUTES.map((k) => [k, "any stopped Git operation is aborted by /abort"])),
   ...Object.fromEntries(ADDRESS_ROUTES.map((k) => [k, "the page reads the address itself"])),
+  ...Object.fromEntries(GIT_CONFIG_ROUTES.map((k) => [k, "the panel commits under the name of the account"])),
   ...Object.fromEntries(REMOTE_CODE.map((k) => [k, "Remote code et distribution d'opencode retirés"])),
 };
 

@@ -4,9 +4,9 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { forgeOfHost } from "@elpis/common/repo-url";
+import { forgeOfHost, isLocalServer } from "@elpis/common/repo-url";
 
-import { apiBaseOf, getProvider, hostIsPrivate, PROVIDER_TYPES } from "../../src/git/providers";
+import { apiBaseOf, getProvider, PROVIDER_TYPES } from "../../src/git/providers";
 import type { PrRequest, CallOptions } from "../../src/git/providers";
 import type { Dict } from "@elpis/common";
 
@@ -43,7 +43,7 @@ function typeErreur(e: unknown): string {
 describe("fournisseurs (vecteurs)", () => {
   it("registre, adresses d'API et hôtes privés de Gitea", () => {
     expect(PROVIDER_TYPES).toEqual(V.types);
-    for (const [h, attendu] of V.prives) expect(hostIsPrivate(h), h).toBe(attendu);
+    for (const [h, attendu] of V.prives) expect(isLocalServer(h), h).toBe(attendu);
     for (const [t, h, o, type, base] of V.bases) {
       expect(getProvider(t).providerType, `${t} ${h}`).toBe(type);
       expect(apiBaseOf(t, h, o), `${t} ${h} ${o}`).toBe(base);
@@ -60,7 +60,7 @@ describe("fournisseurs (vecteurs)", () => {
       const f = getProvider(t);
       const appel = () =>
         methode === "test_connection"
-          ? f.testConnection(http, { apiBase: "https://api.x/v1", token: jeton, username: login })
+          ? f.testConnection(http, { apiBase: "https://api.x/v1", token: jeton, username: login }, "")
           : f.listRepos(http, { apiBase: "https://api.x/v1", token: jeton, username: login }, "");
       const cas = `${t} ${methode} réponse ${i} ${login}`;
       if (attendu.erreur !== undefined) {

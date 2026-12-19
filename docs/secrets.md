@@ -282,9 +282,10 @@ Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `githu
   `chat_id`, `run` and `subagent`. The tool host keys its 15-second cache by that signed caller.
 - `GET /api/internal/git/credential/available` tells the tools whether such a token exists (same
   rules, nothing decrypted for the caller, no use counted, nothing logged): `git_clone` and
-  `git_submit` use it to choose their message; only the network operation itself reads the token.
-  `GET /api/internal/git/connector-hosts` (hosts allowed by the anti-SSRF guard) also reads the
-  account from the signed identity.
+  `git_submit` ask it after a failure only, to choose their message; only the network operation
+  itself reads the token. `GET /api/internal/git/connector-hosts` (scopes of the Git accounts, for
+  a network profile whose Git rule allows only them) also reads the account from the signed
+  identity.
 - An old `/work/.git-credentials.json` (written by the Python core, but writable by the agent) is
   imported once per account, for a host already registered by the account or by an administrator:
   its tokens become `git` secrets in state `unverified` with `meta.source` `sandbox-file`, which

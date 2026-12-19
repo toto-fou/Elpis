@@ -39,6 +39,8 @@ const TTL_NEGATIF_MS = 5_000;
 const DELAI_MS = 4_000;
 /** Ouverture d'une PR par le core : deux appels à l'API du fournisseur (existante, création). */
 const DELAI_PR_MS = 60_000;
+/** Typed credentials kept by the core: on an unknown server, it first looks for the API that recognizes them. */
+const DELAI_IDENTIFIANT_MS = 30_000;
 /** Reprise des anciens identifiants AX : un compte par appel, chiffrement de chaque ligne au core. */
 const DELAI_IMPORT_MS = 30_000;
 const CACHE_MAX = 1024;
@@ -293,6 +295,7 @@ export class ClientRappel {
         ...(typeof portee === "string" ? { scope: portee } : {}),
       },
       compte,
+      DELAI_IDENTIFIANT_MS,
     );
     const saved = readReply(savedCredentialReplySchema, d);
     return saved !== null && saved.saved && (saved.connector_id ?? 0) > 0;

@@ -77,8 +77,8 @@ afterEach(async () => {
 });
 
 /** `git init` par la route, branche initiale `main`. */
-async function initialiser(dir: string, donnees: Record<string, unknown> = {}): Promise<void> {
-  await ok("POST", "init", { dir, ...donnees });
+async function initialiser(dir: string): Promise<void> {
+  await ok("POST", "init", { dir });
   git(path.join(work, dir), "symbolic-ref", "HEAD", "refs/heads/main");
 }
 
@@ -91,7 +91,7 @@ function ecrire(depot: string, fichier: string, contenu: string, message: string
 describe.skipIf(!PYTHON)("contrats REST : git du bac, routes locales (hôte d'outils réel)", () => {
   it("dépôts, état, branches, journal, diffs, arbre, lecture d'un fichier d'un commit", async () => {
     expect((await ok("GET", "status", { repo: "absent" })).corps).toEqual({ is_repo: false });
-    await initialiser("p", { user_name: "Moi", user_email: "moi@example.org" });
+    await initialiser("p");
     ecrire("p", "a.txt", "a\n", "premier");
     ecrire("p", "b.txt", "b\n", "second");
     git(path.join(work, "p"), "branch", "dev");
@@ -124,7 +124,6 @@ describe.skipIf(!PYTHON)("contrats REST : git du bac, routes locales (hôte d'ou
     git(path.join(work, "q"), "config", "user.name", "Moi");
     git(path.join(work, "q"), "config", "user.email", "moi@example.org");
     ecrire("q", "f.txt", "base\n", "base");
-    await ok("POST", "config", { repo: "q", "user.name": "Moi", "user.email": "moi@example.org" });
     writeFileSync(path.join(work, "q", "g.txt"), "g\n");
     await ok("POST", "stage", { repo: "q", paths: ["g.txt"] });
     await ok("POST", "unstage", { repo: "q", paths: ["g.txt"] });
@@ -161,8 +160,7 @@ describe.skipIf(!PYTHON)("contrats REST : git du bac, routes locales (hôte d'ou
       conflicts: false,
     });
     writeFileSync(path.join(work, "q", "f.txt"), "modifié\n");
-    expect((await ok("POST", "stash", { repo: "q", action: "push", message: "m" })).statut).toBe(200);
-    expect((await ok("POST", "stash", { repo: "q", action: "list" })).corps["stashes"]).toHaveLength(1);
+    expect((await ok("POST", "stash", { repo: "q", action: "push" })).statut).toBe(200);
     await ok("POST", "stash", { repo: "q", action: "pop" });
     git(path.join(work, "q"), "checkout", "--", "f.txt");
     await ok("POST", "checkout", { repo: "q", branch: "autre" });

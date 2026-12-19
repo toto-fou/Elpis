@@ -553,15 +553,16 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
       await gitLoadBranches();
     });
 
-  async function gitCheckout(branch: string, create?: boolean): Promise<void> {
+  /** Switches branch: `create` makes a new one, `track` takes a remote one through the local branch that follows it. */
+  async function gitCheckout(branch: string, o: { create?: boolean; track?: boolean } = {}): Promise<void> {
     showGitBranchMenu.value = false;
     await operation(
       "/api/sandbox/git/checkout",
-      gb({ branch, create: !!create }),
+      gb({ branch, ...o }),
       t("editor:git.checkout_failed"),
       async () => {
-        showToast(t("editor:git.branch_toast", { branch }));
         await gitRefresh();
+        showToast(t("editor:git.branch_toast", { branch: gitStatus.value?.branch ?? branch }));
         await gitLoadBranches();
         afterDiskChange();
       },
@@ -575,7 +576,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
       "",
       t("editor:git.branch_name_placeholder"),
     );
-    if (name && name.trim()) void gitCheckout(name.trim(), true);
+    if (name && name.trim()) void gitCheckout(name.trim(), { create: true });
   }
 
   async function gitRebase(branch: string): Promise<void> {
@@ -608,16 +609,20 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
 
   async function gitSetRemote(): Promise<void> {
     if (!gitRemoteForm.value.url) return;
+    let set = false;
     await operation(
       "/api/sandbox/git/remote",
       gb({ url: gitRemoteForm.value.url }),
       t("editor:git.remote_failed"),
       async () => {
+        set = true;
         showToast(t("editor:git.remote_set"));
         showGitRemoteModal.value = false;
         await gitRefresh();
       },
     );
+    // Its branches are then in the menu.
+    if (set) await gitFetch();
   }
 
   async function gitOpenMergeModal(): Promise<void> {

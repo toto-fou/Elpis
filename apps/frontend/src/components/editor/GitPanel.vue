@@ -165,7 +165,7 @@ const OPERATION_TITLE = {
                     v-for="b in ed.gitBranches.remote"
                     :key="'r:' + b"
                     class="w-full text-left px-3 py-1.5 text-xs text-slate-400 hover:bg-white/5 flex items-center gap-2"
-                    @click="ed.gitCheckout(b.replace('origin/', ''), false)"
+                    @click="ed.gitCheckout(b, { track: true })"
                   >
                     <i class="ph ph-cloud text-xs text-slate-600"></i
                     ><span class="truncate font-mono">{{ b }}</span>

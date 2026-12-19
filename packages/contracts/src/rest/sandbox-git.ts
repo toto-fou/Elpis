@@ -92,6 +92,8 @@ export const gitCheckoutBodySchema = z.object({
   ...repoField,
   branch: z.string(),
   create: z.boolean().optional(),
+  /** `branch` is a remote one (`origin/x`): the local branch of the same name is used, created to follow it. */
+  track: z.boolean().optional(),
 });
 export const gitRepoBodySchema = z.object({ ...repoField });
 export const gitPushBodySchema = z.object({

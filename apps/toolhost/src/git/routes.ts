@@ -42,6 +42,7 @@ import type { DefinitionRoute } from "../app";
 import { arbre, reponseJson, TREE_MAX_ENTRIES, uidDe, une } from "../files/commun";
 import type { ContexteFichiers } from "../files/commun";
 import { redactedCause } from "../redacted-cause";
+import { defaultBranch, isBranchName } from "./branches";
 import {
   aheadBehind,
   inConflict,
@@ -110,10 +111,17 @@ interface TypedCredentials {
 /** Query parameter of the repository (empty: the sandbox root). */
 const REPO_QUERY = { repo: textParam().default("") };
 
-/** Name of a branch, remote or commit sent by the client; never an option (leading `-`). */
+/** Name of a remote or a commit sent by the client; never an option (leading `-`). */
 export function refArg(value: unknown, what = "reference"): string {
   const v = typeof value === "string" ? value.trim() : "";
   if (!v || v.startsWith("-") || !REF_RE.test(v)) throw new HttpError(400, `Invalid ${what}`);
+  return v;
+}
+
+/** Name of a branch sent by the client, by git's rules: any script, `#`, commas. */
+export function branchArg(value: unknown): string {
+  const v = typeof value === "string" ? value.trim() : "";
+  if (!isBranchName(v)) throw new HttpError(400, "Invalid branch");
   return v;
 }
 
@@ -238,40 +246,85 @@ async function pushedRefs(
   return new Set([...n("updated"), ...n("forced")]);
 }
 
-/** Remote of the current branch, else origin; `.`: the branch tracks a local branch. */
-async function trackedRemote(d: Repo): Promise<string> {
-  const b = (await git(d, ["branch", "--show-current"])).stdout.trim();
-  if (b) {
-    const r = await git(d, ["config", "--get", `branch.${b}.remote`]);
-    const name = r.stdout.trim();
-    if (r.ok && name === ".") return ".";
-    if (r.ok && name) return refArg(name, "branch remote");
-  }
-  return "origin";
+const TRACKING =
+  "%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)";
+
+/** Current branch, what it follows and where it pushes, by git's own rules; `null` before the first commit, empty values where nothing is set (detached HEAD, no upstream, upstream deleted on the remote). */
+async function tracking(d: Repo) {
+  // The branches at HEAD only: comparing every branch with its upstream is slow.
+  const r = await git(d, ["for-each-ref", "--points-at=HEAD", `--format=${TRACKING}`, "refs/heads"]);
+  if (r.returncode !== 0) return null;
+  const rows = outputLines(r.stdout).map((line) => line.split("\0"));
+  const [, branch = "", upstream = "", track = "", remote = "", pushRemote = ""] =
+    rows.find(([head]) => head === "*") ?? [];
+  return { branch, upstream: track === "gone" ? "" : upstream, remote, pushRemote };
 }
 
+async function refExists(d: Repo, ref: string): Promise<boolean> {
+  return (await git(d, ["show-ref", "--verify", "-q", ref])).returncode === 0;
+}
+
+/** Arguments of `git switch`: a new branch, a local one, or a remote one through the local branch of the same name, created to follow it. */
+async function switchArgs(
+  d: Repo,
+  branch: string,
+  o: { create?: boolean | undefined; track?: boolean | undefined },
+): Promise<string[]> {
+  if (o.create) return ["switch", "-c", branch];
+  if (!o.track) return ["switch", branch];
+  // A remote's name can hold a slash: the longest one that fits.
+  const remote = splitWords((await gitOrFail(d, ["remote"])).stdout)
+    .filter((name) => branch.startsWith(`${name}/`))
+    .sort((a, b) => b.length - a.length)[0];
+  if (remote === undefined) throw new HttpError(400, `No remote for the branch ${branch}`);
+  const local = branch.slice(remote.length + 1);
+  return (await refExists(d, `refs/heads/${local}`))
+    ? ["switch", local]
+    : ["switch", "-c", local, "--track", `refs/remotes/${branch}`];
+}
+
+/** First pull of a repository without a commit: the remote's branch of the same name, else its default one, checked out and followed. */
+async function firstPull(
+  ctx: ContexteFichiers,
+  d: Repo,
+  remote: string,
+  data: TypedCredentials,
+): Promise<Dict> {
+  const url = await relayed(() => remoteUrl(d.agent, d.rel, remote));
+  const run = (...args: string[]) => network(ctx, d, args, { url, data });
+  const fetched = await run("fetch", "--no-recurse-submodules", "--end-of-options", remote);
+  if (fetched.returncode !== 0) throw new HttpError(400, safeSlice(outputText(fetched), 0, 500));
+  const branch = (await git(d, ["branch", "--show-current"])).stdout.trim();
+  const name = (await refExists(d, `refs/remotes/${remote}/${branch}`))
+    ? branch
+    : await defaultBranch(
+        (args) => git(d, args),
+        remote,
+        () => run("remote", "set-head", remote, "--auto"),
+      );
+  if (name === null) throw new HttpError(400, `'${remote}' has no branch yet: commit, then push`);
+  const r = await gitOrFail(d, ["switch", "-c", name, "--track", `refs/remotes/${remote}/${name}`]);
+  return { ok: true, message: shortMessage(r) };
+}
+
+const YES = ["true", "1", "yes", "on"];
+const NO = ["false", "0", "no", "off"];
+
 /** "Pull (rebase)" rebases; "Pull" follows the repository's `pull.rebase`/`pull.ff`, fast-forward only by default. */
-async function pullMode(d: Repo, rebase: boolean): Promise<string> {
+async function pullMode(d: Repo, branch: string, rebase: boolean): Promise<string> {
   if (rebase) return "--rebase";
-  const b = (await git(d, ["branch", "--show-current"])).stdout.trim();
-  let value = "";
-  for (const key of [...(b ? [`branch.${b}.rebase`] : []), "pull.rebase"]) {
-    const r = await git(d, ["config", "--get", key]);
-    if (r.ok && r.stdout.trim()) {
-      value = r.stdout.trim().toLowerCase();
-      break;
-    }
+  const keys = "^(branch\\..*\\.rebase|pull\\.(rebase|ff))$";
+  const settings = new Map<string, string>();
+  for (const entry of (await git(d, ["config", "-z", "--get-regexp", keys])).stdout.split("\0")) {
+    // A key without a value means true; the last one wins.
+    const [key = "", value = "true"] = entry.split("\n");
+    settings.set(key, value.trim().toLowerCase());
   }
-  if (["true", "merges", "interactive", "i", "m", "1", "yes", "on"].includes(value)) return "--rebase";
-  const ff = await git(d, ["config", "--get", "pull.ff"]);
-  const ffv = ff.ok ? ff.stdout.trim().toLowerCase() : "";
-  if (ffv === "only") return "--ff-only";
-  if (
-    ["false", "0", "no", "off"].includes(value) ||
-    ["false", "0", "no", "off", "true", "1", "yes", "on"].includes(ffv)
-  )
-    return "--no-rebase";
-  return "--ff-only";
+  const value = settings.get(`branch.${branch}.rebase`) || settings.get("pull.rebase") || "";
+  const ff = settings.get("pull.ff") ?? "";
+  if ([...YES, "merges", "interactive", "i", "m"].includes(value)) return "--rebase";
+  if (ff === "only") return "--ff-only";
+  return [value, ff].some((v) => NO.includes(v)) || YES.includes(ff) ? "--no-rebase" : "--ff-only";
 }
 
 const DECODER = new TextDecoder("utf-8", { ignoreBOM: true });
@@ -453,20 +506,21 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
     ),
     route("GET", "branches", async (q, uid) => {
       const d = await openRepo(ctx, uid, parseParams(q, { query: REPO_QUERY }).query.repo);
-      const r = await git(d, ["branch", "--format=%(refname:short)|%(HEAD)"]);
+      const fields = "--format=%(HEAD)%00%(symref)%00%(refname)";
+      const r = await gitOrFail(d, ["for-each-ref", fields, "refs/heads", "refs/remotes"]);
       const local: string[] = [];
+      const remote: string[] = [];
       let current = "";
       for (const line of outputLines(r.stdout)) {
-        const parts = line.split("|");
-        const name = (parts[0] ?? "").trim();
-        if (parts.length > 1 && (parts[1] ?? "").trim() === "*") current = name;
-        local.push(name);
+        const [head, symref, ref = ""] = line.split("\0");
+        // A symbolic ref (origin/HEAD) names another branch, it is not one.
+        if (symref) continue;
+        const name = ref.replace(/^refs\/(?:heads|remotes)\//u, "");
+        (ref.startsWith("refs/heads/") ? local : remote).push(name);
+        if (head === "*") current = name;
       }
+      // A branch without a commit yet is current but not listed.
       if (!current) current = (await git(d, ["branch", "--show-current"])).stdout.trim();
-      const rr = await git(d, ["branch", "-r", "--format=%(refname:short)"]);
-      const remote = outputLines(rr.stdout)
-        .filter((b) => b.trim() && !b.includes("HEAD"))
-        .map((x) => x.trim());
       return { current, local, remote };
     }),
     route("GET", "log", async (q, uid) => {
@@ -499,7 +553,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
         ownGitFolder: true,
       };
       if (d.rel) await relayed(() => d.agent.fsop("mkdir", { path: d.rel, parents: true }));
-      const r = await git(d, ["init"]);
+      const r = await git(d, ["init", "-b", "main"]);
       if (r.returncode !== 0) throw new HttpError(500, r.stderr.trim());
       const name = (data.user_name ?? "").trim();
       const email = (data.user_email ?? "").trim();
@@ -590,17 +644,18 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       return { ok: true, message: safeSlice(r.stdout.trim(), 0, 200) };
     }),
     withRepo("push", gitPushBodySchema, async (d, data) => {
-      const remote = refArg(data.remote || "origin", "remote");
-      let branch = data.branch ? refArg(data.branch, "branch") : "";
+      const t = await tracking(d);
+      if (!t) throw new HttpError(400, "Nothing to push yet: commit first");
+      const followed = t.pushRemote === "." ? "" : t.pushRemote;
+      const remote = refArg(data.remote || followed || "origin", "remote");
+      let branch = data.branch ? branchArg(data.branch) : "";
       const url = await relayed(() => remoteUrl(d.agent, d.rel, remote, { push: true }));
       const force = data.force === true;
       let args = force ? ["--force-with-lease"] : [];
-      if (!branch) {
-        const upstream = await git(d, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"]);
-        const config = await git(d, ["config", "--get-all", `remote.${remote}.push`]);
-        const current = (await git(d, ["branch", "--show-current"])).stdout.trim();
-        if (!upstream.ok && !config.stdout.trim() && current) {
-          branch = refArg(current, "branch");
+      if (!branch && !t.upstream && t.branch) {
+        const refspecs = await git(d, ["config", "--get-all", `remote.${remote}.push`]);
+        if (!refspecs.stdout.trim()) {
+          branch = t.branch;
           args = [...args, "--set-upstream"];
         }
       }
@@ -612,11 +667,16 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       return { ok: true, message: safeSlice((r.stderr || r.stdout).trim(), 0, 200) };
     }),
     withRepo("pull", gitPullBodySchema, async (d, data) => {
-      const mode = await pullMode(d, data.rebase === true);
-      const remote = await trackedRemote(d);
+      const t = await tracking(d);
+      const remote = refArg(t?.remote || "origin", "branch remote");
+      if (!t) return firstPull(ctx, d, remote, data);
+      if (!t.branch) throw new HttpError(400, "Detached HEAD: switch to a branch to pull");
+      const mode = await pullMode(d, t.branch, data.rebase === true);
+      // Without an upstream, the remote's branch of the same name, followed from then on.
+      const named = t.upstream ? "" : t.branch;
       const a = auth(data);
       const r = await relayed(() =>
-        gitNetwork.pull(d.agent, d.rel, remote, "", mode, {
+        gitNetwork.pull(d.agent, d.rel, remote, named, mode, {
           uid: d.uid,
           username: resolveUsername(d.uid) ?? "",
           source: ctx.rappel,
@@ -627,6 +687,13 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       );
       if (r.timed_out) throw new HttpError(504, "git pull: timed out");
       throwRelayRefusal(r);
+      if (named && /couldn't find remote ref/u.test(r.stderr))
+        throw new HttpError(400, `No branch '${named}' on '${remote}' yet: push it first`);
+      const ref = `refs/remotes/${remote}/${named}`;
+      if (named && (await refExists(d, ref))) {
+        const followed = await git(d, ["branch", "-q", `--set-upstream-to=${ref}`, named]);
+        if (!followed.ok) warnThrottled("git: upstream of a pulled branch", new Error(outputText(followed)));
+      }
       return doneOrConflicts(d, r, { message: shortMessage(r) });
     }),
     withRepo("fetch", gitRepoBodySchema, async (d) => {
@@ -651,15 +718,11 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       return { ok: true, ...(skipped.length ? { skipped: skipped } : {}) };
     }),
     withRepo("checkout", gitCheckoutBodySchema, async (d, data) => {
-      const branch = refArg(data.branch, "branch");
-      const args =
-        data.create === true ? ["checkout", "-b", branch] : ["checkout", "--end-of-options", branch];
-      const r = await git(d, args);
-      if (r.returncode !== 0) throw new HttpError(400, safeSlice(outputText(r), 0, 500));
-      return { ok: true, message: safeSlice((r.stderr || r.stdout).trim(), 0, 200) };
+      const r = await gitOrFail(d, await switchArgs(d, branchArg(data.branch), data));
+      return { ok: true, message: shortMessage(r) };
     }),
     withRepo("merge", gitMergeBodySchema, async (d, data) => {
-      const branch = refArg(data.branch, "branch");
+      const branch = branchArg(data.branch);
       const strategy = data.strategy ?? "";
       const args = ["merge", "--no-edit"];
       if (strategy === "theirs" || strategy === "ours") args.push("-X", strategy);
@@ -683,7 +746,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
     route("GET", "merge-preview", async (q, uid) => {
       const p = parseParams(q, { query: { ...REPO_QUERY, branch: textParam().default("") } }).query;
       const d = await openRepo(ctx, uid, p.repo);
-      const branch = refArg(p.branch, "branch");
+      const branch = branchArg(p.branch);
       const rLog = await git(d, ["log", "--oneline", `HEAD..${branch}`, "--format=%h%x00%s%x00%an"]);
       const commits = readShortLog(rLog.stdout.trim());
       const rStat = await git(d, ["diff", "--numstat", `HEAD...${branch}`]);
@@ -697,7 +760,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       };
     }),
     withRepo("rebase", gitRebaseBodySchema, async (d, data) => {
-      const r = await git(d, ["rebase", "--end-of-options", refArg(data.branch, "branch")]);
+      const r = await git(d, ["rebase", "--end-of-options", branchArg(data.branch)]);
       return doneOrConflicts(d, r, { message: shortMessage(r) });
     }),
     withRepo("stash", gitStashBodySchema, async (d, data) => {

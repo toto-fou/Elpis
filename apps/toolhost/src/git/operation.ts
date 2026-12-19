@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/git/operation.ts — the Git operation a repository is stopped in (merge, rebase, cherry-pick, revert, stash applied with conflicts): reading it, staging and resolving its files, continuing it, aborting it without touching other work. */
+import { posix } from "node:path";
+
 import { HttpError, safeSlice } from "@elpis/common";
 import type { GitOperation } from "@elpis/contracts";
 
 import type { ContexteFichiers } from "../files/commun";
 import { nulFields, outputLines } from "./outputs";
-import { git, gitBatches, gitOnPaths, gitOrFail, outputText, relativePath, relayed } from "./repo";
+import { git, gitBatches, gitOnPaths, gitOrFail, inTheWay, outputText, relativePath, relayed } from "./repo";
 import type { Repo } from "./repo";
 
 /** Files git keeps while an operation is stopped; a rebase comes first, it can hold the marker of another one (`git am` shares `rebase-apply`, and is not one). */
@@ -18,14 +20,22 @@ const MARKERS: readonly (readonly [string, GitOperation])[] = [
 ];
 const STASH = "stash@{0}";
 
-/** Merge of the step an operation is stopped on: its base when git does not find it alone, HEAD, the side brought in. */
-const STEPS: Readonly<Record<GitOperation, readonly string[]>> = {
-  merge: ["HEAD", "MERGE_HEAD"],
-  rebase: ["--merge-base=REBASE_HEAD^", "HEAD", "REBASE_HEAD"],
-  "cherry-pick": ["--merge-base=CHERRY_PICK_HEAD^", "HEAD", "CHERRY_PICK_HEAD"],
-  revert: ["--merge-base=REVERT_HEAD", "HEAD", "REVERT_HEAD^"],
-  stash: [`--merge-base=${STASH}^1`, "HEAD", STASH],
+/** The step an operation is stopped on: the side it brings in, and its base when git does not find it alone. */
+const STEPS: Readonly<Record<GitOperation, { readonly theirs: string; readonly base?: string }>> = {
+  merge: { theirs: "MERGE_HEAD" },
+  rebase: { theirs: "REBASE_HEAD", base: "REBASE_HEAD^" },
+  "cherry-pick": { theirs: "CHERRY_PICK_HEAD", base: "CHERRY_PICK_HEAD^" },
+  revert: { theirs: "REVERT_HEAD^", base: "REVERT_HEAD" },
+  stash: { theirs: STASH, base: `${STASH}^1` },
 };
+/** Files holding the commit an aborted operation goes back to; HEAD without one. */
+const STARTS: Readonly<Partial<Record<GitOperation, readonly string[]>>> = {
+  rebase: ["rebase-merge/orig-head", "rebase-apply/orig-head"],
+  "cherry-pick": ["sequencer/head"],
+  revert: ["sequencer/head"],
+};
+/** A fixed date: the commits made to compare two sides are the same at each read. */
+const DATED = { GIT_AUTHOR_DATE: "@0 +0000", GIT_COMMITTER_DATE: "@0 +0000" };
 const CHANGED = ["diff", "--name-only", "-z", "--no-renames", "--ignore-submodules"];
 
 /** Files in conflict, with the versions git holds of each: `mode,object` by stage (1 base, 2 ours, 3 theirs). */
@@ -50,11 +60,16 @@ export async function conflictedFiles(d: Repo, passive = false): Promise<Conflic
   return readConflicts(nulFields((await gitOrFail(d, ["ls-files", "-u", "-z"], { passive })).stdout));
 }
 
-/** Paths of the markers relative to /work; a linked worktree keeps them where git says. */
-async function markerPaths(ctx: ContexteFichiers, d: Repo, passive: boolean): Promise<string[]> {
+/** Paths relative to /work of files of the repository's git folder; a linked worktree keeps them where git says. */
+async function gitFiles(
+  ctx: ContexteFichiers,
+  d: Repo,
+  names: readonly string[],
+  passive = false,
+): Promise<string[]> {
   const base = d.rel ? `${d.rel}/` : "";
-  if (d.ownGitFolder) return MARKERS.map(([name]) => `${base}.git/${name}`);
-  const args = MARKERS.flatMap(([name]) => ["--git-path", name]);
+  if (d.ownGitFolder) return names.map((name) => `${base}.git/${name}`);
+  const args = names.flatMap((name) => ["--git-path", name]);
   const r = await gitOrFail(d, ["rev-parse", ...args], { passive });
   return Promise.all(
     outputLines(r.stdout).map((p) => relativePath(ctx, d.uid, p.startsWith("/") ? p : base + p)),
@@ -67,8 +82,16 @@ async function stepResult(
   operation: GitOperation,
   passive = false,
 ): Promise<{ tree: string; conflicts: Conflicts } | null> {
-  const args = ["merge-tree", "--write-tree", "-z", "--no-messages", ...STEPS[operation]];
-  const r = await git(d, args, { passive });
+  const { theirs, base } = STEPS[operation];
+  // The sandbox's git (2.39) takes no merge base: commits whose only parent is that base give it.
+  const side = async (commit: string): Promise<string> => {
+    if (base === undefined) return commit;
+    const args = ["commit-tree", `${commit}^{tree}`, "-p", base, "-m", "side"];
+    return (await git(d, args, { passive, env: DATED })).stdout.trim();
+  };
+  const sides = await Promise.all(["HEAD", theirs].map(side));
+  if (sides.includes("")) return null;
+  const r = await git(d, ["merge-tree", "--write-tree", "-z", "--no-messages", ...sides], { passive });
   const [tree, ...entries] = nulFields(r.stdout);
   return (r.returncode === 0 || r.returncode === 1) && tree !== undefined
     ? { tree, conflicts: readConflicts(entries) }
@@ -82,7 +105,8 @@ export async function currentOperation(
   conflicts: Conflicts,
   passive = false,
 ): Promise<GitOperation | null> {
-  const paths = await markerPaths(ctx, d, passive);
+  const names = MARKERS.map(([name]) => name);
+  const paths = await gitFiles(ctx, d, names, passive);
   const entries = await relayed(() => d.agent.stat(paths, { passive }));
   const marked = MARKERS.find((_, i) => ["file", "dir"].includes(entries[i]?.kind ?? ""));
   if (marked) return marked[1];
@@ -125,6 +149,11 @@ async function nextStep(d: Repo, operation: GitOperation): Promise<string[]> {
   // A resolution that leaves nothing to commit: git wants that commit skipped; a rebase does it alone.
   const pick = operation === "cherry-pick" || operation === "revert";
   const empty = pick && (await git(d, ["diff", "--cached", "--quiet"])).returncode === 0;
+  if (operation === "rebase") {
+    const edited = nulFields((await gitOrFail(d, CHANGED)).stdout);
+    if (edited.length)
+      throw new HttpError(400, `Stage or discard these changes first: ${firstNames(edited)}`);
+  }
   const step = [operation, empty ? "--skip" : "--continue"];
   const r = await git(d, operation === "merge" ? ["commit", "--no-edit"] : step);
   // Read after a success too: the changes a rebase had set aside can come back with conflicts.
@@ -172,6 +201,20 @@ export async function stage(d: Repo, paths: readonly string[]): Promise<void> {
   else await gitOrFail(d, ["add", "-A"]);
 }
 
+/** Puts back in conflict, in the index, files resolved in the stopped step; their text stays as it is. */
+async function unresolve(ctx: ContexteFichiers, d: Repo, paths: readonly string[]): Promise<void> {
+  if (!paths.length) return;
+  // The only command of the sandbox's git (2.39) for it, whatever the operation, also writes the files: there.
+  const [aside = ""] = await gitFiles(ctx, d, ["elpis-unresolve"]);
+  await relayed(() => d.agent.fsop("mkdir", { path: aside, parents: true }));
+  try {
+    const workTree = `--work-tree=${posix.relative(d.rel, aside)}`;
+    await gitOnPaths(d, [workTree, "checkout", "-q", "--merge"], paths);
+  } finally {
+    await relayed(() => d.agent.fsop("remove", { path: aside, recursive: true, missing_ok: true }));
+  }
+}
+
 /** Unstages files, all of them without `paths`; one the stopped step had in conflict goes back to it with its present text, else the commit would leave out what it brings. */
 export async function unstage(ctx: ContexteFichiers, d: Repo, paths: readonly string[]): Promise<void> {
   if (!paths.length) {
@@ -183,7 +226,7 @@ export async function unstage(ctx: ContexteFichiers, d: Repo, paths: readonly st
   const operation = await currentOperation(ctx, d, await conflictedFiles(d));
   const step = operation === null || operation === "stash" ? null : await stepResult(d, operation);
   const resolved = paths.filter((p) => step?.conflicts.has(p));
-  await gitBatches(d, ["update-index", "--unresolve", "--"], resolved);
+  await unresolve(ctx, d, resolved);
   await gitOnPaths(
     d,
     ["reset", "-q"],
@@ -218,8 +261,8 @@ async function abortStash(d: Repo): Promise<void> {
   const applied = touched.filter((p) => !step.conflicts.has(p));
   const edited = [
     ...(await gitOnPaths(d, [...CHANGED, step.tree], applied)),
-    // Deleted by the stash, and created again since.
-    ...(await gitOnPaths(d, ["ls-files", "--others", "-z"], applied)),
+    // Deleted by the stash or to resolve a conflict, and created again since.
+    ...(await inTheWay(d, [...applied, ...step.conflicts.keys()])),
   ];
   if (edited.length)
     throw new HttpError(
@@ -227,12 +270,11 @@ async function abortStash(d: Repo): Promise<void> {
       `Changed outside the stash: ${firstNames(edited)}. Resolve the conflicts instead of aborting.`,
     );
   const untracked = await untrackedFromStash(d);
-  const open = await conflictedFiles(d);
   const conflicts = [...step.conflicts.keys()];
-  const resolved = conflicts.filter((p) => !open.has(p));
-  await gitBatches(d, ["update-index", "--unresolve", "--"], resolved);
-  await takeSide(d, step.conflicts, conflicts, "2");
-  await gitOnPaths(d, ["restore", "--source=HEAD", "--staged", "--worktree"], applied);
+  const known = new Set(await gitOnPaths(d, ["ls-tree", "-z", "--name-only", "HEAD"], conflicts));
+  const created = conflicts.filter((p) => !known.has(p));
+  await gitOnPaths(d, ["rm", "-q", "-f", "--ignore-unmatch"], created);
+  await gitOnPaths(d, ["restore", "--source=HEAD", "--staged", "--worktree"], [...applied, ...known]);
   await gitOnPaths(d, ["clean", "-f", "-q", "-x"], untracked);
 }
 
@@ -241,9 +283,12 @@ async function setOwnChangesAside(d: Repo, operation: GitOperation): Promise<voi
   const step = await stepResult(d, operation);
   if (step === null)
     throw new HttpError(409, `This ${operation} is aborted in the terminal: git ${operation} --abort`);
+  const changed = async (...args: string[]): Promise<string[]> =>
+    nulFields((await gitOrFail(d, [...CHANGED, ...args])).stdout);
+  // A file as it is in HEAD holds no work, also when git refused to begin the step.
   const since = async (...options: string[]): Promise<string[]> => {
-    const r = await gitOrFail(d, [...CHANGED, ...options, step.tree]);
-    return nulFields(r.stdout).filter((p) => !step.conflicts.has(p));
+    const ofHead = new Set(await changed(...options, "HEAD"));
+    return (await changed(...options, step.tree)).filter((p) => ofHead.has(p) && !step.conflicts.has(p));
   };
   const own = new Set([...(await since("--cached")), ...(await since())]);
   if (operation === "rebase") {
@@ -259,11 +304,24 @@ async function setOwnChangesAside(d: Repo, operation: GitOperation): Promise<voi
   await gitOnPaths(d, ["reset", "-q"], [...own]);
 }
 
+/** 409 when aborting would put a file back over one on disk that git does not track: it spares no ignored file. */
+async function refuseOverwriting(ctx: ContexteFichiers, d: Repo, operation: GitOperation): Promise<void> {
+  const names = STARTS[operation];
+  const files = names ? await gitFiles(ctx, d, names) : [];
+  const texts = files.length ? await relayed(() => d.agent.readMany(files)) : null;
+  const start = files.map((f) => texts?.get(f)?.toString().trim()).find(Boolean) ?? "HEAD";
+  const back = await gitOrFail(d, [...CHANGED, "--cached", "--diff-filter=D", start, "--"]);
+  const kept = await inTheWay(d, nulFields(back.stdout));
+  if (kept.length)
+    throw new HttpError(409, `Aborting would overwrite: ${firstNames(kept)}. Move these files away first.`);
+}
+
 /** Aborts the stopped operation, and nothing else; 409 when there is none, when the conflicts come from something else, or when work done since would be lost. */
 export async function abortOperation(ctx: ContexteFichiers, d: Repo): Promise<void> {
   const operation = await currentOperation(ctx, d, await conflictedFiles(d));
   if (operation === null) throw new HttpError(409, "No Git operation to abort");
   if (operation === "stash") return abortStash(d);
+  await refuseOverwriting(ctx, d, operation);
   await setOwnChangesAside(d, operation);
   await gitOrFail(d, [operation, "--abort"]);
 }

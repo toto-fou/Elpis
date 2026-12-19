@@ -73,6 +73,7 @@ import {
   gitOrFail,
   gitSettings,
   identity,
+  inTheWay,
   openRepo,
   outputText,
   relativePath,
@@ -384,11 +385,12 @@ function conflictsReply(files: readonly string[]): Dict | null {
   };
 }
 
-/** Failure of an action that can stop on conflicts: the files in conflict, else git's text as a 400. */
-async function conflictsOrFail(d: Repo, r: GitResult): Promise<Dict> {
+/** Reply of an action that can stop on conflicts, or that git calls done though the changes it had set aside (autostash) came back with some. */
+async function doneOrConflicts(d: Repo, r: GitResult, done: Dict): Promise<Dict> {
   const reply = conflictsReply([...(await conflictedFiles(d)).keys()]);
   if (reply) return reply;
-  throw new HttpError(400, safeSlice(outputText(r), 0, 500));
+  if (r.returncode !== 0) throw new HttpError(400, safeSlice(outputText(r), 0, 500));
+  return { ok: true, ...done };
 }
 
 function shortMessage(r: GitResult, n = 200): string {
@@ -625,8 +627,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       );
       if (r.timed_out) throw new HttpError(504, "git pull: timed out");
       throwRelayRefusal(r);
-      if (r.returncode !== 0) return conflictsOrFail(d, r);
-      return { ok: true, message: shortMessage(r) };
+      return doneOrConflicts(d, r, { message: shortMessage(r) });
     }),
     withRepo("fetch", gitRepoBodySchema, async (d) => {
       const skipped: string[] = [];
@@ -664,9 +665,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       if (strategy === "theirs" || strategy === "ours") args.push("-X", strategy);
       args.push("--end-of-options", branch);
       const r = await git(d, args);
-      if (r.returncode === 0)
-        return { ok: true, conflicts: false, message: safeSlice(r.stdout.trim(), 0, 200) };
-      return conflictsOrFail(d, r);
+      return doneOrConflicts(d, r, { conflicts: false, message: safeSlice(r.stdout.trim(), 0, 200) });
     }),
     withRepo("abort", gitRepoBodySchema, async (d) => {
       await abortOperation(ctx, d);
@@ -699,7 +698,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
     }),
     withRepo("rebase", gitRebaseBodySchema, async (d, data) => {
       const r = await git(d, ["rebase", "--end-of-options", refArg(data.branch, "branch")]);
-      return r.returncode === 0 ? { ok: true, message: shortMessage(r) } : conflictsOrFail(d, r);
+      return doneOrConflicts(d, r, { message: shortMessage(r) });
     }),
     withRepo("stash", gitStashBodySchema, async (d, data) => {
       const action = data.action ?? "push";
@@ -708,6 +707,9 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       if (action === "push") {
         const msg = data.message ?? "";
         r = await git(d, ["stash", "push", ...(msg ? ["-m", msg] : [])]);
+        // git calls it a success, and makes no stash.
+        if (r.stdout.startsWith("No local changes to save"))
+          throw new HttpError(400, "Nothing to stash: no change in a tracked file");
       } else if (action === "pop") {
         const staged = await stagedInStash(d);
         if (staged.length)
@@ -716,7 +718,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
             `Staged and also in the stash: ${firstNames(staged)}. Commit or unstage them first.`,
           );
         r = await git(d, ["stash", "pop"]);
-        if (r.returncode !== 0) return conflictsOrFail(d, r);
+        return doneOrConflicts(d, r, { message: shortMessage(r) });
       } else if (action === "list") {
         r = await git(d, ["stash", "list"]);
         return { ok: true, stashes: outputLines(r.stdout.trim()) };
@@ -814,9 +816,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       // Files of that commit that the current one does not have, yet on disk: `git status` says nothing of the ignored ones.
       const absent = ["diff", "--name-only", "-z", "--no-renames", "--diff-filter=D", h, "HEAD"];
       const gone = nulFields((await orCancel(unread, absent)).stdout);
-      const base = d.rel ? `${d.rel}/` : "";
-      const entries = gone.length ? await relayed(() => d.agent.stat(gone.map((p) => base + p))) : [];
-      const present = gone.filter((_, i) => entries[i]?.kind !== "missing");
+      const present = await inTheWay(d, gone);
       let backup = "";
       if (st.stdout.trim() || present.length) {
         if (data.force !== true)
@@ -828,12 +828,12 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
           );
         backup = `restore-backup-${Math.trunc(gitNetwork.now())}`;
         const failed = "Backup of the working tree failed";
-        await orCancel(failed, ["add", "-A"]);
-        await gitOnPaths(d, ["add", "-f"], present);
         const message = `Backup before the restore to ${h.slice(0, 8)}`;
         const options = ["--author", author(d.uid), "--allow-empty", "--no-verify"];
-        await orCancel(failed, ["commit", "-m", message, ...options]);
+        await orCancel(failed, ["add", "-A"]);
         try {
+          await gitOnPaths(d, ["add", "-f"], present);
+          await orCancel(failed, ["commit", "-m", message, ...options]);
           await orCancel(failed, ["tag", backup]);
         } finally {
           await gitOrFail(d, ["reset", "-q", currentHead]);

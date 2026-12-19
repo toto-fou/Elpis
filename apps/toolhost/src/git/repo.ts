@@ -93,17 +93,20 @@ const LONG_COMMANDS: ReadonlySet<string> = new Set([
   ...["rebase", "reset", "restore", "revert", "stash", "switch"],
 ]);
 
+/** Options of a background read: `status` and `diff` would lock the index to refresh it, and an action run meanwhile would fail. */
+export const LOCK_FREE = ["--no-optional-locks", "-c", "diff.autoRefreshIndex=false"];
+
 /** `git <args>` in the repository; timeout: 504. */
 export async function git(
   d: Repo,
   args: readonly string[],
-  o: { timeoutS?: number; passive?: boolean } = {},
+  o: { timeoutS?: number; passive?: boolean; env?: Readonly<Record<string, string>> } = {},
 ) {
   const r = await relayed(() =>
-    run(d.agent, d.rel, args, {
+    run(d.agent, d.rel, o.passive ? [...LOCK_FREE, ...args] : args, {
       timeoutS: o.timeoutS ?? (LONG_COMMANDS.has(args[0] ?? "") ? 300 : 30),
       maxOut: gitSettings.maxOutput,
-      env: identity(d.uid),
+      env: { ...identity(d.uid), ...o.env },
       passive: o.passive ?? false,
     }),
   );
@@ -139,6 +142,22 @@ export async function gitBatches(
   for (let i = 0; i < items.length; i += 1000)
     fields.push(nulFields((await gitOrFail(d, [...args, ...items.slice(i, i + 1000)], o)).stdout));
   return fields.flat();
+}
+
+/** Files on disk that git does not track, ignored ones included, and that writing `paths` would replace. */
+export async function inTheWay(d: Repo, paths: readonly string[]): Promise<string[]> {
+  if (!paths.length) return [];
+  const folders = new Set(
+    paths.flatMap((p) => [...p.matchAll(/\//gu)].map((slash) => p.slice(0, slash.index))),
+  );
+  const places = [...paths, ...folders];
+  const base = d.rel ? `${d.rel}/` : "";
+  const entries = await relayed(() => d.agent.stat(places.map((p) => base + p)));
+  const there = places.filter((p, i) => {
+    const kind = entries[i]?.kind;
+    return kind !== "missing" && (kind !== "dir" || !folders.has(p));
+  });
+  return gitOnPaths(d, ["ls-files", "--others", "-z"], there);
 }
 
 /** `git <args> -- <paths>`, each path taken as it is written, whatever characters it holds. */

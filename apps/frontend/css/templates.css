@@ -1,0 +1,49 @@
+/* SPDX-License-Identifier: MIT */
+/* apps/frontend/css/templates.css — content field of a prompt template: the highlight is a text placed under the field, the variable list hangs on the cursor. */
+.tpl-field { position: relative; }
+.tpl-back,
+.tpl-field > .set-textarea {
+    padding: 0.625rem;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    scrollbar-gutter: stable;
+}
+.tpl-back {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-content: start;
+    overflow: hidden;
+    color: transparent;
+    background: var(--surface-2);
+    border: 1px solid transparent;
+    border-radius: var(--radius-lg);
+}
+.tpl-field:focus-within > .tpl-back { background: var(--surface); }
+.tpl-back > div { grid-area: 1 / 1; min-width: 0; }
+/* Last empty line: a field gives it a height, a block does not. */
+.tpl-back > div::after { content: "\200b"; }
+.tpl-field > .set-textarea,
+.tpl-field > .set-textarea:focus { position: relative; display: block; background: transparent; }
+
+.tpl-mark { border-radius: 3px; background: var(--accent-surface-2); box-shadow: 0 0 0 1px var(--accent-border); }
+.tpl-mark--system { background: var(--surface-4); box-shadow: 0 0 0 1px var(--surface-5); }
+.tpl-mark--mistake { background: var(--warn-surface-2); box-shadow: 0 0 0 1px var(--warn-border); }
+.tpl-mark.is-active { box-shadow: 0 0 0 1.5px var(--accent-500); }
+
+.tpl-cursor { anchor-name: --tpl-cursor; }
+/* At most half the screen: it always fits above or below the cursor. */
+.tpl-menu {
+    display: flex;
+    flex-direction: column;
+    max-height: min(26rem, 50vh - 1.5rem);
+    position: fixed;
+    position-anchor: --tpl-cursor;
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    margin-block: 0.25rem;
+}
+/* Browser without anchors: the list opens under the field. */
+@supports not (position-area: bottom) {
+    .tpl-menu { position: absolute; top: 100%; left: 0; }
+}

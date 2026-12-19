@@ -37,7 +37,7 @@ interface ModalDeps {
   loadSecrets(): Promise<void>;
   cnxReset(): void;
   cancelMemoryEdit(): void;
-  startNewTemplate(): void;
+  startNewTemplate(): Promise<void>;
   stopSandboxPolling(): void;
   resets: readonly (() => void)[];
   /** States that are not saved on their own: closing asks to confirm discarding them. */
@@ -211,7 +211,7 @@ export function createModal(
     settingsTab.value = target;
     if (sub && railEntry(target)?.sections?.some((x) => x.id === sub)) settingsSections.value[target] = sub;
     const opening = openSettings();
-    if (target === "prompts" && sub === "templates") dep.startNewTemplate();
+    if (target === "prompts" && sub === "templates") void dep.startNewTemplate();
     await opening;
   }
 

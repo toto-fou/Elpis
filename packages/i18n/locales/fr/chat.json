@@ -229,12 +229,11 @@
       "chat": "Conversation",
       "skills": "Skills",
       "prompts": "Prompts",
-      "templates": "Gabarits",
+      "templates": "Templates",
       "secrets": "Secrets",
       "no_skills": "Aucun skill",
       "no_prompts": "Aucun prompt",
       "no_secrets": "Aucun secret attachable",
-      "no_templates": "Aucun gabarit",
       "plan": "Mode plan",
       "plan_title": "Outils d'écriture retirés jusqu'à la réponse",
       "plan_unavailable": "Hors génération",
@@ -413,10 +412,10 @@
         "desc": "Reprendre un prompt sauvegardé ou reçu"
       },
       "template": {
-        "label": "Gabarits",
-        "desc": "Insérer un gabarit de prompt, variables à remplir",
+        "label": "Templates",
+        "desc": "Insérer un template de prompt, variables à remplir",
         "arg": "nom",
-        "new": "Nouveau gabarit"
+        "new": "Nouveau template"
       },
       "plan": {
         "label": "Mode plan",
@@ -488,7 +487,7 @@
       }
     },
     "templates": {
-      "load_failed": "La liste des gabarits n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      "load_failed": "La liste des templates n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
       "paste_here": "Collez le texte ici",
       "fill_required": "À remplir : {{names}}",
       "specify": "Précisez un template : /template <nom>.",
@@ -527,7 +526,10 @@
       "engine": "Moteur LLM"
     },
     "template_fill": {
-      "insert": "Insérer"
+      "insert": "Insérer",
+      "preview": "Aperçu",
+      "trial": "essai",
+      "no_field": "Aucun champ à remplir."
     },
     "transfer": {
       "done": "Terminé"

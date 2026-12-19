@@ -196,6 +196,8 @@ export interface ComposerDomain {
   readonly templatesAll: readonly TemplateCatalog[] | null;
   preloadCatalogue(reload?: boolean): void;
   openTemplate(template: TemplateCatalog): unknown;
+  /** Opens the template form of Settings. */
+  newTemplate(): void;
 }
 
 export interface SkillCatalog {

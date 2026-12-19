@@ -226,7 +226,6 @@
       "no_skills": "No skills",
       "no_prompts": "No prompts",
       "no_secrets": "No secrets to attach",
-      "no_templates": "No templates",
       "plan": "Plan mode",
       "plan_title": "Write tools removed until the answer",
       "plan_unavailable": "Not while generating",
@@ -514,7 +513,10 @@
       "engine": "LLM engine"
     },
     "template_fill": {
-      "insert": "Insert"
+      "insert": "Insert",
+      "preview": "Preview",
+      "trial": "trial",
+      "no_field": "No field to fill in."
     },
     "transfer": {
       "done": "Done"

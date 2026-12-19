@@ -67,5 +67,14 @@
     "loading": "Chargement…",
     "copied": "Copié.",
     "saved": "Enregistré"
+  },
+  "variables": {
+    "date": "Date",
+    "time": "Heure",
+    "datetime": "Date et heure",
+    "weekday": "Jour",
+    "user": "Utilisateur",
+    "clipboard": "Presse-papiers",
+    "iso": "Date ISO"
   }
 }

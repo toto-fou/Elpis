@@ -1,24 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/editor/layers.ts — editor menus tied to the skin: a stack closed first by Escape, DOM access (active element, explorer overlaid on the code). */
-
-const layers: (() => void)[] = [];
-
-/** Open menu: closed first by Escape; the returned function removes it. */
-export function pushLayer(close: () => void): () => void {
-  layers.push(close);
-  return () => {
-    const i = layers.lastIndexOf(close);
-    if (i >= 0) layers.splice(i, 1);
-  };
-}
-
-/** Escape of the global cascade: closes the top menu; false if there is none. */
-export function closeOpenLayer(): boolean {
-  const top = layers[layers.length - 1];
-  if (!top) return false;
-  top();
-  return true;
-}
+/** apps/frontend/src/features/editor/layers.ts — DOM access of the skin-linked editor: widths, menus kept in their frame, active element, explorer overlaid on the code. */
 
 /** Tracks the element's width; the returned function stops tracking. */
 export function trackWidth(el: Element, callback: (width: number) => void): () => void {

@@ -17,8 +17,8 @@ body .bg-slate-200      { background-color: var(--surface-4); }
 body .bg-slate-300      { background-color: var(--surface-5); }
 body .border-slate-200  { border-color: var(--border); }
 body .border-slate-100  { border-color: var(--border-soft); }
-body .divide-slate-100 > * + * { border-color: var(--border-soft); }
-body .divide-slate-200 > * + * { border-color: var(--border); }
+body .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: var(--border-soft); }
+body .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--border); }
 body .text-slate-900    { color: var(--text-900); }
 body .text-slate-800    { color: var(--text-800); }
 body .text-slate-700    { color: var(--text-700); }

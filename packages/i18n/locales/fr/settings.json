@@ -1128,16 +1128,10 @@
       "title": "Titre",
       "title_placeholder": "Résumé d'un texte",
       "content": "Contenu",
-      "syntax_label": "Syntaxe des variables",
-      "content_placeholder": "Résume {{open}}texte | textarea{{close}} en {{open}}langue | select:options=[\"français\",\"anglais\"]{{close}}.",
-      "variables": "Variables",
-      "var_required": "{{type}} · requis",
-      "auto_filled": "Remplie automatiquement",
+      "content_placeholder": "Écrivez votre prompt. Tapez {{open}} pour insérer une variable.",
       "none": "aucune"
     },
-    "none_templates": "Aucun template.",
     "template_no_match": "Aucun template ne correspond à « {{query}} ».",
-    "vars_count": "{{n}} var.",
     "edit": "Éditer",
     "edit_label": "Éditer le template",
     "delete_template_label": "Supprimer le template",
@@ -1145,7 +1139,7 @@
       "list_unavailable": "Liste des prompts indisponible : demandez à votre administrateur.",
       "save_failed": "Sauvegarde du prompt impossible : demandez à votre administrateur.",
       "delete_failed": "Suppression du prompt impossible : demandez à votre administrateur.",
-      "templates_unavailable": "Modèles de prompt indisponibles : demandez à votre administrateur.",
+      "templates_unavailable": "Templates indisponibles : demandez à votre administrateur.",
       "save_refused": "Enregistrement refusé",
       "save_unconfirmed": "Enregistrement non confirmé : vérifiez la liste ou demandez à votre administrateur.",
       "delete_refused": "Suppression refusée",
@@ -1189,9 +1183,92 @@
       "done_other": "{{count}} prompts supprimés"
     },
     "shared": "Prompt partagé",
-    "syntax_help": "Variables : {{open}}nom{{close}} · {{open}}nom | textarea{{close}} · {{open}}nom | select:options=[\"a\",\"b\"]{{close}}\nOptions : :placeholder=\"…\" :default=\"…\" :required\nAutomatiques : {{open}}date{{close}} {{open}}heure{{close}} {{open}}jour{{close}} {{open}}utilisateur{{close}} {{open}}presse_papier{{close}}\nDans le chat : /template <raccourci>",
     "no_group": "Sans groupe",
     "group": "Groupe"
+  },
+  "templates": {
+    "intro": "Un prompt réutilisable, avec des champs à remplir.",
+    "variables": "Variables",
+    "add": "Variable",
+    "add_title": "Insérer une variable ({{open}})",
+    "guide": "Ouvrir le guide",
+    "test": "Tester",
+    "fix": "Corriger",
+    "fill_in": "Saisir",
+    "flawed": "Variable à corriger",
+    "copied_text": "texte copié",
+    "system_hint": "Automatique : {{value}}",
+    "same_value": "même valeur",
+    "groups": {
+      "fields": "À remplir",
+      "system": "Automatique",
+      "used": "Dans ce template"
+    },
+    "types": {
+      "text": "Texte court",
+      "textarea": "Texte long",
+      "select": "Liste de choix"
+    },
+    "type_hints": {
+      "text": "une ligne",
+      "textarea": "plusieurs lignes",
+      "select": "une valeur à choisir"
+    },
+    "new_names": {
+      "text": "nom",
+      "textarea": "texte",
+      "select": "choix"
+    },
+    "new_choice": "choix {{n}}",
+    "sheet": "Variable {{name}}",
+    "name": "Nom",
+    "type": "Type",
+    "choices": "Choix",
+    "choices_placeholder": "Un choix par ligne",
+    "example": "Exemple",
+    "example_placeholder": "en gris dans le champ vide",
+    "default": "Par défaut",
+    "default_placeholder": "valeur déjà remplie",
+    "required": "Obligatoire",
+    "done": "Terminé",
+    "errors": {
+      "name_required": "Nom requis.",
+      "name_reserved": "« {{name}} » est une variable automatique.",
+      "name_taken": "« {{name}} » existe déjà.",
+      "no_choice": "Au moins un choix."
+    },
+    "mistakes": {
+      "unclosed": "accolades non fermées",
+      "no_name": "nom manquant",
+      "name": "nom sans espace ni ponctuation",
+      "bar": "barre | manquante avant le type",
+      "no_choice": "liste sans choix",
+      "unknown": "« {{word}} » non reconnu",
+      "reserved": "« {{word}} » est rempli automatiquement"
+    },
+    "examples": {
+      "label": "Exemples",
+      "summary": {
+        "title": "Résumé",
+        "name": "resume",
+        "content": "Résume ce texte en {{open}}longueur | select:options=[\"3 points\",\"10 lignes\",\"une page\"]{{close}} :\n\n{{open}}texte | textarea:required{{close}}"
+      },
+      "translation": {
+        "title": "Traduction",
+        "name": "traduire",
+        "content": "Traduis ce texte en {{open}}langue | select:options=[\"anglais\",\"espagnol\",\"allemand\"]{{close}}, sur un ton {{open}}ton | select:options=[\"neutre\",\"formel\",\"amical\"]{{close}} :\n\n{{open}}texte | textarea:required{{close}}"
+      },
+      "email": {
+        "title": "E-mail",
+        "name": "email",
+        "content": "Rédige un e-mail à {{open}}destinataire | placeholder=\"ex. la direction\":required{{close}} au sujet de {{open}}sujet | required{{close}}.\n\nPoints à aborder :\n{{open}}points | textarea{{close}}\n\nSigne {{open}}utilisateur{{close}}."
+      },
+      "review": {
+        "title": "Relecture",
+        "name": "relire",
+        "content": "Relis ce texte, corrige les fautes et liste tes changements :\n\n{{open}}presse_papier{{close}}"
+      }
+    }
   },
   "skins": {
     "errors": {

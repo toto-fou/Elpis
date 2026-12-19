@@ -131,7 +131,7 @@ Les entrées **MCP** et **Sandbox** se coupent dans Paramètres › **Fonctionna
 
 De gauche à droite, sous la zone de texte :
 
-- **+** (**Plus d'actions**) : joindre un fichier, voir les partages reçus, insérer un skill, un prompt ou un gabarit, activer le mode plan, compacter la conversation.
+- **+** (**Plus d'actions**) : joindre un fichier, voir les partages reçus, insérer un skill, un prompt ou un template, activer le mode plan, compacter la conversation.
 - **Le micro**, si la dictée est disponible et activée.
 - **Des puces d'état**, quand elles ont quelque chose à dire : **Mode plan**, **Tâches** avec leur avancement, la place occupée par la conversation dans la mémoire de travail du modèle.
 - **Le nom du modèle** : un clic ouvre la liste des modèles et les réglages. Voir [Modèles et fournisseurs](#modèles-et-fournisseurs).
@@ -292,7 +292,7 @@ Les fichiers que vous avez mentionnés récemment sont en tête, sous **Récents
 | `/secret` | Secrets de la conversation : `/secret`, `attach`, `detach` |
 | `/settings` | Ouvre les paramètres, sur un onglet précis si vous le nommez |
 | `/skills` | Parcourt vos skills et en épingle un au prochain message |
-| `/template` | Insère un gabarit de prompt, après avoir rempli ses variables |
+| `/template` | Insère un template de prompt, après avoir rempli ses champs |
 | `/usage` | Ouvre le suivi de votre consommation |
 
 Le menu ne montre que les commandes disponibles chez vous : `/secret` et `/agents` dépendent de ce que l'administrateur a ouvert. Une commande grisée n'est pas utilisable à cet instant : `/compact` demande une conversation déjà commencée, et plusieurs commandes attendent la fin de la réponse en cours.
@@ -336,7 +336,7 @@ Sur une tâche longue, l'assistant annonce ses étapes entre deux outils (« Je 
 - **Corrigez plutôt que de répéter.** Une question mal posée se rattrape mieux avec **Éditer et renvoyer** qu'avec un second message : la conversation reste courte et l'assistant n'est pas influencé par sa première réponse.
 - **Régénérez pour comparer.** **Régénérer la réponse** donne une autre formulation. Changez d'abord de modèle si vous voulez un second avis. Voir [Modèles et fournisseurs](#modèles-et-fournisseurs).
 - **Coupez court à une réflexion inutile** avec **Répondre maintenant**, plutôt que d'arrêter puis de relancer.
-- **Le menu + mène aux mêmes fonctions que les commandes**, avec leur nom à côté : **Skills** (`/skills`), **Prompts** (`/prompt`), **Gabarits** (`/template`), **Mode plan** (`/plan`), **Compacter** (`/compact`).
+- **Le menu + mène aux mêmes fonctions que les commandes**, avec leur nom à côté : **Skills** (`/skills`), **Prompts** (`/prompt`), **Templates** (`/template`), **Mode plan** (`/plan`), **Compacter** (`/compact`).
 - **Une commande accepte des précisions.** `/settings chat` ouvre directement l'onglet **Chat** des paramètres ; tapez une espace après la commande pour voir les valeurs possibles.
 - **Pas de commande à ce nom ?** Le menu bascule sur vos skills : tapez `/` suivi du début du nom d'un skill pour l'épingler. Et un message qui commence par `/` sans correspondre à rien est simplement envoyé à l'assistant.
 - **`@` suivi d'un bout de chemin** va plus vite que de chercher dans la liste : `@docs/` ne garde que ce dossier.
@@ -1411,7 +1411,7 @@ La mémoire est propre à votre compte. L'administrateur peut la couper pour tou
 ## Les prompts
 <!-- aide: prompts -->
 
-Un prompt sauvegardé est une demande que vous réutilisez : une consigne de relecture, la trame d'un compte rendu, un modèle de courriel. Vous le gardez sous un titre et vous le réinsérez en quelques touches. Un gabarit va plus loin : c'est un prompt à trous, dont l'application vous demande les valeurs.
+Un prompt sauvegardé est une demande que vous réutilisez : une consigne de relecture, la trame d'un compte rendu, un modèle de courriel. Vous le gardez sous un titre et vous le réinsérez en quelques touches. Un template va plus loin : il a des champs, que l'application vous demande de remplir. Voir [Les templates](#les-templates).
 
 [Sauvegarder un prompt depuis un message, puis le réinsérer avec /prompt](../media/aide/prompts-sauvegarder.webm)
 
@@ -1438,7 +1438,7 @@ Dans Paramètres › **Prompts** :
 - Cliquez sur une ligne pour déplier le contenu entier.
 - **Rechercher un titre ou un contenu…** ignore les accents : « resume » trouve « résumé ».
 - Triez par **Plus récents**, **Plus anciens** ou **Titre A→Z**.
-- Au survol d'une ligne, cinq boutons apparaissent : **Insérer** l'envoie dans la saisie du chat, **Copier** le met dans le presse-papier, **En faire un template** en tire un gabarit, **Partager** l'envoie à d'autres comptes, **Supprimer** l'efface.
+- Au survol d'une ligne, cinq boutons apparaissent : **Insérer** l'envoie dans la saisie du chat, **Copier** le met dans le presse-papier, **En faire un template** en tire un template, **Partager** l'envoie à d'autres comptes, **Supprimer** l'efface.
 
 Le contenu s'affiche tel quel. Un prompt est un texte source : son Markdown n'est pas interprété, les `#`, les `**` et les blocs de code restent visibles, et **Copier** les récupère intacts.
 
@@ -1458,58 +1458,100 @@ Pour lire ce que vous recevez :
 
 Dans ce panneau, la corbeille d'un partage le supprime, **Sélectionner** permet d'en supprimer plusieurs, et **Vider** les supprime tous.
 
-### Les gabarits
-
-Un gabarit est un prompt à trous, appelé par un raccourci. Le chat les appelle **Gabarits**, la page des paramètres **Templates** : ce sont les mêmes objets.
-
-[Insérer un gabarit avec /template et remplir ses champs](../media/aide/prompts-template.webm)
-
-1. Tapez `/template`, puis appuyez sur `Entrée`.
-2. Choisissez un gabarit dans la liste. Si vous connaissez son raccourci, tapez-le directement : `/template resume`.
-3. Si le gabarit contient des champs, une fenêtre les demande. Remplissez-les.
-4. Cliquez sur **Insérer**, ou appuyez sur `Entrée`. `Échap` annule.
-5. Le texte complet arrive dans la saisie, sans être envoyé.
-
-Le bouton **+** de la barre de saisie donne aussi accès aux gabarits, sous **Insérer** › **Gabarits**.
-
-#### Créer un gabarit
-
-1. Ouvrez Paramètres › **Prompts** › **Templates**, puis cliquez sur **Nouveau**.
-2. Remplissez le **Titre** et le **Raccourci**. Le raccourci n'accepte que des minuscules, des chiffres, `-` et `_`, sans espace ; il est proposé à partir du titre.
-3. Écrivez le **Contenu**, avec ses variables entre doubles accolades.
-4. Vérifiez sous le contenu la ligne **Variables** : elle liste les champs reconnus.
-5. Cliquez sur **Enregistrer**.
-
-Deux raccourcis : **En faire un template**, sur la ligne d'un prompt sauvegardé, reprend son titre et son texte ; la dernière entrée du menu `/template`, **Nouveau gabarit**, ouvre le même formulaire.
-
-#### Écrire les variables
-
-Une variable s'écrit `{{nom}}`. Ses options se placent **après une barre verticale**, séparées par des deux-points.
-
-| Dans le contenu | Effet |
-|---|---|
-| `{{client}}` | Champ de texte. Un même nom répété n'est demandé qu'une fois |
-| `{{notes \| textarea}}` | Zone de plusieurs lignes |
-| `{{ton \| select:options=["neutre","formel"]}}` | Liste de choix |
-| `{{client \| placeholder="ex. la direction"}}` | Exemple affiché dans le champ vide |
-| `{{langue \| default="français"}}` | Valeur proposée, modifiable |
-| `{{client \| required}}` | Champ obligatoire |
-| `{{date}}` `{{heure}}` `{{date_heure}}` `{{jour}}` `{{utilisateur}}` | Remplies automatiquement |
-| `{{presse_papier}}` | Contenu du presse-papier. S'il est illisible, un champ vous demande de le coller |
-
-Les options se combinent : `{{notes | textarea:placeholder="Collez vos notes":required}}`. Sans la barre verticale, la variable n'est pas reconnue et reste écrite telle quelle dans le texte.
-
-Les noms anglais `{{CURRENT_DATE}}`, `{{USER_NAME}}` et `{{CLIPBOARD}}` sont aussi reconnus : un gabarit qui les emploie fonctionne tel quel.
-
 ### Pour en tirer le maximum
 
 - Pour compléter un texte déjà commencé, passez par **+** › **Prompts** : le prompt s'ajoute à la suite. `/prompt` remplace le contenu de la saisie.
 - Sauvegardez un message juste après une réponse qui vous a convenu : le signet garde la demande telle que vous l'avez envoyée.
-- Dès qu'une partie d'un prompt change à chaque usage, faites-en un gabarit avec **En faire un template** et remplacez cette partie par une variable.
-- Mettez `{{presse_papier}}` dans un gabarit de relecture ou de résumé : copiez le texte à traiter, lancez le gabarit, tout est prêt.
-- Une liste de choix évite les fautes de frappe sur les valeurs qui reviennent : ton, langue, longueur.
+- Dès qu'une partie d'un prompt change à chaque usage, faites-en un template avec **En faire un template** et remplacez cette partie par une variable. Voir [Les templates](#les-templates).
 - Un prompt dit **quoi** demander. Pour apprendre à l'assistant **comment** faire une tâche, écrivez plutôt un skill : voir [Les skills](#les-skills).
 - `/settings prompts` ouvre la page des prompts depuis le chat.
+
+## Les templates
+<!-- aide: templates -->
+
+Un template est un prompt réutilisable, avec des champs à remplir. Vous l'appelez par son raccourci, l'application vous demande les valeurs, et le texte complet arrive dans la saisie.
+
+[Insérer un template avec /template et remplir ses champs](../media/aide/prompts-template.webm)
+
+### L'essentiel
+
+1. Tapez `/template`, puis appuyez sur `Entrée`.
+2. Choisissez un template dans la liste. Si vous connaissez son raccourci, tapez-le directement : `/template resume`.
+3. Remplissez les champs. L'**Aperçu** montre le texte final au fur et à mesure.
+4. Cliquez sur **Insérer**, ou appuyez sur `Entrée` (`Ctrl` + `Entrée` dans un texte long). `Échap` annule.
+5. Le texte arrive dans la saisie, sans être envoyé.
+
+Le bouton **+** de la barre de saisie mène aux mêmes templates, sous **Insérer** › **Templates**.
+
+### Créer un template
+
+[Créer un template : le titre, le texte et une liste de choix](../media/aide/templates-creer.webm)
+
+1. Ouvrez Paramètres › **Prompts** › **Templates**, puis cliquez sur **Nouveau**. **Nouveau template**, en bas du menu `/template` et du menu **+**, ouvre le même formulaire.
+2. Donnez un **Titre**. Le **Raccourci** en est tiré ; vous pouvez le changer. Il n'accepte que des minuscules, des chiffres, `-` et `_`.
+3. Écrivez le **Contenu**. Là où le texte change d'une fois à l'autre, tapez `{{` ou cliquez sur **Variable** : la liste des variables s'ouvre.
+4. Choisissez une variable, puis donnez-lui un nom. Pour une liste de choix, écrivez un choix par ligne.
+5. Cliquez sur **Tester** pour voir la fenêtre à remplir. Rien n'est enregistré ni inséré.
+6. Cliquez sur **Enregistrer**.
+
+Deux façons de ne pas partir de zéro :
+
+- **Exemples** : résumé, traduction, e-mail, relecture. Ils sont proposés tant que votre liste est vide, et dans tout nouveau formulaire.
+- **En faire un template**, sur la ligne d'un prompt sauvegardé, reprend son titre et son texte.
+
+### Choisir une variable
+
+| Variable | Ce que la fenêtre demande |
+|---|---|
+| **Texte court** | Un champ d'une ligne |
+| **Texte long** | Un champ de plusieurs lignes |
+| **Liste de choix** | Une valeur, parmi celles que vous avez écrites |
+| **Date**, **Heure**, **Date et heure**, **Jour**, **Utilisateur** | Rien : elles se remplissent seules |
+| **Presse-papiers** | Rien : le texte que vous avez copié. Si le navigateur ne le donne pas, un champ vous demande de le coller |
+
+Dans la liste, tapez les premières lettres pour filtrer, `↑` et `↓` pour choisir, `Entrée` ou `Tab` pour insérer, `Échap` pour fermer. Elle propose aussi les variables déjà présentes dans le template, pour reprendre la **même valeur** : elle n'est demandée qu'une fois.
+
+**Choisir plusieurs fois dans la même liste.** Copiez la liste dans le texte et collez-la autant de fois que nécessaire : chaque copie est un choix à part, avec son propre nom (`étape`, `étape_2`, `étape_3`). Vous composez ainsi une suite d'étapes dans l'ordre voulu.
+
+### Régler une variable
+
+Cliquez sur une variable, dans le texte ou sous le contenu, à la ligne **Variables**. Sa fiche s'ouvre :
+
+- **Nom** : affiché au-dessus du champ dans la fenêtre à remplir.
+- **Type** : texte court, texte long ou liste de choix.
+- **Choix** : les valeurs d'une liste, une par ligne.
+- **Exemple** : affiché en gris dans le champ vide.
+- **Par défaut** : valeur déjà remplie, que l'on peut changer.
+- **Obligatoire** : le template ne s'insère pas tant que le champ est vide.
+
+Le texte du template suit chaque changement.
+
+### Corriger une variable
+
+Une variable mal écrite est surlignée dans le texte et expliquée sous le contenu. **Corriger** la réécrit ; **Saisir**, pour une liste sans choix, ouvre sa fiche. Vous pouvez enregistrer sans corriger : un passage non reconnu est inséré tel quel, et le template porte un signe d'alerte dans la liste.
+
+### Écrire une variable à la main
+
+La liste et la fiche écrivent le texte pour vous. Vous pouvez aussi l'écrire : `{{nom}}`, sans espace dans le nom. Les options se placent **après une barre verticale**, séparées par des deux-points.
+
+| Dans le contenu | Effet |
+|---|---|
+| `{{client}}` | Texte court |
+| `{{notes \| textarea}}` | Texte long |
+| `{{ton \| select:options=["neutre","formel"]}}` | Liste de choix |
+| `{{client \| placeholder="ex. la direction"}}` | Exemple affiché dans le champ vide |
+| `{{langue \| default="français"}}` | Valeur par défaut |
+| `{{client \| required}}` | Champ obligatoire |
+| `{{date}}` `{{heure}}` `{{date_heure}}` `{{jour}}` `{{utilisateur}}` `{{presse_papier}}` | Remplies automatiquement |
+
+Les options se combinent : `{{notes | textarea:placeholder="Collez vos notes":required}}`. Les noms anglais `{{CURRENT_DATE}}`, `{{USER_NAME}}` et `{{CLIPBOARD}}` sont aussi reconnus.
+
+### Pour en tirer le maximum
+
+- Mettez **Presse-papiers** dans un template de relecture ou de résumé : copiez le texte à traiter, lancez le template, tout est prêt.
+- Préférez une liste de choix pour les valeurs qui reviennent, comme le ton, la langue ou la longueur : rien à retaper, pas de faute de frappe.
+- `Ctrl` + `Z` dans le contenu annule une variable que vous venez d'insérer.
+- **Insérer**, sur la ligne d'un template dans les Paramètres, l'envoie dans la conversation ouverte.
 
 ## Notifications
 <!-- aide: notifications -->
@@ -1961,7 +2003,7 @@ Ces touches valent pour tous les menus : **+**, **Plus**, le menu du compte, le 
 | `↑` `↓` | Ligne précédente ou suivante |
 | `Début`, `Fin` | Première ou dernière ligne |
 | `Entrée` ou `Espace` | Choisir |
-| `→` | Ouvrir un sous-menu : **Skills**, **Prompts**, **Gabarits**, **Réflexion**, les actions d'un modèle |
+| `→` | Ouvrir un sous-menu : **Skills**, **Prompts**, **Templates**, **Réflexion**, les actions d'un modèle |
 | `←` ou `Échap` | Refermer le sous-menu |
 
 ### Dans l'aide

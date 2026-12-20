@@ -2,8 +2,8 @@
 /** apps/toolhost/src/mcp/git/query.ts — `git_query`: read-only queries (status, log, diff, show, blame, branches, tags, remotes, conflicts, grep, files, find_text, read, repos). */
 
 import type { Dict } from "@elpis/common";
-import { warnThrottled, safeSlice } from "@elpis/common";
-import { AgentError } from "../../files";
+import { integerFromText, warnThrottled, safeSlice } from "@elpis/common";
+import { AgentError, findRepos } from "../../files";
 import { globMatch, ok, unquote } from "@elpis/mcp-tools";
 
 import type { Espace } from "../espace";
@@ -15,11 +15,11 @@ import {
   CONFLICTED,
   containerCwd,
   gitError,
+  guard,
   gitFailure,
   MAX_FILE_READ,
   MAX_FILES,
   output,
-  parseGitNumber,
   pathspec,
   repoFile,
   repoGit,
@@ -28,27 +28,15 @@ import {
   safeRef,
   safeRepo,
   STAT_SUMMARY,
-  strExc,
   succeeded,
   USER_GIT_SUBDIR,
 } from "./common";
 import type { GitAccount } from "./common";
+import type { GitQueryArguments } from "./git-arguments-schema";
 import { defaultBranch } from "../../git/branches";
-import { nulFields, outputLines, readRepoStatus } from "../../git/outputs";
+import { nulFields, readRepoStatus } from "../../git/outputs";
 import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
-
-export interface QueryArgs {
-  repo: string;
-  action: string;
-  target: string;
-  target2: string;
-  pattern: string;
-  max_count: number;
-  ignore_case: boolean;
-  start_line: number;
-  max_lines: number;
-}
 
 /** Diff (`diff`, `show`) beyond which only the `--stat` and the start of the diff are rendered, in characters. */
 export const DIFF_PREVIEW = 6000;
@@ -59,7 +47,7 @@ const STAT_MAX = 6000;
 
 /** `--stat` bounded: the first lines that fit in `STAT_MAX`, omitted files counted, summary line kept. */
 function boundedStat(text: string): [string, boolean] {
-  const lines = outputLines(text).filter((l) => l.trim());
+  const lines = textLines(text).filter((l) => l.trim());
   if (text.length <= STAT_MAX) return [lines.join("\n"), false];
   const summary = STAT_SUMMARY.test(lines[lines.length - 1] ?? "") ? (lines.pop() as string) : "";
   const kept: string[] = [];
@@ -95,7 +83,7 @@ async function boundedDiff(c: GitAccount, rp: string, args: string[], statArgs: 
     returncode: 0,
     truncated: true,
     total_chars: total,
-    total_lines: whole ? outputLines(text).length : null,
+    total_lines: whole ? textLines(text).length : null,
     shown_chars: n,
     files_changed: summary ? Number(summary[1]) : null,
     insertions: summary ? Number(summary[2] ?? 0) : null,
@@ -173,7 +161,7 @@ async function repoSummary(c: GitAccount, path: string): Promise<Dict> {
 
 /** `git_query(action='repos')`: repos of the sandbox (depth ≤ 3), eight read at a time, root as seen from the container. */
 async function repos(c: GitAccount): Promise<Dict> {
-  const paths = await c.space.gitDepots({ depth: 3, limit: 50 });
+  const paths = await findRepos(c.space.agent, { depth: 3, limit: 50 });
   const found: Dict[] = [];
   while (paths.length) found.push(...(await Promise.all(paths.splice(0, 8).map((p) => repoSummary(c, p)))));
   return ok({ repos: found, count: found.length, sandbox_root: containerCwd("") });
@@ -205,7 +193,7 @@ async function files(c: GitAccount, rp: string, pattern: string, maxCount: numbe
 async function findText(
   c: GitAccount,
   rp: string,
-  a: QueryArgs,
+  a: GitQueryArguments,
   pattern: string,
   target: string,
 ): Promise<Dict> {
@@ -225,19 +213,23 @@ async function findText(
       "Check the pattern: plain text by default, an extended regex (ERE) after 're:'.",
     );
   const hits: Dict[] = [];
-  for (const line of outputLines(output(r))) {
+  for (const line of textLines(output(r))) {
     const i = line.indexOf(":");
     const j = i < 0 ? -1 : line.indexOf(":", i + 1);
     if (j < 0) continue;
-    const n = parseGitNumber(line.slice(i + 1, j));
-    if (n === null) continue;
+    const n = integerFromText(line.slice(i + 1, j), { sign: "none" });
+    if (n === undefined) continue;
     hits.push({ file: line.slice(0, i), line: n, text: safeSlice(line.slice(j + 1), 0, 260) });
     if (hits.length >= cap) break;
   }
   return ok({ hits, count: hits.length, truncated: hits.length >= cap, via: "git_grep" });
 }
 
-async function repoQuery(c: GitAccount, act: string, a: QueryArgs): Promise<Dict> {
+async function repoQuery(
+  c: GitAccount,
+  act: Exclude<GitQueryArguments["action"], "repos">,
+  a: GitQueryArguments,
+): Promise<Dict> {
   const rp = await safeRepo(c.space, a.repo);
   const [target, target2, pattern] = [unquote(a.target), unquote(a.target2), unquote(a.pattern)];
   switch (act) {
@@ -278,8 +270,8 @@ async function repoQuery(c: GitAccount, act: string, a: QueryArgs): Promise<Dict
     case "blame": {
       if (!target) return gitError("target required (filepath)", "target=path/to/file");
       safePath(target);
-      const sl = Math.max(1, Math.trunc(a.start_line));
-      const el = sl + Math.max(1, Math.min(Math.trunc(a.max_lines), 1000)) - 1;
+      const sl = Math.max(1, a.start_line);
+      const el = sl + Math.max(1, Math.min(a.max_lines, 1000)) - 1;
       return runGit(c, rp, ["git", "blame", "-L", `${sl},${el}`, "--", target]);
     }
     case "branches":
@@ -317,22 +309,13 @@ async function repoQuery(c: GitAccount, act: string, a: QueryArgs): Promise<Dict
       const chunk = lines.slice(s, s + Math.max(1, Math.min(a.max_lines, 2000)));
       return ok({ path: target, start_line: s + 1, total_lines: lines.length, content: chunk.join("\n") });
     }
-    default:
-      return gitError(
-        `unknown action: ${act}`,
-        "Use: status|log|diff|show|blame|branches|tags|remotes|conflicts|grep|files|find_text|read",
-      );
   }
 }
 
-/** `git_query`: a `ToolRefusal` → envelope of its message, any other failure → `unexpected: …`; a command that exited with an error is never a success. */
-export async function gitQuery(c: GitAccount, a: QueryArgs): Promise<Dict> {
-  try {
-    const act = (a.action || "").trim().toLowerCase();
-    if (act === "repos") return await repos(c);
-    return queryFailure(act, await repoQuery(c, act, a));
-  } catch (e) {
-    if (e instanceof ToolRefusal) return gitError(e.message);
-    return gitError(`unexpected: ${strExc(e)}`);
-  }
+/** `git_query`: a command that exited with an error is never a success. */
+export function gitQuery(c: GitAccount, a: GitQueryArguments): Promise<Dict> {
+  const { action } = a;
+  return guard(async () =>
+    action === "repos" ? repos(c) : queryFailure(action, await repoQuery(c, action, a)),
+  );
 }

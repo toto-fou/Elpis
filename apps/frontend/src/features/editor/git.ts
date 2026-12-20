@@ -1,5 +1,23 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/git.ts — sandbox Git for the editor: repos, status, commit, push/pull, branches, merge, log, diff, restore. */
+import {
+  gitBranchesResponseSchema,
+  gitCommitDiffResponseSchema,
+  gitConflictsResponseSchema,
+  gitDiffResponseSchema,
+  gitFetchResponseSchema,
+  gitFileResponseSchema,
+  gitLogResponseSchema,
+  gitMergePreviewResponseSchema,
+  gitMergeResponseSchema,
+  gitResolveResponseSchema,
+  gitRestoreCommitResponseSchema,
+  gitStatusResponseSchema,
+  gitTreeResponseSchema,
+  sandboxReposResponseSchema,
+  schemaReponseDepotsGit,
+} from "@elpis/contracts";
+import type { SandboxGitCommit } from "@elpis/contracts";
 import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import { computed, ref, shallowRef, watch } from "vue";
@@ -11,27 +29,9 @@ import { isAccessRefusal, refusingServer, repoOrigin } from "./cloning";
 import { replaceContent } from "./model-writing";
 import type { EditableModel } from "./model-writing";
 import type { Tab } from "./files";
-import {
-  decodeJson,
-  completionSchema,
-  gitMergePreviewSchema,
-  gitTreeSchema,
-  gitBranchesSchema,
-  gitRepoCreatedSchema,
-  gitReposSchema,
-  gitConnectorReposSchema,
-  gitDiffSchema,
-  gitCommitDiffSchema,
-  gitFileSchema,
-  gitFetchSchema,
-  gitMergeSchema,
-  gitConflictsSchema,
-  gitRestoredSchema,
-  gitLogSchema,
-  gitResolutionSchema,
-  gitStatusSchema,
-} from "./sandbox-schemas";
-import type { GitCommit, TreeNode } from "./sandbox-schemas";
+import { pickModel, requestFill } from "./ai";
+import { decodeJson, gitRepoCreatedSchema } from "./sandbox-schemas";
+import type { GitStatus, TreeNode } from "./sandbox-schemas";
 import { captureSession } from "../auth/session-guard";
 import type { SessionManager } from "../auth/session";
 import type { HttpClient } from "../../platform/http/client";
@@ -68,10 +68,9 @@ export interface GitCallbacks {
   isViewerPath?: (path: string) => boolean;
 }
 
-type Status = z.infer<typeof gitStatusSchema>;
-type Branches = z.infer<typeof gitBranchesSchema>;
-type MergePreview = z.infer<typeof gitMergePreviewSchema> & { conflicts?: string[] | null };
-type CommitFiles = Pick<GitCommit, "hash" | "message"> & z.infer<typeof gitCommitDiffSchema>;
+type Branches = z.infer<typeof gitBranchesResponseSchema>;
+type MergePreview = z.infer<typeof gitMergePreviewResponseSchema> & { conflicts?: string[] | null };
+type CommitFiles = Pick<SandboxGitCommit, "hash" | "message"> & z.infer<typeof gitCommitDiffResponseSchema>;
 interface ConnectedRepo {
   full_name?: string;
   description?: string;
@@ -116,9 +115,9 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   const isViewerPath = callbacks.isViewerPath ?? (() => false);
 
   const explorerTab = ref("files");
-  const gitRepos: Ref<z.infer<typeof gitReposSchema>["repos"]> = ref([]);
+  const gitRepos: Ref<z.infer<typeof sandboxReposResponseSchema>["repos"]> = ref([]);
   const gitCurrentRepo = ref("");
-  const gitStatus: Ref<Status | null> = ref(null);
+  const gitStatus: Ref<GitStatus | null> = ref(null);
   const gitBranches: Ref<Branches> = ref({ ...EMPTY_BRANCHES });
   const gitCommitMsg = ref("");
   const gitLoading = ref(false);
@@ -147,7 +146,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   /** Operation refused for lack of access, run again once the credentials are typed. */
   let afterAuth: () => Promise<void> = () => Promise.resolve();
   const gitTree: Ref<TreeNode[]> = shallowRef([]);
-  const gitLog: Ref<GitCommit[]> = ref([]);
+  const gitLog: Ref<SandboxGitCommit[]> = ref([]);
   const gitDiffData: Ref<CommitFiles | null> = ref(null);
   const gitCredUser = ref("");
   const gitCredToken = ref("");
@@ -223,8 +222,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
 
   /** Git's text of an access refusal, `null` for another outcome; a 409 is a relay refusal (asking for credentials again would loop). */
   function accessRefusal(r: ApiResult<unknown>): string | null {
-    if (r.type !== "rejected" && r.type !== "forbidden" && r.type !== "conflict" && r.type !== "server")
-      return null;
+    if (!("error" in r)) return null;
     const detail = r.error.detail ?? "";
     return isAccessRefusal(r.status, detail) ? detail : null;
   }
@@ -290,40 +288,45 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     showToast(withAdvice(label), "error");
   }
 
-  async function gitLoadRepos(): Promise<void> {
+  /** Reads a list of the repo shown; `null` when it fails (said) or when another repo is shown since. */
+  async function load<T>(key: string, url: string, label: string, schema: z.ZodType<T>): Promise<T | null> {
+    const repo = gitCurrentRepo.value;
     const alive = captureSession(ctx.session);
-    const r = await http.request("/api/sandbox/git/repos", {}, { schema: gitReposSchema });
-    if (r.type !== "ok") {
-      signalLoadFailure("repos", t("editor:git.repos_not_refreshed"), r, alive);
-      return;
+    const r = await http.request("/api/sandbox/git/" + url, {}, { schema });
+    // The list of repos belongs to none of them.
+    if (key !== "repos" && repo !== gitCurrentRepo.value) return null;
+    if (r.type === "ok") {
+      failingLoads.delete(key);
+      return r.value;
     }
-    failingLoads.delete("repos");
-    gitRepos.value = r.value.repos ?? [];
-    const first = gitRepos.value[0];
-    if (first && !gitRepos.value.find((x) => x.path === gitCurrentRepo.value))
-      gitCurrentRepo.value = first.path;
-    else if (gitRepos.value.length === 0) gitCurrentRepo.value = "";
+    signalLoadFailure(key, label, r, alive);
+    return null;
   }
 
-  // Freshness token: each read captures its repo and drops the reply if the selection changed.
+  async function gitLoadRepos(): Promise<void> {
+    const r = await load("repos", "repos", t("editor:git.repos_not_refreshed"), sandboxReposResponseSchema);
+    if (r === null) return;
+    gitRepos.value = r.repos;
+    if (!r.repos.some((x) => x.path === gitCurrentRepo.value)) gitCurrentRepo.value = r.repos[0]?.path ?? "";
+  }
+
   async function gitRefresh(): Promise<void> {
-    const repo = gitCurrentRepo.value;
-    if (!repo) return;
-    const alive = captureSession(ctx.session);
-    const r = await http.request("/api/sandbox/git/status" + gq(), {}, { schema: gitStatusSchema });
-    if (repo !== gitCurrentRepo.value) return;
-    if (r.type !== "ok") {
-      signalLoadFailure("status", t("editor:git.status_not_refreshed"), r, alive);
-      return;
-    }
-    failingLoads.delete("status");
-    gitStatus.value = r.value;
+    if (!gitCurrentRepo.value) return;
+    const label = t("editor:git.status_not_refreshed");
+    const r = await load("status", "status" + gq(), label, gitStatusResponseSchema);
+    if (r === null) return;
+    gitStatus.value = r.is_repo ? r : null;
+    if (!r.is_repo && !showGitAuth.value) askCredentials("");
   }
 
   async function gitLoadBranches(): Promise<void> {
     const repo = gitCurrentRepo.value;
     if (!repo) return;
-    const r = await http.request("/api/sandbox/git/branches" + gq(), {}, { schema: gitBranchesSchema });
+    const r = await http.request(
+      "/api/sandbox/git/branches" + gq(),
+      {},
+      { schema: gitBranchesResponseSchema },
+    );
     if (repo !== gitCurrentRepo.value) return;
     // Silent refresh: the client logs a refusal or an unreadable reply.
     if (r.type === "ok") gitBranches.value = r.value;
@@ -436,7 +439,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
       const r = await http.request(
         "/api/git/connectors/" + encodeURIComponent(connectorId) + "/repos",
         {},
-        { schema: gitConnectorReposSchema },
+        { schema: schemaReponseDepotsGit },
       );
       if (connectorId !== gitCloneConnectorId.value) return;
       if (r.type === "ok" && r.value.ok) {
@@ -498,7 +501,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     await runBusy(async () => {
       const r = await postText(url, body);
       if (r.type === "ok") {
-        const stopped = decodeJson(r.value, gitConflictsSchema);
+        const stopped = decodeJson(r.value, gitConflictsResponseSchema);
         if (stopped) showConflicts(stopped.conflicted_files);
         else showToast(done);
       } else failed(r);
@@ -592,7 +595,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     await runBusy(async () => {
       const r = await http.request("/api/sandbox/git/fetch", POST, {
         json: gcreds(gb()),
-        schema: gitFetchSchema,
+        schema: gitFetchResponseSchema,
       });
       if (r.type !== "ok") {
         failed(r);
@@ -690,7 +693,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
       const r = await http.request(
         "/api/sandbox/git/merge-preview" + gqEt("branch=" + encodeURIComponent(branch)),
         {},
-        { schema: gitMergePreviewSchema },
+        { schema: gitMergePreviewResponseSchema },
       );
       if (branch !== gitMergeBranch.value) return;
       gitMergePreview.value = r.type === "ok" ? r.value : null;
@@ -703,7 +706,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     await runBusy(async () => {
       const r = await http.request("/api/sandbox/git/merge", POST, {
         json: gb({ branch: gitMergeBranch.value, strategy: strategy || "" }),
-        schema: gitMergeSchema,
+        schema: gitMergeResponseSchema,
       });
       if (r.type !== "ok") {
         // Unreadable reply: the merge may have happened; the status tells where the repo stands.
@@ -769,7 +772,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     await runBusy(async () => {
       const r = await http.request("/api/sandbox/git/merge-resolve", POST, {
         json: gb({ strategy, files }),
-        schema: gitResolutionSchema,
+        schema: gitResolveResponseSchema,
       });
       if (r.type !== "ok") {
         if (r.type === "invalid") showToast(t("editor:git.resolve_unconfirmed"), "error");
@@ -795,48 +798,32 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
 
   /** Files of the repo, read only while their section is open; opening it reads them. */
   async function gitLoadTree(): Promise<void> {
-    const repo = gitCurrentRepo.value;
-    if (!repo || !gitSectionOpen.value.tree) {
+    if (!gitCurrentRepo.value || !gitSectionOpen.value.tree) {
       gitTree.value = [];
       return;
     }
-    const alive = captureSession(ctx.session);
-    const r = await http.request("/api/sandbox/git/tree" + gq(), {}, { schema: gitTreeSchema });
-    if (repo !== gitCurrentRepo.value) return;
-    if (r.type !== "ok") {
-      signalLoadFailure("tree", t("editor:git.tree_not_refreshed"), r, alive);
-      return;
-    }
-    const items = r.value.items ?? [];
-    const prefix = repo && repo !== "." ? repo + "/" : "";
-    if (prefix) {
-      const prefixer = (nodes: TreeNode[]): void => {
-        for (const n of nodes) {
-          n.path = prefix + n.path;
-          if (n.children) prefixer(n.children);
-        }
-      };
-      prefixer(items);
-    }
-    failingLoads.delete("tree");
-    gitTree.value = shareTree(gitTree.value, items);
+    const r = await load("tree", "tree" + gq(), t("editor:git.tree_not_refreshed"), gitTreeResponseSchema);
+    if (r === null) return;
+    const prefix = repoPrefix();
+    const prefixed = (nodes: TreeNode[]): void => {
+      for (const n of nodes) {
+        n.path = prefix + n.path;
+        if (n.children) prefixed(n.children);
+      }
+    };
+    if (prefix) prefixed(r.items);
+    gitTree.value = shareTree(gitTree.value, r.items);
   }
 
   async function gitLoadLog(): Promise<void> {
-    const repo = gitCurrentRepo.value;
-    if (!repo) {
-      gitLog.value = [];
-      return;
-    }
-    const alive = captureSession(ctx.session);
-    const r = await http.request("/api/sandbox/git/log" + gqEt("n=40"), {}, { schema: gitLogSchema });
-    if (repo !== gitCurrentRepo.value) return;
-    if (r.type !== "ok") {
-      signalLoadFailure("log", t("editor:git.log_not_refreshed"), r, alive);
-      return;
-    }
-    failingLoads.delete("log");
-    gitLog.value = r.value.commits ?? [];
+    if (!gitCurrentRepo.value) return;
+    const r = await load(
+      "log",
+      "log" + gqEt("n=40"),
+      t("editor:git.log_not_refreshed"),
+      gitLogResponseSchema,
+    );
+    if (r !== null) gitLog.value = r.commits;
   }
 
   function gitOpenRepoFile(relPath: string): void {
@@ -844,13 +831,13 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     if (r instanceof Promise) r.catch((err: unknown) => log.warn("[editor] repo file open failed:", err));
   }
 
-  async function gitViewCommitDiff({ hash, message }: GitCommit): Promise<void> {
+  async function gitViewCommitDiff({ hash, message }: SandboxGitCommit): Promise<void> {
     const repo = gitCurrentRepo.value;
     await runBusy(async () => {
       const r = await http.request(
         "/api/sandbox/git/commit-diff" + gqEt("hash=" + encodeURIComponent(hash)),
         {},
-        { schema: gitCommitDiffSchema },
+        { schema: gitCommitDiffResponseSchema },
       );
       if (repo !== gitCurrentRepo.value) return;
       if (r.type === "ok") gitDiffData.value = { hash, message, files: r.value.files };
@@ -864,7 +851,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
       "/api/sandbox/git/show-file" +
         gqEt("hash=" + encodeURIComponent(hash) + "&path=" + encodeURIComponent(filePath)),
       {},
-      { schema: gitFileSchema },
+      { schema: gitFileResponseSchema },
     );
     if (r.type === "ok") return r.value.content || "";
     if (r.type === "rejected" && r.status === 404) return "";
@@ -919,7 +906,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
         if (!blocked) showFailure(r, t("editor:history.restore_failed"));
         return;
       }
-      const tag = decodeJson(r.value, gitRestoredSchema)?.backup_ref;
+      const tag = decodeJson(r.value, gitRestoreCommitResponseSchema)?.backup_ref;
       showToast(tag ? t("editor:git.restored_backup", { tag }) : t("editor:git.restored"));
       await Promise.all([gitRefresh(), gitLoadLog()]);
       afterDiskChange();
@@ -969,9 +956,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
       showToast(t("editor:git.stage_first"), "info");
       return;
     }
-    const available = ctx.availableModels?.value ?? [];
-    const loaded = ctx.activeModelIds?.value ?? [];
-    const modelId = loaded.find((id) => available.includes(id)) || available[0] || null;
+    const modelId = pickModel(ctx);
     if (!modelId) {
       showToast(t("editor:git.no_model"), "warning");
       return;
@@ -982,7 +967,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
       const diffRes = await http.request(
         "/api/sandbox/git/diff" + gqEt("staged=1"),
         {},
-        { schema: gitDiffSchema },
+        { schema: gitDiffResponseSchema },
       );
       if (diffRes.type !== "ok") {
         showFailure(diffRes, t("editor:git.diff_unavailable"));
@@ -998,18 +983,14 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
         diff +
         "\n\nMatching Git commit message, a single line, in the imperative mood, " +
         "72 characters at most, without quotes:\n";
-      const r = await http.request("/api/llm/infill", POST, {
-        json: { input_prefix: prefix, input_suffix: "\n", model: modelId },
-        schema: completionSchema,
-      });
+      const r = await requestFill(http, prefix, "\n", modelId);
       if (repo !== gitCurrentRepo.value) return;
       if (r.type !== "ok") {
         showFailure(r, t("editor:git.suggestion_failed"));
         return;
       }
-      const content = r.value.content;
       let line =
-        String(content ?? "")
+        (r.value.content ?? "")
           .split("\n")
           .map((l) => l.trim())
           .find((l) => l && !/^```/.test(l)) || "";
@@ -1044,22 +1025,15 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     }, 600);
   }
 
-  /** After a branch change, pull, merge or restore: clean repo tabs reloaded, modified tabs kept. */
+  /** After a branch change, pull, merge or restore: the disk check reads again the tabs whose file changed; a read-only one goes back to its file. */
   function _gitReloadOpenTabs(): void {
     const prefix = repoPrefix();
-    let guarded = 0;
-    for (const tab of openTabs.value) {
-      if (prefix && !tab.path.startsWith(prefix)) continue;
-      if (tabIsDirty(tab.path)) {
-        guarded++;
-        continue;
-      }
-      Promise.resolve(reloadTab(tab.path)).catch((err: unknown) =>
-        log.warn("[editor] tab reload failed:", err),
-      );
-    }
-    // Modified tabs: only the fingerprint check reports those whose file really changed.
-    if (guarded) checkDisk();
+    for (const { path } of openTabs.value)
+      if (readOnlyTabs?.value.has(path) && path.startsWith(prefix))
+        Promise.resolve(reloadTab(path)).catch((err: unknown) =>
+          log.warn("[editor] tab reload failed:", err),
+        );
+    checkDisk();
   }
 
   return {

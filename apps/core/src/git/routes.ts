@@ -6,7 +6,7 @@ import { readRepoUrl, readScope, serverKey, typedPath } from "@elpis/common/repo
 import { schemaCorpsConnecteurGit, schemaCorpsMajConnecteurGit } from "@elpis/contracts";
 import type { CodeErreurSecret } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
-import type { auditEvent } from "@elpis/security";
+import { auditEvent } from "@elpis/security";
 import type { Resolveur } from "@elpis/security";
 import { scopeCovers } from "@elpis/sandbox/shared";
 import type { GitScope } from "@elpis/sandbox/shared";
@@ -30,9 +30,9 @@ import { profileServers, serverAllowed } from "./rule";
 import type { ApiAccount, Http, ListResult, Provider } from "./providers";
 import { httpJson, NOT_TLS, NOT_TRUSTED, TLS_REFUSED } from "./http";
 import type { HttpOptions } from "./http";
-import { auditerRequete, ipDeRequete } from "../audit-log/auditer";
 import type { Famille } from "../routes";
 import { refusDeCle } from "../secrets/erreurs";
+import { acteurDe } from "../secrets/routes";
 import { utilisateur } from "../accounts/routes";
 import { intParam, parseBody, parseParams } from "@elpis/http";
 import type { CoreModule } from "../core-module";
@@ -168,21 +168,8 @@ function hint(status: number | null, error: string, apiBase: string): string | n
 
 export function createGitFamily(dep: GitDeps): Famille {
   const base = dep.base;
-  const record = (req: FastifyRequest, uid: number, action: string, details: Dict): void =>
-    dep.audit
-      ? dep.audit({
-          userId: uid,
-          username: req.utilisateur?.username ?? null,
-          action,
-          details,
-          ip: ipDeRequete(req),
-        })
-      : auditerRequete(req, action, details, { userId: uid });
-  const actor = (req: FastifyRequest, uid: number): GitContext["acteur"] => ({
-    userId: uid,
-    username: req.utilisateur?.username ?? null,
-    ip: ipDeRequete(req),
-  });
+  const record = (req: FastifyRequest, action: string, details: Dict): void =>
+    (dep.audit ?? auditEvent)({ ...acteurDe(req), action, details });
   const route = (
     method: "GET" | "POST" | "PUT" | "DELETE",
     path: string,
@@ -228,10 +215,10 @@ export function createGitFamily(dep: GitDeps): Famille {
               label: clean(data.label),
               username: clean(data.username),
             },
-            actor(req, uid),
+            acteurDe(req),
           ),
         );
-        record(req, uid, "git.connector.create", { connector_id: id, provider_type: type, host });
+        record(req, "git.connector.create", { connector_id: id, provider_type: type, host });
         return { ok: true, id };
       }),
       route("PUT", "/api/git/connectors/:cid", async (req) => {
@@ -242,27 +229,27 @@ export function createGitFamily(dep: GitDeps): Famille {
         for (const k of EDITABLE_FIELDS)
           if (data[k] !== undefined) fields[k] = clean(data[k], k === "api_base" || k === "host" ? 400 : MAX);
         const { provider_type: type, host } = fields;
-        if (type !== undefined && !PROVIDER_TYPES.includes(type ?? ""))
+        if (type !== undefined && !PROVIDER_TYPES.includes(type))
           throw new HttpError(400, "invalid provider_type");
         if (host !== undefined) {
-          fields.host = readScope(host ?? "")?.host ?? "";
+          fields.host = readScope(host)?.host ?? "";
           if (!fields.host) throw new HttpError(400, "host required (e.g. github.com, gitlab.acme.internal)");
           await requireAllowedServer(base, uid, fields.host);
         }
         if (data.path !== undefined && data.path !== null) fields.path = enteredScope(data.path);
         const token = (data.token ?? "").trim();
         if (token) fields.token = token;
-        if (!(await withVault(() => updateConnector(base, uid, id, fields, actor(req, uid)))))
+        if (!(await withVault(() => updateConnector(base, uid, id, fields, acteurDe(req)))))
           throw new HttpError(404, "Account not found or nothing to change");
-        record(req, uid, "git.connector.update", { connector_id: id });
+        record(req, "git.connector.update", { connector_id: id });
         return { ok: true };
       }),
       route("DELETE", "/api/git/connectors/:cid", async (req) => {
         const uid = utilisateur(req);
         const id = cid(req);
-        if (!(await withVault(() => deleteConnector(base, uid, id, actor(req, uid)))))
+        if (!(await withVault(() => deleteConnector(base, uid, id, acteurDe(req)))))
           throw new HttpError(404, "Account not found");
-        record(req, uid, "git.connector.delete", { connector_id: id });
+        record(req, "git.connector.delete", { connector_id: id });
         return { ok: true };
       }),
       route("GET", "/api/git/connectors/:cid/repos", async (req) => {
@@ -270,13 +257,13 @@ export function createGitFamily(dep: GitDeps): Famille {
         const id = cid(req);
         const row = await getConnector(base, uid, id);
         if (!row) throw new HttpError(404, "Account not found");
-        const call = await apiCall(dep, row, userContext(actor(req, uid)));
+        const call = await apiCall(dep, row, userContext(acteurDe(req)));
         if ("error" in call) return { ok: false, error: call.error, repos: [] };
         const { prov, account, http } = call;
         const scope = pathOnForge(row.provider_type, account.apiBase, row.path ?? "");
         const list = await prov.listRepos(http, account, scope);
         const repos = servedRepos(list, row, account.apiBase, await profileServers(base, uid));
-        record(req, uid, "git.connector.list_repos", { connector_id: id, ok: list.ok, count: repos.length });
+        record(req, "git.connector.list_repos", { connector_id: id, ok: list.ok, count: repos.length });
         return { ...list, host: row.host, repos };
       }),
       route("POST", "/api/git/connectors/:cid/test", async (req) => {
@@ -284,14 +271,14 @@ export function createGitFamily(dep: GitDeps): Famille {
         const id = cid(req);
         const row = await getConnector(base, uid, id);
         if (!row) throw new HttpError(404, "Account not found");
-        const call = await apiCall(dep, row, userContext(actor(req, uid)));
+        const call = await apiCall(dep, row, userContext(acteurDe(req)));
         if ("error" in call) return { ok: false, error: call.error };
         const { apiBase } = call.account;
         const scope = pathOnForge(row.provider_type, apiBase, row.path ?? "");
         const test = await call.prov.testConnection(call.http, call.account, scope);
         const status = test.ok ? null : (test.status ?? null);
         const advice = test.ok ? null : hint(status, test.error, apiBase);
-        record(req, uid, "git.connector.test", { connector_id: id, ok: test.ok, status });
+        record(req, "git.connector.test", { connector_id: id, ok: test.ok, status });
         return { ...test, host: row.host, api_base: apiBase, ...(advice === null ? {} : { hint: advice }) };
       }),
     ],

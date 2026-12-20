@@ -12,13 +12,23 @@ import { configTest, entetes, journalMuet } from "./aides";
 
 export type Call = unknown[];
 
+/** Reply of a git command; `refusals`: what the relay refused of it. */
+export interface CannedReply {
+  rc?: number;
+  out?: string;
+  err?: string;
+  truncated?: boolean;
+  timedOut?: boolean;
+  refusals?: string[];
+}
+
 export interface Script {
   /** Replies of `stat` by the joined paths (default: every path is a folder, nothing inside `.git`). */
   stat?: Record<string, unknown[]>;
   /** Git replies by the joined arguments (default: success, empty output). */
-  git?: Record<string, { rc?: number; out?: string; err?: string; truncated?: boolean }>;
-  /** Replies of the network commands (clone, fetch, push) by the joined arguments. */
-  net?: Record<string, { rc?: number; out?: string; err?: string }>;
+  git?: Record<string, CannedReply>;
+  /** Replies of the network commands (clone, fetch, push) by the joined arguments; an error is thrown. */
+  net?: Record<string, CannedReply | Error>;
   /** Entries of the tree listing. */
   list?: unknown[];
   username?: string;
@@ -47,7 +57,7 @@ export interface FakeHost {
   close(): Promise<void>;
 }
 
-function gitResult(r: { rc?: number; out?: string; err?: string; truncated?: boolean } | undefined): {
+function gitResult(r: CannedReply | undefined): {
   returncode: number;
   stdout: string;
   stderr: string;
@@ -60,7 +70,7 @@ function gitResult(r: { rc?: number; out?: string; err?: string; truncated?: boo
     stdout: r?.out ?? "",
     stderr: r?.err ?? "",
     truncated: r?.truncated ?? false,
-    timed_out: false,
+    timed_out: r?.timedOut ?? false,
     duration_ms: 1,
   };
 }
@@ -107,7 +117,9 @@ export async function fakeHost(): Promise<FakeHost> {
   gitNetwork.runNetwork = async (_a, cwd, args) => {
     const g = [...args];
     calls.push(["net", cwd, g]);
-    return new GitResult(gitResult(script.net?.[g.join(" ")]), []);
+    const reply = script.net?.[g.join(" ")];
+    if (reply instanceof Error) throw reply;
+    return new GitResult(gitResult(reply), reply?.refusals);
   };
   gitNetwork.remoteBlockReason = async () => null;
   const routes = gitRoutes({

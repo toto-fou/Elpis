@@ -22,7 +22,7 @@ import {
 import type { CloneAccount } from "../../src/features/editor/cloning";
 import { provideEditorDomain } from "../../src/features/editor/domain";
 import { setupEditorGit } from "../../src/features/editor/git";
-import { clientSurFetch } from "../aides";
+import { clientSurFetch, json } from "../aides";
 
 const account = (
   id: number,
@@ -44,10 +44,6 @@ const ALL = [CUSTOM, ROBOT, NO_SCOPE, NO_TOKEN];
 
 /** What git says in the sandbox when a repo asks for credentials it does not have (it cannot prompt for them). */
 const GIT_REFUSAL = "fatal: could not read Username for 'https://forge.lan': terminal prompts disabled";
-
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-}
 
 describe("what the address says", () => {
   it("account the server will take: the most specific of the host, even without a token (it tries no other); never an account without scope; other scheme: invalid", () => {
@@ -116,7 +112,7 @@ describe("what the address says", () => {
     expect(cloneAccess("https://github.com/acme//api", ALL)).toMatchObject({ state: "none" });
     expect(cloneAccess("https://github.com/acme/api?x=1", ALL)).toEqual({ state: "invalid" });
     expect(cloneAccess("https://github.com/acme/api", [NO_SCOPE])).toMatchObject({ state: "none" });
-    expect(cloneAccess("https://github.com/acme/api", null)).toMatchObject({ state: "none" });
+    expect(cloneAccess("https://github.com/acme/api", [])).toMatchObject({ state: "none" });
     expect(usableAccounts(ALL).map((c) => c.id)).toEqual([1, 2]);
     expect(accountName(ROBOT)).toBe("github.com/acme · robot");
     expect(accountName(account(9, "h", ""))).toBe("h");
@@ -232,7 +228,7 @@ describe("what the address says", () => {
     expect(proposedAccount(ALL)?.id).toBe(2);
     expect(proposedAccount([CUSTOM])?.id).toBe(1);
     expect(proposedAccount([NO_SCOPE, NO_TOKEN])).toBeNull();
-    expect(proposedAccount(undefined)).toBeNull();
+    expect(proposedAccount([])).toBeNull();
     for (const message of [
       "fatal: could not read Username for 'https://forge.lan': terminal prompts disabled",
       "fatal: Authentication failed for 'https://…'",

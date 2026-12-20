@@ -1,29 +1,28 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/work.ts — intent tools: git_inspect, git_start_work, git_commit, git_submit (push through the relay, PR opened by the core), git_abandon. */
 import type { Dict } from "@elpis/common";
-import { warnThrottled, safeSlice } from "@elpis/common";
+import { integerFromText, warnThrottled, safeSlice } from "@elpis/common";
 import { RelayRefused } from "@elpis/sandbox/shared";
-import { overwriting, untrackedInPlaceOf } from "../../files";
+import { overwriting, remoteUrl, untrackedInPlaceOf } from "../../files";
 import type { CallbackAccount } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
 import { enAnglais } from "../anglais";
-import { avecChangements } from "../changements";
-import { changesSnapshot } from "./action";
+import { textLines } from "../fs/lines";
 import {
   agentBranch,
   ensureConfig,
   failureReason,
   gitError,
   gitFailure,
-  gitTokenAvailable,
+  guard,
   isAgentBranch,
   isHeadPristine,
   isProtected,
   output,
-  parseGitNumber,
   pathspec,
   readCurrentBranch,
+  recordingChanges,
   repoGit,
   repoPolicy,
   runGit,
@@ -31,16 +30,16 @@ import {
   runGitRemote,
   safeRepo,
   STAT_SUMMARY,
-  strExc,
   succeeded,
   validBranch,
   validIntent,
 } from "./common";
 import type { GitAccount } from "./common";
-import { secretsDuDiff } from "./secrets";
-import { startPoint, SWITCH } from "../../git/branches";
+import type { GitCommitArguments } from "./git-arguments-schema";
+import { secretsDuDiff } from "@elpis/security";
+import { refField, startPoint, SWITCH } from "../../git/branches";
 import type { RunGit } from "../../git/branches";
-import { outputLines, readRemotes, readRepoStatus } from "../../git/outputs";
+import { readRemotes, readRepoStatus } from "../../git/outputs";
 import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
@@ -53,16 +52,6 @@ const WRITE_TIMEOUT = 120;
 function field(r: Dict, key: string, n: number): string {
   const v = r[key];
   return safeSlice(typeof v === "string" ? v : "", 0, n);
-}
-
-/** A `ToolRefusal` becomes the envelope of its message; any other failure becomes `unexpected: …`. */
-async function guard(f: () => Promise<Dict>): Promise<Dict> {
-  try {
-    return await f();
-  } catch (e) {
-    if (e instanceof ToolRefusal) return gitError(e.message);
-    return gitError(`unexpected: ${strExc(e)}`);
-  }
 }
 
 /** `git_inspect`: branch, base, policy, dirty state, ahead/behind, last 5 commits, remotes. */
@@ -80,7 +69,7 @@ export function gitInspect(c: GitAccount, a: { repo: string }): Promise<Dict> {
     if (!succeeded(r)) return gitFailure(r, "status_failed");
     const { default_branch, ...policy } = pol;
     const { branch, upstream, ahead, behind, files } = readRepoStatus(output(r));
-    const commits = outputLines(output(log)).flatMap((line) => {
+    const commits = textLines(output(log)).flatMap((line) => {
       const [sha = "", subject, author, when] = line.split("\0");
       return when === undefined ? [] : [{ sha: sha.slice(0, 8), subject, author, when }];
     });
@@ -142,57 +131,55 @@ export function gitStartWork(
   c: GitAccount,
   a: { repo: string; branch_intent: string; base: string },
 ): Promise<Dict> {
-  return avecChangements("git", changesSnapshot(c, undefined, false), () =>
-    guard(async () => {
-      const rp = await safeRepo(c.space, a.repo);
-      const intent = validIntent(a.branch_intent || "");
-      const pol = await repoPolicy(c, rp, true);
-      await ensureConfig(c, rp);
-      const base = askedBase(a.base) ?? pol.default_branch;
-      if (base === null) return noBase(c, rp, base);
-      // Without a known default branch, the one asked for is taken as it is.
-      if (pol.default_branch !== null && !isProtected(base, pol))
-        return gitError(
-          "base_not_protected",
-          `Base branch ${JSON.stringify(base)} is not in protected_branches. Agent branches must be cut from a protected branch: leave base empty for the default one (${JSON.stringify(pol.default_branch)}), or add it to .git-tool-policy.json.`,
-          { base, protected: pol.protected_branches },
-        );
-      const cur = await readCurrentBranch(c, rp);
-      const prefix = pol.allowed_agent_prefixes[0] ?? "agent/";
-      if (cur.slice(0, -9) === prefix + intent && /-[0-9a-f]{8}$/u.test(cur))
-        return ok({
-          branch: cur,
-          base,
-          message: `Already on agent branch for intent ${JSON.stringify(intent)} — reusing.`,
-          reused: true,
-        });
-      const fetched = await fetchBase(c, rp, base);
-      const start = await startPoint(repoGit(c, rp), base);
-      if (start === null) return noBase(c, rp, base, fetched);
-      const newBranch = agentBranch(intent, prefix);
-      const creation = await runGit(c, rp, ["git", ...SWITCH, "-c", newBranch, "--no-track", start], {
-        timeout: 60,
-      });
-      if (!succeeded(creation))
-        return gitError(
-          "create_branch_failed",
-          `Could not create branch ${JSON.stringify(newBranch)} from ${JSON.stringify(base)}. Check for uncommitted changes (use git_inspect first to see dirty state). stderr: ${field(creation, "stderr", 200)}`,
-        );
-      const sha = await runGit(c, rp, ["git", "rev-parse", "HEAD"], { timeout: 3, maxOut: 200 });
-      let pull = "ok";
-      if (!succeeded(fetched)) pull = `skipped (${safeSlice(failureReason(fetched), 0, 200)})`;
-      else if (start.startsWith("refs/heads/"))
-        pull = `ok; started from the local ${base}, which has commits that origin does not`;
+  return recordingChanges(c, async () => {
+    const rp = await safeRepo(c.space, a.repo);
+    const intent = validIntent(a.branch_intent);
+    const pol = await repoPolicy(c, rp, true);
+    await ensureConfig(c, rp);
+    const base = askedBase(a.base) ?? pol.default_branch;
+    if (base === null) return noBase(c, rp, base);
+    // Without a known default branch, the one asked for is taken as it is.
+    if (pol.default_branch !== null && !isProtected(base, pol))
+      return gitError(
+        "base_not_protected",
+        `Base branch ${JSON.stringify(base)} is not in protected_branches. Agent branches must be cut from a protected branch: leave base empty for the default one (${JSON.stringify(pol.default_branch)}), or add it to .git-tool-policy.json.`,
+        { base, protected: pol.protected_branches },
+      );
+    const cur = await readCurrentBranch(c, rp);
+    const prefix = pol.allowed_agent_prefixes[0] ?? "agent/";
+    if (cur.slice(0, -9) === prefix + intent && /-[0-9a-f]{8}$/u.test(cur))
       return ok({
-        branch: newBranch,
+        branch: cur,
         base,
-        base_sha: safeSlice(output(sha).trim(), 0, 8),
-        pull,
-        ready: true,
-        message: `Ready to work on ${JSON.stringify(newBranch)} (base: ${base}). Make your edits via fs.write_file or git_write, then git_commit, then git_submit.`,
+        message: `Already on agent branch for intent ${JSON.stringify(intent)} — reusing.`,
+        reused: true,
       });
-    }),
-  );
+    const fetched = await fetchBase(c, rp, base);
+    const start = await startPoint(repoGit(c, rp), base);
+    if (start === null) return noBase(c, rp, base, fetched);
+    const newBranch = agentBranch(intent, prefix);
+    const creation = await runGit(c, rp, ["git", ...SWITCH, "-c", newBranch, "--no-track", start], {
+      timeout: 60,
+    });
+    if (!succeeded(creation))
+      return gitError(
+        "create_branch_failed",
+        `Could not create branch ${JSON.stringify(newBranch)} from ${JSON.stringify(base)}. Check for uncommitted changes (use git_inspect first to see dirty state). stderr: ${field(creation, "stderr", 200)}`,
+      );
+    const sha = await runGit(c, rp, ["git", "rev-parse", "HEAD"], { timeout: 3, maxOut: 200 });
+    let pull = "ok";
+    if (!succeeded(fetched)) pull = `skipped (${safeSlice(failureReason(fetched), 0, 200)})`;
+    else if (start.startsWith("refs/heads/"))
+      pull = `ok; started from the local ${base}, which has commits that origin does not`;
+    return ok({
+      branch: newBranch,
+      base,
+      base_sha: safeSlice(output(sha).trim(), 0, 8),
+      pull,
+      ready: true,
+      message: `Ready to work on ${JSON.stringify(newBranch)} (base: ${base}). Make your edits via fs.write_file or git_write, then git_commit, then git_submit.`,
+    });
+  });
 }
 
 /** `pr` sub-agent: `origin` remote checked BEFORE branching or committing; `null` if it exists. */
@@ -211,10 +198,10 @@ export function noRemoteRefusal(c: GitAccount, repo: string): Promise<Dict | nul
 /** `git_commit`: stages according to `scope` then commits; refused outside an agent branch, except the first commit of a fresh repo. */
 export function gitCommit(
   c: GitAccount,
-  a: { repo: string; message: string; scope: string; paths: string[]; allow_secrets?: boolean },
+  a: Omit<GitCommitArguments, "allow_secrets"> & { allow_secrets?: boolean },
 ): Promise<Dict> {
   return guard(async () => {
-    if (!a.message || !a.message.trim())
+    if (!a.message.trim())
       return gitError(
         "message_empty",
         "Commit message required (imperative mood, e.g. 'Fix login redirect on 401').",
@@ -242,7 +229,7 @@ export function gitCommit(
           { branch: br },
         );
     }
-    const scope = (a.scope || "auto").toLowerCase();
+    const { scope } = a;
     if (scope === "auto") {
       const stg = await runGit(c, rp, ["git", "add", "-A"], { timeout: WRITE_TIMEOUT });
       if (!succeeded(stg)) return gitError("stage_failed", `git add -A failed: ${failureReason(stg)}`);
@@ -286,7 +273,7 @@ export function gitCommit(
     if (!succeeded(cm))
       return gitError("commit_failed", `git commit failed: ${field(cm, "stderr", 300) || failureReason(cm)}`);
     const args = ["git", "log", "-1", "--format=%H", "--shortstat"];
-    const [sha = "", ...stat] = outputLines(output(await runGit(c, rp, args, { timeout: 4, maxOut: 500 })));
+    const [sha = "", ...stat] = textLines(output(await runGit(c, rp, args, { timeout: 4, maxOut: 500 })));
     const [, n, insertions, deletions] = STAT_SUMMARY.exec(stat.at(-1) ?? "") ?? [];
     const out = ok({
       sha: safeSlice(sha, 0, 8),
@@ -337,8 +324,7 @@ export function gitSubmit(
   a: { repo: string; title: string; body: string; base: string; draft: boolean },
 ): Promise<Dict> {
   return guard(async () => {
-    if (!a.title || !a.title.trim())
-      return gitError("title_required", "PR title is required (max 256 chars).");
+    if (!a.title.trim()) return gitError("title_required", "PR title is required (max 256 chars).");
     const title = safeSlice(a.title.trim(), 0, 256);
     const rp = await safeRepo(c.space, a.repo);
     const pol = await repoPolicy(c, rp, true);
@@ -359,13 +345,15 @@ export function gitSubmit(
           branch: br,
         },
       );
-    const rem = await runGit(c, rp, ["git", "remote", "get-url", "origin"], { timeout: 3, maxOut: 1000 });
-    const remote = output(rem).trim();
-    if (!remote)
-      return gitError(
-        "no_remote",
-        "No 'origin' remote configured. Add one via `git remote add origin <url>` (currently not exposed as a tool — ask the user to do it).",
-      );
+    let remote: string;
+    try {
+      remote = await remoteUrl(c.space.agent, rp, "origin", { push: true });
+    } catch (e) {
+      if (!(e instanceof RelayRefused)) throw e;
+      const none =
+        "No 'origin' remote configured. Add one via `git remote add origin <url>` (currently not exposed as a tool — ask the user to do it).";
+      return gitError(e.code, e.code === "no_remote" ? none : enAnglais(e.message));
+    }
     const base = askedBase(a.base) ?? pol.default_branch;
     if (base === null) return noBase(c, rp, base);
     const target = `refs/remotes/origin/${base}`;
@@ -377,22 +365,15 @@ export function gitSubmit(
       ahead = await runGit(c, rp, count, { timeout: 4, maxOut: 200 });
     }
     const uid = await c.uid();
-    let pushUrl: string;
-    try {
-      pushUrl = await c.space.gitRemoteUrl(rp, "origin", { push: true });
-    } catch (e) {
-      if (e instanceof RelayRefused) return gitError(e.code, enAnglais(e.message));
-      throw e;
-    }
     const push = await runGitNetwork(c, rp, ["push", "--no-follow-tags", "-u", "origin", "HEAD"], {
-      url: pushUrl,
+      url: remote,
       pushRefs: [`refs/heads/${br}`],
       timeout: 30,
     });
     if (push["error"] === "git_rule")
       return gitError(`git_rule_refused: ${String(push["fix"] || push["message"])}`);
     if (!succeeded(push)) {
-      const note = (await gitTokenAvailable(c, remote)) ? "" : NO_TOKEN;
+      const note = c.credentialed ? "" : NO_TOKEN;
       if (push["error"] === "timeout" || push["returncode"] === 124)
         return gitError(
           "push_timeout",
@@ -407,9 +388,9 @@ export function gitSubmit(
         { branch: br, remote, returncode: push["returncode"] ?? null },
       );
     }
-    const commitsPushed = parseGitNumber(output(ahead) || "0") ?? 0;
-    let body: string;
-    if (!a.body || !a.body.trim()) {
+    const commitsPushed = integerFromText(output(ahead)) ?? 0;
+    let body = a.body.trim();
+    if (!body) {
       const cm = await runGit(c, rp, ["git", "log", `${target}..HEAD`, "--pretty=format:* %s"], {
         timeout: 4,
         maxOut: 4000,
@@ -418,7 +399,7 @@ export function gitSubmit(
         "(auto-generated by Elpis git_submit)\n\n" +
         `## Commits in this PR\n${output(cm)}\n\n` +
         "## Notes\nEdit this description with context, validation steps, and screenshots if applicable.";
-    } else body = a.body.trim();
+    }
     if (!uid)
       return gitError(
         "unknown_account",
@@ -426,7 +407,7 @@ export function gitSubmit(
         { branch: br, commits_pushed: commitsPushed },
       );
     const request = {
-      remote_url: pushUrl,
+      remote_url: remote,
       head: br,
       base,
       title: title.toWellFormed(),
@@ -539,14 +520,6 @@ function submitReply(r: PrOutcome, br: string, commitsPushed: number, base: stri
 /** Prefix of the backup refs of `git_abandon`: outside the branches, never pushed. */
 const ABANDON_REF_PREFIX = "refs/elpis/abandoned/";
 
-/** Compact UTC timestamp of a backup ref (`20261017T172400Z`). */
-function timestamp(): string {
-  return new Date()
-    .toISOString()
-    .replace(/[-:]/gu, "")
-    .replace(/\.\d+Z$/u, "Z");
-}
-
 interface AbandonBackup {
   readonly changes: Dict | null;
   readonly branch: Dict | null;
@@ -560,7 +533,8 @@ async function backupBeforeAbandon(
   start: string,
   keepBranch: boolean,
 ): Promise<AbandonBackup | { refusal: Dict }> {
-  const ref = `${ABANDON_REF_PREFIX}${br}-${timestamp()}`;
+  const at = new Date().toISOString().replace(/[-:]|\.\d+/gu, "");
+  const ref = `${ABANDON_REF_PREFIX}${br}-${at}`;
   const refuse = (step: string, r: Dict): { refusal: Dict } => ({
     refusal: gitError(
       `abandon_not_saved: ${step} failed (${failureReason(r)}); nothing was discarded`,
@@ -582,7 +556,7 @@ async function backupBeforeAbandon(
     return {
       refusal: gitError("would_overwrite", `${overwriting(ignored)} Nothing was discarded.`, { branch: br }),
     };
-  const dirtyLines = outputLines(output(st)).filter((l) => l.trim());
+  const dirtyLines = textLines(output(st)).filter((l) => l.trim());
   let changes: Dict | null = null;
   if (dirtyLines.length) {
     await ensureConfig(c, rp);
@@ -613,7 +587,7 @@ async function backupBeforeAbandon(
       timeout: 10,
       maxOut: 200,
     });
-    const unmergedCommits = succeeded(n) ? parseGitNumber(output(n)) : null;
+    const unmergedCommits = succeeded(n) ? (integerFromText(output(n)) ?? null) : null;
     if (unmergedCommits !== 0) {
       const update = await runGit(c, rp, ["git", "update-ref", ref, sha, ""], { timeout: 10 });
       if (!succeeded(update)) return refuse("git update-ref", update);
@@ -626,10 +600,7 @@ async function backupBeforeAbandon(
 /** `git switch` arguments to go back to the base: its local branch, the commit of that branch when another worktree holds it, else a new one from origin's. */
 async function backToBase(git: RunGit, base: string): Promise<string[]> {
   const ref = `refs/heads/${base}`;
-  const { stdout } = await git(["for-each-ref", "--format=%(refname)%00%(worktreepath)", ref]);
-  const heldBy = outputLines(stdout)
-    .map((row) => row.split("\0"))
-    .find(([name]) => name === ref)?.[1];
+  const heldBy = (await refField(git, "worktreepath", [ref])).get(ref);
   if (heldBy === undefined) return [...SWITCH, "-c", base, `refs/remotes/origin/${base}`];
   return heldBy ? [...SWITCH, "--detach", ref] : [...SWITCH, base];
 }
@@ -648,59 +619,57 @@ function recoverCommand(br: string, s: AbandonBackup, branchExists: boolean): st
 
 /** `git_abandon`: pending changes and unmerged commits saved under `refs/elpis/abandoned/`, then dropped; back to the base, agent branch deleted (except `keep_branch`). */
 export function gitAbandon(c: GitAccount, a: { repo: string; keep_branch: boolean }): Promise<Dict> {
-  return avecChangements("git", changesSnapshot(c, undefined, false), () =>
-    guard(async () => {
-      const rp = await safeRepo(c.space, a.repo);
-      const pol = await repoPolicy(c, rp);
-      const br = await readCurrentBranch(c, rp);
-      if (isProtected(br, pol))
+  return recordingChanges(c, async () => {
+    const rp = await safeRepo(c.space, a.repo);
+    const pol = await repoPolicy(c, rp);
+    const br = await readCurrentBranch(c, rp);
+    if (isProtected(br, pol))
+      return gitError(
+        "protected_branch",
+        `HEAD is on protected ${JSON.stringify(br)}. Nothing to abandon — you're already on the base.`,
+        { branch: br },
+      );
+    if (!isAgentBranch(br, pol))
+      return gitError(
+        "not_agent_branch",
+        `Branch ${JSON.stringify(br)} isn't an agent branch (no allowed prefix match). Refusing to discard — use a fine-grained tool if this is intentional.`,
+        { branch: br },
+      );
+    const base = pol.default_branch;
+    const start = base === null ? null : await startPoint(repoGit(c, rp), base);
+    if (base === null || start === null)
+      return gitError(
+        "base_unknown",
+        "The branch to go back to could not be determined; nothing was discarded. Switch to it with git_action(action='switch', branch='<name>') instead.",
+        { branch: br },
+      );
+    const backup = await backupBeforeAbandon(c, rp, br, start, a.keep_branch);
+    if ("refusal" in backup) return backup.refusal;
+    // All that was saved is staged, and goes with the reset; `clean` would also take files no longer ignored.
+    for (const args of [["reset", "--hard"], await backToBase(repoGit(c, rp), base)]) {
+      const r = await runGit(c, rp, ["git", ...args], { timeout: 60 });
+      if (!succeeded(r))
         return gitError(
-          "protected_branch",
-          `HEAD is on protected ${JSON.stringify(br)}. Nothing to abandon — you're already on the base.`,
-          { branch: br },
+          "switch_base_failed",
+          `Couldn't go back to base ${JSON.stringify(base)}: git ${args[0]}: ${failureReason(r)}`,
+          { saved: backup, recover: recoverCommand(br, backup, true) },
         );
-      if (!isAgentBranch(br, pol))
-        return gitError(
-          "not_agent_branch",
-          `Branch ${JSON.stringify(br)} isn't an agent branch (no allowed prefix match). Refusing to discard — use a fine-grained tool if this is intentional.`,
-          { branch: br },
-        );
-      const base = pol.default_branch;
-      const start = base === null ? null : await startPoint(repoGit(c, rp), base);
-      if (base === null || start === null)
-        return gitError(
-          "base_unknown",
-          "The branch to go back to could not be determined; nothing was discarded. Switch to it with git_action(action='switch', branch='<name>') instead.",
-          { branch: br },
-        );
-      const backup = await backupBeforeAbandon(c, rp, br, start, a.keep_branch);
-      if ("refusal" in backup) return backup.refusal;
-      // All that was saved is staged, and goes with the reset; `clean` would also take files no longer ignored.
-      for (const args of [["reset", "--hard"], await backToBase(repoGit(c, rp), base)]) {
-        const r = await runGit(c, rp, ["git", ...args], { timeout: 60 });
-        if (!succeeded(r))
-          return gitError(
-            "switch_base_failed",
-            `Couldn't go back to base ${JSON.stringify(base)}: git ${args[0]}: ${failureReason(r)}`,
-            { saved: backup, recover: recoverCommand(br, backup, true) },
-          );
-      }
-      let deleted: string | null = null;
-      if (!a.keep_branch) {
-        const dl = await runGit(c, rp, ["git", "branch", "-D", br], { timeout: 4 });
-        if (succeeded(dl)) deleted = br;
-      }
-      const wasSaved = backup.changes !== null || backup.branch !== null;
-      return ok({
-        returned_to: base,
-        deleted_branch: deleted,
-        kept_branch: a.keep_branch ? br : null,
-        saved: backup,
-        recover: recoverCommand(br, backup, deleted === null),
-        note: wasSaved
-          ? "Pending changes and unmerged commits were saved under refs/elpis/abandoned/ before being discarded (see 'saved'); run 'recover' with execute_shell to get them back. You can start fresh via git_start_work."
-          : "Nothing needed saving (clean tree, no unmerged commit). You can start fresh via git_start_work.",
-      });
-    }),
-  );
+    }
+    let deleted: string | null = null;
+    if (!a.keep_branch) {
+      const dl = await runGit(c, rp, ["git", "branch", "-D", br], { timeout: 4 });
+      if (succeeded(dl)) deleted = br;
+    }
+    const wasSaved = backup.changes !== null || backup.branch !== null;
+    return ok({
+      returned_to: base,
+      deleted_branch: deleted,
+      kept_branch: a.keep_branch ? br : null,
+      saved: backup,
+      recover: recoverCommand(br, backup, deleted === null),
+      note: wasSaved
+        ? "Pending changes and unmerged commits were saved under refs/elpis/abandoned/ before being discarded (see 'saved'); run 'recover' with execute_shell to get them back. You can start fresh via git_start_work."
+        : "Nothing needed saving (clean tree, no unmerged commit). You can start fresh via git_start_work.",
+    });
+  });
 }

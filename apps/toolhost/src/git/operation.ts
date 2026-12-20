@@ -6,8 +6,8 @@ import { HttpError } from "@elpis/common";
 import type { GitOperation } from "@elpis/contracts";
 
 import { NOT_IN_INDEX, STASH, untrackedInPlaceOf } from "../files";
-import type { ContexteFichiers } from "../files/commun";
-import { firstNames, nulFields, outputLines } from "./outputs";
+import { textLines } from "../mcp/fs/lines";
+import { firstNames, nulFields } from "./outputs";
 import {
   failureText,
   git,
@@ -17,7 +17,6 @@ import {
   inTheWay,
   refuseOverwriting,
   relativePath,
-  relayed,
 } from "./repo";
 import type { Repo } from "./repo";
 
@@ -68,18 +67,13 @@ export async function conflictedFiles(d: Repo, passive = false): Promise<Conflic
 }
 
 /** Paths relative to /work of files of the repository's git folder; a linked worktree keeps them where git says. */
-async function gitFiles(
-  ctx: ContexteFichiers,
-  d: Repo,
-  names: readonly string[],
-  passive = false,
-): Promise<string[]> {
+async function gitFiles(d: Repo, names: readonly string[], passive = false): Promise<string[]> {
   const base = d.rel ? `${d.rel}/` : "";
   if (d.ownGitFolder) return names.map((name) => `${base}.git/${name}`);
   const args = names.flatMap((name) => ["--git-path", name]);
   const r = await gitOrFail(d, ["rev-parse", ...args], { passive });
   return Promise.all(
-    outputLines(r.stdout).map((p) => relativePath(ctx, d.uid, p.startsWith("/") ? p : base + p)),
+    textLines(r.stdout).map((p) => relativePath(d.ctx, d.uid, p.startsWith("/") ? p : base + p)),
   );
 }
 
@@ -107,14 +101,13 @@ async function stepResult(
 
 /** Operation the repository is stopped in; `conflicts` without a marker are a stash only when the last stash gives those very versions, else `null`. */
 export async function currentOperation(
-  ctx: ContexteFichiers,
   d: Repo,
   conflicts: Conflicts,
   passive = false,
 ): Promise<GitOperation | null> {
   const names = MARKERS.map(([name]) => name);
-  const paths = await gitFiles(ctx, d, names, passive);
-  const entries = await relayed(() => d.agent.stat(paths, { passive }));
+  const paths = await gitFiles(d, names, passive);
+  const entries = await d.agent.stat(paths, { passive });
   const marked = MARKERS.find((_, i) => ["file", "dir"].includes(entries[i]?.kind ?? ""));
   if (marked) return marked[1];
   if (!conflicts.size) return null;
@@ -126,9 +119,9 @@ export async function currentOperation(
 }
 
 /** 400 while an operation is stopped or files are in conflict: the action would mix with them, and git accepts some of these mixes. */
-export async function refuseDuringOperation(ctx: ContexteFichiers, d: Repo): Promise<void> {
+export async function refuseDuringOperation(d: Repo): Promise<void> {
   const conflicts = await conflictedFiles(d);
-  const operation = await currentOperation(ctx, d, conflicts);
+  const operation = await currentOperation(d, conflicts);
   if (operation !== null)
     throw new HttpError(400, `A ${operation} is in progress: finish it or abort it first`);
   if (conflicts.size) throw new HttpError(400, "Files are in conflict: resolve them first");
@@ -171,22 +164,21 @@ async function nextStep(d: Repo, operation: GitOperation): Promise<string[]> {
 }
 
 /** Continues the stopped operation; the files still in conflict, none when it is finished. */
-export async function continueOperation(ctx: ContexteFichiers, d: Repo): Promise<string[]> {
+export async function continueOperation(d: Repo): Promise<string[]> {
   const conflicts = await conflictedFiles(d);
-  const operation = await currentOperation(ctx, d, conflicts);
+  const operation = await currentOperation(d, conflicts);
   if (operation === null) throw new HttpError(409, "No Git operation to continue");
   return conflicts.size ? [...conflicts.keys()] : nextStep(d, operation);
 }
 
 /** Resolves `files` (none: all of them) with the version of the current branch or the incoming one, then continues the operation once nothing is left in conflict. */
 export async function resolveConflicts(
-  ctx: ContexteFichiers,
   d: Repo,
   strategy: "current" | "incoming",
   files: readonly string[],
 ): Promise<{ resolved: number; left: string[] }> {
   const conflicts = await conflictedFiles(d);
-  const operation = await currentOperation(ctx, d, conflicts);
+  const operation = await currentOperation(d, conflicts);
   const wanted = files.length ? files : [...conflicts.keys()];
   const others = wanted.filter((f) => !conflicts.has(f));
   if (others.length || !wanted.length)
@@ -210,32 +202,32 @@ export async function stage(d: Repo, paths: readonly string[]): Promise<void> {
 }
 
 /** Puts back in conflict, in the index, files resolved in the stopped step; their text stays as it is. */
-async function unresolve(ctx: ContexteFichiers, d: Repo, paths: readonly string[]): Promise<void> {
+async function unresolve(d: Repo, paths: readonly string[]): Promise<void> {
   if (!paths.length) return;
   // The only command of the sandbox's git (2.39) for it, whatever the operation, also writes the files: there.
-  const [aside = ""] = await gitFiles(ctx, d, ["elpis-unresolve"]);
-  await relayed(() => d.agent.fsop("mkdir", { path: aside, parents: true }));
+  const [aside = ""] = await gitFiles(d, ["elpis-unresolve"]);
+  await d.agent.fsop("mkdir", { path: aside, parents: true });
   try {
     const workTree = `--work-tree=${posix.relative(d.rel, aside)}`;
     await gitOnPaths(d, [workTree, "checkout", "-q", "--merge"], paths);
   } finally {
-    await relayed(() => d.agent.fsop("remove", { path: aside, recursive: true, missing_ok: true }));
+    await d.agent.fsop("remove", { path: aside, recursive: true, missing_ok: true });
   }
 }
 
 /** Unstages files, all of them without `paths`; one the stopped step had in conflict goes back to it with its present text, else the commit would leave out what it brings. */
-export async function unstage(ctx: ContexteFichiers, d: Repo, paths: readonly string[]): Promise<void> {
+export async function unstage(d: Repo, paths: readonly string[]): Promise<void> {
   if (!paths.length) {
     // Without paths, git also forgets the operation.
-    await refuseDuringOperation(ctx, d);
+    await refuseDuringOperation(d);
     await gitOrFail(d, ["reset", "-q"]);
     return;
   }
   // Conflicts without a marker have no step to go back to: not read.
-  const operation = await currentOperation(ctx, d, new Map());
+  const operation = await currentOperation(d, new Map());
   const step = operation === null ? null : await stepResult(d, operation);
   const resolved = paths.filter((p) => step?.conflicts.has(p));
-  await unresolve(ctx, d, resolved);
+  await unresolve(d, resolved);
   await gitOnPaths(
     d,
     ["reset", "-q"],
@@ -252,13 +244,10 @@ async function untrackedFromStash(d: Repo): Promise<string[]> {
     return { path: e.slice(tab + 1), hash: e.slice(0, tab).split(" ")[2] };
   });
   const base = d.rel ? `${d.rel}/` : "";
-  const entries = await relayed(() => d.agent.stat(stored.map((f) => base + f.path)));
+  const entries = await d.agent.stat(stored.map((f) => base + f.path));
   const present = stored.filter((_, i) => entries[i]?.kind === "file");
-  const hashes: string[] = [];
-  for (let i = 0; i < present.length; i += 1000) {
-    const some = present.slice(i, i + 1000).map((f) => f.path);
-    hashes.push(...outputLines((await gitOrFail(d, ["hash-object", "--", ...some])).stdout));
-  }
+  const paths = present.map((f) => f.path);
+  const hashes = (await gitBatches(d, ["hash-object", "--"], paths)).flatMap(textLines);
   return present.filter((f, i) => hashes[i] === f.hash).map((f) => f.path);
 }
 
@@ -314,20 +303,20 @@ async function setOwnChangesAside(d: Repo, operation: GitOperation): Promise<voi
 }
 
 /** Files an abort would put back over ones on disk that git does not track: it spares no ignored file. */
-async function putBackOver(ctx: ContexteFichiers, d: Repo, operation: GitOperation): Promise<string[]> {
+async function putBackOver(d: Repo, operation: GitOperation): Promise<string[]> {
   const names = STARTS[operation];
-  const files = names ? await gitFiles(ctx, d, names) : [];
-  const texts = files.length ? await relayed(() => d.agent.readMany(files)) : null;
+  const files = names ? await gitFiles(d, names) : [];
+  const texts = files.length ? await d.agent.readMany(files) : null;
   const start = files.map((f) => texts?.get(f)?.toString().trim()).find(Boolean) ?? "HEAD";
   return untrackedInPlaceOf(d.agent, d.rel, [...NOT_IN_INDEX, start]);
 }
 
 /** Aborts the stopped operation, and nothing else; 409 when there is none, when the conflicts come from something else, or when work done since would be lost. */
-export async function abortOperation(ctx: ContexteFichiers, d: Repo): Promise<void> {
-  const operation = await currentOperation(ctx, d, await conflictedFiles(d));
+export async function abortOperation(d: Repo): Promise<void> {
+  const operation = await currentOperation(d, await conflictedFiles(d));
   if (operation === null) throw new HttpError(409, "No Git operation to abort");
   if (operation === "stash") return abortStash(d);
-  await refuseOverwriting(putBackOver(ctx, d, operation));
+  await refuseOverwriting(putBackOver(d, operation));
   await setOwnChangesAside(d, operation);
   await gitOrFail(d, [operation, "--abort"]);
 }

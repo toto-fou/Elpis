@@ -69,11 +69,6 @@ export function setupGitConnectors(
   const gitConnBusy = ref(false);
   const gitConnTest: Ref<Record<string, Record<string, unknown>>> = ref({});
   const gitConnAdvanced = ref(false);
-  const json = (method: string, body: unknown): RequestInit => ({
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
 
   async function loadGitConnectors(): Promise<void> {
     const d = valueOrNull(
@@ -171,15 +166,15 @@ export function setupGitConnectors(
     if (!f) return;
     const editing = !!f.id;
     // Scope left as is: nothing is sent for it (an account without scope keeps it, another keeps its own).
-    const unchanged = editing && (f.scope || "").trim() === (f.initialScope ?? "");
+    const unchanged = editing && f.scope.trim() === f.initialScope;
     let scope: { host: string; path: string } | null = null;
     if (!unchanged) {
       // Save without the field having been re-read (typed then immediate click).
-      if (!(f.scope || "").trim()) readGitConnUrl();
-      scope = readScope(f.scope || "");
+      if (!f.scope.trim()) readGitConnUrl();
+      scope = readScope(f.scope);
       if (scope === null) {
         toast(
-          (f.repo_url || "").trim()
+          f.repo_url.trim()
             ? t("settings:git.errors.url_unrecognized")
             : t("settings:git.errors.url_required"),
           "error",
@@ -187,7 +182,8 @@ export function setupGitConnectors(
         return;
       }
     }
-    if (!f.id && !(f.token || "").trim()) {
+    const token = f.token.trim();
+    if (!f.id && !token) {
       toast(t("settings:git.errors.token_required"), "error");
       return;
     }
@@ -196,27 +192,22 @@ export function setupGitConnectors(
       const body: Record<string, string> = {
         provider_type: f.provider_type,
         ...(scope === null ? {} : { host: scope.host, path: scope.path }),
-        api_base: (f.api_base || "").trim() || usualGitApi(f),
-        label: (f.label || "").trim(),
-        username: (f.username || "").trim(),
+        api_base: f.api_base.trim() || usualGitApi(f),
+        label: f.label.trim(),
+        username: f.username.trim(),
+        ...(token ? { token } : {}),
       };
-      if ((f.token || "").trim()) body.token = f.token.trim();
       const r = await http.request(
         editing ? `/api/git/connectors/${f.id}` : "/api/git/connectors",
-        json(editing ? "PUT" : "POST", body),
+        { method: editing ? "PUT" : "POST" },
+        { json: body },
       );
       if (r.type === "ok") {
         gitConnForm.value = null;
         await loadGitConnectors();
         afterChange();
         toast(editing ? t("settings:git.updated") : t("settings:git.added"), "success");
-      } else {
-        const detail =
-          r.type === "rejected" || r.type === "forbidden" || r.type === "server" || r.type === "conflict"
-            ? r.error.detail
-            : null;
-        toast(detail || t("settings:git.errors.save_failed"), "error");
-      }
+      } else toast(("error" in r && r.error.detail) || t("settings:git.errors.save_failed"), "error");
     } finally {
       gitConnBusy.value = false;
     }
@@ -249,12 +240,7 @@ export function setupGitConnectors(
     );
     if (r.type === "ok") setTest(r.value);
     else if (r.type === "invalid") setTest({ ok: false, error: "parse" });
-    else if (
-      r.type === "rejected" ||
-      r.type === "forbidden" ||
-      r.type === "server" ||
-      r.type === "conflict"
-    ) {
+    else if ("error" in r) {
       setTest(
         r.error.raw && typeof r.error.raw === "object"
           ? (r.error.raw as Record<string, unknown>)

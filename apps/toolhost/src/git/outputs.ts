@@ -2,16 +2,11 @@
 /** apps/toolhost/src/git/outputs.ts — readers of what git prints in a user's repository (a repository's content is the user's data and can be hostile): one line at a time, a line that does not read is skipped with a trace and never fails the view. */
 import { warnThrottled, integerFromText } from "@elpis/common";
 
+import { textLines } from "../mcp/fs/lines";
+
 /** Text of one line of output, a line that does not read is traced by `what` (never by its content). */
 function skipped(what: string, reason: string): void {
   warnThrottled(`git: a line of ${what} was skipped`, new Error(reason));
-}
-
-/** Lines of an output: split on `\n`, `\r\n` and `\r`, without the empty piece after a final line break. */
-export function outputLines(text: string): string[] {
-  const lines = text.split(/\r\n|\r|\n/u);
-  if (lines.at(-1) === "") lines.pop();
-  return lines;
 }
 
 /** Fields of a `-z` output. */
@@ -24,7 +19,7 @@ export const firstNames = (files: Iterable<string>): string => [...new Set(files
 
 /** Addresses `git remote -v` gives to fetch from, by remote. */
 export function readRemotes(output: string): Map<string, string> {
-  const lines = outputLines(output).map((l) => /^(.+?)\t(.*) \(fetch\)/u.exec(l));
+  const lines = textLines(output).map((l) => /^(.+?)\t(.*) \(fetch\)/u.exec(l));
   return new Map(lines.flatMap((m) => (m ? [[m[1] ?? "", m[2] ?? ""]] : [])));
 }
 
@@ -146,7 +141,7 @@ export const COMMIT_FORMAT = "--format=%H%x00%h%x00%an%x00%s";
 export function readCommits(
   output: string,
 ): { hash: string; short: string; author: string; message: string }[] {
-  return outputLines(output).flatMap((line) => {
+  return textLines(output).flatMap((line) => {
     const [hash = "", short = "", author = "", message] = splitFields(line, "\0", 3);
     return message === undefined ? [] : [{ hash, short, author, message }];
   });

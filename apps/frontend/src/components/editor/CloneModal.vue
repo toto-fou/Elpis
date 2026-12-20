@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/editor/CloneModal.vue — "Add a repo" window: clone from an account's repo list or from its URL (repo read, account that will serve or credentials typed on the spot, folder), or a new repo initialized in a folder (its commits are attributed automatically). -->
 <script setup lang="ts">
+import { ofServer } from "@elpis/common/repo-url";
 import { computed, nextTick, ref, watch } from "vue";
 
 import {
@@ -55,12 +56,9 @@ const folder = computed(() => folderOf(ed.gitCloneForm.url));
 /** Scheme and host of the address: where typed credentials would be sent. */
 const origin = computed(() => ("origin" in repoAccess.value ? repoAccess.value.origin : ""));
 /** Several accounts on the repo's server: the window says why this one is taken. */
-const several = computed(() => {
-  const a = repoAccess.value;
-  return (
-    "host" in a && (ed.gitConnectors ?? []).filter((c) => c.path !== null && c.host === a.host).length > 1
-  );
-});
+const several = computed(
+  () => "host" in repoAccess.value && ofServer(ed.gitConnectors, repoAccess.value).length > 1,
+);
 /** Typed credentials will be used in place of an account. */
 const entered = computed(() => ed.gitCloneCreds.open && ed.gitCloneCreds.token.trim() !== "");
 /** Scope where the credentials will be saved; `null`: nowhere, they serve only this clone. */

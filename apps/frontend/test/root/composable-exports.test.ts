@@ -12,6 +12,7 @@ const COMPOSABLES = [
   "features/chat/core/chat.ts",
   "features/settings/settings.ts",
   "features/editor/editor.ts",
+  "features/editor/git.ts",
   "features/auth/auth.ts",
   "features/routines/routines.ts",
   "features/skills/skills.ts",

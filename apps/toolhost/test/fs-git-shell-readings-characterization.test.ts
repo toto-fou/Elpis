@@ -15,7 +15,7 @@ import { parseSince } from "../src/mcp/fs/since";
 import { faireDiff, statsDiff } from "../src/mcp/fs/texte";
 import { validBranch, GitAccount, failureLine, repoPolicy } from "../src/mcp/git/common";
 import { gitQuery } from "../src/mcp/git/query";
-import type { QueryArgs } from "../src/mcp/git/query";
+import type { GitQueryArguments } from "../src/mcp/git/git-arguments-schema";
 import { gitInspect } from "../src/mcp/git/work";
 import { clipMarked, executeShell } from "../src/mcp/shell/outil";
 import type { AppuisShell } from "../src/mcp/shell/outil";
@@ -234,7 +234,10 @@ describe("git tools: outputs of git", () => {
     expect(r["remotes"]).toEqual(expected);
   });
 
-  const query = (action: string, extra: Partial<QueryArgs> = {}): QueryArgs => ({
+  const query = (
+    action: GitQueryArguments["action"],
+    extra: Partial<GitQueryArguments> = {},
+  ): GitQueryArguments => ({
     repo: "p",
     action,
     target: "",

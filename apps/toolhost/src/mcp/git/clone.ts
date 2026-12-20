@@ -4,19 +4,19 @@ import type { Dict } from "@elpis/common";
 import { AgentError } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
-import { agentEnAnglais } from "../anglais";
+import { agentEnAnglais, strErreurAnglais } from "../anglais";
 import {
   containerCwd,
   gitError,
-  gitTokenAvailable,
   failureReason,
+  pathParts,
   repoGit,
   runGitNetwork,
-  strExc,
   succeeded,
   validBranch,
 } from "./common";
 import type { GitAccount } from "./common";
+import type { GitCloneArguments } from "./git-arguments-schema";
 import { defaultBranch } from "../../git/branches";
 import { cloneArgs, cloneSource, removeFailedClone } from "../../git/clone";
 import { gitSettings } from "../../git/repo";
@@ -27,14 +27,8 @@ const NO_ACCOUNT =
   "Private repo? Ask the user to add a Git account for this host in Settings › Secrets › Git accounts: " +
   "its token is then used automatically by clone / push / pull / git_submit. A token is never passed to a tool, nor in the URL.";
 
-interface CloneRequest {
-  url: string;
-  into_path: string;
-  branch: string;
-  /** Last commits only, for a large repository. */
-  depth?: number;
-  dry_run?: boolean;
-}
+/** `depth`: the last commits only, for a large repository. */
+type CloneRequest = GitCloneArguments & { depth?: number; dry_run?: boolean };
 
 /** What to do about a failed clone, from what git or the relay said. */
 function cloneAdvice(failure: Dict, reason: string, credentialed: boolean, shallow: boolean): string {
@@ -52,13 +46,13 @@ function cloneAdvice(failure: Dict, reason: string, credentialed: boolean, shall
     : NO_ACCOUNT;
 }
 
-/** `git_clone`: folder inferred from the URL, clone through the relay (which asks the core for the token of the host's Git account); whether there is a token, checked without reading it, decides the advice given on a failure. */
+/** `git_clone`: folder inferred from the URL, clone through the relay (which asks the core for the token of the host's Git account); whether it found one decides the advice given on a failure. */
 export async function gitClone(c: GitAccount, a: CloneRequest): Promise<Dict> {
   try {
     const { url, folder: name } = cloneSource(a.url);
     const dest = a.into_path || name;
     if (!dest) return gitError("cannot_infer_path", "Pass into_path='<dir>' explicitly.");
-    const parts = dest.split("/").filter((x) => x !== "" && x !== ".");
+    const parts = pathParts(dest);
     if (!parts.length || parts.includes("..") || /^[/~]/u.test(dest))
       return gitError("bad_into_path", "into_path must be relative + no '..'.");
     const rel = parts.join("/");
@@ -89,11 +83,10 @@ export async function gitClone(c: GitAccount, a: CloneRequest): Promise<Dict> {
           `clone_url_blocked: ${reason}`,
           "Only http(s) URLs allowed (no ssh/file/git:, no embedded creds) and the host must not resolve to a loopback or link-local address (SSRF protection).",
         );
-      const credentialed = await gitTokenAvailable(c, url);
-      const advice = cloneAdvice(r, reason, credentialed, !!a.depth);
+      const advice = cloneAdvice(r, reason, c.credentialed, !!a.depth);
       return gitError("clone_failed", `git clone failed: ${reason}. ${advice}`, {
         remote: url,
-        credentialed,
+        credentialed: c.credentialed,
       });
     }
     return ok({
@@ -106,6 +99,6 @@ export async function gitClone(c: GitAccount, a: CloneRequest): Promise<Dict> {
   } catch (e) {
     if (e instanceof ToolRefusal) return gitError(e.message);
     if (e instanceof AgentError) return gitError(e.code, agentEnAnglais(e.code, e.message));
-    return gitError(`unexpected: ${strExc(e)}`);
+    return gitError(`unexpected: ${strErreurAnglais(e)}`);
   }
 }

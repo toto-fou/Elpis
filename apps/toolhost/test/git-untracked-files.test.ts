@@ -6,12 +6,14 @@ import path from "node:path";
 import type { Dict } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { gitAction } from "../src/mcp/git/action";
+import type { GitActionArguments } from "../src/mcp/git/git-arguments-schema";
 import { gitAbandon, gitStartWork } from "../src/mcp/git/work";
 import { PYTHON } from "./files/aides";
 import { git } from "./files/amont-git";
 import {
   agentAccount,
+  agentAction,
+  cloneOf,
   commitFiles,
   headOf,
   LAN_ADDRESS,
@@ -38,17 +40,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("files git does not track", { timeout: 
   });
 
   const post = (route: string, data: Dict = {}) => host.call("POST", route, { repo: "p", ...data });
-  const action = (a: {
-    action: string;
-    branch?: string;
-    paths?: string[];
-    strategy?: string;
-  }): Promise<Dict> =>
-    gitAction(agentAccount(host), {
-      ...{ repo: "p", branch: "", paths: [], create: false, message: "", target: "", strategy: "" },
-      dry_run: false,
-      ...a,
-    });
+  const action = (a: Partial<GitActionArguments>): Promise<Dict> => agentAction(agentAccount(host), a);
 
   /** The tracked file `config` became a folder of new files, the folder `d` a new file. */
   function replaced(): void {
@@ -286,9 +278,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("files git does not track", { timeout: 
   it("a rebase or a pull with nothing to bring is not refused", async () => {
     const up = await upstream(host.root);
     up.publish("main", { "app.key": "shared\n" });
-    git(host.work, "clone", "-q", up.bare, "q");
-    const q = path.join(host.work, "q");
-    git(q, "remote", "set-url", "origin", up.url);
+    const q = cloneOf(host, up, "q");
     git(q, "rm", "-q", "--cached", "app.key");
     writeFile(q, ".gitignore", "*.key\n");
     git(q, "add", ".gitignore");
@@ -304,9 +294,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("files git does not track", { timeout: 
 
   it("a pull, in every mode, leaves an ignored file and says which", async () => {
     const up = await upstream(host.root);
-    git(host.work, "clone", "-q", up.bare, "q");
-    const q = path.join(host.work, "q");
-    git(q, "remote", "set-url", "origin", up.url);
+    const q = cloneOf(host, up, "q");
     commitFiles(q, { ".gitignore": "*.key\n" }, "mine");
     up.publish("main", { "new.key": "theirs\n" });
     writeFile(q, "new.key", "mine\n");
@@ -319,12 +307,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("files git does not track", { timeout: 
     expect(readFile(q, "new.key")).toBe("mine\n");
     git(q, "switch", "-q", "-c", "agent/x");
     git(q, "branch", "-q", "--set-upstream-to=origin/main");
-    expect(
-      await gitAction(agentAccount(host), {
-        ...{ repo: "q", action: "pull", branch: "", paths: [], create: false, message: "", target: "" },
-        ...{ strategy: "merge", dry_run: false },
-      }),
-    ).toMatchObject({ ok: false });
+    expect(await action({ repo: "q", action: "pull", strategy: "merge" })).toMatchObject({ ok: false });
     expect(readFile(q, "new.key")).toBe("mine\n");
     await up.close();
   });

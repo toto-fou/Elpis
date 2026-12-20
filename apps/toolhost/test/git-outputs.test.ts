@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   inConflict,
-  outputLines,
   readCommits,
   readNameStatus,
   readNumstat,
@@ -15,15 +14,6 @@ import {
 import { pick, seeded } from "./seeded";
 
 describe("git output readers", () => {
-  it("outputLines splits on \\n, \\r\\n and \\r and drops the empty piece after the last break", () => {
-    expect(outputLines("")).toEqual([]);
-    expect(outputLines("\n")).toEqual([""]);
-    expect(outputLines("a\nb\n")).toEqual(["a", "b"]);
-    expect(outputLines("a\r\nb\rc")).toEqual(["a", "b", "c"]);
-    expect(outputLines("a\n\nb")).toEqual(["a", "", "b"]);
-    expect(outputLines("a\u2028b\u0085c\u000bd\u001ce")).toEqual(["a\u2028b\u0085c\u000bd\u001ce"]);
-  });
-
   it("splitWords splits on white space", () => {
     expect(splitWords(" a\tb \n c\u2028d ")).toEqual(["a", "b", "c", "d"]);
     expect(splitWords("")).toEqual([]);

@@ -1,18 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/changements.ts — fichiers modifiés par une commande (shell, script de skill, action git) : relevé avant/après par l'agent, historique de session et `files_changed` (llm_core/tools/_work_changes.py). */
-import { estDict, journalDe, unifiedDiff, warnThrottled, trimEndChars } from "@elpis/common";
+import { base64Strict, estDict, journalDe, unifiedDiff, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
-import {
-  AgentError,
-  base64Strict,
-  currentSession,
-  MAX_FILE,
-  recordWrite,
-  shaOf,
-  TOO_BIG,
-  UNKNOWN,
-} from "../files";
+import { AgentError, currentSession, MAX_FILE, recordWrite, shaOf, TOO_BIG, UNKNOWN } from "../files";
 import type { ContenuHistorique } from "../files";
 import { userIdFor } from "@elpis/security";
 

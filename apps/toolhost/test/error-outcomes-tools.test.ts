@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/error-outcomes-tools.test.ts — what the model reads when a fs, code, git or browser tool meets a refused path, a malformed edit, a Python-source error or a git guard: the exact tool result text and status. Real agent without a container, fake browser service. */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
@@ -606,7 +606,7 @@ describe.skipIf(!PYTHON)("git tools: guard refusals", () => {
     }
   });
 
-  it("git_write replace: a file that is not UTF-8 is refused as not_utf8, a replacement with a lone surrogate is refused with the encoder's text", async () => {
+  it("git_write replace: a file that is not UTF-8 is refused as not_utf8, a replacement with a lone surrogate is refused, tried or written", async () => {
     mkdirSync(work("proj/.git"), { recursive: true });
     writeFileSync(work("proj/a.txt"), "x\n");
     writeFileSync(work("proj/bad.txt"), Buffer.from([0x78, 0xff, 0x79]));
@@ -620,11 +620,13 @@ describe.skipIf(!PYTHON)("git tools: guard refusals", () => {
         message:
           "not_utf8: this file is not UTF-8 text — rewriting it would corrupt it; use execute_shell (iconv, sed) instead",
       });
-      expect(await refuse({ path: "a.txt", find: "x", replace: "\ud800", dry_run: true })).toEqual({
-        ok: false,
-        error: "invalid_text",
-        message: "lone surrogate '\\ud800' at position 0, not encodable as UTF-8",
-      });
+      for (const dry_run of [true, false])
+        expect(await refuse({ path: "a.txt", find: "x", replace: "\ud800", dry_run })).toEqual({
+          ok: false,
+          error: "invalid_text",
+          message: "lone surrogate, not encodable as UTF-8",
+        });
+      expect(readFileSync(work("proj/a.txt"), "utf8")).toBe("x\n");
     } finally {
       await s.close();
     }

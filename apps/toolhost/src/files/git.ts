@@ -26,7 +26,8 @@ import {
 } from "@elpis/security";
 import type { HoteMachine, Resolveur, SousAgentHote } from "@elpis/security";
 
-import { firstNames, nulFields, outputLines } from "../git/outputs";
+import { firstNames, nulFields } from "../git/outputs";
+import { textLines } from "../mcp/fs/lines";
 import { AgentError } from "./agent";
 import type { AgentClient, ResultatGitAgent } from "./agent";
 import type { GitCredential } from "./git-credential-schema";
@@ -39,11 +40,12 @@ import type { GitScope, GitRule } from "@elpis/sandbox/shared";
 export const REMOTE_SCHEMES: readonly string[] = ["http", "https"];
 
 /** `pull`: merge of what `git pull` would merge, in successive attempts. */
-const PULL_MODES: Readonly<Record<string, readonly (readonly string[])[]>> = {
+const PULL_MODES = {
   "--ff-only": [["merge", "--ff-only"]],
   "--no-rebase": [["merge", "--no-edit"]],
   "--rebase": [["merge", "--ff-only"], ["rebase"]],
-};
+} as const;
+export type PullMode = keyof typeof PULL_MODES;
 
 export class GitResult {
   returncode: number;
@@ -87,6 +89,8 @@ export interface CallbackAccount {
 export interface GitSource {
   gitCredential(account: CallbackAccount, remoteUrl: string): Promise<GitCredential | null>;
   connectorScopes(account: CallbackAccount): Promise<GitScope[]>;
+  /** Connectors created from a legacy credentials file, `-1` when the import failed, `IMPORT_KEPT` when hosts were refused; absent: file kept. */
+  importAncien?(account: CallbackAccount, data: Buffer): Promise<number>;
 }
 
 /** Protections of the network profile applied by the Git relay: local network, host machine, cloud metadata; `allowed`: `host[:port]` that escape the first two (servers chosen by the administrator). */
@@ -261,11 +265,9 @@ export async function repoGuard(
   if (reason) return { motif: reason, adresses: null };
   const p = urlsplit(url.trim());
   const host = (hostname(p) ?? "").toLowerCase();
-  const n = port(p);
   const shielded = protections.local || protections.machine || protections.metadata;
-  const scheme = p.scheme === "https" ? "https" : "http";
-  const key = serverKey(n ? `${host.includes(":") ? `[${host}]` : host}:${n}` : host, scheme);
-  const exempt = [...protections.allowed].some((x) => serverKey(x, scheme) === key);
+  const r = readRepoUrl(url);
+  const exempt = r !== null && [...protections.allowed].some((x) => serverKey(x, r.scheme) === r.host);
   const refused = (ip: AdresseIp): boolean => {
     const m = surLaMachine(ip, h);
     if (adresseCritique(ip) || m.conteneurs) return true;
@@ -341,23 +343,15 @@ const LEGACY_FILE = ".git-credentials.json";
 const legacySeen = new Set<number>();
 const namelessSeen = new Set<number>();
 
-/** Reply of a `LegacyImport`: hosts without a registered connector were refused, the file is kept with no new attempt in this process. */
+/** Reply of `importAncien`: hosts without a registered connector were refused, the file is kept with no new attempt in this process. */
 export const IMPORT_KEPT = -2;
 
-/** Import of a legacy `.git-credentials.json` into the account's connectors (core database, account of the signed envelope): number created, `-1` if the import failed, `IMPORT_KEPT` if hosts were refused. */
-export type LegacyImport = (
-  account: { readonly user_id: number; readonly username: string },
-  data: Buffer,
-) => Promise<number>;
-let legacyImport: LegacyImport | null = null;
-
-/** Port of the core's internal route (POST /api/internal/git/legacy-credentials); absent: file kept, as with an unavailable database. */
-export function installLegacyImport(f: LegacyImport | null): void {
-  legacyImport = f;
-}
-
 /** Once per process and account, the legacy `/work/.git-credentials.json` is imported then removed (with its `.imported` trace), kept if hosts are refused; without an account name (envelope), nothing is touched. */
-export async function importLegacyCredentials(agent: AgentClient, uid: number, username = ""): Promise<void> {
+export async function importLegacyCredentials(
+  agent: AgentClient,
+  source: GitSource,
+  { user_id: uid, username }: CallbackAccount,
+): Promise<void> {
   if (!uid || legacySeen.has(uid)) return;
   if (!username) {
     if (!namelessSeen.has(uid))
@@ -382,7 +376,7 @@ export async function importLegacyCredentials(agent: AgentClient, uid: number, u
   }
   let n: number;
   try {
-    n = legacyImport === null ? -1 : await legacyImport({ user_id: uid, username }, data);
+    n = (await source.importAncien?.({ user_id: uid, username }, data)) ?? -1;
   } catch {
     n = -1;
   }
@@ -420,7 +414,7 @@ export async function remoteUrls(
     timeoutS: 10,
     maxOut: 1 << 16,
   });
-  const lines = r.ok ? outputLines(r.stdout) : [];
+  const lines = r.ok ? textLines(r.stdout) : [];
   return lines.map((x) => x.trim()).filter(Boolean);
 }
 
@@ -452,12 +446,8 @@ export interface EnteredCredentials {
 const RELAY_ADDRESS = /\bhttp:\/\/127\.0\.0\.1:\d+(?=')/gu;
 
 export interface NetworkOptions {
-  readonly uid: number;
-  /** Account name (signed envelope of the callbacks: git credential of the account, import of the legacy credentials); absent: neither. */
-  readonly username?: string;
-  /** Conversation and sub-agent of the tool call, signed with the account (vault policy); absent: the editor. */
-  readonly chat_id?: string;
-  readonly subagent?: SousAgentHote | null;
+  /** Account signed in the callbacks to the core (git credential, scopes, import of the legacy credentials); without a name, no credential is asked. */
+  readonly account: CallbackAccount;
   readonly url: string;
   readonly source: GitSource;
   /** Refs allowed for the push; absent: fetch, clone, ls-remote. */
@@ -466,18 +456,10 @@ export interface NetworkOptions {
   readonly timeoutS?: number;
   readonly maxOut?: number;
   readonly guard?: RepoGuard;
+  /** Told before the command runs whether a token was found for the repository. */
+  readonly onCredential?: (found: boolean) => void;
   /** Identity of the commits the command would create (merge of a `pull`): `GIT_AUTHOR_*` and `GIT_COMMITTER_*` only, the agent refuses the rest. */
   readonly env?: Record<string, string>;
-}
-
-/** Signed account of a network operation: id, name, conversation and sub-agent of the call. */
-function networkAccount(o: NetworkOptions): CallbackAccount {
-  return {
-    user_id: Math.trunc(o.uid),
-    username: o.username ?? "",
-    ...(o.chat_id ? { chat_id: o.chat_id } : {}),
-    ...(o.subagent ? { subagent: o.subagent } : {}),
-  };
 }
 
 /** Network git command to the single `url`, through the relay; credentials entered for its server, otherwise those of the connector of the exact host. */
@@ -488,7 +470,7 @@ export async function runNetwork(
   o: NetworkOptions,
 ): Promise<GitResult> {
   const timeoutS = o.timeoutS ?? 120;
-  const account = networkAccount(o);
+  const { account } = o;
   // URL read first: a malformed one keeps its reason; the rule, the guard and the account are asked about the address the relay joins.
   const [origin] = parseRepoUrl(o.url);
   const url = readRepoUrl(o.url)?.url ?? o.url;
@@ -498,31 +480,25 @@ export async function runNetwork(
     warnNameOnly("[git] scopes of the Git accounts unavailable", e);
     throw new RelayRefused("git_accounts_unavailable", "the user's Git accounts cannot be read: try again.");
   });
-  const ssrfGuard: RepoGuard =
-    o.guard ?? ((u) => repoGuard(u, undefined, undefined, profileProtections(profile, rule)));
-  const guard: RepoGuard = async (u) =>
-    ruleCovers(rule, u) ? ssrfGuard(u) : { motif: `git_rule (${rule.access})`, adresses: null };
-  const verdict = await guard(url);
-  if (verdict.motif?.startsWith("git_rule"))
+  if (!ruleCovers(rule, url))
     throw new RelayRefused(
       "git_rule",
       rule.access === "accounts"
         ? "repository refused: none of the user's Git accounts covers it; the user can add one in Settings › Secrets › Git accounts, or ask the administrator."
         : "repository refused: this repository is not allowed for this sandbox; only the administrator can allow it.",
     );
-  if (verdict.motif)
-    throw new RelayRefused("blocked_remote", `repository refused (SSRF protection): ${verdict.motif}`);
-  await importLegacyCredentials(agent, o.uid, o.username ?? "");
+  const guard: RepoGuard =
+    o.guard ?? ((u) => repoGuard(u, undefined, undefined, profileProtections(profile, rule)));
+  const { motif } = await guard(url);
+  if (motif) throw new RelayRefused("blocked_remote", `repository refused (SSRF protection): ${motif}`);
+  await importLegacyCredentials(agent, o.source, account);
   const entered = o.auth?.token && o.auth.origin === origin ? o.auth : null;
   const [user, token] = entered ? [entered.user, entered.token] : await credential(o.source, account, url);
+  o.onCredential?.(token !== "");
   const service = o.pushRefs === undefined ? UPLOAD : RECEIVE;
-  let d: ResultatGitAgent | null = null;
-  let refusals: string[] = [];
-  let requested = false;
-  await avecTicket(
+  return avecTicket(
     agent.relayDir,
     {
-      uid: o.uid,
       url: o.url,
       service,
       refs: o.pushRefs ?? [],
@@ -532,22 +508,21 @@ export async function runNetwork(
       garde: () => guard(url),
     },
     async (relay, relayRefusals, challenged) => {
-      d = await agent.git(cwd, [...args], {
+      const d = await agent.git(cwd, [...args], {
         timeoutS,
         maxOut: o.maxOut ?? 1 << 20,
         ...(o.env ? { env: o.env } : {}),
         relay: { socket: relay.socket, ticket: relay.ticket, origin: relay.origin },
       });
-      refusals = [...new Set(relayRefusals)];
-      requested = entered !== null && challenged();
+      const refusals = [...new Set(relayRefusals)];
+      const r = new GitResult(d, refusals);
+      r.credentialsRequested = entered !== null && challenged();
+      r.stderr = r.stderr.replace(RELAY_ADDRESS, origin);
+      if (refusals.length && !r.ok)
+        r.stderr = (trimEndChars(r.stderr, "\n") + "\n" + refusals.join("\n")).replace(/^\n+/u, "");
+      return r;
     },
   );
-  const r = new GitResult(d as unknown as ResultatGitAgent, refusals);
-  r.credentialsRequested = requested;
-  r.stderr = r.stderr.replace(RELAY_ADDRESS, origin);
-  if (refusals.length && !r.ok)
-    r.stderr = (trimEndChars(r.stderr, "\n") + "\n" + refusals.join("\n")).replace(/^\n+/u, "");
-  return r;
 }
 
 /** `pull`: fetch through the relay then a local merge of the branch (`FETCH_HEAD`) or of the upstream (`@{upstream}`); remote ".": merge only, of a local branch. */
@@ -555,13 +530,10 @@ export async function pull(
   agent: AgentClient,
   cwd: string,
   remote: string,
-  branch = "",
-  mode = "--ff-only",
+  branch: string,
+  mode: PullMode,
   o: Omit<NetworkOptions, "url" | "pushRefs">,
 ): Promise<GitResult> {
-  const attempts = PULL_MODES[mode];
-  if (attempts === undefined || !Object.hasOwn(PULL_MODES, mode))
-    throw new Error(`git pull: unsupported mode ${mode}`);
   const timeoutS = o.timeoutS ?? 120;
   const maxOut = o.maxOut ?? 1 << 20;
   let f: GitResult;
@@ -585,8 +557,8 @@ export async function pull(
     const stderr = `${f.stderr}error: ${overwriting(lost)}\n`;
     return new GitResult({ returncode: 1, stdout: f.stdout, stderr, duration_ms: f.duration_ms });
   }
-  let last: GitResult | null = null;
-  for (const attempt of attempts) {
+  let last = f;
+  for (const attempt of PULL_MODES[mode]) {
     last = await run(agent, cwd, [...attempt, target], {
       timeoutS,
       maxOut,
@@ -594,14 +566,13 @@ export async function pull(
     });
     if (last.ok || last.timed_out) break;
   }
-  const l = last as GitResult;
   return new GitResult({
-    returncode: l.returncode,
-    stdout: f.stdout + l.stdout,
-    stderr: f.stderr + l.stderr,
-    truncated: f.truncated || l.truncated,
-    timed_out: l.timed_out,
-    duration_ms: f.duration_ms + l.duration_ms,
+    returncode: last.returncode,
+    stdout: f.stdout + last.stdout,
+    stderr: f.stderr + last.stderr,
+    truncated: f.truncated || last.truncated,
+    timed_out: last.timed_out,
+    duration_ms: f.duration_ms + last.duration_ms,
   });
 }
 

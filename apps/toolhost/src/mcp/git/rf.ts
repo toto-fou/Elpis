@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/rf.ts — `git_rf`: Robot Framework libraries of a repository (Python parsed with an AST, .robot/.resource by patterns), keyword search, *** Settings *** block. */
+import { posix } from "node:path";
+
 import type { Dict } from "@elpis/common";
 import { warnThrottled, safeSlice } from "@elpis/common";
 import { ok } from "@elpis/mcp-tools";
@@ -12,9 +14,10 @@ import type { Jeton } from "../fs/code/jetons-py";
 import { lireModule } from "../fs/code/python";
 import { textLines } from "../fs/lines";
 import { MAX_WALK } from "../fs/liste";
-import { gitError, repoFile, safeRepo, strExc } from "./common";
+import { gitError, guard, repoFile, safeRepo } from "./common";
 import type { GitAccount } from "./common";
-import { ToolRefusal } from "../../tool-refusal";
+import type { GitRfArguments } from "./git-arguments-schema";
+import { splitWords } from "../../git/outputs";
 import { redactedCause } from "../../redacted-cause";
 
 const RF_LIB_EXTENSIONS = new Set([".py", ".robot", ".resource"]);
@@ -31,33 +34,30 @@ const RF_IGNORE_DIRS = new Set([
 const RF_IGNORE_FILES = new Set(["conftest.py", "setup.py", "setup.cfg", "pytest.ini"]);
 const MAX_LIB_FILE_BYTES = 500_000;
 
-interface ArgsRf {
-  repo: string;
-  action: string;
-  subfolder: string;
-  keyword_name: string;
-  keywords_used: string[];
-  test_file_path: string;
-  suite_doc: string;
-  fuzzy: boolean;
+/** A keyword: its name as Robot Framework shows it, its arguments, its documentation. */
+interface Keyword {
+  readonly name: string;
+  readonly args: { name: string; required: boolean; default?: string }[];
+  doc: string;
+}
+
+/** Keywords of a library file, and the import that reaches it. */
+interface Library {
+  readonly library: string;
+  readonly file: string;
+  readonly recommended_import: string;
+  readonly keywords: readonly Keyword[];
 }
 
 type Instr = ReturnType<typeof lireModule>[number];
 
-/** Extension of a name: from its last dot, none for a leading or trailing dot. */
-function suffix(name: string): string {
-  const i = name.lastIndexOf(".");
-  return i > 0 && i < name.length - 1 ? name.slice(i) : "";
-}
-
-const base = (p: string): string => p.slice(p.lastIndexOf("/") + 1);
 const parent = (p: string): string => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 const stripRepo = (rp: string, p: string): string => (rp ? p.slice(rp.length + 1) : p);
 
 /** RF extension, neither an ignored file nor an ignored folder, not a test. */
 function isCandidate(repoRel: string): boolean {
-  const name = base(repoRel);
-  if (!RF_LIB_EXTENSIONS.has(suffix(name).toLowerCase()) || RF_IGNORE_FILES.has(name)) return false;
+  const name = posix.basename(repoRel);
+  if (!RF_LIB_EXTENSIONS.has(posix.extname(name).toLowerCase()) || RF_IGNORE_FILES.has(name)) return false;
   const parts = repoRel.split("/");
   if (parts.some((d) => RF_IGNORE_DIRS.has(d))) return false;
   const nm = name.toLowerCase();
@@ -77,7 +77,7 @@ async function* sources(esp: Espace, scan: string, rp: string): AsyncGenerator<[
   const packages = new Set(
     files
       .map((e) => e.path)
-      .filter((p) => base(p) === "__init__.py")
+      .filter((p) => posix.basename(p) === "__init__.py")
       .map(parent),
   );
   const candidates = files
@@ -311,32 +311,29 @@ function parameters(header: readonly Jeton[]): { args: string[]; defaults: Jeton
 }
 
 /** Keyword of a public method: name in title case, positional arguments (without `self`), defaults rewritten as source, docstring (300). */
-function keywordInfo(ins: Instr): Dict {
-  const name = nameOf(ins);
+function keywordInfo(ins: Instr): Keyword {
   const { args: all, defaults } = parameters(ins.jetons);
-  const args = all.filter((a) => a !== "self");
-  const offset = args.length - defaults.length;
-  const infos = args.map((a, i) => {
-    const info: Dict = { name: a, required: i < offset };
-    if (i >= offset)
-      try {
-        info["default"] = unparse(lireExpression(defaults[i - offset] as Jeton[]));
-      } catch (e) {
-        warnThrottled("git: reading a default value", redactedCause(e));
-        info["default"] = "?";
-      }
-    return info;
-  });
-  return {
-    name: titleCase(name.replaceAll("_", " ")),
-    method: name,
-    args: infos,
-    doc: safeSlice(docstring(ins.corps), 0, 300),
+  const names = all.filter((a) => a !== "self");
+  const offset = names.length - defaults.length;
+  const valueOf = (tokens: Jeton[]): string => {
+    try {
+      return unparse(lireExpression(tokens));
+    } catch (e) {
+      warnThrottled("git: reading a default value", redactedCause(e));
+      return "?";
+    }
   };
+  const args = names.map((name, i) =>
+    i < offset
+      ? { name, required: true }
+      : { name, required: false, default: valueOf(defaults[i - offset] as Jeton[]) },
+  );
+  const name = titleCase(nameOf(ins).replaceAll("_", " "));
+  return { name, args, doc: safeSlice(docstring(ins.corps), 0, 300) };
 }
 
-/** Methods of the class named after the file (else the whole module); `null` when unreadable or without keyword. */
-function pythonKeywords(repoRel: string, content: string, init: boolean): Dict | null {
+/** Methods of the class named after the file (else of the whole module); `null` when unreadable. */
+function pythonLibrary(file: string, content: string, init: boolean): Library | null {
   let root: TreeNode;
   try {
     if (content.includes("\0")) return null;
@@ -346,120 +343,60 @@ function pythonKeywords(repoRel: string, content: string, init: boolean): Dict |
       warnThrottled("git: reading a Python module", redactedCause(e));
     return null;
   }
-  const fileName = base(repoRel);
-  const name = fileName.slice(0, fileName.length - suffix(fileName).length);
-  let libClass: TreeNode | null = null;
-  for (const n of breadthFirst(root))
-    if (n.kind === "classe" && n.instr && nameOf(n.instr).replaceAll("_", "") === name.replaceAll("_", "")) {
-      libClass = n;
-      break;
-    }
-  const kws: Dict[] = [];
-  for (const n of breadthFirst(libClass ?? root))
-    if (n.kind === "fn" && n.instr && !nameOf(n.instr).startsWith("_")) kws.push(keywordInfo(n.instr));
-  if (!kws.length) return null;
-  const mod = repoRel.replaceAll("/", ".").replace(/\.py$/u, "");
-  return {
-    library: name,
-    file: repoRel,
-    type: "python",
-    recommended_import: init ? mod : repoRel,
-    keywords: kws,
-    keyword_count: kws.length,
-  };
+  const library = posix.parse(file).name;
+  const bare = (name: string): string => name.replaceAll("_", "");
+  const nodes = [...breadthFirst(root)];
+  const own = nodes.find((n) => n.kind === "classe" && n.instr && bare(nameOf(n.instr)) === bare(library));
+  const keywords = [...(own ? breadthFirst(own) : nodes)].flatMap(({ kind, instr }) =>
+    kind === "fn" && instr && !nameOf(instr).startsWith("_") ? [keywordInfo(instr)] : [],
+  );
+  const module = file.replaceAll("/", ".").replace(/\.py$/u, "");
+  return { library, file, recommended_import: init ? module : file, keywords };
 }
 
 /** White space between the cells of a Robot Framework line: the Unicode White_Space property. */
 const B = "\\p{White_Space}";
 const KEYWORDS_SECTION = new RegExp(`^\\*+${B}*Keywords?${B}*\\*+`, "iu");
-const SETTINGS_SECTION = new RegExp(`^\\*+${B}*Settings?${B}*\\*+`, "iu");
-const IMPORT = new RegExp(`^(Library|Resource)${B}{2,}((?:(?!${B}).)+)`, "u");
 
-/** The words of `s`: its pieces between runs of white space. */
-function splitWords(s: string): string[] {
-  const t = s.trim();
-  return t ? t.split(new RegExp(`${B}+`, "u")) : [];
-}
-
-/** Keywords and imports of a .robot/.resource file. */
-function robotKeywords(repoRel: string, content: string): Dict | null {
-  const kws: Dict[] = [];
-  const imports: Dict[] = [];
-  let cur: Dict | null = null;
-  let section: string | null = null;
-  const close = (): void => {
-    if (cur) kws.push(cur);
-    cur = null;
-  };
+/** Keywords of a .robot/.resource file. */
+function robotLibrary(file: string, content: string): Library {
+  const keywords: Keyword[] = [];
+  let current: Keyword | null = null;
+  let inKeywords = false;
   for (const raw of textLines(content)) {
     const line = raw.trimEnd();
-    if (KEYWORDS_SECTION.test(line)) {
-      section = "kw";
-      close();
-      continue;
-    }
-    if (SETTINGS_SECTION.test(line)) {
-      section = "set";
-      close();
-      continue;
-    }
+    const cell = line.trim();
     if (line.startsWith("*")) {
-      section = null;
-      close();
-      continue;
-    }
-    if (section === "set") {
-      const m = IMPORT.exec(line);
-      if (m) imports.push({ type: (m[1] ?? "").toLowerCase(), path: m[2] });
-    } else if (section === "kw") {
-      if (line && !" \t#".includes(line.charAt(0))) {
-        close();
-        cur = { name: line.trim(), args: [], doc: "" };
-      } else if (cur) {
-        const c: Dict = cur;
-        const s = line.trim();
-        if (s.startsWith("[Documentation]"))
-          c["doc"] = safeSlice(s.replaceAll("[Documentation]", "").trim(), 0, 300);
-        else if (s.startsWith("[Arguments]"))
-          for (const rawArg of splitWords(s.replaceAll("[Arguments]", ""))) {
-            const a = rawArg.trim();
-            const i = a.indexOf("=");
-            if (i >= 0)
-              (c["args"] as Dict[]).push({ name: a.slice(0, i), required: false, default: a.slice(i + 1) });
-            else if (a) (c["args"] as Dict[]).push({ name: a, required: true });
-          }
+      inKeywords = KEYWORDS_SECTION.test(line);
+      current = null;
+    } else if (inKeywords && line && !" \t#".includes(line.charAt(0))) {
+      current = { name: cell, args: [], doc: "" };
+      keywords.push(current);
+    } else if (current && cell.startsWith("[Documentation]"))
+      current.doc = safeSlice(cell.replaceAll("[Documentation]", "").trim(), 0, 300);
+    else if (current && cell.startsWith("[Arguments]"))
+      for (const a of splitWords(cell.replaceAll("[Arguments]", ""))) {
+        const i = a.indexOf("=");
+        current.args.push(
+          i < 0
+            ? { name: a, required: true }
+            : { name: a.slice(0, i), required: false, default: a.slice(i + 1) },
+        );
       }
-    }
   }
-  close();
-  if (!kws.length) return null;
-  const name = base(repoRel);
-  const ext = suffix(name);
-  return {
-    library: name.slice(0, name.length - ext.length),
-    file: repoRel,
-    type: ext.toLowerCase() === ".robot" ? "robot" : "resource",
-    recommended_import: repoRel,
-    imports,
-    keywords: kws,
-    keyword_count: kws.length,
-  };
+  return { library: posix.parse(file).name, file, recommended_import: file, keywords };
 }
 
-/** Keywords of one library file, Python or Robot. */
-function readLibrary(repoRel: string, content: string, init: boolean): Dict | null {
-  return suffix(base(repoRel)).toLowerCase() === ".py"
-    ? pythonKeywords(repoRel, content, init)
-    : robotKeywords(repoRel, content);
-}
-
-async function readLibraries(esp: Espace, scan: string, rp: string): Promise<Dict[]> {
-  const libs: Dict[] = [];
-  for await (const [rel, content, init] of sources(esp, scan, rp)) {
-    const lib = readLibrary(stripRepo(rp, rel), content, init);
-    if (lib) libs.push(lib);
+/** Libraries under `scan` that have keywords. */
+async function readLibraries(esp: Espace, scan: string, rp: string): Promise<Library[]> {
+  const libraries: Library[] = [];
+  for await (const [path, content, init] of sources(esp, scan, rp)) {
+    const file = stripRepo(rp, path);
+    const python = posix.extname(file).toLowerCase() === ".py";
+    const l = python ? pythonLibrary(file, content, init) : robotLibrary(file, content);
+    if (l?.keywords.length) libraries.push(l);
   }
-  return libs;
+  return libraries;
 }
 
 const norm = (s: string): string => s.toLowerCase().replaceAll("_", " ").replaceAll("-", " ").trim();
@@ -477,103 +414,68 @@ const SELENIUM = new Set(
   ].map(norm),
 );
 
-async function rfRepo(c: GitAccount, act: string, a: ArgsRf): Promise<Dict> {
+async function rfRepo(c: GitAccount, a: GitRfArguments): Promise<Dict> {
   const rp = await safeRepo(c.space, a.repo);
-  if (act === "scan") {
-    let sr = rp;
-    if (a.subfolder) {
-      sr = repoFile(rp, a.subfolder);
-      if ((await c.space.stat(sr))["kind"] !== "dir") return gitError(`subfolder not found: ${a.subfolder}`);
-    }
-    const libs = await readLibraries(c.space, sr, rp);
-    const catalog: string[] = [];
-    for (const l of libs) {
-      catalog.push(
-        `── ${String(l["library"])} (${String(l["keyword_count"])} kw) import: ${String(l["recommended_import"])}`,
-      );
-      for (const kw of l["keywords"] as Dict[])
-        catalog.push(
-          `   • ${String(kw["name"])}  ${(kw["args"] as Dict[]).map((x) => String(x["name"])).join(" ")}`,
-        );
-    }
+  if (a.action === "scan") {
+    const folder = a.subfolder ? repoFile(rp, a.subfolder) : rp;
+    if (a.subfolder && (await c.space.stat(folder))["kind"] !== "dir")
+      return gitError(`subfolder not found: ${a.subfolder}`);
+    const libraries = await readLibraries(c.space, folder, rp);
+    const catalog = libraries.flatMap((l) => [
+      `── ${l.library} (${l.keywords.length} kw) import: ${l.recommended_import}`,
+      ...l.keywords.map((kw) => `   • ${kw.name}  ${kw.args.map((x) => x.name).join(" ")}`),
+    ]);
     return ok({
-      libraries_found: libs.length,
-      import_summary: libs.map((l) => ({
-        library: l["library"],
-        import: l["recommended_import"],
-        keywords: l["keyword_count"],
+      libraries_found: libraries.length,
+      import_summary: libraries.map((l) => ({
+        library: l.library,
+        import: l.recommended_import,
+        keywords: l.keywords.length,
       })),
       catalog_text: catalog.join("\n"),
     });
   }
-  if (act === "find") {
+  if (a.action === "find") {
     if (!a.keyword_name) return gitError("keyword_name required");
     const needle = norm(a.keyword_name);
-    const hits: Dict[] = [];
-    for (const lib of await readLibraries(c.space, rp, rp))
-      for (const kw of lib["keywords"] as Dict[]) {
-        const kn = norm(String(kw["name"]));
-        if (kn === needle || (a.fuzzy && kn.includes(needle)))
-          hits.push({
-            keyword: kw["name"],
-            library: lib["library"],
-            file: lib["file"],
-            import: lib["recommended_import"],
-            args: kw["args"] ?? [],
-            doc: kw["doc"] ?? "",
-            exact: kn === needle,
-          });
-      }
-    hits.sort((x, y) => {
-      const [p, q] = [String(x["keyword"]), String(y["keyword"])];
-      return (x["exact"] ? 0 : 1) - (y["exact"] ? 0 : 1) || (p < q ? -1 : p > q ? 1 : 0);
-    });
-    return ok({ found: hits.length > 0, query: a.keyword_name, count: hits.length, matches: hits });
+    const matches = (await readLibraries(c.space, rp, rp)).flatMap((l) =>
+      l.keywords
+        .filter((kw) => norm(kw.name) === needle || (a.fuzzy && norm(kw.name).includes(needle)))
+        .map(({ name: keyword, args, doc }) => ({
+          ...{ keyword, library: l.library, file: l.file, import: l.recommended_import, args, doc },
+          exact: norm(keyword) === needle,
+        })),
+    );
+    matches.sort(
+      (x, y) =>
+        Number(y.exact) - Number(x.exact) || (x.keyword < y.keyword ? -1 : x.keyword > y.keyword ? 1 : 0),
+    );
+    return ok({ found: matches.length > 0, query: a.keyword_name, count: matches.length, matches });
   }
-  if (act === "settings") {
-    if (!a.keywords_used.length) return gitError("keywords_used list required");
-    const index = new Map<string, Dict[]>();
-    for (const l of await readLibraries(c.space, rp, rp))
-      for (const kw of l["keywords"] as Dict[]) {
-        const n = norm(String(kw["name"]));
-        if (!index.has(n)) index.set(n, []);
-        index.get(n)?.push({ library: l["library"], import: l["recommended_import"] });
-      }
-    const resolvedKws: Dict[] = [];
-    const unresolvedKws: string[] = [];
-    const needed = new Map<string, string>();
-    for (const kw of a.keywords_used) {
-      const n = norm(kw);
-      const h = index.get(n)?.[0];
-      if (h) {
-        resolvedKws.push({ keyword: kw, library: h["library"] });
-        needed.set(String(h["library"]), String(h["import"]));
-      } else if (SELENIUM.has(n)) {
-        resolvedKws.push({ keyword: kw, library: "SeleniumLibrary" });
-        needed.set("SeleniumLibrary", "SeleniumLibrary");
-      } else unresolvedKws.push(kw);
+  if (!a.keywords_used.length) return gitError("keywords_used list required");
+  const owners = new Map<string, Library>();
+  for (const l of await readLibraries(c.space, rp, rp))
+    for (const kw of l.keywords) if (!owners.has(norm(kw.name))) owners.set(norm(kw.name), l);
+  const resolved: Dict[] = [];
+  const unresolved: string[] = [];
+  const imports = new Map<string, string>();
+  for (const keyword of a.keywords_used) {
+    const owner = owners.get(norm(keyword));
+    if (owner === undefined && !SELENIUM.has(norm(keyword))) unresolved.push(keyword);
+    else {
+      const library = owner?.library ?? "SeleniumLibrary";
+      resolved.push({ keyword, library });
+      imports.set(library, owner?.recommended_import ?? library);
     }
-    const lines = ["*** Settings ***"];
-    if (a.suite_doc) lines.push(`Documentation    ${a.suite_doc}`);
-    lines.push("");
-    for (const [lib, imp] of needed) {
-      if (lib === "SeleniumLibrary") lines.push("Library    SeleniumLibrary    timeout=10s");
-      else {
-        const ext = suffix(base(imp)).toLowerCase();
-        lines.push(`${ext === ".robot" || ext === ".resource" ? "Resource" : "Library"}    ${imp}`);
-      }
-    }
-    return ok({ settings_block: lines.join("\n"), resolved: resolvedKws, unresolved: unresolvedKws });
   }
-  return gitError("unknown action", "scan|find|settings");
+  const lines = ["*** Settings ***", ...(a.suite_doc ? [`Documentation    ${a.suite_doc}`] : []), ""];
+  for (const [library, from] of imports)
+    if (library === "SeleniumLibrary") lines.push("Library    SeleniumLibrary    timeout=10s");
+    else lines.push(`${/\.(?:robot|resource)$/iu.test(from) ? "Resource" : "Library"}    ${from}`);
+  return ok({ settings_block: lines.join("\n"), resolved, unresolved });
 }
 
 /** Tool `git_rf`: Robot Framework libraries and keywords of a repo. */
-export async function gitRf(c: GitAccount, a: ArgsRf): Promise<Dict> {
-  try {
-    return await rfRepo(c, (a.action || "").trim().toLowerCase(), a);
-  } catch (e) {
-    if (e instanceof ToolRefusal) return gitError(e.message);
-    return gitError(`unexpected: ${strExc(e)}`);
-  }
+export function gitRf(c: GitAccount, a: GitRfArguments): Promise<Dict> {
+  return guard(() => rfRepo(c, a));
 }

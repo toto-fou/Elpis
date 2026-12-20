@@ -12,7 +12,7 @@ import {
 import type { IpConteneurApercu } from "@elpis/sandbox";
 import { configFile } from "@elpis/config";
 import type { Base } from "@elpis/db";
-import { AgentClient, installLegacyImport } from "./files";
+import { AgentClient } from "./files";
 import { commandeStdioHote } from "@elpis/mcp";
 import { Agent } from "undici";
 
@@ -152,7 +152,6 @@ export function composer(tc: ToolhostConfig, o: OptionsComposition): Composition
     const purgees = await sessions.purger();
     if (purgees) o.journal.info(`[PTY] purged ${purgees} abandoned session row(s) (>7d).`);
   };
-  installLegacyImport((compte, d) => rappel.importAncien(compte, d));
   installerInvalidationUsage(invalidateSandboxUsage);
   installerMetrique((nom, valeur, etiquettes) => metriqueHote(o.journal, nom, valeur, etiquettes));
   installerUsageTerminal((uid, racine, quota) => sandboxUsageBytes(uid, racine, { quotaBytes: quota }));
@@ -235,7 +234,6 @@ export function composer(tc: ToolhostConfig, o: OptionsComposition): Composition
       arreterReadinessCache();
       definirFabriqueAgent(null);
       terminaux.tuerTout();
-      installLegacyImport(null);
       installerInvalidationUsage(null);
       installerMetrique(null);
       installerUsageTerminal(null);

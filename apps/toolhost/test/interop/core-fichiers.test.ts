@@ -22,7 +22,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createConnector, listConnectors, remplacerBase } from "@elpis/core/test";
 import { BacTest, PYTHON } from "../files/aides";
 import { arreterFilsCalcul } from "../../src/files/calcul-execution";
-import { configTest, hoteTest, SVC } from "../aides";
+import { ClientRappel } from "../../src/rappel";
+import { configTest, hoteTest, journalMuet, SVC } from "../aides";
 import type { HoteTest } from "../aides";
 import { portLibre } from "./aides-python";
 
@@ -46,6 +47,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : routes de fichiers", () => {
   let core = "";
   let cookie = "";
   let uid = 0;
+  let rappel: ClientRappel;
 
   beforeAll(async () => {
     dossier = realpathSync(mkdtempSync(path.join(tmpdir(), "elpis-core-fichiers-")));
@@ -90,6 +92,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : routes de fichiers", () => {
     app = await creerApp({ mode: "main", journal: journalCore, ...composition });
     await app.listen({ port: 0, host: "127.0.0.1" });
     core = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+    rappel = new ClientRappel({ appUrl: core, jeton: SVC, journal: journalMuet });
     bac = new BacTest(dossier, "alice");
     await bac.startAgent(false);
     agent = new AgentClient(bac);
@@ -174,7 +177,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : routes de fichiers", () => {
       ancien,
       JSON.stringify({ gitlab: { token: "glpat-ancien", user: "alice", url: "https://git.exemple.lan/x" } }),
     );
-    await importLegacyCredentials(agent, uid, "alice");
+    await importLegacyCredentials(agent, rappel, { user_id: uid, username: "alice" });
     expect(await listConnectors(t.base, uid)).toEqual([]);
     expect(existsSync(ancien)).toBe(true);
     const admin = await createUser(t.base, "admin-git", "mdp-admin-git", { isAdmin: 1 });
@@ -187,7 +190,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : routes de fichiers", () => {
       { userId: admin, username: "admin-git" },
     );
     forgetLegacySeen();
-    await importLegacyCredentials(agent, uid, "alice");
+    await importLegacyCredentials(agent, rappel, { user_id: uid, username: "alice" });
     const connecteurs = await listConnectors(t.base, uid);
     expect(connecteurs.map((c) => [c["host"], c["label"]])).toEqual([["git.exemple.lan", "imported"]]);
     expect(existsSync(ancien)).toBe(false);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/git/branches.ts — branch rules shared by the Git panel and the agent's tools: valid names, what the current branch follows, default branch of a repository. */
-import { outputLines } from "./outputs";
+import { textLines } from "../mcp/fs/lines";
 
 /** Runs `git <args>` in the repository: whether it succeeded, and what it printed. */
 export type RunGit = (args: readonly string[]) => Promise<{ readonly ok: boolean; readonly stdout: string }>;
@@ -20,11 +20,20 @@ export function isBranchName(name: string): boolean {
   );
 }
 
+/** A field of each of these references that exists, by the full name of the reference. */
+export async function refField(
+  git: RunGit,
+  field: string,
+  refs: readonly string[],
+): Promise<Map<string, string>> {
+  const { stdout } = await git(["for-each-ref", `--format=%(refname)%00%(${field})`, ...refs]);
+  return new Map(textLines(stdout).map((line) => line.split("\0") as [string, string]));
+}
+
 /** Name git reads as this branch, a local one first, then a remote one: a tag of the same name would otherwise be taken instead; as given when no branch has it, which git then says. */
 export async function branchName(git: RunGit, branch: string): Promise<string> {
   const refs = [`refs/heads/${branch}`, `refs/remotes/${branch}`];
-  const { stdout } = await git(["for-each-ref", "--format=%(refname)%00%(refname:short)", ...refs]);
-  const names = new Map(outputLines(stdout).map((l) => l.split("\0") as [string, string]));
+  const names = await refField(git, "refname:short", refs);
   return refs.map((ref) => names.get(ref)).find((name) => name !== undefined) ?? branch;
 }
 
@@ -38,7 +47,7 @@ export async function tracking(
   // The branches at HEAD only: comparing every branch with its upstream is slow.
   const r = await git(["for-each-ref", "--points-at=HEAD", `--format=${TRACKING}`, "refs/heads"]);
   if (!r.ok) return null;
-  const rows = outputLines(r.stdout).map((line) => line.split("\0"));
+  const rows = textLines(r.stdout).map((line) => line.split("\0"));
   const [, branch = "", upstream = "", track = "", remote = "", pushRemote = ""] =
     rows.find(([head]) => head === "*") ?? [];
   return { branch, upstream: track === "gone" ? "" : upstream, remote, pushRemote };
@@ -55,8 +64,7 @@ export async function defaultBranch(git: RunGit, remote: string, network?: RunGi
     return name;
   }
   const candidates = [scope, "refs/heads/"].flatMap((s) => USUAL_NAMES.map((n) => s + n));
-  const args = ["for-each-ref", "--format=%(refname)%00%(symref)", `${scope}HEAD`, ...candidates];
-  const found = new Map(outputLines((await git(args)).stdout).map((l) => l.split("\0") as [string, string]));
+  const found = await refField(git, "symref", [`${scope}HEAD`, ...candidates]);
   const head = found.get(`${scope}HEAD`);
   const ref = head?.startsWith(scope) ? head : candidates.find((c) => found.has(c));
   return ref?.slice(ref.startsWith(scope) ? scope.length : "refs/heads/".length) ?? null;
@@ -66,6 +74,6 @@ export async function defaultBranch(git: RunGit, remote: string, network?: RunGi
 export async function startPoint(git: RunGit, base: string): Promise<string | null> {
   const [local, remote] = [`refs/heads/${base}`, `refs/remotes/origin/${base}`];
   if ((await git(["merge-base", "--is-ancestor", local, remote])).ok) return remote;
-  const found = outputLines((await git(["for-each-ref", "--format=%(refname)", local, remote])).stdout);
-  return [local, remote].find((ref) => found.includes(ref)) ?? null;
+  const found = await refField(git, "refname", [local, remote]);
+  return [local, remote].find((ref) => found.has(ref)) ?? null;
 }

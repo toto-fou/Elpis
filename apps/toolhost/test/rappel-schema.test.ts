@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   applicableSecretSchema,
-  availableReplySchema,
   axImportLineSchema,
   connectorScopeSchema,
   identityReplySchema,
@@ -19,7 +18,6 @@ import { arbitraryValue, pick, seeded } from "./seeded";
 
 const SCHEMAS = {
   applicableSecretSchema,
-  availableReplySchema,
   axImportLineSchema,
   connectorScopeSchema,
   identityReplySchema,

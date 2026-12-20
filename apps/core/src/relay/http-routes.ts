@@ -10,7 +10,7 @@ import {
   resoudreJeton,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
-import { HttpError } from "@elpis/common";
+import { base64Strict, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { readRepoUrl } from "@elpis/common/repo-url";
 import { ruleCovers } from "@elpis/sandbox/shared";
@@ -20,12 +20,7 @@ import type { Identity } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
 import { ancresDeLaBase, obsKey } from "../bureau";
-import {
-  isHostRegistered,
-  gitCredentialAvailable,
-  listConnectorScopes,
-  resolveGitCredential,
-} from "../git/connectors";
+import { isHostRegistered, listConnectorScopes, resolveGitCredential } from "../git/connectors";
 import type { GitContext } from "../git/connectors";
 import { openPrForHost } from "../git/pr";
 import { gitUser } from "../git/providers";
@@ -107,13 +102,6 @@ function signedContext(uid: number, username: string, identity: Identity): GitCo
   };
 }
 
-const B64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u;
-
-/** Strict standard Base64, `null` when malformed. */
-function base64Strict(s: string): Buffer | null {
-  return B64.test(s) ? Buffer.from(s, "base64") : null;
-}
-
 export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
   const base = dep.auth.base;
   return {
@@ -178,31 +166,6 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
               host: cred.host,
             },
           };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/internal/git/credential/available",
-        processus: ["main"],
-        acces: "service",
-        traiter: async (req, rep) => {
-          const { uid, username, identite } = await compteSigne(dep, req);
-          const { remote_url } = parseParams(req, { query: { remote_url: textParam().default("") } }).query;
-          if (!remote_url) throw new HttpError(400, "remote_url requis");
-          let available = false;
-          try {
-            available = await gitCredentialAvailable(
-              base,
-              uid,
-              remote_url,
-              signedContext(uid, username, identite),
-            );
-          } catch (e) {
-            const name = e instanceof Error ? e.name : typeof e;
-            dep.journal.warn(`[internal] présence d'identifiant git non vérifiée : ${name}`);
-          }
-          rep.header("cache-control", "no-store");
-          return { ok: true, available };
         },
       },
       {

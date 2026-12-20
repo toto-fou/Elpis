@@ -13,7 +13,6 @@ import {
 } from "node:fs";
 import { createServer as serveurHttp } from "node:http";
 import type { IncomingMessage, Server as ServeurHttp, ServerResponse } from "node:http";
-import type { LookupFunction } from "node:net";
 import { createServer } from "node:net";
 import type { Server, Socket } from "node:net";
 import path from "node:path";
@@ -41,6 +40,7 @@ import { Agent } from "undici";
 import type { Dispatcher } from "undici";
 
 import { jeterCorps } from "./agent";
+import { rechercheEpinglee } from "@elpis/http";
 import { parseRepoUrl } from "@elpis/sandbox/shared";
 
 export const UPLOAD = "git-upload-pack";
@@ -91,7 +91,6 @@ export interface VerdictDepot {
 export type GardeTicket = () => Promise<VerdictDepot>;
 
 interface Ticket {
-  readonly uid: number;
   /** « https://hote[:port] ». */
   readonly amont: string;
   /** « /org/depot », sans « .git » ni « / » final. */
@@ -338,18 +337,6 @@ function nomPanneAmont(e: unknown): string {
   return "RemoteProtocolError";
 }
 
-/** Recherche DNS figée sur les adresses validées par la garde (pas de nouvelle résolution). */
-function rechercheFigee(adresses: readonly string[]): LookupFunction {
-  const liste = adresses.map((a) => ({ address: a, family: a.includes(":") ? 6 : 4 }));
-  return (_hote, options, rappel) => {
-    const premiere = liste[0];
-    if (premiere === undefined)
-      rappel(Object.assign(new Error("aucune adresse validée"), { code: "ENOTFOUND" }), "", 0);
-    else if (options.all) rappel(null, liste);
-    else rappel(null, premiere.address, premiere.family);
-  };
-}
-
 /** git gone mid-response: nothing to report (the ignored OSError case). */
 class ClientParti extends Error {}
 
@@ -582,7 +569,7 @@ class ServeurRelais {
       connect: {
         secureContext,
         timeout: 30_000,
-        ...(verdict.adresses ? { lookup: rechercheFigee(verdict.adresses) } : {}),
+        ...(verdict.adresses ? { lookup: rechercheEpinglee(verdict.adresses) } : {}),
       },
       headersTimeout: 300_000,
       bodyTimeout: 300_000,
@@ -731,7 +718,6 @@ export interface SpecRelais {
 }
 
 export interface OptionsTicket {
-  readonly uid: number;
   readonly url: string;
   readonly service: string;
   readonly refs?: Iterable<string>;
@@ -751,7 +737,6 @@ export async function avecTicket<T>(
   if (o.service !== UPLOAD && o.service !== RECEIVE) throw new Error(`unsupported git service: ${o.service}`);
   const [base, depot, origine] = parseRepoUrl(o.url);
   const t: Ticket = {
-    uid: o.uid,
     amont: base,
     depot,
     service: o.service,

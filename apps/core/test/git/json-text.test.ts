@@ -9,13 +9,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setForbiddenAddresses } from "../../src/git/guard";
 import { httpJson } from "../../src/git/http";
 
-const BOM = String.fromCodePoint(0xfeff);
-
 describe("git API client JSON (fake server on the loopback, allowed here only)", () => {
   let srv: Server;
   let port = 0;
   const received: string[] = [];
-  const replies = new Map<string, Buffer>();
+  const replies = new Map<string, string>();
   beforeAll(async () => {
     setForbiddenAddresses(() => false);
     srv = createServer((req, res) => {
@@ -24,7 +22,7 @@ describe("git API client JSON (fake server on the loopback, allowed here only)",
       req.on("end", () => {
         received.push(Buffer.concat(chunks).toString("utf8"));
         res.writeHead(200, { "content-type": "application/json" });
-        res.end(replies.get(req.url ?? "") ?? Buffer.alloc(0));
+        res.end(replies.get(req.url ?? ""));
       });
     });
     await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", () => ok()));
@@ -41,7 +39,7 @@ describe("git API client JSON (fake server on the loopback, allowed here only)",
     });
 
   it("reply body: form → value", async () => {
-    const forms: [string, string | Buffer, boolean, unknown][] = [
+    const forms: [string, string, boolean, unknown][] = [
       ["empty", "", true, {}],
       [
         "object",
@@ -52,16 +50,11 @@ describe("git API client JSON (fake server on the loopback, allowed here only)",
       ["whole-number float", '{"score": 1.0}', true, { score: 1 }],
       // A sign-in page is not a success.
       ["not JSON", "<html>oops</html>", false, "<html>oops</html>"],
-      [
-        "byte order mark",
-        Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("{}")]),
-        false,
-        `${BOM}{}`,
-      ],
+      ["byte order mark", "\ufeff{}", true, {}],
     ];
     const got: unknown[] = [];
     for (const [name, reply] of forms) {
-      replies.set(`/${name.replace(/ /g, "-")}`, typeof reply === "string" ? Buffer.from(reply) : reply);
+      replies.set(`/${name.replace(/ /g, "-")}`, reply);
       const r = await call(`/${name.replace(/ /g, "-")}`);
       got.push([name, r["ok"], r["body"]]);
     }
@@ -69,7 +62,7 @@ describe("git API client JSON (fake server on the loopback, allowed here only)",
   });
 
   it("an integer beyond 2^53 in a reply reads as the nearest number", async () => {
-    replies.set("/big", Buffer.from('{"id": 12345678901234567890}'));
+    replies.set("/big", '{"id": 12345678901234567890}');
     expect((await call("/big"))["body"]).toEqual({ id: 12345678901234567000 });
   });
 

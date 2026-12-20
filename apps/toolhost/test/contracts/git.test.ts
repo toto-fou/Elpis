@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/contracts/git.test.ts — contracts of the sandbox git routes replayed against the real tool host: Python agent without a container, real git, `git http-backend` upstream reached through a LAN address. */
 import { mkdirSync, writeFileSync } from "node:fs";
-import { connect, createServer } from "node:net";
-import type { AddressInfo, Server } from "node:net";
-import { networkInterfaces } from "node:os";
 import path from "node:path";
 
 import { AgentClient, arreterRelais, forgetLegacySeen } from "../../src/files";
@@ -13,35 +10,9 @@ import { dossierTemporaire } from "../aides";
 import { BacTest, PYTHON } from "../files/aides";
 import { demarrerAmont, git, JETON } from "../files/amont-git";
 import type { Amont } from "../files/amont-git";
+import { LAN_ADDRESS } from "../git-real-host";
 import { appelerHote, hoteTest, routesDuDomaine, verifierToolhost } from "./aides";
 import type { HoteTest } from "./aides";
-
-function lanIp(): string | null {
-  for (const list of Object.values(networkInterfaces()))
-    for (const a of list ?? [])
-      if (
-        a.family === "IPv4" &&
-        !a.internal &&
-        /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/u.test(a.address)
-      )
-        return a.address;
-  return null;
-}
-
-const IP = lanIp();
-
-/** TCP relay from `ip:port` to the loopback upstream (the git relay refuses loopback). */
-async function tcpRelay(ip: string, port: number): Promise<{ port: number; close(): Promise<void> }> {
-  const s: Server = createServer((c) => {
-    const u = connect(port, "127.0.0.1");
-    c.pipe(u);
-    u.pipe(c);
-    c.on("error", () => u.destroy());
-    u.on("error", () => c.destroy());
-  });
-  await new Promise<void>((ok) => s.listen(0, ip, ok));
-  return { port: (s.address() as AddressInfo).port, close: () => new Promise((ok) => s.close(() => ok())) };
-}
 
 let root = "";
 let cleanup: () => void = () => undefined;
@@ -184,23 +155,18 @@ describe.skipIf(!PYTHON)("REST contracts: sandbox git, local routes (real tool h
   }, 30_000);
 });
 
-describe.skipIf(!PYTHON || !IP)(
+describe.skipIf(!PYTHON || !LAN_ADDRESS)(
   "REST contracts: sandbox git, network through the relay (upstream on the local network)",
   () => {
     let upstream: Amont;
-    let relay: { port: number; close(): Promise<void> };
     let url = "";
 
     beforeEach(async () => {
-      upstream = await demarrerAmont(root);
-      relay = await tcpRelay(IP as string, Number(new URL(upstream.url).port));
-      url = `http://${IP}:${relay.port}/depot.git`;
+      upstream = await demarrerAmont(root, true, LAN_ADDRESS ?? "");
+      url = upstream.url;
     });
 
-    afterEach(async () => {
-      await relay.close();
-      await upstream.fermer();
-    });
+    afterEach(() => upstream.fermer());
 
     it("clone, pull, push, fetch", async () => {
       const credentials = { cred_user: "u", cred_token: JETON, cred_origin: new URL(url).origin };

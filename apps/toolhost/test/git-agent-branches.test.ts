@@ -5,14 +5,16 @@ import path from "node:path";
 import type { Dict } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { gitAction } from "../src/mcp/git/action";
 import type { GitAccount } from "../src/mcp/git/common";
+import type { GitActionArguments } from "../src/mcp/git/git-arguments-schema";
 import { gitAbandon, gitCommit, gitInspect, gitStartWork, gitSubmit } from "../src/mcp/git/work";
 import type { PrPort } from "../src/mcp/git/work";
 import { PYTHON } from "./files/aides";
 import { git } from "./files/amont-git";
 import {
   agentAccount,
+  agentAction,
+  cloneOf,
   commitFiles,
   headOf,
   LAN_ADDRESS,
@@ -44,25 +46,11 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("branches of the agent", { timeout: 60_
     await host.close();
   });
 
-  /** Clone of the upstream; it is then reached through the relay. */
-  function clone(...options: string[]): void {
-    git(host.work, "clone", "-q", ...options, up.bare, "p");
-    git(p, "remote", "set-url", "origin", up.url);
-  }
+  const clone = (...options: string[]): string => cloneOf(host, up, "p", ...options);
   const start = (a: { repo?: string; branch_intent?: string; base?: string } = {}): Promise<Dict> =>
     gitStartWork(account, { repo: "p", branch_intent: "fix-it", base: "", ...a });
   const inspect = (): Promise<Dict> => gitInspect(account, { repo: "p" });
-  const action = (a: {
-    action: string;
-    branch?: string;
-    target?: string;
-    strategy?: string;
-  }): Promise<Dict> =>
-    gitAction(account, {
-      ...{ repo: "p", branch: "", paths: [], create: false, message: "", target: "", strategy: "" },
-      dry_run: false,
-      ...a,
-    });
+  const action = (a: Partial<GitActionArguments>): Promise<Dict> => agentAction(account, a);
   const current = (): string => git(p, "branch", "--show-current").trim();
   const tip = (ref: string): string => git(p, "rev-parse", ref).trim();
 

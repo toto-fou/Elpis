@@ -10,6 +10,7 @@ import {
   pathForType,
   readRepoUrl,
   readScope,
+  refusedInClear,
 } from "@elpis/common/repo-url";
 import type { Base } from "@elpis/db";
 
@@ -18,8 +19,8 @@ import type { Acteur } from "../secrets/stockage";
 import {
   awaitsVerification,
   createConnector,
+  effectiveApi,
   findForHost,
-  isRefusedInClear,
   updateConnector,
 } from "./connectors";
 import { httpJson } from "./http";
@@ -52,11 +53,12 @@ export async function saveGitCredential(
   const path = credentialScope(accounts, r, o.scope);
   if (path === null) return null;
   const existing = accounts.find((c) => c.path === pathForType(path, c.provider_type));
-  if (isRefusedInClear(r, existing)) return null;
+  if (refusedInClear(r, existing && effectiveApi(existing))) return null;
   if (existing !== undefined) {
     // Account imported from the sandbox, to verify: its type and API come from the agent, an entry at clone does not validate it.
     if (await awaitsVerification(base, existing)) return null;
-    await updateConnector(base, uid, existing.id, { token: trimmed, username: username || null }, actor);
+    const fields = { token: trimmed, ...(username ? { username } : {}) };
+    await updateConnector(base, uid, existing.id, fields, actor);
     return existing.id;
   }
   const http: Http =
@@ -110,19 +112,8 @@ export async function importLegacyGitCredentials(
         options.onRefused?.();
         continue;
       }
-      await createConnector(
-        base,
-        uid,
-        type,
-        host,
-        {
-          token,
-          username: entry.user,
-          label: "imported",
-          source: "sandbox-file",
-        },
-        actor,
-      );
+      const fields = { token, username: entry.user, label: "imported", source: "sandbox-file" } as const;
+      await createConnector(base, uid, type, host, fields, actor);
       created += 1;
     }
     return created;

@@ -384,8 +384,7 @@ describe.skipIf(!PYTHON)("runNetwork: profile Git rule", () => {
     upstream.url.slice("http://".length, upstream.url.indexOf("/", "http://".length));
   const clone = (src: GitSource, extra: Record<string, unknown> = {}, url = upstream.url, dest = "copie") =>
     runNetwork(agent, "", ["clone", "-q", "--", url, dest], {
-      uid: 1,
-      username: "bob",
+      account: { user_id: 1, username: "bob" },
       url,
       source: src,
       auth: { user: "u", token: JETON, origin: new URL(url).origin },

@@ -10,7 +10,7 @@ import {
   sandboxUsageBytes,
   UPLOAD_TMP_SUFFIX,
 } from "@elpis/sandbox";
-import { estDict, fixedText, HttpError, integerFromText } from "@elpis/common";
+import { base64Strict, estDict, fixedText, HttpError, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { z } from "zod";
 import { config } from "@elpis/config";
@@ -24,7 +24,6 @@ import {
 import {
   AgentError,
   agentHttp,
-  base64Strict,
   MAX_FILE,
   recordMove,
   sandboxAppendChunk,

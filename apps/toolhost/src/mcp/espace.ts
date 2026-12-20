@@ -3,16 +3,8 @@
 import { bacDeLOutil } from "@elpis/sandbox";
 import type { PortProfilRappel, UserSandbox } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
-import { AgentError, findRepos, pull, remoteUrl, run, runNetwork } from "../files";
-import type {
-  AgentClient,
-  AgentListing,
-  AgentRead,
-  GitResult,
-  ListEntry,
-  NetworkOptions,
-  StatEntry,
-} from "../files";
+import { AgentError, run } from "../files";
+import type { AgentClient, AgentListing, AgentRead, GitResult, ListEntry, StatEntry } from "../files";
 import { foldConfusable, twinMessage } from "@elpis/mcp-tools";
 import { userIdFor } from "@elpis/security";
 
@@ -138,30 +130,6 @@ export class Espace {
   /** git run by the agent. */
   git(rel: string, args: Iterable<string>, o: Parameters<typeof run>[3] = {}): Promise<GitResult> {
     return run(this.agent, rel, args, o);
-  }
-
-  /** Network command through the authenticating relay. */
-  gitReseau(rel: string, args: Iterable<string>, o: NetworkOptions): Promise<GitResult> {
-    return runNetwork(this.agent, rel, args, o);
-  }
-
-  /** `git pull <mode> <remote> [<branch>]`: fetch through the relay, local merge. */
-  gitPull(
-    rel: string,
-    remote: string,
-    branch: string,
-    mode: string,
-    o: Omit<NetworkOptions, "url" | "pushRefs">,
-  ): Promise<GitResult> {
-    return pull(this.agent, rel, remote, branch, mode, o);
-  }
-
-  gitRemoteUrl(rel: string, remote: string, o: { push?: boolean } = {}): Promise<string> {
-    return remoteUrl(this.agent, rel, remote, o);
-  }
-
-  gitDepots(o: Parameters<typeof findRepos>[1] = {}): Promise<string[]> {
-    return findRepos(this.agent, o);
   }
 
   /** Warning when creating `rel` introduces a name that differs from a neighbor only by accents or case; never blocking. */

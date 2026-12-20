@@ -47,18 +47,12 @@ export interface RappelFichiers extends GitSource {
     token: string,
     scope?: string | null,
   ): Promise<boolean>;
-  /** Connectors created, `-1` when the import failed, `IMPORT_KEPT` when hosts were refused (file kept). */
-  importAncien(
-    account: { readonly user_id: number; readonly username: string },
-    data: Buffer,
-  ): Promise<number>;
 }
 
 /** Without a reachable core: like an empty database (`{}`), nothing saved or imported. */
 export const RAPPEL_ABSENT: RappelFichiers = {
   quotaCompte: () => Promise.resolve(null),
   enregistrerIdentifiantGit: () => Promise.resolve(false),
-  importAncien: () => Promise.resolve(-1),
   gitCredential: () => Promise.resolve(null),
   connectorScopes: () => Promise.resolve([]),
 };

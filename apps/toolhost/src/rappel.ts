@@ -16,7 +16,6 @@ import type { PrOutcome } from "./mcp/git/work";
 import { decrire } from "./decrire";
 import {
   applicableSecretSchema,
-  availableReplySchema,
   axImportLineSchema,
   axImportReplySchema,
   connectorScopeSchema,
@@ -214,24 +213,6 @@ export class ClientRappel {
     const reply = d === null ? null : d["credential"];
     const credential = reply === null || reply === undefined ? null : parseGitCredential(reply);
     return this.remember(key, credential, credential !== null);
-  }
-
-  /** A git account provides a token this caller can use for `remoteUrl`, without reading it: nothing is counted or logged in the vault (tool messages). */
-  async identifiantGitDisponible(account: CompteSigne, remoteUrl: string): Promise<boolean> {
-    const signed = gitAccount(account);
-    if (signed === null || !remoteUrl) return false;
-    const key = `gitdispo:${callerKey(signed, remoteUrl)}`;
-    const c = this.lookup(key);
-    if (c.found) return c.value === true;
-    const d = await this.callCore(
-      "GET",
-      "/api/internal/git/credential/available",
-      { remote_url: remoteUrl },
-      undefined,
-      signed,
-    );
-    const available = readReply(availableReplySchema, d)?.available === true;
-    return this.remember(key, available, available);
   }
 
   /** Scopes of the git accounts of the signed account (Git rule "accounts"): host, path (`""`: the whole host), exact case; throws when the core does not give them. */

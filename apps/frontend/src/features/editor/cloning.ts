@@ -5,28 +5,22 @@ import {
   cloneFolder,
   coveringAccount,
   credentialScope,
-  isLocalServer,
+  ofServer,
   pathForType,
   readRepoUrl,
-  serverKey,
+  refusedInClear,
 } from "@elpis/common/repo-url";
 import type { RepoUrl } from "@elpis/common/repo-url";
+import type { ConnecteurGit } from "@elpis/contracts";
 
 import { t } from "../../platform/i18n";
 import { accountTarget, scopeLevels } from "../../utils/git-scope";
 
 /** What the window reads from a git account. */
-export interface CloneAccount {
-  readonly id: string | number;
-  readonly host: string;
-  readonly path: string | null;
-  readonly provider_type?: string | undefined;
-  readonly api_base?: string | undefined;
-  readonly label?: string | undefined;
-  readonly has_token?: boolean | undefined;
-  readonly to_verify?: boolean | undefined;
-  readonly last_used?: unknown;
-}
+export type CloneAccount = Pick<ConnecteurGit, "id" | "host" | "path"> &
+  Partial<
+    Pick<ConnecteurGit, "provider_type" | "api_base" | "label" | "has_token" | "to_verify" | "last_used">
+  >;
 
 /** Repo access for the typed address: nothing typed, non-http(s) address, git account the server will use (usable, without token, or with an imported token to verify: it tries no other), or no account; `cleartext`: http address, so what leaves is not encrypted. */
 type AccessClone =
@@ -44,18 +38,13 @@ type RepoAccess = Pick<RepoUrl, "scheme" | "host" | "path"> & {
   readonly savable: boolean;
 };
 
-/** Accounts that have a scope: the ones the server considers for a repo. */
-function boundedAccounts<C extends CloneAccount>(accounts: readonly C[] | null | undefined): C[] {
-  return (accounts ?? []).filter((c) => c.path !== null);
-}
-
 /** Accounts whose repos can be listed: a scope and a readable token. */
-export function usableAccounts<C extends CloneAccount>(accounts: readonly C[] | null | undefined): C[] {
-  return boundedAccounts(accounts).filter((c) => c.has_token !== false);
+export function usableAccounts<C extends CloneAccount>(accounts: readonly C[]): C[] {
+  return accounts.filter((c) => c.path !== null && c.has_token !== false);
 }
 
 /** Accounts whose repos the window offers: usable, and of a type that can list them (`generic` has no API). */
-export function listableAccounts<C extends CloneAccount>(accounts: readonly C[] | null | undefined): C[] {
+export function listableAccounts<C extends CloneAccount>(accounts: readonly C[]): C[] {
   return usableAccounts(accounts).filter((c) => c.provider_type !== "generic");
 }
 
@@ -65,15 +54,13 @@ export function repoOrigin(url: string): string {
   return r === null ? "" : `${r.scheme}://${r.host}`;
 }
 
-export function cloneAccess(url: string, accounts: readonly CloneAccount[] | null | undefined): AccessClone {
+export function cloneAccess(url: string, accounts: readonly CloneAccount[]): AccessClone {
   if (!url.trim()) return { state: "empty" };
   const repo = readRepoUrl(url);
   if (repo === null) return { state: "invalid" };
   const { scheme, host, path } = repo;
-  const account = coveringAccount(accounts ?? [], repo);
-  // Over http, the server only lets a stored token leave for a local-network host, or if the account API is itself http.
-  const plainRefused =
-    scheme === "http" && !isLocalServer(host) && !(account?.api_base ?? "").startsWith("http://");
+  const account = coveringAccount(accounts, repo);
+  const plainRefused = refusedInClear(repo, account?.api_base);
   const origin = repoOrigin(url);
   const common = { scheme, host, path, origin, cleartext: scheme === "http", savable: !plainRefused };
   if (account === undefined || plainRefused) return { state: "none", ...common };
@@ -105,7 +92,7 @@ export function readAddress(url: string): AddressReading {
 }
 
 /** Example address for the field: on the host of the last account used, in its organization if it has one; without an account, a fictitious forge. */
-export function exampleAddress(accounts: readonly CloneAccount[] | null | undefined): string {
+export function exampleAddress(accounts: readonly CloneAccount[]): string {
   const c = lastUsed(usableAccounts(accounts));
   if (c === null) return t("editor:clone.example_default");
   const schema = (c.api_base ?? "").startsWith("http://") ? "http" : "https";
@@ -127,10 +114,10 @@ interface ScopeChoice {
 /** Scopes where typed credentials can be stored for this repo, from the whole host down to the repo, and the one the server would take by default; `defaultScope` `null`: it would store nothing (repo at an unreadable address on a host that has an account, credentials sent in the clear to a public host), they then serve only this clone. */
 export function credentialScopes(
   access: AccessClone,
-  accounts: readonly CloneAccount[] | null | undefined,
+  accounts: readonly CloneAccount[],
 ): { choices: ScopeChoice[]; defaultScope: string | null } {
   if (access.state === "empty" || access.state === "invalid") return { choices: [], defaultScope: null };
-  const bounded = boundedAccounts(accounts).filter((c) => serverKey(c.host, access.scheme) === access.host);
+  const bounded = ofServer(accounts, access);
   const choices = scopeLevels(access.path).map((n) => {
     const existing = bounded.find((c) => c.path === pathForType(n, c.provider_type));
     return {
@@ -155,7 +142,7 @@ function lastUsed<C extends CloneAccount>(accounts: readonly C[]): C | null {
 }
 
 /** Account whose repos are offered on opening: the only one that can list them, else the last used; `null` without such an account. */
-export function proposedAccount<C extends CloneAccount>(accounts: readonly C[] | null | undefined): C | null {
+export function proposedAccount<C extends CloneAccount>(accounts: readonly C[]): C | null {
   return lastUsed(listableAccounts(accounts));
 }
 

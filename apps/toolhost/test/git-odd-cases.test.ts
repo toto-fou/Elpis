@@ -6,10 +6,9 @@ import path from "node:path";
 import type { Dict } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { gitAction } from "../src/mcp/git/action";
 import { gitClone } from "../src/mcp/git/clone";
 import type { GitAccount } from "../src/mcp/git/common";
-import { gitQuery } from "../src/mcp/git/query";
+import type { GitActionArguments } from "../src/mcp/git/git-arguments-schema";
 import { AgentError } from "../src/files";
 import { ensureConfig } from "../src/mcp/git/common";
 import { gitCommit, gitInspect, gitStartWork } from "../src/mcp/git/work";
@@ -17,6 +16,9 @@ import { PYTHON } from "./files/aides";
 import { git } from "./files/amont-git";
 import {
   agentAccount,
+  agentAction,
+  agentQuery,
+  cloneOf,
   commitFiles,
   headOf,
   LAN_ADDRESS,
@@ -45,25 +47,11 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("unusual repositories", { timeout: 60_0
     await host.close();
   });
 
-  /** Clone of the upstream, then reached through the relay. */
-  function clone(): void {
-    git(host.work, "clone", "-q", up.bare, "p");
-    git(p, "remote", "set-url", "origin", up.url);
-  }
+  const clone = (): string => cloneOf(host, up);
   const post = (route: string, data: Dict = {}) => host.call("POST", route, { repo: "p", ...data });
   const get = (route: string, data: Dict = {}) => host.call("GET", route, { repo: "p", ...data });
   const config = (key: string): string => git(p, "config", "--local", "--get", key).trim();
-  const action = (a: {
-    action: string;
-    branch?: string;
-    paths?: string[];
-    strategy?: string;
-  }): Promise<Dict> =>
-    gitAction(account, {
-      ...{ repo: "p", branch: "", paths: [], create: false, message: "", target: "", strategy: "" },
-      dry_run: false,
-      ...a,
-    });
+  const action = (a: Partial<GitActionArguments>): Promise<Dict> => agentAction(account, a);
 
   describe("in the panel", () => {
     it("status: a file that became a link is changed, one announced without its content is new", async () => {
@@ -147,8 +135,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("unusual repositories", { timeout: 60_0
 
     it("a branch the clone does not follow: forcing is refused, and how to follow it is said", async () => {
       up.publish("feature", { "f.txt": "f\n" });
-      git(host.work, "clone", "-q", "--single-branch", up.bare, "p");
-      git(p, "remote", "set-url", "origin", up.url);
+      cloneOf(host, up, "p", "--single-branch");
       git(p, "switch", "-q", "-c", "feature");
       const mine = commitFiles(p, { "mine.txt": "m\n" }, "mine");
       const refused = await post("push", { force: true, branch: "feature" });
@@ -190,9 +177,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("unusual repositories", { timeout: 60_0
       commitFiles(p, all("mine\n"), "mine");
       const r = await action({ action: "merge", branch: "side", strategy: "no-ff" });
       expect(r, JSON.stringify(r)).toMatchObject({ ok: false, conflicts: [...names].sort() });
-      const query = { repo: "p", action: "conflicts", target: "", target2: "", pattern: "" };
-      const numbers = { max_count: 20, ignore_case: false, start_line: 1, max_lines: 100 };
-      expect(JSON.stringify(await gitQuery(account, { ...query, ...numbers }))).toContain("é t.txt");
+      expect(JSON.stringify(await agentQuery(account, { action: "conflicts" }))).toContain("é t.txt");
       // Resolved with one's own side: nothing differs, and the merge still has to be finished.
       for (const n of names) writeFile(p, n, "mine\n");
       const c = await gitCommit(account, { repo: "p", message: "Merge side", scope: "auto", paths: [] });

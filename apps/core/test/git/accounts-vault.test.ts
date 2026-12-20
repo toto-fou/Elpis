@@ -31,7 +31,6 @@ import {
   userContext,
   createConnector,
   getConnector,
-  gitCredentialAvailable,
   resolveGitCredential,
   updateConnector,
 } from "../../src/git/connectors";
@@ -385,49 +384,20 @@ describe.each(ENGINES)("git accounts on the vault (%s)", (engine) => {
     );
   });
 
-  it("git credential presence (tool messages): signed account, same rules as the read, nothing counted nor logged; hosts of the signed account's git accounts only", async () => {
+  it("internal git credential: nothing for a sub-agent the secret's policy leaves out; hosts of the signed account's git accounts only", async () => {
     const actor = { userId: bob, username: "bob" };
     const cid = await createConnector(t.base, bob, "gitea", "10.0.0.43:3000", { token: "tok-pres" }, actor);
     const sid = Number((await row(cid))["secret_id"]);
-    const url = encodeURIComponent("http://10.0.0.43:3000/a/b.git");
-    const path = `/api/internal/git/credential/available?remote_url=${url}`;
-    const uses = async (): Promise<number> => Number((await secret(sid))?.["use_count"]);
-    const used = events("vault.secret.used").length;
-    expect((await internal("GET", path, null)).statusCode).toBe(401);
-    const r = await internal("GET", path, envelope(bob, "bob"));
-    expect(r.headers["cache-control"]).toBe("no-store");
-    expect(r.json()).toEqual({ ok: true, available: true });
-    expect((await internal("GET", path, envelope(alice, "alice"))).json()).toEqual({
-      ok: true,
-      available: false,
-    });
-    const other = `/api/internal/git/credential/available?remote_url=${encodeURIComponent("https://github.com/o/r.git")}`;
-    expect((await internal("GET", other, envelope(bob, "bob"))).json()).toEqual({
-      ok: true,
-      available: false,
-    });
     await modifierSecret(t.base, bob, sid, { policy: { subagents: false } }, actor);
+    const path = `/api/internal/git/credential?remote_url=${encodeURIComponent("http://10.0.0.43:3000/a/b.git")}`;
     const subagentEnvelope = sign(
       creerIdentite({ user_id: bob, username: "bob", chat_id: "c#task-x", subagent: { type: "explore" } }),
       SVC,
     );
-    expect((await internal("GET", path, subagentEnvelope)).json()).toEqual({ ok: true, available: false });
-    expect((await internal("GET", path, envelope(bob, "bob"))).json()).toEqual({
-      ok: true,
-      available: true,
+    expect((await internal("GET", path, subagentEnvelope)).json()).toEqual({ ok: true, credential: null });
+    expect((await internal("GET", path, envelope(bob, "bob"))).json()).toMatchObject({
+      credential: { token: "tok-pres" },
     });
-    expect(await gitCredentialAvailable(t.base, bob, decodeURIComponent(url), userContext(actor))).toBe(true);
-    expect(await uses()).toBe(0);
-    expect(events("vault.secret.used")).toHaveLength(used);
-    setVaultKey(randomBytes(32).toString("base64"));
-    try {
-      expect((await internal("GET", path, envelope(bob, "bob"))).json()).toEqual({
-        ok: true,
-        available: false,
-      });
-    } finally {
-      setVaultKey(key);
-    }
     const hosts = "/api/internal/git/connector-hosts";
     expect((await internal("GET", `${hosts}?user_id=${bob}`, null)).statusCode).toBe(401);
     const bobsHosts = (await internal("GET", `${hosts}?user_id=${alice}`, envelope(bob, "bob"))).json() as {
@@ -555,7 +525,6 @@ describe.each(ENGINES)("git accounts on the vault (%s)", (engine) => {
       user_id: alice,
       details: { code: "secret_unverified", usage: "git" },
     });
-    expect(await gitCredentialAvailable(t.base, alice, "https://gl.lan/x/y.git", ctx)).toBe(false);
     expect((await gitAccounts(alice)).find((c) => c["id"] === l?.["id"])).toMatchObject({ has_token: false });
     const read = await internal(
       "GET",

@@ -10,25 +10,25 @@ import {
   safeSlice,
   trimChars,
   trimEndChars,
+  Utf8EncodeError,
   warnThrottled,
 } from "@elpis/common";
 import { config } from "@elpis/config";
 import { RelayRefused } from "@elpis/sandbox/shared";
-import { AgentError } from "../../files";
-import type { CallbackAccount, GitResult, GitSource, NetworkOptions } from "../../files";
+import { AgentError, pull, remoteUrl, runNetwork } from "../../files";
+import type { CallbackAccount, GitResult, GitSource, NetworkOptions, PullMode } from "../../files";
 import { err, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
-import { current, lireSousAgent, userIdFor } from "@elpis/security";
+import { current, lireSousAgent } from "@elpis/security";
 import type { SousAgentHote } from "@elpis/security";
 
 import { agentEnAnglais, enAnglais, strErreurAnglais } from "../anglais";
 import type { Espace } from "../espace";
 import { defaultBranch, isBranchName } from "../../git/branches";
 import type { RunGit } from "../../git/branches";
-import { outputLines } from "../../git/outputs";
-import { redactedCause } from "../../redacted-cause";
 import { ToolRefusal } from "../../tool-refusal";
-import { noterHistoriqueIndisponible } from "../changements";
+import { avecChangements } from "../changements";
+import { textLines } from "../fs/lines";
 import { parseGitPolicyFile } from "./git-policy-schema";
 
 /** `TIMEOUT`: LOCAL git commands (the network has its own, 120 s), read once. */
@@ -60,11 +60,6 @@ const DEFAULT_AGENT_BRANCH_PREFIXES: readonly string[] = [
 /** Files in conflict, one per NUL field: git would otherwise quote a name with an accent. */
 export const CONFLICTED = ["git", "diff", "--name-only", "-z", "--diff-filter=U"];
 export const INIT_SCAFFOLD_MSG = "chore: initialize repository";
-
-/** Message of a carried error (AgentError: `code: message`). */
-export function strExc(e: unknown): string {
-  return e instanceof Error ? strErreurAnglais(e) : String(e);
-}
 
 /** Messages whose head is not a short code → stable code. */
 const GIT_CODES: readonly (readonly [RegExp, string])[] = [
@@ -154,10 +149,8 @@ export function containerCwd(rel: string): string {
   return "/work" + (rel ? "/" + rel : "");
 }
 
-/** Parts (root excluded) and absoluteness of a POSIX path. */
-function posixParts(p: string): { absolute: boolean; parts: string[] } {
-  return { absolute: p.startsWith("/"), parts: p.split("/").filter((x) => x !== "" && x !== ".") };
-}
+/** Names a POSIX path goes through. */
+export const pathParts = (path: string): string[] => path.split("/").filter((x) => x !== "" && x !== ".");
 
 /** Conversation and sub-agent of a tool call, signed with the account in every git callback to the core (vault policy and journal). */
 interface GitCaller {
@@ -177,83 +170,58 @@ export function callerOf(ctx: Pick<ContexteAppel, "meta">): GitCaller {
   };
 }
 
+/** Body of a tool: a `ToolRefusal` or a text with no UTF-8 form becomes the envelope of its message, a refusal of the relay that of its code; any other failure becomes `unexpected: …`. */
+export async function guard(f: () => Promise<Dict>): Promise<Dict> {
+  try {
+    return await f();
+  } catch (e) {
+    if (e instanceof ToolRefusal || e instanceof Utf8EncodeError) return gitError(e.message);
+    if (e instanceof RelayRefused) return gitError(e.code, enAnglais(e.message));
+    return gitError(`unexpected: ${strErreurAnglais(e)}`);
+  }
+}
+
 /** Account of a call: the space of its sandbox, the source of the git credentials (callback to the core), the account id, the caller (conversation, sub-agent). */
 export class GitAccount {
   readonly username: string;
   readonly source: GitSource & {
     identityForUsername?: (u: string) => Promise<{ readonly user_id: number } | null>;
-    identifiantGitDisponible?: (account: CallbackAccount, remoteUrl: string) => Promise<boolean>;
   };
   readonly caller: GitCaller;
-  private readonly opened: Espace | null;
+  readonly space: Espace;
   private knownId: number | null = null;
+  /** The last network operation of the call was given a stored token. */
+  credentialed = false;
 
-  constructor(
-    username: string,
-    space: Espace | null,
-    source: GitAccount["source"],
-    caller: GitCaller = NO_CALLER,
-  ) {
+  constructor(username: string, space: Espace, source: GitAccount["source"], caller: GitCaller = NO_CALLER) {
     this.username = username;
-    this.opened = space;
+    this.space = space;
     this.source = source;
     this.caller = caller;
   }
 
-  /** Conversation and sub-agent as signed with the account (absent: nothing). */
-  get signed(): { chat_id?: string; subagent?: SousAgentHote } {
-    return {
-      ...(this.caller.chat_id ? { chat_id: this.caller.chat_id } : {}),
-      ...(this.caller.subagent ? { subagent: this.caller.subagent } : {}),
-    };
-  }
-
-  /** Account of a callback to the core for `uid`, caller included. */
+  /** Account of a callback to the core for `uid`, with the conversation and the sub-agent of the call (absent: nothing). */
   callbackAccount(uid: number): CallbackAccount {
-    return { user_id: uid, username: this.username, ...this.signed };
+    const { chat_id, subagent } = this.caller;
+    const call = { ...(chat_id ? { chat_id } : {}), ...(subagent ? { subagent } : {}) };
+    return { user_id: uid, username: this.username, ...call };
   }
 
-  get space(): Espace {
-    if (this.opened === null) throw new Error("the account's space is not open");
-    return this.opened;
-  }
-
-  /** Account id: envelope identity, otherwise asked back from the core; never 0 for an account known on a remote host. */
+  /** Account id: the one of the call, otherwise asked back from the core; 0 when nobody knows it. */
   async uid(): Promise<number> {
-    if (this.knownId !== null) return this.knownId;
-    let failed = false;
-    let id =
-      this.opened !== null
-        ? Math.max(0, this.opened.uid)
-        : await userIdFor(this.username).catch((e: unknown) => {
-            warnThrottled("git: resolving the account id", redactedCause(e));
-            failed = true;
-            return 0;
-          });
-    if (!id && this.source.identityForUsername)
-      id =
-        (
-          await this.source.identityForUsername(this.username).catch((e: unknown) => {
-            warnThrottled("git: resolving the account identity", redactedCause(e));
-            failed = true;
-            return null;
-          })
-        )?.user_id ?? 0;
-    if (!id && failed) noterHistoriqueIndisponible(this.username);
-    this.knownId = id;
-    return id;
+    this.knownId ??=
+      Math.max(0, this.space.uid) || ((await this.source.identityForUsername?.(this.username))?.user_id ?? 0);
+    return this.knownId;
   }
 }
 
-/** Whether a Git account gives this caller a token for `url`, without reading it (nothing is counted or journaled in the vault): it decides the advice given on a failure. */
-export async function gitTokenAvailable(c: GitAccount, url: string): Promise<boolean> {
-  const uid = await c.uid();
-  if (!uid || !c.source.identifiantGitDisponible) return false;
-  return c.source.identifiantGitDisponible(c.callbackAccount(uid), url).catch((e: unknown) => {
-    warnThrottled("git: checking the stored credentials", redactedCause(e));
-    return false;
-  });
-}
+/** Body of a tool that changes the working tree: its reply says which files changed, the history keeps them. */
+export const recordingChanges = (c: GitAccount, f: () => Promise<Dict>): Promise<Dict> =>
+  avecChangements(
+    "git",
+    async () => [(await c.uid()) || null, c.username],
+    () => guard(f),
+  );
 
 /** Repo `repo` (relative to /work, or the legacy `git_repos/` layout) holding `.git`, as seen by the agent; returns its path relative to /work. */
 export async function safeRepo(space: Espace, repo: string): Promise<string> {
@@ -261,8 +229,8 @@ export async function safeRepo(space: Espace, repo: string): Promise<string> {
     throw new ToolRefusal(
       "repo required — pass repo='<path>' (relative to sandbox root, e.g. 'myproject' or 'code/web-app'). Use git_query(action='repos') to discover existing repos.",
     );
-  const { absolute, parts } = posixParts(repo);
-  if (absolute || repo.startsWith("~"))
+  const parts = pathParts(repo);
+  if (/^[/~]/u.test(repo))
     throw new ToolRefusal(
       `repo must be a RELATIVE path, not absolute. Got: ${JSON.stringify(repo)}. Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.`,
     );
@@ -295,22 +263,9 @@ export async function safeRepo(space: Espace, repo: string): Promise<string> {
 
 /** Path relative to /work of the file `rel` of the repo `rp`, without reading the disk (links are resolved by the agent). */
 export function repoFile(rp: string, rel: string): string {
-  const s = safePath(rel);
-  const r = normalizePosix(rp ? `${rp}/${s}` : s);
-  if (r === "." || r === ".." || r.startsWith("../") || (rp && r !== rp && !r.startsWith(rp + "/")))
-    throw new ToolRefusal("path outside repo");
-  return r;
-}
-
-/** Normal form of a relative POSIX path. */
-function normalizePosix(p: string): string {
-  const stack: string[] = [];
-  for (const c of p.split("/")) {
-    if (c === "" || c === ".") continue;
-    if (c === ".." && stack.length && stack[stack.length - 1] !== "..") stack.pop();
-    else stack.push(c);
-  }
-  return stack.join("/") || ".";
+  const path = pathParts(`${rp}/${safePath(rel)}`).join("/");
+  if (!path) throw new ToolRefusal("path outside repo");
+  return path;
 }
 
 interface GitOptions {
@@ -373,9 +328,9 @@ async function networkEnvelope(
   timeout: number,
   run: (account: Omit<NetworkOptions, "url" | "pushRefs">) => Promise<GitResult>,
 ): Promise<Dict> {
-  const { username, source } = c;
   try {
-    const own = { uid: await c.uid(), username, source, ...c.signed };
+    const onCredential = (found: boolean): void => void (c.credentialed = found);
+    const own = { account: c.callbackAccount(await c.uid()), source: c.source, onCredential };
     const r = await run({ ...own, timeoutS: timeout, maxOut: MAX_OUT * 4 });
     r.stderr = enAnglais(r.stderr);
     return envelope(cmd, rel, r, timeout, MAX_OUT);
@@ -395,7 +350,7 @@ export function runGitNetwork(
   { timeout = 120, ...o }: { url: string; pushRefs?: Iterable<string>; timeout?: number },
 ): Promise<Dict> {
   return networkEnvelope(c, rel, ["git", ...args], timeout, (account) =>
-    c.space.gitReseau(rel, args, { ...account, ...o }),
+    runNetwork(c.space.agent, rel, args, { ...account, ...o }),
   );
 }
 
@@ -416,7 +371,7 @@ export async function runGitRemote(
 ): Promise<Dict> {
   let url: string;
   try {
-    url = await c.space.gitRemoteUrl(rp, remote);
+    url = await remoteUrl(c.space.agent, rp, remote);
   } catch (e) {
     if (e instanceof RelayRefused) return gitError(e.code, enAnglais(e.message));
     throw e;
@@ -430,19 +385,19 @@ export function runGitPull(
   rel: string,
   remote: string,
   branch: string,
-  mode: string,
+  mode: PullMode,
   timeout: number,
 ): Promise<Dict> {
   const cmd = ["git", "pull", mode, remote, ...(branch ? [branch] : [])];
   return networkEnvelope(c, rel, cmd, timeout, (account) =>
-    c.space.gitPull(rel, remote, branch, mode, account),
+    pull(c.space.agent, rel, remote, branch, mode, account),
   );
 }
 
 /** Line that says why a git command failed: `fatal:`, `error:` or `CONFLICT` first, otherwise the first line that is not a `hint:`. */
 export function failureLine(r: Dict): string {
   const lines = [r["stderr"], r["stdout"]]
-    .flatMap((s) => (typeof s === "string" ? outputLines(s) : []).map((x) => x.trim()))
+    .flatMap((s) => (typeof s === "string" ? textLines(s) : []).map((x) => x.trim()))
     .filter((l) => l && !l.startsWith("hint:"));
   const line = lines.find((l) => /^(?:fatal:|error:|CONFLICT\b)/u.test(l)) ?? lines[0];
   const rc = r["returncode"];
@@ -490,12 +445,6 @@ export async function isHeadPristine(c: GitAccount, rp: string): Promise<boolean
   return last["ok"] === true && ["", `${INIT_SCAFFOLD_MSG}\n`].includes(output(last));
 }
 
-/** A count or line number as git prints it: ASCII digits, white space around ignored; `null` otherwise. */
-export function parseGitNumber(text: string): number | null {
-  const t = text.trim();
-  return /^[0-9]+$/u.test(t) ? Number(t) : null;
-}
-
 export interface Policy {
   /** Default branch of the repo, protected like the others; `null` when nothing tells it. */
   readonly default_branch: string | null;
@@ -532,8 +481,6 @@ export async function repoPolicy(c: GitAccount, rp: string, network = false): Pr
     return pol;
   }
   const policyFile = parseGitPolicyFile(parsed);
-  if (policyFile.unreadable.length)
-    warnThrottled("[git] repository policy keys ignored", new Error(policyFile.unreadable.join(", ")));
   const defaults = [...pol.protected_branches];
   pol.protected_branches.push(...(policyFile.protectedBranches ?? []).filter((b) => !defaults.includes(b)));
   const narrow = policyFile.agentPrefixes;

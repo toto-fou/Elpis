@@ -23,7 +23,7 @@ import { auditEvent, usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
-import { outputLines } from "../git/outputs";
+import { textLines } from "../mcp/fs/lines";
 import { reponseJson } from "../socle";
 import { uidDe } from "./routes-me";
 import { warnUnlessAbsent } from "../redacted-cause";
@@ -92,7 +92,7 @@ async function conteneursEnMarche(_requete: FastifyRequest, reponse: FastifyRepl
   const r = await appelDocker(["ps", ...labelFilter("user_id"), "--format", format], delaisDocker.ps);
   const lignes: string[][] = [];
   if (!r.delaiDepasse && r.code === 0)
-    for (const ligne of outputLines(decoderRemplace(r.sortie))) {
+    for (const ligne of textLines(decoderRemplace(r.sortie))) {
       const parts = ligne.split("\t");
       if (parts.length >= 4) lignes.push(Array.from({ length: 7 }, (_, i) => parts[i] ?? ""));
     }
@@ -108,7 +108,7 @@ async function listerConteneurs(_requete: FastifyRequest, reponse: FastifyReply)
   if (r.delaiDepasse) throw new HttpError(502, "docker ps timeout");
   if (r.code !== 0) throw new HttpError(502, safeSlice(decoderRemplace(r.erreur).trim(), 0, 300));
   const conteneurs: unknown[] = [];
-  for (const brute of outputLines(strictUtf8.decode(r.sortie))) {
+  for (const brute of textLines(strictUtf8.decode(r.sortie))) {
     const ligne = brute.trim();
     if (!ligne) continue;
     let c: unknown;
@@ -206,7 +206,7 @@ export async function arreterInactifs(
   if (r.delaiDepasse || r.code !== 0) return [];
   const arretes: string[] = [];
   const echeance = Date.now() + delaisDocker.budgetGc;
-  for (const brut of outputLines(strictUtf8.decode(r.sortie))) {
+  for (const brut of textLines(strictUtf8.decode(r.sortie))) {
     if (Date.now() >= echeance) break;
     const nom = brut.trim();
     if (!nom) continue;

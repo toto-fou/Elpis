@@ -9,12 +9,13 @@ import {
   isLocalServer,
   pathForType,
   readRepoUrl,
+  refusedInClear,
   serverKey,
   webAddress,
 } from "@elpis/common/repo-url";
 import type { RepoUrl } from "@elpis/common/repo-url";
 import { nomDeriveCoffre } from "@elpis/db";
-import type { Base, Executeur, Valeur } from "@elpis/db";
+import type { Base, Executeur } from "@elpis/db";
 
 import { ErreurSecret } from "../secrets/erreurs";
 import { hoteExact, porteeGit, validerIdentifiant } from "../secrets/portee";
@@ -29,7 +30,7 @@ import {
   verifierSecret,
 } from "../secrets/stockage";
 import type { Acteur, LigneSecret } from "../secrets/stockage";
-import { lireSecretPourUsage, permisPourContexte } from "../secrets/usage";
+import { lireSecretPourUsage } from "../secrets/usage";
 import { parseConnectorRow, parseConnectorRows } from "./connector-row-schema";
 import type { ConnectorRow } from "./connector-row-schema";
 import { apiBaseOf } from "./providers";
@@ -93,10 +94,6 @@ function tokenState(s: LigneSecret | undefined, l: AccountScope): "readable" | "
     warnThrottled(`[git] connector ${l.id} (${l.host}) token unreadable`, e);
     return "unreadable";
   }
-}
-
-function isTokenReadable(s: LigneSecret | undefined, l: AccountScope): boolean {
-  return tokenState(s, l) === "readable";
 }
 
 /** Public view without token nor vault reference (HTTP replies), with the API it reaches, dates in seconds; `has_token` is true only if the vault token is usable, `token_unreadable` if the vault cannot decrypt it; `to_verify`: token imported from the sandbox, which its owner has not verified yet. */
@@ -298,11 +295,11 @@ export async function createConnector(
 }
 
 export type ConnectorFields = Partial<
-  Record<"provider_type" | "host" | "path" | "api_base" | "label" | "username" | "token", string | null>
+  Record<"provider_type" | "host" | "path" | "api_base" | "label" | "username" | "token", string>
 >;
 
 /** API the account's token reaches: the one of its type for its host (override included). */
-function effectiveApi(l: ConnectorRow): string {
+export function effectiveApi(l: ConnectorRow): string {
   return apiBaseOf(l.provider_type, l.host, l.api_base);
 }
 
@@ -317,7 +314,7 @@ function staysOnItsServer(before: ConnectorRow, after: ConnectorRow): boolean {
   return same && (!api || known.map(originOf).includes(originOf(api)));
 }
 
-/** Non-null fields replaced (`path` normalized, lowercased per the type; scope taken by another account: `ScopeTaken`), token only if non-empty (in the vault); without a new token, another server (host or API) or a wider path is refused (`secret_value_required`): a token never follows its account elsewhere; false if nothing to do or not found. */
+/** Given fields replaced (`path` normalized, lowercased per the type; scope taken by another account: `ScopeTaken`), token only if non-empty (in the vault); without a new token, another server (host or API) or a wider path is refused (`secret_value_required`): a token never follows its account elsewhere; false if nothing to do or not found. */
 export async function updateConnector(
   base: Base,
   uid: number,
@@ -328,24 +325,11 @@ export async function updateConnector(
   return base.ecriture(async () => {
     const before = await getConnector(base, uid, cid);
     if (before === null) return false;
-    const sets: string[] = [];
-    const vals: Valeur[] = [];
-    const after: ConnectorRow = { ...before };
-    for (const k of ["provider_type", "host", "api_base", "label", "username"] as const) {
-      const v = fields[k];
-      if (v === null || v === undefined) continue;
-      sets.push(`${k}=?`);
-      vals.push(k === "host" ? v.toLowerCase() : v);
-      after[k] = k === "host" ? v.toLowerCase() : v;
-    }
-    const wanted = fields.path === null || fields.path === undefined ? before.path : fields.path;
-    after.path = wanted === null ? null : pathForType(wanted, after.provider_type);
-    if (after.path !== before.path) {
-      sets.push("path=?");
-      vals.push(after.path);
-    }
-    const token = fields.token || "";
-    if (sets.length === 0 && !token) return false;
+    const { token = "", path = before.path, ...given } = fields;
+    const after: ConnectorRow = { ...before, ...given };
+    if (given.host !== undefined) after.host = given.host.toLowerCase();
+    after.path = path === null ? null : pathForType(path, after.provider_type);
+    if (!token && !Object.keys(given).length && after.path === before.path) return false;
     // The type decides the path's case: changing it can make this account cover another one's place.
     const scopeChanged =
       after.path !== null &&
@@ -358,15 +342,15 @@ export async function updateConnector(
     const hasToken = secret !== null || before.token_enc !== "";
     if (!token && hasToken && !staysOnItsServer(before, after))
       throw new ErreurSecret(400, "secret_value_required", "The token was entered for another server.");
-    if (sets.length > 0) {
-      sets.push("updated_at=?");
-      vals.push(now(), cid, uid);
-      await base.run(`UPDATE git_connectors SET ${sets.join(", ")} WHERE id=? AND owner_user_id=?`, vals);
-    } else await base.run("UPDATE git_connectors SET updated_at=? WHERE id=?", [now(), cid]);
+    const { provider_type, host, api_base, label, username } = after;
+    await base.run(
+      "UPDATE git_connectors SET provider_type=?, host=?, path=?, api_base=?, label=?, username=?, updated_at=? WHERE id=? AND owner_user_id=?",
+      [provider_type, host, after.path, api_base, label, username, now(), cid, uid],
+    );
     if (token) await writeToken(base, after, token, actor);
     else if (secret !== null) {
       const pathChanged = after.path !== before.path && after.path !== null;
-      const loginChanged = after.username !== before.username && isTokenReadable(secret, before);
+      const loginChanged = after.username !== before.username && tokenState(secret, before) === "readable";
       if (pathChanged || loginChanged)
         await modifierSecret(
           base,
@@ -477,25 +461,6 @@ export interface GitCredential {
   connector_id: number;
 }
 
-/** A stored token would go in the clear to a public server: refused, unless the API of the account is itself over http. */
-export function isRefusedInClear({ scheme, host }: RepoUrl, l: ConnectorRow | undefined): boolean {
-  return scheme === "http" && !isLocalServer(host) && !(l && effectiveApi(l).startsWith("http://"));
-}
-
-/** Git account of the repository's server covering it the most precisely, and its API; `null` without one, or if its token would go in the clear to a public server. */
-async function accountOfRepo(
-  base: Base,
-  uid: number,
-  remoteUrl: string,
-): Promise<{ l: ConnectorRow; host: string; apiBase: string; path: string | null } | null> {
-  const r = readRepoUrl(webAddress(remoteUrl));
-  if (!uid || !r?.repo) return null;
-  const { accounts, unreadable } = await findForHost(base, uid, r);
-  const l = unreadable > 0 ? undefined : coveringAccount(accounts, r);
-  if (!l || isRefusedInClear(r, l)) return null;
-  return { l, host: r.host, apiBase: effectiveApi(l), path: r.path && pathForType(r.path, l.provider_type) };
-}
-
 /** Git account of the repository's exact host covering its path, never in the clear to a public host; token read from the vault for this repository (counted, journaled), `last_used` updated; `null` without an account or usable token. */
 export async function resolveGitCredential(
   base: Base,
@@ -503,34 +468,20 @@ export async function resolveGitCredential(
   remoteUrl: string,
   context: GitContext,
 ): Promise<GitCredential | null> {
-  const c = await accountOfRepo(base, uid, remoteUrl);
-  if (c === null) return null;
-  const token = await connectorToken(base, c.l, context, c.path);
+  const r = readRepoUrl(webAddress(remoteUrl));
+  if (!uid || !r?.repo) return null;
+  const { accounts, unreadable } = await findForHost(base, uid, r);
+  const l = unreadable > 0 ? undefined : coveringAccount(accounts, r);
+  if (!l || refusedInClear(r, effectiveApi(l))) return null;
+  const token = await connectorToken(base, l, context, r.path && pathForType(r.path, l.provider_type));
   if (!token) return null;
-  await bumpLastUsed(base, c.l.id);
+  await bumpLastUsed(base, l.id);
   return {
-    username: c.l.username || "",
+    username: l.username || "",
     token,
-    provider_type: c.l.provider_type,
-    host: c.host,
-    api_base: c.apiBase,
-    connector_id: c.l.id,
+    provider_type: l.provider_type,
+    host: r.host,
+    api_base: effectiveApi(l),
+    connector_id: l.id,
   };
-}
-
-/** A token that `resolveGitCredential` would give this context exists (account of the exact host, active secret, scope, policy, attachment, current key), without being read: nothing is counted or journaled. */
-export async function gitCredentialAvailable(
-  base: Base,
-  uid: number,
-  remoteUrl: string,
-  context: GitContext,
-): Promise<boolean> {
-  const c = await accountOfRepo(base, uid, remoteUrl);
-  const s = c === null ? null : await secretOf(base, c.l);
-  if (c === null || s === null || !isTokenReadable(s, c.l)) return false;
-  return permisPourContexte(base, s, {
-    ...context,
-    proprietaire: c.l.owner_user_id,
-    exigeAttachement: false,
-  });
 }

@@ -8,11 +8,14 @@ import type { Tab } from "../../src/features/editor/files";
 import { setupEditorGit } from "../../src/features/editor/git";
 import type { GitCallbacks } from "../../src/features/editor/git";
 import { FakeModel } from "./fake-model";
-import { clientSurFetch, vider } from "../aides";
+import { clientSurFetch, json, vider } from "../aides";
 
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-}
+/** Status of a repo, clean unless said otherwise. */
+const status = (over: object = {}) => ({
+  ...{ is_repo: true, repo: "r", branch: "main", ahead: 0, behind: 0, remote_url: "" },
+  ...{ staged: [], modified: [], untracked: [], conflicted: [], operation: null, truncated: false },
+  ...over,
+});
 
 function mount(
   respond: (url: string, init?: RequestInit) => Promise<Response | null>,
@@ -45,43 +48,13 @@ describe("editor Git", () => {
         ? new Promise<Response>((r) => {
             release = r;
           })
-        : Promise.resolve(
-            json({
-              is_repo: true,
-              repo: "b",
-              branch: "b",
-              ahead: 0,
-              behind: 0,
-              remote_url: "",
-              staged: [],
-              modified: [],
-              untracked: [],
-              conflicted: [],
-              operation: null,
-              truncated: false,
-            }),
-          ),
+        : Promise.resolve(json(status({ repo: "b", branch: "b" }))),
     );
     v.api.gitCurrentRepo.value = "a";
     const slow = v.api.gitRefresh();
     v.api.gitCurrentRepo.value = "b";
     await v.api.gitRefresh();
-    release(
-      json({
-        is_repo: true,
-        repo: "a",
-        branch: "a",
-        ahead: 0,
-        behind: 0,
-        remote_url: "",
-        staged: [],
-        modified: [],
-        untracked: [],
-        conflicted: [],
-        operation: null,
-        truncated: false,
-      }),
-    );
+    release(json(status({ repo: "a", branch: "a" })));
     await slow;
     expect(v.api.gitStatus.value?.["branch"]).toBe("b");
   });
@@ -130,23 +103,7 @@ describe("editor Git", () => {
     let remote = "https://forge.lan/o/r.git";
     let refusal = "";
     const v = mount((url, init) => {
-      if (url.includes("/status"))
-        return Promise.resolve(
-          json({
-            is_repo: true,
-            repo: "a",
-            branch: "main",
-            ahead: 0,
-            behind: 0,
-            remote_url: remote,
-            staged: [],
-            modified: [],
-            untracked: [],
-            conflicted: [],
-            operation: null,
-            truncated: false,
-          }),
-        );
+      if (url.includes("/status")) return Promise.resolve(json(status({ repo: "a", remote_url: remote })));
       if (!url.includes("/push")) return Promise.resolve(json({}));
       sent.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
       return Promise.resolve(refusal ? json({ detail: refusal }, 400) : json({ ok: true, message: "" }));
@@ -177,11 +134,10 @@ describe("editor Git", () => {
     expect(sent.at(-1)).not.toHaveProperty("cred_token");
   });
 
-  it("repo tabs reloaded after a pull, modified tabs kept then checked", async () => {
+  it("after a pull, the disk check reads the tabs again; a read-only one of the repo goes back to its file", async () => {
     const reread: string[] = [];
     let checked = 0;
     const v = mount(() => Promise.resolve(json({})), {
-      _tabIsDirty: (p) => p === "d/b.py",
       reloadTab: (p) => {
         reread.push(p);
         return Promise.resolve(true);
@@ -193,6 +149,7 @@ describe("editor Git", () => {
       { path: "d/b.py", name: "b.py" },
       { path: "autre/c.py", name: "c.py" },
     ];
+    v.readOnlyTabs.value = new Set(["d/a.py", "autre/c.py"]);
     v.api.gitCurrentRepo.value = "d";
     await v.api.gitPull();
     expect(reread).toEqual(["d/a.py"]);
@@ -249,21 +206,6 @@ describe("replaceContent", () => {
 });
 
 describe("a repo stopped in a Git operation", () => {
-  const status = (over: object = {}) => ({
-    is_repo: true,
-    repo: "r",
-    branch: "main",
-    ahead: 0,
-    behind: 0,
-    remote_url: "",
-    staged: [],
-    modified: [],
-    untracked: [],
-    conflicted: [],
-    operation: null,
-    truncated: false,
-    ...over,
-  });
   const stopped = {
     ok: false,
     conflicts: true,
@@ -401,18 +343,13 @@ describe("a repo stopped in a Git operation", () => {
 });
 
 describe("the repo shown changes while something is under way", () => {
-  const status = (repo: string, over: object = {}): Response =>
-    json({
-      ...{ is_repo: true, repo, branch: "main", ahead: 0, behind: 0 },
-      remote_url: `https://forge.lan/o/${repo}.git`,
-      ...{ staged: [], modified: [], untracked: [], conflicted: [], operation: null, truncated: false },
-      ...over,
-    });
+  const statusOf = (repo: string, over: object = {}): Response =>
+    json(status({ repo, remote_url: `https://forge.lan/o/${repo}.git`, ...over }));
   const repoOf = (url: string): string => new URL(url, "http://x").searchParams.get("repo") ?? "";
   const usual = (url: string): Response => {
     const repo = repoOf(url);
     const commit = { hash: repo.repeat(40), short: repo, author: "x", message: `commit of ${repo}` };
-    if (url.includes("/status")) return status(repo);
+    if (url.includes("/status")) return statusOf(repo);
     if (url.includes("/branches")) return json({ current: "main", local: ["main", repo], remote: [] });
     return json(url.includes("/log") ? { commits: [commit] } : { ok: true, message: "" });
   };

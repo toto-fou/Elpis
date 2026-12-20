@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/git-real-host.ts — the Git routes on a real sandbox agent and a real git, without a container; and an upstream repository they reach through the relay. */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { connect, createServer } from "node:net";
-import type { AddressInfo } from "node:net";
 import { networkInterfaces } from "node:os";
 import path from "node:path";
 
@@ -12,9 +10,14 @@ import { vi } from "vitest";
 import { creerAppToolhost } from "../src/app";
 import { AgentClient, arreterRelais, forgetLegacySeen } from "../src/files";
 import { RAPPEL_ABSENT } from "../src/files/commun";
+import type { RappelFichiers } from "../src/files/commun";
 import { gitRoutes } from "../src/git/routes";
 import { Espace } from "../src/mcp/espace";
+import { gitAction } from "../src/mcp/git/action";
 import { GitAccount } from "../src/mcp/git/common";
+import { gitActionArgumentsSchema, gitQueryArgumentsSchema } from "../src/mcp/git/git-arguments-schema";
+import type { GitActionArguments, GitQueryArguments } from "../src/mcp/git/git-arguments-schema";
+import { gitQuery } from "../src/mcp/git/query";
 import { configTest, entetes, journalMuet } from "./aides";
 import { BacTest, dossierTemporaire } from "./files/aides";
 import { demarrerAmont, git } from "./files/amont-git";
@@ -29,9 +32,13 @@ export interface RealHost {
   close(): Promise<void>;
 }
 
-export async function realHost(): Promise<RealHost> {
+/** `callback`: what the core answers, nothing by default; `sandboxIn`: another sandbox than a running one. */
+export async function realHost(
+  callback: Partial<RappelFichiers> = {},
+  sandboxIn = (root: string): BacTest => new BacTest(root, "alice"),
+): Promise<RealHost> {
   const [root, cleanup] = dossierTemporaire("elpis-git-real-");
-  const sandbox = new BacTest(root, "alice");
+  const sandbox = sandboxIn(root);
   const work = sandbox.sandboxPath;
   forgetLegacySeen();
   const agent = new AgentClient(sandbox);
@@ -42,7 +49,7 @@ export async function realHost(): Promise<RealHost> {
         nom: "git",
         routes: gitRoutes({
           bac: { racine: async () => work, agent: async () => agent },
-          rappel: RAPPEL_ABSENT,
+          rappel: { ...RAPPEL_ABSENT, ...callback },
           journal: journalMuet,
         }),
       },
@@ -79,11 +86,16 @@ export async function realHost(): Promise<RealHost> {
 export function agentAccount(host: RealHost): GitAccount {
   vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(host.root, "history"));
   vi.stubEnv("FSTOOLS_FLOCK", "0");
-  return new GitAccount("alice", new Espace(host.work, 1, host.agent), {
-    gitCredential: async () => null,
-    connectorScopes: async () => [],
-  });
+  return new GitAccount("alice", new Espace(host.work, 1, host.agent), RAPPEL_ABSENT);
 }
+
+/** `git_action` on the repository `p`, the other arguments at their defaults. */
+export const agentAction = (c: GitAccount, a: Partial<GitActionArguments>): Promise<Dict> =>
+  gitAction(c, gitActionArgumentsSchema.parse({ repo: "p", ...a }));
+
+/** `git_query` on the repository `p`, the other arguments at their defaults. */
+export const agentQuery = (c: GitAccount, a: Partial<GitQueryArguments>): Promise<Dict> =>
+  gitQuery(c, gitQueryArgumentsSchema.parse({ repo: "p", ...a }));
 
 export function writeFile(repo: string, name: string, text: string): void {
   mkdirSync(path.dirname(path.join(repo, name)), { recursive: true });
@@ -131,19 +143,10 @@ export interface Upstream {
 
 /** `closed`: the upstream asks for the credentials of `amont-git.ts`. */
 export async function upstream(root: string, closed = false): Promise<Upstream> {
-  const served = await demarrerAmont(root, closed);
-  const port = Number(new URL(served.url).port);
-  const server = createServer((client) => {
-    const target = connect(port, "127.0.0.1");
-    client.pipe(target);
-    target.pipe(client);
-    client.on("error", () => target.destroy());
-    target.on("error", () => client.destroy());
-  });
-  await new Promise<void>((ok) => server.listen(0, LAN_ADDRESS ?? "", ok));
+  const served = await demarrerAmont(root, closed, LAN_ADDRESS ?? "");
   const bare = path.join(served.racine, "depot.git");
   return {
-    url: `http://${LAN_ADDRESS}:${(server.address() as AddressInfo).port}/depot.git`,
+    url: served.url,
     bare,
     seen: served.vus,
     publish(branch, files, to = bare) {
@@ -154,9 +157,14 @@ export async function upstream(root: string, closed = false): Promise<Upstream> 
       git(served.src, "push", "-q", to, `HEAD:refs/heads/${branch}`);
       return hash;
     },
-    async close() {
-      await new Promise<void>((ok) => server.close(() => ok()));
-      await served.fermer();
-    },
+    close: () => served.fermer(),
   };
+}
+
+/** Clone `name` of an upstream in the sandbox, then reached through the relay. */
+export function cloneOf(host: RealHost, up: Upstream, name = "p", ...options: string[]): string {
+  git(host.work, "clone", "-q", ...options, up.bare, name);
+  const repo = path.join(host.work, name);
+  git(repo, "remote", "set-url", "origin", up.url);
+  return repo;
 }

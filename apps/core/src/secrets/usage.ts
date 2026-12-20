@@ -88,11 +88,6 @@ async function canUse(x: Executeur, l: LigneSecret, c: ContexteUsage): Promise<b
   );
 }
 
-/** Policy (sub-agent, routine) and attachment of the secret for this context, checked as by `lireSecretPourUsage`, without reading, counting or logging (presence probe). */
-export function permisPourContexte(x: Executeur, l: LigneSecret, c: ContexteUsage): Promise<boolean> {
-  return canUse(x, l, c);
-}
-
 /** Host and path of a git target `host[:port][/path]` (empty path: the host alone). */
 function gitTargetParts(target: string): [string, string] {
   const slash = target.indexOf("/");

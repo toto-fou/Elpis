@@ -2,111 +2,34 @@
 /** apps/toolhost/test/git-routes.test.ts — end-to-end tests of the host Git routes: real Python agent without a container, real git, TS relay, `git http-backend` upstream reached through a LAN address. */
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
-import { createServer, connect } from "node:net";
-import type { AddressInfo, Server } from "node:net";
-import { networkInterfaces } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { AgentClient, arreterRelais, forgetLegacySeen } from "../src/files";
-import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
+import type { RappelFichiers } from "../src/files/commun";
+import type { GitCredential } from "../src/files/git-credential-schema";
+import { gitSettings } from "../src/git/repo";
+import { BacTest, PYTHON } from "./files/aides";
 import { BASIC, demarrerAmont, git, JETON } from "./files/amont-git";
 import type { Amont } from "./files/amont-git";
-import { creerAppToolhost } from "../src/app";
-import { RAPPEL_ABSENT } from "../src/files/commun";
-import type { RappelFichiers } from "../src/files/commun";
-import { gitSettings } from "../src/git/repo";
-import { gitRoutes } from "../src/git/routes";
-import { configTest, entetes, journalMuet } from "./aides";
+import { LAN_ADDRESS, realHost } from "./git-real-host";
+import type { RealHost } from "./git-real-host";
 
-/** Private IPv4 address of the machine: the relay refuses loopback and allows the LAN. */
-function lanIp(): string | null {
-  for (const list of Object.values(networkInterfaces()))
-    for (const a of list ?? [])
-      if (
-        a.family === "IPv4" &&
-        !a.internal &&
-        /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/u.test(a.address)
-      )
-        return a.address;
-  return null;
-}
-
-const IP = lanIp();
-
-/** TCP relay from `ip:port` to the loopback upstream. */
-async function tcpRelay(ip: string, port: number): Promise<{ port: number; close(): Promise<void> }> {
-  const s: Server = createServer((c) => {
-    const u = connect(port, "127.0.0.1");
-    c.pipe(u);
-    u.pipe(c);
-    c.on("error", () => u.destroy());
-    u.on("error", () => c.destroy());
-  });
-  await new Promise<void>((ok) => s.listen(0, ip, ok));
-  return {
-    port: (s.address() as AddressInfo).port,
-    close: () => new Promise((ok) => s.close(() => ok())),
-  };
-}
-
+let host: RealHost;
 let root: string;
-let cleanup: () => void;
-let sandbox: BacTest;
-let app: FastifyInstance;
 let work: string;
-let callback: RappelFichiers;
+/** Credentials saved by the core, and the one it holds for the server. */
 const recorded: unknown[][] = [];
-
-async function mountApp(b: BacTest, r: Partial<RappelFichiers> = {}): Promise<FastifyInstance> {
-  const agent = new AgentClient(b);
-  callback = {
-    ...RAPPEL_ABSENT,
-    enregistrerIdentifiantGit: async (account, ...a) => {
-      recorded.push([account.user_id, ...a]);
-      return account.username !== "";
-    },
-    ...r,
-  };
-  const a = await creerAppToolhost({
-    tc: configTest(),
-    familles: [
-      {
-        nom: "git",
-        routes: gitRoutes({
-          bac: { racine: async () => b.sandboxPath, agent: async () => agent },
-          rappel: callback,
-          journal: journalMuet,
-        }),
-      },
-    ],
-    journal: journalMuet,
-  });
-  return a;
-}
-
-async function call(
-  method: "GET" | "POST",
-  route: string,
-  data?: Dict,
-): Promise<{ status: number; body: Dict }> {
-  const url =
-    `/api/sandbox/git/${route}` +
-    (method === "GET" && data ? `?${new URLSearchParams(data as Record<string, string>).toString()}` : "");
-  const r = await app.inject({
-    method: method,
-    url,
-    headers: {
-      ...entetes(1, "alice"),
-      ...(method === "POST" ? { "content-type": "application/json" } : {}),
-    },
-    ...(method === "POST" ? { payload: JSON.stringify(data ?? {}) } : {}),
-  });
-  return { status: r.statusCode, body: r.json() as Dict };
-}
+let held: GitCredential | null = null;
+const callback: Partial<RappelFichiers> = {
+  gitCredential: async () => held,
+  enregistrerIdentifiantGit: async (account, ...a) => {
+    recorded.push([account.user_id, ...a]);
+    return account.username !== "";
+  },
+};
+const call = (method: "GET" | "POST", route: string, data: Dict = {}) => host.call(method, route, data);
 
 function refs(repo: string): string[] {
   return spawnSync("git", ["for-each-ref", "--format=%(refname)"], { cwd: repo, encoding: "utf-8" })
@@ -124,39 +47,29 @@ function localRepo(name = "p"): string {
 }
 
 beforeEach(async () => {
-  [root, cleanup] = dossierTemporaire("elpis-git-routes-");
-  sandbox = new BacTest(root, "alice");
-  work = sandbox.sandboxPath;
+  host = await realHost(callback);
+  ({ root, work } = host);
   recorded.length = 0;
-  forgetLegacySeen();
-  app = await mountApp(sandbox);
+  held = null;
 });
 
 afterEach(async () => {
   gitSettings.maxOutput = 8 << 20;
-  await app.close();
-  await sandbox.arreter();
-  await arreterRelais();
-  cleanup();
+  await host.close();
 });
 
-describe.skipIf(!PYTHON || !IP)("network through the relay (upstream on the local network)", () => {
+describe.skipIf(!PYTHON || !LAN_ADDRESS)("network through the relay (upstream on the local network)", () => {
   let upstream: Amont;
-  let relay: { port: number; close(): Promise<void> };
   let url = "";
   /** Credentials typed for the server of the test. */
   const creds = () => ({ cred_user: "u", cred_token: JETON, cred_origin: new URL(url).origin });
 
   beforeEach(async () => {
-    upstream = await demarrerAmont(root);
-    relay = await tcpRelay(IP as string, Number(new URL(upstream.url).port));
-    url = `http://${IP}:${relay.port}/depot.git`;
+    upstream = await demarrerAmont(root, true, LAN_ADDRESS ?? "");
+    url = upstream.url;
   });
 
-  afterEach(async () => {
-    await relay.close();
-    await upstream.fermer();
-  });
+  afterEach(() => upstream.fermer());
 
   it("clone, pull, push, fetch: credentials typed after the 401, never written; saved for the host, with the chosen scope", async () => {
     let r = await call("POST", "clone", { url, dir: "copie", ...creds() });
@@ -213,21 +126,17 @@ describe.skipIf(!PYTHON || !IP)("network through the relay (upstream on the loca
       body: { ok: true, skipped: [{ remote: "local", reason: "scheme" }] },
     };
     expect(await call("POST", "fetch", { repo: "copie", ...creds() })).toEqual(skippedReply);
-    await app.close();
-    app = await mountApp(sandbox, {
-      gitCredential: async () => ({ username: "u", token: JETON, host: `${IP}:${relay.port}` }),
-    });
+    held = { username: "u", token: JETON, host: new URL(url).host };
     expect(await call("POST", "fetch", { repo: "copie" })).toEqual(skippedReply);
   }, 90_000);
 
   it("public repo: typed credentials are never presented to it, so never saved", async () => {
     const folder = path.join(root, "public");
     mkdirSync(folder);
-    const publicUpstream = await demarrerAmont(folder, false);
-    const tcp = await tcpRelay(IP as string, Number(new URL(publicUpstream.url).port));
+    const publicUpstream = await demarrerAmont(folder, false, LAN_ADDRESS ?? "");
     try {
       const r = await call("POST", "clone", {
-        url: `http://${IP}:${tcp.port}/depot.git`,
+        url: publicUpstream.url,
         dir: "publique",
         ...creds(),
         cred_scope: "",
@@ -238,7 +147,6 @@ describe.skipIf(!PYTHON || !IP)("network through the relay (upstream on the loca
       expect(publicUpstream.vus.length).toBeGreaterThan(0);
       expect(publicUpstream.vus.every(([, , a]) => a === undefined)).toBe(true);
     } finally {
-      await tcp.close();
       await publicUpstream.fermer();
     }
   });
@@ -460,17 +368,19 @@ describe.skipIf(!PYTHON)("local routes through the agent", () => {
   }, 60_000);
 
   it("passive refresh: stopped container → 503, neither restarted nor agent started", async () => {
-    localRepo();
     let wakeups = 0;
-    const stopped = new (class extends BacTest {
+    class Stopped extends BacTest {
+      override running = false;
       override async ensureRunning() {
         wakeups++;
         return super.ensureRunning();
       }
-    })(root, "alice");
-    stopped.running = false;
-    await app.close();
-    app = await mountApp(stopped);
+    }
+    await host.close();
+    let stopped: Stopped | undefined;
+    host = await realHost({}, (at) => (stopped = new Stopped(at, "alice")));
+    ({ work } = host);
+    localRepo();
     for (const [route, q] of [
       ["status", { repo: "p" }],
       ["repos", {}],
@@ -478,7 +388,7 @@ describe.skipIf(!PYTHON)("local routes through the agent", () => {
     ] as const)
       expect((await call("GET", route, q)).status, route).toBe(503);
     expect(wakeups).toBe(0);
-    expect(stopped.demarrages).toBe(0);
+    expect(stopped?.demarrages).toBe(0);
   }, 60_000);
 });
 

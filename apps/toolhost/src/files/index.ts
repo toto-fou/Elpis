@@ -3,22 +3,15 @@
 export {
   AgentClient,
   AgentError,
-  base64Strict,
   bilanArchive,
   decalagesEntre,
-  decalagesHote,
   entreeValide,
-  JOBS_LOT,
   LIGNE_MAX,
   lignesNdjson,
-  lireBorne,
   objetJson,
-  PETIT,
   reglagesAgent,
   relSous,
   surchargerVersionAttendue,
-  TRAME_D,
-  TRAME_J,
   tramesArchive,
   versionAttendue,
 } from "./agent";
@@ -43,7 +36,6 @@ export {
   GitResult,
   importLegacyCredentials,
   IMPORT_KEPT,
-  installLegacyImport,
   overwriting,
   NOT_IN_INDEX,
   overwrittenBy,
@@ -54,21 +46,13 @@ export {
   remoteBlockReason,
   remoteUrl,
   remoteUrls,
-  repoGuard,
   run,
   runNetwork,
   STASH,
   untrackedAt,
   untrackedInPlaceOf,
 } from "./git";
-export type {
-  CallbackAccount,
-  EnteredCredentials,
-  GitSource,
-  LegacyImport,
-  NetworkOptions,
-  RepoGuard,
-} from "./git";
+export type { CallbackAccount, EnteredCredentials, GitSource, NetworkOptions, PullMode } from "./git";
 export {
   currentSession,
   dossierCompte,
@@ -91,17 +75,5 @@ export {
   USER_CAP,
 } from "./historique";
 export type { ContenuHistorique, EcritureHistorique } from "./historique";
-export {
-  arreterRelais,
-  autoritesGit,
-  avecTicket,
-  basicAuth,
-  commandesPush,
-  montrer,
-  RECEIVE,
-  reglagesRelais,
-  serveurRelais,
-  UPLOAD,
-} from "./relais-git";
-export type { GardeTicket, OptionsTicket, SpecRelais, VerdictDepot } from "./relais-git";
+export { arreterRelais, commandesPush } from "./relais-git";
 export * from "./verrou-ecriture";

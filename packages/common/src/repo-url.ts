@@ -14,6 +14,11 @@ export function isLocalServer(host: string): boolean {
   return named || PRIVATE_ADDRESS.test(name);
 }
 
+/** Credentials would go in the clear to a public server: refused, unless the API of the account that holds them is itself over http. */
+export function refusedInClear({ scheme, host }: Pick<RepoUrl, "scheme" | "host">, apiBase = ""): boolean {
+  return scheme === "http" && !isLocalServer(host) && !apiBase.startsWith("http://");
+}
+
 const PLAIN_SEGMENT = /^[A-Za-z0-9._~-]+$/u;
 const PATH_MAX = 200;
 const SEGMENTS_MAX = 8;
@@ -134,7 +139,7 @@ export interface AccountScope {
 type RepoPlace = Pick<RepoUrl, "scheme" | "host" | "path">;
 
 /** Accounts of the repository's server that have a scope. */
-function ofServer<C extends AccountScope>(accounts: readonly C[], { scheme, host }: RepoPlace): C[] {
+export function ofServer<C extends AccountScope>(accounts: readonly C[], { scheme, host }: RepoPlace): C[] {
   return accounts.filter((c) => c.path !== null && serverKey(c.host, scheme) === host);
 }
 

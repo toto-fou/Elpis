@@ -2,9 +2,9 @@
 /** apps/toolhost/src/mcp/git/famille.ts — `git` family served by the host: 10 tools, definitions frozen by the golden file, account of the call, credentials (read, never received) and PRs through a callback to the core. */
 import type { PortProfilRappel } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
-import type { CallbackAccount, GitSource } from "../../files";
+import type { GitSource } from "../../files";
 import { getUsername, typedToolFromGolden } from "@elpis/mcp-tools";
-import type { ContexteAppel, Golden, ToolDefinition } from "@elpis/mcp-tools";
+import type { Golden, ToolArgumentsSchema, ToolDefinition } from "@elpis/mcp-tools";
 import type { z } from "zod";
 import {
   gitAbandonArgumentsSchema,
@@ -21,10 +21,11 @@ import {
 import goldenGit from "./git.golden.json" with { type: "json" };
 import { lireSousAgent } from "@elpis/security";
 
+import { strErreurAnglais } from "../anglais";
 import { brancherRappelProfil, Espace } from "../espace";
 import { gitAction } from "./action";
 import { gitClone } from "./clone";
-import { callerOf, GitAccount, gitError, strExc } from "./common";
+import { callerOf, GitAccount, gitError } from "./common";
 import { gitWrite } from "./write";
 import { gitQuery } from "./query";
 import { gitRf } from "./rf";
@@ -38,7 +39,6 @@ export type RappelGit = GitSource &
     identityForUsername(
       username: string,
     ): Promise<{ readonly user_id: number; readonly network_profile_id: string } | null>;
-    identifiantGitDisponible?(account: CallbackAccount, remoteUrl: string): Promise<boolean>;
   };
 
 const NO_CALLBACK: GitSource = {
@@ -46,69 +46,44 @@ const NO_CALLBACK: GitSource = {
   connectorScopes: async () => [],
 };
 
-/** Tools of the `git` family, in registration order, each on the sandbox of the call's account (space failure → `unexpected: …`). */
+/** Tools of the `git` family, in registration order, each on the sandbox of the call's account (space failure → `unexpected: …`); `remoteFirst`: repository whose remote a `pr` sub-agent needs before anything else. */
 export function outilsGit(callback: RappelGit | null = null): ToolDefinition[] {
-  const g = goldenGit as Golden;
   const source: GitAccount["source"] = callback ?? NO_CALLBACK;
   const pr: PrPort | null = callback?.ouvrirPr ? { ouvrirPr: callback.ouvrirPr.bind(callback) } : null;
-  const onAccount =
-    <A>(f: (c: GitAccount, a: A, ctx: ContexteAppel) => Promise<Dict>, remoteFirst?: (a: A) => string) =>
-    async (a: A, ctx: ContexteAppel): Promise<Dict> => {
-      const username = getUsername(ctx);
-      let c: GitAccount;
-      try {
-        c = new GitAccount(username, await Espace.pour(username), source, callerOf(ctx));
-      } catch (e) {
-        return gitError(`unexpected: ${strExc(e)}`);
-      }
-      if (remoteFirst !== undefined && lireSousAgent(ctx.meta?.["subagent"])?.type === "pr") {
-        const refusal = await noRemoteRefusal(c, remoteFirst(a));
-        if (refusal !== null) return refusal;
-      }
-      return f(c, a, ctx);
-    };
-  const repoOf = (a: { readonly repo: string }): string => a.repo;
+  const tool = <S extends ToolArgumentsSchema>(
+    name: string,
+    schema: S,
+    run: (c: GitAccount, a: z.output<S>) => Promise<Dict>,
+    remoteFirst?: (a: z.output<S>) => string,
+  ): ToolDefinition =>
+    typedToolFromGolden(goldenGit as Golden, name, {
+      arguments: schema,
+      traiter: async (a, ctx) => {
+        const username = getUsername(ctx);
+        let c: GitAccount;
+        try {
+          c = new GitAccount(username, await Espace.pour(username), source, callerOf(ctx));
+        } catch (e) {
+          return gitError(`unexpected: ${strErreurAnglais(e)}`);
+        }
+        if (remoteFirst !== undefined && lireSousAgent(ctx.meta?.["subagent"])?.type === "pr") {
+          const refusal = await noRemoteRefusal(c, remoteFirst(a));
+          if (refusal !== null) return refusal;
+        }
+        return run(c, a);
+      },
+    });
   return [
-    typedToolFromGolden(g, "git_query", {
-      arguments: gitQueryArgumentsSchema,
-      traiter: onAccount((c, a) => gitQuery(c, a)),
-    }),
-    typedToolFromGolden(g, "git_write", {
-      arguments: gitWriteArgumentsSchema,
-      traiter: onAccount((c, a) => gitWrite(c, a)),
-    }),
-    typedToolFromGolden(g, "git_action", {
-      arguments: gitActionArgumentsSchema,
-      traiter: onAccount((c, a) => gitAction(c, a)),
-    }),
-    typedToolFromGolden(g, "git_rf", {
-      arguments: gitRfArgumentsSchema,
-      traiter: onAccount((c, a) => gitRf(c, a)),
-    }),
-    typedToolFromGolden(g, "git_inspect", {
-      arguments: gitInspectArgumentsSchema,
-      traiter: onAccount((c, a) => gitInspect(c, a)),
-    }),
-    typedToolFromGolden(g, "git_start_work", {
-      arguments: gitStartWorkArgumentsSchema,
-      traiter: onAccount<z.output<typeof gitStartWorkArgumentsSchema>>((c, a) => gitStartWork(c, a), repoOf),
-    }),
-    typedToolFromGolden(g, "git_commit", {
-      arguments: gitCommitArgumentsSchema,
-      traiter: onAccount<z.output<typeof gitCommitArgumentsSchema>>((c, a) => gitCommit(c, a), repoOf),
-    }),
-    typedToolFromGolden(g, "git_submit", {
-      arguments: gitSubmitArgumentsSchema,
-      traiter: onAccount((c, a) => gitSubmit(c, pr, a)),
-    }),
-    typedToolFromGolden(g, "git_abandon", {
-      arguments: gitAbandonArgumentsSchema,
-      traiter: onAccount((c, a) => gitAbandon(c, a)),
-    }),
-    typedToolFromGolden(g, "git_clone", {
-      arguments: gitCloneArgumentsSchema,
-      traiter: onAccount((c, a) => gitClone(c, a)),
-    }),
+    tool("git_query", gitQueryArgumentsSchema, gitQuery),
+    tool("git_write", gitWriteArgumentsSchema, gitWrite),
+    tool("git_action", gitActionArgumentsSchema, gitAction),
+    tool("git_rf", gitRfArgumentsSchema, gitRf),
+    tool("git_inspect", gitInspectArgumentsSchema, gitInspect),
+    tool("git_start_work", gitStartWorkArgumentsSchema, gitStartWork, (a) => a.repo),
+    tool("git_commit", gitCommitArgumentsSchema, gitCommit, (a) => a.repo),
+    tool("git_submit", gitSubmitArgumentsSchema, (c, a) => gitSubmit(c, pr, a)),
+    tool("git_abandon", gitAbandonArgumentsSchema, gitAbandon),
+    tool("git_clone", gitCloneArgumentsSchema, gitClone),
   ];
 }
 

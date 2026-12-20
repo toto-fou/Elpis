@@ -10,14 +10,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GitResult } from "../src/files";
 import { failureText, gitSettings } from "../src/git/repo";
-import { gitAction } from "../src/mcp/git/action";
 import { gitClone } from "../src/mcp/git/clone";
 import type { GitAccount } from "../src/mcp/git/common";
-import { gitQuery } from "../src/mcp/git/query";
+import type { GitActionArguments } from "../src/mcp/git/git-arguments-schema";
 import { PYTHON } from "./files/aides";
 import { git, JETON } from "./files/amont-git";
 import {
   agentAccount,
+  agentAction,
+  agentQuery,
+  cloneOf,
   commitFiles,
   headOf,
   LAN_ADDRESS,
@@ -66,20 +68,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("clone, fetch and files", { timeout: 60
     (await host.call("GET", route, { repo: "p", ...data })).body;
   const agentClone = (a: Dict = {}): Promise<Dict> =>
     gitClone(account, { url: up.url, into_path: "p", branch: "", ...a });
-  const action = (a: Dict): Promise<Dict> =>
-    gitAction(account, {
-      ...{
-        repo: "p",
-        action: "",
-        branch: "",
-        paths: [],
-        create: false,
-        message: "",
-        target: "",
-        strategy: "",
-      },
-      ...{ dry_run: false, ...a },
-    });
+  const action = (a: Partial<GitActionArguments>): Promise<Dict> => agentAction(account, a);
   const remoteBranches = (): string[] =>
     git(p, "for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin").split("\n").filter(Boolean);
 
@@ -141,7 +130,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("clone, fetch and files", { timeout: 60
     });
     expect([headOf(p), remoteBranches()]).toEqual([dev, ["HEAD", "dev", "main"]]);
     p = path.join(host.work, "q");
-    const request = { action: "clone", repo: "q", target: up.url, branch: "dev" };
+    const request = { action: "clone", repo: "q", target: up.url, branch: "dev" } as const;
     expect(await action({ ...request, dry_run: true })).toMatchObject({
       dry_run: true,
       would_create: "/work/q",
@@ -194,8 +183,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("clone, fetch and files", { timeout: 60
   });
 
   it("fetch: the followed remote is fetched whatever the others are, and each one left out is said", async () => {
-    git(host.work, "clone", "-q", up.bare, "p");
-    git(p, "remote", "set-url", "origin", up.url);
+    cloneOf(host, up);
     for (const [name, url] of [
       ["backup", "ssh://git@forge.lan/x.git"],
       ["dead", `http://${LAN_ADDRESS}:1/x.git`],
@@ -267,11 +255,8 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("clone, fetch and files", { timeout: 60
     git(p, "branch", "docs");
     git(p, "branch", "feat/staged-files");
     commitFiles(p, { "b.txt": "b\n" }, "second");
-    const query = (a: string, target: string): Promise<Dict> =>
-      gitQuery(account, {
-        ...{ repo: "p", action: a, target, target2: "", pattern: "", ignore_case: false },
-        ...{ max_count: 20, start_line: 1, max_lines: 200 },
-      });
+    const query = (a: "log" | "show" | "diff", target: string): Promise<Dict> =>
+      agentQuery(account, { action: a, target });
     const said = (r: Dict): string => JSON.stringify(r);
     expect(said(await query("log", "docs"))).toContain("first");
     expect(said(await query("log", "docs"))).not.toContain("second");

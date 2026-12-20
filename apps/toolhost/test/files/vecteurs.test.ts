@@ -2,7 +2,7 @@
 /** apps/toolhost/test/files/vecteurs.test.ts — enregistrement de la sortie de l'hôte : chemins du bac, historique, verrou, client de l'agent, relais Git, écritures de l'éditeur. */
 import { readFileSync } from "node:fs";
 
-import { HttpError } from "@elpis/common";
+import { base64Strict, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { ErreurCheminBac, feuilleCourte, lexicalRel, stripWorkPrefix, toContainer } from "@elpis/security";
 import { parseRepoUrl, RelayRefused } from "@elpis/sandbox/shared";
@@ -10,7 +10,6 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import {
   AgentError,
-  base64Strict,
   bilanArchive,
   decalagesEntre,
   entreeValide,

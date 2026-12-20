@@ -33,6 +33,7 @@ import {
   modifierSecret,
   runChatKey,
 } from "@elpis/core/test";
+import type { Espace } from "../src/mcp/espace";
 import { callerOf, GitAccount } from "../src/mcp/git/common";
 import { ClientRappel } from "../src/rappel";
 import { journalMuet } from "./aides";
@@ -82,7 +83,7 @@ describe.each(ENGINES)("caller of a git tool signed as the host signs it (%s)", 
   /** Callback account as the host builds it: call identity set from the `_meta`, caller read by the git family. */
   const account = (m: Dict): CallbackAccount =>
     avecIdentite(fromMeta(m), () =>
-      new GitAccount("bob", null, callback, callerOf({ meta: m })).callbackAccount(bob),
+      new GitAccount("bob", {} as Espace, callback, callerOf({ meta: m })).callbackAccount(bob),
     );
 
   const setPolicy = (p: { subagents: boolean; routines: boolean }): Promise<unknown> =>
@@ -169,10 +170,6 @@ describe.each(ENGINES)("caller of a git tool signed as the host signs it (%s)", 
       }),
       expect.objectContaining({ code: "secret_not_attached", run: "routine:4:run:9", subagent: true }),
     ]);
-    expect(await callback.identifiantGitDisponible(chat, REPO_URL)).toBe(true);
-    for (const c of [child, routine, routineChild])
-      expect(await callback.identifiantGitDisponible(c, REPO_URL)).toBe(false);
-    expect(await useCount()).toBe(1);
   });
 
   it("PR opened for a refused sub-agent: fallback without a token; for the chat: token read (generic connector, no API)", async () => {

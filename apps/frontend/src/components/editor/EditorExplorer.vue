@@ -20,7 +20,7 @@ const rootShown = ref(TREE_PAGE);
 const rootRows = computed(() => ed.sandboxFiles.slice(0, rootShown.value));
 const skinned = computed(() => ed.editorUi === "skin");
 const changes = computed(() =>
-  ed.gitStatus && ed.gitStatus.is_repo
+  ed.gitStatus
     ? ed.gitStatus.modified.length + ed.gitStatus.untracked.length + ed.gitStatus.staged.length
     : 0,
 );
@@ -165,24 +165,12 @@ function viewName(v: (typeof VIEWS)[number]): string {
         <i class="ph ph-caret-down text-[8px] text-slate-500 shrink-0 ml-auto"></i>
       </button>
       <button
-        v-if="
-          ed.explorerTab !== 'git' &&
-          ed.gitStatus &&
-          ed.gitStatus.is_repo &&
-          ed.gitStatus.modified.length + ed.gitStatus.untracked.length + ed.gitStatus.staged.length > 0
-        "
-        :title="
-          t('editor:explorer.changes_title', {
-            count: ed.gitStatus.modified.length + ed.gitStatus.untracked.length + ed.gitStatus.staged.length,
-          })
-        "
+        v-if="ed.explorerTab !== 'git' && changes"
+        :title="t('editor:explorer.changes_title', { count: changes })"
         class="bg-orange-500 hover:bg-orange-400 text-white text-[8px] font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center leading-none transition-colors shrink-0"
-        @click="
-          ed.gitOpenTab();
-          ed.loadGitConnectors();
-        "
+        @click="goView('git')"
       >
-        {{ ed.gitStatus.modified.length + ed.gitStatus.untracked.length + ed.gitStatus.staged.length }}
+        {{ changes }}
       </button>
       <div v-if="ed.showExplorerMenu" class="fixed inset-0 z-40" @click="ed.showExplorerMenu = false"></div>
       <TransitionMenu>
@@ -217,22 +205,15 @@ function viewName(v: (typeof VIEWS)[number]): string {
             "
             @click="
               ed.showExplorerMenu = false;
-              ed.gitOpenTab();
-              ed.loadGitConnectors();
+              goView('git');
             "
           >
             <i class="ph ph-git-branch text-xs text-orange-400"></i>
             <span class="flex-1">{{ t("editor:explorer.views.git") }}</span>
             <span
-              v-if="
-                ed.gitStatus &&
-                ed.gitStatus.is_repo &&
-                ed.gitStatus.modified.length + ed.gitStatus.untracked.length + ed.gitStatus.staged.length > 0
-              "
+              v-if="changes"
               class="bg-orange-500 text-white text-[8px] font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center leading-none"
-              >{{
-                ed.gitStatus.modified.length + ed.gitStatus.untracked.length + ed.gitStatus.staged.length
-              }}</span
+              >{{ changes }}</span
             >
             <i v-else-if="ed.explorerTab === 'git'" class="ph ph-check text-[10px]"></i>
           </button>

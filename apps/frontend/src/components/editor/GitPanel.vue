@@ -64,10 +64,7 @@ const ACTIONS = [
         :title="t('editor:git_panel.add_repo_title')"
         class="w-full py-1.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition flex items-center justify-center gap-1.5"
         data-ajouter-depot
-        @click="
-          ed.gitOpenCloneModal();
-          ed.loadGitConnectors();
-        "
+        @click="ed.gitOpenCloneModal()"
       >
         <i class="ph ph-plus text-xs"></i> {{ t("editor:clone.title") }}
       </button>
@@ -127,7 +124,6 @@ const ACTIONS = [
                 @click="
                   ed.showGitRepoMenu = false;
                   ed.gitOpenCloneModal();
-                  ed.loadGitConnectors();
                 "
               >
                 <i class="ph ph-plus text-xs"></i> {{ t("editor:git_panel.add_repo_more") }}
@@ -137,7 +133,7 @@ const ACTIONS = [
         </div>
       </div>
 
-      <template v-if="ed.gitStatus && ed.gitStatus.is_repo">
+      <template v-if="ed.gitStatus">
         <div class="flex items-center gap-0.5 px-2 py-1.5 border-b border-white/5 shrink-0 elpis-ed-branche">
           <div class="relative flex-1 min-w-0">
             <button

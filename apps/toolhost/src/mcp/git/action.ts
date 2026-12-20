@@ -2,25 +2,26 @@
 /** apps/toolhost/src/mcp/git/action.ts — `git_action`: init, clone, switch, stage, unstage, restore, fetch, pull, stash, merge, cherry_check; no commit and no push here. */
 import type { Dict } from "@elpis/common";
 import { AgentError, overwriting, overwrittenBy, overwrittenByStash, untrackedInPlaceOf } from "../../files";
+import type { PullMode } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
 import { agentEnAnglais } from "../anglais";
-import { avecChangements } from "../changements";
 import { gitClone } from "./clone";
 import { branchName, SWITCH, tracking } from "../../git/branches";
 import { nulFields, splitWords } from "../../git/outputs";
-import { ToolRefusal } from "../../tool-refusal";
 import {
   CONFLICTED,
   containerCwd,
   ensureConfig,
   gitError,
   gitFailure,
+  guard,
   INIT_SCAFFOLD_MSG,
   isProtected,
   output,
   pathspec,
   readCurrentBranch,
+  recordingChanges,
   repoGit,
   repoPolicy,
   runGit,
@@ -28,25 +29,13 @@ import {
   runGitRemote,
   safeRef,
   safeRepo,
-  strExc,
   succeeded,
   validBranch,
 } from "./common";
 import type { GitAccount } from "./common";
+import type { GitActionArguments } from "./git-arguments-schema";
 
-interface GitActionArgs {
-  repo: string;
-  action: string;
-  branch: string;
-  paths: string[];
-  create: boolean;
-  message: string;
-  target: string;
-  strategy: string;
-  dry_run: boolean;
-}
-
-/** Actions that change the working tree: snapshotted before and after for the history and the chat diffs. */
+/** Actions that change the working tree. */
 const MUTATING_ACTIONS: ReadonlySet<string> = new Set([
   "switch",
   "restore",
@@ -56,16 +45,17 @@ const MUTATING_ACTIONS: ReadonlySet<string> = new Set([
   "merge",
 ]);
 
-/** Snapshot of the changes around a mutating action outside `dry_run` (a tool without `action`: always). */
-export function changesSnapshot(
-  c: GitAccount,
-  action: string | undefined,
-  dryRun: boolean,
-): (() => Promise<readonly [number | null, string] | null>) | null {
-  if (action !== undefined && (!MUTATING_ACTIONS.has(action) || dryRun)) return null;
-  if (!c.username) return null;
-  return async () => [(await c.uid()) || null, c.username];
-}
+type Strategy = GitActionArguments["strategy"];
+const PULL_OPTIONS: Partial<Record<Strategy, PullMode>> = {
+  "ff-only": "--ff-only",
+  merge: "--no-rebase",
+  rebase: "--rebase",
+};
+const MERGE_OPTIONS: Partial<Record<Strategy, string>> = {
+  "ff-only": "--ff-only",
+  "no-ff": "--no-ff",
+  squash: "--squash",
+};
 
 /** Advice for an action that failed with an unrecognized cause. */
 const ADVICE: Readonly<Record<string, string>> = {
@@ -116,11 +106,11 @@ function repoNameRefusal(repo: string): Dict | null {
   );
 }
 
-async function initOrClone(c: GitAccount, act: string, a: GitActionArgs): Promise<Dict> {
+async function initOrClone(c: GitAccount, a: GitActionArguments): Promise<Dict> {
   const refusal = repoNameRefusal(a.repo);
   if (refusal) return refusal;
   const repo = a.repo;
-  if (act === "clone") {
+  if (a.action === "clone") {
     if (!a.target)
       return gitError(
         "target required",
@@ -185,7 +175,11 @@ async function cherryCheck(c: GitAccount, rp: string, target: string): Promise<D
   return ok({ ...about, would_apply_cleanly: !conflicts.length, conflicts });
 }
 
-async function repoAction(c: GitAccount, act: string, a: GitActionArgs): Promise<Dict> {
+async function repoAction(
+  c: GitAccount,
+  act: Exclude<GitActionArguments["action"], "init" | "clone">,
+  a: GitActionArguments,
+): Promise<Dict> {
   const rp = await safeRepo(c.space, a.repo);
   const run = (cmd: string[]): Promise<Dict> =>
     a.dry_run ? Promise.resolve(ok({ dry_run: true, would_run: cmd })) : runGit(c, rp, cmd);
@@ -223,9 +217,7 @@ async function repoAction(c: GitAccount, act: string, a: GitActionArgs): Promise
         if (a.dry_run) return ok({ dry_run: true, would_run: cmd });
         return runGitRemote(c, rp, remote, cmd.slice(1), 60);
       }
-      const mode = (
-        { "ff-only": "--ff-only", rebase: "--rebase", merge: "--no-rebase" } as Record<string, string>
-      )[(a.strategy || "ff-only").toLowerCase()];
+      const mode = PULL_OPTIONS[a.strategy];
       if (mode === undefined) return gitError("bad strategy", "ff-only|merge|rebase");
       const state = await tracking(repoGit(c, rp));
       const currentBranch = state ? state.branch : await readCurrentBranch(c, rp);
@@ -265,9 +257,7 @@ async function repoAction(c: GitAccount, act: string, a: GitActionArgs): Promise
     case "merge": {
       if (!a.branch) return gitError("branch required");
       const b = validBranch(a.branch);
-      const option = (
-        { "ff-only": "--ff-only", "no-ff": "--no-ff", squash: "--squash" } as Record<string, string>
-      )[(a.strategy || "ff-only").toLowerCase()];
+      const option = MERGE_OPTIONS[a.strategy];
       if (option === undefined) return gitError("bad strategy", "ff-only|no-ff|squash");
       const currentBranch = await readCurrentBranch(c, rp);
       if (isProtected(currentBranch, await repoPolicy(c, rp)))
@@ -290,25 +280,15 @@ async function repoAction(c: GitAccount, act: string, a: GitActionArgs): Promise
     }
     case "cherry_check":
       return cherryCheck(c, rp, a.target);
-    default:
-      return gitError(
-        "unknown action",
-        "switch|stage|unstage|restore|fetch|pull|stash|stash_pop|stash_list|merge|cherry_check",
-      );
   }
 }
 
-/** `git_action`, under the changes snapshot of mutating actions; a command that failed is never a success. */
-export function gitAction(c: GitAccount, a: GitActionArgs): Promise<Dict> {
-  return avecChangements("git", changesSnapshot(c, a.action, a.dry_run), async () => {
-    try {
-      const act = (a.action || "").trim().toLowerCase();
-      const r =
-        act === "init" || act === "clone" ? await initOrClone(c, act, a) : await repoAction(c, act, a);
-      return gitFailure(r, `${act}_failed`, ADVICE[act] ?? "");
-    } catch (e) {
-      if (e instanceof ToolRefusal) return gitError(e.message);
-      return gitError(`unexpected: ${strExc(e)}`);
-    }
-  });
+/** `git_action`: the files a mutating action changed are told and kept in the history; a command that failed is never a success. */
+export function gitAction(c: GitAccount, a: GitActionArguments): Promise<Dict> {
+  const { action } = a;
+  const run = async (): Promise<Dict> => {
+    const r = await (action === "init" || action === "clone" ? initOrClone(c, a) : repoAction(c, action, a));
+    return gitFailure(r, `${action}_failed`, ADVICE[action] ?? "");
+  };
+  return MUTATING_ACTIONS.has(action) && !a.dry_run ? recordingChanges(c, run) : guard(run);
 }

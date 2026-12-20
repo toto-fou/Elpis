@@ -14,6 +14,7 @@ import { nulFields } from "./outputs";
 export const gitSettings = { maxOutput: 8 << 20, cloneTimeoutS: 300 };
 /** Repository of a request: the agent of the account's sandbox and its path relative to /work (`""`: the root). */
 export interface Repo {
+  readonly ctx: ContexteFichiers;
   readonly uid: number;
   readonly agent: AgentClient;
   readonly rel: string;
@@ -84,7 +85,7 @@ export async function openRepo(
       400,
       repo ? `'${repo}' is not a Git repository` : "Parameter 'repo' required (path of the repository)",
     );
-  return { uid, agent, rel, ownGitFolder: marker.kind === "dir" };
+  return { ctx, uid, agent, rel, ownGitFolder: marker.kind === "dir" };
 }
 
 /** Commands that rewrite the working tree or run hooks: killed halfway, they would leave the repository in between. */
@@ -102,14 +103,12 @@ export async function git(
   args: readonly string[],
   o: { timeoutS?: number; passive?: boolean; env?: Readonly<Record<string, string>> } = {},
 ) {
-  const r = await relayed(() =>
-    run(d.agent, d.rel, o.passive ? [...LOCK_FREE, ...args] : args, {
-      timeoutS: o.timeoutS ?? (LONG_COMMANDS.has(args[0] ?? "") ? 300 : 30),
-      maxOut: gitSettings.maxOutput,
-      env: { ...identity(d.uid), ...o.env },
-      passive: o.passive ?? false,
-    }),
-  );
+  const r = await run(d.agent, d.rel, o.passive ? [...LOCK_FREE, ...args] : args, {
+    timeoutS: o.timeoutS ?? (LONG_COMMANDS.has(args[0] ?? "") ? 300 : 30),
+    maxOut: gitSettings.maxOutput,
+    env: { ...identity(d.uid), ...o.env },
+    passive: o.passive ?? false,
+  });
   if (r.timed_out) throw new HttpError(504, `git ${args[0] ?? ""}: timed out`);
   return r;
 }
@@ -148,11 +147,11 @@ export async function gitBatches(
 
 /** Files on disk that git does not track and that writing `paths` in the repository would replace. */
 export const inTheWay = (d: Repo, paths: readonly string[]): Promise<string[]> =>
-  relayed(() => untrackedAt(d.agent, d.rel, paths));
+  untrackedAt(d.agent, d.rel, paths);
 
 /** 409 naming the files git does not track that an action would replace. */
 export async function refuseOverwriting(files: Promise<string[]>): Promise<void> {
-  const lost = await relayed(() => files);
+  const lost = await files;
   if (lost.length) throw new HttpError(409, overwriting(lost));
 }
 

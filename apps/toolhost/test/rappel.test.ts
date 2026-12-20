@@ -65,7 +65,6 @@ describe("callback client", () => {
       expect(await c.introspectToken("ept_x")).toBeNull();
       expect(await c.identityForUsername("a")).toBeNull();
       expect(await c.gitCredential({ user_id: 1, username: "u" }, "https://h/r.git")).toBeNull();
-      expect(await c.identifiantGitDisponible({ user_id: 1, username: "u" }, "https://h/r.git")).toBe(false);
     }
   });
 
@@ -207,13 +206,12 @@ describe("callback client", () => {
       ).rejects.toThrow("git accounts unavailable");
   });
 
-  it("git credential: conversation and sub-agent of the call signed and in the cache key (the parent's entry never serves a sub-agent); presence without reading", async () => {
+  it("git credential: conversation and sub-agent of the call signed and in the cache key (the parent's entry never serves a sub-agent)", async () => {
     const c0 = await core({
       "/api/internal/git/credential": [
         200,
         '{"ok":true,"credential":{"username":"ci","token":"ghp_secret","host":"github.com"}}',
       ],
-      "/api/internal/git/credential/available": [200, '{"ok":true,"available":true}'],
     });
     const c = new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
     const url = "https://github.com/o/r.git";
@@ -233,15 +231,6 @@ describe("callback client", () => {
       subagent: { type: "explore", id: "a1", browser_session: "isolated" },
     });
     expect(verify(c0.calls[3]?.identity, SVC)).toMatchObject({ chat_id: "routine:3:run:9" });
-    expect(await c.identifiantGitDisponible(child, url)).toBe(true);
-    expect(await c.identifiantGitDisponible(child, url)).toBe(true);
-    expect(c0.calls.map((a) => a.url.split("?")[0])).toEqual([
-      ...Array(4).fill("/api/internal/git/credential"),
-      "/api/internal/git/credential/available",
-    ]);
-    expect(verify(c0.calls[4]?.identity, SVC)).toMatchObject({ subagent: { type: "explore", id: "a1" } });
-    expect(await c.identifiantGitDisponible({ user_id: 7, username: "" }, url)).toBe(false);
-    expect(c0.calls).toHaveLength(5);
   });
 
   it("PR: core outcome returned as is, 4xx refusal → `rejected`, 5xx or reply without an outcome → unreachable", async () => {

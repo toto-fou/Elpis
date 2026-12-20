@@ -19,12 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { MIGRATIONS_DU_CORE } from "../../src/base";
 import { createGitFamily } from "../../src/git/routes";
-import {
-  userContext,
-  createConnector,
-  gitCredentialAvailable,
-  resolveGitCredential,
-} from "../../src/git/connectors";
+import { userContext, createConnector, resolveGitCredential } from "../../src/git/connectors";
 import { setForbiddenAddresses } from "../../src/git/guard";
 import { saveGitCredential } from "../../src/git/resolver";
 import { elargit, normaliserPortee } from "../../src/secrets/portee";
@@ -203,9 +198,7 @@ describe.each(ENGINES)("git accounts scoped by path (%s)", (engine) => {
 
   it("no account for the whole host: a repo outside the paths has no credential, not even through a disguised URL", async () => {
     await create(bob, { host: "seul.lan", path: "acme", token: "tok-acme" });
-    const ctx = userContext({ userId: bob, username: "bob" });
     expect(await token(bob, "https://seul.lan/acme/api.git")).toBe("tok-acme");
-    expect(await gitCredentialAvailable(t.base, bob, "https://seul.lan/acme/api.git", ctx)).toBe(true);
     expect(await token(bob, "https://seul.lan/ACME/API.git")).toBe("tok-acme");
     for (const url of [
       "https://seul.lan/autre/depot.git",
@@ -220,7 +213,6 @@ describe.each(ENGINES)("git accounts scoped by path (%s)", (engine) => {
       "https://seul.lan//acme/api",
     ]) {
       expect(await token(bob, url), url).toBeNull();
-      expect(await gitCredentialAvailable(t.base, bob, url, ctx), url).toBe(false);
     }
     // A generic service keeps the path case as entered, and the case counts.
     const generic = await create(bob, {

@@ -68,7 +68,6 @@ describe("Git et rendus", () => {
     expect(
       gitBadges(
         {
-          is_repo: true,
           untracked: [{ path: "n.py" }],
           staged: [{ path: "a.py", status: "A" }],
           modified: [{ path: "m.py", status: "M" }],
@@ -77,7 +76,7 @@ describe("Git et rendus", () => {
         "depot",
       ),
     ).toEqual({ "depot/n.py": "U", "depot/a.py": "A", "depot/m.py": "M", "depot/c.py": "C" });
-    expect(gitBadges({ is_repo: false }, ".")).toEqual({});
+    expect(gitBadges(null, ".")).toEqual({});
   });
 
   it("genre de rendu à côté du code", () => {

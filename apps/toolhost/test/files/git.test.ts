@@ -20,7 +20,6 @@ import {
   repoGuard,
   importLegacyCredentials,
   IMPORT_KEPT,
-  installLegacyImport,
   forgetLegacySeen,
   pull,
   run,
@@ -67,7 +66,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   Object.assign(reglagesRelais, settings);
-  installLegacyImport(null);
   vi.unstubAllEnvs();
   await upstream.fermer();
   await sandbox.arreter();
@@ -80,8 +78,7 @@ const entered = (url: string) => ({ user: "u", token: JETON, origin: new URL(url
 
 function netOptions(extra: Partial<Parameters<typeof runNetwork>[3]> = {}) {
   return {
-    uid: 1,
-    username: "bob",
+    account: BOB,
     url: upstream.url,
     source: noConnector,
     auth: entered(extra.url ?? upstream.url),
@@ -128,7 +125,7 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
     git(upstream.src, "commit", "-q", "-m", "b");
     git(upstream.src, "push", "-q", path.join(upstream.racine, "depot.git"), "main");
     r = await pull(agent, "copie", "origin", "main", "--no-rebase", {
-      uid: 1,
+      account: BOB,
       source: noConnector,
       auth: entered(upstream.url),
       guard: openGuard,
@@ -202,7 +199,7 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
     upstream.vus.length = 0;
     const withoutName = await runNetwork(agent, "", ["clone", "-q", "--", upstream.url, "c2b"], {
       ...netOptions({ auth: undefined, source }),
-      username: "",
+      account: { user_id: 1, username: "" },
     });
     expect(withoutName.ok).toBe(false);
     expect(calls).toHaveLength(1);
@@ -261,7 +258,7 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
       ["http://127.0.0.1:1/x.git", "blocked_remote", undefined],
     ] as const) {
       const e = await runNetwork(agent, "", ["ls-remote", url], {
-        uid: 1,
+        account: BOB,
         url,
         source: noConnector,
         ...(guard ? { guard: guard } : {}),
@@ -314,26 +311,22 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
   it("the relay is tied to the ticket; revoked at the end of the operation; socket 0666", async () => {
     let name = "";
     let token = "";
-    await avecTicket(
-      sandbox.relais,
-      { uid: 1, url: upstream.url, service: UPLOAD, auth: BASIC },
-      async (relay) => {
-        name = relay.socket;
-        token = relay.ticket;
-        expect(JSON.stringify(relay)).not.toContain(JETON);
-        expect(
-          await rawRequest(name, token, "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1"),
-        ).toMatch(/^HTTP\/1\.1 200/u);
-        for (const line of [
-          "GET /autre.git/info/refs?service=git-upload-pack HTTP/1.1",
-          "GET /depot.git/info/refs?service=git-receive-pack HTTP/1.1",
-          "GET /depot.git/HEAD HTTP/1.1",
-          "POST /depot.git/git-upload-pack?x=1 HTTP/1.1",
-        ])
-          expect(await rawRequest(name, token, line), line).toMatch(/^HTTP\/1\.1 403/u);
-        expect(await rawRequest(name, "x".repeat(43), "GET /depot.git/info/refs HTTP/1.1")).toBe("");
-      },
-    );
+    await avecTicket(sandbox.relais, { url: upstream.url, service: UPLOAD, auth: BASIC }, async (relay) => {
+      name = relay.socket;
+      token = relay.ticket;
+      expect(JSON.stringify(relay)).not.toContain(JETON);
+      expect(
+        await rawRequest(name, token, "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1"),
+      ).toMatch(/^HTTP\/1\.1 200/u);
+      for (const line of [
+        "GET /autre.git/info/refs?service=git-upload-pack HTTP/1.1",
+        "GET /depot.git/info/refs?service=git-receive-pack HTTP/1.1",
+        "GET /depot.git/HEAD HTTP/1.1",
+        "POST /depot.git/git-upload-pack?x=1 HTTP/1.1",
+      ])
+        expect(await rawRequest(name, token, line), line).toMatch(/^HTTP\/1\.1 403/u);
+      expect(await rawRequest(name, "x".repeat(43), "GET /depot.git/info/refs HTTP/1.1")).toBe("");
+    });
     expect(await rawRequest(name, token, "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1")).toBe(
       "",
     );
@@ -343,69 +336,61 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
 
   it("connections bounded per ticket and for the whole relay; preamble bounded in time", async () => {
     const line = "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1";
-    await avecTicket(
-      sandbox.relais,
-      { uid: 1, url: upstream.url, service: UPLOAD, auth: BASIC },
-      async (relay) => {
-        const active = (): number | null => activesDuTicket(relay.ticket);
-        const silent = Array.from({ length: reglagesRelais.connexionsMax }, () => {
-          const s = connect(path.join(sandbox.relais, relay.socket));
-          s.on("error", () => undefined);
-          s.write(`ELPIS-RELAY/1 ${relay.ticket}\r\n`);
-          return s;
-        });
-        await waitFor(() => active() === reglagesRelais.connexionsMax);
-        expect(await rawRequest(relay.socket, relay.ticket, line)).toBe("");
-        for (const s of silent) s.destroy();
-        await waitFor(() => active() === 0);
-        expect(await rawRequest(relay.socket, relay.ticket, line)).toMatch(/^HTTP\/1\.1 200/u);
+    await avecTicket(sandbox.relais, { url: upstream.url, service: UPLOAD, auth: BASIC }, async (relay) => {
+      const active = (): number | null => activesDuTicket(relay.ticket);
+      const silent = Array.from({ length: reglagesRelais.connexionsMax }, () => {
+        const s = connect(path.join(sandbox.relais, relay.socket));
+        s.on("error", () => undefined);
+        s.write(`ELPIS-RELAY/1 ${relay.ticket}\r\n`);
+        return s;
+      });
+      await waitFor(() => active() === reglagesRelais.connexionsMax);
+      expect(await rawRequest(relay.socket, relay.ticket, line)).toBe("");
+      for (const s of silent) s.destroy();
+      await waitFor(() => active() === 0);
+      expect(await rawRequest(relay.socket, relay.ticket, line)).toMatch(/^HTTP\/1\.1 200/u);
 
-        reglagesRelais.preambuleS = 0.3;
-        const start = performance.now();
-        const silentSocket = connect(path.join(sandbox.relais, relay.socket));
-        await new Promise((done) => silentSocket.on("close", done));
-        expect(performance.now() - start).toBeLessThan(3_000);
-        reglagesRelais.preambuleS = 5;
-        reglagesRelais.connexionsServeur = 3;
-        const opened = Array.from({ length: 3 }, () => {
-          const s = connect(path.join(sandbox.relais, relay.socket));
-          s.on("error", () => undefined);
-          return s;
-        });
-        await Promise.all(opened.map((s) => new Promise((ok) => s.once("connect", ok))));
-        await new Promise((ok) => setTimeout(ok, 100));
-        const overflow = connect(path.join(sandbox.relais, relay.socket));
-        overflow.on("error", () => undefined);
-        let received = "";
-        overflow.on("data", (b) => (received += String(b)));
-        await new Promise((done) => overflow.on("close", done));
-        expect(received).toBe("");
-        for (const s of opened) s.destroy();
-        reglagesRelais.connexionsServeur = 64;
-        await new Promise((ok) => setTimeout(ok, 100));
-        expect(await rawRequest(relay.socket, relay.ticket, line)).toMatch(/^HTTP\/1\.1 200/u);
-      },
-    );
+      reglagesRelais.preambuleS = 0.3;
+      const start = performance.now();
+      const silentSocket = connect(path.join(sandbox.relais, relay.socket));
+      await new Promise((done) => silentSocket.on("close", done));
+      expect(performance.now() - start).toBeLessThan(3_000);
+      reglagesRelais.preambuleS = 5;
+      reglagesRelais.connexionsServeur = 3;
+      const opened = Array.from({ length: 3 }, () => {
+        const s = connect(path.join(sandbox.relais, relay.socket));
+        s.on("error", () => undefined);
+        return s;
+      });
+      await Promise.all(opened.map((s) => new Promise((ok) => s.once("connect", ok))));
+      await new Promise((ok) => setTimeout(ok, 100));
+      const overflow = connect(path.join(sandbox.relais, relay.socket));
+      overflow.on("error", () => undefined);
+      let received = "";
+      overflow.on("data", (b) => (received += String(b)));
+      await new Promise((done) => overflow.on("close", done));
+      expect(received).toBe("");
+      for (const s of opened) s.destroy();
+      reglagesRelais.connexionsServeur = 64;
+      await new Promise((ok) => setTimeout(ok, 100));
+      expect(await rawRequest(relay.socket, relay.ticket, line)).toMatch(/^HTTP\/1\.1 200/u);
+    });
   }, 30_000);
 
   it("one request per connection: chained requests do not reach the upstream", async () => {
     const line = "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1\r\nHost: x\r\n\r\n";
-    await avecTicket(
-      sandbox.relais,
-      { uid: 1, url: upstream.url, service: UPLOAD, auth: BASIC },
-      async (relay) => {
-        const received = await new Promise<string>((done) => {
-          const s = connect(path.join(sandbox.relais, relay.socket));
-          let r = "";
-          s.on("data", (b) => (r += b.toString("latin1")));
-          s.on("error", () => done(r));
-          s.on("close", () => done(r));
-          s.write(`ELPIS-RELAY/1 ${relay.ticket}\r\n` + line.repeat(20));
-        });
-        expect(received).toMatch(/^HTTP\/1\.1 200/u);
-        expect(upstream.vus).toHaveLength(1);
-      },
-    );
+    await avecTicket(sandbox.relais, { url: upstream.url, service: UPLOAD, auth: BASIC }, async (relay) => {
+      const received = await new Promise<string>((done) => {
+        const s = connect(path.join(sandbox.relais, relay.socket));
+        let r = "";
+        s.on("data", (b) => (r += b.toString("latin1")));
+        s.on("error", () => done(r));
+        s.on("close", () => done(r));
+        s.write(`ELPIS-RELAY/1 ${relay.ticket}\r\n` + line.repeat(20));
+      });
+      expect(received).toMatch(/^HTTP\/1\.1 200/u);
+      expect(upstream.vus).toHaveLength(1);
+    });
   }, 30_000);
 
   it("git gone mid-reply: the upstream request is closed, no refusal recorded", async () => {
@@ -426,7 +411,7 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
     await new Promise<void>((ok) => big.listen(0, "127.0.0.1", ok));
     const url = `http://127.0.0.1:${(big.address() as AddressInfo).port}/depot.git`;
     try {
-      await avecTicket(sandbox.relais, { uid: 1, url, service: UPLOAD }, async (relay, refusals) => {
+      await avecTicket(sandbox.relais, { url, service: UPLOAD }, async (relay, refusals) => {
         const s = connect(path.join(sandbox.relais, relay.socket));
         s.on("error", () => undefined);
         await new Promise<void>((ok) => {
@@ -539,44 +524,42 @@ describe.skipIf(!PYTHON)("repos, local pull, legacy credentials", () => {
     expect((await run(agent, "p", ["commit", "-q", "--allow-empty", "-m", "2"])).ok).toBe(true);
     expect((await run(agent, "p", ["checkout", "-q", "dev"])).ok).toBe(true);
     expect((await run(agent, "p", ["branch", "-q", "-u", "main"])).ok).toBe(true);
-    const r = await pull(agent, "p", ".", "", "--ff-only", { uid: 1, source: noConnector });
+    const r = await pull(agent, "p", ".", "", "--ff-only", { account: BOB, source: noConnector });
     expect(r.ok, r.stderr).toBe(true);
     expect(upstream.vus).toEqual([]);
     expect((await run(agent, "p", ["rev-parse", "HEAD"])).stdout).toBe(
       (await run(agent, "p", ["rev-parse", "main"])).stdout,
-    );
-    await expect(pull(agent, "p", ".", "", "--squash", { uid: 1, source: noConnector })).rejects.toThrow(
-      "unsupported mode",
     );
   });
 
   it("legacy .git-credentials.json: nothing touched without an account name, kept when no import is possible, otherwise imported then deleted; .imported trace removed", async () => {
     writeFileSync(path.join(sandbox.sandboxPath, ".git-credentials.json"), '{"github": {"token": "t"}}');
     writeFileSync(path.join(sandbox.sandboxPath, ".git-credentials.json.imported"), "ancien");
-    await importLegacyCredentials(agent, 3);
+    const carol = { user_id: 3, username: "carol" };
+    await importLegacyCredentials(agent, noConnector, { user_id: 3, username: "" });
     expect(statSync(path.join(sandbox.sandboxPath, ".git-credentials.json.imported")).isFile()).toBe(true);
-    await importLegacyCredentials(agent, 3, "carol");
+    await importLegacyCredentials(agent, noConnector, carol);
     expect(statSync(path.join(sandbox.sandboxPath, ".git-credentials.json")).isFile()).toBe(true);
     expect(() => statSync(path.join(sandbox.sandboxPath, ".git-credentials.json.imported"))).toThrow();
     const received: [unknown, string][] = [];
-    installLegacyImport(async (account, d: Buffer) => {
-      received.push([account, d.toString()]);
-      return 1;
+    const importing = (created: number): GitSource => ({
+      ...noConnector,
+      importAncien: async (account, d) => {
+        received.push([account, d.toString()]);
+        return created;
+      },
     });
-    await importLegacyCredentials(agent, 3, "carol");
-    expect(received).toEqual([[{ user_id: 3, username: "carol" }, '{"github": {"token": "t"}}']]);
+    await importLegacyCredentials(agent, importing(1), carol);
+    expect(received).toEqual([[carol, '{"github": {"token": "t"}}']]);
     expect(() => statSync(path.join(sandbox.sandboxPath, ".git-credentials.json"))).toThrow();
-    await importLegacyCredentials(agent, 3);
+    await importLegacyCredentials(agent, importing(1), carol);
     expect(received).toHaveLength(1);
     writeFileSync(
       path.join(sandbox.sandboxPath, ".git-credentials.json"),
       '{"gitea": {"token": "t", "url": "https://x.lan"}}',
     );
-    installLegacyImport(async (account, d: Buffer) => {
-      received.push([account, d.toString()]);
-      return IMPORT_KEPT;
-    });
-    for (let i = 0; i < 2; i++) await importLegacyCredentials(agent, 4, "dave");
+    for (let i = 0; i < 2; i++)
+      await importLegacyCredentials(agent, importing(IMPORT_KEPT), { user_id: 4, username: "dave" });
     expect(received).toHaveLength(2);
     expect(statSync(path.join(sandbox.sandboxPath, ".git-credentials.json")).isFile()).toBe(true);
   });

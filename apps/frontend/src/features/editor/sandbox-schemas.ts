@@ -4,42 +4,25 @@ import { log } from "../../platform/log";
 import {
   schemaEvenementInstantane as snapshotEventContractSchema,
   schemaRefusEnregistrement as saveRefusalContractSchema,
-  gitMergePreviewResponseSchema,
   treeFoldersSchema,
-  gitTreeResponseSchema,
-  gitBranchesResponseSchema,
   gitCloneResponseSchema,
-  sandboxReposResponseSchema,
-  schemaReponseDepotsGit,
   schemaReponseDiagnostics,
-  gitCommitDiffResponseSchema,
-  gitDiffResponseSchema,
-  gitFetchResponseSchema,
   schemaReponseDocx,
   schemaReponseEnregistrement,
-  gitFileResponseSchema,
   schemaReponseFormatage,
-  gitMergeResponseSchema,
-  gitConflictsResponseSchema,
-  gitRestoreCommitResponseSchema,
   schemaReponseHistoriqueFichier,
   schemaReponseHistoriqueSession,
   gitInitResponseSchema,
   schemaReponseInstantanes,
-  gitLogResponseSchema,
   schemaReponseQuotaFichiers,
   schemaReponseRechercheBac,
   schemaReponseRechercheContenu,
   schemaReponseRemplacement,
-  gitResolveResponseSchema,
-  gitStatusResponseSchema,
   schemaReponseVerifierEtats,
 } from "@elpis/contracts";
 import type {
-  GitOperation,
-  SandboxGitCommit,
+  gitStatusResponseSchema,
   EvenementInstantane as SnapshotEventContract,
-  SandboxGitFile,
   Instantane,
   NoeudArbre as TreeNodeContract,
   schemaClicheHistorique,
@@ -80,57 +63,10 @@ export function readRaw<S extends z.ZodType>(raw: unknown, schema: S): z.infer<S
   return r.success ? r.data : null;
 }
 
-export const gitReposSchema = sandboxReposResponseSchema;
-type GitFile = SandboxGitFile;
-/** Git state as seen by the editor: outside a repo (`is_repo` false), the lists are empty. */
-export interface GitStatus {
-  is_repo: boolean;
-  repo?: string;
-  branch?: string | null;
-  ahead: number;
-  behind: number;
-  remote_url?: string | null;
-  staged: GitFile[];
-  modified: GitFile[];
-  untracked: GitFile[];
-  conflicted: GitFile[];
-  /** Operation the repo is stopped in: continued or aborted from the panel. */
-  operation: GitOperation | null;
-  truncated?: boolean;
-}
-export const gitStatusSchema = gitStatusResponseSchema.transform((s): GitStatus =>
-  s.is_repo
-    ? s
-    : {
-        is_repo: false,
-        ahead: 0,
-        behind: 0,
-        staged: [],
-        modified: [],
-        untracked: [],
-        conflicted: [],
-        operation: null,
-      },
-);
-export const gitBranchesSchema = gitBranchesResponseSchema;
-export const gitTreeSchema = gitTreeResponseSchema;
-export type GitCommit = SandboxGitCommit;
-export const gitLogSchema = gitLogResponseSchema;
-export const gitCommitDiffSchema = gitCommitDiffResponseSchema;
-export const gitFileSchema = gitFileResponseSchema;
-export const gitDiffSchema = gitDiffResponseSchema;
-/** Repo creation: initialized (`init`) or cloned (`clone`). */
-/** Clone first: the init shape would also accept it, minus `credentials_saved`. */
+/** Git state of a repo. */
+export type GitStatus = Extract<z.infer<typeof gitStatusResponseSchema>, { is_repo: true }>;
+/** Repo creation; the clone first: the `init` shape would also accept it, minus `credentials_saved`. */
 export const gitRepoCreatedSchema = z.union([gitCloneResponseSchema, gitInitResponseSchema]);
-export const gitMergeSchema = gitMergeResponseSchema;
-export const gitFetchSchema = gitFetchResponseSchema;
-export const gitConflictsSchema = gitConflictsResponseSchema;
-export const gitRestoredSchema = gitRestoreCommitResponseSchema;
-export const gitResolutionSchema = gitResolveResponseSchema;
-export const gitMergePreviewSchema = gitMergePreviewResponseSchema;
-export const gitConnectorReposSchema = schemaReponseDepotsGit;
-/** Raw reply of the completion server (`/api/llm/infill`): the text produced. */
-export const completionSchema = z.looseObject({ content: z.unknown() });
 
 export const docxSchema = schemaReponseDocx;
 export const saveSchema = schemaReponseEnregistrement;

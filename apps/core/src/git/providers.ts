@@ -49,13 +49,7 @@ export interface PrRequest extends ApiAccount {
 }
 
 /** Arguments of a compare URL (`web`: address of the forge's pages). */
-export interface Comparison {
-  readonly web: string;
-  readonly owner: string;
-  readonly repo: string;
-  readonly head: string;
-  readonly base: string;
-}
+export type Comparison = Pick<PrRequest, "owner" | "repo" | "head" | "base"> & { readonly web: string };
 
 type Failure = { ok: false; error: string; error_code?: string; status?: number | null };
 /** Result of the connection test: the name of the account (empty when the service does not tell it), or the failure of the call. */

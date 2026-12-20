@@ -26,7 +26,6 @@ const CALLS: Record<string, (c: ClientRappel) => Promise<unknown>> = {
   identity: async (c) => [await c.identityForUsername("u"), await c.compteRefuse("u")],
   compteParNom: (c) => c.compteParNom("u"),
   scopes: (c) => c.connectorScopes(ACCOUNT),
-  available: (c) => c.identifiantGitDisponible(ACCOUNT, URL_GIT),
   saveCredential: (c) => c.enregistrerIdentifiantGit(ACCOUNT, URL_GIT, "u", "tok"),
   importAncien: (c) => c.importAncien(ACCOUNT, Buffer.from("x")),
   ouvrirPr: (c) =>

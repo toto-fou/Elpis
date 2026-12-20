@@ -2,8 +2,14 @@
 /** apps/toolhost/test/git-outputs-characterization.test.ts — what the Git routes make of what the sandbox agent relays (git outputs, stat entries, listings), pinned on a fake agent: one row per input, with its recorded reply. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { RelayRefused } from "@elpis/sandbox/shared";
+
+import { porcelainRefs } from "../src/git/routes";
 import { fakeHost } from "./git-fake-host";
-import type { FakeHost, Script } from "./git-fake-host";
+import type { Call, CannedReply, FakeHost, Script } from "./git-fake-host";
+
+const TRACKING =
+  "%(HEAD)%00%(refname:lstrip=2)%00%(upstream)%00%(upstream:track,nobracket)%00%(upstream:remotename)%00%(push:remotename)";
 
 interface Row {
   name: string;
@@ -51,7 +57,7 @@ const ROWS: Row[] = [
   {"name":"depot stat shape 9","method":"POST","route":"stage","data":{"repo":"p"},"script":{"stat":{"p,p/.git":[{"path":"p","kind":"dir"},{"path":"p/.git","kind":"error","error":"io","message":"m"}]}},"status":400,"body":{"detail":"'p' is not a Git repository"}},
   {"name":"depot stat shape 10","method":"POST","route":"stage","data":{"repo":"p"},"script":{"stat":{"p,p/.git":[{"path":"p","kind":"dir"},{"path":"p/.git","kind":"link","link":true,"target":"t"}]}},"status":200,"body":{"ok":true}},
   {"name":"depot stat shape 11","method":"POST","route":"stage","data":{"repo":"p"},"script":{"stat":{"p,p/.git":[{"path":"p","kind":"dir"},{"path":"p/.git","kind":"other"}]}},"status":200,"body":{"ok":true}},
-  {"name":"depot stat shape 12","method":"POST","route":"stage","data":{"repo":"p"},"script":{"stat":{"p,p/.git":[{"path":"p","kind":"dir"}]}},"status":500},
+  {"name":"depot stat shape 12","method":"POST","route":"stage","data":{"repo":"p"},"script":{"stat":{"p,p/.git":[{"path":"p","kind":"dir"}]}},"status":502},
   {"name":"repos root marker dir","method":"GET","route":"repos","script":{"stat":{".git":[{"path":".git","kind":"dir"}]}},"status":200,"body":{"repos":[{"path":".","name":"work","branch":"(HEAD)"}]}},
   {"name":"repos root marker file","method":"GET","route":"repos","script":{"stat":{".git":[{"path":".git","kind":"file"}]}},"status":200,"body":{"repos":[{"path":".","name":"work","branch":"(HEAD)"}]}},
   {"name":"repos root marker missing","method":"GET","route":"repos","script":{"stat":{".git":[{"path":".git","kind":"missing"}]}},"status":200,"body":{"repos":[]}},
@@ -61,12 +67,121 @@ const ROWS: Row[] = [
   {"name":"tree entries","method":"GET","route":"tree","data":{"repo":"p"},"script":{"list":[{"path":"p/a","kind":"dir","size":0,"mtime_ns":1,"mode":1},{"path":"p/a/b.txt","kind":"file","size":3,"mtime_ns":1,"mode":1},{"path":"p/é","kind":"link","size":0,"mtime_ns":1,"mode":1}]},"status":200,"body":{"items":[{"name":"a","path":"a","type":"folder","children":[{"name":"b.txt","path":"a/b.txt","type":"file","size":3}]}],"truncated":false}},
 ];
 
+/** Git replies of a repository on `main`, which follows `upstream` of `remote`. */
+const onMain = (upstream: string, remote: string): NonNullable<Script["git"]> => ({
+  [`for-each-ref --points-at=HEAD --format=${TRACKING} refs/heads`]: {
+    out: `*\0main\0${upstream}\0\0${remote}\0${remote}\n`,
+  },
+});
+const ON_MAIN = onMain("refs/remotes/origin/main", "origin");
+const REPO_URL = "https://h/o/r.git";
+const CLONE = `-c init.defaultBranch=main clone -- ${REPO_URL} r`;
+const push = (
+  reply: CannedReply,
+  trial = "push --dry-run --porcelain --end-of-options origin refs/heads/main",
+) => ({
+  git: { ...ON_MAIN, "remote get-url --all --push origin": { out: `${REPO_URL}\n` } },
+  net: { [trial]: reply },
+});
+
+type Refusal = [
+  name: string,
+  method: "GET" | "POST",
+  route: string,
+  data: Record<string, unknown>,
+  script: Script,
+  status: number,
+  detail: string,
+];
+// prettier-ignore
+const REFUSALS: Refusal[] = [
+  ["status: no answer in time", "GET", "status", {}, { git: { "status --porcelain=v2 --branch -z -uall": { timedOut: true } } }, 504, "git status: timed out"],
+  ["push: no answer in time", "POST", "push", { branch: "main" }, push({ timedOut: true }), 504, "git push: timed out"],
+  ["push: refused by the relay", "POST", "push", { branch: "main" }, push({ rc: 128, refusals: ["Git relay: a", "Git relay: b"] }), 409, "Git relay: a\nGit relay: b"],
+  ["push: an existing tag rewritten", "POST", "push", { branch: "v1", force: true }, push({ out: "+\trefs/tags/v1:refs/tags/v1\tforced\n" }, "push --dry-run --porcelain --force-with-lease --end-of-options origin refs/heads/v1"), 409, "Git relay: existing tag rewritten (refs/tags/v1)"],
+  ["push: rejected without a ref", "POST", "push", { branch: "main" }, push({ rc: 1 }), 400, "git gave no reason (exit code 1)"],
+  ["push: failed without a word", "POST", "push", { branch: "main" }, push({ rc: 128 }), 400, "git gave no reason (exit code 128)"],
+  ["push: a remote with several addresses", "POST", "push", { remote: "up" }, { git: { ...ON_MAIN, "remote get-url --all --push up": { out: "a\nb\n" } } }, 400, "remote 'up' has several URLs, which the relay does not support"],
+  ["push: a remote that git would read as an option", "POST", "push", { remote: "-x" }, { git: ON_MAIN }, 400, "Invalid remote"],
+  ["pull: a remote that git would read as an option", "POST", "pull", {}, { git: onMain("refs/remotes/-x/main", "-x") }, 400, "Invalid branch remote"],
+  ["pull: no answer in time", "POST", "pull", {}, { git: { ...onMain("refs/heads/dev", "."), "merge --ff-only @{upstream}": { timedOut: true } } }, 504, "git pull: timed out"],
+  ["clone: refused by the relay", "POST", "clone", { url: REPO_URL }, { net: { [CLONE]: { rc: 128, refusals: ["Git relay: server refused"] } }, stat: { r: [{ path: "r", kind: "missing" }] } }, 409, "Git relay: server refused"],
+  ["clone: an address the relay cannot read", "POST", "clone", { url: REPO_URL }, { net: { [CLONE]: new RelayRefused("malformed_url", "Malformed repository URL") }, stat: { r: [{ path: "r", kind: "missing" }] } }, 400, "Malformed repository URL"],
+  ["show-file: absent at that commit", "GET", "show-file", { hash: "HEAD", path: "g" }, { git: { "show --end-of-options HEAD:g": { rc: 128, err: "fatal: no such path" } } }, 404, "fatal: no such path"],
+  ["show-file: a hash that git would read as an option", "GET", "show-file", { hash: "-x", path: "a" }, {}, 400, "Invalid hash"],
+  ["restore-commit: state not readable", "POST", "restore-commit", { hash: "0123456789abcdef" }, { git: { "rev-parse HEAD": { out: "cafe\n" }, "status --porcelain=v1 -uall": { rc: 128, err: "broken\n" } } }, 500, "Could not check the state of the working tree; restore cancelled: broken"],
+  ["init: refused by git", "POST", "init", {}, { git: { "init -b main": { rc: 1, err: " refused \n" } } }, 500, "refused"],
+  ["init: outside the sandbox", "POST", "init", { dir: "../x" }, {}, 403, "Path outside the sandbox"],
+];
+
+/** `git config` of the repository, then the commands that merge what was fetched when a fast-forward is not possible. */
+const PULLS: [config: string, commands: string[]][] = [
+  ["", ["merge --ff-only @{upstream}"]],
+  ["pull.ff\nonly", ["merge --ff-only @{upstream}"]],
+  ["pull.ff\ntrue", ["merge --no-edit @{upstream}"]],
+  ["pull.rebase\nFalse", ["merge --no-edit @{upstream}"]],
+  ["pull.rebase\ntrue", ["merge --ff-only @{upstream}", "rebase @{upstream}"]],
+  ["branch.main.rebase\nmerges", ["merge --ff-only @{upstream}", "rebase @{upstream}"]],
+];
+
+/** Git commands among the calls, as they are typed. */
+const commands = (calls: Call[]): string[] =>
+  calls.filter(([kind]) => kind === "git").map(([, , args]) => (args as string[]).join(" "));
+
 describe("git routes: relayed outputs and entries", () => {
   let host: FakeHost;
   beforeAll(async () => {
     host = await fakeHost();
   });
   afterAll(async () => host.close());
+
+  it.each(REFUSALS)("%s", async (_name, method, route, data, script, status, detail) => {
+    const r = await host.call(method, route, { repo: "p", ...data }, script);
+    expect([r.status, typeof r.body === "string" ? JSON.parse(r.body) : r.body]).toEqual([
+      status,
+      { detail },
+    ]);
+  });
+
+  it.each(PULLS)("pull with %j", async (config, expected) => {
+    const r = await host.call(
+      "POST",
+      "pull",
+      { repo: "p" },
+      {
+        git: {
+          ...onMain("refs/heads/dev", "."),
+          "config -z --get-regexp ^(branch\\..*\\.rebase|pull\\.(rebase|ff))$": { out: `${config}\0` },
+          "merge --ff-only @{upstream}": { rc: 1 },
+          "merge-base --is-ancestor @{upstream} HEAD": { rc: 1 },
+        },
+      },
+    );
+    expect(commands(r.calls).filter((c) => /^(merge|rebase) /u.test(c))).toEqual(expected);
+  });
+
+  it("log: between 1 and 100 commits", async () => {
+    for (const [n, max] of [
+      ["0", 1],
+      ["500", 100],
+    ] as const)
+      expect(commands((await host.call("GET", "log", { repo: "p", n })).calls)).toEqual([
+        `log -${max} --format=%H%x00%h%x00%an%x00%s`,
+      ]);
+  });
+
+  it("porcelainRefs: what a push would do to each ref", () => {
+    const report =
+      "To http://h/r.git\n \trefs/heads/m:refs/heads/m\ta..b\n*\trefs/tags/v2:refs/tags/v2\t[new tag]\n" +
+      "+\trefs/heads/a:refs/heads/a\t+x...y (forced update)\n-\t:refs/heads/old\t[deleted]\n" +
+      "!\trefs/heads/b:refs/heads/b\t[rejected] (fetch first)\n=\trefs/tags/v1:refs/tags/v1\t[up to date]\nDone\n";
+    expect(porcelainRefs(report)).toEqual({
+      updated: ["refs/heads/m", "refs/tags/v2"],
+      forced: ["refs/heads/a"],
+      deleted: ["refs/heads/old"],
+      refused: ["refs/heads/b"],
+    });
+  });
 
   it.each(ROWS)("$name", async (row) => {
     const r = await host.call(row.method, row.route, row.data, row.script);

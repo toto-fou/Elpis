@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/pr.ts — pull request opening for the tool host (PR block of `git_submit`): account credential resolved by host, repository checked before the API, api_base guarded as `criticalOnly`, call by the hardened client under a deadline, fallback URL; the API token never leaves main. */
+import { setTimeout as after } from "node:timers/promises";
+
 import { safeSlice, Utf8EncodeError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { forgeOfHost, readRepoUrl, webAddress } from "@elpis/common/repo-url";
@@ -12,17 +14,12 @@ import type { GitContext, GitCredential } from "./connectors";
 import { gitGuard } from "./guard";
 import { httpJson } from "./http";
 import { branchInUrl, forgeFolder, getProvider, pathOnForge } from "./providers";
-import type { Http, PrResult } from "./providers";
+import type { Http, PrRequest, PrResult } from "./providers";
 
 /** What the host sends: remote repository, branches, title, body, draft; never a credential. */
-interface HostPrRequest {
+type HostPrRequest = Pick<PrRequest, "head" | "base" | "title" | "body" | "draft"> & {
   readonly remote_url: string;
-  readonly head: string;
-  readonly base: string;
-  readonly title: string;
-  readonly body: string;
-  readonly draft: boolean;
-}
+};
 
 /** Text of an exception, prefixed `unexpected: ` unless it is an address or text refusal. */
 function errorMessage(e: unknown): string {
@@ -107,23 +104,17 @@ export async function openPrForHost(
         ssrfCriticalOnly: true,
         ...resolution,
       });
-    let timer: NodeJS.Timeout | undefined;
-    const deadline = new Promise<PrResult>((done) => {
-      timer = setTimeout(
-        () =>
-          done({
-            ok: false,
-            error_code: "pr_api_timeout",
-            error: `Timeout: the PR API did not answer within ${Math.round((o.deadlineMs ?? DEADLINE_MS) / 1000)}s`,
-            status: null,
-          }),
-        o.deadlineMs ?? DEADLINE_MS,
-      );
-    });
+    const ms = o.deadlineMs ?? DEADLINE_MS;
+    const late: PrResult = {
+      ok: false,
+      error_code: "pr_api_timeout",
+      error: `Timeout: the PR API did not answer within ${Math.round(ms / 1000)}s`,
+      status: null,
+    };
     const { token, username } = cred;
     const { title, body, draft } = d;
     const call = f.createPr(http, { ...target, apiBase, token, username, title, body, draft });
-    const r = await Promise.race([call, deadline]).finally(() => clearTimeout(timer));
+    const r = await Promise.race([call, after(ms, late, { ref: false })]);
     if (!r.ok)
       return {
         outcome: "failed",

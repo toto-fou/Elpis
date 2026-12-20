@@ -1,65 +1,32 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/git-tools.test.ts — git family of the host: golden definitions, tools against the real Python agent and the relay (no container), PRs and credentials through the core callback, token never sent outside the exact host. */
 import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
-import { networkInterfaces } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { AgentClient, arreterRelais, fileEntry } from "../src/files";
-import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
+import { fileEntry } from "../src/files";
+import { ServeurOutils } from "@elpis/mcp-tools";
 import type { Golden } from "@elpis/mcp-tools";
 import goldenGit from "../src/mcp/git/git.golden.json" with { type: "json" };
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { describe, expect, it } from "vitest";
 
-import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
+import { PYTHON } from "./files/aides";
 import { BASIC, demarrerAmont, git, JETON } from "./files/amont-git";
-import type { Amont } from "./files/amont-git";
-import { brancherRappelProfil, Espace, installerFabriqueEspace } from "../src/mcp/espace";
+import { LAN_ADDRESS } from "./git-real-host";
+import { callTool, client, META, toolsHost } from "./git-tools-host";
 import { gitError, validIntent, intentSlug } from "../src/mcp/git/common";
 import { familleGit } from "../src/mcp/git/famille";
 import { DIFF_PREVIEW } from "../src/mcp/git/query";
 import type { RappelGit } from "../src/mcp/git/famille";
 import type { PrOutcome } from "../src/mcp/git/work";
 
-/** First non-loopback IPv4: the upstream is not critical there (the relay's `critical_only` guard refuses loopback). */
-const LAN =
-  Object.values(networkInterfaces())
-    .flat()
-    .find((i) => i?.family === "IPv4" && !i.internal)?.address ?? null;
-
-const META = { username: "alice", user_id: "7" };
-
-let root = "";
-let cleanup: () => void = () => undefined;
-let sandbox: BacTest;
-let upstream: Amont | null = null;
-
-beforeEach(() => {
-  [root, cleanup] = dossierTemporaire("elpis-git-famille-");
-  sandbox = new BacTest(root, "alice");
-  vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(root, "fh"));
-  vi.stubEnv("FSTOOLS_FLOCK", "0");
-  installerFabriqueEspace(async () => new Espace(sandbox.sandboxPath, 7, new AgentClient(sandbox)));
-});
-
-afterEach(async () => {
-  installerFabriqueEspace(null);
-  brancherRappelProfil(null);
-  vi.unstubAllEnvs();
-  await upstream?.fermer();
-  upstream = null;
-  await sandbox.arreter();
-  await arreterRelais();
-  cleanup();
-});
+const h = toolsHost();
 
 interface Fake {
   readonly callback: RappelGit;
   readonly prs: unknown[];
   readonly recorded: unknown[];
-  /** Presence checks done without reading the token (tool messages). */
-  readonly presenceChecks: unknown[];
   issue: PrOutcome | null | undefined;
 }
 
@@ -72,8 +39,7 @@ function fake(
 ): Fake {
   const prs: unknown[] = [];
   const recorded: unknown[] = [];
-  const presenceChecks: unknown[] = [];
-  const f = { prs, recorded, presenceChecks, issue: o.issue } as Fake;
+  const f = { prs, recorded, issue: o.issue } as Fake;
   const host = (url: string): string => url.replace(/^https?:\/\//u, "").split("/")[0] ?? "";
   const callback: RappelGit = {
     actif: true,
@@ -82,14 +48,10 @@ function fake(
     gitCredential: (account, url) => {
       recorded.push([account, url]);
       return Promise.resolve(
-        o.token && upstream && host(url) === host(upstream.url)
-          ? { username: "u", token: JETON, host: host(upstream.url) }
+        o.token && h.upstream && host(url) === host(h.upstream.url)
+          ? { username: "u", token: JETON, host: host(h.upstream.url) }
           : null,
       );
-    },
-    identifiantGitDisponible: (account, url) => {
-      presenceChecks.push([account, url]);
-      return Promise.resolve(Boolean(o.token && upstream && host(url) === host(upstream.url)));
     },
     connectorScopes: () => Promise.resolve([]),
     ouvrirPr: (account, d) => {
@@ -111,24 +73,7 @@ function fake(
   return Object.assign(f, { callback });
 }
 
-async function client(callback: RappelGit | null): Promise<{ c: Client; close: () => Promise<void> }> {
-  const server = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
-  const family = familleGit({ rappel: callback });
-  server.enregistrerFamille(family.famille, family.outils);
-  const conn = await ouvrirEnMemoire(server, { famille: "git" });
-  const c = new Client({ name: "test", version: "1" });
-  await c.connect(conn.transport);
-  return { c, close: () => conn.fermer() };
-}
-
-async function callTool(c: Client, tool: string, args: Dict): Promise<Dict> {
-  const reply = (await c.callTool({ name: tool, arguments: args, _meta: META })) as Dict;
-  const structured = reply["structuredContent"] as Dict | undefined;
-  const text = ((reply["content"] as Dict[])[0]?.["text"] as string | undefined) ?? "{}";
-  return (structured?.["result"] as Dict | undefined) ?? (JSON.parse(text) as Dict);
-}
-
-const workPath = (rel: string): string => path.join(sandbox.sandboxPath, rel);
+const workPath = (rel: string): string => path.join(h.sandbox.sandboxPath, rel);
 
 describe("git family: definition", () => {
   it("tools/list returns the golden definitions, identical and in order", () => {
@@ -162,7 +107,6 @@ describe("no git tool receives a credential", () => {
       })) as Dict;
       expect(r["isError"]).toBe(true);
       expect(f.recorded).toEqual([]);
-      expect(f.presenceChecks).toEqual([]);
     } finally {
       await close();
     }
@@ -246,7 +190,7 @@ describe.skipIf(!PYTHON)("stable codes end to end (harness B-07)", () => {
         expect(r["ok"], action).toBe(false);
         expect(String(r["message"]), action).toContain("invalid repo name");
       }
-      expect(readdirSync(sandbox.sandboxPath)).toEqual([]);
+      expect(readdirSync(h.sandbox.sandboxPath)).toEqual([]);
       const made = await callTool(c, "git_action", { repo: "proj", action: "init" });
       expect(made["ok"], JSON.stringify(made)).toBe(true);
       // The policy file is the repository's: it can hold any name.
@@ -706,13 +650,13 @@ describe.skipIf(!PYTHON)("git_abandon saves before discarding", () => {
   });
 });
 
-describe.skipIf(!PYTHON || !LAN)("network through the authenticating relay", () => {
+describe.skipIf(!PYTHON || !LAN_ADDRESS)("network through the authenticating relay", () => {
   it("clone with the connector token of the exact host; submit pushes the agent branch only and asks the core for the PR without a token", async () => {
-    upstream = await demarrerAmont(root, true, LAN ?? "");
+    h.upstream = await demarrerAmont(h.root, true, LAN_ADDRESS ?? "");
     const f = fake({ token: true });
     const { c, close } = await client(f.callback);
     try {
-      expect(await callTool(c, "git_clone", { url: upstream.url, into_path: "copie" })).toMatchObject({
+      expect(await callTool(c, "git_clone", { url: h.upstream.url, into_path: "copie" })).toMatchObject({
         ok: true,
       });
       expect(readFileSync(workPath("copie/a.txt"), "utf-8")).toBe("a\n");
@@ -742,7 +686,7 @@ describe.skipIf(!PYTHON || !LAN)("network through the authenticating relay", () 
       const [account, request] = f.prs[0] as [Dict, Dict];
       expect(account).toEqual({ user_id: 7, username: "alice" });
       expect(request).toMatchObject({
-        remote_url: upstream.url,
+        remote_url: h.upstream.url,
         head: br,
         base: "main",
         title: "Corrige b",
@@ -750,42 +694,53 @@ describe.skipIf(!PYTHON || !LAN)("network through the authenticating relay", () 
       });
       expect(String(request["body"])).toContain("* fix: b");
       expect(JSON.stringify(f.prs)).not.toContain(JETON);
-      expect(git(path.join(upstream.racine, "depot.git"), "branch", "--list")).toContain(br);
-      expect(upstream.vus.every(([, , a]) => a === undefined || a === BASIC)).toBe(true);
-      expect(upstream.vus.some(([, , a]) => a === BASIC)).toBe(true);
-      // The token is read by the network operations alone (clone, push); whether one exists is asked after a failure only.
-      expect(f.presenceChecks).toEqual([]);
-      expect(f.recorded.every((e) => (e as unknown[])[1] === upstream?.url)).toBe(true);
+      expect(git(path.join(h.upstream.racine, "depot.git"), "branch", "--list")).toContain(br);
+      expect(h.upstream.vus.every(([, , a]) => a === undefined || a === BASIC)).toBe(true);
+      expect(h.upstream.vus.some(([, , a]) => a === BASIC)).toBe(true);
+      // The token is read by the network operations alone (clone, push).
+      expect(f.recorded.every((e) => (e as unknown[])[1] === h.upstream?.url)).toBe(true);
     } finally {
       await close();
     }
   }, 60_000);
 
   it("private repo without a git account for the host: clone refused, the model must ask the user to add a git account; credential requested for the signed account", async () => {
-    upstream = await demarrerAmont(root, true, LAN ?? "");
+    h.upstream = await demarrerAmont(h.root, true, LAN_ADDRESS ?? "");
     const f = fake({ token: false });
     const { c, close } = await client(f.callback);
     try {
-      const r = await callTool(c, "git_clone", { url: upstream.url, into_path: "prive" });
+      const r = await callTool(c, "git_clone", { url: h.upstream.url, into_path: "prive" });
       expect(r).toMatchObject({ ok: false, error: "clone_failed", credentialed: false });
       expect(String(r["fix"])).toContain(
         "Ask the user to add a Git account for this host in Settings › Secrets › Git accounts",
       );
       expect(new Set(f.recorded.map((e) => JSON.stringify(e)))).toEqual(
-        new Set([JSON.stringify([{ user_id: 7, username: "alice" }, upstream.url])]),
+        new Set([JSON.stringify([{ user_id: 7, username: "alice" }, h.upstream.url])]),
       );
-      expect(f.presenceChecks).toEqual([[{ user_id: 7, username: "alice" }, upstream.url]]);
+    } finally {
+      await close();
+    }
+  }, 60_000);
+
+  it("failed with a token: the advice is about the token, not about a missing account", async () => {
+    h.upstream = await demarrerAmont(h.root, true, LAN_ADDRESS ?? "");
+    const { c, close } = await client(fake({ token: true }).callback);
+    try {
+      const url = h.upstream.url.replace("depot.git", "absent.git");
+      const r = await callTool(c, "git_clone", { url, into_path: "absent" });
+      expect(r).toMatchObject({ ok: false, error: "clone_failed", credentialed: true });
+      expect(String(r["fix"])).toContain("then the Git account's token");
     } finally {
       await close();
     }
   }, 60_000);
 
   it("core outcome other than an opened PR: unreachable, refusal, unknown outcome or refused target; branch pushed anyway", async () => {
-    upstream = await demarrerAmont(root, false, LAN ?? "");
+    h.upstream = await demarrerAmont(h.root, false, LAN_ADDRESS ?? "");
     const f = fake({ issue: null });
     const { c, close } = await client(f.callback);
     try {
-      await callTool(c, "git_clone", { url: upstream.url, into_path: "copie" });
+      await callTool(c, "git_clone", { url: h.upstream.url, into_path: "copie" });
       const br = String(
         (await callTool(c, "git_start_work", { repo: "copie", branch_intent: "fix-c" }))["branch"],
       );
@@ -809,7 +764,7 @@ describe.skipIf(!PYTHON || !LAN)("network through the authenticating relay", () 
         expect(JSON.stringify(r), code).not.toContain("PR opened");
       }
       expect(existsSync(workPath("copie/c.txt"))).toBe(true);
-      expect(git(path.join(upstream.racine, "depot.git"), "branch", "--list")).toContain(br);
+      expect(git(path.join(h.upstream.racine, "depot.git"), "branch", "--list")).toContain(br);
     } finally {
       await close();
     }

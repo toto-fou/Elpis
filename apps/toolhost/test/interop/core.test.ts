@@ -257,8 +257,7 @@ describe("core TS → hôte TS", () => {
         );
         expect(await rappel.gitCredential({ user_id: uid, username: "alice" }, url)).toBeNull();
         let r = await runNetwork(agent, "", ["clone", "-q", "--", url, "sans"], {
-          uid,
-          username: "alice",
+          account: { user_id: uid, username: "alice" },
           url,
           source: rappel,
           guard: libre,
@@ -270,8 +269,7 @@ describe("core TS → hôte TS", () => {
         expect(await rappel.gitCredential({ user_id: uid, username: "mallory" }, url)).toBeNull();
         amont.vus.length = 0;
         r = await runNetwork(agent, "", ["clone", "-q", "--", url, "avec"], {
-          uid,
-          username: "alice",
+          account: { user_id: uid, username: "alice" },
           url,
           source: rappel,
           guard: libre,

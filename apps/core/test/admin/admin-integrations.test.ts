@@ -161,7 +161,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
       revoquerOauth: async () => 0,
       maintenant: () => T,
     };
-    const c = await composer(mode, t.base, journalMuet, dep, d);
+    const c = await composer(mode, t.base, journalMuet, dep);
     return appTest({ ...c, mode });
   }
 

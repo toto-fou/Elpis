@@ -28,12 +28,6 @@ import { ClientRappel } from "../../src/rappel";
 import { configTest, hoteTest, journalMuet, SVC } from "../aides";
 import type { HoteTest } from "../aides";
 
-const CACHE = vi.hoisted(() => {
-  const chemin = `${process.env["TMPDIR"] ?? "/tmp"}/elpis-toolhost-categories-${process.pid}.json`;
-  process.env["TOOL_CATEGORIES_CACHE_PATH"] = chemin;
-  return chemin;
-});
-
 const lignesCore: string[] = [];
 const journalCore = new Journal({ niveau: "info", sortie: (l) => lignesCore.push(l) });
 
@@ -116,7 +110,6 @@ describe("core TS → hôte TS", () => {
       restaurer?.();
       invalidateConfigCache();
       await t?.fermer();
-      rmSync(CACHE, { force: true });
       if (dossier) rmSync(dossier, { recursive: true, force: true });
     }
   }, 30_000);

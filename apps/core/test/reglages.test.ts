@@ -31,7 +31,7 @@ import {
   oublierConfigurationAudit,
 } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 
 import { composer } from "../src/composition";
 import { cheminCacheCategories, reinitialiserRegistre } from "../src/tools/categories";
@@ -178,9 +178,9 @@ describe.each(MOTEURS)("les routes de réglages, de bout en bout (%s)", (moteur)
       jetonService: () => "",
       maintenant: () => horloge.t,
     };
-    principal = await appTest({ ...(await composer("main", t.base, journalMuet, dep, racine)) });
+    principal = await appTest({ ...(await composer("main", t.base, journalMuet, dep)) });
     console_ = await appTest({
-      ...(await composer("admin", t.base, journalMuet, dep, racine)),
+      ...(await composer("admin", t.base, journalMuet, dep)),
       mode: "admin",
     });
   });
@@ -211,6 +211,8 @@ describe.each(MOTEURS)("les routes de réglages, de bout en bout (%s)", (moteur)
         writeFileSync(chemin, Buffer.from(e.doc[1], "hex"));
         continue;
       }
+      // The help reads the documents of the application: here, those the steps wrote.
+      if (e.p?.startsWith("/api/help/")) onTestFinished(surchargerConfig({ PROJECT_ROOT: racine }));
       horloge.t = T0 + Number(e.t ?? 0);
       const entetes: Record<string, string> = { host: "lan.test:8000", ...(e.h ?? {}) };
       if (e.u) {
@@ -327,7 +329,7 @@ describe("réglages : chiffrement absent, nom hérité, invalidation, document i
       jetonService: () => "",
       maintenant: () => T,
     };
-    app = await appTest({ ...(await composer("main", t.base, journalMuet, dep, join(ici, "racine"))) });
+    app = await appTest({ ...(await composer("main", t.base, journalMuet, dep)) });
   });
 
   afterAll(async () => {

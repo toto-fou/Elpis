@@ -149,7 +149,7 @@ describe("auth off", () => {
     const code = await avecAuditCli(
       "auth.cli.off",
       (retenir) => commandeAuth(["off"], s, { env: env(), ouvrir, retenir, maintenant: () => 1_900_000_000 }),
-      { env: env(), racine, utilisateurOs: "operateur" },
+      { env: env(), utilisateurOs: "operateur" },
     );
     expect(code).toBe(0);
     const apres = lire();
@@ -271,7 +271,7 @@ describe("auth reactivate", () => {
           retenir,
           maintenant: () => 1_900_000_000,
         }),
-      { env: env(), racine, utilisateurOs: "operateur" },
+      { env: env(), utilisateurOs: "operateur" },
     );
     expect(code).toBe(0);
     expect(await etat(id)).toEqual([0, null, 1_900_000_000]);
@@ -296,7 +296,7 @@ describe("auth reactivate", () => {
       const code = await avecAuditCli(
         "auth.cli.off",
         (retenir) => commandeAuth(["reactivate", nom], s, { env: env(), ouvrir, retenir }),
-        { env: env(), racine, utilisateurOs: "operateur" },
+        { env: env(), utilisateurOs: "operateur" },
       );
       expect(code, nom).toBe(1);
     }

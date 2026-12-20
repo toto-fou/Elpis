@@ -24,12 +24,6 @@ import { BacTest, PYTHON } from "../files/aides";
 import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";
 
-const CACHE = vi.hoisted(() => {
-  const chemin = `${process.env["TMPDIR"] ?? "/tmp"}/elpis-toolhost-apercu-categories-${process.pid}.json`;
-  process.env["TOOL_CATEGORIES_CACHE_PATH"] = chemin;
-  return chemin;
-});
-
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 const lignesCore: string[] = [];
 const journalCore = new Journal({ niveau: "info", sortie: (l) => lignesCore.push(l) });
@@ -152,7 +146,6 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : aperçus, captures et trames", 
       restaurer?.();
       invalidateConfigCache();
       await t?.fermer();
-      rmSync(CACHE, { force: true });
       if (dossier) rmSync(dossier, { recursive: true, force: true });
     }
   }, 30_000);

@@ -28,12 +28,6 @@ import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";
 import { portLibre, PYTHON } from "./aides-python";
 
-const CACHE = vi.hoisted(() => {
-  const chemin = `${process.env["TMPDIR"] ?? "/tmp"}/elpis-pont-skill-run-categories-${process.pid}.json`;
-  process.env["TOOL_CATEGORIES_CACHE_PATH"] = chemin;
-  return chemin;
-});
-
 type Dict = Record<string, unknown>;
 
 const ACTIF = Boolean(PYTHON) && process.env["ELPIS_INTEROP_DOCKER"] === "1";
@@ -151,7 +145,6 @@ describe.skipIf(!ACTIF)(
         oublierManifeste();
         invalidateConfigCache();
         await t?.fermer();
-        rmSync(CACHE, { force: true });
         try {
           if (dossier) rmSync(dossier, { recursive: true, force: true });
         } catch {

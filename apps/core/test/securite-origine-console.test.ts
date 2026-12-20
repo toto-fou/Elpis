@@ -43,7 +43,7 @@ describe.each(["main", "admin"] as const)("avatars servis par %s", (mode) => {
     const dep = dependancesAuth(t.base);
     app = await appTest({
       mode,
-      familles: [creerFamilleComptes({ auth: dep, racine: "", mandataires: [], journal: journalMuet, mode })],
+      familles: [creerFamilleComptes({ auth: dep, mandataires: [], journal: journalMuet, mode })],
       gardes: creerGardes(dep),
     });
   });

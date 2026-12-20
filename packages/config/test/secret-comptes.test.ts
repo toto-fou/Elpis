@@ -9,22 +9,17 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
-  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { calculerReglages } from "../src/reglages";
 
 const RACINE = realpathSync(path.resolve(import.meta.dirname, "..", "..", ".."));
 const FORT = `fort-${"a".repeat(64)}`;
 const ROOT = process.geteuid?.() === 0;
-
-afterAll(() => {
-  rmSync(DOSSIER_TEST, { recursive: true, force: true });
-});
 
 afterEach(() => {
   vi.unstubAllEnvs();

@@ -171,7 +171,7 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
       revoquerOauth: async () => 0,
       maintenant: () => T,
     };
-    const c = await composer(mode, t.base, journalMuet, dep, dossier);
+    const c = await composer(mode, t.base, journalMuet, dep);
     return appTest({ ...c, mode });
   }
 

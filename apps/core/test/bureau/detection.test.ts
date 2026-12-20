@@ -5,25 +5,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { surchargerConfig } from "@elpis/config";
 
-import { afterEach, describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { detect, DETECT_MAX_WIDTH, extractJsonArray, LLM_READ_PROMPT, promptText } from "../../src/bureau";
 import type { RequetePost } from "../../src/bureau";
 import { dimensionsImage } from "@elpis/images";
 import { png } from "../images/fabrique";
 
-const racine = process.env["ELPIS_RACINE"];
-afterEach(() => {
-  if (racine === undefined) delete process.env["ELPIS_RACINE"];
-  else process.env["ELPIS_RACINE"] = racine;
-});
-
 describe("prompts éditables", () => {
   it("fins de ligne CRLF lues comme Python (\\n), relecture quand la date change, repli si vide", () => {
     const d = mkdtempSync(join(tmpdir(), "elpis-prompts-"));
     onTestFinished(() => rmSync(d, { recursive: true, force: true }));
     mkdirSync(join(d, "apps/core/systems"), { recursive: true });
-    process.env["ELPIS_RACINE"] = d;
+    onTestFinished(surchargerConfig({ PROJECT_ROOT: d }));
     const fichier = join(d, "apps/core/systems", "VISION_READ.md");
     writeFileSync(fichier, "  Ligne 1\r\nLigne 2\rLigne 3\n\n");
     expect(promptText("VISION_READ")).toBe("Ligne 1\nLigne 2\nLigne 3");
@@ -44,8 +38,7 @@ describe("console versions of the vision prompts", () => {
     mkdirSync(join(root, "apps/core/systems"), { recursive: true });
     const overrides = join(root, "data/user_db/systems");
     mkdirSync(overrides, { recursive: true });
-    onTestFinished(surchargerConfig({ DATA_DIR: join(root, "data") }));
-    process.env["ELPIS_RACINE"] = root;
+    onTestFinished(surchargerConfig({ PROJECT_ROOT: root, DATA_DIR: join(root, "data") }));
     writeFileSync(join(root, "apps/core/systems", "VISION_READ.md"), "Shipped");
     expect(promptText("VISION_READ")).toBe("Shipped");
     writeFileSync(join(overrides, "VISION_READ.md"), "Edited");

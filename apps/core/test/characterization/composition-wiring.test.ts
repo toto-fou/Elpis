@@ -39,7 +39,6 @@ vi.mock("../../src/audit-log/auditer", async (orig) => ({
 }));
 
 let t: BaseDeTest;
-let racine: string;
 let auditIsole: string;
 const auditAvant = process.env["ELPIS_AUDIT_DIR"];
 
@@ -57,7 +56,6 @@ afterAll(() => {
 
 beforeEach(async () => {
   installed.length = 0;
-  racine = mkdtempSync(join(tmpdir(), "elpis-wiring-"));
   t = ouvrirBaseDeTest("sqlite");
   await initialiserBase(t.base);
 });
@@ -67,7 +65,6 @@ afterEach(async () => {
   installerDiffusion(null);
   installerRelaisModeles(null);
   await t.fermer();
-  rmSync(racine, { recursive: true, force: true });
 });
 
 const dep = (): DependancesAuth & DependancesJetons => ({
@@ -85,7 +82,7 @@ const dep = (): DependancesAuth & DependancesJetons => ({
 });
 
 const compose = (mode: "main" | "admin", modules: readonly CoreModule[]): Promise<Composition> =>
-  composer(mode, t.base, journalMuet, dep(), racine, { modules });
+  composer(mode, t.base, journalMuet, dep(), { modules });
 
 /** A module that hands the context of the composition to the test. */
 function spy(): { module: CoreModule; ctx: () => CoreContext } {

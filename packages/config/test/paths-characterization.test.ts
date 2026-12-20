@@ -15,9 +15,9 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { readJsonFile, resolveConfigJsonPath, resolvePath, resolveRel } from "../src/brut";
+import { readJsonFile, resolveConfigJsonPath, resolveRel } from "../src/brut";
 import { lireConfigDisque, mettreAJourConfigJson } from "../src/config-json";
 import { surchargerConfig } from "../src/index";
 import { calculerReglages, lireJetonLocal } from "../src/reglages";
@@ -40,10 +40,6 @@ beforeEach(() => {
   symlinkSync("loop", path.join(T, "loop"));
 });
 
-afterAll(() => {
-  rmSync(DOSSIER_TEST, { recursive: true, force: true });
-});
-
 const withT = (s: string): string => s.replaceAll("{T}", T);
 const withoutT = (s: string): string => s.replaceAll(T, "{T}");
 
@@ -60,20 +56,6 @@ describe("resolveRel: absolute value kept as written (empty and `.` parts droppe
   ];
   it.each(rows)("%j → %j", (given, expected) => {
     expect(withoutT(resolveRel(withT(given), R()))).toBe(expected);
-  });
-});
-
-describe("resolvePath: the value (or the default) resolved physically, relative to the root", () => {
-  const rows: [string, string, string][] = [
-    ["", "d/./e", "{T}/root/d/e"],
-    ["/abs//x/./", "d", "/abs/x"],
-    ["{T}/deep/../x", "d", "{T}/real/x"],
-    ["deep/../x", "d", "{T}/real/x"],
-    ["/{T}/link", "d", "{T}/real"],
-    ["{T}/loop/x", "d", "{T}/loop/x"],
-  ];
-  it.each(rows)("%j (default %j) → %j", (given, fallback, expected) => {
-    expect(withoutT(resolvePath(withT(given), fallback, R()))).toBe(expected);
   });
 });
 

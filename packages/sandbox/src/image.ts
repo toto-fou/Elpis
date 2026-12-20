@@ -4,7 +4,7 @@ import { statSync } from "node:fs";
 import path from "node:path";
 
 import { trimWhiteSpace } from "@elpis/common";
-import { config, racineDepot } from "@elpis/config";
+import { config } from "@elpis/config";
 
 import { warnUnlessAbsent } from "./absence";
 
@@ -32,7 +32,8 @@ export function candidateTarPaths(image: string): string[] {
   const env = process.env["ELPIS_SANDBOX_IMAGE_TAR"];
   if (env) chemins.push(env);
   for (const nom of noms) chemins.push(path.posix.join(config.DATA_DIR, "sandbox_images", nom));
-  for (const nom of noms) chemins.push(path.posix.join(racineDepot(), "deploy", "docker", "sandbox", nom));
+  for (const nom of noms)
+    chemins.push(path.posix.join(config.PROJECT_ROOT, "deploy", "docker", "sandbox", nom));
   return chemins;
 }
 

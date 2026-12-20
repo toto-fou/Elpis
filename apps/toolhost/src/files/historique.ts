@@ -28,7 +28,7 @@ import {
   warnUnlessMissing,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config } from "@elpis/config";
+import { inUserDb } from "@elpis/config";
 import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
 import { parseHistoryIndex, parseSessionMeta } from "./history-schema";
 import type { HistoryEntry, HistoryIndexView } from "./history-schema";
@@ -43,7 +43,7 @@ const DELAI_VERROU_MS = 5_000;
 
 /** `APP_FILE_HISTORY_DIR` (read at each call), else `<data>/user_db/file_history`: a folder of this account alone (created 0700, brought back to 0700 when it owns it), refused otherwise. */
 export function racineHistorique(): string {
-  const racine = process.env["APP_FILE_HISTORY_DIR"] || path.join(config.DATA_DIR, "user_db", "file_history");
+  const racine = process.env["APP_FILE_HISTORY_DIR"] || inUserDb("file_history");
   let st = null;
   try {
     mkdirSync(racine, { recursive: true, mode: 0o700 });

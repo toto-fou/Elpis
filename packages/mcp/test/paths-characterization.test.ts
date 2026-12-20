@@ -4,9 +4,10 @@ import "./environnement";
 
 import { homedir } from "node:os";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { surchargerConfig } from "@elpis/config";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { manifestPath, reglerEnvironnementManifeste } from "../src/manifeste";
+import { manifestPath } from "../src/manifeste";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -24,11 +25,7 @@ describe("manifestPath", () => {
   ];
   it.each(rows)("APP_MCP_MANIFEST %j → %j", (value, expected) => {
     vi.stubEnv("APP_MCP_MANIFEST", value);
-    const restore = reglerEnvironnementManifeste({ racine: "/root/r" });
-    try {
-      expect(manifestPath().replace(homedir(), "<HOME>")).toBe(expected);
-    } finally {
-      restore();
-    }
+    onTestFinished(surchargerConfig({ PROJECT_ROOT: "/root/r" }));
+    expect(manifestPath().replace(homedir(), "<HOME>")).toBe(expected);
   });
 });

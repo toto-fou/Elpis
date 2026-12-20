@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/cli/audit.ts — `./elpis audit verify` : vérification du journal de sécurité (signatures, numéros continus, arrêts propres). */
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 
-import { config } from "@elpis/config";
-import { defaultAuditKeyPath, JOUR_AUDIT, lireCleAudit, verifierJournalAudit } from "@elpis/security";
+import {
+  defaultAuditDir,
+  defaultAuditKeyPath,
+  JOUR_AUDIT,
+  lireCleAudit,
+  verifierJournalAudit,
+} from "@elpis/security";
 import type { ResultatVerificationAudit } from "@elpis/security";
 
 import type { Sorties } from "./commun";
@@ -12,13 +16,6 @@ import type { RetenirAudit } from "./journal-cli";
 
 const USAGE =
   "usage : ./elpis audit verify [--from AAAA-MM-JJ] [--to AAAA-MM-JJ] [--key CHEMIN]… [--host NOM]\n";
-
-/** Folder of the journal, never created here (a command run as root must not create the services' folder): `ELPIS_AUDIT_DIR`, else /var/lib/elpis/audit when it exists, else `<dataDir>/logs/audit`. */
-export function dossierAudit(env: NodeJS.ProcessEnv, dataDir: string): string {
-  const explicite = env["ELPIS_AUDIT_DIR"];
-  if (explicite) return explicite;
-  return existsSync("/var/lib/elpis/audit") ? "/var/lib/elpis/audit" : join(dataDir, "logs", "audit");
-}
 
 function lireOptions(
   argv: readonly string[],
@@ -148,7 +145,7 @@ export async function commandeAudit(
     s.erreur(`--from suit --to\n${USAGE}`);
     return 2;
   }
-  const dossier = dossierAudit(env, config.DATA_DIR);
+  const dossier = defaultAuditDir(env, existsSync);
   const explicites = o.cles.length > 0;
   const lues = (explicites ? o.cles : [defaultAuditKeyPath(env)]).map((c) => cleVerification(c));
   const erreurs = lues.filter((c): c is string => typeof c === "string");

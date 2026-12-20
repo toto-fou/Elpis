@@ -23,7 +23,7 @@ import {
   stringifyExactInts,
   warnThrottled,
 } from "@elpis/common";
-import { config, envInt } from "@elpis/config";
+import { envInt, inUserDb } from "@elpis/config";
 
 import type { EcrireJournal, LigneJournal } from "./systeme";
 
@@ -53,7 +53,7 @@ export function masquerJetonsApercu(texte: string): string {
 
 /** `app.log.jsonl` in `ELPIS_APP_LOG_DIR` (installation: /var/log/elpis, which rsyslog reads), else in `<data>/user_db/logs`. */
 export function cheminJournalCommun(env: NodeJS.ProcessEnv = process.env): string {
-  const dossier = env["ELPIS_APP_LOG_DIR"] || path.join(config.DATA_DIR, "user_db", "logs");
+  const dossier = env["ELPIS_APP_LOG_DIR"] || inUserDb("logs");
   return path.join(dossier, "app.log.jsonl");
 }
 

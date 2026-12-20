@@ -2,10 +2,10 @@
 /** packages/config/test/config-file-schema.test.ts — config.json read by its schema: accepted forms, fail-closed keys, fallbacks named by path, traces once while a key keeps failing, and 10,000 arbitrary files that never break the parse. */
 import { DOSSIER_TEST } from "./environnement";
 
-import { mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { brancherJournal } from "@elpis/common";
@@ -42,10 +42,6 @@ beforeEach(() => {
 afterEach(() => {
   brancherJournal(null);
   reinitialiserCaches();
-});
-
-afterAll(() => {
-  rmSync(DOSSIER_TEST, { recursive: true, force: true });
 });
 
 const read = (raw: unknown) => parseConfigFile(raw);

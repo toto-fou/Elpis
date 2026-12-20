@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/config.ts — configuration de l'hôte d'outils (`toolhost.json`, env, config de l'app) : port de toolhost/config.py, schéma validé par Ajv. */
 import { readFileSync, statSync } from "node:fs";
-import { homedir } from "node:os";
 import path from "node:path";
 
-import { isErrno, warnThrottled, trimEndChars, trimWhiteSpace } from "@elpis/common";
+import { expandHome, isErrno, trimEndChars, trimWhiteSpace, underRoot, warnThrottled } from "@elpis/common";
 import { config, envInt, envText, resolveRel } from "@elpis/config";
 import {
   compilerSchema,
@@ -89,23 +88,14 @@ export function publicDict(tc: ToolhostConfig): Record<string, unknown> {
   };
 }
 
-/** Expands `~` and `~/…`; an unknown `~user` is kept as is. */
-function expanduser(p: string): string {
-  if (p !== "~" && !p.startsWith("~/")) return p;
-  return (process.env["HOME"] || homedir()) + p.slice(1);
-}
-
 /** `config_path()` : `TOOLHOST_CONFIG` (relatif à la racine du dépôt), sinon `<racine>/toolhost.json`. */
 export function configPath(env: NodeJS.ProcessEnv = process.env): string {
-  const brut = (env["TOOLHOST_CONFIG"] ?? "").trim();
-  if (!brut) return path.posix.join(config.PROJECT_ROOT, NOM_FICHIER);
-  const p = expanduser(brut);
-  return p.startsWith("/") ? p : `${config.PROJECT_ROOT}/${p}`;
+  return underRoot(config.PROJECT_ROOT, (env["TOOLHOST_CONFIG"] ?? "").trim() || NOM_FICHIER);
 }
 
 /** A path setting (`~` expanded) read as the app's settings are: empty stays empty, absolute is kept as written, relative is resolved under the data folder. */
-function relatif(valeur: string | undefined, defaut: string): string {
-  return resolveRel(expanduser(trimWhiteSpace(valeur ?? defaut)), config.DATA_DIR);
+function relatif(valeur: string): string {
+  return resolveRel(expandHome(trimWhiteSpace(valeur)), config.DATA_DIR);
 }
 
 /** `_read_token_file` : première ligne nettoyée, `""` si absent ; un fichier présent mais illisible refuse le démarrage. */
@@ -301,15 +291,15 @@ export function chargerConfig(chemin?: string, env: NodeJS.ProcessEnv = process.
     transports = ["http"];
     warnings.push("aucun transport réseau reconnu — repli sur http");
   }
-  const tokenFile = relatif(file.tokenFile, config.LOCAL_MCP_TOKEN_FILE || "");
+  const tokenFile = relatif(file.tokenFile ?? config.LOCAL_MCP_TOKEN_FILE);
   const tokenEnv = (env["LOCAL_MCP_TOKEN"] ?? "").trim();
   let token = tokenFile ? tokenEnv || lireFichierJeton(tokenFile) : tokenEnv;
   if (!token) token = (config.LOCAL_MCP_TOKEN || "").trim();
   if (token && ![...token].every((c) => c.charCodeAt(0) < 0x80))
     warnings.push("jeton de service non ASCII : aucune requête ne peut le présenter, API fermée");
   const fams = familles(env, file, warnings);
-  const sandboxDir = relatif(file.sandboxDir, env["APP_SANDBOX_DIR"] || config.SANDBOX_DIR || "");
-  const dbPath = relatif(file.dbPath, "") || (source === "file" ? relatif("user_db/toolhost.db", "") : "");
+  const sandboxDir = relatif(file.sandboxDir ?? (env["APP_SANDBOX_DIR"] || config.SANDBOX_DIR));
+  const dbPath = relatif(file.dbPath ?? (source === "file" ? "user_db/toolhost.db" : ""));
   const texte = (variable: string, valeur: string | undefined): string =>
     trimWhiteSpace(envText(env, variable) ?? valeur ?? "");
   signalerAmontObsolete(env, file, warnings);

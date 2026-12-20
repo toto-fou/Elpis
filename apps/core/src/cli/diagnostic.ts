@@ -2,7 +2,7 @@
 /** apps/core/src/cli/diagnostic.ts — contrôles de `./elpis doctor` faits par le core : dossiers de données sur disque local (verrou_fichier fs-local), réglages lus dans la configuration. */
 import path from "node:path";
 
-import { config, DB_BACKENDS_RETIRED } from "@elpis/config";
+import { config, DB_BACKENDS_RETIRED, inUserDb } from "@elpis/config";
 import { systemesDistants } from "@elpis/locks";
 
 import type { Sorties } from "./commun";
@@ -15,7 +15,7 @@ export function cheminsDeDonnees(env: NodeJS.ProcessEnv = process.env): string[]
     config.MEMORY_DIR,
     config.SKILLS_DIR,
     config.USER_SKILLS_DIR,
-    env["APP_FILE_HISTORY_DIR"] || path.posix.join(config.DATA_DIR, "user_db/file_history"),
+    env["APP_FILE_HISTORY_DIR"] || inUserDb("file_history"),
   ];
   const execution = (env["ELPIS_RUNTIME_DIR"] ?? "").trim();
   if (execution) out.push(execution);

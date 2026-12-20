@@ -2,18 +2,14 @@
 /** packages/config/test/build-id.test.ts — BUILD_ID : APP_BUILD_ID retenu seulement sous une forme sûre, sinon identifiant neuf. */
 import { DOSSIER_TEST } from "./environnement";
 
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { buildIdDepuis, buildIdValide, calculerReglages } from "../src/index";
 
 const RACINE = realpathSync(path.resolve(import.meta.dirname, "..", "..", ".."));
 const NEUF = /^\d+-[0-9a-f]{6}$/;
-
-afterAll(() => {
-  rmSync(DOSSIER_TEST, { recursive: true, force: true });
-});
 
 describe("BUILD_ID", () => {
   it("forme sûre : 1 à 64 caractères parmi lettres et chiffres ASCII, point, tiret, souligné", () => {

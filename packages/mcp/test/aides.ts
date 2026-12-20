@@ -2,13 +2,29 @@
 /** packages/mcp/test/aides.ts — reading of the recorded vectors, replay of value/error, journal silencieux et coffre simulé des tests. */
 import { readFileSync } from "node:fs";
 
+import { surchargerConfig } from "@elpis/config";
 import { expect } from "vitest";
 
-import { brancherJournal, SecretMcpIndisponible, secretsDeJson, secretsEnJson } from "../src";
+import {
+  brancherJournal,
+  reglerEnvironnementManifeste,
+  SecretMcpIndisponible,
+  secretsDeJson,
+  secretsEnJson,
+} from "../src";
 import type { CoffreMcp, Journal, MotifSecretMcp, SecretsServeur } from "../src";
 
 export function lireVecteurs<T>(nom: string): T {
   return JSON.parse(readFileSync(new URL(`./vecteurs/${nom}.json`, import.meta.url), "utf-8")) as T;
+}
+
+/** The manifest as an instance installed in `root` reads it, interpreters fixed; returns the function that puts everything back. */
+export function instanceIn(root: string, python: string, node: string): () => void {
+  const undo = [
+    reglerEnvironnementManifeste({ python, node }),
+    surchargerConfig({ PROJECT_ROOT: root, DATA_DIR: root }),
+  ];
+  return () => undo.forEach((f) => f());
 }
 
 export type Issue = { valeur: unknown } | { erreur: string; message: string };

@@ -8,7 +8,6 @@ import {
   mandatairesDuJournal,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, Fraicheurs } from "@elpis/auth";
-import { racineDepot } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import { auditCleRequise, configureAudit, defaultAuditDir, defaultAuditKeyPath } from "@elpis/security";
 
@@ -144,7 +143,7 @@ function brancherPlanificateur(
 
 type EagerContext = Pick<
   CoreContext,
-  "mode" | "base" | "journal" | "root" | "auth" | "cycle" | "isLocalLoginAdminsOnly" | "activeProviders"
+  "mode" | "base" | "journal" | "auth" | "cycle" | "isLocalLoginAdminsOnly" | "activeProviders"
 >;
 
 /** The context of one composition and the slots the base fills as its boot advances. */
@@ -207,7 +206,6 @@ export async function composer(
   base: Base,
   journal: Journal,
   dep: DependancesAuth & DependancesJetons = dependancesParDefaut(base, jetonServiceDuManifeste),
-  racine: string = racineDepot(),
   options: OptionsComposition = {},
 ): Promise<Composition> {
   configurerAuditDuCore(mode, journal);
@@ -230,7 +228,6 @@ export async function composer(
     mode,
     base,
     journal,
-    root: racine,
     auth,
     cycle,
     isLocalLoginAdminsOnly: localReserveAuxAdmins,

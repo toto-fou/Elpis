@@ -36,7 +36,7 @@ describe("avecAuditCli", () => {
         retenir({ ok: true });
         return 0;
       },
-      { env: { ELPIS_AUDIT_DIR: dossier }, racine: dossier, utilisateurOs: "tester" },
+      { env: { ELPIS_AUDIT_DIR: dossier }, utilisateurOs: "tester" },
     );
     expect(code).toBe(0);
     expect(ecrit.join("")).toContain("vault.key.rekeyed non écrite");

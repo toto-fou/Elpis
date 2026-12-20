@@ -71,7 +71,7 @@ describe("cutover des sessions : cookie de l'ancien format présenté au core TS
       maintenant: () => V.t,
     };
     for (const mode of ["main", "admin"] as const) {
-      const c = await composer(mode, t.base, journalMuet, dep, dossier);
+      const c = await composer(mode, t.base, journalMuet, dep);
       const ecrire = (e: LigneJournal): void => void acces.push(ligneJournal(e, mode));
       apps[mode] = await appTest({
         ...c,

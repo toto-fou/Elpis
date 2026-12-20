@@ -85,7 +85,7 @@ describe("routines dans la composition", () => {
   it("main : planificateur et leader installés, démarrés au cycle, arrêtés sans retenir le process", async () => {
     const lines: string[] = [];
     const cycle = new CycleDeVie(journalMuet);
-    await composer("main", t.base, journalMuet, dep(t.base), undefined, { cycle });
+    await composer("main", t.base, journalMuet, dep(t.base), { cycle });
     installerCrochetJournal((_niveau, message) => void lines.push(message));
     const p = processScheduler();
     expect([p !== null, processLeader() !== null]).toEqual([true, true]);
@@ -98,7 +98,7 @@ describe("routines dans la composition", () => {
   });
 
   it("admin : ni planificateur ni leader", async () => {
-    await composer("admin", t.base, journalMuet, dep(t.base), undefined, {
+    await composer("admin", t.base, journalMuet, dep(t.base), {
       cycle: new CycleDeVie(journalMuet),
     });
     expect([processScheduler(), processLeader()]).toEqual([null, null]);
@@ -106,7 +106,7 @@ describe("routines dans la composition", () => {
 
   it("routes des routines (session) et du webhook (publique) montées dans main seul", async () => {
     for (const mode of ["main", "admin"] as const) {
-      const c = await composer(mode, t.base, journalMuet, dep(t.base), undefined, {
+      const c = await composer(mode, t.base, journalMuet, dep(t.base), {
         cycle: new CycleDeVie(journalMuet),
       });
       const app = await appTest({ ...c, mode });

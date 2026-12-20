@@ -135,7 +135,6 @@ async function mainApp(): Promise<FastifyInstance> {
     familles: [
       creerFamilleComptes({
         auth,
-        racine: dir,
         mandataires: [],
         journal: root.child({ domaine: "comptes" }),
         mode: "main",

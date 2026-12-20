@@ -139,7 +139,7 @@ describe("pré-chauffage des outils MCP", () => {
     ecrireManifeste(hote.base);
     vi.stubEnv("MCP_PREWARM", "1");
     const cycle = new CycleDeVie(journalMuet);
-    const app = await appTest(await composer("main", t.base, journalMuet, dep(), dossier, { cycle }));
+    const app = await appTest(await composer("main", t.base, journalMuet, dep(), { cycle }));
     try {
       expect(await categoriesVues(app, BOB)).toEqual([]);
       await cycle.demarrer("main");
@@ -169,7 +169,7 @@ describe("pré-chauffage des outils MCP", () => {
     ] as const) {
       vi.stubEnv("MCP_PREWARM", prewarm);
       const cycle = new CycleDeVie(journalMuet);
-      await composer(mode, t.base, journalMuet, dep(), dossier, { cycle });
+      await composer(mode, t.base, journalMuet, dep(), { cycle });
       await cycle.demarrer(mode);
       await attendre(200);
       expect([poolMcp.taille, hote.initialisations], mode).toEqual([0, 0]);

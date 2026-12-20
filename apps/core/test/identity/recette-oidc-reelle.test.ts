@@ -176,7 +176,7 @@ describe.skipIf(RECETTE === null)("recette sur un fournisseur OpenID Connect ré
       jetonService: () => "",
       revoquerOauth: (uid: number) => revoquerOauthDuCompte(t.base, uid, 1),
     };
-    main = await appTest({ ...(await composer("main", t.base, journalMuet, dep, dossier)), mode: "main" });
+    main = await appTest({ ...(await composer("main", t.base, journalMuet, dep)), mode: "main" });
     configureAudit({
       service: "main",
       auditDir: join(dossier, "audit"),

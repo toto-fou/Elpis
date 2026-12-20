@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/config/test/vecteurs.test.ts — settings, reads, warnings, functions and reloads replay the recorded vectors (paths as <RACINE> and <TMP>). */
-import { DOSSIER_TEST } from "./environnement";
+import "./environnement";
 
 import {
   chmodSync,
@@ -15,7 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { readJsonFile, resolveConfigJsonPath } from "../src/brut";
 import { parseConfigFile } from "../src/config-file-schema";
@@ -122,10 +122,6 @@ const PROMPTS = [
   "SYSTEM_PROMPT_COMPRESSOR",
 ] as const;
 const ENV_LU_A_L_APPEL = ["APP_MAX_RECENT_CHATS", "APP_DB_PASSWORD"] as const;
-
-afterAll(() => {
-  rmSync(DOSSIER_TEST, { recursive: true, force: true });
-});
 
 function jetons(tmp: string): [string, string][] {
   const liste: [string, string][] = [

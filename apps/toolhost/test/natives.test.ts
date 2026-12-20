@@ -221,11 +221,7 @@ describe("familles natives servies par l'hôte", () => {
 
   it("/health et /manifest ne comptent que les familles natives ; SSE annoncé par famille native ; retirer une famille de families la retire du service", async () => {
     const { h } = await hote();
-    const ctx = {
-      tc: h.composition.tc,
-      natif: h.composition.natif,
-      stdio: (f: string) => ({ command: "node", args: [f] }),
-    };
+    const ctx = { tc: h.composition.tc, natif: h.composition.natif };
     expect(sante(ctx)).toMatchObject({
       families: ["todo"],
       tools: 2,

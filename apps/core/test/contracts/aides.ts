@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/contracts/aides.ts — core TS réel (composition main, SQLite de test, vraie connexion) et vérification des réponses contre le registre des contrats. */
 import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { createUser } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
@@ -98,7 +97,6 @@ configurerCoffre({
 /** Process main composé comme en production, sur une base SQLite neuve. */
 export async function demarrerCore(mode: "main" | "admin" = "main"): Promise<CoreDeTest> {
   const racine = mkdtempSync(join(tmpdir(), "elpis-contrats-"));
-  symlinkSync(fileURLToPath(new URL("../../../../docs", import.meta.url)), join(racine, "docs"));
   mkdirSync(join(racine, "sandboxes"));
   const restaurerConfig = surchargerConfig({
     SANDBOX_DIR: join(racine, "sandboxes"),
@@ -128,7 +126,7 @@ export async function demarrerCore(mode: "main" | "admin" = "main"): Promise<Cor
     jetonService: () => "",
     revoquerOauth: async () => 0,
   };
-  const composition = await composer(mode, t.base, journalMuet, dep, racine);
+  const composition = await composer(mode, t.base, journalMuet, dep);
   const app = await appTest({ ...composition, mode });
   const couvertes = new Set<string>();
   const appeler = async (

@@ -410,35 +410,22 @@ describe("enrichissement de la description", () => {
   });
 
   it("console version in user_db/systems replaces the shipped enhancement prompt", () => {
-    const before = process.env["ELPIS_RACINE"];
     const root = mkdtempSync(join(tmpdir(), "elpis-fragments-"));
     onTestFinished(() => rmSync(root, { recursive: true, force: true }));
     mkdirSync(join(root, "apps/core/systems"), { recursive: true });
     mkdirSync(join(root, "data/user_db/systems"), { recursive: true });
-    onTestFinished(surchargerConfig({ DATA_DIR: join(root, "data") }));
+    onTestFinished(surchargerConfig({ PROJECT_ROOT: root, DATA_DIR: join(root, "data") }));
     writeFileSync(join(root, "apps/core/systems", "IMAGE_PROMPT_ENHANCE.md"), "Shipped");
     writeFileSync(join(root, "data/user_db/systems", "IMAGE_PROMPT_ENHANCE.md"), "Edited");
-    process.env["ELPIS_RACINE"] = root;
-    try {
-      expect(systemPrompt()).toBe("Edited");
-    } finally {
-      if (before === undefined) delete process.env["ELPIS_RACINE"];
-      else process.env["ELPIS_RACINE"] = before;
-    }
+    expect(systemPrompt()).toBe("Edited");
   });
 
   it("prompt édité en console avec des fins de ligne CRLF : lu en \\n", () => {
-    const avant = process.env["ELPIS_RACINE"];
     const d = mkdtempSync(join(tmpdir(), "elpis-fragments-"));
     onTestFinished(() => rmSync(d, { recursive: true, force: true }));
     mkdirSync(join(d, "apps/core/systems"), { recursive: true });
     writeFileSync(join(d, "apps/core/systems", "IMAGE_PROMPT_ENHANCE.md"), "Réécris\r\nen anglais\r");
-    process.env["ELPIS_RACINE"] = d;
-    try {
-      expect(systemPrompt()).toBe("Réécris\nen anglais");
-    } finally {
-      if (avant === undefined) delete process.env["ELPIS_RACINE"];
-      else process.env["ELPIS_RACINE"] = avant;
-    }
+    onTestFinished(surchargerConfig({ PROJECT_ROOT: d }));
+    expect(systemPrompt()).toBe("Réécris\nen anglais");
   });
 });

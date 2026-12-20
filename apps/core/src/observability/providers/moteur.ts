@@ -1115,18 +1115,16 @@ export function fournisseursMoteur(): Fournisseur[] {
       title: "Stockage : répartition",
       type: "doughnut",
       width: "1/4",
+      sansPeriode: true,
       getData: async (c) => {
-        const tailles: [string, number][] = [["Base de données", c.systeme.tailleBase()]];
-        const auMieux = async (f: () => Promise<number>): Promise<number> => {
-          return (await bestEffort("[observability] storage size widget", f)) ?? 0;
-        };
-        tailles.push(["Sandboxes", await auMieux(() => c.systeme.tailleDossier(config.SANDBOX_DIR))]);
-        tailles.push(["Logs", await auMieux(() => c.systeme.tailleDossier(dirname(cheminJournalCommun())))]);
+        const size = async (dir: string): Promise<number> =>
+          (await bestEffort("[observability] storage size widget", () => c.systeme.tailleDossier(dir))) ?? 0;
+        const folders = await Promise.all([config.SANDBOX_DIR, dirname(cheminJournalCommun())].map(size));
         return {
-          labels: tailles.map(([l]) => l),
+          labels: ["Base de données", "Sandboxes", "Logs"],
           datasets: [
             {
-              data: tailles.map(([, v]) => Number(fixedText(v / MO, 2))),
+              data: [c.systeme.tailleBase(), ...folders].map((n) => Number(fixedText(n / MO, 2))),
               backgroundColor: ["#06b6d4", "#f97316", "#94a3b8"],
               label: "Mo",
             },

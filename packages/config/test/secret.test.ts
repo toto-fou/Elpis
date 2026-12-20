@@ -3,18 +3,14 @@
 import { DOSSIER_TEST } from "./environnement";
 
 import { spawn } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { calculerReglages, WEAK_SESSION_SECRETS } from "../src/reglages";
 
 const RACINE = realpathSync(path.resolve(import.meta.dirname, "..", "..", ".."));
 const FORT = `fort-${"a".repeat(64)}`;
-
-afterAll(() => {
-  rmSync(DOSSIER_TEST, { recursive: true, force: true });
-});
 
 function dossier(): string {
   return realpathSync(mkdtempSync(path.join(DOSSIER_TEST, "secret-")));

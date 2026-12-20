@@ -2,7 +2,7 @@
 /** packages/config/test/characterization-coercions.test.ts — today's reading of config.json and env values (boot settings, live readers, boot read paths, unchanged save), pinned as literals before one schema replaces the coercion helpers. */
 import { DOSSIER_TEST } from "./environnement";
 
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
@@ -558,10 +558,6 @@ beforeAll(() => {
     APP_SKINS_DIR: path.join(tmp, "skins"),
     APP_MEMORY_DIR: path.join(tmp, "memory"),
   };
-});
-
-afterAll(() => {
-  rmSync(DOSSIER_TEST, { recursive: true, force: true });
 });
 
 /** `{a: {b: value}}` for the path `"a.b"`, merged into `into`. */

@@ -169,7 +169,7 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
       revoquerOauth: async () => 0,
       maintenant: () => T,
     };
-    const c = await composer("main", t.base, journalMuet, dep, dossier);
+    const c = await composer("main", t.base, journalMuet, dep);
     return appTest({ ...c });
   }
 

@@ -4,7 +4,9 @@ import "./environnement";
 
 import { mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+
+import { surchargerConfig } from "@elpis/config";
 
 import { allowedOrigins, originAllowed, substitute } from "../src";
 import { DOSSIER_TEST } from "./environnement";
@@ -12,6 +14,7 @@ import { DOSSIER_TEST } from "./environnement";
 const SLASHES = "/".repeat(50_000);
 const ROOT = mkdtempSync(path.join(DOSSIER_TEST, "substitute-"));
 writeFileSync(path.join(ROOT, "first.txt"), "  first line \nsecond\n");
+afterAll(surchargerConfig({ PROJECT_ROOT: ROOT, DATA_DIR: ROOT }));
 
 afterEach(() => {
   delete process.env["LOCAL_MCP_ALLOWED_ORIGINS"];
@@ -65,7 +68,7 @@ describe("Origin normalisation", () => {
 describe("placeholder substitution", () => {
   const run = (value: string): [unknown, string[]] => {
     const warnings: string[] = [];
-    return [substitute(value, { root: ROOT, warnings }), warnings];
+    return [substitute(value, warnings), warnings];
   };
   const missing = (name: string) => `variable d'environnement absente : ${name}`;
 
@@ -108,7 +111,7 @@ describe("placeholder substitution", () => {
 
   it("substitutes inside objects and arrays, other values untouched", () => {
     process.env["LINEAR_A"] = "alpha";
-    expect(substitute({ a: ["${env:LINEAR_A}", 1, null], b: { c: "${root}" } }, { root: ROOT })).toEqual({
+    expect(substitute({ a: ["${env:LINEAR_A}", 1, null], b: { c: "${root}" } })).toEqual({
       a: ["alpha", 1, null],
       b: { c: ROOT },
     });

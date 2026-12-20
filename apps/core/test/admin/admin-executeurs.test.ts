@@ -213,7 +213,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
       revoquerOauth: async () => 0,
       maintenant: () => T,
     };
-    const c = await composer(mode, t.base, journalMuet, dep, d);
+    const c = await composer(mode, t.base, journalMuet, dep);
     const familles = c.familles.map((f) =>
       f.nom === "admin-executeurs"
         ? creerFamilleAdminExecuteurs({

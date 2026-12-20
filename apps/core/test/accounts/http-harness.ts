@@ -82,9 +82,9 @@ export async function openHarness(): Promise<Harness> {
     jetonService: () => "",
     maintenant: () => T0,
   };
-  const main = await appTest({ ...(await composer("main", t.base, journalMuet, dep, root)) });
+  const main = await appTest({ ...(await composer("main", t.base, journalMuet, dep)) });
   const console_ = await appTest({
-    ...(await composer("admin", t.base, journalMuet, dep, root)),
+    ...(await composer("admin", t.base, journalMuet, dep)),
     mode: "admin",
   });
   return {

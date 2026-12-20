@@ -23,12 +23,6 @@ import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";
 import { attendre, creerFauxDockerTerminal } from "../terminal-aides";
 
-const CACHE = vi.hoisted(() => {
-  const chemin = `${process.env["TMPDIR"] ?? "/tmp"}/elpis-toolhost-categories-terminal-${process.pid}.json`;
-  process.env["TOOL_CATEGORIES_CACHE_PATH"] = chemin;
-  return chemin;
-});
-
 const journalCore = new Journal({ niveau: "info", sortie: () => undefined });
 
 describe("core TS → hôte TS : terminal", () => {
@@ -112,7 +106,6 @@ describe("core TS → hôte TS : terminal", () => {
       restaurer();
       invalidateConfigCache();
       await t?.fermer();
-      rmSync(CACHE, { force: true });
       if (dossier) rmSync(dossier, { recursive: true, force: true });
     }
   }, 30_000);

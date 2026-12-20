@@ -97,7 +97,7 @@ beforeAll(async () => {
     maintenant: () => 1_791_331_200,
   };
   for (const mode of ["main", "admin"] as const) {
-    const c = await composer(mode, t.base, journalMuet, dep, dossier);
+    const c = await composer(mode, t.base, journalMuet, dep);
     const app = await appTest({ ...c, mode });
     await app.listen({ port: 0, host: "127.0.0.1" });
     apps[mode] = { app, port: (app.server.address() as AddressInfo).port };

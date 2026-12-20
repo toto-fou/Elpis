@@ -630,7 +630,7 @@ const app = section({
   db_path: text("user_db/app.db"),
   max_recent_chats: int(100),
   max_upload_mb: int(50),
-  memory_dir: text(""),
+  memory_dir: text("user_db/memoire"),
   sandbox_dir: text("user_sandboxes"),
   /** Origins of cross-origin requests: the web app takes the list form only, the MCP endpoints a text or a list (`namedOrigins`). */
   cors_origins: originsAsWritten(),

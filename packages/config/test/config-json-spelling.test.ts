@@ -2,9 +2,9 @@
 /** packages/config/test/config-json-spelling.test.ts — how config.json is read for a rewrite and written back: numbers, non-ASCII text, non-finite values, lone surrogates, the final newline. */
 import { DOSSIER_TEST } from "./environnement";
 
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   lireConfigDisque,
@@ -26,10 +26,6 @@ beforeEach(() => {
 afterEach(() => {
   restore();
   reinitialiserCaches();
-});
-
-afterAll(() => {
-  rmSync(DOSSIER_TEST, { recursive: true, force: true });
 });
 
 async function rewrite(text: string, change: (cfg: Record<string, unknown>) => void): Promise<string> {

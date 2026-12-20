@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   config,
@@ -54,10 +54,6 @@ afterEach(() => {
   restaurer();
   reinitialiserCaches();
   vi.restoreAllMocks();
-});
-
-afterAll(() => {
-  rmSync(DOSSIER_TEST, { recursive: true, force: true });
 });
 
 /** Écrit comme un autre process : temporaire puis renommage (l'inode change, comme write_config_json, vi, sed -i). */

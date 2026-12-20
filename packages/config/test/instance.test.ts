@@ -2,9 +2,18 @@
 /** packages/config/test/instance.test.ts — objet `config` du process : calcul à l'import, rechargement, surcharge, env propagée. */
 import { DOSSIER_TEST } from "./environnement";
 
-import { existsSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   bootConfigFile,
@@ -12,6 +21,7 @@ import {
   configView,
   HOT_RELOAD_PATHS,
   HOT_RELOAD_PREFIXES,
+  calculerReglages,
   propagerEnv,
   racineDepot,
   rechargerConfig,
@@ -20,10 +30,6 @@ import {
 import type { Reglages } from "../src/index";
 
 const RACINE = realpathSync(path.resolve(import.meta.dirname, "..", "..", ".."));
-
-afterAll(() => {
-  rmSync(DOSSIER_TEST, { recursive: true, force: true });
-});
 
 describe("objet config du process", () => {
   it("calculé à l'import depuis process.env et config.json (absent : défauts)", () => {
@@ -102,6 +108,16 @@ describe("objet config du process", () => {
       CHART_CACHE_DIR: "/run/charts",
       ELPIS_AUDIT_DIR: path.join(config.DATA_DIR, "logs/audit"),
     });
+  });
+
+  it("propagerEnv: a relative value that goes through a link names the folder the setting names", () => {
+    mkdirSync(path.join(DOSSIER_TEST, "elsewhere", "inside"), { recursive: true });
+    symlinkSync(path.join(DOSSIER_TEST, "elsewhere", "inside"), path.join(DOSSIER_TEST, "link"));
+    const env = { APP_SANDBOX_DIR: "link/../boxes" };
+    const { reglages } = calculerReglages(env, {}, DOSSIER_TEST, path.join(DOSSIER_TEST, "config.json"));
+    propagerEnv(env, reglages);
+    const boxes = path.join(DOSSIER_TEST, "elsewhere", "boxes");
+    expect([reglages.SANDBOX_DIR, env.APP_SANDBOX_DIR]).toEqual([boxes, boxes]);
   });
 
   it("préfixes et chemins relus à chaud, comme config.py", () => {

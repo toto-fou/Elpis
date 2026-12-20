@@ -2,16 +2,13 @@
 /** packages/mcp/test/file-reference-first-line.test.ts — what a `${file:…}` reference of the manifest gives for each line ending in the file: its first line, trimmed. */
 import "./environnement";
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { afterAll, describe, expect, it } from "vitest";
+import { config } from "@elpis/config";
+import { describe, expect, it } from "vitest";
 
 import { substitute } from "../src";
-
-const root = mkdtempSync(path.join(tmpdir(), "elpis-file-reference-"));
-afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const LS = String.fromCharCode(0x2028);
 const PS = String.fromCharCode(0x2029);
@@ -38,9 +35,9 @@ const ROWS: [string, string][] = [
 describe("`${file:…}` reference: the file's first line", () => {
   it("per line ending", () => {
     const read = ROWS.map(([text], i) => {
-      writeFileSync(path.join(root, `f${i}`), text);
+      writeFileSync(path.join(config.DATA_DIR, `f${i}`), text);
       const warnings: string[] = [];
-      return [substitute(`\${file:f${i}}`, { root, warnings }), warnings];
+      return [substitute(`\${file:f${i}}`, warnings), warnings];
     });
     expect(read).toEqual(ROWS.map(([, value]) => [value, []]));
   });

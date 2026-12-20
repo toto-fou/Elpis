@@ -10,14 +10,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import type { Reglages } from "@elpis/config";
 
-import {
-  allowedOrigins,
-  originAllowed,
-  oublierManifeste,
-  reglerEnvironnementManifeste,
-  reload,
-} from "../src";
-import { capturerJournal } from "./aides";
+import { allowedOrigins, originAllowed, oublierManifeste, reload } from "../src";
+import { capturerJournal, instanceIn } from "./aides";
 
 type Dict = Record<string, unknown>;
 
@@ -58,7 +52,7 @@ interface Loaded {
 function loadManifest(text: string): Loaded | { thrown: string } {
   const root = makeRoot({ "mcp.json": text });
   process.env["APP_MCP_MANIFEST"] = path.join(root, "mcp.json");
-  const restore = reglerEnvironnementManifeste({ racine: root, python: "/py", node: "/node" });
+  const restore = instanceIn(root, "/py", "/node");
   oublierManifeste();
   try {
     const m = reload();
@@ -636,7 +630,7 @@ describe("deprecated registry mcp.local_servers", () => {
       } as Partial<Reglages>);
       const root = makeRoot({});
       process.env["APP_MCP_MANIFEST"] = path.join(root, "none.json");
-      const restore = reglerEnvironnementManifeste({ racine: root, python: "/py", node: "/node" });
+      const restore = instanceIn(root, "/py", "/node");
       oublierManifeste();
       try {
         const m = reload();

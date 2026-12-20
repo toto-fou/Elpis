@@ -105,7 +105,7 @@ describe("moteurs vLLM (intégré) et SGLang (connecteur) de bout en bout", () =
       revoquerOauth: async () => 0,
       maintenant: () => T,
     };
-    const c = await composer(mode, t.base, journalMuet, dep, dossier);
+    const c = await composer(mode, t.base, journalMuet, dep);
     const app = await appTest({ ...c, mode });
     apps.push(app);
     return app;

@@ -40,7 +40,6 @@ describe.each(MOTEURS)("rattachement et détachement des comptes (%s)", (moteur)
   let b: BancFournisseur;
   let admin: FastifyInstance;
   let main: FastifyInstance;
-  let racine: string;
   let audit: string;
   let revoques: number[];
   let chef: number;
@@ -48,7 +47,6 @@ describe.each(MOTEURS)("rattachement et détachement des comptes (%s)", (moteur)
   const ouvrir = async (): Promise<void> => {
     b = await ouvrirBancFournisseur(moteur);
     audit = mkdtempSync(join(tmpdir(), "elpis-audit-ratt-"));
-    racine = mkdtempSync(join(tmpdir(), "elpis-racine-ratt-"));
     configureAudit({ service: "main", auditDir: audit, hmacKeyPath: join(audit, "sans-cle") });
     revoques = [];
     chef = Number((await ligneUtilisateur(b.t.base, 1))?.id);
@@ -95,7 +93,7 @@ describe.each(MOTEURS)("rattachement et détachement des comptes (%s)", (moteur)
       jetonService: () => "",
       revoquerOauth: (uid: number) => revoquerOauthDuCompte(b.t.base, uid, 1),
     };
-    main = await appTest({ ...(await composer("main", b.t.base, journalMuet, dep, racine)) });
+    main = await appTest({ ...(await composer("main", b.t.base, journalMuet, dep)) });
   };
 
   /** Rattache le compte à une identité du fournisseur (mot de passe local retiré, sessions d'avant coupées), comme une connexion SSO prouvée. */
@@ -153,7 +151,6 @@ describe.each(MOTEURS)("rattachement et détachement des comptes (%s)", (moteur)
     await main.close();
     oublierConfigurationAudit();
     rmSync(audit, { recursive: true, force: true });
-    rmSync(racine, { recursive: true, force: true });
     await b.fermer();
   });
 

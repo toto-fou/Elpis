@@ -150,7 +150,7 @@ describe.skipIf(!OPENCODE)("vrai opencode contre le core : pont MCP", () => {
     vi.stubEnv("APP_MCP_MANIFEST", join(dossier, "mcp.json"));
     vi.stubEnv("ELPIS_AUDIT_DIR", join(dossier, "audit"));
     oublierManifeste();
-    composition = await composer("main", t.base, journalMuet, dependancesParDefaut(t.base), dossier);
+    composition = await composer("main", t.base, journalMuet, dependancesParDefaut(t.base));
     app = await appTest({ ...composition, mode: "main" });
     await app.listen({ port: 0, host: "127.0.0.1" });
     base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;

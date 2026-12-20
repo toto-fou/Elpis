@@ -2,17 +2,13 @@
 /** packages/config/test/brut.test.ts — emplacement de config.json (et son repli), tolerant reading, JSON and paths. */
 import { DOSSIER_TEST } from "./environnement";
 
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { realpathLenient, UnresolvablePathError } from "@elpis/common";
 
 import { isDecodeError, readJsonFile, resolveConfigJsonPath, STRICT_UTF8 } from "../src/brut";
-
-afterAll(() => {
-  rmSync(DOSSIER_TEST, { recursive: true, force: true });
-});
 
 afterEach(() => {
   vi.restoreAllMocks();

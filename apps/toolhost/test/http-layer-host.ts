@@ -145,7 +145,7 @@ export async function layerHost(): Promise<LayerHost> {
       { nom: "interne", routes: routesInternes() },
       { nom: "console", routes: routesConsole() },
       { nom: "instantanes", routes: routesInstantanes() },
-      creerFamilleSocle({ tc: configTest(), stdio: () => ({ command: "x", args: [] }) }),
+      creerFamilleSocle({ tc: configTest() }),
       creerFamilleTrames({ journal: journalMuet, strict: () => true }),
       creerFamilleCaptures({ journal: journalMuet }),
       creerFamilleMandataireApercu({ journal: journalMuet, ipConteneur: preview }),

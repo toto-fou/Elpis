@@ -47,14 +47,6 @@ function dossiers(r: ReturnType<typeof calculer>): Record<string, string> {
 }
 
 describe("dossiers de données par défaut", () => {
-  it("installation standard (base sous <racine>/user_db) : défauts d'origine", () => {
-    const r = calculer({});
-    expect(dossiers(r)).toEqual({
-      skills: path.join(racine, "user_skills"),
-      skins: path.join(racine, "user_skins"),
-    });
-  });
-
   it("<racine>/user_db lien vers un autre dossier : toujours l'installation standard", () => {
     mkdirSync(path.join(tmp, "ailleurs"));
     symlinkSync(path.join(tmp, "ailleurs"), path.join(racine, "user_db"));

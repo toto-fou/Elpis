@@ -23,7 +23,7 @@ async function principal(): Promise<void> {
   const cycle = new CycleDeVie(journal("cycle"));
   configurerSecuriteDuCore();
   await demarrerBase(mode);
-  const composition = await composer(mode, base(), log, undefined, undefined, { cycle });
+  const composition = await composer(mode, base(), log, undefined, { cycle });
   // Journal de sécurité : début et fin d'écriture de ce process (un écrivain sans fin s'est arrêté brutalement).
   demarrerAudit();
   cycle.alArret("journal de sécurité", arreterAudit);

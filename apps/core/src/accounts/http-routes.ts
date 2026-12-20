@@ -3,7 +3,7 @@
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import type { BigIntStats } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 
 import {
   CHEMINS_SI_MOT_DE_PASSE_A_CHANGER,
@@ -18,7 +18,7 @@ import {
 import type { DependancesAuth } from "@elpis/auth";
 import { estDict, HttpError, parseJsonNonFinite, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config } from "@elpis/config";
+import { config, inUserDb } from "@elpis/config";
 import { schemaCorpsConfigCompte } from "@elpis/contracts";
 import type { FastifyRequest } from "fastify";
 
@@ -130,7 +130,7 @@ interface DependancesConfig {
 }
 
 export function cheminConfigCompte(uid: number): string {
-  return join(config.DATA_DIR, "user_db", "configs", `${uid}.json`);
+  return inUserDb("configs", `${uid}.json`);
 }
 
 export function creerFamilleConfig(dep: DependancesConfig): Famille {

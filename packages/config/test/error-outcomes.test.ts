@@ -2,16 +2,12 @@
 /** packages/config/test/error-outcomes.test.ts — what a config document refused at write or at read gives: the sentence and the file left alone. */
 import { DOSSIER_TEST } from "./environnement";
 
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { readJsonFile } from "../src/brut";
 import { writeTextAtomic } from "../src/vivant";
-
-afterAll(() => {
-  rmSync(DOSSIER_TEST, { recursive: true, force: true });
-});
 
 function folder(): string {
   return realpathSync(mkdtempSync(path.join(DOSSIER_TEST, "erreurs-")));

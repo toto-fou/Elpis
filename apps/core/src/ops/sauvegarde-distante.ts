@@ -40,10 +40,10 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
-  config,
-  lireConfigDisque,
   configFile,
   configFileOf,
+  inUserDb,
+  lireConfigDisque,
   readJsonFile,
   sousVerrouConfigJson,
   writeConfigJson,
@@ -76,29 +76,25 @@ export function reglerSauvegardeDistantePourTests(o: { horloge?: (() => number) 
   if (o.horloge !== undefined) horloge = o.horloge ?? (() => Date.now() / 1000);
 }
 
-function userDb(): string {
-  return path.posix.join(config.DATA_DIR, "user_db");
-}
-
 function defaultKeyPath(): string {
-  return path.posix.join(userDb(), ".backup_ssh_key");
+  return inUserDb(".backup_ssh_key");
 }
 
 function defaultKnownHosts(): string {
-  return path.posix.join(userDb(), ".backup_known_hosts");
+  return inUserDb(".backup_known_hosts");
 }
 
 export function rsyncPasswordPath(): string {
-  return path.posix.join(userDb(), ".backup_rsync_password");
+  return inUserDb(".backup_rsync_password");
 }
 
 export function sendLockPath(): string {
-  return path.posix.join(userDb(), ".backup_send.lock");
+  return inUserDb(".backup_send.lock");
 }
 
 /** Dernier envoi, écrit par main (envoi planifié) comme par la console (envoi manuel) : hors de config.json, que la console seule écrit quand chaque service a son compte. */
 export function lastSendPath(): string {
-  return path.posix.join(userDb(), ".backup_last_send.json");
+  return inUserDb(".backup_last_send.json");
 }
 
 /** `backup.remote` brut de config.json relu sur disque (`{}` s'il manque). */

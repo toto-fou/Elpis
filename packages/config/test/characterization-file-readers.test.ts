@@ -2,9 +2,9 @@
 /** packages/config/test/characterization-file-readers.test.ts — how the package reads the local token file, words the database backend messages, copies config.json for a writer and assigns the hot settings on a reload. */
 import { DOSSIER_TEST } from "./environnement";
 
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { parseConfigFile } from "../src/config-file-schema";
 import {
@@ -41,10 +41,6 @@ afterEach(() => {
   restore();
   reinitialiserCaches();
   vi.restoreAllMocks();
-});
-
-afterAll(() => {
-  rmSync(DOSSIER_TEST, { recursive: true, force: true });
 });
 
 describe("local token file: its first line, trimmed", () => {

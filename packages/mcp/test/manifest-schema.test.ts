@@ -15,7 +15,6 @@ import {
   oublierManifeste,
   originAllowed,
   allowedOrigins,
-  reglerEnvironnementManifeste,
   reload,
 } from "../src";
 import {
@@ -28,7 +27,7 @@ import {
   readItem,
   serverEntrySchema,
 } from "../src/manifest-schema";
-import { capturerJournal } from "./aides";
+import { capturerJournal, instanceIn } from "./aides";
 import { DOSSIER_TEST } from "./environnement";
 
 type Dict = Record<string, unknown>;
@@ -40,7 +39,7 @@ function loadText(text: string): ReturnType<typeof reload> {
   mkdirSync(root, { recursive: true });
   writeFileSync(path.join(root, "mcp.json"), text);
   process.env["APP_MCP_MANIFEST"] = path.join(root, "mcp.json");
-  const restore = reglerEnvironnementManifeste({ racine: root, python: "/py", node: "/node" });
+  const restore = instanceIn(root, "/py", "/node");
   oublierManifeste();
   try {
     return reload();
@@ -341,7 +340,6 @@ describe("hosts: resolution and tombstones", () => {
       }),
     );
     process.env["APP_MCP_MANIFEST"] = path.join(root, "mcp.json");
-    const restore = reglerEnvironnementManifeste({ racine: root });
     oublierManifeste();
     try {
       const d = declaredHosts();
@@ -351,7 +349,6 @@ describe("hosts: resolution and tombstones", () => {
       expect(d.placement).toEqual({ host: "a" });
       expect(d.placementBlocked).toBe(false);
     } finally {
-      restore();
       delete process.env["APP_MCP_MANIFEST"];
       oublierManifeste();
       rmSync(root, { recursive: true, force: true });

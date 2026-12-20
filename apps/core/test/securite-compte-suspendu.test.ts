@@ -520,7 +520,7 @@ describe("compte suspendu : routes et hôtes (SQLite)", () => {
         jetonService: () => "",
         maintenant: () => T0,
       };
-      app = await appTest({ ...(await composer("main", t.base, journalMuet, dep, racine)) });
+      app = await appTest({ ...(await composer("main", t.base, journalMuet, dep)) });
     });
 
     afterAll(async () => app.close());

@@ -26,7 +26,6 @@ import {
   withFallback,
   estErreurSysteme,
   resolveConfigJsonPath,
-  resolvePath,
   resolveRel,
   STRICT_UTF8,
 } from "./brut";
@@ -288,7 +287,7 @@ function readDataDir(env: Env, root: string): string {
 function defautDonnees(dbFolder: string, dataDir: string, nom: string): string {
   if (dbFolder === realpathLenient(`${dataDir}/user_db`)) return nom;
   const voisin = path.posix.join(dbFolder, nom);
-  return !existsSync(voisin) && dossierNonVide(realpathLenient(`${dataDir}/${nom}`)) ? nom : voisin;
+  return !existsSync(voisin) && dossierNonVide(`${dataDir}/${nom}`) ? nom : voisin;
 }
 
 /** Prompt text, line ends brought to `\n` (the model reads it); missing or unreadable: empty. */
@@ -591,7 +590,7 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
 
   const PROJECT_ROOT = racine;
   const DATA_DIR = readDataDir(env, racine);
-  const inData = (p: string): string => resolvePath(p, "", DATA_DIR);
+  const inData = (p: string): string => realpathLenient(p.startsWith("/") ? p : `${DATA_DIR}/${p}`);
   const CONFIG_JSON_PATH = cheminConfig ?? resolveConfigJsonPath(env, racine);
   const BUILD_ID = buildIdDepuis(env["APP_BUILD_ID"]);
 
@@ -749,7 +748,7 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const MAINTENANCE_HOUR = clamp(0, 23, envInt(env, "APP_MAINTENANCE_HOUR") ?? maintenance.hour);
 
   const prompts = app.system_prompts;
-  const promptDirs = promptFolders(racine, DATA_DIR);
+  const promptDirs = promptFolders({ PROJECT_ROOT, DATA_DIR });
   const SYSTEM_PROMPT_DEFAULT_PATH = promptSource(
     resolveRel(envText(env, "APP_SYSTEM_PROMPT_DEFAULT") ?? prompts.default, racine),
     promptDirs,
@@ -814,9 +813,7 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const GIT_TOOL_TIMEOUT_S = clamp(5, 600, envInt(env, "APP_GIT_TOOL_TIMEOUT_S") ?? file.tools.git.timeout_s);
 
   const SANDBOX_DIR = inData(envText(env, "APP_SANDBOX_DIR") ?? app.sandbox_dir);
-  const MEMORY_DIR = inData(
-    trimWhiteSpace(envText(env, "APP_MEMORY_DIR") ?? app.memory_dir) || "user_db/memoire",
-  );
+  const MEMORY_DIR = inData(trimWhiteSpace(envText(env, "APP_MEMORY_DIR") ?? app.memory_dir));
   const SKILLS_DIR = inData(envText(env, "APP_SKILLS_DIR") ?? skills.dir);
   const USER_SKILLS_DIR = inData(
     envText(env, "APP_USER_SKILLS_DIR") ??
@@ -1000,6 +997,6 @@ export function propagerEnv(env: Record<string, string | undefined>, reglages: R
   env["APP_USER_SKILLS_DIR"] ??= reglages.USER_SKILLS_DIR;
   for (const name of FOLDER_VARIABLES) {
     const dir = env[name]?.trim();
-    if (dir && !dir.startsWith("/")) env[name] = path.posix.join(reglages.DATA_DIR, dir);
+    if (dir && !dir.startsWith("/")) env[name] = resolveRel(dir, reglages.DATA_DIR);
   }
 }

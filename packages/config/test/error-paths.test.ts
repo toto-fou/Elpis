@@ -2,9 +2,9 @@
 /** packages/config/test/error-paths.test.ts — fallbacks are narrowed and traced; unexpected failures are warned. */
 import { DOSSIER_TEST } from "./environnement";
 
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { brancherJournal } from "@elpis/common";
 
@@ -21,8 +21,6 @@ afterEach(() => {
   levels.length = 0;
   brancherJournal(null);
 });
-afterAll(() => rmSync(DOSSIER_TEST, { recursive: true, force: true }));
-
 function capture(): void {
   brancherJournal(() => ({ debug: log("debug"), info: log("info"), warn: log("warn"), error: log("error") }));
 }
@@ -30,7 +28,6 @@ function capture(): void {
 describe("config fallbacks", () => {
   it("a malformed json file reads as empty and is warned", () => {
     capture();
-    mkdirSync(DOSSIER_TEST, { recursive: true });
     const file = path.join(DOSSIER_TEST, "bad.json");
     writeFileSync(file, "{not json");
     expect(readJsonFile(file)).toEqual({});
@@ -45,7 +42,6 @@ describe("config fallbacks", () => {
 
   it("an unreadable token file (EACCES) reads as empty and is warned", () => {
     capture();
-    mkdirSync(DOSSIER_TEST, { recursive: true });
     const file = path.join(DOSSIER_TEST, "locked-token");
     writeFileSync(file, "secret");
     chmodSync(file, 0o000);

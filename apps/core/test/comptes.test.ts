@@ -25,7 +25,7 @@ import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { hachageAJour, oublierConfigurationAudit, viderRafalesAudit, verifyPassword } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest, LightMyRequestResponse } from "fastify";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
 import {
   enteteSuppressionCookie,
@@ -182,7 +182,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
       jetonService: () => "",
       revoquerOauth: (uid) => revoquerOauthDuCompte(t.base, uid, Date.now() / 1000),
     };
-    const c = await composer("main", t.base, journalMuet, dep, racine);
+    const c = await composer("main", t.base, journalMuet, dep);
     app = await appTest({ ...c });
   });
 
@@ -881,6 +881,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
   }, 10_000);
 
   it("aide : guide utilisateur seul ; absent ou illisible, un 503 sans détail", async () => {
+    onTestFinished(surchargerConfig({ PROJECT_ROOT: racine }));
     await login("admin", "a", "127.0.0.1");
     const c = cookie(await login("admin", "a"));
     const lire = (q: string) =>
@@ -899,6 +900,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
   });
 
   it("clips de l'aide : fichier .webm du dossier livré, revalidé par son empreinte, plages d'octets, session exigée, tout autre nom refusé", async () => {
+    onTestFinished(surchargerConfig({ PROJECT_ROOT: racine }));
     await login("admin", "a", "127.0.0.1");
     const c = cookie(await login("admin", "a"));
     const lire = (nom: string, entetes: Record<string, string> = { cookie: c }) =>

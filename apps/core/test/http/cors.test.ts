@@ -160,7 +160,7 @@ describe("CORS dans la composition de main (ordre des middlewares de server/app.
     fermer = () => t.fermer();
     await initialiserBase(t.base);
     await createUser(t.base, "alice", "mot-de-passe-cors-1");
-    const c = await composer("main", t.base, journalMuet, dependancesAuth(t.base), dossier);
+    const c = await composer("main", t.base, journalMuet, dependancesAuth(t.base));
     fermer = async () => {
       c.evenements.systemEvents.fermer({ type: "fin" });
       await t.fermer();

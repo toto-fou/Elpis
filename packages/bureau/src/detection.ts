@@ -29,7 +29,7 @@ import {
   veritePy,
 } from "@elpis/common/legacy";
 import type { Dict } from "@elpis/common";
-import { config, promptFolders, promptSource, racineDepot } from "@elpis/config";
+import { config, promptFolders, promptSource } from "@elpis/config";
 import { journal } from "@elpis/http";
 
 import { imagesBureau } from "./ports";
@@ -158,7 +158,7 @@ const cachePrompts = new Map<string, [number, string]>();
 export function promptText(categorie: string): string {
   const repli = Object.hasOwn(PROMPT_FILES, categorie) ? (PROMPT_FILES[categorie] ?? "") : "";
   try {
-    const folders = promptFolders(racineDepot(), config.DATA_DIR);
+    const folders = promptFolders(config);
     const chemin = promptSource(join(folders.shipped, `${categorie}.md`), folders);
     const mtime = statSync(chemin).mtimeMs;
     const connu = cachePrompts.get(chemin);

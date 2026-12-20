@@ -135,7 +135,6 @@ class CycleEnregistreur extends CycleDeVie {
 }
 
 let t: BaseDeTest;
-let racine: string;
 let auditIsole: string;
 const auditAvant = process.env["ELPIS_AUDIT_DIR"];
 const optionalWirings = ["MCP_PREWARM", "BROWSER_CHILD_CLEANUP"] as const;
@@ -163,7 +162,6 @@ afterAll(() => {
 beforeEach(async () => {
   calls.order.length = 0;
   calls.failOn = null;
-  racine = mkdtempSync(join(tmpdir(), "elpis-order-"));
   t = ouvrirBaseDeTest("sqlite");
   await initialiserBase(t.base);
 });
@@ -173,7 +171,6 @@ afterEach(async () => {
   installerDiffusion(null);
   installerRelaisModeles(null);
   await t.fermer();
-  rmSync(racine, { recursive: true, force: true });
 });
 
 const dep = (): DependancesAuth & DependancesJetons => ({
@@ -191,7 +188,7 @@ const dep = (): DependancesAuth & DependancesJetons => ({
 });
 
 const composerAvecCycle = (mode: "main" | "admin") =>
-  composer(mode, t.base, journalMuet, dep(), racine, { cycle: new CycleEnregistreur(journalMuet) });
+  composer(mode, t.base, journalMuet, dep(), { cycle: new CycleEnregistreur(journalMuet) });
 
 describe("composer(): boot side effects", () => {
   it.each(["main", "admin"] as const)(

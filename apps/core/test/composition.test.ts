@@ -312,7 +312,7 @@ describe("composition du core", () => {
     const restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     try {
       await t.base.run("UPDATE users SET is_admin=1 WHERE id=1");
-      const c = await composer("admin", t.base, journalMuet, dep, dossier, {
+      const c = await composer("admin", t.base, journalMuet, dep, {
         cycle: new CycleDeVie(journalMuet),
       });
       const app = await appTest({ ...c, mode: "admin" });
@@ -453,60 +453,53 @@ describe("composition du core", () => {
   });
 
   it("bus d'événements : flux sur main et admin, canal interne dans main seul, empreinte au démarrage ; journal du process dans l'historique, logs diffusés dans le journal commun", async () => {
-    const racine = mkdtempSync(join(tmpdir(), "elpis-composition-bus-"));
     const cycle = new CycleDeVie(journalMuet);
-    const restoreDataDir = surchargerConfig({ DATA_DIR: racine });
-    try {
-      const admin = await composer("admin", t.base, journalMuet, dep, racine);
-      const main = await composer("main", t.base, journalMuet, dep, racine, { cycle });
-      const appAdmin = await appTest({ ...admin, mode: "admin" });
-      const appMain = await appTest(main);
-      expect(routesDe(appMain, "evenements")).toEqual([
-        "GET /api/system-events session",
-        "GET /api/internal/events interne",
-        "POST /api/internal/events interne",
-        "GET /api/internal/status interne",
-      ]);
-      expect(routesDe(appAdmin, "evenements")).toEqual(["GET /api/system-events session"]);
-      expect([main.evenements.mode, main.evenements.versMain, admin.evenements.mode]).toEqual([
-        "main",
-        undefined,
-        "admin",
-      ]);
-      expect([admin.evenements.versMain?.url, admin.evenements.abonnement?.connecte]).toEqual([
-        urlMainInterne(),
-        false,
-      ]);
-      await cycle.demarrer("main");
-      const statut = await appMain.inject({
-        method: "GET",
-        url: "/api/internal/status",
-        headers: { authorization: `Bearer ${jetonInterne("secret-de-test")}` },
-      });
-      expect(statut.json()).toMatchObject({ mode: "main", pid: process.pid, pending: expect.any(Array) });
+    const admin = await composer("admin", t.base, journalMuet, dep);
+    const main = await composer("main", t.base, journalMuet, dep, { cycle });
+    const appAdmin = await appTest({ ...admin, mode: "admin" });
+    const appMain = await appTest(main);
+    expect(routesDe(appMain, "evenements")).toEqual([
+      "GET /api/system-events session",
+      "GET /api/internal/events interne",
+      "POST /api/internal/events interne",
+      "GET /api/internal/status interne",
+    ]);
+    expect(routesDe(appAdmin, "evenements")).toEqual(["GET /api/system-events session"]);
+    expect([main.evenements.mode, main.evenements.versMain, admin.evenements.mode]).toEqual([
+      "main",
+      undefined,
+      "admin",
+    ]);
+    expect([admin.evenements.versMain?.url, admin.evenements.abonnement?.connecte]).toEqual([
+      urlMainInterne(),
+      false,
+    ]);
+    await cycle.demarrer("main");
+    const statut = await appMain.inject({
+      method: "GET",
+      url: "/api/internal/status",
+      headers: { authorization: `Bearer ${jetonInterne("secret-de-test")}` },
+    });
+    expect(statut.json()).toMatchObject({ mode: "main", pid: process.pid, pending: expect.any(Array) });
 
-      journalMuet.child({ domaine: "essai" }).warn("ligne témoin");
-      expect(main.evenements.systemEvents.getRecentLogs().at(-1)).toEqual({
-        id: expect.any(Number),
-        message: expect.stringMatching(/^\d\d:\d\d:\d\d - WARNING - \[essai\] ligne témoin$/),
-        level: "WARNING",
-      });
-      main.evenements.systemEvents.broadcast({ type: "log", message: "[LLM] essai", level: "info" });
-      const derniere = readFileSync(cheminJournalCommun(), "utf8").trimEnd().split("\n").at(-1);
-      expect(JSON.parse(derniere ?? "null")).toMatchObject({
-        service: serviceDuProcess("main"),
-        level: "INFO",
-        category: "app",
-        message: "[LLM] essai",
-        logger: "system_events",
-      });
-      await cycle.executerArrets();
-      await appMain.close();
-      await appAdmin.close();
-    } finally {
-      restoreDataDir();
-      rmSync(racine, { recursive: true, force: true });
-    }
+    journalMuet.child({ domaine: "essai" }).warn("ligne témoin");
+    expect(main.evenements.systemEvents.getRecentLogs().at(-1)).toEqual({
+      id: expect.any(Number),
+      message: expect.stringMatching(/^\d\d:\d\d:\d\d - WARNING - \[essai\] ligne témoin$/),
+      level: "WARNING",
+    });
+    main.evenements.systemEvents.broadcast({ type: "log", message: "[LLM] essai", level: "info" });
+    const derniere = readFileSync(cheminJournalCommun(), "utf8").trimEnd().split("\n").at(-1);
+    expect(JSON.parse(derniere ?? "null")).toMatchObject({
+      service: serviceDuProcess("main"),
+      level: "INFO",
+      category: "app",
+      message: "[LLM] essai",
+      logger: "system_events",
+    });
+    await cycle.executerArrets();
+    await appMain.close();
+    await appAdmin.close();
   });
 
   it("journal du process configuré : ligne de démarrage, écrivain partagé avec le bus, une ligne d'accès par requête", async () => {
@@ -515,7 +508,7 @@ describe("composition du core", () => {
     const restoreDataDir = surchargerConfig({ DATA_DIR: racine });
     try {
       configurerJournalProcess("main", cheminJournalCommun());
-      const main = await composer("main", t.base, journalMuet, dep, racine, { cycle });
+      const main = await composer("main", t.base, journalMuet, dep, { cycle });
       const appMain = await appTest(main);
       await appMain.inject({ method: "GET", url: "/api/inexistant?jeton=secret" });
       await appMain.inject({ method: "GET", url: "/api/health" });
@@ -547,8 +540,8 @@ describe("composition du core", () => {
     const manifesteAvant = process.env["APP_MCP_MANIFEST"];
     process.env["APP_MCP_MANIFEST"] = join(vide, "absent.json");
     try {
-      const main = await composer("main", t.base, journalMuet, dep, vide);
-      const admin = await composer("admin", t.base, journalMuet, dep, vide);
+      const main = await composer("main", t.base, journalMuet, dep);
+      const admin = await composer("admin", t.base, journalMuet, dep);
       const appMain = await appTest(main);
       const appAdmin = await appTest({ ...admin, mode: "admin" });
       const relayes = [...RELAY_PREFIXES, ...PREVIEW_PREFIXES].map((p) => `${p}*`);
@@ -629,7 +622,7 @@ describe("composition du core", () => {
       });
     try {
       for (const mode of ["main", "admin"] as const) {
-        const c = await composer(mode, t.base, journalMuet, dep, dossier);
+        const c = await composer(mode, t.base, journalMuet, dep);
         const app = await appTest({ ...c, mode });
         const avant = hote.requetes.length;
         const debut = performance.now();

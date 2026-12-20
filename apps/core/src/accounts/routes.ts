@@ -34,7 +34,7 @@ import {
 import type { DependancesAuth, DependancesJetons, Reseau } from "@elpis/auth";
 import { bestEffort, HttpError, isErrno, warnThrottled } from "@elpis/common";
 import { schemaCorpsChangementMotDePasse, schemaCorpsConnexion, schemaCorpsReglages } from "@elpis/contracts";
-import { config } from "@elpis/config";
+import { config, inUserDb } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import {
   auditEvent,
@@ -92,7 +92,6 @@ import { adresseDeFinDeSession } from "../identity/oidc/deconnexion";
 
 export interface DependancesComptes {
   readonly auth: DependancesAuth & DependancesJetons;
-  readonly racine: string;
   readonly mandataires: readonly Reseau[];
   readonly journal: Journal;
   readonly logMetric?: (nom: string, valeur: number, etiquettes: Record<string, unknown>) => void;
@@ -179,15 +178,15 @@ async function modeAmorcage(
   dep: DependancesComptes,
 ): Promise<"local" | "file" | null> {
   if (estLocalDirect(requete.socket.remoteAddress, requete.headers)) return "local";
-  const attendu = await secretAmorcage(join(config.DATA_DIR, "user_db", ".bootstrap_admin"), dep.journal);
+  const attendu = await secretAmorcage(inUserDb(".bootstrap_admin"), dep.journal);
   return attendu && compareDigest(Buffer.from(motDePasse, "utf8"), Buffer.from(attendu, "utf8"))
     ? "file"
     : null;
 }
 
 /** Dossier des avatars ouvert sans suivre de lien (`creer` : le crée) ; à refermer par l'appelant. */
-function ouvrirDossierAvatars(dep: DependancesComptes, creer = false): number {
-  const base = join(config.DATA_DIR, "user_db");
+function ouvrirDossierAvatars(creer = false): number {
+  const base = inUserDb();
   if (creer) mkdirSync(base, { recursive: true });
   return ouvrirDossierSous(base, "avatars", { creer });
 }
@@ -202,11 +201,11 @@ function delier(dfd: number, nom: string): void {
 }
 
 /** `_safe_unlink_in_avatar_dir` : supprime un avatar du dossier des avatars, jamais au-dehors ; un échec est ignoré. */
-function supprimerAvatar(dep: DependancesComptes, nom: unknown): void {
+function supprimerAvatar(nom: unknown): void {
   if (!nom || typeof nom !== "string" || nom !== basename(nom)) return;
   const dfd = bestEffort(
     "[accounts] avatar folder open",
-    () => ouvrirDossierAvatars(dep),
+    () => ouvrirDossierAvatars(),
     (e) => isErrno(e, "ENOENT"),
   );
   if (dfd === undefined) return;
@@ -277,7 +276,7 @@ async function enregistrerAvatar(
   const { file } = parseInput("body", avatarForm, { file: (await lireFormulaire(requete)).get("file") });
   const ext = await imageValide(file);
   const nom = `${prefixe}${Math.floor(maintenant(dep))}${ext}`;
-  const dfd = ouvrirDossierAvatars(dep, true);
+  const dfd = ouvrirDossierAvatars(true);
   try {
     delier(dfd, nom);
     await enregistrerBorne(file, viaFd(dfd, nom), config.MAX_AVATAR_BYTES);
@@ -384,7 +383,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
                     isAdmin: 1,
                     mustChangePwd: mode === "file" ? 1 : 0,
                   });
-                  await rm(join(config.DATA_DIR, "user_db", ".bootstrap_admin"), { force: true });
+                  await rm(inUserDb(".bootstrap_admin"), { force: true });
                   auditEvent({
                     userId: cree,
                     username,
@@ -590,7 +589,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
           const nom = await enregistrerAvatar(req, dep, `${uid}_`);
           try {
             const precedent = (await ligneUtilisateur(base, uid))?.avatar;
-            if (precedent && precedent !== nom) supprimerAvatar(dep, precedent);
+            if (precedent && precedent !== nom) supprimerAvatar(precedent);
           } catch (e) {
             dep.journal.warn(
               { err: e },
@@ -610,7 +609,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
           const uid = utilisateur(req);
           try {
             const actuel = (await ligneUtilisateur(base, uid))?.avatar;
-            if (actuel) supprimerAvatar(dep, actuel);
+            if (actuel) supprimerAvatar(actuel);
           } catch (e) {
             dep.journal.warn(
               { err: e },
@@ -692,7 +691,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
           let fd = -1;
           let ext: string | null;
           try {
-            dfd = ouvrirDossierAvatars(dep);
+            dfd = ouvrirDossierAvatars();
             fd = ouvrirFeuille(dfd, nom);
             const tete = Buffer.alloc(64);
             ext =
@@ -728,7 +727,9 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         acces: "session",
         traiter: async () => {
           try {
-            return { content: STRICT_UTF8.decode(await readFile(join(dep.racine, GUIDE_UTILISATEUR))) };
+            return {
+              content: STRICT_UTF8.decode(await readFile(join(config.PROJECT_ROOT, GUIDE_UTILISATEUR))),
+            };
           } catch (e) {
             dep.journal.warn({ err: e }, `[aide] ${GUIDE_UTILISATEUR} illisible`);
             throw new HttpError(503, "Aide indisponible");
@@ -743,7 +744,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         traiter: async (req, rep: FastifyReply) => {
           const nom = (req.params as { nom: string }).nom;
           if (!CLIP_AIDE.test(nom)) throw new HttpError(404, "Not Found");
-          const cible = join(dep.racine, DOSSIER_CLIPS_AIDE, nom);
+          const cible = join(config.PROJECT_ROOT, DOSSIER_CLIPS_AIDE, nom);
           const infos = await stat(cible, { bigint: true }).catch((e: unknown) => {
             if (isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR")) return null;
             throw e;
@@ -770,7 +771,6 @@ export function accountsDeps(ctx: CoreContext): DependancesComptes {
     const relayJournal = ctx.journal.child({ domaine: "sandbox-relay" });
     return {
       auth: ctx.auth,
-      racine: ctx.root,
       mandataires: mandatairesDuJournal(),
       journal: ctx.journal.child({ domaine: "comptes" }),
       mode: ctx.mode,

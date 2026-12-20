@@ -161,10 +161,9 @@ export async function ouvrirBancOidc(
     jetonService: () => "",
     revoquerOauth: (uid: number) => revoquerOauthDuCompte(t.base, uid, 1),
   };
-  const racine = mkdtempSync(join(tmpdir(), "elpis-racine-oidc-"));
   const monter = async (mode: "main" | "admin"): Promise<FastifyInstance> =>
     appTest({
-      ...(await composer(mode, t.base, journalMuet, dep, racine, {
+      ...(await composer(mode, t.base, journalMuet, dep, {
         sortantOidc: { juger: VERS_BOUCLE, ...o.sortant },
       })),
       mode,
@@ -251,7 +250,6 @@ export async function ouvrirBancOidc(
       cfg.fermer();
       await t.fermer();
       rmSync(dossier, { recursive: true, force: true });
-      rmSync(racine, { recursive: true, force: true });
     },
   };
   return banc;

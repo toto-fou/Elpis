@@ -4,7 +4,7 @@ import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 
 import { bestEffort, isErrno, safeSlice, warnThrottled } from "@elpis/common";
-import { config, promptFolders, promptSource, racineDepot } from "@elpis/config";
+import { config, promptFolders, promptSource } from "@elpis/config";
 import type { TextPath } from "@elpis/config";
 import { FAMILY_CATEGORY, load as chargerManifeste } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/security";
@@ -50,8 +50,8 @@ const PLAN_MODE_BLOCK =
   "user message runs with full tools again.";
 
 const reglages = {
-  dossierPrompts: (): string => promptFolders(racineDepot(), config.DATA_DIR).shipped,
-  overridesFolder: (): string => promptFolders(racineDepot(), config.DATA_DIR).overrides,
+  dossierPrompts: (): string => promptFolders(config).shipped,
+  overridesFolder: (): string => promptFolders(config).overrides,
   fragmentsManifeste: fragmentsDuManifeste,
 };
 
@@ -66,11 +66,9 @@ export function promptOverridesDir(): string {
 }
 
 /** File a shipped prompt is read from: its console override when there is one. */
-function promptFile(stem: string): string {
-  return promptSource(path.posix.join(reglages.dossierPrompts(), `${stem}.md`), {
-    shipped: reglages.dossierPrompts(),
-    overrides: reglages.overridesFolder(),
-  });
+export function promptFile(stem: string): string {
+  const folders = { shipped: reglages.dossierPrompts(), overrides: reglages.overridesFolder() };
+  return promptSource(path.posix.join(folders.shipped, `${stem}.md`), folders);
 }
 
 /** Aide de test : dossier des prompts et fragments déclarés par le manifeste ; rend la fonction qui remet les vrais. */

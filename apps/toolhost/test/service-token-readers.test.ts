@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/service-token-readers.test.ts — the three readers of the local token file give the same token: the core's settings, the manifest's `${file:…}` reference and the tool host. */
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { calculerReglages } from "@elpis/config";
+import { calculerReglages, config } from "@elpis/config";
 import { substitute } from "@elpis/mcp";
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { lireFichierJeton } from "../src/config";
-
-const folder = mkdtempSync(path.join(tmpdir(), "service-token-"));
-afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
 const LS = String.fromCharCode(0x2028);
 
@@ -31,6 +27,7 @@ const ROWS: [string, string][] = [
 
 describe("local token file", () => {
   it("the core, the manifest and the tool host read the same token", () => {
+    const folder = config.DATA_DIR;
     const file = path.join(folder, ".local_mcp_token");
     const read = ROWS.map(([text]) => {
       writeFileSync(file, text);
@@ -43,7 +40,7 @@ describe("local token file", () => {
       const warnings: string[] = [];
       return [
         reglages.LOCAL_MCP_TOKEN,
-        substitute("${file:.local_mcp_token}", { root: folder, warnings }),
+        substitute("${file:.local_mcp_token}", warnings),
         lireFichierJeton(file),
         warnings,
       ];

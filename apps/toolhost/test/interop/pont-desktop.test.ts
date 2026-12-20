@@ -21,12 +21,6 @@ import { FauxLan, remplacerBase } from "@elpis/core/test";
 import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";
 
-const CACHE = vi.hoisted(() => {
-  const chemin = `${process.env["TMPDIR"] ?? "/tmp"}/elpis-pont-desktop-categories-${process.pid}.json`;
-  process.env["TOOL_CATEGORIES_CACHE_PATH"] = chemin;
-  return chemin;
-});
-
 describe("core TS → pont MCP → famille desktop native de l'hôte TS", () => {
   let dossier: string;
   let h: HoteTest;
@@ -110,7 +104,6 @@ describe("core TS → pont MCP → famille desktop native de l'hôte TS", () => 
       restaurer?.();
       invalidateConfigCache();
       await t?.fermer();
-      rmSync(CACHE, { force: true });
       if (dossier) rmSync(dossier, { recursive: true, force: true });
     }
   }, 30_000);

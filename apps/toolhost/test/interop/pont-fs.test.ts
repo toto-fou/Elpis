@@ -24,12 +24,6 @@ import { Espace, installerFabriqueEspace } from "../../src/mcp/espace";
 import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";
 
-const CACHE = vi.hoisted(() => {
-  const chemin = `${process.env["TMPDIR"] ?? "/tmp"}/elpis-pont-fs-categories-${process.pid}.json`;
-  process.env["TOOL_CATEGORIES_CACHE_PATH"] = chemin;
-  return chemin;
-});
-
 type Dict = Record<string, unknown>;
 
 describe.skipIf(!PYTHON)("core TS → pont MCP → famille fs native de l'hôte TS → agent du bac", () => {
@@ -105,7 +99,6 @@ describe.skipIf(!PYTHON)("core TS → pont MCP → famille fs native de l'hôte 
       oublierManifeste();
       invalidateConfigCache();
       await t?.fermer();
-      rmSync(CACHE, { force: true });
       if (dossier) rmSync(dossier, { recursive: true, force: true });
     }
   }, 30_000);

@@ -205,7 +205,7 @@ export async function ouvrirBancRecette(publicUrl: string, ca: string): Promise<
     revoquerOauth: (uid: number) => revoquerOauthDuCompte(t.base, uid, 1),
   };
   const main = await appTest({
-    ...(await composer("main", t.base, journalMuet, dep, dossier)),
+    ...(await composer("main", t.base, journalMuet, dep)),
     mode: "main",
   });
   audit();

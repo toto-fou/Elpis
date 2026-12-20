@@ -342,9 +342,7 @@ describe("/api/tokens/schema/:family", () => {
     vi.stubEnv("APP_MCP_MANIFEST", join(dossier, "mcp.json"));
     const auth = dependancesParDefaut(t.base);
     app = await appTest({
-      familles: [
-        creerFamilleJetons({ auth, racine: dossier, mandataires: [], journal: journalMuet, mode: "main" }),
-      ],
+      familles: [creerFamilleJetons({ auth, mandataires: [], journal: journalMuet, mode: "main" })],
       gardes: {
         session: (req) => {
           if (!req.headers["x-uid"]) throw new HttpError(401, "not logged in");

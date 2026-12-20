@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/manifeste.ts — manifeste `mcp.json` des serveurs d'outils : substitution, normalisation, validation, synthèse héritée, surcharges d'environnement et cache. */
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { homedir } from "node:os";
 import path from "node:path";
 
-import { urlsplit, urlunsplit, estDict, parseJsonNonFinite, trimEndChars } from "@elpis/common";
+import { urlsplit, urlunsplit, estDict, parseJsonNonFinite, trimEndChars, underRoot } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
@@ -95,29 +94,15 @@ export interface ConfigMcp {
   basic_auth?: { username: string; token: string };
 }
 
-// ── Environment (repository root, Python and Node interpreters) ────────────
+// ── Environment (Python and Node interpreters) ────────────────────────────
 
-const surcharges: { racine: string | null; python: string | null; node: string | null } = {
-  racine: null,
-  python: null,
-  node: null,
-};
+const surcharges: { python: string | null; node: string | null } = { python: null, node: null };
 
-/** Tests : racine et interpréteurs figés ; rend la fonction qui remet les précédents. */
-export function reglerEnvironnementManifeste(r: {
-  racine?: string | null;
-  python?: string | null;
-  node?: string | null;
-}): () => void {
+/** Tests: fixed interpreters; returns the function that puts the previous ones back. */
+export function reglerEnvironnementManifeste(r: Partial<typeof surcharges>): () => void {
   const avant = { ...surcharges };
-  if (r.racine !== undefined) surcharges.racine = r.racine;
-  if (r.python !== undefined) surcharges.python = r.python;
-  if (r.node !== undefined) surcharges.node = r.node;
+  Object.assign(surcharges, r);
   return () => Object.assign(surcharges, avant);
-}
-
-function racineProjet(): string {
-  return surcharges.racine ?? config.PROJECT_ROOT;
 }
 
 /** Interpreter of the Python services (Office worker, `python` entries of the manifest): `ELPIS_PYTHON`, else the venv of the repository, else `python3`. */
@@ -125,48 +110,31 @@ export function pythonInterpreter(): string {
   if (surcharges.python !== null) return surcharges.python;
   const env = (process.env["ELPIS_PYTHON"] ?? "").trim();
   if (env) return env;
-  const venv = path.join(racineProjet(), "venv", "bin", "python");
+  const venv = path.join(config.PROJECT_ROOT, "venv", "bin", "python");
   return existsSync(venv) ? venv : "python3";
 }
 
-/** Environment of a tool host that another application starts over stdio: the data folder goes with it when it is not the code folder. */
-export function stdioHostEnv(): Record<string, string> {
-  return {
-    LOCAL_MCP_TRANSPORT: "stdio",
-    ...(config.DATA_DIR === config.PROJECT_ROOT ? {} : { ELPIS_DATA_DIR: config.DATA_DIR }),
-  };
-}
-
-/** Stdio fallback for host families: `main.mjs --stdio` of the TS host. */
+/** Stdio fallback for host families: `main.mjs --stdio` of the TS host, with the data folder when it is not the code folder. */
 export function commandeStdioHote(familles: readonly string[]): RepliStdio {
   return {
     type: TYPE_STDIO,
     command: surcharges.node ?? process.execPath,
     args: [
-      path.posix.join(racineProjet(), "apps/toolhost/dist/main.mjs"),
+      path.posix.join(config.PROJECT_ROOT, "apps/toolhost/dist/main.mjs"),
       "--stdio",
       "--families",
       familles.join(","),
     ],
-    env: stdioHostEnv(),
+    env: {
+      LOCAL_MCP_TRANSPORT: "stdio",
+      ...(config.DATA_DIR === config.PROJECT_ROOT ? {} : { ELPIS_DATA_DIR: config.DATA_DIR }),
+    },
   };
-}
-
-function expanduser(p: string): string {
-  if (p !== "~" && !p.startsWith("~/")) return p;
-  return (process.env["HOME"] || homedir()) + p.slice(1);
-}
-
-/** `p` (`~` expanded) as written, under `root` when relative. */
-function underRoot(root: string, p: string): string {
-  const q = expanduser(p);
-  return q.startsWith("/") ? q : `${root}/${q}`;
 }
 
 /** `APP_MCP_MANIFEST` (relu à chaque appel) sinon `<racine>/mcp.json`. */
 export function manifestPath(): string {
-  const brut = (process.env["APP_MCP_MANIFEST"] ?? "").trim();
-  return brut ? underRoot(racineProjet(), brut) : path.posix.join(racineProjet(), "mcp.json");
+  return underRoot(config.PROJECT_ROOT, (process.env["APP_MCP_MANIFEST"] ?? "").trim() || "mcp.json");
 }
 
 /** `p.read_text(encoding="utf-8")` : décodage strict, BOM conservé. */
@@ -175,35 +143,29 @@ function lireTexteUtf8(p: string): string {
 }
 
 /** `${env:NAME}`, `${file:path}` (first line; a relative path starts from the data folder), `${python}`, `${root}`; recursive; an impossible substitution gives "" and a warning. */
-export function substitute(
-  value: unknown,
-  options: { root?: string; warnings?: string[] | null } = {},
-): unknown {
-  const root = options.root ?? racineProjet();
-  const warnings = options.warnings ?? null;
+export function substitute(value: unknown, warnings: string[] = []): unknown {
   if (estDict(value)) {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, substitute(v, options)]));
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, substitute(v, warnings)]));
   }
-  if (Array.isArray(value)) return value.map((v) => substitute(v, options));
+  if (Array.isArray(value)) return value.map((v) => substitute(v, warnings));
   if (typeof value !== "string" || !value.includes("${")) return value;
   return replacePlaceholders(value, (kind, brut) => {
     const arg = (brut ?? "").trim();
     if (kind === "env") {
       const v = process.env[arg];
-      if (v === undefined) warnings?.push(`variable d'environnement absente : ${arg}`);
+      if (v === undefined) warnings.push(`variable d'environnement absente : ${arg}`);
       return v || "";
     }
     if (kind === "file") {
       try {
-        const contenu = lireTexteUtf8(underRoot(options.root ?? surcharges.racine ?? config.DATA_DIR, arg));
+        const contenu = lireTexteUtf8(underRoot(config.DATA_DIR, arg));
         return (contenu.split(/\r\n|\r|\n/u, 1)[0] ?? "").trim();
       } catch {
-        warnings?.push(`fichier illisible : ${arg}`);
+        warnings.push(`fichier illisible : ${arg}`);
         return "";
       }
     }
-    if (kind === "python") return pythonInterpreter();
-    return root;
+    return kind === "python" ? pythonInterpreter() : config.PROJECT_ROOT;
   });
 }
 
@@ -787,7 +749,7 @@ function buildEntry(name: string, e: ServerEntryFields, warnings: string[]): Ser
 
 /** Published schema location (the manifest is read through the schemas in `manifest-schema.ts`, never from this file). */
 export function schemaPath(): string {
-  return path.posix.join(racineProjet(), "docs/schemas/mcp.schema.json");
+  return path.posix.join(config.PROJECT_ROOT, "docs/schemas/mcp.schema.json");
 }
 
 // ── Synthèse depuis la config héritée (aucun fichier) ───────────────────────
@@ -1004,10 +966,8 @@ function construire(
   errors: string[],
   text = "",
 ): Manifest {
-  const sousAvert: string[] = [];
-  const substituted = substitute(raw, { warnings: sousAvert });
+  const substituted = substitute(raw, warnings);
   const rawSub: Dict = estDict(substituted) ? substituted : {};
-  warnings.push(...sousAvert);
   const m = new Manifest();
   const rootKey = Object.hasOwn(rawSub, "mcpServers")
     ? "mcpServers"

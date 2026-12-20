@@ -46,7 +46,7 @@ describe("avecAuditCli", () => {
         retenir({ scope: "db" });
         return 0;
       },
-      { env, racine: dossier, utilisateurOs: "exploitant" },
+      { env, utilisateurOs: "exploitant" },
     );
     expect(code).toBe(0);
     const l = lignes();
@@ -68,7 +68,7 @@ describe("avecAuditCli", () => {
         retenir({ from: null, to: "2026-01-02", intact: false });
         return 1;
       },
-      { env, racine: dossier, utilisateurOs: "x" },
+      { env, utilisateurOs: "x" },
     );
     expect(code).toBe(1);
     expect(lignes().find((x) => x["action"] === "cli.audit.verify")).toMatchObject({
@@ -78,7 +78,7 @@ describe("avecAuditCli", () => {
   });
 
   it("sans détails retenus (aide, erreur d'arguments, sous-commande sans effet), rien n'est écrit", async () => {
-    expect(await avecAuditCli("cli.db.use", async () => 2, { env, racine: dossier })).toBe(2);
+    expect(await avecAuditCli("cli.db.use", async () => 2, { env })).toBe(2);
     expect(lignes()).toEqual([]);
   });
 
@@ -89,12 +89,12 @@ describe("avecAuditCli", () => {
         retenir({ backend: "sqlite" }, "cli.db.use");
         return 2;
       },
-      { env, racine: dossier, utilisateurOs: "x" },
+      { env, utilisateurOs: "x" },
     );
     expect(code).toBe(2);
     expect(lignes().find((x) => x["action"] === "cli.db.use")).toMatchObject({ outcome: "failure" });
     const avant = lignes().length;
-    await avecAuditCli(null, async (retenir) => (retenir({ x: 1 }), 0), { env, racine: dossier });
+    await avecAuditCli(null, async (retenir) => (retenir({ x: 1 }), 0), { env });
     expect(lignes()).toHaveLength(avant);
   });
 
@@ -108,7 +108,7 @@ describe("avecAuditCli", () => {
           retenir({ scope: "db" });
           return 0;
         },
-        { env: absent, racine: dossier },
+        { env: absent },
       );
       expect(code).toBe(0);
       expect(String(stderr.mock.calls[0]?.[0])).toMatch(
@@ -128,7 +128,7 @@ describe("avecAuditCli", () => {
           retenir({ to_backend: "postgres", dry_run: true });
           throw new Error("boum");
         },
-        { env, racine: dossier, utilisateurOs: "x" },
+        { env, utilisateurOs: "x" },
       ),
     ).rejects.toThrow("boum");
     expect(lignes().find((x) => x["action"] === "cli.db.transfer")).toMatchObject({ outcome: "failure" });
@@ -143,7 +143,7 @@ describe("avecAuditCli", () => {
         retenir({ scope: "full" });
         return 0;
       },
-      { env: impossible, racine: dossier },
+      { env: impossible },
     );
     expect(code).toBe(0);
   });

@@ -178,7 +178,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       revoquerOauth: async () => 0,
       maintenant: () => T,
     };
-    const c = await composer(mode, t.base, journalMuet, dep, dossier);
+    const c = await composer(mode, t.base, journalMuet, dep);
     installerDiffusion({ diffuser: (m) => void diffuses.push(m) });
     const journal = new Journal({ niveau: "debug", sortie: (l) => lignes.push(l) });
     const familles = c.familles.map((f) =>

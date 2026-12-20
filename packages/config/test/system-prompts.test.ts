@@ -25,7 +25,7 @@ afterEach(() => {
 
 describe("promptSource", () => {
   it("override when a regular file of that name exists; shipped file otherwise; a file elsewhere as given", () => {
-    const folders = promptFolders(root, root);
+    const folders = promptFolders({ PROJECT_ROOT: root, DATA_DIR: root });
     const shipped = path.join(folders.shipped, "CHATBOT_SYSTEM.md");
     expect(promptSource(shipped, folders)).toBe(shipped);
     writeFileSync(path.join(folders.overrides, "CHATBOT_SYSTEM.md"), "Edited\n");
@@ -36,7 +36,7 @@ describe("promptSource", () => {
   });
 
   it("a link or a folder at the override's name is ignored: the shipped file is read", () => {
-    const folders = promptFolders(root, root);
+    const folders = promptFolders({ PROJECT_ROOT: root, DATA_DIR: root });
     writeFileSync(path.join(root, "outside.md"), "outside\n");
     symlinkSync(path.join(root, "outside.md"), path.join(folders.overrides, "CHATBOT_SYSTEM.md"));
     mkdirSync(path.join(folders.overrides, "COMPRESSOR_SYSTEM.md"));

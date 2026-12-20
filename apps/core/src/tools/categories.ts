@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/categories.ts — registre des catégories d'outils MCP, bâti sur la liste vivante (`list_tools`) et publié sur disque pour l'admin. */
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import path from "node:path";
 
-import { estDict, safeSlice, warnThrottled, decimalFromText } from "@elpis/common";
+import { estDict, expandHome, safeSlice, warnThrottled, decimalFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config, readJsonFile } from "@elpis/config";
+import { inUserDb, readJsonFile } from "@elpis/config";
 
 import { journal } from "../journal";
 import { parseCategoryRegistry } from "./category-registry-schema";
@@ -51,14 +50,8 @@ function resumer(s: string, n: number): string {
   );
 }
 
-function expanduser(p: string): string {
-  if (p !== "~" && !p.startsWith("~/")) return p;
-  return (process.env["HOME"] || homedir()) + p.slice(1);
-}
-
-let cheminCache = expanduser(
-  process.env["TOOL_CATEGORIES_CACHE_PATH"] ||
-    path.join(config.DATA_DIR, "user_db", ".tool_categories_cache.json"),
+let cheminCache = expandHome(
+  process.env["TOOL_CATEGORIES_CACHE_PATH"] || inUserDb(".tool_categories_cache.json"),
 );
 let registre: CategoryRegistry | null = null;
 const sources = new Map<string, CategoryRegistry>();

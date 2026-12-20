@@ -17,7 +17,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { ouvrirBase, tableNames } from "@elpis/db";
-import { commandeStdioHote, reglerEnvironnementManifeste } from "@elpis/mcp";
+import { surchargerConfig } from "@elpis/config";
+import { commandeStdioHote } from "@elpis/mcp";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -60,8 +61,6 @@ function environnement(port: number, plus: NodeJS.ProcessEnv = {}): NodeJS.Proce
     APP_CONFIG_PATH: path.join(dossier, "config.json"),
     APP_DB_PATH: path.join(dossier, "app.db"),
     APP_MCP_MANIFEST: path.join(dossier, "absent-mcp.json"),
-    APP_SANDBOX_DIR: path.join(dossier, "sb"),
-    APP_FILE_HISTORY_DIR: path.join(dossier, "fh"),
     ELPIS_AUDIT_DIR: path.join(dossier, "audit"),
     LOCAL_MCP_HOST: "127.0.0.1",
     LOCAL_MCP_PORT: String(port),
@@ -302,7 +301,7 @@ describe("bundle de l'hôte d'outils", () => {
     const racine = path.join(dossier, "racine");
     mkdirSync(path.join(racine, "apps", "toolhost"), { recursive: true });
     symlinkSync(fait.sortie, path.join(racine, "apps", "toolhost", "dist"));
-    const restaurer = reglerEnvironnementManifeste({ racine });
+    const restaurer = surchargerConfig({ PROJECT_ROOT: racine });
     const repli = commandeStdioHote(["fs"]);
     restaurer();
     expect([repli.command, ...repli.args]).toEqual([

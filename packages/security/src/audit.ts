@@ -130,14 +130,11 @@ function inscriptible(dossier: string): boolean {
   );
 }
 
-/** Folder of the journal: `ELPIS_AUDIT_DIR`, else /var/lib/elpis/audit when it can be written, else `<data>/logs/audit`. */
-export function defaultAuditDir(env: NodeJS.ProcessEnv): string {
-  const explicite = env["ELPIS_AUDIT_DIR"];
-  if (explicite) return explicite;
-  if (inscriptible(DOSSIER_PROD)) return DOSSIER_PROD;
-  const repli = join(config.DATA_DIR, "logs", "audit");
-  mkdirSync(repli, { recursive: true, mode: modePartage(0o750) });
-  return repli;
+/** Folder of the journal, never created here: `ELPIS_AUDIT_DIR`, else /var/lib/elpis/audit when `usable` (a service writes in it, a command only looks), else `<data>/logs/audit`. */
+export function defaultAuditDir(env: NodeJS.ProcessEnv, usable = inscriptible): string {
+  return (
+    env["ELPIS_AUDIT_DIR"] || (usable(DOSSIER_PROD) ? DOSSIER_PROD : join(config.DATA_DIR, "logs", "audit"))
+  );
 }
 
 /** Vrai quand l'installation exige une clé de signature (`ELPIS_AUDIT_KEY_REQUIRED=1`, posé avec `ELPIS_AUDIT_DIR` par `elpis`). */

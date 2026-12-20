@@ -172,10 +172,10 @@ describe("bus d'événements composé (main et admin)", () => {
     process.env["MAIN_INTERNAL_URL"] = `http://127.0.0.1:${portMain}`;
     const cycleAdmin = new CycleDeVie(journalMuet);
     const cycleMain = new CycleDeVie(journalMuet);
-    const admin: Composition = await composer("admin", t.base, journalMuet, dep, dossier, {
+    const admin: Composition = await composer("admin", t.base, journalMuet, dep, {
       cycle: cycleAdmin,
     });
-    const main: Composition = await composer("main", t.base, journalMuet, dep, dossier, { cycle: cycleMain });
+    const main: Composition = await composer("main", t.base, journalMuet, dep, { cycle: cycleMain });
     const appAdmin = await appTest({ ...admin, mode: "admin" });
     const appMain = await appTest(main);
     const flux: FluxBrut[] = [];
@@ -287,8 +287,8 @@ describe("bus d'événements composé (main et admin)", () => {
     process.env["MAIN_INTERNAL_URL"] = `http://127.0.0.1:${portMain}`;
     const cycleAdmin = new CycleDeVie(journalMuet);
     const cycleMain = new CycleDeVie(journalMuet);
-    const main: Composition = await composer("main", t.base, journalMuet, dep, dossier, { cycle: cycleMain });
-    const admin: Composition = await composer("admin", t.base, journalMuet, dep, dossier, {
+    const main: Composition = await composer("main", t.base, journalMuet, dep, { cycle: cycleMain });
+    const admin: Composition = await composer("admin", t.base, journalMuet, dep, {
       cycle: cycleAdmin,
     });
     const appAdmin = await appTest({ ...admin, mode: "admin" });

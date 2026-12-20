@@ -26,12 +26,6 @@ import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";
 import { portLibre } from "./aides-python";
 
-const CACHE = vi.hoisted(() => {
-  const chemin = `${process.env["TMPDIR"] ?? "/tmp"}/elpis-toolhost-fichiers-categories-${process.pid}.json`;
-  process.env["TOOL_CATEGORIES_CACHE_PATH"] = chemin;
-  return chemin;
-});
-
 const lignesCore: string[] = [];
 const journalCore = new Journal({ niveau: "info", sortie: (l) => lignesCore.push(l) });
 
@@ -124,7 +118,6 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : routes de fichiers", () => {
       restaurer();
       invalidateConfigCache();
       await t?.fermer();
-      rmSync(CACHE, { force: true });
       if (dossier) rmSync(dossier, { recursive: true, force: true });
     }
   }, 30_000);

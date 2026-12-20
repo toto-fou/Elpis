@@ -2,14 +2,9 @@
 /** apps/toolhost/src/manifeste.ts — auto-description de l'hôte (`endpoints_view`, `export_mcp_servers` de toolhost/app.py) : comment joindre chaque famille depuis un applicatif tiers. */
 import { trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { stdioHostEnv } from "@elpis/mcp";
+import type { RepliStdio } from "@elpis/mcp";
 
 import { HTTP_MOUNT_PATH, SSE_MOUNT_PATH } from "./porte";
-
-export interface CommandeStdio {
-  readonly command: string;
-  readonly args: readonly string[];
-}
 
 export interface VueHote {
   readonly host: string;
@@ -21,7 +16,7 @@ export interface VueHote {
   /** Familles vivantes, ordre canonique. */
   readonly familles: readonly string[];
   /** stdio entry point of a family (`main.mjs --stdio --families <f>`). */
-  readonly stdio: (famille: string) => CommandeStdio;
+  readonly stdio: (famille: string) => RepliStdio;
 }
 
 /** `endpoints_view` : `{famille: {http, sse, stdio}}` ; `base_url` = origine publique de l'hôte, sinon celle du bind. */
@@ -47,17 +42,9 @@ export function exportMcpServers(vue: VueHote, transport = "http", baseUrl = "",
   const servers: Dict = {};
   for (const [fam, eps] of Object.entries(endpointsView(vue, baseUrl)) as [string, Dict][]) {
     const nom = `${prefix}${fam.replaceAll("_", "-")}`;
-    if (t === "stdio") {
-      const st = eps["stdio"] as { command: string; args: string[] };
-      servers[nom] = {
-        type: "stdio",
-        command: st.command,
-        args: [...st.args],
-        env: stdioHostEnv(),
-      };
-    } else if (Object.hasOwn(eps, t) && eps[t]) {
+    if (t === "stdio") servers[nom] = vue.stdio(fam);
+    else if (Object.hasOwn(eps, t) && eps[t])
       servers[nom] = { type: t, url: eps[t], headers: { Authorization: "Bearer <jeton de service>" } };
-    }
   }
   return { mcpServers: servers };
 }

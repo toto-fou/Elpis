@@ -37,7 +37,6 @@ describe("journal de sécurité : jetons, trafic LLM, AX", () => {
       familles: [
         creerFamilleJetons({
           auth: dependancesParDefaut(t.base),
-          racine: "/tmp",
           mandataires: [],
           journal: journalMuet,
           mode: "main",

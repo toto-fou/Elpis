@@ -537,13 +537,13 @@ export function resolveRef(
 }
 
 // Attente courte d'une cible absente avant « element_not_found » (la page peut finir de s'afficher).
-export const NOT_FOUND_GRACE_MS = parseInt(process.env.PW_NOT_FOUND_GRACE_MS || "2000", 10);
+export const NOT_FOUND_GRACE_MS = 2000;
 // Plafond commun des grosses sorties (eval, extract, text), en caractères JSON comptés comme le client : sous son budget de 24 000, rien n'y est recoupé.
-export const PLAFOND_SORTIE = parseInt(process.env.PW_OUTPUT_MAX_CHARS || "20000", 10);
+export const PLAFOND_SORTIE = 20_000;
 export const INDICE_PLAFOND = `Output capped at ${PLAFOND_SORTIE} characters.`;
 
 // Délai par défaut d'un geste, commun à /action et /chain, sous le délai du client (10 s) : l'erreur du service arrive d'abord.
-export const ACTION_TIMEOUT_MS = parseInt(process.env.PW_ACTION_TIMEOUT_MS || "8000", 10);
+export const ACTION_TIMEOUT_MS = 8000;
 
 // Nombre d'éléments d'un locator, après une courte attente (`graceMs`) s'il n'y en a encore aucun.
 export async function attendrePresence(loc: Locator, graceMs: number): Promise<number> {

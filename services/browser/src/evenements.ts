@@ -6,7 +6,6 @@ import type { Page, Request as RequetePw, Response as ReponsePw } from "playwrig
 import type { EtatDialogues, JournalReseau, LigneConsole, Session } from "./contexte.ts";
 import { finalUrl, tlsWarning } from "./nav_util.ts";
 import type { AvertissementTls } from "./nav_util.ts";
-import { NAV_GRACE_MS } from "./requete.ts";
 import type { Appel } from "./requete.ts";
 import { hostOf } from "./result_util.ts";
 import { chargeRequete, purgerTexte, requetePorteSecret } from "./secret_util.ts";
@@ -32,7 +31,7 @@ export function makeDialogState(): EtatDialogues {
 // Ce que fait le navigateur quand rien n'est armé — DIT dans chaque status.
 export const DIALOG_DEFAULT_WHEN_UNARMED = "accept";
 
-export function attachDialogHandler(page: Page, dialogState: EtatDialogues): void {
+function attachDialogHandler(page: Page, dialogState: EtatDialogues): void {
   page.on("dialog", async (dialog) => {
     const type = dialog.type();
     const message = purgerTexte(dialog.message(), dialogState.formes);
@@ -57,7 +56,6 @@ export function attachDialogHandler(page: Page, dialogState: EtatDialogues): voi
       seq: dialogState.count,
       policy: armed ? "armed" : "default",
     };
-    dialogState.history = dialogState.history || [];
     dialogState.history.push(dialogState.last);
     if (dialogState.history.length > 20) dialogState.history.shift();
     console.log(
@@ -83,8 +81,8 @@ export function attachDialogHandler(page: Page, dialogState: EtatDialogues): voi
 const NET_TYPES = new Set(["document", "xhr", "fetch"]);
 const requetesEcartees = new WeakSet<RequetePw>();
 export const documentSansFragment = (u: unknown): string => String(u || "").split("#")[0]!;
-export function attachPageLoggers(page: Page, consoleLogs: LigneConsole[], networkLog: JournalReseau): void {
-  if (!page || page.__pwLoggersAttached || !consoleLogs || !networkLog) return;
+function attachPageLoggers(page: Page, consoleLogs: LigneConsole[], networkLog: JournalReseau): void {
+  if (page.__pwLoggersAttached) return;
   page.__pwLoggersAttached = true;
   // Chaque entrée porte l'URL du document (sans fragment) qui l'a émise : l'inspection ne rend que celles du document courant.
   const noter = (line: string): void => {
@@ -148,13 +146,12 @@ export function attachPageLoggers(page: Page, consoleLogs: LigneConsole[], netwo
 // ── Onglets ouverts par la page (target=_blank, window.open) ──────────
 // Ajoutés aux onglets de la session SANS y basculer et annoncés (opened_tab)
 // dans la réponse suivante ; un onglet qui se ferme seul sort de la liste.
-const ATTENTE_POPUP_MS = parseInt(process.env.PW_POPUP_GRACE_MS || "150", 10);
 // Routes qui gèrent elles-mêmes les onglets : pas de rappel de l'onglet actif sur leurs erreurs.
 const ROUTES_ONGLETS = new Set(["/new_tab", "/switch_tab", "/close_tab", "/list_tabs"]);
 
 // Suivi des onglets d'une page : ses popups adoptés, sa fermeture retirée de la session.
-export function suivreOnglets(s: Session, page: Page): void {
-  if (!page || page.__elpisOngletsSuivis) return;
+function suivreOnglets(s: Session, page: Page): void {
+  if (page.__elpisOngletsSuivis) return;
   page.__elpisOngletsSuivis = true;
   page.on("popup", (popup) => adopterOnglet(s, popup));
   page.on("close", () => retirerOnglet(s, page));
@@ -162,7 +159,7 @@ export function suivreOnglets(s: Session, page: Page): void {
 
 // Onglet neuf de la session (tab_new, popup) : dialogues, journaux et suivi de ses propres popups.
 export function brancherOnglet(s: Session, page: Page): void {
-  attachDialogHandler(page, s.dialogState || (s.dialogState = makeDialogState()));
+  attachDialogHandler(page, s.dialogState);
   attachPageLoggers(page, s.consoleLogs, s.networkLog);
   suivreOnglets(s, page);
 }
@@ -173,7 +170,6 @@ function adopterOnglet(s: Session, page: Page): void {
   brancherOnglet(s, page);
   s.tabs.push(page);
   (s.ongletsOuverts ||= []).push(page);
-  for (const reveil of [...(s.reveilsOnglet || [])]) reveil();
   console.log(`[TABS] onglet ouvert par la page (${s.tabs.length} onglets)`);
 }
 
@@ -187,47 +183,6 @@ export function retirerOnglet(s: Session, page: Page): void {
   if (!page.__elpisFermeParService) (s.ongletsFermes ||= []).push({ index: i, url: urlOnglet(page) });
 }
 
-// Attente bornée d'un onglet ouvert par la page, rendue dès son arrivée.
-function attendreOnglet(s: Session, ms: number): Promise<void> {
-  return new Promise<void>((resolve) => {
-    const reveils = (s.reveilsOnglet ||= []);
-    const reveil = () => {
-      clearTimeout(minuteur);
-      const i = reveils.indexOf(reveil);
-      if (i >= 0) reveils.splice(i, 1);
-      resolve();
-    };
-    const minuteur = setTimeout(reveil, ms);
-    reveils.push(reveil);
-  });
-}
-
-/** Geste de /action ou d'une étape de /chain, tel que lu pour savoir s'il peut ouvrir un onglet. */
-interface GesteOnglet {
-  type?: string;
-  key?: string;
-}
-
-/** Corps de /action (un geste) ou de /chain (ses étapes). */
-interface CorpsGeste extends GesteOnglet {
-  actions?: GesteOnglet[];
-}
-
-// Geste qui peut ouvrir un onglet sans que l'attente de navigation (/action, /chain) couvre déjà l'arrivée du popup.
-function peutOuvrirOnglet(req: Appel): boolean {
-  const b = (req.body || {}) as CorpsGeste;
-  const geste = (type?: string, key?: string): boolean =>
-    (["click", "dblclick", "double_click"] as (string | undefined)[]).includes(type) ||
-    (type === "press" && key === "Enter");
-  if (NAV_GRACE_MS >= ATTENTE_POPUP_MS) return false;
-  if (req.path === "/action") return geste(b.type, b.key);
-  if (req.path === "/chain" && Array.isArray(b.actions) && b.actions.length) {
-    const dernier: GesteOnglet = b.actions[b.actions.length - 1] || {};
-    return geste(dernier.type, dernier.key);
-  }
-  return false;
-}
-
 // Réponse JSON d'une route de session : onglets ouverts ou fermés par la page annoncés (après une courte attente pour un clic), onglet actif rappelé sur une erreur.
 export function annoncerOnglets(req: Appel, res: Response): void {
   const s = req.session!;
@@ -236,25 +191,18 @@ export function annoncerOnglets(req: Appel, res: Response): void {
     const annoncer = req.path !== "/stop" && (req.method === "POST" || req.path === "/list_tabs");
     if (!annoncer || !payload || typeof payload !== "object" || Array.isArray(payload))
       return envoyer(payload);
-    const finir = () => {
-      try {
-        joindreOnglets(payload, {
-          tabs: s.tabs,
-          page: s.page,
-          ouverts: (s.ongletsOuverts || []).splice(0),
-          fermes: (s.ongletsFermes || []).splice(0),
-          erreur: this.statusCode >= 400 && !ROUTES_ONGLETS.has(req.path),
-        });
-      } catch (e) {
-        console.warn("[TABS] annonce impossible :", (e as Error).message);
-      }
-      return envoyer(payload);
-    };
-    if (this.statusCode < 400 && !(s.ongletsOuverts || []).length && peutOuvrirOnglet(req)) {
-      void attendreOnglet(s, ATTENTE_POPUP_MS).then(finir);
-      return this;
+    try {
+      joindreOnglets(payload, {
+        tabs: s.tabs,
+        page: s.page,
+        ouverts: (s.ongletsOuverts || []).splice(0),
+        fermes: (s.ongletsFermes || []).splice(0),
+        erreur: this.statusCode >= 400 && !ROUTES_ONGLETS.has(req.path),
+      });
+    } catch (e) {
+      console.warn("[TABS] annonce impossible :", (e as Error).message);
     }
-    return finir();
+    return envoyer(payload);
   };
 }
 

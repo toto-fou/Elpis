@@ -7,8 +7,7 @@ import type { CDPSession, Page } from "playwright";
 
 import type { ServiceContext } from "./contexte.ts";
 import { SCREENSHOT_DIR } from "./settings.ts";
-import { within } from "./session_util.ts";
-import { ignoreErrno, noteFailure, tolerated } from "./best-effort.ts";
+import { ignoreErrno, tolerated } from "./best-effort.ts";
 
 /** Width of the screenshot (`0`: none) and time allowed to take it. */
 interface ScreenshotOptions {
@@ -21,15 +20,8 @@ export const screenshotsRequested = (req: Pick<Request, "get">): boolean =>
   req.get("x-elpis-captures") === "1";
 export const visionRequested = (req: Pick<Request, "get">): boolean => req.get("x-elpis-vision") === "1";
 // Step of the call, reserved at its first request (screenshot name, since_step mark): two overlapping calls never share one.
-export function callStep(req: Pick<Request, "session" | "pas">): number {
-  if (req.pas === undefined) {
-    const s = req.session;
-    const n = (s?.screenshotCounter || 0) + 1;
-    if (s) s.screenshotCounter = n;
-    req.pas = n;
-  }
-  return req.pas;
-}
+export const callStep = (req: Pick<Request, "session" | "pas">): number =>
+  (req.pas ??= ++req.session!.screenshotCounter);
 // Screenshot asked by the agent (pw_page screenshot, pw_observe som): shot_<sid>_<n>.png, n the step of the call; always shown in the chat.
 export const explicitScreenshotName = (req: Pick<Request, "session" | "sessionId" | "pas">): string =>
   `shot_${req.sessionId}_${callStep(req)}.png`;
@@ -100,7 +92,7 @@ export async function writeScreenshot(
   const { sessions } = ctx;
   if (!page || !sid || sessions.get(sid)?._connexionEnCours) return null;
   try {
-    await fs.promises.writeFile(within(SCREENSHOT_DIR, name), await captureJpeg(page, options));
+    await fs.promises.writeFile(path.join(SCREENSHOT_DIR, name), await captureJpeg(page, options));
     return name;
   } catch (e) {
     console.warn(`[captures] ${name}: ${(e as Error).message}`);
@@ -120,8 +112,8 @@ export function keepImage(sid: string, image: Buffer): string {
   return SERVED + name;
 }
 
-/** Files of a session: step_<sid>_<n>.jpg, vision_<sid>_<n>.jpg, shot_<sid>_<n>.png, smart_<sid>.png. */
-export const SCREENSHOT_SID_RE = /^(?:step|vision|smart|shot)_([A-Za-z0-9-]{8,64})(?:_\d+)?\.(?:png|jpg)$/;
+/** Files of a session: step_<sid>_<n>.jpg, vision_<sid>_<n>.jpg, shot_<sid>_<n>.png. */
+export const SCREENSHOT_SID_RE = /^(?:step|vision|shot)_([A-Za-z0-9-]{8,64})_\d+\.(?:png|jpg)$/;
 
 /** Removes the images of a session. */
 export function cleanupSessionScreenshots(sid: string): void {
@@ -135,14 +127,10 @@ export function cleanupSessionScreenshots(sid: string): void {
 
 /** Image of the page a step failed on; none when Chromium cannot take it. */
 export async function screenshotOnFailure(
+  ctx: ServiceContext,
   page: Page,
   sid: string | undefined,
 ): Promise<{ screenshot_url?: string }> {
-  if (!sid) return {};
-  try {
-    return { screenshot_url: keepImage(sid, await page.screenshot({ fullPage: false })) };
-  } catch (e) {
-    noteFailure("captures.screenshotOnFailure", e);
-    return {};
-  }
+  const name = await writeScreenshot(ctx, page, sid, `step_${sid}_${++lastImage}.jpg`);
+  return name ? { screenshot_url: SERVED + name } : {};
 }

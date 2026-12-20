@@ -2,9 +2,8 @@
 // services/browser/test/limites_outils.integration.test.ts — vrai service et Chromium contre des pages locales : limites relevées par l'essai d'usage des outils pw_* (faux succès du repli, texte, inspection, tailles, eval, mocks, recorder, sessions, petits manques).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import http from "node:http";
 
-import { startService, portOf, skipReason } from "./helpers/service.ts";
+import { startWithSite, skipReason } from "./helpers/service.ts";
 import type { Reply, Service } from "./helpers/service.ts";
 
 const SAUTER = await skipReason();
@@ -144,7 +143,7 @@ interface EvaluationPlafonnee {
 }
 
 let service!: Service<Corps>;
-let pages!: http.Server;
+let stop: (() => Promise<void>) | undefined;
 let base = "";
 let sid = "";
 
@@ -157,7 +156,7 @@ const texteDe = async (css: string) =>
 
 before(async () => {
   if (SAUTER) return;
-  pages = http.createServer((req, res) => {
+  ({ service, base, stop } = await startWithSite<Corps>((req, res) => {
     if (req.url === "/fichier.txt") {
       res.writeHead(200, {
         "content-type": "text/plain",
@@ -167,22 +166,13 @@ before(async () => {
     }
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     return res.end(PAGES[req.url!.split("?")[0]!] || `<title>${req.url}</title>`);
-  });
-  await new Promise<void>((r) => pages.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${portOf(pages)}`;
-  service = await startService<Corps>();
+  }));
   const r = await service.post("/start", { owner: OWNER, url: `${base}/`, isolated: true });
   assert.equal(r.status, 200, r.text);
   sid = r.body.session_id;
 });
 
-after(async () => {
-  if (service) await service.stop();
-  if (pages) {
-    pages.closeAllConnections();
-    await new Promise((r) => pages.close(r));
-  }
-});
+after(() => stop?.());
 
 test(
   "pw_act : pas de faux succès par repli (shadow fermé, élément pas encore créé, bouton couvert) ; un calque temporaire reste attendu",

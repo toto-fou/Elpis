@@ -143,6 +143,15 @@ export function saisirEntree(dossierFd: number, nom: string): number {
   return openSync(viaFd(dossierFd, nom), O_PATH | O_NOFOLLOW | O_CLOEXEC);
 }
 
+/** Descripteur `O_PATH` d'un socket, saisi sans suivre de lien ; `ENOTSOCK` pour toute autre entrée, ou pour le socket d'un autre compte que `uid`. */
+export function saisirSocket(chemin: string, uid?: number): number {
+  const fd = openSync(chemin, O_PATH | O_NOFOLLOW | O_CLOEXEC);
+  const st = fstatSync(fd);
+  if (st.isSocket() && (uid === undefined || st.uid === uid)) return fd;
+  closeSync(fd);
+  throw Object.assign(new Error(`${chemin}: not a socket of the expected account`), { code: "ENOTSOCK" });
+}
+
 /** `reopen` : rouvre l'inode d'un descripteur `O_PATH` par /proc/self/fd. */
 export function rouvrir(pfd: number, drapeaux: number = O_RDONLY): number {
   return openSync(viaFd(pfd), drapeaux | O_CLOEXEC);

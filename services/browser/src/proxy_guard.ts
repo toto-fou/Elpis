@@ -16,10 +16,7 @@ export interface Verdict {
 }
 
 /** Judges a destination (host, port) of the browser. */
-export type Verifier = (
-  host: string,
-  port: number,
-) => Verdict | null | undefined | Promise<Verdict | null | undefined>;
+export type Verifier = (host: string, port: number) => Promise<Verdict>;
 
 /** Host relay: unix socket and token of the sandbox. */
 interface Upstream {
@@ -39,12 +36,11 @@ export interface Relay {
   close: () => Promise<void>;
 }
 
-/** Settings of the local relay; `verify` is required, `upstream` is the host relay that gets the connections `verify` marks `amont: true`. */
+/** Settings of the local relay; `upstream` is the host relay that gets the connections `verify` marks `amont: true`. */
 interface RelayOptions {
-  verify?: Verifier;
-  port?: number;
+  verify: Verifier;
   log?: (message: string) => void;
-  upstream?: Upstream | null;
+  upstream?: Upstream;
 }
 
 /** Refusal of a tunnel by the host relay, with its raw reply. */
@@ -105,11 +101,6 @@ function _refusalPage(reason: string | undefined): string {
     .replace(/</g, "&lt;")}</p>`;
 }
 
-// Authentication header toward the host relay, CRLF line included; empty without token.
-function _upstreamAuth(upstream: Upstream | null | undefined): string {
-  return upstream && upstream.token ? `Proxy-Authorization: Bearer ${upstream.token}\r\n` : "";
-}
-
 /** CONNECT tunnel opened by the host relay (unix socket `upstream.socket`): the established socket, or a rejection carrying the raw reply of the relay (`e.reply`) when it refuses. */
 function upstreamTunnel(upstream: Upstream, target: string): Promise<Socket> {
   return new Promise((resolve, reject) => {
@@ -138,26 +129,22 @@ function upstreamTunnel(upstream: Upstream, target: string): Promise<Socket> {
     };
     s.on("data", read);
     s.once("error", fail);
-    s.write(`CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n${_upstreamAuth(upstream)}\r\n`);
+    s.write(
+      `CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\nProxy-Authorization: Bearer ${upstream.token}\r\n\r\n`,
+    );
   });
 }
 
-/** Starts the relay on 127.0.0.1 (free port when `port` = 0); resolves to its port and `close()`. */
-export function startRelay({
-  verify,
-  port = 0,
-  log = () => {},
-  upstream = null,
-}: RelayOptions = {}): Promise<Relay> {
-  if (typeof verify !== "function") throw new Error("verify required");
+/** Starts the relay on a free port of 127.0.0.1; resolves to its port and `close()`. */
+export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): Promise<Relay> {
   const server = http.createServer();
 
   async function judge(host: string, port: number): Promise<Verdict> {
     try {
-      const v = await verify!(host, port);
-      if (v && v.ok && v.amont && upstream)
-        return ofTheHost(upstream.socket) ? v : { ok: false, motif: "the Elpis server does not answer" };
-      return v && v.ok && v.adresse ? v : { ok: false, motif: (v && v.motif) || "destination refused" };
+      const v = await verify(host, port);
+      return v.amont && !(upstream && ofTheHost(upstream.socket))
+        ? { ok: false, motif: "the Elpis server does not answer" }
+        : v;
     } catch (e) {
       noteFailure("proxy_guard.judge", e);
       return { ok: false, motif: "verification failed" };
@@ -168,12 +155,7 @@ export function startRelay({
   // eslint-disable-next-line @typescript-eslint/no-misused-promises -- event listener: the judgement is awaited, no promise is rejected
   server.on("request", async (req, res) => {
     req.on("error", () => {}); // client gone during the judgement: nothing to do
-    let target;
-    try {
-      target = new URL(req.url!);
-    } catch {
-      target = null;
-    }
+    const target = URL.parse(req.url!);
     if (!target || target.protocol !== "http:") {
       res.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
       return void res.end("Invalid proxy request.");
@@ -190,7 +172,7 @@ export function startRelay({
       if (!_HOP_BY_HOP.has(k.toLowerCase())) headers[k] = val;
     }
     headers.host = target.host;
-    if (v.amont && upstream!.token) headers["proxy-authorization"] = `Bearer ${upstream!.token}`;
+    if (v.amont) headers["proxy-authorization"] = `Bearer ${upstream!.token}`;
     const destination = v.amont
       ? { socketPath: upstream!.socket, path: target.href }
       : { host: v.adresse, port: hp!.port, path: target.pathname + target.search };
@@ -284,12 +266,7 @@ export function startRelay({
   // eslint-disable-next-line @typescript-eslint/no-misused-promises -- event listener: the judgement is awaited, no promise is rejected
   server.on("upgrade", async (req, client, head) => {
     client.on("error", () => client.destroy()); // before any await (see CONNECT)
-    let target;
-    try {
-      target = new URL(req.url!);
-    } catch {
-      target = null;
-    }
+    const target = URL.parse(req.url!);
     const hp = target ? _hostPort(target.host, 80) : null;
     const v: Verdict = hp ? await judge(hp.host, hp.port) : { ok: false, motif: "malformed address" };
     if (client.destroyed) return;
@@ -307,7 +284,7 @@ export function startRelay({
         if (/^proxy-/i.test(k)) continue;
         lines.push(`${k}: ${req.rawHeaders[i + 1]}`);
       }
-      if (relayed && upstream!.token) lines.push(`Proxy-Authorization: Bearer ${upstream!.token}`);
+      if (relayed) lines.push(`Proxy-Authorization: Bearer ${upstream!.token}`);
       upstreamWs.write(lines.join("\r\n") + "\r\n\r\n");
       if (head && head.length) upstreamWs.write(head);
       upstreamWs.pipe(client);
@@ -338,7 +315,7 @@ export function startRelay({
 
   return new Promise((resolve, reject) => {
     server.once("error", reject);
-    server.listen(port, "127.0.0.1", () => {
+    server.listen(0, "127.0.0.1", () => {
       resolve({
         port: (server.address() as net.AddressInfo).port,
         close: () =>

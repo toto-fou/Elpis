@@ -100,7 +100,7 @@ export function pwFind(s: ServicesBrowser) {
     const target = mergeTarget(a.target, a.selector);
     const seuls = [a.role, a.text, a.label, a.placeholder, a.test_id, a.css, a.xpath, a.alt, a.title];
     if (!target && !seuls.some((v) => v)) {
-      const params: Dict = { session_id: a.session_id, level: "lite", skip_screenshot: "true" };
+      const params: Dict = { session_id: a.session_id, level: "lite" };
       if (a.max_items) params["max_items"] = clampItems(a.max_items);
       return client.req("GET", "/smart_inspect", { params });
     }

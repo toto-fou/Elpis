@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/mode.ts — service navigateur d'un compte, dans son bac (socket de `<P>/.elpis-agent`, jeton du bac), et la requête qui le joint. */
-import { closeSync, constants, fstatSync, openSync, readdirSync, readFileSync } from "node:fs";
+import { closeSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { AGENT_RUN_DIR, BROWSER_HOST_NAMES, BROWSER_STATES_DIR, BROWSER_UID } from "@elpis/sandbox";
 import { isErrno, warnThrottled } from "@elpis/common";
 import { config, racineDepot, safeSandboxName } from "@elpis/config";
-import { O_PATH } from "@elpis/security";
+import { saisirSocket } from "@elpis/security";
 import { Agent, request } from "undici";
 
 import { warnNameOnly } from "./trace";
 
-const O_CLOEXEC = 0o2000000;
 /** Sous-dossier des jetons dans le dossier d'exécution de l'hôte d'outils. */
 const DOSSIER_JETONS = "navigateur";
 
@@ -39,7 +38,6 @@ export interface ServiceNavigateur {
 
 /** Chemins sur l'hôte du navigateur d'un compte : `<P>` (`<SANDBOX_DIR>/<nom sûr>`), socket du service, socket du relais, certificat, états de session sauvés, jetons du service et du relais (dossier d'exécution de l'hôte). */
 export function cheminsNavigateurBac(username: string): {
-  dossier: string;
   socket: string;
   relais: string;
   ca: string;
@@ -50,7 +48,6 @@ export function cheminsNavigateurBac(username: string): {
   const dossier = path.posix.join(config.SANDBOX_DIR, safeSandboxName(username));
   const run = path.posix.join(dossier, AGENT_RUN_DIR);
   return {
-    dossier,
     socket: path.posix.join(run, BROWSER_HOST_NAMES.socket),
     relais: path.posix.join(run, BROWSER_HOST_NAMES.relay),
     ca: path.posix.join(run, BROWSER_HOST_NAMES.ca),
@@ -78,48 +75,11 @@ export function serviceNavigateur(username: string): ServiceNavigateur {
   return { socket: c.socket, jeton, ...(uid === "" ? {} : { uid: Number(uid) }) };
 }
 
-/** Services des bacs dont le jeton existe (service lancé par l'hôte d'outils en marche) : un par dossier de `SANDBOX_DIR`, nom sûr d'un compte. */
-export function servicesDesBacs(): ServiceNavigateur[] {
-  let noms: string[];
-  try {
-    noms = readdirSync(config.SANDBOX_DIR, { withFileTypes: true })
-      .filter((d) => d.isDirectory())
-      .map((d) => d.name);
-  } catch (e) {
-    if (!isErrno(e, "ENOENT")) warnThrottled("[browser] sandbox folder not listed", e);
-    return [];
-  }
-  return noms.map(serviceNavigateur).filter((s) => s.jeton !== "");
-}
-
-/** En-têtes d'appel d'un service : `authorization` quand il a un jeton. */
-function enTetesDuService(s: ServiceNavigateur, autres: Record<string, string> = {}): Record<string, string> {
-  return s.jeton ? { ...autres, authorization: `Bearer ${s.jeton}` } : { ...autres };
-}
-
 interface OptionsRequeteService {
   readonly methode?: string;
   readonly entetes?: Record<string, string>;
   readonly corps?: string | Buffer;
   readonly delaiMs: number;
-  readonly signal?: AbortSignal;
-}
-
-/** Socket du bac saisi sans suivre de lien et vérifié, compte du service compris (le bac écrit dans ce dossier) : descripteur à fermer ; erreur `ENOENT`/`ENOTSOCK` sinon. */
-function saisirSocket({ socket, uid = reglagesServiceBac.uid }: ServiceNavigateur): number {
-  const fd = openSync(socket, O_PATH | constants.O_NOFOLLOW | O_CLOEXEC);
-  let ok: boolean;
-  try {
-    const st = fstatSync(fd);
-    ok = st.isSocket() && st.uid === uid;
-  } catch {
-    ok = false;
-  }
-  if (!ok) {
-    closeSync(fd);
-    throw Object.assign(new Error(`${socket}: not the socket of the browser service`), { code: "ENOTSOCK" });
-  }
-  return fd;
 }
 
 /** Requête au service d'un compte (`chemin` avec sa requête) : statut et corps ; les échecs de transport lèvent comme undici (codes `E…`, `UND_ERR_*`). */
@@ -130,13 +90,12 @@ export async function requeteService(
 ): Promise<{ statut: number; corps: Buffer }> {
   const options = {
     method: (o.methode ?? "GET") as "GET",
-    headers: enTetesDuService(s, o.entetes ?? {}),
+    headers: { ...o.entetes, authorization: `Bearer ${s.jeton}` },
     body: o.corps,
     headersTimeout: o.delaiMs,
     bodyTimeout: o.delaiMs,
-    ...(o.signal ? { signal: o.signal } : {}),
   };
-  const fd = saisirSocket(s);
+  const fd = saisirSocket(s.socket, s.uid ?? reglagesServiceBac.uid);
   const agent = new Agent({
     connect: { socketPath: `/proc/self/fd/${fd}`, timeout: 5_000 },
     maxResponseSize: reglagesServiceBac.reponseMax,

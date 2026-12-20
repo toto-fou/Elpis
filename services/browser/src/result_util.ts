@@ -49,6 +49,28 @@ export interface ParamsCible {
   nth?: number | null;
 }
 
+/** Target fields of a request body (`ref`, `by_*`, `nth`), the others left out. */
+export const paramsDe = (b: ParamsCible): ParamsCible => ({
+  ref: b.ref,
+  by_role: b.by_role,
+  by_name: b.by_name,
+  by_text: b.by_text,
+  by_label: b.by_label,
+  by_placeholder: b.by_placeholder,
+  by_test_id: b.by_test_id,
+  by_alt: b.by_alt,
+  by_title: b.by_title,
+  by_css: b.by_css,
+  by_xpath: b.by_xpath,
+  nth: b.nth,
+});
+
+/** Whether a request body designates an element by `ref` or `by_*` (a name or a rank alone does not). */
+export function aUneCible(b: ParamsCible): boolean {
+  const { by_name: _name, nth: _nth, ...criteria } = paramsDe(b);
+  return Object.values(criteria).some((v) => v !== undefined && v !== null && v !== "");
+}
+
 /** Ce que `selectOptionArg` lit d'un événement `select` enregistré. */
 export interface EvenementSelect {
   selected?: { value?: unknown; label?: unknown; labels?: unknown[] } | null;
@@ -79,14 +101,7 @@ interface ValeurBornee<T> {
 type CorpsErreur = { error?: unknown; code?: unknown; status?: unknown };
 
 /** Hôte d'une URL (host:port), '' si illisible. */
-export function hostOf(url: unknown): string {
-  try {
-    return new URL(String(url)).host;
-  } catch (e) {
-    if (!(e instanceof TypeError)) throw e;
-    return "";
-  }
-}
+export const hostOf = (url: unknown): string => URL.parse(String(url))?.host ?? "";
 
 /**
  * Compacte un journal console : les messages identiques deviennent UNE ligne
@@ -120,14 +135,9 @@ export function compactConsole(lines: readonly unknown[] | null | undefined, n =
  */
 export function summarizeNetwork(
   logs: EntreeReseau[] | null | undefined,
-  {
-    last = 50,
-    filter = "",
-    types = null,
-  }: { last?: number | string; filter?: string; types?: ReadonlySet<string> | null } = {},
+  { last = 50, filter = "" }: { last?: number | string; filter?: string } = {},
 ): ResumeReseau {
   let l: EntreeReseau[] = Array.isArray(logs) ? logs : [];
-  if (types && types.size) l = l.filter((e) => types.has(e.type));
   if (filter) l = l.filter((e) => String(e.url || "").includes(filter));
   const total = l.length;
   const by_host: Record<string, number> = {};

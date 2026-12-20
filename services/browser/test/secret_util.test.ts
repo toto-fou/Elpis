@@ -10,7 +10,6 @@ import {
   chargeRequete,
   requetePorteSecret,
 } from "../src/secret_util.ts";
-import { planSessionSlot } from "../src/session_util.ts";
 
 const SECRET = "Mdp tres&secret/42é";
 
@@ -123,20 +122,4 @@ test("garde réseau : adresse, corps ou en-têtes qui portent une forme du mot d
   assert.ok(requetePorteSecret("https://x/", `{"p":${JSON.stringify(SECRET)}}`, formes));
   assert.ok(requetePorteSecret("https://x/", `x-p: ${Buffer.from(SECRET).toString("base64")}`, formes));
   assert.ok(!requetePorteSecret("https://x/", "u=alice", formes));
-});
-
-test("quota : une session ouverte pour un secret ne cède jamais sa place, la plus ancienne des autres cède", () => {
-  const sess = new Map([
-    ["s1", { owner: "o", lastActivity: 1, tls: "strict" }],
-    ["n1", { owner: "o", lastActivity: 2 }],
-  ]);
-  assert.deepEqual(planSessionSlot(sess, "o", { maxPerOwner: 2, maxPerGroup: 4 }), {
-    evict: "n1",
-    refuse: false,
-    limit: "owner",
-  });
-  assert.deepEqual(planSessionSlot(sess, "o", { maxPerOwner: 3, maxPerGroup: 4 }), {
-    evict: null,
-    refuse: false,
-  });
 });

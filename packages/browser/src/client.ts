@@ -13,56 +13,11 @@ import {
   parseServiceError,
 } from "./service-reply-schema";
 import type { ServiceNavigateur } from "./mode";
-import { getPwSessionOwner, pwVerbOf } from "./session";
+import { getPwSessionOwner } from "./session";
 import { warnNameOnly } from "./trace";
 
-/** Method/path pairs called by the `pw_*` tools (extracted from the service source by the vector generator). */
-export const POINTS_D_ENTREE: readonly (readonly [string, string])[] = [
-  ["GET", "/frames"],
-  ["GET", "/health"],
-  ["GET", "/list_tabs"],
-  ["GET", "/mock/list"],
-  ["GET", "/network"],
-  ["GET", "/observe"],
-  ["GET", "/recorder/dump"],
-  ["GET", "/recorder/status"],
-  ["GET", "/sessions"],
-  ["GET", "/smart_inspect"],
-  ["POST", "/a11y_audit"],
-  ["POST", "/action"],
-  ["POST", "/chain"],
-  ["POST", "/cleanup"],
-  ["POST", "/close_tab"],
-  ["POST", "/dialog"],
-  ["POST", "/element_info"],
-  ["POST", "/element_screenshot"],
-  ["POST", "/evaluate"],
-  ["POST", "/expect"],
-  ["POST", "/extract_table"],
-  ["POST", "/extract_text"],
-  ["POST", "/handle_dropdown"],
-  ["POST", "/locator"],
-  ["POST", "/mock/add"],
-  ["POST", "/mock/clear"],
-  ["POST", "/mock/remove"],
-  ["POST", "/new_tab"],
-  ["POST", "/print_pdf"],
-  ["POST", "/recorder/clear"],
-  ["POST", "/recorder/start"],
-  ["POST", "/recorder/stop"],
-  ["POST", "/save_state"],
-  ["POST", "/screenshot"],
-  ["POST", "/start"],
-  ["POST", "/stop"],
-  ["POST", "/switch_tab"],
-  ["POST", "/trace_export"],
-  ["POST", "/visual"],
-  ["POST", "/wait_for"],
-  ["POST", "/wait_for_dynamic"],
-];
-
 /** Route de l'application qui relaie une capture PNG du service. */
-export const SCREENSHOT_URL_PREFIX = "/api/playwright/screenshot/";
+const SCREENSHOT_URL_PREFIX = "/api/playwright/screenshot/";
 const SLUG = /[^a-z0-9]+/gu;
 
 const ANSI = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-?]*[ -/]*[@-~]`, "gu");
@@ -100,20 +55,6 @@ export function errPw(
   const { code, message, fix, ...contexte } = options;
   const correctif = (fix ? fix : hint) || null;
   return err(code || codeNavigateur(msg), sansAnsi(message || msg), { ...contexte, fix: correctif });
-}
-
-// Erreur sans code d'un service ancien : motif connu, sinon `browser_error` (jamais un morceau du message).
-const CODES_SERVICE: readonly (readonly [RegExp, string])[] = [
-  [/Timeout \d+ms exceeded/u, "timeout"],
-  [/^Navigation (échouée|failed)|net::ERR_|NS_ERROR_/u, "navigation_failed"],
-];
-
-/** Code d'une erreur du service qui n'en porte pas : code propre gardé, motif connu, `browser_error`, `service_error` sans message. */
-function codeDuService(msg: string | null): string {
-  if (msg === null) return "service_error";
-  if (/^[a-z][a-z0-9_]{0,39}$/u.test(msg)) return msg;
-  for (const [motif, code] of CODES_SERVICE) if (motif.test(msg)) return code;
-  return "browser_error";
 }
 
 /** Champs d'une erreur du service hors enveloppe (suggestions, candidats, options…), sans les clés de l'enveloppe. */
@@ -387,7 +328,7 @@ export class ClientNavigateur {
         });
       if (r.statut === 404) return errPw("Session not found", "start one with pw_session(action='start')");
       return errPw(msg || `Playwright error (${r.statut})`, msg ? null : safeSlice(r.texte, 0, 500) || null, {
-        code: codeDuService(c !== null ? c.fields.error : null),
+        code: "service_error",
         ...tab,
       });
     }
@@ -427,7 +368,6 @@ export class ClientNavigateur {
             level: "lite",
             viewport_only: "true",
             max_items: clampItems(maxItems, 25),
-            skip_screenshot: "true",
           },
           annexe: true,
         });
@@ -440,19 +380,10 @@ export class ClientNavigateur {
     return clipResult(result);
   }
 
-  /** `_ax_get_current_url` : URL de la page courante, `""` sinon. */
+  /** Address of the session's page, `""` when the service does not give it. */
   async axGetCurrentUrl(sessionId: string): Promise<string> {
-    try {
-      const r = await this.req("GET", "/smart_inspect", {
-        params: { session_id: sessionId, skip_screenshot: "true", level: "lite" },
-        annexe: true,
-      });
-      return parsePageState(r)?.fields.url ?? "";
-    } catch (e) {
-      warnNameOnly("[browser] current url unavailable", e);
-      return "";
-    }
-    return "";
+    const r = await this.req("GET", "/url", { params: { session_id: sessionId }, annexe: true });
+    return parsePageState(r)?.fields.url ?? "";
   }
 }
 
@@ -547,7 +478,6 @@ export function screenshotResult(r: unknown, o: { fullPage?: boolean; target?: s
   };
   if (o.target) out["target"] = o.target;
   if (reply.fields.screenshot_step !== undefined) out["screenshot_step"] = reply.fields.screenshot_step;
-  if (reply.fields.elements?.length) out["elements"] = reply.raw["elements"];
   return out;
 }
 
@@ -635,9 +565,6 @@ export function mergeValue(...candidats: unknown[]): string {
   for (const c of candidats) if (typeof c === "string" && c !== "") return c;
   return "";
 }
-
-/** `pw_verb` : verbe effectif d'un appel `pw_*` (même règle que le suivi des sessions). */
-export const pwVerb = pwVerbOf;
 
 /** `_merge_target` : `target` (DSL) l'emporte ; un `selector` CSS brut devient `css=…`, un `selector` déjà en DSL reste tel quel. */
 export function mergeTarget(target: string, selector: string): string {

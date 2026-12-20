@@ -90,11 +90,7 @@ export async function recordEvent(
     if (l) evt = { ...evt, locator: l };
   }
   if (evt.action === "fill" || evt.action === "type")
-    evt = masquerSecret(
-      evt,
-      locator ? await attributsDuChamp(locator) : {},
-      session._recorder.variables || (session._recorder.variables = new Map()),
-    );
+    evt = masquerSecret(evt, locator ? await attributsDuChamp(locator) : {}, session._recorder.variables);
   if (evt.action === "eval") evt = { ...evt, script: masquerScript(evt.script).slice(0, 300) };
   const url = masquerUrl(evt.url);
   if (url !== evt.url) evt = { ...evt, url, url_masked: true };

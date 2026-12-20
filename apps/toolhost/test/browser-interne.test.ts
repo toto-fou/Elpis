@@ -137,9 +137,7 @@ describe("/api/internal/browser/session-url", () => {
     expect([r.statusCode, r.json()]).toEqual([200, { url: "https://exemple.test/page" }]);
     expect(vus).toHaveLength(1);
     expect(vus[0]?.auth).toBe("Bearer jeton-h");
-    expect(vus[0]?.url).toMatch(
-      /^GET \/smart_inspect\?session_id=s1&owner=.*&skip_screenshot=true&level=lite$/u,
-    );
+    expect(vus[0]?.url).toMatch(/^GET \/url\?session_id=s1&owner=[^&]+$/u);
   });
 
   it("reads url, not current_url (the service never sends it); service refusal and stopped service: null url", async () => {

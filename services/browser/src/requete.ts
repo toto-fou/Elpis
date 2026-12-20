@@ -6,13 +6,13 @@ import { screenshotsRequested, writeScreenshot, explicitScreenshotName, callStep
 import type { ServiceContext } from "./contexte.ts";
 import { annoncerOnglets } from "./evenements.ts";
 import { GESTES_NAVIGANTS, champsNavigation, suivreNavigation } from "./geste_util.ts";
-import { LOCK_MAX_W, LOCK_WAIT_MS, PW_MUTEX } from "./settings.ts";
+import { LOCK_MAX_W, LOCK_WAIT_MS } from "./settings.ts";
 import { codeErreur } from "./result_util.ts";
 import { tolerated } from "./best-effort.ts";
-import { acquireLock, makeLock } from "./session_lock.ts";
+import { acquireLock } from "./session_lock.ts";
 import type { ErreurVerrou, Liberer } from "./session_lock.ts";
-import { ownerFromRequest, ownerMatches, pingPage } from "./session_util.ts";
-import { closeSession, touchSession } from "./sessions.ts";
+import { ownerFromRequest, pingPage } from "./session_util.ts";
+import { closeSession } from "./sessions.ts";
 
 // ==========================================
 // MIDDLEWARE
@@ -32,10 +32,9 @@ async function getSession(
     (req.query as { session_id?: string } | undefined)?.session_id;
   // Propriétaire obligatoire (2026-09-30) : une session d'un autre compte
   // répond exactement comme une session inconnue.
-  if (!sid || !sessions.has(sid) || !ownerMatches(sessions.get(sid), ownerFromRequest(req))) {
+  const session = sessions.get(sid ?? "");
+  if (!sid || !session || session.owner !== ownerFromRequest(req))
     return res.status(404).json({ error: "Session introuvable." });
-  }
-  const session = sessions.get(sid)!;
   // Connexion en cours : refus avant le ping et le verrou, revu sous le verrou (un client parti le rend avant la fin de /login).
   if (session._connexionEnCours) return res.status(409).json(CONNEXION_EN_COURS);
   // AUDIT 2026-06 — ping borné (3 s) : une page gelée ne bloque plus la
@@ -47,37 +46,34 @@ async function getSession(
     await closeSession(ctx, sid, "page_crash_on_request");
     return res.status(410).json({ error: "Session expired (page crash)." });
   }
-  touchSession(ctx, sid);
+  session.lastActivity = Date.now();
   // AUDIT 2026-06 — mutex par session : UN SEUL point d'intégration pour
   // les ~80 routes. Le verrou est relâché au finish/close de la réponse
   // (close couvre la déconnexion client). Voir session_lock.js.
-  if (PW_MUTEX) {
-    if (!session._lock) session._lock = makeLock();
-    let release: Liberer;
-    try {
-      release = await acquireLock(session._lock, { waitMs: LOCK_WAIT_MS, maxWaiters: LOCK_MAX_W });
-    } catch (e) {
-      const code = (e as ErreurVerrou).code === 429 ? 429 : 423;
-      return res.status(code).json({
-        error:
-          code === 429
-            ? "Session queue full: try again in a moment."
-            : "Session busy (long operation in progress): try again.",
-        retryable: true,
-      });
-    }
-    // Re-check post-attente : le reaper a pu fermer la session pendant
-    // qu'on attendait notre tour.
-    if (!sessions.has(sid)) {
-      release();
-      return res.status(410).json({ error: "Session expired." });
-    }
-    res.once("finish", release);
-    res.once("close", release);
+  let release: Liberer;
+  try {
+    release = await acquireLock(session._lock, { waitMs: LOCK_WAIT_MS, maxWaiters: LOCK_MAX_W });
+  } catch (e) {
+    const code = (e as ErreurVerrou).code === 429 ? 429 : 423;
+    return res.status(code).json({
+      error:
+        code === 429
+          ? "Session queue full: try again in a moment."
+          : "Session busy (long operation in progress): try again.",
+      retryable: true,
+    });
   }
+  // Re-check post-attente : le reaper a pu fermer la session pendant
+  // qu'on attendait notre tour.
+  if (!sessions.has(sid)) {
+    release();
+    return res.status(410).json({ error: "Session expired." });
+  }
+  res.once("finish", release);
+  res.once("close", release);
   if (session._connexionEnCours) return res.status(409).json(CONNEXION_EN_COURS);
   req.session = session;
-  req.sessionId = sid;
+  req.sessionId = session.id;
   annoncerOnglets(req, res);
   next();
 }
@@ -117,10 +113,10 @@ function autoSnapshot(ctx: ServiceContext, req: Appel, res: Response, next: Next
 }
 
 // Fenêtre où un geste peut lancer une navigation (soumission, lien) avant qu'on la tienne pour absente.
-export const NAV_GRACE_MS = Math.max(0, parseInt(process.env.PW_NAV_GRACE_MS || "250", 10) || 0);
+export const NAV_GRACE_MS = 250;
 // Durée d'une requête /action ou /chain, depuis son arrivée, sous le délai du client (10 s, 60 s) : l'attente de la page d'arrivée prend ce qui reste.
-export const BUDGET_GESTE_MS = parseInt(process.env.PW_GESTURE_BUDGET_MS || "9000", 10);
-export const BUDGET_CHAINE_MS = parseInt(process.env.PW_CHAIN_BUDGET_MS || "55000", 10);
+export const BUDGET_GESTE_MS = 9000;
+export const BUDGET_CHAINE_MS = 55_000;
 
 // Geste de /action qui peut naviguer : la réponse attend la page d'arrivée et en donne l'URL (`navigated`, `url_before`).
 // Téléchargements lancés pendant un geste (depuis l'arrivée de la requête) joints à sa réponse : fichier, chemin, taille (attente bornée de leur enregistrement).
@@ -159,7 +155,7 @@ export function suiviTelechargements(req: Appel, res: Response, next: NextFuncti
   };
   next();
 }
-const TELECHARGEMENT_ATTENTE_MS = parseInt(process.env.PW_DOWNLOAD_WAIT_MS || "5000", 10);
+const TELECHARGEMENT_ATTENTE_MS = 5000;
 
 export function suiviNavigationGeste(req: Appel, res: Response, next: NextFunction): void {
   const page = req.session && req.session.page;

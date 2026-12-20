@@ -7,6 +7,7 @@ import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { text as consumeText } from "node:stream/consumers";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { BrowserType } from "playwright";
@@ -16,7 +17,6 @@ const SERVICE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const AGENT = path.join(SERVICE, "..", "sandbox-agent", "server.py");
 // Built service (npm run build:browser): the one the sandbox launches.
 export const SERVICE_BUNDLE = path.join(SERVICE, "dist", "main.mjs");
-export const NEUTRAL_PS = pathToFileURL(path.join(SERVICE, "test", "helpers", "neutre_ps.ts")).href;
 
 /** JSON body of a reply whose shape the test does not specify. */
 export interface JsonBody {
@@ -110,10 +110,7 @@ export function socketRequest<T = JsonBody>(
         },
       },
       (r) => {
-        const chunks: Buffer[] = [];
-        r.on("data", (m: Buffer) => chunks.push(m));
-        r.on("end", () => {
-          const text = Buffer.concat(chunks).toString("utf8");
+        consumeText(r).then((text) => {
           let json: unknown = null;
           try {
             json = JSON.parse(text);
@@ -122,8 +119,7 @@ export function socketRequest<T = JsonBody>(
           }
           // Shape announced by the test (`T`), not checked: the only conversion of the body.
           resolve({ status: r.statusCode ?? 0, body: json as T, text, headers: r.headers });
-        });
-        r.on("error", reject);
+        }, reject);
       },
     );
     rq.on("error", reject);
@@ -146,7 +142,7 @@ export async function startService<T = JsonBody>({
   const agent = spawn("python3", ["-I", "-S", AGENT, "--root", work, "--socket", agentSocket], {
     stdio: "ignore",
   });
-  const child = spawn(process.execPath, ["--import", NEUTRAL_PS, SERVICE_BUNDLE], {
+  const child = spawn(process.execPath, [SERVICE_BUNDLE], {
     cwd: folder,
     stdio: ["pipe", "pipe", "pipe"],
     env: {
@@ -217,4 +213,19 @@ export async function startService<T = JsonBody>({
       socketRequest<U>(socket, method, route, options),
     stop,
   };
+}
+
+/** Service and a local site its tests open: the address of the site, and the stop of both. */
+export async function startWithSite<T = JsonBody>(
+  handler: http.RequestListener,
+): Promise<{ service: Service<T>; base: string; stop: () => Promise<void> }> {
+  const service = await startService<T>();
+  const site = http.createServer(handler);
+  await new Promise<void>((r) => site.listen(0, "127.0.0.1", r));
+  const stop = async () => {
+    await service.stop();
+    site.closeAllConnections();
+    await new Promise((r) => site.close(r));
+  };
+  return { service, base: `http://127.0.0.1:${portOf(site)}`, stop };
 }

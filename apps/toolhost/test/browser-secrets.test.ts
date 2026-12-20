@@ -763,7 +763,7 @@ const LISTES_REPRISE: [liste: [number, Dict], issue: [unknown, number]][] = [
   [[200, { sessions: [] }], ["reused", 1]],
   [listee({ session_id: "sessCCCC3333" }), ["reused", 1]],
   // behaviour change: a list that fails, does not read or reads only in part proves no absence: the error as it came, or a refusal; nothing is opened (it was read as "not open")
-  [[500, { error: "boom" }], ["boom", 0]],
+  [[500, { code: "boom", error: "boom" }], ["boom", 0]],
   [[200, { sessions: [5] }], ["invalid_response", 0]],
   [listee({ tabs: "1" }), ["invalid_response", 0]],
   [[200, { sessions: "x" }], ["invalid_response", 0]],

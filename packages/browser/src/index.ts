@@ -6,17 +6,14 @@ export {
   cheminsNavigateurBac,
   dossierJetonsNavigateur,
   jetonDuBac,
-  reglagesServiceBac,
   requeteService,
   serviceNavigateur,
-  servicesDesBacs,
 } from "./mode";
 export type { ServiceNavigateur } from "./mode";
 export * from "./autorite";
 export {
   defisAuth,
   formesValeur,
-  origineDe as origineDuRelais,
   Purgeur,
   reglagesRelaisNavigateur,
   RelaisNavigateur,
@@ -84,12 +81,9 @@ export {
   mergeTarget,
   mergeValue,
   parseTargetDsl,
-  POINTS_D_ENTREE,
-  pwVerb,
   rappelOnglet,
   refusSessionDAutrui,
   sansAnsi,
-  SCREENSHOT_URL_PREFIX,
   screenshotResult,
   waitPayload,
 } from "./client";

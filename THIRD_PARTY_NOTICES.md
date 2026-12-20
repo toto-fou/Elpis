@@ -370,7 +370,7 @@ and pinned versions are in `requirements.txt`, `services/office/requirements.txt
 `requirements-dev.txt` (tests, never installed by `./install.sh`),
 `desktop-agent/requirements-*.txt` and `services/browser/package.json`. The browser service's
 bundle (`services/browser/dist/main.mjs`) includes Express, express-rate-limit and their
-dependencies, and uuid; their license texts are written next to it in
+dependencies; their license texts are written next to it in
 `services/browser/dist/LICENCES-TIERS.txt`.
 
 ### Python — application
@@ -413,7 +413,6 @@ dependencies, and uuid; their license texts are written next to it in
 | playwright (+ browser downloaded by `playwright install`) | Apache-2.0 |
 | express | MIT |
 | express-rate-limit | MIT |
-| uuid | MIT |
 
 ### Node.js — TypeScript workspace (development tools, not redistributed)
 

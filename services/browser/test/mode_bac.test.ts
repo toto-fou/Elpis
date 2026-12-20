@@ -40,7 +40,7 @@ test("http, tunnel et refus passent par le relais de l’hôte, avec le jeton ; 
   const amontSrv = await fauxRelais(chemin, recues);
   const locale = http.createServer((_q, r) => r.end("local")).listen(0, "127.0.0.1");
   await new Promise((r) => locale.once("listening", r));
-  const relais = await startRelay({ verify: verifierBac(), upstream: { socket: chemin, token: "j3t0n" } });
+  const relais = await startRelay({ verify: verifierBac, upstream: { socket: chemin, token: "j3t0n" } });
   try {
     const get = (url: string) =>
       new Promise<string>((resolve, reject) => {
@@ -107,7 +107,7 @@ test("a relay socket that the account made in the host's folder receives neither
   assert.notEqual(fs.statSync("/tmp").uid, process.getuid!(), "this test does not run as root");
   const received: Recue[] = [];
   const impostor = await fauxRelais(socket, received);
-  const relay = await startRelay({ verify: verifierBac(), upstream: { socket, token: "j3t0n" } });
+  const relay = await startRelay({ verify: verifierBac, upstream: { socket, token: "j3t0n" } });
   try {
     const status = await new Promise<number | undefined>((resolve, reject) =>
       http

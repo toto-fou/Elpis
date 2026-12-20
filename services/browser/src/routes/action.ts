@@ -5,10 +5,12 @@ import type { Locator, Response as ReponsePw } from "playwright";
 
 import { screenshotOnFailure } from "../captures.ts";
 import type { ServiceContext } from "../contexte.ts";
-import { refusUrl, repondreRefus } from "../destinations.ts";
+import { repondreRefus } from "../destinations.ts";
+import { refusUrl } from "../url_guard.ts";
 import { cheminCadres, recordEvent } from "../enregistrement.ts";
 import { detailsNavigation } from "../evenements.ts";
 import {
+  decalage,
   expandTreeItem,
   fichiersUpload,
   performDrag,
@@ -20,8 +22,6 @@ import {
 } from "../gestes.ts";
 import {
   captureAncestors,
-  humanClick,
-  humanMouseMove,
   resolveFormInput,
   safeRemoveOverlays,
   scrollIntoViewIfNeeded,
@@ -51,57 +51,29 @@ import {
   suiviNavigationGeste,
   suiviTelechargements,
 } from "../requete.ts";
-import { codeErreur, describeLocator } from "../result_util.ts";
+import { aUneCible, codeErreur, describeLocator, paramsDe } from "../result_util.ts";
 import type { ParamsCible } from "../result_util.ts";
 import { OFFICIAL_TRY_MS } from "../sessions.ts";
-import { tolerated } from "../best-effort.ts";
-
-/** Touche modificatrice tenue pendant un clic ou un survol (Playwright). */
-type Modificateur = "Alt" | "Control" | "ControlOrMeta" | "Meta" | "Shift";
+import { networkQuiet, tolerated } from "../best-effort.ts";
 
 /** Corps de /action : le geste, sa cible (ref, by_*, sélecteur de repli) et ses options (champs de glisser lus par performDrag). */
-interface CorpsAction {
+interface CorpsAction extends ParamsCible {
   type: string;
-  selector?: string;
   text?: string;
   key?: string;
   url?: string;
-  relative_to?: string;
-  /** Point de clic {x, y} dans la cible, ou la pseudo-classe de disposition de click_relative. */
-  position?: { x: number; y: number } | string;
+  /** Point de clic {x, y} dans la cible. */
+  position?: { x: number; y: number };
   timeout?: number;
-  force?: boolean;
-  modifiers?: Modificateur[];
-  button?: "left" | "right" | "middle";
   option_value?: string;
   option_label?: string;
-  dx?: number;
-  dy?: number;
-  delay?: number;
   target_selector?: string;
-  human?: boolean;
   wait_after?: number | string | null;
-  ref?: string;
-  by_role?: string;
-  by_name?: string;
-  by_text?: string;
-  by_label?: string;
-  by_placeholder?: string;
-  by_test_id?: string;
-  by_alt?: string;
-  by_title?: string;
-  by_css?: string;
-  by_xpath?: string;
   value?: string;
   files?: unknown;
   direction?: string;
   amount?: number;
   strict?: boolean;
-  nth?: number;
-  x?: number;
-  y?: number;
-  wait_for?: string;
-  wait_timeout?: number;
   to?: ParamsCible;
 }
 
@@ -139,34 +111,17 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           text,
           key,
           url: targetUrl,
-          relative_to,
           position,
           timeout = ACTION_TIMEOUT_MS,
-          force = false,
-          modifiers = [],
-          button = "left",
           option_value,
           option_label,
-          delay,
-          human = false,
           wait_after = null,
-          // Nouveau : API Playwright officielle
-          ref,
-          by_role,
-          by_name,
-          by_text,
-          by_label,
-          by_placeholder,
-          by_test_id,
-          by_alt,
-          by_title,
-          by_css,
-          by_xpath,
           value,
           files,
           direction,
           amount,
         } = req.body;
+        const { ref, nth: _nth, ...by } = paramsDe(req.body);
         const strict = req.body.strict === true;
         const nth =
           Number.isInteger(req.body.nth) && req.body.nth! >= 0 && !String(ref || "").includes("#")
@@ -185,7 +140,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
         };
         const type = _TYPE_ALIASES[rawType] || rawType;
         // Point de clic dans la cible ({x, y} depuis son coin haut gauche : canvas, carte), pour click, dblclick, rclick et hover.
-        const point = position && typeof position === "object" ? position : null;
+        const point = position ?? null;
         if (point && !(Number.isFinite(point.x) && Number.isFinite(point.y) && point.x >= 0 && point.y >= 0))
           return res.status(400).json({
             error: "position must be {x, y}: pixels from the top-left corner of the target, 0 or more.",
@@ -204,7 +159,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           // capture et on classe le résultat (cf. nav_util.classifyNavOutcome) :
           // succès, succès partiel (page atteinte malgré un timeout de
           // load-state), ou erreur de navigation propre (502).
-          const _motif = await refusUrl(targetUrl);
+          const _motif = refusUrl(targetUrl);
           if (_motif) return repondreRefus(res, targetUrl, _motif);
           const prevUrl = page.url();
           let navError: string | null = null,
@@ -220,10 +175,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           // BLOQUENT jusqu'à l'abandon TCP de l'OS (~minutes). On saute donc
           // ces étapes quand navError, et on lit page.url() de façon défensive.
           if (!navError) {
-            await Promise.race([
-              page.waitForLoadState("networkidle").catch(tolerated("action.waitForLoadState")),
-              page.waitForTimeout(3000),
-            ]);
+            await networkQuiet(page);
             await safeRemoveOverlays(page, false);
           }
           void recordEvent(req.session, { action: "goto", url: targetUrl });
@@ -306,29 +258,8 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
               error: `The element of ref ${ref} is no longer on the page. Re-call pw_find.`,
               code: "ref_expired",
             });
-        } else if (
-          by_role ||
-          by_text ||
-          by_label ||
-          by_placeholder ||
-          by_test_id ||
-          by_alt ||
-          by_title ||
-          by_css ||
-          by_xpath
-        ) {
-          cibleParams = {
-            by_role,
-            by_name,
-            by_text,
-            by_label,
-            by_placeholder,
-            by_test_id,
-            by_alt,
-            by_title,
-            by_css,
-            by_xpath,
-          };
+        } else if (aUneCible(req.body)) {
+          cibleParams = by;
           cible = await resoudreCible(page, cibleParams, graceMs);
         }
         if (cible && cible.n === 0) {
@@ -372,7 +303,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           if (cible.nameMatch === "substring") {
             const vu = await officialLocator.evaluate(decrireNoeud).catch(tolerated("action.evaluate", null));
             avis.push(
-              `No ${by_role} is named exactly "${by_name}"; matched by substring${vu && vu.name ? ` ("${vu.name}")` : ""}.`,
+              `No ${by.by_role} is named exactly "${by.by_name}"; matched by substring${vu && vu.name ? ` ("${vu.name}")` : ""}.`,
             );
           }
           extra = {
@@ -396,25 +327,16 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           if (type === "scroll" || type === "scroll_into_view") {
             const dir = direction || "down";
             const amt = amount === undefined ? 500 : amount;
-            const map: Record<string, [number, number]> = {
-              down: [0, amt],
-              up: [0, -amt],
-              right: [amt, 0],
-              left: [-amt, 0],
-            };
-            const [dxs, dys] = map[dir] || [0, amt];
+            const [dxs, dys] = decalage(dir, amt);
             // window.scrollBy, PAS mouse.wheel : la molette fait défiler ce
             // qui se trouve SOUS LE CURSEUR. Si la souris est restée sur un
             // panneau à ascenseur après un clic, un « défile la page »
             // faisait défiler ce panneau — non déterministe, et invisible
             // dans le résultat (constaté en repassant les outils en direct).
-            // Le mode `human` garde la molette : c'est son intérêt.
-            if (human) await page.mouse.wheel(dxs, dys);
-            else
-              await page.evaluate(([x, y]: [number, number]) => window.scrollBy(x, y), [dxs, dys] as [
-                number,
-                number,
-              ]);
+            await page.evaluate(([x, y]: [number, number]) => window.scrollBy(x, y), [dxs, dys] as [
+              number,
+              number,
+            ]);
             await postActionWait(page, wait_after);
             const pos = await page
               .evaluate(() => ({
@@ -435,7 +357,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             // deux panneaux internes défilables. On défile alors le plus
             // grand conteneur défilable visible, et on le NOMME.
             let container = null;
-            if (!human && pos && pos.max_y === 0) {
+            if (pos && pos.max_y === 0) {
               container = await page
                 .evaluate(
                   ([x, y]: [number, number]) => {
@@ -525,7 +447,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             return res.json({ status: "success", strategy: "keyboard" });
           }
           if (type === "type" && (text || value)) {
-            await page.keyboard.type(text || value!, { delay: delay || 30 });
+            await page.keyboard.type(text || value!, { delay: 30 });
             await postActionWait(page, wait_after);
             return res.json({ status: "success", strategy: "keyboard" });
           }
@@ -543,7 +465,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           const cadresAvant = req.session!._recorder?.recording ? await cheminCadres(officialLocator) : [];
           try {
             if (type === "click") {
-              await officialLocator.click({ timeout: _t, button, modifiers, force, ...auPoint });
+              await officialLocator.click({ timeout: _t, ...auPoint });
               // Un treeitem / disclosure dit s'il s'est ouvert : sans ça un
               // clic « réussi » qui n'a fait que SÉLECTIONNER passait pour
               // un dépliage (audit tools web 2026-09-05).
@@ -551,16 +473,16 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
                 .getAttribute("aria-expanded", { timeout: 500 })
                 .catch(tolerated("action.getAttribute", null));
               if (_ae !== null && _ae !== undefined) extra.expanded = _ae === "true";
-            } else if (type === "double_click" || type === "dblclick") {
-              await officialLocator.dblclick({ timeout: _t, button, modifiers, ...auPoint });
-            } else if (type === "right_click" || type === "rclick") {
-              await officialLocator.click({ timeout: _t, button: "right", modifiers, ...auPoint });
+            } else if (type === "dblclick") {
+              await officialLocator.dblclick({ timeout: _t, ...auPoint });
+            } else if (type === "right_click") {
+              await officialLocator.click({ timeout: _t, button: "right", ...auPoint });
             } else if (type === "hover") {
-              await officialLocator.hover({ timeout: _t, modifiers, ...auPoint });
+              await officialLocator.hover({ timeout: _t, ...auPoint });
             } else if (type === "check") {
-              await officialLocator.check({ timeout: _t, force });
+              await officialLocator.check({ timeout: _t });
             } else if (type === "uncheck") {
-              await officialLocator.uncheck({ timeout: _t, force });
+              await officialLocator.uncheck({ timeout: _t });
             } else if (type === "focus") {
               await officialLocator.focus({ timeout: _t });
             } else if (
@@ -570,31 +492,22 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
               // Cible + direction = défiler DANS ce conteneur (liste
               // virtualisée, panneau à ascenseur), pas l'amener à l'écran.
               await officialLocator.evaluate(
-                (el, { direction, amount }) => {
-                  const map: Record<string, [number, number]> = {
-                    down: [0, amount],
-                    up: [0, -amount],
-                    right: [amount, 0],
-                    left: [-amount, 0],
-                  };
-                  const [x, y] = map[direction || "down"] || [0, amount];
-                  el.scrollBy(x, y);
-                },
-                { direction, amount: amount === undefined ? 500 : amount },
+                (el, [x, y]) => el.scrollBy(x, y),
+                decalage(direction, amount ?? 500),
               );
             } else if (type === "scroll_into_view" || type === "scroll") {
               await officialLocator.scrollIntoViewIfNeeded({ timeout: _t });
             } else if (type === "fill") {
-              await officialLocator.fill(text || value || "", { timeout: _t, force });
+              await officialLocator.fill(text || value || "", { timeout: _t });
             } else if (type === "type") {
               await officialLocator.click({ timeout: _t });
               await officialLocator.fill(""); // clear first
-              await officialLocator.type(text || value || "", { delay: delay || 30, timeout: _t });
+              await officialLocator.type(text || value || "", { delay: 30, timeout: _t });
             } else if (type === "clear") {
-              await officialLocator.fill("", { timeout: _t, force });
+              await officialLocator.fill("", { timeout: _t });
             } else if (type === "press") {
               await officialLocator.press(key!, { timeout: _t });
-            } else if (type === "select_option" || type === "select") {
+            } else if (type === "select") {
               if (!option_value && !option_label && !value && !text)
                 throw new Error("select requires option_value=, option_label=, value= or text=");
               selectedOption = await selectOptionSmart(officialLocator, {
@@ -629,25 +542,18 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             await recordEvent(
               req.session,
               {
-                action:
-                  type === "select_option"
-                    ? "select"
-                    : type === "double_click"
-                      ? "dblclick"
-                      : type === "right_click"
-                        ? "rclick"
-                        : type,
+                action: type === "right_click" ? "rclick" : type,
                 locator: {
-                  role: by_role,
-                  name: by_name,
-                  text: by_text,
-                  label: by_label,
-                  placeholder: by_placeholder,
-                  test_id: by_test_id,
-                  css: by_css,
-                  xpath: by_xpath,
-                  alt: by_alt,
-                  title: by_title,
+                  role: by.by_role,
+                  name: by.by_name,
+                  text: by.by_text,
+                  label: by.by_label,
+                  placeholder: by.by_placeholder,
+                  test_id: by.by_test_id,
+                  css: by.by_css,
+                  xpath: by.by_xpath,
+                  alt: by.by_alt,
+                  title: by.by_title,
                 },
                 value: text || value,
                 key,
@@ -705,7 +611,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
               officialLocator = null;
               officialError = (e as Error).message;
             } else {
-              const shot = await screenshotOnFailure(page, req.sessionId);
+              const shot = await screenshotOnFailure(ctx, page, req.sessionId);
               return res.status(500).json({ error: (e as Error).message, ...shot, ...detailsErreur(e) });
             }
           }
@@ -760,9 +666,6 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             ...result
           } = await smartClick(page, selector!, {
             timeout: _lt,
-            button,
-            modifiers,
-            human,
             params: cibleParams,
             position: point,
           });
@@ -785,32 +688,11 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           });
         }
 
-        // CLIC RELATIF
-        if (type === "click_relative") {
-          const layoutSelector = `${selector}:${position}(${relative_to})`;
-          const {
-            locator: _l,
-            cadre: _c,
-            ...result
-          } = await smartClick(page, layoutSelector, { timeout: _lt, button, modifiers, human });
-          await postActionWait(page, wait_after);
-          return res.json({ status: "success", ...result });
-        }
-
-        // CLIC COORDONNÉES
-        if (type === "click_coords") {
-          const { x, y } = req.body;
-          if (human) await humanClick(page, x!, y!);
-          else await page.mouse.click(x!, y!, { button });
-          await postActionWait(page, wait_after);
-          return res.json({ status: "success" });
-        }
-
         // DOUBLE-CLIC
         if (type === "dblclick") {
           const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
           await scrollIntoViewIfNeeded(locator);
-          await locator.dblclick({ timeout: _lt, force, ...auPoint });
+          await locator.dblclick({ timeout: _lt, ...auPoint });
           await postActionWait(page, wait_after);
           return res.json({ status: "success" });
         }
@@ -819,7 +701,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
         if (type === "right_click") {
           const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
           await scrollIntoViewIfNeeded(locator);
-          await locator.click({ timeout: _lt, button: "right", force, ...auPoint });
+          await locator.click({ timeout: _lt, button: "right", ...auPoint });
           await postActionWait(page, wait_after);
           return res.json({ status: "success" });
         }
@@ -827,15 +709,8 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
         // HOVER
         if (type === "hover") {
           const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
-          if (human) {
-            const box = await locator.boundingBox().catch(tolerated("action.boundingBox", null));
-            if (box) {
-              await humanMouseMove(page, 960, 540, box.x + box.width / 2, box.y + box.height / 2);
-            } else await locator.hover({ timeout: _lt, force });
-          } else {
-            await scrollIntoViewIfNeeded(locator);
-            await locator.hover({ timeout: _lt, force, ...auPoint });
-          }
+          await scrollIntoViewIfNeeded(locator);
+          await locator.hover({ timeout: _lt, ...auPoint });
           await postActionWait(page, wait_after);
           return res.json({ status: "success" });
         }
@@ -906,7 +781,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             await loc.click({ clickCount: 3, timeout: 3000 });
             await page.keyboard.press("Control+a");
             await page.keyboard.press("Backspace");
-            await loc.type(text!, { delay: delay || 30 });
+            await loc.type(text!, { delay: 30 });
             await postActionWait(page, wait_after);
             await recordEvent(req.session, { action: "fill", selector, value: text, url: page.url() }, loc);
             return res.json({ status: "success", method: `${fillMethod}ctrl-a-type` });
@@ -946,7 +821,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           const alternatives = await findAlternatives(page, selector!, 3).catch(
             tolerated("action.findAlternatives", []),
           );
-          const ss = await screenshotOnFailure(page, req.sessionId);
+          const ss = await screenshotOnFailure(ctx, page, req.sessionId);
           res.status(500).json({ error: `fill failed: ${errors.join(" | ")}`, alternatives, ...ss });
           return;
         }
@@ -955,15 +830,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
         if (type === "type") {
           const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
           await locator.click({ timeout: 3000 });
-          if (human) {
-            for (const char of text!) {
-              await page.keyboard.type(char);
-              const d = char === " " ? 80 + Math.random() * 120 : 30 + Math.random() * 80;
-              await page.waitForTimeout(d);
-            }
-          } else {
-            await locator.type(text!, { delay: delay || 50 });
-          }
+          await locator.type(text!, { delay: 50 });
           await postActionWait(page, wait_after);
           return res.json({ status: "success" });
         }
@@ -1010,7 +877,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
         if (type === "check") {
           const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
           try {
-            await locator.check({ timeout: _lt, force });
+            await locator.check({ timeout: _lt });
           } catch (e) {
             await cocherParScript(locator, true, e);
           }
@@ -1020,7 +887,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
         if (type === "uncheck") {
           const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
           try {
-            await locator.uncheck({ timeout: _lt, force });
+            await locator.uncheck({ timeout: _lt });
           } catch (e) {
             await cocherParScript(locator, false, e);
           }
@@ -1062,60 +929,8 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
 
         // SCROLL
         if (type === "scroll") {
-          const { direction = "down", amount = 500 } = req.body;
-          if (selector) {
-            const { locator } = await resoudreRepli(page, selector, { params: cibleParams });
-            await locator.evaluate(
-              (el, { direction, amount }) => {
-                const map: Record<string, [number, number]> = {
-                  down: [0, amount],
-                  up: [0, -amount],
-                  right: [amount, 0],
-                  left: [-amount, 0],
-                };
-                const [x, y] = map[direction] || [0, amount];
-                el.scrollBy(x, y);
-              },
-              { direction, amount },
-            );
-          } else {
-            if (human) {
-              const steps = 5 + Math.floor(Math.random() * 5);
-              const perStep = amount / steps;
-              const dir = direction === "up" ? -1 : 1;
-              for (let i = 0; i < steps; i++) {
-                await page.mouse.wheel(0, perStep * dir);
-                await page.waitForTimeout(30 + Math.random() * 50);
-              }
-            } else {
-              const map: Record<string, [number, number]> = {
-                down: [0, amount],
-                up: [0, -amount],
-                right: [amount, 0],
-                left: [-amount, 0],
-              };
-              const [x, y] = map[direction] || [0, amount];
-              await page.mouse.wheel(x, y);
-            }
-          }
-          return res.json({ status: "success" });
-        }
-
-        // WAIT
-        if (type === "wait") {
-          const { wait_for, wait_timeout = 15000 } = req.body;
-          if (wait_for === "network") await page.waitForLoadState("networkidle", { timeout: wait_timeout });
-          else if (wait_for === "navigation")
-            await page.waitForNavigation({ timeout: wait_timeout, waitUntil: "domcontentloaded" });
-          else if (selector)
-            await page.waitForSelector(selector, { state: "visible", timeout: wait_timeout });
-          else await page.waitForTimeout(wait_timeout);
-          return res.json({ status: "success" });
-        }
-
-        // REMOVE OVERLAYS
-        if (type === "remove_overlays") {
-          await safeRemoveOverlays(page);
+          const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
+          await locator.evaluate((el, [x, y]) => el.scrollBy(x, y), decalage(direction, amount ?? 500));
           return res.json({ status: "success" });
         }
 

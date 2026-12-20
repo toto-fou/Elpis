@@ -77,7 +77,6 @@ export function pwPage(s: ServicesBrowser) {
         level: ["lite", "nav", "full"].includes(level) ? level : "lite",
         viewport_only: a.viewport_only ? "true" : "false",
         max_items: borne(a.max_items, 1, 200),
-        skip_screenshot: a.skip_screenshot || level === "lite" ? "true" : "false",
       };
       if (a.since_step > 0) params["since_step"] = a.since_step;
       if (a.include_frames) params["include_frames"] = "true";
@@ -285,8 +284,6 @@ async function attendreCondition(
 /** `pw_wait` : pause fixe (`seconds`, sans session ni cible) ou attente d'une condition sur une cible. */
 export function pwWait(s: ServicesBrowser) {
   return async (a: WaitArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await ouvrirAppel(ctx, s, a.session_id);
-    if (o.refus !== null) return o.refus;
     const secondes = a.seconds;
     if (secondes && secondes > 0 && !(a.session_id && (a.target || a.selector))) {
       const duree = Math.max(0, Math.min(secondes, entierEnv("PLAYWRIGHT_WAIT_MAX_S", 300)));
@@ -294,6 +291,8 @@ export function pwWait(s: ServicesBrowser) {
       await new Heartbeat(ctx).avec(() => dormir(duree * 1000));
       return { ok: true, mode: "duration", elapsed_ms: Math.trunc(performance.now() - t0) };
     }
+    const o = await ouvrirAppel(ctx, s, a.session_id);
+    if (o.refus !== null) return o.refus;
     if (!a.session_id)
       return errPw(
         "session_id required for a condition wait",

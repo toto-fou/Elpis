@@ -136,6 +136,10 @@ function docker(...args: string[]): string {
   return execFileSync("docker", args, { encoding: "utf8", timeout: 60_000 });
 }
 
+/** Output of a script in the account's container, under the agent's account by default. */
+const shell = (script: string, user = "10001:10001"): string =>
+  docker("exec", "-u", user, CONTAINER, "sh", "-c", script).trim();
+
 /** `docker` without blocking the loop: the host relay runs in this process. */
 const dockerAsync = promisify(execFile);
 
@@ -282,13 +286,7 @@ async function callTool(name: string, args: Dict, meta: Dict = {}): Promise<Dict
 describe.skipIf(!ENABLED)("browser in the sandbox, end to end (Docker, relay, core)", () => {
   it("site served in the sandbox driven by pw_*, download in /work/downloads", async () => {
     expect(await callTool("pw_session", { action: "health" })).toMatchObject({ ok: true });
-    docker(
-      "exec",
-      "-u",
-      "10001:10001",
-      CONTAINER,
-      "sh",
-      "-c",
+    shell(
       'mkdir -p /work/site && printf \'<title>Sandbox site</title><h1>Sandbox site</h1><a href="file.txt" download>Get file</a><input type="file" id="f">\' > /work/site/index.html && printf "contenu" > /work/site/file.txt',
     );
     docker(
@@ -358,8 +356,6 @@ describe.skipIf(!ENABLED)("browser in the sandbox, end to end (Docker, relay, co
   it("the agent's shell reaches neither the tokens, nor the data, nor the service of the browser", async () => {
     expect(await callTool("pw_session", { action: "health" })).toMatchObject({ ok: true });
     // Only yes or no comes out: no value is printed.
-    const shell = (script: string): string =>
-      docker("exec", "-u", "10001:10001", CONTAINER, "sh", "-c", script).trim();
     const pid = shell("pgrep -f '/opt/elpis/browser-servic[e]/dist/main.mjs' | head -n 1");
     expect(pid).toMatch(/^[0-9]+$/u);
     expect(shell(`tr '\\0' '\\n' < /proc/${pid}/environ 2>/dev/null | grep -c _TOKEN= || true`)).toBe("0");
@@ -423,17 +419,7 @@ except TimeoutError:
     const saved = await callTool("pw_session", { action: "save_state", session_id });
     expect(saved).toEqual({ status: "saved", state_id: session_id });
     await callTool("pw_session", { action: "stop", session_id });
-    expect(
-      docker(
-        "exec",
-        "-u",
-        "0:0",
-        CONTAINER,
-        "sh",
-        "-c",
-        "grep -rl E2E-STATE /work /run/elpis || true",
-      ).trim(),
-    ).toBe("");
+    expect(shell("grep -rl E2E-STATE /work /run/elpis || true", "0:0")).toBe("");
     const again = await callTool("pw_session", {
       action: "start",
       url: "http://localhost:8080/",
@@ -455,13 +441,7 @@ except TimeoutError:
       (_, i) =>
         `<p style="padding:8px;background:linear-gradient(90deg,hsl(${i * 7},70%,60%),hsl(${i * 13},60%,40%))">Paragraphe ${i} ${"texte ".repeat(30)}</p>`,
     ).join("");
-    docker(
-      "exec",
-      "-u",
-      "10001:10001",
-      CONTAINER,
-      "sh",
-      "-c",
+    shell(
       `cat > /work/site/lourd.html <<'FIN'\n<title>Lourd</title><button id="b">Bouton</button>${blocks}\nFIN`,
     );
     const s = await callTool("pw_session", {
@@ -611,15 +591,6 @@ except TimeoutError:
 
   it("the value reaches neither the model nor the sandbox", () => {
     expect(results.join("\n")).not.toContain(SECRET);
-    const found = docker(
-      "exec",
-      "-u",
-      "0:0",
-      CONTAINER,
-      "sh",
-      "-c",
-      `grep -rlF '${SECRET}' /work /tmp /run/elpis 2>/dev/null; true`,
-    );
-    expect(found.trim()).toBe("");
+    expect(shell(`grep -rlF '${SECRET}' /work /tmp /run/elpis 2>/dev/null; true`, "0:0")).toBe("");
   });
 });

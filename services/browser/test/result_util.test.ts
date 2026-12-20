@@ -89,9 +89,7 @@ test("summarizeNetwork : by_host sur tout, priorité document/same-origin sous l
       .slice()
       .sort((a, b) => a - b),
   );
-  // filtre + types
   assert.equal(summarizeNetwork(logs, { filter: "secure" }).count, 1);
-  assert.equal(summarizeNetwork(logs, { types: new Set(["document"]) }).total, 3);
   assert.equal(hostOf("https://a.b:8080/x?y"), "a.b:8080");
   assert.equal(hostOf("nope"), "");
 });

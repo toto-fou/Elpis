@@ -50,10 +50,9 @@ vi.mock("../src/mcp/espace", () => ({
       if (slowStopMs > 0) setTimeout(() => void closeService(), slowStopMs);
       else await closeService();
     },
-    startBrowser: async (settings: Record<string, string>, [service = "", relay = ""]: string[]) => {
+    startBrowser: async (_idleSeconds: number, [service = "", relay = ""]: string[]) => {
       runningAtLaunch.push(server !== null);
       launches.push({ service, relay });
-      expect(JSON.stringify(settings)).not.toContain(service);
       await startFakeService(cheminsNavigateurBac("alice").socket, service);
       return process.getuid?.();
     },
@@ -111,7 +110,7 @@ describe("tokens of a sandbox browser", () => {
       "alice.relay.token",
       "alice.service.token",
     ]);
-    expect(readdirSync(c.dossier).filter((n) => n.endsWith(".token"))).toEqual([]);
+    expect(readdirSync(path.join(tmpDir, "sb", "alice")).filter((n) => n.endsWith(".token"))).toEqual([]);
   });
 
   it("healthy service: tokens and service reused by the same process, no restart", async () => {

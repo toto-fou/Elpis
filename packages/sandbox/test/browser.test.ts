@@ -6,23 +6,33 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
-  agentDir,
+  BROWSER_CA_CERT,
   BROWSER_DATA,
+  BROWSER_MOUNTS,
+  BROWSER_START_SCRIPT,
   BROWSER_USER,
   browserFingerprint,
-  BROWSER_MOUNTS,
   browserMounts,
   browserMountSources,
-  sandboxAdminConfigDepuis,
-  BROWSER_START_SCRIPT,
-  UserSandbox,
-} from "../src/index";
+} from "../src/browser";
+import { agentDir, sandboxAdminConfigDepuis, UserSandbox } from "../src/index";
 import { ENTREE_ROOT, PATH_SYSTEME, RUN_SPEC, UTILISATEUR_IMAGE } from "../src/durcissement";
 import { empreinteDemarrage } from "../src/montages";
 import { dossierTemporaire, FauxCli } from "./aides";
 import { executorsSection } from "../src/test";
 
 const [tmp, cleanup] = dossierTemporaire("bac-nav-");
+
+/** Sandbox of the account `alice` on a scripted docker. */
+const sandbox = (cli = new FauxCli()): UserSandbox =>
+  new UserSandbox(
+    1,
+    "alice",
+    path.join(tmp, "a", "work"),
+    sandboxAdminConfigDepuis(executorsSection({})),
+    null,
+    { cli },
+  );
 
 beforeAll(() => {
   for (const d of [
@@ -61,16 +71,7 @@ afterAll(() => {
 
 describe("sandbox container", () => {
   it("read-only mounts and the elpis.browser label", () => {
-    const sb = new UserSandbox(
-      1,
-      "alice",
-      path.join(tmp, "a", "work"),
-      sandboxAdminConfigDepuis(executorsSection({})),
-      null,
-      {
-        cli: new FauxCli(),
-      },
-    );
+    const sb = sandbox();
     const runArgs = sb.buildRunArgs(sb.networkProfile);
     for (const dst of [
       BROWSER_MOUNTS.bundle,
@@ -109,16 +110,7 @@ describe("sandbox container", () => {
     try {
       expect(browserMounts()).toBeNull();
       expect(browserFingerprint()).toBe("");
-      const sb = new UserSandbox(
-        1,
-        "alice",
-        path.join(tmp, "a", "work"),
-        sandboxAdminConfigDepuis(executorsSection({})),
-        null,
-        {
-          cli: new FauxCli(),
-        },
-      );
+      const sb = sandbox();
       expect(sb.buildRunArgs(sb.networkProfile).join(" ")).not.toMatch(
         /\/opt\/elpis\/(browser-service|node|ms-playwright)|elpis\.browser/u,
       );
@@ -139,17 +131,7 @@ describe("sandbox container", () => {
           out: `|${RUN_SPEC}|elpis/sandbox:1.8.0||${empreinteDemarrage()}|0|${UTILISATEUR_IMAGE}\n`,
         },
       ]);
-    const sb = (browserLabel: string): UserSandbox =>
-      new UserSandbox(
-        1,
-        "alice",
-        path.join(tmp, "a", "work"),
-        sandboxAdminConfigDepuis(executorsSection({})),
-        null,
-        {
-          cli: cli(browserLabel),
-        },
-      );
+    const sb = (browserLabel: string): UserSandbox => sandbox(cli(browserLabel));
     expect(await sb("<no value>").configMatches()).toBe(false);
     expect(await sb("0123456789ab").configMatches()).toBe(false);
     expect(await sb(browserFingerprint()).configMatches()).toBe(true);
@@ -172,21 +154,13 @@ describe("sandbox container", () => {
     mkdirSync(agent, { recursive: true });
     writeFileSync(path.join(agent, "browser.sock"), "left by another account");
     writeFileSync(path.join(agent, ".browser-1a2b3c4d"), "");
-    const sb = new UserSandbox(
-      1,
-      "alice",
-      path.join(tmp, "a", "work"),
-      sandboxAdminConfigDepuis(executorsSection({})),
-      null,
-      { cli },
-    );
-    expect(await sb.startBrowser({ BROWSER_IDLE_EXIT_S: "900" }, ["tok-123", "tok-456"])).toBe(
-      process.getuid?.(),
-    );
+    const sb = sandbox(cli);
+    expect(await sb.startBrowser(900, ["tok-123", "tok-456"])).toBe(process.getuid?.());
     const args = cli.appels.at(-1) as string[];
-    expect(args.slice(0, 8)).toEqual([
-      ...["exec", "-i", "--user", "10002:10002"],
-      ...["-e", `PATH=${PATH_SYSTEME}`, "-e", "BROWSER_IDLE_EXIT_S=900"],
+    expect(args.slice(0, 12)).toEqual([
+      ...["exec", "-i", "--user", "10002:10002", "-e", `PATH=${PATH_SYSTEME}`],
+      ...["-e", `PLAYWRIGHT_BROWSERS_PATH=${BROWSER_MOUNTS.playwright}`],
+      ...["-e", `NODE_EXTRA_CA_CERTS=${BROWSER_CA_CERT}`, "-e", "BROWSER_IDLE_EXIT_S=900"],
     ]);
     expect(args).toContain(BROWSER_START_SCRIPT);
     expect(args.join(" ")).not.toMatch(/tok-|\/work/u);
@@ -198,14 +172,7 @@ describe("sandbox container", () => {
   });
 
   it("its working folder: a volume of the container that the start script gives to its account alone", () => {
-    const sb = new UserSandbox(
-      1,
-      "alice",
-      path.join(tmp, "a", "work"),
-      sandboxAdminConfigDepuis(executorsSection({})),
-      null,
-      { cli: new FauxCli() },
-    );
+    const sb = sandbox();
     const argv = sb.buildRunArgs(sb.networkProfile);
     expect(argv[argv.indexOf(BROWSER_DATA) - 1]).toBe("-v");
     expect(BROWSER_START_SCRIPT).toContain(`cd ${BROWSER_DATA} `);

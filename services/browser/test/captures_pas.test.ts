@@ -17,7 +17,7 @@ test("le pas d'un appel est réservé à sa première demande et ne change plus"
 });
 
 test("deux appels en cours sur la même session n'ont ni le même pas ni le même fichier", () => {
-  const session = {};
+  const session = { screenshotCounter: 0 };
   const lent = appel(session);
   const suivant = appel(session);
   // L'appel lent a nommé sa capture et n'a pas encore répondu quand le suivant nomme la sienne.

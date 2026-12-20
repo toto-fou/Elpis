@@ -18,6 +18,7 @@ import {
 import { config, writeTextAtomic } from "@elpis/config";
 import { initialiserBase, prendreVerrouSchema } from "@elpis/db";
 import type { Base } from "@elpis/db";
+import { AGENT_RUN_DIR, BROWSER_STATES_DIR, WORK_SUBDIR } from "@elpis/sandbox/shared";
 import Database from "better-sqlite3";
 
 import { MIGRATIONS_DU_CORE } from "../base";
@@ -26,8 +27,6 @@ import { LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR } from "../memory/portee";
 import { portsMigrationsDuCore } from "../secrets/reprise";
 import { errorText, estErreurOs } from "./erreurs-os";
 import {
-  AGENT_RUN_DIR,
-  BROWSER_STATES_DIR,
   accountsOfSandboxes,
   DB_ANNEXES,
   TOOL_HOST_DIRS,
@@ -35,7 +34,6 @@ import {
   MOVABLE_DIRS,
   getWorkPort,
   RUNTIME_DIRS,
-  WORK_SUBDIR,
 } from "./backup";
 import type { BackupScope } from "./backup";
 import { ecrireSous, ErreurCheminBac } from "@elpis/security";

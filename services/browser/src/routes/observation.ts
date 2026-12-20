@@ -12,31 +12,15 @@ import { selecteurUnique, sourceDe } from "../page_util.ts";
 import type { Boite } from "../page_util.ts";
 import { SCREENSHOT_DIR } from "../settings.ts";
 import { intercepteurs } from "../requete.ts";
-import { echapperDsl } from "../result_util.ts";
+import { echapperDsl, paramsDe } from "../result_util.ts";
 import type { ParamsCible } from "../result_util.ts";
 import { bestEffort, tolerated, transient } from "../best-effort.ts";
 
 /** Corps de /expect : assertion, valeur attendue (ou attr / attr_value pour attr-equals) et cible (ref ou by_*). */
-interface CorpsExpect extends Pick<
-  ParamsCible,
-  | "ref"
-  | "by_role"
-  | "by_name"
-  | "by_text"
-  | "by_label"
-  | "by_placeholder"
-  | "by_test_id"
-  | "by_alt"
-  | "by_title"
-  | "by_css"
-  | "by_xpath"
-  | "nth"
-> {
+interface CorpsExpect extends ParamsCible {
   assertion?: string;
   value?: string;
   timeout_ms?: number;
-  attr?: string;
-  attr_value?: string;
 }
 
 /** Résultat de /expect ; une assertion en échec ajoute sa capture et un indice. */
@@ -98,40 +82,11 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
       const startMs = Date.now();
       try {
         const { page } = req.session!;
-        const {
-          assertion,
-          value = "",
-          timeout_ms = 5000,
-          ref,
-          by_role,
-          by_name,
-          by_text,
-          by_label,
-          by_placeholder,
-          by_test_id,
-          by_alt,
-          by_title,
-          by_css,
-          by_xpath,
-          nth,
-        } = req.body;
+        const { assertion, value = "", timeout_ms = 5000 } = req.body;
 
         if (!assertion) return res.status(400).json({ error: "assertion= required" });
 
-        const params = {
-          ref,
-          by_role,
-          by_name,
-          by_text,
-          by_label,
-          by_placeholder,
-          by_test_id,
-          by_alt,
-          by_title,
-          by_css,
-          by_xpath,
-          nth,
-        };
+        const params = paramsDe(req.body);
         const hasTarget = Object.values(params).some((v) => v !== undefined && v !== null && v !== "");
 
         // ── Page-level assertions (no target needed) ──
@@ -277,18 +232,8 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
                 return actual >= parseInt(value, 10);
               }
               case "attr-equals": {
-                // value format: "attr=NAME|val=VAL"  (parsed by the caller before send)
-                // Server-side we accept the parsed form already in `value`,
-                // OR a structured alt form in body.attr / body.attr_value.
-                let attrName = req.body.attr;
-                let attrVal = req.body.attr_value;
-                if (!attrName) {
-                  const m = String(value || "").match(/^attr=([^|]+)\|val=(.*)$/);
-                  if (m) {
-                    attrName = m[1];
-                    attrVal = m[2];
-                  }
-                }
+                // `value`: "attr=NAME|val=VALUE".
+                const [, attrName, attrVal] = /^attr=([^|]+)\|val=(.*)$/.exec(value) ?? [];
                 if (!attrName) return false;
                 const got = await loc
                   .getAttribute(attrName, { timeout: POLL })
@@ -322,7 +267,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
         const out: ResultatExpect = { pass, assertion, expected, actual, duration_ms: Date.now() - startMs };
         if (!pass) {
           // Always attach a screenshot on failed assertion — invaluable for debugging.
-          Object.assign(out, await screenshotOnFailure(page, req.sessionId));
+          Object.assign(out, await screenshotOnFailure(ctx, page, req.sessionId));
           out.hint = `Expected ${assertion} ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`;
         }
         res.json(out);

@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** services/browser/src/session_util.ts — session helpers testable without Playwright: page ping, screenshot quota, ownership, slots and quotas of sessions. */
 
-import path from "node:path";
 import type { Page } from "playwright";
 
+import type { Session } from "./contexte.ts";
 import { lockIdle } from "./session_lock.ts";
-import type { Verrou } from "./session_lock.ts";
 
 /** Verdict of a page probe. */
 type PingVerdict = "ok" | "crashed" | "frozen";
@@ -18,28 +17,16 @@ export interface ScreenshotEntry {
   size: number;
 }
 
-/** What the slot plans read of a session: owner, group, dates, isolation, lock, login in progress, TLS policy. */
-export interface SlotSession {
-  owner?: string;
-  group?: string;
-  createdAt?: number;
-  lastActivity?: number;
-  isolated?: boolean;
-  _lock?: Verrou;
-  _connexionEnCours?: unknown;
-  tls?: unknown;
-}
+/** What the slot plans read of a session. */
+export type SlotSession = Pick<
+  Session,
+  "owner" | "group" | "createdAt" | "lastActivity" | "isolated" | "tls" | "_lock" | "_connexionEnCours"
+>;
 
 /** Sessions of a group: those of the account and those of its sub-agents. */
 export interface Occupancy {
   account: number;
   children: number;
-}
-
-/** Session limits per owner and per group. */
-export interface Quotas {
-  maxPerOwner: number;
-  maxPerGroup: number;
 }
 
 /** Slot plan of a new session: session to evict, or refusal and its cause. */
@@ -48,15 +35,6 @@ export type SlotPlan =
   | { evict: null; refuse: true; cause: "protegees"; limit: "owner" | "group"; protected: string[] }
   | { evict: null; refuse: true; cause: "groupe" }
   | { evict: null; refuse: false };
-
-/** Limits and choice of the evictable sessions of a slot plan. */
-interface SlotOptions {
-  maxPerOwner: number;
-  group?: string;
-  maxPerGroup?: number;
-  now?: number;
-  evictable?: (s: SlotSession, sid: string) => boolean;
-}
 
 // Rejection of a LIVE page whose execution context changes (navigation, error page after a failed goto).
 const _NAVIGATION_CONTEXT_ERROR =
@@ -100,97 +78,55 @@ export async function pingPage(
   }
 }
 
-/** Screenshot files to delete to keep each session within its quota, oldest first; only the kinds that accumulate count (step_/vision_/shot_), smart_ is one file rewritten in place. Pure: the caller unlinks. */
+/** Screenshot files to delete to keep each session within its quota, oldest first. */
 export function planScreenshotQuota(
   entries: readonly ScreenshotEntry[],
-  caps: { maxPerSession?: number; maxBytesPerSession?: number } = {},
+  { maxPerSession, maxBytesPerSession }: { maxPerSession: number; maxBytesPerSession: number },
 ): string[] {
-  const maxCount = caps.maxPerSession ?? 300;
-  const maxBytes = caps.maxBytesPerSession ?? 200 * 1024 * 1024;
-
-  const evictable = entries.filter((e) => /^(?:step|vision|shot)_/.test(e.name));
-
-  const bySid = new Map<string, ScreenshotEntry[]>();
-  for (const e of evictable) {
-    if (!bySid.has(e.sid)) bySid.set(e.sid, []);
-    bySid.get(e.sid)!.push(e);
-  }
-
-  const toDelete: string[] = [];
-  for (const list of bySid.values()) {
-    // Newest first: the head is kept up to the caps.
-    list.sort((a, b) => b.mtimeMs - a.mtimeMs);
-    let kept = 0,
-      keptBytes = 0;
-    for (const e of list) {
-      keptBytes += e.size || 0;
-      kept += 1;
-      if (kept > maxCount || keptBytes > maxBytes) toDelete.push(e.name);
-    }
-  }
-  // Oldest first.
-  return toDelete.reverse();
+  const kept = new Map<string, { count: number; bytes: number }>();
+  return [...entries]
+    .sort((a, b) => b.mtimeMs - a.mtimeMs)
+    .filter(({ sid, size }) => {
+      const { count, bytes } = kept.get(sid) ?? { count: 0, bytes: 0 };
+      kept.set(sid, { count: count + 1, bytes: bytes + size });
+      return count + 1 > maxPerSession || bytes + size > maxBytesPerSession;
+    })
+    .map((e) => e.name)
+    .reverse();
 }
 
 // Ownership: the caller (the pw_* tools) sends the owner, derived from the Elpis account, with EVERY request; a session is served only to its owner, one of another account answers like an unknown one.
 
-/** Path of a file of the service, held under `folder`: a name that would leave it (`..`, absolute path) is refused. */
-export function within(folder: string, ...segments: string[]): string {
-  const root = path.resolve(folder);
-  const target = path.resolve(root, ...segments);
-  if (!target.startsWith(root + path.sep))
-    throw Object.assign(new Error("This file name leaves the folder of the browser service's files."), {
-      code: "invalid_name",
-    });
-  return target;
-}
-
 /** Normalized owner (`[A-Za-z0-9_-]`, 64 max), or `''`. */
-export function safeOwner(owner: unknown): string {
-  const s = String(owner ?? "")
+export const safeOwner = (owner: unknown): string =>
+  String(owner ?? "")
     .replace(/[^A-Za-z0-9_-]/g, "")
     .slice(0, 64);
-  return s;
-}
 
 /** Owner sent by a request (JSON body, then query). */
-export function ownerFromRequest(req: { body?: unknown; query?: unknown } | null | undefined): string {
-  const b =
-    req && req.body && typeof req.body === "object" ? (req.body as { owner?: unknown }).owner : undefined;
-  const q = req && req.query ? (req.query as { owner?: unknown }).owner : undefined;
-  return safeOwner(b ?? q ?? "");
-}
+export const ownerFromRequest = (req: { body: unknown; query: unknown }): string =>
+  safeOwner((req.body as { owner?: unknown }).owner ?? (req.query as { owner?: unknown }).owner);
 
 /** Sessions that the cleanup of `owner` closes: its own and those of the sub-agents of its group. */
-export function sessionsToClean(
-  sessions: ReadonlyMap<string, SlotSession | null | undefined>,
-  owner: unknown,
-): string[] {
-  const o = safeOwner(owner);
-  const sids: string[] = [];
-  if (!o) return sids;
-  for (const [sid, s] of sessions) if (s && (s.owner === o || (s.group || s.owner) === o)) sids.push(sid);
-  return sids;
-}
+export const sessionsToClean = (sessions: ReadonlyMap<string, SlotSession>, owner: string): string[] =>
+  [...sessions].filter(([, s]) => s.owner === owner || s.group === owner).map(([sid]) => sid);
 
-/** Sub-agent sessions (derived owner `s_…` apart from its group) open for at least `ageMinMs`; never the account's. */
-export function oldChildSessions(
-  sessions: ReadonlyMap<string, SlotSession | null | undefined>,
-  { ageMinMs, now = Date.now() }: { ageMinMs: number; now?: number },
-): string[] {
-  const sids: string[] = [];
-  for (const [sid, s] of sessions) {
-    const child = !!s && !!s.group && s.owner !== s.group && String(s.owner || "").startsWith("s_");
-    if (child && now - (s.createdAt || 0) >= ageMinMs) sids.push(sid);
-  }
-  return sids;
-}
+/** What the session lists say of a session. */
+export const sessionSummary = (s: Session, now: number, urlMax: number) => ({
+  idle_sec: Math.round((now - s.lastActivity) / 1000),
+  age_sec: Math.round((now - s.createdAt) / 1000),
+  url: s.page.url().substring(0, urlMax) || "?",
+  tabs: s.tabs.length || 1,
+  active_tab: s.tabs.indexOf(s.page),
+});
 
-/** Whether the session belongs to this owner (never for an empty one). */
-export function ownerMatches(session: { owner?: string } | null | undefined, owner: unknown): boolean {
-  const o = safeOwner(owner);
-  return !!o && !!session && session.owner === o;
-}
+/** Sub-agent sessions (an owner apart from its group) open for at least `ageMinMs`; never the account's. */
+export const oldChildSessions = (
+  sessions: ReadonlyMap<string, SlotSession>,
+  ageMinMs: number,
+  now = Date.now(),
+): string[] =>
+  [...sessions].filter(([, s]) => s.owner !== s.group && now - s.createdAt >= ageMinMs).map(([sid]) => sid);
 
 /** Safe file name for a download (never a path). */
 export function safeDownloadName(name: unknown): string {
@@ -204,23 +140,12 @@ export function safeDownloadName(name: unknown): string {
   return base.slice(0, 200);
 }
 
-// Session limits of the account, read from the environment: `BROWSER_MAX_SESSIONS_PER_OWNER` (one owner) and `BROWSER_MAX_SESSIONS_PER_GROUP` (the account and its sub-agents, never below the owner limit).
-export function sessionQuotas(env: Readonly<Record<string, string | undefined>> = process.env): Quotas {
-  const read = (name: string, fallback: number) =>
-    Math.max(1, parseInt(env[name] || String(fallback), 10) || fallback);
-  const maxPerOwner = read("BROWSER_MAX_SESSIONS_PER_OWNER", 3);
-  return { maxPerOwner, maxPerGroup: Math.max(maxPerOwner, read("BROWSER_MAX_SESSIONS_PER_GROUP", 4)) };
-}
-
 // Sessions of a group: those of the account (owner = group) and those of its sub-agents with an isolated session.
-export function groupOccupancy(
-  sessions: ReadonlyMap<string, SlotSession | null | undefined>,
-  group: string,
-): Occupancy {
+export function groupOccupancy(sessions: ReadonlyMap<string, SlotSession>, group: string): Occupancy {
   let account = 0;
   let children = 0;
   for (const s of sessions.values()) {
-    if (!s || (s.group || s.owner) !== group) continue;
+    if (s.group !== group) continue;
     if (s.owner === group) account += 1;
     else children += 1;
   }
@@ -233,46 +158,27 @@ export function childSlots(occupancy: Occupancy, maxPerGroup: number): number {
 }
 
 // Session that can give up its slot: no request running or waiting, no login, not opened for a vault secret.
-export function sessionEvictable(s: SlotSession | null | undefined): boolean {
-  return !!s && lockIdle(s._lock) && !s._connexionEnCours && !s.tls;
-}
+const sessionEvictable = (s: SlotSession): boolean => lockIdle(s._lock) && !s._connexionEnCours && !s.tls;
 
-// Slot of a new session: at the limit (owner, group), a session of the requester that `evictable` does not protect gives way (isolated before main, oldest first), never another owner's; otherwise refusal (`protegees`, `groupe`).
+// Slot of a new session: at the limit (owner, group), an evictable session of the requester gives way (isolated before main, oldest first), never another owner's; otherwise refusal (`protegees`, `groupe`).
 export function planSessionSlot(
-  sessions: ReadonlyMap<string, SlotSession | null | undefined>,
+  sessions: ReadonlyMap<string, SlotSession>,
   owner: string,
-  {
-    maxPerOwner,
-    group = owner,
-    maxPerGroup = maxPerOwner,
-    now = Date.now(),
-    evictable = sessionEvictable,
-  }: SlotOptions,
+  { maxPerOwner, group, maxPerGroup }: { maxPerOwner: number; group: string; maxPerGroup: number },
 ): SlotPlan {
-  const age = (s: SlotSession) => (s && (s.lastActivity || s.createdAt)) || now;
-  const own: [string, number, number][] = [];
-  const protectedSessions: [string, number, number][] = [];
-  for (const [sid, s] of sessions)
-    if (s && s.owner === owner)
-      (evictable(s, sid) ? own : protectedSessions).push([sid, age(s), s.isolated ? 0 : 1]);
-  own.sort((a, b) => a[2] - b[2] || a[1] - b[1]);
+  const own = [...sessions].filter(([, s]) => s.owner === owner);
   const occupancy = groupOccupancy(sessions, group);
   const groupFull =
     owner === group
       ? occupancy.account + occupancy.children >= maxPerGroup
       : occupancy.children >= childSlots(occupancy, maxPerGroup);
-  const ownCount = own.length + protectedSessions.length;
-  const limit = ownCount >= maxPerOwner ? "owner" : groupFull ? "group" : null;
-  if (limit && ownCount) {
-    if (own.length) return { evict: own[0]![0], refuse: false, limit };
-    return {
-      evict: null,
-      refuse: true,
-      cause: "protegees",
-      limit,
-      protected: protectedSessions.map((p) => p[0]),
-    };
-  }
-  if (groupFull) return { evict: null, refuse: true, cause: "groupe" };
-  return { evict: null, refuse: false };
+  const limit = own.length >= maxPerOwner ? "owner" : groupFull ? "group" : null;
+  if (!limit) return { evict: null, refuse: false };
+  if (!own.length) return { evict: null, refuse: true, cause: "groupe" };
+  const [first] = own
+    .filter(([, s]) => sessionEvictable(s))
+    .sort(([, a], [, b]) => Number(b.isolated) - Number(a.isolated) || a.lastActivity - b.lastActivity);
+  return first
+    ? { evict: first[0], refuse: false, limit }
+    : { evict: null, refuse: true, cause: "protegees", limit, protected: own.map(([sid]) => sid) };
 }

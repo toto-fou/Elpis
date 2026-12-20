@@ -187,17 +187,12 @@ describe("replies of the browser service", () => {
       anything(r, {
         screenshot: () => pick(r, [...TEXTS, null]),
         screenshot_step: () => pick(r, [1, 2, 9, 0, -1]),
-        elements: () => [{ a: 1 }],
       }),
     parseScreenshotReply,
     (v) =>
       isObject(v) &&
       (v["screenshot"] === undefined || v["screenshot"] === null || typeof v["screenshot"] === "string") &&
-      (v["screenshot_step"] === undefined || positiveInteger(v["screenshot_step"])) &&
-      (v["elements"] === undefined || Array.isArray(v["elements"])),
-    (reply, v) => {
-      if (isObject(v) && Array.isArray(v["elements"])) expect(reply.raw["elements"]).toBe(v["elements"]);
-    },
+      (v["screenshot_step"] === undefined || positiveInteger(v["screenshot_step"])),
   );
   prove(
     "parseInspection",
@@ -225,7 +220,6 @@ describe("replies of the browser service", () => {
     (r) =>
       anything(r, {
         session_id: () => pick(r, TEXTS),
-        sid: () => pick(r, TEXTS),
         ok: () => r() < 0.5,
         error: () => pick(r, TEXTS),
         status: () => "started",
@@ -234,7 +228,6 @@ describe("replies of the browser service", () => {
     (v) =>
       isObject(v) &&
       textOrAbsent(v["session_id"]) &&
-      textOrAbsent(v["sid"]) &&
       (v["ok"] === undefined || typeof v["ok"] === "boolean") &&
       textOrAbsent(v["error"]),
   );
@@ -290,7 +283,6 @@ describe("replies of the browser service", () => {
       error: conflict.error,
       session_id: "abc",
     });
-    expect(parseStartReply({ sid: "old" })?.fields).toEqual({ sid: "old" });
     expect(parseStartReply({ session_id: 5 })).toBeNull();
     const item = {
       session_id: "abc",
@@ -339,7 +331,6 @@ describe("replies of the browser service", () => {
         screenshot: () => "a.png",
         screenshot_step: () => 3,
         error: () => "x",
-        elements: () => [1],
         interactives: () => [{ role: "a", type: "b", name: "", text: "t" }],
       });
       const nodes = axExtractNodesFromInspect(v);

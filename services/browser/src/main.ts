@@ -23,36 +23,25 @@ import { registerObserveRoutes } from "./routes/observation.ts";
 import { registerTabRoutes } from "./routes/onglets.ts";
 import { registerPageRoutes } from "./routes/page.ts";
 import { registerMockRoutes } from "./routes/simulations.ts";
-import {
-  startCleanups,
-  gracefulShutdown,
-  MAX_SESSIONS_PER_GROUP,
-  MAX_SESSIONS_PER_OWNER,
-} from "./sessions.ts";
+import { startCleanups, gracefulShutdown } from "./sessions.ts";
 import { gardeJeton } from "./service_auth.ts";
 import { verifierBac } from "./url_guard.ts";
 
-// Started by the tool host in an account's sandbox: Unix socket (FIREFOX_SERVICE_SOCKET) and sandbox token required;
-// the sandbox loopback is reached directly, everything else through the host relay (BROWSER_RELAY_SOCKET), which
-// judges destinations and injects secrets.
-const LISTEN_SOCKET = (process.env.FIREFOX_SERVICE_SOCKET || "").trim();
+// Socket of the service in the sandbox; its loopback is reached directly, everything else through the host relay.
+const LISTEN_SOCKET = process.env.FIREFOX_SERVICE_SOCKET || "/run/elpis/browser.sock";
 // Both tokens, on one line of standard input: the environment of a process is readable from outside it.
-const [TOKEN = "", RELAY_TOKEN = ""] = LISTEN_SOCKET ? fs.readFileSync(0, "utf8").trim().split(" ") : [];
-for (const [missing, name] of [
-  [!LISTEN_SOCKET, "FIREFOX_SERVICE_SOCKET (its Unix socket)"],
-  [!TOKEN, "Its call token, on standard input,"],
-] as const) {
-  if (!missing) continue;
+const [TOKEN = "", RELAY_TOKEN = ""] = fs.readFileSync(0, "utf8").trim().split(" ");
+if (!TOKEN) {
   console.error(
-    `[browser-service] ${name} is required: the browser service only runs inside an account's sandbox, started by the tool host.`,
+    "[browser-service] Its call token, on standard input, is required: the browser service only runs inside an account's sandbox, started by the tool host.",
   );
   process.exit(1);
 }
 // Calls accepted per second, all together (PW_RATE_MAX_PER_S).
 const RATE_MAX_PER_S = Math.max(1, parseInt(process.env.PW_RATE_MAX_PER_S || "300", 10) || 300);
-// The service stops after this many seconds without a call (0 = never).
-const IDLE_EXIT_MS = Math.max(0, parseInt(process.env.BROWSER_IDLE_EXIT_S || "0", 10) || 0) * 1000;
-let lastCallAt = Date.now();
+// Without a call for BROWSER_IDLE_EXIT_S (0: never), the service stops; the host starts it again on the next pw_* tool. A timer holds 24 days at most.
+const IDLE_EXIT_MS = Math.min((Number(process.env.BROWSER_IDLE_EXIT_S) || 0) * 1000, 2 ** 31 - 1);
+const idle = IDLE_EXIT_MS > 0 ? setTimeout(() => void gracefulShutdown(ctx, "idle"), IDLE_EXIT_MS) : null;
 
 const app = express();
 // Call rate bounded before anything else (token included): one caller, the tool host, hence one key; a runaway loop gets 429 instead of saturating the service.
@@ -75,7 +64,7 @@ app.use(
 // Call token checked before the rest, static files included.
 app.use(gardeJeton(TOKEN));
 app.use((_req, _res, next) => {
-  lastCallAt = Date.now();
+  idle?.refresh();
   next();
 });
 app.use(express.json({ limit: "50mb" }));
@@ -85,16 +74,8 @@ app.use((req, _res, next) => {
   next();
 });
 
-// ── Screenshots served as static files (no cache). No CORS header: only
-// Elpis' backend reads them back, server to server.
-app.use(
-  "/screenshots",
-  (req, res, next) => {
-    res.set("Cache-Control", "no-store, no-cache, must-revalidate");
-    next();
-  },
-  express.static(SCREENSHOT_DIR),
-);
+// Screenshots, read back by the tool host alone.
+app.use("/screenshots", express.static(SCREENSHOT_DIR));
 
 createFolders();
 
@@ -106,18 +87,8 @@ app.use((req, res, next) => {
   next();
 });
 
-// ════════════════════════════════════════════════════════════════════
-//  DESTINATIONS (cf. url_guard.js, proxy_guard.js)
-// ════════════════════════════════════════════════════════════════════
-//  The filtering relay (proxy_guard.js) is authoritative: ALL browser traffic
-//  goes through it (navigations, redirects, subresources, WebSocket, service
-//  workers); the sandbox loopback is reached directly, the rest goes to the
-//  host relay, which judges the destination (sandbox network profile, browser
-//  policy). Before a requested navigation (goto, new tab, /start), only the
-//  shape of the address is checked here.
-
 const relay = await startRelay({
-  verify: verifierBac(),
+  verify: verifierBac,
   upstream: {
     socket: process.env.BROWSER_RELAY_SOCKET || "/run/elpis/browser-relay.sock",
     token: RELAY_TOKEN,
@@ -130,9 +101,6 @@ const ctx = creerContexte(relay.port);
 startCleanups(ctx);
 process.on("SIGTERM", () => {
   void gracefulShutdown(ctx, "SIGTERM");
-});
-process.on("SIGINT", () => {
-  void gracefulShutdown(ctx, "SIGINT");
 });
 process.on("uncaughtException", (e) => {
   console.error("[FATAL]", e && e.stack ? e.stack : e);
@@ -180,20 +148,5 @@ app.listen(LISTEN_SOCKET, () => {
   } catch (e) {
     console.error("[LISTEN] chmod", (e as Error).message);
   }
-  console.log(
-    `Browser AGENT Server (Playwright, Chromium headless) running on ${LISTEN_SOCKET} (TTL: 15min, ${MAX_SESSIONS_PER_OWNER} sessions per owner, ${MAX_SESSIONS_PER_GROUP} for the account, subagents included)`,
-  );
+  console.log(`[LISTEN] ${LISTEN_SOCKET}`);
 });
-// Without a call for BROWSER_IDLE_EXIT_S, the service stops (the host restarts it on the next pw_* tool).
-if (IDLE_EXIT_MS > 0) {
-  let stopping = false;
-  setInterval(
-    () => {
-      if (!stopping && Date.now() - lastCallAt > IDLE_EXIT_MS) {
-        stopping = true;
-        void gracefulShutdown(ctx, "idle", 0);
-      }
-    },
-    Math.min(30000, IDLE_EXIT_MS),
-  ).unref();
-}

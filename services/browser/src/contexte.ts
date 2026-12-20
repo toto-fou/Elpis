@@ -78,7 +78,6 @@ export interface GesteEnregistre extends EvenementEnregistre, EvenementSelect {
   option_locator?: CibleEnregistree;
   frames?: string[];
   script?: string;
-  in_all_frames?: boolean;
 }
 
 /** Recorder of a session (pw_recorder). */
@@ -94,6 +93,8 @@ interface Enregistreur {
 
 /** Browser session of an owner: its context, active tab and journals. */
 export interface Session {
+  /** Id made by this service: the only one a file name is built from. */
+  id: string;
   context: BrowserContext;
   page: Page;
   owner: string;
@@ -103,7 +104,6 @@ export interface Session {
   networkLog: JournalReseau;
   downloads: Telechargement[];
   tabs: Page[];
-  mousePos: { x: number; y: number };
   createdAt: number;
   lastActivity: number;
   traceActive: boolean;
@@ -112,10 +112,9 @@ export interface Session {
   /** TLS policy of the vault secret the session was opened for (never reused afterwards). */
   tls: string | null;
   _frozenPings?: number;
-  screenshotCounter?: number;
+  screenshotCounter: number;
   ongletsOuverts?: Page[];
   ongletsFermes?: OngletFerme[];
-  reveilsOnglet?: (() => void)[];
   _connexionEnCours?: boolean;
   /** Une connexion avec un secret du coffre a eu lieu sur cette session (pour sa durée de vie). */
   _aConnecte?: boolean;
@@ -148,8 +147,6 @@ export interface ServiceContext {
   /** Chromium shared by the sessions, and its launch in progress. */
   navigateur: Browser | null;
   lancement: Promise<Browser> | null;
-  /** Cleanup timers, stopped at shutdown. */
-  readonly minuteries: ReturnType<typeof setInterval>[];
 }
 
 /** Fresh context of a service whose relay listens on `port`. */
@@ -161,7 +158,6 @@ export function creerContexte(port: number): ServiceContext {
     proxy: { server: `http://127.0.0.1:${port}`, bypass: "<-loopback>" },
     navigateur: null,
     lancement: null,
-    minuteries: [],
   };
 }
 

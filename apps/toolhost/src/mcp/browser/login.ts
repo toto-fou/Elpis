@@ -158,11 +158,11 @@ async function connexionParRelais(
   origine: string,
   secret: SecretApplicable,
 ): Promise<unknown> {
-  const compte = lien.relais?.compte ?? "";
+  const { compte } = lien.relais;
   const relais = relayOf(compte);
   const differee = resolutionDifferee(s.secrets ?? null, "web-login", origine, secret.name);
   if (differee === null) return HORS_APPLICATION;
-  if (relais === null || !compte)
+  if (relais === null)
     return errPw("browser_sandbox_unavailable", "", {
       message: "The secret relay of your sandbox browser is not running.",
       fix: 'Open the login page again with pw_session(action="start", url=..., secret=...), then call pw_login.',
@@ -179,7 +179,7 @@ async function connexionParRelais(
     dureeMs: bindingLifetimeMs(),
     resoudre: differee,
   });
-  lien.relais?.ids.push(id);
+  lien.relais.ids.push(id);
   relais.armer(id, DELAI_LOGIN_S * 1000);
   const brut = await client
     .req("POST", "/login", {

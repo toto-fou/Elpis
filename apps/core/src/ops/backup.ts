@@ -34,6 +34,7 @@ import {
   ouvrirFeuille,
   parcourirSous,
 } from "@elpis/security";
+import { AGENT_RUN_DIR, WORK_SUBDIR } from "@elpis/sandbox/shared";
 import { transferer } from "./transfert";
 import { EcrivainZip, ZIP64_LIMIT } from "./zip-disque";
 import type { DateHeureZip } from "@elpis/common";
@@ -55,9 +56,6 @@ export const HOST_ONLY = [
 export const RUNTIME_DIRS = ["logs", "run", "rag-cache", "file_history", "browser-relay-ca"] as const;
 /** Data folders a setting can move: archived as `user_db/<name>/`, their default place, wherever the instance keeps them. */
 export const MOVABLE_DIRS = { memory: "memoire", globalSkills: "global_skills" } as const;
-export const WORK_SUBDIR = "work";
-export const AGENT_RUN_DIR = ".elpis-agent";
-export const BROWSER_STATES_DIR = ".elpis-browser";
 const RELAY_DIR = ".elpis-relay";
 const DL_SPOOL = ".dl_spool";
 /** Tool host folders at the root of the sandboxes (relay, locks, preview cache): made again when needed, neither backed up nor restored. */

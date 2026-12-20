@@ -18,11 +18,12 @@ import type { Socket } from "node:net";
 import { Transform } from "node:stream";
 import type { Duplex, TransformCallback } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { connect as connexionTls, getCACertificates, TLSSocket } from "node:tls";
+import { connect as connexionTls, createSecureContext, getCACertificates, TLSSocket } from "node:tls";
+import type { ConnectionOptions, SecureContext } from "node:tls";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
 import { isErrno } from "@elpis/common";
-import { O_PATH } from "@elpis/security";
+import { saisirSocket } from "@elpis/security";
 
 import { Feuilles } from "./autorite";
 import { traceStreamAbort, warnNameOnly } from "./trace";
@@ -429,16 +430,12 @@ class Detecteur extends Transform {
   }
 }
 
-const O_CLOEXEC = 0o2000000;
-
 /** Socket ouvert à tous (0666 : le service du bac n'a pas l'UID de l'hôte) sans suivre de lien posé par le bac : saisi en O_PATH|O_NOFOLLOW, vérifié socket, droits posés par /proc/self/fd sur ce seul inode ; son inode. */
 export function ouvrirSocketATous(chemin: string): number {
-  const fd = openSync(chemin, O_PATH | constants.O_NOFOLLOW | O_CLOEXEC);
+  const fd = saisirSocket(chemin);
   try {
-    const st = fstatSync(fd);
-    if (!st.isSocket()) throw new Error(`${chemin}: not a socket`);
     chmodSync(`/proc/self/fd/${fd}`, 0o666);
-    return st.ino;
+    return fstatSync(fd).ino;
   } finally {
     closeSync(fd);
   }
@@ -539,6 +536,8 @@ export class RelaisNavigateur {
   private dossierFd: number | null = null;
   /** Octets de corps de requête gardés en mémoire en ce moment (borne `tamponsMax`). */
   private tampons = 0;
+  /** Autorités des serveurs joints, chargées une fois. */
+  private amont: SecureContext | undefined;
 
   private readonly o: OptionsRelais;
 
@@ -579,11 +578,6 @@ export class RelaisNavigateur {
     });
     srv.on("connection", (s: Socket) => this.suivre(s));
     return srv;
-  }
-
-  /** Empreinte de l'autorité qui signe les certificats de ce relais (une autre après une rotation : relais à recréer). */
-  get empreinteAutorite(): string {
-    return this.o.autorite.empreinte;
   }
 
   /** Écoute de nouveau (socket retiré ou remplacé dans le bac), liaisons gardées. */
@@ -687,10 +681,6 @@ export class RelaisNavigateur {
     this.liaisons.delete(id);
   }
 
-  oublierTout(): void {
-    this.liaisons.clear();
-  }
-
   /** Liaisons en cours (identifiants, pour les tests et l'état). */
   ids(): string[] {
     return this.vivantes().map((e) => e.l.id);
@@ -749,13 +739,16 @@ export class RelaisNavigateur {
   private optionsTls(
     hote: string,
     exactes: readonly EtatLiaison[],
-  ): Pick<OptionsHttps, "servername" | "rejectUnauthorized" | "ca"> {
-    return {
-      ...(isIP(hote) ? {} : { servername: hote }),
-      rejectUnauthorized: !(exactes.length > 0 && exactes.every((e) => e.l.tls === "insecure")),
+  ): Pick<ConnectionOptions, "servername" | "rejectUnauthorized" | "secureContext"> {
+    this.amont ??= createSecureContext({
       ca: this.o.caAmont
         ? [...this.o.caAmont]
         : [...new Set([...getCACertificates("default"), ...getCACertificates("system")])],
+    });
+    return {
+      ...(isIP(hote) ? {} : { servername: hote }),
+      rejectUnauthorized: !(exactes.length > 0 && exactes.every((e) => e.l.tls === "insecure")),
+      secureContext: this.amont,
     };
   }
 

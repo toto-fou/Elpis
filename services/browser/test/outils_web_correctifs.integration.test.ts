@@ -2,10 +2,10 @@
 // services/browser/test/outils_web_correctifs.integration.test.ts — vrai service et Chromium contre des pages locales (127.0.0.1, boucle locale jointe directement comme dans le bac) : clic qui navigue dans le délai du client, goto en échec, recorder sans secret, même cible même élément dans tous les outils, délai explicite d'une étape, sélecteurs uniques en shadow DOM, contenu de la page jamais masqué.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import http from "node:http";
+import type http from "node:http";
 import os from "node:os";
 
-import { startService, portOf, freePort, skipReason } from "./helpers/service.ts";
+import { startWithSite, freePort, skipReason } from "./helpers/service.ts";
 import type { Service } from "./helpers/service.ts";
 
 const SAUTER = await skipReason();
@@ -66,7 +66,7 @@ interface Corps extends Geste {
 }
 
 let service!: Service<Corps>;
-let pages!: http.Server;
+let stop: (() => Promise<void>) | undefined;
 let base = "";
 let sid = "";
 
@@ -98,22 +98,13 @@ const ouvrir = (chemin: string) => api("/action", { type: "goto", url: `${base}$
 
 before(async () => {
   if (SAUTER) return;
-  pages = http.createServer(gestionnaire);
-  await new Promise<void>((r) => pages.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${portOf(pages)}`;
-  service = await startService<Corps>();
+  ({ service, base, stop } = await startWithSite<Corps>(gestionnaire));
   const r = await service.post("/start", { owner: OWNER, url: `${base}/`, isolated: true });
   assert.equal(r.status, 200, r.text);
   sid = r.body.session_id;
 });
 
-after(async () => {
-  if (service) await service.stop();
-  if (pages) {
-    pages.closeAllConnections();
-    await new Promise((r) => pages.close(r));
-  }
-});
+after(() => stop?.());
 
 test(
   "clic vers une page au DOMContentLoaded lent : succès avant le délai du client, URL d'arrivée et nav_warning",
@@ -196,7 +187,6 @@ test(
       (
         await api("/evaluate", {
           script: 'document.querySelector("#nouveau").value = "hunter3-SECRET"',
-          in_all_frames: true,
         })
       ).status,
       200,

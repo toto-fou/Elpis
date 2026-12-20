@@ -3,7 +3,7 @@
 import type { Application, Request, Response } from "express";
 import type { Frame, Locator, Page, Route } from "playwright";
 import type { ServiceContext, Session } from "../contexte.ts";
-import { refusUrl } from "../destinations.ts";
+import { refusUrl } from "../url_guard.ts";
 import { brancherOnglet } from "../evenements.ts";
 import { ACTION_TIMEOUT_MS, NOT_FOUND_GRACE_MS, cibleDepuisParams } from "../localisateur.ts";
 import { intercepteurs } from "../requete.ts";
@@ -128,12 +128,12 @@ interface SuiviIssue {
 // Le modèle ne saisit jamais un secret par un geste : /login_precheck contrôle les champs sans valeur ; /login, en une requête exclusive (toute
 // autre route de la session répond 409 secret_login_busy), isole la session, recharge la page depuis le réseau, saisit, soumet, juge l'issue et
 // remplace les documents qui ont reçu le secret. Avant et après, la session est ordinaire.
-const BUDGET_LOGIN_MS = parseInt(process.env.PW_LOGIN_BUDGET_MS || "40000", 10);
+const BUDGET_LOGIN_MS = 40_000;
 // Attente d'une réaction de la page après la soumission (navigation, champ retiré), sauf requête porteuse encore en vol.
-const REACTION_LOGIN_MS = parseInt(process.env.PW_LOGIN_REACTION_MS || "15000", 10);
-const POST_BUDGET_MS = parseInt(process.env.PW_LOGIN_POST_BUDGET_MS || "15000", 10);
+const REACTION_LOGIN_MS = 15_000;
+const POST_BUDGET_MS = 15_000;
 // Plafond absolu d'une connexion depuis l'arrivée de la requête, post-traitement compris.
-const PLAFOND_LOGIN_MS = parseInt(process.env.PW_LOGIN_CEILING_MS || "62000", 10);
+const PLAFOND_LOGIN_MS = 62_000;
 const FERMETURE_MS = 4000;
 const CLES_CIBLE_LOGIN = [
   "ref",
@@ -453,12 +453,7 @@ async function issueConnexion(page: Page, p: PrepLogin, suivi: SuiviIssue): Prom
 }
 
 // Garde réseau de /login : aucun script de service worker enregistré ; pendant la saisie, toute requête vers une autre origine est coupée ; ensuite, une requête qui porte le mot de passe (adresse, corps, en-têtes) ne part qu'en POST vers son origine, sans suivre un 307/308 ailleurs.
-export function gardeReseau(
-  formes: string[],
-  origineSecret: string | null,
-  etat: EtatGarde,
-  refus: (url: string) => Promise<string | null> = refusUrl,
-) {
+export function gardeReseau(formes: string[], origineSecret: string | null, etat: EtatGarde) {
   return async (route: Route) => {
     const rq = route.request();
     if (rq.headers()["service-worker"] === "script")
@@ -474,11 +469,7 @@ export function gardeReseau(
       etat.bloquees++;
       return route.abort(raison).catch(tolerated("connexion.abort"));
     };
-    if (
-      rq.method() !== "POST" ||
-      origineDe(rq.url()) !== origineSecret ||
-      (await refus(rq.url()).catch(tolerated("connexion.refusUrl", "refus")))
-    )
+    if (rq.method() !== "POST" || origineDe(rq.url()) !== origineSecret || refusUrl(rq.url()))
       return bloquer("blockedbyclient");
     etat.enVol++;
     // La requête suit le chemin du navigateur jusqu'au relais de l'hôte, qui seul remplace le substitut par la valeur.

@@ -7,7 +7,6 @@ import type { Base } from "@elpis/db";
 import {
   ClientNavigateur,
   errPw,
-  jugeRelaisBac,
   parsePageState,
   parseSessionsList,
   pwOwner,
@@ -21,8 +20,7 @@ import { current, lireSousAgent } from "@elpis/security";
 import type { SousAgentHote } from "@elpis/security";
 
 import type { Journal } from "../../journal";
-import { bacDuCompteOutil } from "../espace";
-import { startFailure, BrowserUnavailable, browserOverrides, accountService } from "./sandbox-service";
+import { accountJudge, accountService, BrowserUnavailable, notStarted } from "./sandbox-service";
 import { liaison } from "./liaisons";
 import { refusSecret } from "./secrets";
 import type { PortSecrets } from "./secrets";
@@ -83,7 +81,7 @@ export async function ouvrirAppel(
   try {
     service = await accountService(username);
   } catch (e) {
-    const panne = e instanceof BrowserUnavailable ? e : new BrowserUnavailable(startFailure(username, e));
+    const panne = e instanceof BrowserUnavailable ? e : notStarted(username, e);
     return { refus: errPw("browser_sandbox_unavailable", "", { message: panne.message, fix: panne.fix }) };
   }
   return {
@@ -106,13 +104,7 @@ export async function ouvrirAppel(
 export async function refusUrlAppel(appel: Appel, url: unknown): Promise<Dict | null> {
   const texte = typeof url === "string" ? url.trim() : "";
   if (/^about:blank$/iu.test(texte)) return null;
-  let u: URL | null;
-  try {
-    u = new URL(texte);
-  } catch (e) {
-    if (!(e instanceof TypeError)) throw e;
-    u = null;
-  }
+  const u = URL.parse(texte);
   const refus = (motif: string): Dict =>
     errPw("url_blocked", "", {
       message: `Address refused by the browser policy: ${motif}. URL: ${texte.slice(0, 200)}.`,
@@ -124,12 +116,7 @@ export async function refusUrlAppel(appel: Appel, url: unknown): Promise<Dict | 
   if (hote === "localhost" || hote.endsWith(".localhost") || /^127\./u.test(hote) || hote === "::1")
     return null;
   const port = Number(u.port || (u.protocol === "https:" ? 443 : 80));
-  let juge = browserOverrides.judge?.(appel.username) ?? null;
-  if (juge === null) {
-    const profil = (await bacDuCompteOutil(appel.username)).networkProfile;
-    juge = jugeRelaisBac(() => profil);
-  }
-  const v = await juge(hote, port);
+  const v = await accountJudge(appel.username)(hote, port);
   return v.ok ? null : refus(v.motif);
 }
 

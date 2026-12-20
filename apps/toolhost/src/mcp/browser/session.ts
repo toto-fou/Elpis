@@ -11,6 +11,7 @@ import type { SecretApplicable } from "../../rappel";
 import { listeDesSessions, ouvrirAppel, refusUrlAppel } from "./appel";
 import type { Appel, ServicesBrowser } from "./appel";
 import { lier, oublier, oublierProprietaire, sessionDuSecret } from "./liaisons";
+import type { LiaisonSession } from "./liaisons";
 import { bindingLifetimeMs, bindToRelay, forgetAtRelay } from "./sandbox-service";
 import { applicables, HORS_APPLICATION, refusSecret, resolutionDifferee, SANS_IDENTIFIANT } from "./secrets";
 import { bestEffortQuiet } from "../../best-effort";
@@ -176,7 +177,7 @@ async function startSession(
     if (resumed !== null) return resumed;
   }
   const tls = choice?.secret.tls ?? "strict";
-  let relay: { compte: string; ids: string[] } | undefined;
+  let link: LiaisonSession | null = null;
   let serviceBinding: { key: string; origins: string[] } | null = null;
   if (choice !== null) {
     const origins = choice.secret.origins.length ? choice.secret.origins : [choice.origin];
@@ -204,7 +205,14 @@ async function startSession(
         message: "The secret relay of your sandbox browser is not running.",
         fix: "Retry pw_session(action='start', ...).",
       });
-    relay = { compte: username, ids: [id] };
+    link = {
+      secret: choice.secret.name,
+      kind: choice.secret.kind,
+      origines: origins,
+      tls,
+      sousAgents: choice.secret.subagents,
+      relais: { compte: username, ids: [id] },
+    };
     if (bindingKey !== null) serviceBinding = { key: bindingKey, origins: [...origins] };
   }
   const body: Dict = {
@@ -229,31 +237,23 @@ async function startSession(
     if (a[k] && !(k === "isolated" && scope === "compte-delegue")) body[k] = true;
   const started = parseStartReply(await client.req("POST", "/start", { json: body }));
   if (started === null) {
-    if (relay) forgetAtRelay(relay.compte, relay.ids);
+    if (link !== null) forgetAtRelay(username, link.relais.ids);
     return errPw("invalid_response", "", {
       message: "The browser service's reply to start could not be read, so no session was recorded for you.",
       fix: "Retry pw_session(action='start', ...).",
     });
   }
   const result = started.raw;
-  const sid = started.fields.session_id || started.fields.sid;
+  const sid = started.fields.session_id;
   const isOpen = !started.fields.error && started.fields.ok !== false;
   if (sid && username && isOpen)
     await bestEffortQuiet("browser: recording the session owner", () => recordPwSessionOwner(sid, username));
-  if (choice !== null && isOpen && sid) {
-    lier(client.owner, sid, {
-      secret: choice.secret.name,
-      kind: choice.secret.kind,
-      origines: choice.secret.origins.length ? choice.secret.origins : [choice.origin],
-      tls,
-      sousAgents: choice.secret.subagents,
-      ...(relay ? { relais: relay } : {}),
-    });
-    result["secret"] = choice.secret.name;
-    if (choice.secret.kind === "web-login") result["secret_note"] = loginNote(choice.secret.name);
-  }
+  if (link !== null && isOpen && sid) {
+    lier(client.owner, sid, link);
+    result["secret"] = link.secret;
+    if (link.kind === "web-login") result["secret_note"] = loginNote(link.secret);
+  } else if (link !== null) forgetAtRelay(username, link.relais.ids);
   if (vault.notice && isOpen) result["secret_warning"] = vault.notice;
-  if (relay && !(choice !== null && isOpen && sid)) forgetAtRelay(relay.compte, relay.ids);
   return result;
 }
 

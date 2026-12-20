@@ -45,8 +45,6 @@ type OptionsClicPw = NonNullable<Parameters<Locator["click"]>[0]>;
 interface OptionsSmartClick {
   timeout?: number;
   button?: OptionsClicPw["button"];
-  modifiers?: OptionsClicPw["modifiers"];
-  human?: boolean;
   /** Point de clic dans l'élément, en pixels depuis son coin haut gauche. */
   position?: { x: number; y: number } | null;
   params?: ParamsCible | null;
@@ -69,12 +67,6 @@ interface ClicReussi {
   element?: ElementClique;
   locator?: Locator | null;
   cadre?: Page | Frame | null;
-}
-
-/** Point d'une trajectoire de souris. */
-interface Point {
-  x: number;
-  y: number;
 }
 
 // Premier élément visible d'une liste (les `max` premiers examinés), null sinon.
@@ -620,14 +612,7 @@ export async function smartClick(
   selector: string,
   opts: OptionsSmartClick = {},
 ): Promise<ClicReussi> {
-  const {
-    timeout = 8000,
-    button = "left",
-    modifiers = [],
-    human = false,
-    position = null,
-    params = null,
-  } = opts;
+  const { timeout = 8000, button = "left", position = null, params = null } = opts;
   const FAST = 2000;
   const resolved = await resoudreRepli(page, selector, { params, coords: true });
   const fin = (strategy: string): ClicReussi => ({
@@ -644,8 +629,7 @@ export async function smartClick(
     if (!resolved.hit) throw erreurInterception(resolved.element, resolved.cover);
     if (resolved.element && resolved.element.disabled)
       throw erreurCodee("element_disabled", `<${resolved.element.css}> is disabled: nothing was clicked.`);
-    if (human && button === "left") await humanClick(page, resolved.coords.x, resolved.coords.y);
-    else await page.mouse.click(resolved.coords.x, resolved.coords.y, { button });
+    await page.mouse.click(resolved.coords.x, resolved.coords.y, { button });
     return {
       success: true,
       strategy: resolved.strategy,
@@ -667,14 +651,7 @@ export async function smartClick(
   // Stratégie 1 : clic Playwright (attend que l'élément soit actionnable et non couvert)
   try {
     await scrollIntoViewIfNeeded(loc);
-    if (human && button === "left") {
-      const etat = await etatClic(loc, position);
-      if (etat && etat.visible && etat.hit) {
-        await humanClick(page, etat.x, etat.y);
-        return fin("1-human");
-      }
-    }
-    await loc.click({ timeout, button, modifiers, ...(position ? { position } : {}) });
+    await loc.click({ timeout, button, ...(position ? { position } : {}) });
     return fin("1-playwright");
   } catch (e) {
     premiere = e as Error;
@@ -702,7 +679,7 @@ export async function smartClick(
   if (!etat.hit) throw erreurInterception(etat.element, etat.cover);
   if (etat.disabled) throw Object.assign(premiere, { code: "element_disabled" });
   try {
-    await loc.click({ timeout: FAST, button, modifiers, ...(position ? { position } : {}) });
+    await loc.click({ timeout: FAST, button, ...(position ? { position } : {}) });
     return fin("2-overlay+pointer-fix");
   } catch (e) {
     errors.push(`S2: ${(e as Error).message.substring(0, 80)}`);
@@ -710,7 +687,7 @@ export async function smartClick(
 
   // Stratégie 3 : clic forcé au point vérifié (l'élément y est le premier touché)
   try {
-    await loc.click({ timeout: FAST, force: true, button, modifiers, ...(position ? { position } : {}) });
+    await loc.click({ timeout: FAST, force: true, button, ...(position ? { position } : {}) });
     return fin("3-force");
   } catch (e) {
     errors.push(`S3: ${(e as Error).message.substring(0, 80)}`);
@@ -731,46 +708,4 @@ export async function smartClick(
     ),
     { code: "click_failed" },
   );
-}
-
-// ==========================================
-// MOUVEMENT DE SOURIS HUMAIN (Courbes de Bézier)
-// ==========================================
-function bezierCurve(start: Point, end: Point, steps = 25): Point[] {
-  const cp1x = start.x + (end.x - start.x) * 0.3 + (Math.random() - 0.5) * 80;
-  const cp1y = start.y + (end.y - start.y) * 0.1 + (Math.random() - 0.5) * 80;
-  const cp2x = start.x + (end.x - start.x) * 0.7 + (Math.random() - 0.5) * 40;
-  const cp2y = start.y + (end.y - start.y) * 0.9 + (Math.random() - 0.5) * 40;
-  const points: Point[] = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const it = 1 - t;
-    points.push({
-      x: it * it * it * start.x + 3 * it * it * t * cp1x + 3 * it * t * t * cp2x + t * t * t * end.x,
-      y: it * it * it * start.y + 3 * it * it * t * cp1y + 3 * it * t * t * cp2y + t * t * t * end.y,
-    });
-  }
-  return points;
-}
-
-export async function humanMouseMove(
-  page: Page,
-  fromX: number,
-  fromY: number,
-  toX: number,
-  toY: number,
-): Promise<void> {
-  const points = bezierCurve({ x: fromX, y: fromY }, { x: toX, y: toY }, 20 + Math.floor(Math.random() * 15));
-  for (const p of points) {
-    await page.mouse.move(p.x, p.y);
-    await page.waitForTimeout(3 + Math.floor(Math.random() * 8));
-  }
-}
-
-export async function humanClick(page: Page, x: number, y: number): Promise<void> {
-  const fromX = 960 + (Math.random() - 0.5) * 200;
-  const fromY = 540 + (Math.random() - 0.5) * 200;
-  await humanMouseMove(page, fromX, fromY, x, y);
-  await page.waitForTimeout(50 + Math.floor(Math.random() * 120));
-  await page.mouse.click(x, y);
 }

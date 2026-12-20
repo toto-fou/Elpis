@@ -305,7 +305,7 @@ before(async () => {
       res.writeHead(200, { "content-type": "text/html" });
       res.end("<title>TLS</title><h1>Chiffré</h1>");
     }, cle);
-  service = await startService<Corps>({ env: { BROWSER_MAX_SESSIONS_PER_OWNER: "2" } });
+  service = await startService<Corps>();
 });
 
 after(async () => {
@@ -916,6 +916,8 @@ test(
     const b = await service.post("/start", { owner: o, url: `${site.base}/login`, tls: "strict" });
     assert.equal(b.body.status, "started", b.text);
     assert.notEqual(b.body.session_id, a.body.session_id);
+    const b2 = await service.post("/start", { owner: o, url: `${site.base}/login`, tls: "strict" });
+    assert.equal(b2.body.evicted_sessions, undefined, b2.text);
     const reprise = await service.post("/start", { owner: o, url: `${site.base}/` });
     assert.equal(reprise.body.reused, true);
     assert.equal(reprise.body.session_id, a.body.session_id);
@@ -932,13 +934,13 @@ test(
       [c.body.session_id],
     );
     const ids = (await service.get(`/sessions?owner=${o}`)).body.sessions.map((s) => s.session_id);
-    assert.deepEqual(ids.sort(), [b.body.session_id, d.body.session_id].sort());
+    assert.deepEqual(ids.sort(), [b, b2, d].map((x) => x.body.session_id).sort());
     const e = await service.post("/start", { owner: o, url: `${site.base}/`, isolated: true });
     assert.equal(e.status, 503, e.text);
     assert.equal(e.body.code, "browser_quota");
     assert.deepEqual(
       e.body.protected_sessions.map((p) => p.why),
-      ["opened for a secret", "opened for a secret"],
+      Array(3).fill("opened for a secret"),
     );
     for (const sid of ids) await arreter(o, sid);
   },

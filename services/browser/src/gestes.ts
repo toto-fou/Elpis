@@ -4,11 +4,10 @@ import path from "path";
 import type { Locator, Page } from "playwright";
 
 import type { ServiceContext } from "./contexte.ts";
-import { humanMouseMove } from "./interaction.ts";
 import { locatorFromParams, smartResolveLocator } from "./localisateur.ts";
 import { erreurCodee } from "./requete.ts";
 import type { ParamsCible } from "./result_util.ts";
-import { noteFailure, tolerated } from "./best-effort.ts";
+import { networkQuiet, noteFailure, tolerated } from "./best-effort.ts";
 
 /** Fichier d'un upload prêt pour setInputFiles. */
 interface FichierUpload {
@@ -83,11 +82,8 @@ interface Depliage {
 interface CorpsGlisser {
   to?: ParamsCible | null;
   target_selector?: string;
-  dx?: number | null;
-  dy?: number | null;
   direction?: string;
   amount?: number;
-  human?: boolean;
 }
 
 /** Glisser-déposer fait : moyen, destination résolue, ou décalage appliqué. */
@@ -291,11 +287,7 @@ export async function postActionWait(
 ): Promise<void> {
   if (!wait_after) return;
   if (typeof wait_after === "number") await page.waitForTimeout(wait_after);
-  else if (wait_after === "network")
-    await Promise.race([
-      page.waitForLoadState("networkidle").catch(tolerated("gestes.waitForLoadState")),
-      page.waitForTimeout(6000),
-    ]);
+  else if (wait_after === "network") await networkQuiet(page, 6000);
   else if (typeof wait_after === "string" && wait_after.startsWith("selector:")) {
     const sel = wait_after.replace("selector:", "");
     await page
@@ -405,6 +397,18 @@ async function html5DragDrop(srcLoc: Locator, dstLoc: Locator): Promise<boolean>
     }, dstHandle)
     .catch(tolerated("gestes.evaluate", false));
 }
+
+/** Offset in pixels of a direction; `fallback` when it is absent or unknown. */
+export function decalage(direction: string | undefined, amount: number, fallback = "down"): [number, number] {
+  const axes: Record<string, [number, number]> = {
+    down: [0, amount],
+    up: [0, -amount],
+    right: [amount, 0],
+    left: [-amount, 0],
+  };
+  return axes[direction ?? fallback] ?? axes[fallback]!;
+}
+
 export async function performDrag(
   ctx: ServiceContext,
   page: Page,
@@ -412,7 +416,7 @@ export async function performDrag(
   body: CorpsGlisser | null | undefined,
   timeout: number,
 ): Promise<Glisser> {
-  const { to, target_selector, dx, dy, direction, amount, human = false } = body || {};
+  const { to, target_selector, direction, amount } = body || {};
   let dstLoc: Locator | null = null,
     dstVia: string | null = null;
   if (
@@ -433,21 +437,6 @@ export async function performDrag(
     }
   }
   if (dstLoc) {
-    const sb = await srcLoc.boundingBox().catch(tolerated("gestes.boundingBox", null));
-    const db = await dstLoc.boundingBox().catch(tolerated("gestes.boundingBox", null));
-    if (human && sb && db) {
-      await humanMouseMove(page, 960, 540, sb.x + sb.width / 2, sb.y + sb.height / 2);
-      await page.mouse.down();
-      await humanMouseMove(
-        page,
-        sb.x + sb.width / 2,
-        sb.y + sb.height / 2,
-        db.x + db.width / 2,
-        db.y + db.height / 2,
-      );
-      await page.mouse.up();
-      return { method: "human-drag", destination: dstVia };
-    }
     let dragErr: string | null = null;
     try {
       await srcLoc.dragTo(dstLoc, { timeout });
@@ -459,30 +448,16 @@ export async function performDrag(
       return { method: "html5-events", destination: dstVia, dragto_error: dragErr };
     throw new Error(`drag failed: ${dragErr}`);
   }
-  let ddx = dx,
-    ddy = dy;
-  const noXY = (ddx === undefined || ddx === null) && (ddy === undefined || ddy === null);
-  if (noXY && (direction || amount !== undefined)) {
-    const amt = amount === undefined ? 100 : Number(amount);
-    const map: Record<string, [number, number]> = {
-      down: [0, amt],
-      up: [0, -amt],
-      right: [amt, 0],
-      left: [-amt, 0],
-    };
-    [ddx, ddy] = map[direction || "right"] || [amt, 0];
-  }
-  if ((ddx === undefined || ddx === null) && (ddy === undefined || ddy === null))
-    throw new Error(
-      "drag needs a destination (to=/target_selector=) or an offset (direction=/amount=, dx/dy)",
-    );
+  if (!direction && amount === undefined)
+    throw new Error("drag needs a destination (to=/target_selector=) or an offset (direction=/amount=)");
+  const [dx, dy] = decalage(direction, amount ?? 100, "right");
   const box = await srcLoc.boundingBox();
   if (!box) throw new Error("drag source has no bounding box (hidden?)");
   const cx = box.x + box.width / 2,
     cy = box.y + box.height / 2;
   await page.mouse.move(cx, cy);
   await page.mouse.down();
-  await page.mouse.move(cx + (ddx || 0), cy + (ddy || 0), { steps: 15 });
+  await page.mouse.move(cx + dx, cy + dy, { steps: 15 });
   await page.mouse.up();
-  return { method: "offset", dx: ddx || 0, dy: ddy || 0 };
+  return { method: "offset", dx, dy };
 }

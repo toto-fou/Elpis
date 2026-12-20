@@ -108,8 +108,8 @@ ignored (one info line from the tool host at start).
   another account made (rootless Docker and `userns-remap` shift these numbers: the host reads the
   right one at each start). With `sudo`, the agent is root in its sandbox and reaches all of it.
 - **Start and stop.** The first `pw_*` call of the account (`accountService`,
-  `apps/toolhost/src/mcp/browser/sandbox-service.ts`) makes sure the container runs, opens the account's
-  secret relay, copies the relay CA certificate to `/run/elpis/browser-ca.crt`, then starts the
+  `apps/toolhost/src/mcp/browser/sandbox-service.ts`) makes sure the container runs, copies the relay
+  CA certificate to `/run/elpis/browser-ca.crt`, opens the account's secret relay, then starts the
   bundle with `docker exec`; the start script trusts the CA in the service's own profile. The
   service only listens on `/run/elpis/browser.sock` and stops after `browser.sandbox_idle_minutes`
   (15) without a call; the next tool starts it again (`browser_service_unreachable` when it stops
@@ -138,7 +138,7 @@ ignored (one info line from the tool host at start).
   without following links (`O_PATH|O_NOFOLLOW`, checked to be a socket). At startup, main sends
   `/cleanup_children` to the service of every sandbox that has a service token (orphaned
   sub-agent sessions, see "Web session" in [subagents.md](subagents.md)).
-- **Network.** Inside the sandbox, the service's filtering proxy (`proxy_guard.js`) reaches the
+- **Network.** Inside the sandbox, the service's filtering proxy (`proxy_guard.ts`) reaches the
   sandbox loopback directly (`localhost`, `127.0.0.0/8`, `::1`: sites served in `/work`), and
   sends everything else to the **secret relay** of the host over `/run/elpis/browser-relay.sock`
   (`CONNECT` for https, absolute-form requests for http, a relay token). The relay

@@ -3,14 +3,14 @@
 import type { Application, Request, Response } from "express";
 
 import type { ServiceContext } from "../contexte.ts";
-import { groupOccupancy, ownerFromRequest, sessionsToClean, oldChildSessions } from "../session_util.ts";
 import {
-  MAX_SESSIONS_PER_GROUP,
-  MAX_SESSIONS_PER_OWNER,
-  SESSION_TTL_MS,
-  closeSession,
-  killZombieProcesses,
-} from "../sessions.ts";
+  groupOccupancy,
+  ownerFromRequest,
+  sessionsToClean,
+  sessionSummary,
+  oldChildSessions,
+} from "../session_util.ts";
+import { MAX_SESSIONS_PER_GROUP, MAX_SESSIONS_PER_OWNER, SESSION_TTL_MS, closeSession } from "../sessions.ts";
 
 /** Requête de /sessions. */
 interface QuerySessions {
@@ -39,13 +39,9 @@ export function registerAdminRoutes(app: Application, ctx: ServiceContext) {
       if (!owner || s.owner !== owner) continue;
       list.push({
         session_id: sid,
-        owner: s.owner || null,
-        idle_sec: Math.round((now - (s.lastActivity || now)) / 1000),
-        age_sec: Math.round((now - (s.createdAt || now)) / 1000),
-        url: s.page?.url?.()?.substring(0, 120) || "?",
-        tabs: s.tabs?.length || 1,
-        active_tab: s.tabs ? s.tabs.indexOf(s.page) : 0,
-        ttl_remaining_sec: Math.max(0, Math.round((SESSION_TTL_MS - (now - (s.lastActivity || now))) / 1000)),
+        owner,
+        ...sessionSummary(s, now, 120),
+        ttl_remaining_sec: Math.max(0, Math.round((SESSION_TTL_MS - (now - s.lastActivity)) / 1000)),
         ...(s.isolated ? { isolated: true } : {}),
         ...(s.tls ? { secret: true } : {}),
       });
@@ -70,8 +66,7 @@ export function registerAdminRoutes(app: Application, ctx: ServiceContext) {
     const owner = ownerFromRequest(req);
     if (!owner) return res.status(400).json({ error: "owner required." });
     const siennes = sessionsToClean(sessions, owner);
-    for (const sid of siennes) await closeSession(ctx, sid, "force_cleanup");
-    killZombieProcesses();
+    await Promise.all(siennes.map((sid) => closeSession(ctx, sid, "force_cleanup")));
     res.json({ cleaned: siennes.length });
   });
 
@@ -82,8 +77,8 @@ export function registerAdminRoutes(app: Application, ctx: ServiceContext) {
       const ageMinMs = req.body?.older_than_ms;
       if (typeof ageMinMs !== "number" || !(ageMinMs >= 0))
         return res.status(400).json({ error: "older_than_ms requis (ms, >= 0)." });
-      const sids = oldChildSessions(sessions, { ageMinMs });
-      for (const sid of sids) await closeSession(ctx, sid, "orphan_children");
+      const sids = oldChildSessions(sessions, ageMinMs);
+      await Promise.all(sids.map((sid) => closeSession(ctx, sid, "orphan_children")));
       res.json({ cleaned: sids.length });
     },
   );

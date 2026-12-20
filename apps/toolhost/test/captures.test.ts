@@ -21,7 +21,7 @@ describe("noms de capture", () => {
     expect(sessionDeLaCapture("step_sess-BBB-2222_0.png")).toBe("sess-BBB-2222");
     expect(sessionDeLaCapture("step_sess-BBB-2222_7.jpg")).toBe("sess-BBB-2222");
     expect(sessionDeLaCapture("vision_sessAAAA1111_3.jpg")).toBe("sessAAAA1111");
-    expect(sessionDeLaCapture("view_sessCCCC3333.png")).toBe("sessCCCC3333");
+    expect(sessionDeLaCapture("shot_sessCCCC3333_1.png")).toBe("sessCCCC3333");
     for (const [nom, detail] of [
       ["shot_sessAAAA1111_1.gif", "Invalid filename"],
       ["shot_sessAAAA1111_1.jpg", "Invalid screenshot filename pattern"],
@@ -154,11 +154,11 @@ describe("GET /api/playwright/screenshot/{filename}", () => {
     const a = await app();
     recu.length = 0;
     const autre = await a.inject({
-      url: "/api/playwright/screenshot/view_sessBBBB2222.png",
+      url: "/api/playwright/screenshot/shot_sessBBBB2222_1.png",
       headers: entetes(),
     });
     const inconnue = await a.inject({
-      url: "/api/playwright/screenshot/view_sessZZZZ9999.png",
+      url: "/api/playwright/screenshot/shot_sessZZZZ9999_1.png",
       headers: entetes(),
     });
     expect([autre.statusCode, autre.json()]).toEqual([403, { detail: "Access denied: not your session" }]);
@@ -179,7 +179,7 @@ describe("GET /api/playwright/screenshot/{filename}", () => {
       headers: entetes(),
     });
     expect([r.statusCode, r.json()]).toEqual([404, { detail: "Screenshot not ready" }]);
-    expect(attentes).toEqual([300, 600, 900, 1200]);
+    expect(attentes).toEqual([300, 600, 900]);
     expect(recu).toHaveLength(4);
     const e = await a.inject({
       url: "/api/playwright/screenshot/shot_sessAAAA1111_500.png",

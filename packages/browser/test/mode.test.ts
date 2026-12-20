@@ -15,7 +15,6 @@ import {
   reglagesServiceBac,
   requeteService,
   serviceNavigateur,
-  servicesDesBacs,
 } from "../src/mode";
 import "./index";
 
@@ -34,19 +33,15 @@ afterAll(() => {
 });
 
 describe("résolveur du service navigateur", () => {
-  it("socket et jeton du bac du compte ; services des bacs dont le jeton est posé", () => {
-    expect(servicesDesBacs()).toEqual([]);
+  it("socket et jeton du bac du compte", () => {
     const c = cheminsNavigateurBac("alice");
     expect(c.socket).toBe(path.join(tmp, "sb", "alice", AGENT_RUN_DIR, "browser.sock"));
     expect(serviceNavigateur("alice")).toEqual({ socket: c.socket, jeton: "" });
     mkdirSync(path.dirname(c.socket), { recursive: true });
-    mkdirSync(path.join(tmp, "sb", "bob"), { recursive: true });
     expect(path.dirname(c.jeton)).toBe(path.join(tmp, "run", "navigateur"));
-    expect(c.jeton.startsWith(c.dossier)).toBe(false);
     mkdirSync(path.dirname(c.jeton), { recursive: true });
     writeFileSync(c.jeton, "jeton-du-bac\n");
     expect(serviceNavigateur("alice")).toEqual({ socket: c.socket, jeton: "jeton-du-bac" });
-    expect(servicesDesBacs()).toEqual([{ socket: c.socket, jeton: "jeton-du-bac" }]);
   });
 
   it("dossier des jetons : RUNTIME_DIRECTORY (première entrée), sinon <racine>/user_db/run ; jamais dans <P>", () => {

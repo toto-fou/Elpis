@@ -3,7 +3,8 @@
 import type { Application, Request, Response } from "express";
 import type { Response as ReponseNavigation } from "playwright";
 import type { ServiceContext } from "../contexte.ts";
-import { refusUrl, repondreRefus } from "../destinations.ts";
+import { repondreRefus } from "../destinations.ts";
+import { refusUrl } from "../url_guard.ts";
 import { brancherOnglet, detailsNavigation, retirerOnglet } from "../evenements.ts";
 import { urlApresEchec } from "../gestes.ts";
 import { giveFile } from "../handover.ts";
@@ -11,7 +12,7 @@ import { getAllFrames } from "../localisateur.ts";
 import { classifyNavOutcome } from "../nav_util.ts";
 import { intercepteurs } from "../requete.ts";
 import { etatOnglets } from "../tab_util.ts";
-import { tolerated } from "../best-effort.ts";
+import { networkQuiet, tolerated } from "../best-effort.ts";
 
 /** Corps de /new_tab. */
 interface CorpsNouvelOnglet {
@@ -42,7 +43,7 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
         // ``switch`` : l'onglet neuf devient l'onglet actif (défaut : on reste sur l'onglet courant).
         const { url, switch: basculer = false } = req.body;
         if (url) {
-          const motif = await refusUrl(url);
+          const motif = refusUrl(url);
           if (motif) return repondreRefus(res, url, motif);
         }
         const newPage = await context.newPage();
@@ -60,12 +61,7 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
             navError = (e as Error).message;
           }
           // cf. /action : pas d'attente réseau si la nav a échoué (frame stuck).
-          if (!navError) {
-            await Promise.race([
-              newPage.waitForLoadState("networkidle").catch(tolerated("onglets.waitForLoadState")),
-              newPage.waitForTimeout(3000),
-            ]);
-          }
+          if (!navError) await networkQuiet(newPage);
           let landed: string;
           try {
             landed = newPage.url();

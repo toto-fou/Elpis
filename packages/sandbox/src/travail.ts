@@ -21,6 +21,10 @@ import { VerrouFichier } from "@elpis/locks";
 import { warnUnlessAbsent } from "./absence";
 
 export const WORK_SUBDIR = "work";
+/** Folder shared with the container (`/run/elpis`): sockets, authority certificate, notices. */
+export const AGENT_RUN_DIR = ".elpis-agent";
+/** Saved states of the browser sessions, kept by the host: never mounted in the container. */
+export const BROWSER_STATES_DIR = ".elpis-browser";
 export const WORK_MARKER = ".work-migrated";
 export const WORK_LOCK = ".work-migrating.lock";
 /** Droits de /work rendus à l'UID du conteneur (L4.6) ; contenu = propriétaire appliqué. */
@@ -38,8 +42,8 @@ export const WORK_RESERVED: ReadonlySet<string> = new Set([
   "memory",
   ".memory",
   ".sandboxd",
-  ".elpis-agent",
-  ".elpis-browser",
+  AGENT_RUN_DIR,
+  BROWSER_STATES_DIR,
   ".write_locks",
   MODES_MARKER,
   WORK_MARKER,

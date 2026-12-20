@@ -132,6 +132,7 @@ export class FauxNavigateur {
       this.courante = String(c["url"]);
       return [200, { ok: true, session_id: SESSION, url: this.courante, reused: false, tab_index: 0 }];
     }
+    if (route === "GET /url") return [200, { url: this.courante }];
     if (route === "GET /smart_inspect")
       return [
         200,

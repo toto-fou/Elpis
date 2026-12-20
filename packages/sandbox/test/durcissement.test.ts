@@ -477,11 +477,12 @@ describe("garde de l'entrée du conteneur", () => {
     return r;
   }
 
-  it("startAgent, startBrowser, exec, purge : refus, aucun exec n'atteint docker", async () => {
+  it("startAgent, startBrowser, stopBrowser, exec, purge : refus, aucun exec n'atteint docker", async () => {
     for (const appel of [
       (sb: UserSandbox) => sb.startAgent(),
       (sb: UserSandbox) => sb.startAgent(true),
-      (sb: UserSandbox) => sb.startBrowser({ A: "1" }, ["s", "r"]),
+      (sb: UserSandbox) => sb.startBrowser(1, ["s", "r"]),
+      (sb: UserSandbox) => sb.stopBrowser(),
       (sb: UserSandbox) => sb.exec(["id"]),
       (sb: UserSandbox) => sb.purge(),
     ]) {
@@ -491,12 +492,6 @@ describe("garde de l'entrée du conteneur", () => {
       expect(cli.appels.filter((a) => a[0] === "exec")).toEqual([]);
       expect(cli.lances).toEqual([]);
     }
-  });
-
-  it("stopBrowser : retour silencieux, aucun pkill", async () => {
-    const { sb, cli } = bacRefuse(NET_SANS_GAIN);
-    await expect(sb.stopBrowser()).resolves.toBeUndefined();
-    expect(cli.appels.filter((a) => a.includes("pkill"))).toEqual([]);
   });
 
   it("réconciliation des droits : refus journalisé, le sh root ne part pas", async () => {

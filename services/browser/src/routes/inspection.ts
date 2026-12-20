@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** services/browser/src/routes/inspection.ts — /smart_inspect : inspection de page (pw_page inspect), since_step et capture de vision. */
-import path from "path";
 
 import type { Application, Request, Response } from "express";
 
@@ -10,15 +9,12 @@ import { documentSansFragment } from "../evenements.ts";
 import { getAllFrames } from "../localisateur.ts";
 import { selecteurUnique, sourceDe } from "../page_util.ts";
 import type { Boite } from "../page_util.ts";
-import { SCREENSHOT_DIR } from "../settings.ts";
 import { BUDGET_GESTE_MS, intercepteurs } from "../requete.ts";
 import { compactConsole } from "../result_util.ts";
-import { bestEffort } from "../best-effort.ts";
 
 /** Requête de /smart_inspect. */
 interface QueryInspect {
   session_id?: string;
-  skip_screenshot?: string;
   level?: string;
   viewport_only?: string;
   max_items?: string;
@@ -90,8 +86,6 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
     async (req: Request<unknown, QueryInspect>, res: Response) => {
       try {
         const { page } = req.session!;
-        const sid = req.query.session_id;
-        const skipScreenshot = req.query.skip_screenshot === "true";
         // ── New context-saving knobs (sent by the callers) ──
         const level = ["lite", "nav", "full"].includes(req.query.level!) ? req.query.level! : "lite";
         const viewportOnly = req.query.viewport_only !== "false"; // default true
@@ -99,12 +93,6 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
         const sinceStep = parseInt(req.query.since_step!) || 0;
         const includeFrames = req.query.include_frames === "true";
         const pierceShadow = req.query.pierce_shadow !== "false"; // default true
-
-        if (!skipScreenshot) {
-          await bestEffort("inspection.screenshot", () =>
-            page.screenshot({ path: path.join(SCREENSHOT_DIR, `smart_${sid}.png`) }),
-          );
-        }
 
         const collectFn = ({ level, viewportOnly, maxItems, pierceShadow, srcUnique }: ArgsCollecte) => {
           const unique: typeof selecteurUnique = new Function(`return (${srcUnique})`)();
@@ -1006,7 +994,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           level,
           viewport_only: viewportOnly,
           max_items: maxItems,
-          screenshot: skipScreenshot ? null : `smart_${sid}.png`,
+          screenshot: null,
           ...(vision ? { vision_screenshot: vision } : {}),
           // Répétitions compactées en « (×N) » (audit tools web 2026-09-05).
           console_errors: compactConsole(

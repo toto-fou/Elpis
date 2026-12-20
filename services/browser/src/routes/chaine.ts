@@ -5,7 +5,6 @@ import type { Locator } from "playwright";
 
 import { screenshotOnFailure } from "../captures.ts";
 import type { ServiceContext } from "../contexte.ts";
-import { refusUrl } from "../destinations.ts";
 import { recordEvent } from "../enregistrement.ts";
 import { GESTES_NAVIGANTS, champsNavigation, suivreNavigation } from "../geste_util.ts";
 import { postActionWait, selectOptionSmart } from "../gestes.ts";
@@ -32,31 +31,17 @@ import {
   suiviTelechargements,
 } from "../requete.ts";
 import type { ErreurCodee } from "../requete.ts";
-import { codeErreur, describeLocator, sansAnsi } from "../result_util.ts";
+import { aUneCible, codeErreur, describeLocator, paramsDe, sansAnsi } from "../result_util.ts";
 import type { ParamsCible } from "../result_util.ts";
-import { messageRefus } from "../url_guard.ts";
-import { tolerated } from "../best-effort.ts";
+import { messageRefus, refusUrl } from "../url_guard.ts";
+import { networkQuiet, tolerated } from "../best-effort.ts";
 
 /** Étape de /chain : geste (`type`, ou `action`), cible (`ref`, `by_*`, `selector` de repli) et options du geste. */
-interface EtapeChaine {
+interface EtapeChaine extends ParamsCible {
   type?: string;
   action?: string;
-  ref?: string;
-  by_role?: string;
-  by_name?: string;
-  by_text?: string;
-  by_label?: string;
-  by_placeholder?: string;
-  by_test_id?: string;
-  by_alt?: string;
-  by_title?: string;
-  by_css?: string;
-  by_xpath?: string;
-  nth?: number;
-  selector?: string;
   timeout?: number;
   button?: "left" | "right" | "middle";
-  human?: boolean;
   text?: string;
   value?: string;
   delay?: number;
@@ -105,37 +90,6 @@ const GESTES_CHAINE = [
   "wait",
   "goto",
 ];
-
-/** L'étape désigne-t-elle un élément par `ref` ou `by_*` (la cible officielle, celle que l'hôte d'outils envoie) ? */
-const aUneCible = (act: EtapeChaine): boolean =>
-  [
-    act.ref,
-    act.by_role,
-    act.by_text,
-    act.by_label,
-    act.by_placeholder,
-    act.by_test_id,
-    act.by_alt,
-    act.by_title,
-    act.by_css,
-    act.by_xpath,
-  ].some((v) => v !== undefined && v !== null && v !== "");
-
-/** Critères de cible d'une étape (`ref`, `by_*`, `nth`). */
-const paramsDe = (act: EtapeChaine): ParamsCible => ({
-  ref: act.ref,
-  by_role: act.by_role,
-  by_name: act.by_name,
-  by_text: act.by_text,
-  by_label: act.by_label,
-  by_placeholder: act.by_placeholder,
-  by_test_id: act.by_test_id,
-  by_alt: act.by_alt,
-  by_title: act.by_title,
-  by_css: act.by_css,
-  by_xpath: act.by_xpath,
-  nth: act.nth,
-});
 
 /** Geste de clic sur la cible résolue, dans le délai de l'étape (une couverture passagère a le temps de partir) ; encore couverte à l'échéance : click_intercepted (rien n'a été cliqué) au lieu d'un délai dépassé. */
 async function cliquerSurCible(
@@ -263,7 +217,7 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
                     locator: cliqueSur,
                     cadre: _c,
                     ...clic
-                  } = await smartClick(page, act.selector, { human: act.human, button, timeout: delai });
+                  } = await smartClick(page, act.selector, { button, timeout: delai });
                   locEtape = cliqueSur;
                   result = clic;
                 }
@@ -313,17 +267,7 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
               }
 
               case "press": {
-                const hasTarget =
-                  act.ref ||
-                  act.by_role ||
-                  act.by_text ||
-                  act.by_label ||
-                  act.by_placeholder ||
-                  act.by_test_id ||
-                  act.by_css ||
-                  act.by_xpath ||
-                  act.selector;
-                if (hasTarget) {
+                if (aUneCible(act) || act.selector) {
                   const { locator } = await resolveChainTarget(act);
                   await locator.press(act.key!, { timeout: act.timeout || ACTION_TIMEOUT_MS });
                 } else {
@@ -392,13 +336,10 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
                 break;
 
               case "goto": {
-                const _motif = await refusUrl(act.url);
+                const _motif = refusUrl(act.url);
                 if (_motif) throw new Error(messageRefus(act.url, _motif));
                 await page.goto(act.url!, { waitUntil: "domcontentloaded", timeout: 30000 });
-                await Promise.race([
-                  page.waitForLoadState("networkidle").catch(tolerated("chaine.waitForLoadState")),
-                  page.waitForTimeout(2000),
-                ]);
+                await networkQuiet(page, 2000);
                 result = { success: true, action: "goto", url: page.url() };
                 break;
               }
@@ -499,24 +440,14 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
             }
             // Rien sous ce texte : les cibles aux noms proches (ou du même rôle) de l'instantané ARIA.
             if (failResult.code === "element_not_found" && !(failResult.alternatives || []).length) {
-              const byParams = {
-                by_role: act.by_role,
-                by_name: act.by_name,
-                by_text: act.by_text,
-                by_label: act.by_label,
-                by_placeholder: act.by_placeholder,
-                by_test_id: act.by_test_id,
-                by_alt: act.by_alt,
-                by_title: act.by_title,
-              };
-              failResult.alternatives = await suggestionsCible(page, byParams, act.selector).catch(
+              failResult.alternatives = await suggestionsCible(page, paramsDe(act), act.selector).catch(
                 tolerated("chaine.suggestionsCible", []),
               );
             }
 
             // Feature 4: Screenshot on failure
             if (screenshot_on_fail && !inconnue) {
-              Object.assign(failResult, await screenshotOnFailure(page, req.sessionId));
+              Object.assign(failResult, await screenshotOnFailure(ctx, page, req.sessionId));
             }
 
             results.push(failResult);

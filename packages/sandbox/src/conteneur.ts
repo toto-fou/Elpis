@@ -67,7 +67,6 @@ import {
 import { effectiveImage } from "./image";
 import {
   AGENT_MOUNT,
-  AGENT_RUN_DIR,
   AGENT_SOCKET,
   agentDir,
   agentEmpreinte,
@@ -77,6 +76,7 @@ import {
   SCRIPT_DEMARRAGE,
 } from "./montages";
 import {
+  BROWSER_CA_CERT,
   BROWSER_DATA,
   BROWSER_HOST_NAMES,
   BROWSER_MOUNTS,
@@ -107,7 +107,14 @@ import {
 } from "./reseau";
 import type { Avertir, ConfigBac, ProfilReseau } from "./profils";
 import { estNomMisDeCote } from "./suppression";
-import { ecrireMarqueur, lireMarqueur, MODES_MARKER, PERMS_MARKER_LEGACY, WORK_SUBDIR } from "./travail";
+import {
+  AGENT_RUN_DIR,
+  ecrireMarqueur,
+  lireMarqueur,
+  MODES_MARKER,
+  PERMS_MARKER_LEGACY,
+  WORK_SUBDIR,
+} from "./travail";
 
 /** Capacités du conteneur quand le compte peut y devenir root ; `CAPABILITIES_DURCIES` sinon. */
 export const CAPABILITIES: readonly string[] = CAPABILITIES_SUDO;
@@ -583,9 +590,7 @@ export class UserSandbox implements BacPourAgent {
       async () => {
         const cur = await this.status(signal);
         if (cur.running && !(await this.workMountMatches(signal))) {
-          this.preparerArbre();
-          await this.appel(["rm", "-fv", this.containerName], 10, signal);
-          await this.create(signal);
+          await this.recreer(signal);
         }
         return this.status(signal);
       },
@@ -860,18 +865,14 @@ export class UserSandbox implements BacPourAgent {
         journalDe("sandbox").info(
           `[sandbox] container ${this.containerName} en état exited (code=${exitCode}${perime ? ", options périmées" : ""}) → destroy + recreate`,
         );
-        this.preparerArbre();
-        await this.appel(["rm", "-fv", this.containerName], 10, signal);
-        await this.create(signal);
+        await this.recreer(signal);
       } else {
         this.refuserPerime();
         if (!(await this.redemarrable(signal))) {
           journalDe("sandbox").info(
             `[sandbox] container ${this.containerName} arrêté, montages à revérifier → destroy + recreate`,
           );
-          this.preparerArbre();
-          await this.appel(["rm", "-fv", this.containerName], 10, signal);
-          await this.create(signal);
+          await this.recreer(signal);
           return this.status(signal);
         }
         viderDossierAgent(this.dossierAgent(), this.uidExec());
@@ -880,9 +881,7 @@ export class UserSandbox implements BacPourAgent {
           journalDe("sandbox").warn(
             `[sandbox ${this.containerName}] start KO, recreate: ${decoderRemplace(err)}`,
           );
-          this.preparerArbre();
-          await this.appel(["rm", "-fv", this.containerName], 10, signal);
-          await this.create(signal);
+          await this.recreer(signal);
         }
       }
     } else {
@@ -1115,6 +1114,13 @@ export class UserSandbox implements BacPourAgent {
     return gardes;
   }
 
+  /** Conteneur retiré avec ses volumes, puis créé de nouveau. */
+  private async recreer(signal?: AbortSignal): Promise<void> {
+    this.preparerArbre();
+    await this.appel(["rm", "-fv", this.containerName], 10, signal);
+    await this.create(signal);
+  }
+
   /** Arbre du bac prêt avant tout retrait ni création de conteneur : contrôle (absents permis), racine, `/work`, dossier de l'agent, relais, puis contrôle entier ; un refus laisse le conteneur en place. */
   private preparerArbre(): void {
     this.exigerMontages(true);
@@ -1244,9 +1250,7 @@ export class UserSandbox implements BacPourAgent {
         `[sandbox] ${this.containerName} : /work ne monte pas ${this.sandboxPath} → recréation avant de le vider`,
       );
       st = await sousVerrouDeCycle(this.userId, async () => {
-        this.preparerArbre();
-        await this.appel(["rm", "-fv", this.containerName], 10);
-        await this.create();
+        await this.recreer();
         return this.status();
       });
     }
@@ -1357,12 +1361,17 @@ export class UserSandbox implements BacPourAgent {
   }
 
   /** Browser service of the sandbox, started under its own account; its tokens go through standard input, hence in no environment nor argument. Returns the UID of that account on this host (rootless Docker and `userns-remap` shift it). */
-  async startBrowser(settings: Readonly<Record<string, string>>, tokens: readonly string[]): Promise<number> {
+  async startBrowser(idleSeconds: number, tokens: readonly string[]): Promise<number> {
     if (this.recreationReportee) throw new ExecError(this.recreationReportee);
     await this.exigerEntree(BROWSER_USER);
     // Only this host can remove a socket that another account left there.
     rmSync(path.posix.join(this.dossierAgent(), BROWSER_HOST_NAMES.socket), { force: true });
-    const env = Object.entries({ PATH: PATH_SYSTEME, ...settings }).flatMap(([k, v]) => ["-e", `${k}=${v}`]);
+    const env = [
+      `PATH=${PATH_SYSTEME}`,
+      `PLAYWRIGHT_BROWSERS_PATH=${BROWSER_MOUNTS.playwright}`,
+      `NODE_EXTRA_CA_CERTS=${BROWSER_CA_CERT}`,
+      `BROWSER_IDLE_EXIT_S=${idleSeconds}`,
+    ].flatMap((x) => ["-e", x]);
     const [rc, out, err] = await this.cli.call(
       ["exec", "-i", "--user", BROWSER_USER, ...env, this.containerName, "sh", "-c", BROWSER_START_SCRIPT],
       { timeoutS: 15, entree: Buffer.from(`${tokens.join(" ")}\n`) },
@@ -1379,25 +1388,15 @@ export class UserSandbox implements BacPourAgent {
 
   /** Arrête le service navigateur du bac (TERM au processus du service). */
   async stopBrowser(): Promise<void> {
-    try {
-      await this.exigerEntree(null);
-    } catch (e) {
-      warnThrottled("[sandbox] browser service not stopped, root entry unavailable", e);
-      return;
-    }
+    await this.exigerEntree(null);
     await this.appel(
       ["exec", ...ENTREE_ROOT, this.containerName, "pkill", "-TERM", "-f", BROWSER_MOUNTS.bundle],
       10,
     );
   }
 
-  /** Activité du compte poussée au bac (outils pw_* compris), sans l'attendre. */
+  /** Activité du compte (outils pw_* compris) poussée à l'agent, sans l'attendre (le GC d'inactivité lit le mtime de /work). */
   marquerActivite(): void {
-    this.activite();
-  }
-
-  /** Activité poussée à l'agent, sans l'attendre (le GC d'inactivité lit le mtime de /work). */
-  private activite(): void {
     try {
       this.agent.hello().catch(traceActivite);
     } catch (e) {
@@ -1413,7 +1412,7 @@ export class UserSandbox implements BacPourAgent {
     if (this.recreationReportee && this.durci(this.networkProfile))
       throw new ExecError(this.recreationReportee);
     const delai = options.timeoutS || this.cfg.timeout_s;
-    this.activite();
+    this.marquerActivite();
     const execUser = this.utilisateurExec();
     await this.exigerEntree(execUser, signal);
     const args = ["exec", "--user", execUser, "--workdir", options.workdirInContainer ?? "/work"];

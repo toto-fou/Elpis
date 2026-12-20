@@ -9,6 +9,7 @@ import express from "express";
 import type { ServiceContext, Session } from "../src/contexte.ts";
 import { startRefusal } from "../src/routes/start.ts";
 import { registerMiscRoutes } from "../src/routes/misc.ts";
+import { makeLock } from "../src/session_lock.ts";
 
 const ID = "abcdef12-0000-4000-8000-000000000001";
 
@@ -16,12 +17,14 @@ const ID = "abcdef12-0000-4000-8000-000000000001";
 async function saveState(tls: string | null) {
   let reads = 0;
   const session = {
+    id: ID,
     owner: "alice",
     page: { evaluate: async () => true },
     tabs: [],
     context: { storageState: async () => ({ cookies: [], origins: [], read: ++reads }) },
     tls,
     lastActivity: Date.now(),
+    _lock: makeLock(),
   } as unknown as Session;
   const ctx = { sessions: new Map([[ID, session]]) } as unknown as ServiceContext;
   const app = express();

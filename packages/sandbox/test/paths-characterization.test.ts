@@ -16,14 +16,8 @@ import path from "node:path";
 import { surchargerConfig } from "@elpis/config";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import {
-  agentDir,
-  balayerPartsOrphelines,
-  candidateTarPaths,
-  racineTravail,
-  browserMountSources,
-  browserSources,
-} from "../src/index";
+import { agentDir, balayerPartsOrphelines, candidateTarPaths, racineTravail } from "../src/index";
+import { browserMountSources, browserSources } from "../src/browser";
 import { motifMontages } from "../src/conteneur";
 
 /** Temporary root, written `{T}` in the rows. */

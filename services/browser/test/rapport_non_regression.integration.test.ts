@@ -2,9 +2,9 @@
 // services/browser/test/rapport_non_regression.integration.test.ts — vrai service et Chromium contre des pages locales : étapes de /chain (attente d'un texte ou d'un rang, cible couverte, geste inconnu, clic droit, double-clic), texte caché d'une attente, élément caché de /locator, script de l'enregistreur, dossier des téléchargements d'un sous-agent.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import http from "node:http";
+import type http from "node:http";
 
-import { startService, portOf, skipReason } from "./helpers/service.ts";
+import { startService, startWithSite, skipReason } from "./helpers/service.ts";
 import type { Service } from "./helpers/service.ts";
 
 const SAUTER = await skipReason();
@@ -80,7 +80,7 @@ interface Corps {
 }
 
 let service!: Service<Corps>;
-let pages!: http.Server;
+let stop: (() => Promise<void>) | undefined;
 let base = "";
 let sid = "";
 
@@ -106,22 +106,13 @@ const sortie = () => evaluer("document.getElementById('out').textContent");
 
 before(async () => {
   if (SAUTER) return;
-  pages = http.createServer(gestionnaire);
-  await new Promise<void>((r) => pages.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${portOf(pages)}`;
-  service = await startService<Corps>();
+  ({ service, base, stop } = await startWithSite<Corps>(gestionnaire));
   const r = await service.post("/start", { owner: OWNER, url: `${base}/`, isolated: true });
   assert.equal(r.status, 200, r.text);
   sid = r.body.session_id;
 });
 
-after(async () => {
-  if (service) await service.stop();
-  if (pages) {
-    pages.closeAllConnections();
-    await new Promise((r) => pages.close(r));
-  }
-});
+after(() => stop?.());
 
 test(
   "chaîne : l'étape wait attend un texte comme les autres étapes le désignent (by_text et repli), jusqu'à ce qu'il se voie",

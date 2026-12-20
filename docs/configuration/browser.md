@@ -15,10 +15,9 @@ the hosts and networks it names (public destinations stay reachable, and the ref
 absolute).
 
 Downloads, recordings and visual references go to the account's `/work` (`downloads/`, `recordings/`,
-`baselines/`); saved states are kept by the tool host, out of the sandbox's reach. The service of a sandbox keeps at most 3 sessions per
-owner and 4 for the account and its subagents together, one place of which stays with the chat
-(`BROWSER_MAX_SESSIONS_PER_OWNER`, `BROWSER_MAX_SESSIONS_PER_GROUP` in the service's environment,
-which the tool host does not fill: the defaults apply). A new session never closes the account's
+`baselines/`); saved states are kept by the tool host, out of the sandbox's reach. The service of a
+sandbox keeps at most 3 sessions per owner and 4 for the account and its subagents together, one
+place of which stays with the chat. A new session never closes the account's
 or a sibling's session when a subagent is the one asking. At a cap, the requester's oldest idle
 session gives way (an isolated one before the account's main session), never one that is busy or
 opened for a vault secret; the start result names it (`evicted_sessions` and a warning), and when

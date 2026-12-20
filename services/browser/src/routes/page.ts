@@ -2,7 +2,7 @@
 /** services/browser/src/routes/page.ts — page tools: /screenshot, /a11y_audit, /visual, /element_info, /wait_for, /network, /extract_table, /extract_text. */
 import path from "path";
 import type { Application, Request, Response } from "express";
-import type { Frame, Page } from "playwright";
+import type { Page } from "playwright";
 import { keepImage, explicitScreenshotName } from "../captures.ts";
 import type { ServiceContext } from "../contexte.ts";
 import { accountFile, giveFile } from "../handover.ts";
@@ -26,8 +26,10 @@ import { bestEffort, handleExpected, tolerated } from "../best-effort.ts";
 const VISUAL_MAX_REGIONS = 10;
 // Most changed pixels tolerated when no threshold is given.
 const VISUAL_DEFAULT_MAX_PIXELS = 200;
-const VISUAL_WAIT_MS = parseInt(process.env.PW_VISUAL_WAIT_MS || "5000", 10);
+const VISUAL_WAIT_MS = 5000;
 const MASK_COLOR = "#FF00FF";
+// Difference of one colour channel from which a pixel counts as changed.
+const PIXEL_TOLERANCE = 30;
 
 /** Element as the page-side callbacks read it: the form control, link and list properties it may have. */
 type PageElement = HTMLElement &
@@ -36,17 +38,6 @@ type PageElement = HTMLElement &
       Pick<HTMLAnchorElement, "href"> &
       Pick<HTMLSelectElement, "options">
   >;
-
-/** Interactive element numbered on the annotated screenshot. */
-interface AnnotatedElement {
-  idx: number;
-  tag: string;
-  role: string | null;
-  text: string;
-  rect: Boite;
-  center: { x: number; y: number };
-  disabled: boolean;
-}
 
 /** WCAG violation found by /a11y_audit. */
 interface Violation {
@@ -81,16 +72,9 @@ type VisualComparison =
       zones: RegionsModifiees;
     };
 
-/** Page or frame searched by /wait_for (a page has no isDetached). */
-type FrameLike = Pick<Frame, "waitForSelector"> & Partial<Pick<Frame, "isDetached">>;
-
 /** Body of /screenshot. */
 interface ScreenshotBody {
-  session_id: string;
-  selector?: string;
   full_page?: boolean;
-  annotate?: boolean;
-  skip_image?: boolean;
 }
 
 /** Body of /a11y_audit. */
@@ -103,7 +87,6 @@ interface VisualBody {
   name?: string;
   selector?: string | null;
   threshold?: number;
-  pixel_tolerance?: number;
   update?: boolean;
   mask?: string[];
 }
@@ -116,15 +99,13 @@ interface ElementBody {
 /** Body of /wait_for. */
 interface WaitBody {
   selector: string;
-  state?: "attached" | "detached" | "visible" | "hidden";
-  timeout?: number;
+  timeout: number;
 }
 
 /** Query of /network (a type, not an interface: it must stay assignable to the generic Query). */
 type NetworkQuery = {
   filter?: string;
   last?: string;
-  types?: string;
 };
 
 /** Body of /extract_table. */
@@ -208,91 +189,19 @@ function textChunk(full: string, offset: number) {
 
 export function registerPageRoutes(app: Application, ctx: ServiceContext) {
   const { getSession, autoSnapshot } = intercepteurs(ctx);
-  // ======================== ANNOTATED SCREENSHOT ========================
-  app.post(
-    "/screenshot",
-    getSession,
-    autoSnapshot,
-    async (req: Request<ScreenshotBody>, res: Response): Promise<Response | void> => {
-      try {
-        const { page } = req.session!;
-        const { selector, full_page = false, annotate = false, skip_image = false } = req.body;
-        const filename = explicitScreenshotName(req);
-        const filepath = path.join(SCREENSHOT_DIR, filename);
-
-        if (selector && !skip_image) {
-          const { locator } = await resoudreRepli(page, selector);
-          await locator.screenshot({ path: filepath });
-        } else if (annotate) {
-          const elementsMap = await page.evaluate(() => {
-            const interactives = document.querySelectorAll<PageElement>(
-              'a, button, input, select, textarea, [role="button"], [role="link"], [role="checkbox"], ' +
-                '[role="tab"], [role="menuitem"], [role="option"], [role="combobox"], [onclick], ' +
-                '[tabindex]:not([tabindex="-1"]), summary',
-            );
-            const map: AnnotatedElement[] = [];
-            let idx = 0;
-            interactives.forEach((el) => {
-              const rect = el.getBoundingClientRect();
-              if (rect.width < 5 || rect.height < 5) return;
-              const style = window.getComputedStyle(el);
-              if (style.display === "none" || style.visibility === "hidden") return;
-              const label = document.createElement("div");
-              label.textContent = String(idx);
-              label.style.cssText = `position:fixed;z-index:99999;background:#FF0000;color:#FFF;font-size:11px;font-weight:bold;padding:1px 4px;border-radius:3px;pointer-events:none;line-height:1.2;left:${rect.left}px;top:${Math.max(0, rect.top - 16)}px;`;
-              label.className = "__pw_annotation__";
-              document.body.appendChild(label);
-              const border = document.createElement("div");
-              border.style.cssText = `position:fixed;z-index:99998;border:2px solid #FF0000;pointer-events:none;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;`;
-              border.className = "__pw_annotation__";
-              document.body.appendChild(border);
-              map.push({
-                idx,
-                tag: el.tagName.toLowerCase(),
-                role: el.getAttribute("role"),
-                text: (
-                  el.textContent ||
-                  (el.type === "password" ? "" : el.value) ||
-                  el.placeholder ||
-                  el.getAttribute("aria-label") ||
-                  ""
-                )
-                  .trim()
-                  .substring(0, 80),
-                rect: {
-                  x: Math.round(rect.left),
-                  y: Math.round(rect.top),
-                  w: Math.round(rect.width),
-                  h: Math.round(rect.height),
-                },
-                center: {
-                  x: Math.round(rect.left + rect.width / 2),
-                  y: Math.round(rect.top + rect.height / 2),
-                },
-                disabled: el.disabled || el.getAttribute("aria-disabled") === "true",
-              });
-              idx++;
-            });
-            return map;
-          });
-          if (!skip_image) await page.screenshot({ path: filepath, fullPage: false });
-          await page.evaluate(() =>
-            document.querySelectorAll(".__pw_annotation__").forEach((el) => el.remove()),
-          );
-          return res.json({
-            status: "success",
-            screenshot: skip_image ? null : filename,
-            elements: elementsMap,
-          });
-        } else if (!skip_image) {
-          await page.screenshot({ path: filepath, fullPage: full_page });
-        }
-        res.json({ status: "success", screenshot: skip_image ? null : filename });
-      } catch (e) {
-        repondreErreur(res, e);
-      }
-    },
-  );
+  // ======================== SCREENSHOT ========================
+  app.post("/screenshot", getSession, autoSnapshot, async (req: Request<ScreenshotBody>, res: Response) => {
+    try {
+      const screenshot = explicitScreenshotName(req);
+      await req.session!.page.screenshot({
+        path: path.join(SCREENSHOT_DIR, screenshot),
+        fullPage: req.body.full_page,
+      });
+      res.json({ status: "success", screenshot });
+    } catch (e) {
+      repondreErreur(res, e);
+    }
+  });
 
   // ======================== A11Y AUDIT (WCAG — dependency-free) ========================
   // In-house WCAG checker injected in the page; NO external lib (axe-core is MPL-2.0, outside the MIT/Apache-2.0 policy). Covers the high-impact violations for a UI: image alt, field label, accessible name, AA contrast, duplicate ids, document lang, heading order, positive tabindex.
@@ -567,7 +476,6 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
         // Without explicit threshold: at most 0.1% of the pixels AND at most VISUAL_DEFAULT_MAX_PIXELS (0.86% of a small page used to pass as 1%).
         const explicitThreshold = typeof req.body.threshold === "number";
         const threshold = explicitThreshold ? req.body.threshold! : 0.001;
-        const tol = typeof req.body.pixel_tolerance === "number" ? req.body.pixel_tolerance : 30;
         const update = req.body.update === true;
         // Baselines per owner: an account neither compares against nor overwrites another's.
         const baselines = `baselines/${req.session!.owner}`;
@@ -730,7 +638,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           {
             baseB64,
             curB64,
-            tol,
+            tol: PIXEL_TOLERANCE,
             srcRegions: sourceDe(regionsModifiees),
             maxRegions: VISUAL_MAX_REGIONS,
             rects: maskZones.rects,
@@ -864,20 +772,18 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
   app.post("/wait_for", getSession, autoSnapshot, async (req: Request<WaitBody>, res: Response) => {
     try {
       const { page } = req.session!;
-      const { selector, state = "visible", timeout = 15000 } = req.body;
-      const allFrames: FrameLike[] = [page, ...getAllFrames(page)];
+      const { selector, timeout } = req.body;
       let found = false;
-      for (const frame of allFrames) {
-        if (frame.isDetached?.()) continue;
+      for (const frame of getAllFrames(page)) {
         try {
-          await frame.waitForSelector(selector, { state, timeout: Math.min(timeout, 5000) });
+          await frame.waitForSelector(selector, { timeout });
           found = true;
           break;
         } catch (e) {
           handleExpected("page.waitForSelector", e);
         }
       }
-      if (!found) await page.waitForSelector(selector, { state, timeout });
+      if (!found) await page.waitForSelector(selector, { timeout });
       res.json({ status: "found" });
     } catch (e) {
       res.status(500).json({ error: (e as Error).message, status: "not_found" });
@@ -893,16 +799,8 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
     async (req: Request<unknown, NetworkQuery>, res: Response) => {
       try {
         const { networkLog, page } = req.session!;
-        const { filter, last = 50, types } = req.query;
-        const typeSet = types
-          ? new Set(
-              String(types)
-                .split(",")
-                .map((t) => t.trim())
-                .filter(Boolean),
-            )
-          : null;
-        const out = summarizeNetwork(networkLog, { last, filter: filter || "", types: typeSet });
+        const { filter, last } = req.query;
+        const out = summarizeNetwork(networkLog, { last, filter });
         const pageUrl = bestEffort("page.url", () => page.url()) ?? "";
         res.json({ ...out, page_url: pageUrl });
       } catch (e) {
@@ -1111,10 +1009,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           let read = 0;
           for (const f of kids) {
             try {
-              const ft = await Promise.race([
-                f.locator("body").innerText(),
-                new Promise<null>((r) => setTimeout(() => r(null), 2500)),
-              ]);
+              const ft = await f.locator("body").innerText({ timeout: 2500 });
               if (ft && clean(ft)) {
                 parts.push(`\n[iframe ${f.url()}]\n` + clean(ft));
                 read++;

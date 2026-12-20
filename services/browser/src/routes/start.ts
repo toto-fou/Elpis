@@ -1,24 +1,19 @@
 // SPDX-License-Identifier: MIT
 /** services/browser/src/routes/start.ts — /start: session of an owner (reuse, saved state, context options, quotas, eviction), first navigation. */
+import { randomUUID } from "node:crypto";
 import fs from "fs";
 import path from "path";
 import { devices } from "playwright";
-import type { BrowserContextOptions } from "playwright";
-import { v4 as uuidv4 } from "uuid";
+import type { BrowserContextOptions, Page } from "playwright";
 import type { Application, Request, Response } from "express";
-import type { LigneConsole, JournalReseau, ServiceContext, Session } from "../contexte.ts";
-import { USER_AGENT, installerGarde, refusUrl, repondreRefus } from "../destinations.ts";
-import {
-  attachDialogHandler,
-  attachPageLoggers,
-  detailsNavigation,
-  makeDialogState,
-  suivreOnglets,
-} from "../evenements.ts";
+import type { ServiceContext, Session } from "../contexte.ts";
+import { USER_AGENT, installerGarde, repondreRefus } from "../destinations.ts";
+import { refusUrl } from "../url_guard.ts";
+import { brancherOnglet, detailsNavigation, makeDialogState } from "../evenements.ts";
 import { giveFile } from "../handover.ts";
 import { safeRemoveOverlays } from "../interaction.ts";
 import { authHint, cleanNavError } from "../nav_util.ts";
-import { LOCK_MAX_W, LOCK_WAIT_MS, PW_MUTEX, RECORDINGS_DIR } from "../settings.ts";
+import { LOCK_MAX_W, LOCK_WAIT_MS, RECORDINGS_DIR } from "../settings.ts";
 import { sansAnsi } from "../result_util.ts";
 import { origineDe } from "../secret_util.ts";
 import { acquireLock, isLockRejection, makeLock } from "../session_lock.ts";
@@ -33,7 +28,7 @@ import {
   ensureBrowser,
   findLiveSessionByOwner,
 } from "../sessions.ts";
-import { bestEffort, tolerated } from "../best-effort.ts";
+import { bestEffort, networkQuiet, tolerated } from "../best-effort.ts";
 
 /** Body of /start. */
 interface StartBody {
@@ -131,41 +126,50 @@ const creationOptions = (b: StartBody) =>
   CREATION_OPTIONS.filter((k) => (k === "touch" ? typeof b[k] === "boolean" : Boolean(b[k])));
 
 // Limit that made a session give way, in plain words for the model.
-const SESSION_LIMITS: Record<Limit, () => string> = {
-  owner: () => `at most ${MAX_SESSIONS_PER_OWNER} sessions per owner`,
-  group: () => `at most ${MAX_SESSIONS_PER_GROUP} sessions for an account and its sub-agents`,
+const SESSION_LIMITS: Record<Limit, string> = {
+  owner: `at most ${MAX_SESSIONS_PER_OWNER} sessions per owner`,
+  group: `at most ${MAX_SESSIONS_PER_GROUP} sessions for an account and its sub-agents`,
 };
 
-// Session about to give way: id, address, idle time and reason.
-function evictionDescription(ctx: ServiceContext, sid: string, limit: Limit, now: number) {
-  const { sessions } = ctx;
-  const s: Partial<Session> = sessions.get(sid) || {};
-  const url = bestEffort("start.pageUrl", () => s.page?.url?.() || "") ?? "";
+// What the reply says of the session that gives way to this one.
+function evictionNotice(sid: string, s: Session, limit: Limit, now: number) {
+  const why = `to stay within ${SESSION_LIMITS[limit]}`;
   return {
-    session_id: sid,
-    url: url.substring(0, 120),
-    idle_sec: Math.round((now - (s.lastActivity || now)) / 1000),
-    isolated: Boolean(s.isolated),
-    reason: `closed to stay within ${(SESSION_LIMITS[limit] || SESSION_LIMITS.owner)()}`,
+    evicted_sessions: [
+      {
+        session_id: sid,
+        url: (bestEffort("start.pageUrl", () => s.page.url()) ?? "").substring(0, 120),
+        idle_sec: Math.round((now - s.lastActivity) / 1000),
+        isolated: s.isolated,
+        reason: `closed ${why}`,
+      },
+    ],
+    warning: `To open this session, 1 older idle session(s) of yours were closed (${sid}): ${why}. Their session_id no longer works; a session that is busy or opened for a secret is never closed.`,
   };
 }
 
-function evictionNotice(evicted: ReturnType<typeof evictionDescription>[]) {
-  return (
-    `To open this session, ${evicted.length} older idle session(s) of yours were closed (${evicted.map((e) => e.session_id).join(", ")}): ` +
-    `${evicted[0]!.reason.replace(/^closed /, "")}. Their session_id no longer works; a session that is busy or opened for a secret is never closed.`
-  );
+// First navigation of a tab: what it adds to the reply, or its warning.
+async function navigate(page: Page, url: string): Promise<StartNav> {
+  try {
+    const resp = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+    await networkQuiet(page);
+    return await detailsNavigation(resp, url, page.url());
+  } catch (e) {
+    const nav_warning = cleanNavError((e as Error).message);
+    console.log("Nav warning:", nav_warning);
+    return { nav_warning };
+  }
 }
 
 // Refusal when every session of the requester is protected (busy or bound to a secret): which ones, and what to do.
 function protectedSessionsRefusal(ctx: ServiceContext, slot: Extract<SlotPlan, { cause: "protegees" }>) {
   const { sessions } = ctx;
-  const protectedSessions = (slot.protected || []).map((sid) => {
+  const protectedSessions = slot.protected.map((sid) => {
     const s: Partial<Session> = sessions.get(sid) || {};
     return { session_id: sid, why: s.tls ? "opened for a secret" : "busy" };
   });
   return {
-    error: `Browser session limit reached (${(SESSION_LIMITS[slot.limit] || SESSION_LIMITS.owner)()}) and none of your sessions can be closed for this one: each is busy or opened for a secret.`,
+    error: `Browser session limit reached (${SESSION_LIMITS[slot.limit]}) and none of your sessions can be closed for this one: each is busy or opened for a secret.`,
     code: "browser_quota",
     protected_sessions: protectedSessions,
     fix: "Stop a session you no longer need with pw_session(action='stop', session_id=…), or reuse one: start without isolated=true reuses your main session (a new tab), and starting again for the same secret reuses its session.",
@@ -201,11 +205,11 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
       if (refusal) return res.status(400).json(refusal);
       const tls = req.body.tls || null;
       if (url) {
-        const reason = await refusUrl(url);
+        const reason = refusUrl(url);
         if (reason) return repondreRefus(res, url, reason);
       }
 
-      if (PW_MUTEX && owner && !isolated && !tls) {
+      if (!isolated && !tls) {
         try {
           _startRelease = await acquireLock(_ownerStartLock(ctx, owner), { waitMs: LOCK_WAIT_MS });
         } catch (e) {
@@ -217,7 +221,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
       }
 
       // One instance per user: an owner with a live session reuses it instead of opening a second context; the requested URL opens in a NEW TAB of that instance, so nothing running is lost and tabs accumulate for switch_tab.
-      if (owner && !isolated && !tls) {
+      if (!isolated && !tls) {
         // isolated=true or a TLS policy → fresh context, no reuse
         const existing = await findLiveSessionByOwner(ctx, owner);
         if (existing) {
@@ -233,14 +237,12 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
             });
           }
           // The tabs/page mutation runs UNDER the lock of the reused session: a running operation on that page must not see s.page change under its feet.
-          let _reuseRelease: Liberer | null = null;
-          if (PW_MUTEX && s._lock) {
-            try {
-              _reuseRelease = await acquireLock(s._lock, { waitMs: LOCK_WAIT_MS, maxWaiters: LOCK_MAX_W });
-            } catch (e) {
-              if (!isLockRejection(e)) throw e;
-              return res.status(423).json({ error: "Session busy: try again.", retryable: true });
-            }
+          let release: Liberer;
+          try {
+            release = await acquireLock(s._lock, { waitMs: LOCK_WAIT_MS, maxWaiters: LOCK_MAX_W });
+          } catch (e) {
+            if (!isLockRejection(e)) throw e;
+            return res.status(423).json({ error: "Session busy: try again.", retryable: true });
           }
           try {
             s.lastActivity = Date.now();
@@ -248,20 +250,8 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
             let nav: StartNav = {};
             if (url) {
               const reusePage = await s.context.newPage();
-              attachDialogHandler(reusePage, s.dialogState || (s.dialogState = makeDialogState()));
-              attachPageLoggers(reusePage, s.consoleLogs, s.networkLog);
-              suivreOnglets(s, reusePage);
-              try {
-                const resp = await reusePage.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-                await Promise.race([
-                  reusePage.waitForLoadState("networkidle").catch(tolerated("start.waitForLoadState")),
-                  reusePage.waitForTimeout(3000),
-                ]);
-                nav = await detailsNavigation(resp, url, reusePage.url());
-              } catch (e) {
-                nav = { nav_warning: cleanNavError((e as Error).message) };
-                console.log("Nav warning (reuse):", nav.nav_warning);
-              }
+              brancherOnglet(s, reusePage);
+              nav = await navigate(reusePage, url);
               s.tabs.push(reusePage);
               s.page = reusePage;
               tabIndex = s.tabs.length - 1;
@@ -295,13 +285,13 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
                 : {}),
             });
           } finally {
-            if (_reuseRelease) _reuseRelease();
+            release();
           }
         }
       }
 
       const browser = await ensureBrowser(ctx);
-      const sessionId = uuidv4();
+      const sessionId = randomUUID();
 
       // device = Playwright preset ("iPhone 13", "Pixel 7", "iPad Mini"…) that sets viewport + UA + deviceScaleFactor + touch + isMobile; explicit options (viewport/locale/timezone/color_scheme/touch) override it.
       const preset: Partial<(typeof devices)[string]> = device && devices[device] ? devices[device] : {};
@@ -341,11 +331,11 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
         );
       }
 
-      // Playwright trace: screenshots + DOM snapshots + sources, exportable as a .zip for `npx playwright show-trace`.
+      // Playwright trace: screenshots + DOM snapshots, exportable as a .zip for `npx playwright show-trace`.
       let _traceActive = false;
       if (trace) {
         try {
-          await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
+          await context.tracing.start({ screenshots: true, snapshots: true });
           _traceActive = true;
         } catch (e) {
           console.warn("[trace] start KO:", (e as Error).message);
@@ -386,19 +376,12 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
       );
       const page = await context.newPage();
 
-      const dialogState = makeDialogState();
-      const consoleLogs: LigneConsole[] = [];
-      const networkLog: JournalReseau = [];
-      attachDialogHandler(page, dialogState);
-      attachPageLoggers(page, consoleLogs, networkLog);
-
       const now = Date.now();
       // Enforce max sessions — close oldest if at limit
       const slot = planSessionSlot(sessions, owner, {
         maxPerOwner: MAX_SESSIONS_PER_OWNER,
         group,
         maxPerGroup: MAX_SESSIONS_PER_GROUP,
-        now,
       });
       if (slot.refuse) {
         await context.close().catch(tolerated("start.close"));
@@ -412,42 +395,33 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
         });
       }
       // A session that gave way to stay under the limit is said in the reply, never silently.
-      const evicted = slot.evict ? [evictionDescription(ctx, slot.evict, slot.limit, now)] : [];
+      const notice = slot.evict ? evictionNotice(slot.evict, sessions.get(slot.evict)!, slot.limit, now) : {};
       if (slot.evict) await closeSession(ctx, slot.evict, "max_sessions");
 
-      sessions.set(sessionId, {
+      const session: Session = {
+        id: sessionId,
         context,
         page,
         owner,
         group,
         isolated: Boolean(isolated),
-        consoleLogs,
-        networkLog,
+        consoleLogs: [],
+        networkLog: [],
         downloads: [],
+        screenshotCounter: 0,
         tabs: [page],
-        mousePos: { x: 960, y: 540 },
         createdAt: now,
         lastActivity: now,
         traceActive: _traceActive,
         _enregistre: !!(record_har || trace),
         _lock: makeLock(),
-        dialogState,
+        dialogState: makeDialogState(),
         tls,
-      });
-      suivreOnglets(sessions.get(sessionId)!, page);
+      };
+      sessions.set(sessionId, session);
+      brancherOnglet(session, page);
 
-      let nav: StartNav = {};
-      try {
-        const resp = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-        await Promise.race([
-          page.waitForLoadState("networkidle").catch(tolerated("start.waitForLoadState")),
-          page.waitForTimeout(3000),
-        ]);
-        nav = await detailsNavigation(resp, url, page.url());
-      } catch (e) {
-        nav = { nav_warning: cleanNavError((e as Error).message) };
-        console.log("Nav warning:", nav.nav_warning);
-      }
+      const nav = await navigate(page, url);
 
       // Auto-dismiss popups after page load (cookies, newsletters, chat widgets)
       await page.waitForTimeout(800);
@@ -459,7 +433,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
         url: page.url(),
         title: await page.title().catch(tolerated("start.title", "")),
         ...nav,
-        ...(evicted.length ? { evicted_sessions: evicted, warning: evictionNotice(evicted) } : {}),
+        ...notice,
         ...startAuthHint(nav),
         ...(tls ? { tls } : {}),
       });

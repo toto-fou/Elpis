@@ -287,7 +287,6 @@ describe("screenshot and inspection replies", () => {
     const base = {
       screenshot: "shot_abc_1.png",
       screenshot_step: 3,
-      elements: [{ a: 1 }],
       error: ABSENT,
     };
     await grid("screenshotResult", base, (o) =>
@@ -758,11 +757,11 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":7,\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["number"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":true,\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["true"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":false,\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["false"],
-    "{\"ok\":false,\"error\":\"browser_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["empty"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":[\\\"x\\\"],\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["array"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":{\\\"a\\\":1},\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["object"],
+    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["empty"],
   }],
-  "req500/code": ["{\"ok\":false,\"error\":\"boom\",\"message\":\"boom [on tab 2]\",\"active_tab\":1,\"total_tabs\":2}", {
+  "req500/code": ["{\"ok\":false,\"error\":\"service_error\",\"message\":\"boom [on tab 2]\",\"active_tab\":1,\"total_tabs\":2}", {
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["normal"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":null,\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["null"],
     "{\"ok\":false,\"error\":\"abc\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["string"],
@@ -920,24 +919,19 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
   }],
   "axGetCurrentUrl-body": ["\"\"", {}],
   "screenshotResult/screenshot": ["{\"ok\":false,\"error\":\"invalid_response\",\"message\":\"The browser service sent a screenshot reply that could not be read.\"}", {
-    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["normal"],
-    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":null,\"screenshot_url\":null,\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["absent", "null"],
-    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"abc\",\"screenshot_url\":\"/api/playwright/screenshot/abc\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["string"],
-    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"\",\"screenshot_url\":null,\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["empty"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3}": ["normal"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":null,\"screenshot_url\":null,\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3}": ["absent", "null"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"abc\",\"screenshot_url\":\"/api/playwright/screenshot/abc\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3}": ["string"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"\",\"screenshot_url\":null,\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3}": ["empty"],
   }],
   "screenshotResult/screenshot_step": ["{\"ok\":false,\"error\":\"invalid_response\",\"message\":\"The browser service sent a screenshot reply that could not be read.\"}", {
-    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["normal"],
-    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"elements\":[{\"a\":1}]}": ["absent"],
-    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":7,\"elements\":[{\"a\":1}]}": ["number"],
-  }],
-  "screenshotResult/elements": ["{\"ok\":false,\"error\":\"invalid_response\",\"message\":\"The browser service sent a screenshot reply that could not be read.\"}", {
-    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["normal"],
-    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3}": ["absent"],
-    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[\"x\"]}": ["array"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3}": ["normal"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\"}": ["absent"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":7}": ["number"],
   }],
   "screenshotResult/error": ["{\"ok\":false,\"error\":\"invalid_response\",\"message\":\"The browser service sent a screenshot reply that could not be read.\"}", {
-    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["normal", "absent", "empty"],
-    "{\"screenshot\":\"shot_abc_1.png\",\"screenshot_step\":3,\"elements\":[{\"a\":1}],\"error\":\"abc\"}": ["string"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3}": ["normal", "absent", "empty"],
+    "{\"screenshot\":\"shot_abc_1.png\",\"screenshot_step\":3,\"error\":\"abc\"}": ["string"],
   }],
   "screenshotResult-whole": ["{\"ok\":false,\"error\":\"invalid_response\",\"message\":\"The browser service sent a screenshot reply that could not be read.\"}", {
     "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"x.png\",\"screenshot_url\":\"/api/playwright/screenshot/x.png\",\"full_page\":false}": ["normal"],

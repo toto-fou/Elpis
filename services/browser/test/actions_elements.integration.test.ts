@@ -219,7 +219,7 @@ test(
     assert.equal(c.status, 200, JSON.stringify(c.corps));
     const echec = c.corps.results[0]!;
     assert.equal(echec.success, false);
-    assert.match(echec.screenshot_url, /^\/api\/playwright\/screenshot\/shot_[A-Za-z0-9-]+_[0-9]+\.png$/);
+    assert.match(echec.screenshot_url, /^\/api\/playwright\/screenshot\/step_[A-Za-z0-9-]+_[0-9]+\.jpg$/);
     assert.ok(fs.existsSync(path.join(svc.folder, "screenshots", path.basename(echec.screenshot_url))));
     assert.match(echec.code, /^[a-z][a-z0-9_]*$/);
     propre(c.corps);

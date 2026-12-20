@@ -11,14 +11,14 @@ export interface LiaisonSession {
   readonly tls: "strict" | "insecure";
   readonly sousAgents: boolean;
   /** Compte et liaisons du relais des secrets de la session (oubliées avec elle). */
-  readonly relais?: { readonly compte: string; readonly ids: string[] };
+  readonly relais: { readonly compte: string; readonly ids: string[] };
 }
 
 /** Liaison retirée : ses liaisons au relais du bac aussi. */
 function retirer(k: string): void {
   const l = liaisons.get(k);
   liaisons.delete(k);
-  if (l?.relais) forgetAtRelay(l.relais.compte, l.relais.ids);
+  if (l) forgetAtRelay(l.relais.compte, l.relais.ids);
 }
 
 /** Liaisons gardées au plus : la plus ancienne part d'abord (une session oubliée refuse pw_login, jamais l'inverse). */

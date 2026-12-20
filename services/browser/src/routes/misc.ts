@@ -3,25 +3,25 @@
 import fs from "fs";
 import path from "path";
 import type { Application, Request, Response } from "express";
-import type { Frame, Page } from "playwright";
+import type { Page } from "playwright";
 import type { ServiceContext } from "../contexte.ts";
 import { recordEvent } from "../enregistrement.ts";
-import { DIALOG_DEFAULT_WHEN_UNARMED, makeDialogState } from "../evenements.ts";
+import { DIALOG_DEFAULT_WHEN_UNARMED } from "../evenements.ts";
 import { giveFile } from "../handover.ts";
 import { INDICE_PLAFOND, PLAFOND_SORTIE, locatorFromParams, smartResolveLocator } from "../localisateur.ts";
 import { RECORDINGS_DIR } from "../settings.ts";
 import { detailsErreur, erreurCodee, intercepteurs, repondreErreur } from "../requete.ts";
 import type { ErreurCodee } from "../requete.ts";
-import { bornerValeur, describeLocator } from "../result_util.ts";
+import { bornerValeur, describeLocator, paramsDe } from "../result_util.ts";
 import type { ParamsCible } from "../result_util.ts";
-import { groupOccupancy, ownerFromRequest, childSlots } from "../session_util.ts";
+import { groupOccupancy, ownerFromRequest, childSlots, sessionSummary } from "../session_util.ts";
 import { MAX_SESSIONS_PER_GROUP, SESSION_TTL_MS, closeSession } from "../sessions.ts";
-import { isExpectedBrowserError, tolerated, transient } from "../best-effort.ts";
+import { tolerated, transient } from "../best-effort.ts";
 
 // ======================== EVALUATE JS ========================
-// Result of a script held under `max` characters: string cut, list or object reduced to its first items, with what is missing and a hint.
-function boundedResult(value: unknown, max: number) {
-  const b = bornerValeur(value, max);
+// Result of a script held under the shared cap: string cut, list or object reduced to its first items, with what is missing and a hint.
+function boundedResult(value: unknown) {
+  const b = bornerValeur(value, PLAFOND_SORTIE);
   return {
     result: b.value,
     ...(b.truncated
@@ -35,11 +35,11 @@ function boundedResult(value: unknown, max: number) {
 }
 
 // Timeout of a pw_page eval script, under the client's (10 s): at the deadline the reply goes out and the session is released, the abandoned promise holds nothing.
-const EVAL_TIMEOUT_MS = parseInt(process.env.PW_EVAL_TIMEOUT_MS || "8000", 10);
+const EVAL_TIMEOUT_MS = 8000;
 
 // Script run as an expression when it is one (`document.title`), otherwise as the body of an async function (statements, `return`, `throw`): the error returned is its own.
-async function evaluateWithTimeout(frame: Page | Frame, script: string, timeoutMs: number): Promise<unknown> {
-  const running = frame.evaluate(async (body) => {
+async function evaluateWithTimeout(page: Page, script: string): Promise<unknown> {
+  const running = page.evaluate(async (body) => {
     let fn: () => Promise<unknown>;
     try {
       fn = new Function(`return (async () => { return (${body}\n); })();`) as () => Promise<unknown>;
@@ -57,13 +57,13 @@ async function evaluateWithTimeout(frame: Page | Frame, script: string, timeoutM
         reject(
           erreurCodee(
             "eval_timeout",
-            `The script did not finish within ${Math.round(Math.max(0, timeoutMs) / 1000)} s (a promise that never settles?); it was abandoned and may still run in the page.`,
+            `The script did not finish within ${EVAL_TIMEOUT_MS / 1000} s (a promise that never settles?); it was abandoned and may still run in the page.`,
             {
               fix: "Make the script settle on its own (add a timeout to what it awaits, e.g. Promise.race with a timer), or wait in the page with pw_wait.",
             },
           ),
         ),
-      Math.max(0, timeoutMs),
+      EVAL_TIMEOUT_MS,
     );
   });
   try {
@@ -79,7 +79,6 @@ const _STARTED_AT = Date.now();
 /** Body of /evaluate. */
 interface EvaluateBody {
   script?: string;
-  in_all_frames?: boolean;
 }
 
 /** Body of /save_state and /trace_export. */
@@ -123,32 +122,14 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     autoSnapshot,
     async (req: Request<EvaluateBody>, res: Response): Promise<Response | void> => {
       try {
-        const { script, in_all_frames = false } = req.body;
+        const { script } = req.body;
         const { page } = req.session!;
         if (!script || typeof script !== "string") {
           return res.status(400).json({ error: "script (string) required" });
         }
-        const deadline = Date.now() + EVAL_TIMEOUT_MS;
-        if (in_all_frames) {
-          const results = [];
-          for (const frame of page.frames()) {
-            if (frame.isDetached()) continue;
-            try {
-              const r = await evaluateWithTimeout(frame, script, deadline - Date.now());
-              results.push({ frame: frame.url(), result: r });
-            } catch (e) {
-              results.push({ frame: frame.url(), error: (e as Error).message, ...detailsErreur(e) });
-            }
-          }
-          void recordEvent(req.session, { action: "eval", script, url: page.url(), in_all_frames: true });
-          const part = Math.floor(PLAFOND_SORTIE / Math.max(1, results.length));
-          return res.json({
-            results: results.map((x) => ("result" in x ? { ...x, ...boundedResult(x.result, part) } : x)),
-          });
-        }
-        const result = await evaluateWithTimeout(page, script, EVAL_TIMEOUT_MS);
+        const result = await evaluateWithTimeout(page, script);
         void recordEvent(req.session, { action: "eval", script, url: page.url() });
-        res.json(boundedResult(result, PLAFOND_SORTIE));
+        res.json(boundedResult(result));
       } catch (e) {
         res
           .status((e as ErreurCodee).code === "eval_timeout" ? 408 : 500)
@@ -161,7 +142,6 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
   app.post(
     "/save_state",
     getSession,
-    autoSnapshot,
     async (req: Request<SessionBody>, res: Response): Promise<Response | void> => {
       try {
         // Cookies of a session opened for a secret never reach the disk; the others are kept by the tool host.
@@ -181,22 +161,8 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
   // ======================== STOP ========================
   app.post("/stop", getSession, async (req: Request, res: Response) => {
     try {
-      const s = req.session!;
-      // A trace that cannot be written is reported once the session is closed: the close always runs.
-      let traceError: unknown = null;
-      if (s.traceActive) {
-        try {
-          await s.context.tracing.stop();
-        } catch (e) {
-          traceError = e;
-        }
-      }
       // Same closing as the reaper (screenshots cleaned, session removed); this request already holds the session lock.
       const recordings = await closeSession(ctx, req.sessionId!, "stop", { lockHeld: true });
-      if (traceError !== null && !isExpectedBrowserError(traceError))
-        throw traceError instanceof Error
-          ? traceError
-          : new Error("The trace could not be written.", { cause: traceError });
       res.json({ status: "closed", ...(recordings.length ? { recordings } : {}) });
     } catch (e) {
       repondreErreur(res, e);
@@ -225,21 +191,16 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
       }
     },
   );
+  // Address of the active tab alone: /smart_inspect reads the whole page.
+  app.get("/url", getSession, (req: Request, res: Response) => {
+    res.json({ url: req.session!.page.url() });
+  });
   app.get("/health", (req: Request, res: Response) => {
     const now = Date.now();
     const owner = ownerFromRequest(req);
-    const sessionList = [];
-    for (const [sid, s] of sessions) {
-      if (!owner || s.owner !== owner) continue;
-      sessionList.push({
-        id: sid.substring(0, 8) + "…",
-        idle_sec: Math.round((now - (s.lastActivity || now)) / 1000),
-        age_sec: Math.round((now - (s.createdAt || now)) / 1000),
-        url: s.page?.url?.()?.substring(0, 80) || "?",
-        tabs: s.tabs?.length || 1,
-        active_tab: s.tabs ? s.tabs.indexOf(s.page) : 0,
-      });
-    }
+    const sessionList = [...sessions]
+      .filter(([, s]) => owner && s.owner === owner)
+      .map(([sid, s]) => ({ id: sid.substring(0, 8) + "…", ...sessionSummary(s, now, 80) }));
     // Owner given: slots of the sub-agents in its group (the account and its children with an isolated session).
     const occupancy = owner ? groupOccupancy(sessions, owner) : null;
     res.json({
@@ -268,7 +229,6 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
   app.post(
     "/wait_for_dynamic",
     getSession,
-    autoSnapshot,
     async (req: Request<WaitDynamicBody>, res: Response): Promise<Response | void> => {
       try {
         const { page } = req.session!;
@@ -281,35 +241,10 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
           timeout = 15000,
           poll_interval = 200,
           baseline = null,
-          ref,
-          by_role,
-          by_name,
-          by_text,
-          by_label,
-          by_placeholder,
-          by_test_id,
-          by_alt,
-          by_title,
-          by_css,
-          by_xpath,
-          nth,
         } = req.body;
 
         const start = Date.now();
-        const params = {
-          ref,
-          by_role,
-          by_name,
-          by_text,
-          by_label,
-          by_placeholder,
-          by_test_id,
-          by_alt,
-          by_title,
-          by_css,
-          by_xpath,
-          nth,
-        };
+        const params = paramsDe(req.body);
         let loc = await locatorFromParams(ctx, page, params, req.sessionId, { first: false });
         let via = loc ? "official" : null;
         if (!loc && selector) {
@@ -361,26 +296,17 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
           const visible = await first.isVisible().catch(transient("misc.isVisible", false));
           return { count, text, attr, visible };
         };
-        const done = (status: string, extra: object = {}) =>
-          res.json({
-            status,
-            condition,
-            selector: label,
-            via,
-            elapsed_ms: Date.now() - start,
-            polled_value: polled,
-            ...extra,
-          });
-        const notYet = (msg: string, extra: object = {}) =>
-          res.status(408).json({
-            error: msg,
-            condition,
-            selector: label,
-            via,
-            elapsed_ms: Date.now() - start,
-            polled_value: polled,
-            ...extra,
-          });
+        const report = (extra: object) => ({
+          condition,
+          selector: label,
+          via,
+          elapsed_ms: Date.now() - start,
+          polled_value: polled,
+          ...extra,
+        });
+        const done = (status: string, extra: object = {}) => res.json({ status, ...report(extra) });
+        const notYet = (error: string, extra: object = {}) =>
+          res.status(408).json({ error, ...report(extra) });
 
         // Native Playwright case: locator states
         if (["visible", "hidden", "attached", "detached"].includes(condition)) {
@@ -466,10 +392,7 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     getSession,
     async (req: Request<DialogBody>, res: Response): Promise<Response | void> => {
       try {
-        const s = req.session!;
-        s.dialogState = s.dialogState || makeDialogState();
-        const st = s.dialogState;
-        st.history = st.history || [];
+        const st = req.session!.dialogState;
         const { action = "status", input_text = "", times = 1, sticky = false } = req.body;
         // The view tells what applies when nothing is armed, the history, and whether the last dialog followed the armed policy or the default.
         const view = () => ({

@@ -27,8 +27,6 @@ import {
   mergeTarget,
   mergeValue,
   parseTargetDsl,
-  POINTS_D_ENTREE,
-  pwVerb,
   refusSessionDAutrui,
   screenshotResult,
   waitPayload,
@@ -63,7 +61,6 @@ const v = JSON.parse(VECTOR_TEXT) as {
   firsts: { v: unknown[]; valeur: string }[];
   merges: { v: unknown[]; valeur: string }[];
   targets: { target: string; selector: string; valeur: string }[];
-  verbes: { outil: string; args: unknown; valeur: string }[];
   locateurs: { kw: Locateur; valeur: [Dict, Dict] }[];
   captures: { r: unknown; kw: { full_page?: unknown; target?: string }; valeur: unknown }[];
   inspections: { r: unknown; valeur: Dict[] | null }[];
@@ -75,7 +72,6 @@ const v = JSON.parse(VECTOR_TEXT) as {
     params: Dict | null;
     valeur: [unknown, Dict | null];
   }[];
-  points_d_entree: [string, string][];
   params: { params: Dict; valeur: string }[];
   script: Record<string, [number, string, string, number]>;
   transport: Record<"req" | "req_status", { appel: Appel; resultat: unknown; recu: Recu[] }[]>;
@@ -135,13 +131,12 @@ describe("recorded vectors of the browser client", () => {
     expect(mergeTarget("", "[lang|=fr]")).toBe("css=[lang|=fr]");
   });
 
-  it("attente, bornes, synonymes, cible fusionnée, verbe", () => {
+  it("attente, bornes, synonymes, cible fusionnée", () => {
     for (const c of v.waits) expect(waitPayload(c.v), JSON.stringify(c.v)).toEqual(c.valeur);
     for (const c of v.clamps) expect(clampItems(c.v, c.defaut ?? 25), JSON.stringify(c.v)).toBe(c.valeur);
     for (const c of v.firsts) expect(first(...c.v)).toBe(c.valeur);
     for (const c of v.merges) expect(mergeValue(...c.v)).toBe(c.valeur);
     for (const c of v.targets) expect(mergeTarget(c.target, c.selector)).toBe(c.valeur);
-    for (const c of v.verbes) expect(pwVerb(c.outil, c.args)).toBe(c.valeur);
   });
 
   it("charge du locateur, capture d'écran, nœuds AX", () => {
@@ -192,10 +187,6 @@ describe("recorded vectors of the browser client", () => {
     for (const c of v.params) expect(encoderParams(c.params), JSON.stringify(c.params)).toBe(c.valeur);
   });
 
-  it("points d'entrée : la liste du paquet est celle enregistrée", () => {
-    expect(POINTS_D_ENTREE.map(([m, e]) => [m, e])).toEqual(v.points_d_entree);
-  });
-
   it("propriétaire : ajouté au corps (POST) ou aux paramètres (GET) ; IMPOSÉ quand l'appelant en donne un autre", () => {
     for (const c of v.proprietaires) {
       expect(avecProprietaire(c.owner, c.json, c.params, c.methode), JSON.stringify(c)).toEqual(c.valeur);
@@ -226,6 +217,7 @@ const SCRIPT_TS: Record<string, [number, string, string, number]> = {
     500,
     "application/json",
     JSON.stringify({
+      code: "timeout",
       error: "Timeout 300ms exceeded.",
       tab_hint: "Actions run on tab index 1.",
       active_tab: 1,
@@ -261,7 +253,7 @@ describe("transport contre un faux service navigateur", () => {
           json: corps ? (JSON.parse(corps) as unknown) : null,
           type: req.headers["content-type"] ?? null,
         });
-        const cle = u.pathname === "/smart_inspect" ? "/ok" : u.pathname;
+        const cle = ["/smart_inspect", "/url"].includes(u.pathname) ? "/ok" : u.pathname;
         const [statut, type, texte, delai] = v.script[cle] ?? SCRIPT_TS[cle] ?? [500, "text/plain", "?", 0];
         setTimeout(() => {
           if (rep.destroyed) return;
@@ -332,7 +324,6 @@ describe("transport contre un faux service navigateur", () => {
       ["level", "lite"],
       ["viewport_only", "true"],
       ["max_items", "200"],
-      ["skip_screenshot", "true"],
       ["owner", "alice"],
     ]);
     expect(await c.finishAct({ error: "x" }, "s1", true)).toEqual({ error: "x" });
@@ -353,7 +344,7 @@ describe("transport contre un faux service navigateur", () => {
       ["/ok", "1", null],
       ["/smart_inspect", "1", "1"],
       ["/smart_inspect", null, null],
-      ["/smart_inspect", null, null],
+      ["/url", null, null],
     ]);
     const sans = new ClientNavigateur({ owner: "alice", service: service() });
     captures = [];

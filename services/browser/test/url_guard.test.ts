@@ -1,67 +1,49 @@
 // SPDX-License-Identifier: MIT
-// Forme des adresses du navigateur dans le bac (url_guard.ts) : schémas, page vide, boucle locale du bac directe, le reste au relais de l'hôte. Tests purs : node --test.
-
+/** services/browser/test/url_guard.test.ts — shape of the addresses of the browser in the sandbox: schemes, blank page, sandbox loopback reached directly, the rest by the host relay. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { analyserUrl, estBoucleLocale, messageRefus, normaliserIp, verifierBac } from "../src/url_guard.ts";
-import type { AnalyseUrl } from "../src/url_guard.ts";
 
-type Refus = Extract<AnalyseUrl, { ok: false }>;
-type Adresse = Extract<AnalyseUrl, { hote: string }>;
+import { messageRefus, refusUrl, verifierBac } from "../src/url_guard.ts";
 
-test("schémas : http/https/ws(s) et about:blank seulement", () => {
-  for (const u of [
-    "file:///etc/passwd",
-    "ftp://exemple.org/",
-    "chrome://settings",
-    "view-source:https://exemple.org",
-    "javascript:alert(1)",
-    "data:text/html,x",
-  ]) {
-    const a = analyserUrl(u);
-    assert.ok(!a.ok && /scheme|malformed/.test(a.motif), `${u} → ${(a as Refus).motif}`);
-  }
-  assert.deepEqual(analyserUrl("about:blank"), { ok: true, vide: true, url: "about:blank" });
-  for (const u of [
+test("refusUrl: http, https, ws, wss and the blank page only", () => {
+  for (const url of [
+    "about:blank",
     "https://93.184.216.34/",
-    "wss://exemple.org/ws",
+    "HTTPS://Example.ORG/a",
+    "wss://example.org/ws",
     "http://localhost:8080/",
     "http://[::1]:3000/",
   ])
-    assert.equal(analyserUrl(u).ok, true, u);
-  assert.equal((analyserUrl("") as Refus).motif, "empty address");
-  assert.equal((analyserUrl("pas une url") as Refus).motif, "malformed address");
-  assert.equal((analyserUrl("HTTPS://Exemple.ORG/a") as Adresse).hote, "exemple.org");
-});
-
-test("IPv4 mappée en IPv6, forme hexadécimale comprise", () => {
-  assert.equal(normaliserIp("[::ffff:10.0.0.1]"), "10.0.0.1");
-  assert.equal(normaliserIp("::ffff:c0a8:320a"), "192.168.50.10");
-  assert.equal(normaliserIp("[::FFFF:192.168.50.10]"), "192.168.50.10");
-  assert.equal(normaliserIp("0:0:0:0:0:ffff:7f00:1"), "127.0.0.1");
-  assert.equal(normaliserIp("2001:db8::1"), "2001:db8::1");
-  assert.equal((analyserUrl("http://[::ffff:7f00:1]:8080/") as Adresse).hote, "127.0.0.1");
-});
-
-test("boucle locale du bac : 127/8, ::1, localhost ; le reste part au relais", async () => {
-  for (const h of [
-    "127.0.0.1",
-    "127.8.9.10",
-    "::1",
-    "[::1]",
-    "localhost",
-    "app.localhost",
-    "::ffff:127.0.0.1",
+    assert.equal(refusUrl(url), null, url);
+  for (const url of [
+    "file:///etc/passwd",
+    "ftp://example.org/",
+    "chrome://settings",
+    "view-source:https://example.org",
+    "javascript:alert(1)",
+    "data:text/html,x",
   ])
-    assert.ok(estBoucleLocale(h), h);
-  for (const h of ["10.0.0.1", "172.17.0.1", "example.org", "localhost.example.org", ""])
-    assert.ok(!estBoucleLocale(h), h);
-  const v = verifierBac();
-  assert.deepEqual(await v("localhost", 8080), { ok: true, adresse: "127.0.0.1" });
-  assert.deepEqual(await v("127.0.0.2", 80), { ok: true, adresse: "127.0.0.2" });
-  assert.deepEqual(await v("intranet.lan", 443), { ok: true, amont: true });
+    assert.match(refusUrl(url) ?? "", /^scheme not allowed/, url);
+  assert.equal(refusUrl(""), "empty address");
+  assert.equal(refusUrl("not an address"), "malformed address");
 });
 
-test("message de refus", () => {
-  assert.match(messageRefus("http://x/", "motif"), /browser policy: motif\. URL: http:\/\/x\//);
+test("verifierBac: 127/8, ::1 (an IPv4 address written in IPv6 included) and localhost directly, the rest by the host relay", async () => {
+  for (const host of ["127.0.0.1", "127.8.9.10", "::1", "::ffff:127.0.0.1", "0:0:0:0:0:ffff:7f00:1"])
+    assert.deepEqual(await verifierBac(host, 80), { ok: true, adresse: host }, host);
+  for (const host of ["localhost", "LOCALHOST", "app.localhost"])
+    assert.deepEqual(await verifierBac(host, 80), { ok: true, adresse: "127.0.0.1" }, host);
+  for (const host of [
+    "10.0.0.1",
+    "::ffff:10.0.0.1",
+    "2001:db8::1",
+    "example.org",
+    "localhost.example.org",
+    "notlocalhost",
+  ])
+    assert.deepEqual(await verifierBac(host, 443), { ok: true, amont: true }, host);
+});
+
+test("messageRefus: the reason and the address", () => {
+  assert.match(messageRefus("http://x/", "reason"), /browser policy: reason\. URL: http:\/\/x\//);
 });

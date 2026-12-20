@@ -9,8 +9,6 @@ import { racineDepot } from "@elpis/config";
 
 /** `AGENT_DIR` monté en lecture seule. */
 export const AGENT_MOUNT = "/opt/elpis/agent";
-/** `<P>/.elpis-agent`, monté sur `/run/elpis`. */
-export const AGENT_RUN_DIR = ".elpis-agent";
 export const AGENT_SOCKET = "/run/elpis/agent.sock";
 /** `<SANDBOX_DIR>/.elpis-relay` : sockets du relais Git de l'hôte. */
 export const RELAY_DIR = ".elpis-relay";

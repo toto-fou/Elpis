@@ -207,8 +207,6 @@ function errorOf(r: Dict): unknown {
 // prettier-ignore
 const START_REPLIES: [reply: [number, Dict | string], id: string, owner: string | null, error: unknown][] = [
   [[200, { status: "started", session_id: "st1" }], "st1", "bob", null],
-  [[200, { sid: "st2" }], "st2", "bob", null],
-  [[200, { session_id: "", sid: "st3" }], "st3", "bob", null],
   [[200, { session_id: "st4", error: "" }], "st4", "bob", ""],
   [[200, { session_id: "st5", error: "boom" }], "st5", null, "boom"],
   [[200, { session_id: "st6", ok: false }], "st6", null, null],
@@ -262,15 +260,17 @@ describe("pw_session list with a url filter: the listed sessions as read", () =>
 
   it("a failure of the service is returned as it came", async () => {
     const b = await client();
-    fake.imposees.set("GET /sessions", [[500, { error: "boom" }]]);
+    fake.imposees.set("GET /sessions", [[500, { code: "browser_error", error: "boom" }]]);
     const r = await b.appeler("pw_session", { action: "list", url_filter: "SHOP" }, { username: "bob" });
-    expect(JSON.parse(text(r))).toMatchObject({ ok: false, error: "boom" });
+    expect(JSON.parse(text(r))).toMatchObject({ ok: false, error: "browser_error", message: "boom" });
   });
 });
 
 /** The tab recalled in a timeout of pw_act: index, tabs and url of the hint, then the `active_tab` and `total_tabs` fields; `null` without a hint. */
 async function recalled(b: Caller, reply: [number, Dict]): Promise<unknown[] | null> {
-  fake.imposees.set("POST /action", [[500, { error: "locator.click: Timeout 10000ms exceeded." }]]);
+  fake.imposees.set("POST /action", [
+    [500, { code: "timeout", error: "locator.click: Timeout 10000ms exceeded." }],
+  ]);
   fake.imposees.set("GET /sessions", [reply]);
   const r = await b.appeler(
     "pw_act",

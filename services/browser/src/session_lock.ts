@@ -49,10 +49,8 @@ export function makeLock(): Verrou {
   return { tail: Promise.resolve(), waiters: 0, held: 0 };
 }
 
-/** Verrou au repos : personne ne le tient ni ne l'attend (purgeable). */
-export function lockIdle(lock: Verrou | null | undefined): boolean {
-  return !lock || ((lock.waiters || 0) === 0 && (lock.held || 0) === 0);
-}
+/** Verrou au repos : personne ne le tient ni ne l'attend. */
+export const lockIdle = (lock: Verrou): boolean => lock.waiters === 0 && lock.held === 0;
 
 /**
  * Acquiert le verrou (FIFO). Résout avec une fonction `release()` idempotente.
@@ -92,20 +90,19 @@ export function acquireLock(lock: Verrou, opts: OptionsVerrou = {}): Promise<Lib
       return null;
     }
     lock.waiters--;
-    lock.held = (lock.held || 0) + 1;
+    lock.held++;
     let done = false;
     const release = () => {
       if (done) return;
       done = true;
-      lock.held = Math.max(0, (lock.held || 0) - 1);
+      lock.held--;
       clearTimeout(safety);
       releaseTurn();
     };
     // Filet : un handler qui ne release JAMAIS (bug, socket zombie) ne
     // doit pas verrouiller la session à vie. unref → n'empêche pas un
     // arrêt propre du process.
-    const safety = setTimeout(release, safetyMs);
-    if (safety.unref) safety.unref();
+    const safety = setTimeout(release, safetyMs).unref();
     return release;
   });
 

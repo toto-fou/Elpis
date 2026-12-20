@@ -11,8 +11,6 @@ import { config, racineDepot } from "@elpis/config";
 
 /** Browser service socket in the container (agent folder, `<P>/.elpis-agent` on the host). */
 export const BROWSER_SOCKET = "/run/elpis/browser.sock";
-/** Socket of the host's secret relay, opened by the tool host in the same folder. */
-export const BROWSER_RELAY_SOCKET = "/run/elpis/browser-relay.sock";
 /** Certificate alone of the relay's authority, written by the tool host. */
 export const BROWSER_CA_CERT = "/run/elpis/browser-ca.crt";
 /** Account of the service in the container, which is not the agent's: the account's shell reads neither its memory nor its files, and cannot take its socket's place. */
@@ -20,8 +18,6 @@ export const BROWSER_UID = 10002;
 export const BROWSER_USER = `${BROWSER_UID}:${BROWSER_UID}`;
 /** Working folder of the service, a volume of the container given to that account by the start script: screenshots, recordings under way, NSS profile, log. */
 export const BROWSER_DATA = "/var/lib/elpis-browser";
-/** Folder `<P>/…` where the host keeps the saved states of browser sessions: never mounted in the container. */
-export const BROWSER_STATES_DIR = ".elpis-browser";
 /** Names on the host in `<P>/.elpis-agent` (mounted on /run/elpis). */
 export const BROWSER_HOST_NAMES = {
   socket: "browser.sock",

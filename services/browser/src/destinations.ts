@@ -3,24 +3,10 @@
 import type { Response } from "express";
 import type { BrowserContext, Page } from "playwright";
 
-import { analyserUrl, messageRefus } from "./url_guard.ts";
+import { messageRefus } from "./url_guard.ts";
 import { noteFailure, tolerated } from "./best-effort.ts";
 
-// ════════════════════════════════════════════════════════════════════
-//  DESTINATIONS (cf. url_guard.js, proxy_guard.js)
-// ════════════════════════════════════════════════════════════════════
-//  Le relais filtrant (proxy_guard.js) fait foi : TOUT le trafic du
-//  navigateur y passe (navigations, redirections, sous-ressources, WebSocket,
-//  service workers) ; la boucle locale du bac y est jointe directement, le
-//  reste part au relais de l'hôte, qui juge la destination (profil réseau du
-//  bac, politique du navigateur). Avant une navigation demandée (goto, nouvel
-//  onglet, /start), seule la forme de l'adresse est contrôlée ici.
-
-/** Motif de refus d'une URL (``null`` = permise) : forme seule. */
-export async function refusUrl(url: unknown): Promise<string | null> {
-  const a = analyserUrl(url);
-  return a.ok ? null : a.motif;
-}
+// Le relais filtrant (proxy_guard.ts) fait foi : tout le trafic du navigateur y passe. Avant une navigation demandée, seule la forme de l'adresse est contrôlée ici.
 
 /** Réponse 403 uniforme pour une navigation directe refusée. */
 export function repondreRefus(res: Response, url: unknown, motif: string): Response {

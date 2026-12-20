@@ -9,7 +9,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import { HttpError } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -18,7 +17,6 @@ import {
   configurerCoffre,
   configureAudit,
   creerIdentite,
-  IDENTITY_HEADER,
   oublierConfigurationAudit,
   sign,
 } from "@elpis/security";
@@ -30,7 +28,7 @@ import { creerFamilleInterneToolhost } from "../../src/relay/http-routes";
 import { createConnector, listConnectorScopes } from "../../src/git/connectors";
 import { setForbiddenAddresses } from "../../src/git/guard";
 import { accountGitRule, serverAllowed, profileServers } from "../../src/git/rule";
-import { appTest, journalMuet } from "../aides";
+import { appTest, callsAs, callsOfToolHost, journalMuet, sessionOfHeader } from "../aides";
 
 const ENGINES = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 const SVC = "svc-regle-git";
@@ -65,27 +63,10 @@ describe.each(ENGINES)("Git rule of the network profile (%s)", (engine) => {
     git_servers,
   });
 
-  const call = (uid: number, method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown) =>
-    app.inject({
-      method: method,
-      url,
-      headers: {
-        "x-uid": String(uid),
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { payload: JSON.stringify(body) }),
-    });
-  const internal = (method: "GET" | "POST", url: string, uid: number, name: string, body?: unknown) =>
-    app.inject({
-      method: method,
-      url,
-      headers: {
-        authorization: `Bearer ${SVC}`,
-        [IDENTITY_HEADER]: sign(creerIdentite({ user_id: uid, username: name }), SVC),
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { payload: JSON.stringify(body) }),
-    });
+  const call = callsAs(() => app);
+  const ofToolHost = callsOfToolHost(() => app, SVC);
+  const internal = (method: "GET" | "POST", url: string, uid: number, name: string, body?: object) =>
+    ofToolHost(method, url, sign(creerIdentite({ user_id: uid, username: name }), SVC), body);
   const create = (
     uid: number,
     type: string,
@@ -141,10 +122,7 @@ describe.each(ENGINES)("Git rule of the network profile (%s)", (engine) => {
       ],
       gardes: {
         ...creerGardes(auth),
-        session: (req) => {
-          if (req.headers["x-uid"] === undefined) throw new HttpError(401, "not logged in");
-          req.utilisateur = { id: Number(req.headers["x-uid"]), username: null };
-        },
+        session: sessionOfHeader,
       },
       extensions: [(a) => installerAuth(a, auth)],
     });
@@ -279,11 +257,7 @@ describe.each(ENGINES)("Git rule of the network profile (%s)", (engine) => {
       ]),
     );
     expect(d.scopes.some((s) => s["host"] === "importe.lan")).toBe(false);
-    const anonymous = await app.inject({
-      method: "GET",
-      url: "/api/internal/git/connector-hosts",
-      headers: { authorization: `Bearer ${SVC}` },
-    });
+    const anonymous = await ofToolHost("GET", "/api/internal/git/connector-hosts", null);
     expect(anonymous.statusCode).toBe(401);
   });
 

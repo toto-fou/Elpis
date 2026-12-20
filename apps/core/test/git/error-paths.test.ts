@@ -29,6 +29,7 @@ describe("git error paths", () => {
     const profond = "[".repeat(20_000) + "]".repeat(20_000);
     const grand = JSON.stringify({ github: { token: "x" } }).replace('"x"', `"x", "n": ${"9".repeat(5000)}`);
     for (const brut of [
+      Buffer.from([0xff]),
       profond,
       `{"a":${profond}}`,
       `{"github":{"token":"x","n":${"9".repeat(5000)}}}`,

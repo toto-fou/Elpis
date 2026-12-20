@@ -12,6 +12,7 @@ import {
   readUser,
 } from "../../src/git/provider-reply-schema";
 import type { ForgeKind } from "../../src/git/provider-reply-schema";
+import { generator, snapshot } from "../seeded";
 
 const warn = vi.fn();
 beforeEach(() => {
@@ -19,17 +20,6 @@ beforeEach(() => {
   brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));
 });
 afterEach(() => warn.mockClear());
-
-/** Deterministic generator (mulberry32). */
-function generator(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const KEYS = [
   "ok",
@@ -120,17 +110,6 @@ function arbitrary(rand: () => number, depth = 0): unknown {
     }
   }
 }
-
-const snapshot = (v: unknown): string =>
-  JSON.stringify(v, (_k, x: unknown) =>
-    typeof x === "bigint"
-      ? `${x}n`
-      : x === undefined
-        ? "<undefined>"
-        : typeof x === "number" && !Number.isFinite(x)
-          ? String(x)
-          : x,
-  );
 
 const isText = (v: unknown): boolean => v === null || typeof v === "string";
 const isInteger = (v: unknown): boolean => v === null || Number.isSafeInteger(v);

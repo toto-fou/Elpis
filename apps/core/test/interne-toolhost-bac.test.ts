@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/interne-toolhost-bac.test.ts — routes internes propres au TS appelées par l'hôte d'outils (quota du bac, identifiant git saisi au clone de l'éditeur pour le compte de l'enveloppe signée, anciens `.git-credentials.json`), et `save_git_credential` / `import_legacy_git_credentials` rejoués sur des vecteurs figés (jetons dans le coffre). */
+/** apps/core/test/interne-toolhost-bac.test.ts — internal routes the tool host calls for a sandbox: quota of the account, git credential typed at the editor's clone for the account of the signed envelope, old `.git-credentials.json`. */
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -10,67 +10,58 @@ import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configurerCoffre, creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
+import { configurerCoffre, creerIdentite, sign } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { creerFamilleInterneToolhost } from "../src/relay/http-routes";
 import { createConnector } from "../src/git/connectors";
 import type { Http } from "../src/git/providers";
-import { importLegacyGitCredentials, saveGitCredential } from "../src/git/resolver";
 import { COLONNES_SECRET, dechiffrerLigne } from "../src/secrets/stockage";
 import type { LigneSecret } from "../src/secrets/stockage";
-import { appTest, journalMuet } from "./aides";
+import { appTest, callsOfToolHost, journalMuet } from "./aides";
 
-const V = JSON.parse(readFileSync(new URL("./vecteurs/git-resolveur.json", import.meta.url), "utf-8")) as {
-  etapes: (["save", number, string, string, string] | ["import", number, string])[];
-  valeurs: (number | null)[];
-  lignes: Record<string, unknown>[];
-};
-const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
+const ENGINES = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 const SVC = "jeton-de-service-bac";
-const LIGNES =
-  "SELECT id, owner_user_id, provider_type, host, api_base, label, username, token_enc, token_scheme, secret_id FROM git_connectors ORDER BY id";
 
 /** Servers behind which a Gitea recognizes the credentials; the others answer nothing. */
-const GITEA = ["git.lan:3000", "host.lan:2222", "depot.lan:8443", "depot.lan", "forge.lan", "forge.lan:3000"];
 const forges: Http = (url) =>
   Promise.resolve(
-    GITEA.some((host) => url === `https://${host}/api/v1/user`)
+    /^https:\/\/forge\.lan(?::3000)?\/api\/v1\/user$/u.test(url)
       ? { ok: true, status: 200, body: { login: "u" } }
       : { ok: false, status: 404, error: "HTTP 404: Not Found" },
   );
 
-describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur) => {
+describe.each(ENGINES)("internal routes of the sandbox (%s)", (engine) => {
   let t: BaseDeTest;
   let app: FastifyInstance;
   let ids: number[] = [];
-  let dossierCoffre = "";
-  const acteur = { userId: null, username: null };
+  let vaultFolder = "";
+  const actor = { userId: null, username: null };
 
-  /** Jeton du compte git lu dans le coffre (secret relié par `secret_id`), `null` sans secret. */
-  const jetonDuCoffre = async (cid: unknown): Promise<string | null> => {
-    const colonnes = COLONNES_SECRET.split(", ")
+  /** Token of the git account read in the vault (secret linked by `secret_id`), `null` without a secret. */
+  const vaultToken = async (cid: unknown): Promise<string | null> => {
+    const columns = COLONNES_SECRET.split(", ")
       .map((c) => `v.${c}`)
       .join(", ");
     const s = await t.base.get<LigneSecret & Record<string, unknown>>(
-      `SELECT ${colonnes} FROM git_connectors c JOIN vault_secrets v ON v.id = c.secret_id WHERE c.id = ?`,
+      `SELECT ${columns} FROM git_connectors c JOIN vault_secrets v ON v.id = c.secret_id WHERE c.id = ?`,
       [Number(cid)],
     );
     return s ? dechiffrerLigne(s) : null;
   };
 
   beforeAll(async () => {
-    dossierCoffre = mkdtempSync(join(tmpdir(), "elpis-bac-coffre-"));
+    vaultFolder = mkdtempSync(join(tmpdir(), "elpis-bac-coffre-"));
     configurerCoffre({
       cleEnv: randomBytes(32).toString("base64"),
-      systeme: join(dossierCoffre, "absente.key"),
-      repli: join(dossierCoffre, ".vault.key"),
+      systeme: join(vaultFolder, "absente.key"),
+      repli: join(vaultFolder, ".vault.key"),
     });
-    t = ouvrirBaseDeTest(moteur);
+    t = ouvrirBaseDeTest(engine);
     await initialiserBase(t.base);
     ids = [];
-    for (const nom of ["alice", "bob", "carol"]) ids.push(await createUser(t.base, nom, `mdp-${nom}`));
+    for (const name of ["alice", "bob", "carol"]) ids.push(await createUser(t.base, name, `mdp-${name}`));
     const auth = { ...dependancesParDefaut(t.base, () => SVC) };
     app = await appTest({
       familles: [creerFamilleInterneToolhost({ auth, journal: journalMuet, http: forges })],
@@ -82,131 +73,69 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
   afterAll(async () => {
     await app?.close();
     await t?.fermer();
-    rmSync(dossierCoffre, { recursive: true, force: true });
+    rmSync(vaultFolder, { recursive: true, force: true });
   });
 
-  it("save_git_credential pour tout le serveur et import_legacy_git_credentials : mêmes valeurs, mêmes connecteurs", async () => {
-    expect(ids).toEqual([1, 2, 3]);
-    const valeurs: (number | null)[] = [];
-    for (const e of V.etapes) {
-      // Without a requested scope an entered credential does not replace the server-wide account; with one (`""`) it does.
-      if (e[0] === "save")
-        valeurs.push(
-          await saveGitCredential(t.base, e[1], e[2], e[3], e[4], acteur, { scope: "", http: forges }),
-        );
-      else {
-        const donnees = e[2].endsWith(":b64")
-          ? Buffer.from(e[2].slice(0, -4), "base64")
-          : Buffer.from(e[2], "utf-8");
-        valeurs.push(await importLegacyGitCredentials(t.base, e[1], donnees, acteur));
-      }
-    }
-    const brutes = await t.base.all<Record<string, unknown>>(LIGNES);
-    expect(brutes.every((l) => l["token_enc"] === "" && l["token_scheme"] === "vault")).toBe(true);
-    const lignes = await Promise.all(
-      brutes.map(async ({ secret_id: sid, token_enc: _enc, token_scheme: _schema, ...l }) => ({
-        ...l,
-        id: Number(l["id"]),
-        owner_user_id: Number(l["owner_user_id"]),
-        token: sid === null ? null : await jetonDuCoffre(l["id"]),
-      })),
-    );
-    expect(valeurs).toEqual(V.valeurs);
-    expect(lignes).toEqual(V.lignes);
-    const numeric = Buffer.from('{"gitlab": {"token": "t", "user": 7}}');
-    expect(await importLegacyGitCredentials(t.base, ids[2] as number, numeric, acteur)).toBe(-1);
-  });
+  const call = callsOfToolHost(() => app, SVC);
+  const stranger = callsOfToolHost(() => app, "autre");
 
-  /** POST interne git (`credential` ou `legacy-credentials`) au nom de `compte` (enveloppe signée au jeton de service). */
-  const enregistrer = (
-    corps: unknown,
-    compte = { user_id: ids[1] ?? 0, username: "bob" },
-    route = "credential",
+  /** Git POST (`credential` or `legacy-credentials`) in the name of `account`; the tool host always sends the user name of a typed credential, possibly empty. */
+  const send = (
+    body: object,
+    account = { user_id: ids[1] ?? 0, username: "bob" },
+    route: "credential" | "legacy-credentials" = "credential",
   ) =>
-    app.inject({
-      method: "POST",
-      url: `/api/internal/git/${route}`,
-      headers: {
-        authorization: `Bearer ${SVC}`,
-        "content-type": "application/json",
-        [IDENTITY_HEADER]: sign(creerIdentite(compte), SVC),
-      },
-      // The tool host always sends the username of a typed credential, possibly empty.
-      payload: JSON.stringify(
-        route === "credential" && typeof corps === "object" && corps !== null && !Array.isArray(corps)
-          ? { username: "", ...corps }
-          : corps,
-      ),
-    });
+    call(
+      "POST",
+      `/api/internal/git/${route}`,
+      sign(creerIdentite(account), SVC),
+      route === "credential" ? { username: "", ...body } : body,
+    );
 
-  const appeler = (methode: "GET" | "POST", url: string, corps?: unknown, jeton = SVC) =>
-    app.inject({
-      method: methode,
-      url,
-      headers: {
-        authorization: `Bearer ${jeton}`,
-        ...(corps !== undefined ? { "content-type": "application/json" } : {}),
-      },
-      ...(corps !== undefined ? { payload: JSON.stringify(corps) } : {}),
-    });
-
-  it("quota du bac : une panne de la base n'est pas « aucune surcharge » (500, l'hôte lit un quota inconnu)", async () => {
+  it("sandbox quota: a database failure is not `no override` (500, the host reads an unknown quota)", async () => {
     await t.base.run("ALTER TABLE users RENAME TO users_away");
     try {
-      expect((await appeler("GET", "/api/internal/sandbox/quota?user_id=2")).statusCode).toBe(500);
+      expect((await call("GET", "/api/internal/sandbox/quota?user_id=2", null)).statusCode).toBe(500);
     } finally {
       await t.base.run("ALTER TABLE users_away RENAME TO users");
     }
   });
 
-  it("quota du bac : surcharge du compte, sinon null ; jeton de service exigé", async () => {
-    await t.base.run("UPDATE users SET settings_json=? WHERE id=?", [
-      JSON.stringify({ sandbox_quota_mb: 250 }),
-      2,
-    ]);
-    await t.base.run("UPDATE users SET settings_json=? WHERE id=?", [
-      JSON.stringify({ sandbox_quota_mb: "x" }),
-      3,
-    ]);
-    expect((await appeler("GET", "/api/internal/sandbox/quota?user_id=2")).json()).toEqual({
-      ok: true,
-      quota_mb: 250,
-    });
-    expect((await appeler("GET", "/api/internal/sandbox/quota?user_id=1")).json()).toEqual({
-      ok: true,
-      quota_mb: null,
-    });
-    expect((await appeler("GET", "/api/internal/sandbox/quota?user_id=3")).json()).toEqual({
-      ok: true,
-      quota_mb: null,
-    });
-    expect((await appeler("GET", "/api/internal/sandbox/quota?user_id=99")).json()).toEqual({
-      ok: true,
-      quota_mb: null,
-    });
-    expect((await appeler("GET", "/api/internal/sandbox/quota")).statusCode).toBe(400);
-    expect(
-      (await appeler("GET", "/api/internal/sandbox/quota?user_id=2", undefined, "autre")).statusCode,
-    ).toBe(401);
+  it("sandbox quota: the override of the account, else null; service token required", async () => {
+    for (const [id, sandbox_quota_mb] of [
+      [2, 250],
+      [3, "x"],
+    ])
+      await t.base.run("UPDATE users SET settings_json=? WHERE id=?", [
+        JSON.stringify({ sandbox_quota_mb }),
+        id ?? null,
+      ]);
+    for (const [id, quota_mb] of [
+      [2, 250],
+      [1, null],
+      [3, null],
+      [99, null],
+    ] as const)
+      expect((await call("GET", `/api/internal/sandbox/quota?user_id=${id}`, null)).json(), `${id}`).toEqual({
+        ok: true,
+        quota_mb,
+      });
+    expect((await call("GET", "/api/internal/sandbox/quota", null)).statusCode).toBe(400);
+    expect((await stranger("GET", "/api/internal/sandbox/quota?user_id=2", null)).statusCode).toBe(401);
   });
 
-  it("identifiant saisi au clone de l'éditeur : enregistré pour tout le serveur s'il est libre, sinon pour l'organisation du dépôt, et pour le serveur seulement si on le demande ; anciens identifiants importés ; refus", async () => {
-    const restaurer = surchargerConfig({ LOCAL_MCP_TOKEN: SVC });
+  it("credential typed at the editor's clone: saved for the whole server when it is free, else for the organization of the repository, and for the server only on request; old credentials imported; refusals", async () => {
+    const restore = surchargerConfig({ LOCAL_MCP_TOKEN: SVC });
     try {
-      let r = await enregistrer({
+      let r = await send({
         origine: "editeur",
         target: "https://forge.lan/o/r.git",
         username: " u ",
         token: "secret",
         provider_type: "",
       });
-      const enregistre = r.json() as { connector_id: number };
-      expect(enregistre).toEqual({
-        ok: true,
-        saved: true,
-        connector_id: expect.any(Number),
-        host: "forge.lan",
-      });
+      const saved = r.json() as { connector_id: number };
+      expect(saved).toEqual({ ok: true, saved: true, connector_id: expect.any(Number), host: "forge.lan" });
       const l = await t.base.get<Record<string, unknown>>(
         "SELECT id, provider_type, host, username, token_enc, label FROM git_connectors WHERE owner_user_id=? AND host=?",
         [2, "forge.lan"],
@@ -218,12 +147,8 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
         token_enc: "",
         label: "auto",
       });
-      expect(await jetonDuCoffre(l?.["id"])).toBe("secret");
-      r = await enregistrer({
-        origine: "editeur",
-        target: "https://Forge.LAN:3000/o/r.git",
-        token: "autre",
-      });
+      expect(await vaultToken(l?.["id"])).toBe("secret");
+      r = await send({ origine: "editeur", target: "https://Forge.LAN:3000/o/r.git", token: "autre" });
       const second = r.json() as { connector_id: number };
       expect(second).toEqual({
         ok: true,
@@ -231,28 +156,24 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
         connector_id: expect.any(Number),
         host: "forge.lan:3000",
       });
-      expect(second.connector_id).not.toBe(enregistre.connector_id);
-      // Autre dépôt du même serveur : le compte de tout le serveur n'est pas remplacé, l'identifiant va à l'organisation.
-      r = await enregistrer({
-        origine: "editeur",
-        target: "https://Forge.lan/o/autre.git",
-        token: "pour-o",
-      });
-      const organisation = r.json() as { connector_id: number };
-      expect(organisation).toEqual({
+      expect(second.connector_id).not.toBe(saved.connector_id);
+      // Another repository of the same server: the account of the whole server is not replaced, the credential goes to the organization.
+      r = await send({ origine: "editeur", target: "https://Forge.lan/o/autre.git", token: "pour-o" });
+      const organization = r.json() as { connector_id: number };
+      expect(organization).toEqual({
         ok: true,
         saved: true,
         connector_id: expect.any(Number),
         host: "forge.lan",
       });
-      expect(organisation.connector_id).not.toBe(enregistre.connector_id);
+      expect(organization.connector_id).not.toBe(saved.connector_id);
       expect(
-        await t.base.get("SELECT path FROM git_connectors WHERE id=?", [organisation.connector_id]),
+        await t.base.get("SELECT path FROM git_connectors WHERE id=?", [organization.connector_id]),
       ).toEqual({ path: "o" });
-      expect(await jetonDuCoffre(enregistre.connector_id)).toBe("secret");
-      expect(await jetonDuCoffre(organisation.connector_id)).toBe("pour-o");
-      // Tout le serveur demandé : c'est son compte qui est rafraîchi.
-      r = await enregistrer({
+      expect(await vaultToken(saved.connector_id)).toBe("secret");
+      expect(await vaultToken(organization.connector_id)).toBe("pour-o");
+      // The whole server requested: its account is the one refreshed.
+      r = await send({
         origine: "editeur",
         target: "https://Forge.lan/o/autre.git",
         token: "neuf",
@@ -261,19 +182,18 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
       expect(r.json()).toEqual({
         ok: true,
         saved: true,
-        connector_id: enregistre.connector_id,
+        connector_id: saved.connector_id,
         host: "forge.lan",
       });
-      expect(await jetonDuCoffre(enregistre.connector_id)).toBe("neuf");
-      expect(await jetonDuCoffre(organisation.connector_id)).toBe("pour-o");
-      r = await enregistrer({ origine: "editeur", target: "", token: "x" });
-      expect(r.json()).toEqual({ ok: true, saved: false, connector_id: null, host: "" });
-      r = await enregistrer({
-        origine: "editeur",
-        target: "https://forge.lan/x@evil.example/o/r.git",
-        token: "x",
-      });
-      expect(r.json()).toEqual({ ok: true, saved: false, connector_id: null, host: "" });
+      expect(await vaultToken(saved.connector_id)).toBe("neuf");
+      expect(await vaultToken(organization.connector_id)).toBe("pour-o");
+      for (const target of ["", "https://forge.lan/x@evil.example/o/r.git"])
+        expect((await send({ origine: "editeur", target, token: "x" })).json(), target).toEqual({
+          ok: true,
+          saved: false,
+          connector_id: null,
+          host: "",
+        });
       expect(
         await t.base.get("SELECT id FROM git_connectors WHERE owner_user_id=? AND host=?", [
           2,
@@ -281,17 +201,17 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
         ]),
       ).toBeUndefined();
       expect(
-        (await appeler("POST", "/api/internal/git/credential", { target: "h", token: "x" })).statusCode,
+        (await call("POST", "/api/internal/git/credential", null, { target: "h", token: "x" })).statusCode,
       ).toBe(401);
       expect(
         (
-          await enregistrer(
+          await send(
             { origine: "editeur", target: "h", token: "x" },
             { user_id: ids[1] ?? 0, username: "carol" },
           )
         ).statusCode,
       ).toBe(403);
-      r = await enregistrer({
+      r = await send({
         origine: "editeur",
         user_id: ids[2],
         target: "https://forge3.lan/o/r.git",
@@ -301,16 +221,15 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
       expect(
         await t.base.all("SELECT owner_user_id FROM git_connectors WHERE host=?", ["forge3.lan"]),
       ).toEqual([{ owner_user_id: ids[1] }]);
-      const ancien = Buffer.from(
-        JSON.stringify({ gitlab: { token: "gl", url: "https://gl.lan/x" } }),
-      ).toString("base64");
-      r = await enregistrer({ user_id: ids[2], data_b64: ancien }, undefined, "legacy-credentials");
+      const encoded = (file: object): string => Buffer.from(JSON.stringify(file)).toString("base64");
+      const legacy = encoded({ gitlab: { token: "gl", url: "https://gl.lan/x" } });
+      r = await send({ user_id: ids[2], data_b64: legacy }, undefined, "legacy-credentials");
       expect(r.json()).toEqual({ ok: true, created: 0, refused: 1 });
       expect(await t.base.get("SELECT id FROM git_connectors WHERE host=?", ["gl.lan"])).toBeUndefined();
       const zoe = await createUser(t.base, "zoe", "mdp-zoe", { isAdmin: 1 });
       for (const h of ["gl.lan", "forge2.lan"])
-        await createConnector(t.base, zoe, "gitea", h, { token: "z" }, acteur);
-      r = await enregistrer({ user_id: ids[2], data_b64: ancien }, undefined, "legacy-credentials");
+        await createConnector(t.base, zoe, "gitea", h, { token: "z" }, actor);
+      r = await send({ user_id: ids[2], data_b64: legacy }, undefined, "legacy-credentials");
       expect(r.json()).toEqual({ ok: true, created: 1 });
       expect(
         await t.base.all(
@@ -318,98 +237,72 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
           ["gl.lan", zoe],
         ),
       ).toEqual([{ owner_user_id: ids[1], label: "imported" }]);
-      r = await enregistrer({ data_b64: ancien }, undefined, "legacy-credentials");
-      expect(r.json()).toEqual({ ok: true, created: 0 });
-      const booleen = Buffer.from(
-        JSON.stringify({ gitea: { token: "t", user: true, url: "https://forge2.lan" } }),
-      ).toString("base64");
-      // A boolean `user` is refused.
-      r = await enregistrer({ data_b64: booleen }, undefined, "legacy-credentials");
-      expect(r.json()).toEqual({ ok: false });
-      const echec = Buffer.from(JSON.stringify({ github: { token: 5 } })).toString("base64");
-      expect((await enregistrer({ data_b64: echec }, undefined, "legacy-credentials")).json()).toEqual({
-        ok: false,
-      });
-      for (const [corps, statut] of [
+      // Already imported; then a `user` and a token that are not text, refused.
+      for (const [data_b64, expected] of [
+        [legacy, { ok: true, created: 0 }],
+        [encoded({ gitea: { token: "t", user: true, url: "https://forge2.lan" } }), { ok: false }],
+        [encoded({ github: { token: 5 } }), { ok: false }],
+      ] as const)
+        expect((await send({ data_b64 }, undefined, "legacy-credentials")).json()).toEqual(expected);
+      for (const [body, status] of [
         [{ data_b64: "pas$base64" }, 400],
         [{ user_id: 2 }, 422],
         [[1], 422],
       ] as const)
-        expect((await enregistrer(corps, undefined, "legacy-credentials")).statusCode).toBe(statut);
-      expect(
-        (await appeler("POST", "/api/internal/git/legacy-credentials", { user_id: 2, data_b64: ancien }))
-          .statusCode,
-      ).toBe(401);
-      expect(
-        (await appeler("POST", "/api/internal/git/legacy-credentials", { data_b64: ancien }, "x")).statusCode,
-      ).toBe(401);
+        expect((await send(body, undefined, "legacy-credentials")).statusCode).toBe(status);
+      for (const request of [call, stranger])
+        expect(
+          (await request("POST", "/api/internal/git/legacy-credentials", null, { data_b64: legacy }))
+            .statusCode,
+        ).toBe(401);
     } finally {
-      restaurer();
+      restore();
     }
   });
 
-  it("hors du clone de l'éditeur (origine absente ou autre) : jamais rien d'enregistré, même pour un hôte déjà enregistré ou un connecteur `auto`", async () => {
-    const restaurer = surchargerConfig({ LOCAL_MCP_TOKEN: SVC });
+  it("outside the editor's clone (origin absent or another): never anything saved, even for a server already registered or an `auto` account", async () => {
+    const restore = surchargerConfig({ LOCAL_MCP_TOKEN: SVC });
     try {
       const admin = await createUser(t.base, "dora", "mdp-dora", { isAdmin: 1 });
-      await createConnector(t.base, admin, "gitea", "adm.lan:3000", { token: "a" }, acteur);
-      const propre = await createConnector(
-        t.base,
-        ids[1] ?? 0,
-        "gitlab",
-        "propre.lan",
-        { token: "p" },
-        acteur,
-      );
+      const bob = ids[1] ?? 0;
+      await createConnector(t.base, admin, "gitea", "adm.lan:3000", { token: "a" }, actor);
+      const own = await createConnector(t.base, bob, "gitlab", "propre.lan", { token: "p" }, actor);
       const auto = await createConnector(
         t.base,
-        ids[1] ?? 0,
+        bob,
         "gitea",
         "auto.lan",
         { token: "q", label: "auto" },
-        acteur,
+        actor,
       );
-      const refus = { ok: true, saved: false, connector_id: null, host: "", refus: "editor_only" };
+      const refusal = { ok: true, saved: false, connector_id: null, host: "", refus: "editor_only" };
       for (const origine of [undefined, "agent", "Editeur", 1])
         for (const target of [
           "https://agent.lan/o/r.git",
           "https://ADM.lan:3000/o/r.git",
           "propre.lan",
           "auto.lan",
-        ])
+        ]) {
+          const r = await send({ origine, target, token: "x" });
           expect(
-            typeof origine === "string"
-              ? (await enregistrer({ origine, target, token: "x" })).json()
-              : (await enregistrer({ origine, target, token: "x" })).statusCode,
+            typeof origine === "string" ? r.json() : r.statusCode,
             `${String(origine)} ${target}`,
-          ).toEqual(typeof origine === "string" ? refus : 422);
+          ).toEqual(typeof origine === "string" ? refusal : 422);
+        }
       for (const host of ["agent.lan", "adm.lan:3000"])
         expect(
-          await t.base.get("SELECT id FROM git_connectors WHERE owner_user_id=? AND host=?", [
-            ids[1] ?? 0,
-            host,
-          ]),
+          await t.base.get("SELECT id FROM git_connectors WHERE owner_user_id=? AND host=?", [bob, host]),
         ).toBeUndefined();
-      expect(await jetonDuCoffre(propre)).toBe("p");
-      expect(await jetonDuCoffre(auto)).toBe("q");
-      // Depuis l'éditeur : un serveur déjà pris et aucun dépôt lisible, rien n'est enregistré d'office ; le serveur demandé, son compte est rafraîchi.
-      const dOffice = await enregistrer({
-        origine: "editeur",
-        target: "https://propre.lan/o//r",
-        token: "saisi",
-      });
-      expect(dOffice.json()).toMatchObject({ saved: false, connector_id: null });
-      expect(await jetonDuCoffre(propre)).toBe("p");
-      const editeur = await enregistrer({
-        origine: "editeur",
-        target: "https://propre.lan/o//r",
-        token: "saisi",
-        scope: "",
-      });
-      expect(editeur.json()).toMatchObject({ saved: true, connector_id: propre });
-      expect(await jetonDuCoffre(propre)).toBe("saisi");
+      expect(await vaultToken(own)).toBe("p");
+      expect(await vaultToken(auto)).toBe("q");
+      // From the editor: a server already taken and no repository that reads, nothing is saved by default; the server requested, its account is refreshed.
+      const typed = { origine: "editeur", target: "https://propre.lan/o//r", token: "saisi" };
+      expect((await send(typed)).json()).toMatchObject({ saved: false, connector_id: null });
+      expect(await vaultToken(own)).toBe("p");
+      expect((await send({ ...typed, scope: "" })).json()).toMatchObject({ saved: true, connector_id: own });
+      expect(await vaultToken(own)).toBe("saisi");
     } finally {
-      restaurer();
+      restore();
     }
   });
 });

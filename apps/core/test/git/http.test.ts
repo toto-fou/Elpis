@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/git/http.test.ts — client `httpJson`: credentials dropped outside the host or towards http, pinned addresses, capped body, ambiguous URL, unreadable TLS, token never in an error; redirected JSON POST as urllib does it; CPython's urljoin. */
+/** apps/core/test/git/http.test.ts — client `httpJson`: redirects followed or refused, credentials dropped outside the host or towards http, pinned addresses, capped body, address that does not read, unreadable TLS, token never in an error; redirected JSON POST as urllib does it; CPython's urljoin. */
 import { createServer } from "node:http";
 import { createServer as createTlsServer } from "node:https";
 import type { IncomingHttpHeaders, Server } from "node:http";
@@ -13,6 +13,18 @@ import { setForbiddenAddresses } from "../../src/git/guard";
 import { httpJson, BODY_LIMIT, NOT_TLS, NOT_TRUSTED, shouldDropCredentials } from "../../src/git/http";
 import { urljoin } from "@elpis/common";
 import { creerAutoSigne, effacer, OPENSSL_DISPONIBLE } from "../identity/pki-openssl";
+
+/** Where the fake server sends on (`<port>`: its own). */
+const REDIRECTS: Readonly<Record<string, string>> = {
+  "/other-host": "http://localhost:<port>/end",
+  "/same-host": "/end",
+  "/bytes": `/end/${Buffer.from("€é").toString("latin1")}`,
+  "/loop": "/loop",
+  "/link-local": "https://169.254.169.254/latest",
+  "/http": "http://169.254.169.254/latest",
+  "/ftp": "ftp://elsewhere/x",
+  "/file": "file:///etc/passwd",
+};
 
 /** `Link` headers as the forges write them. */
 const LINKS: Readonly<Record<string, string>> = {
@@ -30,35 +42,17 @@ describe("httpJson against a fake server (loopback allowed here only)", () => {
   beforeAll(async () => {
     setForbiddenAddresses(() => false);
     srv = createServer((req, res) => {
-      const link = LINKS[req.url ?? ""];
-      if (link !== undefined) {
-        res.writeHead(200, { "content-type": "application/json", link });
-        res.end("[]");
-        return;
+      const url = req.url ?? "";
+      const [location, link] = [REDIRECTS[url]?.replace("<port>", String(port)), LINKS[url]];
+      if (location !== undefined) res.writeHead(302, { location }).end("moved");
+      else if (url === "/nowhere") res.writeHead(307, { uri: "/end" }).end("moved");
+      else if (link !== undefined) res.writeHead(200, { link }).end("[]");
+      else if (url === "/too-large") res.end(Buffer.alloc(BODY_LIMIT + 1, 0x61));
+      else if (url === "/largest") res.end(`{"x":"${"a".repeat(BODY_LIMIT - 8)}"}`);
+      else {
+        seen.push({ ...req.headers, url });
+        res.end('{"ok": 1}');
       }
-      if (req.url === "/autre-hote") {
-        res.writeHead(302, { location: `http://localhost:${port}/fin` });
-        res.end();
-        return;
-      }
-      if (req.url === "/meme-hote") {
-        res.writeHead(302, { location: "/fin" });
-        res.end();
-        return;
-      }
-      if (req.url === "/gros") {
-        res.writeHead(200, { "content-type": "application/json" });
-        res.end(Buffer.alloc(BODY_LIMIT + 1, 0x61));
-        return;
-      }
-      if (req.url === "/pile") {
-        res.writeHead(200, { "content-type": "application/json" });
-        res.end(`{"x":"${"a".repeat(BODY_LIMIT - 8)}"}`);
-        return;
-      }
-      seen.push(req.headers);
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end('{"ok": 1}');
     });
     srv.on("connection", () => (connections += 1));
     await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", () => ok()));
@@ -77,7 +71,7 @@ describe("httpJson against a fake server (loopback allowed here only)", () => {
 
   it("a redirect to another host carries neither Authorization nor PRIVATE-TOKEN", async () => {
     seen.length = 0;
-    const r = await httpJson(`http://127.0.0.1:${port}/autre-hote`, options());
+    const r = await httpJson(`http://127.0.0.1:${port}/other-host`, options());
     expect(r["ok"]).toBe(true);
     expect(seen[0]?.authorization).toBeUndefined();
     expect(seen[0]?.["private-token"]).toBeUndefined();
@@ -85,17 +79,32 @@ describe("httpJson against a fake server (loopback allowed here only)", () => {
     expect(seen[0]?.["user-agent"]).toBe("elpis-git/1");
   });
 
-  it("on the same host and scheme, the credentials stay", async () => {
+  it("on the same host and scheme, the credentials stay; an address that is not in ASCII is read in UTF-8", async () => {
     seen.length = 0;
-    await httpJson(`http://127.0.0.1:${port}/meme-hote`, options());
-    expect(seen[0]?.authorization).toBe("Bearer secret");
-    expect(seen[0]?.["private-token"]).toBe("glpat");
+    for (const path of ["/same-host", "/bytes"]) await httpJson(`http://127.0.0.1:${port}${path}`, options());
+    expect(seen.map((r) => [r["url"], r.authorization, r["private-token"]])).toEqual([
+      ["/end", "Bearer secret", "glpat"],
+      ["/end/%E2%82%AC%C3%A9", "Bearer secret", "glpat"],
+    ]);
+  });
+
+  it.each([
+    ["/loop", 302, "Found - too many redirects"],
+    ["/link-local", 302, "SSRF blocked redirect: blocked_ip (169.254.169.254)"],
+    ["/http", 302, "SSRF blocked redirect: scheme_not_allowed (http)"],
+    ["/ftp", 302, "SSRF blocked redirect: scheme_not_allowed (ftp)"],
+    ["/file", 302, "SSRF blocked redirect: no_host"],
+    ["/nowhere", 307, "Temporary Redirect"],
+  ])("a redirect that is not followed is the reply: %s", async (path, status, said) => {
+    const error = `HTTP ${status}: ${said}`;
+    const r = await httpJson(`http://127.0.0.1:${port}${path}`, options());
+    expect(r).toEqual({ ok: false, status, body: "moved", error });
   });
 
   it("the connection reuses the validated addresses: one resolution per request, no other", async () => {
     seen.length = 0;
     const resolutions: string[] = [];
-    const r = await httpJson(`http://depot-inconnu.test:${port}/meme-hote`, {
+    const r = await httpJson(`http://depot-inconnu.test:${port}/same-host`, {
       ...options(),
       ssrfAllowHosts: [`depot-inconnu.test:${port}`],
       resoudre: (h) => {
@@ -114,17 +123,17 @@ describe("httpJson against a fake server (loopback allowed here only)", () => {
     expect(await more("/page-github")).toBe(true);
     expect(await more("/page-bare")).toBe(true);
     expect(await more("/page-last")).toBeUndefined();
-    expect(await more("/fin")).toBeUndefined();
+    expect(await more("/end")).toBeUndefined();
   });
 
   it("calls that follow share one connection", async () => {
     const before = connections;
-    for (let i = 0; i < 3; i++) await httpJson(`http://127.0.0.1:${port}/fin`, options());
+    for (let i = 0; i < 3; i++) await httpJson(`http://127.0.0.1:${port}/end`, options());
     expect(connections - before).toBeLessThanOrEqual(1);
   });
 
   it("a server in http asked in https is said to be so", async () => {
-    expect(await httpJson(`https://127.0.0.1:${port}/fin`, options())).toEqual({
+    expect(await httpJson(`https://127.0.0.1:${port}/end`, options())).toEqual({
       ok: false,
       status: 0,
       error: `Network: ${NOT_TLS}`,
@@ -149,12 +158,12 @@ describe("httpJson against a fake server (loopback allowed here only)", () => {
   });
 
   it("body capped at 8 MiB, read as a stream", async () => {
-    expect(await httpJson(`http://127.0.0.1:${port}/gros`, options())).toEqual({
+    expect(await httpJson(`http://127.0.0.1:${port}/too-large`, options())).toEqual({
       ok: false,
       status: 0,
       error: "Network: response of more than 8 MiB refused",
     });
-    expect((await httpJson(`http://127.0.0.1:${port}/pile`, options()))["ok"]).toBe(true);
+    expect((await httpJson(`http://127.0.0.1:${port}/largest`, options()))["ok"]).toBe(true);
   });
 
   it("a token invalid for a header never appears in the error message", async () => {
@@ -166,12 +175,20 @@ describe("httpJson against a fake server (loopback allowed here only)", () => {
     expect(JSON.stringify(r)).not.toContain("secret-tres-prive");
   });
 
-  it("a URL that WHATWG would read towards another host is refused without a connection", async () => {
-    const r = await httpJson("http://depot.lan\\.ailleurs.example/x", {
-      ssrfAllowHosts: ["depot.lan\\.ailleurs.example"],
+  it.each([
+    // WHATWG would read it towards another host.
+    ["http://depot.lan\\.ailleurs.example/x", "Network: URL refused (ambiguous host)"],
+    ["https://h:abc/x", "Invalid URL: Port could not be cast to integer value as 'abc'"],
+    ["https://h:99999/x", "Invalid URL: Port out of range 0-65535"],
+    ["https://[::1/x", "blocked: malformed_url"],
+    // Port 1 is privileged: nothing listens there.
+    ["http://127.0.0.1:1/x", "Network: connection refused"],
+  ])("no request that reaches a server: %s", async (url, error) => {
+    const r = await httpJson(url, {
+      ssrfAllowHosts: ["depot.lan\\.ailleurs.example", "127.0.0.1:1"],
       resoudre: () => Promise.resolve(["10.0.0.9"]),
     });
-    expect(r).toEqual({ ok: false, status: 0, error: "Network: URL refused (ambiguous host)" });
+    expect(r).toEqual({ ok: false, status: 0, error });
   });
 });
 

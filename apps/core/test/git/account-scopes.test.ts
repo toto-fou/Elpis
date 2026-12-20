@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/git/account-scopes.test.ts — path scope of the git accounts (SQLite, PostgreSQL if ELPIS_TEST_PG): paths read, most specific account, vault that refuses out of scope, uniqueness, widening only with the token, repos bounded to the scope, accounts without scope, migration 0030. */
+/** apps/core/test/git/account-scopes.test.ts — path scope of the git accounts (SQLite, PostgreSQL if ELPIS_TEST_PG): scope in the vault, most specific account, vault that refuses out of scope, uniqueness, widening only with the token, repos bounded to the scope, accounts without scope, migration 0030. */
 import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -9,8 +9,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import { HttpError } from "@elpis/common";
-import { pathCovers, typedPath } from "@elpis/common/repo-url";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -33,25 +31,11 @@ import { elargit, normaliserPortee } from "../../src/secrets/portee";
 import { portsMigrationsDuCore } from "../../src/secrets/reprise";
 import { COLONNES_SECRET, dechiffrerLigne, modifierSecret } from "../../src/secrets/stockage";
 import type { LigneSecret } from "../../src/secrets/stockage";
-import { appTest } from "../aides";
+import { appTest, callsAs, lignesAuditRecentes, sessionOfHeader } from "../aides";
 
 const ENGINES = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
-const V = JSON.parse(readFileSync(new URL("../vecteurs/portee-git.json", import.meta.url), "utf-8")) as {
-  chemins: [string, string | null][];
-  couverture: [string, string | null, boolean][];
-};
 
-describe("paths and scopes (pure rules)", () => {
-  it("path of a scope: simple segments, case kept, edge slashes and a `.git` removed; empty = the whole host; unreadable = null (vectors shared with the interface)", () => {
-    for (const [raw, expected] of V.chemins) expect(typedPath(raw), JSON.stringify(raw)).toBe(expected);
-    expect(typedPath("x".repeat(201))).toBeNull();
-  });
-
-  it("coverage: the whole host, the path itself or a parent on a segment boundary, case included; an unreadable repo is covered only by the whole host", () => {
-    for (const [scope, path, expected] of V.couverture)
-      expect(pathCovers(scope, path), JSON.stringify([scope, path])).toBe(expected);
-  });
-
+describe("scope in the vault (pure rules)", () => {
   it("vault scope: optional `path`, formatted, absent for the whole host; unknown key or unreadable path refused; narrowing does not widen", () => {
     expect(normaliserPortee("git", { host: "GitHub.com" })).toEqual({ host: "github.com" });
     expect(normaliserPortee("git", { host: "github.com", path: "" })).toEqual({ host: "github.com" });
@@ -91,29 +75,10 @@ describe.each(ENGINES)("git accounts scoped by path (%s)", (engine) => {
   let alice = 0;
   let restore: () => void = () => undefined;
 
-  const events = (action: string): Record<string, unknown>[] =>
-    readdirSync(logDir)
-      .filter((n) => n.endsWith(".jsonl"))
-      .flatMap((n) => readFileSync(join(logDir, n), "utf8").split("\n"))
-      .filter((l) => l.startsWith("{"))
-      .map((l) => JSON.parse(l) as Record<string, unknown>)
-      .filter((l) => l["action"] === action);
+  /** Security log lines of one action, in their order. */
+  const events = (action: string) => lignesAuditRecentes({ actionPrefix: action, limit: Infinity }).reverse();
 
-  const call = (
-    uid: number,
-    method: "GET" | "POST" | "PUT" | "DELETE",
-    url: string,
-    body?: unknown,
-  ): Promise<{ statusCode: number; body: string; json: () => unknown }> =>
-    app.inject({
-      method: method,
-      url,
-      headers: {
-        "x-uid": String(uid),
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { payload: JSON.stringify(body) }),
-    });
+  const call = callsAs(() => app);
 
   const create = async (uid: number, body: Record<string, unknown>): Promise<number> => {
     const r = await call(uid, "POST", "/api/git/connectors", { provider_type: "gitea", ...body });
@@ -183,10 +148,7 @@ describe.each(ENGINES)("git accounts scoped by path (%s)", (engine) => {
       familles: [createGitFamily({ base: t.base, audit: () => undefined })],
       gardes: {
         ...creerGardes(auth),
-        session: (req) => {
-          if (req.headers["x-uid"] === undefined) throw new HttpError(401, "not logged in");
-          req.utilisateur = { id: Number(req.headers["x-uid"]), username: null };
-        },
+        session: sessionOfHeader,
       },
       extensions: [(a) => installerAuth(a, auth)],
     });

@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/git/account-api.test.ts — what a git account's API is used for: its repositories on its own server, what a failed test advises, the type of a server whose credentials were typed at a clone, nothing kept in the clear for a public server. */
+/** apps/core/test/git/account-api.test.ts — `/api/git/connectors*` over a fake forge: the accounts listed to their owner alone, what their API is asked or why nothing is, what a failed test advises, the security log; the credentials typed at a clone. */
 import { randomBytes } from "node:crypto";
 
 import { createUser } from "@elpis/auth";
-import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -13,9 +12,10 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { NOT_TLS, NOT_TRUSTED, TLS_REFUSED } from "../../src/git/http";
+import type { HttpOptions } from "../../src/git/http";
 import { saveGitCredential } from "../../src/git/resolver";
 import { createGitFamily } from "../../src/git/routes";
-import { appTest } from "../aides";
+import { appTest, callsAs, sessionOfHeader } from "../aides";
 
 const NOT_FOUND: Dict = { ok: false, status: 404, error: "HTTP 404: Not Found" };
 const ok = (body: unknown): Dict => ({ ok: true, status: 200, body });
@@ -24,24 +24,31 @@ describe("API of a git account", () => {
   let t: BaseDeTest;
   let app: FastifyInstance;
   let uid = 0;
+  let other = 0;
   let replies: Record<string, Dict> = {};
+  /** What every server name resolves to. */
+  let addresses: string[] = [];
   const calls: string[] = [];
-  const http = (url: string): Promise<Dict> => {
+  let options: HttpOptions = {};
+  const audits: unknown[] = [];
+  const http = (url: string, o: HttpOptions): Promise<Dict> => {
     calls.push(url);
+    options = o;
     return Promise.resolve(replies[url] ?? NOT_FOUND);
   };
 
-  const call = async (method: "GET" | "POST" | "PUT", path: string, payload?: Dict) => {
-    const r = await app.inject({
-      method,
-      url: `/api/git/connectors${path}`,
-      headers: { "x-uid": String(uid) },
-      ...(payload ? { payload } : {}),
-    });
+  const callAs = callsAs(() => app);
+  const call = async (
+    method: "GET" | "POST" | "PUT" | "DELETE",
+    path: string,
+    payload?: Dict,
+    account = uid,
+  ) => {
+    const r = await callAs(account, method, `/api/git/connectors${path}`, payload);
     return { status: r.statusCode, body: r.json<Dict>() };
   };
-  const create = async (fields: Dict): Promise<number> => {
-    const r = await call("POST", "", { token: "tok", ...fields });
+  const create = async (fields: Dict, account = uid): Promise<number> => {
+    const r = await call("POST", "", { provider_type: "gitea", token: "tok", ...fields }, account);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     return Number(r.body["id"]);
   };
@@ -57,35 +64,114 @@ describe("API of a git account", () => {
     t = ouvrirBaseDeTest("sqlite");
     await initialiserBase(t.base);
     uid = await createUser(t.base, "bob", "mdp-bob");
+    other = await createUser(t.base, "alice", "mdp-alice");
     app = await appTest({
       familles: [
         createGitFamily({
           base: t.base,
           http,
-          resoudre: () => Promise.resolve(["10.0.0.7"]),
-          audit: () => undefined,
+          resoudre: () => Promise.resolve(addresses),
+          audit: (e) => audits.push([e.userId, e.username, e.action, e.details]),
         }),
       ],
-      gardes: {
-        session: (req) => {
-          if (req.headers["x-uid"] === undefined) throw new HttpError(401, "not logged in");
-          req.utilisateur = { id: Number(req.headers["x-uid"]), username: null };
-        },
-      },
+      gardes: { session: sessionOfHeader },
     });
   });
   beforeEach(() => {
     replies = {};
-    calls.length = 0;
+    addresses = ["10.0.0.7"];
+    calls.length = audits.length = 0;
   });
   afterAll(async () => {
     await app.close();
     await t.fermer();
   });
 
+  it("the list shows each account to its owner alone, as typed or changed, by server then scope, with the API it reaches", async () => {
+    await create({ host: "b.lan" });
+    const typed = { provider_type: "gitlab", path: "team", label: " Team ", username: " ci " };
+    const team = await create({ ...typed, host: "https://u:p@Z.lan:8443/o/r.git" }, other);
+    const api_base = "http://a.lan/git/api/v1";
+    const whole = await create({ host: "a.lan", username: "u", api_base: `${api_base}/` }, other);
+    await t.base.run("UPDATE git_connectors SET created_at = 1, updated_at = 1 WHERE id = ?", [whole]);
+    await call("PUT", `/${whole}`, { label: " Mine ", username: null }, other);
+    const now: unknown = expect.closeTo(Date.now() / 1000, -2);
+    const common = {
+      ...{ owner_user_id: other, provider_type: "gitea", path: "", label: "", username: "" },
+      ...{ token_scheme: "vault", created_at: now, updated_at: now, last_used: null },
+      ...{ has_token: true, to_verify: false, token_unreadable: false },
+    };
+    const read = { ...typed, label: "Team", username: "ci" };
+    expect((await call("GET", "", undefined, other)).body).toEqual({
+      connectors: [
+        { ...common, id: whole, host: "a.lan", label: "Mine", created_at: 1, api_base },
+        { ...common, ...read, id: team, host: "z.lan:8443", api_base: "https://z.lan:8443/api/v4" },
+      ],
+      provider_types: ["github", "gitlab", "bitbucket-cloud", "bitbucket-server", "gitea", "generic"],
+    });
+  });
+
+  it("an account answers to its owner alone", async () => {
+    const id = await create({ host: "mine.lan" });
+    for (const [method, path, body] of [
+      ["GET", "/repos"],
+      ["POST", "/test"],
+      ["PUT", "", { label: "x" }],
+      ["DELETE", ""],
+    ] as const)
+      expect(await call(method, `/${id}${path}`, body, other), method).toEqual({
+        status: 404,
+        body: { detail: expect.stringContaining("Account not found") },
+      });
+    expect(calls).toEqual([]);
+  });
+
+  it("an account without a known type, a server or a token is refused", async () => {
+    for (const [fields, detail] of [
+      [{ provider_type: "nope" }, "invalid provider_type (one of ['github', 'gitlab', "],
+      [{ host: " " }, "host required (e.g. github.com, gitlab.acme.internal)"],
+      [{ token: " " }, "token required"],
+    ] as const)
+      expect(
+        await call("POST", "", { provider_type: "gitea", host: "new.lan", token: "t", ...fields }),
+      ).toEqual({ status: 400, body: { detail: expect.stringContaining(detail) } });
+    expect(audits).toEqual([]);
+  });
+
+  it("the security log keeps each action on an account and its outcome", async () => {
+    const [host, api_base] = ["log.lan", "http://log.lan/api/v1"];
+    const id = await create({ host });
+    expect((await call("POST", `/${id}/test`)).body).toMatchObject({
+      ok: false,
+      status: 404,
+      host,
+      api_base,
+    });
+    replies[`${api_base}/user`] = ok({ login: "octo" });
+    expect((await call("POST", `/${id}/test`)).body).toEqual({ ok: true, login: "octo", host, api_base });
+    const repo = { full_name: "o/r", private: false, description: "d", updated_at: "t" };
+    const listed = { ...repo, clone_url: "https://log.lan/o/r.git", html_url: "w" };
+    replies[`${api_base}/user/repos?limit=50`] = ok([listed]);
+    expect((await call("GET", `/${id}/repos`)).body).toEqual({
+      ...{ ok: true, host },
+      repos: [{ ...repo, clone_url: "http://log.lan/o/r.git", web_url: "w" }],
+    });
+    for (const body of [{ label: "x" }, {}]) await call("PUT", `/${id}`, body);
+    for (const status of [200, 404]) expect((await call("DELETE", `/${id}`)).status).toBe(status);
+    expect(audits).toEqual([
+      [uid, null, "git.connector.create", { connector_id: id, provider_type: "gitea", host }],
+      [uid, null, "git.connector.test", { connector_id: id, ok: false, status: 404 }],
+      [uid, null, "git.connector.test", { connector_id: id, ok: true, status: null }],
+      [uid, null, "git.connector.list_repos", { connector_id: id, ok: true, count: 1 }],
+      [uid, null, "git.connector.update", { connector_id: id }],
+      [uid, null, "git.connector.delete", { connector_id: id }],
+    ]);
+  });
+
   it("repositories of the account's scope, named as the forge names them, at the address of the account's server", async () => {
     const id = await create({
       provider_type: "gitlab",
+      token: " tok ",
       host: "corp.lan",
       api_base: "https://corp.lan/gitlab/api/v4",
       path: "gitlab/team",
@@ -99,6 +185,11 @@ describe("API of a git account", () => {
     replies[list] = ok([project("team/app"), project("team/sub/lib"), project("other/app")]);
     const r = await call("GET", `/${id}/repos`);
     expect(calls).toEqual([list]);
+    // Outside the public network, the client goes to the server of the account alone.
+    expect(options).toEqual({
+      ...{ headers: { "PRIVATE-TOKEN": "tok" }, ssrfAllowHosts: ["corp.lan"], ssrfAllowSchemes: ["https"] },
+      resoudre: expect.any(Function),
+    });
     expect((r.body["repos"] as Dict[]).map((d) => [d["full_name"], d["clone_url"]])).toEqual([
       ["team/app", "https://corp.lan/gitlab/team/app.git"],
       ["team/sub/lib", "https://corp.lan/gitlab/team/sub/lib.git"],
@@ -120,12 +211,21 @@ describe("API of a git account", () => {
     });
   });
 
-  it("an account without a usable token says so and asks nothing", async () => {
-    const id = await create({ provider_type: "gitea", host: "before.lan" });
-    await t.base.run("UPDATE git_connectors SET secret_id = NULL WHERE id = ?", [id]);
-    const error = "no usable token: enter it again";
-    expect((await call("POST", `/${id}/test`)).body).toEqual({ ok: false, error });
-    expect((await call("GET", `/${id}/repos`)).body).toEqual({ ok: false, error, repos: [] });
+  it("without an API, an address the guard accepts or a usable token, that is said and nothing is asked", async () => {
+    for (const [host, fields, error, resolved] of [
+      ["generic.lan", { provider_type: "generic" }, "no_api"],
+      ["nowhere.lan", {}, "blocked: unresolvable_host", []],
+      ["a1.lan", { api_base: "https://169.254.169.254/x" }, "blocked: blocked_ip (169.254.169.254)"],
+      ["a2.lan", { api_base: "https://elsewhere.example/x" }, "blocked: resolves_to_blocked (10.0.0.7)"],
+      ["a3.lan", { api_base: "http://elsewhere.example/x" }, "blocked: scheme_not_allowed (http)"],
+      ["tokenless.lan", {}, "no usable token: enter it again"],
+    ] as const) {
+      const id = await create({ host, ...fields });
+      await t.base.run("UPDATE git_connectors SET secret_id = NULL WHERE host = 'tokenless.lan'");
+      addresses = [...(resolved ?? ["10.0.0.7"])];
+      expect((await call("POST", `/${id}/test`)).body, host).toEqual({ ok: false, error });
+      expect((await call("GET", `/${id}/repos`)).body, host).toEqual({ ok: false, error, repos: [] });
+    }
     expect(calls).toEqual([]);
   });
 
@@ -224,8 +324,16 @@ describe("API of a git account", () => {
   });
 
   describe("credentials typed at a clone", () => {
-    const save = (url: string, scope: string | null = "") =>
-      saveGitCredential(t.base, uid, url, "bob", "tok", { userId: uid, username: "bob" }, { scope, http });
+    const save = (url: string, scope: string | null = "", username = "bob", account = uid) =>
+      saveGitCredential(
+        t.base,
+        account,
+        url,
+        username,
+        "tok",
+        { userId: uid, username: "bob" },
+        { scope, http },
+      );
 
     it("the type is the one of the API that recognizes them, asked on that server in its scheme", async () => {
       replies["http://forge.lan:3000/api/v1/user"] = ok({ login: "bob" });
@@ -272,8 +380,20 @@ describe("API of a git account", () => {
       expect(await row(id)).toMatchObject({ path: "team", api_base: "https://git.public.org/gl/api/v4" });
     });
 
-    it("for a scope that does not cover the repository: kept nowhere", async () => {
+    it("for a scope that does not cover the repository, or for nobody: kept nowhere", async () => {
       expect(await save("https://gitlab.com/g/p.git", "other")).toBeNull();
+      expect(await save("https://gitlab.com/g/p.git", "", "bob", 0)).toBeNull();
+    });
+
+    it("typed again without a user name, the one of the account stays", async () => {
+      const id = await save("https://again.lan/o/r.git");
+      for (const [typed, kept] of [
+        ["", "bob"],
+        ["ci", "ci"],
+      ] as const) {
+        expect(await save("https://AGAIN.lan/o/other.git", "", typed)).toBe(id);
+        expect(await row(id)).toMatchObject({ username: kept });
+      }
     });
 
     it("recognized by none: kept for git alone, without an API", async () => {

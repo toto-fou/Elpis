@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/aides.ts — app de test avec un journal muet, requête à en-têtes seuls, lignes récentes du journal de sécurité, ligne d'audit réduite aux champs v0. */
+/** apps/core/test/aides.ts — test app with a silent journal, its calls as a signed-in account or as the tool host, request of headers alone, recent lines of the security log, audit line reduced to its v0 fields. */
 import { readdirSync, readFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
 
-import { isErrno } from "@elpis/common";
+import { HttpError, isErrno } from "@elpis/common";
 
-import { etatEcritureAudit } from "@elpis/security";
-import type { FastifyInstance } from "fastify";
+import { etatEcritureAudit, IDENTITY_HEADER } from "@elpis/security";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 
 import { creerApp } from "../src/app";
 import type { OptionsApp } from "../src/app";
@@ -21,6 +21,30 @@ export function appTest(
 ): Promise<FastifyInstance> {
   return creerApp({ mode: "main", journal: journalMuet, ...options });
 }
+
+/** Session guard that believes the `x-uid` header. */
+export function sessionOfHeader(req: FastifyRequest): void {
+  if (req.headers["x-uid"] === undefined) throw new HttpError(401, "not logged in");
+  req.utilisateur = { id: Number(req.headers["x-uid"]), username: null };
+}
+
+type Method = "GET" | "POST" | "PUT" | "DELETE";
+
+/** Calls as the account `uid`, which `sessionOfHeader` reads; a body goes in JSON. */
+export const callsAs =
+  (app: () => FastifyInstance) => (uid: number, method: Method, url: string, payload?: object) =>
+    app().inject({ method, url, headers: { "x-uid": String(uid) }, payload });
+
+/** Calls of the tool host: its service token, and the signed envelope of an account. */
+export const callsOfToolHost =
+  (app: () => FastifyInstance, service: string) =>
+  (method: Method, url: string, envelope: string | null, payload?: object) =>
+    app().inject({
+      method,
+      url,
+      headers: { authorization: `Bearer ${service}`, ...(envelope && { [IDENTITY_HEADER]: envelope }) },
+      payload,
+    });
 
 /** Première ligne de la réponse à des en-têtes seuls annonçant `octets` (corps jamais envoyé) ; « aucune réponse » après 5 s : le serveur attendait le corps. */
 export function enTetesSeules(

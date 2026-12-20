@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/git/forges.test.ts — the API of each forge in its real forms: repositories of a scope page after page, clone addresses, pull request of a branch, type of an unknown server, name of a repository on its forge, user name given to git. */
+/** apps/core/test/git/forges.test.ts — the API of each forge in its real forms: its address, what it is sent, repositories of a scope page after page, clone addresses, pull request of a branch, type of an unknown server, name of a repository on its forge, user name given to git. */
 import type { Dict } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
-import { forgeBehind, forgeFolder, getProvider, gitUser, pathOnForge } from "../../src/git/providers";
+import {
+  apiBaseOf,
+  forgeBehind,
+  forgeFolder,
+  getProvider,
+  gitUser,
+  pathOnForge,
+} from "../../src/git/providers";
 import type { CallOptions, Http } from "../../src/git/providers";
 
 const API = "https://api.x";
@@ -381,23 +388,73 @@ describe("pull request of a branch", () => {
     number: n,
   });
 
-  it.each([
-    ["github", "/repos/o/r/pulls?head=o:agent/x&base=main&state=open"],
-    ["gitlab", "/projects/o%2Fr/merge_requests?source_branch=agent/x&target_branch=main&state=opened"],
-    ["gitea", "/repos/o/r/pulls?state=open&sort=recentupdate&limit=50"],
+  const bearer = { Authorization: "Bearer tok" };
+  it.each<[string, Record<string, string>, string, Dict, string]>([
+    [
+      "github",
+      { ...bearer, "X-GitHub-Api-Version": "2022-11-28" },
+      "/repos/o/r/pulls?head=o:agent/x&base=main&state=open",
+      { title: "T", body: "B", head: "agent/x", base: "main", draft: false },
+      "/o/r/compare/main...agent/x?expand=1",
+    ],
+    [
+      "gitlab",
+      { "PRIVATE-TOKEN": "tok" },
+      "/projects/o%2Fr/merge_requests?source_branch=agent/x&target_branch=main&state=opened",
+      { title: "T", description: "B", source_branch: "agent/x", target_branch: "main" },
+      "/o/r/-/compare/main...agent/x",
+    ],
+    [
+      "gitea",
+      { Authorization: "Basic dG9rOg==" },
+      "/repos/o/r/pulls?state=open&sort=recentupdate&limit=50",
+      { title: "T", body: "B", head: "agent/x", base: "main" },
+      "/o/r/compare/main...agent/x",
+    ],
     [
       "bitbucket-cloud",
+      bearer,
       "/repositories/o/r/pullrequests?state=OPEN&q=source.branch.name%3D%22agent%2Fx%22%20AND%20destination.branch.name%3D%22main%22",
+      {
+        ...{ title: "T", description: "B", draft: false },
+        source: { branch: { name: "agent/x" } },
+        destination: { branch: { name: "main" } },
+      },
+      "/o/r/pull-requests/new?source=agent/x&dest=main",
     ],
     [
       "bitbucket-server",
+      bearer,
       "/projects/o/repos/r/pull-requests?state=OPEN&direction=OUTGOING&at=refs/heads/agent/x",
+      {
+        ...{ title: "T", description: "B" },
+        fromRef: { id: "refs/heads/agent/x" },
+        toRef: { id: "refs/heads/main" },
+      },
+      "/projects/o/repos/r/compare/commits?sourceBranch=refs/heads/agent/x&targetBranch=refs/heads/main",
     ],
-  ])("%s: the open one is searched by its branch", async (type, search) => {
-    const f = forge({});
-    await getProvider(type).createPr(f.http, d);
-    expect(f.calls[0]).toBe(`GET ${search}`);
-    expect(f.calls[1]).toBe(`POST ${search.split("?")[0] ?? ""}`);
+  ])(
+    "%s: the open one is searched by its branch, then one is created; the page that compares, the headers of every call",
+    async (type, headers, search, body, page) => {
+      const [f, p] = [forge({}), getProvider(type)];
+      await p.createPr(f.http, d);
+      expect(f.calls.slice(0, 2)).toEqual([`GET ${search}`, `POST ${search.split("?")[0] ?? ""}`]);
+      expect(f.sent[1]?.body).toEqual(body);
+      expect(p.compareUrl({ ...d, web: "https://h" })).toBe(`https://h${page}`);
+      await p.listRepos(f.http, ACCOUNT, "");
+      await p.testConnection(f.http, ACCOUNT, "");
+      expect(f.calls.at(-1)).toBe(type === "bitbucket-server" ? "GET /projects?limit=1" : "GET /user");
+      for (const call of f.sent) expect(call.headers).toEqual(headers);
+    },
+  );
+
+  it("an unknown type is a service without an API: nothing is asked, no page compares", async () => {
+    const [f, p] = [forge({}), getProvider("unknown")];
+    const error = "no_api";
+    expect(await p.testConnection(f.http, ACCOUNT, "")).toEqual({ ok: false, error });
+    expect(await p.listRepos(f.http, ACCOUNT, "")).toEqual({ ok: false, error, repos: [] });
+    expect(await p.createPr(f.http, d)).toEqual({ ok: false, error, error_code: "no_api" });
+    expect([p.compareUrl({ ...d, web: "https://h" }), f.calls]).toEqual(["", []]);
   });
 
   it("the one of the branch is found among the others; without it, one is created", async () => {
@@ -478,13 +535,16 @@ describe("pull request of a branch", () => {
     ]);
   });
 
-  it("a branch name is one value of the address, whatever it holds", async () => {
+  it("a branch name, or the project of GitLab, is one value of the address, whatever it holds", async () => {
     for (const type of ["github", "gitlab", "bitbucket-server"]) {
       const f = forge({});
       await getProvider(type).createPr(f.http, { ...d, head: "agent/fix#12&state=all", base: "1.x" });
       expect(f.calls[0], type).toContain("agent/fix%2312%26state%3Dall");
       expect(JSON.stringify(f.sent.at(-1)?.body), type).toContain("agent/fix#12&state=all");
     }
+    const f = forge({});
+    await getProvider("gitlab").createPr(f.http, { ...d, owner: "g/o!'()* x" });
+    expect(f.calls[0]).toContain("/projects/g%2Fo!'()*%20x%2Fr/merge_requests?");
   });
 
   it("Gitea: a 404 means disabled pull requests only when the repository says so", async () => {
@@ -563,6 +623,23 @@ describe("names", () => {
     expect(name("bitbucket-server", "https://corp/bb/rest/api/1.0", "bb/scm/team/app")).toBe("team/app");
     expect(name("gitea", "https://git.lan/api/v1", "scm/app")).toBe("scm/app");
     expect(name("gitlab", "https://corp/gitlab/api/v4", "gitlab-org/app")).toBe("gitlab-org/app");
+  });
+
+  it("API of an account: the address given, else the usual one of its server, in http for a Gitea at a local address", () => {
+    for (const host of ["10.0.0.5:3000", "[::1]:3000", "localhost:3000", "x.corp"])
+      expect(apiBaseOf("gitea", host), host).toBe(`http://${host}/api/v1`);
+    for (const host of ["corp", "8.8.8.8"])
+      expect(apiBaseOf("gitea", host), host).toBe(`https://${host}/api/v1`);
+    expect(apiBaseOf("gitlab", "10.0.0.5")).toBe("https://10.0.0.5/api/v4");
+    expect(apiBaseOf("generic", "10.0.0.5")).toBe("");
+    expect(apiBaseOf("gitea", "git.lan", "https://given/api//")).toBe("https://given/api");
+    expect(apiBaseOf("gitea", "git.lan", "/")).toBe("");
+  });
+
+  it("Gitea is given the name and the password of an account in UTF-8", async () => {
+    const f = forge({});
+    await getProvider("gitea").testConnection(f.http, { ...ACCOUNT, username: "élève", token: "péss" }, "");
+    expect(f.sent[0]?.headers).toEqual({ Authorization: "Basic w6lsw6h2ZTpww6lzcw==" });
   });
 
   it("user name given to git with a token", () => {

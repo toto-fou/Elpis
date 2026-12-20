@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/git/connector-rows.test.ts — stored git accounts as the server reads them: the columns of a row, which account serves which repository address (stored form × address asked), the scopes the sandbox Git rule is built from, and the import of the legacy credentials file. */
+/** apps/core/test/git/connector-rows.test.ts — stored git accounts as the server reads them: the columns of a row, a token the vault cannot decrypt, which account serves which repository address (stored form × address asked), the scopes the sandbox Git rule is built from, and the import of the legacy credentials file. */
 import { randomBytes } from "node:crypto";
 
 import { createUser } from "@elpis/auth";
+import { brancherJournal } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { configurerCoffre } from "@elpis/security";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
   userContext,
@@ -221,18 +222,48 @@ describe("stored git accounts: rows, verdicts and scopes", () => {
         .sort(),
     ).toEqual(["", "g", "g/sub"]);
   });
+
+  it("once the key of the vault has changed, a token is unreadable, not absent; the trace does not hold it", async () => {
+    const warn = vi.fn();
+    brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));
+    configurerCoffre({
+      cleEnv: randomBytes(32).toString("base64"),
+      systeme: "/nonexistent/vault.key",
+      repli: "/nonexistent/.vault.key",
+    });
+    expect((await listConnectors(t.base, uid)).find((c) => c["label"] === "github")).toMatchObject({
+      has_token: false,
+      token_unreadable: true,
+    });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(/\[git\] connector \d+ \(github\.com\) token unreadable/),
+    );
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("tok-");
+  });
 });
 
 /** The legacy file forms and what they import: `[name, file text or value, result, accounts created as host|user|type]`. */
 const LEGACY: readonly (readonly [string, unknown, number, readonly string[]])[] = [
   ["a provider key with a user", { github: { token: "t", user: "u" } }, 1, ["github.com|u|github"]],
-  ["provider key in any case", { GitLab: { token: "t" } }, 1, ["gitlab.com||gitlab"]],
+  [
+    "provider key in any case",
+    { GitLab: { token: "t" }, BitBucket: { token: "t" } },
+    2,
+    ["gitlab.com||gitlab", "bitbucket.org||bitbucket-cloud"],
+  ],
   ["unknown provider key without address", { corp: { token: "t" } }, 0, []],
   [
     "address gives the host and its port, user info dropped",
     { x: { token: "t", url: "https://u:p@Git.Acme.IO:8443/p" } },
     1,
     ["git.acme.io:8443||generic"],
+  ],
+  ["address that does not read", { github: { token: "t", url: "http://[::1" } }, 0, []],
+  [
+    "two entries for one server: the first one",
+    { gitlab: { token: "a", url: "https://g.lan/x" }, other: { token: "b", url: "https://g.lan/y" } },
+    1,
+    ["g.lan||gitlab"],
   ],
   ["token is trimmed, never empty", { github: { token: "  t  " } }, 1, ["github.com||github"]],
   ["empty or missing token", { github: { token: "" }, gitlab: {}, bitbucket: { token: null } }, 0, []],

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/git/accounts-vault.test.ts — git accounts on the "Secrets" vault (SQLite, PostgreSQL if ELPIS_TEST_PG): write-only token (empty = unchanged), honest `has_token`, host, type or effective API changed without a token: token cleared (secret or old plaintext), deletion with the secret, logged read and checked scope; git credential, its presence (not counted) and hosts of the git accounts for the signed envelope's account only; saving by the editor's clone only; legacy `.git-credentials.json` imported to verify; account deletion. */
 import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -9,7 +9,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import { HttpError } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase, MIGRATIONS_TS } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -18,7 +17,6 @@ import {
   configurerCoffre,
   configureAudit,
   creerIdentite,
-  IDENTITY_HEADER,
   oublierConfigurationAudit,
   sign,
 } from "@elpis/security";
@@ -45,7 +43,14 @@ import {
   supprimerSecret,
 } from "../../src/secrets/stockage";
 import type { LigneSecret } from "../../src/secrets/stockage";
-import { appTest, journalMuet } from "../aides";
+import {
+  appTest,
+  callsAs,
+  callsOfToolHost,
+  journalMuet,
+  lignesAuditRecentes,
+  sessionOfHeader,
+} from "../aides";
 
 const ENGINES = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 const SVC = "svc-coffre-git";
@@ -72,52 +77,14 @@ describe.each(ENGINES)("git accounts on the vault (%s)", (engine) => {
       repli: join(folder, ".vault.key"),
     });
 
-  /** Security log rows of one action. */
-  const events = (action: string): Record<string, unknown>[] =>
-    readdirSync(logDir)
-      .filter((n) => n.endsWith(".jsonl"))
-      .flatMap((n) => readFileSync(join(logDir, n), "utf8").split("\n"))
-      .filter((l) => l.startsWith("{"))
-      .map((l) => JSON.parse(l) as Record<string, unknown>)
-      .filter((l) => l["action"] === action);
+  /** Security log lines of one action, in their order. */
+  const events = (action: string) => lignesAuditRecentes({ actionPrefix: action, limit: Infinity }).reverse();
 
-  const wholeLog = (): string =>
-    readdirSync(logDir)
-      .map((n) => readFileSync(join(logDir, n), "utf8"))
-      .join("");
+  const wholeLog = () => JSON.stringify(lignesAuditRecentes({ limit: Infinity }));
 
-  const call = (
-    uid: number,
-    method: "GET" | "POST" | "PUT" | "DELETE",
-    url: string,
-    body?: unknown,
-  ): Promise<{ statusCode: number; body: string; json: () => unknown }> =>
-    app.inject({
-      method: method,
-      url,
-      headers: {
-        "x-uid": String(uid),
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { payload: JSON.stringify(body) }),
-    });
+  const call = callsAs(() => app);
 
-  const internal = (
-    method: "GET" | "POST",
-    url: string,
-    identity: string | null,
-    body?: unknown,
-  ): Promise<{ statusCode: number; body: string; headers: Record<string, unknown>; json: () => unknown }> =>
-    app.inject({
-      method: method,
-      url,
-      headers: {
-        authorization: `Bearer ${SVC}`,
-        ...(identity === null ? {} : { [IDENTITY_HEADER]: identity }),
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { payload: JSON.stringify(body) }),
-    });
+  const internal = callsOfToolHost(() => app, SVC);
 
   const envelope = (uid: number, name: string, o: { key?: string; chat?: string } = {}): string =>
     sign(creerIdentite({ user_id: uid, username: name, chat_id: o.chat ?? "" }), o.key ?? SVC);
@@ -179,10 +146,7 @@ describe.each(ENGINES)("git accounts on the vault (%s)", (engine) => {
       ],
       gardes: {
         ...creerGardes(auth),
-        session: (req) => {
-          if (req.headers["x-uid"] === undefined) throw new HttpError(401, "not logged in");
-          req.utilisateur = { id: Number(req.headers["x-uid"]), username: null };
-        },
+        session: sessionOfHeader,
       },
       extensions: [(a) => installerAuth(a, auth)],
     });

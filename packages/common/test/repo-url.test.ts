@@ -100,7 +100,9 @@ describe("scope as typed or pasted", () => {
       ...[
         "acme//api",
         "acme/../x",
+        "acme/.",
         "acme/a b",
+        "acme\\api",
         "acme%2fapi",
         "acme/api?x=1",
         "x@h/acme",
@@ -174,6 +176,7 @@ describe("servers and forges", () => {
     for (const host of [
       ...["", "github.com", "git.example.org:8443", "lan.example.org", "10.example.org", "2130706433"],
       ...["8.8.8.8", "172.32.0.1", "100.128.0.1", "192.169.0.1", "[2001:db8::1]", "10.1", "10.0.0.1.org"],
+      ...["0x7f.1", "fd00::1"],
     ])
       expect(isLocalServer(host), host).toBe(false);
   });

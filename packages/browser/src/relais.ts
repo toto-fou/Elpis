@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/browser/src/relais.ts — relais des secrets du navigateur d'un bac (hors du conteneur, hôte d'outils) : proxy HTTP sur un socket unix par lequel passe tout le trafic sortant du navigateur du bac ; destinations jugées par l'hôte ; pour les origines d'un secret en usage seulement, TLS terminé par l'autorité de l'instance, substitut d'une connexion remplacé par la valeur (fenêtre armée, origine du secret, corps de requête), défis 401 Basic et Digest résolus par le relais, valeur et formes encodées purgées des réponses ; ailleurs, tunnel CONNECT intact. */
+/** packages/browser/src/relais.ts — secret relay of a sandbox's browser (outside the container, in the tool host): HTTP proxy on a unix socket that carries all the outgoing traffic of the browser; destinations judged by the host; for the origins of a secret in use only, TLS terminated by the authority of the instance, substitute of a login replaced by the value (armed window, origin of the secret, request body), 401 Basic and Digest challenges answered by the relay, value and encoded forms purged from the responses; elsewhere an untouched CONNECT tunnel. */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, closeSync, constants, fstatSync, lstatSync, openSync, unlinkSync } from "node:fs";
 import path from "node:path";
@@ -29,41 +29,41 @@ import { Feuilles } from "./autorite";
 import { traceStreamAbort, warnNameOnly } from "./trace";
 import type { Autorite } from "./autorite";
 
-/** Verdict de l'hôte sur une destination : adresse à joindre (jamais résolue de nouveau) et toutes les adresses jugées, ou motif de refus en anglais, celui que lit le modèle (`journal` : texte du journal de l'hôte s'il diffère). */
+/** Verdict of the host on a destination: address to join (never resolved again) and every judged address, or reason of the refusal, the one the model reads (`journal`: text of the host's log when it differs). */
 export type VerdictRelais =
   | { readonly ok: true; readonly adresse: string; readonly adresses?: readonly string[] }
   | { readonly ok: false; readonly motif: string; readonly journal?: string };
 export type JugeRelais = (hote: string, port: number) => Promise<VerdictRelais>;
 
-/** Identifiants d'un secret, résolus par le core au dernier moment : SECRET, gardés en mémoire le temps de la liaison (purge des réponses). */
+/** Credentials of a secret, resolved by the core at the last moment: SECRET, kept in memory as long as the binding (purge of the responses). */
 export interface IdentifiantsRelais {
   readonly username: string;
   readonly secret: string;
 }
 
-/** Secret en usage dans une session du navigateur du bac. */
+/** Secret in use in a session of the sandbox's browser. */
 export interface LiaisonRelais {
   readonly id: string;
   readonly nom: string;
   readonly kind: "web-login" | "http-auth";
-  /** Origines `scheme://hôte[:port]` du secret. */
+  /** Origins `scheme://host[:port]` of the secret. */
   readonly origines: readonly string[];
   readonly tls: "strict" | "insecure";
-  /** Substitut à usage unique qu'une connexion saisit à la place du mot de passe (web-login). */
+  /** Substitute used once that a login types in place of the password (web-login). */
   readonly substitut: string | null;
-  /** http-auth : clé de la session du service qui a demandé la liaison ; Authorization n'est ajouté qu'aux requêtes qui la portent (en-tête `ENTETE_LIAISON`), jamais aux autres processus du bac. */
+  /** http-auth: key of the service session that asked for the binding; Authorization is only added to the requests that carry it (header `ENTETE_LIAISON`), never to the other processes of the sandbox. */
   readonly cle?: string | null;
-  /** Durée de vie de la liaison sans prolongation (défaut `liaisonMs`). */
+  /** Lifetime of the binding without extension (default `liaisonMs`). */
   readonly dureeMs?: number;
   resoudre(): Promise<IdentifiantsRelais | null>;
 }
 
-/** En-tête qui porte la clé d'une liaison http-auth (posé par la session du service du bac, retiré par le relais). */
+/** Header that carries the key of an http-auth binding (set by the session of the sandbox service, removed by the relay). */
 const ENTETE_LIAISON = "x-elpis-binding";
 
 interface EtatLiaison {
   readonly l: LiaisonRelais;
-  /** Échéance de la liaison (prolongée à chaque appel du compte). */
+  /** Term of the binding (extended at each call of the account). */
   jusqua: number;
   fenetreJusqua: number;
   valeur: IdentifiantsRelais | null;
@@ -83,19 +83,19 @@ interface DefiDigest {
   readonly algorithme: string;
 }
 
-/** Bornes du relais ; réglables par les tests. */
+/** Bounds of the relay; tests tune them. */
 export const reglagesRelaisNavigateur = {
-  /** Corps de requête gardé en mémoire pour être inspecté (substitution, reprise d'un défi 401) ; au-delà, vers une origine en fenêtre de connexion : 413. */
+  /** Request body kept in memory to be inspected (substitution, retry after a 401); beyond, to an origin in its login window: 413. */
   corpsMax: 1024 * 1024,
-  /** Octets de corps gardés en mémoire à la fois par un relais (toutes requêtes) ; au-delà : 503. */
+  /** Bytes of bodies that one relay keeps in memory at a time (every request); beyond: 503. */
   tamponsMax: 8 * 1024 * 1024,
-  /** Connexion à l'amont : délai total, toutes adresses essayées (ms). */
+  /** Upstream connection: total time, every address tried (ms). */
   connexionMs: 10_000,
-  /** Délai avant d'essayer l'adresse suivante pendant qu'une connexion traîne (ms, RFC 8305). */
+  /** Time before the next address is tried while a connection drags on (ms, RFC 8305). */
   essaiSuivantMs: 250,
-  /** Durée de vie par défaut d'une liaison sans prolongation (ms). */
+  /** Default lifetime of a binding without extension (ms). */
   liaisonMs: 15 * 60_000,
-  /** Substitutions par fenêtre armée : une soumission (une deuxième pourrait stocker la valeur pour la relire autrement). */
+  /** Substitutions per armed window: one submit (a second one could store the value to read it back otherwise). */
   substitutionsMax: 1,
 };
 
@@ -110,11 +110,11 @@ const SAUT_PAR_SAUT = new Set([
   "upgrade",
 ]);
 const METHODES_SUBSTITUTION = new Set(["POST", "PUT", "PATCH"]);
-/** En-têtes de la requête jamais transmis à l'amont. */
+/** Request headers that never go upstream. */
 const NON_RELAYES = new Set([...SAUT_PAR_SAUT, ENTETE_LIAISON]);
 const MASQUE = "[secret]";
 
-/** Formes sous lesquelles une valeur peut revenir, même liste que `formesSecret` du service (services/browser/src/secret_util.ts) : brute, URL et formulaire (%xx en majuscules et en minuscules, tout octet encodé), HTML (entités nommées, décimales, hexadécimales), JSON (`\/`, `\uXXXX` des non-ASCII, des caractères HTML ou de tous), base64, hexadécimal. */
+/** Forms under which a value can come back, same list as `formesSecret` of the service (services/browser/src/secret_util.ts): raw, URL and form (%xx in upper and lower case, every byte encoded), HTML (named, decimal, hexadecimal entities), JSON (`\/`, `\uXXXX` of the non-ASCII, of the HTML characters or of all), base64, hexadecimal. */
 export function formesValeur(v: string): string[] {
   if (v.length < 3) return [];
   const o = Buffer.from(v, "utf8");
@@ -171,14 +171,14 @@ export function formesValeur(v: string): string[] {
   return [...f].filter((x) => x.length >= 3).sort((a, b) => b.length - a.length);
 }
 
-/** Formes d'un en-tête `Authorization: Basic` (identifiant et valeur), que l'amont peut renvoyer : brute, base64 (trois variantes). */
+/** Forms of an `Authorization: Basic` header (user name and value) that the upstream can send back: raw, base64 (three variants). */
 function formesBasic(username: string, secret: string): string[] {
   const brut = `${username}:${secret}`;
   const b64 = Buffer.from(brut, "utf8").toString("base64");
   return [brut, b64, b64.replace(/={1,2}$/u, ""), Buffer.from(brut, "utf8").toString("base64url")];
 }
 
-/** Valeur encodée pour le corps où elle remplace le substitut : formulaire, JSON, sinon brute. */
+/** Value encoded for the body where it replaces the substitute: form, JSON, else raw. */
 export function valeurPourCorps(valeur: string, typeContenu: string): string {
   const t = typeContenu.toLowerCase();
   if (t.includes("application/x-www-form-urlencoded"))
@@ -187,7 +187,7 @@ export function valeurPourCorps(valeur: string, typeContenu: string): string {
   return valeur;
 }
 
-/** Remplace toutes les occurrences de `de` par `par` dans `b`. */
+/** Replaces every occurrence of `de` by `par` in `b`. */
 export function remplacerOctets(b: Buffer, de: Buffer, par: Buffer): Buffer {
   if (de.length === 0) return b;
   const morceaux: Buffer[] = [];
@@ -201,7 +201,7 @@ export function remplacerOctets(b: Buffer, de: Buffer, par: Buffer): Buffer {
   return Buffer.concat(morceaux);
 }
 
-/** Flux qui purge des formes (octets) en gardant une traîne pour les occurrences à cheval sur deux morceaux. */
+/** Stream that purges forms (bytes) and holds back a tail for the occurrences that straddle two chunks. */
 export class Purgeur extends Transform {
   private reste: Buffer = Buffer.alloc(0);
   private readonly traine: number;
@@ -230,14 +230,14 @@ export class Purgeur extends Transform {
   }
 }
 
-/** Origine WHATWG (`scheme://hôte[:port]`, port par défaut omis) d'un hôte et d'un port. */
+/** WHATWG origin (`scheme://host[:port]`, default port left out) of a host and a port. */
 export function origineDe(schema: "http" | "https", hote: string, port: number): string {
   const h = isIP(hote) === 6 ? `[${hote}]` : hote.toLowerCase();
   const defaut = schema === "https" ? 443 : 80;
   return `${schema}://${h}${port === defaut ? "" : `:${port}`}`;
 }
 
-/** Nom d'hôte comparable : minuscules, crochets et point final retirés (`exemple.fr.` est `exemple.fr`). */
+/** Comparable host name: lower case, brackets and final dot removed (`example.com.` is `example.com`). */
 function hoteNormal(h: string): string {
   return h
     .toLowerCase()
@@ -253,7 +253,7 @@ function hotePort(brut: string, defaut: number): { hote: string; port: number } 
   return hote && port > 0 && port < 65536 ? { hote, port } : null;
 }
 
-/** Schéma, hôte (normalisé) et port d'une origine `scheme://hôte[:port]`, `null` si illisible. */
+/** Scheme, host (normalized) and port of an origin `scheme://host[:port]`, `null` when it cannot be read. */
 function partiesOrigine(o: string): { schema: "http" | "https"; hote: string; port: number } | null {
   try {
     const u = new URL(o);
@@ -266,14 +266,14 @@ function partiesOrigine(o: string): { schema: "http" | "https"; hote: string; po
   }
 }
 
-/** Couverture d'une destination par les liaisons : `exactes` par son origine, `liees` aussi par le même hôte ou la même adresse au même port, `schemas` des origines ainsi touchées. */
+/** Coverage of a destination by the bindings: `exactes` by its origin, `liees` also by the same host or the same address on the same port, `schemas` of the origins concerned. */
 interface Couverture {
   readonly liees: EtatLiaison[];
   readonly exactes: EtatLiaison[];
   readonly schemas: ReadonlySet<"http" | "https">;
 }
 
-/** Défis `WWW-Authenticate` d'une réponse (en-têtes répétés gardés) : schéma et paramètres, lus en un seul passage (l'en-tête vient de l'origine). */
+/** `WWW-Authenticate` challenges of a response (repeated headers kept): scheme and parameters, read in one pass (the header comes from the origin). */
 export function defisAuth(brut: readonly string[]): { schema: string; params: Record<string, string> }[] {
   const sortie: { schema: string; params: Record<string, string> }[] = [];
   for (let i = 0; i + 1 < brut.length; i += 2)
@@ -281,17 +281,17 @@ export function defisAuth(brut: readonly string[]): { schema: string; params: Re
   return sortie;
 }
 
-/** Caractère de jeton : lettre ASCII, chiffre, `_` ou `-`. */
+/** Token character: ASCII letter, digit, `_` or `-`. */
 function estCaractereJeton(c: number): boolean {
   return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 45;
 }
 
-/** Blanc d'en-tête : espace, tabulation, retour chariot, saut de ligne. */
+/** Header blank: space, tab, carriage return, line feed. */
 function estBlanc(c: string | undefined): boolean {
   return c === " " || c === "\t" || c === "\r" || c === "\n";
 }
 
-/** Ajoute à `sortie` les défis d'une valeur : un jeton suivi de `=` est un paramètre du défi en cours, sinon un nouveau schéma. */
+/** Adds the challenges of a value to `sortie`: a token followed by `=` is a parameter of the current challenge, else a new scheme. */
 function lireDefis(t: string, sortie: { schema: string; params: Record<string, string> }[]): void {
   const n = t.length;
   let i = 0;
@@ -341,7 +341,7 @@ function lireDefis(t: string, sortie: { schema: string; params: Record<string, s
   }
 }
 
-/** Réponse Digest (RFC 7616 : MD5, SHA-256 et leurs variantes -sess, qop auth ou sans qop). */
+/** Digest response (RFC 7616: MD5, SHA-256 and their -sess variants, qop auth or none). */
 export function reponseDigest(
   d: DefiDigest,
   id: IdentifiantsRelais,
@@ -381,7 +381,7 @@ function egal(a: string, b: string): boolean {
   return timingSafeEqual(ha, hb);
 }
 
-/** Corps lu en mémoire, borné à `max` octets et réservé au fur et à mesure dans le budget du relais : le corps, ou `trop` / `occupe` (lecture arrêtée). */
+/** Body read in memory, held to `max` bytes and reserved as it comes in the relay's budget: the body, or `trop` / `occupe` (reading stopped). */
 function lireCorps(
   req: IncomingMessage,
   max: number,
@@ -410,7 +410,7 @@ function lireCorps(
   });
 }
 
-/** Flux de requête relayé sans être gardé : signale chaque substitut qui y passe (refus comptés), octets intacts. */
+/** Request stream relayed without being kept: tells each substitute that goes through (counted as refused), bytes untouched. */
 class Detecteur extends Transform {
   private reste: Buffer = Buffer.alloc(0);
   private readonly cherches: readonly { sub: Buffer; vu: () => void }[];
@@ -430,7 +430,7 @@ class Detecteur extends Transform {
   }
 }
 
-/** Socket ouvert à tous (0666 : le service du bac n'a pas l'UID de l'hôte) sans suivre de lien posé par le bac : saisi en O_PATH|O_NOFOLLOW, vérifié socket, droits posés par /proc/self/fd sur ce seul inode ; son inode. */
+/** Socket open to all (0666: the sandbox service has not the UID of the host) without following a link set by the sandbox: taken with O_PATH|O_NOFOLLOW, checked to be a socket, mode set through /proc/self/fd on that inode only; returns its inode. */
 export function ouvrirSocketATous(chemin: string): number {
   const fd = saisirSocket(chemin);
   try {
@@ -441,7 +441,7 @@ export function ouvrirSocketATous(chemin: string): number {
   }
 }
 
-/** Adresses alternées par famille, la famille de la première d'abord (RFC 8305). */
+/** Addresses alternated by family, the family of the first one first (RFC 8305). */
 function alterner(adresses: readonly string[]): string[] {
   const premiere = isIP(adresses[0] ?? "");
   const a = adresses.filter((x) => isIP(x) === premiere);
@@ -452,7 +452,7 @@ function alterner(adresses: readonly string[]): string[] {
   return sortie;
 }
 
-/** Connexion TCP à la première des adresses jugées qui répond : essai suivant après `essaiSuivantMs` ou dès un échec (Happy Eyeballs), le tout borné par `connexionMs`. */
+/** TCP connection to the first judged address that answers: next try after `essaiSuivantMs` or at a failure (Happy Eyeballs), the whole held to `connexionMs`. */
 export function connecterAdresses(adresses: readonly string[], port: number): Promise<Socket> {
   const liste = alterner(adresses);
   return new Promise((ok, ko) => {
@@ -498,7 +498,7 @@ export function connecterAdresses(adresses: readonly string[], port: number): Pr
   });
 }
 
-/** Réponse de refus du relais ; avec `req` (corps non lu), la connexion est fermée après la réponse. */
+/** Refusal of the relay; with `req` (body not read) the connection is closed after the response. */
 function refuser(res: ServerResponse, statut: number, motif: string, req?: IncomingMessage): void {
   if (res.headersSent) return void res.destroy();
   const texte = `Blocked by the Elpis browser relay: ${motif}.`;
@@ -512,18 +512,18 @@ function refuser(res: ServerResponse, statut: number, motif: string, req?: Incom
 }
 
 interface OptionsRelais {
-  /** Socket unix du relais sur l'hôte (`<P>/.elpis-agent/browser-relay.sock`). */
+  /** Unix socket of the relay on the host (`<P>/.elpis-agent/browser-relay.sock`). */
   readonly socket: string;
-  /** Jeton `Proxy-Authorization: Bearer` attendu du service du bac. */
+  /** `Proxy-Authorization: Bearer` token expected from the sandbox service. */
   readonly jeton: string;
   readonly juger: JugeRelais;
   readonly autorite: Autorite;
   readonly journal?: (m: string) => void;
-  /** Autorités de confiance pour l'amont en TLS strict (défaut : celles de Node et du système). */
+  /** Trusted authorities for the upstream in strict TLS (default: those of Node and of the system). */
   readonly caAmont?: readonly string[];
 }
 
-/** Relais des secrets du navigateur d'UN bac (un par compte). */
+/** Secret relay of the browser of ONE sandbox (one per account). */
 export class RelaisNavigateur {
   private serveur: Server;
   private readonly interne: Server;
@@ -532,11 +532,11 @@ export class RelaisNavigateur {
   private readonly ouvertes = new Set<Socket>();
   private readonly journal: (m: string) => void;
   private ino: number | null = null;
-  /** Dossier du socket, gardé ouvert tant que le serveur écoute. */
+  /** Folder of the socket, kept open as long as the server listens. */
   private dossierFd: number | null = null;
-  /** Octets de corps de requête gardés en mémoire en ce moment (borne `tamponsMax`). */
+  /** Bytes of request bodies kept in memory now (bound `tamponsMax`). */
   private tampons = 0;
-  /** Autorités des serveurs joints, chargées une fois. */
+  /** Authorities of the joined servers, loaded once. */
   private amont: SecureContext | undefined;
 
   private readonly o: OptionsRelais;
@@ -550,7 +550,7 @@ export class RelaisNavigateur {
       const origine = (req.socket as Socket & { origineElpis?: string }).origineElpis ?? "";
       this.versOrigine(req, res, origine, req.url ?? "/").catch((e: unknown) => this.echec(res, e));
     });
-    // CONNECT dans un flux déchiffré : un tunnel y échapperait à la purge.
+    // CONNECT in a decrypted stream: a tunnel would escape the purge.
     this.interne.on("connect", (_req: IncomingMessage, s: Socket) => {
       s.end("HTTP/1.1 405 Method Not Allowed\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
     });
@@ -560,7 +560,7 @@ export class RelaisNavigateur {
     });
   }
 
-  /** Échec d'un traitement (client parti, amont coupé) : connexion fermée, jamais de rejet non traité (l'hôte d'outils sert tous les comptes). */
+  /** Failure of a request (client gone, upstream cut): connection closed, never an unhandled rejection (the tool host serves every account). */
   private echec(cible: ServerResponse | Socket, e: unknown): void {
     this.journal(`request dropped: ${e instanceof Error ? e.message : String(e)}`);
     cible.destroy();
@@ -580,7 +580,7 @@ export class RelaisNavigateur {
     return srv;
   }
 
-  /** Écoute de nouveau (socket retiré ou remplacé dans le bac), liaisons gardées. */
+  /** Listens again (socket removed or replaced in the sandbox), bindings kept. */
   async rouvrir(): Promise<void> {
     this.serveur.close();
     this.fermerDossier();
@@ -588,7 +588,7 @@ export class RelaisNavigateur {
     await this.ouvrir();
   }
 
-  /** Dossier du socket refermé, après le serveur : libuv retire le socket par ce chemin, qui doit encore désigner le même dossier. */
+  /** Folder of the socket closed after the server: libuv removes the socket by this path, which must still designate the same folder. */
   private fermerDossier(): void {
     const fd = this.dossierFd;
     if (fd === null) return;
@@ -602,7 +602,7 @@ export class RelaisNavigateur {
     s.on("error", () => s.destroy());
   }
 
-  /** Écoute sur le socket (0666 : le service du bac n'a pas l'UID de l'hôte), ancien socket retiré. */
+  /** Listens on the socket (0666: the sandbox service has not the UID of the host), former socket removed. */
   async ouvrir(): Promise<void> {
     try {
       unlinkSync(this.o.socket);
@@ -610,7 +610,7 @@ export class RelaisNavigateur {
       if (!isErrno(e, "ENOENT"))
         this.journal(`old relay socket not removed: ${e instanceof Error ? e.name : "error"}`);
     }
-    // Socket créé par /proc/self/fd/N/nom : un chemin de bac trop long pour sun_path (108 octets) reste utilisable.
+    // Socket created through /proc/self/fd/N/name: a sandbox path too long for sun_path (108 bytes) stays usable.
     const dossier = openSync(path.dirname(this.o.socket), constants.O_RDONLY | constants.O_DIRECTORY);
     try {
       await new Promise<void>((ok, ko) => {
@@ -625,7 +625,7 @@ export class RelaisNavigateur {
     this.ino = ouvrirSocketATous(this.o.socket);
   }
 
-  /** Vrai si le socket écouté est toujours celui du relais (le bac peut retirer ou remplacer les fichiers de /run/elpis). */
+  /** True when the socket listened to is still the one of the relay (the sandbox can remove or replace the files of /run/elpis). */
   ecoute(): boolean {
     try {
       const st = lstatSync(this.o.socket);
@@ -644,7 +644,7 @@ export class RelaisNavigateur {
     this.liaisons.clear();
   }
 
-  /** Secret en usage dans une session : ses origines passent par le relais (TLS terminé), sans fenêtre armée. */
+  /** Secret in use in a session: its origins go through the relay (TLS terminated), without an armed window. */
   lier(l: LiaisonRelais): void {
     this.liaisons.set(l.id, {
       l,
@@ -660,7 +660,7 @@ export class RelaisNavigateur {
     });
   }
 
-  /** Ouvre la fenêtre de substitution d'une liaison web-login pour `dureeMs` (le temps d'une connexion). */
+  /** Opens the substitution window of a web-login binding for `dureeMs` (the time of a login). */
   armer(id: string, dureeMs: number): void {
     const e = this.liaisons.get(id);
     if (e === undefined) return;
@@ -669,7 +669,7 @@ export class RelaisNavigateur {
     e.refus = 0;
   }
 
-  /** Ferme la fenêtre ; bilan de la connexion (substitutions faites, substituts refusés). */
+  /** Closes the window; result of the login (substitutions done, substitutes refused). */
   desarmer(id: string): { substitutions: number; refus: number } {
     const e = this.liaisons.get(id);
     if (e === undefined) return { substitutions: 0, refus: 0 };
@@ -681,25 +681,25 @@ export class RelaisNavigateur {
     this.liaisons.delete(id);
   }
 
-  /** Liaisons en cours (identifiants, pour les tests et l'état). */
+  /** Current bindings (ids, for the tests and the state). */
   ids(): string[] {
     return this.vivantes().map((e) => e.l.id);
   }
 
-  /** Repousse l'échéance de toutes les liaisons à `dureeMs` d'ici (appel d'un outil du compte). */
+  /** Moves the term of every binding to `dureeMs` from now (call of a tool of the account). */
   prolonger(dureeMs: number): void {
     const fin = Date.now() + dureeMs;
     for (const e of this.vivantes()) e.jusqua = Math.max(e.jusqua, fin);
   }
 
-  /** Liaisons non échues ; les échues sont oubliées. */
+  /** Bindings within their term; the others are forgotten. */
   private vivantes(): EtatLiaison[] {
     const t = Date.now();
     for (const [id, e] of this.liaisons) if (e.jusqua <= t) this.liaisons.delete(id);
     return [...this.liaisons.values()];
   }
 
-  /** Liaisons qui couvrent la destination jugée `v` (`schema://hote:port`) : décidé sur le nom normalisé ET sur l'adresse jointe, pour qu'une origine de secret soit interceptée quelle que soit la façon de la nommer (adresse IP, point final, autre nom). */
+  /** Bindings that cover the judged destination `v` (`schema://hote:port`): decided on the normalized name AND on the joined address, so that the origin of a secret is intercepted however it is named (IP address, final dot, other name). */
   private async couvrant(
     schema: "http" | "https",
     hote: string,
@@ -735,7 +735,7 @@ export class RelaisNavigateur {
     return { liees, exactes, schemas };
   }
 
-  /** TLS de l'amont pour des liaisons exactes : strict, sauf si toutes celles qui couvrent l'origine (une au moins) le relâchent. */
+  /** TLS of the upstream for exact bindings: strict, unless all those that cover the origin (at least one) relax it. */
   private optionsTls(
     hote: string,
     exactes: readonly EtatLiaison[],
@@ -774,7 +774,7 @@ export class RelaisNavigateur {
     return v;
   }
 
-  /** Requête http en forme absolue : refus, origine d'un secret (traitée), sinon relayée telle quelle. */
+  /** Plain http request (absolute form): refusal, origin of a secret (handled), else relayed as it is. */
   private async requeteClaire(req: IncomingMessage, res: ServerResponse): Promise<void> {
     req.on("error", () => undefined);
     if (!this.autorise(req)) return refuser(res, 407, "missing or invalid relay token");
@@ -791,7 +791,7 @@ export class RelaisNavigateur {
     await this.versOrigine(req, res, origineDe("http", hote, Number(u.port || 80)), u.pathname + u.search);
   }
 
-  /** CONNECT : refus, tunnel intact, ou TLS terminé pour une origine de secret. */
+  /** CONNECT: refusal, untouched tunnel, or TLS terminated for the origin of a secret. */
   private async tunnel(req: IncomingMessage, client: Socket, tete: Buffer): Promise<void> {
     this.suivre(client);
     if (!this.autorise(req))
@@ -810,7 +810,7 @@ export class RelaisNavigateur {
     const c = await this.couvrant("https", hp.hote, hp.port, v);
     if (client.destroyed) return;
     if (c.liees.length > 0 && !c.schemas.has("https")) {
-      // Port d'une origine http d'un secret : la même interception, en clair (HTTP ou WebSocket dans le tunnel).
+      // Port of an http origin of a secret: the same interception, in the clear (HTTP or WebSocket in the tunnel).
       client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
       if (tete.length) client.unshift(tete);
       (client as Socket & { origineElpis?: string }).origineElpis = origineDe("http", hp.hote, hp.port);
@@ -857,7 +857,7 @@ export class RelaisNavigateur {
     this.interne.emit("connection", ts);
   }
 
-  /** Requête vers `origine` (http en clair, ou https déchiffré) : substitution, authentification HTTP, purge de la réponse. */
+  /** Request to `origine` (plain http, or decrypted https): substitution, HTTP authentication, purge of the response. */
   private async versOrigine(
     req: IncomingMessage,
     res: ServerResponse,
@@ -866,7 +866,7 @@ export class RelaisNavigateur {
   ): Promise<void> {
     req.on("error", () => undefined);
     const methode = (req.method ?? "GET").toUpperCase();
-    // TRACE et TRACK renvoient la requête reçue par l'amont (substitution, Authorization) : jamais relayées.
+    // TRACE and TRACK send back the request that the upstream received (substitution, Authorization): never relayed.
     if (methode === "TRACE" || methode === "TRACK") return refuser(res, 405, `${methode} is not relayed`);
     const p = partiesOrigine(origine);
     if (p === null) return refuser(res, 400, "malformed destination");
@@ -896,12 +896,12 @@ export class RelaisNavigateur {
       e.refus++;
       this.journal(`placeholder of secret '${e.l.nom}' not substituted: ${raison}`);
     };
-    // Authorization pour la seule session qui a demandé la liaison : sa clé dans la requête.
+    // Authorization for the session that asked for the binding only: its key is in the request.
     const cle = String(req.headers[ENTETE_LIAISON] ?? "");
     const auth = exactes.find(
       (e) => e.l.kind === "http-auth" && typeof e.l.cle === "string" && cle !== "" && egal(cle, e.l.cle),
     );
-    // Corps gardé en mémoire seulement s'il faut l'inspecter : substitution possible (origine exacte en fenêtre, méthode admise), ou reprise d'un défi 401 (petit corps connu) ; sinon relayé en flux.
+    // Body kept in memory only when it must be inspected: possible substitution (exact origin in its window, allowed method), or retry after a 401 (small known body); else relayed as a stream.
     const max = reglagesRelaisNavigateur.corpsMax;
     const longueur =
       req.headers["content-length"] === undefined ? null : Number(req.headers["content-length"]);
@@ -959,7 +959,7 @@ export class RelaisNavigateur {
       if (val !== undefined && !NON_RELAYES.has(k)) entetes[k] = val;
     entetes["host"] = new URL(origine).host;
     if (liees.length > 0) {
-      // Réponse entière et sans codage inconnu : une plage ne porterait qu'un morceau de la valeur, hors d'atteinte de la purge.
+      // Whole response without an unknown coding: a range would only carry a piece of the value, out of reach of the purge.
       entetes["accept-encoding"] = "identity";
       delete entetes["range"];
       delete entetes["if-range"];
@@ -968,7 +968,7 @@ export class RelaisNavigateur {
       delete entetes["transfer-encoding"];
       entetes["content-length"] = String(corps.length);
     }
-    // Corps relayé en flux : un substitut qui y passe est compté comme refusé (jamais substitué hors d'un corps gardé).
+    // Body relayed as a stream: a substitute that goes through is counted as refused (never replaced outside a kept body).
     const flux: NodeJS.ReadableStream =
       corps === null && substituts.length > 0 && !sansCorps
         ? req.pipe(
@@ -985,7 +985,7 @@ export class RelaisNavigateur {
     const envoyer = (autorisation: string | null): Promise<IncomingMessage> =>
       new Promise((ok, ko) => {
         const t = { ...entetes, ...(autorisation ? { authorization: autorisation } : {}) };
-        // Connexion par les adresses jugées (essai suivant, délai borné), TLS posé dessus ; sans agent (pas de réutilisation).
+        // Connection by the judged addresses (next try, bounded time), TLS on top; no agent (no reuse).
         const connecter = (_o: ClientRequestArgs, fini: (e: Error | null, s: Duplex) => void): undefined => {
           void connecterAdresses(v.adresses ?? [v.adresse], port).then(
             (tcp) =>
@@ -1050,7 +1050,7 @@ export class RelaisNavigateur {
       });
       return;
     }
-    // Un seul codage connu est décodé puis purgé ; tout autre (zstd, codages empilés « gzip, br ») passerait sans purge : refusé.
+    // One known coding is decoded then purged; any other (zstd, stacked codings "gzip, br") would go through without a purge: refused.
     const codage = String(r.headers["content-encoding"] ?? "")
       .toLowerCase()
       .trim();
@@ -1071,7 +1071,7 @@ export class RelaisNavigateur {
     });
   }
 
-  /** Authorization connue d'avance pour une liaison http-auth (Basic après un premier défi, Digest au nonce courant). */
+  /** Authorization known in advance for an http-auth binding (Basic after a first challenge, Digest with the current nonce). */
   private async autorisationConnue(e: EtatLiaison, methode: string, uri: string): Promise<string | null> {
     if (!e.basic && e.digest === null) return null;
     const id = await this.valeur(e);
@@ -1080,7 +1080,7 @@ export class RelaisNavigateur {
     return "Basic " + Buffer.from(`${id.username}:${id.secret}`, "utf8").toString("base64");
   }
 
-  /** Réponse à un défi 401 de l'amont (Basic ou Digest), retenue pour les requêtes suivantes ; `null` sans défi utilisable. */
+  /** Answer to a 401 challenge of the upstream (Basic or Digest), kept for the next requests; `null` without a usable challenge. */
   private async repondreDefi(
     e: EtatLiaison,
     brut: readonly string[],
@@ -1111,7 +1111,7 @@ export class RelaisNavigateur {
     return "Basic " + Buffer.from(`${id.username}:${id.secret}`, "utf8").toString("base64");
   }
 
-  /** WebSocket (mise à niveau) : relayé tel quel, sans substitution ni purge (connexions WebSocket hors du périmètre des secrets). */
+  /** WebSocket (upgrade): relayed as it is, without substitution nor purge (out of the scope of the secrets). */
   private async miseANiveau(
     req: IncomingMessage,
     client: Socket,
@@ -1136,7 +1136,7 @@ export class RelaisNavigateur {
       return void client.destroy();
     }
     if (client.destroyed) return void client.destroy();
-    // Amont en TLS comme pour une requête : strict, sauf liaisons exactes qui le relâchent toutes.
+    // Upstream in TLS as for a request: strict, unless every exact binding relaxes it.
     const { exactes } = await this.couvrant(tls ? "https" : "http", hote, port, v);
     if (client.destroyed) return;
     const lignes = [`${req.method ?? "GET"} ${u.pathname}${u.search} HTTP/1.1`];

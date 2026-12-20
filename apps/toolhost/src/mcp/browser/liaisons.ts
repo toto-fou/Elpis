@@ -1,33 +1,33 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/browser/liaisons.ts — sessions ouvertes pour un secret, liées par l'hôte d'outils à ce secret (nom, genre, origines, TLS, politique des sous-agents), par propriétaire du service et session ; oubliées à l'arrêt, au nettoyage, à l'expiration ou sur un déclencheur, bornées en mémoire. */
+/** apps/toolhost/src/mcp/browser/liaisons.ts — sessions opened for a secret, bound by the tool host to it (name, kind, origins, TLS, policy of the sub-agents), by owner and session; forgotten at the stop, the cleaning, the expiry or on a trigger, bounded in memory. */
 
 import { forgetAtRelay } from "./sandbox-service";
 
-/** Secret pour lequel une session a été ouverte. */
+/** Secret that a session was opened for. */
 export interface LiaisonSession {
   readonly secret: string;
   readonly kind: "web-login" | "http-auth";
   readonly origines: readonly string[];
   readonly tls: "strict" | "insecure";
   readonly sousAgents: boolean;
-  /** Compte et liaisons du relais des secrets de la session (oubliées avec elle). */
+  /** Account and bindings of the secret relay of the session (forgotten with it). */
   readonly relais: { readonly compte: string; readonly ids: string[] };
 }
 
-/** Liaison retirée : ses liaisons au relais du bac aussi. */
+/** A binding taken out takes its bindings at the sandbox relay with it. */
 function retirer(k: string): void {
   const l = liaisons.get(k);
   liaisons.delete(k);
   if (l) forgetAtRelay(l.relais.compte, l.relais.ids);
 }
 
-/** Liaisons gardées au plus : la plus ancienne part d'abord (une session oubliée refuse pw_login, jamais l'inverse). */
+/** Bindings kept at most: the oldest goes first (a forgotten session refuses pw_login, never the other way round). */
 const LIAISONS_MAX = 512;
 const liaisons = new Map<string, LiaisonSession>();
 
 const cle = (owner: string, sid: string): string => `${owner}\u0000${sid}`;
 
-/** Lie la session `sid` du propriétaire `owner` au secret qui l'a ouverte. */
+/** Binds the session `sid` of `owner` to the secret that opened it. */
 export function lier(owner: string, sid: string, l: LiaisonSession): void {
   const k = cle(owner, sid);
   retirer(k);
@@ -39,23 +39,23 @@ export function lier(owner: string, sid: string, l: LiaisonSession): void {
   }
 }
 
-/** Liaison de la session, `undefined` si elle n'a pas été ouverte pour un secret par cet hôte. */
+/** Binding of the session, `undefined` when this host did not open it for a secret. */
 export function liaison(owner: string, sid: string): LiaisonSession | undefined {
   return liaisons.get(cle(owner, sid));
 }
 
-/** Oublie la liaison d'une session (arrêt, expiration, déclencheur). */
+/** Forgets the binding of a session (stop, expiry, trigger). */
 export function oublier(owner: string, sid: string): void {
   retirer(cle(owner, sid));
 }
 
-/** Oublie toutes les liaisons d'un propriétaire (nettoyage de ses sessions). */
+/** Forgets every binding of an owner (cleaning of its sessions). */
 export function oublierProprietaire(owner: string): void {
   const prefixe = `${owner}\u0000`;
   for (const k of [...liaisons.keys()]) if (k.startsWith(prefixe)) retirer(k);
 }
 
-/** Session déjà ouverte par `owner` pour le secret `nom` sur `origine`, avec le même TLS : à reprendre plutôt qu'en ouvrir une autre. */
+/** Session that `owner` already opened for the secret `nom` on `origine`, with the same TLS: to use again rather than open another one. */
 export function sessionDuSecret(
   owner: string,
   nom: string,
@@ -69,7 +69,7 @@ export function sessionDuSecret(
   return null;
 }
 
-/** Pour les tests : aucune liaison. */
+/** For the tests: no binding. */
 export function oublierTout(): void {
   liaisons.clear();
 }

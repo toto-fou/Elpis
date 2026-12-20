@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/travail.ts — racine de travail `P/work` montée sur `/work` et migration une fois de l'ancienne disposition à plat (paths.ensure_work_subdir). */
+/** packages/sandbox/src/travail.ts — work root `P/work` mounted on `/work`, and one-time move of the former flat layout. */
 import {
   closeSync,
   constants,
@@ -27,14 +27,14 @@ export const AGENT_RUN_DIR = ".elpis-agent";
 export const BROWSER_STATES_DIR = ".elpis-browser";
 export const WORK_MARKER = ".work-migrated";
 export const WORK_LOCK = ".work-migrating.lock";
-/** Droits de /work rendus à l'UID du conteneur (L4.6) ; contenu = propriétaire appliqué. */
+/** Rights of /work given back to the container's UID; its content = the owner that was applied. */
 export const MODES_MARKER = ".work-modes-v1";
 export const PERMS_MARKER_LEGACY: readonly string[] = [
   ".perms-reconciled",
   ".perms-reconciled-v2",
   ".perms-reconciled-v3",
 ];
-/** `_WORK_RESERVED` : entrées gardées à `P`, jamais déplacées dans `P/work` ni visibles du conteneur. */
+/** Entries kept in `P`, never moved to `P/work` nor visible from the container. */
 export const WORK_RESERVED: ReadonlySet<string> = new Set([
   WORK_SUBDIR,
   "skills",
@@ -51,7 +51,7 @@ export const WORK_RESERVED: ReadonlySet<string> = new Set([
   ...PERMS_MARKER_LEGACY,
 ]);
 
-/** Marqueur de `P` lu sans suivre de lien ni attendre (fichier ordinaire, 4 Kio au plus) ; `null` s'il manque ou n'en est pas un. */
+/** Marker of `P` read without following a link nor waiting (regular file, 4 KiB at most); `null` when it is missing or is not one. */
 export function lireMarqueur(chemin: string): Buffer | null {
   let fd: number;
   try {
@@ -70,7 +70,7 @@ export function lireMarqueur(chemin: string): Buffer | null {
   }
 }
 
-/** Marqueur de `P` écrit sans suivre de lien : un lien ou un fichier spécial à sa place fait échouer l'écriture. */
+/** Marker of `P` written without following a link: a link or a special file in its place makes the write fail. */
 export function ecrireMarqueur(chemin: string, texte: string): void {
   const fd = openSync(
     chemin,

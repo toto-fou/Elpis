@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/browser/src/client.ts — client du service navigateur (port des fonctions de llm_core/tools/firefox_tools.py) : propriétaire imposé à chaque requête, enveloppes d'erreur, rognage des résultats, DSL des cibles. */
+/** packages/browser/src/client.ts — client of the browser service: owner imposed on each request, error envelopes, results cut to size, DSL of the targets. */
 import { estDict, safeSlice, integerFromText, stringifyExactInts, trimChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envInt } from "@elpis/config";
@@ -16,18 +16,18 @@ import type { ServiceNavigateur } from "./mode";
 import { getPwSessionOwner } from "./session";
 import { warnNameOnly } from "./trace";
 
-/** Route de l'application qui relaie une capture PNG du service. */
+/** Route of the application that relays a PNG image of the service. */
 const SCREENSHOT_URL_PREFIX = "/api/playwright/screenshot/";
 const SLUG = /[^a-z0-9]+/gu;
 
 const ANSI = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-?]*[ -/]*[@-~]`, "gu");
 
-/** Texte sans séquences ANSI (journaux d'appel colorés de Playwright). */
+/** Text without ANSI sequences (coloured call logs of Playwright). */
 export function sansAnsi(texte: string): string {
   return texte.replace(ANSI, "");
 }
 
-// Messages du TS qui portent une donnée (action, condition, délai) : code fixe à la place du slug.
+// Messages that carry a piece of data (action, condition, time): a fixed code in place of the slug.
 const CODES_MESSAGE: readonly (readonly [RegExp, string])[] = [
   [/^unknown action\b|^action=.* unknown$/u, "unknown_action"],
   [/^condition=.* unknown$/u, "unknown_condition"],
@@ -38,7 +38,7 @@ const CODES_MESSAGE: readonly (readonly [RegExp, string])[] = [
   [/^ax memory query failed/u, "ax_memory_error"],
 ];
 
-/** Code d'une erreur du TS : code déjà propre gardé, motif connu (message avec donnée), sinon slug du message fixe. */
+/** Code of an error: a clean code is kept, a known pattern (message with data), else the slug of the fixed message. */
 export function codeNavigateur(msg: string): string {
   if (/^[a-z][a-z0-9_]{0,39}$/u.test(msg)) return msg;
   for (const [motif, code] of CODES_MESSAGE) if (motif.test(msg)) return code;
@@ -57,7 +57,7 @@ export function errPw(
   return err(code || codeNavigateur(msg), sansAnsi(message || msg), { ...contexte, fix: correctif });
 }
 
-/** Champs d'une erreur du service hors enveloppe (suggestions, candidats, options…), sans les clés de l'enveloppe. */
+/** Fields of a service error outside the envelope (suggestions, candidates, options…), without the envelope's own keys. */
 function contexteDuService(c: Record<string, unknown>): Dict {
   const out: Dict = {};
   for (const [k, v] of Object.entries(c))
@@ -80,7 +80,7 @@ function longueurJson(obj: unknown): number | null {
   }
 }
 
-/** `_clip_result` : rien si le résultat tient dans le budget ; sinon champs texte rognés (profondeur 12), puis enveloppe partielle au-delà du double. */
+/** Nothing when the result fits the budget; else text fields cut (12 levels deep), then a partial envelope beyond the double. */
 export function clipResult(obj: unknown, strCap = 2000): unknown {
   const budget = budgetResultat();
   const n = longueurJson(obj);
@@ -119,7 +119,7 @@ export function avecProprietaire(
   return [corps, params];
 }
 
-/** Onglet actif rappelé par le service sur une erreur (`tab_hint`, écart voulu) : message complété, onglet actif et nombre d'onglets ; `{}` sinon. */
+/** Active tab that the service repeats on an error (`tab_hint`): completed message, active tab and number of tabs; else `{}`. */
 export function rappelOnglet(c: Dict, message: string): Dict {
   if (typeof c["tab_hint"] !== "string" || !c["tab_hint"]) return {};
   return {
@@ -129,7 +129,7 @@ export function rappelOnglet(c: Dict, message: string): Dict {
   };
 }
 
-/** `_refus_session_d_autrui` : une session inconnue ou d'un autre compte est refusée (le service revérifie le propriétaire). */
+/** A session that is unknown or belongs to another account is refused (the service checks the owner again). */
 export async function refusSessionDAutrui(sessionId: unknown, username: string): Promise<Dict | null> {
   if (sessionId === undefined || sessionId === null || sessionId === "") return null;
   let proprio: string | null = null;
@@ -173,15 +173,15 @@ export function encoderParams(params: Dict | null): string {
 }
 
 export interface OptionsClientNavigateur {
-  /** Propriétaire transmis à chaque requête (`pw_owner` du compte) ; obligatoire. */
+  /** Owner sent with each request (`pw_owner` of the account); required. */
   owner: string;
-  /** `PLAYWRIGHT_TIMEOUT` en secondes, 10 par défaut. */
+  /** `PLAYWRIGHT_TIMEOUT` in seconds, 10 by default. */
   delaiS?: number;
-  /** Service du bac du compte rendu par `serviceNavigateur`, joint par son socket. */
+  /** Service of the account's sandbox given by `serviceNavigateur`, reached through its socket. */
   service: ServiceNavigateur;
-  /** Captures d'étape demandées au service (réglage du compte, `_meta.web_captures`). */
+  /** Step images asked of the service (setting of the account, `_meta.web_captures`). */
   captures?: boolean;
-  /** Vision du modèle du tour (`_meta.vision`) : capture réduite demandée aux requêtes qui la réclament. */
+  /** Vision of the turn's model (`_meta.vision`): reduced image asked of the requests that want it. */
   vision?: boolean;
 }
 
@@ -189,22 +189,22 @@ export interface OptionsRequete {
   json?: unknown;
   params?: Dict | null;
   timeout?: number | null;
-  /** Requête annexe d'un outil (page jointe, URL courante) : jamais de capture d'étape. */
+  /** Side request of a tool (joined page, current address): never a step image. */
   annexe?: boolean;
-  /** Requête qui réclame la capture de la vision (`pw_page inspect`). */
+  /** Request that wants the vision image (`pw_page inspect`). */
   vision?: boolean;
   /** Reply for the host, not for the model: not cut to the result budget. */
   whole?: boolean;
 }
 
-/** En-têtes de captures de l'hôte d'outils vers le service : seule source de ses captures d'étape et de vision. */
+/** Image headers from the tool host to the service: the only source of its step and vision images. */
 const ENTETE_CAPTURES = "x-elpis-captures";
 const ENTETE_VISION = "x-elpis-vision";
 
 export type Echec = { genre: "connexion" | "delai" | "autre"; message: string };
 
 const CODES_DELAI: ReadonlySet<string> = new Set(["UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"]);
-// `ConnectionError` de requests (dont `ConnectTimeout`, résolution et TLS) : erreurs système, sockets d'undici, certificats ; le reste est rendu par son message.
+// Connection failures: system errors, undici sockets, name resolution, certificates; the rest is told by its message.
 const CODES_CONNEXION: ReadonlySet<string> = new Set([
   "UND_ERR_SOCKET",
   "UND_ERR_CONNECT_TIMEOUT",
@@ -214,7 +214,7 @@ const CODES_CONNEXION: ReadonlySet<string> = new Set([
 const CODES_CONNEXION_MOTIF =
   /^(E(?!RR_)[A-Z_]+|ERR_(TLS|SSL)_[A-Z_]+|CERT_[A-Z_]+|UNABLE_TO_[A-Z_]+|(DEPTH_ZERO_)?SELF_SIGNED_[A-Z_]+)$/u;
 
-/** Échec d'undici rangé comme requests : délai de lecture, connexion impossible (« service absent »), autre. */
+/** An undici failure by kind: read timeout, connection impossible ("service absent"), other. */
 export function classerErreur(e: unknown): Echec {
   const code = (e as { code?: unknown } | null)?.code;
   const message = e instanceof Error ? e.message : String(e);
@@ -224,11 +224,11 @@ export function classerErreur(e: unknown): Echec {
   return { genre: "autre", message };
 }
 
-/** Client d'un appel d'outil : le propriétaire est fixé à la construction et ajouté à chaque requête. */
+/** Client of a tool call: the owner is set when it is built and added to each request. */
 export class ClientNavigateur {
   readonly owner: string;
   readonly delaiS: number;
-  /** Service du bac du compte. */
+  /** Service of the account's sandbox. */
   readonly service: ServiceNavigateur;
   readonly captures: boolean;
   readonly vision: boolean;
@@ -242,7 +242,7 @@ export class ClientNavigateur {
     this.vision = o.vision === true;
   }
 
-  /** En-têtes d'une requête : JSON, captures d'étape (sauf requête annexe), vision (requête qui la réclame). */
+  /** Headers of a request: JSON, step images (except a side request), vision (a request that wants it). */
   private entetes(o: OptionsRequete, json: boolean): Record<string, string> {
     const e: Record<string, string> = json ? { "content-type": "application/json" } : {};
     if (this.captures && o.annexe !== true) e[ENTETE_CAPTURES] = "1";
@@ -250,7 +250,7 @@ export class ClientNavigateur {
     return e;
   }
 
-  /** Une requête au service : statut et texte, ou l'échec classé comme requests (connexion, délai, autre). */
+  /** One request to the service: status and text, or the failure by kind (connection, timeout, other). */
   private async envoyer(
     methode: string,
     endpoint: string,
@@ -340,7 +340,7 @@ export class ClientNavigateur {
     }
   }
 
-  /** `_req_status` : `[statut, corps]` sans enveloppe (408 « pas encore » distingué d'une erreur) ; -1 sur échec de transport. */
+  /** `[status, body]` without an envelope (408 "not yet" told from an error); -1 on a transport failure. */
   async reqStatus(methode: string, endpoint: string, o: OptionsRequete = {}): Promise<[number, Dict]> {
     const r = await this.envoyer(methode, endpoint, o);
     if ("genre" in r) {
@@ -357,7 +357,7 @@ export class ClientNavigateur {
     }
   }
 
-  /** `_finish_act` : instantané léger de la page joint au résultat d'une action réussie (bonus : jamais d'échec). */
+  /** Light snapshot of the page joined to the result of a successful action (a bonus: it never fails it). */
   async finishAct(result: unknown, sessionId: string, observe: boolean, maxItems = 25): Promise<unknown> {
     const before = observe ? parsePageState(result) : null;
     if (before !== null && !before.fields.error) {
@@ -387,7 +387,7 @@ export class ClientNavigateur {
   }
 }
 
-/** Clés du DSL de cible (`role=button|name=Login`). */
+/** Keys of the target DSL (`role=button|name=Login`). */
 export const DSL_KEYS: ReadonlySet<string> = new Set([
   "role",
   "name",
@@ -403,15 +403,15 @@ export const DSL_KEYS: ReadonlySet<string> = new Set([
   "nth",
 ]);
 
-/** `|` qui sépare deux clés du DSL : non échappé et suivi d'une clé connue puis de `=` (ailleurs, il reste dans la valeur). */
+/** A `|` that separates two keys of the DSL: not escaped and followed by a known key then `=` (elsewhere it stays in the value). */
 const SEPARATEUR_DSL = new RegExp(String.raw`(?<!\\)\|(?=\s*(?:${[...DSL_KEYS].join("|")})\s*=)`, "giu");
 
-/** Valeur insérée dans une cible DSL : un `|` qui y annoncerait une clé est échappé (`\|`). */
+/** Value put in a DSL target: a `|` that would announce a key there is escaped (`\|`). */
 export function echapperDsl(valeur: string): string {
   return valeur.replace(SEPARATEUR_DSL, "\\|");
 }
 
-/** `_parse_target_dsl` : premier `=` séparateur, clés nettoyées et en minuscules, valeurs gardées telles quelles (`\|` rendu `|`), `nth` entier ; écart : un `|` coupe la cible seulement devant `clé=`. */
+/** The first `=` separates, keys trimmed and lower case, values kept as they are (`\|` gives `|`), `nth` an integer; a `|` only cuts the target in front of `key=`. */
 export function parseTargetDsl(target: string): Dict {
   if (!target) return {};
   const out: Dict = {};
@@ -430,7 +430,7 @@ export function parseTargetDsl(target: string): Dict {
   return out;
 }
 
-/** `_dsl_to_selector` : sélecteur Playwright unique (ref, test_id, css, xpath, label, placeholder, texte, nom), `""` sinon. */
+/** One Playwright selector (ref, test_id, css, xpath, label, placeholder, text, name), else `""`. */
 export function dslToSelector(target: string): string {
   const d = parseTargetDsl(target);
   const v = (k: string): string => {
@@ -448,18 +448,18 @@ export function dslToSelector(target: string): string {
   return "";
 }
 
-/** `_wait_payload` : `{wait_after: entier}` si possible, la valeur brute sinon, `{}` si vide. */
+/** `{wait_after: integer}` when possible, else the raw value, `{}` when empty. */
 export function waitPayload(waitAfter: string): Dict {
   if (waitAfter === "") return {};
   return { wait_after: integerFromText(waitAfter) ?? waitAfter };
 }
 
-/** `_clamp_items` : entier borné à [1, 200], la valeur par défaut si illisible. */
+/** Integer held in [1, 200], the default value when it cannot be read. */
 export function clampItems(n: number, defaut = 25): number {
   return Number.isFinite(n) ? Math.max(1, Math.min(Math.trunc(n), 200)) : defaut;
 }
 
-/** `_screenshot_result` : forme stable de `pw_page(action='screenshot')` (fichier, URL de l'application, étape) ; une erreur passe telle quelle. */
+/** Stable shape of `pw_page(action='screenshot')` (file, address in the application, step); an error goes through as it is. */
 export function screenshotResult(r: unknown, o: { fullPage?: boolean; target?: string } = {}): unknown {
   const outcome = parsePageState(r);
   if (outcome?.fields.error) return r;
@@ -498,7 +498,7 @@ export interface Locateur {
   target?: string;
 }
 
-/** `_build_locator_payload` : le DSL l'emporte sur les paramètres séparés ; charge `by_*` et paramètres résolus (mémoire AX). */
+/** The DSL wins over the separate fields; `by_*` body and resolved fields (AX memory). */
 export function buildLocatorPayload(o: Locateur = {}): [Dict, Dict] {
   const dsl = parseTargetDsl(o.target ?? "");
   const pris = (k: keyof Locateur, defaut: unknown): unknown => (Object.hasOwn(dsl, k) ? dsl[k] : defaut);
@@ -554,19 +554,19 @@ export function buildLocatorPayload(o: Locateur = {}): [Dict, Dict] {
   return [charge, resolus];
 }
 
-/** `_first` : premier synonyme texte non vide, nettoyé. */
+/** First non-empty text synonym, trimmed. */
 export function first(...candidats: unknown[]): string {
   for (const c of candidats) if (typeof c === "string" && c.trim()) return c.trim();
   return "";
 }
 
-/** `_merge_value` : premier synonyme texte non vide, SANS nettoyage (une saisie peut finir par une espace). */
+/** First non-empty text synonym, NOT trimmed (what is typed can end with a space). */
 export function mergeValue(...candidats: unknown[]): string {
   for (const c of candidats) if (typeof c === "string" && c !== "") return c;
   return "";
 }
 
-/** `_merge_target` : `target` (DSL) l'emporte ; un `selector` CSS brut devient `css=…`, un `selector` déjà en DSL reste tel quel. */
+/** `target` (DSL) wins; a raw CSS `selector` becomes `css=…`, a `selector` already in DSL stays as it is. */
 export function mergeTarget(target: string, selector: string): string {
   const t = (target || "").trim();
   if (t) return t;
@@ -575,7 +575,7 @@ export function mergeTarget(target: string, selector: string): string {
   return Object.keys(parseTargetDsl(s)).length ? s : `css=${s}`;
 }
 
-/** `_dsl_to_by_kw` : DSL → paramètres `by_*` plats (absents = `null`). */
+/** DSL → flat `by_*` fields (absent = `null`). */
 export function dslToByKw(target: string): Dict {
   const d = parseTargetDsl(target);
   const v = (k: string): unknown => (Object.hasOwn(d, k) ? d[k] : null);

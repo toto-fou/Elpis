@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/browser/page.ts — `pw_page` (inspection relevée par la mémoire AX, captures, texte, onglets…), `pw_dialog`, `pw_wait` (pause ou condition sondée par tranches, battement) et `pw_expect`. */
+/** apps/toolhost/src/mcp/browser/page.ts — `pw_page` (inspection recorded by the AX memory, images, text, tabs…), `pw_dialog`, `pw_wait` (pause, or condition polled by slices with a heartbeat) and `pw_expect`. */
 import { setTimeout as dormir } from "node:timers/promises";
 
 import { estDict } from "@elpis/common";
@@ -51,12 +51,12 @@ const CONDITIONS = [
   "attribute_changes",
 ];
 
-/** `selector` brut nettoyé, sinon le sélecteur de la cible DSL. */
+/** Raw `selector` trimmed, else the selector of the DSL target. */
 function selecteur(a: { readonly selector: string; readonly target: string }): string {
   return a.selector.trim() || dslToSelector(a.target);
 }
 
-/** `pw_page` : opérations de page (`action`/`op`) ; l'inspection alimente la mémoire AX (périmés revus ou supprimés). */
+/** `pw_page`: operations on the page (`action`/`op`); the inspection feeds the AX memory (stale elements seen again or removed). */
 export function pwPage(s: ServicesBrowser) {
   return async (a: PageArgs, ctx: ContexteAppel): Promise<unknown> => {
     const o = await ouvrirAppel(ctx, s, a.session_id);
@@ -81,7 +81,7 @@ export function pwPage(s: ServicesBrowser) {
       if (a.since_step > 0) params["since_step"] = a.since_step;
       if (a.include_frames) params["include_frames"] = "true";
       if (!a.pierce_shadow) params["pierce_shadow"] = "false";
-      // skip_screenshot=true demandé par le modèle : aucune image, celle de la vision comprise.
+      // skip_screenshot=true asked for by the model: no image at all, the vision one included.
       const r = await client.req("GET", "/smart_inspect", {
         params,
         vision: !a.skip_screenshot,
@@ -167,7 +167,7 @@ export function pwPage(s: ServicesBrowser) {
   };
 }
 
-/** `pw_dialog` : politique de réponse au prochain dialogue natif (accept, dismiss, status, reset). */
+/** `pw_dialog`: policy of answer to the next native dialog (accept, dismiss, status, reset). */
 export function pwDialog(s: ServicesBrowser) {
   return async (a: DialogArgs, ctx: ContexteAppel): Promise<unknown> => {
     const o = await ouvrirAppel(ctx, s, a.session_id);
@@ -187,7 +187,7 @@ export function pwDialog(s: ServicesBrowser) {
   };
 }
 
-/** `pw_wait` en mode condition : tranches de `/wait_for_dynamic` (ligne de base repassée) jusqu'à l'échéance, 423/429 = session occupée. */
+/** `pw_wait` on a condition: slices of `/wait_for_dynamic` (baseline passed back) until the deadline, 423/429 = session busy. */
 async function attendreCondition(
   client: ClientNavigateur,
   a: WaitArgs,
@@ -281,7 +281,7 @@ async function attendreCondition(
   });
 }
 
-/** `pw_wait` : pause fixe (`seconds`, sans session ni cible) ou attente d'une condition sur une cible. */
+/** `pw_wait`: fixed pause (`seconds`, without a session nor a target) or wait for a condition on a target. */
 export function pwWait(s: ServicesBrowser) {
   return async (a: WaitArgs, ctx: ContexteAppel): Promise<unknown> => {
     const secondes = a.seconds;
@@ -302,7 +302,7 @@ export function pwWait(s: ServicesBrowser) {
   };
 }
 
-/** `pw_expect` : assertion sur un élément (cible DSL en `by_*`) ou sur la page, délai de requête au-delà du délai de l'assertion. */
+/** `pw_expect`: assertion on an element (DSL target as `by_*`) or on the page, the request lasting longer than the assertion. */
 export function pwExpect(s: ServicesBrowser) {
   return async (a: ExpectArgs, ctx: ContexteAppel): Promise<unknown> => {
     const o = await ouvrirAppel(ctx, s, a.session_id);

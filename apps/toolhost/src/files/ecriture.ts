@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/ecriture.ts — routes d'écriture de l'éditeur (routes_files.py) : envois (multiple, par morceaux, pré-contrôle), sauvegarde avec précondition, suppression, vidage, dossier, renommage, copie ; quota, verrous et historique de session. */
+/** apps/toolhost/src/files/ecriture.ts — write routes of the editor: uploads (several files, by chunks, pre-check), save with a precondition, deletion, emptying, folder, rename, copy; quota, locks and session history. */
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
@@ -77,7 +77,7 @@ const SHA_RE = /^[0-9a-f]{64}\n?$/u;
 const UPLOAD_ID_RE = /^[A-Za-z0-9_-]{1,40}$/u;
 const PRECHECK_MAX_ENTRIES = 20000;
 
-/** Mesure d'une écriture (`log_metric`) : posée par la composition (base de l'hôte) ; absente, rien n'est noté. */
+/** Measure of a write: set by the composition (database of the host); without it nothing is noted. */
 type PortMetrique = (nom: string, valeur: number, etiquettes: Dict) => Promise<void>;
 let metrique: PortMetrique | null = null;
 
@@ -97,7 +97,7 @@ async function agentDe(ctx: ContexteFichiers, uid: number, libelle: string): Pro
   return parAgent(libelle, () => ctx.bac.agent(uid));
 }
 
-/** `_upload_tmp_rel` : fichier provisoire d'un envoi par morceaux (avec ou sans identifiant d'envoi). */
+/** Temporary file of an upload by chunks (with or without an upload id). */
 export function uploadTmpRel(relPath: string, uploadId: string): string {
   if (uploadId) {
     if (!UPLOAD_ID_RE.test(uploadId)) throw new HttpError(400, "upload_id invalide");
@@ -125,7 +125,7 @@ export function fmtOctets(n: number): string {
   return `${v} o`;
 }
 
-/** `_conflict_detail` : corps du 412 (contrat du front). */
+/** Body of the 412 (contract of the page). */
 export function conflictDetail(
   manquant: boolean,
   etat: Etat | null,
@@ -142,7 +142,7 @@ export function conflictDetail(
   };
 }
 
-/** `_save_conflict` : `[statut, détail]` si le fichier a changé ou disparu depuis la version de l'onglet, sinon `null`. */
+/** `[status, detail]` when the file changed or went since the version of the tab, else `null`. */
 export function saveConflict(
   st: Etat,
   attenduMtime: number | null,
@@ -181,7 +181,7 @@ export function saveConflict(
   return [412, conflictDetail(false, st, "Le fichier a changé sur le disque")];
 }
 
-/** `detail` d'un refus d'envoi : message (ou code) d'un détail structuré. */
+/** Text of an upload refusal: the message (or the code) of a structured detail. */
 function detailRefus(e: HttpError): unknown {
   const d = e.detail;
   if (estDict(d)) return d["message"] || d["code"];
@@ -193,14 +193,14 @@ function texteDetail(d: unknown): string {
   return typeof d === "string" ? d : d === null || d === undefined ? "None" : String(d);
 }
 
-/** `read_upload_bounded` : contenu d'un fichier reçu, 413 au-delà de `maxi`. */
+/** Content of a received file, 413 beyond `maxi`. */
 async function lireEnvoiBorne(f: FichierRecu, maxi: number): Promise<Buffer> {
   if (f.taille > maxi)
     throw new HttpError(413, `Fichier trop volumineux (plafond : ${Math.floor(maxi / MIO)} Mo).`);
   return readFile(f.chemin);
 }
 
-/** `files: List[UploadFile] = File(...)`, `paths: List[str] = Form(...)` : un 422 groupé ; une valeur vide compte comme absente. */
+/** `files` and `paths` of the form: one grouped 422; an empty value counts as absent. */
 const envoiForm = z.object({ files: z.array(receivedFile), paths: z.array(z.string()) });
 
 async function formulaireEnvoi(q: FastifyRequest): Promise<{ fichiers: FichierRecu[]; chemins: string[] }> {
@@ -213,7 +213,7 @@ async function formulaireEnvoi(q: FastifyRequest): Promise<{ fichiers: FichierRe
   return { fichiers: files, chemins: paths };
 }
 
-/** `api_upload_sandbox_files` : chaque fichier écrit par l'agent (UID du conteneur), refusé seul (chemin, dossier, taille, quota) sans arrêter le lot. */
+/** Each file is written by the agent (UID of the container) and refused alone (path, folder, size, quota) without stopping the batch. */
 async function envoyer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
   const racine = await ctx.bac.racine(uid);
@@ -315,7 +315,7 @@ async function envoyer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> 
   };
 }
 
-/** `_ajouter_morceau` : un morceau ajouté au provisoire ; disque plein (507) : provisoire supprimé. */
+/** One chunk added to the temporary file; disk full (507): the temporary file is deleted. */
 async function ajouterMorceau(
   agent: AgentClient,
   uid: number,
@@ -347,7 +347,7 @@ const CHUNK_QUERY = {
   upload_id: textParam().default(""),
 };
 
-/** `api_upload_sandbox_chunk` : un gros fichier par morceaux (1er : contrôle de capacité sous le verrou, dernier : promotion du provisoire). */
+/** A large file by chunks (first one: capacity checked under the lock, last one: the temporary file takes its place). */
 async function envoyerMorceau(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
   const p = parseParams(q, { query: CHUNK_QUERY }).query;
@@ -437,7 +437,7 @@ async function envoyerMorceau(ctx: ContexteFichiers, q: FastifyRequest): Promise
   };
 }
 
-/** `api_upload_precheck` : un import tiendra-t-il ? Ce qu'il ajoute (écrasements déduits) comparé au plafond d'un import et à l'espace restant (usage exact). */
+/** Will an import fit? What it adds (overwritten files deducted) compared with the cap of an import and with the space left (exact usage). */
 async function preControle(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
   const racine = await ctx.bac.racine(uid);
@@ -504,7 +504,7 @@ async function preControle(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
   };
 }
 
-/** `api_save_sandbox_file` : texte (ou binaire `content_b64`) écrit par l'agent sous les verrous du compte et du fichier, précondition revérifiée au remplacement. */
+/** Text (or `content_b64` binary) written by the agent under the locks of the account and of the file, the precondition checked again at the replacement. */
 async function sauvegarder(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
   const longueurAnnoncee =

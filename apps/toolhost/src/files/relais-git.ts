@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/relais-git.ts — relais Git authentifiant (sandbox/git_relay.py) : un socket par processus dans `<SANDBOX_DIR>/.elpis-relay`, un ticket par opération, seul le Git « smart HTTP » du dépôt du ticket passe, l'identifiant n'entre jamais dans le bac. */
+/** apps/toolhost/src/files/relais-git.ts — authenticating Git relay: one socket per process in `<SANDBOX_DIR>/.elpis-relay`, one ticket per operation, only the Git smart HTTP of the ticket's repository goes through, the credential never enters the sandbox. */
 import { randomBytes, X509Certificate } from "node:crypto";
 import {
   chmodSync,
@@ -46,17 +46,17 @@ import { parseRepoUrl } from "@elpis/sandbox/shared";
 export const UPLOAD = "git-upload-pack";
 export const RECEIVE = "git-receive-pack";
 
-/** Bornes et délais du relais ; réglables par les tests. */
+/** Bounds and times of the relay; tests tune them. */
 export const reglagesRelais = {
-  /** Début d'un push lu avant relais (commandes). */
+  /** Start of a push read before it is relayed (commands). */
   commandesMax: 1 << 20,
-  /** Requêtes servies en même temps, par ticket. */
+  /** Requests served at the same time, per ticket. */
   connexionsMax: 8,
-  /** Connexions ouvertes en même temps, tous tickets. */
+  /** Connections open at the same time, every ticket. */
   connexionsServeur: 64,
-  /** Délai pour présenter le ticket (secondes, au total). */
+  /** Time to present the ticket (seconds, in all). */
   preambuleS: 5.0,
-  /** Lecture de la requête (secondes, par lecture). */
+  /** Reading of the request (seconds, per read). */
   lectureS: 60,
 };
 
@@ -82,7 +82,7 @@ const ENTETES_REPONSE: ReadonlySet<string> = new Set([
 ]);
 const O_CLOEXEC = 0o2000000;
 
-/** Verdict de la garde anti-SSRF : motif de refus, ou adresses validées à joindre (`null` : IP littérale ou garde sans résolution). */
+/** Verdict of the anti-SSRF guard: reason of the refusal, or validated addresses to join (`null`: literal IP, or guard without a resolution). */
 export interface VerdictDepot {
   readonly motif: string | null;
   readonly adresses: readonly string[] | null;
@@ -93,18 +93,18 @@ export type GardeTicket = () => Promise<VerdictDepot>;
 interface Ticket {
   /** « https://hote[:port] ». */
   readonly amont: string;
-  /** « /org/depot », sans « .git » ni « / » final. */
+  /** "/org/repo", without ".git" nor a final "/". */
   readonly depot: string;
   readonly service: string;
   readonly refs: ReadonlySet<string>;
-  /** Valeur d'Authorization, ou "". */
+  /** Value of Authorization, or "". */
   readonly auth: string;
-  /** Garde anti-SSRF refaite à chaque requête ; ses adresses servent à la connexion. */
+  /** Anti-SSRF guard asked again at each request; its addresses serve for the connection. */
   readonly garde: GardeTicket;
   readonly echeance: number;
   readonly refus: string[];
   actives: number;
-  /** Identifiants SAISIS : envoyés seulement après une demande de l'amont (401), comme git. */
+  /** TYPED credentials: sent only after the upstream asks for them (401), as git does. */
   readonly authSurDefi: boolean;
   defie: boolean;
   /** Connections to the upstream, kept for the requests of the operation. */
@@ -125,7 +125,7 @@ function ajouterTicket(t: Ticket): string {
   return jeton;
 }
 
-/** `_Registre.entrer` : le ticket valide, une requête de plus comptée ; `null` s'il est inconnu, échu ou à sa limite. */
+/** The valid ticket, one more request counted; `null` when it is unknown, over or at its limit. */
 function entrer(jeton: string): Ticket | null {
   const t = tickets.get(jeton);
   if (t === undefined || t.echeance < maintenant() || t.actives >= reglagesRelais.connexionsMax) return null;
@@ -133,7 +133,7 @@ function entrer(jeton: string): Ticket | null {
   return t;
 }
 
-/** `_montrer` : adresse du DÉPÔT vers laquelle l'amont redirige, affichable (ni identifiants ni requête, sans la partie protocole). */
+/** Address of the REPOSITORY that the upstream redirects to, fit to be shown (neither credentials nor query, without the protocol part). */
 export function montrer(url: string, amont = ""): string {
   try {
     let p: UrlDecoupee = urlsplit(url);
@@ -168,7 +168,7 @@ export function longueurPktLine(brut: Buffer): number | null {
   return /^[0-9a-fA-F]{4}$/u.test(s) ? parseInt(s, 16) : null;
 }
 
-/** `_commandes_push` : début d'un `git-receive-pack` relu jusqu'à la fin des commandes ; chaque ref mise à jour doit être permise, aucune supprimée ; rendu tel quel ensuite. */
+/** Start of a `git-receive-pack` read to the end of its commands: each updated ref must be allowed, none deleted; then given back as it was. */
 export async function commandesPush(
   corps: AsyncIterable<Uint8Array>,
   permises: ReadonlySet<string>,
@@ -236,7 +236,7 @@ function nomOsError(e: unknown): string {
   return "OSError";
 }
 
-/** Certificat d'un bloc `TRUSTED CERTIFICATE` d'OpenSSL : la SEQUENCE DER du certificat, sans les réglages de confiance qui la suivent. */
+/** Certificate of an OpenSSL `TRUSTED CERTIFICATE` block: the DER SEQUENCE of the certificate, without the trust settings that follow it. */
 function depuisConfiance(bloc: string): string | null {
   const der = Buffer.from(bloc.replace(/-----[^-]+-----|\s/gu, ""), "base64");
   if (der[0] !== 0x30 || der.length < 2) return null;
@@ -340,7 +340,7 @@ function nomPanneAmont(e: unknown): string {
 /** git gone mid-response: nothing to report (the ignored OSError case). */
 class ClientParti extends Error {}
 
-/** Attend que `res` se vide ; `ClientParti` si la connexion se ferme avant. */
+/** Waits until `res` drains; `ClientParti` when the connection closes before. */
 function vidange(res: ServerResponse): Promise<void> {
   if (res.destroyed) return Promise.reject(new ClientParti());
   return new Promise((ok, ko) => {
@@ -367,7 +367,7 @@ function repondre(res: ServerResponse, statut: number, message: string): void {
   res.end(corps);
 }
 
-/** Un socket du relais pour ce processus, lié par le dossier ouvert (chemin court quelle que soit sa longueur). */
+/** One socket of the relay for this process, bound through the open folder (a short path whatever its length). */
 class ServeurRelais {
   readonly nom = `${process.pid}.sock`;
   private actives = 0;
@@ -384,7 +384,7 @@ class ServeurRelais {
         void this.relayer(req, res);
       },
     );
-    // Une requête par connexion (handle_one_request) : les suivantes reçoivent 503 sans atteindre l'amont.
+    // One request per connection: the next ones get a 503 without reaching the upstream.
     this.http.maxRequestsPerSocket = 1;
     this.net = createServer((s) => this.accueillir(s));
     this.net.on("error", (e) =>
@@ -411,14 +411,14 @@ class ServeurRelais {
       chmodSync(court, 0o666);
       this.dossierFd = fd;
     } catch (e) {
-      // Fermé avant le dossier : libuv retire le socket par ce chemin, qui ne doit pas désigner un autre dossier.
+      // Closed before the folder: libuv removes the socket by this path, which must not designate another folder.
       if (this.net.listening) await new Promise<void>((ok) => this.net.close(() => ok()));
       closeSync(fd);
       throw e;
     }
   }
 
-  /** Arrêt (tests) : le socket est retiré par le dossier encore ouvert. */
+  /** Stop (tests): the socket is removed through the folder that is still open. */
   async fermer(): Promise<void> {
     const fermeture = new Promise<void>((ok) => this.net.close(() => ok()));
     for (const s of this.ouvertes) s.destroy();
@@ -427,7 +427,7 @@ class ServeurRelais {
     this.dossierFd = null;
   }
 
-  /** Au-delà de `connexionsServeur` connexions en cours, la nouvelle est fermée sans lecture ; sinon le ticket est lu, en 5 s au total. */
+  /** Beyond `connexionsServeur` open connections the new one is closed without being read; else its ticket is read, in 5 s in all. */
   private accueillir(s: Socket): void {
     if (this.actives >= reglagesRelais.connexionsServeur) {
       s.destroy();
@@ -470,7 +470,7 @@ class ServeurRelais {
     return m ? entrer(m[1] as string) : null;
   }
 
-  /** Ticket refusé : fermé sans réponse (la requête déjà envoyée est lue, bornée, pour une fermeture propre) ; sinon une requête HTTP. */
+  /** Refused ticket: closed without a response (the request already sent is read, bounded, for a clean close); else one HTTP request. */
   private suite(s: Socket, ticket: Ticket | null, reste: Buffer): void {
     if (ticket === null) {
       const fermer = (): void => {
@@ -513,7 +513,7 @@ class ServeurRelais {
           ? requete === `service=${t.service}` && sous(chemin, t.depot, "/info/refs")
           : !requete && q < 0 && sous(chemin, t.depot, "/" + t.service);
       if (!permis) throw new Refus(403, "Relais Git : requête hors de l'opération autorisée");
-      // Les 60 s portent sur les lectures et écritures de git, pas sur l'attente de l'amont (bornée par undici).
+      // The 60 s apply to the reads and writes of git, not to the wait for the upstream (bounded by undici).
       if (req.method === "GET") req.socket.setTimeout(0);
       else req.once("end", () => req.socket.setTimeout(0));
       const verdict = await t.garde();
@@ -547,7 +547,7 @@ class ServeurRelais {
     }
   }
 
-  /** Requête à l'amont (sans proxy, sans redirection) ; identifiants saisis ajoutés après un premier 401 (la découverte est alors refaite). */
+  /** Request to the upstream (no proxy, no redirect); typed credentials added after a first 401 (the discovery is then done again). */
   private async amont(
     t: Ticket,
     req: IncomingMessage,
@@ -643,7 +643,7 @@ class ServeurRelais {
 const serveurs = new Map<string, ServeurRelais>();
 const demarrages = new Map<string, Promise<ServeurRelais>>();
 
-/** `_nettoyer` : sockets laissés par des processus de l'app qui ne tournent plus. */
+/** Sockets left by processes of the application that no longer run. */
 function nettoyer(dossier: string): void {
   let noms: string[];
   try {
@@ -671,7 +671,7 @@ function nettoyer(dossier: string): void {
   }
 }
 
-/** `serveur` : nom du socket du relais de ce processus dans `dossier` (démarré au besoin). */
+/** Name of this process's relay socket in `dossier` (started when needed). */
 export async function serveurRelais(dossier: string): Promise<string> {
   const connu = serveurs.get(dossier);
   if (connu !== undefined) return connu.nom;
@@ -698,19 +698,19 @@ export async function serveurRelais(dossier: string): Promise<string> {
   return (await demarrage).nom;
 }
 
-/** Tests : arrête les serveurs du relais de ce processus (socket retiré). */
+/** Tests: stops the relay servers of this process (socket removed). */
 export async function arreterRelais(): Promise<void> {
   const tous = [...serveurs.values()];
   serveurs.clear();
   await Promise.all(tous.map((s) => s.fermer()));
 }
 
-/** `basic_auth` : `Basic` de l'identifiant (le jeton s'il est vide) et du jeton, comme git. */
+/** `Basic` of the user name (the token when it is empty) and of the token, as git does. */
 export function basicAuth(username: string, token: string): string {
   return "Basic " + Buffer.from(`${username || token}:${token}`, "utf-8").toString("base64");
 }
 
-/** Spécification `relay` passée à l'agent : socket, ticket, origine (rien de secret). */
+/** `relay` specification given to the agent: socket, ticket, origin (nothing secret). */
 export interface SpecRelais {
   readonly socket: string;
   readonly ticket: string;
@@ -722,13 +722,13 @@ export interface OptionsTicket {
   readonly service: string;
   readonly refs?: Iterable<string>;
   readonly auth?: string;
-  /** `auth` envoyé seulement après un 401 de l'amont (identifiants saisis). */
+  /** `auth` is only sent after a 401 of the upstream (typed credentials). */
   readonly authOnChallenge?: boolean;
   readonly garde?: GardeTicket;
   readonly dureeS?: number;
 }
 
-/** `ticket` : ticket d'une opération (spécification pour l'agent, motifs des requêtes refusées, `defie` : l'amont a demandé les identifiants saisis, qui lui ont été envoyés), révoqué à la fin de `f`. */
+/** Ticket of one operation (specification for the agent, reasons of the refused requests, `defie`: the upstream asked for the typed credentials, which were sent), revoked at the end of `f`. */
 export async function avecTicket<T>(
   dossier: string,
   o: OptionsTicket,
@@ -759,7 +759,7 @@ export async function avecTicket<T>(
   }
 }
 
-/** Tests : requêtes en cours d'un ticket, `null` s'il est révoqué. */
+/** Tests: current requests of a ticket, `null` when it is revoked. */
 export function activesDuTicket(jeton: string): number | null {
   return tickets.get(jeton)?.actives ?? null;
 }

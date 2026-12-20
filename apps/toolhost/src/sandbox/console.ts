@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/sandbox/console.ts — routes internes `/api/internal/sandboxes/*` de la console : santé du démon, conteneurs des comptes, arrêt, destruction et GC des inactifs ; seul l'hôte lance docker. */
+/** apps/toolhost/src/sandbox/console.ts — internal routes `/api/internal/sandboxes/*` of the console: health of the daemon, containers of the accounts, stop, destruction and cleaning of the idle ones; only the host runs docker. */
 import { lstatSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
@@ -42,7 +42,7 @@ const FORMAT_PS =
   '{"id":"{{.ID}}","name":"{{.Names}}","image":"{{.Image}}",' +
   '"state":"{{.State}}","status":"{{.Status}}","created":"{{.CreatedAt}}"}';
 
-/** Délais des appels Docker (ms) et budget du GC (moins que le délai du core), réglables par les tests. */
+/** Times of the Docker calls (ms) and budget of the cleaning (below the core's own time), tuned by the tests. */
 export const delaisDocker = {
   budgetGc: 240_000,
   version: 10_000,
@@ -53,7 +53,7 @@ export const delaisDocker = {
   rm: 20_000,
 };
 
-/** Démon (10 s), image chargée (10 s), archive sur disque ; l'état de chargement du process est ajouté par la console. */
+/** Daemon (10 s), loaded image (10 s), archive on disk; the console adds the loading state of its process. */
 async function controleSante(requete: FastifyRequest, reponse: FastifyReply): Promise<FastifyReply> {
   const image = parseParams(requete, { query: { image: textParam() } }).query.image;
   const r = await appelDocker(["version", "--format", "{{.Server.Version}}"], delaisDocker.version);
@@ -83,7 +83,7 @@ async function controleSante(requete: FastifyRequest, reponse: FastifyReply): Pr
   });
 }
 
-/** Conteneurs en marche étiquetés `elpis.user_id`, une ligne brute (nom, compte, étiquettes) par conteneur ; toute erreur de docker : aucune ligne. */
+/** Running containers labelled `elpis.user_id`, one raw line (name, account, labels) each; any docker error: no line. */
 async function conteneursEnMarche(_requete: FastifyRequest, reponse: FastifyReply): Promise<FastifyReply> {
   const format =
     `{{.Names}}\t${labelTpl("user_id", true)}\t${labelTpl("username", true)}\t` +
@@ -99,7 +99,7 @@ async function conteneursEnMarche(_requete: FastifyRequest, reponse: FastifyRepl
   return reponseJson(reponse, { containers: lignes });
 }
 
-/** Conteneurs étiquetés `elpis.user_id`, compte relu par `docker inspect` ; 502 si `docker ps` échoue. */
+/** Containers labelled `elpis.user_id`, account read again by `docker inspect`; 502 when `docker ps` fails. */
 async function listerConteneurs(_requete: FastifyRequest, reponse: FastifyReply): Promise<FastifyReply> {
   const r = await appelDocker(
     ["ps", "-a", ...labelFilter("user_id"), "--format", FORMAT_PS],
@@ -136,7 +136,7 @@ async function listerConteneurs(_requete: FastifyRequest, reponse: FastifyReply)
   return reponseJson(reponse, { containers: conteneurs, count: conteneurs.length });
 }
 
-/** Arrêt ou destruction du conteneur du compte de l'enveloppe (action de l'admin, auditée comme telle), sous le verrou de cycle de vie ; sans docker rien à faire, le résultat de docker est ignoré. */
+/** Stop or destruction of the container of the envelope's account (action of the administrator, audited as such), under the life-cycle lock; nothing to do without docker, whose result is ignored. */
 async function agirSurBac(
   requete: FastifyRequest,
   reponse: FastifyReply,
@@ -167,7 +167,7 @@ function isFolderName(label: string): boolean {
   return label !== "" && label !== "." && label !== ".." && !label.includes("/");
 }
 
-/** Dernière activité du `/work` d'un compte : mtime du dossier et des journaux de `.bg/` (liens non suivis) ; 0 si illisible. */
+/** Last activity in the `/work` of an account: mtime of the folder and of the logs of `.bg/` (links not followed); 0 when it cannot be read. */
 function derniereActivite(travail: string): number {
   let dernier: number;
   try {
@@ -194,7 +194,7 @@ function derniereActivite(travail: string): number {
   return dernier;
 }
 
-/** Arrête les conteneurs dont le `/work` est inactif depuis `idle_kill_hours` (plus d'arrêt après `budgetGc` : rend ce qui est arrêté) ; rend leurs noms. */
+/** Stops the containers whose `/work` has been idle for `idle_kill_hours` (no more stops after `budgetGc`); returns the names of the stopped ones. */
 export async function arreterInactifs(
   idleKillHours: number,
   maintenant = Date.now() / 1000,

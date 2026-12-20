@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/routes/administration.ts — /sessions, /cleanup, /cleanup_children : sessions d'un propriétaire et leur nettoyage. */
+/** services/browser/src/routes/administration.ts — /sessions, /cleanup, /cleanup_children: sessions of an owner and their cleaning. */
 import type { Application, Request, Response } from "express";
 
 import type { ServiceContext } from "../contexte.ts";
@@ -12,30 +12,29 @@ import {
 } from "../session_util.ts";
 import { MAX_SESSIONS_PER_GROUP, MAX_SESSIONS_PER_OWNER, SESSION_TTL_MS, closeSession } from "../sessions.ts";
 
-/** Requête de /sessions. */
+/** Query of /sessions. */
 interface QuerySessions {
   owner?: string;
 }
 
-/** Corps de /cleanup. */
+/** Body of /cleanup. */
 interface CorpsNettoyage {
   owner?: string;
 }
 
-/** Corps de /cleanup_children. */
+/** Body of /cleanup_children. */
 interface CorpsNettoyageEnfants {
   older_than_ms?: number;
 }
 
 export function registerAdminRoutes(app: Application, ctx: ServiceContext) {
   const { sessions } = ctx;
-  // ======================== SESSION LIST (admin) ========================
   app.get("/sessions", (req: Request<unknown, QuerySessions>, res: Response) => {
     const now = Date.now();
     const owner = ownerFromRequest(req);
     const list = [];
     for (const [sid, s] of sessions) {
-      // Seulement les sessions du propriétaire (aucune sans propriétaire).
+      // Only the sessions of the owner (none without an owner).
       if (!owner || s.owner !== owner) continue;
       list.push({
         session_id: sid,
@@ -46,7 +45,7 @@ export function registerAdminRoutes(app: Application, ctx: ServiceContext) {
         ...(s.tls ? { secret: true } : {}),
       });
     }
-    // Plafonds : par propriétaire, par groupe (le compte et ses sous-agents), et ce que ce propriétaire peut encore ouvrir.
+    // Caps: per owner, per group (the account and its sub-agents), and what this owner can still open.
     const groupe = owner ? groupOccupancy(sessions, owner) : { account: 0, children: 0 };
     const effectif = Math.max(0, Math.min(MAX_SESSIONS_PER_OWNER, MAX_SESSIONS_PER_GROUP - groupe.children));
     res.json({
@@ -60,9 +59,8 @@ export function registerAdminRoutes(app: Application, ctx: ServiceContext) {
     });
   });
 
-  // ======================== FORCE CLEANUP ========================
   app.post("/cleanup", async (req: Request<CorpsNettoyage>, res: Response): Promise<Response | void> => {
-    // Ferme les sessions du propriétaire appelant et celles des sous-agents de son groupe (jamais celles d'un autre compte).
+    // Closes the sessions of the calling owner and those of the sub-agents of its group (never those of another account).
     const owner = ownerFromRequest(req);
     if (!owner) return res.status(400).json({ error: "owner required." });
     const siennes = sessionsToClean(sessions, owner);
@@ -70,7 +68,7 @@ export function registerAdminRoutes(app: Application, ctx: ServiceContext) {
     res.json({ cleaned: siennes.length });
   });
 
-  // Sessions des sous-agents ouvertes depuis `older_than_ms`, jamais celle du compte ; sans propriétaire : le core, à son démarrage (celles des runs du process précédent).
+  // Sessions of the sub-agents open for more than `older_than_ms`, never the account's own; without an owner: the core at its start (those of the runs of the former process).
   app.post(
     "/cleanup_children",
     async (req: Request<CorpsNettoyageEnfants>, res: Response): Promise<Response | void> => {

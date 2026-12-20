@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/routes/localiser.ts — /locator et /handle_dropdown : cibles trouvées par pw_find (refs, candidats) et gestion des listes déroulantes. */
+/** services/browser/src/routes/localiser.ts — /locator and /handle_dropdown: targets found by pw_find (refs, candidates) and dropdown lists. */
 import type { Application, Request, Response } from "express";
 
 import type { ServiceContext } from "../contexte.ts";
@@ -21,14 +21,14 @@ import { decrireElement } from "../recorder_util.ts";
 import { intercepteurs, repondreErreur } from "../requete.ts";
 import { handleExpected, tolerated } from "../best-effort.ts";
 
-/** Corps de /locator : les critères by_*, le nombre de correspondances, visibles seulement, iframes fouillées aussi. */
+/** Body of /locator: the by_* criteria, the number of matches, visible ones only, iframes searched too. */
 interface CorpsLocator extends ParamsLocalisateur {
   max?: number;
   visible_only?: boolean;
   include_frames?: boolean;
 }
 
-/** Corps de /handle_dropdown : la liste déroulante, l'option voulue (texte ou valeur), le texte saisi dans une combobox. */
+/** Body of /handle_dropdown: the list, the wanted option (text or value), the text typed in a combobox. */
 interface CorpsListe {
   selector: string;
   option_text?: string;
@@ -36,7 +36,7 @@ interface CorpsListe {
   search_text?: string;
 }
 
-/** Élément trouvé par /locator, avec sa ref pour pw_act. */
+/** Element found by /locator, with its ref for pw_act. */
 type Correspondance = NoeudDecrit & {
   visible: boolean;
   enabled: boolean;
@@ -46,10 +46,7 @@ type Correspondance = NoeudDecrit & {
 
 export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
   const { getSession, autoSnapshot } = intercepteurs(ctx);
-  // ======================== LOCATOR (officiel Playwright API) ========================
-  // Utilise getByRole/getByText/getByLabel/etc. — l'API officielle Playwright.
-  // Renvoie un `ref` opaque que pw_act peut utiliser pour cliquer/taper sans
-  // reconstruire de sélecteur.
+  // Finds by the official API (getByRole, getByText…) and returns an opaque `ref` that pw_act uses without building a selector again.
   app.post(
     "/locator",
     getSession,
@@ -63,7 +60,7 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
 
         const includeFrames = params.include_frames === true;
 
-        // Validation des critères (indépendant du scope).
+        // Criteria checked, whatever the scope.
         if (!resolveOfficialLocator(page, params)) {
           return res.status(400).json({
             error:
@@ -71,23 +68,17 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
           });
         }
 
-        // Mécanisme Playwright natif : page.frames() renvoie le frame principal
-        // + chaque iframe (imbriquée incluse). Frame expose la MÊME API Locator
-        // que Page → on résout la même stratégie sur chaque scope et on agrège.
-        // Sans include_frames on scope sur mainFrame() (PAS `page`) : un objet
-        // Page échoue le test `scope === page.mainFrame()` ci-dessous et le
-        // code tentait alors `scope.name()` — inexistant sur Page → TypeError
-        // « scope.name is not a function » sur 100 % des pw_find.
+        // A frame has the same Locator API as the page: the same search runs on each scope. mainFrame(), not the page, which the comparison below would not recognize.
         const scopes = includeFrames ? page.frames() : [page.mainFrame()];
         const matches: Correspondance[] = [];
-        // Éléments trouvés mais cachés, rendus à part (avec leur ref) quand aucun n'est visible.
+        // Elements found but hidden, returned apart (with their ref) when none is visible.
         const caches: Correspondance[] = [];
         let total = 0;
         let nameMatch: string | null = null;
 
         for (const scope of scopes) {
           if (matches.length >= max) break;
-          // Même résolution que pw_act, pw_expect et pw_chain (nom entier d'abord, nth sur la liste retenue).
+          // Same resolution as pw_act, pw_expect and pw_chain (whole name first, nth on the kept list).
           const c = await resoudreCible(scope, params);
           if (!c) continue;
           const loc = c.loc;
@@ -97,8 +88,7 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
           if (!nameMatch && (c.nameMatch === "substring" || c.partial! > c.n)) nameMatch = c.nameMatch;
           const isMain = scope === page.mainFrame();
           const frameInfo = isMain ? null : { name: scope.name() || "", url: scope.url() || "" };
-          // Le ref mémorise le frame d'origine → resolveRef re-résout sur CE frame
-          // (pw_act peut donc agir sur un élément d'iframe).
+          // The ref remembers its frame: pw_act can act on an element of an iframe.
           const baseRef = storeLocatorRef(ctx, req.sessionId!, loc, c.params, frameInfo);
 
           for (let i = 0; i < Math.min(count, max); i++) {
@@ -116,9 +106,9 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
                 .catch(tolerated("localiser.evaluate", null));
 
               if (!info) continue;
-              // getByRole a trouvé l'élément par CE rôle : c'est son rôle effectif.
+              // getByRole found the element by THIS role: it is its effective role.
               if (params.by_role) info.role = params.by_role;
-              // Élément caché : ni son nom ni son texte ne sont rendus (un contenu invisible n'a pas à parler au modèle).
+              // Hidden element: neither its name nor its text is returned (an invisible content does not talk to the model).
               if (cache) Object.assign(info, { name: "", text: "" });
               (cache ? caches : matches).push({
                 ...info,
@@ -141,11 +131,9 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
           ...(matches.length === 0 && caches.length ? { hidden_matches: caches } : {}),
           ...(nameMatch ? { name_match: nameMatch } : {}),
           ...(includeFrames ? { frames_searched: scopes.length } : {}),
-          // Durée de vie du ref, DITE : un ref rejoué sur un contenu qui a
-          // disparu entre-temps est le piège classique des pages instables.
+          // Lifetime of the ref, TOLD: replaying one on a content that is gone is the usual trap of unstable pages.
           ref_ttl_s: ttlS,
           ref_reusable: true,
-          // Hint pour le LLM
           usage_hint:
             matches.length === 1
               ? `Pass ref="${matches[0]!.ref}" to pw_act for this element (reusable for ${ttlS}s — re-run pw_find on content that shifts/disappears)`
@@ -161,7 +149,6 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
     },
   );
 
-  // ======================== HANDLE DROPDOWN (custom + natif) ========================
   app.post(
     "/handle_dropdown",
     getSession,
@@ -176,7 +163,7 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
           .evaluate((el) => el.tagName.toLowerCase())
           .catch(tolerated("localiser.evaluate", ""));
 
-        // Cas 1 : select natif (même choix que select, l'option retenue est rendue)
+        // 1. Native select (same choice as select, the kept option is returned).
         if (tag === "select") {
           const selected = await selectOptionSmart(locator, {
             option_value,
@@ -198,14 +185,14 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
           return res.json({ status: "success", type: "native-select", selected });
         }
 
-        // Cas 2 : combobox/input avec datalist
+        // 2. Combobox or input with a datalist.
         const inputType = await locator
           .evaluate((el) => el.getAttribute("type") || "")
           .catch(tolerated("localiser.evaluate", ""));
         if (tag === "input" && inputType !== "hidden") {
           await locator.fill(search_text || option_text || option_value || "");
           await page.waitForTimeout(400);
-          // Chercher dans les suggestions (datalist, autocomplete)
+          // Among its suggestions (datalist, autocomplete).
           const suggestions = [
             `[role="option"]:has-text("${option_text || option_value}")`,
             `datalist option[value="${option_value || option_text}"]`,
@@ -263,7 +250,7 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
           return res.json({ status: "success", type: "input-enter", selected: { value: valeur } });
         }
 
-        // Cas 3 : dropdown custom (div/button) ; le déclencheur est décrit avant que la liste ne s'ouvre
+        // 3. Custom dropdown (div/button); the trigger is described before the list opens.
         const declencheur = req.session!._recorder?.recording
           ? await locator
               .evaluate(decrireElement, null, { timeout: 1000 })
@@ -272,7 +259,7 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
         await smartClick(page, selector);
         await page.waitForTimeout(350);
 
-        // Chercher l'option dans la liste déroulante ouverte
+        // The option in the open list.
         const optionText = option_text || option_value || "";
         const optionSelectors = [
           `[role="option"]:has-text("${optionText}")`,
@@ -320,7 +307,7 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
           }
         }
 
-        // Fallback : chercher par text dans shadow DOM
+        // Else by text in the shadow DOM.
         const shadowOpt = await shadowDOMQueryByText(page, optionText);
         if (shadowOpt?.found) {
           await page.mouse.click(shadowOpt.x, shadowOpt.y);

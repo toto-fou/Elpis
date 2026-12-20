@@ -18,7 +18,6 @@ import { groupOccupancy, ownerFromRequest, childSlots, sessionSummary } from "..
 import { MAX_SESSIONS_PER_GROUP, SESSION_TTL_MS, closeSession } from "../sessions.ts";
 import { tolerated, transient } from "../best-effort.ts";
 
-// ======================== EVALUATE JS ========================
 // Result of a script held under the shared cap: string cut, list or object reduced to its first items, with what is missing and a hint.
 function boundedResult(value: unknown) {
   const b = bornerValeur(value, PLAFOND_SORTIE);
@@ -138,7 +137,6 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     },
   );
 
-  // ======================== SAVE STATE ========================
   app.post(
     "/save_state",
     getSession,
@@ -158,7 +156,6 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     },
   );
 
-  // ======================== STOP ========================
   app.post("/stop", getSession, async (req: Request, res: Response) => {
     try {
       // Same closing as the reaper (screenshots cleaned, session removed); this request already holds the session lock.
@@ -169,7 +166,6 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     }
   });
 
-  // ======================== TRACE EXPORT ========================
   // Stops the tracing and writes a .zip to open with `npx playwright show-trace`.
   app.post(
     "/trace_export",
@@ -224,8 +220,7 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     });
   });
 
-  // ======================== WAIT FOR DYNAMIC ELEMENT ========================
-  // Waits by polling for an element to appear / disappear / change. The target resolves EXACTLY as /expect (locatorFromParams by_*/ref, then smartResolveLocator on the string), so Playwright syntaxes (`text=`, `label=`, `xpath=`, `css=#x`, ref) work; every reply, 200 or 408, carries `polled_value` (what the element showed last) and `via`; `baseline` is the initial state the client sends back between two polling slices, so text_changes/count_* do not restart from zero.
+  // Waits for an element to appear, disappear or change; its target resolves as in /expect. Every reply, 200 or 408, carries `polled_value` (what the element showed last) and `via`; `baseline` is the initial state that the client sends back between two slices, so that text_changes/count_* do not start from zero again.
   app.post(
     "/wait_for_dynamic",
     getSession,
@@ -385,8 +380,7 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     },
   );
 
-  // ======================== DIALOG: ARMABLE POLICY ====================
-  // Arms a policy and returns at once instead of holding the HTTP reply until a dialog shows (unusable for an agent, which must hand back control to trigger the action that opens it); the global handler reads the policy when it applies.
+  // Arms a policy and returns at once: an agent must hand back control to trigger the action that opens the dialog.
   app.post(
     "/dialog",
     getSession,

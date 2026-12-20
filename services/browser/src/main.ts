@@ -104,14 +104,11 @@ process.on("SIGTERM", () => {
 });
 process.on("uncaughtException", (e) => {
   console.error("[FATAL]", e && e.stack ? e.stack : e);
-  // Bounded stop: a frozen session close must not prevent the exit
-  // (and so the restart).
+  // Bounded stop: a frozen session close must not prevent the exit, and so the restart.
   setTimeout(() => process.exit(1), 15000).unref();
   void gracefulShutdown(ctx, "uncaughtException", 1);
 });
-// A rejected promise without a handler (often a page closed during a
-// Playwright wait) is logged: it must neither go unnoticed nor stop the
-// service for every session.
+// A rejected promise without a handler (often a page closed during a wait) is logged: it must neither go unnoticed nor stop the service for every session.
 process.on("unhandledRejection", (reason) => {
   console.error(`[UNHANDLED] ${reason instanceof Error ? reason.name : "non-error"}: ${safeDetail(reason)}`);
 });

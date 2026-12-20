@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/routes/action.ts — /action : un geste sur une cible, avec la navigation et les téléchargements qu'il déclenche. */
+/** services/browser/src/routes/action.ts — /action: one gesture on a target, with the navigation and the downloads it starts. */
 import type { Application, Request, Response } from "express";
 import type { Locator, Response as ReponsePw } from "playwright";
 
@@ -56,13 +56,13 @@ import type { ParamsCible } from "../result_util.ts";
 import { OFFICIAL_TRY_MS } from "../sessions.ts";
 import { networkQuiet, tolerated } from "../best-effort.ts";
 
-/** Corps de /action : le geste, sa cible (ref, by_*, sélecteur de repli) et ses options (champs de glisser lus par performDrag). */
+/** Body of /action: the gesture, its target (ref, by_*, fallback selector) and its options (drag fields read by performDrag). */
 interface CorpsAction extends ParamsCible {
   type: string;
   text?: string;
   key?: string;
   url?: string;
-  /** Point de clic {x, y} dans la cible. */
+  /** Click point {x, y} in the target, from its top left corner (canvas, map). */
   position?: { x: number; y: number };
   timeout?: number;
   option_value?: string;
@@ -77,15 +77,15 @@ interface CorpsAction extends ParamsCible {
   to?: ParamsCible;
 }
 
-/** Cible comptée avant le geste : par ref, ou résolue depuis by_* (resoudreCible). */
+/** Target counted before the gesture: by ref, or resolved from by_* (resoudreCible). */
 type CibleComptee = Pick<CibleResolue, "loc" | "n" | "nameMatch" | "partial" | "params" | "refBase">;
 
-/** Champ texte rempli par script : React garde sa dernière valeur dans `_valueTracker`. */
+/** Text field filled by script: React keeps its last value in `_valueTracker`. */
 type ChampReact = (HTMLInputElement | HTMLTextAreaElement) & {
   _valueTracker?: { setValue(v: string): void };
 };
 
-/** Une voie tentée pour atteindre la cible, listée dans la réponse. */
+/** One way tried to reach the target, listed in the reply. */
 interface Tentative {
   via: string;
   ok: boolean;
@@ -95,7 +95,6 @@ interface Tentative {
 
 export function registerActionRoutes(app: Application, ctx: ServiceContext) {
   const { getSession, autoSnapshot } = intercepteurs(ctx);
-  // ======================== ACTIONS ========================
   app.post(
     "/action",
     getSession,
@@ -127,11 +126,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           Number.isInteger(req.body.nth) && req.body.nth! >= 0 && !String(ref || "").includes("#")
             ? req.body.nth!
             : null;
-        // Le chemin « locator officiel » et le chemin « selector » n'ont jamais
-        // parlé le même dialecte : le premier accepte double_click/rclick/
-        // scroll_into_view, le second ne connaît que dblclick/right_click/
-        // scroll. Tant que le repli n'existait pas, ça ne se voyait pas. Une
-        // seule table d'alias, appliquée en entrée.
+        // Other names of a gesture, read the same by the official path and by the fallback.
         const _TYPE_ALIASES: Record<string, string> = {
           double_click: "dblclick",
           rclick: "right_click",
@@ -139,7 +134,6 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           scroll_to: "scroll_into_view",
         };
         const type = _TYPE_ALIASES[rawType] || rawType;
-        // Point de clic dans la cible ({x, y} depuis son coin haut gauche : canvas, carte), pour click, dblclick, rclick et hover.
         const point = position ?? null;
         if (point && !(Number.isFinite(point.x) && Number.isFinite(point.y) && point.x >= 0 && point.y >= 0))
           return res.status(400).json({
@@ -148,17 +142,13 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           });
         const auPoint = point ? { position: { x: point.x, y: point.y } } : {};
         let selectedOption: Awaited<ReturnType<typeof selectOptionSmart>> | null = null;
-        let officialError: string | null = null; // renseigné quand on retombe sur smartResolve
-        let extra: Record<string, unknown> = {}; // champs additionnels du résultat (expanded, drag…)
+        let officialError: string | null = null; // set when the fallback takes over
+        let extra: Record<string, unknown> = {}; // extra fields of the result (expanded, drag…)
         const _t0 = Date.now();
 
         // NAVIGATION
         if (type === "goto") {
-          // BUG FIX (Playwright 500 sur http://IP:port) : on ne laisse plus
-          // l'exception de goto remonter au catch externe (500 opaque). On la
-          // capture et on classe le résultat (cf. nav_util.classifyNavOutcome) :
-          // succès, succès partiel (page atteinte malgré un timeout de
-          // load-state), ou erreur de navigation propre (502).
+          // An error of goto is classified (classifyNavOutcome): success, partial success (page reached despite a load timeout) or navigation error.
           const _motif = refusUrl(targetUrl);
           if (_motif) return repondreRefus(res, targetUrl, _motif);
           const prevUrl = page.url();
@@ -169,11 +159,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           } catch (e) {
             navError = (e as Error).message;
           }
-          // ROBUSTESSE : après un goto en ERREUR (ex. timeout sur IP black-hole
-          // non-routable), la frame reste « loading » et les opérations qui
-          // font page.evaluate (safeRemoveOverlays) ou attendent le réseau
-          // BLOQUENT jusqu'à l'abandon TCP de l'OS (~minutes). On saute donc
-          // ces étapes quand navError, et on lit page.url() de façon défensive.
+          // After a failed goto the frame may stay loading, and whatever evaluates in the page would wait for the TCP attempt to end (minutes): those steps are skipped.
           if (!navError) {
             await networkQuiet(page);
             await safeRemoveOverlays(page, false);
@@ -185,7 +171,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           } catch {
             landed = prevUrl;
           }
-          // Échec : Chromium engage sa page d'erreur à la place de la page courante ; on revient à celle-ci.
+          // On a failure Chromium shows its error page in place of the current one: the tab goes back to it.
           let restored = false;
           if (navError) {
             landed = await urlApresEchec(page, prevUrl);
@@ -195,8 +181,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             }
           }
           const outcome = classifyNavOutcome(targetUrl!, prevUrl, landed, navError, { restored });
-          // GUIDAGE MODÈLE : une page en 401/407 est protégée par une auth HTTP ; l'indice renvoie au secret attaché (pw_session start), jamais à un mot de passe.
-          // Toute réponse rend aussi son statut (un 404 reste un succès), l'adresse finale et un certificat douteux.
+          // A page in 401/407 is behind an HTTP authentication: the hint points to the attached secret (pw_session start), never to a password. Each reply also gives its status (a 404 stays a success), the final address and a doubtful certificate.
           if (outcome.httpStatus === 200)
             Object.assign(outcome.body, await detailsNavigation(gotoResp, targetUrl, landed));
           const hint = authHint(outcome.body.http_status ?? null);
@@ -216,7 +201,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           return res.json({ status: "success" });
         }
 
-        // Upload : contenus validés AVANT toute résolution (un refus ne doit pas passer par le repli).
+        // Upload: contents checked BEFORE any resolution (a refusal must not go through the fallback).
         let uploadFiles: ReturnType<typeof fichiersUpload> | null = null;
         if (type === "upload") {
           try {
@@ -226,18 +211,15 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           }
         }
 
-        // ── Résolution prioritaire : ref ou by_* (API officielle) ──
-        // Si on a un ref ou des params by_*, on utilise un Locator officiel
-        // au lieu de passer par smartClick (qui parse une chaîne CSS ambiguë).
-        // → Fiabilité maximale, mappe direct sur l'API Playwright.
+        // A ref or by_* goes straight to Playwright's official API instead of smartClick, which parses an ambiguous CSS string.
         let officialLocator: Locator | null = null;
-        // Cible COMPTÉE avant le geste : absente → element_not_found rapide ; plusieurs → matched + warning, ou refus strict.
+        // Target COUNTED before the gesture: absent → fast element_not_found; several → matched + warning, or a strict refusal.
         let cible: CibleComptee | null = null;
         let cibleParams: ParamsCible | null = null;
-        // Attente de présence : le délai explicite de l'appelant (qui peut l'allonger), sinon 2 s.
+        // Wait for its presence: the explicit time of the caller (who can lengthen it), else 2 s.
         const graceMs = Number(req.body.timeout) > 0 ? Number(req.body.timeout) : NOT_FOUND_GRACE_MS;
         if (ref) {
-          // Format ref : "loc_xxx" ou "loc_xxx#N" (index)
+          // Form of a ref: "loc_xxx" or "loc_xxx#N" (rank).
           const [baseRef, idxStr] = String(ref).split("#");
           let loc = resolveRef(ctx, baseRef!, page, req.sessionId);
           if (loc && idxStr !== undefined) loc = loc.nth(parseInt(idxStr, 10));
@@ -316,23 +298,14 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           };
         }
 
-        // ── Actions page-level (sans cible) ──
-        // press, type sans cible → utilise page.keyboard (focus actuel)
+        // Gestures on the page itself: press and type without a target go to the element that has the focus.
         if (!officialLocator && !rawSelector) {
-          // DÉFILEMENT DE PAGE. `scroll_into_view` sans cible n'était traité
-          // NULLE PART : la requête traversait tout le handler pour finir en
-          // 400 « Type d'action inconnu ». Il n'existait donc aucun moyen de
-          // faire défiler la page — bloquant sur toute liste virtualisée ou
-          // à défilement infini (audit 2026-08-08).
+          // Scrolling the page: the only way through a virtualized or endless list.
           if (type === "scroll" || type === "scroll_into_view") {
             const dir = direction || "down";
             const amt = amount === undefined ? 500 : amount;
             const [dxs, dys] = decalage(dir, amt);
-            // window.scrollBy, PAS mouse.wheel : la molette fait défiler ce
-            // qui se trouve SOUS LE CURSEUR. Si la souris est restée sur un
-            // panneau à ascenseur après un clic, un « défile la page »
-            // faisait défiler ce panneau — non déterministe, et invisible
-            // dans le résultat (constaté en repassant les outils en direct).
+            // window.scrollBy, not mouse.wheel: the wheel scrolls what is under the pointer, which a former click may have left on a panel.
             await page.evaluate(([x, y]: [number, number]) => window.scrollBy(x, y), [dxs, dys] as [
               number,
               number,
@@ -351,11 +324,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
                 ),
               }))
               .catch(tolerated("action.evaluate", null));
-            // Audit tools web 2026-09-05 — sur une appli GWT/desktop-like la
-            // PAGE ne défile pas (max_y:0) : tout se passe dans un
-            // ScrollPanel. Mesuré `scroll page down 800 → y:0 max_y:0` avec
-            // deux panneaux internes défilables. On défile alors le plus
-            // grand conteneur défilable visible, et on le NOMME.
+            // When the page itself does not scroll (max_y 0: GWT and desktop-like apps), the largest visible scrollable container does, and it is named.
             let container = null;
             if (pos && pos.max_y === 0) {
               container = await page
@@ -366,9 +335,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
                       el.id && !/^\d/.test(el.id) && !GEN_ID.test(el.id) && el.id.length < 60;
                     const sel = (el: Element) => {
                       if (stableId(el)) return `#${el.id}`;
-                      // Chemin positionnel ancré (premier id stable ou body) —
-                      // la MÊME chaîne que `scrollables` dans inspect, pour que
-                      // le modèle retrouve son panneau d'un appel à l'autre.
+                      // Anchored positional path (first stable id or body), the same string as `scrollables` in inspect: the model finds its panel again.
                       const parts: string[] = [];
                       let cur: Element | null = el,
                         d = 0;
@@ -453,22 +420,15 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           }
         }
 
-        // Si on a un Locator officiel, on l'utilise directement sur l'action
         if (officialLocator) {
-          // When a fallback `selector` is given, the official try must
-          // FAIL FAST: otherwise it burns the 10 s budget, the tool client
-          // cuts, and the fallback, which would have found it, never runs.
-          // Measured on a field in an <iframe>: tool-side timeout while
-          // smartResolveLocator resolves it (audit 2026-08-08).
+          // With a fallback `selector` the official try fails fast: otherwise it burns the client's budget and the fallback never runs.
           const officialTimeout = rawSelector ? Math.min(timeout, OFFICIAL_TRY_MS) : timeout;
           const _t = officialTimeout;
           const cadresAvant = req.session!._recorder?.recording ? await cheminCadres(officialLocator) : [];
           try {
             if (type === "click") {
               await officialLocator.click({ timeout: _t, ...auPoint });
-              // Un treeitem / disclosure dit s'il s'est ouvert : sans ça un
-              // clic « réussi » qui n'a fait que SÉLECTIONNER passait pour
-              // un dépliage (audit tools web 2026-09-05).
+              // A tree item or a disclosure says whether it opened: a click that only SELECTED it would pass for an expansion.
               const _ae = await officialLocator
                 .getAttribute("aria-expanded", { timeout: 500 })
                 .catch(tolerated("action.getAttribute", null));
@@ -489,8 +449,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
               (type === "scroll_into_view" || type === "scroll") &&
               (direction || amount !== undefined)
             ) {
-              // Cible + direction = défiler DANS ce conteneur (liste
-              // virtualisée, panneau à ascenseur), pas l'amener à l'écran.
+              // Target + direction = scroll INSIDE that container, not bring it on screen.
               await officialLocator.evaluate(
                 (el, [x, y]) => el.scrollBy(x, y),
                 decalage(direction, amount ?? 500),
@@ -533,8 +492,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
               });
             }
             await postActionWait(page, wait_after);
-            // AX Memory: captures the locator's ancestor chain
-            // to build the multi-level DOM hierarchy on the caller side
+            // Ancestors of the locator, for the AX memory of the caller.
             const ancestors = await captureAncestors(officialLocator).catch(
               tolerated("action.captureAncestors", []),
             );
@@ -557,8 +515,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
                 },
                 value: text || value,
                 key,
-                // L'option RÉELLEMENT choisie — le rejeu n'écrit plus
-                // selectOption('') (audit tools web 2026-09-05).
+                // The option really chosen, for the replay.
                 ...(selectedOption
                   ? {
                       value: selectedOption.value,
@@ -576,9 +533,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             return res.json({
               status: "success",
               strategy: ref ? "ref" : "by_official",
-              // Ce que le service a RÉELLEMENT résolu, et par quel chemin :
-              // un succès par repli n'est plus indiscernable d'un succès
-              // direct (audit tools web 2026-09-05).
+              // What was really resolved, and by which way: a success by fallback is told from a direct one.
               resolved_selector: describeLocator(
                 ref ? { ref } : { ...cible!.params, ...(nth !== null ? { nth } : {}) },
                 { first: true },
@@ -590,20 +545,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
               ancestors: ancestors,
             });
           } catch (e) {
-            // ── REPLI sur l'échelle « smart » ──────────────────────────
-            // Un locator officiel qui échoue renvoyait un 500 sec. Or
-            // l'échelle smartResolveLocator sait faire ce que l'API
-            // officielle ne fait pas : remonter du texte vers l'ancêtre
-            // porteur du handler (applis GWT/GXT en <div>), chercher DANS
-            // les iframes, retomber sur aria-label/placeholder/title. Elle
-            // était morte depuis la couche outil, qui n'envoie que des
-            // by_* (audit 2026-08-08). On l'utilise maintenant comme
-            // second souffle quand — et seulement quand — l'appelant a
-            // joint un `selector` de repli.
-            //
-            // `notASelect` est une erreur de DIAGNOSTIC (« ce n'est pas un
-            // <select>, utilise pick ») : la répéter via l'autre chemin ne
-            // ferait que la rendre plus confuse.
+            // The official locator failed and the caller gave a fallback `selector`: the smart ladder climbs from a text to the ancestor that carries the handler, looks in the iframes and tries aria-label, placeholder and title. `notASelect` is a diagnosis ("not a <select>, use pick"): not tried again.
             if (rawSelector && !(e as { notASelect?: boolean }).notASelect) {
               console.log(
                 `[action] official KO (${(e as Error).message.slice(0, 80)}) → repli smartResolve sur ${rawSelector}`,
@@ -617,19 +559,15 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           }
         }
 
-        // ── Sinon, fallback sur le code existant (selector= chaîne) ──
         const selector = rawSelector;
-        // Quand on arrive ici APRÈS l'échec d'un locator officiel, on le dit :
-        // sans ça, un succès par repli est indiscernable d'un succès direct et
-        // personne ne voit que la cible demandée était mauvaise.
+        // Reached AFTER the failure of an official locator: it is said, so that a wrong target does not go unseen.
         const _fb: { fallback_after?: string; attempts?: Tentative[] } = officialError
           ? {
               fallback_after: officialError.slice(0, 200),
               attempts: [{ via: "official", ok: false, error: officialError.slice(0, 120) }],
             }
           : {};
-        // Chaque réponse de repli complète la liste des tentatives : la dernière
-        // est celle qui a atterri (via = stratégie smartResolve).
+        // Each fallback reply completes the list of tries: the last one is the one that landed (via = strategy of smartResolve).
         const _landed = (via: string, element: ElementClique | null = null) => ({
           ..._fb,
           attempts: [
@@ -639,13 +577,10 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           resolved_selector: describeLocator({ selector }, { first: true }),
           ...(element ? { resolved_element: element } : {}),
         });
-        // Budget du repli : l'essai officiel a déjà consommé jusqu'à
-        // OFFICIAL_TRY_MS. Sans plafond ici, une cible RÉELLEMENT absente
-        // dépassait le budget du client, qui rendait « Timeout (10s) » à la
-        // place de l'erreur serveur — laquelle liste les éléments proches.
+        // Time of the fallback: the official try already used up to OFFICIAL_TRY_MS, and the client's own limit would replace the error that lists the close elements.
         const _lt = officialError ? Math.min(timeout, 5000) : timeout;
 
-        // AMENER À L'ÉCRAN (cible + pas de direction)
+        // Bring on screen (target without direction).
         if (type === "scroll_into_view") {
           const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
           await scrollIntoViewIfNeeded(locator);
@@ -715,15 +650,13 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           return res.json({ status: "success" });
         }
 
-        // FILL — gère input natif, contentEditable, React/Vue/Angular
+        // FILL: native input, contentEditable, React/Vue/Angular.
         if (type === "fill") {
           const resolved = await resoudreRepli(page, selector!, { params: cibleParams });
           let loc = resolved.locator;
           let fillMethod = "";
 
-          // ── Smart label→input resolution ──
-          // If the resolved element is a label/span/div (not an input),
-          // try to find the associated form input
+          // A label, span or div: the form field it goes with.
           const inputResolved = await resolveFormInput(page, loc, selector!);
           if (inputResolved) {
             loc = inputResolved.locator;
@@ -732,7 +665,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
 
           const errors: string[] = [];
 
-          // Tentative 1 : vérifier si contentEditable
+          // 1. contentEditable
           let isCE = false;
           try {
             const info = await loc.evaluate((el: HTMLElement) => ({
@@ -776,7 +709,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             errors.push(`fill: ${(e as Error).message.substring(0, 80)}`);
           }
 
-          // Tentative 2 : Sélectionner tout + type
+          // 2. Select all, then type
           try {
             await loc.click({ clickCount: 3, timeout: 3000 });
             await page.keyboard.press("Control+a");
@@ -790,7 +723,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             errors.push(`ctrl+a: ${(e as Error).message.substring(0, 80)}`);
           }
 
-          // Tentative 3 : JS value + React/Vue native setter, sur un vrai champ seulement
+          // 3. JS value and the native setter of React/Vue, on a real field only
           try {
             await loc.evaluate((el: ChampReact, val: string) => {
               if (!["INPUT", "TEXTAREA"].includes(el.tagName))
@@ -851,9 +784,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
         // SELECT (natif)
         if (type === "select") {
           const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
-          // Même résolution sans essai-erreur que la branche officielle : on
-          // lit les <option> puis on choisit. L'ancien code enchaînait deux
-          // selectOption avec le timeout PLEIN chacun (10 s + 10 s).
+          // Same choice as the official path: the <option> are read, then one is selected.
           const picked = await selectOptionSmart(locator, {
             option_value,
             option_label,
@@ -895,7 +826,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           return res.json({ status: "success" });
         }
 
-        // DÉPLIER / REPLIER (arbre, accordéon)
+        // Expand or collapse (tree, accordion).
         if (type === "expand" || type === "collapse") {
           const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
           const r = await expandTreeItem(page, locator, type === "expand", _lt);
@@ -903,7 +834,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           return res.json({ status: "success", ...r, ..._landed(type) });
         }
 
-        // DRAG & DROP (même moteur que le chemin officiel : dragTo → HTML5 → décalage)
+        // Drag and drop (same engine as the official path: dragTo → HTML5 → offset).
         if (type === "drag") {
           const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
           const r = await performDrag(ctx, page, locator, req.body, _lt);

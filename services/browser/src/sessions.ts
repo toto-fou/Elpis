@@ -107,8 +107,7 @@ async function reapStaleSessions(ctx: ServiceContext): Promise<void> {
       stale.set(sid, `idle ${Math.round(idle / 1000)}s`);
       continue; // no need to ping a session we're already closing
     }
-    // Also kill sessions with crashed pages.
-    // Bounded ping; 'frozen' kills only after 3 consecutive cycles: a page running heavy JS for ~60 s (dom.max_script_run_time) must not die at the first timeout.
+    // Crashed pages go too; a frozen one only after 3 cycles in a row: a page running heavy JS for about a minute must not die at the first timeout.
     const verdict = await pingPage(s.page, 5000);
     if (verdict === "crashed") {
       stale.set(sid, "page_crash");
@@ -166,9 +165,6 @@ export async function gracefulShutdown(ctx: ServiceContext, signal: string, code
   process.exit(code);
 }
 
-// ==========================================
-// BROWSER LIFECYCLE
-// ==========================================
 // Headless Chromium without channel (Playwright launches the headless shell); locale, downloads, HTTPS and CSP: context of /start.
 function buildLaunchOptions(ctx: ServiceContext): LaunchOptions {
   return {

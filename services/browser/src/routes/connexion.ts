@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/routes/connexion.ts — /login_precheck et /login : connexion avec un secret du coffre que le modèle ne voit jamais (session isolée, saisie par le service, issue jugée, documents remplacés). */
+/** services/browser/src/routes/connexion.ts — /login_precheck and /login: login with a secret of the vault that the model never sees (isolated session, typed by the service, judged outcome, documents replaced). */
 import type { Application, Request, Response } from "express";
 import type { Frame, Locator, Page, Route } from "playwright";
 import type { ServiceContext, Session } from "../contexte.ts";
@@ -30,10 +30,9 @@ import type { DescriptionChamp, ErreurSecret, Poignee } from "../secret_util.ts"
 import { closeSession } from "../sessions.ts";
 import { tolerated } from "../best-effort.ts";
 
-/** Champ de connexion. */
 type Champ = "username" | "password";
 
-/** Cible d'un champ de connexion, du bouton d'envoi ou de wait_for : une ref de pw_find ou by_*, et l'indice parmi ses correspondances. */
+/** Target of a login field, of the submit button or of wait_for: a ref of pw_find or by_*, and the rank among its matches. */
 interface CibleLogin {
   ref?: string;
   by_role?: string;
@@ -48,7 +47,7 @@ interface CibleLogin {
   nth?: number;
 }
 
-/** Corps de /login_precheck et /login (origine et valeurs du secret : /login seulement). */
+/** Body of /login_precheck and /login (origin and values of the secret: /login only). */
 interface CorpsLogin {
   username_target?: CibleLogin;
   password_target?: CibleLogin;
@@ -60,14 +59,14 @@ interface CorpsLogin {
   password_value?: string;
 }
 
-/** Candidats d'une cible de connexion. */
+/** Candidates of a login target. */
 interface CandidatsLogin {
   candidats: Locator;
   nth: number | null | undefined;
   params: ParamsCible;
 }
 
-/** Connexion contrôlée sans valeurs : champs et leurs origines, bouton d'envoi, cible de wait_for, poignées à libérer. */
+/** Login checked without values: fields and their origins, submit button, target of wait_for, handles to release. */
 interface PrepLogin {
   handles: Poignee[];
   champs: Partial<Record<Champ, Poignee>>;
@@ -79,23 +78,23 @@ interface PrepLogin {
   cw: CandidatsLogin | null;
 }
 
-/** Erreur attrapée d'une connexion (codée par erreurSecret, ou levée par Playwright). */
+/** Error caught during a login (coded by erreurSecret, or thrown by Playwright). */
 type ErreurAttrapee = Partial<ErreurSecret> | null | undefined;
 
-/** Statut HTTP et corps d'une réponse de connexion. */
+/** HTTP status and body of a login reply. */
 interface SortieLogin {
   statut: number;
   corps: Record<string, unknown>;
 }
 
-/** Documents qui ont reçu le secret : remplacés, fermés, ou session fermée. */
+/** Documents that received the secret: replaced, closed, or session closed. */
 interface BilanRemplacement {
   remplacees: number;
   fermees: number;
   sessionFermee: boolean;
 }
 
-/** État réseau d'une connexion, partagé par la garde réseau et la surveillance de l'issue. */
+/** Network state of a login, shared by the network guard and the watch of its outcome. */
 export interface EtatGarde {
   navigue: boolean;
   enVol: number;
@@ -105,7 +104,7 @@ export interface EtatGarde {
   saisie: boolean;
 }
 
-/** Issue d'un envoi. */
+/** Outcome of a submit. */
 type IssueLogin =
   | "no_change"
   | "navigated"
@@ -115,7 +114,7 @@ type IssueLogin =
   | "login_form_shown_again"
   | "wait_for_missing";
 
-/** Ce que issueConnexion surveille après l'envoi. */
+/** What issueConnexion watches after the submit. */
 interface SuiviIssue {
   fin: number;
   nouvelles: Page[];
@@ -124,15 +123,12 @@ interface SuiviIssue {
   origineSecret: string | null;
 }
 
-// ======================== CONNEXION AVEC UN SECRET DU COFFRE ========================
-// Le modèle ne saisit jamais un secret par un geste : /login_precheck contrôle les champs sans valeur ; /login, en une requête exclusive (toute
-// autre route de la session répond 409 secret_login_busy), isole la session, recharge la page depuis le réseau, saisit, soumet, juge l'issue et
-// remplace les documents qui ont reçu le secret. Avant et après, la session est ordinaire.
+// The model never types a secret: /login_precheck checks the fields without a value; /login, alone on its session (any other route answers 409 secret_login_busy), isolates it, reloads the page from the network, types, submits, judges the outcome and replaces the documents that received the secret.
 const BUDGET_LOGIN_MS = 40_000;
-// Attente d'une réaction de la page après la soumission (navigation, champ retiré), sauf requête porteuse encore en vol.
+// Wait for a reaction of the page after the submit (navigation, field removed), except when the request that carries the password is still in flight.
 const REACTION_LOGIN_MS = 15_000;
 const POST_BUDGET_MS = 15_000;
-// Plafond absolu d'une connexion depuis l'arrivée de la requête, post-traitement compris.
+// Absolute cap of a login from the arrival of the call, post-processing included.
 const PLAFOND_LOGIN_MS = 62_000;
 const FERMETURE_MS = 4000;
 const CLES_CIBLE_LOGIN = [
@@ -156,7 +152,7 @@ const avecDelai = <T>(promesse: Promise<T>, ms: number) =>
     ),
   ]);
 
-// Candidats d'une cible de connexion (ref ou by_*) ; null sans cible, secret_target_required si elle ne désigne rien.
+// Candidates of a login target (ref or by_*); null without a target, secret_target_required when it designates nothing.
 async function candidatsLogin(
   ctx: ServiceContext,
   req: Request<CorpsLogin>,
@@ -178,7 +174,7 @@ async function libererLogin(p: PrepLogin | null) {
   if (p) for (const h of p.handles) await h.dispose().catch(tolerated("connexion.dispose"));
 }
 
-// Champs (cibles ou détectés), formulaires, bouton et origine contrôlés sans valeur ; `valeurs` (login) limite la détection aux champs à remplir.
+// Fields (targets or detected), forms, button and origin checked without a value; `valeurs` (login) limits the detection to the fields to fill.
 async function preparerLogin(
   ctx: ServiceContext,
   req: Request<CorpsLogin>,
@@ -260,7 +256,7 @@ async function preparerLogin(
   }
 }
 
-// Réponse d'une erreur de connexion : erreur codée telle quelle, sinon échec générique (jamais un message Playwright, qui peut citer une saisie).
+// Reply to a login error: a coded error as it is, else a generic failure (never a Playwright message, which may quote what was typed).
 function erreurLogin(e: ErreurAttrapee): SortieLogin {
   if (e && e.code && e.statut)
     return { statut: e.statut, corps: { error: e.message, code: e.code, ...(e.details || {}) } };
@@ -272,7 +268,7 @@ function erreurLogin(e: ErreurAttrapee): SortieLogin {
   };
 }
 
-// Identifiant (frame + chargement) du document principal : il change à chaque vraie navigation.
+// Identity (frame + load) of the main document: it changes at each real navigation.
 async function idPrincipal(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   try {
@@ -283,7 +279,7 @@ async function idPrincipal(page: Page) {
   }
 }
 
-// Chaque onglet qui a reçu le secret est remplacé par un onglet neuf, chargé en GET sur son adresse si elle ne porte aucun secret, historique vidé (aucun retour ne rejoue le POST) ; sinon fermé, puis la session.
+// Each tab that received the secret is replaced by a new one, loaded by GET on its address when that carries no secret, history emptied (no way back replays the POST); else it is closed, then the session.
 async function remplacerDocuments(
   s: Session,
   saisies: ReadonlySet<Page>,
@@ -349,7 +345,7 @@ async function remplacerDocuments(
   return bilan;
 }
 
-// Un champ mot de passe visible sur l'origine du secret (formulaire de connexion réaffiché).
+// A visible password field on the origin of the secret (login form shown again).
 async function motDePasseVisible(page: Page, origineSecret: string | null) {
   for (const f of page.frames()) {
     if (f.isDetached() || origineDe(f.url()) !== origineSecret) continue;
@@ -363,7 +359,7 @@ async function motDePasseVisible(page: Page, origineSecret: string | null) {
   return false;
 }
 
-// Message d'erreur affiché par la page (alerte, région live), purgé et borné, pour expliquer un échec avant le remplacement des documents.
+// Error message shown by the page (alert, live region), purged and bounded, to explain a failure before the documents are replaced.
 async function messagePage(page: Page, formes: string[]) {
   const textes = await avecDelai(
     page.evaluate(() =>
@@ -381,7 +377,7 @@ async function messagePage(page: Page, formes: string[]) {
   return purgerTexte(textes.join(" | "), formes).substring(0, 300);
 }
 
-// Issue après la soumission : navigation, onglet, cible wait_for, champ retiré, formulaire invalide ou rien (réponse porteuse sans suite 3 s, fenêtre écoulée) ; puis mot de passe réaffiché 1 s ou cible absente.
+// Outcome after the submit: navigation, tab, wait_for target, field removed, invalid form or nothing (the request that carries the password answered without effect for 3 s, window over); then password shown again for 1 s or target absent.
 async function issueConnexion(page: Page, p: PrepLogin, suivi: SuiviIssue): Promise<IssueLogin> {
   const { fin, nouvelles, etat, avecSecret, origineSecret } = suivi;
   const observe = p.champs.password || p.champs.username!;
@@ -452,7 +448,7 @@ async function issueConnexion(page: Page, p: PrepLogin, suivi: SuiviIssue): Prom
   return p.cw ? "wait_for_missing" : issue;
 }
 
-// Garde réseau de /login : aucun script de service worker enregistré ; pendant la saisie, toute requête vers une autre origine est coupée ; ensuite, une requête qui porte le mot de passe (adresse, corps, en-têtes) ne part qu'en POST vers son origine, sans suivre un 307/308 ailleurs.
+// Network guard of /login: no service worker script registered; while typing, any request to another origin is cut; then a request that carries the password (address, body, headers) only leaves as a POST to its origin, without following a 307/308 elsewhere.
 export function gardeReseau(formes: string[], origineSecret: string | null, etat: EtatGarde) {
   return async (route: Route) => {
     const rq = route.request();
@@ -472,7 +468,7 @@ export function gardeReseau(formes: string[], origineSecret: string | null, etat
     if (rq.method() !== "POST" || origineDe(rq.url()) !== origineSecret || refusUrl(rq.url()))
       return bloquer("blockedbyclient");
     etat.enVol++;
-    // La requête suit le chemin du navigateur jusqu'au relais de l'hôte, qui seul remplace le substitut par la valeur.
+    // The request follows the browser's way to the host relay, which alone replaces the substitute by the value.
     rq.response()
       .catch(tolerated("connexion.response", null))
       .finally(() => {
@@ -483,7 +479,7 @@ export function gardeReseau(formes: string[], origineSecret: string | null, etat
   };
 }
 
-// Corps d'une issue de connexion : succès (200), requête porteuse bloquée (403 secret_scope_mismatch), sinon échec (422 secret_login_failed).
+// Body of a login outcome: success (200), request that carries the password blocked (403 secret_scope_mismatch), else failure (422 secret_login_failed).
 function sortieConnexion(
   issue: IssueLogin,
   {
@@ -535,7 +531,7 @@ function sortieConnexion(
   };
 }
 
-// Isolement avant toute saisie (le champ ne reçoit que le substitut, inutile hors de la fenêtre et de l'origine du secret) : journaux sans corps ni requête porteuse, mocks suspendus, garde réseau, service workers de l'origine retirés, page rechargée depuis le réseau (aucun script d'avant n'y reste) ; chaque étape faite ajoute son retour à `defaire`.
+// Isolation before anything is typed (the field only receives the substitute, useless outside the window and the origin of the secret): logs without body nor the request that carries the password, mocks suspended, network guard, service workers of the origin removed, page reloaded from the network (no former script stays); each step done adds its way back to `defaire`.
 async function isolerConnexion(
   s: Session,
   page: Page,
@@ -624,7 +620,7 @@ export function registerLoginRoutes(app: Application, ctx: ServiceContext) {
           code: "recording_with_credentials",
         });
       const fin = req.recuA! + BUDGET_LOGIN_MS - 500;
-      // Drapeau de session, indépendant du verrou et de la connexion HTTP (un client parti rend le verrou) : levé à la toute fin du post-traitement.
+      // Flag of the session, apart from the lock and the HTTP connection (a client that leaves gives the lock back): cleared at the very end of the post-processing.
       s._connexionEnCours = true;
       s._aConnecte = true;
       const etat = { navigue: false, enVol: 0, repondu: 0, bloquees: 0, coupees: 0, saisie: false };

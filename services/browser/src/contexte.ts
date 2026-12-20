@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/contexte.ts — état du service passé à chaque famille de routes (sessions, refs de localisateur, verrous de démarrage, Chromium partagé, proxy du relais) et formes d'une session. */
+/** services/browser/src/contexte.ts — state of the service given to each family of routes (sessions, locator refs, start locks, shared Chromium, relay proxy) and shapes of a session. */
 import type { Browser, BrowserContext, Locator, Page } from "playwright";
 
 import type { Motif } from "./motif.ts";
@@ -65,12 +65,12 @@ export interface Simulation {
   _re?: Motif | null;
   _used?: number;
   _exhausted?: boolean;
-  /** `url_pattern` est une expression régulière (`_re`), pas une sous-chaîne. */
+  /** `url_pattern` is a regular expression (`_re`), not a substring. */
   is_regex: boolean;
   created_at: number;
 }
 
-/** Geste noté par l'enregistreur (recordEvent) : cible, valeur ou option choisie, touche, choix d'une sélection, chemin des cadres, script évalué. */
+/** Gesture noted by the recorder: target, value or chosen option, key, selection, path of the frames, evaluated script. */
 export interface GesteEnregistre extends EvenementEnregistre, EvenementSelect {
   key?: string;
   kind?: string;
@@ -116,9 +116,9 @@ export interface Session {
   ongletsOuverts?: Page[];
   ongletsFermes?: OngletFerme[];
   _connexionEnCours?: boolean;
-  /** Une connexion avec un secret du coffre a eu lieu sur cette session (pour sa durée de vie). */
+  /** A login with a secret of the vault took place in this session (for its lifetime). */
   _aConnecte?: boolean;
-  /** La session a été démarrée avec un HAR ou une trace. */
+  /** The session was started with a HAR or a trace. */
   _enregistre?: boolean;
   _mocksSuspendus?: boolean;
   _mocks?: Simulation[];
@@ -175,11 +175,11 @@ declare module "express" {
 
 declare module "playwright-core" {
   interface Page {
-    /** Journaux console et réseau attachés (attachPageLoggers). */
+    /** Console and network logs attached. */
     __pwLoggersAttached?: boolean;
-    /** Popups et fermetures suivies (suivreOnglets). */
+    /** Popups and closings followed. */
     __elpisOngletsSuivis?: boolean;
-    /** Fermé par le service lui-même, non annoncé comme fermé par la page. */
+    /** Closed by the service itself: not announced as closed by the page. */
     __elpisFermeParService?: boolean;
   }
 }

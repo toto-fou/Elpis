@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/evenements.ts — événements d'une page : dialogues natifs, journaux console et réseau, onglets ouverts ou fermés par la page, détails de navigation. */
+/** services/browser/src/evenements.ts — events of a page: native dialogs, console and network logs, tabs that the page opens or closes, details of a navigation. */
 import type { Response } from "express";
 import type { Page, Request as RequetePw, Response as ReponsePw } from "playwright";
 
@@ -12,23 +12,12 @@ import { chargeRequete, purgerTexte, requetePorteSecret } from "./secret_util.ts
 import { joindreOnglets, urlOnglet } from "./tab_util.ts";
 import { noteFailure, tolerated } from "./best-effort.ts";
 
-// ── Dialogues natifs (alert / confirm / prompt) ───────────────────────
-//
-// Sans handler, Playwright BLOQUE la page au premier confirm() — d'où le
-// « accepte tout » historique, posé à trois endroits différents. Mais
-// « accepte toujours » veut dire : impossible de refuser un confirm,
-// impossible de répondre à un prompt (mesuré : prompt() rendait ""). Le
-// service avait bien /handle_next_dialog, mais il BLOQUE la réponse HTTP
-// jusqu'à ce qu'un dialogue survienne — donc inutilisable depuis un agent,
-// qui doit rendre la main pour déclencher l'action qui l'ouvre.
-//
-// On garde donc une politique ARMABLE, consommée N fois puis oubliée, et un
-// journal du dernier dialogue vu. Défaut inchangé : accepter.
+// Native dialogs: without a handler the first confirm() blocks the page; a policy can be armed for the next ones, the default accepts them.
 export function makeDialogState(): EtatDialogues {
   return { pending: null, last: null, count: 0, history: [] };
 }
 
-// Ce que fait le navigateur quand rien n'est armé — DIT dans chaque status.
+// What the browser does when nothing is armed, told in each status.
 export const DIALOG_DEFAULT_WHEN_UNARMED = "accept";
 
 function attachDialogHandler(page: Page, dialogState: EtatDialogues): void {
@@ -71,20 +60,14 @@ function attachDialogHandler(page: Page, dialogState: EtatDialogues): void {
     }
   });
 }
-// ── Journaux console + réseau d'une page ─────────────────────────────
-// Audit tools web 2026-09-05 — le journal réseau ne retenait que xhr/fetch :
-// la navigation elle-même (POST /authenticate → 303 → GET /secure) n'y était
-// jamais, et rien ne distinguait l'appli des traqueurs tiers. On garde aussi
-// les documents, on note l'hôte et le same-origin. Attaché à CHAQUE page
-// (onglets compris) — avant, seule la première page de la session l'était.
-// Pendant une connexion (`networkLog.formes`, formes du mot de passe) : console purgée, requêtes sans corps, celle qui porte le mot de passe écartée avec sa réponse.
+// Documents are kept besides xhr and fetch (a login is a navigation). During a login (`networkLog.formes`): console purged, requests without their body, the one that carries the password left out with its response.
 const NET_TYPES = new Set(["document", "xhr", "fetch"]);
 const requetesEcartees = new WeakSet<RequetePw>();
 export const documentSansFragment = (u: unknown): string => String(u || "").split("#")[0]!;
 function attachPageLoggers(page: Page, consoleLogs: LigneConsole[], networkLog: JournalReseau): void {
   if (page.__pwLoggersAttached) return;
   page.__pwLoggersAttached = true;
-  // Chaque entrée porte l'URL du document (sans fragment) qui l'a émise : l'inspection ne rend que celles du document courant.
+  // Each entry carries the address of its document (without fragment): an inspection returns those of the current one only.
   const noter = (line: string): void => {
     consoleLogs.push({ line, doc: documentSansFragment(page.url()) });
     if (consoleLogs.length > 100) consoleLogs.shift();
@@ -93,7 +76,7 @@ function attachPageLoggers(page: Page, consoleLogs: LigneConsole[], networkLog: 
     if (["error", "warning"].includes(msg.type()))
       noter(`[${msg.type()}] ${purgerTexte(msg.text(), networkLog.formes)}`);
   });
-  // Exception non rattrapée de la page (onload compris), que la console ne montre pas.
+  // An uncaught exception of the page (onload included), which the console does not show.
   page.on("pageerror", (err) =>
     noter(`[pageerror] ${purgerTexte(String(err?.message || err), networkLog.formes)}`),
   );
@@ -109,8 +92,7 @@ function attachPageLoggers(page: Page, consoleLogs: LigneConsole[], networkLog: 
     const url = req.url();
     const host = hostOf(url);
     let sameOrigin = host !== "" && host === pageHost();
-    // Une navigation principale vers un autre hôte DEVIENT la page : c'est
-    // du same-origin pour la suite (redirection d'auth, SSO).
+    // A main navigation to another host becomes the page: same origin from then on (login redirect, SSO).
     try {
       if (rtype === "document" && req.isNavigationRequest() && req.frame() === page.mainFrame())
         sameOrigin = true;
@@ -143,13 +125,10 @@ function attachPageLoggers(page: Page, consoleLogs: LigneConsole[], networkLog: 
   });
 }
 
-// ── Onglets ouverts par la page (target=_blank, window.open) ──────────
-// Ajoutés aux onglets de la session SANS y basculer et annoncés (opened_tab)
-// dans la réponse suivante ; un onglet qui se ferme seul sort de la liste.
-// Routes qui gèrent elles-mêmes les onglets : pas de rappel de l'onglet actif sur leurs erreurs.
+// Routes that manage the tabs themselves: their errors do not repeat the active tab.
 const ROUTES_ONGLETS = new Set(["/new_tab", "/switch_tab", "/close_tab", "/list_tabs"]);
 
-// Suivi des onglets d'une page : ses popups adoptés, sa fermeture retirée de la session.
+// Follows the tabs of a page: its popups adopted, its closing taken out of the session.
 function suivreOnglets(s: Session, page: Page): void {
   if (page.__elpisOngletsSuivis) return;
   page.__elpisOngletsSuivis = true;
@@ -157,14 +136,14 @@ function suivreOnglets(s: Session, page: Page): void {
   page.on("close", () => retirerOnglet(s, page));
 }
 
-// Onglet neuf de la session (tab_new, popup) : dialogues, journaux et suivi de ses propres popups.
+// New tab of the session (tab_new, popup): dialogs, logs and its own popups.
 export function brancherOnglet(s: Session, page: Page): void {
   attachDialogHandler(page, s.dialogState);
   attachPageLoggers(page, s.consoleLogs, s.networkLog);
   suivreOnglets(s, page);
 }
 
-// Popup ajouté à la session et mis en attente d'annonce.
+// A popup joins the session without becoming the active tab; the next reply announces it.
 function adopterOnglet(s: Session, page: Page): void {
   if (s.tabs.includes(page) || page.isClosed()) return;
   brancherOnglet(s, page);
@@ -173,7 +152,7 @@ function adopterOnglet(s: Session, page: Page): void {
   console.log(`[TABS] onglet ouvert par la page (${s.tabs.length} onglets)`);
 }
 
-// Onglet fermé retiré de la session ; s'il était actif, son voisin le devient (annoncé si la page s'est fermée seule).
+// A closed tab leaves the session; if it was active its neighbour takes its place (announced when the page closed by itself).
 export function retirerOnglet(s: Session, page: Page): void {
   const i = s.tabs.indexOf(page);
   if (i < 0) return;
@@ -183,7 +162,7 @@ export function retirerOnglet(s: Session, page: Page): void {
   if (!page.__elpisFermeParService) (s.ongletsFermes ||= []).push({ index: i, url: urlOnglet(page) });
 }
 
-// Réponse JSON d'une route de session : onglets ouverts ou fermés par la page annoncés (après une courte attente pour un clic), onglet actif rappelé sur une erreur.
+// JSON reply of a session route: tabs that the page opened or closed are announced (after a short wait for a click), the active tab is repeated on an error.
 export function annoncerOnglets(req: Appel, res: Response): void {
   const s = req.session!;
   const envoyer = res.json.bind(res);
@@ -206,14 +185,14 @@ export function annoncerOnglets(req: Appel, res: Response): void {
   };
 }
 
-/** Ce qu'une navigation qui a répondu ajoute à la réponse. */
+/** What a navigation that answered adds to the reply. */
 interface DetailsNavigation {
   http_status?: number;
   final_url?: string;
   tls_warning?: AvertissementTls;
 }
 
-// Statut HTTP, adresse finale (redirection) et avertissement TLS d'une navigation qui a répondu.
+// HTTP status, final address (redirect) and TLS warning of a navigation that answered.
 export async function detailsNavigation(
   resp: ReponsePw | null | undefined,
   cible: unknown,
@@ -225,7 +204,7 @@ export async function detailsNavigation(
     d.http_status = resp.status();
   } catch (e) {
     noteFailure("evenements.detailsNavigation", e);
-    /* réponse détachée */
+    /* response detached */
   }
   const fin = finalUrl(cible, arrivee);
   if (fin) d.final_url = fin;

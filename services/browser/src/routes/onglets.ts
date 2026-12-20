@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/routes/onglets.ts — onglets et cadres : /new_tab, /switch_tab, /close_tab, /list_tabs, /frames, /print_pdf. */
+/** services/browser/src/routes/onglets.ts — tabs and frames: /new_tab, /switch_tab, /close_tab, /list_tabs, /frames, /print_pdf. */
 import type { Application, Request, Response } from "express";
 import type { Response as ReponseNavigation } from "playwright";
 import type { ServiceContext } from "../contexte.ts";
@@ -14,25 +14,24 @@ import { intercepteurs } from "../requete.ts";
 import { etatOnglets } from "../tab_util.ts";
 import { networkQuiet, tolerated } from "../best-effort.ts";
 
-/** Corps de /new_tab. */
+/** Body of /new_tab. */
 interface CorpsNouvelOnglet {
   url?: string;
   switch?: boolean;
 }
 
-/** Corps de /switch_tab et /close_tab. */
+/** Body of /switch_tab and /close_tab. */
 interface CorpsOnglet {
   tab_index: number;
 }
 
-/** Corps de /print_pdf. */
+/** Body of /print_pdf. */
 interface CorpsSession {
   session_id: string;
 }
 
 export function registerTabRoutes(app: Application, ctx: ServiceContext) {
   const { getSession, autoSnapshot } = intercepteurs(ctx);
-  // ======================== MULTI-ONGLETS ========================
   app.post(
     "/new_tab",
     getSession,
@@ -40,7 +39,7 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
     async (req: Request<CorpsNouvelOnglet>, res: Response): Promise<Response | void> => {
       try {
         const { context } = req.session!;
-        // ``switch`` : l'onglet neuf devient l'onglet actif (défaut : on reste sur l'onglet courant).
+        // `switch`: the new tab becomes the active one (by default the current tab stays).
         const { url, switch: basculer = false } = req.body;
         if (url) {
           const motif = refusUrl(url);
@@ -51,16 +50,15 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
         let navError: string | null = null,
           nav: Record<string, unknown> = {};
         if (url) {
-          // Même robustesse que /action : un goto qui lève ne doit pas
-          // produire un 500 opaque (cf. nav_util.classifyNavOutcome).
-          const prevUrl = newPage.url(); // about:blank pour un onglet neuf
+          // As in /action: a goto that throws is classified, never an opaque 500.
+          const prevUrl = newPage.url(); // about:blank for a new tab
           let resp: ReponseNavigation | null = null;
           try {
             resp = await newPage.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
           } catch (e) {
             navError = (e as Error).message;
           }
-          // cf. /action : pas d'attente réseau si la nav a échoué (frame stuck).
+          // No wait for the network after a failed navigation, as in /action.
           if (!navError) await networkQuiet(newPage);
           let landed: string;
           try {
@@ -71,8 +69,7 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
           if (navError) landed = await urlApresEchec(newPage, prevUrl);
           const outcome = classifyNavOutcome(url, prevUrl, landed, navError);
           if (outcome.httpStatus !== 200) {
-            // Échec réel : on garde quand même l'onglet ouvert (about:blank)
-            // mais on signale proprement l'erreur de navigation.
+            // Real failure: the tab stays open and the error of the navigation is told.
             req.session!.tabs.push(newPage);
             if (basculer) req.session!.page = newPage;
             return res.status(outcome.httpStatus).json({
@@ -157,7 +154,7 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
             error: `Tab ${tab_index} does not exist (${s.tabs.length} tab(s), index 0 to ${s.tabs.length - 1}).`,
           });
         }
-        // Fermeture demandée : pas d'annonce, et l'onglet actif ne change que s'il est celui qu'on ferme.
+        // Closing on request: no announcement, and the active tab only changes when it is the closed one.
         const cible = s.tabs.at(tab_index)!;
         cible.__elpisFermeParService = true;
         await cible.close();
@@ -192,7 +189,6 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
     }
   });
 
-  // ======================== LIST FRAMES ========================
   app.get("/frames", getSession, autoSnapshot, async (req: Request, res: Response) => {
     try {
       const frames = getAllFrames(req.session!.page).map((f, i) => ({
@@ -208,7 +204,6 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
     }
   });
 
-  // ======================== PDF / PRINT ========================
   app.post("/print_pdf", getSession, autoSnapshot, async (req: Request<CorpsSession>, res: Response) => {
     try {
       const { page } = req.session!;

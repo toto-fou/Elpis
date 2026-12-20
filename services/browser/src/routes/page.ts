@@ -20,8 +20,6 @@ import { intercepteurs, repondreErreur } from "../requete.ts";
 import { bornerValeur, couperTexte, jsonLength, summarizeNetwork } from "../result_util.ts";
 import { bestEffort, handleExpected, tolerated } from "../best-effort.ts";
 
-// ======================== VISUAL REGRESSION (in-browser canvas diff) ========================
-// Compares the page (or an element) to a "golden" baseline: the first run (or update=true) records it, otherwise a pixel diff by canvas IN the page (no Node dependency) also yields a red heatmap a vision model can inspect; passed = diff_ratio <= threshold.
 // Changed regions returned by /visual (busiest first; diff_bbox covers every region).
 const VISUAL_MAX_REGIONS = 10;
 // Most changed pixels tolerated when no threshold is given.
@@ -167,7 +165,6 @@ async function maskedZones(page: Page, selector: string | null, masks: string[])
   return { rects, missing };
 }
 
-// ======================== EXTRACT TEXT ========================
 // Part of a text from `offset`, under the shared cap: total length, and the continuation to ask for when some remains.
 function textChunk(full: string, offset: number) {
   const chunk = couperTexte(full.slice(offset), PLAFOND_SORTIE);
@@ -189,7 +186,6 @@ function textChunk(full: string, offset: number) {
 
 export function registerPageRoutes(app: Application, ctx: ServiceContext) {
   const { getSession, autoSnapshot } = intercepteurs(ctx);
-  // ======================== SCREENSHOT ========================
   app.post("/screenshot", getSession, autoSnapshot, async (req: Request<ScreenshotBody>, res: Response) => {
     try {
       const screenshot = explicitScreenshotName(req);
@@ -203,8 +199,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
     }
   });
 
-  // ======================== A11Y AUDIT (WCAG — dependency-free) ========================
-  // In-house WCAG checker injected in the page; NO external lib (axe-core is MPL-2.0, outside the MIT/Apache-2.0 policy). Covers the high-impact violations for a UI: image alt, field label, accessible name, AA contrast, duplicate ids, document lang, heading order, positive tabindex.
+  // WCAG checker of our own, run in the page (axe-core is MPL-2.0, outside the licence policy): image alt, field label, accessible name, AA contrast, duplicate ids, document lang, heading order, positive tabindex.
   app.post("/a11y_audit", getSession, async (req: Request<AuditBody>, res: Response) => {
     try {
       const { page } = req.session!;
@@ -465,6 +460,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
     }
   });
 
+  // Compares the page (or an element) with a reference image: the first run (or update=true) records it, then the pixels are compared by canvas IN the page (no Node dependency), with a red map of the differences for a vision model; passed = diff_ratio <= threshold.
   app.post(
     "/visual",
     getSession,
@@ -700,7 +696,6 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
     },
   );
 
-  // ======================== ELEMENT INFO ========================
   app.post("/element_info", getSession, autoSnapshot, async (req: Request<ElementBody>, res: Response) => {
     try {
       const { page } = req.session!;
@@ -768,7 +763,6 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
     }
   });
 
-  // ======================== WAIT FOR ========================
   app.post("/wait_for", getSession, autoSnapshot, async (req: Request<WaitBody>, res: Response) => {
     try {
       const { page } = req.session!;
@@ -790,8 +784,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
     }
   });
 
-  // ======================== NETWORK LOG ========================
-  // Documents + XHR/fetch, `by_host` over the whole filtered log, `total` before the cap, and under the cap the document / same-origin entries first (see summarizeNetwork).
+  // Documents + XHR/fetch, `by_host` over the whole filtered log, `total` before the cap, and under the cap the document and same-origin entries first (summarizeNetwork).
   app.get(
     "/network",
     getSession,
@@ -809,7 +802,6 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
     },
   );
 
-  // ======================== EXTRACT TABLE ========================
   // Table rows by page (`max_rows`, 50 by default, `offset`), cell text only except `styles` (colors), under the shared cap.
   app.post(
     "/extract_table",

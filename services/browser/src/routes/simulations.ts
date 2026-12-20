@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/routes/simulations.ts — /mock/* : réponses simulées pour les requêtes d'une session. */
+/** services/browser/src/routes/simulations.ts — /mock/*: simulated responses for the requests of a session. */
 import type { Application, Request, Response } from "express";
 
 import type { ServiceContext, Session, Simulation } from "../contexte.ts";
@@ -7,7 +7,7 @@ import { compilerMotif } from "../motif.ts";
 import { intercepteurs } from "../requete.ts";
 import { handleExpected, tolerated } from "../best-effort.ts";
 
-/** Corps de /mock/add, chaque champ vérifié par mockValide. */
+/** Body of /mock/add, each field checked by mockValide. */
 interface CorpsMockAjout {
   url_pattern?: unknown;
   is_regex?: unknown;
@@ -20,13 +20,13 @@ interface CorpsMockAjout {
   times?: unknown;
 }
 
-/** Corps de /mock/remove. */
+/** Body of /mock/remove. */
 interface CorpsMockRetrait {
   url_pattern?: string;
   id?: string;
 }
 
-/** Erreur invalid_mock du premier champ invalide. */
+/** The invalid_mock error of the first invalid field. */
 interface RefusMock {
   error: string;
   code: "invalid_mock";
@@ -34,17 +34,12 @@ interface RefusMock {
   fix: string;
 }
 
-/** Issue de mockValide : le mock vérifié (et un avertissement), ou l'erreur. */
+/** Outcome of mockValide: the checked mock (and a warning), or the error. */
 type MockVerifie =
   | { erreur: RefusMock; mock?: undefined; warning?: undefined }
   | { erreur?: undefined; mock: Omit<Simulation, "id" | "created_at">; warning?: string };
 
-// ════════════════════════════════════════════════════════════════════
-// MOCK — network response stubbing per session
-// ════════════════════════════════════════════════════════════════════
-// Each session keeps its own mock list under session._mocks. The route
-// handler is registered ONCE per session lazily; subsequent add/remove
-// calls only mutate the list (no double-route registration); none during a vault login.
+// Registered ONCE per session, at its first mock: adding and removing then only change its list; none applies during a vault login.
 async function ensureMockHandler(session: Session) {
   if (session._mockHandlerRegistered) return;
   const { context } = session;
@@ -55,7 +50,7 @@ async function ensureMockHandler(session: Session) {
     const url = request.url();
     const method = request.method();
     const mocks = session._mocks || [];
-    // Le premier mock ajouté l'emporte quand plusieurs correspondent (le plus précis d'abord, un attrape-tout ensuite).
+    // The first mock added wins when several match (the most precise first, a catch-all after).
     for (const m of mocks) {
       if (m._exhausted) continue;
       if (m.method && m.method.toUpperCase() !== method) continue;
@@ -75,7 +70,7 @@ async function ensureMockHandler(session: Session) {
       }
       return;
     }
-    // Aucun mock : on passe la main (la garde des destinations décide).
+    // No mock: the request goes on (the guard of the destinations decides).
     try {
       await route.fallback();
     } catch (e) {
@@ -89,7 +84,7 @@ const METHODES_HTTP = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", 
 const NOTE_PRIORITE =
   "When several mocks match a request, the first added (still active) wins: add the most specific first, a catch-all last.";
 
-// Mock validé : motif (sous-chaîne ; expression régulière avec is_regex, brute ou /…/drapeaux), statut 100-599, délai, fois, méthode, corps et en-têtes textes ; sinon l'erreur invalid_mock du premier champ fautif.
+// Checked mock: pattern (substring; regular expression with is_regex, raw or /…/flags), status 100-599, delay, times, method, text body and headers; else the invalid_mock error of the first wrong field.
 function mockValide(b: CorpsMockAjout): MockVerifie {
   const refus = (champ: string, message: string): MockVerifie => ({
     erreur: {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/routes/chaine.ts — /chain : plusieurs gestes en un appel, arrêtés au premier échec (capture et alternatives). */
+/** services/browser/src/routes/chaine.ts — /chain: several gestures in one call, stopped at the first failure (image and alternatives). */
 import type { Application, Request, Response } from "express";
 import type { Locator } from "playwright";
 
@@ -36,7 +36,7 @@ import type { ParamsCible } from "../result_util.ts";
 import { messageRefus, refusUrl } from "../url_guard.ts";
 import { networkQuiet, tolerated } from "../best-effort.ts";
 
-/** Étape de /chain : geste (`type`, ou `action`), cible (`ref`, `by_*`, `selector` de repli) et options du geste. */
+/** Step of /chain: gesture (`type`, or `action`), target (`ref`, `by_*`, fallback `selector`) and options of the gesture. */
 interface EtapeChaine extends ParamsCible {
   type?: string;
   action?: string;
@@ -57,14 +57,14 @@ interface EtapeChaine extends ParamsCible {
   wait_after?: AttenteApresAction;
 }
 
-/** Corps de /chain. */
+/** Body of /chain. */
 interface CorpsChaine {
   actions?: EtapeChaine[];
   stop_on_error?: boolean;
   screenshot_on_fail?: boolean;
 }
 
-/** Issue d'une étape : les champs du geste (stratégie, touche, option choisie…), la navigation, ou l'échec et ses alternatives. */
+/** Outcome of a step: the fields of the gesture (strategy, key, chosen option…), the navigation, or the failure and its alternatives. */
 interface ResultatEtape {
   success: boolean;
   code?: string;
@@ -73,7 +73,7 @@ interface ResultatEtape {
   [champ: string]: unknown;
 }
 
-/** Gestes d'une étape, nommés dans le refus d'un geste inconnu. */
+/** Gestures of a step, named in the refusal of an unknown one. */
 const GESTES_CHAINE = [
   "click",
   "rclick",
@@ -91,7 +91,7 @@ const GESTES_CHAINE = [
   "goto",
 ];
 
-/** Geste de clic sur la cible résolue, dans le délai de l'étape (une couverture passagère a le temps de partir) ; encore couverte à l'échéance : click_intercepted (rien n'a été cliqué) au lieu d'un délai dépassé. */
+/** Click on the resolved target, within the time of the step (a passing cover has time to leave); still covered at the end: click_intercepted (nothing was clicked) instead of a timeout. */
 async function cliquerSurCible(
   locator: Locator,
   clic: (timeout: number) => Promise<void>,
@@ -108,9 +108,6 @@ async function cliquerSurCible(
 
 export function registerChainRoutes(app: Application, ctx: ServiceContext) {
   const { getSession, autoSnapshot } = intercepteurs(ctx);
-  // ==========================================
-  // ACTION CHAINING (Feature 2) — v2: prefers by_* params over selector strings
-  // ==========================================
   app.post(
     "/chain",
     getSession,
@@ -125,14 +122,12 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
           return res.status(400).json({ error: "actions[] required (array of action objects)" });
         if (actions.length > 30) return res.status(400).json({ error: "Max 30 actions per chain" });
 
-        // Resolve a chain step's target. Prefers `ref` and explicit `by_*`
-        // params (Playwright official API — robust). Falls back to a
-        // `selector` string parsed by smartResolveLocator (text/CSS/XPath).
+        // Target of a step: `ref` and `by_*` first (Playwright's official API), else the `selector` string read by smartResolveLocator (text, CSS, XPath).
         async function resolveChainTarget(act: EtapeChaine) {
           const params = paramsDe(act);
           const hasOfficial = Object.values(params).some((v) => v !== undefined && v !== null && v !== "");
           if (hasOfficial) {
-            // Comptée d'abord, comme /action : une cible absente échoue vite (element_not_found).
+            // Counted first, as in /action: an absent target fails fast (element_not_found).
             const c = await cibleDepuisParams(
               ctx,
               page,
@@ -157,7 +152,7 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
           throw new Error("No target: provide by_*/ref or selector");
         }
 
-        // Cible d'une étape wait : attendue jusqu'à l'échéance (pour `nth`, jusqu'à ce que cet élément existe), puis visible ; le sélecteur de repli ne sert qu'à une cible sans `nth` ni `ref`.
+        // Target of a wait step: waited until the deadline (for `nth`, until that element exists), then visible; the fallback selector only serves a target without `nth` nor `ref`.
         async function attendreCible(act: EtapeChaine, delai: number): Promise<void> {
           const params = paramsDe(act);
           const fin = Date.now() + delai;
@@ -170,7 +165,7 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
               locator = c.loc.first();
               break;
             }
-            // Le repli parcourt la page entière (cadres, shadow DOM, attributs) : un tour sur trois.
+            // The fallback walks the whole page (frames, shadow DOM, attributes): one round out of three.
             if (repli && tour % 3 === 0 && (await trouveParRepli(page, repli))) {
               locator = (await resoudreRepli(page, repli, { params, graceMs: 0 })).locator;
               break;
@@ -202,8 +197,7 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
               case "smart_click":
               case "rclick":
               case "right_click": {
-                // Cible officielle (by_*, ref) : le locator garde son identité (nth, ref), jamais rejouée par un sélecteur plus large.
-                // Sélecteur seul : smartClick et son échelle de repli (pages difficiles).
+                // An official target (by_*, ref) keeps its identity and is never replayed by a wider selector; a selector alone goes to smartClick and its ladder.
                 const droit = actType === "rclick" || actType === "right_click";
                 const button = droit ? "right" : act.button || "left";
                 const delai = act.timeout || ACTION_TIMEOUT_MS;
@@ -280,10 +274,7 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
               case "select":
               case "select_option": {
                 const { locator } = await resolveChainTarget(act);
-                // Même résolution sans essai-erreur que /action : on lit les
-                // <option> puis on choisit UNE fois. L'échelle value→label
-                // consommait deux timeouts pleins, et le recorder ne savait
-                // pas ce qui avait été choisi (audit tools web 2026-09-05).
+                // Same choice as /action: the <option> are read, then one is selected.
                 const picked = await selectOptionSmart(locator, {
                   option_value: act.option_value,
                   option_label: act.option_label || act.label,
@@ -314,7 +305,7 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
                 if (aUneCible(act))
                   await attendreCible(act, Number(act.timeout) > 0 ? Number(act.timeout) : 10000);
                 else if (act.selector) {
-                  // Sélecteur CSS ou Playwright, sinon texte : les deux lectures courent ensemble, la première qui voit l'élément l'emporte (un CSS invalide échoue aussitôt).
+                  // CSS or Playwright selector, else a text: both readings run together, the first one that sees the element wins (an invalid CSS fails at once).
                   const timeout = act.timeout || 10000;
                   await Promise.any([
                     page.waitForSelector(act.selector, { state: "visible", timeout }),
@@ -438,7 +429,7 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
                 tolerated("chaine.findAlternatives", []),
               );
             }
-            // Rien sous ce texte : les cibles aux noms proches (ou du même rôle) de l'instantané ARIA.
+            // Nothing under this text: the targets with close names (or the same role) of the ARIA snapshot.
             if (failResult.code === "element_not_found" && !(failResult.alternatives || []).length) {
               failResult.alternatives = await suggestionsCible(page, paramsDe(act), act.selector).catch(
                 tolerated("chaine.suggestionsCible", []),

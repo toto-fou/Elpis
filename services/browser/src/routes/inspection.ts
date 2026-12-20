@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/routes/inspection.ts — /smart_inspect : inspection de page (pw_page inspect), since_step et capture de vision. */
+/** services/browser/src/routes/inspection.ts — /smart_inspect: inspection of a page (pw_page inspect), since_step and vision image. */
 
 import type { Application, Request, Response } from "express";
 
@@ -12,7 +12,7 @@ import type { Boite } from "../page_util.ts";
 import { BUDGET_GESTE_MS, intercepteurs } from "../requete.ts";
 import { compactConsole } from "../result_util.ts";
 
-/** Requête de /smart_inspect. */
+/** Query of /smart_inspect. */
 interface QueryInspect {
   session_id?: string;
   level?: string;
@@ -23,7 +23,7 @@ interface QueryInspect {
   pierce_shadow?: string;
 }
 
-/** Arguments de la collecte exécutée dans la page (et dans chaque cadre). */
+/** Arguments of the collection run in the page (and in each frame). */
 interface ArgsCollecte {
   level: string;
   viewportOnly: boolean;
@@ -32,12 +32,12 @@ interface ArgsCollecte {
   srcUnique: string;
 }
 
-/** Élément lu dans la page : les champs de contrôle de formulaire sont indéfinis sur les autres éléments. */
+/** Element read in the page: the form control fields are undefined on the other elements. */
 type Champ = Element &
   Partial<Pick<HTMLInputElement, "type" | "value" | "disabled" | "checked" | "required">> &
   Partial<Pick<HTMLSelectElement, "options" | "multiple">> & { onclick?: unknown };
 
-/** Élément listé par inspect ; `frame` et `frame_hint` sont ajoutés côté serveur pour les éléments d'une iframe. */
+/** Element listed by inspect; `frame` and `frame_hint` are added by the service for the elements of an iframe. */
 interface ItemInspect {
   idx: number;
   type: string;
@@ -71,14 +71,13 @@ interface ItemInspect {
   frame_hint?: string;
 }
 
-// Capture de vision : au plus 3 s, dans ce qui reste du délai du client moins une marge pour la réponse ; en deçà de 300 ms, pas d'image.
+// Vision image: 3 s at most, in what remains of the client's time minus a margin for the reply; below 300 ms, no image.
 const DELAI_VISION_MAX_MS = 3000;
 const DELAI_VISION_MIN_MS = 300;
 const MARGE_VISION_MS = 1000;
 
 export function registerInspectRoutes(app: Application, ctx: ServiceContext): void {
   const { getSession, autoSnapshot } = intercepteurs(ctx);
-  // ======================== SMART INSPECT (carte sémantique) ========================
   app.get(
     "/smart_inspect",
     getSession,
@@ -104,30 +103,21 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             return "#" + [r, g, b].map((x) => Math.round(x!).toString(16).padStart(2, "0")).join("");
           }
 
-          // Ids régénérés à chaque rendu — inutilisables comme ancre.
-          // NB : `gwt-debug-*` est au contraire l'ID le plus STABLE d'une appli
-          // GWT (posé à la main via ensureDebugId) — surtout ne pas l'exclure.
+          // Ids generated at each render, useless as an anchor; `gwt-debug-*` on the contrary is set by hand (ensureDebugId) and is the most stable.
           const GENERATED_ID =
             /^(:r|ember\d|gwt-uid-|ext-gen|ext-comp-|x-auto-|yui_|mat-\w+-\d|cdk-|radix-|headlessui-|v-\d)/i;
           function isGeneratedId(id: string) {
             if (GENERATED_ID.test(id)) return true;
-            // Suffixe purement numérique long derrière un préfixe court :
-            // « panel1234567 », signature classique d'un compteur global.
+            // A long number behind a short prefix ("panel1234567"): a global counter.
             if (/^[a-z]{1,6}[-_]?\d{5,}$/i.test(id)) return true;
             return false;
           }
 
-          // ─── buildBestSelector v2 : priorité stricte, jamais has-text sur div ───
+          // Best selector of an element, by strict priority; never has-text on a div.
           function buildBestSelector(el: Element): string {
             const tag = el.tagName.toLowerCase();
 
-            // 1. ID stable (pas auto-généré par un framework)
-            // GWT (`gwt-uid-7`), GXT/ExtJS (`ext-gen1024`, `x-auto-3`),
-            // Vaadin, YUI… régénèrent leurs ids à CHAQUE rendu. Le filtre
-            // ne couvrait que React/Vue/ember : `#gwt-uid-7` était retourné,
-            // et `selector_quality` l'étiquetait « stable » (audit
-            // 2026-08-08). Un sélecteur faux annoncé comme sûr est pire
-            // qu'un sélecteur absent.
+            // Stable id: one that a framework generates at each render would be a wrong selector announced as sure.
             if (
               el.id &&
               !/^\d/.test(el.id) &&
@@ -153,21 +143,20 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             if (["input", "select", "textarea"].includes(tag)) {
               const name = el.getAttribute("name");
               if (name) return `${tag}[name="${name.replace(/[\\"]/g, "\\$&")}"]`;
-              // type+placeholder pour les inputs sans nom
+              // Input without a name: type + placeholder.
               const ph = el.getAttribute("placeholder");
               if (ph) return `${tag}[placeholder="${ph.substring(0, 50).replace(/[\\"]/g, "\\$&")}"]`;
               if (el.id) return `#${el.id}`;
             }
-            // 4. aria-label (boutons et éléments interactifs sans texte)
+            // aria-label (buttons and interactive elements without text).
             const ariaLabel = el.getAttribute("aria-label");
             if (ariaLabel && ariaLabel.length < 80) {
               return `[aria-label="${ariaLabel.replace(/[\\"]/g, "\\$&")}"]`;
             }
-            // 5. Pour les boutons et liens : texte exact si unique et court
+            // Buttons and links: exact text when it is unique and short.
             if (["button", "a"].includes(tag)) {
               const text = (el.textContent || "").trim().replace(/\s+/g, " ");
               if (text && text.length <= 30 && text.length > 1) {
-                // Vérifier l'unicité dans la page
                 const all = document.querySelectorAll(tag);
                 const matches = Array.from(all).filter(
                   (e) => e.textContent.trim().replace(/\s+/g, " ") === text,
@@ -187,7 +176,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
               if (ariaDesc)
                 return `[role="${role.replace(/[\\"]/g, "\\$&")}"][aria-describedby="${ariaDesc.replace(/[\\"]/g, "\\$&")}"]`;
             }
-            // 7. Classes CSS stables (sans hash, sans chiffres aléatoires, sans états)
+            // Stable CSS classes (no hash, no random digits, no states).
             if (el.className && typeof el.className === "string") {
               const VOLATILE =
                 /^\d|active|hover|focus|open|show|hide|selected|disabled|loading|error|visible|invisible|current/;
@@ -205,11 +194,10 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
                 .slice(0, 2);
               if (cls.length >= 1) {
                 const candidate = `.${cls.join(".")}`;
-                // Vérifier que ce sélecteur est raisonnablement discriminant
+                // Kept only when it tells the element apart.
                 try {
                   const matches = document.querySelectorAll(candidate);
                   if (matches.length === 1) return candidate;
-                  // Affiner avec le tag
                   const tagCandidate = `${tag}${candidate}`;
                   const tagMatches = document.querySelectorAll(tagCandidate);
                   if (tagMatches.length === 1) return tagCandidate;
@@ -219,7 +207,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
                 }
               }
             }
-            // 8. nth-child positionnel (dernier recours, mais stable si DOM fixe)
+            // Positional nth-child (last resort, stable when the DOM is fixed).
             try {
               const parent = el.parentElement;
               if (parent) {
@@ -234,15 +222,11 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             } catch (e) {
               if (!(e instanceof RangeError)) throw e;
             }
-            // 9. Fallback : tag seul (inutilisable seul, mais le LLM a les coords center)
+            // The tag alone is not a target, but the model has the coordinates.
             return tag;
           }
 
-          // Chemin CSS positionnel, ancré sur le premier id stable rencontré
-          // (sinon body). Pour les conteneurs SANS aucune ancre — le
-          // ScrollPanel GWT est un <div style="overflow:auto"> nu — où
-          // buildBestSelector ne peut rendre que « div », qui n'est pas une
-          // cible (mesuré en direct le 2026-09-05).
+          // Positional CSS path anchored on the first stable id (else body), for the containers without any anchor, as a GWT ScrollPanel.
           function cssPath(el: Element) {
             const parts: string[] = [];
             let cur: Element | null = el,
@@ -268,7 +252,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             }
             return parts.join(" > ");
           }
-          // Sélecteur lisible gardé s'il désigne l'élément seul, sinon rendu unique (même règle que pw_observe).
+          // Readable selector kept when it designates the element alone, else made unique (same rule as pw_observe).
           function selUnique(el: Element) {
             try {
               return unique(el, buildBestSelector(el), buildBestSelector);
@@ -278,18 +262,12 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             }
           }
           function anchoredSelector(el: Element) {
-            // id stable sur l'élément lui-même, sinon chemin positionnel ANCRÉ
-            // (id d'ancêtre ou body) — jamais un chemin qui part d'un « tbody »
-            // flottant ni une classe obscurcie (GWT : `CMWVMEC-p-b`, change
-            // à chaque compilation). Même règle que le repli de /action.
+            // Stable id on the element itself, else a positional path ANCHORED on an ancestor id or body: never an obfuscated class, which changes at each build.
             if (el.id && !/^\d/.test(el.id) && !isGeneratedId(el.id) && el.id.length < 60) return `#${el.id}`;
             return cssPath(el);
           }
 
-          // ─── Rôle + nom accessibles ───
-          // The model's most robust locator is role=<role>|name=<name>
-          // (resolves to Playwright getByRole). Expose both explicitly so
-          // it never has to guess from `type`/`text`.
+          // role=<role>|name=<name> is the most robust target: both are given, the model does not guess them.
           function axRole(el: Element) {
             const explicit = el.getAttribute("role");
             if (explicit) return explicit.trim().toLowerCase();
@@ -308,11 +286,10 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             }
             return "";
           }
-          // Nom de plus de 80 caractères coupé avec « … » (jamais vidé) : name=<début>… reste une cible (préfixe).
+          // A name of more than 80 characters is cut with "…" (never emptied): name=<start>… stays a target (prefix).
           const borneNom = (t: string) => (t.length > 80 ? `${t.slice(0, 79)}…` : t);
           function axName(el: Champ) {
-            // Accessible-name priority: aria-label > aria-labelledby >
-            // associated <label> > control text > placeholder/title/alt.
+            // Accessible name, by priority: aria-label, aria-labelledby, associated <label>, text of the control, placeholder/title/alt.
             try {
               const al = el.getAttribute("aria-label");
               if (al && al.trim()) return borneNom(al.trim().replace(/\s+/g, " "));
@@ -335,12 +312,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
               const wrap = el.closest("label");
               if (wrap && wrap.textContent.trim())
                 return borneNom(wrap.textContent.replace(/\s+/g, " ").trim());
-              // Le texte propre vaut nom accessible pour TOUT contrôle qui
-              // n'a pas de valeur saisie — pas seulement button/a/role=button.
-              // Un `<div role="combobox">Choisir une ville</div>` ressortait
-              // avec name="" : le modèle ne pouvait pas construire
-              // role=combobox|name=… et retombait sur un sélecteur CSS
-              // fragile (audit 2026-08-08).
+              // The own text is the name of ANY control without a typed value, a <div role="combobox"> included.
               const tag = el.tagName.toLowerCase();
               const NO_OWN_TEXT = new Set(["input", "textarea", "select"]);
               if (!NO_OWN_TEXT.has(tag)) {
@@ -364,23 +336,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             }
           }
 
-          // ─── Éléments interactifs ───
-          //
-          // `[onclick]` ne matche que l'ATTRIBUT HTML. GWT, GXT, SmartGWT,
-          // ExtJS — et tout code qui utilise addEventListener — n'en posent
-          // jamais : ces applis branchent tout par event sinking sur une
-          // racine. Mesuré sur un banc GWT : 4 widgets vus sur 7, le
-          // `<div class="gwt-Label">` et le bouton GXT
-          // `<div class="x-btn"><table><td class="x-btn-text">` invisibles
-          // (audit 2026-08-08). Le modèle ne peut pas cliquer ce qu'il ne
-          // voit pas.
-          //
-          // On ajoute donc deux passes complémentaires, dans cet ordre :
-          //   1. la requête sémantique historique (fiable, prioritaire) ;
-          //   2. une passe HEURISTIQUE : `cursor:pointer`, propriété
-          //      `onclick` posée en JS, ou classe de widget d'un framework
-          //      connu. Chaque trouvaille est marquée `detected_by:"heuristic"`
-          //      pour que le modèle sache que le rôle n'est pas déclaré.
+          // Two passes: the semantic query first, then a heuristic one (`cursor:pointer`, `onclick` set in JS, widget class of a known framework) marked `detected_by:"heuristic"`, since the apps that use addEventListener declare nothing in the HTML.
           const interactiveQuery = [
             "a[href]",
             "a[onclick]",
@@ -405,12 +361,11 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             '[role="menuitemcheckbox"]',
             "[onclick]",
             '[tabindex]:not([tabindex="-1"])',
-            // Audit tools web 2026-09-05 — les colonnes d'un glisser-déposer
-            // (`div draggable=true`) étaient invisibles à inspect ET à som.
+            // Columns of a drag and drop.
             '[draggable="true"]',
           ].join(", ");
 
-          // Classes de widget des frameworks à base de <div> les plus répandus.
+          // Widget classes of the most common <div> frameworks.
           const WIDGET_CLASS =
             /(^|\s)(gwt-|x-btn|x-grid|x-tool|x-tab|v-button|v-select|dijit|z-button|ui-button|ui-menu-item|mdc-button|mat-button|ant-btn|el-button|btn|button|clickable|link|menu-item|list-item|option|tab)/i;
 
@@ -427,15 +382,10 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           const heuristicPool: { el: Champ; why: string }[] = [];
           let idx = 0;
           const _semantic = Array.from(document.querySelectorAll<Champ>(interactiveQuery));
-          // ── Shadow DOM (ouvert) ────────────────────────────────────
-          // querySelectorAll ne traverse JAMAIS un shadow root : un composant
-          // web (ou GWT encapsulé) était invisible à inspect — mesuré
-          // /shadowdom : 0 élément utile alors qu'eval voyait tout (audit
-          // tools web 2026-09-05). Playwright, lui, perce les shadow roots
-          // ouverts (css, text=, getByRole) : les cibles restent actionnables.
+          // Open shadow roots, which querySelectorAll never crosses; Playwright does, so their targets stay usable.
           const _shadowHosts: Element[] = [];
-          const _inShadow = new WeakMap<Element, string>(); // el → sélecteur de l'hôte
-          const _shadowContent: { hostSel: string; text: string; interCount: number }[] = []; // {hostSel, text, interCount} par hôte
+          const _inShadow = new WeakMap<Element, string>(); // el → selector of the host
+          const _shadowContent: { hostSel: string; text: string; interCount: number }[] = []; // one per host
           if (pierceShadow) {
             const shadowText = (sr: ShadowRoot) => {
               let t = "";
@@ -484,9 +434,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             }
           }
           const _semanticSet = new WeakSet(_semantic);
-          // ── Conteneurs défilables ──────────────────────────────────
-          // Une appli GWT défile DANS des ScrollPanel, jamais la page : le
-          // modèle doit les voir pour cibler `scroll target=css=…`.
+          // Scrollable containers: an app may scroll INSIDE panels, never the page, and the model must see them to aim at one.
           const SCROLL_TAGS = new Set([
             "DIV",
             "SECTION",
@@ -506,8 +454,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           const noteScrollable = (el: Element, cs: CSSStyleDeclaration) => {
             if (!SCROLL_TAGS.has(el.tagName) || _scrollables.length >= 20) return;
             if (!/(auto|scroll)/.test(cs.overflowY) || el.scrollHeight <= el.clientHeight + 2) return;
-            // GWT garde un <div overflow:scroll> en visibility:hidden pour mesurer
-            // la barre de défilement : défilable, mais pas un panneau (mesuré).
+            // GWT keeps a hidden scrollable <div> to measure the scroll bar: not a panel.
             if (cs.visibility === "hidden" || cs.display === "none" || cs.opacity === "0") return;
             const r = el.getBoundingClientRect();
             if (r.width < 40 || r.height < 40) return;
@@ -524,10 +471,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             }
             noteScrollable(el, cs);
           }
-          // Passe heuristique : on ne balaie que les conteneurs plausibles
-          // (pas tout le DOM), et on écarte tout ce qui contient déjà un
-          // candidat sémantique — sinon un <div> englobant un <button> serait
-          // listé à sa place et le modèle cliquerait à côté.
+          // Only plausible containers are swept, and what already holds a semantic candidate is left out: a <div> around a <button> would be listed in its place.
           for (const el of document.querySelectorAll<Champ>(
             "div, span, td, li, i, img, p, label, section, a",
           )) {
@@ -541,13 +485,10 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             if (_semanticSet.has(el)) continue;
             const why = heuristicallyInteractive(el, cs);
             if (!why) continue;
-            if (el.querySelector(interactiveQuery)) continue; // le vrai bouton est dedans
-            // Un ancêtre déjà retenu par heuristique suffit.
+            if (el.querySelector(interactiveQuery)) continue; // the real button is inside
             heuristicPool.push({ el, why });
           }
-          // Garder le nœud le plus EXTÉRIEUR de chaque chaîne heuristique :
-          // sur `<div class="x-btn"><table><td class="x-btn-text">`, la cible
-          // utile est le conteneur qui porte le handler, pas la cellule.
+          // The OUTERMOST node of each heuristic chain is kept: the container that carries the handler, not its cell.
           const _hSet = new WeakSet<Element>(heuristicPool.map((h) => h.el));
           const _why = new WeakMap<Element, string>(heuristicPool.map((h) => [h.el, h.why]));
           const _heuristic = heuristicPool
@@ -555,7 +496,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
               let p = h.el.parentElement,
                 hops = 0;
               while (p && hops < 8) {
-                if (_hSet.has(p)) return false; // un ancêtre couvre déjà ce nœud
+                if (_hSet.has(p)) return false; // an ancestor already covers this node
                 p = p.parentElement;
                 hops++;
               }
@@ -564,15 +505,13 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             .map((h) => h.el);
 
           const _allCandidates = _semantic.concat(_heuristic);
-          // Ce qui est ÉCARTÉ est compté : `viewport_only:true` masquait des
-          // éléments sans le dire, et le modèle concluait « n'existe pas »
-          // (audit tools web 2026-09-05).
+          // What is LEFT OUT is counted: the model would otherwise conclude that it does not exist.
           const omitted = { offscreen: 0, hidden: 0, too_small: 0, over_max: 0 };
           for (const el of _allCandidates) {
             if (seen.has(el)) continue;
             seen.add(el);
             const rect = el.getBoundingClientRect();
-            // Au-delà du plafond, chaque candidat restant est encore classé (petit, hors écran) : over_max ne compte que les retenus de trop.
+            // Beyond the cap each remaining candidate is still classified (small, off screen): over_max only counts the extra ones that would be kept.
             if (interactives.length >= maxItems) {
               if (rect.width < 2 || rect.height < 2) omitted.too_small++;
               else if (viewportOnly && (rect.bottom < -50 || rect.top > window.innerHeight + 50))
@@ -625,8 +564,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
               name: axName(el),
               in_viewport: rect.top >= -50 && rect.top < window.innerHeight + 50,
             };
-            // Trouvé par heuristique et non par rôle déclaré : le dire, pour
-            // que le modèle vise par TEXTE plutôt que par role=/name=.
+            // Found by heuristic, not by a declared role: it is said, so that the model aims by TEXT rather than by role=/name=.
             if (_why.has(el)) {
               item.detected_by = _why.get(el);
             }
@@ -636,10 +574,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             }
             if (el.getAttribute("draggable") === "true") item.draggable = true;
 
-            // ── État des listes déroulantes ────────────────────────────
-            // Sans ça, le modèle ne sait pas si la liste est ouverte, ni
-            // quel listbox appartient à quel combobox — il rouvre ce qui
-            // est déjà ouvert et referme au lieu de choisir.
+            // State of the dropdown lists: without it the model opens again what is already open.
             const _exp = el.getAttribute("aria-expanded");
             if (_exp !== null) item.expanded = _exp === "true";
             const _pop = el.getAttribute("aria-haspopup");
@@ -649,11 +584,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             const _act = el.getAttribute("aria-activedescendant");
             if (_act) item.active_option = _act;
 
-            // ── Options d'un <select>, à TOUS les niveaux ──────────────
-            // Elles n'étaient exposées qu'en level="full", documenté
-            // « exhaustive (heavy) » : au niveau par défaut le modèle
-            // devinait le libellé, et un libellé faux coûtait 10 s de
-            // timeout. Le seul moyen de choisir juste, c'est de voir.
+            // Options of a <select>, at EVERY level: a guessed label that is wrong costs a whole timeout.
             if (tag === "select") {
               const _o = Array.from(el.options || []);
               item.options = _o.slice(0, 25).map((o) => ({
@@ -685,10 +616,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
               };
               item.color = toHex(style.color);
               item.bg = toHex(style.backgroundColor);
-              // `#id` n'est « stable » que si l'id n'est pas régénéré à
-              // chaque rendu — cf. isGeneratedId. buildBestSelector ne les
-              // produit plus, mais l'étiquette doit rester honnête si un
-              // jour il en repasse un.
+              // A `#id` is "stable" only when it is not generated at each render (isGeneratedId).
               const _idStable = sel.startsWith("#") && !isGeneratedId(sel.slice(1));
               item.selector_quality =
                 _idStable ||
@@ -699,20 +627,11 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
                   : sel.includes("nth-child")
                     ? "positional"
                     : "class-based";
-              // (les options du <select> sont désormais jointes à tous les niveaux)
             }
             interactives.push(item);
           }
 
-          // ─── Contenu de shadow root NON interactif ─────────────────────
-          // Un composant web dont le shadow root ne porte que du TEXTE (ex.
-          // the-internet /shadowdom : ``<my-paragraph>`` → ``<p>…</p>``) était
-          // invisible à inspect (qui ne liste que les interactifs) — le modèle
-          // voyait ``shadow_hosts:2`` sans jamais savoir CE QU'IL Y AVAIT
-          // dedans (audit tools web 2026-09-05, retest 2). On liste donc ce
-          // contenu, marqué ``in_shadow`` : le texte est là, la cible est
-          // l'hôte. Les hôtes qui contiennent des interactifs sont déjà listés
-          // par ceux-ci — on ne les redouble pas.
+          // Text of a shadow root without interactive elements: listed with `in_shadow`, the target is the host; a host with interactive elements is already listed by them.
           let _scEmitted = 0;
           for (const c of _shadowContent) {
             if (interactives.length >= maxItems || _scEmitted >= 10) break;
@@ -731,7 +650,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             _scEmitted++;
           }
 
-          // ─── Formulaires (nav+full only) ───
+          // Forms (nav + full).
           const forms =
             level === "lite"
               ? []
@@ -772,7 +691,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
                   };
                 });
 
-          // ─── Tableaux (tous niveaux, 10 au plus) : en-têtes <th>, sinon la première ligne, sinon aucun ───
+          // Tables (every level, 10 at most): <th> headers, else the first row, else none.
           const _tables = Array.from(document.querySelectorAll('table, [role="grid"], [role="table"]'));
           const tables = _tables.slice(0, 10).map((t, i) => {
             const net = (c: Element) => (c.textContent || "").replace(/\s+/g, " ").trim().substring(0, 60);
@@ -795,7 +714,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             };
           });
 
-          // ─── Structure sémantique (nav+full) ───
+          // Semantic structure (nav + full).
           const regions: Record<string, { found: boolean; text_preview?: string; rect?: Boite }> = {};
           if (level !== "lite") {
             const regionMap = {
@@ -825,7 +744,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             });
           }
 
-          // ─── Alertes (always — they're cheap and important for the LLM) ───
+          // Alerts, at every level.
           const alerts = Array.from(
             document.querySelectorAll(
               '[role="alert"], [role="status"], .alert, .notification, .toast, .snackbar, .error, .warning, .success',
@@ -849,25 +768,18 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
               top: Math.round(x.el.scrollTop),
               in_viewport: x.r.top < window.innerHeight && x.r.bottom > 0,
             }));
-          // maxY : `body.scrollHeight - innerHeight` rendait un NÉGATIF quand
-          // le défilement vit dans documentElement ou dans un panneau interne
-          // (mesuré -585…-898 sur GWT) — audit tools web 2026-09-05.
+          // Never negative, even when the scroll lives in documentElement or in an inner panel.
           const maxY = Math.max(
             0,
             Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) - window.innerHeight,
           );
-          // Résumé des shadow roots (hôte + aperçu du texte + nb d'interactifs)
-          // — complète les items ``in_shadow`` : un coup d'œil suffit à savoir
-          // ce que chaque composant encapsule.
+          // Shadow roots at a glance: host, start of the text, number of interactive elements.
           const shadow = _shadowContent.slice(0, 10).map((c) => ({
             host: c.hostSel,
             text: c.text,
             interactive: c.interCount,
           }));
-          // ``scrollables`` est TOUJOURS présent (tableau, vide si aucun) : son
-          // absence ne doit pas être confondue avec « pas encore implémenté »
-          // (audit tools web 2026-09-05, retest 2). Vide = la page défile
-          // elle-même (ou rien ne défile), non-vide = viser un conteneur.
+          // `scrollables` is ALWAYS there: empty, the page itself scrolls or nothing does.
           return {
             interactives,
             forms,
@@ -903,14 +815,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           srcUnique,
         });
 
-        // ── Contenu des iframes ───────────────────────────────────────────
-        // page.evaluate ne s'exécute QUE dans la frame principale : tout ce qui
-        // vit dans une <iframe> était invisible pour inspect/observe, donc pour
-        // le modèle (mesuré : 2 champs d'un formulaire encadré, jamais listés).
-        // Opt-in, car chaque frame coûte un evaluate. On n'ajoute QUE les
-        // interactifs — fusionner forms/regions/scroll de plusieurs documents
-        // n'aurait pas de sens — et chacun porte `frame` pour que le modèle
-        // sache qu'un sélecteur CSS de la frame principale ne l'atteindra pas.
+        // Content of the iframes, on request (one evaluate each): only their interactive elements, each with its `frame`, since a CSS selector of the main frame does not reach them.
         if (includeFrames) {
           const kids = getAllFrames(page).filter((f) => f !== page.mainFrame() && !f.isDetached());
           let framesRead = 0;
@@ -945,10 +850,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           data.frames_total = kids.length;
         }
 
-        // ─── since_step diff filter (server-side, after evaluate) ───
-        // Compare the current set of (selector|type|text) tuples against the
-        // previous snapshot stored on the session under `_inspectSnapshots`.
-        // Returns only the items that are new or whose key changed since `step`.
+        // since_step: only the elements that are new, or whose (selector|type|text) key changed, since the snapshot of that step.
         const s = req.session!;
         s._inspectSnapshots = s._inspectSnapshots || {}; // step -> Set<key>
         const currentKeys = new Set(data.interactives.map((it) => `${it.selector}|${it.type}|${it.text}`));
@@ -976,7 +878,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             added_or_changed: filteredInteractives.length,
           };
         }
-        // Vision du modèle demandée par l'hôte d'outils : une capture réduite à 1024 px, prise avant la réponse dans ce qui reste du délai du client (sans marge : pas d'image, plutôt qu'une inspection hors délai) ; le core la relit par son nom.
+        // Vision of the model asked for by the tool host: one image reduced to 1024 px, taken before the reply in what remains of the client's time (no margin: no image, rather than a late inspection); the core reads it back by its name.
         const resteMs = (req.recuA || Date.now()) + BUDGET_GESTE_MS - MARGE_VISION_MS - Date.now();
         const vision =
           visionRequested(req) && resteMs >= DELAI_VISION_MIN_MS
@@ -996,7 +898,6 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           max_items: maxItems,
           screenshot: null,
           ...(vision ? { vision_screenshot: vision } : {}),
-          // Répétitions compactées en « (×N) » (audit tools web 2026-09-05).
           console_errors: compactConsole(
             (req.session!.consoleLogs || [])
               .filter((e) => e.doc === documentSansFragment(page.url()))

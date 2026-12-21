@@ -15,7 +15,7 @@ import {
   decimalFromText,
   realpathLenient,
 } from "@elpis/common";
-import { config, writeTextAtomic } from "@elpis/config";
+import { config, inUserDb, writeTextAtomic } from "@elpis/config";
 import { initialiserBase, prendreVerrouSchema } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import Database from "better-sqlite3";
@@ -55,7 +55,7 @@ export interface RestoreFolders {
 export function instanceFolders(): RestoreFolders {
   return {
     dbPath: config.DB_PATH,
-    userDbDir: path.posix.join(config.PROJECT_ROOT, "user_db"),
+    userDbDir: inUserDb(),
     sandboxDir: config.SANDBOX_DIR,
     memoryDir: config.MEMORY_DIR,
     globalSkillsDir: config.SKILLS_DIR,

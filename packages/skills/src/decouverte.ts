@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { realpathLenient, trimChars } from "@elpis/common";
-import { racineDepot } from "@elpis/config";
+import { config } from "@elpis/config";
 import { journal } from "@elpis/http";
 
 import {
@@ -46,16 +46,15 @@ function texteFm(v: unknown): string {
 
 // ── Racines ───────────────────────────────────────────────────────────────
 
-/** Instance library written by the administrators (`APP_SKILLS_DIR`, else `<root>/user_db/global_skills`) in physical form, so writes joined under it land where discovery scans; `learned/` inside it. */
+/** Instance library written by the administrators (`APP_SKILLS_DIR`, else `config.SKILLS_DIR`) in physical form, so writes joined under it land where discovery scans; `learned/` inside it. */
 export function racineSkillsGlobale(): string {
-  const override = (process.env["APP_SKILLS_DIR"] ?? "").trim();
-  return realpathLenient(override || path.posix.join(racineDepot(), "user_db/global_skills"));
+  return realpathLenient((process.env["APP_SKILLS_DIR"] ?? "").trim() || config.SKILLS_DIR);
 }
 
 /** Read-only library shipped with the application (`APP_SHIPPED_SKILLS_DIR`, else `<root>/apps/core/skills`). */
 export function shippedSkillsRoot(): string {
   const override = (process.env["APP_SHIPPED_SKILLS_DIR"] ?? "").trim();
-  return override || path.posix.join(racineDepot(), "apps/core/skills");
+  return override || path.posix.join(config.PROJECT_ROOT, "apps/core/skills");
 }
 
 /** SAS de curation admin : brouillons non injectés avant promotion. */

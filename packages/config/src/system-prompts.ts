@@ -10,9 +10,12 @@ interface PromptFolders {
   readonly overrides: string;
 }
 
-/** The shipped prompt folder and the console override folder of an installation root. */
-export function promptFolders(root: string): PromptFolders {
-  return { shipped: path.join(root, "apps/core/systems"), overrides: path.join(root, "user_db/systems") };
+/** The prompt folder shipped with the code and the console override folder of the instance's data. */
+export function promptFolders(c: { PROJECT_ROOT: string; DATA_DIR: string }): PromptFolders {
+  return {
+    shipped: path.join(c.PROJECT_ROOT, "apps/core/systems"),
+    overrides: path.join(c.DATA_DIR, "user_db/systems"),
+  };
 }
 
 /** File a prompt is read from: for a file of the shipped folder, its override when a regular file of that name is there (a link is ignored and traced); any other file as given. */

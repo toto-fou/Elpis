@@ -814,8 +814,6 @@
       "help": "Historique et emplacements sur disque.",
       "recent_help": "Au-delà, les plus anciennes sont archivées.",
       "recent": "Conversations récentes",
-      "uploads_help": "Fichiers joints par les utilisateurs.",
-      "uploads": "Dossier des envois",
       "sandboxes_help": "Un sous-dossier par utilisateur.",
       "sandboxes": "Dossier des sandboxes"
     },

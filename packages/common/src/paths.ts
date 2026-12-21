@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/paths.ts — the physical form of a path that may not exist yet, an entry probe that takes a link loop for nothing there, and the wildcard dialect of the sandbox agent's file filters. */
+/** packages/common/src/paths.ts — the physical form of a path that may not exist yet, `~` and relative paths as a setting writes them, an entry probe that takes a link loop for nothing there, and the wildcard dialect of the sandbox agent's file filters. */
 import { lstatSync, readlinkSync, statSync } from "node:fs";
 import type { BigIntStats } from "node:fs";
+import { homedir } from "node:os";
 
 import { isErrno } from "./errors";
 
@@ -63,6 +64,18 @@ export function realpathLenient(p: string): string {
     pending += parts.length;
   }
   return current;
+}
+
+/** `p` with its leading `~` or `~/` expanded; an unknown `~user` is kept as is. */
+export function expandHome(p: string): string {
+  if (p !== "~" && !p.startsWith("~/")) return p;
+  return (process.env["HOME"] || homedir()) + p.slice(1);
+}
+
+/** `p` (`~` expanded) as written, under `root` when relative. */
+export function underRoot(root: string, p: string): string {
+  const q = expandHome(p);
+  return q.startsWith("/") ? q : `${root}/${q}`;
 }
 
 /** Entry at `p` with links followed, `undefined` when there is none: no entry, a dead link or a link loop; any other failure (EACCES, NUL…) throws. */

@@ -87,7 +87,7 @@ async function principal(argv: readonly string[]): Promise<number | null> {
   try {
     configureAudit({
       service: "toolhost",
-      auditDir: defaultAuditDir(process.env, path.resolve(import.meta.dirname, "..", "..", "..")),
+      auditDir: defaultAuditDir(process.env),
       hmacKeyPath: defaultAuditKeyPath(process.env),
       cleRequise: auditCleRequise(process.env),
     });

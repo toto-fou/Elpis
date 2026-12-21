@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/enhance.ts — the main model rewrites an image request before the engine gets it: a new image, a change to an existing one, or a video; strictly best effort: a failure, a timeout or a doubtful answer leaves the request as typed. */
 import { readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
 
 import { isErrno, safeSlice, trimChars, warnThrottled } from "@elpis/common";
-import { promptFolders, promptSource, racineDepot } from "@elpis/config";
 
 import { journal } from "../journal";
+import { promptFile } from "../prompts/systeme";
 import { appelEnrichissement } from "./ports";
 import type { AppelLlmEnrichissement, MessageLlm } from "./ports";
 
@@ -41,8 +40,7 @@ const fragments = new Map<string, [number, string]>();
 
 /** `apps/core/systems/<name>.md` (or its console version) read again when its date changes; `""` when missing or unreadable. */
 function fragment(name: string): string {
-  const folders = promptFolders(racineDepot());
-  const file = promptSource(join(folders.shipped, `${name}.md`), folders);
+  const file = promptFile(name);
   let mtime: number;
   try {
     mtime = statSync(file).mtimeMs;

@@ -46,7 +46,7 @@ export const BACKUP_HELP: CommandText = {
     `usage: ${USAGE}\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n` +
     "  {full,db,sandboxes}\n\noptions:\n" +
     "  -h, --help            show this help message and exit\n" +
-    "  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
+    "  --dest DEST           dossier de destination (défaut : backups/ du dossier de données)\n",
 };
 
 /** `./elpis backup [--dest DEST] [scope]`: scope and destination, or the help / usage error to print. */
@@ -134,7 +134,7 @@ export async function runBackup(argv: readonly string[], deps: BackupDeps = {}):
     ? mkdtempSync(path.posix.join(buildFolder(), "elpis-sauvegarde-"))
     : typeof rawDest === "string" && rawDest
       ? rawDest
-      : path.posix.join(config.PROJECT_ROOT, "backups");
+      : path.posix.join(config.DATA_DIR, "backups");
   if (!statIfPresent(dest)?.isDirectory()) {
     mkdirSync(dest, { recursive: true });
     chmodSync(dest, 0o700);

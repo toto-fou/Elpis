@@ -74,12 +74,6 @@ export function resolveRel(p: string, racine: string): string {
     .join("/")}`;
 }
 
-/** `p` (or `defaut` when empty) resolved physically, relative to `racine` (joined as written: `..` applies after links). */
-export function resolvePath(p: string, defaut: string, racine: string): string {
-  const chemin = p || defaut;
-  return realpathLenient(chemin.startsWith("/") ? chemin : `${racine}/${chemin}`);
-}
-
 /** Strict UTF-8 of the config files: an invalid byte throws (`isDecodeError`), a BOM is kept. */
 export const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 

@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { NOMS_HOTE } from "@elpis/sandbox";
 import { isErrno, warnThrottled } from "@elpis/common";
-import { config, racineDepot, safeSandboxName } from "@elpis/config";
+import { config, inUserDb, safeSandboxName } from "@elpis/config";
 import { O_PATH } from "@elpis/security";
 import { Agent, request } from "undici";
 
@@ -17,10 +17,10 @@ const DOSSIER_AGENT = ".elpis-agent";
 /** Sous-dossier des jetons dans le dossier d'exécution de l'hôte d'outils. */
 const DOSSIER_JETONS = "navigateur";
 
-/** Dossier des jetons du navigateur des bacs, privé à l'hôte d'outils (0700) : `RUNTIME_DIRECTORY` (son unité systemd), sinon `<racine>/user_db/run` ; jamais dans `<P>`. */
+/** Folder of the sandbox browser tokens, private to the tool host (0700): `RUNTIME_DIRECTORY` (its systemd unit), else `<data>/user_db/run`; never in `<P>`. */
 export function dossierJetonsNavigateur(): string {
-  const run = (process.env["RUNTIME_DIRECTORY"] ?? "").split(":")[0] ?? "";
-  return path.posix.join(run !== "" ? run : path.posix.join(racineDepot(), "user_db", "run"), DOSSIER_JETONS);
+  const run = process.env["RUNTIME_DIRECTORY"]?.split(":")[0];
+  return path.posix.join(run || inUserDb("run"), DOSSIER_JETONS);
 }
 
 /** Bornes des lectures au service d'un bac (le bac est hostile) ; réglables par les tests. */

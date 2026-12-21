@@ -10,7 +10,6 @@
   "app": {
     "db_path": "user_db/app.db",
     "session_secret": "",
-    "upload_dir": "user_db/uploads",
     "sandbox_dir": "user_sandboxes",
     "enable_model_selector": true
   },

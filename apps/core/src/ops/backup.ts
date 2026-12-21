@@ -17,7 +17,7 @@ import type { BigIntStats } from "node:fs";
 import path from "node:path";
 
 import { bestEffort, realpathLenient, statIfPresent } from "@elpis/common";
-import { config, configFile, safeSandboxName } from "@elpis/config";
+import { config, configFile, inUserDb, safeSandboxName } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import Database from "better-sqlite3";
 
@@ -570,7 +570,7 @@ async function build(
           }
         }
       }
-      const userDb = path.posix.join(config.PROJECT_ROOT, "user_db");
+      const userDb = inUserDb();
       if (statIfPresent(userDb) !== undefined) {
         const real = realpathLenient(dbFile);
         const parent = path.dirname(real);

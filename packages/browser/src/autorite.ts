@@ -27,7 +27,7 @@ import { createSecureContext } from "node:tls";
 import type { SecureContext } from "node:tls";
 
 import { groupeDonnees, journalDe, warnThrottled } from "@elpis/common";
-import { config } from "@elpis/config";
+import { inUserDb } from "@elpis/config";
 import { viaFd } from "@elpis/security";
 
 // ── DER ──────────────────────────────────────────────────────────────
@@ -184,12 +184,9 @@ function echeanceDe(pem: string): number {
   }
 }
 
-/** Dossier de l'autorité : `ELPIS_BROWSER_CA_DIR`, sinon `<racine>/user_db/browser-relay-ca`. */
+/** Folder of the authority: `ELPIS_BROWSER_CA_DIR`, else `<data>/user_db/browser-relay-ca`. */
 export function dossierAutorite(): string {
-  return (
-    (process.env["ELPIS_BROWSER_CA_DIR"] ?? "").trim() ||
-    path.posix.join(config.PROJECT_ROOT, "user_db", "browser-relay-ca")
-  );
+  return (process.env["ELPIS_BROWSER_CA_DIR"] ?? "").trim() || inUserDb("browser-relay-ca");
 }
 
 /** Dossier de l'autorité ouvert sans suivre de lien ; un compte par service : à cet hôte seul, sans droit du groupe ni des autres, sinon détail au journal et refus. */

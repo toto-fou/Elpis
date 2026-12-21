@@ -195,7 +195,7 @@ export async function ensureImageLoaded(
             .map((p) => `  • ${p}`)
             .join("\n") +
           "\n\nBuild l'image avec deploy/docker/sandbox/build_offline.sh " +
-          "et place le .tar.gz dans <app>/sandbox_images/.",
+          "et place le .tar.gz à l'un de ces emplacements.",
         progress_msg: "Archive introuvable",
       });
       return false;

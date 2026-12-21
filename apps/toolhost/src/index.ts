@@ -15,12 +15,12 @@ export {
   publicDict,
 } from "./config";
 export type { ToolhostConfig } from "./config";
-export { composer, stdioParDefaut } from "./composition";
+export { composer } from "./composition";
 export type { Composition, OptionsComposition } from "./composition";
 export { CycleDeVie } from "./cycle";
 export { currentSession, startSession } from "./files";
 export { endpointsView, exportMcpServers } from "./manifeste";
-export type { CommandeStdio, VueHote } from "./manifeste";
+export type { VueHote } from "./manifeste";
 export { creerServiceNatif, famillesNativesActives, ServiceNatif } from "./mcp/natives";
 export type { FabriqueNative, FamilleNative } from "./mcp/natives";
 export { FABRIQUES_NATIVES } from "./mcp/registre";

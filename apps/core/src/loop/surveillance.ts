@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { bestEffort, estDict, fixedText, isErrno, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { config } from "@elpis/config";
 
 import {
   callArguments,
@@ -33,7 +34,7 @@ function watchEnabled(): boolean {
 }
 
 function watchDir(): string {
-  return (process.env["LLAMA_WATCH_DIR"] ?? "").trim() || path.join("traces", "llm-watch");
+  return (process.env["LLAMA_WATCH_DIR"] ?? "").trim() || path.join(config.DATA_DIR, "traces", "llm-watch");
 }
 
 function jour(): string {

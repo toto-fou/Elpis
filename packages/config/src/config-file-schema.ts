@@ -630,7 +630,7 @@ const app = section({
   db_path: text("user_db/app.db"),
   max_recent_chats: int(100),
   max_upload_mb: int(50),
-  memory_dir: text(""),
+  memory_dir: text("user_db/memoire"),
   sandbox_dir: text("user_sandboxes"),
   /** Origins of cross-origin requests: the web app takes the list form only, the MCP endpoints a text or a list (`namedOrigins`). */
   cors_origins: originsAsWritten(),
@@ -646,8 +646,6 @@ const app = section({
   ax_dedup_any_ip: flag(false),
   /** Megabytes a sandbox may hold when the account has no override; 0 or less is unlimited. */
   sandbox_quota_mb: int(5120),
-  /** Folder of uploaded files, relative to the project root. */
-  upload_dir: text("user_db/uploads"),
   /** Whether the chat offers the model selector to every account. */
   enable_model_selector: flag(false),
   context_config_path: text("packages/config/context_config.json"),

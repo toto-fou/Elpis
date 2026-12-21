@@ -21,9 +21,9 @@ function markContent(el: Element): void {
   if (!isSlidable(el)) for (const c of el.children) c.classList.add("volet-contenu");
 }
 
-/** The rail an element belongs to, when that rail glides (`data-volet-rail`). */
+/** The rail an element belongs to, when that rail glides (`data-slide-rail`). */
 function railOf(el: Element | null | undefined): HTMLElement | null {
-  const rail = el?.closest("[data-volet-rail]");
+  const rail = el?.closest("[data-slide-rail]");
   return isSlidable(rail) ? rail : null;
 }
 
@@ -65,12 +65,11 @@ export function useSlidePanel(
   let trigger: HTMLElement | null = null;
   let leaving: HTMLElement | null = null;
   let giveBack = false;
-  let root: Element | null = null;
   // Read at the gesture, before the render: everything is still where the user sees it, the active element is still theirs.
   watch(
     open,
     (v) => {
-      openGesture(railOf(collapsed?.()) ?? root);
+      openGesture();
       if (v) trigger = activeEl();
       else leaving = activeEl();
       if (v || !shown) expanded.value = v;
@@ -81,7 +80,6 @@ export function useSlidePanel(
   const hooks: SlidePanelHooks = {
     onBeforeEnter(el) {
       shown = true;
-      root = el;
       markContent(el);
     },
     onEnter(el) {

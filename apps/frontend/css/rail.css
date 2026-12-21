@@ -160,11 +160,6 @@ aside.elpis-slide-panel .elpis-rail-flyout {
       transparent 100%);
   pointer-events: none;
 }
-/* Header of a skin that paints it: past its edges too, still uncovered while a panel or the sidebar slides in. */
-main > header::before,
-main > header::after { content: ""; position: absolute; top: 0; bottom: -1px; width: 100vw; border-bottom: inherit; background: inherit; }
-main > header::before { right: 100%; }
-main > header::after { left: 100%; }
 
 .editor-layer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; visibility: hidden; z-index: 1; }
 .editor-layer.active { visibility: visible; z-index: 10; }
@@ -244,14 +239,16 @@ body.elpis-dark-surface .elpis-changed-line-highlight {
    layout once, then the panel and the blocks it moves aside glide to it on
    the compositor (`features/common/glide.ts`), at the same pace. A panel
    that leaves is out of the flow, above the page already in place.
-   The rail of the chat (`data-volet-rail`) does the same from the left: its
+   The rail of the chat (`data-slide-rail`) does the same from the left: its
    content stays in place, uncovered by its edge. The rail of the console: its
    width glides, its content keeps its final width and slides in. Direct
    children of that content carry `.volet-contenu`: a `> *` rule, or a variable
    inherited further down, would restyle all of it at each class of the
    transition (measured: 3 × 170 ms per closing, tree of 2,000 rows unfolded).
-   Reduced motion: size set at once, fade in place. */
+   What glides takes none of these classes, except under reduced motion: size
+   set at once, fade in place. */
 @property --volet-duree { syntax: "*"; inherits: false; }
+@property --slide-width { syntax: "*"; inherits: false; }
 .volet-contenu { --volet-duree: inherit; }
 .volet-enter-active { --volet-duree: var(--duree-longue); transition: opacity var(--volet-duree) var(--courbe-volet); }
 .volet-leave-active { --volet-duree: var(--duree); transition: opacity var(--volet-duree) var(--courbe-volet); }
@@ -271,9 +268,9 @@ aside.elpis-slide-panel { --volet-decalage: -1.5rem; }
     }
     .volet-leave-active > .volet-contenu { transform: translateX(var(--volet-decalage, 1.5rem)); }
     aside.elpis-slide-panel { transition: width var(--duree-longue) var(--courbe-volet); }
-    /* Rail of the chat: at its full width while it glides, its place in the page already the final one; no transition of its own. */
-    aside.elpis-slide-panel[data-volet-fige] { transition-duration: 0s; }
-    aside.elpis-slide-panel[data-volet-deplie] { width: var(--volet-largeur) !important; margin-right: var(--volet-marge); }
-    .elpis-slide-panel[data-volet-sortie] { position: absolute; top: 0; bottom: 0; left: 0; width: var(--volet-largeur) !important; flex: none; }
+    /* A width held for the time of a slide; no transition of its own for the rail of the chat meanwhile. */
+    aside.elpis-slide-panel[data-slide-still] { transition-property: opacity; }
+    [data-slide-full], [data-slide-out] { flex: none; width: var(--slide-width) !important; }
+    .elpis-slide-panel[data-slide-out] { position: absolute; top: 0; bottom: 0; left: 0; }
 }
 

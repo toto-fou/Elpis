@@ -51,16 +51,16 @@ const dimmed = computed(() => {
 // A question some skins set in a bubble on the right: it slides with that side of the thread.
 const row = useTemplateRef<HTMLDivElement>("row");
 const AVATAR_COLUMN_PX = 56;
-if (props.entry.msg.role === "user")
-  followSlidePanels({
-    block: () => row.value?.lastElementChild as HTMLElement | null | undefined,
-    anchor: () => {
-      const bubble = row.value?.lastElementChild;
-      if (!row.value || !bubble) return "left";
-      const gap = bubble.getBoundingClientRect().left - row.value.getBoundingClientRect().left;
-      return gap > AVATAR_COLUMN_PX ? "right" : "left";
-    },
-  });
+const bubble = (): HTMLElement | null =>
+  props.entry.msg.role === "user" ? ((row.value?.lastElementChild as HTMLElement | null) ?? null) : null;
+followSlidePanels({
+  block: bubble,
+  anchor: () => {
+    const gap =
+      (bubble()?.getBoundingClientRect().left ?? 0) - (row.value?.getBoundingClientRect().left ?? 0);
+    return gap > AVATAR_COLUMN_PX ? "right" : "left";
+  },
+});
 const flash = computed(
   () => thread.vsFlashIdx != null && members.value.some((m) => m.idx === thread.vsFlashIdx),
 );

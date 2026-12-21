@@ -16,6 +16,7 @@ import { useSlidePanel } from "../../features/common/slide-panel";
 import { explorerOverlaid, trackWidth } from "../../features/editor/layers";
 import { useEditorDomain } from "../../features/editor/domain";
 import { t } from "../../platform/i18n";
+import { reducedMotion } from "../../platform/motion";
 
 const ed = useEditorDomain();
 const root = ref<HTMLElement | null>(null);
@@ -49,7 +50,7 @@ watch(
   <!-- eslint-disable vue/multiline-html-element-content-newline -->
   <div
     v-if="shown && !ed.editorFullscreen"
-    data-volet-bord
+    data-slide-edge
     class="w-1 hover:w-1.5 cursor-col-resize flex-shrink-0 z-40 transition-colors group relative"
     :class="[
       skinned ? 'elpis-separateur-ed2' : 'bg-slate-700 hover:bg-blue-500',
@@ -61,7 +62,7 @@ watch(
   >
     <div class="absolute inset-y-0 -left-1 -right-1"></div>
   </div>
-  <Transition name="volet" v-bind="hooks">
+  <Transition name="volet" :css="reducedMotion()" v-bind="hooks">
     <div
       v-show="shown"
       ref="root"

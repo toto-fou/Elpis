@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/common/glide.ts — glide of the panels and of what they move aside: at a gesture the page takes its final layout once, then everything reaches its place on the compositor, neither layout nor paint of the page per frame. */
-import { getCurrentScope, nextTick, onScopeDispose } from "vue";
+import { nextTick, onScopeDispose } from "vue";
 
 import { log } from "../../platform/log";
 import { reducedMotion } from "../../platform/motion";
@@ -39,6 +39,7 @@ interface Follower {
 
 /** A panel or a rail that opens or closes. */
 interface Move {
+  readonly el: HTMLElement;
   readonly entering: boolean;
   /** Leaves the page its final layout; reads nothing after its own writes. */
   settle(): void;
@@ -50,6 +51,7 @@ interface Move {
 
 interface Gesture {
   readonly followers: Map<Follower, Box>;
+  /** The rail, and what is displayed beside it: chat, panels, pages. */
   readonly seen: Map<HTMLElement, Box>;
   readonly held: Undo[];
   readonly moves: Move[];
@@ -68,6 +70,7 @@ const boxOf = (el: Element): Box => {
   return { left, width };
 };
 const px = (n: number): string => `${Math.round(n * 100) / 100}px`;
+const railOfPage = (): HTMLElement | null => document.querySelector("[data-slide-rail]");
 
 /** Element displayed (style only, no layout); true where the API is missing. */
 export function isShown(el: Element | null | undefined): el is HTMLElement {
@@ -87,28 +90,28 @@ export function isSlidable(el: Element | null | undefined): el is HTMLElement {
 /** Registers a block that glides aside with the panels, until the component is unmounted. */
 export function followSlidePanels(follower: Follower): void {
   followers.add(follower);
-  if (getCurrentScope()) onScopeDispose(() => followers.delete(follower));
+  onScopeDispose(() => followers.delete(follower), true);
 }
 
 /** At the gesture, before the render: where everything is seen; played once the page has its final layout. */
-export function openGesture(panel?: Element | null): Gesture | null {
-  if (reducedMotion()) return null;
-  if (!gesture) {
-    const places = new Map<Follower, Box>();
-    const held: Undo[] = [];
-    for (const f of followers) {
-      const el = (f.measured ?? f.block)();
-      if (!isShown(el)) continue;
-      places.set(f, boxOf(el));
-      if (f.hold) held.push(f.hold());
-    }
-    // One microtask first: the render this gesture asks for is not queued yet.
-    const played = Promise.resolve()
-      .then(() => nextTick())
-      .then(play);
-    gesture = { followers: places, seen: new Map(), held, moves: [], played };
+export function openGesture(): Gesture | null {
+  if (reducedMotion() || gesture) return gesture;
+  const places = new Map<Follower, Box>();
+  const held: Undo[] = [];
+  for (const f of followers) {
+    const el = (f.measured ?? f.block)();
+    if (!isShown(el)) continue;
+    places.set(f, boxOf(el));
+    if (f.hold) held.push(f.hold());
   }
-  if (isSlidable(panel) && isShown(panel)) gesture.seen.set(panel, boxOf(panel));
+  const rail = railOfPage();
+  const shown = [rail, ...(rail?.nextElementSibling?.children ?? [])].filter(isShown);
+  const seen = new Map(shown.map((el) => [el, boxOf(el)]));
+  // One microtask first: the render this gesture asks for is not queued yet.
+  const played = Promise.resolve()
+    .then(() => nextTick())
+    .then(play);
+  gesture = { followers: places, seen, held, moves: [], played };
   return gesture;
 }
 
@@ -143,6 +146,16 @@ function setStyles(el: HTMLElement, styles: Partial<CSSStyleDeclaration>): Undo 
   const former = Object.fromEntries(Object.keys(styles).map((k) => [k, Reflect.get(el.style, k)]));
   Object.assign(el.style, styles);
   return () => void Object.assign(el.style, former);
+}
+
+/** Holds a width over the one the component keeps setting, which stays the one to come back to. */
+function holdWidth(el: HTMLElement, width: number, state: "slideOut" | "slideFull"): Undo {
+  el.style.setProperty("--slide-width", px(width));
+  el.dataset[state] = "";
+  return () => {
+    el.style.removeProperty("--slide-width");
+    delete el.dataset[state];
+  };
 }
 
 /** Room for what glides past an edge of a block that clips it: its box grows there, its content is laid out as before. */
@@ -185,24 +198,15 @@ export function slidePanel(panel: HTMLElement, entering: boolean): Promise<Anima
   let undo: Undo = () => {};
   let from = 0;
   let to = 0;
-  return addMove(entering, (g) => {
+  return addMove(panel, entering, (g) => {
     const seen = g.seen.get(panel);
     return {
       settle() {
         place = slides.get(panel)?.place ?? seen ?? null;
         stopSlide(panel);
-        // Whole from the first frame: the fade of the transition's classes is for reduced motion, and would take the slide off the compositor.
-        const opaque = setStyles(panel, { opacity: "1" });
-        if (!entering) {
-          place ??= boxOf(panel);
-          panel.style.setProperty("--volet-largeur", px(place.width));
-          panel.dataset["voletSortie"] = "";
-        }
-        undo = () => {
-          opaque();
-          panel.style.removeProperty("--volet-largeur");
-          delete panel.dataset["voletSortie"];
-        };
+        if (entering) return;
+        place ??= boxOf(panel);
+        undo = holdWidth(panel, place.width, "slideOut");
       },
       measure() {
         const at = boxOf(panel);
@@ -215,16 +219,10 @@ export function slidePanel(panel: HTMLElement, entering: boolean): Promise<Anima
       start(timing) {
         const frames = [{ translate: px(from) }, { translate: px(to) }];
         const edge = panel.previousElementSibling;
-        if (entering && edge instanceof HTMLElement && "voletBord" in edge.dataset)
+        if (entering && edge instanceof HTMLElement && "slideEdge" in edge.dataset)
           glide(edge.animate(frames, timing));
         const fill = entering ? "none" : "forwards";
-        return begin(
-          panel,
-          panel.animate(frames, { ...timing, fill }),
-          place ?? boxOf(panel),
-          entering,
-          undo,
-        );
+        return begin(panel, panel.animate(frames, { ...timing, fill }), place!, entering, undo);
       },
     };
   });
@@ -237,7 +235,7 @@ export function slideRail(rail: HTMLElement, content: HTMLElement, entering: boo
   let place: Box = { left: 0, width: 0 };
   let from = 0;
   let to = 0;
-  return addMove(entering, (g) => {
+  return addMove(rail, entering, (g) => {
     const seen = g.seen.get(rail);
     return {
       settle: () => stopSlide(rail),
@@ -248,12 +246,17 @@ export function slideRail(rail: HTMLElement, content: HTMLElement, entering: boo
         const edge = seen ? seen.left + seen.width - place.left : 0;
         from = edge - full;
         to = (entering ? full : overlaid ? 0 : place.width) - full;
-        // Over the width the component keeps setting, which stays the one to come back to.
-        rail.style.setProperty("--volet-largeur", px(full));
-        rail.style.setProperty("--volet-marge", px(place.width - full));
-        rail.toggleAttribute("data-volet-fige", true);
-        rail.toggleAttribute("data-volet-deplie", true);
-        if (entering && !overlaid && page instanceof HTMLElement) undo.push(widen(page, "Left", -from));
+        rail.toggleAttribute("data-slide-still", true);
+        undo.push(
+          holdWidth(rail, full, "slideFull"),
+          setStyles(rail, { marginRight: px(place.width - full) }),
+        );
+        if (entering && !overlaid && page instanceof HTMLElement) {
+          // Widened, the page would carry off what is set on its edge.
+          const pinned = [...page.children].filter((el) => getComputedStyle(el).position === "absolute");
+          undo.push(widen(page, "Left", -from));
+          for (const el of pinned) undo.push(setStyles(el as HTMLElement, { left: px(-from) }));
+        }
         return Math.abs(to - from);
       },
       start(timing) {
@@ -267,11 +270,11 @@ export function slideRail(rail: HTMLElement, content: HTMLElement, entering: boo
         undo.push(() => still.cancel());
         const animation = rail.animate(way(1), options);
         return begin(rail, animation, place, entering, () => {
-          undo.forEach((f) => f());
-          rail.removeAttribute("data-volet-deplie");
           // Its width is read before its own transition comes back, which would play the way again.
+          rail.toggleAttribute("data-slide-still", true);
+          undo.forEach((f) => f());
           void rail.offsetWidth;
-          rail.removeAttribute("data-volet-fige");
+          rail.removeAttribute("data-slide-still");
         });
       },
     };
@@ -280,12 +283,13 @@ export function slideRail(rail: HTMLElement, content: HTMLElement, entering: boo
 
 /** Adds a move to the gesture in progress; without one (transition played outside a gesture), it is a gesture by itself. */
 function addMove(
+  el: HTMLElement,
   entering: boolean,
-  build: (g: Gesture) => Omit<Move, "entering" | "started">,
+  build: (g: Gesture) => Omit<Move, "el" | "entering" | "started">,
 ): Promise<Animation> {
   return new Promise((started) => {
     const g = openGesture();
-    g?.moves.push({ entering, started, ...build(g) });
+    g?.moves.push({ el, entering, started, ...build(g) });
   });
 }
 
@@ -295,14 +299,23 @@ function slideDuration(distance: number, entering: boolean): number {
   return stretch * (entering ? tokenDuration("--duree-longue", 260) : tokenDuration("--duree", 200));
 }
 
+/** The page takes its final layout once, everything is read in it, then everything starts from where it was seen. */
 function play(): void {
   const g = gesture;
   gesture = null;
   if (!g?.moves.length) return;
   for (const a of glides.keys()) endGlide(a);
+  const rail = railOfPage();
+  // Panels and pages this gesture neither opens nor closes; the chat glides by its blocks.
+  const beside = [...g.seen].filter(
+    ([el]) =>
+      el !== rail &&
+      !g.moves.some((m) => m.el === el) &&
+      ![...followers].some((f) => el.contains(f.block()!)),
+  );
+  for (const [el] of beside) if (!isLeaving(el)) stopSlide(el);
   // A rail that changes too (back from full screen) takes its width at once: its own transition would move the page under the glide.
-  const rail = document.querySelector<HTMLElement>("[data-volet-rail]");
-  rail?.toggleAttribute("data-volet-fige", true);
+  rail?.toggleAttribute("data-slide-still", true);
   for (const m of g.moves) m.settle();
   for (const restore of g.held) restore();
   const moved: { f: Follower; block: HTMLElement; was: Box; is: Box; shift: number; room: number }[] = [];
@@ -319,23 +332,57 @@ function play(): void {
     if (Math.abs(shift) >= 1 || (f.resized && Math.abs(was.width - is.width) >= 1))
       moved.push({ f, block, was, is, shift, room: 0 });
   }
-  rail?.removeAttribute("data-volet-fige");
+  const carried = beside
+    .filter(([el]) => isShown(el))
+    .map(([el, was]) => ({ el, was, is: boxOf(el) }))
+    .filter(({ was, is }) => Math.abs(was.left - is.left) >= 1);
+  if (rail && !slides.has(rail)) rail.removeAttribute("data-slide-still");
   const duration = Math.max(...g.moves.map((m) => slideDuration(m.measure(), m.entering)));
   const timing = { duration, easing: panelCurve() };
   for (const m of g.moves) m.started(m.start(timing));
+  for (const { el, was, is } of carried) carry(el, was, is, timing);
   for (const { f, block, was, is, shift, room } of moved) {
     const options = { ...timing, ...(f.pseudo && { pseudoElement: f.pseudo }) };
-    glide(
-      block.animate([{ translate: px(shift) }, { translate: "0px" }], options),
-      room > 0 ? widen(block, "Right", room) : undefined,
-    );
-    // Apart from the move, which stays on the compositor: a busy page then only holds the width back.
-    if (f.resized)
-      glide(
-        block.animate(
-          [was, is].map((b) => ({ width: px(b.width), maxWidth: "none", flexShrink: 0 })),
-          options,
-        ),
-      );
+    const move = block.animate([{ translate: px(shift) }, { translate: "0px" }], options);
+    glide(move, room > 0 ? widen(block, "Right", room) : undefined);
+    if (f.resized) resize(block, was, is, move, options);
   }
+}
+
+const isLeaving = (el: HTMLElement): boolean => "slideOut" in el.dataset;
+
+/** A panel or a page beside what opens or closes: it glides to its new place at its new width, covering what it leaves on its right. One already on its way out keeps its way on the screen. */
+function carry(el: HTMLElement, was: Box, is: Box, timing: KeyframeAnimationOptions): void {
+  const shift = was.left - is.left;
+  const slide = slides.get(el);
+  if (slide) {
+    const effect = slide.animation.effect as KeyframeEffect;
+    const moved = (k: ComputedKeyframe): Keyframe => ({
+      translate: px(parseFloat(String(k["translate"])) + shift),
+    });
+    effect.setKeyframes(effect.getKeyframes().map(moved));
+    return;
+  }
+  const room = was.width - is.width;
+  const undo = room < 1 ? [] : [widen(el, "Right", room), holdWidth(el, is.width + room, "slideFull")];
+  const animation = el.animate([{ translate: px(shift) }, { translate: "0px" }], timing);
+  begin(el, animation, is, true, () => undo.forEach((f) => f()));
+}
+
+/** Width of a block that glides, apart from its move: together they would leave the compositor, and a busy page would hold the whole block back. It starts at the very instant the compositor starts the move. */
+function resize(
+  block: HTMLElement,
+  was: Box,
+  is: Box,
+  move: Animation,
+  options: KeyframeAnimationOptions,
+): void {
+  const width = (b: Box): Keyframe => ({ width: px(b.width), maxWidth: "none", flexShrink: 0 });
+  const size = block.animate([width(was), width(is)], options);
+  size.pause();
+  glide(size);
+  move.ready.then(
+    () => (size.startTime = move.startTime),
+    (err: unknown) => log.debug("[panel] glide interrupted", err),
+  );
 }

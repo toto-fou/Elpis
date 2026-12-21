@@ -119,7 +119,6 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
       monacoRef.originalModel = d?.original ?? null;
       return d;
     },
-    smoothOpenLayout: () => page._smoothOpenLayout(),
     closeEditorCtxMenu: () => tools.closeEditorCtxMenu(),
     openEditorCtxMenu: (ev) => tools._openEditorCtxMenu(ev),
     editorCtxComplete: () => ai.editorCtxComplete(),
@@ -687,12 +686,11 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
               void saving.saveEditorContent({ path: p });
           },
           resize() {
-            // No layout per frame during the opening animation (jank).
-            if (showEditor.value && settings.value.enable_editor && !page.opening() && !imageQueued) {
+            if (showEditor.value && settings.value.enable_editor && !imageQueued) {
               imageQueued = true;
               requestAnimationFrame(() => {
                 imageQueued = false;
-                page._forceLayout();
+                page.robustLayout();
               });
             }
           },
@@ -771,7 +769,7 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     if (!showEditor.value) return;
     const p = activeTabPath.value;
     if (!p) {
-      page._smoothOpenLayout();
+      page.robustLayout();
       return;
     }
     const reread = !modelOk(p) || e.pathsNeedingReload.has(p);
@@ -788,7 +786,7 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
       log.debug("[editor] editor already disposed:", err);
     }
     tabs._restoreViewStateFor(p);
-    page._smoothOpenLayout();
+    page.robustLayout();
   }
 
   /** Session-end cleanup, signed out or expired: editors, Git state (credentials prefilled), terminals, viewers. */

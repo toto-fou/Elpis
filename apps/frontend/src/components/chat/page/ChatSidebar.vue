@@ -14,6 +14,7 @@ import HistoryList from "./HistoryList.vue";
 import AccountMenu from "./AccountMenu.vue";
 import MorePagesMenu from "./MorePagesMenu.vue";
 import NotificationsBell from "./NotificationsBell.vue";
+import { reducedMotion } from "../../../platform/motion";
 
 const b = useDomain(BAR_DOMAIN_KEY);
 const rail = ref<HTMLElement | null>(null);
@@ -44,7 +45,7 @@ const isCurrent = (id: string): boolean =>
 </script>
 
 <template>
-  <!-- `data-volet-rail`: unfolded and folded by the glide of the panels. In editor
+  <!-- `data-slide-rail`: unfolded and folded by the glide of the panels. In editor
                full screen, width 0 and `pointer-events-none` (no click on a sidebar at 0). -->
   <!-- Veil under lg: above the chat column (z 40), under the panel (z 50); a press closes it. -->
   <div
@@ -57,7 +58,7 @@ const isCurrent = (id: string): boolean =>
                bg-[#0f172a] hard-coded: each skin re-tints it through its tokens.
                Chat-side corners rounded (10 px); overflow-hidden clips the footer there. -->
   <aside
-    data-volet-rail
+    data-slide-rail
     class="elpis-slide-panel h-full flex flex-col shrink-0 border-r rounded-r-[10px] z-50 overflow-hidden"
     :class="[
       b.editorFullscreen ? 'pointer-events-none border-none' : '',
@@ -196,7 +197,7 @@ const isCurrent = (id: string): boolean =>
     <!-- ============================================================ -->
     <!--  EXPANDED VIEW (260px)                                         -->
     <!-- ============================================================ -->
-    <Transition name="volet" v-bind="brackets">
+    <Transition name="volet" :css="reducedMotion()" v-bind="brackets">
       <div v-show="b.showSidebar" class="w-[260px] flex flex-col flex-1 min-h-0">
         <!-- Header: BRAND (assistant) and panel collapse; search lives
                    in the "Conversations" section. The user account is

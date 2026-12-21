@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/editor/layout.test.ts — mise en page de Monaco : une seule mise en page immédiate (ni passes différées ni boucle d'images, l'observateur de taille suit les transitions), aucune pendant l'ouverture du panneau. */
+/** apps/frontend/test/editor/layout.test.ts — Monaco layout: one immediate layout (no deferred pass nor frame loop, the size observer follows what changes later), none by a timer when the panel opens. */
 import { effectScope, nextTick, ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,8 +39,8 @@ function world() {
   return { e, page, layout, total, scope };
 }
 
-describe("mise en page de Monaco", () => {
-  it("robustLayout : principal et diff tout de suite, panneau droit en vue scindée, rien après", () => {
+describe("Monaco layout", () => {
+  it("robustLayout: main and diff editors at once, right pane in split view, nothing after", () => {
     const m = world();
     m.page.robustLayout();
     expect([m.layout.instance, m.layout.diff, m.layout.instance2].map((f) => f.mock.calls.length)).toEqual([
@@ -55,7 +55,7 @@ describe("mise en page de Monaco", () => {
     m.scope.stop();
   });
 
-  it("plein écran : entrée et sortie sans boucle d'images ; la sortie met en page une fois après le rendu", async () => {
+  it("full screen: in and out without a frame loop; the way out lays out once after the render", async () => {
     const m = world();
     m.page.toggleEditorFullscreen();
     expect(m.e.editorFullscreen.value).toBe(true);
@@ -73,14 +73,13 @@ describe("mise en page de Monaco", () => {
     m.scope.stop();
   });
 
-  it("pendant l'ouverture du panneau, aucune mise en page ; une seule à la fin de la transition", () => {
+  it("opening of the panel: nothing is laid out by a timer, which would take frames from its slide", async () => {
     const m = world();
     m.e.showEditor.value = true;
-    m.page._smoothOpenLayout();
-    m.page.robustLayout();
+    await nextTick();
+    vi.advanceTimersByTime(2000);
     expect(m.total()).toBe(0);
-    vi.advanceTimersByTime(300);
-    expect(m.layout.instance).toHaveBeenCalledTimes(1);
+    m.page.disposeLayout();
     m.scope.stop();
   });
 });

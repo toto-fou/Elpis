@@ -47,9 +47,12 @@ function onKey(e: KeyboardEvent): void {
 </script>
 
 <template>
-  <header class="absolute top-0 left-0 right-0 z-20 pointer-events-none">
-    <!-- Past both edges: the thread still shows there while a panel or the sidebar slides in, under it. -->
-    <div class="elpis-chat-topfade absolute top-0 h-20" style="left: -100vw; right: -100vw"></div>
+  <!-- Past both edges: the thread still shows there while a panel or the sidebar slides in, under it. -->
+  <header
+    class="absolute top-0 left-0 right-0 z-20 pointer-events-none"
+    style="margin: 0 -100vw; padding: 0 100vw"
+  >
+    <div class="elpis-chat-topfade absolute inset-x-0 top-0 h-20"></div>
     <div class="relative flex items-start justify-between gap-3 px-3 md:px-4 pt-3">
       <div ref="title" class="flex items-center gap-2 min-w-0 pointer-events-auto">
         <button

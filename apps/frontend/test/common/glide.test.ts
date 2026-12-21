@@ -15,7 +15,7 @@ import {
 import type { App, EffectScope } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { followSlidePanels, slideEnd } from "../../src/features/common/glide";
+import { followSlidePanels, openGesture, slideEnd, slidePanel } from "../../src/features/common/glide";
 import { useSlidePanel } from "../../src/features/common/slide-panel";
 
 interface Played {
@@ -23,6 +23,7 @@ interface Played {
   frames: Keyframe[];
   options: KeyframeAnimationOptions;
   live: boolean;
+  animation?: { startTime: number | null };
   /** Ends the animation, as the browser does. */
   end(): Promise<void>;
 }
@@ -55,14 +56,26 @@ function animate(this: HTMLElement, frames: Keyframe[], options: KeyframeAnimati
     },
   };
   played.push(p);
-  return {
+  const self = {
     finished,
+    ready: Promise.resolve(),
+    effect: {
+      getKeyframes: () => p.frames,
+      setKeyframes: (f: Keyframe[]) => (p.frames = f),
+    },
+    // The compositor gives its own start to each animation, later than the page.
+    startTime: 1000 + played.length,
+    pause() {
+      self.startTime = null;
+    },
     cancel() {
       p.live = false;
       fail(new Error("cancelled"));
     },
     addEventListener: (_: string, f: () => void) => listeners.push(f),
-  } as unknown as Animation;
+  } as { startTime: number | null };
+  p.animation = self;
+  return self as unknown as Animation;
 }
 
 beforeEach(() => {
@@ -101,8 +114,8 @@ function page() {
     setup() {
       const { hooks } = useSlidePanel(() => state.open);
       return () => [
-        h("i", { "data-volet-bord": "" }),
-        h(Transition, { name: "volet", persisted: true, ...hooks }, () => [
+        h("i", { "data-slide-edge": "" }),
+        h(Transition, { name: "volet", css: false, persisted: true, ...hooks }, () => [
           withDirectives(h("div", { class: "elpis-slide-panel" }), [[vShow, state.open]]),
         ]),
       ];
@@ -110,19 +123,25 @@ function page() {
   });
   const host = document.createElement("div");
   document.body.appendChild(host);
-  app = createApp({ render: () => [h("main", [h("p", [h("b")])]), h(Panel)] });
+  app = createApp({
+    render: () => [
+      h("aside", { "data-slide-rail": "" }),
+      h("div", [h("main", [h("p", [h("b")])]), h(Panel), h("section")]),
+    ],
+  });
   app.mount(host);
   const q = (s: string): HTMLElement => host.querySelector(s) as HTMLElement;
   const [main, text, bubble, panel, edge] = [q("main"), q("p"), q("b"), q(".elpis-slide-panel"), q("i")];
+  const beside = q("section");
   flat(text);
-  const inFlow = (): boolean => panel.style.display !== "none" && !("voletSortie" in panel.dataset);
+  const inFlow = (): boolean => panel.style.display !== "none" && !("slideOut" in panel.dataset);
   const chat = (): number => PAGE - (inFlow() ? PANEL : 0);
   box(main, () => [0, chat()]);
   // Column of 60 % in the middle; the bubble on its right edge.
   box(text, () => [chat() * 0.2, chat() * 0.6]);
   box(bubble, () => [chat() * 0.8 - 100, 100]);
-  box(panel, () => (inFlow() ? [PAGE - PANEL, PANEL] : "voletSortie" in panel.dataset ? [0, PANEL] : [0, 0]));
-  return { main, text, bubble, panel, edge };
+  box(panel, () => (inFlow() ? [PAGE - PANEL, PANEL] : "slideOut" in panel.dataset ? [0, PANEL] : [0, 0]));
+  return { main, text, bubble, panel, edge, beside };
 }
 const press = async (open: boolean): Promise<void> => {
   state.open = open;
@@ -139,8 +158,6 @@ describe("panel on the right", () => {
     expect(way(edge)).toEqual(["300px", "0px"]);
     expect(of(panel)?.options).toMatchObject({ duration: 260, fill: "none" });
     expect(Object.keys(of(panel)?.frames[0] ?? {})).toEqual(["translate"]);
-    // Whole, not faded in: a transition of its opacity would take the slide off the compositor.
-    expect(panel.style.opacity).toBe("1");
     for (const p of [...played]) await p.end();
     expect(played.filter((p) => p.live)).toEqual([]);
     expect(panel.getAttribute("style") ?? "").toBe("");
@@ -152,16 +169,15 @@ describe("panel on the right", () => {
     await of(panel)?.end();
     await press(false);
     await vi.waitFor(() => expect(of(panel)?.options.fill).toBe("forwards"));
-    expect(panel.dataset["voletSortie"]).toBe("");
-    expect(panel.style.opacity).toBe("1");
-    expect(panel.style.getPropertyValue("--volet-largeur")).toBe("300px");
+    expect(panel.dataset["slideOut"]).toBe("");
+    expect(panel.style.getPropertyValue("--slide-width")).toBe("300px");
     // Laid out on the left edge once out of the flow: it starts where it was, 700 px further, and ends past its slot.
     expect(way(panel)).toEqual(["700px", "1000px"]);
     expect(of(panel)?.options.duration).toBe(200);
     expect(panel.style.display).toBe("");
     await of(panel)?.end();
     await vi.waitFor(() => expect(panel.style.display).toBe("none"));
-    expect(panel.dataset["voletSortie"]).toBeUndefined();
+    expect(panel.dataset["slideOut"]).toBeUndefined();
     expect(panel.getAttribute("style")).toBe("display: none;");
   });
 
@@ -225,6 +241,10 @@ describe("blocks moved aside", () => {
         { width: "420px", maxWidth: "none", flexShrink: 0 },
       ],
     ]);
+    // Started together: one frame apart, the bar would leave the edge of the panel.
+    const [move, size] = played.filter((p) => p.el === bar).map((p) => p.animation?.startTime);
+    expect(move).toEqual(expect.any(Number));
+    expect(size).toBe(move);
     expect(way(main)).toEqual(["150px", "0px"]);
     expect(of(main)?.options.pseudoElement).toBe("::before");
   });
@@ -272,6 +292,43 @@ describe("blocks moved aside", () => {
   });
 });
 
+describe("panels and pages beside the one that opens or closes", () => {
+  it("glide to their new place, covering what they leave on their right when they narrow", async () => {
+    const { panel, beside } = page();
+    flat(beside);
+    box(beside, () => (panel.style.display === "none" ? [400, 600] : [250, 450]));
+    await press(true);
+    expect(way(beside)).toEqual(["150px", "0px"]);
+    expect(beside.style.getPropertyValue("--slide-width")).toBe("600px");
+    expect([beside.style.marginRight, beside.style.paddingRight]).toEqual(["-150px", "150px"]);
+    await of(beside)?.end();
+    expect(beside.style.getPropertyValue("--slide-width")).toBe("");
+    expect(beside.dataset["slideFull"]).toBeUndefined();
+    expect([beside.style.marginRight, beside.style.paddingRight]).toEqual(["0px", "0px"]);
+  });
+
+  it("one that is on its way out keeps its way on the screen when the page moves under it", async () => {
+    const { panel, beside } = page();
+    await press(true);
+    await of(panel)?.end();
+    await press(false);
+    await vi.waitFor(() => expect(way(panel)).toEqual(["700px", "1000px"]));
+    const leaving = of(panel);
+    // Another panel opens meanwhile, and takes 200 px on the left of the page.
+    let opened = false;
+    beside.className = "elpis-slide-panel";
+    box(beside, () => [0, opened ? 200 : 0]);
+    box(panel, () => [opened ? 200 : 0, PANEL]);
+    openGesture();
+    opened = true;
+    void slidePanel(beside, true);
+    await vi.waitFor(() => expect(of(beside)).toBeDefined());
+    expect(of(panel)).toBe(leaving);
+    expect(leaving?.live).toBe(true);
+    expect(way(panel)).toEqual(["500px", "800px"]);
+  });
+});
+
 describe("rail on the left", () => {
   function railPage() {
     const Rail = defineComponent({
@@ -283,12 +340,12 @@ describe("rail on the left", () => {
             "aside",
             {
               class: "elpis-slide-panel",
-              "data-volet-rail": "",
+              "data-slide-rail": "",
               style: { width: wide.value ? "260px" : "48px" },
             },
             [
               withDirectives(h("nav"), [[vShow, !expanded.value]]),
-              h(Transition, { name: "volet", persisted: true, ...hooks }, () => [
+              h(Transition, { name: "volet", css: false, persisted: true, ...hooks }, () => [
                 withDirectives(h("section"), [[vShow, state.open]]),
               ]),
             ],
@@ -303,8 +360,8 @@ describe("rail on the left", () => {
     const [rail, content, main] = [q("aside"), q("section"), q("main")];
     const width = (): number =>
       parseFloat(
-        rail.hasAttribute("data-volet-deplie")
-          ? rail.style.getPropertyValue("--volet-largeur")
+        rail.hasAttribute("data-slide-full")
+          ? rail.style.getPropertyValue("--slide-width")
           : rail.style.width,
       );
     flat(main);
@@ -321,7 +378,7 @@ describe("rail on the left", () => {
     expect([main.style.marginLeft, main.style.paddingLeft]).toEqual(["-212px", "212px"]);
     await of(rail)?.end();
     expect([main.style.marginLeft, main.style.paddingLeft]).toEqual(["0px", "0px"]);
-    expect([...rail.attributes].map((a) => a.name)).not.toContain("data-volet-deplie");
+    expect([...rail.attributes].map((a) => a.name)).not.toContain("data-slide-full");
   });
 
   it("folds above the page, back to the width of its style; turned back halfway, it keeps the last one asked for", async () => {
@@ -330,10 +387,10 @@ describe("rail on the left", () => {
     await of(rail)?.end();
     await press(false);
     await vi.waitFor(() => expect(way(rail)).toEqual(["0px", "-212px"]));
-    expect([
-      rail.style.getPropertyValue("--volet-largeur"),
-      rail.style.getPropertyValue("--volet-marge"),
-    ]).toEqual(["260px", "-212px"]);
+    expect([rail.style.getPropertyValue("--slide-width"), rail.style.marginRight]).toEqual([
+      "260px",
+      "-212px",
+    ]);
     shown.set(rail, -100);
     state.open = true;
     await nextTick();
@@ -341,7 +398,7 @@ describe("rail on the left", () => {
     await vi.waitFor(() => expect(way(rail)).toEqual(["-100px", "0px"]));
     await of(rail)?.end();
     expect(rail.style.width).toBe("260px");
-    expect(rail.hasAttribute("data-volet-deplie")).toBe(false);
+    expect([rail.hasAttribute("data-slide-full"), rail.style.marginRight]).toEqual([false, ""]);
   });
 });
 

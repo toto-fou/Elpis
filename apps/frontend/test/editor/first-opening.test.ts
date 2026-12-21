@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/editor/first-opening.test.ts — first opening of the editor: Monaco waits for the end of the slide, a file to read is asked for at once, a failed load is tried again, its button knows whether files wait. */
+/** apps/frontend/test/editor/first-opening.test.ts — first opening of the editor: Monaco waits for the end of the slide, file to read or not, a failed load is tried again, its button knows whether files wait. */
 import { effectScope, ref } from "vue";
 import type { EffectScope } from "vue";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -27,24 +27,20 @@ afterEach(() => {
 
 function world() {
   const settings = ref<Record<string, unknown>>({ enable_editor: true });
-  const asked: string[] = [];
   const ed = scope.run(() =>
     setupEditor(
       new SessionManager(),
       { user: ref({ id: 1, username: "a" }), settings },
       {
         showToast: () => {},
-        http: clientSurFetch((url) => {
-          asked.push(url);
-          return null;
-        }),
+        http: clientSurFetch(() => null),
         openConfirm: () => Promise.resolve(true),
         openPrompt: () => Promise.resolve(null),
         showSidebar: ref(true),
       },
     ),
   )!;
-  return { ed, settings, asked };
+  return { ed, settings };
 }
 
 /** The editor panel, sliding in until `arrive` is called. */
@@ -87,12 +83,11 @@ it("closed before the end of the slide: Monaco is not started for nothing", asyn
   expect(loadMonaco).not.toHaveBeenCalled();
 });
 
-it("a file to read: asked for during the slide, Monaco after it", async () => {
-  const { ed, asked } = world();
+it("a file to read: Monaco waits for the end of the slide too", async () => {
+  const { ed } = world();
   const panel = slidingPanel();
   void ed.openFile("a.py");
   await vider();
-  expect(asked.filter((url) => url.includes("download"))).toEqual(["/api/sandbox/download?path=a.py"]);
   expect(loadMonaco).not.toHaveBeenCalled();
   panel.arrive();
   await vider();

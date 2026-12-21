@@ -1,54 +1,30 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/modals/domain.ts — injected domain of the chat windows and the common windows (transfer, run details): chat surface plus the keys of the legacy root (app.js, console) their templates read. */
+/** apps/frontend/src/features/chat/modals/domain.ts — injected domain of the chat windows and the common window (run details): chat surface plus the keys of the legacy root (app.js, console) their templates read. */
 import { inject, onMounted, provide } from "vue";
-import type { InjectionKey } from "vue";
+import type { InjectionKey, ShallowUnwrapRef } from "vue";
 
 import { log } from "../../../platform/log";
 import type { SurfaceChat } from "../core/chat";
 import type { ChatMessageData } from "../core/types";
+import type { AxWindow } from "./ax-memory";
 
-export interface TransferModalState {
-  active: boolean;
-  title: string;
-  filename?: string;
-  mode?: string;
-  error?: string;
-  done?: boolean;
-  waiting?: boolean;
-  waitLabel?: string;
-  elapsed: number;
-  indeterminate?: boolean;
-  percent: number;
-  loaded: number;
-  total?: number;
-}
-
-/** Legacy root keys read by the common windows (chat and console). */
-interface CommonRoot {
-  readonly transferModal: TransferModalState;
-  closeTransferModal(): void;
-  fmtBytes(n: number): string;
-  fmtElapsed(sec: number): string;
-}
-
-type CommonModalsDomain = CommonRoot &
-  Pick<
-    SurfaceChat,
-    | "runDetails"
-    | "closeRunDetails"
-    | "showRunDetails"
-    | "toggleRunEvent"
-    | "runDuration"
-    | "runEventLabel"
-    | "runEventMeta"
-    | "runEventState"
-    | "runClock"
-    | "runExportHref"
-    | "exportRun"
-    | "runInput"
-    | "runOutput"
-    | "runTokensTitle"
-  >;
+type CommonModalsDomain = Pick<
+  SurfaceChat,
+  | "runDetails"
+  | "closeRunDetails"
+  | "showRunDetails"
+  | "toggleRunEvent"
+  | "runDuration"
+  | "runEventLabel"
+  | "runEventMeta"
+  | "runEventState"
+  | "runClock"
+  | "runExportHref"
+  | "exportRun"
+  | "runInput"
+  | "runOutput"
+  | "runTokensTitle"
+>;
 
 interface InfoApplication {
   name: string;
@@ -61,15 +37,6 @@ interface InfoApplication {
   logoUrl?: string;
 }
 
-interface SiteAx {
-  site: string;
-  elements?: number;
-  paths?: number;
-  transitions?: number;
-  has_credentials?: boolean;
-  cred_username?: string;
-}
-
 /** Legacy root keys (app.js, app-settings.js, app-admin.js) read by the small chat windows. */
 interface MiscRoot {
   showInfoModal: boolean;
@@ -80,20 +47,13 @@ interface MiscRoot {
   readonly readmeContent: string;
   readonly helpSection: string;
   imgZoom: string | null;
-  showAxModal: boolean;
-  readonly axSites: readonly SiteAx[];
-  readonly axExpanded: Readonly<Record<string, boolean>>;
-  readonly axTrees: Readonly<Record<string, string>>;
-  readonly axTreeLoading: Readonly<Record<string, boolean>>;
-  readonly axLoading: boolean;
-  loadAxSites(): unknown;
-  toggleAxSite(site: string): unknown;
   goToAdmin(tab?: string): unknown;
   readonly user: { readonly role?: string } | null;
 }
 
 export type ChatModalsDomain = CommonModalsDomain &
   MiscRoot &
+  ShallowUnwrapRef<Omit<AxWindow, "openAxModal">> &
   Pick<
     SurfaceChat,
     | "templateFill"
@@ -137,10 +97,6 @@ export type ChatModalsDomain = CommonModalsDomain &
 export const MODALS_DOMAIN_KEY: InjectionKey<ChatModalsDomain> = Symbol("elpis:chat:modales");
 
 const COMMON_KEYS: Readonly<Record<keyof CommonModalsDomain, true>> = {
-  transferModal: true,
-  closeTransferModal: true,
-  fmtBytes: true,
-  fmtElapsed: true,
   runDetails: true,
   closeRunDetails: true,
   showRunDetails: true,

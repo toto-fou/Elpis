@@ -132,6 +132,12 @@ function slideWidth(el: Element, entering: boolean, atGesture = 0): Animation | 
   return a;
 }
 
+/** Resolved once the panel has stopped gliding, at once if it is not: heavy work started before would freeze it. */
+export async function slideEnd(el: Element | null): Promise<void> {
+  const slide = el && slides.get(el);
+  await slide?.finished.catch((err: unknown) => log.debug("[panel] glide interrupted", err));
+}
+
 // Duration of the CSS transition set on an element, delay included (ms).
 function transitionDuration(el: Element): number {
   const s = getComputedStyle(el);

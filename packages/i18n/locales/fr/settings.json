@@ -1184,7 +1184,17 @@
     },
     "shared": "Prompt partagé",
     "no_group": "Sans groupe",
-    "group": "Groupe"
+    "group": "Groupe",
+    "share_window": {
+      "aria": "Partager",
+      "title": "Transférer",
+      "group": "Groupe :",
+      "select_all": "Sélectionner tous les membres visibles",
+      "no_member": "Aucun membre disponible.",
+      "sending": "Envoi…",
+      "send": "Envoyer",
+      "quoted": "\"{{title}}\""
+    }
   },
   "templates": {
     "intro": "Un prompt réutilisable, avec des champs à remplir.",

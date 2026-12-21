@@ -174,7 +174,7 @@ const isCurrent = (id: string): boolean =>
         <NotificationsBell :compact="true" :active="!expanded" />
         <button
           :title="t('chat:page.sidebar.settings')"
-          data-precharge="reglages"
+          data-precharge="settings"
           class="w-9 h-9 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center transition-colors"
           @click="b.openSettings"
         >
@@ -475,7 +475,7 @@ const isCurrent = (id: string): boolean =>
 
             <button
               :title="t('chat:page.sidebar.settings')"
-              data-precharge="reglages"
+              data-precharge="settings"
               class="w-8 h-8 rounded-md hover:bg-white/10 text-slate-400 hover:text-white transition-colors flex items-center justify-center"
               @click="b.openSettings"
             >

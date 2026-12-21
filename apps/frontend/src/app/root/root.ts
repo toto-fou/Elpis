@@ -5,10 +5,6 @@ import * as Vue from "vue";
 import { computed, nextTick, onMounted, onUnmounted, proxyRefs, ref, watch } from "vue";
 import type { Ref } from "vue";
 
-import { setupAdmin } from "../../features/admin/console";
-import { setupAdminRuns } from "../../features/admin/runs";
-import { trackConsoleLoading } from "../../features/admin/page-loaders";
-import { setupAdminSkins } from "../../features/admin/skins";
 import { setupAuth } from "../../features/auth/auth";
 import { SessionManager } from "../../features/auth/session";
 import { setupChat } from "../../features/chat/core/chat";
@@ -154,8 +150,10 @@ interface ModuleContext {
   readonly ctx: RootCtx;
 }
 
-/** Modules only the chat page mounts: the console does not bundle them. */
+/** Modules only one of the two pages mounts: the other does not load them. */
 interface OptionalModules {
+  admin?(c: ModuleContext): NonNullable<Modules["admin"]>;
+  ax?(c: ModuleContext): NonNullable<Modules["ax"]>;
   editor?(c: ModuleContext): NonNullable<Modules["editor"]>;
   skills?(c: ModuleContext): NonNullable<Modules["skills"]>;
   routines?(c: ModuleContext): NonNullable<Modules["routines"]>;
@@ -171,8 +169,7 @@ const EMPTY_MODULES = (): Modules => ({
   chat: null,
   editor: null,
   admin: null,
-  adminSkins: null,
-  adminRuns: null,
+  ax: null,
   settings: null,
   skills: null,
   routines: null,
@@ -325,9 +322,6 @@ function createCtx(l: CtxLinks) {
     },
     get showEditor() {
       return m.editor ? m.editor.showEditor : undefined;
-    },
-    get monacoRef() {
-      return m.editor ? m.editor.monacoRef : undefined;
     },
     get models() {
       return m.editor ? m.editor.models : undefined;
@@ -619,7 +613,7 @@ export function createRoot(options: RootOptions = {}) {
     },
   });
 
-  // Split mode with no known address: same deduction as the server (paired port, otherwise the proxy's /admin).
+  // No known address: same deduction as the server (paired port, otherwise the proxy's /admin).
   function inferredConsoleAddress(): string {
     try {
       const u = new URL(window.location.href);
@@ -631,34 +625,15 @@ export function createRoot(options: RootOptions = {}) {
     }
   }
 
-  /** "Admin" button: the other process in split mode, otherwise the console inside the page (optional tab). */
+  /** "Admin" button: the console's own page (optional tab). */
   function goToAdmin(tab?: unknown): void {
-    const t = typeof tab === "string" && tab ? tab : "";
-    const anchor = t ? "#" + t : "";
-    if (adminAppUrl.value) {
-      window.location.href = adminAppUrl.value + anchor;
-      return;
-    }
-    const mode = typeof window.__APP_MODE__ === "string" ? window.__APP_MODE__ : "";
-    if (mode === "main" || mode === "admin") {
-      const deduced = inferredConsoleAddress();
-      if (deduced) {
-        window.location.href = deduced + anchor;
-        return;
-      }
-    }
-    void m.admin?.loadUsers();
-    if (t) void m.admin?.goAdminPage(t);
-    isAdminView.value = true;
+    const address = adminAppUrl.value || inferredConsoleAddress();
+    if (address) window.location.href = address + (typeof tab === "string" && tab ? "#" + tab : "");
   }
 
-  /** "Back to chat": console exit guard, then fold back into the page or return to the other process. */
+  /** "Back to chat": console exit guard, then the chat's page. */
   async function goToMainApp(): Promise<void> {
     if (m.admin && !(await m.admin.adminConfirmLeave())) return;
-    if (!consoleOnly) {
-      isAdminView.value = false;
-      return;
-    }
     window.location.href = mainAppUrl.value || "/";
   }
 
@@ -687,7 +662,6 @@ export function createRoot(options: RootOptions = {}) {
   function openChat(id: unknown): void {
     if (id == null) return;
     if (notifs) notifs.showNotifPanel.value = false;
-    if (isAdminView.value) isAdminView.value = false;
     currentView.value = "chat";
     void m.chat?.loadChat(String(id as string));
   }
@@ -727,16 +701,10 @@ export function createRoot(options: RootOptions = {}) {
       secrets: () => createSecretsApi(http),
     }),
   );
-  m.editor =
-    mountModule("setupEditor", optional.editor && (() => optional.editor?.(moduleContext) ?? null)) ?? null;
-  m.admin = mountModule("setupAdmin", () =>
-    setupAdmin(
-      Vue,
-      refs as unknown as Parameters<typeof setupAdmin>[1],
-      ctx as unknown as Parameters<typeof setupAdmin>[2],
-      http,
-    ),
-  );
+  const mount = <T>(name: string, factory: ((c: ModuleContext) => T) | undefined): T | null =>
+    mountModule(name, factory && (() => factory(moduleContext)));
+  m.editor = mount("setupEditor", optional.editor);
+  m.admin = mount("setupAdmin", optional.admin);
   m.settings = mountModule("setupSettings", () =>
     setupSettings(
       Vue,
@@ -745,23 +713,12 @@ export function createRoot(options: RootOptions = {}) {
       http,
     ),
   );
-  m.adminSkins = mountModule("setupAdminSkins", () => setupAdminSkins(ctx, http));
-  m.adminRuns = mountModule("setupAdminRuns", () => setupAdminRuns(http));
-  m.skills =
-    mountModule("setupSkillsMenu", optional.skills && (() => optional.skills?.(moduleContext) ?? null)) ??
-    null;
-  m.routines =
-    mountModule(
-      "setupRoutinesMenu",
-      optional.routines && (() => optional.routines?.(moduleContext) ?? null),
-    ) ?? null;
-  m.studio =
-    mountModule(
-      "setupStudio",
-      optional.studio && (() => optional.studio?.(moduleContext, () => m.chat) ?? null),
-    ) ?? null;
-  m.mascot =
-    mountModule("setupMascotte", optional.mascot && (() => optional.mascot?.(moduleContext) ?? null)) ?? null;
+  m.ax = mount("createAxWindow", optional.ax);
+  m.skills = mount("setupSkillsMenu", optional.skills);
+  m.routines = mount("setupRoutinesMenu", optional.routines);
+  const { studio } = optional;
+  m.studio = mount("setupStudio", studio && ((c) => studio(c, () => m.chat)));
+  m.mascot = mount("setupMascotte", optional.mascot);
 
   // ── Context menu: actions (chats, files, folders, explorer background) ──
   function handleContextAction(action: string): void {
@@ -801,13 +758,6 @@ export function createRoot(options: RootOptions = {}) {
     handleSessionExpired: sessionGuard.handleSessionExpired,
     editor: () => m.editor,
   });
-
-  // ── Console: loaders of the displayed page (console registry) ───────────
-  trackConsoleLoading(
-    isAdminView,
-    () => m.admin,
-    () => [m.admin, m.adminSkins, m.adminRuns],
-  );
 
   const chatScroll = createChatScroll({
     container: () => m.chat?.chatContainer.value,
@@ -1024,8 +974,7 @@ export function createRoot(options: RootOptions = {}) {
   // Wanted order: low-priority modules first, the root's own state last (it always wins).
   const rootObject = {
     ...m.admin,
-    ...m.adminSkins,
-    ...m.adminRuns,
+    ...m.ax,
     ...m.settings,
     ...m.skills,
     ...m.routines,

@@ -250,6 +250,41 @@ describe("marqueurs de reprise", () => {
     scope.stop();
   });
 
+  const wake = { role: "user", origin: "job_wake", content: "<job_event>" };
+  const said = (content: string, extra: Ev = {}) => ({ role: "assistant", content, ...extra });
+  it.each([
+    ["resumed by jobs: from the user's message", [said("A1"), wake, said("A2"), wake, said("A3")], 5, ["Q"]],
+    [
+      "earlier exchange kept",
+      [said("A1"), wake, said("A2"), { role: "user", content: "Q2" }, said("B")],
+      5,
+      ["Q", "A1", "<job_event>", "A2", "Q2"],
+    ],
+    [
+      "failed after a wake-up: that resume alone",
+      [said("A1"), wake, said("", { isError: true })],
+      3,
+      ["Q", "A1", "<job_event>"],
+    ],
+  ])("Regenerate, %s", async (_name, rest, index, sent) => {
+    const bodies: Ev[] = [];
+    vi.stubGlobal("fetch", async (_u: string, init: { body: string; signal: AbortSignal }) => {
+      bodies.push(JSON.parse(init.body) as Ev);
+      return reponseNdjson(
+        [{ type: "final", assistant: "new", chat_id: "c1", run_ids: [], metrics: null, persisted: true }],
+        init.signal,
+      );
+    });
+    const r = refs([{ role: "user", content: "Q" }, ...rest] as ChatMessageData[]);
+    const { api, scope } = monter(r);
+    let done = false;
+    void (api["retryGeneration"] as (i: number) => Promise<void>)(index).then(() => (done = true));
+    await jusqua(() => done);
+    expect((bodies[0]?.["messages"] as Ev[]).map((m) => m["content"])).toEqual(sent);
+    expect(r.messages.value.map((m) => m.content)).toEqual([...sent, "new"]);
+    scope.stop();
+  });
+
   it("Continuer pendant une génération, ou sur une bulle complète : rien ne part", async () => {
     const appels: string[] = [];
     vi.stubGlobal("fetch", async (u: string) => {

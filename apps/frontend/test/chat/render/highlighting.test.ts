@@ -34,9 +34,17 @@ let coloration: Module;
 let tranches: Tranche[] = [];
 let espion: { highlight: ReturnType<typeof vi.fn>; highlightAuto: ReturnType<typeof vi.fn> };
 
+/** Decorates an HTML through nodes, as the sanitiser does. */
+function wrapped(html: string): string {
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  wrapCodeBlocks(tpl.content);
+  return tpl.innerHTML;
+}
+
 function sourceDe(lang: string, texte: string): string {
   const echappe = texte.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return wrapCodeBlocks(`<pre><code class="hljs${lang ? " language-" + lang : ""}">${echappe}</code></pre>`);
+  return wrapped(`<pre><code class="hljs${lang ? " language-" + lang : ""}">${echappe}</code></pre>`);
 }
 
 function bloc(lang: string, texte: string, parent: HTMLElement = document.body): HTMLElement {
@@ -249,7 +257,7 @@ describe("blocs écartés", () => {
     const hote = document.createElement("div");
     hote.className = "markdown-body";
     hote.innerHTML =
-      wrapCodeBlocks('<pre><code class="hljs language-mermaid">a --&gt; b</code></pre>') +
+      wrapped('<pre><code class="hljs language-mermaid">a --&gt; b</code></pre>') +
       '<div class="code-wrapper"><pre><code class="language-py">x</code></pre></div>';
     document.body.appendChild(hote);
     coloration.scheduleHighlighting(document.body);

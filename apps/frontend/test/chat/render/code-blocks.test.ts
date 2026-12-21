@@ -9,6 +9,7 @@ import {
   wrapCodeBlocks,
 } from "../../../src/features/chat/render/code-blocks";
 import { markdownEngine } from "../../../src/features/chat/render/instance";
+import { createPurifier } from "../../../src/features/chat/render/sanitizing";
 import type { MarkdownEngine } from "../../../src/features/chat/render/markdown";
 
 vi.mock("../../../src/platform/vendor", () => ({
@@ -32,6 +33,14 @@ afterEach(() => {
   document.body.innerHTML = "";
   m.clearMarkdownCache();
 });
+
+/** Decorates an HTML through nodes, as the sanitiser does. */
+function wrapped(html: string): string {
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  wrapCodeBlocks(tpl.content);
+  return tpl.innerHTML;
+}
 
 function monter(html: string): HTMLElement {
   const el = document.createElement("div");
@@ -250,17 +259,41 @@ describe("balisage forgé par le modèle : aucune commande ne fonctionne", () =>
     const colore = (texte: string): string =>
       `<pre><code class="hljs language-xml"><span class="hljs-tag">${texte}</span></code></pre>`;
     const svg = colore("&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot;&gt;&lt;/svg&gt;");
-    expect(wrapCodeBlocks(svg)).toBe(svg);
-    expect(wrapCodeBlocks(colore("&lt;note&gt;à faire&lt;/note&gt;"))).toContain("code-wrapper");
+    expect(wrapped(svg)).not.toContain("code-wrapper");
+    expect(wrapped(colore("&lt;note&gt;à faire&lt;/note&gt;"))).toContain("code-wrapper");
   });
 
   it("l'habillage ne s'applique qu'au HTML déjà produit : du HTML brut non purifié n'est jamais habillé en dehors du moteur", () => {
-    const brut = wrapCodeBlocks('<pre><code class="language-py">a</code></pre>');
+    const brut = wrapped('<pre><code class="language-py">a</code></pre>');
     expect(brut).toContain(ACTION_ATTRIBUTE);
     expect(m.renderMarkdown('<pre><code class="language-py" onclick="x()">a</code></pre>')).not.toContain(
       "onclick",
     );
   });
+});
+
+describe("a block written inside attributes is not a block", () => {
+  const FORGED =
+    "<p title='<pre><code class='>a</p><p title='><form><input></form>'>b</p><p title='</code></pre>'>c</p>";
+
+  it("attributes stay whole, nothing is decorated, a real block next to them still is", () => {
+    const host = monter(m.renderMarkdown(FORGED + "\n\n```py\nx = 1\n```"));
+    expect([...host.querySelectorAll("p[title]")].map((p) => p.getAttribute("title"))).toEqual([
+      "<pre><code class=",
+      "><form><input></form>",
+      "</code></pre>",
+    ]);
+    expect(host.querySelector("form, input")).toBeNull();
+    expect(host.querySelectorAll(".code-wrapper").length).toBe(1);
+    expect(host.querySelector(".code-wrapper code")?.textContent).toBe("x = 1");
+  });
+});
+
+it("nothing left by the sanitiser gives an empty text, never the word null", () => {
+  const purify = { sanitize: () => null, addHook: () => {} } as unknown as Parameters<
+    typeof createPurifier
+  >[0];
+  expect(createPurifier(purify)("<pre>x</pre>", wrapCodeBlocks)).toBe("");
 });
 
 describe("Copier et Aperçu lisent le texte au moment du clic", () => {

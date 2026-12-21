@@ -1366,7 +1366,7 @@
     {
       "name": "git_commit",
       "title": "Git Commit",
-      "description": "v15 \u2014 Stage + commit in one shot. Refuses on protected branches.\n\nStaged changes are scanned for secrets (cloud keys, tokens, private keys, .env secrets): a hit refuses the commit with ``secrets_detected`` and masked ``findings``; ``allow_secrets=true`` commits anyway. Documentation example values are ignored, e.g. the AWS key ``AKIAIOSFODNN7EXAMPLE`` or values containing example, sample, dummy, fake, changeme or ``<...>``.",
+      "description": "v15 \u2014 Stage + commit in one shot. Refuses on protected branches.\n\nStaged changes are scanned for secrets (cloud keys, tokens, private keys, .env secrets, passwords in code): a hit refuses the commit with ``secrets_detected`` and masked ``findings``; ``allow_secrets=true`` commits anyway. Documentation example values are ignored, e.g. the AWS key ``AKIAIOSFODNN7EXAMPLE`` or values containing example, sample, dummy, fake, changeme or ``<...>``.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

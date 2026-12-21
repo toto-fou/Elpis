@@ -37,7 +37,23 @@ const MOTIFS: readonly Motif[] = [
   { kind: "stripe_live_key", re: /\b((?:sk|rk)_live_[A-Za-z0-9]{20,})/u },
   // clé d'API Google
   { kind: "google_api_key", re: /\b(AIza[0-9A-Za-z_-]{35})(?![0-9A-Za-z_-])/u },
+  // model provider keys (sk-…, sk-ant-…, sk-proj-…)
+  { kind: "llm_api_key", re: /(?<![\w-])(sk-(?=[\w-]*\d)[\w-]{20,}[\w.~+/=-]*)/u },
 ];
+
+/** Passwords written in code, for a commit only (a free text has its own rules below), last group: in an address, or quoted after the name of a secret, 8 characters with a digit at least; references, paths and development defaults (`postgres:postgres@`) set aside. */
+const CODE_FAMILIES: readonly Motif[] = [
+  {
+    kind: "url_password",
+    re: /:\/\/([^\s/?#@:"'<>`]*):((?![$%{[]|\1@|(?:pass(?:w(?:or)?d)?|secret|token)@)[^\s/?#@"'<>`]{4,})@/iu,
+  },
+  {
+    kind: "hardcoded_secret",
+    re: /(?:SECRET(?:[-_]?KEY)?|TOKEN|PASSW(?:OR)?D|PWD|PASSPHRASE|(?<![a-z])PASS|API[-_]?KEY|PRIVATE_?KEY|ACCESS_?KEY)(?:["']\s*,|["']?\]?\s*(?:(?::\s*\w+\s*)?[:=]=*>?|\|\||\?\?))\s*["'`]((?![$%{/]|#\{|https?:|[^"'`\s]*\\u)(?=[^"'`\s]*\d)[^"'`\s]{8,})["'`]/iu,
+  },
+];
+/** Tests, full of made-up passwords: only the known tokens are looked for. */
+const TEST_FILE = /(?:^|\/)(?:(?:tests?|__tests__|spec|fixtures?)\/|test_)|[._-](?:test|spec)\./iu;
 
 /** En-tête d'une clé privée PEM, OpenSSH ou PGP. */
 const CLE_PRIVEE = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/u;
@@ -73,12 +89,19 @@ function valeurEnv(brute: string): string {
   return /^\$\w|^\$\{/u.test(v) ? "" : v;
 }
 
-/** Trouvailles d'une ligne ajoutée (au plus une par ligne) ; `suite` : lignes ajoutées qui la suivent dans le même fichier. */
-function trouverDansLigne(fichier: string, texte: string, suite: readonly string[]): [string, string] | null {
-  for (const m of MOTIFS) {
-    const v = m.re.exec(texte)?.[1];
+/** First family found on a line, example values set aside. */
+function findFamily(families: readonly Motif[], text: string): [string, string] | null {
+  for (const m of families) {
+    const v = m.re.exec(text)?.at(-1);
     if (v && !EXEMPLE.test(v)) return [m.kind, masquer(v)];
   }
+  return null;
+}
+
+/** Trouvailles d'une ligne ajoutée (au plus une par ligne) ; `suite` : lignes ajoutées qui la suivent dans le même fichier. */
+function trouverDansLigne(fichier: string, texte: string, suite: readonly string[]): [string, string] | null {
+  const known = findFamily(MOTIFS, texte);
+  if (known) return known;
   const cle = CLE_PRIVEE.exec(texte);
   if (cle && !EXEMPLE.test(texte)) {
     const reste = texte
@@ -95,7 +118,8 @@ function trouverDansLigne(fichier: string, texte: string, suite: readonly string
     if (a && NOM_SECRET.test(a[1] ?? "") && v.length >= 4 && !EXEMPLE.test(v))
       return ["env_secret", `${a[1]}=****(${[...v].length} chars)`];
   }
-  return null;
+  const code = findFamily(CODE_FAMILIES, texte);
+  return code && !MODELE_ENV.test(fichier) && !TEST_FILE.test(fichier) ? code : null;
 }
 
 /** Chemin d'une ligne `+++ b/…` (forme entre guillemets de git comprise), `null` pour `/dev/null`. */
@@ -140,7 +164,7 @@ export function secretsDuDiff(diff: string): Trouvaille[] {
     else if (l.startsWith("@@")) [numero, entete] = [Number(/\+(\d+)/u.exec(l)?.[1] ?? 0), false];
     else if (!entete && l.startsWith("+") && fichier !== null) {
       const suite: string[] = [];
-      for (let j = i + 1; j < lignes.length && suite.length < 5 && (lignes[j] ?? "").startsWith("+"); j++)
+      for (let j = i + 1; l.includes("PRIVATE KEY") && suite.length < 5 && lignes[j]?.startsWith("+"); j++)
         suite.push((lignes[j] as string).slice(1));
       const t = trouverDansLigne(fichier, l.slice(1), suite);
       if (t) trouvailles.push({ file: fichier, line: numero, kind: t[0], preview: t[1] });

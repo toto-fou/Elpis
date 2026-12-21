@@ -21,6 +21,7 @@ import { ensureVendor } from "../../platform/vendor";
 import { createChunks } from "../../platform/deferred";
 import { registerPreloader, listenForIntent } from "../../platform/preload";
 import { whenIdle, runWhenQuiet, setBusyCheck, isBusy } from "../../platform/idle";
+import { isGliding } from "../../features/common/glide";
 import { FOCUSABLE_SELECTOR } from "../../utils/focus";
 import { provideEditorDomain } from "../../features/editor/domain";
 import { setupEditor } from "../../features/editor/editor";
@@ -190,7 +191,7 @@ for (const k of LAZY_NAMES) registerPreloader(k, () => lazy.preload(k));
 registerPreloader("editeur", () =>
   Promise.all([
     lazy.preload("git"),
-    r.editorHasTabs?.() && warmUpMonaco((f) => whenIdle(() => !isBusy() && f(), 1000)),
+    r.editorHasTabs?.() && warmUpMonaco((f) => whenIdle(() => !isBusy() && !isGliding() && f(), 1000)),
   ]),
 );
 const removeIntentListeners = listenForIntent();

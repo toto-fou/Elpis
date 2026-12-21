@@ -18,17 +18,12 @@ import { useEditorDomain } from "../../features/editor/domain";
 import { t } from "../../platform/i18n";
 
 const ed = useEditorDomain();
-// The splitter stays until the panel's exit ends: the chat column is laid out only once.
 const root = ref<HTMLElement | null>(null);
-const panel = useSlidePanel(
-  () => ed.showEditor && !!ed.settings.enable_editor,
-  undefined,
-  () => root.value,
-);
-const { expanded: expandedState } = panel;
+const shown = computed(() => ed.showEditor && !!ed.settings.enable_editor);
+const panel = useSlidePanel(() => shown.value);
 const hooks = {
   ...panel.hooks,
-  // Panel at its width before the content enters: Monaco, laid out hidden (0 × 0) or at another size, takes it back.
+  // Panel at its size: Monaco, laid out hidden or at another size, takes it back before the first frame.
   onEnter(el: Element): void {
     panel.hooks.onEnter(el);
     ed.robustLayout();
@@ -53,7 +48,8 @@ watch(
 <template>
   <!-- eslint-disable vue/multiline-html-element-content-newline -->
   <div
-    v-if="expandedState && !ed.editorFullscreen"
+    v-if="shown && !ed.editorFullscreen"
+    data-volet-bord
     class="w-1 hover:w-1.5 cursor-col-resize flex-shrink-0 z-40 transition-colors group relative"
     :class="[
       skinned ? 'elpis-separateur-ed2' : 'bg-slate-700 hover:bg-blue-500',
@@ -67,11 +63,11 @@ watch(
   </div>
   <Transition name="volet" v-bind="hooks">
     <div
-      v-show="ed.showEditor && ed.settings.enable_editor"
+      v-show="shown"
       ref="root"
       class="elpis-slide-panel flex flex-col h-full relative z-30"
       data-editor-root
-      :inert="ed.showEditor && ed.settings.enable_editor ? undefined : true"
+      :inert="shown ? undefined : true"
       :data-interface="skinned ? 'skin' : 'classic'"
       :class="[
         ed.editorFullscreen ? 'editor-fullscreen' : '',

@@ -7,12 +7,16 @@ import { runChatAction } from "../../../features/chat/page/chat-menu";
 import type { ChatAction } from "../../../features/chat/page/chat-menu";
 import { HEADER_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
 import { focusFirst, navigateMenu } from "../../../features/chat/page/menu-keyboard";
+import { followSlidePanels } from "../../../features/common/glide";
 import { t } from "../../../platform/i18n";
 import TransitionMenu from "../../common/TransitionMenu.vue";
 import ChatMenu from "./ChatMenu.vue";
 
 const ent = useDomain(HEADER_DOMAIN_KEY);
 const btn = useTemplateRef<HTMLButtonElement>("button");
+const title = useTemplateRef<HTMLDivElement>("title");
+followSlidePanels({ block: () => title.value, anchor: () => "left" });
+followSlidePanels({ block: () => btn.value, anchor: () => "right" });
 const menu = useTemplateRef<HTMLDivElement>("menu");
 
 function toggle(): void {
@@ -44,9 +48,10 @@ function onKey(e: KeyboardEvent): void {
 
 <template>
   <header class="absolute top-0 left-0 right-0 z-20 pointer-events-none">
-    <div class="elpis-chat-topfade absolute inset-x-0 top-0 h-20"></div>
+    <!-- Past both edges: the thread still shows there while a panel or the sidebar slides in, under it. -->
+    <div class="elpis-chat-topfade absolute top-0 h-20" style="left: -100vw; right: -100vw"></div>
     <div class="relative flex items-start justify-between gap-3 px-3 md:px-4 pt-3">
-      <div class="flex items-center gap-2 min-w-0 pointer-events-auto">
+      <div ref="title" class="flex items-center gap-2 min-w-0 pointer-events-auto">
         <button
           type="button"
           :title="

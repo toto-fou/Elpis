@@ -336,6 +336,10 @@ export function setupEditorTabs(
       await nextTick();
       void s.fs.loadSandboxFiles();
     }
+    const mode = vis._resolveFileViewMode(path);
+    // Read while the panel slides in: Monaco waits for its end.
+    const url = sandboxUrl("download?path=") + encodeURIComponent(path);
+    const text = mode === "monaco" ? http.response(url) : null;
     await l.initMonaco();
     const ed = monacoRef.instance;
     if (!ed) return;
@@ -351,7 +355,6 @@ export function setupEditorTabs(
     activeTabPath.value = path;
     e.editorFilePath.value = path;
 
-    const mode = vis._resolveFileViewMode(path);
     if (mode === "office") {
       if (models[path]) registry.dispose(path);
       originalFileContent[path] = "";
@@ -360,7 +363,7 @@ export function setupEditorTabs(
       return;
     }
     if (mode === "image") {
-      vis.imageViewerPath.value = sandboxUrl("download?path=") + encodeURIComponent(path);
+      vis.imageViewerPath.value = url;
       originalFileContent[path] = "";
       l.robustLayout();
       return;
@@ -388,7 +391,7 @@ export function setupEditorTabs(
     }
 
     try {
-      const reply = await http.response(sandboxUrl("download?path=") + encodeURIComponent(path));
+      const reply = await (text ?? http.response(url));
       if (reply.type === "ok") {
         const mtimeDisk = disk._mtimeOf(reply.headers);
         const diskSha = disk._shaOf(reply.headers);

@@ -4,11 +4,13 @@
 import { nextTick, useTemplateRef } from "vue";
 
 import { CHAT_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
+import { followSlidePanels } from "../../../features/common/glide";
 import { t } from "../../../platform/i18n";
 import { reducedMotion } from "../../../utils/dom";
 
 const conv = useDomain(CHAT_DOMAIN_KEY);
 const btn = useTemplateRef<HTMLButtonElement>("button");
+followSlidePanels({ block: () => btn.value, anchor: () => "center" });
 const GESTURES = ["wheel", "touchstart", "touchmove", "pointerdown", "keydown"] as const;
 const TOP_KEYS = new Set(["PageUp", "Home", "ArrowUp"]);
 let interrupt: (() => void) | null = null;

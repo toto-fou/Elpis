@@ -44,9 +44,8 @@ const isCurrent = (id: string): boolean =>
 </script>
 
 <template>
-  <!-- Width set at once, never animated: the content slides (transition
-               "panel"), clipped by `overflow: hidden`. In editor full screen,
-               width 0 and `pointer-events-none` (no click on a sidebar at 0). -->
+  <!-- `data-volet-rail`: unfolded and folded by the glide of the panels. In editor
+               full screen, width 0 and `pointer-events-none` (no click on a sidebar at 0). -->
   <!-- Veil under lg: above the chat column (z 40), under the panel (z 50); a press closes it. -->
   <div
     v-if="b.showSidebar && !b.editorFullscreen"
@@ -58,6 +57,7 @@ const isCurrent = (id: string): boolean =>
                bg-[#0f172a] hard-coded: each skin re-tints it through its tokens.
                Chat-side corners rounded (10 px); overflow-hidden clips the footer there. -->
   <aside
+    data-volet-rail
     class="elpis-slide-panel h-full flex flex-col shrink-0 border-r rounded-r-[10px] z-50 overflow-hidden"
     :class="[
       b.editorFullscreen ? 'pointer-events-none border-none' : '',

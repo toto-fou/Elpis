@@ -5,7 +5,7 @@ import { log } from "../../platform/log";
 import { computed, nextTick, onScopeDispose, ref, watch } from "vue";
 
 import { canonPath } from "../../utils/pure-utils";
-import { slideEnd } from "../common/slide-panel";
+import { slideEnd } from "../common/glide";
 import type { SessionManager } from "../auth/session";
 import { setupEditorTerminal } from "../terminal/sessions";
 import { setupEditorShortcutsHelp } from "./shortcuts-help";
@@ -608,9 +608,12 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     return monaco;
   }
 
-  /** Creates the editors once (concurrent calls shared); loads the Monaco module on the first call, a later call tries again after a failure. */
-  function initMonaco(): Promise<void> {
-    if (monacoRef.instance) return Promise.resolve();
+  const panelSlid = (): Promise<void> => slideEnd(document.querySelector("[data-editor-root]"));
+
+  /** Creates the editors once (concurrent calls shared), the panel in place: their work would take frames from its slide. Loads the Monaco module on the first call, a later call tries again after a failure. */
+  async function initMonaco(): Promise<void> {
+    await panelSlid();
+    if (monacoRef.instance) return;
     const create = (monaco: Monaco): void => {
       const el = document.getElementById("monaco-editor");
       if (!el) throw new Error("no editor on the page");
@@ -761,11 +764,11 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     showEditor.value = !showEditor.value;
     if (!showEditor.value) return;
     void fs.loadSandboxFiles();
-    await nextTick();
-    // No file to read yet: Monaco, whose start would freeze the slide, waits for its end.
-    if (!activeTabPath.value) await slideEnd(document.querySelector("[data-editor-root]"));
+    await panelSlid();
+    // Closed before it was there: nothing to start.
     if (!showEditor.value) return;
     await initMonaco();
+    if (!showEditor.value) return;
     const p = activeTabPath.value;
     if (!p) {
       page._smoothOpenLayout();

@@ -11,7 +11,7 @@ import {
 } from "../../../features/chat/page/domains";
 import { slideOnFirstSend } from "../../../features/chat/composer/first-send";
 import { useJobFailures } from "../../../features/chat/page/job-failures";
-import { followSlidePanels } from "../../../features/common/slide-panel";
+import { followSlidePanels } from "../../../features/common/glide";
 import { t } from "../../../platform/i18n";
 import PerchedMascot from "../../mascot/PerchedMascot.vue";
 import MentionMenu from "../composer/MentionMenu.vue";
@@ -44,11 +44,15 @@ const announceQuestionnaire = computed(() => {
 });
 // Nothing above the composer: a background task failure is reported by a toast.
 useJobFailures(p, useDomain(CHAT_DOMAIN_KEY));
-// Editor open or closed: the width of the input bar slides with it.
-followSlidePanels(() => p.composeColRef);
+// Panel open or closed: the input bar slides with it, its width too.
+followSlidePanels({ block: () => p.composeColRef, anchor: () => "center", resized: true });
 // First send (not opening a chat): read before the render that places the message.
 const page = useTemplateRef<HTMLElement>("page");
+// The light some skins paint behind the thread stays centred on it.
+followSlidePanels({ block: () => page.value, anchor: () => "center", pseudo: "::before" });
 const strip = useTemplateRef<HTMLDivElement>("strip");
+for (const pseudo of ["::before", "::after"] as const)
+  followSlidePanels({ block: () => strip.value, anchor: () => "center", pseudo });
 watch(
   () => p.messages.length === 0,
   (empty, before) => {

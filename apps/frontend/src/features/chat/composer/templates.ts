@@ -103,7 +103,7 @@ export function createTemplates(vue: TemplatesVueApi, refs: TemplatesRefs, ctx: 
   const templateFill = reactive<TemplateFillState>(EMPTY_FILL()) as TemplateFillState;
   // Template being filled in: how it reads, and the automatic values taken when it was opened.
   let reading: TemplateReading = readTemplate("");
-  let system: SystemValues = systemValues();
+  let system: SystemValues | undefined;
 
   function insert(text: string): void {
     const el = inputRef.value;
@@ -141,8 +141,9 @@ export function createTemplates(vue: TemplatesVueApi, refs: TemplatesRefs, ctx: 
 
   function filledTemplate(): TemplatePiece[] {
     const { template, values } = templateFill;
+    if (!template || !system) return [];
     const clipboard = values[CLIPBOARD_FIELD] ?? system.clipboard;
-    return fillTemplate(template?.content ?? "", reading, values, { ...system, clipboard });
+    return fillTemplate(template.content, reading, values, { ...system, clipboard });
   }
 
   async function openTemplate(tpl: Template | null | undefined, trial = false): Promise<boolean> {

@@ -26,7 +26,9 @@ export async function appelerConsole(
   if (signataire === undefined) throw new HttpError(502, MESSAGE_INJOIGNABLE);
   const hote = await sandboxHostFor(null, false);
   if (hote === null || !hote.token) {
-    log.warn("[console] aucun hôte d'outils déclaré pour les opérations Docker");
+    log.warn(
+      "[console] no usable tool host for Docker operations: check toolHosts and placement.host in mcp.json",
+    );
     throw new HttpError(502, MESSAGE_INJOIGNABLE);
   }
   try {

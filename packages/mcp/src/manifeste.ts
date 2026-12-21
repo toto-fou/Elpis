@@ -369,7 +369,7 @@ export class Manifest {
     return this.entrees().filter((e) => e.role === ROLE_APP && (e.enabled || !enabledOnly));
   }
 
-  /** The host a request resolves to: the key given, else the placement's, `main`, then the first declared. */
+  /** The host a request resolves to: the key given, else the placement's (never another in its place), else `main`, then the first declared. */
   chooseHost(key: string | null = ""): HostChoice {
     const known = (c: string): boolean =>
       c !== "" && (this.sandbox_hosts.has(c) || this.unreadableHosts.has(c));
@@ -377,12 +377,14 @@ export class Manifest {
     const k = (key ?? "").trim();
     if (known(k)) return as(k);
     if (this.placementBlocked) return { key: "", unreadable: true };
-    for (const c of [this.placement.host ?? "", "main"]) if (known(c)) return as(c);
     const first = this.hostOrder[0];
-    return first === undefined ? null : as(first);
+    if (first === undefined) return null;
+    const named = this.placement.host;
+    if (named) return known(named) ? as(named) : { key: named, unreadable: true };
+    return as(known("main") ? "main" : first);
   }
 
-  /** Descripteur d'hôte : clé donnée, sinon celle du placement, `main`, puis le premier déclaré. */
+  /** Descriptor of the chosen host; empty when there is none to read. */
   host(key: string | null = ""): HostDescriptor {
     const choice = this.chooseHost(key);
     if (choice === null || choice.unreadable) return {};
@@ -819,8 +821,10 @@ function synthetiser(warnings: string[]): Dict {
 function appliquerSurchargesEnv(m: Manifest, warnings: string[]): void {
   const servers = m.servers;
   const ths = [...servers.values()].filter((e) => e.role === ROLE_TOOLHOST);
-  const choice = m.chooseHost("");
-  const target = choice !== null && !choice.unreadable ? m.sandbox_hosts.get(choice.key) : undefined;
+  const { key, unreadable } = m.chooseHost("") ?? { key: "", unreadable: true };
+  // An undeclared placement leaves the variables to `main`, the local host they describe.
+  const undeclared = unreadable && key !== "" && !m.unreadableHosts.has(key);
+  const target = m.sandbox_hosts.get(undeclared ? "main" : key);
   const url = (process.env["LOCAL_MCP_URL"] || "").trim();
   if (url && (ths.length > 0 || m.declaresToolhost())) {
     const base = stripMcpPath(url);
@@ -955,6 +959,12 @@ function readPlacement(m: Manifest, root: Dict, warnings: string[]): void {
   const stripped = unknownKeys(placementSchema, prepared.value);
   if (stripped.length > 0) warnings.push(`placement : unknown key ignored (${stripped.join(", ")})`);
   m.placement = read.value;
+  if (read.value.host === undefined || m.hostOrder.includes(read.value.host)) return;
+  const host = (read.value.host = read.value.host.trim());
+  if (host && m.hostOrder.length > 0 && !m.hostOrder.includes(host))
+    warnings.push(
+      `placement/host : ${JSON.stringify(host)} is not declared in toolHosts or sandboxHosts, no other host takes its place`,
+    );
 }
 
 function construire(

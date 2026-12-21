@@ -6,6 +6,40 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.8 — 2026-12-21
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.** Sandbox containers are recreated once: files in `/work` stay, commands still running in a sandbox stop.
+- **Saved browser sessions** move out of the sandbox by themselves the first time the browser is used.
+
+### Added
+
+- **Stopped Git operations.** A merge, a rebase, a pull or a stash that stops on conflicts is shown in the Git view with its files: **Keep**, **Take**, **Continue** or **Abort**. Aborting gives your other changes back. The guide explains it.
+- **`ELPIS_DATA_DIR`**, one folder for all the data of an instance. Unset, nothing changes. `./elpis` and the installer do not know it yet: leave it unset for now.
+
+### Changed
+
+- **Panels glide smoothly.** The editor, MCP, Generation and the sidebar slide together with the conversation and the input bar, which no longer drifts. With files left open, the editor shows their text once it is in place.
+- **Faster start.** The chat page no longer loads the console.
+- **The browser of a sandbox** runs under an account of its own, and the host keeps its saved sessions. Downloads, PDF, traces and videos still arrive in `/work`. With one account per service, restoring a backup leaves the saved sessions out and says so.
+- **Git accounts:** changing the server of an account asks for its token again. Failures are told in the service's own words.
+- **Git actions that would replace a file Git does not track** are refused, with the names.
+- **Faster Git view:** a commit of 200 files opens in 6 ms instead of 30, 12 repositories are listed in 35 ms instead of 150.
+
+### Fixed
+
+- **Git view and agent Git tools:** a default branch that is not called `master`, file names with accents or spaces, switching branches with the Git version of the sandbox.
+- **Images** of a failed browser step and of a visual comparison open again.
+- **Routines** without a system prompt of their own keep the default one in front of their skills.
+- **Upgrade:** a prompt shipped up to 0.2.0 and never edited no longer hides the later versions. One already frozen is reset from the console.
+- **Prompt sharing window:** its texts are back.
+- **Editor** no longer blank after an expired session.
+
+### Removed
+
+- **Uploads folder** setting of the console (`app.upload_dir`), which nothing used. A value still in `config.json` is ignored.
+
 ## 0.4.7 — 2026-12-19
 
 ### Upgrading

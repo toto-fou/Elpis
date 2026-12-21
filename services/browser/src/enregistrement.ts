@@ -70,6 +70,7 @@ export async function recordEvent(
     if (cadres.length) evt = { ...evt, frames: cadres };
   }
   // Gesture by `ref` or by a fallback text: the stable selector is read on the element, at the time of the gesture.
+  const typed = evt.action === "fill" || evt.action === "type";
   const parTexte = evt.selector && isLikelyText(evt.selector);
   if (
     locator &&
@@ -79,9 +80,10 @@ export async function recordEvent(
     const l = await locator
       .evaluate(decrireElement, null, { timeout: 1000 })
       .catch(tolerated("enregistrement.evaluate", null));
-    if (l) evt = { ...evt, locator: l };
+    // The text of a field just filled is the value typed, not a target.
+    if (l && !(typed && "text" in l)) evt = { ...evt, locator: l };
   }
-  if (evt.action === "fill" || evt.action === "type")
+  if (typed)
     evt = masquerSecret(evt, locator ? await attributsDuChamp(locator) : {}, session._recorder.variables);
   if (evt.action === "eval") evt = { ...evt, script: masquerScript(evt.script).slice(0, 300) };
   const url = masquerUrl(evt.url);

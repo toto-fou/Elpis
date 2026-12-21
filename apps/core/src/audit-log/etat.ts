@@ -6,7 +6,7 @@ import { readdir, readFile, stat, statfs } from "node:fs/promises";
 import { basename, join } from "node:path";
 
 import { bestEffort, isErrno, tailleLisible, warnThrottled, trimEndChars } from "@elpis/common";
-import { racineDepot } from "@elpis/config";
+import { config } from "@elpis/config";
 import type { EtatJournal as EtatJournalContrat } from "@elpis/contracts";
 import { etatEcritureAudit, FICHIER_AUDIT } from "@elpis/security";
 
@@ -38,8 +38,6 @@ interface OptionsEtat {
   reglages?: ReglagesJournalLus;
   /** Lecture d'un fichier de règle ou de certificat (tests). */
   lire?: (chemin: string) => Promise<string>;
-  /** Racine du dépôt, pour reconnaître le dossier de repli `logs/audit`. */
-  racine?: string;
 }
 
 /** Incrémenté à chaque oubli : un calcul commencé avant ne repeuple pas le cache avec un état périmé. */
@@ -338,7 +336,7 @@ async function calculerEtat(o: OptionsEtat, partage: boolean): Promise<EtatJourn
   const limite = jourLimite(t, reglages.retention_days);
   const base: Omit<EtatJournal, "alerts"> = {
     directory: dossier,
-    fallback_directory: trimEndChars(dossier, "/") === join(o.racine ?? racineDepot(), "logs", "audit"),
+    fallback_directory: trimEndChars(dossier, "/") === join(config.DATA_DIR, "logs", "audit"),
     mode: st ? (st.mode & 0o7777).toString(8).padStart(4, "0") : null,
     group_id: st ? st.gid : null,
     world_readable: st ? (st.mode & 0o004) !== 0 : false,

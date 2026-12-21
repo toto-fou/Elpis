@@ -160,7 +160,7 @@ export async function demarrerBase(o: OptionsDemarrage = {}): Promise<{ base: Ba
   const log = journal("db");
   const reglages = reglagesBase();
   if (reglages.backend === "sqlite") {
-    for (const corrige of durcirDroits(reglages.path, config.PROJECT_ROOT))
+    for (const corrige of durcirDroits(reglages.path, config.DATA_DIR))
       log.info(`droits resserrés : ${corrige}`);
   }
   const nouvelle = ouvrirBase(reglages, o.garde ? { garde: o.garde } : {});

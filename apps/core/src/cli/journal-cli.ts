@@ -3,24 +3,21 @@
 import { existsSync } from "node:fs";
 import { userInfo } from "node:os";
 
-import { racineDepot } from "@elpis/config";
 import {
   arreterAudit,
   auditEvent,
   configureAudit,
   auditCleRequise,
+  defaultAuditDir,
   defaultAuditKeyPath,
   demarrerAudit,
 } from "@elpis/security";
-
-import { dossierAudit } from "./audit";
 
 /** Détails de la ligne à écrire ; `action` la fixe quand la commande ne la connaît qu'après analyse de ses arguments. */
 export type RetenirAudit = (details: Record<string, unknown>, action?: string) => void;
 
 interface ReglagesAuditCli {
   env?: NodeJS.ProcessEnv;
-  racine?: string;
   /** Compte du système qui a lancé la commande (défaut : `SUDO_USER`, sinon le compte courant). */
   utilisateurOs?: string;
 }
@@ -29,7 +26,7 @@ interface ReglagesAuditCli {
 function ecrire(action: string, details: Record<string, unknown>, code: number, r: ReglagesAuditCli): void {
   try {
     const env = r.env ?? process.env;
-    const dossier = dossierAudit(env, r.racine ?? racineDepot());
+    const dossier = defaultAuditDir(env, existsSync);
     if (!existsSync(dossier)) {
       process.stderr.write(
         `journal de sécurité : ${dossier} absent, ligne ${action} non écrite (sudo ./elpis audit setup)\n`,

@@ -4,7 +4,7 @@ import { statSync } from "node:fs";
 import path from "node:path";
 
 import { trimWhiteSpace } from "@elpis/common";
-import { racineDepot } from "@elpis/config";
+import { config } from "@elpis/config";
 
 import { warnUnlessAbsent } from "./absence";
 
@@ -24,16 +24,16 @@ export function effectiveImage(configured: string): string {
   return image && imageRepo(image) !== imageRepo(DEFAULT_IMAGE) ? image : DEFAULT_IMAGE;
 }
 
-/** `_candidate_tar_paths` : `$ELPIS_SANDBOX_IMAGE_TAR`, puis `sandbox_images/` et `deploy/docker/sandbox/` du dépôt. */
+/** Where the image archive is looked for: `$ELPIS_SANDBOX_IMAGE_TAR`, then `sandbox_images/` of the data folder, then `deploy/docker/sandbox/` of the code. */
 export function candidateTarPaths(image: string): string[] {
   const sur = image.replaceAll(":", "-").replaceAll("/", "-");
   const noms = [`${sur}.tar.gz`, `${sur}.tar`];
-  const racine = racineDepot();
   const chemins: string[] = [];
   const env = process.env["ELPIS_SANDBOX_IMAGE_TAR"];
   if (env) chemins.push(env);
-  for (const nom of noms) chemins.push(path.posix.join(racine, "sandbox_images", nom));
-  for (const nom of noms) chemins.push(path.posix.join(racine, "deploy", "docker", "sandbox", nom));
+  for (const nom of noms) chemins.push(path.posix.join(config.DATA_DIR, "sandbox_images", nom));
+  for (const nom of noms)
+    chemins.push(path.posix.join(config.PROJECT_ROOT, "deploy", "docker", "sandbox", nom));
   return chemins;
 }
 

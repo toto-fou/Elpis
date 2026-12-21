@@ -14,13 +14,12 @@ import {
   openSync,
   readFileSync,
   readSync,
-  realpathSync,
   statSync,
   unlinkSync,
   writeSync,
 } from "node:fs";
 import { hostname } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
 import {
   bestEffort,
@@ -30,6 +29,7 @@ import {
   floatLiteral,
   modePartage,
 } from "@elpis/common";
+import { config } from "@elpis/config";
 
 import { journalDe } from "./ports";
 import { errnoIn } from "./trace";
@@ -130,14 +130,11 @@ function inscriptible(dossier: string): boolean {
   );
 }
 
-/** `_default_audit_dir` : ELPIS_AUDIT_DIR, sinon /var/lib/elpis/audit s'il est inscriptible, sinon <racine>/logs/audit. */
-export function defaultAuditDir(env: NodeJS.ProcessEnv, racine: string): string {
-  const explicite = env["ELPIS_AUDIT_DIR"];
-  if (explicite) return explicite;
-  if (inscriptible(DOSSIER_PROD)) return DOSSIER_PROD;
-  const repli = join(racine, "logs", "audit");
-  mkdirSync(repli, { recursive: true, mode: modePartage(0o750) });
-  return repli;
+/** Folder of the journal, never created here: `ELPIS_AUDIT_DIR`, else /var/lib/elpis/audit when `usable` (a service writes in it, a command only looks), else `<data>/logs/audit`. */
+export function defaultAuditDir(env: NodeJS.ProcessEnv, usable = inscriptible): string {
+  return (
+    env["ELPIS_AUDIT_DIR"] || (usable(DOSSIER_PROD) ? DOSSIER_PROD : join(config.DATA_DIR, "logs", "audit"))
+  );
 }
 
 /** Vrai quand l'installation exige une clé de signature (`ELPIS_AUDIT_KEY_REQUIRED=1`, posé avec `ELPIS_AUDIT_DIR` par `elpis`). */
@@ -265,20 +262,11 @@ export function oublierConfigurationAudit(): void {
   ecrivain = nouvelEcrivain();
 }
 
-/** Racine du dépôt comme `racineDepot()` de @elpis/config : `ELPIS_RACINE`, sinon trois niveaux au-dessus de ce fichier. */
-function racineParDefaut(): string {
-  const racine = process.env["ELPIS_RACINE"] || resolve(import.meta.dirname, "..", "..", "..");
-  return (
-    bestEffort("audit: realpath of the repository root", () => realpathSync(racine), DIRECTORY_UNUSABLE) ??
-    racine
-  );
-}
-
 /** Sans `configureAudit`, réglages de l'environnement comme `_auto_configure` : un échec garde l'audit, sans HMAC. */
 function etatCourant(): Etat {
   if (etat === null) {
     const service = (process.env["APP_SERVICE"] ?? "main").toLowerCase() || "main";
-    const auditDir = defaultAuditDir(process.env, racineParDefaut());
+    const auditDir = defaultAuditDir(process.env);
     try {
       configureAudit({
         service,

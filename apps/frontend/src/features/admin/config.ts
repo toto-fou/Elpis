@@ -190,8 +190,7 @@ function completeConfig(raw: Tree): ConfigAdmin {
     refresh_days: 30,
   });
 
-  if (c["app"])
-    fillMissing(section(c, "app"), { upload_dir: "user_db/uploads", sandbox_dir: "../user_sandboxes" });
+  if (c["app"]) fillMissing(section(c, "app"), { sandbox_dir: "user_sandboxes" });
 
   fillMissing(section(c, "features"), {
     office_preview: true,

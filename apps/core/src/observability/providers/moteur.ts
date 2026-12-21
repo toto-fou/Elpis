@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/providers/moteur.ts — widgets historiques du tableau de bord : activité, volume, performance, système et graphiques (shared_infra/observability/metrics/engine.py). */
+import { dirname } from "node:path";
+
 import { bestEffort, estDict, fixedText, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config, configFile } from "@elpis/config";
+import { config } from "@elpis/config";
 import { jsonGet, localStrftime, round as roundSql } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 
+import { cheminJournalCommun } from "../../events/journal-commun";
 import { gaugeUnionParams, gaugeUnionSql } from "../echantillonneur";
 import { storedAmount, storedCount, storedFigure, storedLabel } from "../figures-schema";
 import {
@@ -1112,25 +1115,17 @@ export function fournisseursMoteur(): Fournisseur[] {
       title: "Stockage : répartition",
       type: "doughnut",
       width: "1/4",
+      sansPeriode: true,
       getData: async (c) => {
-        const tailles: [string, number][] = [["Base de données", c.systeme.tailleBase()]];
-        const auMieux = async (f: () => Promise<number>): Promise<number> => {
-          return (await bestEffort("[observability] storage size widget", f)) ?? 0;
-        };
-        tailles.push(["Sandboxes", await auMieux(() => c.systeme.tailleDossier(config.SANDBOX_DIR))]);
-        tailles.push([
-          "Uploads",
-          await auMieux(async () => {
-            return c.systeme.tailleDossier(configFile().app.upload_dir);
-          }),
-        ]);
-        tailles.push(["Logs", await auMieux(() => c.systeme.tailleDossier("user_db/logs"))]);
+        const size = async (dir: string): Promise<number> =>
+          (await bestEffort("[observability] storage size widget", () => c.systeme.tailleDossier(dir))) ?? 0;
+        const folders = await Promise.all([config.SANDBOX_DIR, dirname(cheminJournalCommun())].map(size));
         return {
-          labels: tailles.map(([l]) => l),
+          labels: ["Base de données", "Sandboxes", "Logs"],
           datasets: [
             {
-              data: tailles.map(([, v]) => Number(fixedText(v / MO, 2))),
-              backgroundColor: ["#06b6d4", "#f97316", "#8b5cf6", "#94a3b8"],
+              data: [c.systeme.tailleBase(), ...folders].map((n) => Number(fixedText(n / MO, 2))),
+              backgroundColor: ["#06b6d4", "#f97316", "#94a3b8"],
               label: "Mo",
             },
           ],

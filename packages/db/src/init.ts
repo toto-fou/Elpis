@@ -269,8 +269,8 @@ export async function infoBase(base: Base, options: OptionsInfo): Promise<InfoBa
   };
 }
 
-/** `_harden_data_perms` (SQLite, avant ouvrirBase) : fichier et annexes en 0600 (0660 sous le groupe des données), dossier en 0700 s'il est `<racine>/user_db` (laissé à l'installation sous le groupe). */
-export function durcirDroits(chemin: string, racineProjet?: string): string[] {
+/** SQLite files before the base opens: the file and its companions in 0600 (0660 under the data group), the folder in 0700 when it is `<dataDir>/user_db` (left to the installation under the group). */
+export function durcirDroits(chemin: string, dataDir: string): string[] {
   if (chemin === ":memory:") return [];
   const corriges: string[] = [];
   const dossier = dirname(chemin);
@@ -279,11 +279,7 @@ export function durcirDroits(chemin: string, racineProjet?: string): string[] {
   if (!existsSync(chemin)) closeSync(openSync(chemin, "a", mode));
   const cibles: [string, number][] = ["", "-wal", "-shm", "-journal"].map((s) => [`${chemin}${s}`, mode]);
   try {
-    if (
-      racineProjet &&
-      groupeDonnees() === null &&
-      realpathSync(dossier) === realpathSync(join(racineProjet, "user_db"))
-    )
+    if (groupeDonnees() === null && realpathSync(dossier) === realpathSync(join(dataDir, "user_db")))
       cibles.push([dossier, 0o700]);
   } catch {
     cibles.length = 4;

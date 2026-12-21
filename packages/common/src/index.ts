@@ -42,7 +42,14 @@ export type { FabriqueJournal, Journal } from "./journal";
 export { formatGabarit, tailleLisible } from "./format";
 export { caseFold, isFolderNameAlnum } from "./unicode";
 export { decoderUtf8, ErreurDecodage, estErreurValeur, messageErreurOs, messageRmtree } from "./fichiers";
-export { matchesWildcard, realpathLenient, statIfPresent, UnresolvablePathError } from "./paths";
+export {
+  expandHome,
+  matchesWildcard,
+  realpathLenient,
+  statIfPresent,
+  underRoot,
+  UnresolvablePathError,
+} from "./paths";
 export {
   bitsInterdits,
   dossierDeConfiance,

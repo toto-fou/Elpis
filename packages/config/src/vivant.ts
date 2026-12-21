@@ -168,6 +168,11 @@ export function sandboxImportMaxPct(): number {
   return Math.max(1, Math.min(100, configFile().app.sandbox_import_max_pct));
 }
 
+/** A path under `user_db`, the state folder of the instance's data. */
+export function inUserDb(...parts: string[]): string {
+  return path.posix.join(config.DATA_DIR, "user_db", ...parts);
+}
+
 /** `name` in the database's folder, joined as written: a `..` of DB_PATH applies after the links before it, as for the database file itself. */
 export function besideDatabase(name: string): string {
   return `${path.posix.dirname(config.DB_PATH)}/${name}`;

@@ -3,7 +3,7 @@
 import { fixedText, stringifyExactInts } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { parseParams, textParam } from "@elpis/http";
-import { FAMILY_NAMES } from "@elpis/mcp";
+import { commandeStdioHote, FAMILY_NAMES } from "@elpis/mcp";
 import type { FastifyReply } from "fastify";
 
 import type { Famille } from "./app";
@@ -11,7 +11,7 @@ import { publicDict } from "./config";
 import type { ToolhostConfig } from "./config";
 import { currentSession, startSession } from "./files";
 import { endpointsView, exportMcpServers } from "./manifeste";
-import type { CommandeStdio, VueHote } from "./manifeste";
+import type { VueHote } from "./manifeste";
 import type { ServiceNatif } from "./mcp/natives";
 import { HTTP_MOUNT_PATH, SSE_MOUNT_PATH } from "./porte";
 
@@ -36,7 +36,6 @@ export function reponseJson(rep: FastifyReply, valeur: unknown): FastifyReply {
 interface ContexteSocle {
   readonly tc: ToolhostConfig;
   readonly natif?: ServiceNatif | null;
-  readonly stdio: (famille: string) => CommandeStdio;
   readonly demarreA?: number;
 }
 
@@ -67,7 +66,7 @@ function vue(ctx: ContexteSocle): VueHote {
     transports: transports(ctx),
     transportsDe: (f) => (ctx.natif?.sert(f) ? ctx.natif.transports() : []),
     familles: famillesVivantes(ctx),
-    stdio: ctx.stdio,
+    stdio: (f) => commandeStdioHote([f]),
   };
 }
 

@@ -28,7 +28,6 @@ const MAX_SESSIONS_PER_USER = 4;
 interface DependancesAdminVue {
   readonly base: Base;
   readonly journal: Journal;
-  readonly racine: string;
   readonly sondes: Sondes;
   readonly faits: Faits;
   /** `restart_paths` : chemins de config.json lus une fois au démarrage. */
@@ -120,7 +119,7 @@ export function creerFamilleAdminVue(dep: DependancesAdminVue): Famille {
     const depuis = query.since_ts ?? null;
     let evenements: unknown[] = [];
     try {
-      evenements = await lireEvenementsRecents(cheminJournalCommun(dep.racine), {
+      evenements = await lireEvenementsRecents(cheminJournalCommun(), {
         limit: limite,
         services,
         levels: niveaux,
@@ -192,7 +191,6 @@ function adminOverview(ctx: CoreContext): DependancesAdminVue {
   return {
     base,
     journal,
-    racine: ctx.root,
     sondes: sondesParDefaut({ base, journal }),
     faits: {
       ...faitsParDefaut({ base, journal, maintenant, enAttente }),

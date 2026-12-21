@@ -811,8 +811,6 @@
       "help": "History and locations on disk.",
       "recent_help": "Beyond that, the oldest are archived.",
       "recent": "Recent chats",
-      "uploads_help": "Files attached by users.",
-      "uploads": "Uploads folder",
       "sandboxes_help": "One subfolder per user.",
       "sandboxes": "Sandboxes folder"
     },

@@ -13,7 +13,6 @@ import type { IpConteneurApercu } from "@elpis/sandbox";
 import { configFile } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import { AgentClient, installerImportAncien } from "./files";
-import { commandeStdioHote } from "@elpis/mcp";
 import { Agent } from "undici";
 
 import type { Famille } from "./app";
@@ -36,7 +35,6 @@ import { metriqueHote } from "./files/metrique";
 import { boucleRepriseAx } from "./import-ax";
 import type { Journal } from "./journal";
 import { creerFamilleMandataireApercu } from "./mandataire-apercu";
-import type { CommandeStdio } from "./manifeste";
 import { CHEMINS_FACADE, contexteFacade, METHODES, traiterFacade } from "./mcp/facade";
 import type { ContexteFacade } from "./mcp/facade";
 import { avertirFamillesIgnorees, creerServiceNatif } from "./mcp/natives";
@@ -62,8 +60,6 @@ const NETTOYAGE_TERMINAUX_MS = 5 * 60_000;
 export interface OptionsComposition {
   readonly journal: Journal;
   readonly cycle?: CycleDeVie;
-  /** Point d'entrée stdio d'une famille ; défaut : `main.mjs --stdio --families <f>` de l'hôte (`commandeStdioHote`). */
-  readonly stdio?: (famille: string) => CommandeStdio;
   readonly delaiConnexionMs?: number;
   readonly demarreA?: number;
   /** IP du conteneur pour l'aperçu ; défaut : `ipConteneurApercu` de @elpis/sandbox (tests : doublure). */
@@ -92,11 +88,6 @@ export interface Composition {
   /** Un passage du balayage des terminaux (PTY inactifs, lignes abandonnées). */
   nettoyerTerminaux(): Promise<void>;
   fermer(): Promise<void>;
-}
-
-export function stdioParDefaut(famille: string): CommandeStdio {
-  const { command, args } = commandeStdioHote([famille]);
-  return { command, args };
 }
 
 function familleFacade(ctx: ContexteFacade): Famille {
@@ -200,12 +191,7 @@ export function composer(tc: ToolhostConfig, o: OptionsComposition): Composition
     natif,
     rappel,
     familles: [
-      creerFamilleSocle({
-        tc,
-        natif,
-        stdio: o.stdio ?? stdioParDefaut,
-        ...(o.demarreA !== undefined ? { demarreA: o.demarreA } : {}),
-      }),
+      creerFamilleSocle({ tc, natif, ...(o.demarreA !== undefined ? { demarreA: o.demarreA } : {}) }),
       creerFamilleBac({ journal: o.journal, ...(cycle ? { arret: cycle.signalArret } : {}) }),
       creerFamilleCaptures({ journal: o.journal }),
       creerFamilleTrames({ journal: o.journal }),

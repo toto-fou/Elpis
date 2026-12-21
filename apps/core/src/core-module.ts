@@ -52,7 +52,6 @@ export interface CoreContext {
   readonly mode: ModeApp;
   readonly base: Base;
   readonly journal: Journal;
-  readonly root: string;
   readonly auth: DependancesAuth & DependancesJetons;
   readonly cycle: CycleDeVie;
   readonly isLocalLoginAdminsOnly: () => boolean;

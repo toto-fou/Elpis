@@ -7,6 +7,7 @@ import contextlib
 import errno
 import fnmatch
 import grp
+import hashlib
 import json
 import os
 import pwd
@@ -60,7 +61,8 @@ USAGE = """usage : droits.py arbre DOSSIER GROUPE FICHIERS DOSSIERS [--proprio C
           their name is free, without following a link; name taken, other file system or refusal: left, traced (code 1)
         droits.py prompt-edits OVERRIDES SHIPPED FILE...
           console edits of the system prompts (each FILE: a changed shipped prompt or a file left in the old folder)
-          copied to OVERRIDES/<name> (created) when the name is free there and the bytes differ from SHIPPED/<name>,
+          copied to OVERRIDES/<name> (created) when the name is free there and the bytes differ from SHIPPED/<name>
+          and from every text shipped before 0.3.0,
           same owner, nothing followed or overwritten; name taken, link or refusal: left, traced (code 1)
         droits.py ecarter SANDBOXES
           entrée de SANDBOXES ou de SANDBOXES/_snapshots qui n'est pas un dossier, entrée de SANDBOXES/_snapshots/<compte>
@@ -1224,8 +1226,19 @@ def _read_prompt(path: str) -> tuple[bytes, os.stat_result] | None:
     return data, st
 
 
+# Git blob ids (12 digits) of every prompt shipped in system_prompts/ up to 0.2.0: an old shipped text is not a console edit.
+OLD_SHIPPED_PROMPTS = frozenset("""
+010b0841bcd0 0163eb25158a 07fd12d2da8f 084f3dc477f5 0aa0040db2ad 0ee7b498888f 1395d2021846 19170adbb458
+1a0d9ac53fd1 1ed5a4f7f307 28f3cb936f8b 29a50e6e032d 2e33c665ccc4 33656dc9ef14 338c019d581d 4f0f5a49bfde
+543ee7086440 565c1d0f8e28 576d2233a068 5ae5fcdfe675 6394dd3ed67e 63b9dc3da95c 6c76f67a455f 792721f31299
+8636735949e1 8a3a26ebfa26 954f2fdc18d4 a0977f30eb88 ab146468e1f8 af62dbf3e9a6 b05b36695f69 b3ebdac48c6f
+b9cbbf23d72c c00ed9928fa5 caa2e18b4aa6 db14bf583614 dda17f9ba6a8 e392c7ef379b e8ae9790542d eb8036891d94
+f1e11c1f8b25 f295c1d5e147 f607ddd3a305 f7bb9242d141 fc9e6f7fd631
+""".split())
+
+
 def prompt_edits(args: list[str]) -> bool:
-    """Console edits of the system prompts (FILE: a changed shipped prompt or a file left in the old folder) copied to OVERRIDES/<name> when that name is free there and the bytes differ from SHIPPED/<name>; exclusive creation, same owner, nothing followed or overwritten; True when nothing is left to report."""
+    """Console edits of the system prompts (FILE: a changed shipped prompt or a file left in the old folder) copied to OVERRIDES/<name> when that name is free there and the bytes differ from SHIPPED/<name> and from every text shipped before; exclusive creation, same owner, nothing followed or overwritten; True when nothing is left to report."""
     overrides, shipped, files = _net(args[0]), _net(args[1]), args[2:]
     ok = True
     try:
@@ -1243,6 +1256,8 @@ def prompt_edits(args: list[str]) -> bool:
                     ok = False
                     continue
                 data, st = read
+                if hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest()[:12] in OLD_SHIPPED_PROMPTS:
+                    continue
                 with contextlib.suppress(FileNotFoundError), open(os.path.join(shipped, name), "rb") as f:
                     if f.read() == data:
                         continue

@@ -1,132 +1,104 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/git/clone.ts — `git_clone` (git_tools.py) : clone par le relais authentifiant, avec le jeton du compte git de l'hôte lu par le core pour l'opération réseau seulement (aucun jeton n'est reçu de l'agent). */
+/** apps/toolhost/src/mcp/git/clone.ts — clone of the agent's tools (`git_clone`, `git_action clone`), through the authenticating relay with the token of the host's Git account, read by the core for the network operation only (no token is ever received from the agent). */
 import type { Dict } from "@elpis/common";
-import { warnThrottled, safeSlice } from "@elpis/common";
 import { AgentError } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
-import { agentEnAnglais } from "../anglais";
+import { agentEnAnglais, strErreurAnglais } from "../anglais";
 import {
-  baseParDefaut,
-  brancheValide,
-  errGit,
-  executerReseau,
-  jetonDisponible,
-  reussi,
-  strExc,
-} from "./commun";
-import type { CompteGit } from "./commun";
+  containerCwd,
+  gitError,
+  failureReason,
+  pathParts,
+  repoGit,
+  runGitNetwork,
+  succeeded,
+  validBranch,
+} from "./common";
+import type { GitAccount } from "./common";
+import type { GitCloneArguments } from "./git-arguments-schema";
+import { defaultBranch } from "../../git/branches";
+import { cloneArgs, cloneSource, removeFailedClone } from "../../git/clone";
+import { gitSettings } from "../../git/repo";
 import { ToolRefusal } from "../../tool-refusal";
-import { redactedCause } from "../../redacted-cause";
 
-/** Marche à suivre rendue à l'agent quand un dépôt exige un identifiant : seul l'utilisateur en saisit, dans ses réglages. */
-const SANS_COMPTE_GIT =
+/** What to do when a repository asks for credentials: only the user enters them, in the settings. */
+const NO_ACCOUNT =
   "Private repo? Ask the user to add a Git account for this host in Settings › Secrets › Git accounts: " +
   "its token is then used automatically by clone / push / pull / git_submit. A token is never passed to a tool, nor in the URL.";
 
-interface ArgsClone {
-  url: string;
-  into_path: string;
-  branch: string;
+/** `depth`: the last commits only, for a large repository. */
+type CloneRequest = GitCloneArguments & { depth?: number; dry_run?: boolean };
+
+/** What to do about a failed clone, from what git or the relay said. */
+function cloneAdvice(failure: Dict, reason: string, credentialed: boolean, shallow: boolean): string {
+  if (failure["returncode"] === 124)
+    return shallow
+      ? "The repository is very large or the network too slow."
+      : "git_action(action='clone') takes the last commits only, which is much faster on a large repository.";
+  if (/remote branch .* not found/iu.test(reason))
+    return "Pass a branch that exists there, or none to clone the default one.";
+  // A forge also answers "not found" for a private repository it does not want to reveal.
+  if (!/\b40[134]\b|authenticat|could not read|denied|not found/iu.test(reason))
+    return "Check the URL and that its server can be reached.";
+  return credentialed
+    ? "Check the URL, then the Git account's token (the user updates it in Settings › Secrets › Git accounts)."
+    : NO_ACCOUNT;
 }
 
-/** `PurePosixPath(p)` : absolu ?, parties sans `.` ni vides, `as_posix()`. */
-function cheminPosix(p: string): { absolu: boolean; parties: string[]; posix: string } {
-  const parties = p.split("/").filter((x) => x !== "" && x !== ".");
-  const absolu = p.startsWith("/");
-  return { absolu, parties, posix: (absolu ? "/" : "") + parties.join("/") || "." };
-}
-
-/** `git_clone` : dossier déduit de l'URL, clone par le relais (qui demande au core le jeton du compte git de l'hôte) ; la présence d'un jeton, vérifiée sans le lire, choisit le conseil en cas d'échec. */
-export async function gitClone(c: CompteGit, a: ArgsClone): Promise<Dict> {
+/** `git_clone`: folder inferred from the URL, clone through the relay (which asks the core for the token of the host's Git account); whether it found one decides the advice given on a failure. */
+export async function gitClone(c: GitAccount, a: CloneRequest): Promise<Dict> {
   try {
-    const url = (a.url || "").trim();
-    let dest = a.into_path;
-    if (!dest) {
-      const m = /\/([^/]+?)(?:\.git)?\/?$/u.exec(url);
-      if (!m) return errGit("cannot_infer_path", "Pass into_path='<dir>' explicitly.");
-      dest = m[1] as string;
-    }
-    const p = cheminPosix(dest);
-    if (p.absolu || p.parties.includes("..") || dest.startsWith("~"))
-      return errGit("bad_into_path", "into_path must be relative + no '..'.");
-    const rel = p.posix;
-    let e: Dict;
-    let eg: Dict;
-    try {
-      [e = {}, eg = {}] = await c.esp.stats([rel, `${rel}/.git`]);
-    } catch (x) {
-      if (!(x instanceof AgentError)) throw x;
-      return errGit(x.code, agentEnAnglais(x.code, x.message));
-    }
-    if (e["kind"] === "error")
-      return errGit(
+    const { url, folder: name } = cloneSource(a.url);
+    const dest = a.into_path || name;
+    if (!dest) return gitError("cannot_infer_path", "Pass into_path='<dir>' explicitly.");
+    const parts = pathParts(dest);
+    if (!parts.length || parts.includes("..") || /^[/~]/u.test(dest))
+      return gitError("bad_into_path", "into_path must be relative + no '..'.");
+    const rel = parts.join("/");
+    const [folder, marker]: Dict[] = await c.space.stats([rel, `${rel}/.git`]);
+    if (folder?.["kind"] === "error")
+      return gitError(
         "target_outside_sandbox",
-        `into_path is not usable in the sandbox: ${String(e["error"] ?? "None")}`,
+        `into_path is not usable in the sandbox: ${String(folder["error"] ?? "None")}`,
       );
-    if (e["kind"] !== "missing") {
-      if (eg["kind"] === "dir" || eg["kind"] === "file")
-        return errGit(
-          "repo_exists",
-          `A git repo already exists at ${dest}. Use git_start_work to begin work, or pick a different into_path.`,
+    if (folder?.["kind"] !== "missing")
+      return marker?.["kind"] === "dir" || marker?.["kind"] === "file"
+        ? gitError(
+            "repo_exists",
+            `A git repo already exists at ${dest}. Use git_start_work to begin work, or pick a different folder.`,
+          )
+        : gitError("path_exists", `${dest} already exists. Pick a different folder or clean up first.`);
+    const args = cloneArgs(url, rel, { branch: a.branch && validBranch(a.branch), depth: a.depth });
+    if (a.dry_run) return ok({ dry_run: true, would_run: ["git", ...args], would_create: containerCwd(rel) });
+    const lookalike = await c.space.jumeauUnicode(rel);
+    const r = await runGitNetwork(c, "", args, { url, timeout: gitSettings.cloneTimeoutS });
+    if (!succeeded(r)) {
+      await removeFailedClone(c.space, rel);
+      const code = String(r["error"]);
+      const reason = failureReason(r);
+      if (code === "git_rule") return gitError(`git_rule_refused: ${reason}`);
+      if (["blocked_remote", "scheme_not_relayed", "malformed_url"].includes(code))
+        return gitError(
+          `clone_url_blocked: ${reason}`,
+          "Only http(s) URLs allowed (no ssh/file/git:, no embedded creds) and the host must not resolve to a loopback or link-local address (SSRF protection).",
         );
-      return errGit(
-        "path_exists",
-        `${dest} already exists (non-empty). Pick a different into_path or clean up first.`,
-      );
+      const advice = cloneAdvice(r, reason, c.credentialed, !!a.depth);
+      return gitError("clone_failed", `git clone failed: ${reason}. ${advice}`, {
+        remote: url,
+        credentialed: c.credentialed,
+      });
     }
-    const uid = await c.uid();
-    let avecJeton = false;
-    if (uid)
-      try {
-        await c.esp.gitAnciensIdentifiants(uid, c.username);
-        avecJeton = await jetonDisponible(c, uid, url);
-      } catch (e) {
-        warnThrottled("git: checking the stored credentials", redactedCause(e));
-        avecJeton = false;
-      }
-    const cmd = ["git", "clone"];
-    if (a.branch) cmd.push("--branch", brancheValide(a.branch), "--single-branch");
-    cmd.push("--", url, rel);
-    const jumeau = await c.esp.jumeauUnicode(rel);
-    const cl = await executerReseau(c, "", cmd.slice(1), { url, timeout: 120 });
-    if (cl["error"] === "git_rule") return errGit(`git_rule_refused: ${String(cl["fix"] || cl["message"])}`);
-    if (["blocked_remote", "scheme_not_relayed", "malformed_url"].includes(String(cl["error"])))
-      return errGit(
-        `clone_url_blocked: ${String(cl["fix"] || cl["message"])}`,
-        "Only http(s) URLs allowed (no ssh/file/git:, no embedded creds) and the host must not resolve to a loopback or link-local address (SSRF protection).",
-      );
-    if (!reussi(cl)) {
-      const detail = String(cl["stderr"] || cl["stdout"] || cl["fix"] || "").trim();
-      const conseil = avecJeton
-        ? "Check the Git account's token (the user updates it in Settings › Secrets › Git accounts), the URL, or the network connectivity."
-        : SANS_COMPTE_GIT;
-      return errGit(
-        "clone_failed",
-        `git clone failed: ${safeSlice(detail, 0, 400) || "no output"}. ${conseil}`,
-        {
-          remote: url,
-          credentialed: avecJeton,
-        },
-      );
-    }
-    let base: string;
-    try {
-      base = await baseParDefaut(c, rel);
-    } catch (e) {
-      warnThrottled("git: reading the default branch", redactedCause(e));
-      base = "?";
-    }
-    const out = ok({
+    return ok({
       path: rel,
       remote: url,
-      default_branch: base,
+      default_branch: await defaultBranch(repoGit(c, rel), "origin"),
       next_step: `Call git_start_work(repo=${JSON.stringify(rel)}, branch_intent='<describe>') to begin work.`,
+      ...(lookalike ? { warning: lookalike } : {}),
     });
-    if (jumeau) out["warning"] = jumeau;
-    return out;
   } catch (e) {
-    if (e instanceof ToolRefusal) return errGit(e.message);
-    return errGit(`unexpected: ${strExc(e)}`);
+    if (e instanceof ToolRefusal) return gitError(e.message);
+    if (e instanceof AgentError) return gitError(e.code, agentEnAnglais(e.code, e.message));
+    return gitError(`unexpected: ${strErreurAnglais(e)}`);
   }
 }

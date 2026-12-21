@@ -1,0 +1,487 @@
+// SPDX-License-Identifier: MIT
+/** apps/core/src/git/connectors.ts — git accounts (connectors) per user: token write-only in the "Secrets" vault (kind `git`, scope: the host, with an optional organization or repository path), read server-side only, never rendered by public views; the most specific account covering a repository serves it. */
+import { bestEffort, warnThrottled } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import {
+  coveringAccount,
+  forgeApi,
+  forgeOfHost,
+  isLocalServer,
+  pathForType,
+  readRepoUrl,
+  refusedInClear,
+  serverKey,
+  webAddress,
+} from "@elpis/common/repo-url";
+import type { RepoUrl } from "@elpis/common/repo-url";
+import { nomDeriveCoffre } from "@elpis/db";
+import type { Base, Executeur } from "@elpis/db";
+
+import { ErreurSecret } from "../secrets/erreurs";
+import { hoteExact, porteeGit, validerIdentifiant } from "../secrets/portee";
+import {
+  creerSecret,
+  dechiffrerLigne,
+  lignesDe,
+  lireLigne,
+  modifierSecret,
+  porteeDe,
+  supprimerSecret,
+  verifierSecret,
+} from "../secrets/stockage";
+import type { Acteur, LigneSecret } from "../secrets/stockage";
+import { lireSecretPourUsage } from "../secrets/usage";
+import { parseConnectorRow, parseConnectorRows } from "./connector-row-schema";
+import type { ConnectorRow } from "./connector-row-schema";
+import { apiBaseOf } from "./providers";
+
+/** Token scheme: always in the vault (`token_enc` stays empty). */
+const VAULT_SCHEME = "vault";
+/** Policy of git secrets: sub-agents and routines use them, like the git accounts from before the vault (same rule as migration 0027). */
+const GIT_POLICY = { subagents: true, routines: true } as const;
+
+/** Another git account of the same owner already has exactly this scope. */
+export class ScopeTaken extends Error {
+  override readonly name = "ScopeTaken";
+  readonly host: string;
+  readonly path: string;
+
+  constructor(host: string, path: string) {
+    super(`scope already taken: ${path ? `${host}/${path}` : host}`);
+    this.host = host;
+    this.path = path;
+  }
+}
+
+/** Context of a token read (vault policy and journal): actor, conversation, routine run, sub-agent, routine; the owner is the git account's. */
+export interface GitContext {
+  readonly acteur: Acteur;
+  readonly chatId: string | null;
+  readonly run: string | null;
+  readonly sousAgent: boolean;
+  readonly routine: boolean;
+}
+
+/** Read by the user themselves (Git accounts page): no conversation, sub-agent or routine. */
+export function userContext(actor: Acteur): GitContext {
+  return { acteur: actor, chatId: null, run: null, sousAgent: false, routine: false };
+}
+
+/** Origin of a token no human typed: the sandbox's `/work/.git-credentials.json` file, which the agent can write. */
+type TokenSource = "sandbox-file";
+
+type AccountScope = Pick<ConnectorRow, "id" | "host" | "path">;
+
+/** Vault scope of a git account: its host, and its path if it has one. */
+function vaultScope(l: AccountScope): { host: string; path?: string } {
+  return l.path ? { host: l.host, path: l.path } : { host: l.host };
+}
+
+/** Target of a token read: the joined repository (`path`), else the account's own scope (test, repository list). */
+function tokenTarget(l: AccountScope, path?: string | null): string {
+  const c = path === undefined ? l.path : path;
+  return c ? `${l.host}/${c}` : l.host;
+}
+
+/** Secret this git account can use: kind `git`, active, scoped to its host and path (an account without a path keeps the secret's), decryptable by the current key. */
+function tokenState(s: LigneSecret | undefined, l: AccountScope): "readable" | "absent" | "unreadable" {
+  if (s === undefined || s.kind !== "git" || s.state !== "active") return "absent";
+  const p = porteeGit(porteeDe(s));
+  if (p.host !== hoteExact(l.host) || (l.path !== null && p.path !== l.path)) return "absent";
+  try {
+    return dechiffrerLigne(s) !== "" ? "readable" : "absent";
+  } catch (e) {
+    warnThrottled(`[git] connector ${l.id} (${l.host}) token unreadable`, e);
+    return "unreadable";
+  }
+}
+
+/** Public view without token nor vault reference (HTTP replies), with the API it reaches, dates in seconds; `has_token` is true only if the vault token is usable, `token_unreadable` if the vault cannot decrypt it; `to_verify`: token imported from the sandbox, which its owner has not verified yet. */
+function publicView(l: ConnectorRow, secrets: ReadonlyMap<number, LigneSecret>): Dict {
+  const s = l.secret_id === null ? undefined : secrets.get(l.secret_id);
+  const state = tokenState(s, l);
+  return {
+    id: l.id,
+    owner_user_id: l.owner_user_id,
+    provider_type: l.provider_type,
+    host: l.host,
+    path: l.path,
+    api_base: effectiveApi(l),
+    label: l.label,
+    username: l.username,
+    token_scheme: l.token_scheme,
+    created_at: l.created_at,
+    updated_at: l.updated_at,
+    last_used: l.last_used,
+    has_token: state === "readable",
+    to_verify: s?.state === "unverified",
+    token_unreadable: state === "unreadable",
+  };
+}
+
+function now(): number {
+  return Date.now() / 1000;
+}
+
+export async function listConnectors(x: Executeur, uid: number): Promise<Dict[]> {
+  const rows = await x.all<Record<string, unknown>>(
+    "SELECT * FROM git_connectors WHERE owner_user_id=? ORDER BY host ASC, COALESCE(path, '') ASC, label ASC",
+    [uid],
+  );
+  const secrets = new Map((await lignesDe(x, uid, "git")).map((s) => [Number(s.id), s] as const));
+  return parseConnectorRows(rows).map((l) => publicView(l, secrets));
+}
+
+/** Git account `cid` of `uid`, without token; `null` when it does not exist or its row cannot be read (traced). */
+export async function getConnector(x: Executeur, uid: number, cid: number): Promise<ConnectorRow | null> {
+  const r = await x.get<Record<string, unknown>>(
+    "SELECT * FROM git_connectors WHERE id=? AND owner_user_id=?",
+    [cid, uid],
+  );
+  return r ? parseConnectorRow(r) : null;
+}
+
+/** Username (not secret) copied into the vault; refused by its rules: none. */
+function vaultUsername(u: string): string | null {
+  try {
+    return validerIdentifiant(u);
+  } catch (e) {
+    if (e instanceof ErreurSecret) return null;
+    throw e;
+  }
+}
+
+/** Free name derived from the host, path and label (`git-<host>-<path>-<label>`), apart from the one of secret `except`. */
+async function freeName(x: Executeur, l: ConnectorRow, except?: string): Promise<string> {
+  const read = await x.all<{ name: string }>("SELECT name FROM vault_secrets WHERE user_id = ?", [
+    l.owner_user_id,
+  ]);
+  return nomDeriveCoffre(
+    ["git", l.host, l.path ?? "", l.label],
+    new Set(read.map((r) => r.name).filter((n) => n !== except)),
+  );
+}
+
+/** Refuses (`ScopeTaken`) the scope another git account of the owner already has; the path's case is ignored as soon as one of the two accounts is not generic (they would cover exactly the same place), two generic accounts clash only on an identical path. */
+async function requireFreeScope(
+  x: Executeur,
+  uid: number,
+  host: string,
+  path: string,
+  type: string,
+  except = 0,
+): Promise<void> {
+  const neighbours = await x.all<{ path: string; provider_type: string }>(
+    "SELECT path, provider_type FROM git_connectors WHERE owner_user_id=? AND host=? AND LOWER(path)=LOWER(?) AND id<>?",
+    [uid, host, path, except],
+  );
+  if (neighbours.some((v) => v.path === path || type !== "generic" || v.provider_type !== "generic"))
+    throw new ScopeTaken(host, path);
+}
+
+/** Git secret of the git account, if it still exists (deleted in Secrets: `null`). */
+async function secretOf(x: Executeur, l: ConnectorRow): Promise<LigneSecret | null> {
+  if (l.secret_id === null) return null;
+  const s = await lireLigne(x, l.owner_user_id, l.secret_id);
+  return s !== null && s.kind === "git" ? s : null;
+}
+
+/** The account's token awaits the user's verification (imported from the sandbox, which the agent can write): neither its type nor its API is trusted. */
+export async function awaitsVerification(x: Executeur, l: ConnectorRow): Promise<boolean> {
+  const s = await secretOf(x, l);
+  return s !== null && s.state === "unverified";
+}
+
+/** Token written to the vault: the git account's secret updated (value, scope on host and path, username; renamed if the host changes; typed by a human, a secret to verify becomes usable), else created and linked; from a human-less `source`, created to verify (`unverified`). */
+async function writeToken(
+  base: Base,
+  l: ConnectorRow,
+  token: string,
+  actor: Acteur,
+  source?: TokenSource,
+): Promise<void> {
+  const uid = l.owner_user_id;
+  const s = await secretOf(base, l);
+  if (s !== null) {
+    if (source !== undefined) return;
+    const hostChanged = porteeGit(porteeDe(s)).host !== hoteExact(l.host);
+    const name = hostChanged ? await freeName(base, l, s.name) : s.name;
+    const toVerify = s.state === "unverified";
+    await modifierSecret(
+      base,
+      uid,
+      Number(s.id),
+      {
+        value: token,
+        scope: vaultScope(l),
+        username: vaultUsername(l.username),
+        ...(name === s.name ? {} : { name }),
+        ...(toVerify ? { meta: { connector_id: l.id } } : {}),
+      },
+      actor,
+    );
+    if (toVerify) await verifierSecret(base, uid, Number(s.id), actor);
+    return;
+  }
+  const created = await creerSecret(
+    base,
+    uid,
+    {
+      kind: "git",
+      name: await freeName(base, l),
+      scope: vaultScope(l),
+      username: vaultUsername(l.username),
+      value: token,
+      policy: GIT_POLICY,
+      meta: { connector_id: l.id, ...(source === undefined ? {} : { source }) },
+      ...(source === undefined ? {} : { state: "unverified" as const }),
+    },
+    actor,
+  );
+  await base.run("UPDATE git_connectors SET secret_id=?, token_enc='', token_scheme=? WHERE id=?", [
+    created.id,
+    VAULT_SCHEME,
+    l.id,
+  ]);
+}
+
+/** Git account created for its scope (`path` normalized, lowercased per its type; absent: the whole host; already taken: `ScopeTaken`), its token written to the vault (one transaction; to verify if it comes from a human-less `source`); its id. */
+export async function createConnector(
+  base: Base,
+  uid: number,
+  providerType: string,
+  host: string,
+  fields: {
+    token: string;
+    path?: string;
+    apiBase?: string;
+    label?: string;
+    username?: string;
+    source?: TokenSource;
+  },
+  actor: Acteur,
+): Promise<number> {
+  const t = now();
+  const lowerHost = (host || "").toLowerCase();
+  const path = pathForType(fields.path ?? "", providerType);
+  return base.ecriture(async () => {
+    await requireFreeScope(base, uid, lowerHost, path, providerType);
+    const id = await base.insertId(
+      "INSERT INTO git_connectors(owner_user_id, provider_type, host, path, api_base, label, username, token_enc, token_scheme, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+      [
+        uid,
+        providerType,
+        lowerHost,
+        path,
+        fields.apiBase || "",
+        fields.label || "",
+        fields.username || "",
+        "",
+        VAULT_SCHEME,
+        t,
+        t,
+      ],
+    );
+    if (fields.token)
+      await writeToken(
+        base,
+        (await getConnector(base, uid, id)) as ConnectorRow,
+        fields.token,
+        actor,
+        fields.source,
+      );
+    return id;
+  });
+}
+
+export type ConnectorFields = Partial<
+  Record<"provider_type" | "host" | "path" | "api_base" | "label" | "username" | "token", string>
+>;
+
+/** API the account's token reaches: the one of its type for its host (override included). */
+export function effectiveApi(l: ConnectorRow): string {
+  return apiBaseOf(l.provider_type, l.host, l.api_base);
+}
+
+/** The token of an account goes nowhere new: no API, the one it already reached, one on the server of the account, or the one a public server is known for. */
+function staysOnItsServer(before: ConnectorRow, after: ConnectorRow): boolean {
+  const { host } = after;
+  const usual = forgeApi(forgeOfHost(host) ?? "", { scheme: "https", host });
+  const known = [effectiveApi(before), usual, `https://${host}`, isLocalServer(host) ? `http://${host}` : ""];
+  const originOf = (url: string): string => (URL.canParse(url) ? new URL(url).origin : "");
+  const api = effectiveApi(after);
+  const same = serverKey(host) === serverKey(before.host);
+  return same && (!api || known.map(originOf).includes(originOf(api)));
+}
+
+/** Given fields replaced (`path` normalized, lowercased per the type; scope taken by another account: `ScopeTaken`), token only if non-empty (in the vault); without a new token, another server (host or API) or a wider path is refused (`secret_value_required`): a token never follows its account elsewhere; false if nothing to do or not found. */
+export async function updateConnector(
+  base: Base,
+  uid: number,
+  cid: number,
+  fields: ConnectorFields,
+  actor: Acteur,
+): Promise<boolean> {
+  return base.ecriture(async () => {
+    const before = await getConnector(base, uid, cid);
+    if (before === null) return false;
+    const { token = "", path = before.path, ...given } = fields;
+    const after: ConnectorRow = { ...before, ...given };
+    if (given.host !== undefined) after.host = given.host.toLowerCase();
+    after.path = path === null ? null : pathForType(path, after.provider_type);
+    if (!token && !Object.keys(given).length && after.path === before.path) return false;
+    // The type decides the path's case: changing it can make this account cover another one's place.
+    const scopeChanged =
+      after.path !== null &&
+      (after.host !== before.host ||
+        after.path !== before.path ||
+        after.provider_type !== before.provider_type);
+    if (scopeChanged)
+      await requireFreeScope(base, uid, after.host, after.path as string, after.provider_type, cid);
+    const secret = await secretOf(base, before);
+    const hasToken = secret !== null || before.token_enc !== "";
+    if (!token && hasToken && !staysOnItsServer(before, after))
+      throw new ErreurSecret(400, "secret_value_required", "The token was entered for another server.");
+    const { provider_type, host, api_base, label, username } = after;
+    await base.run(
+      "UPDATE git_connectors SET provider_type=?, host=?, path=?, api_base=?, label=?, username=?, updated_at=? WHERE id=? AND owner_user_id=?",
+      [provider_type, host, after.path, api_base, label, username, now(), cid, uid],
+    );
+    if (token) await writeToken(base, after, token, actor);
+    else if (secret !== null) {
+      const pathChanged = after.path !== before.path && after.path !== null;
+      const loginChanged = after.username !== before.username && tokenState(secret, before) === "readable";
+      if (pathChanged || loginChanged)
+        await modifierSecret(
+          base,
+          uid,
+          Number(secret.id),
+          {
+            ...(pathChanged ? { scope: vaultScope(after) } : {}),
+            ...(loginChanged ? { username: vaultUsername(after.username) } : {}),
+          },
+          actor,
+        );
+    }
+    return true;
+  });
+}
+
+/** Git account deleted with its vault secret; false if not found. */
+export async function deleteConnector(base: Base, uid: number, cid: number, actor: Acteur): Promise<boolean> {
+  return base.ecriture(async () => {
+    const l = await getConnector(base, uid, cid);
+    if (l === null) return false;
+    const s = await secretOf(base, l);
+    await base.run("DELETE FROM git_connectors WHERE id=? AND owner_user_id=?", [cid, uid]);
+    if (s !== null) await supprimerSecret(base, uid, Number(s.id), actor);
+    return true;
+  });
+}
+
+/** The git accounts of the server (every scope, accounts without scope included), without token, most recently used first; `unreadable` counts its rows that cannot be read (skipped, traced), which still count as declared accounts. */
+export async function findForHost(
+  x: Executeur,
+  uid: number,
+  { scheme, host }: Pick<RepoUrl, "scheme" | "host">,
+): Promise<{ accounts: ConnectorRow[]; unreadable: number }> {
+  const rows = await x.all<Record<string, unknown>>(
+    "SELECT * FROM git_connectors WHERE owner_user_id=? ORDER BY COALESCE(last_used,0) DESC, created_at DESC",
+    [uid],
+  );
+  const own = rows.filter((l) => typeof l["host"] === "string" && serverKey(l["host"], scheme) === host);
+  const accounts = parseConnectorRows(own);
+  return { accounts, unreadable: own.length - accounts.length };
+}
+
+/** Exact host (port included) already registered by the account or by an admin (`is_admin = 1`). */
+export async function isHostRegistered(x: Executeur, uid: number, host: string): Promise<boolean> {
+  const r = await x.get<{ un: unknown }>(
+    "SELECT 1 AS un FROM git_connectors c LEFT JOIN users u ON u.id = c.owner_user_id WHERE c.host=? AND (c.owner_user_id=? OR u.is_admin=1) LIMIT 1",
+    [(host || "").toLowerCase(), uid],
+  );
+  return r !== undefined && r !== null;
+}
+
+/** Token of the git account read from the vault for the joined repository (`path`; absent: the account's own scope), counted and journaled; absent, unreadable, out of its scope or refused (journaled): `""`. */
+export async function connectorToken(
+  base: Base,
+  l: ConnectorRow,
+  context: GitContext,
+  path?: string | null,
+): Promise<string> {
+  const s = await secretOf(base, l);
+  if (s === null) return "";
+  try {
+    const r = await lireSecretPourUsage(
+      base,
+      { usage: "git", cible: tokenTarget(l, path), nom: s.name },
+      { ...context, proprietaire: l.owner_user_id, exigeAttachement: false },
+    );
+    return r.secret;
+  } catch (e) {
+    if (e instanceof ErreurSecret) return "";
+    throw e;
+  }
+}
+
+/** Scopes of the user's git accounts (the relay's "user's Git accounts" Git rule): host, path (`""`: the whole host; account without a path: its secret's) and exact case for a generic service; an account without either, or whose token is to verify (imported from the sandbox), gives none. */
+export async function listConnectorScopes(
+  x: Executeur,
+  uid: number,
+): Promise<{ host: string; path: string; exact: boolean }[]> {
+  const rows = parseConnectorRows(
+    await x.all<Record<string, unknown>>("SELECT * FROM git_connectors WHERE owner_user_id=?", [uid]),
+  );
+  const secrets = new Map((await lignesDe(x, uid, "git")).map((s) => [Number(s.id), s] as const));
+  const scopes = new Map<string, { host: string; path: string; exact: boolean }>();
+  for (const l of rows) {
+    const s = l.secret_id === null ? undefined : secrets.get(l.secret_id);
+    const path = l.path ?? (s?.kind === "git" ? porteeGit(porteeDe(s)).path : null);
+    if (!l.host || path === null || s?.state === "unverified") continue;
+    const exact = l.provider_type === "generic";
+    scopes.set(JSON.stringify([l.host, path, exact]), { host: l.host, path, exact });
+  }
+  return [...scopes.values()];
+}
+
+/** Best effort: a missed write never hinders the resolution. */
+export async function bumpLastUsed(x: Executeur, cid: number): Promise<void> {
+  await bestEffort("[git] connector last_used update", () =>
+    x.run("UPDATE git_connectors SET last_used=? WHERE id=?", [now(), cid]),
+  );
+}
+
+export interface GitCredential {
+  username: string;
+  token: string;
+  provider_type: string;
+  host: string;
+  api_base: string;
+  connector_id: number;
+}
+
+/** Git account of the repository's exact host covering its path, never in the clear to a public host; token read from the vault for this repository (counted, journaled), `last_used` updated; `null` without an account or usable token. */
+export async function resolveGitCredential(
+  base: Base,
+  uid: number,
+  remoteUrl: string,
+  context: GitContext,
+): Promise<GitCredential | null> {
+  const r = readRepoUrl(webAddress(remoteUrl));
+  if (!uid || !r?.repo) return null;
+  const { accounts, unreadable } = await findForHost(base, uid, r);
+  const l = unreadable > 0 ? undefined : coveringAccount(accounts, r);
+  if (!l || refusedInClear(r, effectiveApi(l))) return null;
+  const token = await connectorToken(base, l, context, r.path && pathForType(r.path, l.provider_type));
+  if (!token) return null;
+  await bumpLastUsed(base, l.id);
+  return {
+    username: l.username || "",
+    token,
+    provider_type: l.provider_type,
+    host: r.host,
+    api_base: effectiveApi(l),
+    connector_id: l.id,
+  };
+}

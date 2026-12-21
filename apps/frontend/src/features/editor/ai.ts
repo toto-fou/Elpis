@@ -182,16 +182,25 @@ export function cleanCompletion(raw: string): string | null {
   return r.trimEnd();
 }
 
+/** First model that is both loaded and available, else the first available one. */
+export function pickModel(ctx: Pick<AiContext, "availableModels" | "activeModelIds">): string | null {
+  const available = ctx.availableModels?.value ?? [];
+  const loaded = ctx.activeModelIds?.value ?? [];
+  return loaded.find((id) => available.includes(id)) || available[0] || null;
+}
+
+/** Text the model puts between a prefix and a suffix. */
+export function requestFill(http: HttpClient, prefix: string, suffix: string, model: string) {
+  return http.request(
+    "/api/llm/infill",
+    { method: "POST" },
+    { json: { input_prefix: prefix, input_suffix: suffix, model }, schema: fillSchema },
+  );
+}
+
 export function setupEditorFimAi(refs: AiRefs, ctx: AiContext, r: AiCallbacks) {
   const { monacoRef, fimLoading, fimGhostText, editorCtxMenu, activeTabPath, editorFilePath } = refs;
   const { showToast, http } = ctx;
-
-  /** First model that is both loaded and available, else the first available one. */
-  function pickModel(): string | null {
-    const available = ctx.availableModels?.value ?? [];
-    const loaded = ctx.activeModelIds?.value ?? [];
-    return loaded.find((id) => available.includes(id)) || available[0] || null;
-  }
 
   /** The result (2 to 10 s) only applies to the original model, unchanged in the meantime; true if the target is stale. */
   function isStale(model: M.editor.ITextModel, version: number, cancelledLabel: string): boolean {
@@ -206,18 +215,10 @@ export function setupEditorFimAi(refs: AiRefs, ctx: AiContext, r: AiCallbacks) {
     return false;
   }
 
-  function requestFill(prefix: string, suffix: string, modelId: string) {
-    return http.request(
-      "/api/llm/infill",
-      { method: "POST" },
-      { json: { input_prefix: prefix, input_suffix: suffix, model: modelId }, schema: fillSchema },
-    );
-  }
-
   async function editorCtxComplete(): Promise<void> {
     r.closeEditorCtxMenu();
     if (fimLoading.value) return;
-    const modelId = pickModel();
+    const modelId = pickModel(ctx);
     if (!modelId) {
       showToast(t("editor:ai.no_model_loaded"), "warning");
       return;
@@ -250,7 +251,7 @@ export function setupEditorFimAi(refs: AiRefs, ctx: AiContext, r: AiCallbacks) {
     fimGhostText.value = "";
     showToast(t("editor:ai.completing"), "info");
     try {
-      const response = await requestFill(prefix, suffix, modelId);
+      const response = await requestFill(http, prefix, suffix, modelId);
       if (response.type !== "ok") {
         reportFailure(showToast, response, withAdvice(t("editor:ai.completion_failed")));
         return;
@@ -308,7 +309,7 @@ export function setupEditorFimAi(refs: AiRefs, ctx: AiContext, r: AiCallbacks) {
     r.closeEditorCtxMenu();
     if (!code || !sel) return;
     const version = model.getVersionId();
-    const modelId = pickModel();
+    const modelId = pickModel(ctx);
     if (!modelId) {
       showToast(t("editor:git.no_model"), "warning");
       return;
@@ -494,7 +495,7 @@ export function setupEditorFimAi(refs: AiRefs, ctx: AiContext, r: AiCallbacks) {
     fimLoading.value = true;
     showToast(t("editor:ai.running"), "info");
     try {
-      const response = await requestFill(prefix, suffix, modelId);
+      const response = await requestFill(http, prefix, suffix, modelId);
       if (response.type !== "ok") {
         reportFailure(showToast, response, withAdvice(t("editor:ai.action_failed")));
         return;

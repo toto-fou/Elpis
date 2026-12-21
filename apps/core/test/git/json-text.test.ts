@@ -6,32 +6,30 @@ import type { AddressInfo } from "node:net";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { brancherAdressesInterdites } from "../../src/git/garde";
+import { setForbiddenAddresses } from "../../src/git/guard";
 import { httpJson } from "../../src/git/http";
-
-const BOM = String.fromCodePoint(0xfeff);
 
 describe("git API client JSON (fake server on the loopback, allowed here only)", () => {
   let srv: Server;
   let port = 0;
   const received: string[] = [];
-  const replies = new Map<string, Buffer>();
+  const replies = new Map<string, string>();
   beforeAll(async () => {
-    brancherAdressesInterdites(() => false);
+    setForbiddenAddresses(() => false);
     srv = createServer((req, res) => {
       const chunks: Buffer[] = [];
       req.on("data", (c: Buffer) => chunks.push(c));
       req.on("end", () => {
         received.push(Buffer.concat(chunks).toString("utf8"));
         res.writeHead(200, { "content-type": "application/json" });
-        res.end(replies.get(req.url ?? "") ?? Buffer.alloc(0));
+        res.end(replies.get(req.url ?? ""));
       });
     });
     await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", () => ok()));
     port = (srv.address() as AddressInfo).port;
   });
   afterAll(async () => {
-    brancherAdressesInterdites(null);
+    setForbiddenAddresses(null);
     await new Promise((ok) => srv.close(ok));
   });
   const call = (path: string, body?: Record<string, unknown>): Promise<Record<string, unknown>> =>
@@ -41,33 +39,30 @@ describe("git API client JSON (fake server on the loopback, allowed here only)",
     });
 
   it("reply body: form → value", async () => {
-    const forms: [string, string | Buffer, unknown][] = [
-      ["empty", "", {}],
+    const forms: [string, string, boolean, unknown][] = [
+      ["empty", "", true, {}],
       [
         "object",
         '{"number": 12, "html_url": "https://h/pr/12", "title": "Été 日本"}',
+        true,
         { number: 12, html_url: "https://h/pr/12", title: "Été 日本" },
       ],
-      ["whole-number float", '{"score": 1.0}', { score: 1 }],
-      ["not JSON", "<html>oops</html>", { _raw: "<html>oops</html>" }],
-      [
-        "byte order mark",
-        Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("{}")]),
-        { _raw: `${BOM}{}` },
-      ],
+      ["whole-number float", '{"score": 1.0}', true, { score: 1 }],
+      // A sign-in page is not a success.
+      ["not JSON", "<html>oops</html>", false, "<html>oops</html>"],
+      ["byte order mark", "\ufeff{}", true, {}],
     ];
     const got: unknown[] = [];
     for (const [name, reply] of forms) {
-      replies.set(`/${name.replace(/ /g, "-")}`, typeof reply === "string" ? Buffer.from(reply) : reply);
+      replies.set(`/${name.replace(/ /g, "-")}`, reply);
       const r = await call(`/${name.replace(/ /g, "-")}`);
-      const body = r["body"] as Record<string, unknown>;
-      got.push([name, r["ok"], typeof body["score"] === "object" ? { score: Number(body["score"]) } : body]);
+      got.push([name, r["ok"], r["body"]]);
     }
-    expect(got).toEqual(forms.map(([name, , value]) => [name, true, value]));
+    expect(got).toEqual(forms.map(([name, , ok, value]) => [name, ok, value]));
   });
 
   it("an integer beyond 2^53 in a reply reads as the nearest number", async () => {
-    replies.set("/big", Buffer.from('{"id": 12345678901234567890}'));
+    replies.set("/big", '{"id": 12345678901234567890}');
     expect((await call("/big"))["body"]).toEqual({ id: 12345678901234567000 });
   });
 

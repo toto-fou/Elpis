@@ -6,18 +6,29 @@ import type { FastifyInstance } from "fastify";
 
 import { creerAppToolhost } from "../src/app";
 import { RAPPEL_ABSENT } from "../src/files/commun";
-import { reseauGit, routesGit } from "../src/git/routes";
+import { LOCK_FREE } from "../src/git/repo";
+import { gitNetwork, gitRoutes } from "../src/git/routes";
 import { configTest, entetes, journalMuet } from "./aides";
 
 export type Call = unknown[];
 
+/** Reply of a git command; `refusals`: what the relay refused of it. */
+export interface CannedReply {
+  rc?: number;
+  out?: string;
+  err?: string;
+  truncated?: boolean;
+  timedOut?: boolean;
+  refusals?: string[];
+}
+
 export interface Script {
-  /** Replies of `stat` by the joined paths (default: every path is a folder). */
+  /** Replies of `stat` by the joined paths (default: every path is a folder, nothing inside `.git`). */
   stat?: Record<string, unknown[]>;
   /** Git replies by the joined arguments (default: success, empty output). */
-  git?: Record<string, { rc?: number; out?: string; err?: string; truncated?: boolean }>;
-  /** Replies of the network commands (clone, fetch, push) by the joined arguments. */
-  net?: Record<string, { rc?: number; out?: string; err?: string }>;
+  git?: Record<string, CannedReply>;
+  /** Replies of the network commands (clone, fetch, push) by the joined arguments; an error is thrown. */
+  net?: Record<string, CannedReply | Error>;
   /** Entries of the tree listing. */
   list?: unknown[];
   username?: string;
@@ -46,7 +57,7 @@ export interface FakeHost {
   close(): Promise<void>;
 }
 
-function gitResult(r: { rc?: number; out?: string; err?: string; truncated?: boolean } | undefined): {
+function gitResult(r: CannedReply | undefined): {
   returncode: number;
   stdout: string;
   stderr: string;
@@ -59,9 +70,15 @@ function gitResult(r: { rc?: number; out?: string; err?: string; truncated?: boo
     stdout: r?.out ?? "",
     stderr: r?.err ?? "",
     truncated: r?.truncated ?? false,
-    timed_out: false,
+    timed_out: r?.timedOut ?? false,
     duration_ms: 1,
   };
+}
+
+/** Arguments of a git command without the options of a background read. */
+export function withoutLockOptions(args: Iterable<string>): string[] {
+  const all = [...args];
+  return all[0] === LOCK_FREE[0] ? all.slice(LOCK_FREE.length) : all;
 }
 
 export async function fakeHost(): Promise<FakeHost> {
@@ -72,7 +89,10 @@ export async function fakeHost(): Promise<FakeHost> {
     async stat(paths: Iterable<string>) {
       const p = [...paths];
       calls.push(["stat", p]);
-      return script.stat?.[p.join(",")] ?? p.map((x) => ({ path: x, kind: "dir" }));
+      return (
+        script.stat?.[p.join(",")] ??
+        p.map((x) => ({ path: x, kind: /(?:^|\/)\.git\//u.test(x) ? "missing" : "dir" }))
+      );
     },
     async list(path = "") {
       calls.push(["list", path]);
@@ -88,19 +108,21 @@ export async function fakeHost(): Promise<FakeHost> {
       return {};
     },
     async git(cwd: string, args: Iterable<string>) {
-      const g = [...args];
+      const g = withoutLockOptions(args);
       calls.push(["git", cwd, g]);
       return gitResult(script.git?.[g.join(" ")]);
     },
   } as unknown as AgentClient;
-  const origin = { ...reseauGit };
-  reseauGit.runNetwork = async (_a, cwd, args) => {
+  const origin = { ...gitNetwork };
+  gitNetwork.runNetwork = async (_a, cwd, args) => {
     const g = [...args];
     calls.push(["net", cwd, g]);
-    return new GitResult(gitResult(script.net?.[g.join(" ")]), []);
+    const reply = script.net?.[g.join(" ")];
+    if (reply instanceof Error) throw reply;
+    return new GitResult(gitResult(reply), reply?.refusals);
   };
-  reseauGit.remoteBlockReason = async () => null;
-  const routes = routesGit({
+  gitNetwork.remoteBlockReason = async () => null;
+  const routes = gitRoutes({
     bac: { racine: () => Promise.resolve("/srv/sb/alice/work"), agent: () => Promise.resolve(agent) },
     rappel: RAPPEL_ABSENT,
     journal: journalMuet,
@@ -145,7 +167,7 @@ export async function fakeHost(): Promise<FakeHost> {
       return [r.statusCode, detail, calls];
     },
     async close() {
-      Object.assign(reseauGit, origin);
+      Object.assign(gitNetwork, origin);
       await app.close();
     },
   };

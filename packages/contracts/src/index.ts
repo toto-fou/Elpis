@@ -52,7 +52,7 @@ export type { ReponseOk } from "./rest/commun";
 export * from "./rest/registre";
 export * from "./rest/registre-toolhost";
 export * from "./rest/bac-fichiers";
-export * from "./rest/bac-git";
+export * from "./rest/sandbox-git";
 export * from "./rest/bac-instantanes";
 export * from "./rest/bac-office";
 export * from "./rest/bac-terminal";

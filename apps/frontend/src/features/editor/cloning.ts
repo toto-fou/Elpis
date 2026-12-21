@@ -2,81 +2,68 @@
 /** apps/frontend/src/features/editor/cloning.ts — clone window: what the typed address says (host, repo, git account, folder, credential scopes) and access-refusal detection. */
 
 import {
-  pathForType,
-  accountTarget,
+  cloneFolder,
   coveringAccount,
-  repoFromUrl,
-  isPrivateHost,
-  scopeLevels,
-  scopeForCredentials,
-} from "../../utils/git-scope";
-import { trimEndChars } from "@elpis/common/text-slicing";
+  credentialScope,
+  ofServer,
+  pathForType,
+  readRepoUrl,
+  refusedInClear,
+} from "@elpis/common/repo-url";
+import type { RepoUrl } from "@elpis/common/repo-url";
+import type { ConnecteurGit } from "@elpis/contracts";
+
 import { t } from "../../platform/i18n";
+import { accountTarget, scopeLevels } from "../../utils/git-scope";
 
 /** What the window reads from a git account. */
-export interface CloneAccount {
-  readonly id: string | number;
-  readonly host: string;
-  readonly path: string | null;
-  readonly provider_type?: string | undefined;
-  readonly api_base?: string | undefined;
-  readonly label?: string | undefined;
-  readonly has_token?: boolean | undefined;
-  readonly to_verify?: boolean | undefined;
-  readonly last_used?: unknown;
-}
+export type CloneAccount = Pick<ConnecteurGit, "id" | "host" | "path"> &
+  Partial<
+    Pick<ConnecteurGit, "provider_type" | "api_base" | "label" | "has_token" | "to_verify" | "last_used">
+  >;
 
 /** Repo access for the typed address: nothing typed, non-http(s) address, git account the server will use (usable, without token, or with an imported token to verify: it tries no other), or no account; `cleartext`: http address, so what leaves is not encrypted. */
 type AccessClone =
   | { readonly state: "empty" }
   | { readonly state: "invalid" }
-  | {
+  | (RepoAccess & {
       readonly state: "account" | "no-token" | "to-verify";
-      readonly host: string;
-      readonly origin: string;
-      readonly cleartext: boolean;
-      readonly path: string | null;
       readonly account: CloneAccount;
-    }
-  | {
-      readonly state: "none";
-      readonly host: string;
-      readonly origin: string;
-      readonly cleartext: boolean;
-      readonly path: string | null;
-    };
-
-/** Accounts that have a scope: the ones the server considers for a repo. */
-function boundedAccounts<C extends CloneAccount>(accounts: readonly C[] | null | undefined): C[] {
-  return (accounts ?? []).filter((c) => c.path !== null);
-}
+    })
+  | (RepoAccess & { readonly state: "none" });
+type RepoAccess = Pick<RepoUrl, "scheme" | "host" | "path"> & {
+  readonly origin: string;
+  readonly cleartext: boolean;
+  /** Typed credentials can be saved: never those sent in the clear to a public server. */
+  readonly savable: boolean;
+};
 
 /** Accounts whose repos can be listed: a scope and a readable token. */
-export function usableAccounts<C extends CloneAccount>(accounts: readonly C[] | null | undefined): C[] {
-  return boundedAccounts(accounts).filter((c) => c.has_token !== false);
+export function usableAccounts<C extends CloneAccount>(accounts: readonly C[]): C[] {
+  return accounts.filter((c) => c.path !== null && c.has_token !== false);
 }
 
 /** Accounts whose repos the window offers: usable, and of a type that can list them (`generic` has no API). */
-export function listableAccounts<C extends CloneAccount>(accounts: readonly C[] | null | undefined): C[] {
+export function listableAccounts<C extends CloneAccount>(accounts: readonly C[]): C[] {
   return usableAccounts(accounts).filter((c) => c.provider_type !== "generic");
 }
 
-export function cloneAccess(url: string, accounts: readonly CloneAccount[] | null | undefined): AccessClone {
+/** Server of a repo (`scheme://host[:port]`), as credentials are typed for it; `""` for an unreadable address. */
+export function repoOrigin(url: string): string {
+  const r = readRepoUrl(url);
+  return r === null ? "" : `${r.scheme}://${r.host}`;
+}
+
+export function cloneAccess(url: string, accounts: readonly CloneAccount[]): AccessClone {
   if (!url.trim()) return { state: "empty" };
-  const repo = repoFromUrl(url);
+  const repo = readRepoUrl(url);
   if (repo === null) return { state: "invalid" };
-  const common = {
-    host: repo.host,
-    origin: `${repo.scheme}://${repo.host}`,
-    cleartext: repo.scheme === "http",
-    path: repo.path,
-  };
-  // Repo at the host root: the server looks for no account for it.
-  const account = repo.served ? coveringAccount(boundedAccounts(accounts), repo.host, repo.path) : null;
-  // Over http, the server only lets a stored token leave for a local-network host, or if the account API is itself http.
-  const plainRefused =
-    common.cleartext && !isPrivateHost(repo.host) && !(account?.api_base ?? "").startsWith("http://");
-  if (account === null || plainRefused) return { state: "none", ...common };
+  const { scheme, host, path } = repo;
+  const account = coveringAccount(accounts, repo);
+  const plainRefused = refusedInClear(repo, account?.api_base);
+  const origin = repoOrigin(url);
+  const common = { scheme, host, path, origin, cleartext: scheme === "http", savable: !plainRefused };
+  if (account === undefined || plainRefused) return { state: "none", ...common };
   const state = account.to_verify ? "to-verify" : account.has_token === false ? "no-token" : "account";
   return { state, ...common, account };
 }
@@ -86,10 +73,7 @@ export function accountName(c: CloneAccount): string {
   return accountTarget(c) + (c.label ? ` · ${c.label}` : "");
 }
 
-/** Segments no repo address carries (the server refuses them): `.`, `..` and their encoded forms. */
-const SEGMENT_REFUSED = /(^|\/)(\.|\.\.|%2e|%2e%2e|\.%2e|%2e\.)(\/|$)/iu;
-
-/** What the window reads from the typed address, as the server will accept it or not: nothing, an SSH address (only http(s) is reached), credentials in the address, an address it refuses (other scheme, malformed host or port, `?`, `#`, `.` segment or space in the path), an address still without host or repo, or the host and repo. */
+/** What the window reads from the typed address, as the server will accept it or not: nothing, an SSH address (only http(s) is reached), credentials in the address, an address it refuses, an address still without host or repo, or the host and repo. */
 type AddressReading =
   | { readonly state: "empty" | "ssh" | "credentials" | "invalid" | "incomplete" }
   | { readonly state: "read"; readonly host: string; readonly repoPath: string };
@@ -98,27 +82,17 @@ export function readAddress(url: string): AddressReading {
   const trimmed = url.trim();
   if (!trimmed) return { state: "empty" };
   if (/^(?:ssh:\/\/|[\w.-]+@[\w.-]+:)/iu.test(trimmed)) return { state: "ssh" };
-  if (!/^https?:\/\//iu.test(trimmed)) {
+  const r = readRepoUrl(trimmed);
+  if (r === null) {
     const start = trimmed.toLowerCase();
-    return { state: "https://".startsWith(start) || "http://".startsWith(start) ? "incomplete" : "invalid" };
+    return { state: ["https://", "http://"].some((x) => x.startsWith(start)) ? "incomplete" : "invalid" };
   }
-  const scheme = trimmed.slice(0, trimmed.indexOf("://")).toLowerCase();
-  const after = trimmed.slice(trimmed.indexOf("://") + 3);
-  const slash = after.search(/[/?#]/u);
-  const authority = slash < 0 ? after : after.slice(0, slash);
-  const rest = slash < 0 ? "" : after.slice(slash);
-  if (authority.includes("@")) return { state: "credentials" };
-  if (!authority) return { state: rest ? "invalid" : "incomplete" };
-  // Host and port read as when looking up the account (the scheme alone may be in capitals).
-  if (repoFromUrl(`${scheme}://${after}`) === null || /[?#]/u.test(rest)) return { state: "invalid" };
-  const repoPath = trimEndChars(rest.slice(1), "/").replace(/\.git$/u, "");
-  if (!repoPath) return { state: "incomplete" };
-  if (SEGMENT_REFUSED.test(repoPath) || /[\\\0\r\n\t ]/u.test(repoPath)) return { state: "invalid" };
-  return { state: "read", host: authority.toLowerCase(), repoPath };
+  if (r.credentials) return { state: "credentials" };
+  return r.repo ? { state: "read", host: r.host, repoPath: r.repo } : { state: "incomplete" };
 }
 
 /** Example address for the field: on the host of the last account used, in its organization if it has one; without an account, a fictitious forge. */
-export function exampleAddress(accounts: readonly CloneAccount[] | null | undefined): string {
+export function exampleAddress(accounts: readonly CloneAccount[]): string {
   const c = lastUsed(usableAccounts(accounts));
   if (c === null) return t("editor:clone.example_default");
   const schema = (c.api_base ?? "").startsWith("http://") ? "http" : "https";
@@ -126,10 +100,8 @@ export function exampleAddress(accounts: readonly CloneAccount[] | null | undefi
   return t("editor:clone.example_account", { scheme: schema, host: c.host, owner });
 }
 
-/** Folder the clone creates from the address (last segment without `.git`, as the server does); `""` without a readable address. */
-export function cloneFolder(url: string): string {
-  return /\/([^/]+?)(?:\.git)?\/?$/u.exec(url.trim())?.[1] ?? "";
-}
+/** Folder the clone of an address creates; `""` without a readable address. */
+export const folderOf = (url: string): string => cloneFolder(readRepoUrl(url)?.repo ?? "");
 
 /** Scope where typed credentials can be stored: its value, its label, the account it would update, and `closed` when that account awaits verification (the server stores nothing there). */
 interface ScopeChoice {
@@ -139,13 +111,13 @@ interface ScopeChoice {
   readonly closed: boolean;
 }
 
-/** Scopes where typed credentials can be stored for this repo, from the whole host down to the repo, and the one the server would take by default; `defaultScope` `null`: it would store nothing (repo at an unreadable address, whole host already taken), the credentials then serve only this clone. */
+/** Scopes where typed credentials can be stored for this repo, from the whole host down to the repo, and the one the server would take by default; `defaultScope` `null`: it would store nothing (repo at an unreadable address on a host that has an account, credentials sent in the clear to a public host), they then serve only this clone. */
 export function credentialScopes(
   access: AccessClone,
-  accounts: readonly CloneAccount[] | null | undefined,
+  accounts: readonly CloneAccount[],
 ): { choices: ScopeChoice[]; defaultScope: string | null } {
   if (access.state === "empty" || access.state === "invalid") return { choices: [], defaultScope: null };
-  const bounded = boundedAccounts(accounts).filter((c) => c.host === access.host);
+  const bounded = ofServer(accounts, access);
   const choices = scopeLevels(access.path).map((n) => {
     const existing = bounded.find((c) => c.path === pathForType(n, c.provider_type));
     return {
@@ -155,7 +127,7 @@ export function credentialScopes(
       closed: existing?.to_verify === true,
     };
   });
-  const fallback = scopeForCredentials(bounded, access.host, access.path);
+  const fallback = access.savable ? credentialScope(bounded, access) : null;
   // Default scope closed (account to verify): the nearest open one, most specific first.
   const rank = choices.findIndex((c) => c.value === fallback);
   if (fallback === null || rank < 0 || !choices[rank]?.closed) return { choices, defaultScope: fallback };
@@ -170,7 +142,7 @@ function lastUsed<C extends CloneAccount>(accounts: readonly C[]): C | null {
 }
 
 /** Account whose repos are offered on opening: the only one that can list them, else the last used; `null` without such an account. */
-export function proposedAccount<C extends CloneAccount>(accounts: readonly C[] | null | undefined): C | null {
+export function proposedAccount<C extends CloneAccount>(accounts: readonly C[]): C | null {
   return lastUsed(listableAccounts(accounts));
 }
 
@@ -192,6 +164,11 @@ function errorLines(message: string): string[] {
     .split(/[\r\n]+/u)
     .map((l) => l.trim())
     .filter((l) => l && !/objects:|\d+%|not found/iu.test(l));
+}
+
+/** Server a git refusal names (`fatal: Authentication failed for 'https://forge.lan/a.git/'`), as `repoOrigin` writes it; `""` without one. */
+export function refusingServer(message: string): string {
+  return repoOrigin(/'(https?:\/\/[^/'\s]+)/iu.exec(message)?.[1] ?? "");
 }
 
 /** Failure due to missing or refused credentials (not a relay refusal, 409): typing them may fix it. */

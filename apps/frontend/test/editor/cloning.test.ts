@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/editor/cloning.test.ts — fenêtre « Cloner un dépôt » : adresse lue, compte qui servira, dossier créé, portées des identifiants saisis, compte proposé ; clonage avec identifiants (portée envoyée, refus d'accès, purge) ; fenêtre montée (liste ou adresse, récapitulatif, saisie sur place, dépôts du compte proposé). */
+/** apps/frontend/test/editor/cloning.test.ts — the clone-a-repo window: address read, account that will serve, folder created, scopes of the typed credentials, proposed account; cloning with credentials (scope sent, access refusal, purge); mounted window (list or address, summary, in-place entry, repos of the proposed account). */
 import { installI18n } from "../../src/platform/i18n";
 import { createApp, defineComponent, h, nextTick, proxyRefs, ref } from "vue";
 import type { App } from "vue";
@@ -11,29 +11,30 @@ import {
   proposedAccount,
   listableAccounts,
   usableAccounts,
-  cloneFolder,
+  folderOf,
   exampleAddress,
   readAddress,
   accountName,
   credentialScopes,
   isAccessRefusal,
+  refusingServer,
 } from "../../src/features/editor/cloning";
 import type { CloneAccount } from "../../src/features/editor/cloning";
 import { provideEditorDomain } from "../../src/features/editor/domain";
 import { setupEditorGit } from "../../src/features/editor/git";
-import { clientSurFetch } from "../aides";
+import { clientSurFetch, json } from "../aides";
 
 const account = (
   id: number,
   host: string,
   path: string | null,
-  plus: Partial<CloneAccount> = {},
+  extra: Partial<CloneAccount> = {},
 ): CloneAccount => ({
   id,
   host,
   path,
   has_token: true,
-  ...plus,
+  ...extra,
 });
 const CUSTOM = account(1, "github.com", "", { label: "perso", last_used: 50 });
 const ROBOT = account(2, "github.com", "acme", { label: "robot", last_used: 90 });
@@ -41,18 +42,20 @@ const NO_SCOPE = account(3, "github.com", null, { last_used: 999 });
 const NO_TOKEN = account(4, "forge.lan", "", { has_token: false, last_used: 999 });
 const ALL = [CUSTOM, ROBOT, NO_SCOPE, NO_TOKEN];
 
-/** Ce que dit git dans le bac quand un dépôt demande des identifiants qu'il n'a pas (il ne peut pas les demander). */
+/** What git says in the sandbox when a repo asks for credentials it does not have (it cannot prompt for them). */
 const GIT_REFUSAL = "fatal: could not read Username for 'https://forge.lan': terminal prompts disabled";
 
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-}
-
-describe("ce que dit l'adresse", () => {
-  it("compte que le serveur prendra : le plus précis de l'hôte, même sans jeton (il n'en essaie pas d'autre) ; jamais un compte sans portée ; autre schéma : invalide", () => {
+describe("what the address says", () => {
+  it("account the server will take: the most specific of the host, even without a token (it tries no other); never an account without scope; other scheme: invalid", () => {
     expect(cloneAccess("  ", ALL)).toEqual({ state: "empty" });
     expect(cloneAccess("git@github.com:acme/api.git", ALL)).toEqual({ state: "invalid" });
-    expect(cloneAccess("HTTPS://github.com/acme/api.git", ALL)).toEqual({ state: "invalid" });
+    // Uppercase scheme or default port: same server; over http a token goes only to the local network or an http API; an unverified imported token is not "no token"; a more precise account without a token masks the whole-host one.
+    for (const url of ["HTTPS://github.com/acme/api.git", "https://github.com:443/acme/api"])
+      expect(cloneAccess(url, ALL), url).toMatchObject({
+        state: "account",
+        host: "github.com",
+        account: ROBOT,
+      });
     expect(cloneAccess("https://github.com/Acme/API.git", ALL)).toMatchObject({
       state: "account",
       host: "github.com",
@@ -69,19 +72,19 @@ describe("ce que dit l'adresse", () => {
     });
     expect(cloneAccess("https://ailleurs.lan/a/b.git", ALL)).toEqual({
       state: "none",
+      scheme: "https",
       host: "ailleurs.lan",
       origin: "https://ailleurs.lan",
       cleartext: false,
+      savable: true,
       path: "a/b",
     });
     expect(cloneAccess("http://ailleurs.lan/a/b.git", ALL)).toMatchObject({
       origin: "http://ailleurs.lan",
       cleartext: true,
     });
-    // Dépôt à la racine de l'hôte, ou « @ » dans le chemin : le serveur ne leur cherche aucun compte, même celui de tout l'hôte.
-    expect(cloneAccess("https://github.com/projet.git", [CUSTOM])).toMatchObject({ state: "none" });
-    expect(cloneAccess("https://github.com/@scope/pkg.git", [CUSTOM])).toMatchObject({ state: "none" });
-    // En http, un jeton enregistré ne part que vers le réseau local, ou si l'API du compte est en http.
+    for (const url of ["https://github.com/projet.git", "https://github.com/@scope/pkg.git"])
+      expect(cloneAccess(url, [CUSTOM]), url).toMatchObject({ state: "account", account: CUSTOM });
     expect(cloneAccess("http://github.com/autre/depot", [CUSTOM])).toMatchObject({
       state: "none",
       cleartext: true,
@@ -96,33 +99,26 @@ describe("ce que dit l'adresse", () => {
     });
     const inHttp = account(12, "git.exemple.org", "", { api_base: "http://git.exemple.org/api/v1" });
     expect(cloneAccess("http://git.exemple.org/a/b", [inHttp])).toMatchObject({ state: "account" });
-    // Jeton importé du bac, pas encore vérifié : dit, ce n'est pas « sans jeton ».
     const imported = account(8, "import.lan", "", { has_token: false, to_verify: true });
     expect(cloneAccess("https://import.lan/a/b", [imported])).toMatchObject({
       state: "to-verify",
       account: imported,
     });
-    // Un compte plus précis sans jeton masque celui de tout l'hôte, comme côté serveur.
     const empty = account(7, "github.com", "acme/api", { has_token: false });
     expect(cloneAccess("https://github.com/acme/api", [CUSTOM, empty])).toMatchObject({
       state: "no-token",
       account: empty,
     });
-    // Hôte lu tel qu'écrit, port compris : un port explicite n'est pas l'hôte du compte.
-    expect(cloneAccess("https://github.com:443/acme/api", ALL)).toMatchObject({
-      state: "none",
-      host: "github.com:443",
-    });
-    // Adresse illisible sur un hôte découpé en portées : aucun compte.
-    expect(cloneAccess("https://github.com/acme/api?x=1", ALL)).toMatchObject({ state: "none" });
+    expect(cloneAccess("https://github.com/acme//api", ALL)).toMatchObject({ state: "none" });
+    expect(cloneAccess("https://github.com/acme/api?x=1", ALL)).toEqual({ state: "invalid" });
     expect(cloneAccess("https://github.com/acme/api", [NO_SCOPE])).toMatchObject({ state: "none" });
-    expect(cloneAccess("https://github.com/acme/api", null)).toMatchObject({ state: "none" });
+    expect(cloneAccess("https://github.com/acme/api", [])).toMatchObject({ state: "none" });
     expect(usableAccounts(ALL).map((c) => c.id)).toEqual([1, 2]);
     expect(accountName(ROBOT)).toBe("github.com/acme · robot");
     expect(accountName(account(9, "h", ""))).toBe("h");
   });
 
-  it("adresse lue comme le serveur l'acceptera : hôte et dépôt d'une adresse http(s) ; SSH, identifiants, autre schéma, « ? », « # », hôte ou chemin mal formés refusés ; en cours de saisie : incomplète, sans reproche", () => {
+  it("address read as the server will accept it: host and repo of an http(s) address; SSH, credentials, other scheme, `?`, `#`, malformed host or path refused; while typing: incomplete, without reproach", () => {
     expect(readAddress("  ")).toEqual({ state: "empty" });
     expect(readAddress(" https://Forge.lan:3000/equipe/outil.git/ ")).toEqual({
       state: "read",
@@ -138,11 +134,7 @@ describe("ce que dit l'adresse", () => {
     expect(readAddress("http://[::1]:3000/a/b.git")).toMatchObject({ state: "read", host: "[::1]:3000" });
     for (const ssh of ["git@github.com:acme/api.git", "ssh://git@forge.lan:2222/acme/api.git"])
       expect(readAddress(ssh), ssh).toEqual({ state: "ssh" });
-    for (const withCredentials of [
-      "https://u:p@forge.lan/a/b.git",
-      "https://jeton@forge.lan/a/b",
-      "https://@forge.lan/a/b",
-    ])
+    for (const withCredentials of ["https://u:p@forge.lan/a/b.git", "https://jeton@forge.lan/a/b"])
       expect(readAddress(withCredentials), withCredentials).toEqual({ state: "credentials" });
     for (const other of [
       "git://forge.lan/a/b.git",
@@ -164,12 +156,12 @@ describe("ce que dit l'adresse", () => {
       expect(readAddress(other), other).toEqual({ state: "invalid" });
     for (const start of ["h", "http", "https:/", "https://", "https://forge.lan", "https://forge.lan/"])
       expect(readAddress(start), start).toEqual({ state: "incomplete" });
-    // Une adresse lue l'est aussi pour chercher son compte, au schéma en majuscules près.
+    // An address that reads is also read to look up its account, up to an uppercase scheme.
     for (const read of ["https://forge.lan/a/b.git", "http://[::1]:3000/a/b", "https://forge.lan/seul"])
       expect(cloneAccess(read, ALL).state, read).not.toBe("invalid");
   });
 
-  it("comptes dont les dépôts sont proposés : ceux qui savent les lister, pas un compte « generic » ; exemple du champ : sur l'hôte du dernier compte utilisé, même « generic »", () => {
+  it("accounts whose repos are offered: those that can list them, not a 'generic' account; the field's example: on the host of the last used account, even 'generic'", () => {
     const generic = account(6, "git.lan", "", { provider_type: "generic", last_used: 500 });
     expect(listableAccounts([...ALL, generic]).map((c) => c.id)).toEqual([1, 2]);
     expect(proposedAccount([generic])).toBeNull();
@@ -184,10 +176,10 @@ describe("ce que dit l'adresse", () => {
     ).toBe("http://192.168.50.10:3000/organisation/depot.git");
   });
 
-  it("dossier créé : dernier segment sans `.git` ; portées des identifiants : de l'hôte au dépôt, celle d'un compte existant signalée, proposée comme le serveur ; rien d'office pour une adresse illisible sur un hôte déjà pris", () => {
-    expect(cloneFolder("https://github.com/acme/api.git")).toBe("api");
-    expect(cloneFolder(" https://github.com/acme/api/ ")).toBe("api");
-    expect(cloneFolder("")).toBe("");
+  it("folder created: last segment without `.git`; credential scopes: from the host to the repo, an existing account's scope flagged, proposed as the server does; nothing by default for an unreadable address on an already taken host", () => {
+    expect(folderOf("https://github.com/acme/api.git")).toBe("api");
+    expect(folderOf(" https://github.com/acme/api/ ")).toBe("api");
+    expect(folderOf("")).toBe("");
     const p = (url: string, accounts: CloneAccount[]) =>
       credentialScopes(cloneAccess(url, accounts), accounts);
     expect(p("https://forge.lan/acme/api.git", [])).toEqual({
@@ -207,26 +199,36 @@ describe("ce que dit l'adresse", () => {
       null,
     ]);
     expect(p("https://github.com/seul.git", [CUSTOM])).toEqual({
+      choices: [
+        { value: "", label: "github.com", replaces: "github.com · perso", closed: false },
+        { value: "seul", label: "github.com/seul", replaces: null, closed: false },
+      ],
+      defaultScope: "seul",
+    });
+    expect(p("https://github.com/a//b", [CUSTOM])).toEqual({
       choices: [{ value: "", label: "github.com", replaces: "github.com · perso", closed: false }],
       defaultScope: null,
     });
-    // Compte à vérifier : sa portée est fermée, et rien n'est proposé d'office si elle l'était.
+    // A to-verify account has a closed scope, so the default falls to the nearest open one, most precise first; in clear towards a public server nothing is saved, except for an account whose API is http.
     const imported = account(8, "import.lan", "acme", { has_token: false, to_verify: true });
     const closed = p("https://import.lan/acme/api", [imported]);
     expect(closed.choices.map((c) => c.closed)).toEqual([false, true, false]);
-    // La portée d'office tomberait sur ce compte : la plus proche ouverte, plus précise d'abord.
     expect(closed.defaultScope).toBe("acme/api");
-    const only = p("https://import.lan/seul.git", [account(9, "import.lan", "", { to_verify: true })]);
+    const only = p("https://import.lan/a//b", [account(9, "import.lan", "", { to_verify: true })]);
     expect(only.defaultScope).toBeNull();
     expect(p("https://github.com/seul.git", []).defaultScope).toBe("");
+    expect(p("http://git.exemple.org/a/b", []).defaultScope).toBeNull();
+    expect(p("http://forge.lan/a/b", []).defaultScope).toBe("");
+    const inHttp = account(12, "git.exemple.org", "a", { api_base: "http://git.exemple.org/api/v1" });
+    expect(p("http://git.exemple.org/a/b", [inHttp]).defaultScope).toBe("a");
     expect(p("pas une adresse", ALL)).toEqual({ choices: [], defaultScope: null });
   });
 
-  it("compte proposé : le seul utilisable, sinon le dernier utilisé ; refus d'accès : les messages de git et des forges, jamais un 409 du relais ni un simple nom de dépôt", () => {
+  it("proposed account: the only usable one, otherwise the last used; access refusal: git's and the forges' messages, never a relay 409 nor a plain repo name", () => {
     expect(proposedAccount(ALL)?.id).toBe(2);
     expect(proposedAccount([CUSTOM])?.id).toBe(1);
     expect(proposedAccount([NO_SCOPE, NO_TOKEN])).toBeNull();
-    expect(proposedAccount(undefined)).toBeNull();
+    expect(proposedAccount([])).toBeNull();
     for (const message of [
       "fatal: could not read Username for 'https://forge.lan': terminal prompts disabled",
       "fatal: Authentication failed for 'https://…'",
@@ -245,9 +247,22 @@ describe("ce que dit l'adresse", () => {
     ])
       expect(isAccessRefusal(400, message), message).toBe(false);
   });
+
+  it("the server a refusal names is the one the credentials are typed for", () => {
+    for (const [message, server] of [
+      ["fatal: Authentication failed for 'https://Forge.lan:443/a/b.git/'", "https://forge.lan"],
+      [
+        "fatal: could not read Username for 'http://u@forge.lan:3000': terminal prompts disabled",
+        "http://forge.lan:3000",
+      ],
+      ["remote: HTTP Basic: Access denied", ""],
+      ["fatal: Authentication failed for '/srv/repo.git'", ""],
+    ] as const)
+      expect(refusingServer(message), message).toBe(server);
+  });
 });
 
-describe("clonage avec identifiants saisis", () => {
+describe("cloning with typed credentials", () => {
   function mount(respond: (url: string, init?: RequestInit) => Response) {
     const seen: Array<[string, Record<string, unknown>]> = [];
     const toasts: string[] = [];
@@ -268,10 +283,10 @@ describe("clonage avec identifiants saisis", () => {
   }
   const succeeded = (url: string): Response =>
     url.endsWith("/clone")
-      ? json({ ok: true, repo: "api", message: "Cloné dans api/", credentials_saved: true })
+      ? json({ ok: true, repo: "api", message: "Cloned into api/", credentials_saved: true })
       : json({ repos: [], is_repo: false });
 
-  it("sans saisie : l'adresse et le dossier seuls ; bloc fermé : rien d'autre, même un jeton tapé avant", async () => {
+  it("without entry: the address and the folder only; closed block: nothing else, even a token typed before", async () => {
     const v = mount(succeeded);
     v.api.gitOpenCloneModal();
     v.api.gitCloneForm.value = { url: "https://forge.lan/acme/api.git", dir: "" };
@@ -280,7 +295,7 @@ describe("clonage avec identifiants saisis", () => {
     expect(v.seen[0]).toEqual(["/api/sandbox/git/clone", { url: "https://forge.lan/acme/api.git", dir: "" }]);
   });
 
-  it("identifiants saisis : envoyés avec la portée choisie ; réussi : fenêtre fermée, saisie purgée, enregistrement signalé", async () => {
+  it("typed credentials: sent with the chosen scope; on success: window closed, entry purged, saving reported", async () => {
     const v = mount(succeeded);
     v.api.gitOpenCloneModal();
     v.api.gitCloneForm.value = { url: "https://forge.lan/acme/api.git", dir: "copie" };
@@ -291,6 +306,7 @@ describe("clonage avec identifiants saisis", () => {
       dir: "copie",
       cred_user: "bob",
       cred_token: "tok",
+      cred_origin: "https://forge.lan",
       cred_scope: "acme",
     });
     expect(v.api.showGitCloneModal.value).toBe(false);
@@ -303,10 +319,10 @@ describe("clonage avec identifiants saisis", () => {
     });
     expect(v.toasts.at(-1)).toBe("Cloné dans api/ Identifiants enregistrés.");
     expect(JSON.stringify(v.toasts)).not.toContain("tok");
-    // Saisis mais non enregistrés (dépôt public, portée prise, compte à vérifier) : dit.
+    // Credentials entered but not saved (public repo, scope taken, account to verify) are reported.
     const without = mount((url) =>
       url.endsWith("/clone")
-        ? json({ ok: true, repo: "api", message: "Cloné dans api/", credentials_saved: false })
+        ? json({ ok: true, repo: "api", message: "Cloned into api/", credentials_saved: false })
         : json({ repos: [], is_repo: false }),
     );
     without.api.gitOpenCloneModal();
@@ -317,7 +333,7 @@ describe("clonage avec identifiants saisis", () => {
     expect(without.toasts.at(-1)).toBe("Cloné dans api/ Identifiants non enregistrés.");
   });
 
-  it("refus d'accès : la fenêtre reste, la saisie des identifiants s'ouvre ; un refus du relais ne la demande pas ; la déconnexion purge tout", async () => {
+  it("access refusal: the window stays, the credential entry opens; a relay refusal does not ask for it; logout purges everything", async () => {
     const refusal = mount(() => json({ detail: GIT_REFUSAL }, 400));
     refusal.api.gitOpenCloneModal();
     refusal.api.gitCloneForm.value = { url: "https://forge.lan/acme/api.git", dir: "" };
@@ -337,7 +353,7 @@ describe("clonage avec identifiants saisis", () => {
   });
 });
 
-describe("fenêtre montée", () => {
+describe("mounted window", () => {
   let app: App | null = null;
   afterEach(() => {
     app?.unmount();
@@ -406,7 +422,7 @@ describe("fenêtre montée", () => {
     return { root, state, loads, clones, q, type };
   }
 
-  it("à l'ouverture : les dépôts du compte proposé sont demandés ; un seul compte : son nom, plusieurs : un choix", async () => {
+  it("on opening: the repos of the proposed account are requested; a single account: its name, several: a choice", async () => {
     const only = mount([CUSTOM]);
     await nextTick();
     expect(only.loads).toEqual(["1"]);
@@ -427,7 +443,7 @@ describe("fenêtre montée", () => {
     await nextTick();
     expect(none.loads).toEqual([]);
     expect(none.q("[data-mes-depots]")).toBeNull();
-    // Sans compte utilisable : pas de liste, l'URL d'abord, le dépôt neuf à côté.
+    // Without a usable account: no list, the URL first, the new repo beside it.
     expect([...document.querySelectorAll("[role=tab]")].map((o) => o.textContent?.trim())).toEqual([
       "Depuis une URL",
       "Nouveau dépôt",
@@ -435,7 +451,7 @@ describe("fenêtre montée", () => {
     expect(none.q("#clone-url")).not.toBeNull();
   });
 
-  it("un seul champ à la fois : la liste d'abord, l'adresse sous son onglet ; le focus suit, les flèches changent d'onglet ; la liste garde sa place pendant le chargement et en cas d'erreur", async () => {
+  it("one field at a time: the list first, the address under its tab; the focus follows, the arrows change tab; the list keeps its place while loading and on error", async () => {
     const v = mount([CUSTOM]);
     await nextTick();
     await nextTick();
@@ -443,7 +459,7 @@ describe("fenêtre montée", () => {
     expect(tab("depots").getAttribute("aria-selected")).toBe("true");
     expect(v.q("#clone-url")).toBeNull();
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Filtrer mes dépôts");
-    // Chargement, erreur, liste : la même boîte.
+    // Loading, error and list share one box; a repo picked from the list reads in the summary and the address finds it again under its tab.
     v.state.gitCloneReposLoading.value = true;
     await nextTick();
     expect(v.q("[data-liste-depots] [role=status]")?.textContent).toContain("Chargement des dépôts");
@@ -465,7 +481,6 @@ describe("fenêtre montée", () => {
     await nextTick();
     expect(tab("depots").getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(tab("depots"));
-    // Dépôt choisi dans la liste : il se lit dans le récapitulatif, l'adresse le retrouve sous son onglet.
     v.state.gitCloneReposError.value = "";
     v.state.gitFilteredCloneRepos.value = [
       { full_name: "acme/site", clone_url: "https://github.com/acme/site.git" },
@@ -481,7 +496,7 @@ describe("fenêtre montée", () => {
     expect(v.q<HTMLInputElement>("#clone-url")?.value).toBe("https://github.com/acme/site.git");
   });
 
-  it("comptes arrivés après l'ouverture : leur liste prend la place et le focus, sauf si une adresse est déjà saisie ; compte « generic » seul : l'adresse, sans onglets ni liste demandée", async () => {
+  it("accounts arriving after opening: their list takes the place and the focus, unless an address is already typed; a lone 'generic' account: the address, without tabs or a requested list", async () => {
     const v = mount([]);
     await nextTick();
     await nextTick();
@@ -515,7 +530,7 @@ describe("fenêtre montée", () => {
     expect(generic.q("[data-acces]")?.textContent).toContain("Compte git.lan · interne");
   });
 
-  it("« Nouveau dépôt » : le dossier seulement (auteur attribué d'office), « Initialiser » offert sans URL et à la place de « Cloner » ; plusieurs comptes du même serveur : la ligne d'accès dit que le plus précis est pris", async () => {
+  it("new repo tab: the folder only (author assigned by default), Initialize offered without a URL and in place of Clone; several accounts on the same server: the access line says the most precise is taken", async () => {
     const v = mount([CUSTOM, ROBOT]);
     await nextTick();
     expect([...document.querySelectorAll("[role=tab]")].map((o) => o.textContent?.trim())).toEqual([
@@ -536,14 +551,13 @@ describe("fenêtre montée", () => {
     expect(button().disabled).toBe(false);
     await v.type("#init-dossier", "mon-projet");
     expect(v.state.gitInitForm.value).toEqual({ dir: "mon-projet" });
-    // Pas de nom ni d'e-mail à saisir : l'attribution est automatique, et dite.
+    // The author is assigned automatically and said so; while an operation runs Enter relaunches nothing and the label keeps the operation's; a clone error does not follow under the new repo tab; right arrow from the last tab wraps to the first; a single account on the server needs no precision.
     expect(document.querySelectorAll("[data-nouveau] input")).toHaveLength(1);
     expect(v.q("[data-attribution]")?.textContent).toContain("(Elpis agent)");
     button().click();
     await nextTick();
     expect(v.root.gitInit).toHaveBeenCalledTimes(1);
     expect(v.clones).toEqual([]);
-    // Opération en cours : Entrée ne relance rien, le libellé reste celui de l'opération quand on change d'onglet.
     v.state.gitLoading.value = true;
     await nextTick();
     v.q<HTMLInputElement>("#init-dossier")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
@@ -553,7 +567,6 @@ describe("fenêtre montée", () => {
     await nextTick();
     expect(button().textContent?.trim()).toBe("Initialisation…");
     v.state.gitLoading.value = false;
-    // L'erreur d'un clonage ne suit pas sous « Nouveau dépôt ».
     v.state.gitError.value = GIT_REFUSAL;
     v.state.gitCloneCreds.value.refused = true;
     await nextTick();
@@ -562,7 +575,6 @@ describe("fenêtre montée", () => {
     await nextTick();
     expect(v.q("[data-erreur]")).toBeNull();
     expect(v.state.gitCloneCreds.value.refused).toBe(false);
-    // Flèche droite depuis le dernier onglet : retour au premier.
     v.q("[role=tablist]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     await nextTick();
     expect(v.q('[data-source="depots"]')?.getAttribute("aria-selected")).toBe("true");
@@ -570,12 +582,11 @@ describe("fenêtre montée", () => {
     expect(v.q("[data-acces]")?.textContent?.replace(/\s+/gu, " ")).toContain(
       "Compte github.com/acme · robot (le plus précis pour cette URL)",
     );
-    // Un seul compte sur le serveur : rien à préciser.
     await v.type("#clone-url", "https://forge.lan/a/b.git");
     expect(v.q("[data-acces]")?.textContent).not.toContain("le plus précis");
   });
 
-  it("réouverture : la liste des dépôts attend la fin de l'animation d'ouverture, le focus revient au filtre", async () => {
+  it("reopening: the repo list waits for the opening animation to end, the focus returns to the filter", async () => {
     const v = mount([CUSTOM]);
     v.state.gitFilteredCloneRepos.value = [
       { full_name: "acme/site", clone_url: "https://github.com/acme/site.git" },
@@ -592,7 +603,7 @@ describe("fenêtre montée", () => {
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Filtrer mes dépôts");
   });
 
-  it("récapitulatif : rien de choisi, adresse en cours, adresse SSH ou autre refusée avec la raison ; « Cloner » n'est offert qu'une fois le dépôt lu", async () => {
+  it("summary: nothing chosen, address in progress, SSH or other address refused with the reason; Clone is offered only once the repo is read", async () => {
     const v = mount([CUSTOM]);
     await nextTick();
     const read = () => v.q("[data-depot-lu]")?.textContent?.replace(/\s+/gu, " ").trim();
@@ -617,7 +628,7 @@ describe("fenêtre montée", () => {
     expect(v.q("[data-aide]")?.textContent?.replace(/\s+/gu, " ")).toContain(
       "URL non reconnue. Exemple : https://github.com/organisation/depot.git",
     );
-    // Identifiants ou requête dans l'adresse : le serveur la refuserait, aucun compte n'est annoncé.
+    // An address with credentials or a query is refused by the server, so no account is announced and no entry is offered or advised; an uppercase scheme is the same address and account.
     await v.type("#clone-url", "https://bob:jeton@github.com/acme/api.git");
     expect(read()).toBe("URL non acceptée");
     expect(v.q("[data-aide]")?.textContent).toContain("Identifiants dans l'URL refusés");
@@ -626,11 +637,11 @@ describe("fenêtre montée", () => {
     await v.type("#clone-url", "https://github.com/acme/api.git?x=1");
     expect(v.q("[data-acces]")?.textContent?.trim()).toBe("—");
     expect(button().disabled).toBe(true);
-    // Schéma en majuscules : cloné par le serveur, mais aucun compte n'est annoncé ni promis.
     await v.type("#clone-url", "HTTPS://github.com/acme/api.git");
     expect(read()).toBe("acme/api sur github.com");
-    expect(v.q("[data-acces]")?.textContent?.trim()).toBe("—");
+    expect(v.q("[data-acces]")?.getAttribute("data-etat")).toBe("account");
     expect(button().disabled).toBe(false);
+    await v.type("#clone-url", "https://github.com/acme/api.git?x=1");
     v.state.gitError.value = GIT_REFUSAL;
     Object.assign(v.state.gitCloneCreds.value, { open: true, refused: true });
     await nextTick();
@@ -643,7 +654,7 @@ describe("fenêtre montée", () => {
     expect(button().disabled).toBe(false);
   });
 
-  it("l'adresse dit quel compte servira ; sans compte : identifiants saisis sur place, enregistrés pour la portée proposée puis choisie", async () => {
+  it("the address says which account will serve; without an account: credentials typed in place, saved for the proposed then chosen scope", async () => {
     const v = mount([CUSTOM, ROBOT]);
     await v.type("#clone-url", "https://github.com/acme/api.git");
     expect(v.q("[data-acces]")?.getAttribute("data-etat")).toBe("account");
@@ -676,14 +687,12 @@ describe("fenêtre montée", () => {
     v.q<HTMLButtonElement>("[data-cloner]")!.click();
     await nextTick();
     expect(v.clones.at(-1)).toBe("equipe");
-    // Même hôte, autre dépôt : les identifiants restent, la portée choisie ne suit pas.
+    // On the same host another repo keeps the credentials but not the chosen scope; in http what was typed for https is not sent in clear; the cleartext notice comes only with typed credentials or a used account.
     await v.type("#clone-url", "https://forge.lan/autre/depot.git");
     expect(v.state.gitCloneCreds.value).toMatchObject({ open: true, token: "tok", scope: null });
     expect(v.q<HTMLSelectElement>("#clone-portee")?.value).toBe("");
-    // Même hôte en http : ce qui a été saisi pour https ne part pas en clair.
     await v.type("#clone-url", "http://forge.lan/autre/depot.git");
     expect(v.state.gitCloneCreds.value).toMatchObject({ open: false, token: "" });
-    // Rien ne part encore : la mention « en clair » ne vient qu'avec des identifiants saisis ou un compte utilisé.
     expect(v.q("[data-clair]")).toBeNull();
     v.q<HTMLButtonElement>("[data-saisir]")!.click();
     await nextTick();
@@ -694,7 +703,7 @@ describe("fenêtre montée", () => {
     expect(v.q("[data-identifiants]")).toBeNull();
   });
 
-  it("identifiants saisis pour un hôte : oubliés dès que l'adresse change d'hôte (dépôt choisi dans la liste compris) et à la fermeture", async () => {
+  it("credentials typed for a host: forgotten as soon as the address changes host (a repo picked from the list included) and on close", async () => {
     const v = mount([CUSTOM, ROBOT]);
     await v.type("#clone-url", "https://forge.lan/equipe/outil.git");
     v.q<HTMLButtonElement>("[data-saisir]")!.click();
@@ -728,7 +737,7 @@ describe("fenêtre montée", () => {
     });
   });
 
-  it("compte sans jeton : annoncé comme tel ; une portée déjà prise dit qu'elle remplace son jeton ; adresse illisible sur un hôte déjà pris : identifiants pour ce clone seulement, rien n'est envoyé à enregistrer", async () => {
+  it("account without a token: announced as such; a scope already taken says it replaces its token; unreadable address on an already taken host: credentials for this clone only, nothing sent to save", async () => {
     const empty = account(7, "github.com", "acme/api", { has_token: false, label: "ci" });
     const v = mount([CUSTOM, empty]);
     await v.type("#clone-url", "https://github.com/acme/api.git");
@@ -744,8 +753,8 @@ describe("fenêtre montée", () => {
       "github.com/acme",
       "github.com/acme/api — met à jour ce compte",
     ]);
-    // Même hôte : le bloc reste ouvert.
-    await v.type("#clone-url", "https://github.com/seul.git");
+    // On the same host the block stays open.
+    await v.type("#clone-url", "https://github.com/a//seul.git");
     expect(v.q("[data-acces]")?.getAttribute("data-etat")).toBe("none");
     expect(v.q("#clone-portee")).toBeNull();
     expect(v.q("[data-non-enregistres]")?.textContent).toContain("Non enregistrés");
@@ -756,7 +765,7 @@ describe("fenêtre montée", () => {
     expect(v.clones).toEqual([undefined]);
   });
 
-  it("compte au jeton importé à vérifier : dit, avec le chemin vers Comptes Git ; sa portée ne peut pas être choisie", async () => {
+  it("account with an imported token to verify: said so, with the path to Git accounts; its scope cannot be chosen", async () => {
     const imported = account(8, "import.lan", "", { has_token: false, to_verify: true, label: "imported" });
     const v = mount([imported]);
     await v.type("#clone-url", "https://import.lan/acme/api.git");
@@ -778,7 +787,7 @@ describe("fenêtre montée", () => {
     expect(v.root.openSettingsTab).toHaveBeenCalledWith("secrets:git");
   });
 
-  it("refus d'accès : le message le dit avant le détail, le focus va à l'identifiant ; « Comptes Git » ferme la fenêtre et ouvre la partie des Paramètres", async () => {
+  it("access refusal: the message says so before the detail, the focus goes to the user name; the Git accounts link closes the window and opens that part of Settings", async () => {
     const v = mount([]);
     await v.type("#clone-url", "https://forge.lan/a/b.git");
     v.state.gitError.value = GIT_REFUSAL;

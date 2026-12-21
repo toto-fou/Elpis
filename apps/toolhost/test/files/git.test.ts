@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/files/git.test.ts — git par l'agent et relais authentifiant de bout en bout : vrai agent Python, relais TS, vrai `git http-backend` en amont ; jeton à l'hôte exact seulement. */
+/** apps/toolhost/test/files/git.test.ts — git through the agent and the authenticating relay end to end: real Python agent, TS relay, real `git http-backend` upstream; token sent to the exact host only. */
 import { spawnSync } from "node:child_process";
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { X509Certificate } from "node:crypto";
-import { createServer as serveurHttp } from "node:http";
+import { createServer as httpServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { connect } from "node:net";
 import path from "node:path";
@@ -17,17 +17,16 @@ import { AgentClient } from "../../src/files/agent";
 import {
   credential,
   findRepos,
-  gardeDepot,
+  repoGuard,
   importLegacyCredentials,
-  IMPORT_GARDE,
-  installerImportAncien,
-  oublierAnciensVus,
+  IMPORT_KEPT,
+  forgetLegacySeen,
   pull,
   run,
   runNetwork,
 } from "../../src/files/git";
 import type { GitCredential } from "../../src/files/git-credential-schema";
-import type { SourceGit } from "../../src/files/git";
+import type { GitSource } from "../../src/files/git";
 import {
   activesDuTicket,
   arreterRelais,
@@ -36,208 +35,209 @@ import {
   reglagesRelais,
   UPLOAD,
 } from "../../src/files/relais-git";
-import { amont as amontDe, RelayRefused } from "@elpis/sandbox/shared";
+import { parseRepoUrl as upstreamOf, RelayRefused } from "@elpis/sandbox/shared";
 
 import { BacTest, dossierTemporaire, PYTHON } from "./aides";
 import { BASIC, demarrerAmont, git, JETON } from "./amont-git";
 import type { Amont } from "./amont-git";
 
-const libre = async (): Promise<{ motif: null; adresses: null }> => ({ motif: null, adresses: null });
-const sansConnecteur: SourceGit = {
+const openGuard = async (): Promise<{ motif: null; adresses: null }> => ({ motif: null, adresses: null });
+const noConnector: GitSource = {
   gitCredential: async () => null,
-  connectorHosts: async () => [],
   connectorScopes: async () => [],
 };
-/** Compte des rappels signés au core (identifiant git). */
+/** Account of the callbacks signed to the core (git credential). */
 const BOB = { user_id: 1, username: "bob" };
 
-let racine: string;
-let nettoyer: () => void;
-let bac: BacTest;
+let root: string;
+let cleanup: () => void;
+let sandbox: BacTest;
 let agent: AgentClient;
-let amont: Amont;
-const reglages = { ...reglagesRelais };
+let upstream: Amont;
+const settings = { ...reglagesRelais };
 
 beforeEach(async () => {
-  [racine, nettoyer] = dossierTemporaire("elpis-git-");
-  bac = new BacTest(racine);
-  agent = new AgentClient(bac);
-  amont = await demarrerAmont(racine);
-  oublierAnciensVus();
+  [root, cleanup] = dossierTemporaire("elpis-git-");
+  sandbox = new BacTest(root);
+  agent = new AgentClient(sandbox);
+  upstream = await demarrerAmont(root);
+  forgetLegacySeen();
 });
 
 afterEach(async () => {
-  Object.assign(reglagesRelais, reglages);
-  installerImportAncien(null);
+  Object.assign(reglagesRelais, settings);
   vi.unstubAllEnvs();
-  await amont.fermer();
-  await bac.arreter();
+  await upstream.fermer();
+  await sandbox.arreter();
   await arreterRelais();
-  nettoyer();
+  cleanup();
 });
 
-function reseau(extra: Partial<Parameters<typeof runNetwork>[3]> = {}) {
+/** Credentials entered for the server of `url`. */
+const entered = (url: string) => ({ user: "u", token: JETON, origin: new URL(url).origin });
+
+function netOptions(extra: Partial<Parameters<typeof runNetwork>[3]> = {}) {
   return {
-    uid: 1,
-    username: "bob",
-    url: amont.url,
-    source: sansConnecteur,
-    auth: ["u", JETON] as const,
-    garde: libre,
+    account: BOB,
+    url: upstream.url,
+    source: noConnector,
+    auth: entered(extra.url ?? upstream.url),
+    guard: openGuard,
     ...extra,
   };
 }
 
-/** Requête brute au socket du relais : préambule, ligne de requête, `Host`. */
-function requete(nom: string, jeton: string, ligne: string): Promise<string> {
-  return new Promise((fin) => {
-    const s = connect(path.join(bac.relais, nom));
+/** Raw request to the relay socket: preamble, request line, `Host`. */
+function rawRequest(name: string, token: string, line: string): Promise<string> {
+  return new Promise((done) => {
+    const s = connect(path.join(sandbox.relais, name));
     let r = "";
     s.on("data", (b) => (r += b.toString("latin1")));
-    s.on("error", () => fin(r));
-    s.on("close", () => fin(r));
-    s.write(`ELPIS-RELAY/1 ${jeton}\r\n${ligne}\r\nHost: x\r\n\r\n`);
+    s.on("error", () => done(r));
+    s.on("close", () => done(r));
+    s.write(`ELPIS-RELAY/1 ${token}\r\n${line}\r\nHost: x\r\n\r\n`);
   });
 }
 
-async function attendre(cond: () => boolean, delaiMs = 5_000): Promise<void> {
-  const fin = performance.now() + delaiMs;
+async function waitFor(cond: () => boolean, delayMs = 5_000): Promise<void> {
+  const deadline = performance.now() + delayMs;
   while (!cond()) {
-    if (performance.now() > fin) throw new Error("condition non atteinte");
+    if (performance.now() > deadline) throw new Error("condition non atteinte");
     await new Promise((ok) => setTimeout(ok, 10));
   }
 }
 
-describe.skipIf(!PYTHON)("réseau par le relais", () => {
-  it("clone, pull, push : identifiants saisis après le 401, refs du ticket seules, jamais de suppression", async () => {
-    let r = await runNetwork(agent, "", ["clone", "-q", "--", amont.url, "copie"], reseau());
+describe.skipIf(!PYTHON)("network through the relay", () => {
+  it("clone, pull, push: credentials typed after the 401, ticket refs only, never a deletion", async () => {
+    let r = await runNetwork(agent, "", ["clone", "-q", "--", upstream.url, "copie"], netOptions());
     expect(r.ok, r.stderr).toBe(true);
-    expect(readFileSync(path.join(bac.sandboxPath, "copie", "a.txt"), "utf-8")).toBe("a\n");
-    const conf = readFileSync(path.join(bac.sandboxPath, "copie", ".git", "config"), "utf-8");
-    expect(conf).toContain(amont.url);
+    expect(readFileSync(path.join(sandbox.sandboxPath, "copie", "a.txt"), "utf-8")).toBe("a\n");
+    const conf = readFileSync(path.join(sandbox.sandboxPath, "copie", ".git", "config"), "utf-8");
+    expect(conf).toContain(upstream.url);
     expect(conf).not.toContain(JETON);
-    expect(amont.vus.filter(([, , a]) => a === undefined).map(([m, p]) => [m, p])).toEqual([
+    expect(upstream.vus.filter(([, , a]) => a === undefined).map(([m, p]) => [m, p])).toEqual([
       ["GET", "/depot.git/info/refs?service=git-upload-pack"],
     ]);
-    expect(amont.vus.every(([, , a]) => a === undefined || a === BASIC)).toBe(true);
+    expect(upstream.vus.every(([, , a]) => a === undefined || a === BASIC)).toBe(true);
 
-    writeFileSync(path.join(amont.src, "b.txt"), "b\n");
-    git(amont.src, "add", "b.txt");
-    git(amont.src, "commit", "-q", "-m", "b");
-    git(amont.src, "push", "-q", path.join(amont.racine, "depot.git"), "main");
+    writeFileSync(path.join(upstream.src, "b.txt"), "b\n");
+    git(upstream.src, "add", "b.txt");
+    git(upstream.src, "commit", "-q", "-m", "b");
+    git(upstream.src, "push", "-q", path.join(upstream.racine, "depot.git"), "main");
     r = await pull(agent, "copie", "origin", "main", "--no-rebase", {
-      uid: 1,
-      source: sansConnecteur,
-      auth: ["u", JETON],
-      garde: libre,
+      account: BOB,
+      source: noConnector,
+      auth: entered(upstream.url),
+      guard: openGuard,
     });
     expect(r.ok, r.stderr).toBe(true);
-    const fetchHead = readFileSync(path.join(bac.sandboxPath, "copie", ".git", "FETCH_HEAD"), "utf-8");
-    expect(fetchHead).toContain(`branch 'main' of ${amont.url.slice(0, -".git".length)}\n`);
-    expect(readFileSync(path.join(bac.sandboxPath, "copie", "b.txt"), "utf-8")).toBe("b\n");
+    const fetchHead = readFileSync(path.join(sandbox.sandboxPath, "copie", ".git", "FETCH_HEAD"), "utf-8");
+    expect(fetchHead).toContain(`branch 'main' of ${upstream.url.slice(0, -".git".length)}\n`);
+    expect(readFileSync(path.join(sandbox.sandboxPath, "copie", "b.txt"), "utf-8")).toBe("b\n");
 
-    writeFileSync(path.join(bac.sandboxPath, "copie", "c.txt"), "c\n");
+    writeFileSync(path.join(sandbox.sandboxPath, "copie", "c.txt"), "c\n");
     expect((await run(agent, "copie", ["add", "c.txt"])).ok).toBe(true);
     expect((await run(agent, "copie", ["commit", "-q", "-m", "c"])).ok).toBe(true);
     const ok = await runNetwork(
       agent,
       "copie",
       ["push", "origin", "HEAD:refs/heads/agent/x"],
-      reseau({ pushRefs: ["refs/heads/agent/x"] }),
+      netOptions({ pushRefs: ["refs/heads/agent/x"] }),
     );
     expect(ok.ok, ok.stderr).toBe(true);
-    for (const [args, motif] of [
+    for (const [args, reason] of [
       [["push", "origin", "HEAD:refs/heads/main"], "hors de l'opération"],
       [["push", "origin", ":refs/heads/agent/x"], "suppression"],
     ] as const) {
-      const refuse = await runNetwork(agent, "copie", args, reseau({ pushRefs: ["refs/heads/agent/x"] }));
-      expect(refuse.ok).toBe(false);
-      expect(refuse.stderr).toContain(motif);
+      const refused = await runNetwork(
+        agent,
+        "copie",
+        args,
+        netOptions({ pushRefs: ["refs/heads/agent/x"] }),
+      );
+      expect(refused.ok).toBe(false);
+      expect(refused.stderr).toContain(reason);
     }
     const refs = spawnSync("git", ["for-each-ref", "--format=%(refname)"], {
-      cwd: path.join(amont.racine, "depot.git"),
+      cwd: path.join(upstream.racine, "depot.git"),
       encoding: "utf-8",
     }).stdout;
     expect(refs.split(/\s+/u).filter(Boolean)).toEqual(["refs/heads/agent/x", "refs/heads/main"]);
   }, 60_000);
 
-  it("sans identifiant : l'amont refuse, aucune requête authentifiée", async () => {
+  it("no credential: the upstream refuses, no authenticated request", async () => {
     const r = await runNetwork(
       agent,
       "",
-      ["clone", "-q", "--", amont.url, "copie"],
-      reseau({ auth: undefined }),
+      ["clone", "-q", "--", upstream.url, "copie"],
+      netOptions({ auth: undefined }),
     );
     expect(r.ok).toBe(false);
-    expect(amont.vus.every(([, , a]) => a === undefined)).toBe(true);
+    expect(upstream.vus.every(([, , a]) => a === undefined)).toBe(true);
   }, 30_000);
 
-  it("identifiant du connecteur de l'hôte EXACT : envoyé d'emblée", async () => {
-    const hote = amont.url.slice("http://".length, amont.url.indexOf("/", "http://".length));
-    const appels: [number, string, string][] = [];
-    const source: SourceGit = {
-      gitCredential: async (compte, url) => {
-        appels.push([compte.user_id, compte.username, url]);
-        return { username: "u", token: JETON, host: hote };
+  it("credential of the connector for the EXACT host: sent straight away", async () => {
+    const host = upstream.url.slice("http://".length, upstream.url.indexOf("/", "http://".length));
+    const calls: [number, string, string][] = [];
+    const source: GitSource = {
+      gitCredential: async (account, url) => {
+        calls.push([account.user_id, account.username, url]);
+        return { username: "u", token: JETON, host: host };
       },
-      connectorHosts: async () => [hote],
       connectorScopes: async () => [],
     };
     const r = await runNetwork(
       agent,
       "",
-      ["clone", "-q", "--", amont.url, "c2"],
-      reseau({ auth: undefined, source }),
+      ["clone", "-q", "--", upstream.url, "c2"],
+      netOptions({ auth: undefined, source }),
     );
     expect(r.ok, r.stderr).toBe(true);
-    expect(appels).toEqual([[1, "bob", amont.url]]);
-    expect(amont.vus.length).toBeGreaterThan(0);
-    expect(amont.vus.every(([, , a]) => a === BASIC)).toBe(true);
-    amont.vus.length = 0;
-    const sansNom = await runNetwork(agent, "", ["clone", "-q", "--", amont.url, "c2b"], {
-      ...reseau({ auth: undefined, source }),
-      username: "",
+    expect(calls).toEqual([[1, "bob", upstream.url]]);
+    expect(upstream.vus.length).toBeGreaterThan(0);
+    expect(upstream.vus.every(([, , a]) => a === BASIC)).toBe(true);
+    upstream.vus.length = 0;
+    const withoutName = await runNetwork(agent, "", ["clone", "-q", "--", upstream.url, "c2b"], {
+      ...netOptions({ auth: undefined, source }),
+      account: { user_id: 1, username: "" },
     });
-    expect(sansNom.ok).toBe(false);
-    expect(appels).toHaveLength(1);
-    expect(amont.vus.every(([, , a]) => a === undefined)).toBe(true);
+    expect(withoutName.ok).toBe(false);
+    expect(calls).toHaveLength(1);
+    expect(upstream.vus.every(([, , a]) => a === undefined)).toBe(true);
   }, 30_000);
 
-  it("identifiant rendu pour un AUTRE hôte (ou sans hôte, ou sans port) : jamais envoyé", async () => {
-    const hote = amont.url.slice("http://".length, amont.url.indexOf("/", "http://".length));
-    for (const autre of [
+  it("credential returned for ANOTHER host (or without host, or without port): never sent", async () => {
+    const host = upstream.url.slice("http://".length, upstream.url.indexOf("/", "http://".length));
+    for (const other of [
       "gitlab.example.com",
       "",
       "127.0.0.1",
-      hote + "0",
-      "localhost:" + hote.split(":")[1],
+      host + "0",
+      "localhost:" + host.split(":")[1],
     ]) {
-      const source: SourceGit = {
-        gitCredential: async () => ({ username: "u", token: JETON, host: autre }),
-        connectorHosts: async () => [],
+      const source: GitSource = {
+        gitCredential: async () => ({ username: "u", token: JETON, host: other }),
         connectorScopes: async () => [],
       };
-      expect(await credential(source, BOB, amont.url), autre).toEqual(["", ""]);
+      expect(await credential(source, BOB, upstream.url), other).toEqual(["", ""]);
     }
-    const source: SourceGit = {
+    const source: GitSource = {
       gitCredential: async () => ({ username: "u", token: JETON, host: "ailleurs.lan" }),
-      connectorHosts: async () => [],
       connectorScopes: async () => [],
     };
     const r = await runNetwork(
       agent,
       "",
-      ["clone", "-q", "--", amont.url, "c3"],
-      reseau({ auth: undefined, source }),
+      ["clone", "-q", "--", upstream.url, "c3"],
+      netOptions({ auth: undefined, source }),
     );
     expect(r.ok).toBe(false);
-    expect(amont.vus.every(([, , a]) => a === undefined)).toBe(true);
+    expect(upstream.vus.every(([, , a]) => a === undefined)).toBe(true);
   }, 30_000);
 
-  it("hôte du connecteur en majuscules ou avec IPv6 : comparé à l'hôte joint, normalisé", async () => {
-    const source = (host: string): SourceGit => ({
+  it("connector host in capitals or with IPv6: compared to the reached host, normalized", async () => {
+    const source = (host: string): GitSource => ({
       gitCredential: async () => ({ username: "", token: "t", host }),
-      connectorHosts: async () => [],
       connectorScopes: async () => [],
     });
     expect(
@@ -250,18 +250,18 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
     ]);
   });
 
-  it("garde et schémas : refus avant tout transfert", async () => {
-    for (const [url, code, garde] of [
-      ["git://h/x.git", "scheme_not_relayed", libre],
+  it("guard and schemes: refusal before any transfer", async () => {
+    for (const [url, code, guard] of [
+      ["git://h/x.git", "scheme_not_relayed", openGuard],
       ["https://u:p@h/x.git", "malformed_url", undefined],
-      ["https://h/a/../b.git", "malformed_url", libre],
+      ["https://h/a/../b.git", "malformed_url", openGuard],
       ["http://127.0.0.1:1/x.git", "blocked_remote", undefined],
     ] as const) {
       const e = await runNetwork(agent, "", ["ls-remote", url], {
-        uid: 1,
+        account: BOB,
         url,
-        source: sansConnecteur,
-        ...(garde ? { garde } : {}),
+        source: noConnector,
+        ...(guard ? { guard: guard } : {}),
       }).then(
         () => null,
         (x: unknown) => x,
@@ -271,158 +271,148 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
     }
   });
 
-  it("garde par défaut : boucle refusée même pour un hôte de connecteur enregistré (écart plus strict)", async () => {
-    const hote = amont.url.slice("http://".length, amont.url.indexOf("/", "http://".length));
-    const source: SourceGit = {
-      gitCredential: async () => null,
-      connectorHosts: async () => [hote],
-      connectorScopes: async () => [],
-    };
-    expect((await gardeDepot(amont.url, BOB, source)).motif).toBe("blocked_ip (127.0.0.1)");
-    const resoudre = async (): Promise<string[]> => ["10.1.2.3"];
-    expect(await gardeDepot("http://git.lan:3000/o/r.git", BOB, sansConnecteur, resoudre)).toEqual({
+  it("default guard: loopback refused even for a registered connector host (stricter deviation)", async () => {
+    expect((await repoGuard(upstream.url)).motif).toBe("blocked_ip (127.0.0.1)");
+    const resolve = async (): Promise<string[]> => ["10.1.2.3"];
+    expect(await repoGuard("http://git.lan:3000/o/r.git", resolve)).toEqual({
       motif: null,
       adresses: ["10.1.2.3"],
     });
-    expect(
-      (
-        await gardeDepot(
-          "http://git.lan:3000/o/r.git",
-          BOB,
-          { ...sansConnecteur, connectorHosts: async () => ["git.lan:3000"] },
-          async () => ["127.0.0.2"],
-        )
-      ).motif,
-    ).toBe("resolves_to_blocked (127.0.0.2)");
-    expect(
-      (await gardeDepot("https://h.example/x.git", BOB, sansConnecteur, async () => ["169.254.169.254"]))
-        .motif,
-    ).toBe("resolves_to_blocked (169.254.169.254)");
+    expect((await repoGuard("http://git.lan:3000/o/r.git", async () => ["127.0.0.2"])).motif).toBe(
+      "resolves_to_blocked (127.0.0.2)",
+    );
+    expect((await repoGuard("https://h.example/x.git", async () => ["169.254.169.254"])).motif).toBe(
+      "resolves_to_blocked (169.254.169.254)",
+    );
   });
 
-  it("garde : réseaux des conteneurs de la machine refusés, IPv4 encapsulée comprise ; ses autres adresses permises", async () => {
-    const lue = (t: string): AdresseIp => adresseIpOuNul(t) as AdresseIp;
+  it("guard: container networks of the machine refused, encapsulated IPv4 included; its other addresses allowed", async () => {
+    const parseIp = (t: string): AdresseIp => adresseIpOuNul(t) as AdresseIp;
     const net = (t: string): Reseau => parseNetwork(t) as Reseau;
     const machine = async (): Promise<HoteMachine> => ({
-      adresses: [lue("10.20.0.5"), lue("172.18.0.1")],
+      adresses: [parseIp("10.20.0.5"), parseIp("172.18.0.1")],
       reseaux: [net("172.18.0.0/16"), net("172.17.0.0/16")],
     });
-    const motif = async (url: string, adresses: string[] = []): Promise<string | null> =>
-      (await gardeDepot(url, BOB, sansConnecteur, async () => adresses, machine)).motif;
-    expect(await motif("http://172.18.0.3:8080/x.git")).toMatch(/^blocked_ip /);
-    expect(await motif("http://[::ffff:172.18.0.3]:8080/x.git")).toMatch(/^blocked_ip /);
-    expect(await motif("http://[::ffff:ac12:3]:8080/x.git")).toMatch(/^blocked_ip /);
-    expect(await motif("http://172.18.0.1:3000/o/r.git")).toMatch(/^blocked_ip /);
-    expect(await motif("http://git.lan/o/r.git", ["::ffff:172.17.0.5"])).toMatch(/^resolves_to_blocked /);
-    expect(await motif("http://10.20.0.5:3000/o/r.git")).toBeNull();
-    expect(await motif("http://git.lan/o/r.git", ["10.20.0.5"])).toBeNull();
-    expect(await motif("http://git.lan/o/r.git", ["192.168.1.50"])).toBeNull();
-    expect(await motif("http://192.168.1.50/o/r.git")).toBeNull();
+    const blockReason = async (url: string, adresses: string[] = []): Promise<string | null> =>
+      (await repoGuard(url, async () => adresses, machine)).motif;
+    expect(await blockReason("http://172.18.0.3:8080/x.git")).toMatch(/^blocked_ip /);
+    expect(await blockReason("http://[::ffff:172.18.0.3]:8080/x.git")).toMatch(/^blocked_ip /);
+    expect(await blockReason("http://[::ffff:ac12:3]:8080/x.git")).toMatch(/^blocked_ip /);
+    expect(await blockReason("http://172.18.0.1:3000/o/r.git")).toMatch(/^blocked_ip /);
+    expect(await blockReason("http://git.lan/o/r.git", ["::ffff:172.17.0.5"])).toMatch(
+      /^resolves_to_blocked /,
+    );
+    expect(await blockReason("http://10.20.0.5:3000/o/r.git")).toBeNull();
+    expect(await blockReason("http://git.lan/o/r.git", ["10.20.0.5"])).toBeNull();
+    expect(await blockReason("http://git.lan/o/r.git", ["192.168.1.50"])).toBeNull();
+    expect(await blockReason("http://192.168.1.50/o/r.git")).toBeNull();
   });
 
-  it("le relais tient au ticket ; révoqué en fin d'opération ; socket 0666", async () => {
-    let nom = "";
-    let jeton = "";
-    await avecTicket(bac.relais, { uid: 1, url: amont.url, service: UPLOAD, auth: BASIC }, async (relay) => {
-      nom = relay.socket;
-      jeton = relay.ticket;
+  it("the relay is tied to the ticket; revoked at the end of the operation; socket 0666", async () => {
+    let name = "";
+    let token = "";
+    await avecTicket(sandbox.relais, { url: upstream.url, service: UPLOAD, auth: BASIC }, async (relay) => {
+      name = relay.socket;
+      token = relay.ticket;
       expect(JSON.stringify(relay)).not.toContain(JETON);
-      expect(await requete(nom, jeton, "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1")).toMatch(
-        /^HTTP\/1\.1 200/u,
-      );
-      for (const ligne of [
+      expect(
+        await rawRequest(name, token, "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1"),
+      ).toMatch(/^HTTP\/1\.1 200/u);
+      for (const line of [
         "GET /autre.git/info/refs?service=git-upload-pack HTTP/1.1",
         "GET /depot.git/info/refs?service=git-receive-pack HTTP/1.1",
         "GET /depot.git/HEAD HTTP/1.1",
         "POST /depot.git/git-upload-pack?x=1 HTTP/1.1",
       ])
-        expect(await requete(nom, jeton, ligne), ligne).toMatch(/^HTTP\/1\.1 403/u);
-      expect(await requete(nom, "x".repeat(43), "GET /depot.git/info/refs HTTP/1.1")).toBe("");
+        expect(await rawRequest(name, token, line), line).toMatch(/^HTTP\/1\.1 403/u);
+      expect(await rawRequest(name, "x".repeat(43), "GET /depot.git/info/refs HTTP/1.1")).toBe("");
     });
-    expect(await requete(nom, jeton, "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1")).toBe("");
-    expect(statSync(path.join(bac.relais, nom)).mode & 0o777).toBe(0o666);
-    expect(nom).toBe(`${process.pid}.sock`);
+    expect(await rawRequest(name, token, "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1")).toBe(
+      "",
+    );
+    expect(statSync(path.join(sandbox.relais, name)).mode & 0o777).toBe(0o666);
+    expect(name).toBe(`${process.pid}.sock`);
   }, 30_000);
 
-  it("connexions bornées par ticket et pour tout le relais ; préambule borné dans le temps", async () => {
-    const ligne = "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1";
-    await avecTicket(bac.relais, { uid: 1, url: amont.url, service: UPLOAD, auth: BASIC }, async (relay) => {
-      const actives = (): number | null => activesDuTicket(relay.ticket);
-      const muettes = Array.from({ length: reglagesRelais.connexionsMax }, () => {
-        const s = connect(path.join(bac.relais, relay.socket));
+  it("connections bounded per ticket and for the whole relay; preamble bounded in time", async () => {
+    const line = "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1";
+    await avecTicket(sandbox.relais, { url: upstream.url, service: UPLOAD, auth: BASIC }, async (relay) => {
+      const active = (): number | null => activesDuTicket(relay.ticket);
+      const silent = Array.from({ length: reglagesRelais.connexionsMax }, () => {
+        const s = connect(path.join(sandbox.relais, relay.socket));
         s.on("error", () => undefined);
         s.write(`ELPIS-RELAY/1 ${relay.ticket}\r\n`);
         return s;
       });
-      await attendre(() => actives() === reglagesRelais.connexionsMax);
-      expect(await requete(relay.socket, relay.ticket, ligne)).toBe("");
-      for (const s of muettes) s.destroy();
-      await attendre(() => actives() === 0);
-      expect(await requete(relay.socket, relay.ticket, ligne)).toMatch(/^HTTP\/1\.1 200/u);
+      await waitFor(() => active() === reglagesRelais.connexionsMax);
+      expect(await rawRequest(relay.socket, relay.ticket, line)).toBe("");
+      for (const s of silent) s.destroy();
+      await waitFor(() => active() === 0);
+      expect(await rawRequest(relay.socket, relay.ticket, line)).toMatch(/^HTTP\/1\.1 200/u);
 
       reglagesRelais.preambuleS = 0.3;
-      const debut = performance.now();
-      const muette = connect(path.join(bac.relais, relay.socket));
-      await new Promise((fin) => muette.on("close", fin));
-      expect(performance.now() - debut).toBeLessThan(3_000);
+      const start = performance.now();
+      const silentSocket = connect(path.join(sandbox.relais, relay.socket));
+      await new Promise((done) => silentSocket.on("close", done));
+      expect(performance.now() - start).toBeLessThan(3_000);
       reglagesRelais.preambuleS = 5;
       reglagesRelais.connexionsServeur = 3;
-      const ouvertes = Array.from({ length: 3 }, () => {
-        const s = connect(path.join(bac.relais, relay.socket));
+      const opened = Array.from({ length: 3 }, () => {
+        const s = connect(path.join(sandbox.relais, relay.socket));
         s.on("error", () => undefined);
         return s;
       });
-      await Promise.all(ouvertes.map((s) => new Promise((ok) => s.once("connect", ok))));
+      await Promise.all(opened.map((s) => new Promise((ok) => s.once("connect", ok))));
       await new Promise((ok) => setTimeout(ok, 100));
-      const deTrop = connect(path.join(bac.relais, relay.socket));
-      deTrop.on("error", () => undefined);
-      let recu = "";
-      deTrop.on("data", (b) => (recu += String(b)));
-      await new Promise((fin) => deTrop.on("close", fin));
-      expect(recu).toBe("");
-      for (const s of ouvertes) s.destroy();
+      const overflow = connect(path.join(sandbox.relais, relay.socket));
+      overflow.on("error", () => undefined);
+      let received = "";
+      overflow.on("data", (b) => (received += String(b)));
+      await new Promise((done) => overflow.on("close", done));
+      expect(received).toBe("");
+      for (const s of opened) s.destroy();
       reglagesRelais.connexionsServeur = 64;
       await new Promise((ok) => setTimeout(ok, 100));
-      expect(await requete(relay.socket, relay.ticket, ligne)).toMatch(/^HTTP\/1\.1 200/u);
+      expect(await rawRequest(relay.socket, relay.ticket, line)).toMatch(/^HTTP\/1\.1 200/u);
     });
   }, 30_000);
 
-  it("une seule requête par connexion : les requêtes enchaînées n'atteignent pas l'amont", async () => {
-    const ligne = "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1\r\nHost: x\r\n\r\n";
-    await avecTicket(bac.relais, { uid: 1, url: amont.url, service: UPLOAD, auth: BASIC }, async (relay) => {
-      const recu = await new Promise<string>((fin) => {
-        const s = connect(path.join(bac.relais, relay.socket));
+  it("one request per connection: chained requests do not reach the upstream", async () => {
+    const line = "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1\r\nHost: x\r\n\r\n";
+    await avecTicket(sandbox.relais, { url: upstream.url, service: UPLOAD, auth: BASIC }, async (relay) => {
+      const received = await new Promise<string>((done) => {
+        const s = connect(path.join(sandbox.relais, relay.socket));
         let r = "";
         s.on("data", (b) => (r += b.toString("latin1")));
-        s.on("error", () => fin(r));
-        s.on("close", () => fin(r));
-        s.write(`ELPIS-RELAY/1 ${relay.ticket}\r\n` + ligne.repeat(20));
+        s.on("error", () => done(r));
+        s.on("close", () => done(r));
+        s.write(`ELPIS-RELAY/1 ${relay.ticket}\r\n` + line.repeat(20));
       });
-      expect(recu).toMatch(/^HTTP\/1\.1 200/u);
-      expect(amont.vus).toHaveLength(1);
+      expect(received).toMatch(/^HTTP\/1\.1 200/u);
+      expect(upstream.vus).toHaveLength(1);
     });
   }, 30_000);
 
-  it("git parti en pleine réponse : la requête à l'amont est close, aucun refus noté", async () => {
-    let fermee = false;
-    let ecrits = 0;
-    const gros = serveurHttp((_req, res) => {
+  it("git gone mid-reply: the upstream request is closed, no refusal recorded", async () => {
+    let closed = false;
+    let written = 0;
+    const big = httpServer((_req, res) => {
       res.writeHead(200, { "Content-Type": "application/x-git-upload-pack-advertisement" });
-      const bloc = Buffer.alloc(1 << 16, 0x61);
-      const pousser = (): void => {
-        while (!fermee && ecrits < 512 << 20) {
-          ecrits += bloc.length;
-          if (!res.write(bloc)) return void res.once("drain", pousser);
+      const block = Buffer.alloc(1 << 16, 0x61);
+      const pump = (): void => {
+        while (!closed && written < 512 << 20) {
+          written += block.length;
+          if (!res.write(block)) return void res.once("drain", pump);
         }
       };
-      res.on("close", () => (fermee = true));
-      pousser();
+      res.on("close", () => (closed = true));
+      pump();
     });
-    await new Promise<void>((ok) => gros.listen(0, "127.0.0.1", ok));
-    const url = `http://127.0.0.1:${(gros.address() as AddressInfo).port}/depot.git`;
+    await new Promise<void>((ok) => big.listen(0, "127.0.0.1", ok));
+    const url = `http://127.0.0.1:${(big.address() as AddressInfo).port}/depot.git`;
     try {
-      await avecTicket(bac.relais, { uid: 1, url, service: UPLOAD }, async (relay, refus) => {
-        const s = connect(path.join(bac.relais, relay.socket));
+      await avecTicket(sandbox.relais, { url, service: UPLOAD }, async (relay, refusals) => {
+        const s = connect(path.join(sandbox.relais, relay.socket));
         s.on("error", () => undefined);
         await new Promise<void>((ok) => {
           s.once("data", () => ok());
@@ -433,28 +423,28 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
         s.pause();
         await new Promise((ok) => setTimeout(ok, 200));
         s.destroy();
-        await attendre(() => fermee, 10_000);
-        await attendre(() => activesDuTicket(relay.ticket) === 0);
-        expect(refus).toEqual([]);
-        expect(ecrits).toBeLessThan(512 << 20);
+        await waitFor(() => closed, 10_000);
+        await waitFor(() => activesDuTicket(relay.ticket) === 0);
+        expect(refusals).toEqual([]);
+        expect(written).toBeLessThan(512 << 20);
       });
     } finally {
-      gros.closeAllConnections();
-      await new Promise((ok) => gros.close(ok));
+      big.closeAllConnections();
+      await new Promise((ok) => big.close(ok));
     }
   }, 30_000);
 
-  it("hôte que WHATWG lirait autrement (IP déguisée) : refusé avant tout transfert", () => {
+  it("host that WHATWG would read differently (disguised IP): refused before any transfer", () => {
     for (const url of ["http://127.0.0.%31/x.git", "http://0x7f.1/x.git", "http://h%2e/x.git"])
-      expect(() => amontDe(url), url).toThrow(RelayRefused);
-    expect(amontDe("https://Bücher.example/o/r.git")[0]).toBe("https://bücher.example");
-    expect(amontDe("http://h:0/r")[0]).toBe("http://h");
+      expect(() => upstreamOf(url), url).toThrow(RelayRefused);
+    expect(upstreamOf("https://Bücher.example/o/r.git")[0]).toBe("https://xn--bcher-kva.example");
+    expect(upstreamOf("http://h:0/r")[0]).toBe("http://h:0");
   });
 
-  it("GIT_SSL_CAINFO au format TRUSTED CERTIFICATE : le certificat est retenu", () => {
-    const cle = path.join(racine, "ca.key");
-    const ca = path.join(racine, "ca.pem");
-    const confiance = path.join(racine, "ca-trusted.pem");
+  it("GIT_SSL_CAINFO in TRUSTED CERTIFICATE format: the certificate is kept", () => {
+    const key = path.join(root, "ca.key");
+    const ca = path.join(root, "ca.pem");
+    const trusted = path.join(root, "ca-trusted.pem");
     spawnSync("openssl", [
       "req",
       "-x509",
@@ -464,7 +454,7 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
       "ec_paramgen_curve:P-256",
       "-nodes",
       "-keyout",
-      cle,
+      key,
       "-out",
       ca,
       "-subj",
@@ -472,26 +462,26 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
       "-days",
       "2",
     ]);
-    spawnSync("openssl", ["x509", "-in", ca, "-addtrust", "serverAuth", "-out", confiance]);
-    expect(readFileSync(confiance, "utf-8")).toContain("BEGIN TRUSTED CERTIFICATE");
-    vi.stubEnv("GIT_SSL_CAINFO", confiance);
-    const empreinte = new X509Certificate(readFileSync(ca)).fingerprint256;
-    expect(autoritesGit().some((p) => new X509Certificate(p).fingerprint256 === empreinte)).toBe(true);
+    spawnSync("openssl", ["x509", "-in", ca, "-addtrust", "serverAuth", "-out", trusted]);
+    expect(readFileSync(trusted, "utf-8")).toContain("BEGIN TRUSTED CERTIFICATE");
+    vi.stubEnv("GIT_SSL_CAINFO", trusted);
+    const fingerprint = new X509Certificate(readFileSync(ca)).fingerprint256;
+    expect(autoritesGit().some((p) => new X509Certificate(p).fingerprint256 === fingerprint)).toBe(true);
   });
 
-  it("redirection de l'amont refusée, l'URL à corriger", async () => {
-    const srv = serveurHttp((_req, res) => {
+  it("upstream redirect refused, URL to fix", async () => {
+    const srv = httpServer((_req, res) => {
       res.writeHead(301, { Location: "https://ailleurs.lan/depot.git/info/refs?x=1", "Content-Length": "0" });
       res.end();
     });
     await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", ok));
     try {
       const url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}/depot.git`;
-      const r = await runNetwork(agent, "", ["clone", "-q", "--", url, "c4"], reseau({ url }));
+      const r = await runNetwork(agent, "", ["clone", "-q", "--", url, "c4"], netOptions({ url }));
       expect(r.ok).toBe(false);
       expect(
-        r.refus.some((m) => m.includes("redirige (301 vers https://ailleurs.lan/depot.git)")),
-        r.refus.join("|"),
+        r.refusals.some((m) => m.includes("redirige (301 vers https://ailleurs.lan/depot.git)")),
+        r.refusals.join("|"),
       ).toBe(true);
     } finally {
       srv.closeAllConnections();
@@ -499,96 +489,91 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
     }
   }, 30_000);
 
-  it("GIT_SSL_CAINFO illisible : message du relais, amont jamais joint", async () => {
+  it("unreadable GIT_SSL_CAINFO: relay message, upstream never reached", async () => {
     vi.stubEnv("GIT_SSL_CAINFO", "/nulle/part/ca.pem");
-    const r = await runNetwork(agent, "", ["clone", "-q", "--", amont.url, "c5"], reseau());
+    const r = await runNetwork(agent, "", ["clone", "-q", "--", upstream.url, "c5"], netOptions());
     expect(r.ok).toBe(false);
-    expect(r.refus).toContain(
+    expect(r.refusals).toContain(
       "Relais Git : autorité de certification illisible (GIT_SSL_CAINFO / GIT_SSL_CAPATH : FileNotFoundError)",
     );
-    expect(amont.vus).toEqual([]);
+    expect(upstream.vus).toEqual([]);
   }, 30_000);
 
-  it("amont injoignable : motif du relais dans stderr", async () => {
+  it("unreachable upstream: relay reason in stderr", async () => {
     const url = "http://127.0.0.1:1/depot.git";
-    const r = await runNetwork(agent, "", ["ls-remote", url], reseau({ url }));
+    const r = await runNetwork(agent, "", ["ls-remote", url], netOptions({ url }));
     expect(r.ok).toBe(false);
     expect(r.stderr).toContain("Relais Git : amont injoignable (ConnectError)");
   }, 30_000);
 });
 
-describe.skipIf(!PYTHON)("dépôts, pull local, anciens identifiants", () => {
-  it("find_repos : dépôts sous /work, un dépôt dans un dépôt écarté, triés", async () => {
+describe.skipIf(!PYTHON)("repos, local pull, legacy credentials", () => {
+  it("find_repos: repos under /work, a repo inside a repo dropped, sorted", async () => {
     for (const d of ["b", "a/x", "a/x/sous", "node_modules/m"]) {
-      const p = path.join(bac.sandboxPath, d);
+      const p = path.join(sandbox.sandboxPath, d);
       spawnSync("git", ["init", "-q", p]);
     }
     expect(await findRepos(agent)).toEqual(["a/x", "b"]);
   });
 
-  it("pull d'une branche qui suit une branche locale (remote « . ») : fusion seule, sans réseau", async () => {
-    const p = path.join(bac.sandboxPath, "p");
+  it("pull of a branch tracking a local branch (remote '.'): merge only, no network", async () => {
+    const p = path.join(sandbox.sandboxPath, "p");
     spawnSync("git", ["init", "-q", "-b", "main", p]);
     expect((await run(agent, "p", ["commit", "-q", "--allow-empty", "-m", "1"])).ok).toBe(true);
     expect((await run(agent, "p", ["branch", "dev"])).ok).toBe(true);
     expect((await run(agent, "p", ["commit", "-q", "--allow-empty", "-m", "2"])).ok).toBe(true);
     expect((await run(agent, "p", ["checkout", "-q", "dev"])).ok).toBe(true);
     expect((await run(agent, "p", ["branch", "-q", "-u", "main"])).ok).toBe(true);
-    const r = await pull(agent, "p", ".", "", "--ff-only", { uid: 1, source: sansConnecteur });
+    const r = await pull(agent, "p", ".", "", "--ff-only", { account: BOB, source: noConnector });
     expect(r.ok, r.stderr).toBe(true);
-    expect(amont.vus).toEqual([]);
+    expect(upstream.vus).toEqual([]);
     expect((await run(agent, "p", ["rev-parse", "HEAD"])).stdout).toBe(
       (await run(agent, "p", ["rev-parse", "main"])).stdout,
     );
-    await expect(pull(agent, "p", ".", "", "--squash", { uid: 1, source: sansConnecteur })).rejects.toThrow(
-      "mode non pris en charge",
-    );
   });
 
-  it("ancien .git-credentials.json : rien touché sans nom de compte, gardé sans import possible, importé puis supprimé sinon ; trace .imported retirée", async () => {
-    writeFileSync(path.join(bac.sandboxPath, ".git-credentials.json"), '{"github": {"token": "t"}}');
-    writeFileSync(path.join(bac.sandboxPath, ".git-credentials.json.imported"), "ancien");
-    await importLegacyCredentials(agent, 3);
-    expect(statSync(path.join(bac.sandboxPath, ".git-credentials.json.imported")).isFile()).toBe(true);
-    await importLegacyCredentials(agent, 3, "carol");
-    expect(statSync(path.join(bac.sandboxPath, ".git-credentials.json")).isFile()).toBe(true);
-    expect(() => statSync(path.join(bac.sandboxPath, ".git-credentials.json.imported"))).toThrow();
-    const recus: [unknown, string][] = [];
-    installerImportAncien(async (compte, d: Buffer) => {
-      recus.push([compte, d.toString()]);
-      return 1;
+  it("legacy .git-credentials.json: nothing touched without an account name, kept when no import is possible, otherwise imported then deleted; .imported trace removed", async () => {
+    writeFileSync(path.join(sandbox.sandboxPath, ".git-credentials.json"), '{"github": {"token": "t"}}');
+    writeFileSync(path.join(sandbox.sandboxPath, ".git-credentials.json.imported"), "ancien");
+    const carol = { user_id: 3, username: "carol" };
+    await importLegacyCredentials(agent, noConnector, { user_id: 3, username: "" });
+    expect(statSync(path.join(sandbox.sandboxPath, ".git-credentials.json.imported")).isFile()).toBe(true);
+    await importLegacyCredentials(agent, noConnector, carol);
+    expect(statSync(path.join(sandbox.sandboxPath, ".git-credentials.json")).isFile()).toBe(true);
+    expect(() => statSync(path.join(sandbox.sandboxPath, ".git-credentials.json.imported"))).toThrow();
+    const received: [unknown, string][] = [];
+    const importing = (created: number): GitSource => ({
+      ...noConnector,
+      importAncien: async (account, d) => {
+        received.push([account, d.toString()]);
+        return created;
+      },
     });
-    await importLegacyCredentials(agent, 3, "carol");
-    expect(recus).toEqual([[{ user_id: 3, username: "carol" }, '{"github": {"token": "t"}}']]);
-    expect(() => statSync(path.join(bac.sandboxPath, ".git-credentials.json"))).toThrow();
-    await importLegacyCredentials(agent, 3);
-    expect(recus).toHaveLength(1);
+    await importLegacyCredentials(agent, importing(1), carol);
+    expect(received).toEqual([[carol, '{"github": {"token": "t"}}']]);
+    expect(() => statSync(path.join(sandbox.sandboxPath, ".git-credentials.json"))).toThrow();
+    await importLegacyCredentials(agent, importing(1), carol);
+    expect(received).toHaveLength(1);
     writeFileSync(
-      path.join(bac.sandboxPath, ".git-credentials.json"),
+      path.join(sandbox.sandboxPath, ".git-credentials.json"),
       '{"gitea": {"token": "t", "url": "https://x.lan"}}',
     );
-    installerImportAncien(async (compte, d: Buffer) => {
-      recus.push([compte, d.toString()]);
-      return IMPORT_GARDE;
-    });
-    for (let i = 0; i < 2; i++) await importLegacyCredentials(agent, 4, "dave");
-    expect(recus).toHaveLength(2);
-    expect(statSync(path.join(bac.sandboxPath, ".git-credentials.json")).isFile()).toBe(true);
+    for (let i = 0; i < 2; i++)
+      await importLegacyCredentials(agent, importing(IMPORT_KEPT), { user_id: 4, username: "dave" });
+    expect(received).toHaveLength(2);
+    expect(statSync(path.join(sandbox.sandboxPath, ".git-credentials.json")).isFile()).toBe(true);
   });
 
-  it("source des connecteurs en panne : aucun identifiant, aucun hôte permis", async () => {
-    const panne: SourceGit = {
+  it("connector source down: no credential, no host allowed", async () => {
+    const broken: GitSource = {
       gitCredential: async (): Promise<GitCredential | null> => {
-        throw new Error("core injoignable");
-      },
-      connectorHosts: async () => {
         throw new Error("core injoignable");
       },
       connectorScopes: async () => {
         throw new Error("core injoignable");
       },
     };
-    expect(await credential(panne, BOB, amont.url)).toEqual(["", ""]);
-    expect((await gardeDepot("http://10.0.0.1/x.git", BOB, panne)).motif).toBeNull();
+    expect(await credential(broken, BOB, upstream.url)).toEqual(["", ""]);
+    expect((await repoGuard("http://10.0.0.1/x.git")).motif).toBeNull();
   });
 });

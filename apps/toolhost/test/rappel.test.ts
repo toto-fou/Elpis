@@ -1,90 +1,90 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/rappel.test.ts — client de rappel vers l'API interne du core (shared_infra/toolhost/client.py) : inactif sans URL, refus muets, cache court, secrets jamais journalisés. */
+/** apps/toolhost/test/rappel.test.ts — callback client to the internal API of the core: inactive without URL, silent refusals, short cache, secrets never logged. */
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { IMPORT_GARDE } from "../src/files";
+import { IMPORT_KEPT } from "../src/files";
 import { IDENTITY_HEADER, verify } from "@elpis/security";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ClientRappel } from "../src/rappel";
 import { journalMuet, lignesJournal, SVC } from "./aides";
 
-interface Appel {
-  methode: string;
+interface RecordedCall {
+  method: string;
   url: string;
   auth: string | undefined;
-  identite?: string | undefined;
-  corps: string;
+  identity?: string | undefined;
+  body: string;
 }
 
-const serveurs: Server[] = [];
+const servers: Server[] = [];
 
 afterEach(async () => {
-  for (const s of serveurs.splice(0)) {
+  for (const s of servers.splice(0)) {
     s.closeAllConnections();
-    await new Promise((fin) => s.close(fin));
+    await new Promise((done) => s.close(done));
   }
 });
 
-async function core(reponses: Record<string, [number, string]>): Promise<{ url: string; appels: Appel[] }> {
-  const appels: Appel[] = [];
+async function core(
+  replies: Record<string, [number, string]>,
+): Promise<{ url: string; calls: RecordedCall[] }> {
+  const calls: RecordedCall[] = [];
   const s = createServer((req, res) => {
-    let corps = "";
-    req.on("data", (m: Buffer) => (corps += m.toString()));
+    let body = "";
+    req.on("data", (m: Buffer) => (body += m.toString()));
     req.on("end", () => {
-      const identite = req.headers[IDENTITY_HEADER.toLowerCase()];
-      appels.push({
-        methode: req.method ?? "",
+      const identity = req.headers[IDENTITY_HEADER.toLowerCase()];
+      calls.push({
+        method: req.method ?? "",
         url: req.url ?? "",
         auth: req.headers.authorization,
-        identite: Array.isArray(identite) ? identite[0] : identite,
-        corps,
+        identity: Array.isArray(identity) ? identity[0] : identity,
+        body,
       });
-      const chemin = (req.url ?? "").split("?")[0] ?? "";
-      const [statut, texte] = reponses[chemin] ?? [404, "{}"];
-      res.writeHead(statut, { "content-type": "application/json" }).end(texte);
+      const routePath = (req.url ?? "").split("?")[0] ?? "";
+      const [status, text] = replies[routePath] ?? [404, "{}"];
+      res.writeHead(status, { "content-type": "application/json" }).end(text);
     });
   });
-  await new Promise<void>((fin) => s.listen(0, "127.0.0.1", fin));
-  serveurs.push(s);
-  return { url: `http://127.0.0.1:${(s.address() as AddressInfo).port}/`, appels };
+  await new Promise<void>((done) => s.listen(0, "127.0.0.1", done));
+  servers.push(s);
+  return { url: `http://127.0.0.1:${(s.address() as AddressInfo).port}/`, calls };
 }
 
-describe("client de rappel", () => {
-  it("inactif sans URL du core ou sans jeton : tout rend vide, aucun appel", async () => {
-    for (const [appUrl, jeton] of [
+describe("callback client", () => {
+  it("inactive without the core URL or without a token: everything returns empty, no call", async () => {
+    for (const [appUrl, token] of [
       ["", SVC],
       ["http://127.0.0.1:1", ""],
     ] as const) {
-      const c = new ClientRappel({ appUrl, jeton, journal: journalMuet });
+      const c = new ClientRappel({ appUrl, jeton: token, journal: journalMuet });
       expect(c.actif).toBe(false);
       expect(await c.introspectToken("ept_x")).toBeNull();
       expect(await c.identityForUsername("a")).toBeNull();
       expect(await c.gitCredential({ user_id: 1, username: "u" }, "https://h/r.git")).toBeNull();
-      expect(await c.connectorHosts({ user_id: 1, username: "u" })).toEqual([]);
-      expect(await c.identifiantGitDisponible({ user_id: 1, username: "u" }, "https://h/r.git")).toBe(false);
     }
   });
 
-  it("compteRefuse : vrai seulement quand le core répond que le compte est inconnu ou suspendu ; core muet ou en panne : faux", async () => {
+  it("compteRefuse: true only when the core answers that the account is unknown or suspended; silent or failing core: false", async () => {
     const c0 = await core({
       "/api/internal/identity": [200, '{"ok":false}'],
     });
-    const refus = new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
-    expect(await refus.compteRefuse("sam")).toBe(true);
-    expect(await refus.identityForUsername("sam")).toBeNull();
-    const panne = await core({ "/api/internal/identity": [500, "{}"] });
-    const c = new ClientRappel({ appUrl: panne.url, jeton: SVC, journal: journalMuet });
+    const refusing = new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
+    expect(await refusing.compteRefuse("sam")).toBe(true);
+    expect(await refusing.identityForUsername("sam")).toBeNull();
+    const failing = await core({ "/api/internal/identity": [500, "{}"] });
+    const c = new ClientRappel({ appUrl: failing.url, jeton: SVC, journal: journalMuet });
     expect(await c.compteRefuse("sam")).toBe(false);
-    const muet = new ClientRappel({ appUrl: "http://127.0.0.1:1", jeton: SVC, journal: journalMuet });
-    expect(await muet.compteRefuse("sam")).toBe(false);
-    const inactif = new ClientRappel({ appUrl: "", jeton: SVC, journal: journalMuet });
-    expect(await inactif.compteRefuse("sam")).toBe(false);
+    const mute = new ClientRappel({ appUrl: "http://127.0.0.1:1", jeton: SVC, journal: journalMuet });
+    expect(await mute.compteRefuse("sam")).toBe(false);
+    const inactive = new ClientRappel({ appUrl: "", jeton: SVC, journal: journalMuet });
+    expect(await inactive.compteRefuse("sam")).toBe(false);
   });
 
-  it("formes d'origine, jeton de service en Bearer, paramètres en requête, cache court", async () => {
+  it("origin forms, service token as Bearer, parameters in the query, short cache", async () => {
     const c0 = await core({
       "/api/internal/tokens/introspect": [
         200,
@@ -98,7 +98,7 @@ describe("client de rappel", () => {
         200,
         '{"ok":true,"credential":{"username":"ci","token":"ghp_secret","host":"github.com"}}',
       ],
-      "/api/internal/git/connector-hosts": [200, '{"ok":true,"hosts":["github.com","10.0.0.2:3000"]}'],
+      "/api/internal/git/connector-hosts": [200, '{"ok":true,"scopes":[{"host":"github.com"}]}'],
     });
     const c = new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
     expect(await c.introspectToken("ept_abc")).toEqual({
@@ -119,33 +119,33 @@ describe("client de rappel", () => {
       token: "ghp_secret",
       host: "github.com",
     });
-    expect(await c.connectorHosts(bob)).toEqual(["github.com", "10.0.0.2:3000"]);
-    expect(c0.appels.map((a) => `${a.methode} ${a.url}`)).toEqual([
+    expect(await c.connectorScopes(bob)).toEqual([{ host: "github.com", path: "", exact: false }]);
+    expect(c0.calls.map((a) => `${a.method} ${a.url}`)).toEqual([
       "POST /api/internal/tokens/introspect",
       "GET /api/internal/identity?username=bob",
       "GET /api/internal/git/credential?remote_url=https%3A%2F%2Fgithub.com%2Fo%2Fr.git",
       "GET /api/internal/git/connector-hosts",
     ]);
-    expect(c0.appels.every((a) => a.auth === `Bearer ${SVC}`)).toBe(true);
-    expect(verify(c0.appels[2]?.identite, SVC)).toMatchObject(bob);
-    expect(verify(c0.appels[3]?.identite, SVC)).toMatchObject(bob);
-    expect(JSON.parse(c0.appels[0]?.corps ?? "")).toEqual({ token: "ept_abc" });
+    expect(c0.calls.every((a) => a.auth === `Bearer ${SVC}`)).toBe(true);
+    expect(verify(c0.calls[2]?.identity, SVC)).toMatchObject(bob);
+    expect(verify(c0.calls[3]?.identity, SVC)).toMatchObject(bob);
+    expect(JSON.parse(c0.calls[0]?.body ?? "")).toEqual({ token: "ept_abc" });
     await c.identityForUsername("bob");
-    await c.connectorHosts(bob);
+    await c.connectorScopes(bob);
     await c.gitCredential(bob, "https://github.com/o/r.git");
-    expect(c0.appels).toHaveLength(4);
+    expect(c0.calls).toHaveLength(4);
     await c.gitCredential({ user_id: 7, username: "bob2" }, "https://github.com/o/r.git");
     await c.gitCredential({ user_id: 8, username: "bob" }, "https://github.com/o/r.git");
-    expect(c0.appels).toHaveLength(6);
-    expect(verify(c0.appels[5]?.identite, SVC)).toMatchObject({ user_id: 8, username: "bob" });
+    expect(c0.calls).toHaveLength(6);
+    expect(verify(c0.calls[5]?.identity, SVC)).toMatchObject({ user_id: 8, username: "bob" });
     expect(await c.gitCredential({ user_id: 7, username: "" }, "https://github.com/o/r.git")).toBeNull();
-    expect(c0.appels).toHaveLength(6);
+    expect(c0.calls).toHaveLength(6);
     c.viderCache();
-    await c.connectorHosts(bob);
-    expect(c0.appels).toHaveLength(7);
+    await c.connectorScopes(bob);
+    expect(c0.calls).toHaveLength(7);
   });
 
-  it("portées des comptes Git : hôte, chemin, casse exacte ; entrées illisibles écartées ; lues une fois par compte signé", async () => {
+  it("Git account scopes: host, path, exact case; unreadable entries dropped; read once per signed account", async () => {
     const c0 = await core({
       "/api/internal/git/connector-hosts": [
         200,
@@ -166,101 +166,76 @@ describe("client de rappel", () => {
     });
     const c = new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
     const bob = { user_id: 7, username: "bob" };
-    const attendu = [
+    const expected = [
       { host: "github.com", path: "acme", exact: true },
       { host: "git.lan:3000", path: "", exact: false },
     ];
-    expect(await c.connectorScopes(bob)).toEqual(attendu);
-    expect(await c.connectorScopes(bob)).toEqual(attendu);
-    expect(c0.appels.map((a) => `${a.methode} ${a.url}`)).toEqual(["GET /api/internal/git/connector-hosts"]);
-    expect(verify(c0.appels[0]?.identite, SVC)).toMatchObject(bob);
+    expect(await c.connectorScopes(bob)).toEqual(expected);
+    expect(await c.connectorScopes(bob)).toEqual(expected);
+    expect(c0.calls.map((a) => `${a.method} ${a.url}`)).toEqual(["GET /api/internal/git/connector-hosts"]);
+    expect(verify(c0.calls[0]?.identity, SVC)).toMatchObject(bob);
     await c.connectorScopes({ user_id: 8, username: "bob" });
-    expect(c0.appels).toHaveLength(2);
+    expect(c0.calls).toHaveLength(2);
     expect(await c.connectorScopes({ user_id: 7, username: "" })).toEqual([]);
     expect(await c.connectorScopes({ user_id: 0, username: "bob" })).toEqual([]);
-    expect(c0.appels).toHaveLength(2);
+    expect(c0.calls).toHaveLength(2);
     c.viderCache();
     await c.connectorScopes(bob);
-    expect(c0.appels).toHaveLength(3);
+    expect(c0.calls).toHaveLength(3);
   });
 
-  it("portées des comptes Git : réponse sans portées, illisible ou core inactif ou muet : aucune portée", async () => {
-    const c0 = await core({ "/api/internal/git/connector-hosts": [200, '{"ok":true,"hosts":["a.lan"]}'] });
-    const c = new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
-    expect(await c.connectorScopes({ user_id: 7, username: "bob" })).toEqual([]);
-    const illisible = await core({ "/api/internal/git/connector-hosts": [200, "pas du json"] });
-    expect(
-      await new ClientRappel({ appUrl: illisible.url, jeton: SVC, journal: journalMuet }).connectorScopes({
-        user_id: 7,
-        username: "bob",
-      }),
-    ).toEqual([]);
-    const refus = await core({ "/api/internal/git/connector-hosts": [403, '{"detail":"non"}'] });
-    expect(
-      await new ClientRappel({ appUrl: refus.url, jeton: SVC, journal: journalMuet }).connectorScopes({
-        user_id: 7,
-        username: "bob",
-      }),
-    ).toEqual([]);
-    for (const [appUrl, jeton] of [
-      ["", SVC],
-      ["http://127.0.0.1:1", ""],
-    ] as const)
-      expect(
-        await new ClientRappel({ appUrl, jeton, journal: journalMuet }).connectorScopes({
-          user_id: 7,
-          username: "bob",
-        }),
-      ).toEqual([]);
-    const mort = new ClientRappel({
-      appUrl: "http://127.0.0.1:1",
-      jeton: SVC,
-      journal: journalMuet,
-      delaiMs: 500,
-    });
-    expect(await mort.connectorScopes({ user_id: 7, username: "bob" })).toEqual([]);
+  it("scopes of the Git accounts: a core that does not give them is a failure, never an account without any", async () => {
+    const bob = { user_id: 7, username: "bob" };
+    const replies: [number, string][] = [
+      [200, '{"ok":true,"hosts":["a.lan"]}'],
+      [200, "not json"],
+      [403, '{"detail":"no"}'],
+      [500, "{}"],
+    ];
+    const clients = [
+      { appUrl: "", jeton: SVC },
+      { appUrl: "http://127.0.0.1:1", jeton: "" },
+      { appUrl: "http://127.0.0.1:1", jeton: SVC },
+    ];
+    for (const reply of replies)
+      clients.push({ appUrl: (await core({ "/api/internal/git/connector-hosts": reply })).url, jeton: SVC });
+    for (const o of clients)
+      await expect(
+        new ClientRappel({ ...o, journal: journalMuet, delaiMs: 500 }).connectorScopes(bob),
+        JSON.stringify(o),
+      ).rejects.toThrow("git accounts unavailable");
   });
 
-  it("identifiant git : conversation et sous-agent de l'appel signés et dans la clé du cache (l'entrée du parent ne sert jamais à un sous-agent) ; présence sans lecture", async () => {
+  it("git credential: conversation and sub-agent of the call signed and in the cache key (the parent's entry never serves a sub-agent)", async () => {
     const c0 = await core({
       "/api/internal/git/credential": [
         200,
         '{"ok":true,"credential":{"username":"ci","token":"ghp_secret","host":"github.com"}}',
       ],
-      "/api/internal/git/credential/available": [200, '{"ok":true,"available":true}'],
     });
     const c = new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
     const url = "https://github.com/o/r.git";
     const parent = { user_id: 7, username: "bob", chat_id: "c-1" };
-    const enfant = { ...parent, chat_id: "c-1#task-a1", subagent: { type: "explore", id: "a1" } };
+    const child = { ...parent, chat_id: "c-1#task-a1", subagent: { type: "explore", id: "a1" } };
     await c.gitCredential(parent, url);
     await c.gitCredential(parent, url);
-    expect(c0.appels).toHaveLength(1);
-    await c.gitCredential(enfant, url);
-    await c.gitCredential({ ...enfant, subagent: { type: "explore", id: "a2" } }, url);
+    expect(c0.calls).toHaveLength(1);
+    await c.gitCredential(child, url);
+    await c.gitCredential({ ...child, subagent: { type: "explore", id: "a2" } }, url);
     await c.gitCredential({ ...parent, chat_id: "routine:3:run:9" }, url);
-    expect(c0.appels).toHaveLength(4);
-    expect(verify(c0.appels[0]?.identite, SVC)).toMatchObject(parent);
-    expect(verify(c0.appels[0]?.identite, SVC)?.subagent).toBeUndefined();
-    expect(verify(c0.appels[1]?.identite, SVC)).toMatchObject({
+    expect(c0.calls).toHaveLength(4);
+    expect(verify(c0.calls[0]?.identity, SVC)).toMatchObject(parent);
+    expect(verify(c0.calls[0]?.identity, SVC)?.subagent).toBeUndefined();
+    expect(verify(c0.calls[1]?.identity, SVC)).toMatchObject({
       chat_id: "c-1#task-a1",
       subagent: { type: "explore", id: "a1", browser_session: "isolated" },
     });
-    expect(verify(c0.appels[3]?.identite, SVC)).toMatchObject({ chat_id: "routine:3:run:9" });
-    expect(await c.identifiantGitDisponible(enfant, url)).toBe(true);
-    expect(await c.identifiantGitDisponible(enfant, url)).toBe(true);
-    expect(c0.appels.map((a) => a.url.split("?")[0])).toEqual([
-      ...Array(4).fill("/api/internal/git/credential"),
-      "/api/internal/git/credential/available",
-    ]);
-    expect(verify(c0.appels[4]?.identite, SVC)).toMatchObject({ subagent: { type: "explore", id: "a1" } });
-    expect(await c.identifiantGitDisponible({ user_id: 7, username: "" }, url)).toBe(false);
-    expect(c0.appels).toHaveLength(5);
+    expect(verify(c0.calls[3]?.identity, SVC)).toMatchObject({ chat_id: "routine:3:run:9" });
   });
 
-  it("PR : issue du core rendue telle quelle, refus 4xx → `rejected`, 5xx ou réponse sans issue → injoignable", async () => {
-    const compte = { user_id: 7, username: "bob" };
-    const demande = {
+  it("PR: core outcome returned as is, 4xx refusal → `rejected`, 5xx or reply without an outcome → unreachable", async () => {
+    const account = { user_id: 7, username: "bob" };
+    const request = {
       remote_url: "https://h/o/r.git",
       head: "agent/x",
       base: "main",
@@ -268,21 +243,24 @@ describe("client de rappel", () => {
       body: "",
       draft: true,
     };
-    const ouvrir = async (statut: number, texte: string): Promise<unknown> => {
-      const c0 = await core({ "/api/internal/git/pr": [statut, texte] });
-      return new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet }).ouvrirPr(compte, demande);
+    const openPr = async (status: number, text: string): Promise<unknown> => {
+      const c0 = await core({ "/api/internal/git/pr": [status, text] });
+      return new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet }).ouvrirPr(
+        account,
+        request,
+      );
     };
-    expect(await ouvrir(200, '{"ok":true,"result":{"outcome":"no_api","provider_type":"generic"}}')).toEqual({
+    expect(await openPr(200, '{"ok":true,"result":{"outcome":"no_api","provider_type":"generic"}}')).toEqual({
       outcome: "no_api",
       provider_type: "generic",
     });
-    expect(await ouvrir(422, '{"detail":[]}')).toEqual({ outcome: "rejected", status: 422 });
-    expect(await ouvrir(401, "{}")).toEqual({ outcome: "rejected", status: 401 });
-    expect(await ouvrir(500, "{}")).toBeNull();
-    expect(await ouvrir(200, '{"ok":true,"result":{"pas":"d\'issue"}}')).toBeNull();
+    expect(await openPr(422, '{"detail":[]}')).toEqual({ outcome: "rejected", status: 422 });
+    expect(await openPr(401, "{}")).toEqual({ outcome: "rejected", status: 401 });
+    expect(await openPr(500, "{}")).toBeNull();
+    expect(await openPr(200, '{"ok":true,"result":{"pas":"d\'issue"}}')).toBeNull();
   });
 
-  it("refus, `ok` faux, réponse mal formée ou core injoignable : vide, journalisé sans secret", async () => {
+  it("refusal, false `ok`, malformed reply or unreachable core: empty, logged without a secret", async () => {
     lignesJournal.length = 0;
     const c0 = await core({
       "/api/internal/tokens/introspect": [401, '{"detail":"jeton de service requis"}'],
@@ -294,21 +272,20 @@ describe("client de rappel", () => {
     expect(await c.introspectToken("ept_secret_du_client")).toBeNull();
     expect(await c.identityForUsername("x")).toBeNull();
     expect(await c.gitCredential({ user_id: 3, username: "x" }, "https://h/r.git?jeton=secret")).toBeNull();
-    expect(await c.connectorHosts({ user_id: 3, username: "x" })).toEqual([]);
-    const mort = new ClientRappel({
+    const dead = new ClientRappel({
       appUrl: "http://127.0.0.1:1",
       jeton: SVC,
       journal: journalMuet,
       delaiMs: 500,
     });
-    expect(await mort.identityForUsername("x")).toBeNull();
+    expect(await dead.identityForUsername("x")).toBeNull();
     const journal = lignesJournal.join("\n");
     expect(journal).toContain("[toolhost.client] POST /api/internal/tokens/introspect → 401");
     expect(journal).toContain("injoignable");
     for (const secret of [SVC, "ept_secret_du_client", "jeton=secret"]) expect(journal).not.toContain(secret);
   });
 
-  it("quota du compte (en cache), identifiant git enregistré et anciens identifiants importés (jamais en cache)", async () => {
+  it("account quota (cached), git credential saved and legacy credentials imported (never cached)", async () => {
     lignesJournal.length = 0;
     const c0 = await core({
       "/api/internal/sandbox/quota": [200, '{"ok":true,"quota_mb":250}'],
@@ -320,72 +297,70 @@ describe("client de rappel", () => {
     expect(await c.quotaCompte(7)).toBe(250);
     expect(await c.quotaCompte(0)).toBeNull();
     const bob = { user_id: 7, username: "bob" };
-    expect(await c.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "jeton-secret", "gitea")).toBe(
-      true,
-    );
-    expect(await c.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "", "")).toBe(false);
-    expect(await c.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "jeton-secret", "")).toBe(true);
-    for (const sans of [
+    expect(await c.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "jeton-secret")).toBe(true);
+    expect(await c.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "")).toBe(false);
+    expect(await c.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "jeton-secret")).toBe(true);
+    for (const incomplete of [
       { user_id: 0, username: "bob" },
       { user_id: 7, username: "" },
     ])
-      expect(await c.enregistrerIdentifiantGit(sans, "https://h/r.git", "u", "jeton-secret", "")).toBe(false);
+      expect(await c.enregistrerIdentifiantGit(incomplete, "https://h/r.git", "u", "jeton-secret")).toBe(
+        false,
+      );
     expect(await c.importAncien(bob, Buffer.from('{"github":{"token":"t"}}'))).toBe(2);
     expect(await c.importAncien({ user_id: 7, username: "" }, Buffer.from("{}"))).toBe(-1);
-    expect(c0.appels.map((a) => `${a.methode} ${a.url}`)).toEqual([
+    expect(c0.calls.map((a) => `${a.method} ${a.url}`)).toEqual([
       "GET /api/internal/sandbox/quota?user_id=7",
       "POST /api/internal/git/credential",
       "POST /api/internal/git/credential",
       "POST /api/internal/git/legacy-credentials",
     ]);
-    expect(verify(c0.appels[1]?.identite, SVC)).toMatchObject(bob);
-    expect(JSON.parse(c0.appels[1]?.corps ?? "")).toEqual({
+    expect(verify(c0.calls[1]?.identity, SVC)).toMatchObject(bob);
+    expect(JSON.parse(c0.calls[1]?.body ?? "")).toEqual({
       target: "https://h/r.git",
       username: "u",
       token: "jeton-secret",
-      provider_type: "gitea",
       origine: "editeur",
     });
-    expect(JSON.parse(c0.appels[2]?.corps ?? "")).toMatchObject({ provider_type: "", origine: "editeur" });
-    const refuse = await core({
+    expect(JSON.parse(c0.calls[2]?.body ?? "")).not.toHaveProperty("provider_type");
+    const refusingCore = await core({
       "/api/internal/git/credential": [
         200,
         '{"ok":true,"saved":false,"connector_id":null,"host":"","refus":"editor_only"}',
       ],
       "/api/internal/git/legacy-credentials": [200, '{"ok":true,"created":1,"refused":1}'],
     });
-    const r = new ClientRappel({ appUrl: refuse.url, jeton: SVC, journal: journalMuet });
-    expect(await r.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "jeton-secret", "")).toBe(false);
+    const r = new ClientRappel({ appUrl: refusingCore.url, jeton: SVC, journal: journalMuet });
+    expect(await r.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "jeton-secret")).toBe(false);
     expect(await r.importAncien(bob, Buffer.from('{"gitea":{"token":"t","url":"https://h"}}'))).toBe(
-      IMPORT_GARDE,
+      IMPORT_KEPT,
     );
-    expect(verify(c0.appels[3]?.identite, SVC)).toMatchObject(bob);
-    expect(JSON.parse(c0.appels[3]?.corps ?? "")).toEqual({
+    expect(verify(c0.calls[3]?.identity, SVC)).toMatchObject(bob);
+    expect(JSON.parse(c0.calls[3]?.body ?? "")).toEqual({
       data_b64: Buffer.from('{"github":{"token":"t"}}').toString("base64"),
     });
-    const vide = await core({
+    const empty = await core({
       "/api/internal/sandbox/quota": [200, '{"ok":true,"quota_mb":null}'],
       "/api/internal/git/credential": [500, "{}"],
       "/api/internal/git/legacy-credentials": [200, '{"ok":false}'],
     });
-    const d = new ClientRappel({ appUrl: vide.url, jeton: SVC, journal: journalMuet });
+    const d = new ClientRappel({ appUrl: empty.url, jeton: SVC, journal: journalMuet });
     expect(await d.quotaCompte(7)).toBeNull();
-    const reponses: Record<string, [number, string]> = { "/api/internal/sandbox/quota": [500, "{}"] };
-    const muet = new ClientRappel({ appUrl: (await core(reponses)).url, jeton: SVC, journal: journalMuet });
-    expect(await muet.quotaCompte(7)).toBeUndefined();
-    reponses["/api/internal/sandbox/quota"] = [200, '{"ok":true,"quota_mb":40}'];
-    muet.viderCache();
-    expect(await muet.quotaCompte(7)).toBe(40);
-    reponses["/api/internal/sandbox/quota"] = [200, '{"ok":true,"quota_mb":"x"}'];
-    muet.viderCache();
-    expect(await muet.quotaCompte(7)).toBe(40);
+    const replies: Record<string, [number, string]> = { "/api/internal/sandbox/quota": [500, "{}"] };
+    const mute = new ClientRappel({ appUrl: (await core(replies)).url, jeton: SVC, journal: journalMuet });
+    expect(await mute.quotaCompte(7)).toBeUndefined();
+    replies["/api/internal/sandbox/quota"] = [200, '{"ok":true,"quota_mb":40}'];
+    mute.viderCache();
+    expect(await mute.quotaCompte(7)).toBe(40);
+    replies["/api/internal/sandbox/quota"] = [200, '{"ok":true,"quota_mb":"x"}'];
+    mute.viderCache();
+    expect(await mute.quotaCompte(7)).toBe(40);
     expect(
       await d.enregistrerIdentifiantGit(
         { user_id: 7, username: "bob" },
         "https://h/r.git",
         "u",
         "jeton-secret",
-        "",
       ),
     ).toBe(false);
     expect(await d.importAncien({ user_id: 7, username: "bob" }, Buffer.from("{}"))).toBe(-1);
@@ -398,8 +373,8 @@ describe("client de rappel", () => {
     expect(lignesJournal.join("\n")).not.toContain("jeton-secret");
   });
 
-  it("jobs de fond : refus du core rendus tels quels, liste sans `ok`, lot acquitté ; enveloppe du compte, statut HTTP", async () => {
-    const compte = { user_id: 7, username: "bob" };
+  it("background jobs: core refusals returned as is, list without `ok`, acknowledged batch; account envelope, HTTP status", async () => {
+    const account = { user_id: 7, username: "bob" };
     const c0 = await core({
       "/api/internal/jobs": [
         200,
@@ -409,37 +384,37 @@ describe("client de rappel", () => {
       "/api/internal/jobs/events": [200, '{"ok":true,"acked_seq":4,"accepted":1,"rejected":0}'],
     });
     const c = new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
-    expect(await c.enregistrerJob(compte, { chat_id: "c", command: "x" })).toEqual({
+    expect(await c.enregistrerJob(account, { chat_id: "c", command: "x" })).toEqual({
       ok: false,
       error: "limit_exceeded",
       message: "m",
       active: [{ job_id: "j-00000001" }],
       max_jobs: 3,
     });
-    expect(await c.etatJob(compte, { job_id: "j-00000001", state: "running", pid: 5 })).toEqual({
+    expect(await c.etatJob(account, { job_id: "j-00000001", state: "running", pid: 5 })).toEqual({
       ok: false,
       error: "job_not_found",
     });
-    // Changed (F4.2b): a bigint is sent with its digits (it was sent as the nearest double).
-    expect(await c.evenementsJobs(compte, [{ seq: 4, n: 12345678901234567890n }], 4)).toMatchObject({
+    // A bigint is sent with its digits.
+    expect(await c.evenementsJobs(account, [{ seq: 4, n: 12345678901234567890n }], 4)).toMatchObject({
       acked_seq: 4,
     });
-    expect(c0.appels[2]?.corps).toBe('{"events":[{"seq":4,"n":12345678901234567890}],"last_seq":4}');
-    expect(verify(c0.appels[0]?.identite, SVC)).toMatchObject({ user_id: 7, username: "bob" });
-    expect(await c.jobsDuCompte(compte, "c")).toBeNull();
+    expect(c0.calls[2]?.body).toBe('{"events":[{"seq":4,"n":12345678901234567890}],"last_seq":4}');
+    expect(verify(c0.calls[0]?.identity, SVC)).toMatchObject({ user_id: 7, username: "bob" });
+    expect(await c.jobsDuCompte(account, "c")).toBeNull();
     const c1 = await core({ "/api/internal/jobs": [200, '{"jobs":[],"active_jobs":0,"max_jobs":3}'] });
     const d = new ClientRappel({ appUrl: c1.url, jeton: SVC, journal: journalMuet });
-    expect(await d.jobsDuCompte(compte, "c")).toEqual({ jobs: [], active_jobs: 0, max_jobs: 3 });
-    expect(c1.appels[0]?.url).toBe("/api/internal/jobs?chat_id=c");
+    expect(await d.jobsDuCompte(account, "c")).toEqual({ jobs: [], active_jobs: 0, max_jobs: 3 });
+    expect(c1.calls[0]?.url).toBe("/api/internal/jobs?chat_id=c");
     const c2 = await core({ "/api/internal/jobs": [422, '{"detail":[]}'] });
-    const statut = { code: 0 };
+    const status = { code: 0 };
     expect(
       await new ClientRappel({ appUrl: c2.url, jeton: SVC, journal: journalMuet }).enregistrerJob(
-        compte,
+        account,
         {},
-        statut,
+        status,
       ),
     ).toBeNull();
-    expect(statut.code).toBe(422);
+    expect(status.code).toBe(422);
   });
 });

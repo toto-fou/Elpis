@@ -30,7 +30,6 @@ export const typedCredentialRequestSchema = z.object({
   target: z.string(),
   username: z.string(),
   token: z.string(),
-  provider_type: z.string(),
   scope: z.string().optional(),
 });
 

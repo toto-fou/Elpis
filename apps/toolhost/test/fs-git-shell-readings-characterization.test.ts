@@ -13,10 +13,10 @@ import { outline, trouverReferences } from "../src/mcp/fs/code";
 import { trouverAvecContexte } from "../src/mcp/fs/edition";
 import { parseSince } from "../src/mcp/fs/since";
 import { faireDiff, statsDiff } from "../src/mcp/fs/texte";
-import { brancheValide, CompteGit, ligneEchec, politique } from "../src/mcp/git/commun";
-import { gitQuery } from "../src/mcp/git/requete";
-import type { ArgsRequete } from "../src/mcp/git/requete";
-import { gitInspect } from "../src/mcp/git/travail";
+import { validBranch, GitAccount, failureLine, repoPolicy } from "../src/mcp/git/common";
+import { gitQuery } from "../src/mcp/git/query";
+import type { GitQueryArguments } from "../src/mcp/git/git-arguments-schema";
+import { gitInspect } from "../src/mcp/git/work";
 import { clipMarked, executeShell } from "../src/mcp/shell/outil";
 import type { AppuisShell } from "../src/mcp/shell/outil";
 import type { ExecuteShellArguments } from "../src/mcp/shell/shell-arguments-schema";
@@ -58,10 +58,9 @@ class ScriptedSpace extends Espace {
   }
 }
 
-const account = (s: Espace): CompteGit =>
-  new CompteGit("alice", s, {
+const account = (s: Espace): GitAccount =>
+  new GitAccount("alice", s, {
     gitCredential: async () => null,
-    connectorHosts: async () => [],
     connectorScopes: async () => [],
   });
 
@@ -195,86 +194,50 @@ describe("list_files since=", () => {
 });
 
 describe("git tools: outputs of git", () => {
-  const AHEAD_BEHIND = "rev-list --left-right --count @{u}...HEAD";
-  const COUNTS: readonly [string, number, number][] = [
-    ["2\t3\n", 3, 2],
-    [" 2 \t 3 \n", 3, 2],
-    ["+2\t-0\n", 0, 0],
-    ["1_0\t3\n", 0, 0],
-    ["١\t3\n", 0, 0],
-    ["2 3 4\n", 0, 0],
-    ["\n", 0, 0],
-    ["2\u00a03\n", 3, 2],
-    ["2\x1c3\n", 0, 0],
-  ];
-  it.each(COUNTS)("git_inspect ahead/behind of %j", async (out, ahead, behind) => {
-    const r = await gitInspect(account(new ScriptedSpace({ [AHEAD_BEHIND]: { out } })), { repo: "p" });
-    expect([r["ahead"], r["behind"]]).toEqual([ahead, behind]);
-  });
-
-  const LOG = "log -n 5 --pretty=format:%H%x7c%s%x7c%an%x7c%ar";
+  const LOG = "log -n 5 --format=%H%x00%s%x00%an%x00%ar";
   const LOGS: readonly [string, unknown][] = [
     [
-      "aaaaaaaaaa|subj|me|now\nbbbbbbbbbb|s|b|c\n",
+      "aaaaaaaaaa\0subj\0me\0now\nbbbbbbbbbb\0s\0b\0c\n",
       [
         { sha: "aaaaaaaa", subject: "subj", author: "me", when: "now" },
         { sha: "bbbbbbbb", subject: "s", author: "b", when: "c" },
       ],
     ],
-    ["aaaaaaaaaa|a\u2028b|me|now\n", [{ sha: "aaaaaaaa", subject: "a\u2028b", author: "me", when: "now" }]],
     [
-      "aaaaaaaaaa|a\rb|me|now\r\nbbbbbbbbbb|x|y|z\r\n",
+      "aaaaaaaaaa\0a\u2028b\0me\0now\n",
+      [{ sha: "aaaaaaaa", subject: "a\u2028b", author: "me", when: "now" }],
+    ],
+    [
+      "aaaaaaaaaa\0a\rb\0me\0now\r\nbbbbbbbbbb\0x\0y\0z\r\n",
       [{ sha: "bbbbbbbb", subject: "x", author: "y", when: "z" }],
     ],
-    ["aaaaaaaaaa|p|q|r|s\n", [{ sha: "aaaaaaaa", subject: "p", author: "q", when: "r|s" }]],
+    ["aaaaaaaaaa\0p|q\0r|s\0t\n", [{ sha: "aaaaaaaa", subject: "p|q", author: "r|s", when: "t" }]],
+    ["aaaaaaaaaa\0cut\0me\n", []],
   ];
   it.each(LOGS)("git_inspect recent commits of %j", async (out, expected) => {
     const r = await gitInspect(account(new ScriptedSpace({ [LOG]: { out } })), { repo: "p" });
     expect(r["recent_commits"]).toEqual(expected);
   });
 
-  const STATUS: readonly [string, unknown][] = [
-    [
-      ' M a.txt\n?? b.txt\nA  "c d"\nR  x -> "y z"\n',
-      {
-        staged: 2,
-        unstaged: 1,
-        untracked: 1,
-        files: [
-          { xy: " M", path: "a.txt" },
-          { xy: "??", path: "b.txt" },
-          { xy: "A ", path: "c d" },
-          { xy: "R ", path: "y z" },
-        ],
-      },
-    ],
-    [" M a\u2028b\n", { staged: 0, unstaged: 1, untracked: 0, files: [{ xy: " M", path: "a\u2028b" }] }],
-    ["M  a\r\n", { staged: 1, unstaged: 0, untracked: 0, files: [{ xy: "M ", path: "a" }] }],
-  ];
-  it.each(STATUS)("git_inspect dirty state of %j", async (out, expected) => {
-    const r = await gitInspect(account(new ScriptedSpace({ "status --porcelain=v1": { out } })), {
-      repo: "p",
-    });
-    expect(r["dirty"]).toEqual(expected);
-  });
-
   const REMOTES: readonly [string, unknown][] = [
     [
-      "origin\thttps://h/r.git (fetch)\norigin\thttps://h/r.git (push)\nup  x (fetch)\n",
+      "origin\thttps://h/r.git (fetch)\norigin\thttps://h/p.git (push)\nup\tx y (fetch) [blob:none]\n",
       [
         { name: "origin", url: "https://h/r.git" },
-        { name: "up", url: "x" },
+        { name: "up", url: "x y" },
       ],
     ],
-    ["o\u00a0u\n", [{ name: "o", url: "u" }]],
-    ["a\x1cb c\n", [{ name: "a\x1cb", url: "c" }]],
+    ["only\tpushed (push)\nnothing\n", []],
   ];
   it.each(REMOTES)("git_inspect remotes of %j", async (out, expected) => {
     const r = await gitInspect(account(new ScriptedSpace({ "remote -v": { out } })), { repo: "p" });
     expect(r["remotes"]).toEqual(expected);
   });
 
-  const query = (action: string, extra: Partial<ArgsRequete> = {}): ArgsRequete => ({
+  const query = (
+    action: GitQueryArguments["action"],
+    extra: Partial<GitQueryArguments> = {},
+  ): GitQueryArguments => ({
     repo: "p",
     action,
     target: "",
@@ -316,13 +279,13 @@ describe("git tools: outputs of git", () => {
   });
 
   const CONFLICTS: readonly [string, string[]][] = [
-    ["a\n\n b \nc", ["a", " b ", "c"]],
-    ["x\u2028y\n", ["x\u2028y"]],
+    ["a\0 b \0c\nd\0", ["a", " b ", "c\nd"]],
+    ["x\u2028y\0", ["x\u2028y"]],
     ["", []],
   ];
   it.each(CONFLICTS)("git_query conflicts of %j", async (out, expected) => {
     const r = await gitQuery(
-      account(new ScriptedSpace({ "diff --name-only --diff-filter=U": { out } })),
+      account(new ScriptedSpace({ "diff --name-only -z --diff-filter=U": { out } })),
       query("conflicts"),
     );
     expect(r["files"]).toEqual(expected);
@@ -359,7 +322,7 @@ describe("git tools: outputs of git", () => {
     [{ stderr: 5, stdout: null, returncode: 3 }, "exit code 3"],
   ];
   it.each(FAILURES)("failure line of %j", (r, expected) => {
-    expect(ligneEchec(r)).toBe(expected);
+    expect(failureLine(r)).toBe(expected);
   });
 
   const BRANCHES: readonly [string, boolean][] = [
@@ -370,8 +333,8 @@ describe("git tools: outputs of git", () => {
     ["a\x1cb", false],
     ["a\x1fb", false],
     ["a\x85b", false],
-    ["a\u3000b", false],
-    ["a\u2028b", false],
+    ["a\u3000b", true],
+    ["a\u2028b", true],
     ["a\ufeffb", true],
     ["a\x00b", false],
     ["a\x7fb", false],
@@ -383,8 +346,8 @@ describe("git tools: outputs of git", () => {
     ["", false],
   ];
   it.each(BRANCHES)("branch name %j accepted: %s", (name, accepted) => {
-    if (accepted) expect(brancheValide(name)).toBe(name);
-    else expect(() => brancheValide(name)).toThrow(`Invalid branch name: ${JSON.stringify(name)}`);
+    if (accepted) expect(validBranch(name)).toBe(name);
+    else expect(() => validBranch(name)).toThrow(`Invalid branch name: ${JSON.stringify(name)}`);
   });
 });
 
@@ -429,29 +392,44 @@ describe("git tools: the branch policy file .git-tool-policy.json", () => {
     ["not json", PROTECTED, PREFIXES],
   ];
   it.each(POLICIES)("policy %j", async (text, protectedBranches, prefixes) => {
-    const pol = await politique(account(new ScriptedSpace({}, { "./.git-tool-policy.json": text })), "");
-    expect(pol).toEqual({ protected_branches: protectedBranches, allowed_agent_prefixes: prefixes });
+    const pol = await repoPolicy(account(new ScriptedSpace({}, { "./.git-tool-policy.json": text })), "");
+    expect(pol).toEqual({
+      default_branch: null,
+      protected_branches: protectedBranches,
+      allowed_agent_prefixes: prefixes,
+    });
   });
 
   it("bytes that are not UTF-8 read as the defaults", async () => {
     const bytes = Buffer.from([0xff, 0xfe, 0x7b]);
-    const pol = await politique(account(new ScriptedSpace({}, { "./.git-tool-policy.json": bytes })), "");
-    expect(pol).toEqual({ protected_branches: PROTECTED, allowed_agent_prefixes: PREFIXES });
+    const pol = await repoPolicy(account(new ScriptedSpace({}, { "./.git-tool-policy.json": bytes })), "");
+    expect(pol).toEqual({
+      default_branch: null,
+      protected_branches: PROTECTED,
+      allowed_agent_prefixes: PREFIXES,
+    });
   });
 
   it.each(["not_found", "is_dir", "not_file", "too_large", "denied", "outside_root"])(
     "agent refusal %s: the defaults",
     async (code) => {
       const failure = new AgentError(code, "x");
-      const pol = await politique(account(new ScriptedSpace({}, { "./.git-tool-policy.json": failure })), "");
-      expect(pol).toEqual({ protected_branches: PROTECTED, allowed_agent_prefixes: PREFIXES });
+      const pol = await repoPolicy(
+        account(new ScriptedSpace({}, { "./.git-tool-policy.json": failure })),
+        "",
+      );
+      expect(pol).toEqual({
+        default_branch: null,
+        protected_branches: PROTECTED,
+        allowed_agent_prefixes: PREFIXES,
+      });
     },
   );
 
   it("any other agent failure refuses the call", async () => {
     const failure = new AgentError("timeout", "slow");
     await expect(
-      politique(account(new ScriptedSpace({}, { "./.git-tool-policy.json": failure })), ""),
+      repoPolicy(account(new ScriptedSpace({}, { "./.git-tool-policy.json": failure })), ""),
     ).rejects.toThrow("policy_unreadable: timeout");
   });
 });

@@ -150,7 +150,6 @@ describe("core TS → hôte TS", () => {
       is_admin: false,
     });
     expect(await rappel.identityForUsername("inconnu")).toBeNull();
-    expect(await rappel.connectorHosts({ user_id: uid, username: "alice" })).toEqual([]);
     const faux = new ClientRappel({ appUrl: core, jeton: "faux", journal: journalMuet });
     expect(await faux.identityForUsername("alice")).toBeNull();
   }, 30_000);
@@ -251,25 +250,22 @@ describe("core TS → hôte TS", () => {
         );
         expect(await rappel.gitCredential({ user_id: uid, username: "alice" }, url)).toBeNull();
         let r = await runNetwork(agent, "", ["clone", "-q", "--", url, "sans"], {
-          uid,
-          username: "alice",
+          account: { user_id: uid, username: "alice" },
           url,
           source: rappel,
-          garde: libre,
+          guard: libre,
         });
         expect(r.ok).toBe(false);
         expect(amont.vus.every(([, , a]) => a === undefined)).toBe(true);
         await createConnector(t.base, uid, "gitea", hote, { token: JETON, username: "u" }, acteur);
         rappel.viderCache();
-        expect(await rappel.connectorHosts({ user_id: uid, username: "alice" })).toEqual(["127.0.0.1", hote]);
         expect(await rappel.gitCredential({ user_id: uid, username: "mallory" }, url)).toBeNull();
         amont.vus.length = 0;
         r = await runNetwork(agent, "", ["clone", "-q", "--", url, "avec"], {
-          uid,
-          username: "alice",
+          account: { user_id: uid, username: "alice" },
           url,
           source: rappel,
-          garde: libre,
+          guard: libre,
         });
         expect(r.ok, r.stderr).toBe(true);
         expect(amont.vus.length).toBeGreaterThan(0);
@@ -299,33 +295,24 @@ describe("core TS → hôte TS", () => {
     const rappel = new ClientRappel({ appUrl: core, jeton: SVC, journal: journalMuet });
     const alice = { user_id: uid, username: "alice" };
     expect(
-      await rappel.enregistrerIdentifiantGit(
-        alice,
-        "https://Forge.Example:3000/o/r.git",
-        "moi",
-        "pat-e2e",
-        "",
-      ),
+      await rappel.enregistrerIdentifiantGit(alice, "https://GitLab.Example:3000/o/r.git", "moi", "pat-e2e"),
     ).toBe(true);
     const ligne = await t.base.get<Record<string, unknown>>(
       "SELECT id, provider_type, host, token_enc, token_scheme, secret_id FROM git_connectors WHERE host=?",
-      ["forge.example:3000"],
+      ["gitlab.example:3000"],
     );
-    expect(ligne).toMatchObject({ provider_type: "gitea", token_enc: "", token_scheme: "vault" });
-    expect(await rappel.gitCredential(alice, "https://forge.example:3000/o/r.git")).toEqual({
+    expect(ligne).toMatchObject({ provider_type: "gitlab", token_enc: "", token_scheme: "vault" });
+    expect(await rappel.gitCredential(alice, "https://gitlab.example:3000/o/r.git")).toEqual({
       username: "moi",
       token: "pat-e2e",
-      host: "forge.example:3000",
+      host: "gitlab.example:3000",
     });
-    // Serveur déjà pris, sans dépôt lisible : rien d'office ; tout le serveur demandé, son compte est rafraîchi.
-    expect(await rappel.enregistrerIdentifiantGit(alice, "forge.example:3000", "moi", "pat-neuf", "")).toBe(
-      false,
-    );
+    // Serveur déjà pris, chemin sans portée possible : rien d'office ; tout le serveur demandé, son compte est rafraîchi.
+    const illisible = "https://gitlab.example:3000/o//r.git";
+    expect(await rappel.enregistrerIdentifiantGit(alice, illisible, "moi", "pat-neuf")).toBe(false);
+    expect(await rappel.enregistrerIdentifiantGit(alice, illisible, "moi", "pat-neuf", "")).toBe(true);
     expect(
-      await rappel.enregistrerIdentifiantGit(alice, "forge.example:3000", "moi", "pat-neuf", "", ""),
-    ).toBe(true);
-    expect(
-      await t.base.get("SELECT COUNT(*) AS n FROM git_connectors WHERE host=?", ["forge.example:3000"]),
+      await t.base.get("SELECT COUNT(*) AS n FROM git_connectors WHERE host=?", ["gitlab.example:3000"]),
     ).toEqual({ n: 1 });
     expect(
       await rappel.enregistrerIdentifiantGit(
@@ -333,7 +320,6 @@ describe("core TS → hôte TS", () => {
         "https://autre.example/o/r.git",
         "moi",
         "pat-e2e",
-        "",
       ),
     ).toBe(false);
     expect(await t.base.get("SELECT id FROM git_connectors WHERE host=?", ["autre.example"])).toBeUndefined();

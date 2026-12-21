@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/git/connector-rows.test.ts — stored git accounts as the server reads them: the columns of a row, which account serves which repository address (stored form × address asked), the scopes the sandbox Git rule is built from, and the import of the legacy credentials file. */
+/** apps/core/test/git/connector-rows.test.ts — stored git accounts as the server reads them: the columns of a row, a token the vault cannot decrypt, which account serves which repository address (stored form × address asked), the scopes the sandbox Git rule is built from, and the import of the legacy credentials file. */
 import { randomBytes } from "node:crypto";
 
 import { createUser } from "@elpis/auth";
+import { brancherJournal } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { configurerCoffre } from "@elpis/security";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
-  contexteUtilisateur,
+  userContext,
   createConnector,
   findForHost,
   getConnector,
-  listConnectorHosts,
   listConnectors,
   listConnectorScopes,
   resolveGitCredential,
-} from "../../src/git/connecteurs";
-import { importLegacyGitCredentials, saveGitCredential } from "../../src/git/resolveur";
+} from "../../src/git/connectors";
+import { importLegacyGitCredentials, saveGitCredential } from "../../src/git/resolver";
 
 interface Seed {
   readonly label: string;
@@ -83,7 +83,7 @@ const ASKED: readonly string[] = [
 const SERVED: Readonly<Record<string, string | null>> = {
   "https://github.com/o/r.git": "github",
   "https://GitHub.com/o/r": "github",
-  "https://github.com:443/o/r": null,
+  "https://github.com:443/o/r": "github",
   "https://github.com./o/r": null,
   "https://u:p@github.com/o/r": "github",
   "git@github.com:o/r.git": "github",
@@ -98,7 +98,7 @@ const SERVED: Readonly<Record<string, string | null>> = {
   "https://gitlab.acme.io/g/sub/r": "gl-sub",
   "https://gitlab.acme.io/g/other/r": "gl-g",
   "https://gitlab.acme.io/other/r": "gl-all",
-  "https://gitlab.acme.io/g": null,
+  "https://gitlab.acme.io/g": "gl-g",
   "https://gitlab.acme.io/G/Sub/R": "gl-sub",
   "https://gen.example/Org/Repo": "generic",
   "https://gen.example/org/repo": null,
@@ -114,7 +114,7 @@ describe("stored git accounts: rows, verdicts and scopes", () => {
   let t: BaseDeTest;
   let uid = 0;
   const ids = new Map<string, number>();
-  const acteur = { userId: 0, username: "alice" };
+  const actor = { userId: 0, username: "alice" };
 
   beforeAll(async () => {
     configurerCoffre({
@@ -125,7 +125,7 @@ describe("stored git accounts: rows, verdicts and scopes", () => {
     t = ouvrirBaseDeTest("sqlite");
     await initialiserBase(t.base);
     uid = await createUser(t.base, "alice", "mdp-alice", { isAdmin: 0 });
-    acteur.userId = uid;
+    actor.userId = uid;
     for (const s of SEEDS) {
       const id = await createConnector(
         t.base,
@@ -138,7 +138,7 @@ describe("stored git accounts: rows, verdicts and scopes", () => {
           ...(s.path === undefined ? { path: s.label } : { path: s.path }),
           ...(s.apiBase === undefined ? {} : { apiBase: s.apiBase }),
         },
-        acteur,
+        actor,
       );
       ids.set(s.label, id);
       for (const [col, v] of Object.entries(s.raw ?? {}))
@@ -153,7 +153,7 @@ describe("stored git accounts: rows, verdicts and scopes", () => {
   it("address asked → account served (stored form × address)", async () => {
     const got: Record<string, string | null> = {};
     for (const url of ASKED) {
-      const c = await resolveGitCredential(t.base, uid, url, contexteUtilisateur(acteur));
+      const c = await resolveGitCredential(t.base, uid, url, userContext(actor));
       got[url] = c === null ? null : labelOf(c.connector_id);
     }
     expect(got).toEqual(SERVED);
@@ -162,10 +162,10 @@ describe("stored git accounts: rows, verdicts and scopes", () => {
   it("the account of another owner is never served", async () => {
     const other = await createUser(t.base, "bob", "mdp-bob", { isAdmin: 0 });
     for (const url of ASKED)
-      expect(await resolveGitCredential(t.base, other, url, contexteUtilisateur(acteur)), url).toBeNull();
+      expect(await resolveGitCredential(t.base, other, url, userContext(actor)), url).toBeNull();
   });
 
-  it("scopes of the accounts (the sandbox Git rule) and hosts of the allow list", async () => {
+  it("scopes of the accounts (the sandbox Git rule)", async () => {
     const scopes = (await listConnectorScopes(t.base, uid))
       .map((s) => `${s.host}|${s.path}|${s.exact}`)
       .sort();
@@ -182,19 +182,6 @@ describe("stored git accounts: rows, verdicts and scopes", () => {
       "gitlab.acme.io||false",
       "inactive.example|inactive|false",
       "plain.example|plain-api|false",
-    ]);
-    expect((await listConnectorHosts(t.base, uid)).sort()).toEqual([
-      "Mixed.Example",
-      "dangling.example",
-      "dates.example",
-      "dot.example.",
-      "gen.example",
-      "git.lan:8443",
-      "github.com",
-      "gitlab.acme.io",
-      "inactive.example",
-      "odd.example",
-      "plain.example",
     ]);
   });
 
@@ -229,24 +216,54 @@ describe("stored git accounts: rows, verdicts and scopes", () => {
     expect(view).not.toHaveProperty("text-secret");
     expect(await getConnector(t.base, uid, ids.get("text-secret") as number)).toBeNull();
     expect((await getConnector(t.base, uid, ids.get("dangling") as number))?.secret_id).toBe(99999);
-    expect((await findForHost(t.base, uid, "GITLAB.acme.io")).accounts.map((c) => c.path).sort()).toEqual([
-      "",
-      "g",
-      "g/sub",
-    ]);
+    expect(
+      (await findForHost(t.base, uid, { scheme: "https", host: "gitlab.acme.io" })).accounts
+        .map((c) => c.path)
+        .sort(),
+    ).toEqual(["", "g", "g/sub"]);
+  });
+
+  it("once the key of the vault has changed, a token is unreadable, not absent; the trace does not hold it", async () => {
+    const warn = vi.fn();
+    brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));
+    configurerCoffre({
+      cleEnv: randomBytes(32).toString("base64"),
+      systeme: "/nonexistent/vault.key",
+      repli: "/nonexistent/.vault.key",
+    });
+    expect((await listConnectors(t.base, uid)).find((c) => c["label"] === "github")).toMatchObject({
+      has_token: false,
+      token_unreadable: true,
+    });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(/\[git\] connector \d+ \(github\.com\) token unreadable/),
+    );
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("tok-");
   });
 });
 
 /** The legacy file forms and what they import: `[name, file text or value, result, accounts created as host|user|type]`. */
 const LEGACY: readonly (readonly [string, unknown, number, readonly string[]])[] = [
   ["a provider key with a user", { github: { token: "t", user: "u" } }, 1, ["github.com|u|github"]],
-  ["provider key in any case", { GitLab: { token: "t" } }, 1, ["gitlab.com||gitlab"]],
+  [
+    "provider key in any case",
+    { GitLab: { token: "t" }, BitBucket: { token: "t" } },
+    2,
+    ["gitlab.com||gitlab", "bitbucket.org||bitbucket-cloud"],
+  ],
   ["unknown provider key without address", { corp: { token: "t" } }, 0, []],
   [
-    "address gives the host, port and user info dropped",
+    "address gives the host and its port, user info dropped",
     { x: { token: "t", url: "https://u:p@Git.Acme.IO:8443/p" } },
     1,
-    ["git.acme.io||generic"],
+    ["git.acme.io:8443||generic"],
+  ],
+  ["address that does not read", { github: { token: "t", url: "http://[::1" } }, 0, []],
+  [
+    "two entries for one server: the first one",
+    { gitlab: { token: "a", url: "https://g.lan/x" }, other: { token: "b", url: "https://g.lan/y" } },
+    1,
+    ["g.lan||gitlab"],
   ],
   ["token is trimmed, never empty", { github: { token: "  t  " } }, 1, ["github.com||github"]],
   ["empty or missing token", { github: { token: "" }, gitlab: {}, bitbucket: { token: null } }, 0, []],
@@ -316,17 +333,17 @@ describe("legacy credentials file: forms → import result", () => {
 
   it("a file that is not JSON, and a host already present", async () => {
     const uid = await createUser(t.base, `legacy${n++}`, "mdp-legacy", { isAdmin: 0 });
-    const acteur = { userId: uid, username: "x" };
-    expect(await importLegacyGitCredentials(t.base, uid, Buffer.from("{"), acteur)).toBe(0);
-    await createConnector(t.base, uid, "github", "github.com", { token: "real" }, acteur);
+    const actor = { userId: uid, username: "x" };
+    expect(await importLegacyGitCredentials(t.base, uid, Buffer.from("{"), actor)).toBe(0);
+    await createConnector(t.base, uid, "github", "github.com", { token: "real" }, actor);
     const data = Buffer.from(JSON.stringify({ github: { token: "t" } }));
-    expect(await importLegacyGitCredentials(t.base, uid, data, acteur)).toBe(0);
+    expect(await importLegacyGitCredentials(t.base, uid, data, actor)).toBe(0);
     let refused = 0;
     const other = Buffer.from(JSON.stringify({ gitlab: { token: "t" } }));
     expect(
-      await importLegacyGitCredentials(t.base, uid, other, acteur, {
-        admis: () => Promise.resolve(false),
-        refus: () => void (refused += 1),
+      await importLegacyGitCredentials(t.base, uid, other, actor, {
+        admitted: () => Promise.resolve(false),
+        onRefused: () => void (refused += 1),
       }),
     ).toBe(0);
     expect(refused).toBe(1);
@@ -336,7 +353,7 @@ describe("legacy credentials file: forms → import result", () => {
 describe("an account row that cannot be read", () => {
   let t: BaseDeTest;
   let uid = 0;
-  const acteur = { userId: 0, username: "carol" };
+  const actor = { userId: 0, username: "carol" };
   beforeAll(async () => {
     configurerCoffre({
       cleEnv: randomBytes(32).toString("base64"),
@@ -346,34 +363,34 @@ describe("an account row that cannot be read", () => {
     t = ouvrirBaseDeTest("sqlite");
     await initialiserBase(t.base);
     uid = await createUser(t.base, "carol", "mdp-carol", { isAdmin: 0 });
-    acteur.userId = uid;
+    actor.userId = uid;
   });
   afterAll(async () => t.fermer());
 
   it("blocks every credential of its host (the account it hides could be the more precise one) and keeps the other hosts", async () => {
-    const a = await createConnector(t.base, uid, "gitlab", "g.example", { token: "t-all", path: "" }, acteur);
+    const a = await createConnector(t.base, uid, "gitlab", "g.example", { token: "t-all", path: "" }, actor);
     const b = await createConnector(
       t.base,
       uid,
       "gitlab",
       "g.example",
       { token: "t-org", path: "org" },
-      acteur,
+      actor,
     );
-    await createConnector(t.base, uid, "github", "other.example", { token: "t-o", path: "" }, acteur);
+    await createConnector(t.base, uid, "github", "other.example", { token: "t-o", path: "" }, actor);
     const ask = async (url: string): Promise<number | null> =>
-      (await resolveGitCredential(t.base, uid, url, contexteUtilisateur(acteur)))?.connector_id ?? null;
+      (await resolveGitCredential(t.base, uid, url, userContext(actor)))?.connector_id ?? null;
     expect(await ask("https://g.example/org/r")).toBe(b);
     expect(await ask("https://g.example/x/r")).toBe(a);
     await t.base.run("UPDATE git_connectors SET secret_id = 'abc' WHERE id = ?", [b]);
     expect(await ask("https://g.example/org/r")).toBeNull();
     expect(await ask("https://g.example/x/r")).toBeNull();
     expect(await ask("https://other.example/o/r")).not.toBeNull();
-    expect((await findForHost(t.base, uid, "g.example")).unreadable).toBe(1);
+    expect((await findForHost(t.base, uid, { scheme: "https", host: "g.example" })).unreadable).toBe(1);
   });
 
   it("is never rewritten by a read, and the vault reference stays as stored", async () => {
-    const id = await createConnector(t.base, uid, "github", "keep.example", { token: "t" }, acteur);
+    const id = await createConnector(t.base, uid, "github", "keep.example", { token: "t" }, actor);
     await t.base.run("UPDATE git_connectors SET secret_id = 'abc' WHERE id = ?", [id]);
     await listConnectors(t.base, uid);
     await listConnectorScopes(t.base, uid);
@@ -384,27 +401,20 @@ describe("an account row that cannot be read", () => {
   });
 
   it("a legacy file never imports a host that holds an account the server cannot read", async () => {
-    const id = await createConnector(t.base, uid, "github", "github.com", { token: "t" }, acteur);
+    const id = await createConnector(t.base, uid, "github", "github.com", { token: "t" }, actor);
     await t.base.run("UPDATE git_connectors SET secret_id = 'abc' WHERE id = ?", [id]);
     const data = Buffer.from(JSON.stringify({ github: { token: "x" } }));
-    expect(await importLegacyGitCredentials(t.base, uid, data, acteur)).toBe(0);
+    expect(await importLegacyGitCredentials(t.base, uid, data, actor)).toBe(0);
     expect((await t.base.all("SELECT id FROM git_connectors WHERE host = 'github.com'")).length).toBe(1);
   });
 
   it("saves nothing over a host that holds an unreadable row, and leaves the row as stored", async () => {
-    const id = await createConnector(t.base, uid, "gitea", "save.example", { token: "t", path: "" }, acteur);
+    const id = await createConnector(t.base, uid, "gitea", "save.example", { token: "t", path: "" }, actor);
     await t.base.run("UPDATE git_connectors SET secret_id = 'abc' WHERE id = ?", [id]);
     expect(
-      await saveGitCredential(
-        t.base,
-        uid,
-        "https://save.example/o/r.git",
-        "u",
-        "new-token",
-        "gitea",
-        acteur,
-        "",
-      ),
+      await saveGitCredential(t.base, uid, "https://save.example/o/r.git", "u", "new-token", actor, {
+        scope: "",
+      }),
     ).toBeNull();
     expect(await t.base.get("SELECT secret_id FROM git_connectors WHERE id = ?", [id])).toEqual({
       secret_id: "abc",
@@ -414,7 +424,7 @@ describe("an account row that cannot be read", () => {
 
   it("a legacy file with one refused entry creates nothing, even from the entries before it", async () => {
     const data = Buffer.from(JSON.stringify({ gitlab: { token: "t" }, github: { token: 5 } }));
-    expect(await importLegacyGitCredentials(t.base, uid, data, acteur)).toBe(-1);
+    expect(await importLegacyGitCredentials(t.base, uid, data, actor)).toBe(-1);
     expect((await t.base.all("SELECT id FROM git_connectors WHERE host = 'gitlab.com'")).length).toBe(0);
   });
 });

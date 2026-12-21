@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/secrets/portee.ts — règles d'un secret : nom (slug), portée selon le genre (origines exactes, hôte et chemin d'un dépôt, connecteur, serveur), politique, identifiant, valeur, métadonnées, AAD liée aux colonnes qui décident de son usage. */
+/** apps/core/src/secrets/portee.ts — rules of a secret: name (slug), scope by kind (exact origins, host and path of a repo, connector, server), policy, username, value, metadata, AAD bound to the columns that decide its use. */
 import { createHash } from "node:crypto";
 
+import { pathCovers, typedPath } from "@elpis/common/repo-url";
 import {
   GENRES_SECRET,
   ORIGINES_SECRET_MAX,
@@ -14,46 +15,43 @@ import { NOM_CLE_IMAGES } from "@elpis/db";
 
 import { ErreurSecret } from "./erreurs";
 
-const IDENTIFIANT_MAX = 256;
+const USERNAME_MAX = 256;
 const META_MAX = 4096;
-const SERVEUR = /^[\x21-\x7e]{1,128}$/u;
-const HOTE_PORT = /^(\[[0-9A-Fa-f:.]+\]|[^:[\]]+)(?::(\d{1,5}))?$/u;
-const CONTROLE = /\p{Cc}/u;
-const SEGMENT_DEPOT = /^[A-Za-z0-9._~-]+$/u;
-const CHEMIN_DEPOT_MAX = 200;
-const SEGMENTS_DEPOT_MAX = 8;
+const SERVER_ID = /^[\x21-\x7e]{1,128}$/u;
+const HOST_PORT = /^(\[[0-9A-Fa-f:.]+\]|[^:[\]]+)(?::(\d{1,5}))?$/u;
+const CONTROL_CHAR = /\p{Cc}/u;
 
 export function estGenre(v: unknown): v is GenreSecret {
   return typeof v === "string" && (GENRES_SECRET as readonly string[]).includes(v);
 }
 
-/** Genres dont la portée est une liste d'origines exactes. */
-export function parOrigines(genre: GenreSecret): boolean {
-  return genre === "web-login" || genre === "http-auth";
+/** Kinds whose scope is a list of exact origins. */
+export function parOrigines(kind: GenreSecret): boolean {
+  return kind === "web-login" || kind === "http-auth";
 }
 
-export function validerNom(brut: unknown): string {
-  if (typeof brut !== "string" || !RE_NOM_SECRET.test(brut))
+export function validerNom(raw: unknown): string {
+  if (typeof raw !== "string" || !RE_NOM_SECRET.test(raw))
     throw new ErreurSecret(
       422,
       "secret_name_invalid",
       "Invalid name: 1 to 48 characters among a-z, 0-9, '.', '_' and '-', starting with a letter or a digit.",
     );
-  return brut;
+  return raw;
 }
 
-/** Origine exacte `scheme://host[:port]` d'une adresse http(s) (WHATWG : hôte en minuscules et punycode, port par défaut omis), comme `origineExacte` du navigateur ; `null` sinon. */
+/** Exact origin `scheme://host[:port]` of an http(s) address (WHATWG: lower-case host and punycode, default port omitted), like the browser's exact origin; `null` otherwise. */
 export function origineExacte(adresse: string): string | null {
-  const brut = adresse.trim();
-  if (!brut || brut.length > 2048 || !URL.canParse(brut)) return null;
-  const u = new URL(brut);
+  const raw = adresse.trim();
+  if (!raw || raw.length > 2048 || !URL.canParse(raw)) return null;
+  const u = new URL(raw);
   if ((u.protocol !== "http:" && u.protocol !== "https:") || !u.hostname) return null;
   return u.origin;
 }
 
-/** Origine saisie dans une portée : une origine seule (ni compte, ni chemin, ni requête, ni fragment), normalisée. */
-function origineDePortee(brut: string): string | null {
-  const t = brut.trim();
+/** Origin typed in a scope: a bare origin (no account, path, query or fragment), normalized. */
+function scopeOrigin(raw: string): string | null {
+  const t = raw.trim();
   if (!t || t.length > 2048 || !URL.canParse(t)) return null;
   const u = new URL(t);
   if (u.protocol !== "http:" && u.protocol !== "https:") return null;
@@ -61,10 +59,10 @@ function origineDePortee(brut: string): string | null {
   return t.endsWith("?") || t.endsWith("#") ? null : u.origin;
 }
 
-/** `hôte[:port]` d'un dépôt git : hôte normalisé par WHATWG (minuscules, punycode), port gardé tel quel (1 à 65535). */
-export function hoteExact(brut: string): string | null {
-  const t = brut.trim();
-  const m = t.length <= 300 && !/[\s/?#@\\]/u.test(t) ? HOTE_PORT.exec(t) : null;
+/** `host[:port]` of a git repo: host normalized by WHATWG (lower case, punycode), port kept as is (1 to 65535). */
+export function hoteExact(raw: string): string | null {
+  const t = raw.trim();
+  const m = t.length <= 300 && !/[\s/?#@\\]/u.test(t) ? HOST_PORT.exec(t) : null;
   if (m === null || !URL.canParse(`http://${m[1] ?? ""}/`)) return null;
   const u = new URL(`http://${m[1] ?? ""}/`);
   if (!u.hostname) return null;
@@ -73,169 +71,143 @@ export function hoteExact(brut: string): string | null {
   return port === undefined ? u.hostname : `${u.hostname}:${port}`;
 }
 
-/** Chemin déjà en forme : segments simples (`[A-Za-z0-9._~-]`, ni `.` ni `..`), sans barre aux bords ni `.git` final, casse gardée ; `null` sinon (aucune remise en forme : ce que joint le relais git est ce qui est lu). */
-export function cheminExact(brut: string): string | null {
-  if (brut === "" || brut.length > CHEMIN_DEPOT_MAX || brut.toLowerCase().endsWith(".git")) return null;
-  const segments = brut.split("/");
-  if (segments.length > SEGMENTS_DEPOT_MAX) return null;
-  return segments.every((s) => SEGMENT_DEPOT.test(s) && s !== "." && s !== "..") ? brut : null;
-}
-
-/** Chemin d'une organisation ou d'un dépôt saisi (`acme`, `acme/api`) : espaces et barres des bords et un `.git` final retirés, puis `cheminExact` ; `""` : tout l'hôte ; `null` s'il ne se lit pas. */
-export function cheminDepot(brut: string): string | null {
-  let debut = 0;
-  let fin = brut.length;
-  while (debut < fin && (brut[debut] === "/" || brut[debut] === " ")) debut++;
-  while (fin > debut && (brut[fin - 1] === "/" || brut[fin - 1] === " ")) fin--;
-  let t = brut.slice(debut, fin);
-  if (t.endsWith(".git")) t = t.slice(0, -4);
-  return t === "" ? "" : cheminExact(t);
-}
-
-/** Le chemin d'une portée couvre celui d'un dépôt : tout l'hôte (`""`), le chemin même, ou un de ses parents sur une frontière de segment ; un dépôt illisible (`null`) n'est couvert que par tout l'hôte. */
-export function cheminCouvre(portee: string, chemin: string | null): boolean {
-  if (portee === "") return true;
-  return chemin !== null && (chemin === portee || chemin.startsWith(`${portee}/`));
-}
-
-/** Hôte et chemin d'une portée git enregistrée (`path` absent : tout l'hôte). */
+/** Host and path of a registered git scope (`path` absent: the whole host). */
 export function porteeGit(p: PorteeSecret): { host: string; path: string } {
-  const champs = p as { host?: unknown; path?: unknown };
+  const fields = p as { host?: unknown; path?: unknown };
   return {
-    host: typeof champs.host === "string" ? champs.host : "",
-    path: typeof champs.path === "string" ? champs.path : "",
+    host: typeof fields.host === "string" ? fields.host : "",
+    path: typeof fields.path === "string" ? fields.path : "",
   };
 }
 
-function refusPortee(message: string): ErreurSecret {
+function scopeRefusal(message: string): ErreurSecret {
   return new ErreurSecret(422, "secret_scope_invalid", message);
 }
 
-/** Propriétaire et nom d'un secret, dont dépend la portée d'un jeton. */
-interface Titulaire {
+/** Owner and name of a secret, on which the scope of a token depends. */
+interface Holder {
   proprietaire: number | null;
   nom: string;
 }
 
-/** Seul jeton à portée : la clé du moteur d'images (secret d'instance `image-engine`), réservée à l'origine exacte du moteur. */
-function jetonAOrigines(t: Titulaire | undefined): boolean {
+/** The only token with a scope: the image engine key (instance secret `image-engine`), reserved to the engine's exact origin. */
+function tokenHasOrigins(t: Holder | undefined): boolean {
   return t !== undefined && t.proprietaire === null && t.nom === NOM_CLE_IMAGES;
 }
 
-/** Préfixe réservé aux secrets des fournisseurs d'identité (secrets d'instance `auth-<id>`). */
-const PREFIXE_SECRET_AUTH = "auth-";
+/** Prefix reserved for the secrets of identity providers (instance secrets `auth-<id>`). */
+const AUTH_SECRET_PREFIX = "auth-";
 
-/** Nom réservé aux fournisseurs d'identité : jamais créé, lu, modifié ni supprimé par les routes du coffre. */
-export function nomReserveAuth(nom: string): boolean {
-  return nom.startsWith(PREFIXE_SECRET_AUTH);
+/** Name reserved for identity providers: never created, read, changed or deleted by the vault routes. */
+export function nomReserveAuth(name: string): boolean {
+  return name.startsWith(AUTH_SECRET_PREFIX);
 }
 
-/** Jeton d'instance des fournisseurs d'identité : portée par hôtes et ports. */
-function jetonAHotes(t: Titulaire | undefined): boolean {
+/** Instance token of identity providers: scope by hosts and ports. */
+function tokenHasHosts(t: Holder | undefined): boolean {
   return t !== undefined && t.proprietaire === null && nomReserveAuth(t.nom);
 }
 
-/** Hôte `hôte:port` d'une portée de fournisseur d'identité, `null` s'il manque. */
+/** Host `host:port` of an identity provider scope, `null` when missing. */
 export function hote(p: PorteeSecret): string | null {
   const h = (p as { host?: unknown }).host;
   return typeof h === "string" ? h : null;
 }
 
-/** Autorité de certification d'une portée de fournisseur : « system » ou une empreinte SHA-256 en hexadécimal. */
-const RE_AUTORITE = /^(?:system|[0-9a-f]{64})$/u;
+/** Certificate authority of a provider scope: `system` or a hexadecimal SHA-256 fingerprint. */
+const AUTHORITY_RE = /^(?:system|[0-9a-f]{64})$/u;
 
-/** Autorité de certification (`ca_pem` enregistré) sous la forme de la portée : « system » si vide, sinon son empreinte SHA-256. */
+/** Certificate authority (registered `ca_pem`) in the form of the scope: `system` when empty, else its SHA-256 fingerprint. */
 export function empreinteAutorite(caPem: string): string {
   return caPem === "" ? "system" : createHash("sha256").update(caPem, "utf8").digest("hex");
 }
 
-/** Autorité de certification d'une portée de fournisseur d'identité (`null` si absente). */
+/** Certificate authority of an identity provider scope (`null` when absent). */
 export function autoriteDePortee(p: PorteeSecret): string | null {
   const a = (p as { ca?: unknown }).ca;
   return typeof a === "string" ? a : null;
 }
 
-/** Portée par hôte : `{host: "hôte:port", ca?}`, port explicite. */
-function porteeHote(p: Record<string, unknown>): PorteeSecret {
-  const brut = p["host"];
+/** Host scope: `{host: "host:port", ca?}`, explicit port. */
+function hostScope(p: Record<string, unknown>): PorteeSecret {
+  const raw = p["host"];
   const ca = p["ca"];
   if (Object.keys(p).some((k) => k !== "host" && k !== "ca"))
-    throw refusPortee("Invalid scope: only 'host' and 'ca' are allowed.");
-  if (ca !== undefined && (typeof ca !== "string" || !RE_AUTORITE.test(ca)))
-    throw refusPortee("Invalid scope: 'ca' is 'system' or a SHA-256 fingerprint.");
-  if (typeof brut !== "string") throw refusPortee("Invalid scope: 'host' must be a host:port entry.");
-  const n = hoteExact(brut);
+    throw scopeRefusal("Invalid scope: only 'host' and 'ca' are allowed.");
+  if (ca !== undefined && (typeof ca !== "string" || !AUTHORITY_RE.test(ca)))
+    throw scopeRefusal("Invalid scope: 'ca' is 'system' or a SHA-256 fingerprint.");
+  if (typeof raw !== "string") throw scopeRefusal("Invalid scope: 'host' must be a host:port entry.");
+  const n = hoteExact(raw);
   if (n === null || !/:\d{1,5}$/u.test(n))
-    throw refusPortee("Invalid scope: the host is host:port with an explicit port.");
+    throw scopeRefusal("Invalid scope: the host is host:port with an explicit port.");
   return { host: n, ...(ca === undefined ? {} : { ca }) } as unknown as PorteeSecret;
 }
 
-/** Portée validée et normalisée selon le genre ; un jeton n'a pas de portée, sauf la clé du moteur d'images (origines exactes) et les secrets `auth-*` (hôtes et ports). */
-export function normaliserPortee(genre: GenreSecret, brut: unknown, titulaire?: Titulaire): PorteeSecret {
-  const objet: unknown = brut === undefined && genre === "token" ? {} : brut;
-  if (typeof objet !== "object" || objet === null || Array.isArray(objet))
-    throw refusPortee("Invalid scope: an object is expected.");
-  const p = objet as Record<string, unknown>;
-  const cles = Object.keys(p);
-  if (genre === "token" && jetonAHotes(titulaire)) return porteeHote(p);
-  if (parOrigines(genre) || (genre === "token" && cles.length > 0 && jetonAOrigines(titulaire))) {
-    const brutes = p["origins"];
-    if (cles.length !== 1 || !Array.isArray(brutes) || brutes.length === 0)
-      throw refusPortee(
+/** Scope validated and normalized by kind; a token has no scope, except the image engine key (exact origins) and the `auth-*` secrets (hosts and ports). */
+export function normaliserPortee(kind: GenreSecret, raw: unknown, holder?: Holder): PorteeSecret {
+  const obj: unknown = raw === undefined && kind === "token" ? {} : raw;
+  if (typeof obj !== "object" || obj === null || Array.isArray(obj))
+    throw scopeRefusal("Invalid scope: an object is expected.");
+  const p = obj as Record<string, unknown>;
+  const keys = Object.keys(p);
+  if (kind === "token" && tokenHasHosts(holder)) return hostScope(p);
+  if (parOrigines(kind) || (kind === "token" && keys.length > 0 && tokenHasOrigins(holder))) {
+    const rawOrigins = p["origins"];
+    if (keys.length !== 1 || !Array.isArray(rawOrigins) || rawOrigins.length === 0)
+      throw scopeRefusal(
         "Invalid scope: 'origins' must list one or more exact origins (scheme://host[:port]).",
       );
-    const origines: string[] = [];
-    for (const o of brutes) {
-      const n = typeof o === "string" ? origineDePortee(o) : null;
+    const origins: string[] = [];
+    for (const o of rawOrigins) {
+      const n = typeof o === "string" ? scopeOrigin(o) : null;
       if (n === null)
-        throw refusPortee(
+        throw scopeRefusal(
           "Invalid scope: each origin is http(s)://host[:port], without user, path, query or fragment.",
         );
-      if (!origines.includes(n)) origines.push(n);
+      if (!origins.includes(n)) origins.push(n);
     }
-    if (origines.length > ORIGINES_SECRET_MAX)
-      throw refusPortee(`Invalid scope: ${ORIGINES_SECRET_MAX} origins at most.`);
-    return { origins: origines };
+    if (origins.length > ORIGINES_SECRET_MAX)
+      throw scopeRefusal(`Invalid scope: ${ORIGINES_SECRET_MAX} origins at most.`);
+    return { origins: origins };
   }
-  if (genre === "git") {
-    const hote = typeof p["host"] === "string" ? hoteExact(p["host"]) : null;
-    const brutChemin = p["path"];
-    const chemin =
-      brutChemin === undefined ? "" : typeof brutChemin === "string" ? cheminDepot(brutChemin) : null;
-    if (hote === null || chemin === null || cles.some((k) => k !== "host" && k !== "path"))
-      throw refusPortee(
+  if (kind === "git") {
+    const hostName = typeof p["host"] === "string" ? hoteExact(p["host"]) : null;
+    const rawPath = p["path"];
+    const repoPath = rawPath === undefined ? "" : typeof rawPath === "string" ? typedPath(rawPath) : null;
+    if (hostName === null || repoPath === null || keys.some((k) => k !== "host" && k !== "path"))
+      throw scopeRefusal(
         "Invalid scope: 'host' is a git host name with an optional port, 'path' an optional organization or repository path.",
       );
-    return chemin === "" ? { host: hote } : { host: hote, path: chemin };
+    return repoPath === "" ? { host: hostName } : { host: hostName, path: repoPath };
   }
-  if (genre === "llm") {
+  if (kind === "llm") {
     const id = p["connector_id"];
-    if (cles.length !== 1 || typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0)
-      throw refusPortee("Invalid scope: 'connector_id' is the id of an LLM connector.");
+    if (keys.length !== 1 || typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0)
+      throw scopeRefusal("Invalid scope: 'connector_id' is the id of an LLM connector.");
     return { connector_id: id };
   }
-  if (genre === "mcp") {
-    const serveur = typeof p["server"] === "string" ? p["server"].trim() : "";
-    if (cles.length !== 1 || !SERVEUR.test(serveur))
-      throw refusPortee("Invalid scope: 'server' is the id of an MCP server.");
-    return { server: serveur };
+  if (kind === "mcp") {
+    const serverId = typeof p["server"] === "string" ? p["server"].trim() : "";
+    if (keys.length !== 1 || !SERVER_ID.test(serverId))
+      throw scopeRefusal("Invalid scope: 'server' is the id of an MCP server.");
+    return { server: serverId };
   }
-  if (cles.length !== 0) throw refusPortee("Invalid scope: a token has no scope ({}).");
+  if (keys.length !== 0) throw scopeRefusal("Invalid scope: a token has no scope ({}).");
   return {};
 }
 
-/** La nouvelle portée donne accès à une cible que l'ancienne ne couvrait pas (origine ajoutée, autre hôte ou chemin git hors de l'ancien, autre connecteur ou serveur). */
-export function elargit(genre: GenreSecret, avant: PorteeSecret, apres: PorteeSecret): boolean {
-  if (parOrigines(genre)) {
-    const anciennes = new Set(origines(avant));
-    return origines(apres).some((o) => !anciennes.has(o));
+/** The new scope gives access to a target the old one did not cover (origin added, other host or git path outside the old one, other connector or server). */
+export function elargit(kind: GenreSecret, before: PorteeSecret, after: PorteeSecret): boolean {
+  if (parOrigines(kind)) {
+    const previous = new Set(origines(before));
+    return origines(after).some((o) => !previous.has(o));
   }
-  if (genre === "git") {
-    const a = porteeGit(avant);
-    const b = porteeGit(apres);
-    return a.host !== b.host || !cheminCouvre(a.path, b.path);
+  if (kind === "git") {
+    const a = porteeGit(before);
+    const b = porteeGit(after);
+    return a.host !== b.host || !pathCovers(a.path, b.path);
   }
-  return JSON.stringify(avant) !== JSON.stringify(apres);
+  return JSON.stringify(before) !== JSON.stringify(after);
 }
 
 export function origines(p: PorteeSecret): string[] {
@@ -243,55 +215,55 @@ export function origines(p: PorteeSecret): string[] {
   return Array.isArray(o) ? o.filter((x): x is string => typeof x === "string") : [];
 }
 
-/** Politique complète : défauts, puis la politique enregistrée, puis les champs fournis (validés par le contrat). */
+/** Complete policy: defaults, then the stored policy, then the supplied fields (validated by the contract). */
 export function fusionnerPolitique(
   base: PolitiqueSecret,
-  partielle: Partial<PolitiqueSecret> | undefined,
+  partial: Partial<PolitiqueSecret> | undefined,
 ): PolitiqueSecret {
-  return { ...POLITIQUE_SECRET_DEFAUT, ...base, ...(partielle ?? {}) };
+  return { ...POLITIQUE_SECRET_DEFAUT, ...base, ...(partial ?? {}) };
 }
 
-/** `confirm_first_use` n'est pas encore appliqué à la résolution : le demander est refusé tant qu'il ne l'est pas. */
-export function exigerPolitiqueApplicable(partielle: Partial<PolitiqueSecret> | undefined): void {
-  if (partielle?.confirm_first_use === true)
+/** `confirm_first_use` is not applied to resolution yet: asking for it is refused until it is. */
+export function exigerPolitiqueApplicable(partial: Partial<PolitiqueSecret> | undefined): void {
+  if (partial?.confirm_first_use === true)
     throw new ErreurSecret(422, "secret_meta_invalid", "confirm_first_use is not supported yet.");
 }
 
-/** Identifiant (non secret) : blancs retirés, vide = aucun ; 256 caractères au plus, sans caractère de contrôle. */
-export function validerIdentifiant(brut: unknown): string | null {
-  if (brut === null || brut === undefined) return null;
-  const v = typeof brut === "string" ? brut.trim() : null;
-  if (v === null || v.length > IDENTIFIANT_MAX || CONTROLE.test(v))
+/** Username (not secret): blanks removed, empty = none; 256 characters at most, no control character. */
+export function validerIdentifiant(raw: unknown): string | null {
+  if (raw === null || raw === undefined) return null;
+  const v = typeof raw === "string" ? raw.trim() : null;
+  if (v === null || v.length > USERNAME_MAX || CONTROL_CHAR.test(v))
     throw new ErreurSecret(422, "secret_request_invalid", "Invalid username.");
   return v || null;
 }
 
-/** Valeur en écriture seule : texte non vide, bien formé, borné. */
-export function validerValeur(brut: unknown): string {
-  if (typeof brut !== "string" || brut === "")
+/** Write-only value: non-empty, well-formed, bounded text. */
+export function validerValeur(raw: unknown): string {
+  if (typeof raw !== "string" || raw === "")
     throw new ErreurSecret(422, "secret_value_required", "A secret value is required.");
-  if (brut.length > VALEUR_SECRET_MAX || !brut.isWellFormed())
+  if (raw.length > VALEUR_SECRET_MAX || !raw.isWellFormed())
     throw new ErreurSecret(
       422,
       "secret_value_invalid",
       `Invalid secret value: ${VALEUR_SECRET_MAX} characters at most.`,
     );
-  return brut;
+  return raw;
 }
 
-/** Métadonnées non secrètes : un objet JSON de 4 Kio au plus. */
-export function validerMeta(brut: unknown): Record<string, unknown> {
-  if (brut === undefined || brut === null) return {};
-  const ok = typeof brut === "object" && !Array.isArray(brut);
-  if (!ok || JSON.stringify(brut).length > META_MAX)
+/** Non-secret metadata: a JSON object of 4 KiB at most. */
+export function validerMeta(raw: unknown): Record<string, unknown> {
+  if (raw === undefined || raw === null) return {};
+  const ok = typeof raw === "object" && !Array.isArray(raw);
+  if (!ok || JSON.stringify(raw).length > META_MAX)
     throw new ErreurSecret(422, "secret_meta_invalid", "Invalid meta: a JSON object of 4 KiB at most.");
-  return brut as Record<string, unknown>;
+  return raw as Record<string, unknown>;
 }
 
-/** Objet JSON enregistré, `{}` s'il est illisible. */
-export function objetJson(texte: unknown): Record<string, unknown> {
+/** Stored JSON object, `{}` when unreadable. */
+export function objetJson(text: unknown): Record<string, unknown> {
   try {
-    const v: unknown = JSON.parse(typeof texte === "string" ? texte : "{}");
+    const v: unknown = JSON.parse(typeof text === "string" ? text : "{}");
     return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
@@ -299,12 +271,12 @@ export function objetJson(texte: unknown): Record<string, unknown> {
   }
 }
 
-/** Politique enregistrée, champs illisibles remplacés par les défauts. */
-export function lirePolitique(texte: unknown): PolitiqueSecret {
-  const p = objetJson(texte);
+/** Stored policy, unreadable fields replaced by the defaults. */
+export function lirePolitique(text: unknown): PolitiqueSecret {
+  const p = objetJson(text);
   const d = POLITIQUE_SECRET_DEFAUT;
-  const bool = (k: keyof PolitiqueSecret, defaut: boolean): boolean =>
-    typeof p[k] === "boolean" ? (p[k] as boolean) : defaut;
+  const bool = (k: keyof PolitiqueSecret, fallback: boolean): boolean =>
+    typeof p[k] === "boolean" ? (p[k] as boolean) : fallback;
   return {
     subagents: bool("subagents", d.subagents),
     routines: bool("routines", d.routines),
@@ -313,7 +285,7 @@ export function lirePolitique(texte: unknown): PolitiqueSecret {
   };
 }
 
-/** Colonnes liées au chiffré, telles qu'enregistrées : les changer sans la clé rend le secret indéchiffrable. */
+/** Columns bound to the ciphertext, as stored: changing them without the key makes the secret undecryptable. */
 export interface ColonnesLiees {
   scope_json: string;
   policy_json: string;
@@ -322,20 +294,20 @@ export interface ColonnesLiees {
   username: string | null;
 }
 
-/** AAD d'un secret : propriétaire (0 = instance), genre, nom et SHA-256 du JSON des colonnes liées (portée, politique, état, version, identifiant) ; toute écriture de l'une d'elles rechiffre. */
+/** AAD of a secret: owner (0 = instance), kind, name and SHA-256 of the JSON of the bound columns (scope, policy, state, version, username); any write to one of them re-encrypts. */
 export function aadSecret(
-  proprietaire: number | null,
-  genre: GenreSecret,
-  nom: string,
-  liees: ColonnesLiees,
+  owner: number | null,
+  kind: GenreSecret,
+  name: string,
+  bound: ColonnesLiees,
 ): string {
-  const colonnes = [
-    liees.scope_json,
-    liees.policy_json,
-    liees.state,
-    Number(liees.version),
-    liees.username ?? null,
+  const columns = [
+    bound.scope_json,
+    bound.policy_json,
+    bound.state,
+    Number(bound.version),
+    bound.username ?? null,
   ];
-  const empreinte = createHash("sha256").update(JSON.stringify(colonnes), "utf8").digest("hex");
-  return `vault|v2|${proprietaire ?? 0}|${genre}|${nom}|${empreinte}`;
+  const fingerprint = createHash("sha256").update(JSON.stringify(columns), "utf8").digest("hex");
+  return `vault|v2|${owner ?? 0}|${kind}|${name}|${fingerprint}`;
 }

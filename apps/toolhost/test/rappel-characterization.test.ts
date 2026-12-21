@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/rappel-characterization.test.ts — what the callback client makes of each reply of the core, form by form: the value it returns and whether the short cache kept it (hits: 1 when the second call, 6 s later, was served from the cache; 2 when it asked again). Recorded from the code of 28/11 before the reply schemas. */
+/** apps/toolhost/test/rappel-characterization.test.ts — what the callback client makes of each reply of the core, form by form: the value it returns and whether the short cache kept it (hits: 1 when the second call, 6 s later, was served from the cache; 2 when it asked again). */
 import { describe, expect, it } from "vitest";
 
 import { playRow } from "./rappel-replay";
@@ -83,20 +83,11 @@ const ROWS: RappelRow[] = [
   {"name": "compteParNom: status 400", "call": "compteParNom", "path": "/api/internal/identity", "status": 400, "text": "{}", "result": {"etat": "inconnu"}, "hits": 2},
   {"name": "compteParNom: status 500", "call": "compteParNom", "path": "/api/internal/identity", "status": 500, "text": "{}", "result": {"etat": "injoignable"}, "hits": 2},
   {"name": "compteParNom: array reply", "call": "compteParNom", "path": "/api/internal/identity", "status": 200, "text": "[]", "result": {"etat": "injoignable"}, "hits": 2},
-  {"name": "hosts: full", "call": "hosts", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"hosts\":[\"a\",\"b\"],\"scopes\":[]}", "result": ["a", "b"], "hits": 1},
-  {"name": "hosts: empty", "call": "hosts", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"hosts\":[],\"scopes\":[]}", "result": [], "hits": 2},
-  {"name": "hosts: text", "call": "hosts", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"hosts\":\"a\"}", "result": [], "hits": 2},
-  {"name": "hosts: null", "call": "hosts", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"hosts\":null}", "result": [], "hits": 2},
-  {"name": "hosts: missing", "call": "hosts", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true}", "result": [], "hits": 2},
-  {"name": "hosts: mixed", "call": "hosts", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"hosts\":[\"a\",5,null,true,[\"x\"],{\"a\":1}]}", "result": [], "hits": 2},
-  {"name": "hosts: ok false", "call": "hosts", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":false,\"hosts\":[\"a\"]}", "result": [], "hits": 2},
-  {"name": "hosts: object", "call": "hosts", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"hosts\":{\"a\":1}}", "result": [], "hits": 2},
-  {"name": "hosts: status 500", "call": "hosts", "path": "/api/internal/git/connector-hosts", "status": 500, "text": "{\"ok\":true,\"hosts\":[\"a\"]}", "result": [], "hits": 2},
   {"name": "scopes: full", "call": "scopes", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"scopes\":[{\"host\":\"h\",\"path\":\"p\",\"exact\":true},{\"host\":\"h2\",\"path\":\"\",\"exact\":false}]}", "result": [{"host": "h", "path": "p", "exact": true}, {"host": "h2", "path": "", "exact": false}], "hits": 1},
   {"name": "scopes: empty", "call": "scopes", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"scopes\":[]}", "result": [], "hits": 2},
-  {"name": "scopes: missing", "call": "scopes", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true}", "result": [], "hits": 2},
-  {"name": "scopes: text", "call": "scopes", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"scopes\":\"x\"}", "result": [], "hits": 2},
-  {"name": "scopes: null", "call": "scopes", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"scopes\":null}", "result": [], "hits": 2},
+  {"name": "scopes: missing", "call": "scopes", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true}", "result": {"thrown": "git accounts unavailable"}, "hits": 2},
+  {"name": "scopes: text", "call": "scopes", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"scopes\":\"x\"}", "result": {"thrown": "git accounts unavailable"}, "hits": 2},
+  {"name": "scopes: null", "call": "scopes", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"scopes\":null}", "result": {"thrown": "git accounts unavailable"}, "hits": 2},
   {"name": "scopes: host missing", "call": "scopes", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"scopes\":[{\"path\":\"p\"}]}", "result": [], "hits": 2},
   {"name": "scopes: host null", "call": "scopes", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"scopes\":[{\"host\":null,\"path\":\"p\"}]}", "result": [], "hits": 2},
   {"name": "scopes: host 5", "call": "scopes", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"scopes\":[{\"host\":5,\"path\":\"p\"}]}", "result": [], "hits": 2},
@@ -110,14 +101,7 @@ const ROWS: RappelRow[] = [
   {"name": "scopes: exact missing", "call": "scopes", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"scopes\":[{\"host\":\"h\"}]}", "result": [{"host": "h", "path": "", "exact": false}], "hits": 1},
   {"name": "scopes: exact null", "call": "scopes", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"scopes\":[{\"host\":\"h\",\"exact\":null}]}", "result": [{"host": "h", "path": "", "exact": false}], "hits": 1},
   {"name": "scopes: items mixed", "call": "scopes", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":true,\"scopes\":[5,null,\"x\",[1],{\"host\":\"h\"},{\"host\":\"g\",\"path\":\"q\"}]}", "result": [{"host": "h", "path": "", "exact": false}, {"host": "g", "path": "q", "exact": false}], "hits": 1},
-  {"name": "scopes: ok false", "call": "scopes", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":false,\"scopes\":[{\"host\":\"h\"}]}", "result": [], "hits": 2},
-  {"name": "available: true", "call": "available", "path": "/api/internal/git/credential/available", "status": 200, "text": "{\"ok\":true,\"available\":true}", "result": true, "hits": 1},
-  {"name": "available: false", "call": "available", "path": "/api/internal/git/credential/available", "status": 200, "text": "{\"ok\":true,\"available\":false}", "result": false, "hits": 2},
-  {"name": "available: 1", "call": "available", "path": "/api/internal/git/credential/available", "status": 200, "text": "{\"ok\":true,\"available\":1}", "result": false, "hits": 2},
-  {"name": "available: text", "call": "available", "path": "/api/internal/git/credential/available", "status": 200, "text": "{\"ok\":true,\"available\":\"true\"}", "result": false, "hits": 2},
-  {"name": "available: missing", "call": "available", "path": "/api/internal/git/credential/available", "status": 200, "text": "{\"ok\":true}", "result": false, "hits": 2},
-  {"name": "available: ok false", "call": "available", "path": "/api/internal/git/credential/available", "status": 200, "text": "{\"ok\":false,\"available\":true}", "result": false, "hits": 2},
-  {"name": "available: status 500", "call": "available", "path": "/api/internal/git/credential/available", "status": 500, "text": "{\"ok\":true,\"available\":true}", "result": false, "hits": 2},
+  {"name": "scopes: ok false", "call": "scopes", "path": "/api/internal/git/connector-hosts", "status": 200, "text": "{\"ok\":false,\"scopes\":[{\"host\":\"h\"}]}", "result": {"thrown": "git accounts unavailable"}, "hits": 2},
   {"name": "saveCredential: saved", "call": "saveCredential", "path": "/api/internal/git/credential", "status": 200, "text": "{\"ok\":true,\"saved\":true,\"connector_id\":3}", "result": true, "hits": 2},
   {"name": "saveCredential: saved 1", "call": "saveCredential", "path": "/api/internal/git/credential", "status": 200, "text": "{\"ok\":true,\"saved\":1,\"connector_id\":3}", "result": false, "hits": 2},
   {"name": "saveCredential: saved text", "call": "saveCredential", "path": "/api/internal/git/credential", "status": 200, "text": "{\"ok\":true,\"saved\":\"false\",\"connector_id\":3}", "result": false, "hits": 2},

@@ -2,7 +2,7 @@
 /** packages/common/test/error-outcomes.test.ts — the sentences of the decoding and encoding refusals that other packages and the core read, and what `estErreurValeur` counts. */
 import { describe, expect, it } from "vitest";
 
-import { decoderUtf8, estErreurValeur, quoteLatin1 } from "../src";
+import { decoderUtf8, estErreurValeur } from "../src";
 
 function capture(f: () => unknown): unknown {
   try {
@@ -23,12 +23,5 @@ describe("strict UTF-8 decoding", () => {
   it("an unexpected end of data is refused with its own sentence", () => {
     const e = capture(() => decoderUtf8(Buffer.from([0x61, 0xc3])));
     expect((e as Error).message).toBe("invalid UTF-8: byte 0xc3 at position 1, unexpected end of data");
-  });
-});
-
-describe("latin-1 encoding of an address", () => {
-  it("a character above U+00FF is refused with the codec's sentence", () => {
-    const e = capture(() => quoteLatin1("http://h/€"));
-    expect((e as Error).message).toBe("character not encodable as Latin-1");
   });
 });

@@ -4,7 +4,6 @@ import { writeFileSync } from "node:fs";
 
 import { config, invalidateConfigCache } from "@elpis/config";
 import {
-  schemaCorpsAnalyseUrlGit,
   schemaCorpsConnecteurGit,
   schemaCorpsEcritureMemoire,
   webhookFilterBodySchema,
@@ -43,7 +42,6 @@ const KEYS_READ: readonly (readonly [string, z.ZodObject, readonly string[]])[] 
   ["POST /api/prompts/share", schemaCorpsPartagePrompt, ["prompt_id", "user_ids"]],
   ["POST /api/prompts/shared/delete-batch", schemaCorpsIdsPrompts, ["ids"]],
   ["POST|PUT /api/prompt-templates", schemaCorpsModelePrompt, ["name", "content", "title"]],
-  ["POST /api/git/connectors/parse", schemaCorpsAnalyseUrlGit, ["url", "provider_type"]],
   [
     "POST /api/git/connectors",
     schemaCorpsConnecteurGit,
@@ -155,21 +153,6 @@ describe("every field the interface sends reaches the handler; an unknown key is
   });
 
   it("git connectors", async () => {
-    expect(
-      (
-        await call("POST", "/api/git/connectors/parse", ada, {
-          url: "https://gitlab.example/a/b",
-          provider_type: "gitlab",
-        })
-      ).json,
-    ).toEqual({
-      ok: true,
-      host: "gitlab.example",
-      path: "a/b",
-      detected_provider_type: "gitlab",
-      api_base: "https://gitlab.example/api/v4",
-      scheme: "https",
-    });
     const body = {
       provider_type: "gitea",
       host: "git.example",
@@ -375,7 +358,6 @@ describe("a wrong-typed field is the 422 the interface decodes, the input never 
     ],
     ["POST", "/api/prompts/shared/delete-batch", { ids: "1" }, "ids", "type invalide (liste attendu)"],
     ["POST", "/api/prompt-templates", { name: 5, content: "b" }, "name", "type invalide (texte attendu)"],
-    ["POST", "/api/git/connectors/parse", { url: 5 }, "url", "type invalide (texte attendu)"],
     [
       "POST",
       "/api/git/connectors",

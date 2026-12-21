@@ -4,7 +4,7 @@ import { brancherJournal, journalStderr } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { credential } from "../../src/files/git";
-import type { SourceGit } from "../../src/files/git";
+import type { GitSource } from "../../src/files/git";
 import type { GitCredential } from "../../src/files/git-credential-schema";
 
 const BOB = { user_id: 1, username: "bob" };
@@ -24,9 +24,8 @@ beforeEach(() => {
 });
 afterEach(() => brancherJournal(null));
 
-const sourceOf = (reply: GitCredential | null): SourceGit => ({
+const sourceOf = (reply: GitCredential | null): GitSource => ({
   gitCredential: async () => reply,
-  connectorHosts: async () => [],
   connectorScopes: async () => [],
 });
 
@@ -78,12 +77,11 @@ describe("the credential the callback returns", () => {
 
   it("an account without a name or an id: no call to the core", async () => {
     let called = 0;
-    const source: SourceGit = {
+    const source: GitSource = {
       gitCredential: async () => {
         called++;
         return complete();
       },
-      connectorHosts: async () => [],
       connectorScopes: async () => [],
     };
     for (const c of [

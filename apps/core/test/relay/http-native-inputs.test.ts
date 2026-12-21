@@ -47,7 +47,7 @@ beforeAll(async () => {
   envelope = sign(creerIdentite({ user_id: uid, username: "bob" }), SERVICE);
   const auth = { ...dependancesParDefaut(t.base, () => SERVICE) };
   app = await appTest({
-    familles: [creerFamilleInterneToolhost({ auth, journal: journalMuet })],
+    familles: [creerFamilleInterneToolhost({ auth, journal: journalMuet, http: () => Promise.resolve({}) })],
     gardes: creerGardes(auth),
     extensions: [(a) => installerAuth(a, auth)],
   });
@@ -80,14 +80,7 @@ describe("internal relay routes on the native HTTP layer", () => {
     expect(keys(introspectRequestSchema)).toEqual(["token"]);
     expect(keys(pullRequestRequestSchema)).toEqual(["remote_url", "head", "base", "title", "body", "draft"]);
     expect(keys(anchorRequestSchema)).toEqual(["target", "query", "auto_id", "role", "center"]);
-    expect(keys(typedCredentialRequestSchema)).toEqual([
-      "origine",
-      "target",
-      "username",
-      "token",
-      "provider_type",
-      "scope",
-    ]);
+    expect(keys(typedCredentialRequestSchema)).toEqual(["origine", "target", "username", "token", "scope"]);
     expect(keys(legacyCredentialsRequestSchema)).toEqual(["data_b64"]);
   });
 
@@ -110,7 +103,6 @@ describe("internal relay routes on the native HTTP layer", () => {
       target: "https://forge.lan/o/r.git",
       username: " alice ",
       token: "jeton",
-      provider_type: " gitlab ",
       origine: "editeur",
       scope: "",
     });
@@ -122,7 +114,7 @@ describe("internal relay routes on the native HTTP layer", () => {
       await t.base.get("SELECT provider_type, username, path FROM git_connectors WHERE id=?", [
         (saved.body as { connector_id: number }).connector_id,
       ]),
-    ).toEqual({ provider_type: "gitlab", username: "alice", path: "" });
+    ).toEqual({ provider_type: "generic", username: "alice", path: "" });
     expect(await send("POST", "/api/internal/tokens/introspect", { token: " ept_inconnu " })).toEqual({
       status: 200,
       body: { ok: false },

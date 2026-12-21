@@ -400,36 +400,6 @@ describe("notifications", () => {
 });
 
 describe("git", () => {
-  it("POST /api/git/connectors/parse", async () => {
-    expect(
-      await bodies("POST", "/api/git/connectors/parse", {
-        ok: { url: "https://github.com/a/b" },
-        "url absent": {},
-        "url null": { url: null },
-        "url number": { url: 5 },
-        "provider_type number": { url: "https://github.com/a/b", provider_type: 5 },
-      }),
-    ).toMatchInlineSnapshot(`
-      {
-        "empty": "422 invalid_type body: champ requis",
-        "invalid": "400 Corps JSON invalide.",
-        "list": "422 invalid_type body: type invalide (objet attendu)",
-        "lone surrogate": "400 Corps JSON invalide.",
-        "nan": "400 Corps JSON invalide.",
-        "not utf-8": "400 Corps JSON invalide.",
-        "null": "422 invalid_type body: type invalide (objet attendu)",
-        "ok": "200 {"ok":true,"host":"github.com","path":"a/b","detected_provider_type":"github","api_base":"https://api.github.com","scheme":"https"}",
-        "provider_type number": "422 invalid_type body.provider_type: type invalide (texte attendu)",
-        "text": "422 invalid_type body: type invalide (objet attendu)",
-        "text/plain": "200 {"ok":false}",
-        "url absent": "200 {"ok":false}",
-        "url null": "200 {"ok":false}",
-        "url number": "422 invalid_type body.url: type invalide (texte attendu)",
-        "utf-16": "400 Corps JSON invalide.",
-      }
-    `);
-  });
-
   it("POST /api/git/connectors and PUT /api/git/connectors/:cid", async () => {
     const base = { provider_type: "github", host: "github.com", token: "tok" };
     expect(
@@ -477,7 +447,7 @@ describe("git", () => {
       {
         "%201": "422 invalid_type path.cid: type invalide (entier attendu)",
         "%2B1": "422 invalid_type path.cid: type invalide (entier attendu)",
-        "-1": "404 Compte introuvable ou rien à modifier",
+        "-1": "404 Account not found or nothing to change",
         "1.0": "422 invalid_type path.cid: type invalide (entier attendu)",
         "1_0": "422 invalid_type path.cid: type invalide (entier attendu)",
         "9007199254740993": "422 too_big path.cid: hors bornes",
@@ -497,7 +467,7 @@ describe("git", () => {
     ).toMatchInlineSnapshot(`
       {
         "empty": "422 invalid_type body: champ requis",
-        "host null": "200 {"ok":true}",
+        "host null": "400 host required (e.g. github.com, gitlab.acme.internal)",
         "invalid": "400 Corps JSON invalide.",
         "label null": "200 {"ok":true}",
         "label number": "422 invalid_type body.label: type invalide (texte attendu)",
@@ -507,9 +477,9 @@ describe("git", () => {
         "not utf-8": "400 Corps JSON invalide.",
         "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"ok":true}",
-        "path null": "404 Compte introuvable ou rien à modifier",
+        "path null": "404 Account not found or nothing to change",
         "text": "422 invalid_type body: type invalide (objet attendu)",
-        "text/plain": "404 Compte introuvable ou rien à modifier",
+        "text/plain": "404 Account not found or nothing to change",
         "token number": "422 invalid_type body.token: type invalide (texte attendu)",
         "utf-16": "400 Corps JSON invalide.",
       }

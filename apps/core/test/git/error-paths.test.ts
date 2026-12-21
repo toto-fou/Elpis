@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { brancherJournal } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
 
-import { bumpLastUsed } from "../../src/git/connecteurs";
-import { importLegacyGitCredentials } from "../../src/git/resolveur";
+import { bumpLastUsed } from "../../src/git/connectors";
+import { importLegacyGitCredentials } from "../../src/git/resolver";
 
 const warn = vi.fn();
 brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));
@@ -29,6 +29,7 @@ describe("git error paths", () => {
     const profond = "[".repeat(20_000) + "]".repeat(20_000);
     const grand = JSON.stringify({ github: { token: "x" } }).replace('"x"', `"x", "n": ${"9".repeat(5000)}`);
     for (const brut of [
+      Buffer.from([0xff]),
       profond,
       `{"a":${profond}}`,
       `{"github":{"token":"x","n":${"9".repeat(5000)}}}`,

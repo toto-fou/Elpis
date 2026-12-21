@@ -8,9 +8,9 @@ import { brancherJournal, journalStderr } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { connectorHosts, credential, gardeDepot } from "../../src/files/git";
+import { credential, repoGuard } from "../../src/files/git";
 import { serveurRelais } from "../../src/files/relais-git";
-import { regleCouvre } from "@elpis/sandbox/shared";
+import { ruleCovers } from "@elpis/sandbox/shared";
 import { warnNameOnly, warnUnlessMissing } from "@elpis/common";
 import { locksBase } from "../../src/files/verrou-ecriture";
 
@@ -45,22 +45,8 @@ describe("trace helpers", () => {
 });
 
 describe("failures that fail closed", () => {
-  it("connector hosts unavailable: no host is allowed, and the failure is logged without its text", async () => {
-    const source = {
-      gitCredential: async () => null,
-      connectorScopes: async () => [],
-      connectorHosts: async (): Promise<string[]> => {
-        throw new Error("core unreachable password=SECRET123");
-      },
-    };
-    const hosts = await connectorHosts(source, { user_id: 1, username: "alice" });
-    expect(hosts.size).toBe(0);
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).not.toContain("SECRET123");
-  });
-
   it("a repository url that cannot be parsed is not covered by any rule, quietly (expected refusal)", () => {
-    expect(regleCouvre({ acces: "servers", portees: [] }, "not a url")).toBe(false);
+    expect(ruleCovers({ access: "servers", scopes: [] }, "not a url")).toBe(false);
     expect(warnings).toEqual([]);
   });
 
@@ -86,15 +72,8 @@ describe("write locks base", () => {
 
 describe("repository guard", () => {
   it("a name that does not resolve is refused, and the log carries no URL", async () => {
-    const source = {
-      gitCredential: async () => null,
-      connectorScopes: async () => [],
-      connectorHosts: async (): Promise<string[]> => [],
-    };
-    const v = await gardeDepot(
+    const v = await repoGuard(
       "https://gone.example/r.git",
-      { user_id: 1, username: "alice" },
-      source,
       async () => {
         throw new Error("ENOTFOUND gone.example");
       },
@@ -109,7 +88,6 @@ describe("repository guard", () => {
         throw new Error("core down");
       },
       connectorScopes: async () => [],
-      connectorHosts: async (): Promise<string[]> => [],
     };
     expect(
       await credential(source, { user_id: 1, username: "alice" }, "https://u:pw-SECRET@host.example/r.git"),

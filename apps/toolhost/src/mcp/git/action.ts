@@ -1,73 +1,64 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/git/action.ts — `git_action` (git_tools.py) : init, clone, switch, stage, unstage, restore, fetch, pull, stash, merge, cherry_check ; aucun commit ni push ici. */
+/** apps/toolhost/src/mcp/git/action.ts — `git_action`: init, clone, switch, stage, unstage, restore, fetch, pull, stash, merge, cherry_check; no commit and no push here. */
 import type { Dict } from "@elpis/common";
-import { RelayRefused } from "@elpis/sandbox/shared";
-import { AgentError } from "../../files";
+import { AgentError, overwriting, overwrittenBy, overwrittenByStash, untrackedInPlaceOf } from "../../files";
+import type { PullMode } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
-import { agentEnAnglais, enAnglais } from "../anglais";
-import { avecChangements } from "../changements";
-import { ToolRefusal } from "../../tool-refusal";
+import { agentEnAnglais } from "../anglais";
+import { gitClone } from "./clone";
+import { branchName, SWITCH, tracking } from "../../git/branches";
+import { nulFields, splitWords } from "../../git/outputs";
 import {
-  assurerConfig,
-  brancheCourante,
-  brancheValide,
-  cheminSur,
-  cwdConteneur,
-  depotSur,
-  echecGit,
-  errGit,
-  estProtegee,
-  executer,
-  executerReseau,
-  gitLines,
+  CONFLICTED,
+  containerCwd,
+  ensureConfig,
+  gitError,
+  gitFailure,
+  guard,
   INIT_SCAFFOLD_MSG,
-  lectureGit,
-  politique,
-  refSure,
-  reussi,
-  sortie,
-  strExc,
-  tirer,
-} from "./commun";
-import type { CompteGit } from "./commun";
+  isProtected,
+  output,
+  pathspec,
+  readCurrentBranch,
+  recordingChanges,
+  repoGit,
+  repoPolicy,
+  runGit,
+  runGitPull,
+  runGitRemote,
+  safeRef,
+  safeRepo,
+  succeeded,
+  validBranch,
+} from "./common";
+import type { GitAccount } from "./common";
+import type { GitActionArguments } from "./git-arguments-schema";
 
-interface ArgsActionGit {
-  repo: string;
-  action: string;
-  branch: string;
-  paths: string[];
-  create: boolean;
-  message: string;
-  target: string;
-  strategy: string;
-  dry_run: boolean;
-}
-
-/** Actions qui changent l'arbre de travail : relevées avant/après pour l'historique et les diffs du chat. */
-const MUTANTES: ReadonlySet<string> = new Set([
+/** Actions that change the working tree. */
+const MUTATING_ACTIONS: ReadonlySet<string> = new Set([
   "switch",
   "restore",
   "pull",
   "stash",
   "stash_pop",
   "merge",
-  "cherry_check",
 ]);
 
-/** `_track_root` : relevé des changements autour d'une action mutante hors `dry_run` (outil sans `action` : toujours). */
-export function releve(
-  c: CompteGit,
-  action: string | undefined,
-  dryRun: boolean,
-): (() => Promise<readonly [number | null, string] | null>) | null {
-  if (action !== undefined && (!MUTANTES.has(action) || dryRun)) return null;
-  if (!c.username) return null;
-  return async () => [(await c.uid()) || null, c.username];
-}
+type Strategy = GitActionArguments["strategy"];
+const PULL_OPTIONS: Partial<Record<Strategy, PullMode>> = {
+  "ff-only": "--ff-only",
+  merge: "--no-rebase",
+  rebase: "--rebase",
+};
+const MERGE_OPTIONS: Partial<Record<Strategy, string>> = {
+  "ff-only": "--ff-only",
+  "no-ff": "--no-ff",
+  squash: "--squash",
+};
 
-/** Conseil d'une action sortie en erreur, quand la cause n'est pas reconnue. */
-const CONSEILS: Readonly<Record<string, string>> = {
+/** Advice for an action that failed with an unrecognized cause. */
+const ADVICE: Readonly<Record<string, string>> = {
   switch: "List the branches with git_query(action='branches'); pass create=True to create a new one.",
   stage: "Check the paths with git_query(action='status'); paths are relative to the repo root.",
   unstage: "Check the paths with git_query(action='status'); paths are relative to the repo root.",
@@ -77,289 +68,227 @@ const CONSEILS: Readonly<Record<string, string>> = {
   merge: "Check the branch name with git_query(action='branches').",
 };
 
-/** Reprise d'une fusion arrêtée sur des conflits. */
-const SORTIE_CONFLIT =
+/** Advice to resume a merge stopped on conflicts. */
+const MERGE_CONFLICT_ADVICE =
   "Resolve each file listed in 'conflicts' with git_write, stage it with git_action(action='stage'), then git_commit. To give up instead, run `git reset --merge` with execute_shell.";
 
-/** `--ff-only` refusé : les branches ont divergé, rien n'a changé. */
-function sansAvanceRapide(r: Dict): boolean {
-  return /not possible to fast-forward/iu.test(`${sortie(r)}\n${String(r["stderr"] ?? "")}`);
+/** `--ff-only` refused: the branches diverged, nothing changed. */
+function isNotFastForward(r: Dict): boolean {
+  return /not possible to fast-forward/iu.test(`${output(r)}\n${String(r["stderr"] ?? "")}`);
 }
 
-/** Fusion sortie en erreur (harnais N-13, GI-08) : avance rapide impossible, conflits listés, ou cause de git. */
-async function echecFusion(c: CompteGit, rp: string, b: string, courante: string, r: Dict): Promise<Dict> {
-  const ici = courante || "HEAD";
-  if (sansAvanceRapide(r))
-    return echecGit(
+/** Failed merge: fast-forward impossible, conflicts listed, or the cause given by git. */
+async function mergeFailure(c: GitAccount, rp: string, b: string, current: string, r: Dict): Promise<Dict> {
+  const headName = current || "HEAD";
+  if (isNotFastForward(r))
+    return gitFailure(
       r,
       "not_fast_forward",
-      `${JSON.stringify(ici)} and ${JSON.stringify(b)} have diverged, so a fast-forward is impossible; nothing was changed. Either create a merge commit: git_action(action='merge', branch=${JSON.stringify(b)}, strategy='no-ff') (or strategy='squash', then git_commit), or rebase ${JSON.stringify(ici)} onto ${JSON.stringify(b)} instead of merging (\`git rebase ${b}\` with execute_shell).`,
-      { branch: b, current_branch: ici },
+      `${JSON.stringify(headName)} and ${JSON.stringify(b)} have diverged, so a fast-forward is impossible; nothing was changed. Either create a merge commit: git_action(action='merge', branch=${JSON.stringify(b)}, strategy='no-ff') (or strategy='squash', then git_commit), or rebase ${JSON.stringify(headName)} onto ${JSON.stringify(b)} instead of merging (\`git rebase ${b}\` with execute_shell).`,
+      { branch: b, current_branch: headName },
     );
-  const cr = await lectureGit(c, rp, ["diff", "--name-only", "--diff-filter=U"]);
-  const conflits = gitLines(sortie(cr)).filter((l) => l.trim());
-  if (conflits.length)
-    return echecGit(r, "merge_conflict", SORTIE_CONFLIT, {
+  const conflicts = nulFields(output(await runGit(c, rp, CONFLICTED)));
+  if (conflicts.length)
+    return gitFailure(r, "merge_conflict", MERGE_CONFLICT_ADVICE, {
       branch: b,
-      current_branch: ici,
-      conflicts: conflits,
+      current_branch: headName,
+      conflicts,
     });
-  return echecGit(r, "merge_failed", CONSEILS["merge"], { branch: b, current_branch: ici });
+  return gitFailure(r, "merge_failed", ADVICE["merge"], { branch: b, current_branch: headName });
 }
 
-/** Nom d'un dossier à créer à la racine du bac (`init`, `clone`) ; `null` s'il est valable. */
-function nomInvalide(repo: string): Dict | null {
-  if (!repo)
-    return errGit("repo required", "Pass repo='<n>' — a folder name to create at your sandbox root (/work).");
-  if (repo.includes("/") || repo.includes("\\") || repo.includes(".."))
-    return errGit(
-      `invalid repo name: ${JSON.stringify(repo)}`,
-      "Repo name must be a single folder name (no slashes, no '..').",
-    );
-  if (!/^[A-Za-z0-9._-]+$/u.test(repo))
-    return errGit(
-      `invalid repo name: ${JSON.stringify(repo)}`,
-      "Allowed chars: letters, digits, dot, dash, underscore.",
-    );
-  if (repo.startsWith(".") || repo === ".git")
-    return errGit(`invalid repo name: ${JSON.stringify(repo)}`, "Cannot start with '.' or be named '.git'.");
-  return null;
+/** Refusal for an invalid name of the folder to create at the sandbox root (`init`, `clone`); `null` if valid. */
+function repoNameRefusal(repo: string): Dict | null {
+  if (/^[A-Za-z0-9_][A-Za-z0-9._-]*$/u.test(repo) && !repo.includes("..")) return null;
+  return gitError(
+    repo ? `invalid repo name: ${JSON.stringify(repo)}` : "repo required",
+    "Pass repo='<n>': a single folder to create at your sandbox root (/work), in letters, digits, dots, dashes and underscores, without '..', starting with a letter, a digit or an underscore.",
+  );
 }
 
-async function initOuClone(c: CompteGit, act: string, a: ArgsActionGit): Promise<Dict> {
-  const refus = nomInvalide(a.repo);
-  if (refus) return refus;
+async function initOrClone(c: GitAccount, a: GitActionArguments): Promise<Dict> {
+  const refusal = repoNameRefusal(a.repo);
+  if (refusal) return refusal;
   const repo = a.repo;
-  let existe: boolean;
+  if (a.action === "clone") {
+    if (!a.target)
+      return gitError(
+        "target required",
+        "Pass target='<https-url>' (https:// only). Example: target='https://github.com/user/repo.git'",
+      );
+    const { target: url, branch, dry_run } = a;
+    return gitClone(c, { url, into_path: repo, branch, depth: 50, dry_run });
+  }
+  let exists: boolean;
   try {
-    existe = (await c.esp.stat(repo))["kind"] !== "missing";
+    exists = (await c.space.stat(repo))["kind"] !== "missing";
   } catch (e) {
     if (!(e instanceof AgentError)) throw e;
-    return errGit(e.code, agentEnAnglais(e.code, e.message));
+    return gitError(e.code, agentEnAnglais(e.code, e.message));
   }
-  if (act === "init") {
-    if (existe)
-      return errGit(
-        `repo_exists: ${repo}`,
-        `Folder already exists. Use a different repo name or remove it first via manage_files(action='delete', path=${JSON.stringify(repo)}, recursive=True).`,
-      );
-    const branche = a.branch ? brancheValide(a.branch) : "main";
-    const cmd = ["git", "init", "-q", "-b", branche, repo];
-    if (a.dry_run)
-      return ok({ dry_run: true, action: "init", repo, would_run: cmd, would_create: cwdConteneur(repo) });
-    const jumeau = await c.esp.jumeauUnicode(repo);
-    const r = await executer(c, "", cmd);
-    if (reussi(r)) {
-      await assurerConfig(c, repo);
-      const sc = await executer(c, repo, ["git", "commit", "--allow-empty", "-m", INIT_SCAFFOLD_MSG]);
-      r["repo"] = repo;
-      r["repo_path"] = cwdConteneur(repo);
-      r["initial_branch"] = branche;
-      r["branch_materialized"] = reussi(sc);
-      r["hint"] =
-        `Repo initialized — branch '${branche}' exists (scaffold commit). Add files with git_write(repo='${repo}', action='write', path='...', content='...'), then commit with git_commit (the FIRST real commit is allowed directly on '${branche}'; afterwards use git_start_work).`;
-      if (jumeau) r["warning"] = jumeau;
-    }
-    return r;
-  }
-  if (!a.target)
-    return errGit(
-      "target required",
-      "Pass target='<https-url>' (https:// only). Example: target='https://github.com/user/repo.git'",
-    );
-  const url = a.target.trim();
-  if (existe)
-    return errGit(
+  if (exists)
+    return gitError(
       `repo_exists: ${repo}`,
-      `Folder already exists at ${repo}. Pick another repo name or delete it first.`,
+      `Folder already exists. Use a different repo name or remove it first via manage_files(action='delete', path=${JSON.stringify(repo)}, recursive=True).`,
     );
-  const cmd = ["git", "clone", "--depth", "50"];
-  if (a.branch) cmd.push("--branch", brancheValide(a.branch), "--single-branch");
-  cmd.push("--", url, repo);
+  const branch = a.branch ? validBranch(a.branch) : "main";
+  const cmd = ["git", "init", "-q", "-b", branch, "--", repo];
   if (a.dry_run)
-    return ok({
-      dry_run: true,
-      action: "clone",
-      repo,
-      url,
-      would_run: cmd,
-      would_create: cwdConteneur(repo),
-    });
-  const jumeau = await c.esp.jumeauUnicode(repo);
-  const r = await executerReseau(c, "", cmd.slice(1), { url, timeout: 120 });
-  if (r["error"] === "git_rule") return errGit(`git_rule_refused: ${String(r["fix"] || r["message"])}`);
-  if (["blocked_remote", "scheme_not_relayed", "malformed_url"].includes(String(r["error"])))
-    return errGit(
-      `clone_url_blocked: ${String(r["fix"] || r["message"])}`,
-      "Only http(s) URLs are accepted: no ssh/file, no embedded credentials, and the host must not resolve to a loopback or link-local address (SSRF protection).",
-    );
-  if (!reussi(r)) {
-    const detail = String(r["stderr"] || r["stdout"] || r["fix"] || r["error"] || "");
-    return errGit("clone_failed", `git clone failed: ${[...detail].slice(0, 400).join("")}`, {
-      remote: url,
-      repo,
-      returncode: r["returncode"] ?? null,
-    });
+    return ok({ dry_run: true, action: "init", repo, would_run: cmd, would_create: containerCwd(repo) });
+  const lookalike = await c.space.jumeauUnicode(repo);
+  const r = await runGit(c, "", cmd);
+  if (succeeded(r)) {
+    await ensureConfig(c, repo);
+    const scaffold = await runGit(c, repo, ["git", "commit", "--allow-empty", "-m", INIT_SCAFFOLD_MSG]);
+    r["repo"] = repo;
+    r["repo_path"] = containerCwd(repo);
+    r["initial_branch"] = branch;
+    r["branch_materialized"] = succeeded(scaffold);
+    r["hint"] =
+      `Repo initialized — branch '${branch}' exists (scaffold commit). Add files with git_write(repo='${repo}', action='write', path='...', content='...'), then commit with git_commit (the FIRST real commit is allowed directly on '${branch}'; afterwards use git_start_work).`;
+    if (lookalike) r["warning"] = lookalike;
   }
-  r["repo"] = repo;
-  r["repo_path"] = cwdConteneur(repo);
-  r["url"] = url;
-  r["hint"] =
-    `Cloned successfully. List files with git_query(repo='${repo}', action='files') or browse with list_files(path='${repo}').`;
-  if (jumeau) r["warning"] = jumeau;
   return r;
 }
 
-async function cherryCheck(c: CompteGit, rp: string, cible: string): Promise<Dict> {
-  if (!cible) return errGit("target required (ref to pick)");
-  const ref = refSure(cible);
-  const st = await lectureGit(c, rp, ["status", "--porcelain=v1"], { timeout: 6, maxOut: 10_000 });
-  if (st["ok"] !== true) return st;
-  const sale = gitLines(sortie(st)).filter((l) => l.trim());
-  if (sale.length)
-    return errGit(
-      "dirty_tree",
-      "cherry_check undoes its trial pick with 'reset --hard', which would also discard your uncommitted changes. Commit or stash them first (action='stash'), then retry.",
-      { action: "cherry_check", target: ref, dirty: sale.slice(0, 50) },
-    );
-  const r = await executer(c, rp, ["git", "cherry-pick", "--no-commit", ref]);
-  const cr = await lectureGit(c, rp, ["diff", "--name-only", "--diff-filter=U"]);
-  const conflits = gitLines(sortie(cr)).filter((l) => l.trim());
-  await executer(c, rp, ["git", "cherry-pick", "--abort"]);
-  await executer(c, rp, ["git", "reset", "--hard", "HEAD"]);
-  if (!conflits.length && !reussi(r))
-    return echecGit(
-      r,
-      "cherry_check_failed",
-      "Pass a single non-merge commit as target (SHA, tag, branch); list them with git_query(action='log').",
-      { action: "cherry_check", target: ref },
-    );
-  return ok({
-    action: "cherry_check",
-    target: ref,
-    would_apply_cleanly: !conflits.length,
-    conflicts: conflits,
-    note: "This was a simulation. No changes were kept.",
-    raw: r,
-  });
+/** Whether a commit picks cleanly on HEAD, told by their trees: neither the index nor the working tree is touched. */
+async function cherryCheck(c: GitAccount, rp: string, target: string): Promise<Dict> {
+  if (!target) return gitError("target required (ref to pick)");
+  const ref = safeRef(target);
+  const about = { action: "cherry_check", target: ref };
+  const advice =
+    "Pass a single non-merge commit as target (SHA, tag, branch); list them with git_query(action='log').";
+  const commit = await runGit(c, rp, ["git", "rev-list", "--parents", "-1", ref, "--"]);
+  if (!succeeded(commit)) return gitFailure(commit, "cherry_check_failed", advice, about);
+  const [sha = "", base, ...others] = splitWords(output(commit));
+  if (base === undefined || others.length)
+    return gitError("cherry_check_failed: not a commit with a single parent", advice, about);
+  // The sandbox's git (2.39) takes no merge base: commits whose only parent is that base give it.
+  const as = ["git", "-c", "user.name=elpis", "-c", "user.email=agent@elpis.local", "commit-tree"];
+  const side = async (of: string): Promise<string> =>
+    output(await runGit(c, rp, [...as, `${of}^{tree}`, "-p", base, "-m", "side"])).trim();
+  const sides = await Promise.all(["HEAD", sha].map(side));
+  const merge = ["git", "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z"];
+  const r = await runGit(c, rp, [...merge, ...sides]);
+  if (r["returncode"] !== 1 && !succeeded(r)) return gitFailure(r, "cherry_check_failed", "", about);
+  const conflicts = nulFields(output(r)).slice(1);
+  return ok({ ...about, would_apply_cleanly: !conflicts.length, conflicts });
 }
 
-async function actionDepot(c: CompteGit, act: string, a: ArgsActionGit): Promise<Dict> {
-  const rp = await depotSur(c.esp, a.repo);
-  const lancer = (cmd: string[], libres?: ReadonlySet<number>): Promise<Dict> =>
-    a.dry_run
-      ? Promise.resolve(ok({ dry_run: true, would_run: cmd }))
-      : executer(c, rp, cmd, libres ? { libres } : {});
+async function repoAction(
+  c: GitAccount,
+  act: Exclude<GitActionArguments["action"], "init" | "clone">,
+  a: GitActionArguments,
+): Promise<Dict> {
+  const rp = await safeRepo(c.space, a.repo);
+  const run = (cmd: string[]): Promise<Dict> =>
+    a.dry_run ? Promise.resolve(ok({ dry_run: true, would_run: cmd })) : runGit(c, rp, cmd);
+  const { agent } = c.space;
+  /** Refusal of an action that would replace files git does not track; `null` without any. */
+  const refusal = async (files: Promise<string[]>): Promise<Dict | null> => {
+    const lost = await files;
+    return lost.length ? gitError("would_overwrite", overwriting(lost), { files: lost.slice(0, 50) }) : null;
+  };
   switch (act) {
     case "switch": {
-      if (!a.branch) return errGit("branch required");
-      const b = brancheValide(a.branch);
-      return lancer(a.create ? ["git", "switch", "-c", b] : ["git", "switch", b]);
+      if (!a.branch) return gitError("branch required");
+      const b = validBranch(a.branch);
+      return run(["git", ...SWITCH, ...(a.create ? ["-c"] : []), b]);
     }
     case "stage":
-      return lancer(a.paths.length ? ["git", "add", "--", ...a.paths.map(cheminSur)] : ["git", "add", "-A"]);
+      return run(a.paths.length ? ["git", "add", "--", ...a.paths.map(pathspec)] : ["git", "add", "-A"]);
     case "unstage":
-      return lancer(["git", "reset", "HEAD", "--", ...a.paths.map(cheminSur)]);
-    case "restore":
-      if (!a.paths.length) return errGit("paths required", "paths=[...] to restore.");
-      return lancer(["git", "restore", "--", ...a.paths.map(cheminSur)]);
+      return run(["git", "reset", "HEAD", "--", ...a.paths.map(pathspec)]);
+    case "restore": {
+      if (!a.paths.length) return gitError("paths required", "paths=[...] to restore.");
+      const paths = a.paths.map(pathspec);
+      return (
+        (await refusal(untrackedInPlaceOf(agent, rp, ["--diff-filter=D"], { paths }))) ??
+        run(["git", "restore", "--", ...paths])
+      );
+    }
     case "fetch":
     case "pull": {
       const remote = a.target || "origin";
-      refSure(remote);
-      const b = a.branch ? brancheValide(a.branch) : "";
+      safeRef(remote);
+      const b = a.branch ? validBranch(a.branch) : "";
       if (act === "fetch") {
         const cmd = ["git", "fetch", "--no-recurse-submodules", remote, ...(b ? [b] : [])];
         if (a.dry_run) return ok({ dry_run: true, would_run: cmd });
-        let url: string;
-        try {
-          url = await c.esp.gitRemoteUrl(rp, remote);
-        } catch (e) {
-          if (e instanceof RelayRefused) return errGit(e.code, enAnglais(e.message));
-          throw e;
-        }
-        return executerReseau(c, rp, cmd.slice(1), { url, timeout: 60 });
+        return runGitRemote(c, rp, remote, cmd.slice(1), 60);
       }
-      const mode = (
-        { "ff-only": "--ff-only", rebase: "--rebase", merge: "--no-rebase" } as Record<string, string>
-      )[(a.strategy || "ff-only").toLowerCase()];
-      if (mode === undefined) return errGit("bad strategy", "ff-only|merge|rebase");
-      const ici = b ? (await brancheCourante(c, rp)) || "" : "";
-      if (b && b !== ici && estProtegee(ici, await politique(c, rp)))
-        return errGit(
-          `protected_branch: HEAD is on protected branch ${JSON.stringify(ici)}; git_action never pulls another branch into it (any strategy, dry_run included)`,
+      const mode = PULL_OPTIONS[a.strategy];
+      if (mode === undefined) return gitError("bad strategy", "ff-only|merge|rebase");
+      const state = await tracking(repoGit(c, rp));
+      const currentBranch = state ? state.branch : await readCurrentBranch(c, rp);
+      if (b && b !== currentBranch && isProtected(currentBranch, await repoPolicy(c, rp)))
+        return gitError(
+          `protected_branch: HEAD is on protected branch ${JSON.stringify(currentBranch)}; git_action never pulls another branch into it (any strategy, dry_run included)`,
           `Pull into your own work branch instead: git_start_work(repo, branch_intent), then git_action(action="pull", branch=${JSON.stringify(b)}); changes reach a protected branch through git_submit. Only if the user explicitly asks for it, run \`git pull ${remote} ${b}\` with execute_shell.`,
-          { branch: ici, pull_branch: b },
+          { branch: currentBranch, pull_branch: b },
         );
+      // The upstream belongs to one remote: from another one, or without it, the branch of the same name.
+      const follows = !b && !!state?.upstream;
+      const own = state?.remote && (follows || state.remote !== ".") ? state.remote : "origin";
+      const source = a.target || own;
+      const pulled = follows && source === own ? "" : b || currentBranch;
       if (a.dry_run)
-        return ok({ dry_run: true, would_run: ["git", "pull", mode, remote, ...(b ? [b] : [])] });
-      const r = await tirer(c, rp, remote, b, mode, 60);
-      if (!sansAvanceRapide(r)) return r;
-      return echecGit(
+        return ok({ dry_run: true, would_run: ["git", "pull", mode, source, ...(pulled ? [pulled] : [])] });
+      const r = await runGitPull(c, rp, safeRef(source), pulled, mode, 60);
+      if (!isNotFastForward(r)) return r;
+      return gitFailure(
         r,
         "not_fast_forward",
         "Your branch and the remote have diverged, so a fast-forward is impossible; nothing was changed. Retry with strategy='rebase' (replays your commits on top of the remote) or strategy='merge' (creates a merge commit).",
       );
     }
     case "stash": {
-      const cmd = ["git", "stash", "push", "-u"];
-      let libres: ReadonlySet<number> | undefined;
-      if (a.message) {
-        if ([...a.message].length > 200) return errGit("message too long (max 200)");
-        cmd.push("-m", a.message);
-        libres = new Set([cmd.length - 1]);
-      }
-      return lancer(cmd, libres);
+      if ([...a.message].length > 200) return gitError("message too long (max 200)");
+      // `-u` keeps the others in the stash.
+      return (
+        (await refusal(untrackedInPlaceOf(agent, rp, ["--diff-filter=D", "HEAD"], { ignored: true }))) ??
+        run(["git", "stash", "push", "-u", ...(a.message ? ["-m", a.message] : [])])
+      );
     }
     case "stash_pop":
-      return lancer(["git", "stash", "pop"]);
+      return (await refusal(overwrittenByStash(agent, rp))) ?? run(["git", "stash", "pop"]);
     case "stash_list":
-      return lectureGit(c, rp, ["stash", "list"]);
+      return runGit(c, rp, ["git", "stash", "list"]);
     case "merge": {
-      if (!a.branch) return errGit("branch required");
-      const b = brancheValide(a.branch);
-      const option = (
-        { "ff-only": "--ff-only", "no-ff": "--no-ff", squash: "--squash" } as Record<string, string>
-      )[(a.strategy || "ff-only").toLowerCase()];
-      if (option === undefined) return errGit("bad strategy", "ff-only|no-ff|squash");
-      const ici = (await brancheCourante(c, rp)) || "";
-      if (estProtegee(ici, await politique(c, rp)))
-        return errGit(
-          `protected_branch: HEAD is on protected branch ${JSON.stringify(ici)}; git_action never merges into it (any strategy, dry_run included)`,
+      if (!a.branch) return gitError("branch required");
+      const b = validBranch(a.branch);
+      const option = MERGE_OPTIONS[a.strategy];
+      if (option === undefined) return gitError("bad strategy", "ff-only|no-ff|squash");
+      const currentBranch = await readCurrentBranch(c, rp);
+      if (isProtected(currentBranch, await repoPolicy(c, rp)))
+        return gitError(
+          `protected_branch: HEAD is on protected branch ${JSON.stringify(currentBranch)}; git_action never merges into it (any strategy, dry_run included)`,
           `Changes reach a protected branch through review: from the agent branch, git_submit(repo, title, body) pushes it and opens a pull request. Only if the user explicitly asks for a local merge, run \`git merge ${b}\` with execute_shell.`,
-          { branch: ici, merge_branch: b },
+          { branch: currentBranch, merge_branch: b },
         );
-      const cmd = ["git", "merge", option, b];
+      const cmd = ["git", "merge", option, await branchName(repoGit(c, rp), b)];
       if (a.dry_run)
         return ok({
           dry_run: true,
           would_run: cmd,
           hint: "Merge is destructive; inspect 'conflicts' action after if strategy!=ff-only.",
         });
-      const r = await executer(c, rp, cmd);
-      return r["ok"] === true && !reussi(r) ? echecFusion(c, rp, b, ici, r) : r;
+      const lost = await refusal(overwrittenBy(agent, rp, cmd.at(-1) ?? b));
+      if (lost) return lost;
+      const r = await runGit(c, rp, cmd);
+      return r["ok"] === true && !succeeded(r) ? mergeFailure(c, rp, b, currentBranch, r) : r;
     }
     case "cherry_check":
       return cherryCheck(c, rp, a.target);
-    default:
-      return errGit(
-        "unknown action",
-        "switch|stage|unstage|restore|fetch|pull|stash|stash_pop|stash_list|merge|cherry_check",
-      );
   }
 }
 
-/** `git_action`, sous le relevé des changements des actions mutantes ; une commande sortie en erreur n'est jamais un succès. */
-export function gitAction(c: CompteGit, a: ArgsActionGit): Promise<Dict> {
-  return avecChangements("git", releve(c, a.action, a.dry_run), async () => {
-    try {
-      const act = (a.action || "").trim().toLowerCase();
-      const r =
-        act === "init" || act === "clone" ? await initOuClone(c, act, a) : await actionDepot(c, act, a);
-      return echecGit(r, `${act}_failed`, CONSEILS[act] ?? "");
-    } catch (e) {
-      if (e instanceof ToolRefusal) return errGit(e.message);
-      return errGit(`unexpected: ${strExc(e)}`);
-    }
-  });
+/** `git_action`: the files a mutating action changed are told and kept in the history; a command that failed is never a success. */
+export function gitAction(c: GitAccount, a: GitActionArguments): Promise<Dict> {
+  const { action } = a;
+  const run = async (): Promise<Dict> => {
+    const r = await (action === "init" || action === "clone" ? initOrClone(c, a) : repoAction(c, action, a));
+    return gitFailure(r, `${action}_failed`, ADVICE[action] ?? "");
+  };
+  return MUTATING_ACTIONS.has(action) && !a.dry_run ? recordingChanges(c, run) : guard(run);
 }

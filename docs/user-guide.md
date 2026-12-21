@@ -1045,13 +1045,19 @@ To record your changes in the repository's history:
 |---|---|
 | **Dépôt et branche** (Repository and branch) | Two menus at the top: change repository; change branch (**Locales**, **Distantes**, Local, Remote) or create one (**Nouvelle branche**, New branch) |
 | **Synchroniser** (Synchronize) | **Actualiser** (Refresh), **Pull**, **Push**; under « ⋯ »: **Fetch**, **Pull (rebase)**, **Push (force)**, **Remote...** |
-| **Fusionner** (Merge) | **Merge**, with a preview before merging, and **Rebase**; in case of conflict, **Mienne** (Mine) or **Leur** (Theirs) file by file, **Annuler** (Cancel) to give up |
+| **Fusionner** (Merge) | **Merge** of a local or remote branch, with a preview before merging, and **Rebase**; in case of conflict, see below the table |
 | **Mettre de côté** (Set aside) | **Stash** then **Stash Pop** |
 | **Historique** (History) | « ⋯ » › **Historique**: click a commit to see its files, then a file to compare it |
-| **Réparer** (Repair) | **Annuler dernier commit** (Undo last commit) adds a commit that cancels it; **Restaurer** (Restore), on a commit in the history, brings the repository back to it through a new commit |
+| **Réparer** (Repair) | **Annuler dernier commit** (Undo last commit) adds a commit that cancels it; **Restaurer** (Restore), on a commit in the history, brings the repository back to it through a new commit; if you have uncommitted changes, it offers to save them under a Git tag first |
 | **Annuler** (Undo) | The arrow on a modified file discards its changes, after confirmation |
 
-Exchanges with the Git server go through your Git accounts: no credential is written in the sandbox, and a private repository is cloned without typing anything. See [Secrets and Git accounts](#secrets-and-git-accounts).
+When a merge, a rebase, a pull or a stash stops on conflicts, the view says so (**Merge en cours**, Merge in progress) and lists the files to resolve:
+
+- **Garder** (Keep) takes the version of the current branch, **Prendre** (Take) the incoming one. You can also edit the file, then click its "✓".
+- Once every file is resolved with **Garder** or **Prendre**, the operation finishes by itself. After editing by hand, click **Continuer** (Continue).
+- **Abandonner** (Abort) goes back to the state before the operation. Your changes to other files are kept, and a stash stays available. A rebase cannot keep them: if there are any, aborting is refused and names them.
+
+Exchanges with the Git server go through your Git accounts: no credential is written in the sandbox, and a private repository is cloned without typing anything. Without an account, **Push**, **Pull** and **Fetch** ask for your credentials when the server requires them, and keep them until the end of the session. See [Secrets and Git accounts](#secrets-and-git-accounts).
 
 #### Adding a repository
 

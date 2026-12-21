@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { parseConnectorRow } from "../../src/git/connector-row-schema";
 import { parseLegacyEntry, parseLegacyFile } from "../../src/git/legacy-credentials-schema";
+import { generator, snapshot } from "../seeded";
 
 const warn = vi.fn();
 beforeEach(() => {
@@ -12,16 +13,6 @@ beforeEach(() => {
   brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));
 });
 afterEach(() => warn.mockClear());
-
-function generator(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const SECRET = "SECRET-VALUE-77c1";
 const COLUMNS = [
@@ -103,17 +94,6 @@ function row(rand: () => number): Record<string, unknown> {
   }
   return out;
 }
-
-const snapshot = (v: unknown): string =>
-  JSON.stringify(v, (_k, x: unknown) =>
-    typeof x === "bigint"
-      ? `${x}n`
-      : x === undefined
-        ? "<u>"
-        : typeof x === "number" && !Number.isFinite(x)
-          ? String(x)
-          : x,
-  );
 
 describe("stored account row", () => {
   it("arbitrary rows: a typed account or null, input untouched, no value in a trace", () => {

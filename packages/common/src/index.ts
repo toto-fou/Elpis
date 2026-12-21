@@ -14,17 +14,7 @@ export {
 export { DecimalJson } from "./json";
 export { ErreurValidation, HttpError } from "./erreurs-http";
 export type { Emplacement, ErreurPydantic } from "./erreurs-http";
-export {
-  hostname,
-  percentDecode,
-  port,
-  quoteLatin1,
-  urljoin,
-  urlparse,
-  urlsplit,
-  urlunparse,
-  urlunsplit,
-} from "./url";
+export { hostname, percentDecode, port, urljoin, urlparse, urlsplit, urlunparse, urlunsplit } from "./url";
 export type { UrlDecoupee } from "./url";
 export { estDict } from "./dict";
 export type { Dict } from "./dict";
@@ -95,4 +85,5 @@ export { safeSlice, trimChars, trimEndChars, trimStartChars } from "./text-slici
 export { decimalFromText, integerFromText } from "./number-text";
 export { fixedText, generalText } from "./number-format";
 export { trimWhiteSpace } from "./white-space";
+export { base64Strict } from "./base64-strict";
 export { encodeUtf8Strict, Utf8EncodeError, utf8Lossy } from "./utf8-strict";

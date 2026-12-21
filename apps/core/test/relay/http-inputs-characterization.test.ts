@@ -38,7 +38,7 @@ beforeAll(async () => {
   envelope = sign(creerIdentite({ user_id: uid, username: "bob" }), SERVICE);
   const auth = { ...dependancesParDefaut(t.base, () => SERVICE) };
   app = await appTest({
-    familles: [creerFamilleInterneToolhost({ auth, journal: journalMuet })],
+    familles: [creerFamilleInterneToolhost({ auth, journal: journalMuet, http: () => Promise.resolve({}) })],
     gardes: creerGardes(auth),
     extensions: [(a) => installerAuth(a, auth)],
   });
@@ -215,7 +215,6 @@ describe("internal relay routes: request forms", () => {
         target: "https://forge.lan/o/r.git",
         username: "bob",
         token: "jeton-saisi",
-        provider_type: "gitea",
         origine: "editeur",
         ...o,
       });

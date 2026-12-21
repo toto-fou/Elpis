@@ -6,22 +6,22 @@ import { parseGitPolicyFile } from "../src/mcp/git/git-policy-schema";
 import { arbitraryValue, pick, seeded } from "./seeded";
 
 describe("parseGitPolicyFile", () => {
-  const ROWS: readonly [unknown, string[] | null, string[] | null, string[]][] = [
-    [{ protected_branches: ["a"], allowed_agent_prefixes: ["agent/"] }, ["a"], ["agent/"], []],
-    [{}, null, null, []],
-    [{ protected_branches: null, allowed_agent_prefixes: null }, null, null, []],
-    [{ protected_branches: [], allowed_agent_prefixes: [] }, [], [], []],
-    [{ protected_branches: "a" }, null, null, ["protected_branches"]],
-    [{ protected_branches: ["a", 5] }, null, null, ["protected_branches"]],
-    [{ allowed_agent_prefixes: { a: 1 } }, null, null, ["allowed_agent_prefixes"]],
-    [{ protected_branches: 1, allowed_agent_prefixes: ["x"] }, null, ["x"], ["protected_branches"]],
-    [{ other: 1, protected_branches: ["a"] }, ["a"], null, []],
-    [[], null, null, ["(root)"]],
-    [null, null, null, ["(root)"]],
-    ["text", null, null, ["(root)"]],
+  const ROWS: readonly [unknown, string[] | null, string[] | null][] = [
+    [{ protected_branches: ["a"], allowed_agent_prefixes: ["agent/"] }, ["a"], ["agent/"]],
+    [{}, null, null],
+    [{ protected_branches: null, allowed_agent_prefixes: null }, null, null],
+    [{ protected_branches: [], allowed_agent_prefixes: [] }, [], []],
+    [{ protected_branches: "a" }, null, null],
+    [{ protected_branches: ["a", 5] }, null, null],
+    [{ allowed_agent_prefixes: { a: 1 } }, null, null],
+    [{ protected_branches: 1, allowed_agent_prefixes: ["x"] }, null, ["x"]],
+    [{ other: 1, protected_branches: ["a"] }, ["a"], null],
+    [[], null, null],
+    [null, null, null],
+    ["text", null, null],
   ];
-  it.each(ROWS)("%j", (raw, protectedBranches, agentPrefixes, unreadable) => {
-    expect(parseGitPolicyFile(raw)).toEqual({ protectedBranches, agentPrefixes, unreadable });
+  it.each(ROWS)("%j", (raw, protectedBranches, agentPrefixes) => {
+    expect(parseGitPolicyFile(raw)).toEqual({ protectedBranches, agentPrefixes });
   });
 
   it("proof: 10,000 arbitrary files give lists of texts, never throw and are never modified", () => {
@@ -37,9 +37,6 @@ describe("parseGitPolicyFile", () => {
       expect(JSON.stringify(raw)).toBe(before);
       for (const list of [read.protectedBranches, read.agentPrefixes])
         expect(list === null || list.every((b) => typeof b === "string")).toBe(true);
-      expect(
-        read.unreadable.every((k) => ["(root)", "protected_branches", "allowed_agent_prefixes"].includes(k)),
-      ).toBe(true);
     }
   });
 });

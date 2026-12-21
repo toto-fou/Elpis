@@ -522,22 +522,13 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     }
   }
 
-  /** After a Git operation: a clean tab reloads from disk without changing the active tab. */
-  async function reloadGitTab(path: string): Promise<boolean> {
-    if (tabs._tabIsDirty(path)) return false;
-    const frozen = vis.readOnlyTabs.value.has(path);
-    if (activeTabPath.value === path && (frozen || !modelOk(path))) {
-      await tabs.openFile(path, true);
-      return true;
-    }
-    if (!modelOk(path)) return false;
-    if (frozen) {
-      registry.dispose(path);
-      vis.readOnlyTabs.value.delete(path);
-      delete originalFileContent[path];
-      return true;
-    }
-    return disk._reloadFromDisk(path, { quiet: true });
+  /** After a Git operation: a read-only tab is read again from disk, without changing the active one. */
+  async function reloadGitTab(path: string): Promise<void> {
+    if (tabs._tabIsDirty(path)) return;
+    if (activeTabPath.value === path) return tabs.openFile(path, true);
+    registry.dispose(path);
+    vis.readOnlyTabs.value.delete(path);
+    delete originalFileContent[path];
   }
 
   // Layout restored (explorer, terminal, split view), remembered on each change.
@@ -885,6 +876,7 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
   );
 
   return {
+    ...git,
     showEditor,
     editorUi,
     editorStylesheet,
@@ -1049,78 +1041,6 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     splitResizeStart: split.splitResizeStart,
     revealFolderInTree: tools.revealFolderInTree,
     breadcrumbSegments: e.breadcrumbSegments,
-    explorerTab: git.explorerTab,
-    gitRepos: git.gitRepos,
-    gitCurrentRepo: git.gitCurrentRepo,
-    showGitRepoMenu: git.showGitRepoMenu,
-    showExplorerMenu: git.showExplorerMenu,
-    gitStatus: git.gitStatus,
-    gitBranches: git.gitBranches,
-    gitCommitMsg: git.gitCommitMsg,
-    gitLoading: git.gitLoading,
-    gitError: git.gitError,
-    showGitCloneModal: git.showGitCloneModal,
-    gitCloneForm: git.gitCloneForm,
-    gitCloneCreds: git.gitCloneCreds,
-    showGitBranchMenu: git.showGitBranchMenu,
-    gitCloneConnectorId: git.gitCloneConnectorId,
-    gitCloneRepos: git.gitCloneRepos,
-    gitCloneReposLoading: git.gitCloneReposLoading,
-    gitCloneReposError: git.gitCloneReposError,
-    gitCloneRepoFilter: git.gitCloneRepoFilter,
-    gitFilteredCloneRepos: git.gitFilteredCloneRepos,
-    gitOpenCloneModal: git.gitOpenCloneModal,
-    gitLoadConnectorRepos: git.gitLoadConnectorRepos,
-    gitPickRepo: git.gitPickRepo,
-    showGitRemoteModal: git.showGitRemoteModal,
-    gitRemoteForm: git.gitRemoteForm,
-    gitInitForm: git.gitInitForm,
-    showGitMoreMenu: git.showGitMoreMenu,
-    showGitMergeModal: git.showGitMergeModal,
-    gitMergePreview: git.gitMergePreview,
-    gitMergeBranch: git.gitMergeBranch,
-    showGitPushAuth: git.showGitPushAuth,
-    gitCredShowPwd: git.gitCredShowPwd,
-    gitPushAfterAuth: git.gitPushAfterAuth,
-    gitOpenMergeModal: git.gitOpenMergeModal,
-    gitLoadMergePreview: git.gitLoadMergePreview,
-    gitExecuteMerge: git.gitExecuteMerge,
-    gitMergeAbort: git.gitMergeAbort,
-    gitMergeResolve: git.gitMergeResolve,
-    gitTree: git.gitTree,
-    gitLog: git.gitLog,
-    gitDiffData: git.gitDiffData,
-    gitCredUser: git.gitCredUser,
-    gitCredToken: git.gitCredToken,
-    gitSectionOpen: git.gitSectionOpen,
-    gitOpenTab: git.gitOpenTab,
-    gitSelectRepo: git.gitSelectRepo,
-    gitLoadRepos: git.gitLoadRepos,
-    gitRefresh: git.gitRefresh,
-    gitLoadBranches: git.gitLoadBranches,
-    gitLoadTree: git.gitLoadTree,
-    gitLoadLog: git.gitLoadLog,
-    gitOpenRepoFile: git.gitOpenRepoFile,
-    gitViewCommitDiff: git.gitViewCommitDiff,
-    gitShowFileDiff: git.gitShowFileDiff,
-    gitRestoreCommit: git.gitRestoreCommit,
-    gitRevertLast: git.gitRevertLast,
-    gitInit: git.gitInit,
-    gitClone: git.gitClone,
-    gitStage: git.gitStage,
-    gitUnstage: git.gitUnstage,
-    gitDiscard: git.gitDiscard,
-    gitCommit: git.gitCommit,
-    gitPush: git.gitPush,
-    gitPull: git.gitPull,
-    gitFetch: git.gitFetch,
-    gitCheckout: git.gitCheckout,
-    gitCreateBranch: git.gitCreateBranch,
-    gitPromptMerge: git.gitPromptMerge,
-    gitRebase: git.gitRebase,
-    gitPromptRebase: git.gitPromptRebase,
-    gitStash: git.gitStash,
-    gitSetRemote: git.gitSetRemote,
     _getLang: languageOf,
     quickOpenVisible: quickOpen.quickOpenVisible,
     quickOpenQuery: quickOpen.quickOpenQuery,
@@ -1210,9 +1130,6 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     statusBranch: diff.statusBranch,
     activeInRepo: diff.activeInRepo,
     gitOpenChange: diff.gitOpenChange,
-    gitResolveFile: git.gitResolveFile,
-    gitSuggestCommitMessage: git.gitSuggestCommitMessage,
-    gitCommitSuggesting: git.gitCommitSuggesting,
     statusEol: statusBar.statusEol,
     statusEncoding: statusBar.statusEncoding,
     statusEolMixed: statusBar.statusEolMixed,

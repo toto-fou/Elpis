@@ -1162,7 +1162,17 @@
     },
     "shared": "Prompt shared",
     "no_group": "No group",
-    "group": "Group"
+    "group": "Group",
+    "share_window": {
+      "aria": "Share",
+      "title": "Transfer",
+      "group": "Group:",
+      "select_all": "Select all visible members",
+      "no_member": "No member available.",
+      "sending": "Sending…",
+      "send": "Send",
+      "quoted": "\"{{title}}\""
+    }
   },
   "templates": {
     "intro": "A reusable prompt with fields to fill in.",

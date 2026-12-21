@@ -60,15 +60,13 @@ function monter(composant: Component, cle: InjectionKey<object>, domaine: object
 describe("domaine des fenêtres", () => {
   it("la console n'attend que les fenêtres communes ; le chat attend aussi les siennes", () => {
     const communes = Object.fromEntries(missingModalKeys({}, true).map((k) => [k, 1]));
-    expect(Object.keys(communes)).toEqual(
-      expect.arrayContaining(["transferModal", "runDetails", "fmtBytes"]),
-    );
+    expect(Object.keys(communes)).toEqual(expect.arrayContaining(["runDetails", "exportRun"]));
     expect(missingModalKeys(communes, true)).toEqual([]);
     const chat = missingModalKeys(communes, false);
     expect(chat).toEqual(
       expect.arrayContaining(["templateFill", "imageViewer", "showAxModal", "taskModalRun"]),
     );
-    expect(chat).not.toContain("transferModal");
+    expect(chat).not.toContain("runDetails");
   });
 });
 

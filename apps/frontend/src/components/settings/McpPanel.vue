@@ -4,13 +4,14 @@
 import { useSlidePanel } from "../../features/common/slide-panel";
 import { useSettingsDomain } from "../../features/settings/domain";
 import { t } from "../../platform/i18n";
+import { reducedMotion } from "../../platform/motion";
 
 const settings = useSettingsDomain();
 const { hooks: hooks } = useSlidePanel(() => settings.showMcpPanel);
 </script>
 
 <template>
-  <Transition name="volet" v-bind="hooks">
+  <Transition name="volet" :css="reducedMotion()" v-bind="hooks">
     <div
       v-if="settings.settings.enable_mcp"
       v-show="settings.showMcpPanel"

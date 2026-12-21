@@ -532,7 +532,9 @@
       "loading": "Loading...",
       "empty_tree": "(empty)",
       "admin_note": "Delete actions are available in the admin panel.",
-      "manage": "Manage"
+      "manage": "Manage",
+      "unavailable": "AX memory unavailable: ask your administrator.",
+      "tree_unavailable": "Tree of {{site}} unavailable: ask your administrator."
     },
     "model_props": {
       "label": "Model properties",

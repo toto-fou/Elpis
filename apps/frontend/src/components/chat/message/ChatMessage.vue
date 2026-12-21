@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/chat/message/ChatMessage.vue — one thread row: avatar, header and actions, notice, editing, body; wake-ups that continue an agent reply join its bubble (one continuous reply, one footer at the end). -->
 <script setup lang="ts">
-import { computed, inject } from "vue";
+import { computed, inject, useTemplateRef } from "vue";
 
 import type { ResumeJob } from "@elpis/contracts";
 
@@ -9,6 +9,7 @@ import { THREAD_DOMAIN_KEY, PAGE_DOMAIN_KEY, useDomain } from "../../../features
 import { isWake } from "../../../features/chat/list/grouping";
 import { turnTexts } from "../../../features/chat/message/timeline";
 import { bubbleWait } from "../../../features/chat/message/background-tasks";
+import { followSlidePanels } from "../../../features/common/glide";
 import { formatNumber } from "../../../platform/format";
 import { t } from "../../../platform/i18n";
 
@@ -46,6 +47,19 @@ const dimmed = computed(() => {
   const q = thread.messageSearchQ && thread.messageSearchActive ? thread.messageSearchQ.toLowerCase() : "";
   const texts = q ? members.value.map((m) => m.msg.content || "").filter(Boolean) : [];
   return texts.length > 0 && !texts.some((text) => text.toLowerCase().includes(q));
+});
+// A question some skins set in a bubble on the right: it slides with that side of the thread.
+const row = useTemplateRef<HTMLDivElement>("row");
+const AVATAR_COLUMN_PX = 56;
+const bubble = (): HTMLElement | null =>
+  props.entry.msg.role === "user" ? ((row.value?.lastElementChild as HTMLElement | null) ?? null) : null;
+followSlidePanels({
+  block: bubble,
+  anchor: () => {
+    const gap =
+      (bubble()?.getBoundingClientRect().left ?? 0) - (row.value?.getBoundingClientRect().left ?? 0);
+    return gap > AVATAR_COLUMN_PX ? "right" : "left";
+  },
 });
 const flash = computed(
   () => thread.vsFlashIdx != null && members.value.some((m) => m.idx === thread.vsFlashIdx),
@@ -96,6 +110,7 @@ const noticeFigures = computed(() => {
   </div>
   <div
     v-else
+    ref="row"
     :data-vs-idx="entry.idx"
     class="flex gap-4 group"
     :class="[

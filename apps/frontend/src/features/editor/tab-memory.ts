@@ -184,6 +184,25 @@ export function setupEditorTabMemory(refs: MemoryRefs, r: MemoryCallbacks) {
     }
   }
 
+  /** The account's remembered tabs; null when there is none to bring back. */
+  function savedTabs(): (Partial<TabsData> & { paths: string[] }) | null {
+    let saved: Partial<TabsData> | null;
+    try {
+      const raw = localStorage.getItem(_tabsStorageKey());
+      if (!raw) return null;
+      saved = JSON.parse(raw) as Partial<TabsData> | null;
+    } catch (err) {
+      log.warn("[editor] saved tabs unreadable:", err instanceof Error ? err.name : "error");
+      return null;
+    }
+    if (!saved || !Array.isArray(saved.paths)) return null;
+    const paths = saved.paths.filter((p): p is string => typeof p === "string");
+    return paths.length ? { ...saved, paths } : null;
+  }
+
+  /** True if showing the editor shows a file: one open, or remembered. */
+  const hasTabs = (): boolean => openTabs.value.length > 0 || (_tabsPersistEnabled() && savedTabs() !== null);
+
   /** Reopens the account's remembered tabs, in series; duplicates already open (by the assistant) are skipped. */
   async function restoreTabsFromStorage(): Promise<void> {
     if (!user.value || !user.value.id) return;
@@ -195,17 +214,9 @@ export function setupEditorTabMemory(refs: MemoryRefs, r: MemoryCallbacks) {
       }
       return;
     }
-    let saved: Partial<TabsData> | null;
-    try {
-      const raw = localStorage.getItem(_tabsStorageKey());
-      if (!raw) return;
-      saved = JSON.parse(raw) as Partial<TabsData> | null;
-    } catch (err) {
-      log.warn("[editor] saved tabs unreadable:", err instanceof Error ? err.name : "error");
-      return;
-    }
-    if (!saved || !Array.isArray(saved.paths) || saved.paths.length === 0) return;
-    const pathList = saved.paths.filter((p): p is string => typeof p === "string");
+    const saved = savedTabs();
+    if (!saved) return;
+    const pathList = saved.paths;
     if (saved.positions && typeof saved.positions === "object") {
       for (const [p, pos] of Object.entries(saved.positions)) {
         if (pos && pos.line > 0) _pendingPositions[p] = pos;
@@ -326,6 +337,7 @@ export function setupEditorTabMemory(refs: MemoryRefs, r: MemoryCallbacks) {
     _pendingPositions,
     _buildTabsData,
     _schedulePersistTabs,
+    hasTabs,
     restoreTabsFromStorage,
     writeBeforeClose,
     reopenLastClosed,

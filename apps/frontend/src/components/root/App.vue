@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/root/App.vue — root of the chat page (index.html): mounts every module, provides the injected domains, lays out the embedded console, the sidebar, the pages and the dialogs. -->
+<!-- apps/frontend/src/components/root/App.vue — root of the chat page (index.html): mounts every module, provides the injected domains, lays out the sidebar, the pages and the dialogs. -->
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onUnmounted, reactive, watch } from "vue";
 import { createRoutinesApi } from "../../features/routines/api";
@@ -21,17 +21,17 @@ import { ensureVendor } from "../../platform/vendor";
 import { createChunks } from "../../platform/deferred";
 import { registerPreloader, listenForIntent } from "../../platform/preload";
 import { whenIdle, runWhenQuiet, setBusyCheck, isBusy } from "../../platform/idle";
+import { isGliding } from "../../features/common/glide";
 import { FOCUSABLE_SELECTOR } from "../../utils/focus";
 import { provideEditorDomain } from "../../features/editor/domain";
 import { setupEditor } from "../../features/editor/editor";
-import { provideAdminDomain } from "../../features/admin/domain";
+import { createAxWindow } from "../../features/chat/modals/ax-memory";
 import { provideSettingsDomain } from "../../features/settings/domain";
 import { provideChatPreferences } from "../../features/settings/chat-display";
 import { provideModalsDomain } from "../../features/chat/modals/domain";
 import { provideChatDomains } from "../../features/chat/page/domains";
 import { createRoot } from "../../app/root/root";
 import { provideRootDomains } from "../../app/root/domain";
-import GroupModals from "../admin/GroupModals.vue";
 import ChatSidebar from "../chat/page/ChatSidebar.vue";
 import ChatPage from "../chat/page/ChatPage.vue";
 import RunDetails from "../chat/modals/RunDetails.vue";
@@ -41,7 +41,6 @@ import AboutModal from "../chat/modals/AboutModal.vue";
 import AgentModal from "../chat/modals/AgentModal.vue";
 import HelpModal from "../chat/modals/HelpModal.vue";
 import AxMemoryModal from "../chat/modals/AxMemoryModal.vue";
-import TransferModal from "../chat/modals/TransferModal.vue";
 import ModelProperties from "../chat/modals/ModelProperties.vue";
 import TemplateFill from "../chat/modals/TemplateFill.vue";
 import ImageViewer from "../chat/modals/ImageViewer.vue";
@@ -49,6 +48,7 @@ import ImageZoom from "../chat/modals/ImageZoom.vue";
 import EditorPage from "../editor/EditorPage.vue";
 import GenerationPanel from "../settings/GenerationPanel.vue";
 import McpPanel from "../settings/McpPanel.vue";
+import PromptShareModal from "../settings/PromptShareModal.vue";
 import LoginCards from "./LoginCards.vue";
 import SkinPreview from "../settings/SkinPreview.vue";
 import AppChrome from "./AppChrome.vue";
@@ -83,6 +83,7 @@ const r = createRoot({
         showToast: ctx.showToast,
         chat,
       }),
+    ax: ({ http, ctx }) => createAxWindow({ http, ctx }),
     mascot: ({ refs, ctx }) =>
       createMascot(
         refs as unknown as Arg<typeof createMascot, 0>,
@@ -99,7 +100,6 @@ provideRoutinesDomain(r);
 provideSkillsDomain(r);
 provideStudioDomain(r);
 provideSettingsDomain(r);
-provideAdminDomain(r);
 provideModalsDomain(r, false);
 
 /** Monaco, then an editor and a diff editor off screen, each in its own slice; nothing if the editor is turned off. */
@@ -110,7 +110,6 @@ function warmUpMonaco(slice: (f: () => void) => void): Promise<void> | undefined
 
 // Rarely used pages and dialogs: separate chunks, mounted once loaded; the chat stays displayed while loading.
 const LAZY_IMPORTS = {
-  console: () => import("../admin/ConsoleShell.vue"),
   settings: () => import("../settings/SettingsModal.vue"),
   mcp: () => import("../settings/McpManagerModal.vue"),
   git: () => import("../editor/GitModal.vue"),
@@ -121,7 +120,6 @@ const LAZY_IMPORTS = {
 type Lazy = keyof typeof LAZY_IMPORTS;
 const LAZY_NAMES = Object.keys(LAZY_IMPORTS) as Lazy[];
 const LAZY_LABELS = {
-  console: "shell:chunks.console",
   settings: "shell:chunks.settings",
   mcp: "shell:chunks.mcp",
   git: "shell:chunks.git",
@@ -150,7 +148,6 @@ const lazy = createChunks(LAZY_IMPORTS, {
     });
   },
 });
-const ConsoleShell = defineAsyncComponent(lazy.load.console);
 const SettingsModal = defineAsyncComponent(lazy.load.settings);
 const McpModal = defineAsyncComponent(lazy.load.mcp);
 const GitModal = defineAsyncComponent(lazy.load.git);
@@ -160,7 +157,6 @@ const PageStudio = defineAsyncComponent(lazy.load.studio);
 
 // What the screen asks to show: the page reloaded after an update, a message and a retry on a network drop.
 const wanted = computed<Record<Lazy, boolean>>(() => ({
-  console: !!r.isAdminView,
   settings: !!r.showSettingsModal,
   mcp: !!r.showMcpManagerModal,
   git: !!(r.showGitCloneModal || r.showGitRemoteModal || r.showGitAuth || r.showGitMergeModal),
@@ -191,8 +187,12 @@ function focusIfOpen(k: Lazy): void {
 // Preloaded on hover, focus or press of their button; otherwise, once signed in, after the code highlighting, at prolonged idle.
 setBusyCheck(() => r.isStreaming);
 for (const k of LAZY_NAMES) registerPreloader(k, () => lazy.preload(k));
+// Monaco only when files wait in the editor: its evaluation freezes the page, too much for a pointer that passes over the button.
 registerPreloader("editeur", () =>
-  Promise.all([warmUpMonaco((f) => whenIdle(() => !isBusy() && f(), 1000)), lazy.preload("git")]),
+  Promise.all([
+    lazy.preload("git"),
+    r.editorHasTabs?.() && warmUpMonaco((f) => whenIdle(() => !isBusy() && !isGliding() && f(), 1000)),
+  ]),
 );
 const removeIntentListeners = listenForIntent();
 onUnmounted(removeIntentListeners);
@@ -217,18 +217,7 @@ watch(
   <AppChrome />
   <LoginCards />
 
-  <div
-    v-if="r.user && !r.mustChangePassword && r.isAdminView && mounted.console"
-    class="h-full w-full flex bg-slate-50 overflow-hidden"
-  >
-    <!-- Console shell (shared with admin.html). -->
-    <ConsoleShell />
-  </div>
-
-  <div
-    v-if="r.user && !r.mustChangePassword && !(r.isAdminView && mounted.console)"
-    class="flex h-full w-full relative"
-  >
+  <div v-if="r.user && !r.mustChangePassword" class="flex h-full w-full relative">
     <ChatSidebar />
 
     <!-- overflow-clip (not hidden): focusing a clipped element (sr-only checkbox) would scroll an
@@ -245,11 +234,9 @@ watch(
   </div>
 
   <GitModal v-if="mounted.git" @vue:mounted="focusIfOpen('git')" />
-  <!-- Transfer (progress of imports and exports): global, the console uses it too. -->
-  <TransferModal />
   <SettingsModal v-if="mounted.settings" @vue:mounted="focusIfOpen('settings')" />
   <McpModal v-if="mounted.mcp" @vue:mounted="focusIfOpen('mcp')" />
-  <GroupModals />
+  <PromptShareModal />
   <ModelProperties />
   <RunDetails />
   <AgentModal />

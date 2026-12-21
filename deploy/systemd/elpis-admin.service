@@ -5,6 +5,7 @@ Description=Elpis — admin
 PartOf=@PREFIX@.target
 After=@PREFIX@-toolhost.service caddy.service@AFTER_DB@
 @WANTS_DB@
+@MOUNT@
 
 [Service]
 Type=simple
@@ -15,8 +16,8 @@ WorkingDirectory=@WORKDIR@
 @CLES@
 Environment="ELPIS_RUNTIME_DIR=/run/@PREFIX@"
 # Journaux de tours et reprises de tâches sur disque (jusqu'à 64 Mo et 8 Mo pièce) : /run est en mémoire.
-Environment="ELPIS_CHAT_RUNS_DIR=@ROOT@/user_db/run/chat_runs"
-Environment="ELPIS_TASK_RESUME_DIR=@ROOT@/user_db/run/task_resume"
+Environment="ELPIS_CHAT_RUNS_DIR=@DATA@/user_db/run/chat_runs"
+Environment="ELPIS_TASK_RESUME_DIR=@DATA@/user_db/run/task_resume"
 EnvironmentFile=-@ROOT@/.env
 ExecStart=@EXEC@
 # Relancé après SIGHUP (sortie 75, tenue pour un succès) ; 310 s = 300 s de générations + 5 s de fermeture forcée.

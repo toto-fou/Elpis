@@ -192,7 +192,7 @@ SANDBOX_DIR=/srv/bacs; CHART_DIR=/srv/g; AUDIT_DIR_SYS=/a; APPLOG_DIR_SYS=/l; NO
 """
     sortie = depot.parent / "unites-plus"
     sortie.mkdir()
-    r = subprocess.run(["bash", "-c", f"set -uo pipefail\nROOT={depot}; RUN_DIR=$ROOT/user_db/run; LOG_DIR=$ROOT/logs; UNIT_PREFIX=elpis\n"
+    r = subprocess.run(["bash", "-c", f"set -uo pipefail\nROOT={depot}; DATA_DIR=$ROOT; RUN_DIR=$ROOT/user_db/run; LOG_DIR=$ROOT/logs; UNIT_PREFIX=elpis\n"
                         + fonctions + talons + f'_render_units "{sortie}" {MOI}'], capture_output=True, text=True, timeout=60,
                        env={"PATH": os.environ["PATH"], "LANG": "C.UTF-8"}, cwd=str(depot))
     assert r.returncode != 0 and "chemin absolu attendu" in r.stderr and list(sortie.iterdir()) == [], r.stderr

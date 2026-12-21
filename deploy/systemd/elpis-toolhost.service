@@ -5,6 +5,7 @@ Description=Elpis — toolhost
 PartOf=@PREFIX@.target
 After=network-online.target docker.service@AFTER_DB@
 @WANTS_DB@
+@MOUNT@
 
 [Service]
 Type=simple

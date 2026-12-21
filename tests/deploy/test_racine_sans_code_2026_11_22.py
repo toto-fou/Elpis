@@ -232,7 +232,7 @@ def test_installeur_sans_chown_dans_les_dossiers_des_services(tmp_path):
         sortie.extend(texte[debut:fin + 1])
     (unites / "elpis-main.service").write_text('[Service]\nEnvironment="ELPIS_COMPTES=separes"\n', encoding="utf-8")
     journal = tmp_path / "journal"
-    subprocess.run(["bash", "-c", "\n".join(sortie) + f'\nROOT="{racine}"; APP_USER="{MOI}"; chown_depot'],
+    subprocess.run(["bash", "-c", "\n".join(sortie) + f'\nROOT="{racine}"; DATA_DIR="$ROOT"; APP_USER="{MOI}"; chown_depot'],
                    env={"PATH": f"{faux}:{os.environ.get('PATH', '/usr/bin:/bin')}", "JOURNAL": str(journal)},
                    capture_output=True, text=True, timeout=60)
     vus = journal.read_text(encoding="utf-8")

@@ -36,7 +36,7 @@ def test_1_journal_d_installation_jamais_dans_un_dossier_des_services(tmp_path):
     (racine / "logs").mkdir(parents=True)
     victime.write_text("ssh-ed25519 AAAA operateur\n", encoding="utf-8")
     (racine / "logs/install.log").symlink_to(victime)
-    corps = _fonctions_install(unites, "_propre", "warn", "unites_separees", "journal_install")
+    corps = _fonctions_install(unites, "_propre", "warn", "unites_separees", "data_elsewhere", "journal_install")
     lancer = f'{corps}\nROOT="{racine}"\nf="$(journal_install)" || exit 3\nprintf "%s\\n" "$f"\nwarn "$1 : lien, laissé" 2>> "$f"'
     nom = f"{racine}/logs/audit/audit-\n{CLE_SSH}\n.jsonl"
     for separe in (True, False):
@@ -85,7 +85,7 @@ def test_3_role_de_la_base_sans_mot_de_passe_dans_le_texte_sql(tmp_path):
     vu = tmp_path / "sql"
     corps = _fonctions_install(unites, "db_password", "provision_postgres")
     talons = (f'have() {{ return 0; }}; info() {{ :; }}; ok() {{ :; }}; note_warn() {{ :; }}; systemctl() {{ :; }}; SUDO=""\n'
-              f'as_user() {{ cat >> "{vu}"; }}; prerequis_commande() {{ :; }}\nROOT="{racine}"; APP_USER="{MOI}"\n')
+              f'as_user() {{ cat >> "{vu}"; }}; prerequis_commande() {{ :; }}\nROOT="{racine}"; DATA_DIR="$ROOT"; APP_USER="{MOI}"\n')
     lancer = talons + corps + '\nprovision_postgres; echo "rc=$? ${DB_ERR:-}"'
     r = subprocess.run(["bash", "-c", lancer], capture_output=True, text=True, timeout=60, env={"PATH": os.environ["PATH"]})
     assert "rc=0" in r.stdout, r.stdout + r.stderr

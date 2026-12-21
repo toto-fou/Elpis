@@ -746,7 +746,7 @@ def test_installeur_garde_les_dossiers_d_etat_sous_des_unites_separees(tmp_path)
         sortie.extend(texte[debut:fin + 1])
     journal = tmp_path / "journal"
     env = {"PATH": f"{faux}:{os.environ.get('PATH', '/usr/bin:/bin')}", "JOURNAL": str(journal)}
-    lancer = lambda: subprocess.run(["bash", "-c", "\n".join(sortie) + f'\nROOT="{racine}"; APP_USER="{MOI}"; chown_depot'],  # noqa: E731
+    lancer = lambda: subprocess.run(["bash", "-c", "\n".join(sortie) + f'\nROOT="{racine}"; DATA_DIR="$ROOT"; APP_USER="{MOI}"; chown_depot'],  # noqa: E731
                                     env=env, capture_output=True, text=True, timeout=60)
     lancer()
     vus = journal.read_text(encoding="utf-8")

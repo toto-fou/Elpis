@@ -14,7 +14,8 @@ redoes only what is missing, and the wizard then picks up the configuration in
 place. Everything is logged, except the wizard screens and passwords (written
 to the terminal only): under `sudo`, in `/var/log/elpis-install.log`; otherwise
 in `logs/install.log`, or `.install.log` at the root of the installation when
-`logs/` belongs to the services (one account per service). The log is a regular
+`logs/` belongs to the services (one account per service) or the data lives in
+another folder. The log is a regular
 file of the account that runs the installer, `0600`, in a folder no other
 account can write; a link or another file at its place disables it. With one
 account per service, `sudo ./install.sh` asks its questions in plain lines
@@ -44,6 +45,14 @@ Answers are stored in a private temporary folder (`install-answers.json`, 0600,
 secrets included; never under `user_db/`), deleted at the end. `--plain` keeps the questions as
 plain lines; without a terminal (or with `TERM=dumb`), they are plain lines too.
 
+<a id="data-folder"></a>**Data folder.** `--data-dir /var/lib/elpis` keeps the instance's data out of the code: `user_db/`,
+`user_sandboxes/`, `user_skills/`, `user_skins/`, `backups/` and `logs/` are created there, and `ELPIS_DATA_DIR`
+is written in `.env`, the only place `./elpis` reads it from. `./elpis data-dir` prints the folder in use. It is
+chosen before the first configuration: an instance that already has data keeps it where it is. The folder is
+`/var/lib/elpis` or an empty one kept for Elpis alone, outside the code. When `user_db/` is not found there
+(disk not mounted, for example), `./elpis` stops and the systemd services do not start: never an empty
+instance. `config.json`, `.env` and `mcp.json` do not move.
+
 **Database.** Prepared (local server) and tested right after the venv,
 before the long steps. On failure, `--yes` stops (nothing is configured against
 an unreachable database); in interactive mode, you choose between retrying, changing the
@@ -54,6 +63,7 @@ settings (back to the Database page), switching to SQLite, or aborting.
 | Browser service (`--with-browser`, `--no-browser`) | yes | `npm ci` + Chromium headless shell and ffmpeg (Playwright) |
 | Sandbox image (`--sandbox build\|pull\|none`, `--pull IMAGE`) | build | `docker build` of `deploy/docker/sandbox/`, or `docker pull` + tag |
 | Database (`--db sqlite\|postgres-local\|external`) | sqlite (first time; unchanged afterwards) | see [Database](#database) |
+| Data folder (`--data-dir DIR`) | the code folder | first installation only: see [Data folder](#data-folder) |
 | LibreOffice (`--with-office`, `--no-office`) | yes if already installed | docx/xlsx/pptx previews (LibreOffice nogui + bubblewrap, installed with apt) |
 | Caddy (`--with-caddy`, `--no-caddy`) | no | HTTPS front end (`caddy` package installed with apt, then configured by install.sh; see [HTTPS](https.md#https-caddy-front-end)) |
 | Configuration (`--configure`, `--no-configure`) | yes (first time) | `./elpis configure` |

@@ -195,7 +195,7 @@ def _bash(depot: Path, fonctions: str, corps: str, **env: str) -> subprocess.Com
 info() {{ printf '[elpis] %s\\n' "$*"; }}; ok() {{ printf '[ ok  ] %s\\n' "$*"; }}
 warn() {{ printf '[warn ] %s\\n' "$*" >&2; }}; die() {{ printf '[err  ] %s\\n' "$*" >&2; exit 1; }}
 SYS_PREFIXE="$ELPIS_PREFIXE_SYSTEME"; UNIT_PREFIX=elpis
-ROOT={depot}; RUN_DIR="$ROOT/user_db/run"; LOG_DIR="$ROOT/logs"
+ROOT={depot}; DATA_DIR="$ROOT"; RUN_DIR="$ROOT/user_db/run"; LOG_DIR="$ROOT/logs"
 """
     return subprocess.run(["bash", "-c", tete + fonctions + "\n" + corps], env=_env(depot, **env),
                           capture_output=True, text=True, timeout=60, cwd=str(depot), stdin=subprocess.DEVNULL)
@@ -366,7 +366,7 @@ def test_doctor_session_sans_le_groupe_de_la_cle(depot, tmp_path):
         tete = f"""set -uo pipefail
 info() {{ printf '[elpis] %s\\n' "$*"; }}; ok() {{ printf '[ ok  ] %s\\n' "$*"; }}
 warn() {{ printf '[warn ] %s\\n' "$*" >&2; }}
-SYS_PREFIXE="$ELPIS_PREFIXE_SYSTEME"; VAULT_KEY_SYS="$SYS_PREFIXE/etc/elpis/vault.key"; ROOT={depot}
+SYS_PREFIXE="$ELPIS_PREFIXE_SYSTEME"; VAULT_KEY_SYS="$SYS_PREFIXE/etc/elpis/vault.key"; ROOT={depot}; DATA_DIR="$ROOT"
 CORE_DIST="$ROOT/apps/core/dist"; compte_services() {{ echo {MOI}; }}; mode_installe() {{ :; }}
 vault_core() {{ echo "ne doit pas être appelé" >&2; }}
 """

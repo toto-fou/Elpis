@@ -79,7 +79,7 @@ def test_only_towards_the_default_library_custom_skills_dir_left_alone(tmp_path)
     start = next(i for i, line in enumerate(text) if line.startswith("adopt_global_skills() {"))
     end = next(i for i in range(start + 1, len(text)) if text[i] == "}")
     script = "\n".join([f'poser_droits() {{ printf "%s\\n" "$*" >> "{log}"; }}', 'warn() { :; }', *text[start:end + 1],
-                        f'ROOT="{root}"', f'adopt_global_skills "{tmp_path}/custom"', 'adopt_global_skills ""',
+                        f'ROOT="{root}"; DATA_DIR="$ROOT"', f'adopt_global_skills "{tmp_path}/custom"', 'adopt_global_skills ""',
                         f'adopt_global_skills "{root}/user_db/global_skills/"'])
     subprocess.run(["bash", "-c", script], check=True, timeout=60, env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")})
     assert log.read_text(encoding="utf-8") == f"global-skills {root}/skills {root}/user_db/global_skills/\n"

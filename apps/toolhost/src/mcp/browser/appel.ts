@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/browser/appel.ts — appel d'un outil pw_* : compte, refus d'une session d'autrui ou, pour un sous-agent, d'une session ouverte pour un secret qui exclut les sous-agents, client du service au propriétaire du compte, mémoire AX de la base de l'hôte. */
+/** apps/toolhost/src/mcp/browser/appel.ts — call of a pw_* tool: account, refusal of another account's session or, for a sub-agent, of a session opened for a secret that leaves sub-agents out, client of the service for the owner, AX memory of the host's database. */
 import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envInt } from "@elpis/config";
@@ -7,7 +7,6 @@ import type { Base } from "@elpis/db";
 import {
   ClientNavigateur,
   errPw,
-  jugeRelaisBac,
   parsePageState,
   parseSessionsList,
   pwOwner,
@@ -21,20 +20,19 @@ import { current, lireSousAgent } from "@elpis/security";
 import type { SousAgentHote } from "@elpis/security";
 
 import type { Journal } from "../../journal";
-import { bacDuCompteOutil } from "../espace";
-import { demarrageImpossible, ErreurNavigateurBac, injectionsNavigateurBac, serviceDuCompte } from "./bac";
+import { accountJudge, accountService, BrowserUnavailable, notStarted } from "./sandbox-service";
 import { liaison } from "./liaisons";
 import { refusSecret } from "./secrets";
 import type { PortSecrets } from "./secrets";
 
-/** Services d'un outil pw_* : base AX de l'hôte (`null` = mémoire AX éteinte, `_AX_ENABLED` faux), journal, coffre du core (absent : sessions ordinaires seulement). */
+/** Services of a pw_* tool: AX database of the host (`null` = AX memory off), log, vault of the core (absent: ordinary sessions only). */
 export interface ServicesBrowser {
   readonly ax: () => Base | null;
   readonly journal: Journal;
   readonly secrets?: PortSecrets | null;
 }
 
-/** Rôle de l'appelant vis-à-vis du navigateur : le chat (session du compte), un sous-agent à session isolée (la sienne seule), un sous-agent sur la session du compte. */
+/** Role of the caller towards the browser: the chat (session of the account), a sub-agent with an isolated session (its own only), a sub-agent on the session of the account. */
 type PorteeNavigateur = "compte" | "isolee" | "compte-delegue";
 
 export interface Appel {
@@ -44,12 +42,12 @@ export interface Appel {
   readonly portee: PorteeNavigateur;
 }
 
-/** Sous-agent de l'appel (identité vérifiée, sinon `_meta`) ; `null` pour le chat. */
+/** Sub-agent of the call (verified identity, else `_meta`); `null` for the chat. */
 export function sousAgentDe(ctx: ContexteAppel): SousAgentHote | null {
   return current()?.subagent ?? lireSousAgent(ctx.meta?.["subagent"]);
 }
 
-/** Propriétaire que le service voit : le compte, ou l'empreinte de l'enfant à session isolée (ses sessions, son quota et son nettoyage ne touchent jamais ceux du compte ni d'un frère). */
+/** Owner that the service sees: the account, or the hash of the child with an isolated session (its sessions, quota and cleaning never touch those of the account nor of a sibling). */
 export function proprietaireDe(
   username: string,
   sa: SousAgentHote | null,
@@ -59,7 +57,7 @@ export function proprietaireDe(
   return { owner: pwOwnerEnfant(username, sa.id), portee: "isolee" };
 }
 
-/** `_refus_session_d_autrui` en tête de chaque outil : refus (session inconnue ou d'un autre compte ; session ouverte pour un secret dont la politique exclut les sous-agents, pour un sous-agent), ou l'appel au propriétaire du compte, ou de l'enfant isolé, avec les captures demandées par le core (`_meta`). */
+/** First step of each tool: a refusal (session unknown or of another account; session opened for a secret whose policy leaves sub-agents out, for a sub-agent), or the call in the name of the account or of the isolated child, with the images asked for by the core (`_meta`). */
 export async function ouvrirAppel(
   ctx: ContexteAppel,
   s: ServicesBrowser,
@@ -79,12 +77,11 @@ export async function ouvrirAppel(
         "Leave this session to the main conversation and return your report; the user can allow sub-agents in the secret's policy (Settings › Secrets).",
       ),
     };
-  let service: Awaited<ReturnType<typeof serviceDuCompte>>;
+  let service: Awaited<ReturnType<typeof accountService>>;
   try {
-    service = await serviceDuCompte(username);
+    service = await accountService(username);
   } catch (e) {
-    const panne =
-      e instanceof ErreurNavigateurBac ? e : new ErreurNavigateurBac(demarrageImpossible(username, e));
+    const panne = e instanceof BrowserUnavailable ? e : notStarted(username, e);
     return { refus: errPw("browser_sandbox_unavailable", "", { message: panne.message, fix: panne.fix }) };
   }
   return {
@@ -103,17 +100,11 @@ export async function ouvrirAppel(
   };
 }
 
-/** Refus anticipé d'une adresse : boucle locale du bac admise, le reste jugé comme le relais (profil réseau du bac, machine d'Elpis). */
+/** Early refusal of an address: loopback of the sandbox allowed, the rest judged as the relay does (network profile of the sandbox, machine of Elpis). */
 export async function refusUrlAppel(appel: Appel, url: unknown): Promise<Dict | null> {
   const texte = typeof url === "string" ? url.trim() : "";
   if (/^about:blank$/iu.test(texte)) return null;
-  let u: URL | null;
-  try {
-    u = new URL(texte);
-  } catch (e) {
-    if (!(e instanceof TypeError)) throw e;
-    u = null;
-  }
+  const u = URL.parse(texte);
   const refus = (motif: string): Dict =>
     errPw("url_blocked", "", {
       message: `Address refused by the browser policy: ${motif}. URL: ${texte.slice(0, 200)}.`,
@@ -125,12 +116,7 @@ export async function refusUrlAppel(appel: Appel, url: unknown): Promise<Dict | 
   if (hote === "localhost" || hote.endsWith(".localhost") || /^127\./u.test(hote) || hote === "::1")
     return null;
   const port = Number(u.port || (u.protocol === "https:" ? 443 : 80));
-  let juge = injectionsNavigateurBac.juge?.(appel.username) ?? null;
-  if (juge === null) {
-    const profil = (await bacDuCompteOutil(appel.username)).networkProfile;
-    juge = jugeRelaisBac(() => profil);
-  }
-  const v = await juge(hote, port);
+  const v = await accountJudge(appel.username)(hote, port);
   return v.ok ? null : refus(v.motif);
 }
 
@@ -139,7 +125,7 @@ export function entierEnv(nom: string, defaut: number): number {
   return envInt(process.env, nom) ?? defaut;
 }
 
-/** Entier validé borné à [bas, haut] (`max(bas, min(int(v), haut))`). */
+/** Validated integer held in [bas, haut]. */
 export function borne(v: number, bas: number, haut: number): number {
   return Math.max(bas, Math.min(v, haut));
 }
@@ -149,7 +135,7 @@ export function listeDesSessions(reponse: unknown): ReturnType<typeof parseSessi
   return estDict(reponse) && reponse["ok"] === false ? null : parseSessionsList(reponse);
 }
 
-/** URL de la page après l'action : `url` du résultat, sinon celle du service. */
+/** Address of the page after the action: `url` of the result, else the one the service gives. */
 export async function urlApres(
   client: ClientNavigateur,
   resultat: unknown,
@@ -159,7 +145,7 @@ export async function urlApres(
   return u || client.axGetCurrentUrl(sessionId);
 }
 
-/** Délai dépassé sur une session à plusieurs onglets : l'onglet actif rappelé (lu sur `/sessions`, qui ne prend pas le verrou de la session occupée) ; session absente de ce qui se lit : aucun rappel. */
+/** Timeout on a session with several tabs: the active tab is repeated (read on `/sessions`, which does not take the lock of the busy session); nothing when the session is not found there. */
 export async function rappelOngletActif(
   client: ClientNavigateur,
   sessionId: string,

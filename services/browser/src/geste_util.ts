@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: MIT
 import { noteFailure, tolerated } from "./best-effort.ts";
-/** services/browser/src/geste_util.ts — navigation déclenchée par un geste (clic, Entrée) : suivie jusqu'à la page d'arrivée, bornée. */
+/** services/browser/src/geste_util.ts — navigation started by a gesture (click, Enter): followed to its landing page, within a bound. */
 
-/** Requête lue par le suivi (Request de Playwright). */
+/** Request that the follow-up reads (Playwright's Request). */
 interface RequeteSuivie {
   isNavigationRequest(): boolean;
   frame(): unknown;
 }
 
-/** Réponse lue par le suivi (Response de Playwright). */
+/** Response that the follow-up reads (Playwright's Response). */
 interface ReponseSuivie {
   request(): RequeteSuivie;
 }
 
-/** Écouteur d'un événement de page, paramètres comparés dans les deux sens (comme les méthodes), pour accepter la Page de Playwright. */
+/** Listener of a page event, parameters compared both ways (as methods are), so that Playwright's Page is accepted. */
 type Ecouteur = { ecouter(...args: unknown[]): void }["ecouter"];
 
-/** Ce que le suivi lit d'une page (Page de Playwright). */
+/** What the follow-up reads of a page (Playwright's Page). */
 interface PageSuivie {
   mainFrame(): unknown;
   url(): string;
@@ -25,19 +25,18 @@ interface PageSuivie {
   waitForLoadState(etat: "domcontentloaded", options: { timeout: number }): Promise<unknown>;
 }
 
-/** Navigation suivie : adresses avant et après, `loading` si la page charge encore. */
+/** Followed navigation: addresses before and after, `loading` when the page still loads. */
 interface NavGeste {
   url_before: string;
   url: string;
   loading?: true;
 }
 
-/** Attente de la navigation d'un geste, et son abandon. */
+/** Wait for the navigation of a gesture, and its cancellation. */
 type SuiviNavigation = ((options?: { limite?: number }) => Promise<NavGeste | null>) & {
   annuler: () => void;
 };
 
-/** Champs de la réponse d'un geste qui a navigué. */
 interface ChampsNavigation {
   url?: string;
   url_before?: string;
@@ -45,7 +44,7 @@ interface ChampsNavigation {
   nav_warning?: string;
 }
 
-/** Gestes de /action et /chain qui peuvent suivre un lien ou soumettre un formulaire. */
+/** Gestures of /action and /chain that can follow a link or submit a form. */
 export const GESTES_NAVIGANTS: ReadonlySet<unknown> = new Set([
   "click",
   "smart_click",
@@ -56,7 +55,7 @@ export const GESTES_NAVIGANTS: ReadonlySet<unknown> = new Set([
 
 const dormir = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-// Armé AVANT le geste ; la fonction rendue attend la navigation partie (grâce `graceMs`, arrivée bornée à `maxMs` et à l'échéance `limite`) : `{ url_before, url }` si l'URL a changé, `loading: true` si la page charge encore à l'échéance, sinon `null`.
+// Armed BEFORE the gesture; the returned function waits for the navigation (started within `graceMs`, arrived within `maxMs` and before `limite`): `{ url_before, url }` when the address changed, `loading: true` when the page still loads, else `null`.
 export function suivreNavigation(
   page: PageSuivie,
   { graceMs = 250, maxMs = 10000 }: { graceMs?: number; maxMs?: number } = {},
@@ -69,7 +68,7 @@ export function suivreNavigation(
     noteFailure("geste_util.suivreNavigation", e);
     return Object.assign(async (): Promise<NavGeste | null> => null, {
       annuler: () => {
-        /* rien à retirer */
+        /* nothing to remove */
       },
     });
   }
@@ -150,7 +149,7 @@ export function suivreNavigation(
   return Object.assign(attendre, { annuler });
 }
 
-/** Champs de la réponse d'un geste qui a navigué : `url`, `url_before`, `navigated` si l'URL a changé, `nav_warning` si la page charge encore. */
+/** Reply fields of a gesture that navigated: `url`, `url_before`, `navigated` when the address changed, `nav_warning` when the page still loads. */
 export function champsNavigation(nav: NavGeste | null | undefined): ChampsNavigation {
   if (!nav) return {};
   const out: ChampsNavigation = { url: nav.url, url_before: nav.url_before };

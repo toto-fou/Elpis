@@ -1,30 +1,7 @@
 // SPDX-License-Identifier: MIT
-// services/browser/src/nav_util.ts — décision de résultat d'une navigation (page.goto).
-//
-// Extrait dans un module SANS effet de bord (server.js fait app.listen au
-// chargement → non importable en test) pour être testable sans navigateur, et
-// partagé par les handlers /action, /new_tab, /chain.
-//
-// Contexte du bug (Playwright 500 sur http://IP:port) : seul /start protégeait
-// son goto ; /action (la voie NORMALE de navigation) laissait toute exception
-// de page.goto remonter au catch externe → HTTP 500 opaque. Deux cas réels :
-//   • URL injoignable (net::ERR_CONNECTION_REFUSED / ADDRESS_UNREACHABLE) →
-//     goto lève vite → 500 incompréhensible.
-//   • URL joignable mais lente/non-standard : domcontentloaded ne se déclenche
-//     pas → goto lève en timeout ALORS QUE la page a chargé → 500 à tort.
-//
-// Politique désormais :
-//   • goto OK                              → 200 success
-//   • goto lève MAIS on a CHANGÉ de page   → 200 success + nav_warning
-//     (succès partiel ; ex. IP:port chargée sans domcontentloaded)
-//   • goto lève ET on n'a pas bougé        → 502 nav_error, message clair
-//     (no more opaque 500; the tool relays an actionable hint)
-//
-// Note cruciale : un goto REFUSÉ laisse page.url() sur la page PRÉCÉDENTE, ou
-// Chromium engage sa page d'erreur (chrome-error://chromewebdata/) : ni l'un ni
-// l'autre n'est un succès. Le 502 dit ce que montre vraiment l'onglet.
+/** services/browser/src/nav_util.ts — outcome of a navigation (page.goto): success, partial success (nav_warning) when the tab changed page although goto threw, else a 502 that tells what the tab shows. */
 
-/** Corps de la réponse d'une navigation ; `http_status` et `auth_hint` sont ajoutés par l'appelant. */
+/** Body of the reply to a navigation; the caller adds `http_status` and `auth_hint`. */
 interface CorpsNavigation {
   status: "success" | "nav_error";
   url?: string | null;
@@ -36,13 +13,13 @@ interface CorpsNavigation {
   auth_hint?: string;
 }
 
-/** Issue d'une navigation : statut HTTP de la réponse du service et son corps. */
+/** Outcome of a navigation: HTTP status of the service's reply and its body. */
 interface IssueNavigation {
   httpStatus: 200 | 502;
   body: CorpsNavigation;
 }
 
-/** Détails TLS d'une réponse (`Response.securityDetails()` de Playwright). */
+/** TLS details of a response (Playwright's `Response.securityDetails()`). */
 interface DetailsTls {
   issuer?: string | null;
   subjectName?: string | null;
@@ -51,7 +28,7 @@ interface DetailsTls {
   protocol?: string | null;
 }
 
-/** Avertissement sur le certificat d'une page HTTPS chargée malgré tout. */
+/** Warning about the certificate of an HTTPS page loaded all the same. */
 export interface AvertissementTls {
   problems: string[];
   message: string;
@@ -62,19 +39,19 @@ export interface AvertissementTls {
   protocol: string | null;
 }
 
-// Erreur Playwright ramenée à sa cause : séquences ANSI, préfixe « page.goto: » et journal d'appel retirés.
+// Playwright error brought back to its cause: ANSI sequences, "page.goto: " prefix and call log removed.
 export function cleanNavError(message: unknown): string {
   // eslint-disable-next-line no-control-regex
   const texte = String(message ?? "").replace(/\u001b\[[0-9;]*[A-Za-z]/g, "");
   return (texte.split(/\r?\n/)[0] ?? "").replace(/^(page|frame)\.goto:\s*/i, "").trim();
 }
 
-/** Page d'erreur de Chromium engagée après une navigation en échec. */
+/** Error page of Chromium committed after a failed navigation. */
 export function estPageErreur(url: unknown): boolean {
   return /^chrome-error:/i.test(String(url ?? ""));
 }
 
-// `restored` : après la page d'erreur, l'onglet est revenu en arrière (page précédente rechargée, `landedUrl`).
+// A refused goto leaves the tab on the former page or on Chromium's error page: neither is a success. `restored`: the tab went back after the error page (`landedUrl`).
 export function classifyNavOutcome(
   targetUrl: string,
   previousUrl: string | null | undefined,
@@ -86,7 +63,7 @@ export function classifyNavOutcome(
     return { httpStatus: 200, body: { status: "success", url: landedUrl } };
   }
   const cause = cleanNavError(navError);
-  // goto a levé. A-t-on tout de même atterri sur une NOUVELLE page réelle ?
+  // goto threw: did the tab land on a NEW real page all the same?
   const moved =
     !!landedUrl &&
     landedUrl !== "about:blank" &&
@@ -95,10 +72,10 @@ export function classifyNavOutcome(
     !estPageErreur(landedUrl) &&
     !restored;
   if (moved) {
-    // Succès partiel : la navigation a abouti malgré l'erreur de load-state.
+    // Partial success: the navigation ended despite the error of its load state.
     return { httpStatus: 200, body: { status: "success", url: landedUrl, nav_warning: cause } };
   }
-  // Échec réel → erreur PROPRE (502 Bad Gateway, code stable) qui dit ce que montre l'onglet.
+  // Real failure: a stable code and what the tab shows.
   const retry = "check the address (or the network), then retry pw_act(action='goto', url=...)";
   const avant = previousUrl && previousUrl !== "about:blank" ? previousUrl : "";
   let fix;
@@ -125,7 +102,7 @@ export function classifyNavOutcome(
   };
 }
 
-// Adresse finale d'une navigation quand elle diffère de l'adresse demandée (redirection), sinon null.
+// Final address of a navigation when it differs from the requested one (redirect), else null.
 export function finalUrl(targetUrl: unknown, landedUrl: string | null | undefined): string | null {
   if (!landedUrl) return null;
   let demandee = String(targetUrl ?? "");
@@ -138,7 +115,7 @@ export function finalUrl(targetUrl: unknown, landedUrl: string | null | undefine
   return landedUrl === demandee ? null : landedUrl;
 }
 
-// Avertissement sur le certificat d'une page HTTPS chargée malgré tout (expiré, pas encore valide, auto-signé), sinon null.
+// Warning about the certificate of an HTTPS page loaded all the same (expired, not yet valid, self-signed), else null.
 export function tlsWarning(
   details: DetailsTls | null | undefined,
   nowS: number = Date.now() / 1000,
@@ -166,8 +143,7 @@ export function tlsWarning(
   };
 }
 
-// Indice d'authentification HTTP (401/407) joint au résultat, en anglais pour le modèle : aucun outil n'accepte d'identifiant ;
-// un secret http-auth attaché à la conversation s'applique à l'ouverture d'une session sur son origine. null sans défi.
+// HTTP authentication hint (401/407) for the model: no tool takes credentials, an http-auth secret attached to the conversation applies when a session opens on its origin. null without a challenge.
 export function authHint(httpStatus: number | null): string | null {
   if (httpStatus === 401) {
     return (

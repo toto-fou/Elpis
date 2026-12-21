@@ -1,22 +1,13 @@
 // SPDX-License-Identifier: MIT
-// ============================================================================
-//  services/browser/src/proxy_guard.ts — relais HTTP local par lequel passe TOUT le trafic du
-//  navigateur (2026-09-30).
-// ============================================================================
-//  Le navigateur est lancé avec ce relais comme proxy (boucle locale comprise :
-//  ``--proxy-bypass-list=<-loopback>``) : chaque connexion — requête http,
-//  tunnel CONNECT (https, wss), mise à niveau WebSocket — est jugée par
-//  ``verifier(hote, port)`` → ``{ ok, adresse, amont, motif }`` (en service :
-//  url_guard.verifierBac) ; la boucle locale du bac est jointe à l'adresse
-//  jugée, tout le reste part au relais de l'hôte (``amont``), qui résout, juge
-//  la destination et injecte les secrets.
-// ============================================================================
+/** services/browser/src/proxy_guard.ts — local HTTP relay for ALL browser traffic: each connection (http, CONNECT tunnel, WebSocket upgrade) is judged by `verify(host, port)`; the sandbox loopback is joined directly, the rest goes to the host relay (`upstream`), which resolves, judges and injects the secrets. */
+import fs from "fs";
 import http from "http";
 import net from "net";
+import path from "path";
 import type { Socket } from "net";
 import { noteFailure } from "./best-effort.ts";
 
-/** Jugement d'une destination : jointe directement à ``adresse``, confiée au relais de l'hôte (``amont``), ou refusée avec son motif. */
+/** Judgement of a destination: joined directly at `adresse`, handed to the host relay (`amont`), or refused with its `motif`. */
 export interface Verdict {
   ok: boolean;
   adresse?: string;
@@ -24,38 +15,40 @@ export interface Verdict {
   motif?: string;
 }
 
-/** Juge une destination (hôte, port) du navigateur. */
-export type Verificateur = (
-  hote: string,
-  port: number,
-) => Verdict | null | undefined | Promise<Verdict | null | undefined>;
+/** Judges a destination (host, port) of the browser. */
+export type Verifier = (host: string, port: number) => Promise<Verdict>;
 
-/** Relais de l'hôte : socket unix et jeton du bac. */
-interface Amont {
+/** Host relay: unix socket and token of the sandbox. */
+interface Upstream {
   socket: string;
-  jeton: string;
+  token: string;
 }
 
-/** Relais local démarré : son port sur 127.0.0.1 et sa fermeture (connexions ouvertes coupées). */
-export interface Relais {
+/** The relay's socket is the host's, like its folder: the account's shell, which writes there too, could take its place while the host is down. */
+function ofTheHost(socket: string): boolean {
+  const owner = fs.statSync(socket, { throwIfNoEntry: false })?.uid;
+  return owner !== undefined && owner === fs.statSync(path.dirname(socket)).uid;
+}
+
+/** Started local relay: its port on 127.0.0.1 and its closing (open connections cut). */
+export interface Relay {
   port: number;
   close: () => Promise<void>;
 }
 
-/** Réglages du relais local ; ``verifier`` est exigé. */
-interface OptionsRelais {
-  verifier?: Verificateur;
-  port?: number;
-  journal?: (message: string) => void;
-  amont?: Amont | null;
+/** Settings of the local relay; `upstream` is the host relay that gets the connections `verify` marks `amont: true`. */
+interface RelayOptions {
+  verify: Verifier;
+  log?: (message: string) => void;
+  upstream?: Upstream;
 }
 
-/** Refus d'un tunnel par le relais de l'hôte, avec sa réponse brute. */
-interface ErreurTunnel extends Error {
-  reponse?: Buffer;
+/** Refusal of a tunnel by the host relay, with its raw reply. */
+interface TunnelError extends Error {
+  reply?: Buffer;
 }
 
-const _SAUT_PAR_SAUT = new Set([
+const _HOP_BY_HOP = new Set([
   "proxy-connection",
   "proxy-authorization",
   "connection",
@@ -66,34 +59,21 @@ const _SAUT_PAR_SAUT = new Set([
   "upgrade",
 ]);
 
-/**
- * En-têtes d'une réponse amont à rendre au navigateur, d'après ``rawHeaders``
- * (``[nom, valeur, nom, valeur…]``) : un en-tête répété le reste. ``r.headers``
- * de Node réunit les répétitions en une ligne (« Negotiate, NTLM ») ; pour
- * ``WWW-Authenticate``, le navigateur n'y reconnaît plus aucun schéma et
- * n'envoie jamais les identifiants (401 sans fin sur un site IIS/AD).
- */
-export function entetesReponse(
-  brut: readonly string[] | null | undefined,
-): Record<string, string | string[]> {
-  const sortie: Record<string, string | string[]> = Object.create(null);
-  for (let i = 0; i + 1 < (brut || []).length; i += 2) {
-    const k = String(brut![i]).toLowerCase();
-    if (_SAUT_PAR_SAUT.has(k)) continue;
-    if (k in sortie) sortie[k] = ([] as string[]).concat(sortie[k]!, brut![i + 1]!);
-    else sortie[k] = brut![i + 1]!;
+/** Headers of an upstream reply to give the browser, from `rawHeaders` (`[name, value, name, value…]`): a repeated header stays repeated, since Node's `r.headers` joins repeats ("Negotiate, NTLM") and the browser then recognizes no `WWW-Authenticate` scheme and never sends credentials (endless 401 on an IIS/AD site). */
+export function replyHeaders(raw: readonly string[] | null | undefined): Record<string, string | string[]> {
+  const out: Record<string, string | string[]> = Object.create(null);
+  for (let i = 0; i + 1 < (raw || []).length; i += 2) {
+    const k = String(raw![i]).toLowerCase();
+    if (_HOP_BY_HOP.has(k)) continue;
+    if (k in out) out[k] = ([] as string[]).concat(out[k]!, raw![i + 1]!);
+    else out[k] = raw![i + 1]!;
   }
-  return sortie;
+  return out;
 }
 
-// Une connexion amont PAR connexion du navigateur. L'agent global de Node
-// partage ses connexions entre toutes les requêtes : une connexion
-// authentifiée (NTLM, Negotiate : l'identité tient à la connexion) servait
-// alors la requête suivante, d'où qu'elle vienne — y compris d'une autre
-// session, sans identifiants. Et sans keep-alive (Node < 19), la poignée de
-// main NTLM changeait de connexion à chaque étape et échouait.
+// One upstream connection PER browser connection: Node's global agent shares connections between requests, so an authenticated connection (NTLM, Negotiate: identity belongs to the connection) would serve the next request from anywhere, even another session without credentials; without keep-alive (Node < 19) the NTLM handshake changed connection at each step and failed.
 const _agents = new WeakMap<Socket, http.Agent>();
-function _agentPour(socket: Socket): http.Agent {
+function _agentFor(socket: Socket): http.Agent {
   let agent = _agents.get(socket);
   if (!agent) {
     agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
@@ -103,191 +83,170 @@ function _agentPour(socket: Socket): http.Agent {
   return agent;
 }
 
-function _hotePort(brut: unknown, portDefaut: number): { hote: string; port: number } | null {
-  const s = String(brut || "");
+function _hostPort(raw: unknown, defaultPort: number): { host: string; port: number } | null {
+  const s = String(raw || "");
   const m = /^\[([^\]]+)\](?::(\d+))?$/.exec(s) || /^([^:]+)(?::(\d+))?$/.exec(s);
   if (!m) return null;
-  const port = m[2] ? parseInt(m[2], 10) : portDefaut;
+  const port = m[2] ? parseInt(m[2], 10) : defaultPort;
   if (!(port > 0 && port < 65536)) return null;
-  return { hote: m[1]!.toLowerCase(), port };
+  return { host: m[1]!.toLowerCase(), port };
 }
 
-function _pageRefus(motif: string | undefined): string {
-  const texte =
-    `Address refused by the browser policy: ${motif}. ` +
+function _refusalPage(reason: string | undefined): string {
+  const text =
+    `Address refused by the browser policy: ${reason}. ` +
     "The browser reaches only http(s) sites allowed by the sandbox network profile and sites served inside the sandbox (localhost).";
-  return `<!doctype html><meta charset="utf-8"><title>Address refused</title><p>${texte
+  return `<!doctype html><meta charset="utf-8"><title>Address refused</title><p>${text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")}</p>`;
 }
 
-// En-tête d'authentification auprès du relais de l'hôte, ligne CRLF comprise ; vide sans jeton.
-function _authAmont(amont: Amont | null | undefined): string {
-  return amont && amont.jeton ? `Proxy-Authorization: Bearer ${amont.jeton}\r\n` : "";
-}
-
-/**
- * Tunnel CONNECT ouvert par le relais de l'hôte (socket unix ``amont.socket``) : le socket établi,
- * ou un rejet portant la réponse brute du relais (``e.reponse``) s'il refuse.
- */
-function tunnelAmont(amont: Amont, cible: string): Promise<Socket> {
+/** CONNECT tunnel opened by the host relay (unix socket `upstream.socket`): the established socket, or a rejection carrying the raw reply of the relay (`e.reply`) when it refuses. */
+function upstreamTunnel(upstream: Upstream, target: string): Promise<Socket> {
   return new Promise((resolve, reject) => {
-    const s = net.connect(amont.socket);
-    let tampon = Buffer.alloc(0);
-    const echec = (e: Error) => {
+    const s = net.connect(upstream.socket);
+    let buffer = Buffer.alloc(0);
+    const fail = (e: Error) => {
       s.destroy();
       reject(e);
     };
-    const lire = (d: Buffer) => {
-      tampon = Buffer.concat([tampon, d]);
-      const fin = tampon.indexOf("\r\n\r\n");
-      if (fin < 0) {
-        if (tampon.length > 16384) echec(new Error("réponse du relais trop longue"));
+    const read = (d: Buffer) => {
+      buffer = Buffer.concat([buffer, d]);
+      const headEnd = buffer.indexOf("\r\n\r\n");
+      if (headEnd < 0) {
+        if (buffer.length > 16384) fail(new Error("relay reply too long"));
         return;
       }
-      s.off("data", lire);
-      s.off("error", echec);
-      const reste = tampon.subarray(fin + 4);
-      if (/^HTTP\/1\.[01] 200/.test(tampon.subarray(0, fin).toString("latin1"))) {
-        if (reste.length) s.unshift(reste);
+      s.off("data", read);
+      s.off("error", fail);
+      const rest = buffer.subarray(headEnd + 4);
+      if (/^HTTP\/1\.[01] 200/.test(buffer.subarray(0, headEnd).toString("latin1"))) {
+        if (rest.length) s.unshift(rest);
         return resolve(s);
       }
       s.destroy();
-      reject(Object.assign(new Error("tunnel refusé par le relais"), { reponse: tampon }));
+      reject(Object.assign(new Error("tunnel refused by the relay"), { reply: buffer }));
     };
-    s.on("data", lire);
-    s.once("error", echec);
-    s.write(`CONNECT ${cible} HTTP/1.1\r\nHost: ${cible}\r\n${_authAmont(amont)}\r\n`);
+    s.on("data", read);
+    s.once("error", fail);
+    s.write(
+      `CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\nProxy-Authorization: Bearer ${upstream.token}\r\n\r\n`,
+    );
   });
 }
 
-/**
- * Démarre le relais sur 127.0.0.1 (port libre si ``port`` = 0).
- * ``amont`` : ``{ socket, jeton }`` du relais de l'hôte, où partent les connexions que
- * ``verifier`` marque ``amont: true``.
- * → Promise<{ port, close() }>.
- */
-export function demarrerRelais({
-  verifier,
-  port = 0,
-  journal = () => {},
-  amont = null,
-}: OptionsRelais = {}): Promise<Relais> {
-  if (typeof verifier !== "function") throw new Error("verifier requis");
-  const serveur = http.createServer();
+/** Starts the relay on a free port of 127.0.0.1; resolves to its port and `close()`. */
+export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): Promise<Relay> {
+  const server = http.createServer();
 
-  async function juger(hote: string, port: number): Promise<Verdict> {
+  async function judge(host: string, port: number): Promise<Verdict> {
     try {
-      const v = await verifier!(hote, port);
-      if (v && v.ok && v.amont && amont) return v;
-      return v && v.ok && v.adresse ? v : { ok: false, motif: (v && v.motif) || "destination refusée" };
+      const v = await verify(host, port);
+      return v.amont && !(upstream && ofTheHost(upstream.socket))
+        ? { ok: false, motif: "the Elpis server does not answer" }
+        : v;
     } catch (e) {
-      noteFailure("proxy_guard.juger", e);
-      return { ok: false, motif: "vérification impossible" };
+      noteFailure("proxy_guard.judge", e);
+      return { ok: false, motif: "verification failed" };
     }
   }
 
-  // Requêtes http en clair (forme absolue : GET http://hote:port/chemin).
-  // eslint-disable-next-line @typescript-eslint/no-misused-promises -- écouteur d'événement : jugement attendu, aucune promesse rejetée
-  serveur.on("request", async (req, res) => {
-    req.on("error", () => {}); // client parti pendant le jugement : rien à faire
-    let cible;
-    try {
-      cible = new URL(req.url!);
-    } catch {
-      cible = null;
-    }
-    if (!cible || cible.protocol !== "http:") {
+  // Plain http requests (absolute form: GET http://host:port/path).
+  // eslint-disable-next-line @typescript-eslint/no-misused-promises -- event listener: the judgement is awaited, no promise is rejected
+  server.on("request", async (req, res) => {
+    req.on("error", () => {}); // client gone during the judgement: nothing to do
+    const target = URL.parse(req.url!);
+    if (!target || target.protocol !== "http:") {
       res.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
-      return void res.end("Requête de proxy invalide.");
+      return void res.end("Invalid proxy request.");
     }
-    const hp = _hotePort(cible.host, 80);
-    const v: Verdict = hp ? await juger(hp.hote, hp.port) : { ok: false, motif: "malformed address" };
+    const hp = _hostPort(target.host, 80);
+    const v: Verdict = hp ? await judge(hp.host, hp.port) : { ok: false, motif: "malformed address" };
     if (!v.ok) {
-      journal(`refus http ${cible.host} : ${v.motif}`);
+      log(`refused http ${target.host}: ${v.motif}`);
       res.writeHead(403, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-      return void res.end(_pageRefus(v.motif));
+      return void res.end(_refusalPage(v.motif));
     }
-    const entetes: http.OutgoingHttpHeaders = {};
+    const headers: http.OutgoingHttpHeaders = {};
     for (const [k, val] of Object.entries(req.headers)) {
-      if (!_SAUT_PAR_SAUT.has(k.toLowerCase())) entetes[k] = val;
+      if (!_HOP_BY_HOP.has(k.toLowerCase())) headers[k] = val;
     }
-    entetes.host = cible.host;
-    if (v.amont && amont!.jeton) entetes["proxy-authorization"] = `Bearer ${amont!.jeton}`;
+    headers.host = target.host;
+    if (v.amont) headers["proxy-authorization"] = `Bearer ${upstream!.token}`;
     const destination = v.amont
-      ? { socketPath: amont!.socket, path: cible.href }
-      : { host: v.adresse, port: hp!.port, path: cible.pathname + cible.search };
-    const sortant = http.request(
+      ? { socketPath: upstream!.socket, path: target.href }
+      : { host: v.adresse, port: hp!.port, path: target.pathname + target.search };
+    const outgoing = http.request(
       {
         ...destination,
         method: req.method,
-        headers: entetes,
+        headers,
         setHost: false,
-        agent: _agentPour(req.socket),
+        agent: _agentFor(req.socket),
       },
       (r) => {
-        res.writeHead(r.statusCode || 502, r.statusMessage, entetesReponse(r.rawHeaders));
+        res.writeHead(r.statusCode || 502, r.statusMessage, replyHeaders(r.rawHeaders));
         r.pipe(res);
       },
     );
-    sortant.on("error", () => {
+    outgoing.on("error", () => {
       if (!res.headersSent) res.writeHead(502);
       res.end();
     });
-    // Le navigateur abandonne (onglet fermé, flux long coupé) : la
-    // connexion amont ne doit pas lui survivre.
+    // The browser gives up (tab closed, long stream cut): the upstream connection must not outlive it.
     res.on("close", () => {
-      if (!sortant.destroyed) sortant.destroy();
+      if (!outgoing.destroyed) outgoing.destroy();
     });
-    req.pipe(sortant);
+    req.pipe(outgoing);
   });
 
-  // Tunnels (https, wss) : CONNECT hote:port.
-  // eslint-disable-next-line @typescript-eslint/no-misused-promises -- écouteur d'événement : jugement attendu, aucune promesse rejetée
-  serveur.on("connect", async (req, client, tete) => {
-    // AVANT tout await : pendant l'événement, Node retire son propre
-    // écouteur d'erreur du socket ; une coupure du client pendant le
-    // jugement ferait sinon tomber tout le service.
+  // Tunnels (https, wss): CONNECT host:port.
+  // eslint-disable-next-line @typescript-eslint/no-misused-promises -- event listener: the judgement is awaited, no promise is rejected
+  server.on("connect", async (req, client, head) => {
+    // BEFORE any await: during the event Node removes its own error listener from the socket, so a client drop while judging would bring the whole service down.
     client.on("error", () => client.destroy());
-    const hp = _hotePort(req.url, 443);
-    const v: Verdict = hp ? await juger(hp.hote, hp.port) : { ok: false, motif: "malformed address" };
+    const hp = _hostPort(req.url, 443);
+    const v: Verdict = hp ? await judge(hp.host, hp.port) : { ok: false, motif: "malformed address" };
     if (client.destroyed) return;
     if (!v.ok) {
-      journal(`refus tunnel ${req.url} : ${v.motif}`);
+      log(`refused tunnel ${req.url}: ${v.motif}`);
       client.end("HTTP/1.1 403 Forbidden\r\ncontent-length: 0\r\n\r\n");
       return;
     }
     if (v.amont) {
       let s;
       try {
-        s = await tunnelAmont(amont!, `${hp!.hote.includes(":") ? `[${hp!.hote}]` : hp!.hote}:${hp!.port}`);
+        s = await upstreamTunnel(
+          upstream!,
+          `${hp!.host.includes(":") ? `[${hp!.host}]` : hp!.host}:${hp!.port}`,
+        );
       } catch (e) {
         if (!client.destroyed)
-          client.end((e as ErreurTunnel).reponse || "HTTP/1.1 502 Bad Gateway\r\ncontent-length: 0\r\n\r\n");
+          client.end((e as TunnelError).reply || "HTTP/1.1 502 Bad Gateway\r\ncontent-length: 0\r\n\r\n");
         return;
       }
       if (client.destroyed) return void s.destroy();
       client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-      if (tete && tete.length) s.write(tete);
+      if (head && head.length) s.write(head);
       s.pipe(client);
       client.pipe(s);
-      const coupe = () => {
+      const closeTunnel = () => {
         s.destroy();
         client.destroy();
       };
-      s.on("error", coupe);
-      client.on("error", coupe);
-      client.on("close", coupe);
-      s.on("close", coupe);
+      s.on("error", closeTunnel);
+      client.on("error", closeTunnel);
+      client.on("close", closeTunnel);
+      s.on("close", closeTunnel);
       return;
     }
     const direct = net.connect(hp!.port, v.adresse!, () => {
       client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-      if (tete && tete.length) direct.write(tete);
+      if (head && head.length) direct.write(head);
       direct.pipe(client);
       client.pipe(direct);
     });
-    const fin = () => {
+    const closeDirect = () => {
       direct.destroy();
       client.destroy();
     };
@@ -295,79 +254,74 @@ export function demarrerRelais({
       try {
         client.end("HTTP/1.1 502 Bad Gateway\r\n\r\n");
       } catch (e) {
-        noteFailure("proxy_guard.fin", e);
-        /* client déjà parti */
+        noteFailure("proxy_guard.end", e);
+        /* client already gone */
       }
-      fin();
+      closeDirect();
     });
-    client.on("error", fin);
+    client.on("error", closeDirect);
   });
 
-  // ws:// sans tunnel : mise à niveau en forme absolue.
-  // eslint-disable-next-line @typescript-eslint/no-misused-promises -- écouteur d'événement : jugement attendu, aucune promesse rejetée
-  serveur.on("upgrade", async (req, client, tete) => {
-    client.on("error", () => client.destroy()); // avant tout await (cf. CONNECT)
-    let cible;
-    try {
-      cible = new URL(req.url!);
-    } catch {
-      cible = null;
-    }
-    const hp = cible ? _hotePort(cible.host, 80) : null;
-    const v: Verdict = hp ? await juger(hp.hote, hp.port) : { ok: false, motif: "malformed address" };
+  // ws:// without tunnel: upgrade in absolute form.
+  // eslint-disable-next-line @typescript-eslint/no-misused-promises -- event listener: the judgement is awaited, no promise is rejected
+  server.on("upgrade", async (req, client, head) => {
+    client.on("error", () => client.destroy()); // before any await (see CONNECT)
+    const target = URL.parse(req.url!);
+    const hp = target ? _hostPort(target.host, 80) : null;
+    const v: Verdict = hp ? await judge(hp.host, hp.port) : { ok: false, motif: "malformed address" };
     if (client.destroyed) return;
     if (!v.ok) {
       client.end("HTTP/1.1 403 Forbidden\r\ncontent-length: 0\r\n\r\n");
       return;
     }
-    const relaye = Boolean(v.amont);
-    const ouvrir = (fn: () => void) =>
-      relaye ? net.connect(amont!.socket, fn) : net.connect(hp!.port, v.adresse!, fn);
-    const amontWs = ouvrir(() => {
-      const lignes = [`${req.method} ${relaye ? cible!.href : cible!.pathname + cible!.search} HTTP/1.1`];
+    const relayed = Boolean(v.amont);
+    const open = (fn: () => void) =>
+      relayed ? net.connect(upstream!.socket, fn) : net.connect(hp!.port, v.adresse!, fn);
+    const upstreamWs = open(() => {
+      const lines = [`${req.method} ${relayed ? target!.href : target!.pathname + target!.search} HTTP/1.1`];
       for (let i = 0; i < req.rawHeaders.length; i += 2) {
         const k = req.rawHeaders[i]!;
         if (/^proxy-/i.test(k)) continue;
-        lignes.push(`${k}: ${req.rawHeaders[i + 1]}`);
+        lines.push(`${k}: ${req.rawHeaders[i + 1]}`);
       }
-      if (relaye && amont!.jeton) lignes.push(`Proxy-Authorization: Bearer ${amont!.jeton}`);
-      amontWs.write(lignes.join("\r\n") + "\r\n\r\n");
-      if (tete && tete.length) amontWs.write(tete);
-      amontWs.pipe(client);
-      client.pipe(amontWs);
+      if (relayed) lines.push(`Proxy-Authorization: Bearer ${upstream!.token}`);
+      upstreamWs.write(lines.join("\r\n") + "\r\n\r\n");
+      if (head && head.length) upstreamWs.write(head);
+      upstreamWs.pipe(client);
+      client.pipe(upstreamWs);
     });
-    const fin = () => {
-      amontWs.destroy();
+    const closeBoth = () => {
+      upstreamWs.destroy();
       client.destroy();
     };
-    amontWs.on("error", fin);
-    client.on("error", fin);
+    upstreamWs.on("error", closeBoth);
+    client.on("error", closeBoth);
   });
 
-  serveur.on("clientError", (_e, s) => {
+  server.on("clientError", (_e, s) => {
     try {
       s.end("HTTP/1.1 400 Bad Request\r\n\r\n");
     } catch (e) {
-      noteFailure("proxy_guard.fin", e);
-      /* socket déjà fermé */
+      noteFailure("proxy_guard.end", e);
+      /* socket already closed */
     }
   });
-  // Connexions ouvertes (tunnels compris), coupées à la fermeture du relais.
-  const ouvertes = new Set<Socket>();
-  serveur.on("connection", (c) => {
-    ouvertes.add(c);
-    c.once("close", () => ouvertes.delete(c));
+  // Open connections (tunnels included), cut when the relay closes.
+  const openSockets = new Set<Socket>();
+  server.on("connection", (c) => {
+    openSockets.add(c);
+    c.once("close", () => openSockets.delete(c));
   });
 
   return new Promise((resolve, reject) => {
-    serveur.once("error", reject);
-    serveur.listen(port, "127.0.0.1", () => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
       resolve({
-        port: (serveur.address() as net.AddressInfo).port,
+        port: (server.address() as net.AddressInfo).port,
         close: () =>
           new Promise((r) => {
-            serveur.close(() => r());
-            for (const c of ouvertes) c.destroy();
+            server.close(() => r());
+            for (const c of openSockets) c.destroy();
           }),
       });
     });

@@ -80,7 +80,7 @@ export function nettoyer(): void {
   })();
   if (uid !== null && uid !== String(COMPTE.id))
     throw new Error(`${nom} appartient à une autre instance (user_id=${uid}) : rien supprimé`);
-  if (uid !== null) docker("rm", "-f", nom);
+  if (uid !== null) docker("rm", "-fv", nom);
   const bacs = path.join(RACINE, "user_sandboxes");
   // Fichiers de /work passés à l'utilisateur du conteneur : supprimés par un conteneur jetable de l'image sandbox.
   if (existsSync(path.join(bacs, COMPTE.username))) {

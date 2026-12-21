@@ -19,7 +19,7 @@ export {
 } from "./profils";
 export { DEFAULT_IMAGE, effectiveImage } from "./image";
 export { profilFiltre, RUN_SPEC } from "./durcissement";
-export { WORK_SUBDIR } from "./travail";
+export { AGENT_RUN_DIR, BROWSER_STATES_DIR, WORK_SUBDIR } from "./travail";
 export { adressesEpinglables, PLAGES_LOCALES, PLAGES_METADONNEES, releveHote, resoudreIpv4 } from "./reseau";
 export { argsRunPermis, verifierMontages } from "./options-run";
 export { assainirSeuilsDisque, diskThresholdsFrom } from "./seuils-disque";

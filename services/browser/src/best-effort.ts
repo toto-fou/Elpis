@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** services/browser/src/best-effort.ts — traced best-effort calls for Playwright; local twin of @elpis/common bestEffort (the service is bundled and runs alone in the sandbox, without the core's journal). */
 
+import type { Page } from "playwright";
+
 // Messages of Playwright 1.65: its client TargetClosedError keeps the name "Error", so only the message tells it apart.
 const CLOSED_OR_NAVIGATING =
   /target (page, context or browser )?(has been )?closed|(page|context|browser) has been closed|page crashed|frame (has been|was) detached|navigating frame was detached|element is not attached to the dom|execution context was destroyed|navigation interrupted|navigation failed|session closed|net::err_aborted|route is already handled/iu;
@@ -108,6 +110,10 @@ export function tolerated<F>(label: string, fallback?: F): (e: unknown) => F | u
     return fallback;
   };
 }
+
+/** Network idle, waited at most `ms`; a page that never goes idle is not a failure. */
+export const networkQuiet = (page: Page, ms = 3000): Promise<void> =>
+  page.waitForLoadState("networkidle", { timeout: ms }).catch(tolerated("networkQuiet"));
 
 /** For a `catch (e)`: an expected failure is traced at debug and swallowed; anything else is rethrown. */
 export function handleExpected(label: string, e: unknown): void {

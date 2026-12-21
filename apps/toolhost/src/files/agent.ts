@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/agent.ts — client de l'agent d'UN bac à sable (sandbox/agent_client.py) : HTTP sur `<P>/.elpis-agent/agent.sock` saisi sans suivre de lien, démarrage à la demande, version vérifiée, réponses bornées et tenues pour non fiables. */
 import { createHash } from "node:crypto";
-import { closeSync, constants, createReadStream, fstatSync, openSync, readFileSync, statSync } from "node:fs";
+import { closeSync, createReadStream, readFileSync, statSync } from "node:fs";
 import { mkdtemp, open, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { Readable } from "node:stream";
@@ -32,7 +32,7 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { nestedDeeperThan } from "@elpis/contracts";
-import { O_PATH } from "@elpis/security";
+import { saisirSocket } from "@elpis/security";
 import { Client } from "undici";
 import type { Dispatcher } from "undici";
 import type { z } from "zod";
@@ -122,7 +122,6 @@ export const PETIT = 1 << 16;
 export const TRAME_D = 1 << 22;
 export const TRAME_J = 1 << 18;
 export const LIGNE_MAX = 1 << 15;
-const O_CLOEXEC = 0o2000000;
 const EN_TETES: Readonly<Record<string, string>> = { "accept-encoding": "identity" };
 const PASSIF: Readonly<Record<string, string>> = { "x-elpis-passive": "1" };
 
@@ -532,18 +531,8 @@ interface Connexion {
 function connexion(socket: string, attenteS: number): Connexion {
   let fd: number;
   try {
-    fd = openSync(socket, O_PATH | constants.O_NOFOLLOW | O_CLOEXEC);
+    fd = saisirSocket(socket);
   } catch {
-    throw new Absent();
-  }
-  let estSocket: boolean;
-  try {
-    estSocket = fstatSync(fd).isSocket();
-  } catch {
-    estSocket = false;
-  }
-  if (!estSocket) {
-    closeSync(fd);
     throw new Absent();
   }
   const client = new Client("http://agent", {

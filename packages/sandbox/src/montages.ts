@@ -7,35 +7,33 @@ import path from "node:path";
 import { realpathLenient } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 
-/** `AGENT_DIR` monté en lecture seule. */
+/** The agent's folder, mounted read-only. */
 export const AGENT_MOUNT = "/opt/elpis/agent";
-/** `<P>/.elpis-agent`, monté sur `/run/elpis`. */
-export const AGENT_RUN_DIR = ".elpis-agent";
 export const AGENT_SOCKET = "/run/elpis/agent.sock";
-/** `<SANDBOX_DIR>/.elpis-relay` : sockets du relais Git de l'hôte. */
+/** `<SANDBOX_DIR>/.elpis-relay`: sockets of the host's Git relay. */
 export const RELAY_DIR = ".elpis-relay";
-/** `RELAIS_DOSSIER` de agent/server.py. */
+/** The same folder as the agent sees it (services/sandbox-agent/server.py). */
 export const RELAY_MOUNT = "/run/elpis-relay";
 
-/** Surcharge de test du dossier de l'agent (`null` : celui du dépôt). */
+/** Test override of the agent's folder (`null`: the one of the repository). */
 export const reglagesMontages: { agentDir: string | null } = { agentDir: null };
 
-/** `AGENT_DIR` : dossier résolu de `services/sandbox-agent/` (étiquette `elpis.agent`). */
+/** Resolved folder of `services/sandbox-agent/` (label `elpis.agent`). */
 export function agentDir(): string {
   return (
     reglagesMontages.agentDir ?? realpathLenient(path.posix.join(racineDepot(), "services/sandbox-agent"))
   );
 }
 
-/** `_AGENT_EMPREINTE` : 12 hex du SHA-256 du chemin de l'agent ; le changer fait recréer les conteneurs. */
+/** 12 hex of the SHA-256 of the agent's path; a change recreates the containers. */
 export function agentEmpreinte(): string {
   return createHash("sha256").update(agentDir(), "utf8").digest("hex").slice(0, 12);
 }
 
-/** Script de démarrage du conteneur, dans le dossier de l'agent (monté en lecture seule). */
+/** Start script of the container, in the agent's folder (mounted read-only). */
 export const SCRIPT_DEMARRAGE = `${AGENT_MOUNT}/demarrage.sh`;
 
-/** Étiquette `elpis.entry` : 12 hex du SHA-256 du script de démarrage ; le changer fait recréer les conteneurs, son absence lève. */
+/** Label `elpis.entry`: 12 hex of the SHA-256 of the start script; a change recreates the containers, its absence throws. */
 export function empreinteDemarrage(): string {
   return createHash("sha256")
     .update(readFileSync(path.posix.join(agentDir(), "demarrage.sh")))

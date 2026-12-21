@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/interaction.ts — gestes sur un élément résolu : ancêtre interactif, surcouches retirées, champ de formulaire d'un libellé, ancêtres pour la mémoire AX, clic intelligent, souris humaine. */
+/** services/browser/src/interaction.ts — gestures on a resolved element: interactive ancestor, overlays removed, form field of a label, ancestors for the AX memory, smart click. */
 import type { Frame, Locator, Page } from "playwright";
 
 import {
@@ -14,10 +14,9 @@ import { codeErreur } from "./result_util.ts";
 import type { ParamsCible } from "./result_util.ts";
 import { noteFailure, tolerated } from "./best-effort.ts";
 
-/** Champ de formulaire visé par resolveFormInput. */
 type ChampFormulaire = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
-/** Champ trouvé dans la page pour un libellé ou un texte voisin : méthode, et sélecteur pour le relocaliser. */
+/** Field found in the page for a label or a nearby text: method, and selector to locate it again. */
 interface ChampResolu {
   method: string;
   id?: string;
@@ -25,13 +24,13 @@ interface ChampResolu {
   index?: boolean;
 }
 
-/** Champ de formulaire réel d'un libellé, et la méthode qui l'a trouvé. */
+/** Real form field of a label, and the method that found it. */
 interface ChampFormulaireResolu {
   locator: Locator;
   method: string;
 }
 
-/** Ancêtre sémantique d'un élément pour la mémoire AX (le plus proche d'abord). */
+/** Semantic ancestor of an element for the AX memory (closest first). */
 interface AncetreAx {
   tag: string;
   role: string;
@@ -41,18 +40,15 @@ interface AncetreAx {
 
 type OptionsClicPw = NonNullable<Parameters<Locator["click"]>[0]>;
 
-/** Options de smartClick. */
 interface OptionsSmartClick {
   timeout?: number;
   button?: OptionsClicPw["button"];
-  modifiers?: OptionsClicPw["modifiers"];
-  human?: boolean;
-  /** Point de clic dans l'élément, en pixels depuis son coin haut gauche. */
+  /** Click point in the element, in pixels from its top left corner. */
   position?: { x: number; y: number } | null;
   params?: ParamsCible | null;
 }
 
-/** Élément cliqué : point de clic vérifié (`pointDeClic`) ou nœud décrit (`decrireNoeud`). */
+/** Clicked element: checked click point (`pointDeClic`) or described node (`decrireNoeud`). */
 export interface ElementClique {
   css: string;
   role?: string;
@@ -61,7 +57,7 @@ export interface ElementClique {
   disabled?: true;
 }
 
-/** Clic réussi de smartClick ; `locator` et `cadre` absents d'un clic par coordonnées. */
+/** Click of smartClick that worked; a click by coordinates has neither `locator` nor `cadre`. */
 interface ClicReussi {
   success: true;
   strategy: string;
@@ -71,13 +67,7 @@ interface ClicReussi {
   cadre?: Page | Frame | null;
 }
 
-/** Point d'une trajectoire de souris. */
-interface Point {
-  x: number;
-  y: number;
-}
-
-// Premier élément visible d'une liste (les `max` premiers examinés), null sinon.
+// First visible element of a list (the first `max` are looked at), else null.
 export async function premierVisible(loc: Locator, max = 10): Promise<Locator | null> {
   const n = Math.min(await loc.count().catch(tolerated("interaction.count", 0)), max);
   for (let i = 0; i < n; i++)
@@ -86,7 +76,7 @@ export async function premierVisible(loc: Locator, max = 10): Promise<Locator | 
   return null;
 }
 
-// Élément visible le plus intérieur d'une liste (aucun autre élément de la liste en dessous) : le bouton, pas la page qui le contient.
+// Innermost visible element of a list (none of the others below it): the button, not the page that holds it.
 export async function plusInterieurVisible(loc: Locator): Promise<Locator | null> {
   const k = await loc
     .evaluateAll((els) => {
@@ -104,30 +94,14 @@ export async function plusInterieurVisible(loc: Locator): Promise<Locator | null
   return k >= 0 ? loc.nth(k) : null;
 }
 
-// Remonte d'un nœud de texte vers l'ancêtre RÉELLEMENT interactif.
-//
-// Motif canonique des applis à base de <div> (GWT, GXT, SmartGWT, ExtJS) :
-//     <div class="x-btn"><table><tr><td class="x-btn-text"><span>Valider</span>
-// getByText() rend le <span>. Cliquer dessus marche par bouillonnement, mais
-// fill/check/hover/état visent le mauvais nœud, et l'ancêtre porte souvent le
-// vrai `cursor:pointer`, le `disabled`, le rôle.
-//
-// Historique : cette fonction a longtemps été un stub `return null`, alors que
-// ses deux appelants testaient son résultat et annonçaient une stratégie
-// `text+climb` qui ne pouvait jamais se produire (audit 2026-08-08).
-//
-// Règle : on ne remonte QUE si l'ancêtre reste « serré » autour du texte
-// (aire ≤ 6× celle du nœud de départ) — sinon on finit sur <body> et on clique
-// n'importe où. Retourne null quand rien de mieux n'est trouvé.
+// From a text node up to the ancestor that really is interactive (apps built on <div> put the handler, the role and the state there), as long as it stays tight around the text (area at most 6 times); null when nothing better is found.
 export async function climbToInteractive(_locator: Locator): Promise<Locator | null> {
   try {
     const handle = await _locator
       .elementHandle({ timeout: 500 })
       .catch(tolerated("interaction.elementHandle", null));
     if (!handle) return null;
-    // On renvoie un CHEMIN, pas un handle : marquer le nœud (setAttribute)
-    // déclencherait les MutationObserver de la page — précisément ce que
-    // font les frameworks qu'on essaie d'aider.
+    // A path, not a handle: marking the node would trigger the MutationObserver of the page.
     const xpath = await handle
       .evaluate((el) => {
         const INTERACTIVE_TAGS = new Set(["a", "button", "input", "select", "textarea", "label", "summary"]);
@@ -180,13 +154,13 @@ export async function climbToInteractive(_locator: Locator): Promise<Locator | n
         }
         const startRect = el.getBoundingClientRect();
         const startArea = Math.max(1, startRect.width * startRect.height);
-        // Le nœud de départ est déjà le bon : ne rien faire.
+        // The starting node is already the right one.
         if (looksInteractive(el)) return null;
         let node = el.parentElement;
         let hops = 0;
         while (node && hops < 6 && node.tagName !== "BODY" && node.tagName !== "HTML") {
           const r = node.getBoundingClientRect();
-          if (r.width * r.height > startArea * 6) break; // trop large : on s'arrête
+          if (r.width * r.height > startArea * 6) break; // too wide: stop
           if (looksInteractive(node)) return absXPath(node);
           node = node.parentElement;
           hops++;
@@ -201,8 +175,7 @@ export async function climbToInteractive(_locator: Locator): Promise<Locator | n
       /* handle already gone */
     }
     if (!xpath) return null;
-    // Les deux appelants construisent leur locator sur la page principale
-    // (getByText / xpath) — on relocalise donc dans le même contexte.
+    // Both callers build their locator on the main page: it is located again there.
     const loc = _locator.page().locator(`xpath=${xpath}`).first();
     if ((await loc.count().catch(tolerated("interaction.count", 0))) === 0) return null;
     return loc;
@@ -370,18 +343,14 @@ export async function safeRemoveOverlays(page: Page, aggressive = false): Promis
   }
 }
 
-// ==========================================
-// SMART LABEL → INPUT RESOLUTION
-// ==========================================
-// When a selector matches a <label> or text near a form field,
-// find the actual input element to fill.
+// From a <label> or a text near a form field to the field to fill.
 export async function resolveFormInput(
   page: Page,
   locator: Locator,
   originalSelector: string,
 ): Promise<ChampFormulaireResolu | null> {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- le sélecteur est passé à la page, inutilisé ici
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the selector is passed to the page, unused here
     const resolved = await locator.evaluate((el, sel): ChampResolu | null => {
       const tag = el.tagName.toLowerCase();
 
@@ -404,8 +373,7 @@ export async function resolveFormInput(
         }
       }
 
-      // It's text near a form field — find the closest input
-      // Strategy: look for inputs in the same form-row, parent container, or nearby
+      // Text near a form field: the closest input of the same row or container.
       const searchContainers: HTMLElement[] = [];
       let parent = el.parentElement;
       for (let i = 0; i < 5 && parent; i++) {
@@ -496,21 +464,7 @@ export async function resolveFormInput(
   return null; // Return null = use original locator
 }
 
-// ==========================================
-// SMART CLICK — 7 STRATÉGIES CASCADÉES
-// ==========================================
-// ── AX Memory : capture DOM ancestors for hierarchy tracking ─────────
-// Called after a successful action to extract the semantic ancestor chain
-// (max 3 levels) of the acted-on element. Used by backend/ax_memory.py
-// to build a deep DOM hierarchy per page across runs.
-//
-// Returned format: [
-//   { tag: 'menu', role: 'menu', name: 'Admin', expandable: true },
-//   { tag: 'nav',  role: 'navigation', name: 'Main', expandable: false },
-//   { tag: 'header', role: 'banner', name: '', expandable: false },
-// ]
-// Order: closest ancestor first. Empty array if nothing semantic found.
-// Safe : catches all errors, returns [] on failure. Never throws.
+// Semantic ancestors (3 at most, closest first) of the element of a successful gesture, for the AX memory of the host; empty when there is none or on a failure.
 export async function captureAncestors(locator: Locator | null | undefined): Promise<AncetreAx[]> {
   if (!locator) return [];
   try {
@@ -558,11 +512,7 @@ export async function captureAncestors(locator: Locator | null | undefined): Pro
         const ariaLabel = cur.getAttribute("aria-label") || "";
         const ariaHaspopup = cur.getAttribute("aria-haspopup");
         const ariaExpanded = cur.getAttribute("aria-expanded");
-        // An ancestor qualifies as "semantic" if:
-        //   - it's a landmark tag (header/nav/main...)
-        //   - OR it has an explicit role
-        //   - OR it's expandable (menu/dropdown)
-        //   - OR it has a meaningful aria-label
+        // Semantic: a landmark tag, an explicit role, something expandable or a meaningful aria-label.
         const isSemanticTag = SEMANTIC_TAGS.has(tag);
         const isSemanticRole = role && SEMANTIC_ROLES.has(role);
         const isExpandable = ariaHaspopup !== null || ariaExpanded !== null;
@@ -614,20 +564,13 @@ export async function captureAncestors(locator: Locator | null | undefined): Pro
   }
 }
 
-// Clic par l'échelle de repli : succès seulement sur un élément réel, visible, et que le clic atteint (point vérifié avant tout clic forcé ou par coordonnées) ; sinon element_not_found, click_intercepted ou l'erreur du premier essai.
+// Click through the fallback ladder: a success only on a real, visible element that the click reaches (point checked before any forced click or click by coordinates); else element_not_found, click_intercepted or the error of the first try.
 export async function smartClick(
   page: Page,
   selector: string,
   opts: OptionsSmartClick = {},
 ): Promise<ClicReussi> {
-  const {
-    timeout = 8000,
-    button = "left",
-    modifiers = [],
-    human = false,
-    position = null,
-    params = null,
-  } = opts;
+  const { timeout = 8000, button = "left", position = null, params = null } = opts;
   const FAST = 2000;
   const resolved = await resoudreRepli(page, selector, { params, coords: true });
   const fin = (strategy: string): ClicReussi => ({
@@ -639,13 +582,12 @@ export async function smartClick(
     ...(decrit ? { element: decrit } : {}),
   });
 
-  // Shadow DOM / parcours du texte : clic par coordonnées, point vérifié dans la page
+  // Shadow DOM or text walk: click by coordinates, point checked in the page.
   if (resolved.coords) {
     if (!resolved.hit) throw erreurInterception(resolved.element, resolved.cover);
     if (resolved.element && resolved.element.disabled)
       throw erreurCodee("element_disabled", `<${resolved.element.css}> is disabled: nothing was clicked.`);
-    if (human && button === "left") await humanClick(page, resolved.coords.x, resolved.coords.y);
-    else await page.mouse.click(resolved.coords.x, resolved.coords.y, { button });
+    await page.mouse.click(resolved.coords.x, resolved.coords.y, { button });
     return {
       success: true,
       strategy: resolved.strategy,
@@ -664,24 +606,17 @@ export async function smartClick(
     ? { css: vu.tag, ...(vu.role ? { role: vu.role } : {}), ...(vu.name ? { name: vu.name } : {}) }
     : null;
 
-  // Stratégie 1 : clic Playwright (attend que l'élément soit actionnable et non couvert)
+  // 1. Playwright's click (waits until the element is actionable and not covered).
   try {
     await scrollIntoViewIfNeeded(loc);
-    if (human && button === "left") {
-      const etat = await etatClic(loc, position);
-      if (etat && etat.visible && etat.hit) {
-        await humanClick(page, etat.x, etat.y);
-        return fin("1-human");
-      }
-    }
-    await loc.click({ timeout, button, modifiers, ...(position ? { position } : {}) });
+    await loc.click({ timeout, button, ...(position ? { position } : {}) });
     return fin("1-playwright");
   } catch (e) {
     premiere = e as Error;
     errors.push(`S1: ${(e as Error).message.substring(0, 80)}`);
   }
 
-  // Stratégie 2 : bandeaux connus retirés, pointer-events rétablis, puis point vérifié
+  // 2. Known banners removed, pointer-events restored, then the point checked.
   await safeRemoveOverlays(page);
   await loc
     .evaluate((el) => {
@@ -702,21 +637,21 @@ export async function smartClick(
   if (!etat.hit) throw erreurInterception(etat.element, etat.cover);
   if (etat.disabled) throw Object.assign(premiere, { code: "element_disabled" });
   try {
-    await loc.click({ timeout: FAST, button, modifiers, ...(position ? { position } : {}) });
+    await loc.click({ timeout: FAST, button, ...(position ? { position } : {}) });
     return fin("2-overlay+pointer-fix");
   } catch (e) {
     errors.push(`S2: ${(e as Error).message.substring(0, 80)}`);
   }
 
-  // Stratégie 3 : clic forcé au point vérifié (l'élément y est le premier touché)
+  // 3. Forced click at the checked point (the element is the first one touched there).
   try {
-    await loc.click({ timeout: FAST, force: true, button, modifiers, ...(position ? { position } : {}) });
+    await loc.click({ timeout: FAST, force: true, button, ...(position ? { position } : {}) });
     return fin("3-force");
   } catch (e) {
     errors.push(`S3: ${(e as Error).message.substring(0, 80)}`);
   }
 
-  // Stratégie 5 : clic JS sur l'élément visible lui-même (un clic gauche : jamais à la place d'un autre bouton)
+  // 4. JS click on the visible element itself (a left click: never in place of another button).
   if (button === "left")
     try {
       await loc.evaluate((el: HTMLElement) => el.click());
@@ -731,46 +666,4 @@ export async function smartClick(
     ),
     { code: "click_failed" },
   );
-}
-
-// ==========================================
-// MOUVEMENT DE SOURIS HUMAIN (Courbes de Bézier)
-// ==========================================
-function bezierCurve(start: Point, end: Point, steps = 25): Point[] {
-  const cp1x = start.x + (end.x - start.x) * 0.3 + (Math.random() - 0.5) * 80;
-  const cp1y = start.y + (end.y - start.y) * 0.1 + (Math.random() - 0.5) * 80;
-  const cp2x = start.x + (end.x - start.x) * 0.7 + (Math.random() - 0.5) * 40;
-  const cp2y = start.y + (end.y - start.y) * 0.9 + (Math.random() - 0.5) * 40;
-  const points: Point[] = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const it = 1 - t;
-    points.push({
-      x: it * it * it * start.x + 3 * it * it * t * cp1x + 3 * it * t * t * cp2x + t * t * t * end.x,
-      y: it * it * it * start.y + 3 * it * it * t * cp1y + 3 * it * t * t * cp2y + t * t * t * end.y,
-    });
-  }
-  return points;
-}
-
-export async function humanMouseMove(
-  page: Page,
-  fromX: number,
-  fromY: number,
-  toX: number,
-  toY: number,
-): Promise<void> {
-  const points = bezierCurve({ x: fromX, y: fromY }, { x: toX, y: toY }, 20 + Math.floor(Math.random() * 15));
-  for (const p of points) {
-    await page.mouse.move(p.x, p.y);
-    await page.waitForTimeout(3 + Math.floor(Math.random() * 8));
-  }
-}
-
-export async function humanClick(page: Page, x: number, y: number): Promise<void> {
-  const fromX = 960 + (Math.random() - 0.5) * 200;
-  const fromY = 540 + (Math.random() - 0.5) * 200;
-  await humanMouseMove(page, fromX, fromY, x, y);
-  await page.waitForTimeout(50 + Math.floor(Math.random() * 120));
-  await page.mouse.click(x, y);
 }

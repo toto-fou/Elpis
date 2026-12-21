@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/contexte.ts — état du service passé à chaque famille de routes (sessions, refs de localisateur, verrous de démarrage, Chromium partagé, proxy du relais) et formes d'une session. */
+/** services/browser/src/contexte.ts — state of the service given to each family of routes (sessions, locator refs, start locks, shared Chromium, relay proxy) and shapes of a session. */
 import type { Browser, BrowserContext, Locator, Page } from "playwright";
 
 import type { Motif } from "./motif.ts";
@@ -65,12 +65,12 @@ export interface Simulation {
   _re?: Motif | null;
   _used?: number;
   _exhausted?: boolean;
-  /** `url_pattern` est une expression régulière (`_re`), pas une sous-chaîne. */
+  /** `url_pattern` is a regular expression (`_re`), not a substring. */
   is_regex: boolean;
   created_at: number;
 }
 
-/** Geste noté par l'enregistreur (recordEvent) : cible, valeur ou option choisie, touche, choix d'une sélection, chemin des cadres, script évalué. */
+/** Gesture noted by the recorder: target, value or chosen option, key, selection, path of the frames, evaluated script. */
 export interface GesteEnregistre extends EvenementEnregistre, EvenementSelect {
   key?: string;
   kind?: string;
@@ -78,7 +78,6 @@ export interface GesteEnregistre extends EvenementEnregistre, EvenementSelect {
   option_locator?: CibleEnregistree;
   frames?: string[];
   script?: string;
-  in_all_frames?: boolean;
 }
 
 /** Recorder of a session (pw_recorder). */
@@ -94,6 +93,8 @@ interface Enregistreur {
 
 /** Browser session of an owner: its context, active tab and journals. */
 export interface Session {
+  /** Id made by this service: the only one a file name is built from. */
+  id: string;
   context: BrowserContext;
   page: Page;
   owner: string;
@@ -103,7 +104,6 @@ export interface Session {
   networkLog: JournalReseau;
   downloads: Telechargement[];
   tabs: Page[];
-  mousePos: { x: number; y: number };
   createdAt: number;
   lastActivity: number;
   traceActive: boolean;
@@ -112,14 +112,13 @@ export interface Session {
   /** TLS policy of the vault secret the session was opened for (never reused afterwards). */
   tls: string | null;
   _frozenPings?: number;
-  screenshotCounter?: number;
+  screenshotCounter: number;
   ongletsOuverts?: Page[];
   ongletsFermes?: OngletFerme[];
-  reveilsOnglet?: (() => void)[];
   _connexionEnCours?: boolean;
-  /** Une connexion avec un secret du coffre a eu lieu sur cette session (pour sa durée de vie). */
+  /** A login with a secret of the vault took place in this session (for its lifetime). */
   _aConnecte?: boolean;
-  /** La session a été démarrée avec un HAR ou une trace. */
+  /** The session was started with a HAR or a trace. */
   _enregistre?: boolean;
   _mocksSuspendus?: boolean;
   _mocks?: Simulation[];
@@ -148,8 +147,6 @@ export interface ServiceContext {
   /** Chromium shared by the sessions, and its launch in progress. */
   navigateur: Browser | null;
   lancement: Promise<Browser> | null;
-  /** Cleanup timers, stopped at shutdown. */
-  readonly minuteries: ReturnType<typeof setInterval>[];
 }
 
 /** Fresh context of a service whose relay listens on `port`. */
@@ -161,7 +158,6 @@ export function creerContexte(port: number): ServiceContext {
     proxy: { server: `http://127.0.0.1:${port}`, bypass: "<-loopback>" },
     navigateur: null,
     lancement: null,
-    minuteries: [],
   };
 }
 
@@ -172,18 +168,18 @@ declare module "express" {
     sessionId?: string;
     /** Arrival time of the call. */
     recuA?: number;
-    /** Step of the call, once reserved (pasDeLAppel). */
+    /** Step of the call, once reserved (callStep). */
     pas?: number;
   }
 }
 
 declare module "playwright-core" {
   interface Page {
-    /** Journaux console et réseau attachés (attachPageLoggers). */
+    /** Console and network logs attached. */
     __pwLoggersAttached?: boolean;
-    /** Popups et fermetures suivies (suivreOnglets). */
+    /** Popups and closings followed. */
     __elpisOngletsSuivis?: boolean;
-    /** Fermé par le service lui-même, non annoncé comme fermé par la page. */
+    /** Closed by the service itself: not announced as closed by the page. */
     __elpisFermeParService?: boolean;
   }
 }

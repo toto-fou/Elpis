@@ -1,30 +1,31 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/routes/enregistreur.ts — /recorder/* : enregistreur de gestes et son script (playwright, cypress, robot, json) écrit dans /work/recordings. */
+/** services/browser/src/routes/enregistreur.ts — /recorder/*: recorder of gestures and its script (playwright, cypress, robot, json) written in /work/recordings. */
 import type { Application, Request, Response } from "express";
-import fs from "fs";
 
+import { noteFailure } from "../best-effort.ts";
 import type { GesteEnregistre, ServiceContext } from "../contexte.ts";
+import { giveFile } from "../handover.ts";
 import { celluleRobot, commentaireEval, notesDuScript, porteeCadres } from "../recorder_util.ts";
 import type { CibleEnregistree } from "../recorder_util.ts";
 import { intercepteurs } from "../requete.ts";
 import { selectOptionArg } from "../result_util.ts";
 
-/** Requête de /recorder/dump (un type, pas une interface : il doit rester assignable à la Query générique). */
+/** Query of /recorder/dump (a type, not an interface: it must stay assignable to the generic Query). */
 type QueryDump = {
   format?: string;
   session_id?: string;
 };
 
-/** Adresse de la page ouverte quand l'enregistrement démarre : le script y revient avant son premier geste, si ce geste n'est pas lui-même un goto. */
+/** Address of the open page when the recording starts: the script goes back there before its first gesture, unless that gesture is a goto. */
 const pageOuverte = (page: { url(): string } | null | undefined): string | undefined => {
   const url = page?.url() || "";
   return /^https?:/i.test(url) ? url : undefined;
 };
 
-/** Nom ou texte que l'inspection a coupé (« … » final). */
+/** Name or text that the inspection cut (final "…"). */
 const estCoupe = (s: string | undefined): boolean => typeof s === "string" && s.length > 1 && s.endsWith("…");
 const debutDe = (s: string): string => s.slice(0, -1).trimEnd();
-/** Texte littéral dans une expression régulière écrite entre barres obliques. */
+/** Literal text in a regular expression written between slashes. */
 const motif = (s: string): string => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 export function registerRecorderRoutes(app: Application, ctx: ServiceContext) {
@@ -92,8 +93,7 @@ export function registerRecorderRoutes(app: Application, ctx: ServiceContext) {
         fmt: string,
         releve: CibleEnregistree = evt.locator || {},
       ): string {
-        // l : sélecteur stable relevé (role, name, text, label, css…) ; les cadres de evt.frames préfixent la cible
-        // Nom ou texte coupé par l'inspection (« … » final) : son début seul est exporté, cherché en tête du nom au rejeu.
+        // Name or text cut by the inspection (final "…"): only its start is exported, looked for at the head of the name at replay.
         const nomCoupe = estCoupe(releve.name);
         const l: CibleEnregistree = {
           ...releve,
@@ -126,7 +126,7 @@ export function registerRecorderRoutes(app: Application, ctx: ServiceContext) {
           return `cy.get('${escape(evt.selector || "")}')`;
         }
         if (fmt === "robot") {
-          // Robot Framework with Browser library ; `>>>` entre dans chaque cadre
+          // Robot Framework with the Browser library; `>>>` enters each frame.
           const cadres = porteeCadres(evt.frames, "robot");
           if (l.role && l.name)
             return nomCoupe
@@ -142,7 +142,7 @@ export function registerRecorderRoutes(app: Application, ctx: ServiceContext) {
         return evt.selector || "";
       }
 
-      // Option cliquée d'un choix (pick) : son sélecteur relevé, sinon son texte exact.
+      // Clicked option of a choice (pick): its recorded selector, else its exact text.
       const optionDe = (e: GesteEnregistre, fmt: string) =>
         targetExpr(e, fmt, e.option_locator || { text: e.option || "" });
       const fichiersJs = (e: GesteEnregistre) =>
@@ -259,7 +259,7 @@ export function registerRecorderRoutes(app: Application, ctx: ServiceContext) {
             default:
               geste.push(`// ${e.action}`);
           }
-          // Geste dans des <iframe> : joué dans le corps du document du cadre.
+          // Gesture in <iframe>: played in the body of the frame's document.
           const cadre =
             e.action === "goto" || e.action === "eval" ? "" : porteeCadres(e.frames, "cypress", escape);
           if (cadre) lines.push(`    ${cadre}.within(() => { ${geste.join(" ")} });`);
@@ -277,7 +277,7 @@ export function registerRecorderRoutes(app: Application, ctx: ServiceContext) {
         for (const e of events) {
           const t = celluleRobot(targetExpr(e, "robot"));
           switch (e.action) {
-            // Le premier goto ouvre l'onglet ; les suivants naviguent dans le même.
+            // The first goto opens the tab; the next ones navigate in it.
             case "goto":
               lines.push(`    ${pageOuverte ? "Go To" : "New Page"}    ${celluleRobot(e.url)}`);
               pageOuverte = true;
@@ -342,21 +342,20 @@ export function registerRecorderRoutes(app: Application, ctx: ServiceContext) {
       }
 
       const { secret_variables, notes } = notesDuScript(events);
-      // Le script est aussi écrit dans /work/recordings, prêt à rejouer dans le bac.
+      // The script is also written in /work/recordings, ready to be replayed in the sandbox.
       const ext = { playwright: "spec.js", cypress: "cy.js", robot: "robot", json: "json" }[format] || "txt";
-      let fichier: string | null =
-        `/work/recordings/recording-${String(req.query.session_id || "").substring(0, 8)}-${Date.now()}.${ext}`;
-      try {
-        fs.mkdirSync("/work/recordings", { recursive: true });
-        fs.writeFileSync(fichier, script);
-      } catch {
-        fichier = null;
-      }
+      const name = `recording-${String(req.query.session_id || "").substring(0, 8)}-${Date.now()}.${ext}`;
+      const given = await giveFile("recordings", name, Buffer.from(script)).catch((e: unknown) => {
+        noteFailure("enregistreur.giveFile", e);
+        return null;
+      });
       res.json({
         format,
         count: events.length,
         script,
-        ...(fichier ? { file: fichier } : {}),
+        ...(given
+          ? { file: given.path }
+          : { file_error: "The script could not be written in /work/recordings." }),
         ...(secret_variables.length ? { secret_variables } : {}),
         ...(notes.length ? { notes } : {}),
       });

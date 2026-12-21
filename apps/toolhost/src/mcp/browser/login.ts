@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/browser/login.ts — `pw_login` : connexion avec un secret attaché à la conversation, valeur jamais vue du modèle ni du bac, dans une session ouverte pour un secret ; ordre fixe : pré-contrôle des champs sans valeur, secret choisi sans valeur et contrôlé contre le TLS de la session, puis étape isolée du service (page rechargée, substitut saisi, soumission, remplacement des documents) en une requête, le relais de l'hôte remplaçant le substitut par la valeur résolue par le core sur l'origine du frame des champs. */
+/** apps/toolhost/src/mcp/browser/login.ts — `pw_login`: login with a secret attached to the conversation, whose value neither the model nor the sandbox ever sees; fixed order: fields checked without a value, secret chosen without a value and checked against the TLS of the session, then one isolated step of the service (page reloaded, substitute typed, submit, documents replaced), the host relay replacing the substitute by the value that the core resolves on the origin of the fields' frame. */
 import { randomBytes } from "node:crypto";
 
 import { estDict } from "@elpis/common";
@@ -11,7 +11,7 @@ import type { ContexteAppel } from "@elpis/mcp-tools";
 import type { SecretApplicable } from "../../rappel";
 import { ouvrirAppel } from "./appel";
 import type { ServicesBrowser } from "./appel";
-import { dureeLiaisonMs, lierAuRelais, relaisDe } from "./bac";
+import { bindingLifetimeMs, bindToRelay, relayOf } from "./sandbox-service";
 import { liaison } from "./liaisons";
 import type { LiaisonSession } from "./liaisons";
 import { applicables, conseilSecret, HORS_APPLICATION, refusSecret, resolutionDifferee } from "./secrets";
@@ -20,7 +20,7 @@ import type { z } from "zod";
 
 type LoginArgs = z.output<typeof pwLoginArgumentsSchema>;
 
-/** Clés de cible que le service accepte pour une connexion (jamais xpath). */
+/** Target keys that the service accepts for a login (never xpath). */
 const CLES_CIBLE = [
   "ref",
   "by_role",
@@ -35,12 +35,12 @@ const CLES_CIBLE = [
   "nth",
 ] as const;
 const CIBLES = ["username_target", "password_target", "submit_target", "wait_for"] as const;
-/** Budget de la connexion au service (40 s), remplacement des documents et plafond (62 s), plus une marge. */
+/** Budget of the login at the service (40 s), replacement of the documents and cap (62 s), plus a margin. */
 const DELAI_LOGIN_S = 75;
 const FIX_CIBLE =
   "Pass a semantic target (label=..., placeholder=..., role=...|name=..., text=..., test_id=..., alt=..., title=..., css=...) or a ref from pw_find, or leave it out to let the fields be detected.";
 
-/** Cible DSL → clés du service ; `null` si elle ne désigne rien d'utilisable pour une connexion. */
+/** DSL target → keys of the service; `null` when it designates nothing usable for a login. */
 function cible(dsl: string): Dict | null {
   const [charge] = buildLocatorPayload({ target: dsl });
   const sortie: Dict = {};
@@ -50,7 +50,7 @@ function cible(dsl: string): Dict | null {
     : null;
 }
 
-/** Secret admis dans la session liée sauf s'il exige des certificats vérifiés et que la session a été ouverte sans. */
+/** A secret is allowed in the bound session unless it requires verified certificates and the session was opened without. */
 function refusTls(lien: LiaisonSession, s: Pick<SecretApplicable, "name" | "tls">): Dict | null {
   if (s.tls !== "strict" || lien.tls !== "insecure") return null;
   return refusSecret(
@@ -60,7 +60,7 @@ function refusTls(lien: LiaisonSession, s: Pick<SecretApplicable, "name" | "tls"
   );
 }
 
-/** Secret web-login de la connexion, sans valeur : celui nommé, sinon le seul attaché qui couvre l'origine du frame (refus codés sinon). */
+/** The web-login secret of the login, without its value: the named one, else the only attached one that covers the origin of the frame (coded refusals otherwise). */
 async function secretDeConnexion(
   s: ServicesBrowser,
   origine: string,
@@ -95,7 +95,7 @@ async function secretDeConnexion(
   };
 }
 
-/** `pw_login` : pré-contrôle sans valeur, secret contrôlé contre le TLS de la session liée, puis connexion par le relais ; le modèle ne reprend la main qu'après le remplacement des onglets qui ont reçu le secret, la valeur n'est jamais rendue. */
+/** `pw_login`: check without a value, secret checked against the TLS of the bound session, then login through the relay; the model only takes over once the tabs that received the secret are replaced, the value is never returned. */
 export function pwLogin(s: ServicesBrowser) {
   return async (a: LoginArgs, ctx: ContexteAppel): Promise<unknown> => {
     const sid = a.session_id.trim();
@@ -143,12 +143,12 @@ export function pwLogin(s: ServicesBrowser) {
   };
 }
 
-/** Substitut à usage unique : lettres, chiffres, « . » et « - », identiques encodés en formulaire, en JSON ou en multipart. */
+/** Substitute used once: letters, digits, "." and "-", the same once encoded as a form, as JSON or as multipart. */
 function substitut(): string {
   return `Ep.${randomBytes(8).toString("hex")}-X`;
 }
 
-/** Le service saisit un substitut ; le relais de l'hôte le remplace par la valeur (résolue au dernier moment par le core) dans les seules requêtes vers les origines du secret, pendant la connexion ; la valeur n'entre jamais dans le bac. */
+/** The service types a substitute; the host relay replaces it by the value (resolved at the last moment by the core) in the requests to the origins of the secret only, during the login; the value never enters the sandbox. */
 async function connexionParRelais(
   s: ServicesBrowser,
   client: ClientNavigateur,
@@ -158,28 +158,28 @@ async function connexionParRelais(
   origine: string,
   secret: SecretApplicable,
 ): Promise<unknown> {
-  const compte = lien.relais?.compte ?? "";
-  const relais = relaisDe(compte);
+  const { compte } = lien.relais;
+  const relais = relayOf(compte);
   const differee = resolutionDifferee(s.secrets ?? null, "web-login", origine, secret.name);
   if (differee === null) return HORS_APPLICATION;
-  if (relais === null || !compte)
+  if (relais === null)
     return errPw("browser_sandbox_unavailable", "", {
       message: "The secret relay of your sandbox browser is not running.",
       fix: 'Open the login page again with pw_session(action="start", url=..., secret=...), then call pw_login.',
     });
   const sub = substitut();
   const id = `login-${randomBytes(8).toString("hex")}`;
-  lierAuRelais(compte, {
+  bindToRelay(compte, {
     id,
     nom: secret.name,
     kind: "web-login",
     origines: secret.origins.length ? secret.origins : [origine],
     tls: lien.tls,
     substitut: sub,
-    dureeMs: dureeLiaisonMs(),
+    dureeMs: bindingLifetimeMs(),
     resoudre: differee,
   });
-  lien.relais?.ids.push(id);
+  lien.relais.ids.push(id);
   relais.armer(id, DELAI_LOGIN_S * 1000);
   const brut = await client
     .req("POST", "/login", {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/recorder_util.ts — recorder : valeurs des champs secrets remplacées par une variable d'environnement (une par champ), secrets retirés des évaluations et des URL, évaluations notées sans être rejouées, gestes dans des <iframe> rejoués dans leur cadre. */
+/** services/browser/src/recorder_util.ts — recorder: values of secret fields replaced by an environment variable (one per field), secrets taken out of evaluations and addresses, evaluations noted without being replayed, gestures in <iframe> replayed in their frame. */
 
-/** Attributs d'un champ qui disent s'il est secret (type, nom, id, libellés, indice). */
+/** Attributes of a field that tell whether it is secret (type, name, id, labels, placeholder). */
 export interface AttributsChamp {
   type?: string | null;
   name?: string | null;
@@ -12,7 +12,7 @@ export interface AttributsChamp {
   placeholder?: string | null;
 }
 
-/** Cible d'un geste enregistré : paramètres du locator officiel, ou sélecteur stable lu sur l'élément. */
+/** Target of a recorded gesture: fields of the official locator, or stable selector read on the element. */
 export interface CibleEnregistree {
   role?: string;
   name?: string;
@@ -26,7 +26,7 @@ export interface CibleEnregistree {
   title?: string;
 }
 
-/** Ce que les fonctions du recorder lisent d'un geste enregistré. */
+/** What the functions of the recorder read of a recorded gesture. */
 export interface EvenementEnregistre {
   action?: string;
   selector?: string;
@@ -40,7 +40,7 @@ export interface EvenementEnregistre {
   files?: string[];
 }
 
-/** Sélecteur stable d'un élément, décrit dans la page. */
+/** Stable selector of an element, described in the page. */
 type ElementEnregistre =
   | { test_id: string }
   | { role: string; name: string }
@@ -59,7 +59,7 @@ const MOTS_SECRETS: [RegExp, string][] = [
   [/(?<![a-z])(?:cvc|cvv)(?![a-z])|security.?code|card.?code/i, "CARD_CVC"],
 ];
 
-/** Variable d'environnement d'un champ secret (`type=password`, ou nom, id, libellé, indice qui évoque un secret), `null` sinon. */
+/** Environment variable of a secret field (`type=password`, or a name, id, label or placeholder that suggests a secret), else `null`. */
 export function variableSecrete(champ: AttributsChamp = {}, indices: readonly unknown[] = []): string | null {
   const sources = [
     champ.name,
@@ -74,14 +74,14 @@ export function variableSecrete(champ: AttributsChamp = {}, indices: readonly un
   return String(champ.type || "").toLowerCase() === "password" ? "PASSWORD" : null;
 }
 
-// Champ désigné par ses attributs (id, nom, libellé), sinon par la cible du geste : la même clé pour le même champ.
+// Field designated by its attributes (id, name, label), else by the target of the gesture: the same key for the same field.
 function cleChamp(evt: EvenementEnregistre, champ: AttributsChamp): string {
   for (const k of ["id", "name", "labels", "label", "placeholder"] as const)
     if (typeof champ[k] === "string" && champ[k]) return `${k}=${champ[k]}`;
   return `cible=${JSON.stringify(evt.locator || {})}|${evt.selector || ""}|${evt.ref || ""}`;
 }
 
-/** Variable propre à un champ : la famille (`PASSWORD`) au premier champ, `PASSWORD_2`, `PASSWORD_3`… aux suivants, la même pour un champ déjà vu. */
+/** Variable of one field: the family (`PASSWORD`) for the first field, `PASSWORD_2`, `PASSWORD_3`… for the next ones, the same for a field already seen. */
 export function variablePourChamp(
   famille: string,
   cle: string,
@@ -98,7 +98,7 @@ export function variablePourChamp(
   return variables.get(k)!;
 }
 
-/** Événement `fill`/`type` d'un champ secret : valeur retirée, `secret` = nom de la variable (une par champ si `variables` est fourni) qui la remplacera au rejeu. */
+/** `fill`/`type` event of a secret field: value taken out, `secret` = name of the variable (one per field when `variables` is given) that replaces it at replay. */
 export function masquerSecret<E extends EvenementEnregistre>(
   evt: E,
   champ: AttributsChamp = {},
@@ -126,10 +126,10 @@ const SAISIE_DANS_SCRIPT = new RegExp(
   "i",
 );
 
-// Au-delà, un script qui saisit ou cite un secret est masqué en entier : LITTERAUX est quadratique sur un littéral non fermé.
+// Beyond it, a script that types or names a secret is masked whole: LITTERAUX is quadratic on an unclosed literal.
 const MAX_SCRIPT_MASQUE = 8192;
 
-/** Script d'une évaluation sans secret : s'il saisit une valeur (`.value =`, `fill(`, `type(`…) ou cite un secret, ses littéraux et la valeur affectée deviennent `***`. */
+/** Script of an evaluation without secret: when it types a value (`.value =`, `fill(`, `type(`…) or names a secret, its literals and the assigned value become `***`. */
 export function masquerScript(script: unknown): string {
   const s = String(script ?? "");
   if (!SAISIE_DANS_SCRIPT.test(s)) return s;
@@ -142,7 +142,7 @@ const PARAMS_SECRETS =
 const estParamSecret = (nom: string): boolean =>
   MOTS_SECRETS.some(([motif]) => motif.test(nom)) || PARAMS_SECRETS.test(nom);
 
-/** URL sans identifiants (`user:pass@`) ni valeur de paramètre sensible (requête et fragment : token, key, password, secret, auth, code, session…), remplacés par `***`. */
+/** Address without credentials (`user:pass@`) nor value of a sensitive parameter (query and fragment: token, key, password, secret, auth, code, session…), replaced by `***`. */
 export function masquerUrl<U>(url: U): U | string {
   if (typeof url !== "string" || !url) return url;
   let u: URL;
@@ -178,7 +178,7 @@ export function masquerUrl<U>(url: U): U | string {
   return change ? u.href : url;
 }
 
-/** Script d'une évaluation en une ligne de commentaire sûre (retours à la ligne et caractères de contrôle aplatis, 120 caractères au plus). */
+/** Script of an evaluation as one safe comment line (line breaks and control characters flattened, 120 characters at most). */
 export function commentaireEval(script: unknown): string {
   const ligne = String(script ?? "")
     // eslint-disable-next-line no-control-regex
@@ -188,7 +188,7 @@ export function commentaireEval(script: unknown): string {
   return ligne.length > 120 ? `${ligne.slice(0, 117)}...` : ligne;
 }
 
-/** Cellule Robot Framework rejouée telle quelle : blancs (hors espace simple) et contrôles codés \uXXXX, rien ne coupe la ligne ni la cellule ; \ $ @ & % * # = | échappés ; vide = ${EMPTY}. */
+/** Robot Framework cell replayed as it is: blanks (except a single space) and controls coded \uXXXX, nothing cuts the line nor the cell; \ $ @ & % * # = | escaped; empty = ${EMPTY}. */
 export function celluleRobot(v: unknown): string {
   const s = String(v ?? "")
     .replace(/[\\$@&%#=|*]/g, "\\$&")
@@ -200,7 +200,7 @@ export function celluleRobot(v: unknown): string {
   return s || "${EMPTY}";
 }
 
-/** Notes du script : variables secrètes à fournir, évaluations non rejouées, URL masquées. */
+/** Notes of the script: secret variables to provide, evaluations not replayed, masked addresses. */
 export function notesDuScript(events: readonly EvenementEnregistre[]): {
   secret_variables: string[];
   notes: string[];
@@ -229,7 +229,7 @@ export function notesDuScript(events: readonly EvenementEnregistre[]): {
   return { secret_variables: secrets, notes };
 }
 
-/** Exécutée dans la page : sélecteur stable d'un élément (test id, rôle + nom, libellé, indice, texte, CSS), `null` si rien d'exploitable. */
+/** Run in the page: stable selector of an element (test id, role + name, label, placeholder, text, CSS), `null` when nothing is usable. */
 export function decrireElement(el: Element): ElementEnregistre | null {
   const txt = (s: unknown): string =>
     String(s || "")
@@ -338,7 +338,7 @@ export function decrireElement(el: Element): ElementEnregistre | null {
   return chemin.length ? { css: chemin.join(" > ") } : null;
 }
 
-/** Exécutée dans le document parent : sélecteur CSS d'une <iframe> qui la désigne seule (id, name, title, src, sinon chemin nth-of-type). */
+/** Run in the parent document: CSS selector that designates one <iframe> alone (id, name, title, src, else an nth-of-type path). */
 export function selecteurCadre(el: Element): string {
   const unique = (s: string): boolean => {
     try {
@@ -377,7 +377,7 @@ export function selecteurCadre(el: Element): string {
   return chemin.join(" > ");
 }
 
-/** Portée d'un geste enregistré dans des <iframe> (`frames`, de la page vers le cadre) : frameLocator chaînés (playwright), corps du document de chaque cadre (cypress), `>>>` (robot). */
+/** Scope of a gesture recorded in <iframe> (`frames`, from the page to the frame): chained frameLocator (playwright), body of each frame's document (cypress), `>>>` (robot). */
 export function porteeCadres(
   frames: unknown,
   fmt: string,

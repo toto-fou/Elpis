@@ -82,9 +82,9 @@ now knows `task` only through its own bound (`bornesDuLot`) and the refusal of a
   enforced by the tool host: it talks to the browser service of the account's sandbox under a **derived owner**
   (`pwOwnerEnfant`, prefix `s_`, `proprietaireDe` in `apps/toolhost/src/mcp/browser/appel.ts`);
   `pwOwner` reserves this namespace (`[sur]_` + 32 hex is itself hashed into `r_…`). Quotas, per sandbox service:
-  `BROWSER_MAX_SESSIONS_PER_OWNER` (3) per owner, `BROWSER_MAX_SESSIONS_PER_GROUP` (4) for the
-  account and its children, one place of which stays with the account (`placesEnfants`); at the cap, the requester's
-  oldest idle session gives way (isolated first; never a busy one or one opened for a secret, `sessionCessible`),
+  `MAX_SESSIONS_PER_OWNER` (3) per owner, `MAX_SESSIONS_PER_GROUP` (4) for the
+  account and its children, one place of which stays with the account (`childSlots`); at the cap, the requester's
+  oldest idle session gives way (isolated first; never a busy one or one opened for a secret, `planSessionSlot`),
   reported in `evicted_sessions`, otherwise `browser_quota` (with `protected_sessions`) with a `fix`;
   `/sessions` gives `max_per_owner`, `max_per_group` and `effective_max`. The
   harness refuses an isolated `web` when the group is full (`task_unavailable`, `child_slots_left` of

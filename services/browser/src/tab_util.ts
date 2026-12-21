@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: MIT
 import { noteFailure } from "./best-effort.ts";
-// services/browser/src/tab_util.ts — onglets d'une session : annonce des onglets ouverts ou fermés par la page, rappel de l'onglet actif (pur, sans Playwright).
+/** services/browser/src/tab_util.ts — tabs of a session: announcement of those that the page opened or closed, reminder of the active one (pure, without Playwright). */
 
-/** Ce que les fonctions lisent d'un onglet (Page de Playwright). */
+/** What the functions read of a tab (Playwright's Page). */
 export interface OngletUrl {
   url(): string;
 }
 
-/** Onglet ouvert par la page et annoncé dans la réponse. */
+/** Tab opened by the page and announced in the reply. */
 interface OngletAnnonce {
   index: number;
   url: string;
   active: boolean;
 }
 
-/** Onglet fermé par la page, noté par le service. */
+/** Tab closed by the page, noted by the service. */
 export interface OngletFerme {
   index: number;
   url: string;
 }
 
-/** Champs d'annonce des onglets joints à une réponse. */
+/** Fields that announce tabs, joined to a reply. */
 export interface AnnonceOnglets {
   opened_tab?: OngletAnnonce & { note?: string; switch_with?: string };
   opened_tabs?: OngletAnnonce[];
@@ -30,7 +30,7 @@ export interface AnnonceOnglets {
   tab_hint?: string;
 }
 
-// Adresse d'un onglet, '' s'il est fermé.
+// Address of a tab, '' when it is closed.
 export function urlOnglet(page: OngletUrl): string {
   try {
     return page.url();
@@ -40,12 +40,12 @@ export function urlOnglet(page: OngletUrl): string {
   }
 }
 
-// Onglet actif et nombre d'onglets de la session.
+// Active tab and number of tabs of the session.
 export function etatOnglets<P>(tabs: readonly P[], page: P): { active: number; total_tabs: number } {
   return { active: tabs.indexOf(page), total_tabs: tabs.length };
 }
 
-// Onglets ouverts ou fermés par la page depuis la dernière réponse joints au résultat ; sur une erreur, l'onglet actif rappelé à part (tab_hint) s'il y en a plusieurs.
+// Tabs that the page opened or closed since the last reply, joined to the result; on an error the active tab is told apart (tab_hint) when there are several.
 export function joindreOnglets<T extends AnnonceOnglets, P extends OngletUrl>(
   payload: T,
   {

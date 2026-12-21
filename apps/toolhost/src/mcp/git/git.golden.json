@@ -476,7 +476,7 @@
     {
       "name": "git_action",
       "title": "Git Action",
-      "description": "Safe git workflow (NO commit, NO push in this version).\n\nActions:\n  init          : initialize a new repo. repo=<n>. Fails if repo exists.\n                  Creates <repo>/ at your sandbox root (/work) with `.git/`\n                  inside, and MATERIALIZES the initial branch with an empty\n                  scaffold commit (so `switch`/`start_work` work right away).\n                  branch=<n> sets initial branch (default 'main').\n  clone         : clone an HTTPS git URL into <repo>. target=<https-url>\n                  (only https:// allowed for safety \u2014 no ssh, no file://).\n                  branch=<n> optional (clones a specific branch only).\n  switch        : switch branch. branch=name. create=True to create.\n  stage         : git add. paths=[...] or empty for -A.\n  unstage       : git reset HEAD -- <paths>. paths optional (all).\n  restore       : git restore <paths> (undo worktree changes). paths required.\n  fetch         : git fetch. target=remote (default 'origin').\n  pull          : git pull (ff-only by default). target=remote, branch=name.\n                  strategy='ff-only'|'merge'|'rebase'.\n  stash         : git stash push -u. message optional.\n  stash_pop     : git stash pop.\n  stash_list    : git stash list.\n  merge         : git merge <branch> --ff-only (safe). branch required.\n                  strategy='ff-only' (default) | 'no-ff' | 'squash'.\n  cherry_check  : dry-run check if `target`=ref can be cherry-picked cleanly.\n                  (Does not actually apply \u2014 inspect conflicts first.)\n\ndry_run=True   : show what would happen without executing side-effecting ops.",
+      "description": "Safe git workflow (NO commit, NO push in this version).\n\nActions:\n  init          : initialize a new repo. repo=<n>. Fails if repo exists.\n                  Creates <repo>/ at your sandbox root (/work) with `.git/`\n                  inside, and MATERIALIZES the initial branch with an empty\n                  scaffold commit (so `switch`/`start_work` work right away).\n                  branch=<n> sets initial branch (default 'main').\n  clone         : clone an HTTPS git URL into <repo>. target=<https-url>\n                  (only https:// allowed for safety \u2014 no ssh, no file://).\n                  branch=<n> optional: the branch checked out. Takes the last\n                  50 commits of every branch (git_clone: the whole history).\n  switch        : switch branch. branch=name. create=True to create.\n  stage         : git add. paths=[...] or empty for -A.\n  unstage       : git reset HEAD -- <paths>. paths optional (all).\n  restore       : git restore <paths> (undo worktree changes). paths required.\n  fetch         : git fetch. target=remote (default 'origin').\n  pull          : git pull (ff-only by default). target=remote, branch=name.\n                  strategy='ff-only'|'merge'|'rebase'.\n  stash         : git stash push -u. message optional.\n  stash_pop     : git stash pop.\n  stash_list    : git stash list.\n  merge         : git merge <branch> --ff-only (safe). branch required.\n                  strategy='ff-only' (default) | 'no-ff' | 'squash'.\n  cherry_check  : dry-run check if `target`=ref can be cherry-picked cleanly.\n                  (Does not actually apply \u2014 inspect conflicts first.)\n\ndry_run=True   : show what would happen without executing side-effecting ops.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -697,7 +697,8 @@
         },
         "policy": {
           "serial": true,
-          "replay_safe": false
+          "replay_safe": false,
+          "timeout_s": 360
         },
         "fastmcp": {
           "tags": [
@@ -1012,7 +1013,7 @@
     {
       "name": "git_inspect",
       "title": "Git Inspect",
-      "description": "v15 \u2014 One-call snapshot of a repo's state.\n\nReplaces ``git_query(action='status') + branches + log + remote``.\nReturns a structured dict the agent can read at a glance::\n\n  {\n    \"ok\": true,\n    \"branch\": \"agent/fix-login-a1b2c3d4\",\n    \"default_branch\": \"main\",\n    \"is_protected_branch\": false,\n    \"is_agent_branch\": true,\n    \"dirty\": {\"staged\": 0, \"unstaged\": 2, \"untracked\": 1, \"files\": [...]},\n    \"ahead\": 2,\n    \"behind\": 0,\n    \"recent_commits\": [{\"sha\": \"...\", \"subject\": \"...\"}],\n    \"remotes\": [{\"name\": \"origin\", \"url\": \"...\"}],\n    \"policy\": {\"protected_branches\": [...], \"allowed_agent_prefixes\": [...]}\n  }\n\nUse this BEFORE any write op to know where you stand.",
+      "description": "v15 \u2014 One-call snapshot of a repo's state.\n\nReplaces ``git_query(action='status') + branches + log + remote``.\nReturns a structured dict the agent can read at a glance::\n\n  {\n    \"ok\": true,\n    \"branch\": \"agent/fix-login-a1b2c3d4\",\n    \"default_branch\": \"main\",\n    \"is_protected_branch\": false,\n    \"is_agent_branch\": true,\n    \"dirty\": {\"staged\": 0, \"unstaged\": 2, \"untracked\": 1, \"files\": [...]},\n    \"upstream\": \"origin/agent/fix-login-a1b2c3d4\",  (null, like ahead and behind: never pushed)\n    \"ahead\": 2,\n    \"behind\": 0,\n    \"recent_commits\": [{\"sha\": \"...\", \"subject\": \"...\"}],\n    \"remotes\": [{\"name\": \"origin\", \"url\": \"...\"}],\n    \"policy\": {\"protected_branches\": [...], \"allowed_agent_prefixes\": [...]}\n  }\n\nUse this BEFORE any write op to know where you stand.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1166,7 +1167,7 @@
     {
       "name": "git_start_work",
       "title": "Git Start Work",
-      "description": "v15 \u2014 Start working on a repo: setup + create agent branch.\n\nThis is the ONLY way an agent should prepare a repo for modification.\nBundles into one call:\n\n  1. Ensure git user.email / user.name are set (auto-fills if missing)\n  2. Switch to base branch (auto-detected: main / master / develop)\n  3. ``git pull --ff-only`` (silent unless conflict)\n  4. Create + switch to ``agent/<branch_intent>-<8hex>``\n  5. Returns the new branch name + base used",
+      "description": "v15 \u2014 Start working on a repo: setup + create agent branch.\n\nThis is the ONLY way an agent should prepare a repo for modification.\nBundles into one call:\n\n  1. Ensure git user.email / user.name are set (auto-fills if missing)\n  2. Fetch the base branch (default: the remote's default branch)\n  3. Create + switch to ``agent/<branch_intent>-<8hex>`` from it; uncommitted changes come along\n  4. Returns the new branch name + base used",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -2116,7 +2117,8 @@
         },
         "policy": {
           "serial": true,
-          "replay_safe": false
+          "replay_safe": false,
+          "timeout_s": 360
         },
         "fastmcp": {
           "tags": [

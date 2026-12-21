@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/rappel.ts — rappels de l'hôte vers l'API interne du core (`/api/internal/*`, shared_infra/toolhost/client.py) : jeton de service, cache court, jamais d'exception ; secrets du coffre (résolution, recherche, déclencheur, reprise AX) jamais gardés ni journalisés. */
+/** apps/toolhost/src/rappel.ts — host callbacks to the core internal API (`/api/internal/*`): service token, short cache, never throws; vault secrets (resolution, lookup, tripwire, AX import) are never kept or logged. */
 import { estDict, readEach, readOne, stringifyExactInts, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { IMPORT_GARDE, parseGitCredential } from "./files";
-import type { PorteeGit } from "@elpis/sandbox/shared";
+import { IMPORT_KEPT, parseGitCredential } from "./files";
+import type { GitScope } from "@elpis/sandbox/shared";
 import type { GitCredential } from "./files";
 import { creerIdentite, IDENTITY_HEADER, sign, sousAgentEnDict } from "@elpis/security";
 import type { SousAgentHote } from "@elpis/security";
@@ -12,14 +12,12 @@ import type { z } from "zod";
 import type { Dispatcher } from "undici";
 
 import type { Journal } from "./journal";
-import type { IssuePr } from "./mcp/git/travail";
+import type { PrOutcome } from "./mcp/git/work";
 import { decrire } from "./decrire";
 import {
   applicableSecretSchema,
-  availableReplySchema,
   axImportLineSchema,
   axImportReplySchema,
-  connectorHostsReplySchema,
   connectorScopeSchema,
   connectorScopesReplySchema,
   identityReplySchema,
@@ -36,30 +34,32 @@ import {
 import { redactedCause } from "./redacted-cause";
 
 const TTL_MS = 15_000;
-const TTL_NEGATIF_MS = 5_000;
-const DELAI_MS = 4_000;
-/** Ouverture d'une PR par le core : deux appels à l'API du fournisseur (existante, création). */
-const DELAI_PR_MS = 60_000;
-/** Reprise des anciens identifiants AX : un compte par appel, chiffrement de chaque ligne au core. */
-const DELAI_IMPORT_MS = 30_000;
+const NEGATIVE_TTL_MS = 5_000;
+const TIMEOUT_MS = 4_000;
+/** Opening a PR through the core takes two calls to the provider API (existing, creation). */
+const PR_TIMEOUT_MS = 60_000;
+/** Typed credentials kept by the core: on an unknown server, it first looks for the API that recognizes them. */
+const CREDENTIAL_TIMEOUT_MS = 30_000;
+/** Import of the old AX credentials: one account per call, the core encrypts each row. */
+const IMPORT_TIMEOUT_MS = 30_000;
 const CACHE_MAX = 1024;
 
-interface JetonIntrospecte {
+interface IntrospectedToken {
   user_id: number;
   username: string;
   kind: string;
   families: string[];
 }
 
-interface IdentiteDistante {
+interface RemoteIdentity {
   user_id: number;
   username: string;
   network_profile_id: string;
   is_admin: boolean;
 }
 
-interface OptionsRappel {
-  /** URL du core (`TOOLHOST_APP_URL` / `toolhost.json › app_url`), barre finale retirée. */
+interface CallbackOptions {
+  /** Core URL (`TOOLHOST_APP_URL` / `toolhost.json › app_url`), trailing slash removed. */
   readonly appUrl: string;
   readonly jeton: string;
   readonly journal: Journal;
@@ -69,206 +69,174 @@ interface OptionsRappel {
 
 export class ClientRappel {
   private readonly appUrl: string;
-  private readonly jeton: string;
+  private readonly token: string;
   private readonly journal: Journal;
   private readonly agent: Dispatcher | undefined;
-  private readonly delaiMs: number;
-  private readonly cache = new Map<string, { valeur: unknown; expire: number }>();
-  private readonly quotasConnus = new Map<number, number | null>();
+  private readonly timeoutMs: number;
+  private readonly cache = new Map<string, { value: unknown; expires: number }>();
+  private readonly knownQuotas = new Map<number, number | null>();
 
-  constructor(o: OptionsRappel) {
+  constructor(o: CallbackOptions) {
     this.appUrl = trimEndChars(o.appUrl, "/");
-    this.jeton = o.jeton;
+    this.token = o.jeton;
     this.journal = o.journal;
     this.agent = o.agent;
-    this.delaiMs = o.delaiMs ?? DELAI_MS;
+    this.timeoutMs = o.delaiMs ?? TIMEOUT_MS;
   }
 
-  /** Actif seulement avec une URL du core et un jeton de service. */
+  /** Active only with a core URL and a service token. */
   get actif(): boolean {
-    return Boolean(this.appUrl) && Boolean(this.jeton);
+    return Boolean(this.appUrl) && Boolean(this.token);
   }
 
   viderCache(): void {
     this.cache.clear();
   }
 
-  private lu(cle: string): { trouve: boolean; valeur: unknown } {
-    const e = this.cache.get(cle);
-    return e !== undefined && e.expire > performance.now()
-      ? { trouve: true, valeur: e.valeur }
-      : { trouve: false, valeur: null };
+  private lookup(key: string): { found: boolean; value: unknown } {
+    const e = this.cache.get(key);
+    return e !== undefined && e.expires > performance.now()
+      ? { found: true, value: e.value }
+      : { found: false, value: null };
   }
 
-  /** Valeur retenue 15 s (5 s si vide) ; au-delà de 1024 entrées, jusqu'à 256 entrées expirées sont oubliées. */
-  private retenir<T>(cle: string, valeur: T, positif: boolean): T {
-    const maintenant = performance.now();
-    this.cache.set(cle, { valeur, expire: maintenant + (positif ? TTL_MS : TTL_NEGATIF_MS) });
+  /** Keeps the value 15 s (5 s when empty); past 1024 entries, up to 256 expired entries are dropped. */
+  private remember<T>(key: string, value: T, positive: boolean): T {
+    const now = performance.now();
+    this.cache.set(key, { value, expires: now + (positive ? TTL_MS : NEGATIVE_TTL_MS) });
     if (this.cache.size > CACHE_MAX) {
-      const expirees = [...this.cache].filter(([, e]) => e.expire <= maintenant).slice(0, 256);
-      for (const [k] of expirees) this.cache.delete(k);
+      const expired = [...this.cache].filter(([, e]) => e.expires <= now).slice(0, 256);
+      for (const [k] of expired) this.cache.delete(k);
     }
-    return valeur;
+    return value;
   }
 
-  /** Réponse 200 dont `ok` est vrai (tout objet si `exigerOk` est faux), sinon `null` (journalisé, chemin seul : jamais la requête ni le jeton) ; `statut` reçoit le code HTTP rendu. */
-  private async appeler(
-    methode: "GET" | "POST",
-    chemin: string,
+  /** The 200 reply whose `ok` is true (any object when `requireOk` is false), else `null` (logged by path only: never the request or the token); `status` receives the HTTP code. */
+  private async callCore(
+    httpMethod: "GET" | "POST",
+    path: string,
     params?: Record<string, string | number>,
-    corps?: Dict,
-    compte?: CompteSigne,
-    delaiMs = this.delaiMs,
-    statut?: { code: number },
-    exigerOk = true,
+    body?: Dict,
+    account?: CompteSigne,
+    timeoutMs = this.timeoutMs,
+    status?: { code: number },
+    requireOk = true,
   ): Promise<Dict | null> {
     if (!this.actif) return null;
     try {
-      const url = new URL(this.appUrl + chemin);
+      const url = new URL(this.appUrl + path);
       for (const [k, v] of Object.entries(params ?? {})) url.searchParams.set(k, String(v));
       const r = await request(url, {
-        method: methode,
+        method: httpMethod,
         headers: {
-          authorization: `Bearer ${this.jeton}`,
-          ...(compte ? { [IDENTITY_HEADER]: sign(creerIdentite(compte), this.jeton) } : {}),
-          ...(corps ? { "content-type": "application/json" } : {}),
+          authorization: `Bearer ${this.token}`,
+          ...(account ? { [IDENTITY_HEADER]: sign(creerIdentite(account), this.token) } : {}),
+          ...(body ? { "content-type": "application/json" } : {}),
         },
-        body: corps ? stringifyExactInts(corps) : null,
-        signal: AbortSignal.timeout(delaiMs),
+        body: body ? stringifyExactInts(body) : null,
+        signal: AbortSignal.timeout(timeoutMs),
         ...(this.agent ? { dispatcher: this.agent } : {}),
       });
-      const texte = await r.body.text();
-      if (statut) statut.code = r.statusCode;
+      const text = await r.body.text();
+      if (status) status.code = r.statusCode;
       if (r.statusCode !== 200) {
-        this.journal.warn(`[toolhost.client] ${methode} ${chemin} → ${r.statusCode}`);
+        this.journal.warn(`[toolhost.client] ${httpMethod} ${path} → ${r.statusCode}`);
         return null;
       }
-      const donnees: unknown = JSON.parse(texte);
-      return estDict(donnees) && (!exigerOk || donnees["ok"] === true) ? donnees : null;
+      const data: unknown = JSON.parse(text);
+      return estDict(data) && (!requireOk || data["ok"] === true) ? data : null;
     } catch (e) {
-      this.journal.warn(`[toolhost.client] ${methode} ${chemin} injoignable : ${decrire(e)}`);
+      this.journal.warn(`[toolhost.client] ${httpMethod} ${path} injoignable : ${decrire(e)}`);
       return null;
     }
   }
 
-  /** Compte lié à un jeton d'outils (`ept_…`). */
-  async introspectToken(jeton: string): Promise<JetonIntrospecte | null> {
-    if (!jeton) return null;
-    const cle = "tok:" + jeton;
-    const c = this.lu(cle);
-    if (c.trouve) return c.valeur as JetonIntrospecte | null;
-    const d = await this.appeler("POST", "/api/internal/tokens/introspect", undefined, { token: jeton });
+  /** Account bound to a tool token (`ept_…`). */
+  async introspectToken(token: string): Promise<IntrospectedToken | null> {
+    if (!token) return null;
+    const key = "tok:" + token;
+    const c = this.lookup(key);
+    if (c.found) return c.value as IntrospectedToken | null;
+    const d = await this.callCore("POST", "/api/internal/tokens/introspect", undefined, { token: token });
     const account = readReply(introspectReplySchema, d);
-    return this.retenir(cle, account, account !== null);
+    return this.remember(key, account, account !== null);
   }
 
-  /** Identité du compte et refus du cœur (compte inconnu ou suspendu, réponse 200 `ok: false`) ; un cœur muet n'est pas un refus. */
-  private async lireIdentite(
+  /** Identity of the account and refusal of the core (unknown or suspended account, 200 reply `ok: false`); a silent core is not a refusal. */
+  private async readIdentity(
     username: string,
-  ): Promise<{ identite: IdentiteDistante | null; refuse: boolean }> {
-    const cle = "id:" + username;
-    const c = this.lu(cle);
-    if (c.trouve) return c.valeur as { identite: IdentiteDistante | null; refuse: boolean };
-    const statut = { code: 0 };
-    const d = await this.appeler(
+  ): Promise<{ identity: RemoteIdentity | null; refused: boolean }> {
+    const key = "id:" + username;
+    const c = this.lookup(key);
+    if (c.found) return c.value as { identity: RemoteIdentity | null; refused: boolean };
+    const status = { code: 0 };
+    const d = await this.callCore(
       "GET",
       "/api/internal/identity",
       { username },
       undefined,
       undefined,
-      this.delaiMs,
-      statut,
+      this.timeoutMs,
+      status,
       false,
     );
-    const refuse = d !== null && statut.code === 200 && d["ok"] !== true;
-    const identite = refuse ? null : readReply(identityReplySchema, d);
-    return this.retenir(cle, { identite, refuse }, identite !== null || refuse);
+    const refused = d !== null && status.code === 200 && d["ok"] !== true;
+    const identity = refused ? null : readReply(identityReplySchema, d);
+    return this.remember(key, { identity, refused }, identity !== null || refused);
   }
 
-  async identityForUsername(username: string): Promise<IdentiteDistante | null> {
+  async identityForUsername(username: string): Promise<RemoteIdentity | null> {
     if (!username) return null;
-    return (await this.lireIdentite(username)).identite;
+    return (await this.readIdentity(username)).identity;
   }
 
-  /** Le cœur dit que ce compte n'existe pas ou est suspendu ; faux si le cœur ne répond pas. */
+  /** The core says this account does not exist or is suspended; false when the core does not answer. */
   async compteRefuse(username: string): Promise<boolean> {
     if (!username || !this.actif) return false;
-    return (await this.lireIdentite(username)).refuse;
+    return (await this.readIdentity(username)).refused;
   }
 
-  /** `{username, token, host}` du compte de l'enveloppe signée, avec la conversation et le sous-agent de l'appel (politique du coffre) : SECRET, jamais journalisé ni gardé au-delà du TTL court, retenu par compte et par appelant signés. */
-  async gitCredential(compte: CompteSigne, remoteUrl: string): Promise<GitCredential | null> {
-    const signe = compteGit(compte);
-    if (signe === null || !remoteUrl) return null;
-    const cle = `git:${cleAppelant(signe, remoteUrl)}`;
-    const c = this.lu(cle);
-    if (c.trouve) return c.valeur as GitCredential | null;
-    const d = await this.appeler(
+  /** `{username, token, host}` of the signed envelope's account, with the conversation and sub-agent of the call (vault policy): SECRET, never logged nor kept beyond the short TTL, cached per signed account and caller. */
+  async gitCredential(account: CompteSigne, remoteUrl: string): Promise<GitCredential | null> {
+    const signed = gitAccount(account);
+    if (signed === null || !remoteUrl) return null;
+    const key = `git:${callerKey(signed, remoteUrl)}`;
+    const c = this.lookup(key);
+    if (c.found) return c.value as GitCredential | null;
+    const d = await this.callCore(
       "GET",
       "/api/internal/git/credential",
       { remote_url: remoteUrl },
       undefined,
-      signe,
+      signed,
     );
     const reply = d === null ? null : d["credential"];
     const credential = reply === null || reply === undefined ? null : parseGitCredential(reply);
-    return this.retenir(cle, credential, credential !== null);
+    return this.remember(key, credential, credential !== null);
   }
 
-  /** Un compte git fournit un jeton utilisable par cet appelant pour `remoteUrl`, sans le lire : rien n'est compté ni journalisé au coffre (messages des outils). */
-  async identifiantGitDisponible(compte: CompteSigne, remoteUrl: string): Promise<boolean> {
-    const signe = compteGit(compte);
-    if (signe === null || !remoteUrl) return false;
-    const cle = `gitdispo:${cleAppelant(signe, remoteUrl)}`;
-    const c = this.lu(cle);
-    if (c.trouve) return c.valeur === true;
-    const d = await this.appeler(
-      "GET",
-      "/api/internal/git/credential/available",
-      { remote_url: remoteUrl },
-      undefined,
-      signe,
-    );
-    const available = readReply(availableReplySchema, d)?.available === true;
-    return this.retenir(cle, available, available);
-  }
-
-  /** Hôtes des comptes git du compte de l'enveloppe signée (liste blanche anti-SSRF). */
-  async connectorHosts(compte: CompteSigne): Promise<string[]> {
-    if (compte.user_id <= 0 || !compte.username) return [];
-    const signe = { user_id: Math.trunc(compte.user_id), username: compte.username };
-    const cle = `hosts:${JSON.stringify([signe.user_id, signe.username])}`;
-    const c = this.lu(cle);
-    if (c.trouve) return [...((c.valeur as string[] | null) ?? [])];
-    const d = await this.appeler("GET", "/api/internal/git/connector-hosts", undefined, undefined, signe);
-    const hotes = readReply(connectorHostsReplySchema, d)?.hosts ?? null;
-    return [...(this.retenir(cle, hotes, hotes !== null && hotes.length > 0) ?? [])];
-  }
-
-  /** Portées des comptes git du compte de l'enveloppe signée (règle Git « comptes Git du compte ») : hôte, chemin (`""` : tout l'hôte), casse exacte. */
-  async connectorScopes(compte: CompteSigne): Promise<PorteeGit[]> {
-    if (compte.user_id <= 0 || !compte.username) return [];
-    const signe = { user_id: Math.trunc(compte.user_id), username: compte.username };
-    const cle = `scopes:${JSON.stringify([signe.user_id, signe.username])}`;
-    const c = this.lu(cle);
-    if (c.trouve) return [...((c.valeur as PorteeGit[] | null) ?? [])];
-    const d = await this.appeler("GET", "/api/internal/git/connector-hosts", undefined, undefined, signe);
+  /** Scopes of the git accounts of the signed account (Git rule "accounts"): host, path (`""`: the whole host), exact case; throws when the core does not give them. */
+  async connectorScopes(account: CompteSigne): Promise<GitScope[]> {
+    if (account.user_id <= 0 || !account.username) return [];
+    const signed = { user_id: Math.trunc(account.user_id), username: account.username };
+    const key = `scopes:${JSON.stringify([signed.user_id, signed.username])}`;
+    const c = this.lookup(key);
+    if (c.found) return [...((c.value as GitScope[] | null) ?? [])];
+    const d = await this.callCore("GET", "/api/internal/git/connector-hosts", undefined, undefined, signed);
     const scopes = readReply(connectorScopesReplySchema, d)?.scopes;
-    const portees =
-      scopes === undefined
-        ? null
-        : readEach(connectorScopeSchema, scopes, "callback: unreadable scope skipped");
-    return [...(this.retenir(cle, portees, portees !== null && portees.length > 0) ?? [])];
+    if (scopes === undefined) throw new Error("git accounts unavailable");
+    const validScopes = readEach(connectorScopeSchema, scopes, "callback: unreadable scope skipped");
+    return [...this.remember(key, validScopes, validScopes.length > 0)];
   }
 
-  /** `sandbox_quota_mb` du compte : `null` sans surcharge (ou sans core) ; core muet : dernière valeur connue, sinon `undefined`. */
+  /** `sandbox_quota_mb` of the account: `null` without override (or without core); silent core: last known value, else `undefined`. */
   async quotaCompte(uid: number): Promise<number | null | undefined> {
     if (!uid || !this.actif) return null;
     const id = Math.trunc(uid);
-    const cle = `quota:${id}`;
-    const c = this.lu(cle);
-    if (c.trouve) return c.valeur as number | null;
-    const d = await this.appeler("GET", "/api/internal/sandbox/quota", { user_id: id });
+    const key = `quota:${id}`;
+    const c = this.lookup(key);
+    if (c.found) return c.value as number | null;
+    const d = await this.callCore("GET", "/api/internal/sandbox/quota", { user_id: id });
     let q: number | null;
     try {
       if (d === null) throw new Error("core muet");
@@ -278,223 +246,231 @@ export class ClientRappel {
     } catch (e) {
       // a silent core was already logged by the call
       if (d !== null) warnThrottled("callback: reading the quota response", redactedCause(e));
-      return this.quotasConnus.has(id) ? this.quotasConnus.get(id) : undefined;
+      return this.knownQuotas.has(id) ? this.knownQuotas.get(id) : undefined;
     }
-    this.quotasConnus.delete(id);
-    this.quotasConnus.set(id, q);
-    if (this.quotasConnus.size > CACHE_MAX)
-      this.quotasConnus.delete(this.quotasConnus.keys().next().value as number);
-    return this.retenir(cle, q, q !== null && q !== 0);
+    this.knownQuotas.delete(id);
+    this.knownQuotas.set(id, q);
+    if (this.knownQuotas.size > CACHE_MAX)
+      this.knownQuotas.delete(this.knownQuotas.keys().next().value as number);
+    return this.remember(key, q, q !== null && q !== 0);
   }
 
-  /** `save_git_credential` par le core pour `compte` (enveloppe signée) : identifiant saisi par l'humain au clone de l'éditeur, écrit dans le coffre pour l'hôte du dépôt et la portée choisie (`portee` : chemin d'organisation ou de dépôt, `""` tout l'hôte, absent : choisie par le core) ; jamais gardé ni journalisé ici ; vrai s'il l'a été. */
+  /** `save_git_credential` by the core for `account` (signed envelope): credential typed by the human at the editor clone, written to the vault for the repo host and the chosen scope (`scope`: org or repo path, `""` the whole host, absent: chosen by the core); never kept or logged here; true when saved. */
   async enregistrerIdentifiantGit(
-    compte: CompteSigne,
-    cible: string,
-    utilisateur: string,
-    jeton: string,
-    typeFournisseur: string,
-    portee?: string | null,
+    account: CompteSigne,
+    target: string,
+    user: string,
+    token: string,
+    scope?: string | null,
   ): Promise<boolean> {
-    if (compte.user_id <= 0 || !compte.username || !jeton) return false;
-    const d = await this.appeler(
+    if (account.user_id <= 0 || !account.username || !token) return false;
+    const d = await this.callCore(
       "POST",
       "/api/internal/git/credential",
       undefined,
       {
-        target: cible,
-        username: utilisateur,
-        token: jeton,
-        provider_type: typeFournisseur,
+        target: target,
+        username: user,
+        token: token,
         origine: "editeur",
-        ...(typeof portee === "string" ? { scope: portee } : {}),
+        ...(typeof scope === "string" ? { scope: scope } : {}),
       },
-      compte,
+      account,
+      CREDENTIAL_TIMEOUT_MS,
     );
     const saved = readReply(savedCredentialReplySchema, d);
     return saved !== null && saved.saved && (saved.connector_id ?? 0) > 0;
   }
 
-  /** `import_legacy_git_credentials` par le core pour `compte` (enveloppe signée) : connecteurs créés, `-1` si l'import a échoué, `IMPORT_GARDE` si des hôtes ont été refusés (fichier gardé dans les deux cas). */
-  async importAncien(compte: CompteSigne, donnees: Buffer): Promise<number> {
-    if (compte.user_id <= 0 || !compte.username) return -1;
-    const d = await this.appeler(
+  /** `import_legacy_git_credentials` by the core for `account` (signed envelope): connectors created, `-1` when the import failed, `IMPORT_KEPT` when hosts were refused (file kept in both cases). */
+  async importAncien(account: CompteSigne, data: Buffer): Promise<number> {
+    if (account.user_id <= 0 || !account.username) return -1;
+    const d = await this.callCore(
       "POST",
       "/api/internal/git/legacy-credentials",
       undefined,
-      { data_b64: donnees.toString("base64") },
-      compte,
+      { data_b64: data.toString("base64") },
+      account,
     );
     const report = readReply(legacyImportReplySchema, d);
     if (report === null || report.created < 0) return -1;
-    return (report.refused ?? 0) > 0 ? IMPORT_GARDE : report.created;
+    return (report.refused ?? 0) > 0 ? IMPORT_KEPT : report.created;
   }
 
-  /** PR ouverte par le core pour `compte` (`/api/internal/git/pr`) : issue `{outcome, …}`, `rejected` si le core refuse la demande (4xx) ; `null` : core injoignable. Le jeton de l'API de PR ne quitte jamais main. */
+  /** PR opened by the core for `account` (`/api/internal/git/pr`): outcome `{outcome, …}`, `rejected` when the core refuses the request (4xx); `null`: core unreachable. The PR API token never leaves main. */
   async ouvrirPr(
-    compte: CompteSigne,
-    demande: { remote_url: string; head: string; base: string; title: string; body: string; draft: boolean },
-  ): Promise<IssuePr | null> {
-    const statut = { code: 0 };
-    const d = await this.appeler(
+    account: CompteSigne,
+    pr: { remote_url: string; head: string; base: string; title: string; body: string; draft: boolean },
+  ): Promise<PrOutcome | null> {
+    const status = { code: 0 };
+    const d = await this.callCore(
       "POST",
       "/api/internal/git/pr",
       undefined,
-      { ...demande },
-      compte,
-      DELAI_PR_MS,
-      statut,
+      { ...pr },
+      account,
+      PR_TIMEOUT_MS,
+      status,
     );
-    if (d === null && statut.code >= 400 && statut.code < 500)
-      return { outcome: "rejected", status: statut.code };
+    if (d === null && status.code >= 400 && status.code < 500)
+      return { outcome: "rejected", status: status.code };
     return readReply(pullRequestReplySchema, d)?.result ?? null;
   }
 
-  /** `POST /api/internal/jobs` pour `compte` (avant le lancement) : enregistrement, ou refus `{ok:false, error, …}` rendu tel quel ; `null` : core injoignable ou en erreur (`statut` : code HTTP). */
-  enregistrerJob(compte: CompteSigne, corps: Dict, statut?: { code: number }): Promise<Dict | null> {
-    return this.appeler("POST", "/api/internal/jobs", undefined, corps, compte, this.delaiMs, statut, false);
+  /** `POST /api/internal/jobs` for `account` (before launch): registration, or refusal `{ok:false, error, …}` returned as is; `null`: core unreachable or failing (`status`: HTTP code). */
+  enregistrerJob(account: CompteSigne, body: Dict, status?: { code: number }): Promise<Dict | null> {
+    return this.callCore(
+      "POST",
+      "/api/internal/jobs",
+      undefined,
+      body,
+      account,
+      this.timeoutMs,
+      status,
+      false,
+    );
   }
 
-  /** `POST /api/internal/jobs/state` : lancement confirmé (`running`, pid) ou refusé (`failed`) ; réponse rendue telle quelle, `null` : core injoignable. */
+  /** `POST /api/internal/jobs/state`: launch confirmed (`running`, pid) or refused (`failed`); reply returned as is, `null`: core unreachable. */
   etatJob(
-    compte: CompteSigne,
-    corps: { job_id: string; state: "running" | "failed"; pid?: number | null; error?: string },
+    account: CompteSigne,
+    body: { job_id: string; state: "running" | "failed"; pid?: number | null; error?: string },
   ): Promise<Dict | null> {
-    return this.appeler(
+    return this.callCore(
       "POST",
       "/api/internal/jobs/state",
       undefined,
-      { ...corps },
-      compte,
-      this.delaiMs,
+      { ...body },
+      account,
+      this.timeoutMs,
       undefined,
       false,
     );
   }
 
-  /** `POST /api/internal/jobs/delivered` : les événements du job sont portés par le résultat de l'outil (pas de réveil) ; `null` : core injoignable. */
-  jobLivre(compte: CompteSigne, jobId: string): Promise<Dict | null> {
-    return this.appeler(
+  /** `POST /api/internal/jobs/delivered`: the job events are carried by the tool result (no wake-up); `null`: core unreachable. */
+  jobLivre(account: CompteSigne, jobId: string): Promise<Dict | null> {
+    return this.callCore(
       "POST",
       "/api/internal/jobs/delivered",
       undefined,
       { job_id: jobId },
-      compte,
-      this.delaiMs,
+      account,
+      this.timeoutMs,
       undefined,
       false,
     );
   }
 
-  /** `POST /api/internal/jobs/events` : lot relayé par la veille ; acquittement `{acked_seq, accepted, rejected}`, `null` : non acquitté (`statut` : code HTTP). */
+  /** `POST /api/internal/jobs/events`: batch relayed by the watch; acknowledgement `{acked_seq, accepted, rejected}`, `null`: not acknowledged (`status`: HTTP code). */
   evenementsJobs(
-    compte: CompteSigne,
+    account: CompteSigne,
     events: readonly Dict[],
     lastSeq: number,
-    statut?: { code: number },
+    status?: { code: number },
   ): Promise<Dict | null> {
-    return this.appeler(
+    return this.callCore(
       "POST",
       "/api/internal/jobs/events",
       undefined,
       { events: [...events], last_seq: lastSeq },
-      compte,
-      this.delaiMs,
-      statut,
+      account,
+      this.timeoutMs,
+      status,
     );
   }
 
-  /** `GET /api/internal/jobs?chat_id=` : jobs de la conversation de `compte` (tout le compte sans `chatId`) ; `null` : core injoignable. */
-  async jobsDuCompte(compte: CompteSigne, chatId: string | null): Promise<Dict | null> {
-    const d = await this.appeler(
+  /** `GET /api/internal/jobs?chat_id=`: jobs of the conversation of `account` (the whole account without `chatId`); `null`: core unreachable. */
+  async jobsDuCompte(account: CompteSigne, chatId: string | null): Promise<Dict | null> {
+    const d = await this.callCore(
       "GET",
       "/api/internal/jobs",
       chatId === null ? undefined : { chat_id: chatId },
       undefined,
-      compte,
-      this.delaiMs,
+      account,
+      this.timeoutMs,
       undefined,
       false,
     );
     return d !== null && Array.isArray(d["jobs"]) ? d : null;
   }
 
-  /** Requête signée pour `compte` dont la réponse est rendue avec son statut, corps d'erreur compris (`{detail, code}`) ; `null` : core injoignable ou réponse illisible ; rien du corps n'est journalisé. */
-  private async echanger(
-    chemin: string,
-    corps: Dict,
-    compte: AppelSigne,
-    delaiMs = this.delaiMs,
-  ): Promise<{ statut: number; donnees: Dict } | null> {
+  /** Request signed for `account` whose reply is returned with its status, error body included (`{detail, code}`); `null`: core unreachable or unreadable reply; nothing of the body is logged. */
+  private async exchange(
+    path: string,
+    body: Dict,
+    account: AppelSigne,
+    timeoutMs = this.timeoutMs,
+  ): Promise<{ status: number; data: Dict } | null> {
     if (!this.actif) return null;
     try {
-      const r = await request(new URL(this.appUrl + chemin), {
+      const r = await request(new URL(this.appUrl + path), {
         method: "POST",
         headers: {
-          authorization: `Bearer ${this.jeton}`,
-          [IDENTITY_HEADER]: sign(creerIdentite(compte), this.jeton),
+          authorization: `Bearer ${this.token}`,
+          [IDENTITY_HEADER]: sign(creerIdentite(account), this.token),
           "content-type": "application/json",
         },
-        body: stringifyExactInts(corps),
-        signal: AbortSignal.timeout(delaiMs),
+        body: stringifyExactInts(body),
+        signal: AbortSignal.timeout(timeoutMs),
         ...(this.agent ? { dispatcher: this.agent } : {}),
       });
-      const texte = await r.body.text();
-      if (r.statusCode !== 200) this.journal.warn(`[toolhost.client] POST ${chemin} → ${r.statusCode}`);
-      let donnees: unknown;
+      const text = await r.body.text();
+      if (r.statusCode !== 200) this.journal.warn(`[toolhost.client] POST ${path} → ${r.statusCode}`);
+      let data: unknown;
       try {
-        donnees = JSON.parse(texte);
+        data = JSON.parse(text);
       } catch (e) {
         if (!(e instanceof SyntaxError)) throw e;
         warnThrottled("callback: the core response is not JSON", redactedCause(e));
         return null;
       }
-      return estDict(donnees) ? { statut: r.statusCode, donnees } : null;
+      return estDict(data) ? { status: r.statusCode, data } : null;
     } catch (e) {
-      this.journal.warn(`[toolhost.client] POST ${chemin} injoignable : ${decrire(e)}`);
+      this.journal.warn(`[toolhost.client] POST ${path} injoignable : ${decrire(e)}`);
       return null;
     }
   }
 
-  /** Réponse d'un rappel du coffre : valeur lue, refus codé du core, ou `null` (core injoignable). */
-  private async rappelCoffre<T>(
-    chemin: string,
-    corps: Dict,
-    compte: AppelSigne,
-    lire: (d: Dict) => T | null,
+  /** Reply of a vault callback: value read, coded refusal of the core, or `null` (core unreachable). */
+  private async vaultCallback<T>(
+    path: string,
+    body: Dict,
+    account: AppelSigne,
+    read: (d: Dict) => T | null,
   ): Promise<ReponseCoffre<T>> {
-    const r = await this.echanger(chemin, corps, compte);
+    const r = await this.exchange(path, body, account);
     if (r === null) return null;
-    if (r.statut === 200) {
-      const v = lire(r.donnees);
+    if (r.status === 200) {
+      const v = read(r.data);
       return v === null ? null : { ok: true, valeur: v };
     }
-    const code = r.donnees["code"];
-    const detail = r.donnees["detail"];
+    const code = r.data["code"];
+    const detail = r.data["detail"];
     return {
       ok: false,
-      statut: r.statut,
+      statut: r.status,
       code: typeof code === "string" && code ? code : "secret_unavailable",
       message: typeof detail === "string" ? detail : "The vault refused the request.",
     };
   }
 
-  /** `POST /api/internal/secrets/resolve` : valeur d'un secret pour la conversation de `appel` (SECRET : jamais journalisée ni gardée). */
+  /** `POST /api/internal/secrets/resolve`: value of a secret for the conversation of `call` (SECRET: never logged or kept). */
   resoudreSecret(
-    appel: AppelSigne,
-    demande: { usage: "web-login" | "http-auth"; origin: string; name?: string | null },
+    call: AppelSigne,
+    query: { usage: "web-login" | "http-auth"; origin: string; name?: string | null },
   ): Promise<ReponseCoffre<SecretResolu>> {
-    return this.rappelCoffre("/api/internal/secrets/resolve", { ...demande }, appel, (d) =>
+    return this.vaultCallback("/api/internal/secrets/resolve", { ...query }, call, (d) =>
       readReply(resolvedSecretReplySchema, d),
     );
   }
 
-  /** `POST /api/internal/secrets/match` : secrets attachés à la conversation de `appel` qui couvrent `origin` (sans valeur), ou le secret nommé. */
+  /** `POST /api/internal/secrets/match`: secrets attached to the conversation of `call` that cover `origin` (no value), or the named secret. */
   secretsApplicables(
-    appel: AppelSigne,
-    demande: { origin: string; name?: string | null },
+    call: AppelSigne,
+    query: { origin: string; name?: string | null },
   ): Promise<ReponseCoffre<SecretApplicable[]>> {
-    return this.rappelCoffre("/api/internal/secrets/match", { ...demande }, appel, (d) => {
+    return this.vaultCallback("/api/internal/secrets/match", { ...query }, call, (d) => {
       const secrets = readReply(secretsListReplySchema, d)?.secrets;
       return secrets === undefined
         ? null
@@ -502,26 +478,26 @@ export class ClientRappel {
     });
   }
 
-  /** `POST /api/internal/secrets/tripwire` : session sécurisée fermée par le service ; le core détache le secret de la conversation de `appel` et journalise le refus ; vrai s'il était attaché. */
-  declencheur(appel: AppelSigne, name: string): Promise<ReponseCoffre<boolean>> {
-    return this.rappelCoffre(
+  /** `POST /api/internal/secrets/tripwire`: secure session closed by the service; the core detaches the secret from the conversation of `call` and logs the refusal; true when it was attached. */
+  declencheur(call: AppelSigne, name: string): Promise<ReponseCoffre<boolean>> {
+    return this.vaultCallback(
       "/api/internal/secrets/tripwire",
       { name },
-      appel,
+      call,
       (d) => readReply(tripwireReplySchema, d)?.detached ?? null,
     );
   }
 
-  /** `POST /api/internal/secrets/import-ax` pour `compte` : une issue par ligne (`imported`, `exists`, `skipped`, `failed`) ; `null` : non acquitté. */
-  async importerAx(compte: CompteSigne, lignes: readonly LigneAxRemise[]): Promise<IssueAx[] | null> {
-    const r = await this.echanger(
+  /** `POST /api/internal/secrets/import-ax` for `account`: one outcome per row (`imported`, `exists`, `skipped`, `failed`); `null`: not acknowledged. */
+  async importerAx(account: CompteSigne, rows: readonly LigneAxRemise[]): Promise<IssueAx[] | null> {
+    const r = await this.exchange(
       "/api/internal/secrets/import-ax",
-      { rows: lignes.map((l) => ({ ...l })) },
-      { ...compte, chat_id: "" },
-      DELAI_IMPORT_MS,
+      { rows: rows.map((l) => ({ ...l })) },
+      { ...account, chat_id: "" },
+      IMPORT_TIMEOUT_MS,
     );
-    const res = r?.statut === 200 ? readReply(axImportReplySchema, r.donnees)?.results : undefined;
-    if (res === undefined || res.length !== lignes.length) return null;
+    const res = r?.status === 200 ? readReply(axImportReplySchema, r.data)?.results : undefined;
+    if (res === undefined || res.length !== rows.length) return null;
     return res.map(
       (x) =>
         readOne(axImportLineSchema, x, "callback: unreadable AX import line") ?? {
@@ -532,23 +508,23 @@ export class ClientRappel {
     );
   }
 
-  /** Compte d'un nom (`/api/internal/identity`, `canonique` : le seul compte de cette forme canonique à défaut du nom exact) : connu, inconnu du core, ou core injoignable ; jamais gardé en cache. */
+  /** Account of a name (`/api/internal/identity`, `canonical`: the only account of this canonical form when the exact name is missing): known, unknown to the core, or core unreachable; never cached. */
   async compteParNom(
     username: string,
-    canonique = false,
+    canonical = false,
   ): Promise<{ etat: "connu"; compte: CompteSigne } | { etat: "inconnu" } | { etat: "injoignable" }> {
-    const statut = { code: 0 };
-    const d = await this.appeler(
+    const status = { code: 0 };
+    const d = await this.callCore(
       "GET",
       "/api/internal/identity",
-      canonique ? { username, canonical: "1" } : { username },
+      canonical ? { username, canonical: "1" } : { username },
       undefined,
       undefined,
-      this.delaiMs,
-      statut,
+      this.timeoutMs,
+      status,
       false,
     );
-    if (d === null) return statut.code === 400 ? { etat: "inconnu" } : { etat: "injoignable" };
+    if (d === null) return status.code === 400 ? { etat: "inconnu" } : { etat: "injoignable" };
     if (d["ok"] !== true) return { etat: "inconnu" };
     const account = accountReplySchema.safeParse(d);
     return account.success && account.data.user_id > 0 && account.data.username !== ""
@@ -556,26 +532,26 @@ export class ClientRappel {
       : { etat: "injoignable" };
   }
 
-  /** Ancre épinglée `{auto_id, role, center}` de `compte` pour (cible, requête), `null` sinon ; jamais gardée en cache. */
-  async ancre(compte: CompteSigne, cible: string, requete: string): Promise<Dict | null> {
-    const d = await this.appeler(
+  /** Pinned anchor `{auto_id, role, center}` of `account` for (target, query), else `null`; never cached. */
+  async ancre(account: CompteSigne, target: string, query: string): Promise<Dict | null> {
+    const d = await this.callCore(
       "GET",
       "/api/internal/desktop/anchor",
-      { target: cible, query: requete },
+      { target: target, query: query },
       undefined,
-      compte,
+      account,
     );
     const a = d === null ? null : d["anchor"];
     return estDict(a) ? a : null;
   }
 
-  async noterAncre(compte: CompteSigne, cible: string, requete: string, ancre: Dict): Promise<boolean> {
-    const corps = { target: cible, query: requete, ...ancre };
-    return (await this.appeler("POST", "/api/internal/desktop/anchor", undefined, corps, compte)) !== null;
+  async noterAncre(account: CompteSigne, target: string, query: string, anchor: Dict): Promise<boolean> {
+    const body = { target: target, query: query, ...anchor };
+    return (await this.callCore("POST", "/api/internal/desktop/anchor", undefined, body, account)) !== null;
   }
 }
 
-/** Compte d'une enveloppe signée par l'hôte pour un rappel au nom d'un utilisateur ; conversation et sous-agent de l'appel d'outil s'il y en a un. */
+/** Account of an envelope signed by the host for a callback on behalf of a user; conversation and sub-agent of the tool call, when there is one. */
 export interface CompteSigne {
   readonly user_id: number;
   readonly username: string;
@@ -583,36 +559,36 @@ export interface CompteSigne {
   readonly subagent?: SousAgentHote | null;
 }
 
-/** Compte d'une lecture de jeton git, appelant compris ; `null` sans id ni nom. */
-function compteGit(compte: CompteSigne): CompteSigne | null {
-  if (compte.user_id <= 0 || !compte.username) return null;
+/** Account of a git token read, caller included; `null` without id or name. */
+function gitAccount(account: CompteSigne): CompteSigne | null {
+  if (account.user_id <= 0 || !account.username) return null;
   return {
-    user_id: Math.trunc(compte.user_id),
-    username: compte.username,
-    ...(compte.chat_id ? { chat_id: compte.chat_id } : {}),
-    ...(compte.subagent ? { subagent: compte.subagent } : {}),
+    user_id: Math.trunc(account.user_id),
+    username: account.username,
+    ...(account.chat_id ? { chat_id: account.chat_id } : {}),
+    ...(account.subagent ? { subagent: account.subagent } : {}),
   };
 }
 
-/** Clé de cache d'une lecture git : compte, conversation et sous-agent signés, dépôt ; l'entrée d'un parent ne sert jamais à un sous-agent. */
-function cleAppelant(signe: CompteSigne, remoteUrl: string): string {
-  const sa = signe.subagent ? sousAgentEnDict(signe.subagent) : null;
-  return JSON.stringify([signe.user_id, signe.username, signe.chat_id ?? "", sa, remoteUrl]);
+/** Cache key of a git read: signed account, conversation and sub-agent, repo; a parent's entry never serves a sub-agent. */
+function callerKey(signed: CompteSigne, remoteUrl: string): string {
+  const sa = signed.subagent ? sousAgentEnDict(signed.subagent) : null;
+  return JSON.stringify([signed.user_id, signed.username, signed.chat_id ?? "", sa, remoteUrl]);
 }
 
-/** Enveloppe d'un appel d'outil vers le coffre : compte, conversation (`racine#task-…` pour un sous-agent) et sous-agent de l'appel. */
+/** Envelope of a tool call to the vault: account, conversation (`root#task-…` for a sub-agent) and sub-agent of the call. */
 export interface AppelSigne extends CompteSigne {
   readonly chat_id: string;
   readonly subagent?: SousAgentHote | null;
 }
 
-/** Valeur rendue par le coffre, refus codé (`secret_*`, message en anglais du core), ou `null` : core injoignable. */
+/** Value returned by the vault, coded refusal (`secret_*`, English message from the core), or `null`: core unreachable. */
 export type ReponseCoffre<T> =
   | { readonly ok: true; readonly valeur: T }
   | { readonly ok: false; readonly statut: number; readonly code: string; readonly message: string }
   | null;
 
-/** Secret résolu pour l'hôte : SECRET, ni journalisé, ni gardé au-delà de l'appel. */
+/** Secret resolved for the host: SECRET, neither logged nor kept beyond the call. */
 export interface SecretResolu {
   readonly name: string;
   readonly username: string | null;
@@ -620,7 +596,7 @@ export interface SecretResolu {
   readonly tls: "strict" | "insecure";
 }
 
-/** Secret applicable à une origine (sans valeur) : origines de sa portée et politique des sous-agents pour lier la session. */
+/** Secret applicable to an origin (no value): origins of its scope and sub-agent policy to bind the session. */
 export interface SecretApplicable {
   readonly name: string;
   readonly kind: "web-login" | "http-auth";
@@ -630,14 +606,14 @@ export interface SecretApplicable {
   readonly subagents: boolean;
 }
 
-/** Ligne d'`ax_credentials` remise au core, mot de passe tel que stocké (jeton Fernet compris : le core le déchiffre). */
+/** Row of `ax_credentials` handed to the core, password as stored (Fernet token included: the core decrypts it). */
 export interface LigneAxRemise {
   readonly site: string;
   readonly username: string;
   readonly password: string;
 }
 
-/** Issue d'une ligne reprise par le core. */
+/** Outcome of a row imported by the core. */
 export interface IssueAx {
   readonly status: string;
   readonly reason: string;

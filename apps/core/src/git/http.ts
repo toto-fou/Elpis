@@ -1,269 +1,199 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/git/http.ts — client JSON des API git (shared_infra/git/_http.py) : GET ou POST JSON, redirections suivies comme urllib, garde SSRF à chaque saut sur des adresses épinglées, identifiants jamais transmis à un autre hôte ; ne lève jamais. */
+/** apps/core/src/git/http.ts — JSON client of the git APIs: JSON GET or POST, redirects of a GET followed, SSRF guard on every hop over pinned addresses, connections kept for the calls that follow, credentials never sent to another host; never throws. */
 import type { LookupFunction } from "node:net";
 import { createSecureContext } from "node:tls";
-import type { SecureContext } from "node:tls";
 
 import { Agent, request } from "undici";
-import type { Dispatcher } from "undici";
 
-import {
-  hostname,
-  port,
-  quoteLatin1,
-  urljoin,
-  urlparse,
-  urlsplit,
-  urlunparse,
-  bestEffort,
-  safeSlice,
-} from "@elpis/common";
+import { hostname, port, urlsplit, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { autoritesTls } from "@elpis/http";
+import { autoritesTls, rechercheEpinglee } from "@elpis/http";
 import { cibleNonAmbigue } from "@elpis/security";
 import type { Resolveur } from "@elpis/security";
 
-import { gardeGit } from "./garde";
+import { gitGuard } from "./guard";
 
-const REDIRECTIONS: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
-// En-têtes de contenu retirés quand une redirection change un POST en GET (`CONTENT_HEADER` d'urllib).
-const ENTETES_CONTENU: ReadonlySet<string> = new Set(["content-length", "content-type"]);
-const MAX_REDIRECTIONS = 10;
-const MAX_REPETITIONS = 4;
-const INF_MSG =
-  "The HTTP server returned a redirect error that would lead to an infinite loop.\nThe last 30x error message was:\n";
-// En-têtes porteurs d'un identifiant : retirés si une redirection change d'hôte ou passe de https à http.
-const ENTETES_SECRETS: ReadonlySet<string> = new Set(["authorization", "private-token"]);
-const DECODEUR = new TextDecoder("utf-8", { ignoreBOM: true });
-export const PLAFOND_CORPS = 8 * 1024 * 1024;
+const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
+const MAX_REDIRECTS = 10;
+// Headers carrying a credential: dropped when a redirect changes host or goes from https to http.
+const SECRET_HEADERS: ReadonlySet<string> = new Set(["authorization", "private-token"]);
+export const BODY_LIMIT = 8 * 1024 * 1024;
 
-let contexte: SecureContext | null = null;
+const TIMEOUT_MS = 12_000;
+const PINNED_MAX = 256;
+/** Addresses the guard last validated for a host, the only ones its connections go to. */
+const pinned = new Map<string, readonly string[]>();
 
-/** Contexte TLS des appels sortants : CA de `autoritesTls()` (PKI interne, E21), construit une fois. */
-function contexteTls(): SecureContext {
-  contexte ??= createSecureContext({ ca: [...autoritesTls()] });
-  return contexte;
+function pin(host: string, addresses: readonly string[]): void {
+  pinned.delete(host);
+  pinned.set(host, addresses);
+  if (pinned.size > PINNED_MAX) pinned.delete(pinned.keys().next().value as string);
 }
 
-/** Cible lue par undici (WHATWG) : refusée si elle ne désigne pas le même hôte et le même port que `urlsplit` (garde contre un écart d'analyse). */
-function cibleWhatwg(url: string): URL | string {
+/** Target read by undici (WHATWG): refused if it does not name the same host and port as `urlsplit` (guard against a parsing discrepancy). */
+function whatwgTarget(url: string): URL | string {
   const p = urlsplit(url);
   if (p.scheme !== "http" && p.scheme !== "https") return `Network: unknown url type: ${p.scheme}`;
-  return cibleNonAmbigue(url) ?? "Network: URL refusée (hôte ambigu)";
+  return cibleNonAmbigue(url) ?? "Network: URL refused (ambiguous host)";
 }
 
-/** Une redirection qui change d'hôte, de port effectif (hors montée http:80 → https:443) ou passe de https à http ne transporte plus d'identifiant. */
-export function retirerIdentifiants(courante: string, nouvelle: string): boolean {
-  const a = urlsplit(courante);
-  const b = urlsplit(nouvelle);
+/** A redirect that changes host, effective port (except an http:80 → https:443 upgrade) or goes from https to http no longer carries credentials. */
+export function shouldDropCredentials(current: string, next: string): boolean {
+  const a = urlsplit(current);
+  const b = urlsplit(next);
   const pa = port(a) || (a.scheme === "https" ? 443 : 80);
   const pb = port(b) || (b.scheme === "https" ? 443 : 80);
-  const montee = a.scheme === "http" && b.scheme === "https" && pa === 80 && pb === 443;
+  const upgrade = a.scheme === "http" && b.scheme === "https" && pa === 80 && pb === 443;
   return (
-    hostname(a) !== hostname(b) || (pa !== pb && !montee) || (a.scheme === "https" && b.scheme === "http")
+    hostname(a) !== hostname(b) || (pa !== pb && !upgrade) || (a.scheme === "https" && b.scheme === "http")
   );
 }
 
-/** Corps lu en flux, `null` au-delà de `PLAFOND_CORPS` (lecture interrompue). */
-async function lireCorps(corps: Dispatcher.ResponseData["body"]): Promise<Buffer | null> {
-  const morceaux: Buffer[] = [];
-  let total = 0;
-  for await (const m of corps as AsyncIterable<Buffer>) {
-    total += m.length;
-    if (total > PLAFOND_CORPS) {
-      corps.destroy();
-      return null;
-    }
-    morceaux.push(m);
-  }
-  return Buffer.concat(morceaux);
+/** `lookup` of a connection: only the addresses the guard validated for this name, without a new resolution. */
+const pinnedLookup: LookupFunction = (host, options, callback) =>
+  rechercheEpinglee(pinned.get(host.toLowerCase()) ?? [])(host, options, callback);
+
+let agent: Agent | null = null;
+
+/** Connections of the outgoing calls, over the CAs of `autoritesTls()` (internal PKI); an idle one is kept a few seconds, for the next page or the next call. */
+function connections(): Agent {
+  agent ??= new Agent({
+    connect: {
+      timeout: TIMEOUT_MS,
+      secureContext: createSecureContext({ ca: [...autoritesTls()] }),
+      lookup: pinnedLookup,
+    },
+    keepAliveMaxTimeout: 10_000,
+    maxResponseSize: BODY_LIMIT,
+    allowH2: false,
+  });
+  return agent;
 }
 
-/** `lookup` de la connexion : les seules adresses validées par la garde pour ce nom, sans nouvelle résolution. */
-function rechercheEpinglee(epingles: ReadonlyMap<string, readonly string[]>): LookupFunction {
-  return (hote, options, rappel) => {
-    const adresses = (epingles.get(hote.toLowerCase()) ?? []).map((a) => ({
-      address: a,
-      family: a.includes(":") ? 6 : 4,
-    }));
-    const premiere = adresses[0];
-    if (premiere === undefined)
-      rappel(Object.assign(new Error(`getaddrinfo ENOTFOUND ${hote}`), { code: "ENOTFOUND" }), "", 0);
-    else if (options.all) rappel(null, adresses);
-    else rappel(null, premiere.address, premiere.family);
-  };
-}
+/** A call without a reply, or whose reply is not read. */
+const failed = (error: string): Dict => ({ ok: false, status: 0, error });
 
-function texte(octets: Buffer): string {
-  return DECODEUR.decode(octets);
-}
-
-/** The reply as JSON, `{}` when empty, `{"_raw": <first 500 characters>}` when it is not JSON. */
-function corpsJson(octets: Buffer): unknown {
-  const brut = texte(octets);
-  if (!brut) return {};
+/** A 2xx reply: its JSON (`{}` when empty), `more` when a `Link` header announces another page; a failure when it is not JSON, as a sign-in page is. */
+function accepted(status: number, raw: string, link: string): Dict {
   try {
-    return JSON.parse(brut);
+    const body: unknown = raw ? JSON.parse(raw) : {};
+    return { ok: true, status, body, ...(/;\s*rel="?next\b/iu.test(link) ? { more: true } : {}) };
   } catch (e) {
-    if (e instanceof SyntaxError) return { _raw: safeSlice(brut, 0, 500) };
-    throw e;
+    if (!(e instanceof SyntaxError)) throw e;
+    const error = `HTTP ${status}: the reply is not JSON (a sign-in page, or a wrong API address)`;
+    return { ok: false, status, body: safeSlice(raw, 0, 500), error };
   }
 }
 
-function erreurHttp(code: number, raison: string, octets: Buffer): Dict {
+function httpError(code: number, reason: string, raw: string): Dict {
   return {
     ok: false,
     status: code,
-    body: safeSlice(texte(octets), 0, 500),
-    error: `HTTP ${code}: ${raison}`,
+    body: safeSlice(raw, 0, 500),
+    error: `HTTP ${code}: ${reason}`,
   };
 }
 
-const RESEAU: Readonly<Record<string, string>> = {
+export const NOT_TLS = "the server does not answer in https";
+export const NOT_TRUSTED = "certificate verify failed";
+export const TLS_REFUSED = "secure connection failed";
+
+const NETWORK_ERRORS: Readonly<Record<string, string>> = {
   ENOTFOUND: "name or service not known",
   EAI_AGAIN: "temporary failure in name resolution",
   ECONNREFUSED: "connection refused",
   EHOSTUNREACH: "no route to host",
   ENETUNREACH: "network is unreachable",
   UND_ERR_CONNECT_TIMEOUT: "timed out",
+  UND_ERR_RES_EXCEEDED_MAX_SIZE: "response of more than 8 MiB refused",
+  ERR_SSL_WRONG_VERSION_NUMBER: NOT_TLS,
+  ERR_SSL_PACKET_LENGTH_TOO_LONG: NOT_TLS,
 };
 
-function code(e: unknown): string {
+function errorCode(e: unknown): string {
   const c = (e as { code?: unknown } | null)?.code;
   return typeof c === "string" ? c : "";
 }
 
-/** Erreur d'undici → message de `http_json` (`Network: …` pour une URLError, `Type: message` sinon). */
-function erreurReseau(e: unknown): Dict {
-  const c = code(e) || code((e as { cause?: unknown } | null)?.cause);
-  const reseau = Object.hasOwn(RESEAU, c) ? RESEAU[c] : undefined;
-  if (reseau !== undefined) return { ok: false, status: 0, error: `Network: ${reseau}` };
-  if (/CERT|SSL|TLS|SELF_SIGNED|UNABLE_TO_|HOSTNAME|ALTNAME/u.test(c))
-    return {
-      ok: false,
-      status: 0,
-      error: `Network: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: ${e instanceof Error ? e.message : String(e)}`,
-    };
-  if (c === "UND_ERR_HEADERS_TIMEOUT" || c === "UND_ERR_BODY_TIMEOUT")
-    return { ok: false, status: 0, error: "Timeout: timed out" };
-  if (c === "ECONNRESET")
-    return { ok: false, status: 0, error: "Connection reset: the server reset the connection" };
-  if (c === "UND_ERR_SOCKET")
-    return {
-      ok: false,
-      status: 0,
-      error: "Connection closed by the server: no response received",
-    };
-  const nom = e instanceof RangeError ? "Invalid URL" : e instanceof Error ? e.name : "Error";
-  return { ok: false, status: 0, error: `${nom}: ${e instanceof Error ? e.message : String(e)}` };
+/** undici error → client message (`Network: …` for a URL error, `Type: message` otherwise). */
+function networkError(e: unknown): Dict {
+  const c = errorCode(e) || errorCode((e as { cause?: unknown } | null)?.cause);
+  const network = Object.hasOwn(NETWORK_ERRORS, c) ? NETWORK_ERRORS[c] : undefined;
+  if (network !== undefined) return failed(`Network: ${network}`);
+  if (/^(?:EPROTO$|UNABLE_TO_|HOSTNAME_)|CERT|SSL|TLS/u.test(c)) {
+    // An expired certificate or another name is the server's fault; an unknown authority is added here.
+    const what = /^UNABLE_TO_|SELF_SIGNED/u.test(c) ? NOT_TRUSTED : TLS_REFUSED;
+    const { reason, message } = e as { reason?: string; message: string };
+    return failed(`Network: ${what}: ${reason ?? message}`);
+  }
+  if (c === "UND_ERR_HEADERS_TIMEOUT" || c === "UND_ERR_BODY_TIMEOUT") return failed("Timeout: timed out");
+  if (c === "ECONNRESET") return failed("Connection reset: the server reset the connection");
+  if (c === "UND_ERR_SOCKET") return failed("Connection closed by the server: no response received");
+  const name = e instanceof RangeError ? "Invalid URL" : e instanceof Error ? e.name : "Error";
+  return failed(`${name}: ${e instanceof Error ? e.message : String(e)}`);
 }
 
-function premiere(v: string | string[] | undefined): string | undefined {
-  return Array.isArray(v) ? v[0] : v;
-}
-
-export interface OptionsHttp {
+export interface HttpOptions {
   readonly method?: "GET" | "POST";
-  /** Corps JSON (`json.dumps`), `Content-Type: application/json` par défaut. */
+  /** JSON body, `Content-Type: application/json` by default. */
   readonly body?: Dict;
   readonly headers?: Readonly<Record<string, string>>;
-  readonly timeout?: number;
   readonly ssrfAllowHosts?: Iterable<string>;
   readonly ssrfAllowSchemes?: Iterable<string>;
-  /** Premier saut jugé en `critical_only` (api_base d'un connecteur déjà validée, LAN permis) ; les redirections restent strictes. */
+  /** First hop judged as `criticalOnly` (an already validated connector `api_base`, LAN allowed); redirects stay strict. */
   readonly ssrfCriticalOnly?: boolean;
-  /** Résolution DNS (défaut : système), une fois par requête, adresses épinglées pour la connexion. */
+  /** DNS resolution (default: system), once per request, addresses pinned for the connection. */
   readonly resoudre?: Resolveur;
 }
 
-const TROP_GROS: Dict = { ok: false, status: 0, error: "Network: réponse de plus de 8 Mio refusée" };
-
-/** `http_json` : `{ok, status, body}` ou `{ok: false, status, body?, error}` ; garde SSRF avant chaque requête, redirections comprises ; un POST redirigé en 301-303 devient un GET sans corps, en 307-308 une erreur HTTP (urllib). */
-export async function httpJson(url: string, options: OptionsHttp = {}): Promise<Dict> {
-  const garde = {
+/** `{ok, status, body}` or `{ok: false, status, body?, error}`; SSRF guard before every request, redirects included; a redirected POST is an HTTP error that names the new address, nothing is sent again. */
+export async function httpJson(url: string, options: HttpOptions = {}): Promise<Dict> {
+  const guard = {
     allowSchemes: [...(options.ssrfAllowSchemes ?? ["https"])],
     allowHosts: [...(options.ssrfAllowHosts ?? [])],
     ...(options.resoudre ? { resoudre: options.resoudre } : {}),
   };
-  let entetes: Record<string, string> = {
+  let headers: Record<string, string> = {
     Accept: "application/json",
     "User-Agent": "elpis-git/1",
+    ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
     ...options.headers,
   };
-  let methode = options.method ?? "GET";
-  let charge: string | undefined;
-  if (options.body !== undefined) {
-    charge = JSON.stringify(options.body);
-    if (!Object.keys(entetes).some((k) => k.toLowerCase() === "content-type"))
-      entetes["Content-Type"] = "application/json";
-  }
-  const ms = (options.timeout ?? 12) * 1000;
-  const epingles = new Map<string, readonly string[]>();
-  const visites = new Map<string, number>();
-  let courante = url;
-  let agent: Agent | undefined;
+  let current = url;
   try {
-    let verdict = await gardeGit(courante, { ...garde, criticalOnly: options.ssrfCriticalOnly === true });
-    if (verdict.motif) return { ok: false, status: 0, error: `blocked: ${verdict.motif}` };
-    agent = new Agent({
-      connect: { timeout: ms, secureContext: contexteTls(), lookup: rechercheEpinglee(epingles) },
-      headersTimeout: ms,
-      bodyTimeout: ms,
-      allowH2: false,
-    });
-    for (;;) {
-      const cible = cibleWhatwg(courante);
-      if (typeof cible === "string") return { ok: false, status: 0, error: cible };
-      if (verdict.adresses !== null) epingles.set(cible.hostname.toLowerCase(), verdict.adresses);
-      const r = await request(cible, {
-        method: methode,
-        headers: entetes,
-        ...(charge === undefined ? {} : { body: charge }),
-        dispatcher: agent,
+    let verdict = await gitGuard(current, { ...guard, criticalOnly: options.ssrfCriticalOnly === true });
+    if (verdict.motif) return failed(`blocked: ${verdict.motif}`);
+    for (let hops = 0; ; hops++) {
+      const target = whatwgTarget(current);
+      if (typeof target === "string") return failed(target);
+      if (verdict.adresses !== null) pin(target.hostname.toLowerCase(), verdict.adresses);
+      const r = await request(target, {
+        method: options.method ?? "GET",
+        headers,
+        ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+        dispatcher: connections(),
+        headersTimeout: TIMEOUT_MS,
+        bodyTimeout: TIMEOUT_MS,
       });
-      const octets = await lireCorps(r.body);
-      if (octets === null) return TROP_GROS;
-      const raison = (r.statusText || "").trim();
+      const raw = await r.body.text();
+      const reason = (r.statusText || "").trim();
       if (r.statusCode >= 200 && r.statusCode < 300)
-        return { ok: true, status: r.statusCode, body: corpsJson(octets) };
-      const location = REDIRECTIONS.has(r.statusCode)
-        ? (premiere(r.headers["location"]) ?? premiere(r.headers["uri"]))
-        : undefined;
-      if (location === undefined) return erreurHttp(r.statusCode, raison, octets);
-      const parties = urlparse(location);
-      if (!["http", "https", "ftp", ""].includes(parties.scheme))
-        return erreurHttp(
-          r.statusCode,
-          `${raison} - Redirection to url '${location}' is not allowed`,
-          octets,
+        return accepted(r.statusCode, raw, String(r.headers["link"] ?? ""));
+      const location = REDIRECT_STATUSES.has(r.statusCode) ? [r.headers["location"]].flat()[0] : undefined;
+      if (location === undefined) return httpError(r.statusCode, reason, raw);
+      // A header is read byte by byte: its text is in UTF-8.
+      const next = new URL(Buffer.from(location, "latin1").toString(), target).href;
+      if (options.method === "POST") return httpError(r.statusCode, `${reason}: moved to ${next}`, raw);
+      if (hops === MAX_REDIRECTS) return httpError(r.statusCode, `${reason} - too many redirects`, raw);
+      verdict = await gitGuard(next, guard);
+      if (verdict.motif) return httpError(r.statusCode, `SSRF blocked redirect: ${verdict.motif}`, raw);
+      if (shouldDropCredentials(current, next))
+        headers = Object.fromEntries(
+          Object.entries(headers).filter(([k]) => !SECRET_HEADERS.has(k.toLowerCase())),
         );
-      if (!parties.path && parties.netloc) parties.path = "/";
-      const nouvelle = urljoin(courante, quoteLatin1(urlunparse(parties)));
-      verdict = await gardeGit(nouvelle, garde);
-      if (verdict.motif) return erreurHttp(r.statusCode, `SSRF blocked redirect: ${verdict.motif}`, octets);
-      if (methode === "POST") {
-        if (r.statusCode === 307 || r.statusCode === 308) return erreurHttp(r.statusCode, raison, octets);
-        methode = "GET";
-        charge = undefined;
-        entetes = Object.fromEntries(
-          Object.entries(entetes).filter(([k]) => !ENTETES_CONTENU.has(k.toLowerCase())),
-        );
-      }
-      if (retirerIdentifiants(courante, nouvelle))
-        entetes = Object.fromEntries(
-          Object.entries(entetes).filter(([k]) => !ENTETES_SECRETS.has(k.toLowerCase())),
-        );
-      if (
-        visites.size > 0 &&
-        ((visites.get(nouvelle) ?? 0) >= MAX_REPETITIONS || visites.size >= MAX_REDIRECTIONS)
-      )
-        return erreurHttp(r.statusCode, INF_MSG + raison, octets);
-      visites.set(nouvelle, (visites.get(nouvelle) ?? 0) + 1);
-      courante = nouvelle;
+      current = next;
     }
   } catch (e) {
-    return erreurReseau(e);
-  } finally {
-    await bestEffort("[git] http agent close", async () => agent?.close());
+    return networkError(e);
   }
 }

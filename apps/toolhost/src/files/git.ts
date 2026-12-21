@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/git.ts — git d'un bac à sable exécuté par son agent (sandbox/git_ops.py) : commande locale, réseau par le relais authentifiant, `pull`, dépôts du bac ; jeton du connecteur envoyé seulement à l'hôte EXACT de son connecteur. */
-import { lookup } from "node:dns/promises";
-
+/** apps/toolhost/src/files/git.ts — git of a sandbox run by its agent: local command, network through the authenticating relay, `pull`, repos of the sandbox; the connector token goes only to the EXACT host of its connector. */
 import {
   adresseIpOuNul,
   dansReseau,
@@ -16,28 +14,38 @@ import {
   warnNameOnly,
 } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
+import { readRepoUrl, serverKey } from "@elpis/common/repo-url";
 import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/sandbox/shared";
 import type { ProfilReseau } from "@elpis/sandbox/shared";
-import { adresseCritique, blockRemoteUrlReason, hostAddresses, surLaMachine } from "@elpis/security";
+import {
+  adresseCritique,
+  blockRemoteUrlReason,
+  hostAddressesRecent,
+  resoudreSysteme,
+  surLaMachine,
+} from "@elpis/security";
 import type { HoteMachine, Resolveur, SousAgentHote } from "@elpis/security";
 
+import { firstNames, nulFields } from "../git/outputs";
+import { textLines } from "../mcp/fs/lines";
 import { AgentError } from "./agent";
 import type { AgentClient, ResultatGitAgent } from "./agent";
 import type { GitCredential } from "./git-credential-schema";
 import { avecTicket, basicAuth, montrer, RECEIVE, UPLOAD } from "./relais-git";
 import type { VerdictDepot } from "./relais-git";
-import { amont, cleServeurGit, regleCouvre, regleDuProfil, RelayRefused } from "@elpis/sandbox/shared";
-import type { PorteeGit, RegleGit } from "@elpis/sandbox/shared";
+import { parseRepoUrl, ruleCovers, profileGitRule, RelayRefused } from "@elpis/sandbox/shared";
+import type { GitScope, GitRule } from "@elpis/sandbox/shared";
 
-/** Schémas relayés (smart HTTP) ; `git://` n'a ni authentification ni relais. */
+/** Relayed schemes (smart HTTP); `git://` has neither authentication nor relay. */
 export const REMOTE_SCHEMES: readonly string[] = ["http", "https"];
 
-/** `pull` : fusion de ce que `git pull` fusionnerait, en tentatives successives. */
-const PULL_MODES: Readonly<Record<string, readonly (readonly string[])[]>> = {
+/** `pull`: merge of what `git pull` would merge, in successive attempts. */
+const PULL_MODES = {
   "--ff-only": [["merge", "--ff-only"]],
   "--no-rebase": [["merge", "--no-edit"]],
   "--rebase": [["merge", "--ff-only"], ["rebase"]],
-};
+} as const;
+export type PullMode = keyof typeof PULL_MODES;
 
 export class GitResult {
   returncode: number;
@@ -46,14 +54,14 @@ export class GitResult {
   truncated: boolean;
   timed_out: boolean;
   duration_ms: number;
-  /** Requêtes refusées par le relais pendant l'opération (motifs) : un refus de politique, pas un échec d'authentification. */
-  refus: string[];
-  /** Des identifiants saisis ont été demandés par l'amont et lui ont été envoyés (une opération réussie les valide). */
-  identifiantsDemandes = false;
+  /** Requests the relay refused during the operation (reasons): a policy refusal, not an authentication failure. */
+  refusals: string[];
+  /** Entered credentials were requested by the upstream and sent to it (a successful operation validates them). */
+  credentialsRequested = false;
 
   constructor(
     r: Partial<ResultatGitAgent> & { returncode: number; stdout: string; stderr: string },
-    refus: string[] = [],
+    refusals: string[] = [],
   ) {
     this.returncode = r.returncode;
     this.stdout = r.stdout;
@@ -61,7 +69,7 @@ export class GitResult {
     this.truncated = r.truncated ?? false;
     this.timed_out = r.timed_out ?? false;
     this.duration_ms = r.duration_ms ?? 0;
-    this.refus = refus;
+    this.refusals = refusals;
   }
 
   get ok(): boolean {
@@ -69,69 +77,59 @@ export class GitResult {
   }
 }
 
-/** Compte d'un rappel signé au core (enveloppe d'identité) : id et nom ; conversation et sous-agent de l'appel d'outil, qui décident de la politique du coffre (absents : l'éditeur). */
-export interface CompteRappel {
+/** Account of a callback signed to the core (identity envelope): id and name; conversation and sub-agent of the tool call, which decide the vault policy (absent: the editor). */
+export interface CallbackAccount {
   readonly user_id: number;
   readonly username: string;
   readonly chat_id?: string;
   readonly subagent?: SousAgentHote | null;
 }
 
-/** Ce que l'hôte demande au core (`ClientRappel` : /api/internal/git/*) : il n'ouvre jamais la base ; identifiant git, hôtes et portées des comptes git, pour le compte de l'enveloppe signée seulement. */
-export interface SourceGit {
-  gitCredential(compte: CompteRappel, remoteUrl: string): Promise<GitCredential | null>;
-  connectorHosts(compte: CompteRappel): Promise<string[]>;
-  connectorScopes(compte: CompteRappel): Promise<PorteeGit[]>;
+/** What the host asks the core (`ClientRappel`: /api/internal/git/*): it never opens the database; git credential and scopes of the git accounts, for the account of the signed envelope only. */
+export interface GitSource {
+  gitCredential(account: CallbackAccount, remoteUrl: string): Promise<GitCredential | null>;
+  connectorScopes(account: CallbackAccount): Promise<GitScope[]>;
+  /** Connectors created from a legacy credentials file, `-1` when the import failed, `IMPORT_KEPT` when hosts were refused; absent: file kept. */
+  importAncien?(account: CallbackAccount, data: Buffer): Promise<number>;
 }
 
-/** Portées des comptes Git du compte signé, demandées au core ; sans compte : aucune. */
-export function porteesDuCompte(
-  source: SourceGit,
-  compte: CompteRappel,
-): () => Promise<readonly PorteeGit[]> {
-  return async () =>
-    compte.user_id && compte.username
-      ? source.connectorScopes({ user_id: Math.trunc(compte.user_id), username: compte.username })
-      : [];
-}
-
-/** Protections du profil réseau appliquées par le relais Git : réseau local, machine, métadonnées du cloud ; `permis` : `hôte[:port]` qui échappent aux deux premières (serveurs choisis par l'administrateur). */
-interface ProtectionsGit {
+/** Protections of the network profile applied by the Git relay: local network, host machine, cloud metadata; `allowed`: `host[:port]` that escape the first two (servers chosen by the administrator). */
+interface GitProtections {
   readonly local: boolean;
   readonly machine: boolean;
-  readonly metadonnees: boolean;
-  readonly permis: ReadonlySet<string>;
+  readonly metadata: boolean;
+  readonly allowed: ReadonlySet<string>;
 }
 
-const SANS_PROTECTION: ProtectionsGit = {
+const NO_PROTECTION: GitProtections = {
   local: false,
   machine: false,
-  metadonnees: false,
-  permis: new Set(),
+  metadata: false,
+  allowed: new Set(),
 };
-const reseaux = (l: readonly string[]): Reseau[] =>
+const networks = (l: readonly string[]): Reseau[] =>
   l.map((n) => parseNetwork(n)).filter((r): r is Reseau => r !== null);
-const RESEAUX_PROFIL_LOCAL = reseaux(PLAGES_LOCALES);
-const RESEAUX_METADONNEES = reseaux(PLAGES_METADONNEES);
+const LOCAL_PROFILE_NETWORKS = networks(PLAGES_LOCALES);
+const METADATA_NETWORKS = networks(PLAGES_METADONNEES);
 
-/** Protections d'un profil ouvert pour le relais Git ; seuls les serveurs choisis par l'administrateur échappent aux protections « réseau local » et « machine hôte ». */
-export function protectionsDuProfil(
-  profil: Pick<ProfilReseau, "mode" | "block_metadata" | "block_lan" | "block_host">,
-  regle: RegleGit,
-): ProtectionsGit {
-  const ouvert = profil.mode === "bridge";
-  const local = ouvert && profil.block_lan;
-  const machine = ouvert && profil.block_host;
-  const metadonnees = ouvert && profil.block_metadata;
-  if (!local && !machine && !metadonnees) return SANS_PROTECTION;
-  const permis = new Set(regle.acces === "servers" ? regle.portees.map((p) => p.host) : []);
-  return { local, machine, metadonnees, permis };
+/** Protections of an open profile for the Git relay; only the servers chosen by the administrator escape the "local network" and "host machine" protections. */
+export function profileProtections(
+  profile: Pick<ProfilReseau, "mode" | "block_metadata" | "block_lan" | "block_host">,
+  rule: GitRule,
+): GitProtections {
+  const open = profile.mode === "bridge";
+  const local = open && profile.block_lan;
+  const machine = open && profile.block_host;
+  const metadata = open && profile.block_metadata;
+  if (!local && !machine && !metadata) return NO_PROTECTION;
+  const allowed = new Set(rule.access === "servers" ? rule.scopes.map((p) => p.host) : []);
+  return { local, machine, metadata, allowed };
 }
 
-/** Garde d'un dépôt distant : motif de refus, ou adresses validées à joindre. */
-export type GardeDepot = (url: string, uid: number) => Promise<VerdictDepot>;
+/** Guard of a remote repo: reason for a refusal, or validated addresses to reach. */
+export type RepoGuard = (url: string) => Promise<VerdictDepot>;
 
-/** `run` : `git <args>` dans `cwd` (relatif à /work) ; `passive` : sondage (conteneur arrêté laissé tel quel, `container_down`). */
+/** `git <args>` in `cwd` (relative to /work); `passive`: probe (a stopped container is left as it is, `container_down`). */
 export async function run(
   agent: AgentClient,
   cwd: string,
@@ -148,201 +146,264 @@ export async function run(
   );
 }
 
-/** `connector_hosts` : hôtes des connecteurs du compte signé (permis malgré une adresse privée) ; vide sans nom de compte ou en cas de panne. */
-export async function connectorHosts(source: SourceGit, compte: CompteRappel): Promise<Set<string>> {
-  if (!compte.user_id || !compte.username) return new Set();
-  try {
-    return new Set(
-      await source.connectorHosts({ user_id: Math.trunc(compte.user_id), username: compte.username }),
-    );
-  } catch (e) {
-    warnNameOnly("[git] connector hosts unavailable, none allowed", e);
-    return new Set();
+/** Files that a diff or a log names, whatever their names; `null` when git knows no such commit. A submodule is left out: its folder keeps its files. */
+async function filesNamed(
+  agent: AgentClient,
+  cwd: string,
+  command: "diff" | "log",
+  which: readonly string[],
+  paths: readonly string[] = [],
+): Promise<string[] | null> {
+  const names = ["--name-only", "--no-renames", "--ignore-submodules", "-z"];
+  const r = await run(agent, cwd, [command, ...names, ...which, "--", ...paths], { maxOut: 16 << 20 });
+  // From a list cut short, a file would be lost without a word.
+  if (r.truncated || (!r.ok && r.returncode !== 128))
+    throw new AgentError("bad_response", `git ${command}: ${r.stderr.trim() || "too many files"}`);
+  return r.ok ? nulFields(r.stdout) : null;
+}
+
+/** Files on disk that git does not track and that writing `paths` would replace; `ignored`: only those it ignores, for a command that keeps the others. */
+export async function untrackedAt(
+  agent: AgentClient,
+  cwd: string,
+  paths: readonly string[],
+  ignored = false,
+): Promise<string[]> {
+  const folders = new Set(
+    paths.flatMap((p) => [...p.matchAll(/\//gu)].map((slash) => p.slice(0, slash.index))),
+  );
+  const places = [...paths, ...folders];
+  const which = ignored ? ["--ignored", "--exclude-standard"] : [];
+  const args = ["--literal-pathspecs", "ls-files", "--others", "-z", ...which, "--"];
+  const found: string[] = [];
+  // By batches: the sandbox agent takes 4096 arguments at most, and 10,000 places.
+  for (let i = 0; i < places.length; i += 1000) {
+    const batch = places.slice(i, i + 1000);
+    const entries = await agent.stat(batch.map((p) => (cwd ? `${cwd}/${p}` : p)));
+    // A folder where one is needed is no obstacle, a link to a folder is.
+    const there = batch.filter((p, n) => {
+      const e = entries[n];
+      return e !== undefined && e.kind !== "missing" && !(e.kind === "dir" && !e.link && folders.has(p));
+    });
+    if (!there.length) continue;
+    const r = await run(agent, cwd, [...args, ...there], { maxOut: 8 << 20 });
+    if (!r.ok) throw new AgentError("bad_response", `git ls-files: ${r.stderr.trim()}`);
+    found.push(...nulFields(r.stdout));
   }
+  return found;
 }
 
-async function resoudreSysteme(hote: string): Promise<string[]> {
-  return (await lookup(hote, { all: true, order: "verbatim" })).map((r) => r.address);
+/** Same files, where `git diff <which>` names what a command writes back (a restore, a stash, a reset). */
+export async function untrackedInPlaceOf(
+  agent: AgentClient,
+  cwd: string,
+  which: readonly string[],
+  o: { paths?: readonly string[]; ignored?: boolean } = {},
+): Promise<string[]> {
+  return untrackedAt(agent, cwd, (await filesNamed(agent, cwd, "diff", which, o.paths)) ?? [], o.ignored);
 }
 
-/** Garde anti-SSRF d'un dépôt (`critical_only` : LAN permis, boucle et métadonnées non, connecteurs permis), puis boucle, lien local et réseaux des conteneurs de la machine (les bacs) refusés pour TOUT hôte, IPv4 encapsulée comprise ; adresses retenues pour la connexion. */
-export async function gardeDepot(
+/** What a commit has and the index does not. */
+export const NOT_IN_INDEX = ["--cached", "--diff-filter=D"] as const;
+/** The last stash. */
+export const STASH = "stash@{0}";
+
+/** Same files, where a merge of `target` writes (`brings`: the diff of what it brings): git spares none it ignores. */
+export async function overwrittenBy(
+  agent: AgentClient,
+  cwd: string,
+  target: string,
+  brings: readonly string[] = [`HEAD...${target}`],
+): Promise<string[]> {
+  const absent = (await filesNamed(agent, cwd, "diff", [...NOT_IN_INDEX, target])) ?? [];
+  if (!absent.length) return [];
+  // A file that only this side removed does not come back; on a branch without a commit, they all come.
+  const brought = new Set((await filesNamed(agent, cwd, "diff", ["--diff-filter=d", ...brings])) ?? absent);
+  return untrackedAt(
+    agent,
+    cwd,
+    absent.filter((p) => brought.has(p)),
+  );
+}
+
+/** Same files, where applying the last stash writes. */
+export const overwrittenByStash = (agent: AgentClient, cwd: string): Promise<string[]> =>
+  overwrittenBy(agent, cwd, STASH, [`${STASH}^1`, STASH]);
+
+/** Same files, where a rebase on `target` writes: what it has, then what each replayed commit had; none when there is nothing to replay on. */
+export async function overwrittenByRebase(
+  agent: AgentClient,
+  cwd: string,
+  target: string,
+): Promise<string[]> {
+  if ((await run(agent, cwd, ["merge-base", "--is-ancestor", target, "HEAD"])).ok) return [];
+  const names = await Promise.all([
+    filesNamed(agent, cwd, "diff", [...NOT_IN_INDEX, target]),
+    filesNamed(agent, cwd, "log", ["--format=", "--diff-filter=d", `${target}..HEAD`]),
+  ]);
+  return untrackedAt(agent, cwd, [...new Set(names.flatMap((n) => n ?? []))]);
+}
+
+/** Refusal of a command that would replace files git does not track. */
+export const overwriting = (files: readonly string[]): string =>
+  `Git does not track these files and would overwrite them: ${firstNames(files)}. Move or rename them first.`;
+
+/** Anti-SSRF guard of a repo (`critical_only`: LAN allowed, loopback and metadata not), then loopback, link-local and the container networks of the machine (the sandboxes) refused for ANY host, encapsulated IPv4 included; addresses kept for the connection. */
+export async function repoGuard(
   url: string,
-  compte: CompteRappel,
-  source: SourceGit,
-  resoudre: Resolveur = (h) => resoudreSysteme(h),
-  machine: () => Promise<HoteMachine> = hostAddresses,
-  protections: ProtectionsGit = SANS_PROTECTION,
+  resolve: Resolveur = resoudreSysteme,
+  machine: () => Promise<HoteMachine> = () => hostAddressesRecent(),
+  protections: GitProtections = NO_PROTECTION,
 ): Promise<VerdictDepot> {
   const h = await machine();
-  let vues: string[] | null = null;
-  const motif = await blockRemoteUrlReason(url, {
+  let seen: string[] | null = null;
+  const reason = await blockRemoteUrlReason(url, {
     allowSchemes: REMOTE_SCHEMES,
-    allowHosts: await connectorHosts(source, compte),
     criticalOnly: true,
-    resoudre: async (h, p) => (vues = await resoudre(h, p)),
+    resoudre: async (h, p) => (seen = await resolve(h, p)),
   });
-  if (motif) return { motif, adresses: null };
+  if (reason) return { motif: reason, adresses: null };
   const p = urlsplit(url.trim());
-  const hote = (hostname(p) ?? "").toLowerCase();
-  const n = port(p);
-  const protege = protections.local || protections.machine || protections.metadonnees;
-  const schema = p.scheme === "https" ? "https" : "http";
-  const cle = cleServeurGit(n ? `${hote.includes(":") ? `[${hote}]` : hote}:${n}` : hote, schema);
-  const echappe = [...protections.permis].some((x) => cleServeurGit(x, schema) === cle);
-  const refusee = (ip: AdresseIp): boolean => {
+  const host = (hostname(p) ?? "").toLowerCase();
+  const shielded = protections.local || protections.machine || protections.metadata;
+  const r = readRepoUrl(url);
+  const exempt = r !== null && [...protections.allowed].some((x) => serverKey(x, r.scheme) === r.host);
+  const refused = (ip: AdresseIp): boolean => {
     const m = surLaMachine(ip, h);
     if (adresseCritique(ip) || m.conteneurs) return true;
     const v4 = ipv4Mappee(ip) ?? ip;
-    const dans = (r: Reseau): boolean => r.version === v4.version && dansReseau(v4, r);
-    // Profil protégé : pas d'IPv6, comme dans le bac et pour le relais du navigateur.
-    if (protege && v4.version === 6) return true;
-    if (protections.metadonnees && RESEAUX_METADONNEES.some(dans)) return true;
-    if (echappe) return false;
-    return (protections.machine && m.adresse) || (protections.local && RESEAUX_PROFIL_LOCAL.some(dans));
+    const inside = (r: Reseau): boolean => r.version === v4.version && dansReseau(v4, r);
+    // Shielded profile: no IPv6, as in the sandbox and for the browser relay.
+    if (shielded && v4.version === 6) return true;
+    if (protections.metadata && METADATA_NETWORKS.some(inside)) return true;
+    if (exempt) return false;
+    return (protections.machine && m.adresse) || (protections.local && LOCAL_PROFILE_NETWORKS.some(inside));
   };
-  const litterale = adresseIpOuNul(hote);
-  if (litterale !== null)
-    return refusee(litterale)
-      ? { motif: `blocked_ip (${texteIp(litterale)})`, adresses: null }
+  const literal = adresseIpOuNul(host);
+  if (literal !== null)
+    return refused(literal)
+      ? { motif: `blocked_ip (${texteIp(literal)})`, adresses: null }
       : { motif: null, adresses: null };
-  if (vues === null) {
+  if (seen === null) {
     try {
-      vues = await resoudre(hote, port(p) || null);
+      seen = await resolve(host, port(p) || null);
     } catch (e) {
       warnNameOnly("[git] host not resolved, refused", e);
       return { motif: "unresolvable_host", adresses: null };
     }
   }
-  if (protege) {
-    const v4 = vues.filter((brute) => {
-      const ip = adresseIpOuNul(brute);
+  if (shielded) {
+    const v4 = seen.filter((raw) => {
+      const ip = adresseIpOuNul(raw);
       return ip !== null && (ipv4Mappee(ip) ?? ip).version === 4;
     });
     if (v4.length === 0) return { motif: "ipv6_only", adresses: null };
-    vues = v4;
+    seen = v4;
   }
-  for (const brute of vues) {
-    const ip = adresseIpOuNul(brute);
-    if (ip !== null && refusee(ip)) return { motif: `resolves_to_blocked (${texteIp(ip)})`, adresses: null };
+  for (const raw of seen) {
+    const ip = adresseIpOuNul(raw);
+    if (ip !== null && refused(ip)) return { motif: `resolves_to_blocked (${texteIp(ip)})`, adresses: null };
   }
-  return { motif: null, adresses: vues };
+  return { motif: null, adresses: seen };
 }
 
-/** `remote_block_reason` : motif de refus d'un dépôt distant, `null` s'il est permis. */
-export async function remoteBlockReason(
-  url: string,
-  compte: CompteRappel,
-  source: SourceGit,
-): Promise<string | null> {
-  return (await gardeDepot(url, compte, source)).motif;
+/** Reason for refusing a remote repo, `null` when it is allowed. */
+export async function remoteBlockReason(url: string): Promise<string | null> {
+  return (await repoGuard(url)).motif;
 }
 
-/** `hôte[:port]` que joint le relais pour `url` (forme de l'hôte d'un connecteur). */
-function hoteJoint(url: string): string {
-  return amont(url)[0].replace(/^https?:\/\//u, "");
-}
-
-/** `_credential` : (identifiant, jeton) du compte git de l'hôte EXACT du dépôt (rendu par le core au compte signé), sinon `["", ""]` ; un identifiant d'un autre hôte est écarté. */
+/** (username, token) of the git account of the EXACT host of the repo (returned by the core to the signed account), otherwise `["", ""]`; a credential of another host is dropped. */
 export async function credential(
-  source: SourceGit,
-  compte: CompteRappel,
+  source: GitSource,
+  account: CallbackAccount,
   url: string,
 ): Promise<[string, string]> {
   let cred: GitCredential | null;
   try {
     cred =
-      compte.user_id && compte.username
-        ? await source.gitCredential({ ...compte, user_id: Math.trunc(compte.user_id) }, url)
+      account.user_id && account.username
+        ? await source.gitCredential({ ...account, user_id: Math.trunc(account.user_id) }, url)
         : null;
   } catch (e) {
     journalDe("git").warn(
-      `[git] connecteur non résolu pour ${montrer(url)} : ${e instanceof Error ? e.name : "error"}`,
+      `[git] connector not resolved for ${montrer(url)}: ${e instanceof Error ? e.name : "error"}`,
     );
     cred = null;
   }
   if (cred === null) return ["", ""];
-  const attendu = hoteJoint(url);
-  if (cred.host.toLowerCase() !== attendu) {
-    journalDe("git").warn(`[git] identifiant écarté : connecteur d'un autre hôte que ${attendu}`);
+  const expected = readRepoUrl(url)?.host;
+  if (cred.host.toLowerCase() !== expected) {
+    journalDe("git").warn(`[git] credential dropped: connector of a host other than ${expected ?? "?"}`);
     return ["", ""];
   }
   return [cred.username ?? "", cred.token];
 }
 
-const ANCIEN_FICHIER = ".git-credentials.json";
-const anciensVus = new Set<number>();
-const sansNomVus = new Set<number>();
+const LEGACY_FILE = ".git-credentials.json";
+const legacySeen = new Set<number>();
+const namelessSeen = new Set<number>();
 
-/** Réponse d'`ImportAncien` : des hôtes sans connecteur enregistré ont été refusés, fichier gardé sans nouvel essai dans ce processus. */
-export const IMPORT_GARDE = -2;
+/** Reply of `importAncien`: hosts without a registered connector were refused, the file is kept with no new attempt in this process. */
+export const IMPORT_KEPT = -2;
 
-/** Import d'un ancien `.git-credentials.json` dans les connecteurs du compte (base du core, compte de l'enveloppe signée) : nombre créé, `-1` si l'import a échoué, `IMPORT_GARDE` si des hôtes ont été refusés. */
-export type ImportAncien = (
-  compte: { readonly user_id: number; readonly username: string },
-  donnees: Buffer,
-) => Promise<number>;
-let importAncien: ImportAncien | null = null;
-
-/** Port de `import_legacy_git_credentials` (route interne du core, POST /api/internal/git/legacy-credentials) ; absent : fichier gardé, comme une base indisponible. */
-export function installerImportAncien(f: ImportAncien | null): void {
-  importAncien = f;
-}
-
-/** `import_legacy_credentials` : une fois par processus et par compte, l'ancien `/work/.git-credentials.json` importé puis supprimé (avec sa trace `.imported`), gardé si des hôtes sont refusés ; sans nom de compte (enveloppe), rien n'est touché. */
-export async function importLegacyCredentials(agent: AgentClient, uid: number, username = ""): Promise<void> {
-  if (!uid || anciensVus.has(uid)) return;
+/** Once per process and account, the legacy `/work/.git-credentials.json` is imported then removed (with its `.imported` trace), kept if hosts are refused; without an account name (envelope), nothing is touched. */
+export async function importLegacyCredentials(
+  agent: AgentClient,
+  source: GitSource,
+  { user_id: uid, username }: CallbackAccount,
+): Promise<void> {
+  if (!uid || legacySeen.has(uid)) return;
   if (!username) {
-    if (!sansNomVus.has(uid))
-      journalDe("git").warn(`[git] anciens identifiants non importés : nom du compte ${uid} inconnu`);
-    sansNomVus.add(uid);
+    if (!namelessSeen.has(uid))
+      journalDe("git").warn(`[git] legacy credentials not imported: name of account ${uid} unknown`);
+    namelessSeen.add(uid);
     return;
   }
   try {
-    await agent.fsop("remove", { path: ANCIEN_FICHIER + ".imported", missing_ok: true });
+    await agent.fsop("remove", { path: LEGACY_FILE + ".imported", missing_ok: true });
   } catch (e) {
     if (!(e instanceof AgentError)) throw e;
-    journalDe("git").warn(`[git] trace .imported non supprimée (compte ${uid})`);
+    journalDe("git").warn(`[git] .imported trace not removed (account ${uid})`);
   }
-  let donnees: Buffer;
+  let data: Buffer;
   try {
-    donnees = (await agent.read(ANCIEN_FICHIER, { maxBytes: 1 << 20 })).data;
+    data = (await agent.read(LEGACY_FILE, { maxBytes: 1 << 20 })).data;
   } catch (e) {
     if (!(e instanceof AgentError)) throw e;
     if (["not_found", "is_dir", "not_file", "too_large", "denied", "outside_root"].includes(e.code))
-      anciensVus.add(uid);
+      legacySeen.add(uid);
     return;
   }
   let n: number;
   try {
-    n = importAncien === null ? -1 : await importAncien({ user_id: uid, username }, donnees);
+    n = (await source.importAncien?.({ user_id: uid, username }, data)) ?? -1;
   } catch {
     n = -1;
   }
-  if (n === IMPORT_GARDE) {
-    anciensVus.add(uid);
+  if (n === IMPORT_KEPT) {
+    legacySeen.add(uid);
     journalDe("git").warn(
-      `[git] ${ANCIEN_FICHIER} gardé : hôte(s) sans connecteur enregistré (compte ${uid})`,
+      `[git] ${LEGACY_FILE} kept: host(s) without a registered connector (account ${uid})`,
     );
     return;
   }
   if (n < 0) return;
-  anciensVus.add(uid);
+  legacySeen.add(uid);
   try {
-    await agent.fsop("remove", { path: ANCIEN_FICHIER, missing_ok: true });
+    await agent.fsop("remove", { path: LEGACY_FILE, missing_ok: true });
   } catch (e) {
     if (!(e instanceof AgentError)) throw e;
-    journalDe("git").warn(`[git] ${ANCIEN_FICHIER} non supprimé (compte ${uid})`);
+    journalDe("git").warn(`[git] ${LEGACY_FILE} not removed (account ${uid})`);
   }
 }
 
-/** Tests : oublie les comptes déjà vus par `importLegacyCredentials`. */
-export function oublierAnciensVus(): void {
-  anciensVus.clear();
-  sansNomVus.clear();
+/** Tests: forgets the accounts already seen by `importLegacyCredentials`. */
+export function forgetLegacySeen(): void {
+  legacySeen.clear();
+  namelessSeen.clear();
 }
 
-/** `remote_urls` : URL(s) du remote (`push` : celles du push). */
+/** URL(s) of the remote (`push`: those of the push). */
 export async function remoteUrls(
   agent: AgentClient,
   cwd: string,
@@ -353,15 +414,11 @@ export async function remoteUrls(
     timeoutS: 10,
     maxOut: 1 << 16,
   });
-  return r.ok
-    ? r.stdout
-        .split(/\r\n|\r|\n/u)
-        .map((x) => x.trim())
-        .filter(Boolean)
-    : [];
+  const lines = r.ok ? textLines(r.stdout) : [];
+  return lines.map((x) => x.trim()).filter(Boolean);
 }
 
-/** `remote_url` : URL unique du remote, sinon `RelayRefused` (absent, ou plusieurs URL : un dépôt par opération). */
+/** The single URL of the remote, otherwise `RelayRefused` (absent, or several URLs: one repo per operation). */
 export async function remoteUrl(
   agent: AgentClient,
   cwd: string,
@@ -369,185 +426,181 @@ export async function remoteUrl(
   o: { push?: boolean } = {},
 ): Promise<string> {
   const urls = await remoteUrls(agent, cwd, remote, o);
-  if (!urls.length) throw new RelayRefused("no_remote", `Remote « ${remote} » introuvable`);
+  if (!urls.length) throw new RelayRefused("no_remote", `remote '${remote}' not found`);
   if (urls.length > 1)
     throw new RelayRefused(
       "multiple_urls",
-      `Remote « ${remote} » : plusieurs URL, non prises en charge par le relais`,
+      `remote '${remote}' has several URLs, which the relay does not support`,
     );
   return urls[0] as string;
 }
 
-export interface OptionsReseau {
-  readonly uid: number;
-  /** Nom du compte (enveloppe signée des rappels : identifiant git du compte, import des anciens identifiants) ; absent : ni l'un ni l'autre. */
-  readonly username?: string;
-  /** Conversation et sous-agent de l'appel d'outil, signés avec le compte (politique du coffre) ; absents : l'éditeur. */
-  readonly chat_id?: string;
-  readonly subagent?: SousAgentHote | null;
+/** Credentials a person ENTERED for a server (`origin`: `scheme://host[:port]`): sent to it alone, and only in answer to a 401. */
+export interface EnteredCredentials {
+  readonly user: string;
+  readonly token: string;
+  readonly origin: string;
+}
+
+/** Address of the relay in a message of git, where the sandbox agent leaves it (without a final slash). */
+const RELAY_ADDRESS = /\bhttp:\/\/127\.0\.0\.1:\d+(?=')/gu;
+
+export interface NetworkOptions {
+  /** Account signed in the callbacks to the core (git credential, scopes, import of the legacy credentials); without a name, no credential is asked. */
+  readonly account: CallbackAccount;
   readonly url: string;
-  readonly source: SourceGit;
-  /** Refs permises au push ; absent : fetch, clone, ls-remote. */
+  readonly source: GitSource;
+  /** Refs allowed for the push; absent: fetch, clone, ls-remote. */
   readonly pushRefs?: Iterable<string>;
-  /** Identifiants SAISIS (identifiant, jeton) : envoyés seulement en réponse à un 401 de l'amont. */
-  readonly auth?: readonly [string, string];
+  readonly auth?: EnteredCredentials;
   readonly timeoutS?: number;
   readonly maxOut?: number;
-  readonly garde?: GardeDepot;
-  /** Identité des commits que la commande créerait (fusion d'un `pull`) : `GIT_AUTHOR_*` et `GIT_COMMITTER_*` seulement, l'agent refuse le reste. */
+  readonly guard?: RepoGuard;
+  /** Told before the command runs whether a token was found for the repository. */
+  readonly onCredential?: (found: boolean) => void;
+  /** Identity of the commits the command would create (merge of a `pull`): `GIT_AUTHOR_*` and `GIT_COMMITTER_*` only, the agent refuses the rest. */
   readonly env?: Record<string, string>;
 }
 
-/** Compte signé d'une opération réseau : id, nom, conversation et sous-agent de l'appel. */
-function compteReseau(o: OptionsReseau): CompteRappel {
-  return {
-    user_id: Math.trunc(o.uid),
-    username: o.username ?? "",
-    ...(o.chat_id ? { chat_id: o.chat_id } : {}),
-    ...(o.subagent ? { subagent: o.subagent } : {}),
-  };
-}
-
-/** `run_network` : commande git réseau vers `url` seule, par le relais ; identifiants saisis, sinon ceux du connecteur de l'hôte exact. */
+/** Network git command to the single `url`, through the relay; credentials entered for its server, otherwise those of the connector of the exact host. */
 export async function runNetwork(
   agent: AgentClient,
   cwd: string,
   args: Iterable<string>,
-  o: OptionsReseau,
+  o: NetworkOptions,
 ): Promise<GitResult> {
   const timeoutS = o.timeoutS ?? 120;
-  const compte = compteReseau(o);
-  // URL lue d'abord : une URL mal formée garde son motif, ni règle ni garde n'en décident.
-  amont(o.url);
-  // Règle Git du profil lue une fois, dans le contexte de l'appel, puis appliquée avant toute garde, à chaque requête du relais.
-  const profil = agent.sandbox.networkProfile;
-  const regle = await regleDuProfil(profil, porteesDuCompte(o.source, compte));
-  const gardeSsrf: GardeDepot =
-    o.garde ??
-    (async (u) => gardeDepot(u, compte, o.source, undefined, undefined, protectionsDuProfil(profil, regle)));
-  const garde: GardeDepot = async (u, uid) =>
-    regleCouvre(regle, u) ? gardeSsrf(u, uid) : { motif: `git_rule (${regle.acces})`, adresses: null };
-  const verdict = await garde(o.url, o.uid);
-  if (verdict.motif?.startsWith("git_rule"))
+  const { account } = o;
+  // URL read first: a malformed one keeps its reason; the rule, the guard and the account are asked about the address the relay joins.
+  const [origin] = parseRepoUrl(o.url);
+  const url = readRepoUrl(o.url)?.url ?? o.url;
+  // Git rule of the profile read once, in the context of the call, then applied before any guard, at each relay request.
+  const profile = agent.sandbox.networkProfile;
+  const rule = await profileGitRule(profile, () => o.source.connectorScopes(account)).catch((e: unknown) => {
+    warnNameOnly("[git] scopes of the Git accounts unavailable", e);
+    throw new RelayRefused("git_accounts_unavailable", "the user's Git accounts cannot be read: try again.");
+  });
+  if (!ruleCovers(rule, url))
     throw new RelayRefused(
       "git_rule",
-      regle.acces === "accounts"
-        ? "Dépôt refusé : aucun de vos comptes Git ne couvre ce dépôt. Ajoutez-en un dans Paramètres › Secrets › Comptes Git, ou demandez à votre administrateur."
-        : "Dépôt refusé : ce dépôt n'est pas autorisé pour votre sandbox. Demandez à votre administrateur.",
+      rule.access === "accounts"
+        ? "repository refused: none of the user's Git accounts covers it; the user can add one in Settings › Secrets › Git accounts, or ask the administrator."
+        : "repository refused: this repository is not allowed for this sandbox; only the administrator can allow it.",
     );
-  if (verdict.motif) throw new RelayRefused("blocked_remote", `Dépôt refusé (anti-SSRF) : ${verdict.motif}`);
-  await importLegacyCredentials(agent, o.uid, o.username ?? "");
-  const saisis = Boolean(o.auth && o.auth[1]);
-  const [user, token] = saisis
-    ? (o.auth as readonly [string, string])
-    : await credential(o.source, compte, o.url);
+  const guard: RepoGuard =
+    o.guard ?? ((u) => repoGuard(u, undefined, undefined, profileProtections(profile, rule)));
+  const { motif } = await guard(url);
+  if (motif) throw new RelayRefused("blocked_remote", `repository refused (SSRF protection): ${motif}`);
+  await importLegacyCredentials(agent, o.source, account);
+  const entered = o.auth?.token && o.auth.origin === origin ? o.auth : null;
+  const [user, token] = entered ? [entered.user, entered.token] : await credential(o.source, account, url);
+  o.onCredential?.(token !== "");
   const service = o.pushRefs === undefined ? UPLOAD : RECEIVE;
-  let d: ResultatGitAgent | null = null;
-  let refus: string[] = [];
-  let demandes = false;
-  await avecTicket(
+  return avecTicket(
     agent.relayDir,
     {
-      uid: o.uid,
       url: o.url,
       service,
       refs: o.pushRefs ?? [],
       dureeS: timeoutS + 60,
       auth: token ? basicAuth(user, token) : "",
-      authOnChallenge: saisis,
-      garde: () => garde(o.url, o.uid),
+      authOnChallenge: entered !== null,
+      garde: () => guard(url),
     },
-    async (relay, refusRelais, defie) => {
-      d = await agent.git(cwd, [...args], {
+    async (relay, relayRefusals, challenged) => {
+      const d = await agent.git(cwd, [...args], {
         timeoutS,
         maxOut: o.maxOut ?? 1 << 20,
         ...(o.env ? { env: o.env } : {}),
         relay: { socket: relay.socket, ticket: relay.ticket, origin: relay.origin },
       });
-      refus = [...new Set(refusRelais)];
-      demandes = saisis && defie();
+      const refusals = [...new Set(relayRefusals)];
+      const r = new GitResult(d, refusals);
+      r.credentialsRequested = entered !== null && challenged();
+      r.stderr = r.stderr.replace(RELAY_ADDRESS, origin);
+      if (refusals.length && !r.ok)
+        r.stderr = (trimEndChars(r.stderr, "\n") + "\n" + refusals.join("\n")).replace(/^\n+/u, "");
+      return r;
     },
   );
-  const r = new GitResult(d as unknown as ResultatGitAgent, refus);
-  r.identifiantsDemandes = demandes;
-  if (refus.length && !r.ok)
-    r.stderr = (trimEndChars(r.stderr, "\n") + "\n" + refus.join("\n")).replace(/^\n+/u, "");
-  return r;
 }
 
-/** `pull` : fetch par le relais puis fusion locale de la branche (`FETCH_HEAD`) ou de l'amont (`@{upstream}`) ; remote « . » : fusion seule. */
+/** `pull`: fetch through the relay then a local merge of the branch (`FETCH_HEAD`) or of the upstream (`@{upstream}`); remote ".": merge only, of a local branch. */
 export async function pull(
   agent: AgentClient,
   cwd: string,
   remote: string,
-  branch = "",
-  mode = "--ff-only",
-  o: Omit<OptionsReseau, "url" | "pushRefs">,
+  branch: string,
+  mode: PullMode,
+  o: Omit<NetworkOptions, "url" | "pushRefs">,
 ): Promise<GitResult> {
-  const suites = PULL_MODES[mode];
-  if (suites === undefined || !Object.hasOwn(PULL_MODES, mode))
-    throw new Error(`git pull : mode non pris en charge ${mode}`);
   const timeoutS = o.timeoutS ?? 120;
   const maxOut = o.maxOut ?? 1 << 20;
   let f: GitResult;
   if (remote === ".") f = new GitResult({ returncode: 0, stdout: "", stderr: "" });
   else {
     const url = await remoteUrl(agent, cwd, remote);
-    f = await runNetwork(
-      agent,
-      cwd,
-      ["fetch", "--no-recurse-submodules", remote, ...(branch ? [branch] : [])],
-      {
-        ...o,
-        url,
-        timeoutS,
-        maxOut,
-      },
-    );
+    // A tag can bear the name of the branch; a followed branch deleted on the remote goes, else nothing would tell.
+    const what = branch ? [remote, `refs/heads/${branch}`] : ["--prune", remote];
+    f = await runNetwork(agent, cwd, ["fetch", "--no-recurse-submodules", ...what], {
+      ...o,
+      url,
+      timeoutS,
+      maxOut,
+    });
     if (!f.ok) return f;
   }
-  const cible = branch ? "FETCH_HEAD" : "@{upstream}";
-  let dernier: GitResult | null = null;
-  for (const suite of suites) {
-    dernier = await run(agent, cwd, [...suite, cible], { timeoutS, maxOut });
-    if (dernier.ok) break;
+  const fetched = remote === "." ? `refs/heads/${branch}` : "FETCH_HEAD";
+  const target = branch ? fetched : "@{upstream}";
+  const lost = await (mode === "--rebase" ? overwrittenByRebase : overwrittenBy)(agent, cwd, target);
+  if (lost.length) {
+    const stderr = `${f.stderr}error: ${overwriting(lost)}\n`;
+    return new GitResult({ returncode: 1, stdout: f.stdout, stderr, duration_ms: f.duration_ms });
   }
-  const l = dernier as GitResult;
+  let last = f;
+  for (const attempt of PULL_MODES[mode]) {
+    last = await run(agent, cwd, [...attempt, target], {
+      timeoutS,
+      maxOut,
+      ...(o.env ? { env: o.env } : {}),
+    });
+    if (last.ok || last.timed_out) break;
+  }
   return new GitResult({
-    returncode: l.returncode,
-    stdout: f.stdout + l.stdout,
-    stderr: f.stderr + l.stderr,
-    truncated: f.truncated || l.truncated,
-    timed_out: l.timed_out,
-    duration_ms: f.duration_ms + l.duration_ms,
+    returncode: last.returncode,
+    stdout: f.stdout + last.stdout,
+    stderr: f.stderr + last.stderr,
+    truncated: f.truncated || last.truncated,
+    timed_out: last.timed_out,
+    duration_ms: f.duration_ms + last.duration_ms,
   });
 }
 
-const NON_PARCOURUS = ["node_modules", "__pycache__", ".venv", "venv"];
+const NOT_WALKED = ["node_modules", "__pycache__", ".venv", "venv"];
 
-/** `find_repos` : dépôts (dossier qui contient `.git`) jusqu'à `depth` niveaux sous /work, racine exclue, un dépôt dans un dépôt écarté ; triés, `limit` au plus. */
+/** Repos (a folder holding `.git`) up to `depth` levels under /work, root excluded, a repo inside a repo dropped; sorted, `limit` at most. */
 export async function findRepos(
   agent: AgentClient,
   o: { depth?: number; limit?: number; passive?: boolean } = {},
 ): Promise<string[]> {
-  const liste = await agent.list("", {
+  const listing = await agent.list("", {
     depth: (o.depth ?? 3) + 1,
     maxEntries: 20000,
     hidden: true,
     prune: [".git"],
-    exclude: NON_PARCOURUS,
+    exclude: NOT_WALKED,
     nameContains: ".git",
     deadlineS: 10,
     passive: o.passive ?? false,
   });
-  const depots = new Set<string>();
-  for (const e of liste.entries) {
+  const repos = new Set<string>();
+  for (const e of listing.entries) {
     const p = e.path;
     const i = p.lastIndexOf("/");
     if (i < 0 || p.slice(i + 1) !== ".git") continue;
-    if (e.kind === "dir" || e.kind === "file") depots.add(p.slice(0, i));
+    if (e.kind === "dir" || e.kind === "file") repos.add(p.slice(0, i));
   }
-  const tries = [...depots].sort();
-  const hauts = tries.filter((d) => !tries.some((x) => d.startsWith(x + "/")));
-  return hauts.slice(0, o.limit ?? 50);
+  const sorted = [...repos].sort();
+  const tops = sorted.filter((d) => !sorted.some((x) => d.startsWith(x + "/")));
+  return tops.slice(0, o.limit ?? 50);
 }

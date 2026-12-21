@@ -394,9 +394,7 @@ relay, and a Git account's token is given only to the repository's exact host. T
 core for it (``GET /api/internal/git/credential``) with the signed identity of the call (account,
 conversation and sub-agent of the tool call): the core reads them from that envelope, never from
 the query, applies the secret's policy for sub-agents and routine runs, takes the token out of the
-secrets vault and writes ``vault.secret.used``. ``git_clone`` and ``git_submit`` only check that
-a token exists (``GET /api/internal/git/credential/available``, not counted) before the network
-operation reads it. ``git_submit`` pushes the agent branch then asks the core
+secrets vault and writes ``vault.secret.used``. ``git_submit`` pushes the agent branch then asks the core
 for the PR (``POST /api/internal/git/pr``, account of the signed envelope), which resolves the
 connector, keeps its ``api_base`` and calls the PR API: this API's token
 never leaves the core. Core unreachable after the push: error

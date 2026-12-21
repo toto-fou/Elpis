@@ -31,6 +31,7 @@ export const gitQueryArgumentsSchema = z.strictObject({
   start_line: integer().default(1),
   max_lines: integer().default(200),
 });
+export type GitQueryArguments = z.output<typeof gitQueryArgumentsSchema>;
 
 export const gitWriteArgumentsSchema = z.strictObject({
   repo: text(),
@@ -43,6 +44,7 @@ export const gitWriteArgumentsSchema = z.strictObject({
   mode: choice("overwrite", "append").default("overwrite"),
   dry_run: boolean().default(false),
 });
+export type GitWriteArguments = z.output<typeof gitWriteArgumentsSchema>;
 
 export const gitActionArgumentsSchema = z.strictObject({
   repo: text(),
@@ -69,6 +71,7 @@ export const gitActionArgumentsSchema = z.strictObject({
   strategy: choice("ff-only", "merge", "rebase", "no-ff", "squash").default("ff-only"),
   dry_run: boolean().default(false),
 });
+export type GitActionArguments = z.output<typeof gitActionArgumentsSchema>;
 
 export const gitRfArgumentsSchema = z.strictObject({
   repo: text(),
@@ -80,6 +83,7 @@ export const gitRfArgumentsSchema = z.strictObject({
   suite_doc: text().default(""),
   fuzzy: boolean().default(true),
 });
+export type GitRfArguments = z.output<typeof gitRfArgumentsSchema>;
 
 export const gitInspectArgumentsSchema = z.strictObject({ repo: text() });
 
@@ -96,6 +100,7 @@ export const gitCommitArgumentsSchema = z.strictObject({
   paths: texts(),
   allow_secrets: boolean().default(false),
 });
+export type GitCommitArguments = z.output<typeof gitCommitArgumentsSchema>;
 
 export const gitSubmitArgumentsSchema = z.strictObject({
   repo: text(),
@@ -115,3 +120,4 @@ export const gitCloneArgumentsSchema = z.strictObject({
   into_path: text().default(""),
   branch: text().default(""),
 });
+export type GitCloneArguments = z.output<typeof gitCloneArgumentsSchema>;

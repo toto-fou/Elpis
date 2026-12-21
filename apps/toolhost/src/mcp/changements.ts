@@ -1,18 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/changements.ts — fichiers modifiés par une commande (shell, script de skill, action git) : relevé avant/après par l'agent, historique de session et `files_changed` (llm_core/tools/_work_changes.py). */
-import { estDict, journalDe, unifiedDiff, warnThrottled, trimEndChars } from "@elpis/common";
+/** apps/toolhost/src/mcp/changements.ts — files changed by a command (shell, script of a skill, git action): before and after readings by the agent, session history and `files_changed`. */
+import { base64Strict, estDict, journalDe, unifiedDiff, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
-import {
-  AgentError,
-  base64Strict,
-  currentSession,
-  MAX_FILE,
-  recordWrite,
-  shaOf,
-  TOO_BIG,
-  UNKNOWN,
-} from "../files";
+import { AgentError, currentSession, MAX_FILE, recordWrite, shaOf, TOO_BIG, UNKNOWN } from "../files";
 import type { ContenuHistorique } from "../files";
 import { userIdFor } from "@elpis/security";
 
@@ -32,25 +23,25 @@ const SCAN_BUDGET_S = 1.5;
 const MAX_RETURNED = 32 * 1024 * 1024;
 const MAX_RECORDED = 200;
 const MAX_REPORTED = 50;
-/** Fenêtre jamais close oubliée au bout d'une heure (comme un relevé de l'agent). */
+/** A window that is never closed is forgotten after an hour (as a reading of the agent is). */
 export const FENETRE_MAX_MS = 3_600_000;
-/** `files_changed` d'une fenêtre qu'un autre relevé du même compte a chevauchée (harnais N-10). */
+/** `files_changed` of a window that another reading of the same account overlapped. */
 export const NOTE_CONCURRENTE =
   "Other commands of this account ran at the same time: files_changed may include their changes and miss some of this one's.";
 
-/** Comptes dont l'id n'a pas pu être résolu : leur historique n'est pas tenu, le résultat le dit (`files_changed_note`). */
+/** Accounts whose id could not be resolved: their history is not kept, and the result says so (`files_changed_note`). */
 const historiqueIndisponible = new Set<string>();
 const NOTE_HISTORIQUE = "The change history could not be recorded for these changes (account lookup failed).";
 
-/** Signale qu'une résolution d'id a échoué pour ce compte. */
+/** Tells that the id of this account could not be resolved. */
 export function noterHistoriqueIndisponible(username: string): void {
   historiqueIndisponible.add(username);
 }
 
-/** Relevés ouverts par bac (ce processus) : seul moyen de savoir qu'une différence avant/après peut venir d'un autre appel. */
+/** Readings open per sandbox (this process): the only way to know that a before/after difference may come from another call. */
 const ouverts = new Map<string, Map<WorkChanges, number>>();
 
-/** État rendu par l'agent → octets, `null` (absent) ou marqueur de l'historique (`UNKNOWN`, `TOO_BIG`). */
+/** State given by the agent → bytes, `null` (absent) or marker of the history (`UNKNOWN`, `TOO_BIG`). */
 export function contenuRendu(d: unknown): ContenuHistorique {
   if (d !== null && typeof d === "object" && typeof (d as Dict)["b64"] === "string") {
     return base64Strict((d as Dict)["b64"] as string) ?? UNKNOWN;
@@ -66,10 +57,10 @@ function connu(c: ContenuHistorique): c is Uint8Array {
 
 const DECODEUR = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-/** Au-delà, le diff (quadratique, synchrone) gèlerait l'hôte d'outils de tous les comptes : 74 ms à 7 000 lignes, 300 ms à 29 000. */
+/** Beyond it the diff (quadratic, synchronous) would freeze the tool host of every account: 74 ms at 7,000 lines, 300 ms at 29,000. */
 const MAX_LIGNES_DIFF = 4000;
 
-/** Lignes ajoutées et retirées (`unified_diff` sans contexte), `null` hors UTF-8, au-delà de 4 Mio de texte ou de 4 000 lignes d'un côté. */
+/** Lines added and removed, `null` outside UTF-8, beyond 4 MiB of text or 4,000 lines on one side. */
 export function statsLignes(avant: Uint8Array, apres: Uint8Array): [number, number] | null {
   let a: string;
   let b: string;
@@ -93,7 +84,7 @@ function lignes(texte: string): string[] {
   return l;
 }
 
-/** `+X/-Y` d'un `unified_diff(n=0)` : les en-têtes `+++`/`---` (et les lignes qui leur ressemblent) ne comptent pas. */
+/** `+X/-Y` of a diff without context: the `+++`/`---` headers (and the lines that look like them) do not count. */
 export function compterDiff(a: readonly string[], b: readonly string[]): [number, number] {
   let ajout = 0;
   let retrait = 0;
@@ -104,7 +95,7 @@ export function compterDiff(a: readonly string[], b: readonly string[]): [number
   return [ajout, retrait];
 }
 
-/** Entrée `files_changed` d'un lien ou d'un fichier spécial (harnais B-10) : type, cible, et ce qui a changé (`old_type`, `old_target`). */
+/** `files_changed` entry of a link or a special file: type, target, and what changed (`old_type`, `old_target`). */
 function entreeAutre(chemin: string, change: string, ent: Dict): Dict {
   const etat = (cle: string): Dict | null => {
     const v = ent[cle];
@@ -124,7 +115,7 @@ function entreeAutre(chemin: string, change: string, ent: Dict): Dict {
   return e;
 }
 
-/** `async with WorkChanges(uid, username, root, source)` : `entrer()`, la commande, `sortir()`, puis `changes` et `total`. */
+/** `entrer()`, the command, `sortir()`, then `changes` and `total`. */
 export class WorkChanges {
   readonly changes: Dict[] = [];
   total = 0;
@@ -145,12 +136,12 @@ export class WorkChanges {
     this.bac = safeSandboxName(username);
   }
 
-  /** Vrai si un autre relevé du même compte était ouvert pendant celui-ci. */
+  /** True when another reading of the same account was open during this one. */
   get concurrent(): boolean {
     return this.chevauche;
   }
 
-  /** Fenêtre ouverte AVANT le relevé de début : elle et celles déjà ouvertes du bac se marquent l'une l'autre. */
+  /** Window opened BEFORE the first reading: it and those already open on the sandbox mark each other. */
   private ouvrir(): void {
     const fenetres = ouverts.get(this.bac) ?? new Map<WorkChanges, number>();
     const maintenant = Date.now();
@@ -172,7 +163,7 @@ export class WorkChanges {
     if (fenetres?.size === 0) ouverts.delete(this.bac);
   }
 
-  /** Relevé avant la commande ; jamais d'erreur (relevé raté : pas de `files_changed`). */
+  /** Reading before the command; never an error (a failed reading: no `files_changed`). */
   async entrer(): Promise<this> {
     this.ouvrir();
     try {
@@ -256,7 +247,7 @@ export class WorkChanges {
     }
   }
 
-  /** Ajoute `files_changed` (le total si tronqué ; chevauché par un autre relevé : la note et `files_changed_attribution: "uncertain"`) à un résultat. */
+  /** Adds `files_changed` to a result (the total when it is cut; overlapped by another reading: the note and `files_changed_attribution: "uncertain"`). */
   attach<T>(resultat: T): T {
     if (resultat === null || typeof resultat !== "object" || Array.isArray(resultat)) return resultat;
     const r = resultat as Dict;
@@ -275,7 +266,7 @@ export class WorkChanges {
   }
 }
 
-/** `uid_for` : id du compte (enveloppe, sinon base), `null` si inconnu. */
+/** Id of the account (envelope, else database), `null` when unknown. */
 export async function uidFor(username: string): Promise<number | null> {
   try {
     const id = (await userIdFor(username)) || null;
@@ -288,7 +279,7 @@ export async function uidFor(username: string): Promise<number | null> {
   }
 }
 
-/** `tracked(source, root_for)` : relevé autour de `fn` si `spec` rend `(uid, compte)`, `files_changed` ajouté au résultat. */
+/** Readings around `fn` when `spec` gives `(uid, account)`, `files_changed` added to the result. */
 export async function avecChangements<T>(
   source: string,
   spec: (() => Promise<readonly [number | null, string] | null>) | null,

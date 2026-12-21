@@ -7,6 +7,49 @@ import { t } from "../../platform/i18n";
 import TransitionMenu from "../common/TransitionMenu.vue";
 
 const ed = useEditorDomain();
+
+/** Title of the conflicts section: the operation the repo is stopped in. */
+const OPERATION_TITLE = {
+  merge: "editor:git_panel.merging",
+  rebase: "editor:git_panel.rebasing",
+  "cherry-pick": "editor:git_panel.cherry_picking",
+  revert: "editor:git_panel.reverting",
+  stash: "editor:git_panel.stash_conflict",
+} as const;
+
+/** Name of a file, or of an untracked folder (`nested/`), as the lists show it. */
+const nameOf = (path: string): string => path.replace(/\/$/u, "").split("/").pop() ?? path;
+
+function toggleLog(): void {
+  ed.gitSectionOpen.log = !ed.gitSectionOpen.log;
+  if (ed.gitSectionOpen.log && !ed.gitLog.length) void ed.gitLoadLog();
+}
+
+/** Entries of the actions menu, by group: icon, label, what it does. */
+const ACTIONS = [
+  [
+    ["ph-cloud-arrow-down text-slate-500", "editor:git_panel.fetch", () => ed.gitFetch()],
+    ["ph-arrow-down text-slate-500", "editor:git_panel.pull_rebase", () => ed.gitPull(true)],
+    ["ph-arrow-fat-up text-yellow-500", "editor:git_panel.push_force", () => ed.gitPush(true)],
+  ],
+  [
+    ["ph-git-merge text-slate-500", "editor:git_panel.merge", () => ed.gitPromptMerge()],
+    ["ph-git-pull-request text-slate-500", "editor:git_panel.rebase", () => ed.gitPromptRebase()],
+  ],
+  [
+    ["ph-archive text-amber-400", "editor:git_panel.stash", () => ed.gitStash("push")],
+    ["ph-archive text-green-400", "editor:git_panel.stash_pop", () => ed.gitStash("pop")],
+  ],
+  [
+    ["ph-globe text-blue-400", "editor:git_panel.remote_menu", () => (ed.showGitRemoteModal = true)],
+    ["ph-clock-counter-clockwise text-blue-400", "editor:explorer.views.history", toggleLog],
+    [
+      "ph-arrow-counter-clockwise text-red-400",
+      "editor:git_panel.undo_last_commit",
+      () => ed.gitRevertLast(),
+    ],
+  ],
+] as const;
 </script>
 
 <template>
@@ -21,10 +64,7 @@ const ed = useEditorDomain();
         :title="t('editor:git_panel.add_repo_title')"
         class="w-full py-1.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition flex items-center justify-center gap-1.5"
         data-ajouter-depot
-        @click="
-          ed.gitOpenCloneModal();
-          ed.loadGitConnectors();
-        "
+        @click="ed.gitOpenCloneModal()"
       >
         <i class="ph ph-plus text-xs"></i> {{ t("editor:clone.title") }}
       </button>
@@ -68,14 +108,15 @@ const ed = useEditorDomain();
                     ? 'text-blue-400 bg-blue-500/10'
                     : 'text-slate-300 hover:bg-white/5'
                 "
+                :title="rr.branch"
                 @click="ed.gitSelectRepo(rr.path)"
               >
                 <i
                   class="ph ph-folder-notch text-[10px]"
                   :class="rr.path === ed.gitCurrentRepo ? 'text-blue-400' : 'text-slate-500'"
                 ></i>
-                <span class="font-mono truncate flex-1">{{ rr.name }}</span>
-                <span class="text-[9px] text-slate-600 font-mono">{{ rr.branch }}</span>
+                <span class="font-mono truncate shrink-0 max-w-[65%]">{{ rr.name }}</span>
+                <span class="ml-auto truncate text-[9px] text-slate-600 font-mono">{{ rr.branch }}</span>
               </button>
               <div class="h-px bg-white/5 my-1"></div>
               <button
@@ -83,7 +124,6 @@ const ed = useEditorDomain();
                 @click="
                   ed.showGitRepoMenu = false;
                   ed.gitOpenCloneModal();
-                  ed.loadGitConnectors();
                 "
               >
                 <i class="ph ph-plus text-xs"></i> {{ t("editor:git_panel.add_repo_more") }}
@@ -93,7 +133,7 @@ const ed = useEditorDomain();
         </div>
       </div>
 
-      <template v-if="ed.gitStatus && ed.gitStatus.is_repo">
+      <template v-if="ed.gitStatus">
         <div class="flex items-center gap-0.5 px-2 py-1.5 border-b border-white/5 shrink-0 elpis-ed-branche">
           <div class="relative flex-1 min-w-0">
             <button
@@ -156,7 +196,7 @@ const ed = useEditorDomain();
                     v-for="b in ed.gitBranches.remote"
                     :key="'r:' + b"
                     class="w-full text-left px-3 py-1.5 text-xs text-slate-400 hover:bg-white/5 flex items-center gap-2"
-                    @click="ed.gitCheckout(b.replace('origin/', ''), false)"
+                    @click="ed.gitCheckout(b, { track: true })"
                   >
                     <i class="ph ph-cloud text-xs text-slate-600"></i
                     ><span class="truncate font-mono">{{ b }}</span>
@@ -214,100 +254,20 @@ const ed = useEditorDomain();
                 v-if="ed.showGitMoreMenu"
                 class="menu-ancre-droite absolute right-0 top-full mt-1 w-48 bg-[#1e1e1e] border border-white/10 rounded-lg shadow-xl z-50 py-1"
               >
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="
-                    ed.showGitMoreMenu = false;
-                    ed.gitFetch();
-                  "
-                >
-                  <i class="ph ph-cloud-arrow-down text-slate-500 text-sm"></i>
-                  {{ t("editor:git_panel.fetch") }}
-                </button>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="
-                    ed.showGitMoreMenu = false;
-                    ed.gitPull(true);
-                  "
-                >
-                  <i class="ph ph-arrow-down text-slate-500 text-sm"></i>
-                  {{ t("editor:git_panel.pull_rebase") }}
-                </button>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="
-                    ed.showGitMoreMenu = false;
-                    ed.gitPush(true);
-                  "
-                >
-                  <i class="ph ph-arrow-fat-up text-yellow-500 text-sm"></i>
-                  {{ t("editor:git_panel.push_force") }}
-                </button>
-                <div class="h-px bg-white/5 my-1"></div>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="ed.gitPromptMerge()"
-                >
-                  <i class="ph ph-git-merge text-slate-500 text-sm"></i> {{ t("editor:git_panel.merge") }}
-                </button>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="ed.gitPromptRebase()"
-                >
-                  <i class="ph ph-git-pull-request text-slate-500 text-sm"></i>
-                  {{ t("editor:git_panel.rebase") }}
-                </button>
-                <div class="h-px bg-white/5 my-1"></div>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="
-                    ed.showGitMoreMenu = false;
-                    ed.gitStash('push');
-                  "
-                >
-                  <i class="ph ph-archive text-amber-400 text-sm"></i> {{ t("editor:git_panel.stash") }}
-                </button>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="
-                    ed.showGitMoreMenu = false;
-                    ed.gitStash('pop');
-                  "
-                >
-                  <i class="ph ph-archive text-green-400 text-sm"></i> {{ t("editor:git_panel.stash_pop") }}
-                </button>
-                <div class="h-px bg-white/5 my-1"></div>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="
-                    ed.showGitMoreMenu = false;
-                    ed.showGitRemoteModal = true;
-                  "
-                >
-                  <i class="ph ph-globe text-blue-400 text-sm"></i> {{ t("editor:git_panel.remote_menu") }}
-                </button>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="
-                    ed.showGitMoreMenu = false;
-                    ed.gitSectionOpen.log = !ed.gitSectionOpen.log;
-                    if (ed.gitSectionOpen.log && !ed.gitLog.length) ed.gitLoadLog();
-                  "
-                >
-                  <i class="ph ph-clock-counter-clockwise text-blue-400 text-sm"></i>
-                  {{ t("editor:explorer.views.history") }}
-                </button>
-                <button
-                  class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
-                  @click="
-                    ed.showGitMoreMenu = false;
-                    ed.gitRevertLast();
-                  "
-                >
-                  <i class="ph ph-arrow-counter-clockwise text-red-400 text-sm"></i>
-                  {{ t("editor:git_panel.undo_last_commit") }}
-                </button>
+                <template v-for="(group, i) in ACTIONS" :key="i">
+                  <div v-if="i" class="h-px bg-white/5 my-1"></div>
+                  <button
+                    v-for="[icon, label, run] in group"
+                    :key="label"
+                    class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-white/5 flex items-center gap-2.5"
+                    @click="
+                      ed.showGitMoreMenu = false;
+                      run();
+                    "
+                  >
+                    <i class="ph text-sm" :class="icon"></i> {{ t(label) }}
+                  </button>
+                </template>
               </div>
             </TransitionMenu>
           </div>
@@ -361,43 +321,80 @@ const ed = useEditorDomain();
           </div>
 
           <div class="py-1">
-            <template v-if="ed.gitStatus.conflicted && ed.gitStatus.conflicted.length">
+            <template v-if="ed.gitStatus.operation || ed.gitStatus.conflicted.length">
               <div class="flex items-center gap-1.5 px-2.5 py-1.5">
                 <span class="text-xs font-semibold text-rose-400 flex items-center gap-1"
-                  ><i class="ph ph-warning-circle text-[11px]"></i> {{ t("editor:tree.git.conflict") }}</span
+                  ><i class="ph ph-warning-circle text-[11px]"></i>
+                  {{
+                    t(
+                      ed.gitStatus.operation
+                        ? OPERATION_TITLE[ed.gitStatus.operation]
+                        : "editor:tree.git.conflict",
+                    )
+                  }}</span
                 >
-                <span class="text-[10px] text-slate-500 font-mono">{{ ed.gitStatus.conflicted.length }}</span>
+                <span v-if="ed.gitStatus.conflicted.length" class="text-[10px] text-slate-500 font-mono">{{
+                  ed.gitStatus.conflicted.length
+                }}</span>
+              </div>
+              <div v-if="ed.gitStatus.operation" class="flex gap-1.5 px-2.5 pb-1.5">
                 <button
-                  class="ml-auto text-[10px] text-slate-500 hover:text-white px-1 rounded hover:bg-white/5"
-                  :title="t('editor:git_panel.abort_merge')"
-                  @click="ed.gitMergeAbort()"
+                  v-if="ed.gitStatus.operation !== 'stash'"
+                  class="flex-1 py-1 text-[11px] font-bold bg-blue-600 hover:bg-blue-500 text-white rounded transition disabled:opacity-40"
+                  :disabled="ed.gitLoading || ed.gitStatus.conflicted.length > 0"
+                  :title="
+                    ed.gitStatus.conflicted.length
+                      ? t('editor:git_panel.continue_blocked')
+                      : t('editor:git_panel.continue_title')
+                  "
+                  @click="ed.gitContinue()"
                 >
-                  {{ t("common:actions.cancel") }}
+                  {{ t("editor:git_panel.continue") }}
+                </button>
+                <button
+                  class="flex-1 py-1 text-[11px] font-bold text-slate-300 bg-white/5 hover:bg-white/10 rounded transition disabled:opacity-40"
+                  :disabled="ed.gitLoading"
+                  :title="t('editor:git_panel.abort_title')"
+                  @click="ed.gitAbort()"
+                >
+                  {{ t("editor:git_panel.abort") }}
                 </button>
               </div>
               <div
                 v-for="f in ed.gitStatus.conflicted"
                 :key="'c:' + f.path"
-                class="group flex items-center gap-2 pl-3 pr-2 py-1 hover:bg-white/5 cursor-pointer border-l-2 border-rose-500 transition-colors"
+                class="group flex flex-wrap items-center gap-x-2 pl-3 pr-2 py-1 hover:bg-white/5 cursor-pointer border-l-2 border-rose-500 transition-colors"
                 :title="f.path"
                 @click="ed.gitOpenRepoFile(f.path)"
               >
                 <i class="ph ph-file text-[12px] text-rose-400 shrink-0"></i>
-                <span class="text-[12px] text-slate-200 truncate flex-1">{{ f.path.split("/").pop() }}</span>
-                <button
-                  class="text-[10px] px-1 rounded text-slate-400 hover:text-white hover:bg-white/10"
-                  :title="t('editor:git_panel.keep_current')"
-                  @click.stop="ed.gitResolveFile('ours', f.path)"
-                >
-                  {{ t("editor:git_modal.ours") }}
-                </button>
-                <button
-                  class="text-[10px] px-1 rounded text-slate-400 hover:text-white hover:bg-white/10"
-                  :title="t('editor:git_panel.take_merged')"
-                  @click.stop="ed.gitResolveFile('theirs', f.path)"
-                >
-                  {{ t("editor:git_modal.theirs") }}
-                </button>
+                <span class="text-[12px] text-slate-200 truncate flex-1 min-w-28">{{ nameOf(f.path) }}</span>
+                <div class="ml-auto flex items-center gap-2">
+                  <button
+                    class="text-[10px] px-1 rounded text-slate-400 hover:text-white hover:bg-white/10"
+                    :disabled="ed.gitLoading"
+                    :title="t('editor:git_panel.keep_current')"
+                    @click.stop="ed.gitMergeResolve('current', [f.path])"
+                  >
+                    {{ t("editor:git_panel.keep") }}
+                  </button>
+                  <button
+                    class="text-[10px] px-1 rounded text-slate-400 hover:text-white hover:bg-white/10"
+                    :disabled="ed.gitLoading"
+                    :title="t('editor:git_panel.take_incoming')"
+                    @click.stop="ed.gitMergeResolve('incoming', [f.path])"
+                  >
+                    {{ t("editor:git_panel.take") }}
+                  </button>
+                  <button
+                    class="text-slate-500 hover:text-green-400"
+                    :disabled="ed.gitLoading"
+                    :title="t('editor:git_panel.mark_resolved')"
+                    @click.stop="ed.gitStage([f.path])"
+                  >
+                    <i class="ph ph-check text-[11px]"></i>
+                  </button>
+                </div>
               </div>
             </template>
 
@@ -423,7 +420,7 @@ const ed = useEditorDomain();
                 @click="ed.gitOpenChange(f.path, f.status === 'A' ? 'U' : (f.status ?? ''))"
               >
                 <i class="ph ph-file text-[12px] text-green-400 shrink-0"></i>
-                <span class="text-[12px] text-slate-200 truncate flex-1">{{ f.path.split("/").pop() }}</span>
+                <span class="text-[12px] text-slate-200 truncate flex-1">{{ nameOf(f.path) }}</span>
                 <span v-if="f.add || f.del" class="text-[9px] font-mono shrink-0 flex gap-1"
                   ><span class="text-green-400">+{{ f.add }}</span
                   ><span class="text-red-400">-{{ f.del }}</span></span
@@ -472,7 +469,7 @@ const ed = useEditorDomain();
                 @click="ed.gitOpenChange(f.path, f.status ?? '')"
               >
                 <i class="ph ph-file text-[12px] text-yellow-400 shrink-0"></i>
-                <span class="text-[12px] text-slate-200 truncate flex-1">{{ f.path.split("/").pop() }}</span>
+                <span class="text-[12px] text-slate-200 truncate flex-1">{{ nameOf(f.path) }}</span>
                 <span v-if="f.add || f.del" class="text-[9px] font-mono shrink-0 flex gap-1"
                   ><span class="text-green-400">+{{ f.add }}</span
                   ><span class="text-red-400">-{{ f.del }}</span></span
@@ -523,7 +520,7 @@ const ed = useEditorDomain();
                 @click="ed.gitOpenRepoFile(f.path)"
               >
                 <i class="ph ph-file text-[12px] text-slate-500 shrink-0"></i>
-                <span class="text-[12px] text-slate-400 truncate flex-1">{{ f.path.split("/").pop() }}</span>
+                <span class="text-[12px] text-slate-400 truncate flex-1">{{ nameOf(f.path) }}</span>
                 <button
                   class="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-slate-500 hover:text-green-400 shrink-0 transition"
                   :title="t('editor:git_panel.stage')"
@@ -539,7 +536,7 @@ const ed = useEditorDomain();
                 ed.gitStatus.staged.length === 0 &&
                 ed.gitStatus.modified.length === 0 &&
                 ed.gitStatus.untracked.length === 0 &&
-                !(ed.gitStatus.conflicted && ed.gitStatus.conflicted.length)
+                !ed.gitStatus.conflicted.length
               "
               class="px-3 py-4 text-center text-[11px] text-slate-600 flex flex-col items-center gap-1.5"
             >
@@ -548,11 +545,15 @@ const ed = useEditorDomain();
             </div>
           </div>
 
+          <p v-if="ed.gitStatus.truncated" class="px-3 pb-2 text-[11px] text-amber-400">
+            {{ t("editor:git_panel.truncated") }}
+          </p>
+
           <div v-if="ed.gitDiffData" class="border-t border-white/5 bg-blue-500/5">
             <div class="flex items-center justify-between px-2.5 py-1.5">
               <span
                 class="text-[10px] font-mono text-blue-400 font-bold truncate flex-1"
-                :title="ed.gitDiffData.message ?? undefined"
+                :title="ed.gitDiffData.message"
                 >{{ ed.gitDiffData.hash.substring(0, 8) }} — {{ ed.gitDiffData.message }}</span
               >
               <div class="flex gap-1 shrink-0">
@@ -669,7 +670,7 @@ const ed = useEditorDomain();
                 :key="c.hash"
                 class="flex items-center gap-1.5 px-2.5 py-1 hover:bg-white/5 cursor-pointer group text-[11px] transition"
                 :class="ed.gitDiffData && ed.gitDiffData.hash === c.hash ? 'bg-blue-500/10' : ''"
-                @click="ed.gitViewCommitDiff(c.hash)"
+                @click="ed.gitViewCommitDiff(c)"
               >
                 <span
                   class="font-mono shrink-0"

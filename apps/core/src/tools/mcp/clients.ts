@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/mcp/clients.ts — clients MCP du pool (HTTP streamable, SSE), schémas d'outils pour le LLM, routage des logs et exécution d'un appel rendue en JSON. */
 import { randomBytes } from "node:crypto";
-import { lookup } from "node:dns/promises";
 import { connect } from "node:net";
 import { runInNewContext } from "node:vm";
 
@@ -56,7 +55,7 @@ import type {
   SurJournal,
   ToolCallResult,
 } from "@elpis/mcp";
-import { blockRemoteUrlReason } from "@elpis/security";
+import { blockRemoteUrlReason, resoudreSysteme } from "@elpis/security";
 import type { Resolveur } from "@elpis/security";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { SSEClientTransport, SseError } from "@modelcontextprotocol/sdk/client/sse.js";
@@ -1018,10 +1017,6 @@ const NOM_ENTETE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 
 let resolutionGardee: Resolveur | null = null;
 let agentGarde: ReturnType<typeof agentEpingle> | null = null;
-
-async function resoudreSysteme(hote: string): Promise<string[]> {
-  return (await lookup(hote, { all: true, order: "verbatim" })).map((r) => r.address);
-}
 
 /** Règle de `personalUrlBlockReason` (garde stricte) rejouée à chaque connexion : adresses globales seules (celles de cette résolution). */
 async function jugerStrict(hote: string, port: number): Promise<VerdictHote> {

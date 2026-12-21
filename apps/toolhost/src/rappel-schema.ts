@@ -32,8 +32,6 @@ export const identityReplySchema = accountReplySchema.extend({
     .transform((v) => v ?? false),
 });
 
-export const connectorHostsReplySchema = z.object({ hosts: z.array(z.string()) });
-
 /** One Git account scope of `/api/internal/git/connector-hosts` (read item by item). */
 export const connectorScopeSchema = z.object({
   host: z.string().min(1),
@@ -48,8 +46,6 @@ export const connectorScopeSchema = z.object({
 });
 
 export const connectorScopesReplySchema = z.object({ scopes: z.array(z.unknown()) });
-
-export const availableReplySchema = z.object({ available: z.boolean() });
 
 /** `POST /api/internal/git/credential`: whether the credential typed at a clone was saved, and the connector that holds it. */
 export const savedCredentialReplySchema = z.object({

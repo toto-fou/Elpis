@@ -3,22 +3,15 @@
 export {
   AgentClient,
   AgentError,
-  base64Strict,
   bilanArchive,
   decalagesEntre,
-  decalagesHote,
   entreeValide,
-  JOBS_LOT,
   LIGNE_MAX,
   lignesNdjson,
-  lireBorne,
   objetJson,
-  PETIT,
   reglagesAgent,
   relSous,
   surchargerVersionAttendue,
-  TRAME_D,
-  TRAME_J,
   tramesArchive,
   versionAttendue,
 } from "./agent";
@@ -37,15 +30,17 @@ export { parseGitCredential } from "./git-credential-schema";
 export type { GitCredential } from "./git-credential-schema";
 export * from "./ecritures";
 export {
-  connectorHosts,
   credential,
   findRepos,
-  gardeDepot,
+  forgetLegacySeen,
   GitResult,
   importLegacyCredentials,
-  IMPORT_GARDE,
-  installerImportAncien,
-  oublierAnciensVus,
+  IMPORT_KEPT,
+  overwriting,
+  NOT_IN_INDEX,
+  overwrittenBy,
+  overwrittenByRebase,
+  overwrittenByStash,
   pull,
   REMOTE_SCHEMES,
   remoteBlockReason,
@@ -53,8 +48,11 @@ export {
   remoteUrls,
   run,
   runNetwork,
+  STASH,
+  untrackedAt,
+  untrackedInPlaceOf,
 } from "./git";
-export type { CompteRappel, GardeDepot, ImportAncien, OptionsReseau, SourceGit } from "./git";
+export type { CallbackAccount, EnteredCredentials, GitSource, NetworkOptions, PullMode } from "./git";
 export {
   currentSession,
   dossierCompte,
@@ -77,17 +75,5 @@ export {
   USER_CAP,
 } from "./historique";
 export type { ContenuHistorique, EcritureHistorique } from "./historique";
-export {
-  arreterRelais,
-  autoritesGit,
-  avecTicket,
-  basicAuth,
-  commandesPush,
-  montrer,
-  RECEIVE,
-  reglagesRelais,
-  serveurRelais,
-  UPLOAD,
-} from "./relais-git";
-export type { GardeTicket, OptionsTicket, SpecRelais, VerdictDepot } from "./relais-git";
+export { arreterRelais, commandesPush } from "./relais-git";
 export * from "./verrou-ecriture";

@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  decrireElement,
   variableSecrete,
   masquerSecret,
   masquerScript,
@@ -13,6 +14,9 @@ import {
   celluleRobot,
 } from "../src/recorder_util.ts";
 import type { EvenementEnregistre } from "../src/recorder_util.ts";
+import type { Session } from "../src/contexte.ts";
+import { recordEvent } from "../src/enregistrement.ts";
+import type { Locator } from "playwright";
 
 test("variableSecrete : type password, noms et libellés qui évoquent un secret ; champs ordinaires laissés", () => {
   assert.equal(variableSecrete({ type: "password" }), "PASSWORD");
@@ -42,6 +46,37 @@ test("masquerSecret : valeur retirée et variable nommée ; saisie ordinaire int
   );
   const ordinaire = { action: "fill", locator: { label: "Username" }, value: "tomsmith" };
   assert.equal(masquerSecret(ordinaire, { type: "text", name: "username" }), ordinaire);
+});
+
+test("masquerSecret: a value that reads as a secret is taken out of an ordinary field too", () => {
+  const field = { type: "text", name: "comment" };
+  const key = ["sk", "-proj-", "Zq8Rt3Lm2Kp9Xv4Nb7Wc"].join("");
+  for (const value of [`my key is ${key}`, "password: Zq8Rt3Lm2", "postgres://app:Zq8Rt3@db/x"])
+    assert.deepEqual(masquerSecret({ action: "fill", value, url: "u" }, field), {
+      action: "fill",
+      url: "u",
+      secret: "SECRET",
+    });
+  assert.equal(masquerUrl(`https://h.test/s?q=${key}&p=2`), "https://h.test/s?q=***&p=2");
+  for (const value of ["Reset my password please", "https://site.example/a?b=1", 42, undefined]) {
+    const evt = { action: "fill", value };
+    assert.equal(masquerSecret(evt, field), evt);
+  }
+});
+
+test("recordEvent: the text of a field just filled is never kept as its target", async () => {
+  const typed = ["sk", "-proj-", "Zq8Rt3Lm2Kp9Xv4Nb7Wc"].join("");
+  const events: unknown[] = [];
+  const session = { _recorder: { recording: true, start_ts: 0, events, variables: new Map() } };
+  const locator = {
+    elementHandle: async () => null,
+    evaluate: async (f: unknown) => (f === decrireElement ? { text: typed } : {}),
+  };
+  const fill = { action: "fill", ref: "e1", value: typed, url: "about:blank" };
+  await recordEvent(session as unknown as Session, fill, locator as unknown as Locator);
+  assert.equal(events.length, 1);
+  assert.equal((events[0] as EvenementEnregistre).secret, "SECRET");
+  assert.ok(!JSON.stringify(events).includes(typed));
 });
 
 test("commentaireEval et notesDuScript : une ligne bornée, variables et évaluations annoncées", () => {

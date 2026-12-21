@@ -165,6 +165,13 @@ describe("masquage des secrets d'un rapport", () => {
       expect(texte).not.toContain(v);
   });
 
+  it("a model provider key is masked to its end, base64 tail included", () => {
+    const key = ["sk", "-Ab1cD2eF3gH4iJ5kL6mN7oP8", "/Qr9St0+Uv1Wx2Yz3="].join("");
+    expect(
+      masquerSecretsTexte(`MASTER_KEY=${key}\nAuthorization: Bearer ${key}\nuse ${key} here`).texte,
+    ).toBe("MASTER_KEY=****\nAuthorization: Bearer ****\nuse **** here");
+  });
+
   it("rapport géant masqué en temps linéaire ; affectations masquées comme avant, nom long compris", () => {
     const debut = performance.now();
     const tirets = masquerSecretsTexte("a-".repeat(32_000));

@@ -92,7 +92,10 @@ describe("secrets du diff indexé (harnais B-06)", () => {
       [3, "env_secret", "API_KEY=****(12 chars)"],
     ]);
     expect(secretsDuDiff(diff(".env.example", env))).toEqual([]);
-    expect(secretsDuDiff(diff("config/settings.txt", env))).toEqual([]);
+    // Elsewhere, only a quoted value is taken for a secret.
+    expect(secretsDuDiff(diff("config/settings.txt", env)).map((x) => [x.line, x.kind])).toEqual([
+      [3, "hardcoded_secret"],
+    ]);
   });
 
   it("en-tête PEM seul signalé à part (harnais N-17) ; clé sur une ligne (JSON, \\n échappés) signalée comme clé", () => {
@@ -161,6 +164,52 @@ describe("secrets du diff indexé (harnais B-06)", () => {
     expect(masquer("abcdef")).toBe("****(6 chars)");
   });
 
+  it("passwords in code and in addresses, model provider keys: found and masked; references, labels, templates and tests set aside", () => {
+    const pw = j("Zq8", "Rt3-Lm2");
+    const key = j("sk", "-ant-", "Zq8Rt3Lm2Kp9Xv4Nb7Wc");
+    const kinds = (file: string, lines: string[]) =>
+      secretsDuDiff(diff(file, lines)).map((x) => [x.line, x.kind, x.preview]);
+    const code = [
+      `PASSWORD = "${pw}"`,
+      `const apiKey: string = '${pw}';`,
+      `  "db_password": "${pw}",`,
+      `:password => "${pw}"`,
+      `if (token === "${pw}")`,
+      `app.config['SECRET_KEY'] = "${pw}"`,
+      `DB_PASS := "${pw}"`,
+      `define('DB_PASSWORD', '${pw}');`,
+      `const p = process.env.DB_PASSWORD || "${pw}"`,
+      `url = "postgres://app:${j("motde", "passe")}@db:5432/x"`,
+      `client = Client("${key}")`,
+    ];
+    expect(kinds("src/app.py", code)).toEqual([
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, "hardcoded_secret", "****(10 chars)"]),
+      [10, "url_password", "****(10 chars)"],
+      [11, "llm_api_key", "****(27 chars)"],
+    ]);
+    const db = `DATABASE_URL=postgres://app:${pw}@db/x`;
+    expect(kinds(".env", [db])).toEqual([[1, "url_password", "****(10 chars)"]]);
+    const kept = [
+      `"password": "Password"`,
+      `STORAGE_KEY = "elpis_v2_open_panel"`,
+      `password = "{password1}"`,
+      `TOKEN="$TOKEN_V2_FILE"`,
+      `password: "1 mot de passe"`,
+      `resetPassword: "/api/v1/reset-password"`,
+      `token: "https://oauth2.host/token"`,
+      String.raw`"password": "Contrase\u00f1a"`,
+      "postgres://postgres:postgres@localhost/app postgresql://USER:PASSWORD@HOST/db",
+      `f"https://{user}:{password}@host"`,
+      "https://user:password@host/ http://localhost:8080/@vite",
+      `class="sk-folding-cube-container"`,
+    ];
+    expect(kinds("src/app.ts", kept)).toEqual([]);
+    for (const f of ["test/a.ts", "src/a.test.ts", "lib/test_a.py", "config.yml.example"])
+      expect(kinds(f, [...code.slice(0, 10), `k = "${key}"`])).toEqual([
+        [11, "llm_api_key", "****(27 chars)"],
+      ]);
+  });
+
   it("lignes géantes du diff indexé analysées en temps linéaire, trouvailles inchangées", () => {
     const env = [
       `API_TOKEN=abcd${" ".repeat(60_000)}x`,
@@ -173,7 +222,19 @@ describe("secrets du diff indexé (harnais B-06)", () => {
       `${F.pem}${"\\".repeat(60_000)}x`,
       `${F.pem}\\\\n${F.corps}`,
     ];
+    const code = [
+      "sk-".repeat(20_000),
+      `sk-${"a".repeat(60_000)}`,
+      "://a:".repeat(12_000),
+      `://${"a".repeat(60_000)}:${"b".repeat(60_000)}`,
+      "TOKEN".repeat(12_000),
+      "TOKEN:".repeat(10_000),
+      `TOKEN${" ".repeat(60_000)}:${" ".repeat(60_000)}a${" ".repeat(60_000)}`,
+      `TOKEN="${"1".repeat(60_000)}`,
+      `token="1`.repeat(8_000),
+    ];
     const debut = performance.now();
+    expect(secretsDuDiff(diff("a.ts", code))).toEqual([]);
     const t = [...secretsDuDiff(diff(".env", env)), ...secretsDuDiff(diff("k.txt", cles))];
     expect(performance.now() - debut).toBeLessThan(1000);
     expect(t.map((x) => [x.file, x.line, x.kind])).toEqual([

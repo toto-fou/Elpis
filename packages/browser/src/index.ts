@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/browser/src/index.ts — navigateur partagé du core et de l'hôte d'outils : propriété des sessions Playwright, garde des destinations, mémoire AX des sites, client du service navigateur. */
+/** packages/browser/src/index.ts — browser code shared by the core and the tool host: ownership of the Playwright sessions, guard of the destinations, AX memory of the sites, client of the browser service. */
 export * from "./session";
 export * from "./url";
 export {
@@ -8,14 +8,12 @@ export {
   jetonDuBac,
   requeteService,
   serviceNavigateur,
-  servicesDesBacs,
 } from "./mode";
 export type { ServiceNavigateur } from "./mode";
 export * from "./autorite";
 export {
   defisAuth,
   formesValeur,
-  origineDe as origineDuRelais,
   Purgeur,
   reglagesRelaisNavigateur,
   RelaisNavigateur,
@@ -83,12 +81,9 @@ export {
   mergeTarget,
   mergeValue,
   parseTargetDsl,
-  POINTS_D_ENTREE,
-  pwVerb,
   rappelOnglet,
   refusSessionDAutrui,
   sansAnsi,
-  SCREENSHOT_URL_PREFIX,
   screenshotResult,
   waitPayload,
 } from "./client";

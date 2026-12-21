@@ -1,62 +1,45 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/routes/observation.ts — /expect, /element_screenshot, /observe : assertions, recadrage d'élément et perception de la page (indexed, ax, som). */
+/** services/browser/src/routes/observation.ts — /expect, /element_screenshot, /observe: assertions, image of an element and perception of the page (indexed, ax, som). */
 import path from "path";
 
 import type { Application, Request, Response } from "express";
 
-import { nomCaptureExplicite, pasDeLAppel, screenshotOnFailure } from "../captures.ts";
+import { explicitScreenshotName, callStep, screenshotOnFailure } from "../captures.ts";
 import type { ServiceContext } from "../contexte.ts";
 import { locatorFromParams } from "../localisateur.ts";
 import { compilerMotif } from "../motif.ts";
 import { selecteurUnique, sourceDe } from "../page_util.ts";
 import type { Boite } from "../page_util.ts";
-import { SCREENSHOT_DIR } from "../reglages.ts";
+import { SCREENSHOT_DIR } from "../settings.ts";
 import { intercepteurs } from "../requete.ts";
-import { echapperDsl } from "../result_util.ts";
+import { echapperDsl, paramsDe } from "../result_util.ts";
 import type { ParamsCible } from "../result_util.ts";
 import { bestEffort, tolerated, transient } from "../best-effort.ts";
 
-/** Corps de /expect : assertion, valeur attendue (ou attr / attr_value pour attr-equals) et cible (ref ou by_*). */
-interface CorpsExpect extends Pick<
-  ParamsCible,
-  | "ref"
-  | "by_role"
-  | "by_name"
-  | "by_text"
-  | "by_label"
-  | "by_placeholder"
-  | "by_test_id"
-  | "by_alt"
-  | "by_title"
-  | "by_css"
-  | "by_xpath"
-  | "nth"
-> {
+/** Body of /expect: assertion, expected value (or attr / attr_value for attr-equals) and target (ref or by_*). */
+interface CorpsExpect extends ParamsCible {
   assertion?: string;
   value?: string;
   timeout_ms?: number;
-  attr?: string;
-  attr_value?: string;
 }
 
-/** Résultat de /expect ; une assertion en échec ajoute sa capture et un indice. */
+/** Result of /expect; a failed assertion adds its image and a hint. */
 interface ResultatExpect {
   pass: boolean;
   assertion: string;
   expected: string;
   actual: string | number | boolean | null;
   duration_ms: number;
-  screenshot_path?: string;
-  screenshot_file?: string;
+  screenshot_url?: string;
   hint?: string;
 }
 
-/** Corps de /element_screenshot : la cible et la session. */
+/** Body of /element_screenshot: the target and the session. */
 interface CorpsCaptureElement extends ParamsCible {
   session_id?: string;
 }
 
-/** Requête de /observe. */
+/** Query of /observe. */
 interface QueryObserve {
   session_id?: string;
   mode?: string;
@@ -66,12 +49,12 @@ interface QueryObserve {
   pierce_shadow?: string;
 }
 
-/** Élément lu dans la page : les champs de contrôle de formulaire sont indéfinis sur les autres éléments. */
+/** Element read in the page: the form control fields are undefined on the other elements. */
 type Champ = Element &
   Partial<Pick<HTMLInputElement, "type" | "value">> &
   Partial<Pick<HTMLSelectElement, "options">> & { onclick?: unknown };
 
-/** Élément listé par /observe. */
+/** Element listed by /observe. */
 interface ItemObserve {
   i: number;
   type: string;
@@ -90,7 +73,6 @@ interface ItemObserve {
 
 export function registerObserveRoutes(app: Application, ctx: ServiceContext): void {
   const { getSession, autoSnapshot } = intercepteurs(ctx);
-  // ── /expect : assertion primitive for IHM testing ────────────────────
   app.post(
     "/expect",
     getSession,
@@ -99,40 +81,11 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
       const startMs = Date.now();
       try {
         const { page } = req.session!;
-        const {
-          assertion,
-          value = "",
-          timeout_ms = 5000,
-          ref,
-          by_role,
-          by_name,
-          by_text,
-          by_label,
-          by_placeholder,
-          by_test_id,
-          by_alt,
-          by_title,
-          by_css,
-          by_xpath,
-          nth,
-        } = req.body;
+        const { assertion, value = "", timeout_ms = 5000 } = req.body;
 
         if (!assertion) return res.status(400).json({ error: "assertion= required" });
 
-        const params = {
-          ref,
-          by_role,
-          by_name,
-          by_text,
-          by_label,
-          by_placeholder,
-          by_test_id,
-          by_alt,
-          by_title,
-          by_css,
-          by_xpath,
-          nth,
-        };
+        const params = paramsDe(req.body);
         const hasTarget = Object.values(params).some((v) => v !== undefined && v !== null && v !== "");
 
         // ── Page-level assertions (no target needed) ──
@@ -179,7 +132,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
         if (!hasTarget)
           return res.status(400).json({ error: `Assertion '${assertion}' requires a target (ref/by_*)` });
 
-        // Les assertions de comptage veulent TOUS les matchs, pas le premier.
+        // The counting assertions want ALL the matches, not the first.
         const COUNTING = ["count-eq", "count-gte", "count-lte", "count-gt", "count-lt"];
         const loc = await locatorFromParams(ctx, page, params, req.sessionId, {
           first: !COUNTING.includes(assertion),
@@ -191,8 +144,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
           champSecret = false;
         const expected = value;
         try {
-          // Most assertions tolerate a brief wait. We use a manual loop because
-          // Playwright's `expect` API isn't loaded server-side.
+          // Most assertions tolerate a short wait: a loop, since Playwright's `expect` is not loaded in the service.
           const deadline = Date.now() + timeout_ms;
           const POLL = 150;
           const probe = async () => {
@@ -259,7 +211,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
                 return actual.includes(value);
               }
               case "value-equals": {
-                // Valeur et nature du champ lues ensemble : le masque ne dépend pas d'une seconde lecture.
+                // Value and nature of the field read together: the mask does not depend on a second reading.
                 const lu = await loc
                   .evaluate((el: Champ) => ({ v: el.value ?? "", pw: el.type === "password" }), undefined, {
                     timeout: POLL,
@@ -278,23 +230,13 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
                 return actual >= parseInt(value, 10);
               }
               case "attr-equals": {
-                // value format: "attr=NAME|val=VAL"  (parsed by the caller before send)
-                // Server-side we accept the parsed form already in `value`,
-                // OR a structured alt form in body.attr / body.attr_value.
-                let attrName = req.body.attr;
-                let attrVal = req.body.attr_value;
-                if (!attrName) {
-                  const m = String(value || "").match(/^attr=([^|]+)\|val=(.*)$/);
-                  if (m) {
-                    attrName = m[1];
-                    attrVal = m[2];
-                  }
-                }
+                // `value`: "attr=NAME|val=VALUE".
+                const [, attrName, attrVal] = /^attr=([^|]+)\|val=(.*)$/.exec(value) ?? [];
                 if (!attrName) return false;
                 const got = await loc
                   .getAttribute(attrName, { timeout: POLL })
                   .catch(transient("observation.getAttribute", null));
-                // Attribut value d'un champ mot de passe (recopié par React) : masqué, et masqué aussi si le contrôle échoue.
+                // Value attribute of a password field (copied by React): masked, and masked too when the check fails.
                 if (String(attrName).toLowerCase() === "value" && got !== null) {
                   champSecret = await loc
                     .evaluate((el: Champ) => el.type === "password", undefined, { timeout: POLL })
@@ -318,15 +260,12 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
             .json({ error: (e as Error).message, assertion, duration_ms: Date.now() - startMs });
         }
 
-        // Valeur d'un champ mot de passe : comparée, jamais renvoyée.
+        // Value of a password field: compared, never returned.
         if (champSecret && actual) actual = "[password value hidden]";
         const out: ResultatExpect = { pass, assertion, expected, actual, duration_ms: Date.now() - startMs };
         if (!pass) {
           // Always attach a screenshot on failed assertion — invaluable for debugging.
-          const ss = await screenshotOnFailure(page, req.sessionId, `expect_${assertion}`).catch(
-            tolerated("observation.screenshotOnFailure", {}),
-          );
-          Object.assign(out, ss);
+          Object.assign(out, await screenshotOnFailure(ctx, page, req.sessionId));
           out.hint = `Expected ${assertion} ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`;
         }
         res.json(out);
@@ -336,7 +275,6 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
     },
   );
 
-  // ── /element_screenshot : crop a single element ─────────────────────
   app.post(
     "/element_screenshot",
     getSession,
@@ -347,7 +285,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
         const params = req.body;
         const loc = await locatorFromParams(ctx, page, params, req.sessionId);
         if (!loc) return res.status(400).json({ error: "Provide ref/by_* params to identify the element" });
-        const fname = nomCaptureExplicite(req);
+        const fname = explicitScreenshotName(req);
         const fpath = path.join(SCREENSHOT_DIR, fname);
         try {
           await loc
@@ -364,12 +302,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
     },
   );
 
-  // ── /observe : multi-mode page perception (indexed | ax | som) ──────
-  // Uses the same heavy DOM walk as smart_inspect but emits a leaner shape
-  // optimized for token cost. Three modes:
-  //   - indexed: "[0] button \"Login\"" — cheapest. LLM responds with the index.
-  //   - ax: same as smart_inspect(level=lite) but always with selectors.
-  //   - som: Set-of-Mark — annotated screenshot with numbered boxes overlaid.
+  // Perception of the page, leaner than inspect: indexed ('[0] button "Login"', the model answers with the rank), ax (always with selectors) or som (image with numbered boxes).
   app.get(
     "/observe",
     getSession,
@@ -433,14 +366,11 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
               '[tabindex]:not([tabindex="-1"])',
               '[draggable="true"]',
             ].join(", ");
-            // Même passe heuristique que smart_inspect : sans elle, pw_observe
-            // — l'outil de secours « je suis perdu » — était aussi aveugle que
-            // l'inspection sur une appli GWT/GXT (mesuré : 4 sur 7, dans les
-            // trois modes indexed/ax/som).
+            // Same heuristic pass as smart_inspect, for the apps built on <div>.
             const WIDGET_CLASS =
               /(^|\s)(gwt-|x-btn|x-grid|x-tool|x-tab|v-button|v-select|dijit|z-button|ui-button|ui-menu-item|mdc-button|mat-button|ant-btn|el-button|btn|button|clickable|link|menu-item|list-item|option|tab)/i;
             const _semantic = Array.from(document.querySelectorAll<Champ>(interactiveQuery));
-            // Shadow DOM ouvert — même passe que smart_inspect.
+            // Open shadow roots, as in smart_inspect.
             const _shadowHosts: Element[] = [];
             const _inShadow = new WeakMap<Element, string>();
             if (pierceShadow) {
@@ -611,7 +541,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
         // SoM screenshot pass + strip annotations
         let screenshot = null;
         if (mode === "som") {
-          const fname = nomCaptureExplicite(req);
+          const fname = explicitScreenshotName(req);
           const shot = await bestEffort("observation.screenshot", () =>
             page.screenshot({ path: path.join(SCREENSHOT_DIR, fname), fullPage: false }),
           );
@@ -624,7 +554,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
         // since_step diff (uses smart_inspect's snapshot store for cross-tool consistency)
         const s = req.session!;
         s._inspectSnapshots = s._inspectSnapshots || {};
-        const upcomingStep = pasDeLAppel(req);
+        const upcomingStep = callStep(req);
         s._inspectSnapshots[upcomingStep] = new Set(
           data.items.map((it) => `${it.selector}|${it.type}|${it.text}`),
         );

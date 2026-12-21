@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/page_util.ts — fonctions exécutées DANS la page (sérialisées par `sourceDe`) : sélecteur qui désigne un seul élément (shadow DOM compris), point de clic vérifié, zones modifiées d'un diff visuel. */
+/** services/browser/src/page_util.ts — functions run IN the page (serialized by `sourceDe`): selector that designates one element (shadow DOM included), checked click point, changed regions of a visual diff. */
 
-/** Élément décrit par `pointDeClic` (CSS court, rôle, texte). */
+/** Element that `pointDeClic` describes (short CSS, role, text). */
 export interface ElementDecrit {
   css: string;
   role?: string;
@@ -9,7 +9,7 @@ export interface ElementDecrit {
   disabled?: true;
 }
 
-/** Point de clic d'un élément visible : touché ou non, ce qui le couvre, hors de l'écran. */
+/** Click point of a visible element: touched or not, what covers it, off screen. */
 export interface PointDeClic {
   x: number;
   y: number;
@@ -20,7 +20,7 @@ export interface PointDeClic {
   cover?: ElementDecrit | null;
 }
 
-/** Zone modifiée d'un diff visuel (pixels), et boîte d'une zone. */
+/** Changed region of a visual diff (pixels), and box of a region. */
 export interface Boite {
   x: number;
   y: number;
@@ -31,22 +31,22 @@ interface ZoneModifiee extends Boite {
   pixels: number;
 }
 
-/** Zones modifiées les plus fournies, leur nombre et la boîte de l'ensemble. */
+/** Busiest changed regions, their number and the box of them all. */
 export interface RegionsModifiees {
   regions: ZoneModifiee[];
   total: number;
   bbox: Boite | null;
 }
 
-/** Cache des racines (document, racines shadow) parcourues, gardé sur la fonction dans la page. */
+/** Cache of the walked roots (document, shadow roots), kept on the function in the page. */
 type CacheRacines = { racines?: WeakMap<Node, ParentNode[]> };
 
-/** Source d'une fonction autonome, à reconstruire dans la page par `new Function('return (' + src + ')')()`. */
+/** Source of a self-contained function, to rebuild in the page with `new Function('return (' + src + ')')()`. */
 export function sourceDe(fn: (...args: never[]) => unknown): string {
   return fn.toString();
 }
 
-// Unique pour Playwright, qui perce les racines shadow ouvertes : candidat gardé s'il désigne `el` seul, sinon chemin `nth-of-type` depuis l'ancêtre à id unique ; en racine shadow, `<hôte unique> >> <intérieur>` (`candidatDe` propose le candidat de l'hôte).
+// Unique for Playwright, which pierces open shadow roots: the candidate is kept when it designates `el` alone, else an `nth-of-type` path from the ancestor with a unique id; in a shadow root, `<unique host> >> <inside>` (`candidatDe` gives the candidate of the host).
 export function selecteurUnique(
   el: Element,
   candidat?: string | null,
@@ -109,7 +109,7 @@ export function selecteurUnique(
   return prefixe + parties.join(" > ");
 }
 
-// Point de clic d'un élément visible (amené à l'écran ; `pos` depuis son coin, sinon le centre) : touché si l'élément au point est lui, un descendant (shadow compris) ou son <label> ; sinon ce qui le couvre. null s'il n'est pas visible.
+// Click point of a visible element (scrolled into view; `pos` from its corner, else the centre): touched when the element at the point is itself, a descendant (shadow included) or its <label>; else what covers it. null when it is not visible.
 export function pointDeClic(el: Element, pos: { x?: number; y?: number } | null = null): PointDeClic | null {
   const decrire = (e: Element): ElementDecrit => {
     const tag = e.tagName.toLowerCase();
@@ -159,7 +159,7 @@ export function pointDeClic(el: Element, pos: { x?: number; y?: number } | null 
   return { x, y, hit: false, cover: touche ? decrire(touche) : null, element };
 }
 
-// Cellules marquées regroupées par 8-voisinage : boîtes au pixel près, les plus fournies d'abord (`max` au plus), plus la boîte de l'ensemble.
+// Marked cells grouped by 8-neighbourhood: boxes to the pixel, busiest first (`max` at most), plus the box of them all.
 export function regionsModifiees(
   cols: number,
   rows: number,

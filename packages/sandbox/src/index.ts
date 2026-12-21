@@ -32,7 +32,6 @@ export * from "./docker";
 export * from "./image";
 export {
   AGENT_MOUNT,
-  AGENT_RUN_DIR,
   AGENT_SOCKET,
   agentDir,
   agentEmpreinte,
@@ -41,19 +40,12 @@ export {
   RELAY_MOUNT,
 } from "./montages";
 export {
-  BROWSER_CA_CERT,
-  BROWSER_DATA,
-  BROWSER_DOWNLOADS,
-  BROWSER_RELAY_SOCKET,
-  BROWSER_SOCKET,
-  empreinteNavigateur,
-  MONTAGES_NAVIGATEUR,
-  montagesNavigateur,
-  NOMS_HOTE,
-  reglagesNavigateurBac,
-  SCRIPT_NAVIGATEUR,
-  sourcesNavigateur,
-} from "./navigateur";
+  BROWSER_HOST_NAMES,
+  BROWSER_MOUNTS,
+  BROWSER_UID,
+  browserMounts,
+  browserMountSources,
+} from "./browser";
 export { entreePermise, FORMAT_ENTREE, PATH_COMPTE, PREFIXE_NPM, profilFiltre } from "./durcissement";
 export {
   adressesEpinglables,
@@ -99,5 +91,7 @@ export {
   WORK_LOCK,
   WORK_MARKER,
   WORK_RESERVED,
+  AGENT_RUN_DIR,
+  BROWSER_STATES_DIR,
   WORK_SUBDIR,
 } from "./travail";

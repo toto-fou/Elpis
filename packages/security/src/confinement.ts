@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/src/confinement.ts — chemins d'un bac à sable (sandbox/paths.py) : forme conteneur et chemins relatifs sur le texte seul ; parcours et écriture sous une racine sans jamais suivre de lien, par descripteurs et /proc/self/fd. */
+/** packages/security/src/confinement.ts — paths of a sandbox: container form and relative paths on the text alone; walk and writes under a root without ever following a link, by descriptors and /proc/self/fd. */
 import { randomBytes } from "node:crypto";
 import {
   chmodSync,
@@ -26,23 +26,23 @@ import { bestEffort, realpathLenient, trimChars } from "@elpis/common";
 
 import { errnoIn } from "./trace";
 
-/** `O_PATH` de Linux : saisit une entrée sans l'ouvrir (droit de traverser suffisant). */
+/** Linux's `O_PATH`: takes an entry without opening it (the right to traverse is enough). */
 export const O_PATH = 0o10000000;
-/** `O_CLOEXEC` de Linux (absent de `fs.constants`, libuv le pose déjà). */
+/** Linux's `O_CLOEXEC` (absent from `fs.constants`, libuv already sets it). */
 const O_CLOEXEC = 0o2000000;
 const { O_RDONLY, O_DIRECTORY, O_NOFOLLOW, O_WRONLY, O_CREAT, O_EXCL } = constants;
 
-/** `SandboxPathError` : chemin impossible à résoudre sûrement sous la racine. */
+/** A path that cannot be resolved safely under the root. */
 export class ErreurCheminBac extends Error {
   override name = "SandboxPathError";
 }
 
-/** Chemin `/proc/self/fd/<fd>[/nom]` : l'entrée vue à travers un descripteur de dossier, jamais par le chemin du dossier. */
+/** Path `/proc/self/fd/<fd>[/name]`: the entry seen through a folder descriptor, never by the path of the folder. */
 export function viaFd(fd: number, nom = ""): string {
   return nom ? `/proc/self/fd/${fd}/${nom}` : `/proc/self/fd/${fd}`;
 }
 
-/** `_rel_parts` : composants d'un chemin relatif, sans absolu ni `..` ni NUL. */
+/** Parts of a relative path, with no absolute form, `..` nor NUL. */
 export function relParts(rel: string): string[] {
   if (rel.includes("\0")) throw new ErreurCheminBac("null byte in path");
   if (rel.startsWith("/")) throw new ErreurCheminBac(`absolute path refused: ${JSON.stringify(rel)}`);
@@ -57,7 +57,7 @@ export interface EntreeBrute {
   readonly lien: boolean;
 }
 
-/** Entrées dans l'ordre du système de fichiers comme `os.scandir` (`readdirSync` les trie) ; type inconnu relu par `lstat`. */
+/** Entries in the order of the file system (`readdirSync` sorts them); an unknown type is read again by `lstat`. */
 export function lireDossierBrut(chemin: string): EntreeBrute[] {
   const d = opendirSync(chemin);
   const out: EntreeBrute[] = [];
@@ -91,7 +91,7 @@ function code(e: unknown): string {
   return String((e as { code?: unknown }).code ?? "");
 }
 
-/** `open_dir_beneath` : dossier `base/rel` ouvert composant par composant sans suivre de lien (`O_PATH`) ; `creer` fait les dossiers manquants (en `modeDossier`, rechmodés seulement si l'umask l'a réduit : un setgid hérité du parent reste) ; `lisible` ouvre le dernier en lecture (listage). */
+/** Folder `base/rel` opened part by part without following a link (`O_PATH`); `creer` makes the missing ones (in `modeDossier`, chmod again only when the umask reduced it: a setgid inherited from the parent stays); `lisible` opens the last one for reading (listing). */
 export function ouvrirDossierSous(
   base: string,
   rel = "",
@@ -138,17 +138,26 @@ export function ouvrirDossierSous(
   return fd;
 }
 
-/** `open_path_at` : descripteur `O_PATH` de l'entrée elle-même (un lien est saisi, jamais suivi). */
+/** `O_PATH` descriptor of the entry itself (a link is taken, never followed). */
 export function saisirEntree(dossierFd: number, nom: string): number {
   return openSync(viaFd(dossierFd, nom), O_PATH | O_NOFOLLOW | O_CLOEXEC);
 }
 
-/** `reopen` : rouvre l'inode d'un descripteur `O_PATH` par /proc/self/fd. */
+/** `O_PATH` descriptor of a socket, taken without following a link; `ENOTSOCK` for any other entry, or for the socket of another account than `uid`. */
+export function saisirSocket(chemin: string, uid?: number): number {
+  const fd = openSync(chemin, O_PATH | O_NOFOLLOW | O_CLOEXEC);
+  const st = fstatSync(fd);
+  if (st.isSocket() && (uid === undefined || st.uid === uid)) return fd;
+  closeSync(fd);
+  throw Object.assign(new Error(`${chemin}: not a socket of the expected account`), { code: "ENOTSOCK" });
+}
+
+/** Opens the inode of an `O_PATH` descriptor again through /proc/self/fd. */
 export function rouvrir(pfd: number, drapeaux: number = O_RDONLY): number {
   return openSync(viaFd(pfd), drapeaux | O_CLOEXEC);
 }
 
-/** `open_leaf` : descripteur en lecture d'un fichier régulier (ou d'un dossier si `dossierPermis`) ; lien, FIFO, socket ou périphérique refusés sans être ouverts. */
+/** Read descriptor of a regular file (or of a folder when `dossierPermis`); link, FIFO, socket or device refused without being opened. */
 export function ouvrirFeuille(
   dossierFd: number,
   nom: string,
@@ -173,14 +182,14 @@ export function ouvrirFeuille(
 
 export interface DossierParcouru {
   readonly relDir: string;
-  /** Sous-dossiers réels (jamais un lien), à élaguer sur place avant la descente. */
+  /** Real subfolders (never a link), to prune in place before going down. */
   dossiers: string[];
-  /** Fichiers, liens et fichiers spéciaux : à ouvrir par `ouvrirFeuille`. */
+  /** Files, links and special files: to open with `ouvrirFeuille`. */
   readonly fichiers: string[];
   readonly fd: number;
 }
 
-/** `walk_beneath` (os.fwalk sans suivre de lien) : de haut en bas ; lien vers un dossier écarté, sous-dossier illisible ou remplacé par un lien ignoré. */
+/** Walk from top to bottom without following a link: a link to a folder is left out, a subfolder that cannot be read or became a link is skipped. */
 export function* parcourirSous(base: string, rel = ""): Generator<DossierParcouru> {
   const racine = relParts(rel).join("/");
   const fd = ouvrirDossierSous(base, racine);
@@ -238,7 +247,7 @@ function avecChemin(e: unknown, chemin: string): unknown {
   return e;
 }
 
-/** Entrée de `dossier` par /proc/self/fd, nom en octets (un nom hors UTF-8 se supprime tel quel). */
+/** Entry of `dossier` through /proc/self/fd, name in bytes (a name that is not UTF-8 is deleted as it is). */
 function entreeFd(fd: number, nom: Buffer): Buffer {
   return Buffer.concat([Buffer.from(`/proc/self/fd/${fd}/`), nom]);
 }
@@ -276,7 +285,7 @@ async function viderDossierFd(fd: number, chemin: string): Promise<void> {
   }
 }
 
-/** `shutil.rmtree` par descripteurs (`_rmtree_safe_fd`) : chaque dossier est ouvert sans suivre de lien et vidé par /proc/self/fd, une entrée échangée contre un lien en cours de route n'est jamais suivie. */
+/** Tree removed by descriptors: each folder is opened without following a link and emptied through /proc/self/fd, an entry swapped for a link meanwhile is never followed. */
 export async function supprimerArbreSous(chemin: string): Promise<void> {
   let h: FileHandle;
   try {
@@ -292,7 +301,7 @@ export async function supprimerArbreSous(chemin: string): Promise<void> {
   await rmdir(chemin);
 }
 
-/** Entrée retirée sans suivre de lien : dossier vidé par descripteurs, lien ou fichier à sa place supprimé lui-même ; faux si elle n'existe pas. */
+/** Entry removed without following a link: folder emptied by descriptors, link or file in its place deleted itself; false when it does not exist. */
 export async function supprimerEntreeSous(chemin: string): Promise<boolean> {
   try {
     await supprimerArbreSous(chemin);
@@ -306,7 +315,7 @@ export async function supprimerEntreeSous(chemin: string): Promise<boolean> {
   }
 }
 
-/** `_short_leaf` : préfixe d'au plus `max` octets UTF-8 sans couper un caractère. */
+/** Prefix of at most `max` UTF-8 bytes, never cutting a character. */
 export function feuilleCourte(nom: string, max = 120): string {
   let out = "";
   let n = 0;
@@ -327,7 +336,7 @@ export interface OptionsEcritureSous {
   mtimeNs?: bigint;
 }
 
-/** `write_beneath` : temporaire exclusif dans le dossier final puis renommage, dossiers intermédiaires compris, aucun lien suivi ; rend les octets écrits. */
+/** Exclusive temporary file in the final folder then rename, folders on the way included, no link followed; returns the bytes written. */
 export function ecrireSous(
   base: string,
   rel: string,
@@ -396,7 +405,7 @@ export const CONTAINER_ROOT = "/work";
 const WORK_PREFIXES = ["/work/", "./work/", "work/"] as const;
 const WORK_ROOTS: ReadonlySet<string> = new Set(["/work", "./work", "work"]);
 
-/** `strip_work_prefix` : vue conteneur (`/work`, `work`, `./work`, suivis ou non d'un chemin) ramenée à un chemin relatif ; le reste, blancs retirés. */
+/** Container form (`/work`, `work`, `./work`, followed by a path or not) brought back to a relative path; the rest, trimmed. */
 export function stripWorkPrefix(chemin: string | null | undefined): string {
   if (!chemin) return "";
   const p = chemin.trim();
@@ -413,11 +422,11 @@ export function toContainer(rel: string | null | undefined): string {
 
 export interface OptionsLexical {
   readonly allowRoot?: boolean;
-  /** Faux pour l'éditeur : `~` y est un nom. */
+  /** False for the editor, where `~` is a name. */
   readonly tilde?: boolean;
 }
 
-/** `lexical_rel` : préfixe /work retiré, `.` et `..` résolus sur le texte, `~` = la racine ; sortie, NUL ou racine refusée : `SandboxPathError`. */
+/** /work prefix removed, `.` and `..` resolved on the text, `~` = the root; a way out, a NUL or a refused root throws `ErreurCheminBac`. */
 export function lexicalRel(
   base: string,
   cheminDonne: string | null | undefined,

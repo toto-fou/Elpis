@@ -873,7 +873,7 @@ cmd_logs() {
         c="$(docker ps -q --filter "label=elpis.username=$compte" | head -n1)"
         [ -n "$c" ] || die "Aucun bac en marche pour le compte $compte."
         # Journal écrit dans le bac (hostile) : caractères de contrôle et séquences C1 retirés avant le terminal (tabulation et fin de ligne gardées).
-        docker exec --user 10001:10001 -e PATH=/usr/sbin:/usr/bin:/sbin:/bin "$c" tail -n 50 $([ "$follow" -eq 1 ] && echo -F) /work/.elpis-browser/service.log \
+        docker exec --user 10002:10002 -e PATH=/usr/sbin:/usr/bin:/sbin:/bin "$c" tail -n 50 $([ "$follow" -eq 1 ] && echo -F) /var/lib/elpis-browser/service.log \
             | filtre_affichage
         exit "${PIPESTATUS[0]}"
     fi
@@ -1973,7 +1973,7 @@ except Exception: print(100)' "$ROOT/config.json" 2>/dev/null)"  # unreadable co
     # unit absent: empty value
     [ -n "$pw" ] || [ "$(mode_installe)" != separes ] || pw="$(systemctl show -p Environment --value "$UNIT_PREFIX-toolhost" 2>/dev/null | tr ' ' '\n' | sed -n 's/^PLAYWRIGHT_BROWSERS_PATH=//p')"
     if [ -z "$pw" ]; then
-        # Without the unit variable, the toolhost reads its own account's cache (packages/sandbox/src/navigateur.ts), not the operator's.
+        # Without the unit variable, the toolhost reads its own account's cache (packages/sandbox/src/browser.ts), not the operator's.
         if [ "$(mode_installe)" = separes ]; then h="$(getent passwd "$UNIT_PREFIX-toolhost" | cut -d: -f6)"; [ -z "$h" ] || pw="$h/.cache/ms-playwright"
         elif [ "$(id -u)" -eq 0 ]; then pw="$(_navigateurs "$(stat -c %U -- "$ROOT")")"; fi
     fi

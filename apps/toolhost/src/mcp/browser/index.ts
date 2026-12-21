@@ -36,7 +36,7 @@ import { pwA11y, pwMock, pwObserve, pwRecorder, pwVisual } from "./essais";
 import { pwLogin } from "./login";
 import { pwMemory } from "./memoire";
 import { pwDialog, pwExpect, pwPage, pwWait } from "./page";
-import { pwSession, SESSION_DISPARUE } from "./session";
+import { pwSession, SESSION_GONE } from "./session";
 
 export type { ServicesBrowser } from "./appel";
 
@@ -52,7 +52,7 @@ async function apresOutil(
   if (sessionId && estDict(r) && r["ok"] === false) {
     const owner = proprietaireDe(getUsername(ctx), sousAgentDe(ctx)).owner;
     const code = typeof r["error"] === "string" ? r["error"] : "";
-    if (SESSION_DISPARUE.has(code)) oublier(owner, sessionId);
+    if (SESSION_GONE.has(code)) oublier(owner, sessionId);
     if (code === "secret_session_closed") {
       const nom = liaison(owner, sessionId)?.secret ?? (typeof r["secret"] === "string" ? r["secret"] : null);
       oublier(owner, sessionId);

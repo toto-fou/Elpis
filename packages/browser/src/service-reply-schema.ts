@@ -46,8 +46,8 @@ export const captureShape = {
   screenshot: z.string().nullable().optional(),
   screenshot_step: z.int().positive().optional(),
 };
-const screenshotReplySchema = z.object({ ...captureShape, elements: z.array(z.unknown()).optional() });
-/** Success reply of a screenshot (a failure carries `error` and is read with `parsePageState` first); `elements` (a list of annotated elements) is forwarded. */
+const screenshotReplySchema = z.object(captureShape);
+/** Success reply of a screenshot (a failure carries `error` and is read with `parsePageState` first). */
 export const parseScreenshotReply = (decoded: unknown): Reply<z.infer<typeof screenshotReplySchema>> | null =>
   readReply(screenshotReplySchema, decoded, "[browser] screenshot reply");
 
@@ -77,11 +77,10 @@ export function parseAncestors(decoded: unknown): z.infer<typeof ancestorSchema>
 
 const startReplySchema = z.object({
   session_id: z.string().optional(),
-  sid: z.string().optional(),
   ok: z.boolean().optional(),
   error: z.string().optional(),
 });
-/** Reply of `/start` as the tool host receives it: the service's success (`session_id`; `sid` from older services) or the client's error envelope (`ok: false`, `error`, and the `session_id` of a 409 that names the open session). */
+/** Reply of `/start` as the tool host receives it: the service's success (`session_id`) or the client's error envelope (`ok: false`, `error`, and the `session_id` of a 409 that names the open session). */
 export const parseStartReply = (decoded: unknown): Reply<z.infer<typeof startReplySchema>> | null =>
   readReply(startReplySchema, decoded, "[browser] start reply");
 

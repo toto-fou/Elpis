@@ -1,14 +1,8 @@
 // SPDX-License-Identifier: MIT
-// services/browser/src/result_util.ts — helpers PURS (sans Playwright, sans état)
-// partagés par server.js et testables seuls (`npm test`).
-//
-// Audit tools web 2026-09-05 : ces mises en forme faisaient partie des
-// correctifs perdus par le retour de version du 04/09. Les sortir du monolithe
-// permet de les verrouiller par un test unitaire Node — la régression n'était
-// visible qu'en rejouant une session navigateur complète.
+/** services/browser/src/result_util.ts — shaping of the results: console and network logs, error codes, target expressions, escapes, suggestions, bounded values (pure). */
 import { celluleRobot } from "./recorder_util.ts";
 
-/** Entrée du journal réseau d'une page : requête (`REQ`) ou réponse (`RES`). */
+/** Entry of a page's network log: request (`REQ`) or response (`RES`). */
 export interface EntreeReseau {
   ts: number;
   dir: "REQ" | "RES";
@@ -21,7 +15,6 @@ export interface EntreeReseau {
   postData?: string | null;
 }
 
-/** Résumé d'un journal réseau. */
 interface ResumeReseau {
   logs: EntreeReseau[];
   count: number;
@@ -30,7 +23,7 @@ interface ResumeReseau {
   prioritized: boolean;
 }
 
-/** Paramètres de résolution d'une cible (`by_*`, `ref`, `selector`, `nth`, `filter_has_text`). */
+/** Fields that resolve a target (`by_*`, `ref`, `selector`, `nth`, `filter_has_text`). */
 export interface ParamsCible {
   ref?: string;
   by_role?: string;
@@ -49,7 +42,29 @@ export interface ParamsCible {
   nth?: number | null;
 }
 
-/** Ce que `selectOptionArg` lit d'un événement `select` enregistré. */
+/** Target fields of a request body (`ref`, `by_*`, `nth`), the others left out. */
+export const paramsDe = (b: ParamsCible): ParamsCible => ({
+  ref: b.ref,
+  by_role: b.by_role,
+  by_name: b.by_name,
+  by_text: b.by_text,
+  by_label: b.by_label,
+  by_placeholder: b.by_placeholder,
+  by_test_id: b.by_test_id,
+  by_alt: b.by_alt,
+  by_title: b.by_title,
+  by_css: b.by_css,
+  by_xpath: b.by_xpath,
+  nth: b.nth,
+});
+
+/** Whether a request body designates an element by `ref` or `by_*` (a name or a rank alone does not). */
+export function aUneCible(b: ParamsCible): boolean {
+  const { by_name: _name, nth: _nth, ...criteria } = paramsDe(b);
+  return Object.values(criteria).some((v) => v !== undefined && v !== null && v !== "");
+}
+
+/** What `selectOptionArg` reads of a recorded `select` event. */
 export interface EvenementSelect {
   selected?: { value?: unknown; label?: unknown; labels?: unknown[] } | null;
   option_label?: unknown;
@@ -57,46 +72,33 @@ export interface EvenementSelect {
   value?: unknown;
 }
 
-/** Nœud actionnable d'un instantané ARIA. */
+/** Actionable node of an ARIA snapshot. */
 interface NoeudAria {
   role: string;
   name: string;
 }
 
-/** Cible proposée pour une cible introuvable, avec sa cible DSL. */
+/** Target offered for one that is not found, with its DSL form. */
 export interface SuggestionCible extends NoeudAria {
   target: string;
 }
 
-/** Valeur tenue sous un plafond : coupée ou non, et ce qui manque. */
+/** Value held under a cap: cut or not, and what is missing. */
 interface ValeurBornee<T> {
   value: T | null;
   truncated: boolean;
   omitted?: string;
 }
 
-/** Champs d'un corps d'erreur lus par `normaliserErreur`. */
 type CorpsErreur = { error?: unknown; code?: unknown; status?: unknown };
 
-/** Hôte d'une URL (host:port), '' si illisible. */
-export function hostOf(url: unknown): string {
-  try {
-    return new URL(String(url)).host;
-  } catch (e) {
-    if (!(e instanceof TypeError)) throw e;
-    return "";
-  }
-}
+/** Host of an address (host:port), '' when it cannot be read. */
+export const hostOf = (url: unknown): string => URL.parse(String(url))?.host ?? "";
 
-/**
- * Compacte un journal console : les messages identiques deviennent UNE ligne
- * suffixée « (×N) », ordonnées par DERNIÈRE apparition. `n` = lignes rendues.
- * Mesuré : 5 à 35 répétitions de `ERR_NAME_NOT_RESOLVED` noyaient le seul
- * avertissement utile de la page.
- */
+/** Compact console log: identical messages become one line that ends with "(×N)", ordered by LAST occurrence; `n` = lines returned. */
 export function compactConsole(lines: readonly unknown[] | null | undefined, n = 5): string[] {
   const counts = new Map<string, number>(); // message → occurrences
-  const order: string[] = []; // messages distincts, dernière apparition d'abord
+  const order: string[] = []; // distinct messages, last occurrence first
   for (let i = (lines || []).length - 1; i >= 0; i--) {
     const l = String(lines![i]);
     if (!counts.has(l)) {
@@ -112,22 +114,12 @@ export function compactConsole(lines: readonly unknown[] | null | undefined, n =
   return out.reverse();
 }
 
-/**
- * Résumé d'un journal réseau : filtre (types, sous-chaîne d'URL), `by_host`
- * sur TOUT ce qui matche, puis plafonne à `last` entrées en gardant D'ABORD
- * les documents et les appels same-origin (ce que le modèle cherche : le POST
- * du formulaire, la redirection, la page atteinte) et le bruit tiers ensuite.
- */
+/** Summary of a network log: filter (types, substring of the address), `by_host` over ALL that matches, then at most `last` entries, documents and same-origin calls kept before the third-party noise. */
 export function summarizeNetwork(
   logs: EntreeReseau[] | null | undefined,
-  {
-    last = 50,
-    filter = "",
-    types = null,
-  }: { last?: number | string; filter?: string; types?: ReadonlySet<string> | null } = {},
+  { last = 50, filter = "" }: { last?: number | string; filter?: string } = {},
 ): ResumeReseau {
   let l: EntreeReseau[] = Array.isArray(logs) ? logs : [];
-  if (types && types.size) l = l.filter((e) => types.has(e.type));
   if (filter) l = l.filter((e) => String(e.url || "").includes(filter));
   const total = l.length;
   const by_host: Record<string, number> = {};
@@ -157,12 +149,7 @@ function _escapeRegex(s: unknown): string {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/**
- * Expression Playwright LISIBLE correspondant aux paramètres de résolution
- * (`by_*`, `ref`, `selector`, `nth`, `filter_has_text`) — ce que le service a
- * réellement utilisé. Miroir de resolveOfficialLocator : name est un RegExp
- * insensible à la casse sauf `exact`.
- */
+/** READABLE Playwright expression of the target that was used, a mirror of resolveOfficialLocator: the name is a case-insensitive RegExp unless `exact`. */
 export function describeLocator(
   params: ParamsCible | null | undefined,
   { first = true, scope = "page" }: { first?: boolean; scope?: string } = {},
@@ -189,18 +176,14 @@ export function describeLocator(
   return expr;
 }
 
-/**
- * Argument de sélection d'un événement `select` enregistré, par format.
- * L'événement porte l'option RÉELLEMENT choisie (`selected:{value,label}`,
- * posée par selectOptionSmart) — plus jamais `selectOption('')`.
- */
+/** Selection argument of a recorded `select` event, by format: the option that was really chosen (`selected: {value, label}`). */
 export function selectOptionArg(evt: EvenementSelect | null | undefined, fmt = "playwright"): string {
   const e: EvenementSelect = evt || {};
   const sel = e.selected || {};
   const label = e.option_label ?? sel.label;
   const hasValue = (v: unknown): boolean => v !== undefined && v !== null && v !== "";
   const value = hasValue(e.option_value) ? e.option_value : hasValue(sel.value) ? sel.value : e.value;
-  // <select multiple> : toutes les options retenues.
+  // <select multiple>: every option kept.
   if (Array.isArray(sel.labels) && sel.labels.length > 1) {
     if (fmt === "playwright") return `[${sel.labels.map((l) => `{ label: ${_q(l)} }`).join(", ")}]`;
     if (fmt === "cypress") return `[${sel.labels.map(_q).join(", ")}]`;
@@ -223,12 +206,12 @@ export function selectOptionArg(evt: EvenementSelect | null | undefined, fmt = "
 // eslint-disable-next-line no-control-regex
 const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]/g;
 
-/** Texte sans séquences ANSI (couleurs des journaux d'appel de Playwright). */
+/** Text without ANSI sequences (colours of Playwright's call logs). */
 export function sansAnsi(texte: unknown): string {
   return String(texte ?? "").replace(ANSI, "");
 }
 
-// Code stable d'un message d'erreur sans code : motif connu, sinon `browser_error` (jamais un morceau du message).
+// Stable code of an error message without one: known pattern, else `browser_error` (never a piece of the message).
 const CODES_MESSAGE: [RegExp, string][] = [
   [/^Navigation (échouée|failed)|net::ERR_/, "navigation_failed"],
   [/^Address refused by the browser policy|^URL blocked/i, "url_blocked"],
@@ -254,7 +237,7 @@ const CODES_MESSAGE: [RegExp, string][] = [
   [/^(page|frame)\.evaluate: /, "script_error"],
   [/^Session (introuvable|not found)/i, "session_not_found"],
   [/^Session expir/i, "session_expired"],
-  [/^File d'attente de la session pleine|^Session occupée/, "session_busy"],
+  [/^Session (queue full|busy)/, "session_busy"],
   [/PDF generation is only supported|Printing is not available/i, "pdf_unsupported"],
   [
     /Cannot (read|set) propert|is not a function|is not iterable|is not defined|undefined is not|null is not/,
@@ -262,7 +245,7 @@ const CODES_MESSAGE: [RegExp, string][] = [
   ],
 ];
 
-/** Code machine court d'une erreur du service : code déjà propre gardé, sinon table des messages, sinon `browser_error`. */
+/** Short machine code of an error: a clean code is kept, else the table of messages, else `browser_error`. */
 export function codeErreur(message: unknown): string {
   const m = sansAnsi(message).trim();
   if (/^[a-z][a-z0-9_]*$/.test(m)) return m;
@@ -270,7 +253,7 @@ export function codeErreur(message: unknown): string {
   return "browser_error";
 }
 
-// Clés dont la valeur vient du service (message, chemin de l'hôte), jamais de la page ; `result` (evaluate) n'est jamais parcouru.
+// Keys whose value comes from the service (message, host path), never from the page; `result` (evaluate) is never walked.
 const CLES_MESSAGES = new Set([
   "error",
   "fix",
@@ -283,7 +266,7 @@ const CLES_MESSAGES = new Set([
 ]);
 const estCleService = (k: string): boolean => CLES_MESSAGES.has(k) || k === "path" || k.endsWith("_path");
 
-/** Réponse JSON sans séquences ANSI dans ses messages et ses chemins ; contenu de la page et objets non simples (Date, URL) intacts. */
+/** JSON reply without ANSI sequences in its messages and paths; page content and non-plain objects (Date, URL) untouched. */
 export function nettoyerSortie(valeur: unknown, profondeur = 0, cle = ""): unknown {
   if (typeof valeur === "string")
     return estCleService(cle) && valeur.includes("\x1b") ? sansAnsi(valeur) : valeur;
@@ -297,7 +280,7 @@ export function nettoyerSortie(valeur: unknown, profondeur = 0, cle = ""): unkno
   return out;
 }
 
-/** Corps d'une réponse d'erreur : `code` stable ajouté s'il manque (sauf 404/410 sans code, enveloppes de session du client). */
+/** Body of an error reply: a stable `code` added when missing (except 404/410 without code, session envelopes of the client). */
 export function normaliserErreur(corps: unknown, status: number): unknown {
   if (status < 400 || !corps || typeof corps !== "object" || Array.isArray(corps)) return corps;
   if (
@@ -336,7 +319,7 @@ const ROLES_CIBLES = new Set<string>([
   "gridcell",
 ]);
 
-/** Nœuds `{role, name}` actionnables d'un instantané ARIA de Playwright (`locator.ariaSnapshot()`), sans doublon. */
+/** Actionable `{role, name}` nodes of a Playwright ARIA snapshot (`locator.ariaSnapshot()`), without duplicates. */
 export function noeudsAria(yaml: unknown): NoeudAria[] {
   const out: NoeudAria[] = [];
   const vus = new Set();
@@ -356,7 +339,7 @@ export function noeudsAria(yaml: unknown): NoeudAria[] {
       name = JSON.parse(`"${name}"`) as string;
     } catch (e) {
       if (!(e instanceof SyntaxError)) throw e;
-      /* nom gardé tel quel */
+      /* name kept as it is */
     }
     const cle = `${m[1]}\u0000${name}`;
     if (vus.has(cle)) continue;
@@ -375,10 +358,10 @@ function _plat(s: unknown): string {
     .trim();
 }
 
-// Longueur au-delà de laquelle deux noms ne sont plus comparés lettre à lettre.
+// Length beyond which two names are no longer compared letter by letter.
 const LONGUEUR_COMPAREE = 80;
 
-/** Distance d'édition de deux chaînes bornées ; hors bornes (jamais depuis `ressemblance`), la plus grande. */
+/** Edit distance of two bounded strings; out of bounds (never from `ressemblance`), the largest. */
 function _distance(a: unknown, b: unknown): number {
   if (
     typeof a !== "string" ||
@@ -397,13 +380,13 @@ function _distance(a: unknown, b: unknown): number {
   return prec[b.length]!;
 }
 
-/** Ressemblance de deux noms entre 0 et 1 : accents et casse ignorés ; égalité, inclusion, mots communs, distance d'édition. */
+/** Likeness of two names between 0 and 1: accents and case ignored; equality, inclusion, shared words, edit distance. */
 export function ressemblance(a: unknown, b: unknown): number {
   const x = _plat(a).slice(0, LONGUEUR_COMPAREE),
     y = _plat(b).slice(0, LONGUEUR_COMPAREE);
   if (!x || !y) return 0;
   if (x === y) return 1;
-  // Inclusion : un nom d'une ou deux lettres latines est contenu dans presque tous les autres, il ne rapproche rien.
+  // Inclusion: a name of one or two Latin letters is in nearly all the others, it brings nothing closer.
   const [court, long] = x.length <= y.length ? [x, y] : [y, x];
   const parlant = court.length >= 3 || (court.length === 2 && /(?!\p{Script=Latin})\p{L}/u.test(court));
   if (parlant && long.includes(court)) return 0.8;
@@ -414,21 +397,21 @@ export function ressemblance(a: unknown, b: unknown): number {
   return Math.max(mots, 1 - _distance(x, y) / Math.max(x.length, y.length));
 }
 
-// `|` qui séparerait deux clés du DSL des cibles (packages/browser, parseTargetDsl) : non échappé, suivi d'une clé connue et de `=`.
+// A `|` that would separate two keys of the target DSL (packages/browser, parseTargetDsl): not escaped, followed by a known key and `=`.
 const SEPARATEUR_DSL =
   /(?<!\\)\|(?=\s*(?:role|name|text|label|placeholder|test_id|css|xpath|ref|alt|title|nth)\s*=)/gi;
 
-/** Valeur insérée dans une cible DSL : un `|` qui y annoncerait une clé est échappé (`\|`), les autres restent lisibles. */
+/** Value put in a DSL target: a `|` that would announce a key there is escaped (`\|`), the others stay readable. */
 export function echapperDsl(valeur: unknown): string {
   return String(valeur ?? "").replace(SEPARATEUR_DSL, "\\|");
 }
 
-/** Valeur entre guillemets doubles d'un sélecteur CSS ou Playwright : antislash et guillemet échappés (comme Playwright). */
+/** Value between double quotes in a CSS or Playwright selector: backslash and quote escaped (as Playwright does). */
 export function echapperCss(valeur: unknown): string {
   return String(valeur ?? "").replace(/[\\"]/g, "\\$&");
 }
 
-/** Littéral XPath 1.0, qui n'a pas d'échappement : entre apostrophes, entre guillemets, sinon concat(). */
+/** XPath 1.0 literal, which has no escape: between apostrophes, between quotes, else concat(). */
 export function litteralXPath(valeur: unknown): string {
   const s = String(valeur ?? "");
   if (!s.includes("'")) return `'${s}'`;
@@ -436,7 +419,7 @@ export function litteralXPath(valeur: unknown): string {
   return `concat('${s.split("'").join(`', "'", '`)}')`;
 }
 
-/** Cibles proposées pour une cible introuvable : noms proches d'abord (même rôle avantagé), sinon les éléments du rôle demandé. */
+/** Targets offered for one that is not found: close names first (same role favoured), else the elements of the requested role. */
 export function classerSuggestions(
   noeuds: readonly NoeudAria[] | null | undefined,
   { name = "", role = "" }: { name?: string; role?: string } = {},
@@ -491,7 +474,7 @@ export function couperTexte(text: string, max: number): string {
   return text.slice(0, i);
 }
 
-/** Valeur tenue en `max` caractères JSON : chaîne coupée, liste ou objet réduit à ses premiers éléments (le premier coupé s'il dépasse seul) ; `omitted` dit ce qui manque. */
+/** Value held in `max` JSON characters: string cut, list or object reduced to its first items (the first one cut when it exceeds alone); `omitted` says what is missing. */
 export function bornerValeur<T>(valeur: T, max: number): ValeurBornee<T> {
   if (jsonLength(valeur) <= max) return { value: valeur, truncated: false };
   if (typeof valeur === "string") {

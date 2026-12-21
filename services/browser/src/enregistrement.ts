@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/enregistrement.ts — gestes notés par l'enregistreur (pw_recorder) : cible stable lue sur l'élément, chemin des cadres, secrets remplacés par des variables. */
+/** services/browser/src/enregistrement.ts — gestures noted by the recorder (pw_recorder): stable target read on the element, path of the frames, secrets replaced by variables. */
 import type { Frame, Locator, Page } from "playwright";
 
 import type { GesteEnregistre, Session } from "./contexte.ts";
@@ -8,15 +8,7 @@ import { decrireElement, masquerScript, masquerSecret, masquerUrl, selecteurCadr
 import type { AttributsChamp } from "./recorder_util.ts";
 import { noteFailure, tolerated } from "./best-effort.ts";
 
-// ════════════════════════════════════════════════════════════════════
-// RECORDER — capture session actions, replay as Playwright/Cypress/etc.
-// ════════════════════════════════════════════════════════════════════
-// We hook into the /action and /chain endpoints by intercepting via a
-// session-level recorder. Each successful action is appended to
-// session._recorder.events when session._recorder.recording is true.
-// (The hook lives in the existing endpoints — see `recordEvent` below.)
-
-// Attributs qui disent si un champ est secret (type, nom, id, libellés) ; `{}` s'il n'est plus lisible.
+// What tells whether a field is secret (type, name, id, labels); `{}` when it can no longer be read.
 async function attributsDuChamp(locator: Locator | null): Promise<AttributsChamp> {
   if (!locator) return {};
   return locator
@@ -38,7 +30,7 @@ async function attributsDuChamp(locator: Locator | null): Promise<AttributsChamp
     .catch(tolerated("enregistrement.evaluate", {}));
 }
 
-// Cadres d'un geste, de la page vers celui de l'élément : sélecteur de chaque <iframe> dans son parent ; [] dans la page (cible = Frame, Locator ou la page elle-même).
+// Frames of a gesture, from the page to the one of the element: selector of each <iframe> in its parent; [] in the page.
 export async function cheminCadres(cible: Frame | Locator | Page | null | undefined): Promise<string[]> {
   let cadre: Frame | null = null;
   if (cible && typeof (cible as Page).mainFrame === "function") return [];
@@ -66,7 +58,7 @@ export async function cheminCadres(cible: Frame | Locator | Page | null | undefi
   return chemin;
 }
 
-// Aucun secret gardé : saisie d'un champ secret (variable d'environnement au rejeu, une par champ), littéraux d'une évaluation qui saisit, paramètres sensibles des URL.
+// No secret kept: a secret field becomes an environment variable at replay; the literals of a script that types and the sensitive parameters of an address are masked.
 export async function recordEvent(
   session: Session | undefined,
   evt: GesteEnregistre,
@@ -77,7 +69,7 @@ export async function recordEvent(
     const cadres = await cheminCadres(locator);
     if (cadres.length) evt = { ...evt, frames: cadres };
   }
-  // Geste par `ref` ou par un texte de repli : le sélecteur stable est lu sur l'élément visé, au moment du geste.
+  // Gesture by `ref` or by a fallback text: the stable selector is read on the element, at the time of the gesture.
   const parTexte = evt.selector && isLikelyText(evt.selector);
   if (
     locator &&
@@ -90,16 +82,12 @@ export async function recordEvent(
     if (l) evt = { ...evt, locator: l };
   }
   if (evt.action === "fill" || evt.action === "type")
-    evt = masquerSecret(
-      evt,
-      locator ? await attributsDuChamp(locator) : {},
-      session._recorder.variables || (session._recorder.variables = new Map()),
-    );
+    evt = masquerSecret(evt, locator ? await attributsDuChamp(locator) : {}, session._recorder.variables);
   if (evt.action === "eval") evt = { ...evt, script: masquerScript(evt.script).slice(0, 300) };
   const url = masquerUrl(evt.url);
   if (url !== evt.url) evt = { ...evt, url, url_masked: true };
   const events = session._recorder.events;
-  // Enregistrement démarré sur une page ouverte : son goto ouvre le script, sauf si le premier geste en est un.
+  // Recording started on an open page: its goto opens the script, unless the first gesture is one.
   const depart = session._recorder.depart;
   if (events.length === 0 && depart && evt.action !== "goto") {
     const d = masquerUrl(depart);

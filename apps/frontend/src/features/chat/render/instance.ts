@@ -7,14 +7,15 @@ import { installCodeDelegation } from "./code-blocks.ts";
 import { configureParser, createMarkdownEngine } from "./markdown.ts";
 import type { Parser, MarkdownEngine } from "./markdown.ts";
 import { createPurifier } from "./sanitizing.ts";
+import type { Purifier } from "./sanitizing.ts";
 import { sanitizeSvg } from "./svg.ts";
 import type { PurifySvg } from "./svg.ts";
 
 let engine: MarkdownEngine | null = null;
-let purifierCache: ((html: unknown) => string) | null = null;
+let purifierCache: Purifier | null = null;
 
 /** HTML sanitiser of the page (position hook installed once). */
-export function purifier(): (html: unknown) => string {
+export function purifier(): Purifier {
   purifierCache ??= createPurifier(DOMPurify);
   return purifierCache;
 }

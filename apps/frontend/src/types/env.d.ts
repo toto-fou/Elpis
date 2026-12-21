@@ -24,6 +24,10 @@ declare module "dompurify" {
     (root: Window): DOMPurify;
     readonly version: string;
     readonly isSupported: boolean;
+    sanitize(
+      source: string | Node,
+      config: Readonly<Record<string, unknown>> & { RETURN_DOM_FRAGMENT: true },
+    ): DocumentFragment | null;
     sanitize(source: string | Node, config?: Readonly<Record<string, unknown>>): string;
     addHook(point: string, callback: (...args: unknown[]) => void): void;
     removeHook(point: string): void;

@@ -277,8 +277,6 @@ const CLES_ANCIENNE_SURFACE = [
   "axTrees",
   "axTreeLoading",
   "axLoading",
-  "showAxModal",
-  "openAxModal",
   "loadAxSites",
   "toggleAxSite",
   "toggleSelectAllAx",

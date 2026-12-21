@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/rf.ts — `git_rf`: Robot Framework libraries of a repository (Python parsed with an AST, .robot/.resource by patterns), keyword search, *** Settings *** block. */
+import { posix } from "node:path";
+
 import type { Dict } from "@elpis/common";
 import { warnThrottled, safeSlice } from "@elpis/common";
 import { ok } from "@elpis/mcp-tools";
@@ -12,9 +14,10 @@ import type { Jeton } from "../fs/code/jetons-py";
 import { lireModule } from "../fs/code/python";
 import { textLines } from "../fs/lines";
 import { MAX_WALK } from "../fs/liste";
-import { depotSur, errGit, fichierDuDepot, strExc } from "./commun";
-import type { CompteGit } from "./commun";
-import { ToolRefusal } from "../../tool-refusal";
+import { gitError, guard, repoFile, safeRepo } from "./common";
+import type { GitAccount } from "./common";
+import type { GitRfArguments } from "./git-arguments-schema";
+import { splitWords } from "../../git/outputs";
 import { redactedCause } from "../../redacted-cause";
 
 const RF_LIB_EXTENSIONS = new Set([".py", ".robot", ".resource"]);
@@ -31,69 +34,66 @@ const RF_IGNORE_DIRS = new Set([
 const RF_IGNORE_FILES = new Set(["conftest.py", "setup.py", "setup.cfg", "pytest.ini"]);
 const MAX_LIB_FILE_BYTES = 500_000;
 
-interface ArgsRf {
-  repo: string;
-  action: string;
-  subfolder: string;
-  keyword_name: string;
-  keywords_used: string[];
-  test_file_path: string;
-  suite_doc: string;
-  fuzzy: boolean;
+/** A keyword: its name as Robot Framework shows it, its arguments, its documentation. */
+interface Keyword {
+  readonly name: string;
+  readonly args: { name: string; required: boolean; default?: string }[];
+  doc: string;
+}
+
+/** Keywords of a library file, and the import that reaches it. */
+interface Library {
+  readonly library: string;
+  readonly file: string;
+  readonly recommended_import: string;
+  readonly keywords: readonly Keyword[];
 }
 
 type Instr = ReturnType<typeof lireModule>[number];
 
-/** `PurePosixPath.suffix` d'un nom. */
-function suffixe(nom: string): string {
-  const i = nom.lastIndexOf(".");
-  return i > 0 && i < nom.length - 1 ? nom.slice(i) : "";
-}
-
-const base = (p: string): string => p.slice(p.lastIndexOf("/") + 1);
 const parent = (p: string): string => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
-const sansDepot = (rp: string, p: string): string => (rp ? p.slice(rp.length + 1) : p);
+const stripRepo = (rp: string, p: string): string => (rp ? p.slice(rp.length + 1) : p);
 
-/** `_is_rf_candidate` : extension RF, ni fichier ni dossier ignorés, ni test. */
-function candidat(relDepot: string): boolean {
-  const nom = base(relDepot);
-  if (!RF_LIB_EXTENSIONS.has(suffixe(nom).toLowerCase()) || RF_IGNORE_FILES.has(nom)) return false;
-  const parties = relDepot.split("/");
-  if (parties.some((d) => RF_IGNORE_DIRS.has(d))) return false;
-  const nm = nom.toLowerCase();
+/** RF extension, neither an ignored file nor an ignored folder, not a test. */
+function isCandidate(repoRel: string): boolean {
+  const name = posix.basename(repoRel);
+  if (!RF_LIB_EXTENSIONS.has(posix.extname(name).toLowerCase()) || RF_IGNORE_FILES.has(name)) return false;
+  const parts = repoRel.split("/");
+  if (parts.some((d) => RF_IGNORE_DIRS.has(d))) return false;
+  const nm = name.toLowerCase();
   if (nm.startsWith("test_") || nm.endsWith("_test.py")) return false;
-  return !parties.slice(0, -1).some((d) => d === "tests" || d === "test" || d === "spec");
+  return !parts.slice(0, -1).some((d) => d === "tests" || d === "test" || d === "spec");
 }
 
-/** `_rf_sources` : (chemin /work, texte, dossier à `__init__.py`) des fichiers candidats sous `scan`, listés et lus par l'agent. */
+/** (/work path, text, folder with `__init__.py`) of the candidate files under `scan`, listed and read by the agent. */
 async function* sources(esp: Espace, scan: string, rp: string): AsyncGenerator<[string, string, boolean]> {
-  const liste = await esp.lister(scan, {
+  const listing = await esp.lister(scan, {
     depth: PROFONDEUR,
     maxEntries: MAX_WALK,
     hidden: true,
     exclude: [...RF_IGNORE_DIRS].sort(),
   });
-  const fichiers = liste.entries.filter((e) => e.kind === "file");
-  const paquets = new Set(
-    fichiers
+  const files = listing.entries.filter((e) => e.kind === "file");
+  const packages = new Set(
+    files
       .map((e) => e.path)
-      .filter((p) => base(p) === "__init__.py")
+      .filter((p) => posix.basename(p) === "__init__.py")
       .map(parent),
   );
-  const cands = fichiers
-    .filter((e) => Number(e.size) <= MAX_LIB_FILE_BYTES && candidat(sansDepot(rp, e.path)))
+  const candidates = files
+    .filter((e) => Number(e.size) <= MAX_LIB_FILE_BYTES && isCandidate(stripRepo(rp, e.path)))
     .map((e) => e.path)
     .sort();
-  for await (const [rel, data] of lireLots(esp, cands, MAX_LIB_FILE_BYTES))
+  for await (const [rel, data] of lireLots(esp, candidates, MAX_LIB_FILE_BYTES))
     if (data !== null)
       yield [
         rel,
         new TextDecoder("utf-8", { ignoreBOM: true }).decode(data),
-        paquets.has(parent(rel) || "."),
+        packages.has(parent(rel) || "."),
       ];
 }
 
-const DIGRAMMES: Readonly<Record<string, string>> = {
+const DIGRAPHS: Readonly<Record<string, string>> = {
   Ǆ: "ǅ",
   ǅ: "ǅ",
   ǆ: "ǅ",
@@ -110,356 +110,293 @@ const DIGRAMMES: Readonly<Record<string, string>> = {
 
 /** Keyword name of a method name: the first letter of each cased run in title case, the others lower case (`my_kw2go` read as `my kw2go` gives `My Kw2Go`). */
 function titleCase(s: string): string {
-  let sortie = "";
-  let casePrec = false;
+  let out = "";
+  let prevCased = false;
   for (const c of s) {
-    sortie += casePrec ? c.toLowerCase() : (DIGRAMMES[c] ?? c.toUpperCase());
-    casePrec = /\p{Lowercase}|\p{Uppercase}|\p{Lt}/u.test(c);
+    out += prevCased ? c.toLowerCase() : (DIGRAPHS[c] ?? c.toUpperCase());
+    prevCased = /\p{Lowercase}|\p{Uppercase}|\p{Lt}/u.test(c);
   }
-  return sortie;
+  return out;
 }
 
-/** `str.expandtabs()`. */
-function etendreTabs(s: string): string {
-  let sortie = "";
+/** Replaces each tab by spaces up to the next multiple of 8 columns. */
+function expandTabs(s: string): string {
+  let out = "";
   let col = 0;
   for (const c of s) {
     if (c === "\t") {
-      sortie += " ".repeat(8 - (col % 8));
+      out += " ".repeat(8 - (col % 8));
       col += 8 - (col % 8);
     } else {
-      sortie += c;
+      out += c;
       col = c === "\n" || c === "\r" ? 0 : col + 1;
     }
   }
-  return sortie;
+  return out;
 }
 
 /** Docstring clean-up (leading indentation only). */
 function cleandoc(doc: string): string {
-  const lignes = etendreTabs(doc).split("\n");
-  let marge = Infinity;
-  for (const l of lignes.slice(1)) {
-    const contenu = [...l.replace(/^ +/u, "")].length;
-    if (contenu) marge = Math.min(marge, [...l].length - contenu);
+  const lines = expandTabs(doc).split("\n");
+  let margin = Infinity;
+  for (const l of lines.slice(1)) {
+    const content = [...l.replace(/^ +/u, "")].length;
+    if (content) margin = Math.min(margin, [...l].length - content);
   }
-  if (lignes.length) lignes[0] = (lignes[0] as string).replace(/^ +/u, "");
-  if (marge < Infinity)
-    for (let i = 1; i < lignes.length; i++) lignes[i] = [...(lignes[i] as string)].slice(marge).join("");
-  while (lignes.length && !lignes[lignes.length - 1]) lignes.pop();
-  while (lignes.length && !lignes[0]) lignes.shift();
-  return lignes.join("\n");
+  if (lines.length) lines[0] = (lines[0] as string).replace(/^ +/u, "");
+  if (margin < Infinity)
+    for (let i = 1; i < lines.length; i++) lines[i] = [...(lines[i] as string)].slice(margin).join("");
+  while (lines.length && !lines[lines.length - 1]) lines.pop();
+  while (lines.length && !lines[0]) lines.shift();
+  return lines.join("\n");
 }
 
-/** `ast.get_docstring(node)` : premier énoncé = chaîne (`str`, pas f-string ni octets), nettoyée ; `""` sinon. */
-function docstring(corps: readonly Instr[]): string {
-  const premier = corps[0];
-  if (premier === undefined || premier.genre !== "simple") return "";
-  const j = premier.jetons;
-  const chaines = j.filter((t) => t.type === "STRING" || t.type === "FSTRING");
-  if (!chaines.length || chaines.some((t) => t.type === "FSTRING")) return "";
+/** First statement of the body when it is a string (`str`, not an f-string or bytes), cleaned up; `""` otherwise. */
+function docstring(body: readonly Instr[]): string {
+  const first = body[0];
+  if (first === undefined || first.genre !== "simple") return "";
+  const j = first.jetons;
+  const strings = j.filter((t) => t.type === "STRING" || t.type === "FSTRING");
+  if (!strings.length || strings.some((t) => t.type === "FSTRING")) return "";
   let k = 0;
   while (j[k]?.type === "OP" && j[k]?.texte === "(") k++;
-  const fin = k + chaines.length;
-  if (j.slice(k, fin).some((t) => t.type !== "STRING")) return "";
-  const fermantes = j.slice(fin);
-  if (fermantes.length !== k || fermantes.some((t) => t.texte !== ")")) return "";
-  const lus = chaines.map(litteral);
-  if (lus.some((l) => l.octets !== null)) return "";
-  return cleandoc(lus.map((l) => l.texte).join(""));
+  const end = k + strings.length;
+  if (j.slice(k, end).some((t) => t.type !== "STRING")) return "";
+  const closers = j.slice(end);
+  if (closers.length !== k || closers.some((t) => t.texte !== ")")) return "";
+  const read = strings.map(litteral);
+  if (read.some((l) => l.octets !== null)) return "";
+  return cleandoc(read.map((l) => l.texte).join(""));
 }
 
-/** Nœud de l'arbre `ast` reconstruit : seuls les énoncés comptent pour l'ordre de `ast.walk` (les expressions ne contiennent pas de `def`). */
-interface Noeud {
-  readonly genre: "fn" | "afn" | "classe" | "autre";
+/** Node of the rebuilt statement tree: only statements count for the walk order (expressions contain no `def`). */
+interface TreeNode {
+  readonly kind: "fn" | "afn" | "classe" | "autre";
   readonly instr?: Instr;
-  readonly enfants: readonly Noeud[];
+  readonly children: readonly TreeNode[];
 }
 
-class ErreurArbre extends Error {}
+class TreeError extends Error {}
 
-const motDe = (i: Instr): string => {
+const wordOf = (i: Instr): string => {
   const t0 = i.jetons[0]?.texte ?? "";
   return t0 === "async" ? (i.jetons[1]?.texte ?? "") : t0;
 };
 
-/** Énoncés d'un bloc avec l'imbrication de `ast` : `elif` = `If` dans `orelse`, gestionnaires d'`except` et `case` d'un niveau de plus. */
-function arbre(instrs: readonly Instr[]): Noeud[] {
-  const sortie: Noeud[] = [];
+/** Statements of a block with the nesting of an AST: `elif` = `If` in `orelse`, `except` handlers and `case` one level deeper. */
+function tree(instrs: readonly Instr[]): TreeNode[] {
+  const out: TreeNode[] = [];
   for (let i = 0; i < instrs.length; i++) {
     const ins = instrs[i] as Instr;
-    if (ins.genre === "simple") sortie.push({ genre: "autre", enfants: [] });
+    if (ins.genre === "simple") out.push({ kind: "autre", children: [] });
     else if (ins.genre === "def")
-      sortie.push({
-        genre: ins.jetons[0]?.texte === "async" ? "afn" : "fn",
+      out.push({
+        kind: ins.jetons[0]?.texte === "async" ? "afn" : "fn",
         instr: ins,
-        enfants: arbre(ins.corps),
+        children: tree(ins.corps),
       });
-    else if (ins.genre === "class") sortie.push({ genre: "classe", instr: ins, enfants: arbre(ins.corps) });
+    else if (ins.genre === "class") out.push({ kind: "classe", instr: ins, children: tree(ins.corps) });
     else {
-      const mot = motDe(ins);
-      const suivants = (mots: readonly string[]): Instr[] => {
+      const word = wordOf(ins);
+      const followers = (allowed: readonly string[]): Instr[] => {
         const l: Instr[] = [];
         while (
           i + 1 < instrs.length &&
           instrs[i + 1]?.genre === "compose" &&
-          mots.includes(motDe(instrs[i + 1] as Instr))
+          allowed.includes(wordOf(instrs[i + 1] as Instr))
         )
           l.push(instrs[++i] as Instr);
         return l;
       };
-      if (mot === "if") {
-        const suite = suivants(["elif", "else"]);
-        const sinon =
-          suite[suite.length - 1] && motDe(suite[suite.length - 1] as Instr) === "else" ? suite.pop() : null;
-        if (suite.some((s) => motDe(s) !== "elif")) throw new ErreurArbre();
-        let reste: Noeud[] = sinon ? arbre(sinon.corps) : [];
-        for (let k = suite.length - 1; k >= 0; k--)
-          reste = [{ genre: "autre", enfants: [...arbre((suite[k] as Instr).corps), ...reste] }];
-        sortie.push({ genre: "autre", enfants: [...arbre(ins.corps), ...reste] });
-      } else if (mot === "for" || mot === "while") {
-        const sinon = suivants(["else"]);
-        if (sinon.length > 1) throw new ErreurArbre();
-        sortie.push({
-          genre: "autre",
-          enfants: [...arbre(ins.corps), ...sinon.flatMap((s) => arbre(s.corps))],
+      if (word === "if") {
+        const chain = followers(["elif", "else"]);
+        const orelse =
+          chain[chain.length - 1] && wordOf(chain[chain.length - 1] as Instr) === "else" ? chain.pop() : null;
+        if (chain.some((s) => wordOf(s) !== "elif")) throw new TreeError();
+        let rest: TreeNode[] = orelse ? tree(orelse.corps) : [];
+        for (let k = chain.length - 1; k >= 0; k--)
+          rest = [{ kind: "autre", children: [...tree((chain[k] as Instr).corps), ...rest] }];
+        out.push({ kind: "autre", children: [...tree(ins.corps), ...rest] });
+      } else if (word === "for" || word === "while") {
+        const orelse = followers(["else"]);
+        if (orelse.length > 1) throw new TreeError();
+        out.push({
+          kind: "autre",
+          children: [...tree(ins.corps), ...orelse.flatMap((s) => tree(s.corps))],
         });
-      } else if (mot === "try") {
-        const suite = suivants(["except", "else", "finally"]);
-        const gestionnaires = suite.filter((s) => motDe(s) === "except");
-        const autres = suite.filter((s) => motDe(s) !== "except");
-        sortie.push({
-          genre: "autre",
-          enfants: [
-            ...arbre(ins.corps),
-            ...gestionnaires.map((g) => ({ genre: "autre" as const, enfants: arbre(g.corps) })),
-            ...autres.flatMap((s) => arbre(s.corps)),
+      } else if (word === "try") {
+        const chain = followers(["except", "else", "finally"]);
+        const handlers = chain.filter((s) => wordOf(s) === "except");
+        const others = chain.filter((s) => wordOf(s) !== "except");
+        out.push({
+          kind: "autre",
+          children: [
+            ...tree(ins.corps),
+            ...handlers.map((g) => ({ kind: "autre" as const, children: tree(g.corps) })),
+            ...others.flatMap((s) => tree(s.corps)),
           ],
         });
-      } else if (mot === "with") sortie.push({ genre: "autre", enfants: arbre(ins.corps) });
-      else if (mot === "match")
-        sortie.push({
-          genre: "autre",
-          enfants: ins.corps.map((c) => ({ genre: "autre" as const, enfants: arbre(c.corps) })),
+      } else if (word === "with") out.push({ kind: "autre", children: tree(ins.corps) });
+      else if (word === "match")
+        out.push({
+          kind: "autre",
+          children: ins.corps.map((c) => ({ kind: "autre" as const, children: tree(c.corps) })),
         });
-      else throw new ErreurArbre();
+      else throw new TreeError();
     }
   }
-  return sortie;
+  return out;
 }
 
-/** `ast.walk` : en largeur, le nœud puis ses enfants. */
-function* enLargeur(racine: Noeud): Generator<Noeud> {
-  const file: Noeud[] = [racine];
-  for (let k = 0; k < file.length; k++) {
-    const n = file[k] as Noeud;
+/** Breadth-first walk: the node, then its children. */
+function* breadthFirst(root: TreeNode): Generator<TreeNode> {
+  const queue: TreeNode[] = [root];
+  for (let k = 0; k < queue.length; k++) {
+    const n = queue[k] as TreeNode;
     yield n;
-    file.push(...n.enfants);
+    queue.push(...n.children);
   }
 }
 
-/** Nom d'une définition (`def`, `async def`, `class`), normalisé comme les identifiants de `ast`. */
-function nomDe(ins: Instr): string {
+/** Name of a definition (`def`, `async def`, `class`), normalized like Python identifiers. */
+function nameOf(ins: Instr): string {
   const k = ins.jetons.findIndex((t) => t.type === "NAME" && (t.texte === "def" || t.texte === "class"));
   return pythonIdentifier(ins.jetons[k + 1]?.texte ?? "");
 }
 
-/** Découpe aux `,` de premier niveau. */
-function decouper(l: readonly Jeton[], sep: string): Jeton[][] {
+/** Splits at the top-level `sep`. */
+function split(l: readonly Jeton[], sep: string): Jeton[][] {
   const parts: Jeton[][] = [[]];
-  let profondeur = 0;
+  let depth = 0;
   for (const t of l) {
-    if (t.type === "OP" && "([{".includes(t.texte)) profondeur++;
-    else if (t.type === "OP" && ")]}".includes(t.texte)) profondeur--;
-    if (t.type === "OP" && t.texte === sep && profondeur === 0) parts.push([]);
+    if (t.type === "OP" && "([{".includes(t.texte)) depth++;
+    else if (t.type === "OP" && ")]}".includes(t.texte)) depth--;
+    if (t.type === "OP" && t.texte === sep && depth === 0) parts.push([]);
     else (parts[parts.length - 1] as Jeton[]).push(t);
   }
   return parts;
 }
 
-/** `node.args.args` (noms) et `node.args.defaults` (jetons) d'un `def`. */
-function parametres(entete: readonly Jeton[]): { args: string[]; defauts: Jeton[][] } {
-  const k = entete.findIndex((t) => t.type === "OP" && t.texte === "(");
-  let profondeur = 0;
-  let fin = k;
-  for (; fin < entete.length; fin++) {
-    const t = entete[fin] as Jeton;
-    if (t.type === "OP" && "([{".includes(t.texte)) profondeur++;
-    else if (t.type === "OP" && ")]}".includes(t.texte) && --profondeur === 0) break;
+/** Names of the positional parameters and the tokens of the defaults of a `def`. */
+function parameters(header: readonly Jeton[]): { args: string[]; defaults: Jeton[][] } {
+  const k = header.findIndex((t) => t.type === "OP" && t.texte === "(");
+  let depth = 0;
+  let end = k;
+  for (; end < header.length; end++) {
+    const t = header[end] as Jeton;
+    if (t.type === "OP" && "([{".includes(t.texte)) depth++;
+    else if (t.type === "OP" && ")]}".includes(t.texte) && --depth === 0) break;
   }
-  const parts = decouper(entete.slice(k + 1, fin), ",").filter((p) => p.length);
-  const barre = parts.findIndex((p) => p.length === 1 && p[0]?.texte === "/");
+  const parts = split(header.slice(k + 1, end), ",").filter((p) => p.length);
+  const slash = parts.findIndex((p) => p.length === 1 && p[0]?.texte === "/");
   const args: string[] = [];
-  const defauts: Jeton[][] = [];
-  let motsCles = false;
+  const defaults: Jeton[][] = [];
+  let keywordOnly = false;
   parts.forEach((p, i) => {
     const t0 = p[0] as Jeton;
-    if (i === barre) return;
+    if (i === slash) return;
     if (t0.texte === "*" || t0.texte === "**") {
-      motsCles = true;
+      keywordOnly = true;
       return;
     }
-    if (motsCles || t0.type !== "NAME") return;
-    const egal = decouper(p, "=");
-    if (egal.length > 1)
-      defauts.push(
-        egal.slice(1).flatMap((x, n) => (n ? [{ ...t0, type: "OP", texte: "=" } as Jeton, ...x] : x)),
+    if (keywordOnly || t0.type !== "NAME") return;
+    const equals = split(p, "=");
+    if (equals.length > 1)
+      defaults.push(
+        equals.slice(1).flatMap((x, n) => (n ? [{ ...t0, type: "OP", texte: "=" } as Jeton, ...x] : x)),
       );
-    if (barre < 0 || i > barre) args.push(pythonIdentifier(t0.texte));
+    if (slash < 0 || i > slash) args.push(pythonIdentifier(t0.texte));
   });
-  return { args, defauts };
+  return { args, defaults };
 }
 
-/** Mot-clé d'une méthode publique : nom en titre, arguments positionnels (sans `self`), défauts réécrits par `ast.unparse`, docstring (300). */
-function motCle(ins: Instr): Dict {
-  const nom = nomDe(ins);
-  const { args: tous, defauts } = parametres(ins.jetons);
-  const args = tous.filter((a) => a !== "self");
-  const decalage = args.length - defauts.length;
-  const infos = args.map((a, i) => {
-    const info: Dict = { name: a, required: i < decalage };
-    if (i >= decalage)
-      try {
-        info["default"] = unparse(lireExpression(defauts[i - decalage] as Jeton[]));
-      } catch (e) {
-        warnThrottled("git: reading a default value", redactedCause(e));
-        info["default"] = "?";
-      }
-    return info;
-  });
-  return {
-    name: titleCase(nom.replaceAll("_", " ")),
-    method: nom,
-    args: infos,
-    doc: safeSlice(docstring(ins.corps), 0, 300),
+/** Keyword of a public method: name in title case, positional arguments (without `self`), defaults rewritten as source, docstring (300). */
+function keywordInfo(ins: Instr): Keyword {
+  const { args: all, defaults } = parameters(ins.jetons);
+  const names = all.filter((a) => a !== "self");
+  const offset = names.length - defaults.length;
+  const valueOf = (tokens: Jeton[]): string => {
+    try {
+      return unparse(lireExpression(tokens));
+    } catch (e) {
+      warnThrottled("git: reading a default value", redactedCause(e));
+      return "?";
+    }
   };
+  const args = names.map((name, i) =>
+    i < offset
+      ? { name, required: true }
+      : { name, required: false, default: valueOf(defaults[i - offset] as Jeton[]) },
+  );
+  const name = titleCase(nameOf(ins).replaceAll("_", " "));
+  return { name, args, doc: safeSlice(docstring(ins.corps), 0, 300) };
 }
 
-/** `_extract_kw_py` : méthodes de la classe au nom du fichier (sinon tout le module) ; `null` si illisible ou sans mot-clé. */
-function motsClesPython(relDepot: string, contenu: string, init: boolean): Dict | null {
-  let racine: Noeud;
+/** Methods of the class named after the file (else of the whole module); `null` when unreadable. */
+function pythonLibrary(file: string, content: string, init: boolean): Library | null {
+  let root: TreeNode;
   try {
-    if (contenu.includes("\0")) return null;
-    racine = { genre: "autre", enfants: arbre(lireModule(contenu)) };
+    if (content.includes("\0")) return null;
+    root = { kind: "autre", children: tree(lireModule(content)) };
   } catch (e) {
-    if (!(e instanceof ErreurSource || e instanceof ErreurArbre))
+    if (!(e instanceof ErreurSource || e instanceof TreeError))
       warnThrottled("git: reading a Python module", redactedCause(e));
     return null;
   }
-  const nomFichier = base(relDepot);
-  const nom = nomFichier.slice(0, nomFichier.length - suffixe(nomFichier).length);
-  let classe: Noeud | null = null;
-  for (const n of enLargeur(racine))
-    if (n.genre === "classe" && n.instr && nomDe(n.instr).replaceAll("_", "") === nom.replaceAll("_", "")) {
-      classe = n;
-      break;
-    }
-  const kws: Dict[] = [];
-  for (const n of enLargeur(classe ?? racine))
-    if (n.genre === "fn" && n.instr && !nomDe(n.instr).startsWith("_")) kws.push(motCle(n.instr));
-  if (!kws.length) return null;
-  const mod = relDepot.replaceAll("/", ".").replace(/\.py$/u, "");
-  return {
-    library: nom,
-    file: relDepot,
-    type: "python",
-    recommended_import: init ? mod : relDepot,
-    keywords: kws,
-    keyword_count: kws.length,
-  };
+  const library = posix.parse(file).name;
+  const bare = (name: string): string => name.replaceAll("_", "");
+  const nodes = [...breadthFirst(root)];
+  const own = nodes.find((n) => n.kind === "classe" && n.instr && bare(nameOf(n.instr)) === bare(library));
+  const keywords = [...(own ? breadthFirst(own) : nodes)].flatMap(({ kind, instr }) =>
+    kind === "fn" && instr && !nameOf(instr).startsWith("_") ? [keywordInfo(instr)] : [],
+  );
+  const module = file.replaceAll("/", ".").replace(/\.py$/u, "");
+  return { library, file, recommended_import: init ? module : file, keywords };
 }
 
 /** White space between the cells of a Robot Framework line: the Unicode White_Space property. */
 const B = "\\p{White_Space}";
-const SECTION_MC = new RegExp(`^\\*+${B}*Keywords?${B}*\\*+`, "iu");
-const SECTION_REGLAGES = new RegExp(`^\\*+${B}*Settings?${B}*\\*+`, "iu");
-const IMPORT = new RegExp(`^(Library|Resource)${B}{2,}((?:(?!${B}).)+)`, "u");
+const KEYWORDS_SECTION = new RegExp(`^\\*+${B}*Keywords?${B}*\\*+`, "iu");
 
-/** The words of `s`: its pieces between runs of white space. */
-function mots(s: string): string[] {
-  const t = s.trim();
-  return t ? t.split(new RegExp(`${B}+`, "u")) : [];
-}
-
-/** `_extract_kw_robot` : mots-clés et imports d'un fichier .robot/.resource. */
-function motsClesRobot(relDepot: string, contenu: string): Dict | null {
-  const kws: Dict[] = [];
-  const imports: Dict[] = [];
-  let cur: Dict | null = null;
-  let section: string | null = null;
-  const fermer = (): void => {
-    if (cur) kws.push(cur);
-    cur = null;
-  };
-  for (const brute of textLines(contenu)) {
-    const ligne = brute.trimEnd();
-    if (SECTION_MC.test(ligne)) {
-      section = "kw";
-      fermer();
-      continue;
-    }
-    if (SECTION_REGLAGES.test(ligne)) {
-      section = "set";
-      fermer();
-      continue;
-    }
-    if (ligne.startsWith("*")) {
-      section = null;
-      fermer();
-      continue;
-    }
-    if (section === "set") {
-      const m = IMPORT.exec(ligne);
-      if (m) imports.push({ type: (m[1] ?? "").toLowerCase(), path: m[2] });
-    } else if (section === "kw") {
-      if (ligne && !" \t#".includes(ligne.charAt(0))) {
-        fermer();
-        cur = { name: ligne.trim(), args: [], doc: "" };
-      } else if (cur) {
-        const c: Dict = cur;
-        const s = ligne.trim();
-        if (s.startsWith("[Documentation]"))
-          c["doc"] = safeSlice(s.replaceAll("[Documentation]", "").trim(), 0, 300);
-        else if (s.startsWith("[Arguments]"))
-          for (const brut of mots(s.replaceAll("[Arguments]", ""))) {
-            const a = brut.trim();
-            const i = a.indexOf("=");
-            if (i >= 0)
-              (c["args"] as Dict[]).push({ name: a.slice(0, i), required: false, default: a.slice(i + 1) });
-            else if (a) (c["args"] as Dict[]).push({ name: a, required: true });
-          }
+/** Keywords of a .robot/.resource file. */
+function robotLibrary(file: string, content: string): Library {
+  const keywords: Keyword[] = [];
+  let current: Keyword | null = null;
+  let inKeywords = false;
+  for (const raw of textLines(content)) {
+    const line = raw.trimEnd();
+    const cell = line.trim();
+    if (line.startsWith("*")) {
+      inKeywords = KEYWORDS_SECTION.test(line);
+      current = null;
+    } else if (inKeywords && line && !" \t#".includes(line.charAt(0))) {
+      current = { name: cell, args: [], doc: "" };
+      keywords.push(current);
+    } else if (current && cell.startsWith("[Documentation]"))
+      current.doc = safeSlice(cell.replaceAll("[Documentation]", "").trim(), 0, 300);
+    else if (current && cell.startsWith("[Arguments]"))
+      for (const a of splitWords(cell.replaceAll("[Arguments]", ""))) {
+        const i = a.indexOf("=");
+        current.args.push(
+          i < 0
+            ? { name: a, required: true }
+            : { name: a.slice(0, i), required: false, default: a.slice(i + 1) },
+        );
       }
-    }
   }
-  fermer();
-  if (!kws.length) return null;
-  const nom = base(relDepot);
-  const ext = suffixe(nom);
-  return {
-    library: nom.slice(0, nom.length - ext.length),
-    file: relDepot,
-    type: ext.toLowerCase() === ".robot" ? "robot" : "resource",
-    recommended_import: relDepot,
-    imports,
-    keywords: kws,
-    keyword_count: kws.length,
-  };
+  return { library: posix.parse(file).name, file, recommended_import: file, keywords };
 }
 
-/** `_extract_kw`. */
-function bibliotheque(relDepot: string, contenu: string, init: boolean): Dict | null {
-  return suffixe(base(relDepot)).toLowerCase() === ".py"
-    ? motsClesPython(relDepot, contenu, init)
-    : motsClesRobot(relDepot, contenu);
-}
-
-async function bibliotheques(esp: Espace, scan: string, rp: string): Promise<Dict[]> {
-  const libs: Dict[] = [];
-  for await (const [rel, contenu, init] of sources(esp, scan, rp)) {
-    const lib = bibliotheque(sansDepot(rp, rel), contenu, init);
-    if (lib) libs.push(lib);
+/** Libraries under `scan` that have keywords. */
+async function readLibraries(esp: Espace, scan: string, rp: string): Promise<Library[]> {
+  const libraries: Library[] = [];
+  for await (const [path, content, init] of sources(esp, scan, rp)) {
+    const file = stripRepo(rp, path);
+    const python = posix.extname(file).toLowerCase() === ".py";
+    const l = python ? pythonLibrary(file, content, init) : robotLibrary(file, content);
+    if (l?.keywords.length) libraries.push(l);
   }
-  return libs;
+  return libraries;
 }
 
 const norm = (s: string): string => s.toLowerCase().replaceAll("_", " ").replaceAll("-", " ").trim();
@@ -477,103 +414,68 @@ const SELENIUM = new Set(
   ].map(norm),
 );
 
-async function rfDepot(c: CompteGit, act: string, a: ArgsRf): Promise<Dict> {
-  const rp = await depotSur(c.esp, a.repo);
-  if (act === "scan") {
-    let sr = rp;
-    if (a.subfolder) {
-      sr = fichierDuDepot(rp, a.subfolder);
-      if ((await c.esp.stat(sr))["kind"] !== "dir") return errGit(`subfolder not found: ${a.subfolder}`);
-    }
-    const libs = await bibliotheques(c.esp, sr, rp);
-    const catalogue: string[] = [];
-    for (const l of libs) {
-      catalogue.push(
-        `── ${String(l["library"])} (${String(l["keyword_count"])} kw) import: ${String(l["recommended_import"])}`,
-      );
-      for (const kw of l["keywords"] as Dict[])
-        catalogue.push(
-          `   • ${String(kw["name"])}  ${(kw["args"] as Dict[]).map((x) => String(x["name"])).join(" ")}`,
-        );
-    }
+async function rfRepo(c: GitAccount, a: GitRfArguments): Promise<Dict> {
+  const rp = await safeRepo(c.space, a.repo);
+  if (a.action === "scan") {
+    const folder = a.subfolder ? repoFile(rp, a.subfolder) : rp;
+    if (a.subfolder && (await c.space.stat(folder))["kind"] !== "dir")
+      return gitError(`subfolder not found: ${a.subfolder}`);
+    const libraries = await readLibraries(c.space, folder, rp);
+    const catalog = libraries.flatMap((l) => [
+      `── ${l.library} (${l.keywords.length} kw) import: ${l.recommended_import}`,
+      ...l.keywords.map((kw) => `   • ${kw.name}  ${kw.args.map((x) => x.name).join(" ")}`),
+    ]);
     return ok({
-      libraries_found: libs.length,
-      import_summary: libs.map((l) => ({
-        library: l["library"],
-        import: l["recommended_import"],
-        keywords: l["keyword_count"],
+      libraries_found: libraries.length,
+      import_summary: libraries.map((l) => ({
+        library: l.library,
+        import: l.recommended_import,
+        keywords: l.keywords.length,
       })),
-      catalog_text: catalogue.join("\n"),
+      catalog_text: catalog.join("\n"),
     });
   }
-  if (act === "find") {
-    if (!a.keyword_name) return errGit("keyword_name required");
-    const aiguille = norm(a.keyword_name);
-    const trouves: Dict[] = [];
-    for (const lib of await bibliotheques(c.esp, rp, rp))
-      for (const kw of lib["keywords"] as Dict[]) {
-        const kn = norm(String(kw["name"]));
-        if (kn === aiguille || (a.fuzzy && kn.includes(aiguille)))
-          trouves.push({
-            keyword: kw["name"],
-            library: lib["library"],
-            file: lib["file"],
-            import: lib["recommended_import"],
-            args: kw["args"] ?? [],
-            doc: kw["doc"] ?? "",
-            exact: kn === aiguille,
-          });
-      }
-    trouves.sort((x, y) => {
-      const [p, q] = [String(x["keyword"]), String(y["keyword"])];
-      return (x["exact"] ? 0 : 1) - (y["exact"] ? 0 : 1) || (p < q ? -1 : p > q ? 1 : 0);
-    });
-    return ok({ found: trouves.length > 0, query: a.keyword_name, count: trouves.length, matches: trouves });
+  if (a.action === "find") {
+    if (!a.keyword_name) return gitError("keyword_name required");
+    const needle = norm(a.keyword_name);
+    const matches = (await readLibraries(c.space, rp, rp)).flatMap((l) =>
+      l.keywords
+        .filter((kw) => norm(kw.name) === needle || (a.fuzzy && norm(kw.name).includes(needle)))
+        .map(({ name: keyword, args, doc }) => ({
+          ...{ keyword, library: l.library, file: l.file, import: l.recommended_import, args, doc },
+          exact: norm(keyword) === needle,
+        })),
+    );
+    matches.sort(
+      (x, y) =>
+        Number(y.exact) - Number(x.exact) || (x.keyword < y.keyword ? -1 : x.keyword > y.keyword ? 1 : 0),
+    );
+    return ok({ found: matches.length > 0, query: a.keyword_name, count: matches.length, matches });
   }
-  if (act === "settings") {
-    if (!a.keywords_used.length) return errGit("keywords_used list required");
-    const index = new Map<string, Dict[]>();
-    for (const l of await bibliotheques(c.esp, rp, rp))
-      for (const kw of l["keywords"] as Dict[]) {
-        const n = norm(String(kw["name"]));
-        if (!index.has(n)) index.set(n, []);
-        index.get(n)?.push({ library: l["library"], import: l["recommended_import"] });
-      }
-    const resolus: Dict[] = [];
-    const nonResolus: string[] = [];
-    const requis = new Map<string, string>();
-    for (const kw of a.keywords_used) {
-      const n = norm(kw);
-      const h = index.get(n)?.[0];
-      if (h) {
-        resolus.push({ keyword: kw, library: h["library"] });
-        requis.set(String(h["library"]), String(h["import"]));
-      } else if (SELENIUM.has(n)) {
-        resolus.push({ keyword: kw, library: "SeleniumLibrary" });
-        requis.set("SeleniumLibrary", "SeleniumLibrary");
-      } else nonResolus.push(kw);
+  if (!a.keywords_used.length) return gitError("keywords_used list required");
+  const owners = new Map<string, Library>();
+  for (const l of await readLibraries(c.space, rp, rp))
+    for (const kw of l.keywords) if (!owners.has(norm(kw.name))) owners.set(norm(kw.name), l);
+  const resolved: Dict[] = [];
+  const unresolved: string[] = [];
+  const imports = new Map<string, string>();
+  for (const keyword of a.keywords_used) {
+    const owner = owners.get(norm(keyword));
+    if (owner === undefined && !SELENIUM.has(norm(keyword))) unresolved.push(keyword);
+    else {
+      const library = owner?.library ?? "SeleniumLibrary";
+      resolved.push({ keyword, library });
+      imports.set(library, owner?.recommended_import ?? library);
     }
-    const lignes = ["*** Settings ***"];
-    if (a.suite_doc) lignes.push(`Documentation    ${a.suite_doc}`);
-    lignes.push("");
-    for (const [lib, imp] of requis) {
-      if (lib === "SeleniumLibrary") lignes.push("Library    SeleniumLibrary    timeout=10s");
-      else {
-        const ext = suffixe(base(imp)).toLowerCase();
-        lignes.push(`${ext === ".robot" || ext === ".resource" ? "Resource" : "Library"}    ${imp}`);
-      }
-    }
-    return ok({ settings_block: lignes.join("\n"), resolved: resolus, unresolved: nonResolus });
   }
-  return errGit("unknown action", "scan|find|settings");
+  const lines = ["*** Settings ***", ...(a.suite_doc ? [`Documentation    ${a.suite_doc}`] : []), ""];
+  for (const [library, from] of imports)
+    if (library === "SeleniumLibrary") lines.push("Library    SeleniumLibrary    timeout=10s");
+    else lines.push(`${/\.(?:robot|resource)$/iu.test(from) ? "Resource" : "Library"}    ${from}`);
+  return ok({ settings_block: lines.join("\n"), resolved, unresolved });
 }
 
-/** `git_rf`. */
-export async function gitRf(c: CompteGit, a: ArgsRf): Promise<Dict> {
-  try {
-    return await rfDepot(c, (a.action || "").trim().toLowerCase(), a);
-  } catch (e) {
-    if (e instanceof ToolRefusal) return errGit(e.message);
-    return errGit(`unexpected: ${strExc(e)}`);
-  }
+/** Tool `git_rf`: Robot Framework libraries and keywords of a repo. */
+export function gitRf(c: GitAccount, a: GitRfArguments): Promise<Dict> {
+  return guard(() => rfRepo(c, a));
 }

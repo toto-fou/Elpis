@@ -1,42 +1,34 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/secrets/usage.ts — `lireSecretPourUsage` : secret d'un propriétaire choisi par son nom ou par sa cible (origine, hôte, connecteur, serveur), contrôlé (genre, attachement à la conversation, état, portée), déchiffré, compté et journalisé ; `secretsApplicables` : les mêmes contrôles sans valeur, pour ouvrir une session pour un secret. */
+/** apps/core/src/secrets/usage.ts — `lireSecretPourUsage`: secret of a chosen owner picked by name or by target (origin, host, connector, server), checked (kind, attachment to the conversation, state, scope), decrypted, counted and logged; `secretsApplicables`: the same checks without value, to open a session for a secret. */
+import { pathCovers, typedPath } from "@elpis/common/repo-url";
 import type { GenreSecret, PolitiqueSecret, SecretApplicable } from "@elpis/contracts";
 import type { Base, Executeur } from "@elpis/db";
 
 import { contexteDeConversation, genreAttachable, idsAttaches } from "./attache";
 import { ErreurSecret } from "./erreurs";
-import {
-  cheminCouvre,
-  cheminExact,
-  hoteExact,
-  lirePolitique,
-  origineExacte,
-  origines,
-  parOrigines,
-  porteeGit,
-} from "./portee";
+import { hoteExact, lirePolitique, origineExacte, origines, parOrigines, porteeGit } from "./portee";
 import { dechiffrerLigne, journaliser, lignesDe, lireLigneParNom, maintenant, porteeDe } from "./stockage";
 import type { Acteur, LigneSecret, Proprietaire } from "./stockage";
 
-/** Ce que demande l'appelant : l'usage (le genre attendu), la cible, et le secret désigné par son nom s'il y en a un. */
+/** What the caller asks: the usage (the expected kind), the target, and the secret designated by name when there is one. */
 export interface DemandeUsage {
   usage: GenreSecret;
-  /** Origine (web-login, http-auth), `hôte[/chemin du dépôt]` (git), id de connecteur (llm), id de serveur (mcp) ; rien pour un jeton. */
+  /** Origin (web-login, http-auth), `host[/repo path]` (git), connector id (llm), server id (mcp); nothing for a token. */
   cible?: string | number | null;
   nom?: string | null;
 }
 
-/** Contexte de l'appel, lu de l'enveloppe signée : propriétaire, acteur journalisé, conversation, exécution, sous-agent, routine. */
+/** Context of the call, read from the signed envelope: owner, logged actor, conversation, run, sub-agent, routine. */
 export interface ContexteUsage {
   proprietaire: Proprietaire;
   acteur: Acteur;
-  /** Vrai pour un appel d'outil (hôte d'outils : `/resolve`, `/match`) : la conversation signée doit être du compte et le secret y être attaché ; `lireSecretPourUsage` le tire du genre (exigé pour web-login et http-auth, jamais pour git, token et mcp : connecteurs sans conversation). */
+  /** True for a tool call (tool host: `/resolve`, `/match`): the signed conversation must belong to the account and the secret be attached to it; `lireSecretPourUsage` derives it from the kind (required for web-login and http-auth, never for git, token and mcp: connectors without a conversation). */
   exigeAttachement: boolean;
   chatId?: string | null;
   run?: string | null;
-  /** Sous-agent porté par l'enveloppe ; avec l'attachement, aussi tiré de la conversation (`racine#task-…`). */
+  /** Sub-agent carried by the envelope; with the attachment, also derived from the conversation (`root#task-…`). */
   sousAgent?: boolean;
-  /** Run de routine ; avec l'attachement, tiré de la conversation signée (`routine:<id>:run:<n>` du compte, en cours). */
+  /** Routine run; with the attachment, derived from the signed conversation (`routine:<id>:run:<n>` of the account, running). */
   routine?: boolean;
 }
 
@@ -49,7 +41,7 @@ export interface SecretResolu {
   version: number;
 }
 
-/** Attachement à la conversation de l'appel (`exigeAttachement`) : secret du compte, conversation signée du compte ; un run de routine du compte s'en remet à la politique ; sinon le secret est attaché à la conversation racine (`chats.meta_json.secrets`, héritée par ses sous-agents). Sans exigence (connecteurs du core) : vrai. */
+/** Attachment to the conversation of the call (`exigeAttachement`): secret of the account, signed conversation of the account; a routine run of the account defers to the policy; otherwise the secret is attached to the root conversation (`chats.meta_json.secrets`, inherited by its sub-agents). Without the requirement (core connectors): true. */
 export async function estAttache(
   x: Executeur,
   secret: { id: number; name: string; user_id: number | null },
@@ -63,31 +55,31 @@ export async function estAttache(
   return (await idsAttaches(x, c.proprietaire, c.chatId ?? ""))?.includes(secret.id) ?? false;
 }
 
-/** Contexte vérifié d'un usage qui exige l'attachement : marqueurs de sous-agent et de routine tirés de la conversation signée (ajoutés à ceux de l'enveloppe) ; `null` s'il ne se détermine pas. */
-async function contexteVerifie(x: Executeur, c: ContexteUsage): Promise<ContexteUsage | null> {
+/** Verified context of a usage that requires attachment: sub-agent and routine markers derived from the signed conversation (added to those of the envelope); `null` when it cannot be determined. */
+async function verifiedContext(x: Executeur, c: ContexteUsage): Promise<ContexteUsage | null> {
   if (!c.exigeAttachement) return c;
   const conv = await contexteDeConversation(x, c.proprietaire, c.chatId);
   if (conv === null) return null;
   return { ...c, sousAgent: c.sousAgent === true || conv.sousAgent, routine: conv.routine };
 }
 
-/** Refus d'un secret `http-auth` sans nom d'utilisateur (jamais compté comme un usage). */
-function sansIdentifiant(nom: string): string {
-  return `Secret '${nom}' has no user name: HTTP authentication needs one. Ask the user to add it in Settings › Secrets.`;
+/** Refusal of an `http-auth` secret without a user name (never counted as a usage). */
+function noUsername(name: string): string {
+  return `Secret '${name}' has no user name: HTTP authentication needs one. Ask the user to add it in Settings › Secrets.`;
 }
 
-const HORS_CONVERSATION =
+const OUTSIDE_CONVERSATION =
   "This call comes from no conversation of this account: secrets are only usable in a conversation they are attached to.";
 
-/** Politique du secret envers l'appelant : un sous-agent ou une routine seulement si elle le permet. */
-function permisParPolitique(l: LigneSecret, c: ContexteUsage): boolean {
+/** Policy of the secret toward the caller: a sub-agent or a routine only if it allows it. */
+function allowedByPolicy(l: LigneSecret, c: ContexteUsage): boolean {
   const p = lirePolitique(l.policy_json);
   return !((c.sousAgent === true && !p.subagents) || (c.routine === true && !p.routines));
 }
 
-async function attache(x: Executeur, l: LigneSecret, c: ContexteUsage): Promise<boolean> {
+async function canUse(x: Executeur, l: LigneSecret, c: ContexteUsage): Promise<boolean> {
   return (
-    permisParPolitique(l, c) &&
+    allowedByPolicy(l, c) &&
     (await estAttache(
       x,
       { id: Number(l.id), name: l.name, user_id: l.user_id === null ? null : Number(l.user_id) },
@@ -96,61 +88,55 @@ async function attache(x: Executeur, l: LigneSecret, c: ContexteUsage): Promise<
   );
 }
 
-/** Politique (sous-agent, routine) et attachement du secret pour ce contexte, contrôlés comme par `lireSecretPourUsage`, sans lecture, compte ni journal (sondage de présence). */
-export function permisPourContexte(x: Executeur, l: LigneSecret, c: ContexteUsage): Promise<boolean> {
-  return attache(x, l, c);
+/** Host and path of a git target `host[:port][/path]` (empty path: the host alone). */
+function gitTargetParts(target: string): [string, string] {
+  const slash = target.indexOf("/");
+  return slash < 0 ? [target, ""] : [target.slice(0, slash), target.slice(slash + 1)];
 }
 
-/** Hôte et chemin d'une cible git `hôte[:port][/chemin]` (chemin vide : l'hôte seul). */
-function partiesCibleGit(cible: string): [string, string] {
-  const barre = cible.indexOf("/");
-  return barre < 0 ? [cible, ""] : [cible.slice(0, barre), cible.slice(barre + 1)];
+/** Normalized git target: exact host and repo path, already in form; any other path is the host alone (covered only by a whole-host scope); unreadable host: `null`. */
+function gitTarget(target: string): string | null {
+  const [rawHost, rawPath] = gitTargetParts(target);
+  const host = hoteExact(rawHost);
+  if (host === null) return null;
+  return rawPath && typedPath(rawPath) === rawPath ? `${host}/${rawPath}` : host;
 }
 
-/** Cible git normalisée : hôte exact et chemin du dépôt, déjà en forme (`cheminExact`) ; tout autre chemin vaut l'hôte seul (que seule une portée de tout l'hôte couvre) ; hôte illisible : `null`. */
-function cibleGit(cible: string): string | null {
-  const [brutHote, brutChemin] = partiesCibleGit(cible);
-  const hote = hoteExact(brutHote);
-  if (hote === null) return null;
-  const chemin = cheminExact(brutChemin);
-  return chemin === null ? hote : `${hote}/${chemin}`;
-}
-
-/** Cible normalisée selon l'usage ; illisible : `null`. */
-function cibleNormalisee(usage: GenreSecret, cible: DemandeUsage["cible"]): string | number | null {
-  if (parOrigines(usage)) return typeof cible === "string" ? origineExacte(cible) : null;
-  if (usage === "git") return typeof cible === "string" ? cibleGit(cible) : null;
-  if (usage === "llm") return typeof cible === "number" && Number.isSafeInteger(cible) ? cible : null;
-  if (usage === "mcp") return typeof cible === "string" && cible.trim() ? cible.trim() : null;
+/** Target normalized by usage; unreadable: `null`. */
+function normalizedTarget(usage: GenreSecret, target: DemandeUsage["cible"]): string | number | null {
+  if (parOrigines(usage)) return typeof target === "string" ? origineExacte(target) : null;
+  if (usage === "git") return typeof target === "string" ? gitTarget(target) : null;
+  if (usage === "llm") return typeof target === "number" && Number.isSafeInteger(target) ? target : null;
+  if (usage === "mcp") return typeof target === "string" && target.trim() ? target.trim() : null;
   return null;
 }
 
-/** La portée du secret couvre la cible (un jeton n'a pas de cible : il se désigne par son nom). */
-function couvre(l: LigneSecret, usage: GenreSecret, cible: string | number | null): boolean {
+/** The scope of the secret covers the target (a token has no target: it is designated by name). */
+function covers(l: LigneSecret, usage: GenreSecret, target: string | number | null): boolean {
   if (usage === "token") return true;
-  if (cible === null) return false;
+  if (target === null) return false;
   const p = porteeDe(l);
-  if (parOrigines(usage)) return origines(p).includes(String(cible));
+  if (parOrigines(usage)) return origines(p).includes(String(target));
   if (usage === "git") {
-    const [hote, chemin] = partiesCibleGit(String(cible));
+    const [host, path] = gitTargetParts(String(target));
     const g = porteeGit(p);
-    return g.host === hote && cheminCouvre(g.path, chemin);
+    return g.host === host && pathCovers(g.path, path);
   }
-  const champs = p as Record<string, unknown>;
-  if (usage === "llm") return champs["connector_id"] === cible;
-  return champs["server"] === cible;
+  const fields = p as Record<string, unknown>;
+  if (usage === "llm") return fields["connector_id"] === target;
+  return fields["server"] === target;
 }
 
-/** Cible normalisée telle qu'écrite au journal et dans les messages (jamais l'adresse brute : chemin et requête restent hors du journal). */
-function texteCible(cible: string | number | null): string {
-  return cible === null ? "(none)" : String(cible).slice(0, 300);
+/** Normalized target as written in the log and in messages (never the raw address: path and query stay out of the log). */
+function targetText(target: string | number | null): string {
+  return target === null ? "(none)" : String(target).slice(0, 300);
 }
 
-/** Refus journalisé (`vault.secret.refused`, sans valeur) puis levé. */
-function refuser(
+/** Refusal logged (`vault.secret.refused`, no value) then thrown. */
+function refuse(
   d: DemandeUsage,
   c: ContexteUsage,
-  statut: number,
+  status: number,
   code: ErreurSecret["code"],
   message: string,
 ): never {
@@ -160,7 +146,7 @@ function refuser(
     {
       code,
       usage: d.usage,
-      target: texteCible(cibleNormalisee(d.usage, d.cible)),
+      target: targetText(normalizedTarget(d.usage, d.cible)),
       name: d.nom ?? null,
       chat_id: c.chatId ?? null,
       run: c.run ?? null,
@@ -168,119 +154,120 @@ function refuser(
     },
     "failure",
   );
-  throw new ErreurSecret(statut, code, message);
+  throw new ErreurSecret(status, code, message);
 }
 
-/** Secret désigné par son nom : attaché (avec l'attachement exigé, un nom inconnu, d'un autre genre ou d'un autre compte a le même refus ; sans lui, un secret existant refusé par sa politique reste `secret_not_attached`), du bon genre, vérifié, portée couvrant la cible. */
-async function parNom(
+/** Secret designated by name: attached (with attachment required, an unknown name, one of another kind or of another account has the same refusal; without it, an existing secret refused by its policy stays `secret_not_attached`), of the right kind, verified, scope covering the target. */
+async function byName(
   x: Executeur,
   d: DemandeUsage,
   c: ContexteUsage,
-  nom: string,
-  cible: string | number | null,
+  name: string,
+  target: string | number | null,
 ): Promise<LigneSecret> {
-  const l = await lireLigneParNom(x, c.proprietaire, nom);
-  if (l === null || !(await attache(x, l, c)))
+  const l = await lireLigneParNom(x, c.proprietaire, name);
+  if (l === null || !(await canUse(x, l, c)))
     return c.exigeAttachement || l !== null
-      ? refuser(d, c, 422, "secret_not_attached", `Secret '${nom}' is not attached to this conversation.`)
-      : refuser(d, c, 404, "secret_unknown", `No secret named '${nom}'.`);
+      ? refuse(d, c, 422, "secret_not_attached", `Secret '${name}' is not attached to this conversation.`)
+      : refuse(d, c, 404, "secret_unknown", `No secret named '${name}'.`);
   if (l.kind !== d.usage)
-    return refuser(
+    return refuse(
       d,
       c,
       422,
       "secret_type_mismatch",
-      `Secret '${nom}' is a ${l.kind} secret, not ${d.usage}.`,
+      `Secret '${name}' is a ${l.kind} secret, not ${d.usage}.`,
     );
   if (l.state !== "active")
-    return refuser(
+    return refuse(
       d,
       c,
       422,
       "secret_unverified",
-      `Secret '${nom}' is unverified: its owner must verify it in Settings › Secrets.`,
+      `Secret '${name}' is unverified: its owner must verify it in Settings › Secrets.`,
     );
-  if (!couvre(l, d.usage, cible))
-    return refuser(
+  if (!covers(l, d.usage, target))
+    return refuse(
       d,
       c,
       422,
       "secret_scope_mismatch",
-      `Secret '${nom}' does not apply to ${texteCible(cible)}.`,
+      `Secret '${name}' does not apply to ${targetText(target)}.`,
     );
   return l;
 }
 
-/** Secret choisi par sa cible : un seul secret attaché, vérifié et du bon genre doit la couvrir. */
-async function parCible(
+/** Secret chosen by its target: exactly one attached, verified secret of the right kind must cover it. */
+async function byTarget(
   x: Executeur,
   d: DemandeUsage,
   c: ContexteUsage,
-  cible: string | number | null,
+  target: string | number | null,
 ): Promise<LigneSecret> {
-  const cibleLue = texteCible(cible);
+  const shownTarget = targetText(target);
   if (d.usage === "token")
-    return refuser(d, c, 404, "secret_unknown", "A token secret is designated by its name.");
-  const candidats = (await lignesDe(x, c.proprietaire, d.usage)).filter((l) => couvre(l, d.usage, cible));
-  const attaches: LigneSecret[] = [];
-  for (const l of candidats) if (await attache(x, l, c)) attaches.push(l);
-  if (attaches.length === 0)
+    return refuse(d, c, 404, "secret_unknown", "A token secret is designated by its name.");
+  const candidates = (await lignesDe(x, c.proprietaire, d.usage)).filter((l) => covers(l, d.usage, target));
+  const attachedRows: LigneSecret[] = [];
+  for (const l of candidates) if (await canUse(x, l, c)) attachedRows.push(l);
+  if (attachedRows.length === 0)
     return c.exigeAttachement
-      ? refuser(
+      ? refuse(
           d,
           c,
           422,
           "secret_not_attached",
-          `No secret attached to this conversation applies to ${cibleLue}.`,
+          `No secret attached to this conversation applies to ${shownTarget}.`,
         )
-      : refuser(d, c, 404, "secret_unknown", `No secret applies to ${cibleLue}.`);
-  const actifs = attaches.filter((l) => l.state === "active");
-  if (actifs.length === 0)
-    return refuser(
+      : refuse(d, c, 404, "secret_unknown", `No secret applies to ${shownTarget}.`);
+  const activeRows = attachedRows.filter((l) => l.state === "active");
+  if (activeRows.length === 0)
+    return refuse(
       d,
       c,
       422,
       "secret_unverified",
-      `The secret for ${cibleLue} is unverified: its owner must verify it in Settings › Secrets.`,
+      `The secret for ${shownTarget} is unverified: its owner must verify it in Settings › Secrets.`,
     );
-  if (actifs.length > 1)
-    return refuser(
+  if (activeRows.length > 1)
+    return refuse(
       d,
       c,
       409,
       "secret_ambiguous",
-      `Several secrets apply to ${cibleLue}: name one (${actifs.map((l) => l.name).join(", ")}).`,
+      `Several secrets apply to ${shownTarget}: name one (${activeRows.map((l) => l.name).join(", ")}).`,
     );
-  return actifs[0] as LigneSecret;
+  return activeRows[0] as LigneSecret;
 }
 
-/** `lireSecretPourUsage` : contexte vérifié (attachement exigé : conversation signée du compte), secret contrôlé puis déchiffré ; `use_count` et `last_used_at` mis à jour, `vault.secret.used` journalisé ; tout refus lève une `ErreurSecret` et journalise `vault.secret.refused`. */
+/** Verified context (attachment required: signed conversation of the account), secret checked then decrypted; `use_count` and `last_used_at` updated, `vault.secret.used` logged; any refusal throws an `ErreurSecret` and logs `vault.secret.refused`. */
 export async function lireSecretPourUsage(
   base: Base,
   d: DemandeUsage,
-  contexte: ContexteUsage,
+  context: ContexteUsage,
 ): Promise<SecretResolu> {
-  const cible = cibleNormalisee(d.usage, d.cible);
-  const nom = d.nom?.trim() || null;
-  const exige = { ...contexte, exigeAttachement: parOrigines(d.usage) };
+  const target = normalizedTarget(d.usage, d.cible);
+  const name = d.nom?.trim() || null;
+  const attachmentContext = { ...context, exigeAttachement: parOrigines(d.usage) };
   const c =
-    (await contexteVerifie(base, exige)) ?? refuser(d, exige, 422, "secret_not_attached", HORS_CONVERSATION);
-  if (cible === null && d.usage !== "token")
-    refuser(
+    (await verifiedContext(base, attachmentContext)) ??
+    refuse(d, attachmentContext, 422, "secret_not_attached", OUTSIDE_CONVERSATION);
+  if (target === null && d.usage !== "token")
+    refuse(
       d,
       c,
       422,
       "secret_scope_mismatch",
       parOrigines(d.usage) ? "Secrets apply to http(s) origins only." : "Invalid target for this secret.",
     );
-  const l = await (nom === null ? parCible(base, d, c, cible) : parNom(base, d, c, nom, cible));
+  const l = await (name === null ? byTarget(base, d, c, target) : byName(base, d, c, name, target));
   if (d.usage === "http-auth" && !l.username)
-    refuser({ ...d, nom: l.name }, c, 422, "secret_username_required", sansIdentifiant(l.name));
+    refuse({ ...d, nom: l.name }, c, 422, "secret_username_required", noUsername(l.name));
   let secret: string;
   try {
     secret = dechiffrerLigne(l);
   } catch (e) {
-    if (e instanceof ErreurSecret) return refuser({ ...d, nom: l.name }, c, e.statut, e.code, e.message);
+    if (e instanceof ErreurSecret) return refuse({ ...d, nom: l.name }, c, e.statut, e.code, e.message);
     throw e;
   }
   const t = maintenant();
@@ -293,7 +280,7 @@ export async function lireSecretPourUsage(
     kind: l.kind,
     owner: l.user_id === null ? "instance" : "user",
     usage: d.usage,
-    target: texteCible(cible),
+    target: targetText(target),
     version: Number(l.version),
     chat_id: c.chatId ?? null,
     run: c.run ?? null,
@@ -309,7 +296,7 @@ export async function lireSecretPourUsage(
   };
 }
 
-/** Secret applicable vu de l'hôte d'outils : nom, genre, identifiant, origines, TLS et politique des sous-agents, jamais la valeur. */
+/** Secret applicable as seen by the tool host: name, kind, username, origins, TLS and sub-agent policy, never the value. */
 function applicable(l: LigneSecret): SecretApplicable {
   const p = lirePolitique(l.policy_json);
   return {
@@ -322,40 +309,45 @@ function applicable(l: LigneSecret): SecretApplicable {
   };
 }
 
-/** `secretsApplicables` : par nom, le secret désigné (attaché — un nom inconnu, d'un autre genre ou d'un autre compte a le même refus —, vérifié, portée couvrant l'origine) ou son refus codé ; sans nom, tous les secrets attachés et vérifiés qui couvrent l'origine (ni valeur, ni usage compté, ni journal). */
+/** By name, the designated secret (attached — an unknown name, one of another kind or of another account has the same refusal —, verified, scope covering the origin) or its coded refusal; without a name, all attached and verified secrets that cover the origin (no value, no counted usage, no log). */
 export async function secretsApplicables(
   x: Executeur,
-  origine: string,
-  nom: string | null,
-  contexte: ContexteUsage,
+  origin: string,
+  name: string | null,
+  context: ContexteUsage,
 ): Promise<SecretApplicable[]> {
-  const c = await contexteVerifie(x, { ...contexte, exigeAttachement: true });
-  if (c === null) throw new ErreurSecret(422, "secret_not_attached", HORS_CONVERSATION);
-  const cible = origineExacte(origine);
-  if (cible === null)
+  const c = await verifiedContext(x, { ...context, exigeAttachement: true });
+  if (c === null) throw new ErreurSecret(422, "secret_not_attached", OUTSIDE_CONVERSATION);
+  const exactOrigin = origineExacte(origin);
+  if (exactOrigin === null)
     throw new ErreurSecret(422, "secret_scope_mismatch", "Secrets apply to http(s) origins only.");
-  if (nom !== null) {
-    const l = await lireLigneParNom(x, c.proprietaire, nom);
-    if (l === null || !genreAttachable(l.kind) || !(await attache(x, l, c)))
+  if (name !== null) {
+    const l = await lireLigneParNom(x, c.proprietaire, name);
+    if (l === null || !genreAttachable(l.kind) || !(await canUse(x, l, c)))
       throw new ErreurSecret(
         422,
         "secret_not_attached",
-        `Secret '${nom}' is not attached to this conversation.`,
+        `Secret '${name}' is not attached to this conversation.`,
       );
     if (l.state !== "active")
       throw new ErreurSecret(
         422,
         "secret_unverified",
-        `Secret '${nom}' is unverified: its owner must verify it in Settings › Secrets.`,
+        `Secret '${name}' is unverified: its owner must verify it in Settings › Secrets.`,
       );
-    if (!origines(porteeDe(l)).includes(cible))
-      throw new ErreurSecret(422, "secret_scope_mismatch", `Secret '${nom}' does not apply to ${cible}.`);
+    if (!origines(porteeDe(l)).includes(exactOrigin))
+      throw new ErreurSecret(
+        422,
+        "secret_scope_mismatch",
+        `Secret '${name}' does not apply to ${exactOrigin}.`,
+      );
     return [applicable(l)];
   }
-  const sortie: SecretApplicable[] = [];
+  const out: SecretApplicable[] = [];
   for (const l of await lignesDe(x, c.proprietaire)) {
-    if (!genreAttachable(l.kind) || l.state !== "active" || !origines(porteeDe(l)).includes(cible)) continue;
-    if (await attache(x, l, c)) sortie.push(applicable(l));
+    if (!genreAttachable(l.kind) || l.state !== "active" || !origines(porteeDe(l)).includes(exactOrigin))
+      continue;
+    if (await canUse(x, l, c)) out.push(applicable(l));
   }
-  return sortie;
+  return out;
 }

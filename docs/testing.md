@@ -35,7 +35,7 @@ do not name the same arguments with the same required ones. The tests that pin i
 `apps/toolhost/test/tool-arguments-agreement.test.ts` (each tool's schema accepts what the
 golden publishes, enum values and defaults included, and refuses the rest),
 `tool-arguments-characterization.test.ts` (the exact refusal texts),
-the family tests (for example `apps/toolhost/test/git-famille.test.ts`) and
+the family tests (for example `apps/toolhost/test/git-tools.test.ts`) and
 `apps/core/test/tools/mcp/familles-hote.test.ts` (the published lists, in order, equal the golden's).
 
 **When a row may change.** Only for a deliberate change of behaviour, edited in the same

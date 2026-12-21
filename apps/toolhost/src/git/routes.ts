@@ -1,30 +1,33 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/git/routes.ts — routes Git de l'éditeur (sandbox/routes_git.py) : git par l'agent du conteneur, réseau par le relais authentifiant (jeton à l'hôte exact), dépôts du bac. */
-import { estErreurAgent } from "@elpis/sandbox";
+/** apps/toolhost/src/git/routes.ts — the editor's Git routes: git through the container's agent, network through the authenticating relay (token for the exact host), repositories of the sandbox. */
+import { posix } from "node:path";
+
 import { HttpError, urlsplit, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import type { GitOperation } from "@elpis/contracts";
 import {
-  schemaCorpsBrancheGit,
-  schemaCorpsCheminsGit,
-  schemaCorpsClonerGit,
-  schemaCorpsCommitGit,
-  schemaCorpsConfigGit,
-  schemaCorpsDepotGit,
-  schemaCorpsFusionGit,
-  schemaCorpsInitGit,
-  schemaCorpsPousserGit,
-  schemaCorpsRebaseGit,
-  schemaCorpsRemisageGit,
-  schemaCorpsRemoteGit,
-  schemaCorpsResoudreFusionGit,
-  schemaCorpsRestaurerCommitGit,
-  schemaCorpsTirerGit,
+  gitCheckoutBodySchema,
+  gitPathsBodySchema,
+  gitCloneBodySchema,
+  gitCommitBodySchema,
+  gitFetchBodySchema,
+  gitRepoBodySchema,
+  gitMergeBodySchema,
+  gitInitBodySchema,
+  gitPushBodySchema,
+  gitRebaseBodySchema,
+  gitStashBodySchema,
+  gitRemoteBodySchema,
+  gitResolveBodySchema,
+  gitRestoreCommitBodySchema,
+  gitPullBodySchema,
 } from "@elpis/contracts";
-import { RelayRefused } from "@elpis/sandbox/shared";
 import {
-  AgentError,
-  agentHttp,
   findRepos,
+  NOT_IN_INDEX,
+  overwrittenBy,
+  overwrittenByRebase,
+  overwrittenByStash,
   pull,
   REMOTE_SCHEMES,
   remoteBlockReason,
@@ -32,10 +35,11 @@ import {
   remoteUrls,
   run,
   runNetwork,
+  untrackedInPlaceOf,
 } from "../files";
-import type { AgentClient, GitResult, StatEntry } from "../files";
+import type { AgentClient, EnteredCredentials, GitResult, NetworkOptions, PullMode } from "../files";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
-import { ErreurCheminBac, lexicalRel, resolveUsername } from "@elpis/security";
+import { resolveUsername } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 import type { z } from "zod";
 
@@ -43,919 +47,792 @@ import type { DefinitionRoute } from "../app";
 import { arbre, reponseJson, TREE_MAX_ENTRIES, uidDe, une } from "../files/commun";
 import type { ContexteFichiers } from "../files/commun";
 import { redactedCause } from "../redacted-cause";
+import { textLines } from "../mcp/fs/lines";
+import { branchName, defaultBranch, isBranchName, refField, SWITCH, tracking } from "./branches";
+import { cloneArgs, cloneSource, removeFailedClone } from "./clone";
 import {
-  aheadBehind,
+  COMMIT_FORMAT,
+  firstNames,
   inConflict,
-  outputLines,
-  readCommitInfo,
-  readLog,
+  nulFields,
+  readCommits,
   readNameStatus,
   readNumstat,
-  readShortLog,
-  readStatus,
+  readRemotes,
+  readRepoStatus,
   splitWords,
 } from "./outputs";
+import {
+  abortOperation,
+  conflictedFiles,
+  continueOperation,
+  currentOperation,
+  refuseDuringOperation,
+  resolveConflicts,
+  stage,
+  stagedInStash,
+  unstage,
+} from "./operation";
+import {
+  failureText,
+  git,
+  gitOnPaths,
+  gitOrFail,
+  gitSettings,
+  identity,
+  inTheWay,
+  openRepo,
+  refuseOverwriting,
+  relativePath,
+  relayed,
+} from "./repo";
+import type { Repo } from "./repo";
 
-/** `_SORTIE` : sortie gardée d'une commande git (diff, show…) ; modifiable par les tests. */
-export const reglagesGit = { sortie: 8 << 20 };
-/** Opérations réseau et horloge, remplaçables par les tests (comme `monkeypatch` sur `git_ops`). */
-export const reseauGit = { runNetwork, pull, remoteBlockReason, maintenant: (): number => Date.now() / 1000 };
+/** Network operations, which tests can replace. */
+export const gitNetwork = { runNetwork, remoteBlockReason };
 
 const REF_RE = /^[A-Za-z0-9._/@~^+-]{1,255}$/u;
 const HASH_RE = /^[0-9a-fA-F]{4,64}$/u;
-const NOM_CLONE = /\/([^/]+?)(?:\.git)?\/?$/u;
+/** Actions refused while an operation is stopped. */
+const NOT_WHILE_STOPPED: ReadonlySet<string> = new Set([
+  ...["checkout", "merge", "pull", "rebase", "restore-commit", "revert-last", "stash"],
+]);
 const TREE_MAX_DEPTH = 40;
-const PUSH_GENRES: Readonly<Record<string, string>> = {
-  " ": "maj",
-  "*": "maj",
-  "+": "force",
-  "-": "suppr",
-  "!": "refus",
-  "=": "a_jour",
+type PushedRefs = Record<"updated" | "forced" | "deleted" | "refused", string[]>;
+/** Flags of `git push --porcelain` (`=`, up to date, changes nothing). */
+const PUSH_KINDS: Readonly<Record<string, keyof PushedRefs | undefined>> = {
+  " ": "updated",
+  "*": "updated",
+  "+": "forced",
+  "-": "deleted",
+  "!": "refused",
 };
 
-/** Credentials typed in a request, which take precedence over the connector's. */
+/** Credentials typed in a request, which take precedence over the connector's, and the server they were typed for. */
 interface TypedCredentials {
   readonly cred_user?: string | undefined;
   readonly cred_token?: string | undefined;
+  readonly cred_origin?: string | undefined;
 }
 
 /** Query parameter of the repository (empty: the sandbox root). */
 const REPO_QUERY = { repo: textParam().default("") };
 
-/** Dépôt d'une requête : l'agent du bac du compte et son chemin relatif à /work (`""` : la racine). */
-interface Depot {
-  readonly uid: number;
-  readonly agent: AgentClient;
-  readonly rel: string;
-}
-
-/** `_ref_arg` : nom de branche, remote ou commit venu du client ; jamais une option (« - » en tête). */
-export function refArg(valeur: unknown, quoi = "Référence"): string {
-  const v = typeof valeur === "string" ? valeur.trim() : "";
-  if (!v || v.startsWith("-") || !REF_RE.test(v)) throw new HttpError(400, `${quoi} invalide`);
+/** Name of a remote or a commit sent by the client; never an option (leading `-`). */
+function refArg(value: string, what: string): string {
+  const v = value.trim();
+  if (v.startsWith("-") || !REF_RE.test(v)) throw new HttpError(400, `Invalid ${what}`);
   return v;
 }
 
-export function hashArg(valeur: unknown): string {
-  const v = typeof valeur === "string" ? valeur.trim() : "";
-  if (!HASH_RE.test(v)) throw new HttpError(400, "Hash invalide");
+/** Name of a branch sent by the client, by git's rules: any script, `#`, commas. */
+function branchArg(value: string): string {
+  const v = value.trim();
+  if (!isBranchName(v)) throw new HttpError(400, "Invalid branch");
   return v;
 }
 
-export function pathsArg(paths: unknown): string[] {
-  if (!Array.isArray(paths) || !paths.every((p) => typeof p === "string" && p !== ""))
-    throw new HttpError(400, "paths : liste de chemins");
-  return paths as string[];
+function hashArg(value: string): string {
+  const v = value.trim();
+  if (!HASH_RE.test(v)) throw new HttpError(400, "Invalid hash");
+  return v;
 }
 
-/** `_dans_depot` : `p` (relatif au dépôt) en chemin relatif à /work s'il reste dans le dépôt (`..` résolu sur le texte). */
-export function dansDepot(rel: string, p: string): string | null {
-  if (!p || p.startsWith("/") || p.includes("\0")) return null;
-  const parties: string[] = [];
-  for (const c of p.split("/")) {
-    if (c === "" || c === ".") continue;
-    if (c === "..") {
-      if (!parties.length) return null;
-      parties.pop();
-    } else parties.push(c);
+function pathsArg(paths: readonly string[] = [], field = "paths"): readonly string[] {
+  if (paths.includes("")) throw new HttpError(400, `${field}: a list of paths`);
+  return paths;
+}
+
+/** Refs of a `push --dry-run --porcelain`, by what the push would do to them. */
+export function porcelainRefs(output: string): PushedRefs {
+  const refs: PushedRefs = { updated: [], forced: [], deleted: [], refused: [] };
+  for (const line of textLines(output)) {
+    const kind = line.charAt(1) === "\t" ? PUSH_KINDS[line.charAt(0)] : undefined;
+    const field = line.slice(2).split("\t", 1)[0] ?? "";
+    const ref = field.slice(field.lastIndexOf(":") + 1);
+    if (kind !== undefined && ref.startsWith("refs/")) refs[kind].push(ref);
   }
-  if (!parties.length) return null;
-  return (rel ? [rel, ...parties] : parties).join("/");
+  return refs;
 }
 
-/** `_refs_porcelaine` : refs d'un `push --dry-run --porcelain` rangées par drapeau. */
-export function refsPorcelaine(sortie: string): Record<string, string[]> {
-  const rendu: Record<string, string[]> = { a_jour: [], force: [], maj: [], refus: [], suppr: [] };
-  for (const ligne of outputLines(sortie)) {
-    const genre = Object.hasOwn(PUSH_GENRES, ligne.charAt(0)) ? PUSH_GENRES[ligne.charAt(0)] : undefined;
-    if (Array.from(ligne).length <= 2 || ligne.charAt(1) !== "\t" || genre === undefined) continue;
-    const champ = ligne.slice(2).split("\t", 1)[0] ?? "";
-    const dst = champ.slice(champ.lastIndexOf(":") + 1);
-    if (dst.startsWith("refs/")) rendu[genre]?.push(dst);
-  }
-  return rendu;
+/** Credentials typed in the request: without a server, they go nowhere. */
+function typed(data: TypedCredentials): { auth?: EnteredCredentials } {
+  const token = (data.cred_token ?? "").trim();
+  if (!token || !data.cred_origin) return {};
+  return { auth: { user: (data.cred_user ?? "").trim(), token, origin: data.cred_origin } };
 }
 
-/** Nom du dossier d'un clone d'après son URL (`…/depot.git` → `depot`), « repo » à défaut. */
-export function nomDuClone(url: string): string {
-  return NOM_CLONE.exec(url)?.[1] ?? "repo";
-}
-
-/** `get_username_by_id(uid) or "user"` : nom de l'enveloppe d'identité (l'hôte n'a pas la base des comptes). */
-function auteur(uid: number): string {
-  const nom = resolveUsername(uid) || "user";
-  return `${nom} <${nom}@elpis>`;
-}
-
-/** Identité des gestes du panneau : le compte, auteur et committer, même dans un dépôt qui n'en a pas (neuf, cloné) ou qui porte celle de l'assistant. */
-function identite(uid: number): Record<string, string> {
-  const nom = resolveUsername(uid) || "user";
-  const email = `${nom}@elpis`;
-  return {
-    GIT_AUTHOR_NAME: nom,
-    GIT_AUTHOR_EMAIL: email,
-    GIT_COMMITTER_NAME: nom,
-    GIT_COMMITTER_EMAIL: email,
-  };
-}
-
-/** `_relaye` : refus du relais (403 garde, 400 sinon) ou de l'agent en erreur HTTP. */
-async function relaye<T>(op: () => Promise<T>): Promise<T> {
-  try {
-    return await op();
-  } catch (e) {
-    if (e instanceof RelayRefused) throw new HttpError(e.code === "blocked_remote" ? 403 : 400, e.message);
-    if (estErreurAgent(e)) throw agentHttp(e, "Git");
-    throw e;
-  }
-}
-
-/** `_rel` : chemin reçu relatif à /work, sans lire le disque (`~` est un nom) ; hors du bac : 403. */
-async function relDe(ctx: ContexteFichiers, uid: number, chemin: string): Promise<string> {
-  try {
-    return lexicalRel(await ctx.bac.racine(uid), chemin, { tilde: false });
-  } catch (e) {
-    if (e instanceof ErreurCheminBac) throw new HttpError(403, "Chemin hors sandbox");
-    throw e;
-  }
-}
-
-function deux(entrees: readonly StatEntry[]): [StatEntry, StatEntry] {
-  const [a, b] = entrees;
-  if (entrees.length !== 2 || a === undefined || b === undefined)
-    throw new AgentError("bad_response", `stat answered ${entrees.length} entries for 2 paths`);
-  return [a, b];
-}
-
-/** `_depot` : dépôt `repo` du compte, ou la racine si elle en est un ; 400 (pas un dépôt), 403 (hors du bac), 404. */
-async function depot(ctx: ContexteFichiers, uid: number, repo: string, passive = false): Promise<Depot> {
-  const agent = await ctx.bac.agent(uid);
-  const rel = repo ? await relDe(ctx, uid, repo) : "";
-  const [dossier, marque] = deux(
-    await relaye(() => agent.stat([rel, rel ? `${rel}/.git` : ".git"], { passive })),
-  );
-  if (
-    (dossier.kind === "link" && dossier.outside === true) ||
-    (dossier.kind === "error" && dossier.error === "outside_root")
-  )
-    throw new HttpError(403, "Chemin hors sandbox");
-  if (dossier.kind !== "dir") throw new HttpError(404, `Dossier introuvable : ${repo}`);
-  if (marque.kind === "missing" || marque.kind === "error")
-    throw new HttpError(
-      400,
-      repo ? `'${repo}' n'est pas un dépôt Git` : "Paramètre 'repo' requis (chemin du dépôt)",
-    );
-  return { uid, agent, rel };
-}
-
-/** `_git` : `git <args>` dans le dépôt ; échéance → 504. */
-async function git(d: Depot, args: readonly string[], o: { timeoutS?: number; passive?: boolean } = {}) {
-  const r = await relaye(() =>
-    run(d.agent, d.rel, args, {
-      timeoutS: o.timeoutS ?? 30,
-      maxOut: reglagesGit.sortie,
-      env: identite(d.uid),
-      passive: o.passive ?? false,
-    }),
-  );
-  if (r.timed_out) throw new HttpError(504, `git ${args[0] ?? ""} : délai dépassé`);
+/** Network operation of the account of the request, with the credentials typed for it; timeout: 504, refusal of the relay (policy, not authentication): 409 with its reasons. */
+async function overNetwork(
+  d: Repo,
+  command: string,
+  data: TypedCredentials,
+  run: (own: Omit<NetworkOptions, "url" | "pushRefs">) => Promise<GitResult>,
+): Promise<GitResult> {
+  const account = { user_id: d.uid, username: resolveUsername(d.uid) ?? "" };
+  const own = { account, source: d.ctx.rappel, maxOut: gitSettings.maxOutput, env: identity(d.uid) };
+  const r = await relayed(() => run({ ...own, ...typed(data) }));
+  if (r.timed_out) throw new HttpError(504, `git ${command}: timed out`);
+  if (r.refusals.length && !r.ok) throw new HttpError(409, safeSlice(r.refusals.join("\n"), 0, 500));
   return r;
 }
 
-/** `_auth` : identifiants saisis dans la requête, prioritaires sur le connecteur. */
-function auth(data: TypedCredentials): [string, string] | null {
-  const jeton = (data.cred_token ?? "").trim();
-  return jeton ? [(data.cred_user ?? "").trim(), jeton] : null;
-}
-
-/** `_refus_relais` : requête refusée par le relais (politique, pas authentification) → 409 avec ses motifs. */
-function refusRelais(r: GitResult): void {
-  if (r.refus.length && !r.ok) throw new HttpError(409, safeSlice(r.refus.join("\n"), 0, 500));
-}
-
-function sortieOu(r: GitResult): string {
-  return (r.stderr || r.stdout || "").trim();
-}
-
-/** `_reseau` : commande réseau vers `url` par le relais ; échéance → 504, refus du relais → 409. */
-async function reseau(
-  ctx: ContexteFichiers,
-  d: Depot,
+/** Network command to `url` through the relay. */
+function network(
+  d: Repo,
   args: readonly string[],
   o: { url: string; data: TypedCredentials; pushRefs?: Iterable<string>; timeoutS?: number },
 ): Promise<GitResult> {
-  const a = auth(o.data);
-  const r = await relaye(() =>
-    reseauGit.runNetwork(d.agent, d.rel, args, {
-      uid: d.uid,
-      username: resolveUsername(d.uid) ?? "",
-      url: o.url,
-      source: ctx.rappel,
-      ...(o.pushRefs !== undefined ? { pushRefs: o.pushRefs } : {}),
-      ...(a ? { auth: a } : {}),
-      timeoutS: o.timeoutS ?? 60,
-      maxOut: reglagesGit.sortie,
-      env: identite(d.uid),
-    }),
+  const { data, ...operation } = o;
+  const command = args.find((a) => !/^-|=/u.test(a)) ?? "";
+  return overNetwork(d, command, data, (own) =>
+    gitNetwork.runNetwork(d.agent, d.rel, args, { ...own, timeoutS: 60, ...operation }),
   );
-  if (r.timed_out) throw new HttpError(504, `git ${args[0] ?? ""} : délai dépassé`);
-  refusRelais(r);
-  return r;
 }
 
-/** `_validate_git_url` : 403 si `url` n'est pas un dépôt distant permis. */
-async function validerUrl(ctx: ContexteFichiers, url: string, uid: number): Promise<void> {
-  if (!url) throw new HttpError(400, "URL manquante");
-  const motif = await reseauGit.remoteBlockReason(
-    url,
-    { user_id: uid, username: resolveUsername(uid) ?? "" },
-    ctx.rappel,
-  );
-  if (motif) throw new HttpError(403, `URL refusée (anti-SSRF) : ${motif}`);
+/** Why a forced push is refused when git does not know where the remote branch is, or finds it elsewhere than at the last fetch. */
+async function staleReason(d: Repo, remote: string, branch: string): Promise<string> {
+  if (!branch || (await refExists(d, `refs/remotes/${remote}/${branch}`)))
+    return "The remote branch has commits you have not fetched: forcing would lose them";
+  return `This clone does not follow '${branch}' on '${remote}': run "git remote set-branches --add ${remote} ${branch}" in the terminal, then fetch`;
 }
 
-/** `_refs_du_push` : refs que `git push <args>` mettrait à jour d'après git lui-même ; suppression, force non demandée, étiquette réécrite : 409. */
-async function refsDuPush(
-  ctx: ContexteFichiers,
-  d: Depot,
+/** Refs that `git push <args>` would update according to git itself; deletion, force not requested, rewritten tag: 409. */
+async function pushedRefs(
+  d: Repo,
   args: readonly string[],
-  o: { url: string; data: TypedCredentials; force: boolean },
+  o: { url: string; data: TypedCredentials; force: boolean; remote: string; branch: string },
 ): Promise<Set<string>> {
-  const essai = await reseau(ctx, d, ["push", "--dry-run", "--porcelain", ...args], {
+  const trial = await network(d, ["push", "--dry-run", "--porcelain", ...args], {
     url: o.url,
     data: o.data,
     pushRefs: [],
   });
-  if (essai.returncode !== 0 && essai.returncode !== 1)
-    throw new HttpError(400, safeSlice(sortieOu(essai), 0, 500));
-  const p = refsPorcelaine(essai.stdout);
-  const n = (k: string): string[] => p[k] ?? [];
-  if (n("refus").length || (essai.returncode === 1 && !n("maj").length && !n("force").length))
-    throw new HttpError(400, safeSlice(sortieOu(essai), 0, 500) || "Push refusé par le dépôt distant");
-  if (n("suppr").length)
-    throw new HttpError(409, `Relais Git : suppression de ${n("suppr").slice(0, 5).join(", ")} refusée`);
-  if (n("force").length && !o.force)
-    throw new HttpError(
-      409,
-      `Relais Git : mise à jour forcée de ${n("force").slice(0, 5).join(", ")} non demandée`,
-    );
-  const etiquettes = n("force").filter((r) => r.startsWith("refs/tags/"));
-  if (etiquettes.length)
-    throw new HttpError(
-      409,
-      `Relais Git : étiquette existante réécrite (${etiquettes.slice(0, 5).join(", ")})`,
-    );
-  return new Set([...n("maj"), ...n("force")]);
+  if (trial.returncode !== 0 && trial.returncode !== 1) throw new HttpError(400, failureText(trial));
+  if (trial.stdout.includes("(stale info)"))
+    throw new HttpError(409, await staleReason(d, o.remote, o.branch));
+  const { updated, forced, deleted, refused } = porcelainRefs(trial.stdout);
+  if (refused.length || (trial.returncode === 1 && !updated.length && !forced.length))
+    throw new HttpError(400, failureText(trial));
+  if (deleted.length) throw new HttpError(409, `Git relay: deletion of ${firstNames(deleted)} refused`);
+  if (forced.length && !o.force)
+    throw new HttpError(409, `Git relay: forced update of ${firstNames(forced)} not requested`);
+  const tags = forced.filter((r) => r.startsWith("refs/tags/"));
+  if (tags.length) throw new HttpError(409, `Git relay: existing tag rewritten (${firstNames(tags)})`);
+  return new Set([...updated, ...forced]);
 }
 
-/** `_remote_suivi` : remote de la branche courante, sinon origin ; « . » : branche qui suit une branche locale. */
-async function remoteSuivi(d: Depot): Promise<string> {
-  const b = (await git(d, ["branch", "--show-current"])).stdout.trim();
-  if (b) {
-    const r = await git(d, ["config", "--get", `branch.${b}.remote`]);
-    const nom = r.stdout.trim();
-    if (r.ok && nom === ".") return ".";
-    if (r.ok && nom) return refArg(nom, "Remote de la branche");
+async function refExists(d: Repo, ref: string): Promise<boolean> {
+  return (await git(d, ["show-ref", "--verify", "-q", ref])).returncode === 0;
+}
+
+/** Remote of a branch that follows none: the only one, else origin. */
+const usualRemote = (names: readonly string[]): string => (names.length === 1 ? names.join("") : "origin");
+
+const remotes = async (d: Repo): Promise<string[]> => splitWords((await gitOrFail(d, ["remote"])).stdout);
+
+/** Branch sent by the client, under the name git reads as it. */
+const namedBranch = (d: Repo, value: string): Promise<string> =>
+  branchName((args) => git(d, args), branchArg(value));
+
+/** Arguments of `git switch`: a new branch, a local one, or a remote one through the local branch of the same name, created to follow it. */
+async function switchArgs(
+  d: Repo,
+  branch: string,
+  o: { create?: boolean | undefined; track?: boolean | undefined },
+): Promise<string[]> {
+  if (o.create) return [...SWITCH, "-c", branch];
+  if (!o.track) return [...SWITCH, branch];
+  // A remote's name can hold a slash: the longest one that fits.
+  const remote = (await remotes(d))
+    .filter((name) => branch.startsWith(`${name}/`))
+    .sort((a, b) => b.length - a.length)[0];
+  if (remote === undefined) throw new HttpError(400, `No remote for the branch ${branch}`);
+  const local = branch.slice(remote.length + 1);
+  const ref = `refs/heads/${local}`;
+  const follows = (await refField((args) => gitOrFail(d, args), "upstream:lstrip=2", [ref])).get(ref);
+  // Without `--track`: it fails on a branch that a clone of a single one does not follow.
+  if (follows === undefined) return [...SWITCH, "-c", local, `refs/remotes/${branch}`];
+  if (follows && follows !== branch)
+    throw new HttpError(
+      409,
+      `The local branch '${local}' follows '${follows}', not '${branch}': rename it, or open that one under another name in the terminal (git switch -c <name> ${branch})`,
+    );
+  return [...SWITCH, local];
+}
+
+/** First pull of a repository without a commit: the remote's branch of the same name, else its default one, checked out and followed. */
+async function firstPull(d: Repo, remote: string, data: TypedCredentials): Promise<Dict> {
+  if ((await gitOrFail(d, ["for-each-ref", "--count=1", "refs/heads"])).stdout)
+    throw new HttpError(400, "This branch has no commit yet: commit first, or switch to another one");
+  const url = await remoteUrl(d.agent, d.rel, remote);
+  const run = (...args: string[]) => network(d, args, { url, data, timeoutS: 300 });
+  const fetched = await run("fetch", "--no-recurse-submodules", "--end-of-options", remote);
+  if (fetched.returncode !== 0) throw new HttpError(400, failureText(fetched));
+  const branch = (await git(d, ["branch", "--show-current"])).stdout.trim();
+  const name = (await refExists(d, `refs/remotes/${remote}/${branch}`))
+    ? branch
+    : await defaultBranch(
+        (args) => git(d, args),
+        remote,
+        (args) => run(...args),
+      );
+  if (name === null) {
+    const some = (await gitOrFail(d, ["for-each-ref", "--count=1", `refs/remotes/${remote}`])).stdout;
+    const what = some
+      ? "has no default branch: switch to one of its branches"
+      : "has no branch yet: commit, then push";
+    throw new HttpError(400, `'${remote}' ${what}`);
   }
-  return "origin";
+  const r = await gitOrFail(d, [...SWITCH, "-c", name, `refs/remotes/${remote}/${name}`]);
+  return { ok: true, message: shortMessage(r) };
 }
 
-/** `_mode_pull` : « Pull (rebase) » rebase ; « Pull » suit `pull.rebase`/`pull.ff` du dépôt, avance rapide seule par défaut. */
-async function modePull(d: Depot, rebase: boolean): Promise<string> {
+const YES = ["true", "1", "yes", "on"];
+const NO = ["false", "0", "no", "off"];
+
+/** "Pull (rebase)" rebases; "Pull" follows the repository's `pull.rebase`/`pull.ff`, fast-forward only by default. */
+async function pullMode(d: Repo, branch: string, rebase: boolean): Promise<PullMode> {
   if (rebase) return "--rebase";
-  const b = (await git(d, ["branch", "--show-current"])).stdout.trim();
-  let valeur = "";
-  for (const cle of [...(b ? [`branch.${b}.rebase`] : []), "pull.rebase"]) {
-    const r = await git(d, ["config", "--get", cle]);
-    if (r.ok && r.stdout.trim()) {
-      valeur = r.stdout.trim().toLowerCase();
-      break;
-    }
+  const keys = "^(branch\\..*\\.rebase|pull\\.(rebase|ff))$";
+  const settings = new Map<string, string>();
+  for (const entry of (await git(d, ["config", "-z", "--get-regexp", keys])).stdout.split("\0")) {
+    // A key without a value means true; the last one wins.
+    const [key = "", value = "true"] = entry.split("\n");
+    settings.set(key, value.trim().toLowerCase());
   }
-  if (["true", "merges", "interactive", "i", "m", "1", "yes", "on"].includes(valeur)) return "--rebase";
-  const ff = await git(d, ["config", "--get", "pull.ff"]);
-  const ffv = ff.ok ? ff.stdout.trim().toLowerCase() : "";
-  if (ffv === "only") return "--ff-only";
-  if (
-    ["false", "0", "no", "off"].includes(valeur) ||
-    ["false", "0", "no", "off", "true", "1", "yes", "on"].includes(ffv)
-  )
-    return "--no-rebase";
-  return "--ff-only";
+  const value = settings.get(`branch.${branch}.rebase`) || settings.get("pull.rebase") || "";
+  const ff = settings.get("pull.ff") ?? "";
+  if ([...YES, "merges", "interactive", "i", "m"].includes(value)) return "--rebase";
+  if (ff === "only") return "--ff-only";
+  return [value, ff].some((v) => NO.includes(v)) || YES.includes(ff) ? "--no-rebase" : "--ff-only";
 }
 
-const DECODEUR = new TextDecoder("utf-8", { ignoreBOM: true });
+const DECODER = new TextDecoder("utf-8", { ignoreBOM: true });
 
-/** `_branches_courantes` : `.git/HEAD` lus en une requête, `git branch --show-current` quand HEAD n'est pas un fichier du dépôt. */
-async function branchesCourantes(
-  agent: AgentClient,
-  depots: readonly string[],
-): Promise<Map<string, string>> {
-  const tetes = new Map(depots.map((p) => [p, p ? `${p}/.git/HEAD` : ".git/HEAD"] as const));
-  const lus = await agent.readMany([...tetes.values()], { maxFile: 4096, maxTotal: 1 << 20, passive: true });
-  const rendu = new Map<string, string>();
-  for (const [p, f] of tetes) {
-    const brut = lus.get(f) ?? null;
-    if (brut !== null) {
-      const t = DECODEUR.decode(brut).trim();
-      rendu.set(p, t.startsWith("ref: refs/heads/") ? t.slice("ref: refs/heads/".length) : "");
+/** The `.git/HEAD` files read in one request, `git branch --show-current` when HEAD is not a file of the repository. */
+async function currentBranches(agent: AgentClient, repos: readonly string[]): Promise<Map<string, string>> {
+  const heads = new Map(repos.map((p) => [p, p ? `${p}/.git/HEAD` : ".git/HEAD"] as const));
+  const contents = await agent.readMany([...heads.values()], {
+    maxFile: 4096,
+    maxTotal: 1 << 20,
+    passive: true,
+  });
+  const result = new Map<string, string>();
+  for (const [p, f] of heads) {
+    const raw = contents.get(f) ?? null;
+    if (raw !== null) {
+      const t = DECODER.decode(raw).trim();
+      result.set(p, t.startsWith("ref: refs/heads/") ? t.slice("ref: refs/heads/".length) : "");
     } else {
       const r = await run(agent, p, ["branch", "--show-current"], {
         timeoutS: 10,
         maxOut: 4096,
         passive: true,
       });
-      rendu.set(p, r.ok ? r.stdout.trim() : "");
+      result.set(p, r.ok ? r.stdout.trim() : "");
     }
   }
-  return rendu;
+  return result;
 }
 
-/** `_parents_sans_lien` : aucun dossier entre le dépôt et `cible` n'est un lien (l'agent suit ceux des parents). */
-async function parentsSansLien(d: Depot, cible: string): Promise<boolean> {
-  const base = d.rel ? `${d.rel}/` : "";
-  const parties = cible.slice(base.length).split("/").slice(0, -1);
-  const parents = parties.map((_, i) => base + parties.slice(0, i + 1).join("/"));
-  if (!parents.length) return true;
-  const entrees = await relaye(() => d.agent.stat(parents));
-  return entrees.every((e) => e.kind === "dir" && !e.link);
-}
-
-const STATUS_ARGS: readonly (readonly string[])[] = [
-  ["branch", "--show-current"],
-  ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
-  ["status", "--porcelain=v1", "-uall"],
-  ["remote", "get-url", "origin"],
-  ["diff", "--cached", "--numstat"],
-  ["diff", "--numstat"],
-];
-
-async function statut(ctx: ContexteFichiers, uid: number, repo: string): Promise<Dict> {
-  let d: Depot;
+async function repoStatus(ctx: ContexteFichiers, uid: number, repo: string): Promise<Dict> {
+  let d: Repo;
   try {
-    d = await depot(ctx, uid, repo, true);
+    d = await openRepo(ctx, uid, repo, true);
   } catch (e) {
     if (e instanceof HttpError && [400, 403, 404].includes(e.statusCode)) return { is_repo: false };
     throw e;
   }
-  const [branche, ab, st, remote, ns, ns2] = (await Promise.all(
-    STATUS_ARGS.map((a) => git(d, a, { passive: true })),
-  )) as [GitResult, GitResult, GitResult, GitResult, GitResult, GitResult];
-  const [ahead, behind] = ab.returncode === 0 ? aheadBehind(ab.stdout) : [0, 0];
+  const [st, remote] = await Promise.all([
+    git(d, ["status", "--porcelain=v2", "--branch", "-z", "-uall"], { passive: true }),
+    git(d, ["remote", "-v"], { passive: true }),
+  ]);
+  if (st.returncode !== 0) throw new HttpError(500, failureText(st));
+  const state = readRepoStatus(st.stdout);
   const staged: Dict[] = [];
   const modified: Dict[] = [];
   const untracked: Dict[] = [];
   const conflicted: Dict[] = [];
-  for (const line of readStatus(st.stdout)) {
-    const { index: x, worktree: y } = line;
-    const fpath = line.path.includes(" -> ") ? (line.path.split(" -> ").at(-1) ?? "") : line.path;
+  for (const line of state.files) {
+    const { index: x, worktree: y, path: fpath } = line;
     if (inConflict(line)) {
       conflicted.push({ path: fpath, status: x + y });
       continue;
     }
-    if (["A", "M", "D", "R", "C"].includes(x)) staged.push({ path: fpath, status: x });
-    if (y === "M" || y === "D") modified.push({ path: fpath, status: y });
-    else if (y === "?" && x === "?") untracked.push({ path: fpath });
+    // `T`: a file that became a link, or the reverse.
+    if (["A", "M", "D", "R", "C", "T"].includes(x)) staged.push({ path: fpath, status: x === "T" ? "M" : x });
+    if (["M", "D", "T"].includes(y)) modified.push({ path: fpath, status: y === "D" ? y : "M" });
+    // `A` there: announced with `git add -N`, without its content.
+    else if (y === "?" || y === "A") untracked.push({ path: fpath });
   }
-  const remoteUrlTexte = remote.returncode === 0 ? remote.stdout.trim() : "";
-  const index = new Map(readNumstat(ns.stdout).map((f) => [f.path, f]));
-  const arbreDeTravail = new Map(readNumstat(ns2.stdout).map((f) => [f.path, f]));
-  for (const [liste, stats] of [
-    [staged, index],
-    [modified, arbreDeTravail],
-  ] as const)
-    for (const f of liste) {
+  const readOperation = async (): Promise<GitOperation | null> => {
+    try {
+      const conflicts = conflicted.length ? await conflictedFiles(d, true) : new Map<string, never>();
+      return await currentOperation(d, conflicts, true);
+    } catch (e) {
+      // A linked worktree whose repository is outside the sandbox: its operation cannot be read.
+      if (e instanceof HttpError && e.statusCode === 403) return null;
+      throw e;
+    }
+  };
+  const addresses = readRemotes(remote.stdout);
+  const count = async (list: Dict[], ...options: string[]): Promise<void> => {
+    if (!list.length) return;
+    const r = await git(d, ["diff", ...options, "--numstat", "-z"], { passive: true });
+    const stats = new Map(readNumstat(r.stdout).map((f) => [f.path, f]));
+    for (const f of list) {
       const s = stats.get(f["path"] as string);
       f["add"] = s?.add ?? 0;
       f["del"] = s?.del ?? 0;
     }
+  };
+  const [operation] = await Promise.all([readOperation(), count(staged, "--cached"), count(modified)]);
   return {
     is_repo: true,
     repo: repo || ".",
-    branch: branche.stdout.trim() || "(HEAD détaché)",
-    ahead,
-    behind,
-    remote_url: remoteUrlTexte,
+    branch: state.branch || "(detached HEAD)",
+    ahead: state.ahead ?? 0,
+    behind: state.behind ?? 0,
+    remote_url: addresses.get(usualRemote([...addresses.keys()])) ?? "",
     staged,
     modified,
     untracked,
     conflicted,
+    operation,
     truncated: st.truncated,
   };
 }
 
-/** Conflicted files of a porcelain status (rule of `api_git_merge`). */
-function conflitsDeFusion(sortie: string): string[] {
-  const rendu: string[] = [];
-  for (const ligne of outputLines(sortie)) {
-    const cars = Array.from(ligne);
-    if (
-      (cars.length >= 4 && cars[0] === "U") ||
-      (cars.length >= 4 && cars[1] === "U") ||
-      ["AA", "DD"].includes(cars.slice(0, 2).join(""))
-    )
-      rendu.push(cars.slice(3).join(""));
-  }
-  return rendu;
+/** Reply of an action that stopped on conflicts; `null` when no file is in conflict. */
+function conflictsReply(files: readonly string[]): Dict | null {
+  if (!files.length) return null;
+  return {
+    ok: false,
+    conflicts: true,
+    conflicted_files: files,
+    message: `${files.length} file(s) in conflict`,
+  };
 }
 
-function conflitsDuStatus(sortie: string): string[] {
-  return readStatus(sortie)
-    .filter(inConflict)
-    .map((l) => l.path);
+/** Reply of an action that can stop on conflicts, or that git calls done though the changes it had set aside (autostash) came back with some. */
+async function doneOrConflicts(d: Repo, r: GitResult, done: Dict): Promise<Dict> {
+  const reply = conflictsReply([...(await conflictedFiles(d)).keys()]);
+  if (reply) return reply;
+  if (r.returncode !== 0) throw new HttpError(400, failureText(r));
+  return { ok: true, ...done };
 }
 
-function message(r: GitResult, n = 200): string {
-  return safeSlice((r.stdout || r.stderr).trim(), 0, n);
+function shortMessage(r: GitResult): string {
+  return safeSlice((r.stdout || r.stderr).trim(), 0, 200);
 }
 
-export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
+export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
   const route = (
-    methode: "GET" | "POST",
-    nom: string,
-    traiter: (q: FastifyRequest, uid: number) => Promise<unknown>,
+    method: "GET" | "POST",
+    name: string,
+    handle: (q: FastifyRequest, uid: number) => Promise<unknown>,
   ): DefinitionRoute => ({
-    methode,
-    chemin: `/api/sandbox/git/${nom}`,
+    methode: method,
+    chemin: `/api/sandbox/git/${name}`,
     processus: ["toolhost"],
     acces: "enveloppe",
-    traiter: async (q, r) => reponseJson(r, await traiter(q, uidDe(q))),
+    traiter: async (q, r) => reponseJson(r, await relayed(() => handle(q, uidDe(q)))),
   });
-  const avecDepot = <S extends z.ZodType<{ readonly repo?: string | undefined }>>(
-    nom: string,
+  const withRepo = <S extends z.ZodType<{ readonly repo?: string | undefined }>>(
+    name: string,
     schema: S,
-    traiter: (d: Depot, data: z.output<S>) => Promise<unknown>,
+    handle: (d: Repo, data: z.output<S>) => Promise<unknown>,
   ): DefinitionRoute =>
-    route("POST", nom, async (q, uid) => {
+    route("POST", name, async (q, uid) => {
       const data = parseBody(q, schema);
-      return traiter(await depot(ctx, uid, data.repo ?? ""), data);
+      const d = await openRepo(ctx, uid, data.repo ?? "");
+      if (NOT_WHILE_STOPPED.has(name)) await refuseDuringOperation(d);
+      return handle(d, data);
     });
 
   return [
     route("GET", "repos", async (_q, uid) => {
       const agent = await ctx.bac.agent(uid);
-      let depots: string[];
-      let branches: Map<string, string>;
-      try {
-        const racine = une(await agent.stat([".git"], { passive: true }));
-        depots = (await findRepos(agent, { depth: 2, limit: 500, passive: true })).filter(
-          (p) => !p.split("/").some((c) => c.startsWith(".")),
-        );
-        const genre = racine.kind;
-        if (genre === "dir" || genre === "file") depots.unshift("");
-        branches = await branchesCourantes(agent, depots);
-      } catch (e) {
-        if (estErreurAgent(e)) throw agentHttp(e, "Dépôts Git");
-        throw e;
-      }
-      const racine = await ctx.bac.racine(uid);
-      const nomRacine = racine.slice(racine.lastIndexOf("/") + 1);
+      const [root, found] = await Promise.all([
+        agent.stat([".git"], { passive: true }),
+        findRepos(agent, { depth: 2, limit: 500, passive: true }),
+      ]);
+      const repos = found.filter((p) => !/(?:^|\/)\./u.test(p));
+      if (["dir", "file"].includes(une(root).kind)) repos.unshift("");
+      const branches = await currentBranches(agent, repos);
+      const work = posix.basename(await ctx.bac.racine(uid));
       return {
-        repos: depots.map((p) => ({
+        repos: repos.map((p) => ({
           path: p || ".",
-          name: p ? p.slice(p.lastIndexOf("/") + 1) : nomRacine,
+          name: posix.basename(p) || work,
           branch: branches.get(p) || "(HEAD)",
         })),
       };
     }),
-    route("GET", "status", (q, uid) => statut(ctx, uid, parseParams(q, { query: REPO_QUERY }).query.repo)),
+    route("GET", "status", (q, uid) =>
+      repoStatus(ctx, uid, parseParams(q, { query: REPO_QUERY }).query.repo),
+    ),
     route("GET", "branches", async (q, uid) => {
-      const d = await depot(ctx, uid, parseParams(q, { query: REPO_QUERY }).query.repo);
-      const r = await git(d, ["branch", "--format=%(refname:short)|%(HEAD)"]);
+      const d = await openRepo(ctx, uid, parseParams(q, { query: REPO_QUERY }).query.repo);
+      const fields = "--format=%(HEAD)%00%(symref)%00%(refname)";
+      const r = await gitOrFail(d, ["for-each-ref", fields, "refs/heads", "refs/remotes"]);
       const local: string[] = [];
+      const remote: string[] = [];
       let current = "";
-      for (const ligne of outputLines(r.stdout)) {
-        const parts = ligne.split("|");
-        const nom = (parts[0] ?? "").trim();
-        if (parts.length > 1 && (parts[1] ?? "").trim() === "*") current = nom;
-        local.push(nom);
+      for (const line of textLines(r.stdout)) {
+        const [head, symref, ref = ""] = line.split("\0");
+        // A symbolic ref (origin/HEAD) names another branch, it is not one.
+        if (symref) continue;
+        const name = ref.replace(/^refs\/(?:heads|remotes)\//u, "");
+        (ref.startsWith("refs/heads/") ? local : remote).push(name);
+        if (head === "*") current = name;
       }
+      // A branch without a commit yet is current but not listed.
       if (!current) current = (await git(d, ["branch", "--show-current"])).stdout.trim();
-      const rr = await git(d, ["branch", "-r", "--format=%(refname:short)"]);
-      const remote = outputLines(rr.stdout)
-        .filter((b) => b.trim() && !b.includes("HEAD"))
-        .map((x) => x.trim());
       return { current, local, remote };
     }),
     route("GET", "log", async (q, uid) => {
       const p = parseParams(q, { query: { ...REPO_QUERY, n: intParam().default(30) } }).query;
-      const d = await depot(ctx, uid, p.repo);
+      const d = await openRepo(ctx, uid, p.repo);
       const n = Math.max(1, Math.min(p.n, 100));
-      const r = await git(d, ["log", `-${n}`, "--format=%H%x00%h%x00%an%x00%ae%x00%at%x00%s"]);
-      return { commits: readLog(r.stdout) };
+      const r = await git(d, ["log", `-${n}`, COMMIT_FORMAT]);
+      if (r.returncode !== 0 && !r.stderr.includes("does not have any commits yet"))
+        throw new HttpError(500, failureText(r));
+      return { commits: readCommits(r.stdout) };
     }),
     route("GET", "diff", async (q, uid) => {
       const p = parseParams(q, {
         query: { ...REPO_QUERY, path: textParam().default(""), staged: textParam().default("") },
       }).query;
-      const d = await depot(ctx, uid, p.repo);
-      const fichier = p.path;
+      const d = await openRepo(ctx, uid, p.repo);
+      const file = p.path;
       const args = ["diff", "--no-color"];
       if (p.staged === "1") args.push("--cached");
-      if (fichier) args.push("--", fichier);
+      if (file) args.push("--", `:(literal)${file}`);
       const r = await git(d, args);
       return { diff: r.stdout, truncated: r.truncated };
     }),
     route("POST", "init", async (q, uid) => {
-      const data = parseBody(q, schemaCorpsInitGit);
+      const data = parseBody(q, gitInitBodySchema);
       const dir = (data.dir ?? "").trim();
       const agent = await ctx.bac.agent(uid);
-      const d: Depot = { uid, agent, rel: dir ? await relDe(ctx, uid, dir) : "" };
-      if (d.rel) await relaye(() => d.agent.fsop("mkdir", { path: d.rel, parents: true }));
-      const r = await git(d, ["init"]);
+      const d: Repo = {
+        ctx,
+        uid,
+        agent,
+        rel: dir ? await relativePath(ctx, uid, dir) : "",
+        ownGitFolder: true,
+      };
+      if (d.rel) await d.agent.fsop("mkdir", { path: d.rel, parents: true });
+      const r = await git(d, ["init", "-b", "main"]);
       if (r.returncode !== 0) throw new HttpError(500, r.stderr.trim());
-      const nom = (data.user_name ?? "").trim();
-      const email = (data.user_email ?? "").trim();
-      if (nom) await git(d, ["config", "user.name", nom]);
-      if (email) await git(d, ["config", "user.email", email]);
-      return { ok: true, repo: dir || ".", message: r.stdout.trim() };
+      return { ok: true, repo: d.rel || ".", message: r.stdout.trim() };
     }),
     route("POST", "clone", async (q, uid) => {
-      const data = parseBody(q, schemaCorpsClonerGit);
-      const url = data.url.trim();
-      if (!url) throw new HttpError(400, "URL requise");
-      await validerUrl(ctx, url, uid);
-      let dir = (data.dir ?? "").trim();
-      if (!dir) dir = nomDuClone(url);
-      if (dir.includes("/") || dir.includes("\\") || dir.split("/").includes(".."))
-        throw new HttpError(400, "Nom de dossier invalide");
-      const racine: Depot = { uid, agent: await ctx.bac.agent(uid), rel: "" };
-      const rel = await relDe(ctx, uid, dir);
-      if (!rel) throw new HttpError(400, "Nom de dossier invalide");
-      const cible = une(await relaye(() => racine.agent.stat([rel])));
-      const existait = cible.kind !== "missing";
+      const data = parseBody(q, gitCloneBodySchema);
+      const { url, folder } = cloneSource(data.url);
+      if (!url) throw new HttpError(400, "URL required");
+      const dir = (data.dir ?? "").trim() || folder || "repo";
+      // A hidden folder is not among the repositories listed.
+      if (/[/\\]|^\./u.test(dir)) throw new HttpError(400, "Invalid folder name");
+      const root: Repo = { ctx, uid, agent: await ctx.bac.agent(uid), rel: "", ownGitFolder: true };
+      const rel = await relativePath(ctx, uid, dir);
+      if (!rel) throw new HttpError(400, "Invalid folder name");
+      const target = une(await root.agent.stat([rel]));
+      const existed = target.kind !== "missing";
       if (
-        existait &&
-        (cible.kind !== "dir" ||
-          (await relaye(() => racine.agent.list(rel, { depth: 1, maxEntries: 1, hidden: true }))).entries
-            .length)
+        existed &&
+        (target.kind !== "dir" ||
+          (await root.agent.list(rel, { depth: 1, maxEntries: 1, hidden: true })).entries.length)
       )
-        throw new HttpError(409, `Le dossier '${dir}' existe déjà et n'est pas vide`);
-      let valides: boolean;
+        throw new HttpError(409, `Folder '${dir}' already exists and is not empty`);
+      let accepted: boolean;
       try {
-        const r = await reseau(ctx, racine, ["clone", "--progress", "--", url, rel], {
+        const r = await network(root, cloneArgs(url, rel), {
           url,
           data,
-          timeoutS: 120,
+          timeoutS: gitSettings.cloneTimeoutS,
         });
-        if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
-        valides = r.identifiantsDemandes;
+        if (r.returncode !== 0) throw new HttpError(400, failureText(r));
+        accepted = r.credentialsRequested;
       } catch (e) {
-        if (e instanceof HttpError) {
-          try {
-            await racine.agent.fsop("remove", { path: rel, recursive: true, missing_ok: true });
-            if (existait) await racine.agent.fsop("mkdir", { path: rel, parents: true });
-          } catch (ex) {
-            if (!estErreurAgent(ex)) throw ex;
-          }
-        }
+        if (e instanceof HttpError) await removeFailedClone(root.agent, rel, existed);
         throw e;
       }
-      // Seuls des identifiants que l'amont a demandés (et acceptés : le clone a réussi) sont enregistrés ; un dépôt public ne les a jamais vus.
-      let enregistre = false;
-      const token = (data.cred_token ?? "").trim();
-      if (valides && token) {
+      // Only credentials the upstream asked for (and accepted: the clone succeeded) are saved; a public repository never saw them.
+      let saved = false;
+      const { auth } = typed(data);
+      if (accepted && auth) {
+        const account = { user_id: uid, username: q.identite?.username ?? "" };
+        const scope = data.cred_scope?.trim() ?? null;
         try {
-          enregistre = await ctx.rappel.enregistrerIdentifiantGit(
-            { user_id: uid, username: q.identite?.username ?? "" },
-            url,
-            (data.cred_user ?? "").trim(),
-            token,
-            (data.provider_type ?? "").trim(),
-            data.cred_scope === undefined ? null : data.cred_scope.trim(),
-          );
+          saved = await ctx.rappel.enregistrerIdentifiantGit(account, url, auth.user, auth.token, scope);
         } catch (e) {
           warnThrottled("git: saving the pushed credentials", redactedCause(e));
-          enregistre = false;
         }
       }
-      return { ok: true, repo: dir, message: `Cloné dans ${dir}/`, credentials_saved: enregistre };
+      return { ok: true, repo: dir, message: `Cloned into ${dir}/`, credentials_saved: saved };
     }),
-    avecDepot("stage", schemaCorpsCheminsGit, async (d, data) => {
-      const paths = pathsArg(data.paths ?? []);
-      const r = await git(d, paths.length ? ["add", "--", ...paths] : ["add", "-A"]);
-      if (r.returncode !== 0) throw new HttpError(400, r.stderr.trim());
+    withRepo("stage", gitPathsBodySchema, async (d, data) => {
+      await stage(d, pathsArg(data.paths));
       return { ok: true };
     }),
-    avecDepot("unstage", schemaCorpsCheminsGit, async (d, data) => {
-      const paths = pathsArg(data.paths ?? []);
-      const r = await git(d, paths.length ? ["reset", "HEAD", "--", ...paths] : ["reset", "HEAD"]);
-      if (r.returncode !== 0) throw new HttpError(400, r.stderr.trim());
+    withRepo("unstage", gitPathsBodySchema, async (d, data) => {
+      await unstage(d, pathsArg(data.paths));
       return { ok: true };
     }),
-    avecDepot("discard", schemaCorpsCheminsGit, async (d, data) => {
-      const paths = data.paths ?? [];
-      if (!paths.length) {
-        await git(d, ["checkout", "--", "."]);
-        await git(d, ["clean", "-fd"]);
-      } else
-        for (const p of pathsArg(paths)) {
-          const cible = dansDepot(d.rel, p);
-          if (cible === null) continue;
-          const r = await git(d, ["checkout", "--", p]);
-          if (r.returncode !== 0 && (await parentsSansLien(d, cible)))
-            await relaye(() => d.agent.fsop("remove", { path: cible, recursive: true, missing_ok: true }));
-        }
+    withRepo("discard", gitPathsBodySchema, async (d, data) => {
+      const paths = pathsArg(data.paths);
+      if (!paths.length) throw new HttpError(400, "paths required");
+      const deleted = ["diff", "--name-only", "--no-renames", "--diff-filter=D", "-z"];
+      await refuseOverwriting(inTheWay(d, await gitOnPaths(d, deleted, paths)));
+      await gitOnPaths(d, ["checkout", "-q"], paths);
       return { ok: true };
     }),
-    avecDepot("commit", schemaCorpsCommitGit, async (d, data) => {
+    withRepo("commit", gitCommitBodySchema, async (d, data) => {
       const msg = data.message.trim();
-      if (!msg) throw new HttpError(400, "Message requis");
-      const r = await git(d, ["commit", "-m", msg, "--author", auteur(d.uid)]);
-      if (r.returncode !== 0) throw new HttpError(400, safeSlice(r.stderr.trim() || r.stdout.trim(), 0, 500));
-      return { ok: true, message: safeSlice(r.stdout.trim(), 0, 200) };
+      if (!msg) throw new HttpError(400, "Message required");
+      return { ok: true, message: shortMessage(await gitOrFail(d, ["commit", "-m", msg])) };
     }),
-    avecDepot("push", schemaCorpsPousserGit, async (d, data) => {
-      const remote = refArg(data.remote || "origin", "Remote");
-      let branche = data.branch ? refArg(data.branch, "Branche") : "";
-      const url = await relaye(() => remoteUrl(d.agent, d.rel, remote, { push: true }));
+    withRepo("push", gitPushBodySchema, async (d, data) => {
+      const t = await tracking((args) => git(d, args));
+      if (!t) throw new HttpError(400, "Nothing to push yet: commit first");
+      const followed = t.pushRemote === "." ? "" : t.pushRemote;
+      const remote = refArg(data.remote || followed || usualRemote(await remotes(d)), "remote");
+      let branch = data.branch ? branchArg(data.branch) : "";
+      const url = await remoteUrl(d.agent, d.rel, remote, { push: true });
       const force = data.force === true;
       let args = force ? ["--force-with-lease"] : [];
-      if (!branche) {
-        const amont = await git(d, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"]);
-        const config = await git(d, ["config", "--get-all", `remote.${remote}.push`]);
-        const courante = (await git(d, ["branch", "--show-current"])).stdout.trim();
-        if (!amont.ok && !config.stdout.trim() && courante) {
-          branche = refArg(courante, "Branche");
+      if (!branch && !t.upstream && t.branch) {
+        const refspecs = await git(d, ["config", "--get-all", `remote.${remote}.push`]);
+        if (!refspecs.stdout.trim()) {
+          branch = t.branch;
           args = [...args, "--set-upstream"];
         }
       }
-      args = [...args, "--end-of-options", remote, ...(branche ? [branche] : [])];
-      const refs = await refsDuPush(ctx, d, args, { url, data, force });
-      if (!refs.size) return { ok: true, message: "Déjà à jour" };
-      const r = await reseau(ctx, d, ["push", ...args], { url, data, pushRefs: refs });
-      if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
+      // In full: a tag can have the same name.
+      args = [...args, "--end-of-options", remote, ...(branch ? [`refs/heads/${branch}`] : [])];
+      const refs = await pushedRefs(d, args, { url, data, force, remote, branch: branch || t.branch });
+      if (!refs.size && !args.includes("--set-upstream")) return { ok: true, message: "Already up to date" };
+      const r = await network(d, ["push", ...args], { url, data, pushRefs: refs });
+      if (r.returncode !== 0) throw new HttpError(400, failureText(r));
       return { ok: true, message: safeSlice((r.stderr || r.stdout).trim(), 0, 200) };
     }),
-    avecDepot("pull", schemaCorpsTirerGit, async (d, data) => {
-      const mode = await modePull(d, data.rebase === true);
-      const remote = await remoteSuivi(d);
-      const a = auth(data);
-      const r = await relaye(() =>
-        reseauGit.pull(d.agent, d.rel, remote, "", mode, {
-          uid: d.uid,
-          username: resolveUsername(d.uid) ?? "",
-          source: ctx.rappel,
-          timeoutS: 60,
-          maxOut: reglagesGit.sortie,
-          ...(a ? { auth: a } : {}),
-        }),
+    withRepo("pull", gitPullBodySchema, async (d, data) => {
+      const t = await tracking((args) => git(d, args));
+      const remote = refArg(t?.remote || usualRemote(await remotes(d)), "branch remote");
+      if (!t) return firstPull(d, remote, data);
+      if (!t.branch) throw new HttpError(400, "Detached HEAD: switch to a branch to pull");
+      if (remote === "." && !t.upstream)
+        throw new HttpError(400, `The local branch that '${t.branch}' follows no longer exists`);
+      const mode = await pullMode(d, t.branch, data.rebase === true);
+      // Without an upstream, the remote's branch of the same name, followed from then on.
+      const named = t.upstream ? "" : t.branch;
+      const r = await overNetwork(d, "pull", data, (own) =>
+        pull(d.agent, d.rel, remote, named, mode, { ...own, timeoutS: 300 }),
       );
-      if (r.timed_out) throw new HttpError(504, "git pull : délai dépassé");
-      refusRelais(r);
-      if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
-      return { ok: true, message: message(r) };
-    }),
-    avecDepot("fetch", schemaCorpsDepotGit, async (d) => {
-      const ignores: string[] = [];
-      for (const nom of splitWords((await git(d, ["remote"])).stdout)) {
-        const urls =
-          nom.startsWith("-") || !REF_RE.test(nom) ? [] : await relaye(() => remoteUrls(d.agent, d.rel, nom));
-        if (urls.length !== 1 || !REMOTE_SCHEMES.includes(urlsplit(urls[0] as string).scheme)) {
-          ignores.push(nom);
-          continue;
-        }
-        const r = await reseau(
-          ctx,
-          d,
-          ["fetch", "--prune", "--no-recurse-submodules", "--end-of-options", nom],
-          { url: urls[0] as string, data: {} },
-        );
-        if (r.returncode !== 0) throw new HttpError(400, safeSlice((r.stderr || "").trim(), 0, 300));
+      if (named && /couldn't find remote ref/u.test(r.stderr))
+        throw new HttpError(400, `No branch '${named}' on '${remote}' yet: push it first`);
+      if (r.returncode !== 0 && t.upstream && !(await refExists(d, t.upstream)))
+        throw new HttpError(400, `The branch that '${t.branch}' follows no longer exists on '${remote}'`);
+      const ref = `refs/remotes/${remote}/${named}`;
+      if (named && (await refExists(d, ref))) {
+        const followed = await git(d, ["branch", "-q", `--set-upstream-to=${ref}`, named]);
+        if (!followed.ok) warnThrottled("git: upstream of a pulled branch", new Error(failureText(followed)));
       }
-      return { ok: true, ...(ignores.length ? { skipped: ignores } : {}) };
+      return doneOrConflicts(d, r, { message: shortMessage(r) });
     }),
-    avecDepot("checkout", schemaCorpsBrancheGit, async (d, data) => {
-      const branche = refArg(data.branch, "Branche");
-      const args =
-        data.create === true ? ["checkout", "-b", branche] : ["checkout", "--end-of-options", branche];
-      const r = await git(d, args);
-      if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
-      return { ok: true, message: safeSlice((r.stderr || r.stdout).trim(), 0, 200) };
+    withRepo("fetch", gitFetchBodySchema, async (d, data) => {
+      const names = await remotes(d);
+      if (!names.length) throw new HttpError(400, "No remote repository: set its address first");
+      const own = (await tracking((args) => git(d, args)))?.remote;
+      const followed = own && own !== "." ? own : usualRemote(names);
+      const skipped: { remote: string; reason: string }[] = [];
+      // The followed remote first: typed credentials are for it alone, and only its failure is the action's.
+      for (const name of names.sort((a, b) => Number(b === followed) - Number(a === followed))) {
+        const known = !name.startsWith("-") && REF_RE.test(name);
+        const [url = "", ...others] = known ? await remoteUrls(d.agent, d.rel, name) : [];
+        if (!url || others.length) skipped.push({ remote: name, reason: "urls" });
+        else if (!REMOTE_SCHEMES.includes(urlsplit(url).scheme))
+          skipped.push({ remote: name, reason: "scheme" });
+        else
+          try {
+            const args = ["fetch", "--prune", "--no-recurse-submodules", "--end-of-options", name];
+            const r = await network(d, args, { url, data: name === followed ? data : {} });
+            if (!r.ok) throw new HttpError(400, failureText(r));
+          } catch (e) {
+            if (name === followed || !(e instanceof HttpError)) throw e;
+            skipped.push({ remote: name, reason: String(e.detail) });
+          }
+      }
+      return { ok: true, skipped };
     }),
-    avecDepot("merge", schemaCorpsFusionGit, async (d, data) => {
-      const branche = refArg(data.branch, "Branche");
-      const strategie = data.strategy ?? "";
+    withRepo("checkout", gitCheckoutBodySchema, async (d, data) => {
+      const r = await gitOrFail(d, await switchArgs(d, branchArg(data.branch), data));
+      return { ok: true, message: shortMessage(r) };
+    }),
+    withRepo("merge", gitMergeBodySchema, async (d, data) => {
+      const branch = await namedBranch(d, data.branch);
+      await refuseOverwriting(overwrittenBy(d.agent, d.rel, branch));
+      const strategy = data.strategy ?? "";
       const args = ["merge", "--no-edit"];
-      if (strategie === "theirs" || strategie === "ours") args.push("-X", strategie);
-      args.push("--end-of-options", branche);
+      if (strategy === "theirs" || strategy === "ours") args.push("-X", strategy);
+      args.push("--end-of-options", branch);
       const r = await git(d, args);
-      if (r.returncode === 0)
-        return { ok: true, conflicts: false, message: safeSlice(r.stdout.trim(), 0, 200) };
-      const conflits = conflitsDeFusion((await git(d, ["status", "--porcelain=v1"])).stdout);
-      if (conflits.length)
-        return {
-          ok: false,
-          conflicts: true,
-          conflicted_files: conflits,
-          message: `${conflits.length} fichier(s) en conflit`,
-        };
-      const err = sortieOu(r);
-      await git(d, ["merge", "--abort"]);
-      throw new HttpError(400, safeSlice(err, 0, 500));
+      return doneOrConflicts(d, r, { conflicts: false, message: shortMessage(r) });
     }),
-    avecDepot("merge-abort", schemaCorpsDepotGit, async (d) => {
-      if ((await git(d, ["merge", "--abort"])).returncode !== 0) await git(d, ["reset", "--hard", "HEAD"]);
+    withRepo("abort", gitRepoBodySchema, async (d) => {
+      await abortOperation(d);
       return { ok: true };
     }),
-    avecDepot("merge-resolve", schemaCorpsResoudreFusionGit, async (d, data) => {
-      const strategie = data.strategy ?? "theirs";
-      const fichiers = [...(data.files ?? [])];
-      if (fichiers.includes("")) throw new HttpError(400, "files : liste de chemins");
-      if (!fichiers.length)
-        fichiers.push(...conflitsDuStatus((await git(d, ["status", "--porcelain=v1"])).stdout));
-      for (const f of fichiers) {
-        await git(d, ["checkout", `--${strategie}`, "--", f]);
-        await git(d, ["add", "--", f]);
-      }
-      const reste = conflitsDuStatus((await git(d, ["status", "--porcelain=v1"])).stdout).length > 0;
-      if (!reste) await git(d, ["commit", "--no-edit", "--author", auteur(d.uid)]);
-      return { ok: true, resolved: fichiers.length, all_resolved: !reste };
+    withRepo("continue", gitRepoBodySchema, async (d) => {
+      return conflictsReply(await continueOperation(d)) ?? { ok: true };
+    }),
+    withRepo("merge-resolve", gitResolveBodySchema, async (d, data) => {
+      const files = pathsArg(data.files, "files");
+      const { resolved, left } = await resolveConflicts(d, data.strategy, files);
+      return { ok: true, resolved, all_resolved: !left.length, conflicted_files: left };
     }),
     route("GET", "merge-preview", async (q, uid) => {
       const p = parseParams(q, { query: { ...REPO_QUERY, branch: textParam().default("") } }).query;
-      const d = await depot(ctx, uid, p.repo);
-      const branche = refArg(p.branch, "Branche");
-      const rLog = await git(d, ["log", "--oneline", `HEAD..${branche}`, "--format=%h%x00%s%x00%an"]);
-      const commits = readShortLog(rLog.stdout.trim());
-      const rStat = await git(d, ["diff", "--numstat", `HEAD...${branche}`]);
-      const files = readNumstat(rStat.stdout.trim());
+      const d = await openRepo(ctx, uid, p.repo);
+      const branch = await namedBranch(d, p.branch);
+      const [rLog, rStat] = await Promise.all([
+        gitOrFail(d, ["log", `HEAD..${branch}`, COMMIT_FORMAT]),
+        gitOrFail(d, ["diff", "--numstat", "-z", `HEAD...${branch}`]),
+      ]);
+      const files = readNumstat(rStat.stdout);
       return {
-        branch: branche,
-        commits,
+        branch: p.branch,
+        commits: readCommits(rLog.stdout),
         files,
         total_add: files.reduce((n, f) => n + f.add, 0),
         total_del: files.reduce((n, f) => n + f.del, 0),
       };
     }),
-    avecDepot("rebase", schemaCorpsRebaseGit, async (d, data) => {
-      const branche = (data.branch ?? "").trim();
-      let r: GitResult;
-      if (data.abort === true) r = await git(d, ["rebase", "--abort"]);
-      else if (data.continue === true) r = await git(d, ["rebase", "--continue"]);
-      else if (branche) r = await git(d, ["rebase", "--end-of-options", refArg(branche, "Branche")]);
-      else throw new HttpError(400, "Branche requise");
-      if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
-      return { ok: true, message: message(r) };
+    withRepo("rebase", gitRebaseBodySchema, async (d, data) => {
+      const branch = await namedBranch(d, data.branch);
+      await refuseOverwriting(overwrittenByRebase(d.agent, d.rel, branch));
+      const r = await git(d, ["rebase", "--end-of-options", branch]);
+      return doneOrConflicts(d, r, { message: shortMessage(r) });
     }),
-    avecDepot("stash", schemaCorpsRemisageGit, async (d, data) => {
-      const action = data.action ?? "push";
-      let r: GitResult;
-      if (action === "push") {
-        const msg = data.message ?? "";
-        r = await git(d, ["stash", "push", ...(msg ? ["-m", msg] : [])]);
-      } else if (action === "pop") r = await git(d, ["stash", "pop"]);
-      else if (action === "list") {
-        r = await git(d, ["stash", "list"]);
-        return { ok: true, stashes: outputLines(r.stdout.trim()) };
-      } else r = await git(d, ["stash", "drop"]);
-      if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
-      return { ok: true, message: message(r) };
-    }),
-    avecDepot("remote", schemaCorpsRemoteGit, async (d, data) => {
-      const url = data.url.trim();
-      const nom = refArg(data.name || "origin", "Nom de remote");
-      if (!url) throw new HttpError(400, "URL requise");
-      await validerUrl(ctx, url, d.uid);
-      let r = await git(d, ["remote", "set-url", nom, url]);
-      if (r.returncode !== 0) r = await git(d, ["remote", "add", nom, url]);
-      if (r.returncode !== 0) throw new HttpError(400, safeSlice((r.stderr || "").trim(), 0, 300));
-      return { ok: true };
-    }),
-    avecDepot("config", schemaCorpsConfigGit, async (d, data) => {
-      for (const cle of ["user.name", "user.email"] as const) {
-        const val = (data[cle] ?? "").trim();
-        if (val) await git(d, ["config", cle, val]);
+    withRepo("stash", gitStashBodySchema, async (d, data) => {
+      if (data.action === "pop") {
+        const staged = await stagedInStash(d);
+        if (staged.length)
+          throw new HttpError(
+            409,
+            `Staged and also in the stash: ${firstNames(staged)}. Commit or unstage them first.`,
+          );
+        await refuseOverwriting(overwrittenByStash(d.agent, d.rel));
+        const r = await git(d, ["stash", "pop"]);
+        return doneOrConflicts(d, r, { message: shortMessage(r) });
       }
+      await refuseOverwriting(untrackedInPlaceOf(d.agent, d.rel, ["--diff-filter=D", "HEAD"]));
+      const r = await gitOrFail(d, ["stash", "push"]);
+      // git calls it a success, and makes no stash.
+      if (r.stdout.startsWith("No local changes to save"))
+        throw new HttpError(400, "Nothing to stash: no change in a tracked file");
+      return { ok: true, message: shortMessage(r) };
+    }),
+    withRepo("remote", gitRemoteBodySchema, async (d, data) => {
+      const { url } = cloneSource(data.url);
+      if (!url) throw new HttpError(400, "URL required");
+      const reason = await gitNetwork.remoteBlockReason(url);
+      if (reason) throw new HttpError(403, `URL refused (SSRF protection): ${reason}`);
+      const names = await remotes(d);
+      const name = usualRemote(names);
+      await gitOrFail(d, ["remote", names.includes(name) ? "set-url" : "add", name, url]);
       return { ok: true };
     }),
     route("GET", "tree", async (q, uid) => {
-      const d = await depot(ctx, uid, parseParams(q, { query: REPO_QUERY }).query.repo, true);
-      const liste = await relaye(() =>
-        d.agent.list(d.rel, {
-          depth: TREE_MAX_DEPTH + 1,
-          hidden: false,
-          maxEntries: TREE_MAX_ENTRIES,
-          passive: true,
-        }),
-      );
+      const d = await openRepo(ctx, uid, parseParams(q, { query: REPO_QUERY }).query.repo, true);
+      const list = await d.agent.list(d.rel, {
+        depth: TREE_MAX_DEPTH + 1,
+        hidden: false,
+        maxEntries: TREE_MAX_ENTRIES,
+        passive: true,
+      });
       const n = d.rel ? d.rel.length + 1 : 0;
       return {
-        items: arbre(liste.entries.map((e) => ({ ...e, path: e.path.slice(n) }))),
-        truncated: liste.truncated,
+        items: arbre(list.entries.map((e) => ({ ...e, path: e.path.slice(n) }))),
+        truncated: list.truncated,
       };
     }),
     route("GET", "commit-diff", async (q, uid) => {
       const p = parseParams(q, { query: { ...REPO_QUERY, hash: textParam().default("") } }).query;
-      const d = await depot(ctx, uid, p.repo);
-      const h = hashArg(p.hash);
-      const rFichiers = await git(d, [
-        "diff-tree",
-        "--root",
-        "--no-commit-id",
-        "-r",
-        "--name-status",
-        "--end-of-options",
-        h,
-      ]);
-      const files = readNameStatus(rFichiers.stdout.trim());
-      const r2 = await git(d, ["show", "--no-color", "--format=", "--end-of-options", h]);
-      const diff = r2.returncode === 0 ? r2.stdout : "";
-      const rInfo = await git(d, ["log", "-1", "--format=%s%x00%an%x00%at", "--end-of-options", h]);
-      const info = rInfo.returncode === 0 ? readCommitInfo(rInfo.stdout.trim()) : null;
-      const { message: msg, author, timestamp: ts } = info ?? { message: "", author: "", timestamp: 0 };
-      return {
-        files,
-        diff,
-        message: msg,
-        author,
-        timestamp: ts,
-        truncated: r2.truncated || rFichiers.truncated,
-      };
+      const d = await openRepo(ctx, uid, p.repo);
+      // A merge: what it brought to its branch.
+      const args = ["diff-tree", "--root", "--no-commit-id", "-r", "--name-status", "-z"];
+      const merges = ["--diff-merges=first-parent", "--end-of-options", hashArg(p.hash)];
+      return { files: readNameStatus((await gitOrFail(d, [...args, ...merges])).stdout) };
     }),
     route("GET", "show-file", async (q, uid) => {
       const p = parseParams(q, {
         query: { ...REPO_QUERY, hash: textParam().default(""), path: textParam().default("") },
       }).query;
-      const d = await depot(ctx, uid, p.repo);
+      const d = await openRepo(ctx, uid, p.repo);
       const h = p.hash;
-      const fichier = p.path;
-      if (!h || !fichier) throw new HttpError(400, "hash et path requis");
-      const r = await git(d, ["show", "--end-of-options", `${refArg(h, "Hash")}:${fichier}`]);
+      const file = p.path;
+      if (!h || !file) throw new HttpError(400, "hash and path required");
+      const r = await git(d, ["show", "--end-of-options", `${refArg(h, "hash")}:${file}`]);
       if (r.returncode !== 0) throw new HttpError(404, safeSlice(r.stderr.trim(), 0, 200));
       if (r.truncated)
-        throw new HttpError(413, `Fichier de plus de ${reglagesGit.sortie >> 20} Mio : non affiché`);
+        throw new HttpError(413, `File larger than ${gitSettings.maxOutput >> 20} MiB: not shown`);
       return { content: r.stdout };
     }),
-    avecDepot("restore-commit", schemaCorpsRestaurerCommitGit, async (d, data) => {
+    withRepo("restore-commit", gitRestoreCommitBodySchema, async (d, data) => {
       const h = hashArg(data.hash);
-      const force = data.force === true;
       const cur = await git(d, ["rev-parse", "HEAD"]);
-      const courant = cur.returncode === 0 ? cur.stdout.trim() : "";
-      if (!courant) throw new HttpError(400, "Dépôt sans commit : rien à restaurer.");
-      const st = await git(d, ["status", "--porcelain=v1", "-uall"]);
-      if (st.returncode !== 0)
-        throw new HttpError(
-          500,
-          "Impossible de vérifier l'état de l'arbre de travail ; restauration annulée : " +
-            safeSlice((st.stderr || "").trim(), 0, 200),
-        );
-      let sauvegarde = "";
-      if (st.stdout.trim()) {
-        if (!force)
+      const currentHead = cur.returncode === 0 ? cur.stdout.trim() : "";
+      if (!currentHead) throw new HttpError(400, "Repository without a commit: nothing to restore.");
+      const orCancel = async (what: string, args: readonly string[]): Promise<GitResult> => {
+        const r = await git(d, args);
+        if (r.returncode === 0) return r;
+        throw new HttpError(500, `${what}; restore cancelled: ${failureText(r)}`);
+      };
+      const unread = "Could not check the state of the working tree";
+      const st = await orCancel(unread, ["status", "--porcelain=v1", "-uall"]);
+      // Files of that commit that the current one does not have, yet on disk: `git status` says nothing of the ignored ones.
+      const absent = ["diff", "--name-only", "-z", "--no-renames", "--diff-filter=D", h, "HEAD"];
+      const gone = nulFields((await orCancel(unread, absent)).stdout);
+      const present = await inTheWay(d, gone);
+      let backup = "";
+      if (st.stdout.trim() || present.length) {
+        if (data.force !== true)
           throw new HttpError(
             409,
-            "L'arbre de travail contient des modifications non commitées qui " +
-              "seraient écrasées par la restauration. Commitez-les, annulez-les, " +
-              "ou confirmez la restauration (force) — une sauvegarde sera créée.",
+            "The working tree holds uncommitted changes or ignored files that the restore would " +
+              "overwrite. Commit them, discard them, or confirm the restore " +
+              "(force): a backup will be created.",
           );
-        sauvegarde = `restore-backup-${Math.trunc(reseauGit.maintenant())}`;
-        await git(d, ["add", "-A"]);
-        const bk = await git(d, [
-          "commit",
-          "-m",
-          `Sauvegarde avant restauration vers ${h.slice(0, 8)}`,
-          "--author",
-          auteur(d.uid),
-          "--allow-empty",
-          "--no-verify",
-        ]);
-        if (bk.returncode !== 0)
-          throw new HttpError(
-            500,
-            "Échec de la sauvegarde de l'arbre de travail ; restauration annulée : " +
-              safeSlice((bk.stderr || "").trim(), 0, 200),
-          );
-        await git(d, ["tag", sauvegarde]);
-        await git(d, ["reset", courant]);
+        backup = `restore-backup-${Math.trunc(Date.now() / 1000)}`;
+        const failed = "Backup of the working tree failed";
+        const message = `Backup before the restore to ${h.slice(0, 8)}`;
+        await orCancel(failed, ["add", "-A"]);
+        try {
+          await gitOnPaths(d, ["add", "-f"], present);
+          await orCancel(failed, ["commit", "-m", message, "--allow-empty", "--no-verify"]);
+          await orCancel(failed, ["tag", backup]);
+        } finally {
+          await gitOrFail(d, ["reset", "-q", currentHead]);
+        }
       }
-      const r = await git(d, ["checkout", h, "--", "."]);
-      if (r.returncode !== 0) throw new HttpError(400, safeSlice((r.stderr || "").trim(), 0, 300));
-      const r2 = await git(d, [
-        "commit",
-        "-m",
-        `Restauration vers ${h.slice(0, 8)}`,
-        "--author",
-        auteur(d.uid),
-        "--allow-empty",
-      ]);
+      await gitOrFail(d, ["restore", `--source=${h}`, "--staged", "--worktree", "--", "."]);
+      const r = await git(d, ["commit", "-m", `Restore to ${h.slice(0, 8)}`, "--allow-empty"]);
       return {
         ok: true,
-        message:
-          r2.returncode === 0 ? safeSlice(r2.stdout.trim(), 0, 200) : "Fichiers restaurés (non commité)",
-        previous_head: courant,
-        backup_ref: sauvegarde,
+        message: r.ok ? shortMessage(r) : "Files restored (not committed)",
+        previous_head: currentHead,
+        backup_ref: backup,
       };
     }),
-    avecDepot("revert-last", schemaCorpsDepotGit, async (d) => {
-      const r = await git(d, ["revert", "HEAD", "--no-edit"]);
-      if (r.returncode !== 0) {
-        const err = (r.stderr || "").trim();
-        await git(d, ["revert", "--abort"]);
-        throw new HttpError(400, safeSlice(err, 0, 300));
-      }
-      return { ok: true, message: safeSlice((r.stdout || "").trim(), 0, 200) };
+    withRepo("revert-last", gitRepoBodySchema, async (d) => {
+      await refuseOverwriting(untrackedInPlaceOf(d.agent, d.rel, [...NOT_IN_INDEX, "HEAD^"]));
+      const merged = (await git(d, ["rev-parse", "-q", "--verify", "HEAD^2"])).ok;
+      const r = await gitOrFail(d, ["revert", "HEAD", "--no-edit", ...(merged ? ["-m", "1"] : [])]);
+      return { ok: true, message: shortMessage(r) };
     }),
   ];
 }

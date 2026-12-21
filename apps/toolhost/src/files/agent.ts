@@ -20,6 +20,7 @@ import type {
   OptionsExtraction,
 } from "@elpis/sandbox";
 import {
+  base64Strict,
   estDict,
   fixedText,
   journalDe,
@@ -1641,15 +1642,4 @@ function readHello(d: Dict | null): Hello | null {
   if (r.success) return r.data;
   journalDe("files").debug("[files] agent hello without a readable version: relaunch");
   return { version: null };
-}
-
-const B64_STRICT = /^[A-Za-z0-9+/]*={0,2}$/u;
-
-/** `base64.b64decode(s, validate=True)` : alphabet strict, rembourrage exact ; `null` sinon. */
-export function base64Strict(s: string): Buffer | null {
-  if (!B64_STRICT.test(s)) return null;
-  const sans = s.replace(/=+$/u, "");
-  if (sans.length % 4 === 1) return null;
-  if (s.length % 4 !== 0) return null;
-  return Buffer.from(s, "base64");
 }

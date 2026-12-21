@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/git.ts — comptes git du compte (`/api/git/connectors*`) : portée sur un hôte (tout l'hôte, une organisation ou un dépôt), jeton en écriture seule, test et dépôts côté serveur. */
+/** packages/contracts/src/rest/git.ts — git accounts of the account (`/api/git/connectors*`): scope on a host (the whole host, an organization or a repo), write-only token, server-side test and repo listing. */
 import { z } from "zod";
 
 import { dictionnaire, entier, horodatage } from "./commun";
@@ -9,7 +9,7 @@ export const schemaConnecteurGit = z.object({
   owner_user_id: entier,
   provider_type: z.string(),
   host: z.string(),
-  /** `""` : tout l'hôte ; chemin d'une organisation ou d'un dépôt ; `null` : sans portée (compte inactif). */
+  /** `""`: the whole host; path of an organization or a repo; `null`: no scope (inactive account). */
   path: z.string().nullable(),
   api_base: z.string(),
   label: z.string(),
@@ -21,7 +21,7 @@ export const schemaConnecteurGit = z.object({
   has_token: z.boolean(),
   /** The vault holds a token for this connector but cannot decrypt it (key changed): not the same as no token. */
   token_unreadable: z.boolean().optional(),
-  /** Jeton importé du bac, à vérifier par son propriétaire avant de servir. */
+  /** Token imported from the sandbox, to be verified by its owner before it serves. */
   to_verify: z.boolean().optional(),
 });
 export type ConnecteurGit = z.infer<typeof schemaConnecteurGit>;
@@ -29,24 +29,6 @@ export const schemaReponseConnecteursGit = z.object({
   connectors: z.array(schemaConnecteurGit),
   provider_types: z.array(z.string()),
 });
-
-/** `null` stands for an absent field. */
-export const schemaCorpsAnalyseUrlGit = z.object({
-  url: z.string().nullable().optional(),
-  provider_type: z.string().nullable().optional(),
-});
-/** Analyse d'une URL de dépôt : hôte, chemin du dépôt (vide s'il ne se lit pas), type détecté et base d'API ; `{ok: false}` si l'URL ne dit rien. */
-export const schemaReponseAnalyseUrlGit = z.union([
-  z.object({
-    ok: z.literal(true),
-    host: z.string(),
-    path: z.string(),
-    detected_provider_type: z.string(),
-    api_base: z.string(),
-    scheme: z.string(),
-  }),
-  z.object({ ok: z.literal(false) }),
-]);
 
 /** `null` stands for an absent optional field (`path`: the whole host). */
 export const schemaCorpsConnecteurGit = z.object({
@@ -70,7 +52,7 @@ export const schemaCorpsMajConnecteurGit = z.object({
 });
 export const schemaReponseConnecteurGitCree = z.object({ ok: z.literal(true), id: entier });
 
-/** Dépôts visibles par le jeton ; hors garde SSRF ou API absente : `{ok: false, error}`. */
+/** Repos visible to the token; outside the SSRF guard or API absent: `{ok: false, error}`. */
 export const schemaReponseDepotsGit = z.looseObject({
   ok: z.boolean(),
   error: z.string().optional(),

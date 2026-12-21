@@ -14,7 +14,7 @@ import type { AiProposal } from "./ai";
 import type { EditorSettings } from "./instances";
 import { languageOf } from "./languages";
 import type { EditorLinks, EditorServices } from "./links";
-import { gitFileSchema } from "./sandbox-schemas";
+import { gitFileResponseSchema } from "@elpis/contracts";
 import type { GitStatus } from "./sandbox-schemas";
 
 interface RepoRef {
@@ -24,14 +24,11 @@ interface RepoRef {
 
 /** Git status → badge per path (current repo prefix added). */
 export function gitBadges(
-  st:
-    | Partial<Pick<GitStatus, "is_repo" | "untracked" | "staged" | "modified" | "conflicted">>
-    | null
-    | undefined,
+  st: Partial<Pick<GitStatus, "untracked" | "staged" | "modified" | "conflicted">> | null | undefined,
   repoInfo: string | null | undefined,
 ): Record<string, string> {
   const map: Record<string, string> = {};
-  if (!st || !st.is_repo) return map;
+  if (!st) return map;
   const prefix = repoInfo && repoInfo !== "." ? repoInfo + "/" : "";
   for (const f of st.untracked ?? []) map[prefix + f.path] = "U";
   for (const f of st.staged ?? [])
@@ -307,7 +304,7 @@ export function setupEditorDiff(
         "&hash=HEAD&path=" +
         encodeURIComponent(path.slice(repoInfo.prefix.length)),
       {},
-      { schema: gitFileSchema },
+      { schema: gitFileResponseSchema },
     );
     const text = r.type === "ok" ? r.value.content : null;
     headTexts[path] = { text: text };
@@ -400,7 +397,7 @@ export function setupEditorDiff(
   const statusBranch = computed(() => {
     const st = git.gitStatus.value;
     const p = activeTabPath.value;
-    if (!st || !st.is_repo || !p) return "";
+    if (!st || !p) return "";
     const prefix = repoPrefix();
     if (prefix && !p.startsWith(prefix)) return "";
     return st.branch || "";

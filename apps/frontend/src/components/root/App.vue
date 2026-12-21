@@ -163,7 +163,7 @@ const wanted = computed<Record<Lazy, boolean>>(() => ({
   console: !!r.isAdminView,
   settings: !!r.showSettingsModal,
   mcp: !!r.showMcpManagerModal,
-  git: !!(r.showGitCloneModal || r.showGitRemoteModal || r.showGitPushAuth || r.showGitMergeModal),
+  git: !!(r.showGitCloneModal || r.showGitRemoteModal || r.showGitAuth || r.showGitMergeModal),
   routines: r.currentView === "routines",
   agents: r.currentView === "agents",
   studio: r.currentView === "studio",

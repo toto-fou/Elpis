@@ -248,12 +248,12 @@ Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `githu
   file and not verified yet. A path is plain
   segments (`[A-Za-z0-9._~-]`, no `.git`, eight at most; `cheminDepot`,
   `apps/core/src/secrets/portee.ts`), stored in lower case, except for a `generic` account,
-  whose server may tell paths apart by case (`cheminPourType`).
+  whose server may tell paths apart by case (`pathForType`).
 - **Resolution** (`compteDuDepot`): among the accounts of the exact host of the remote, the one
   with the longest path that covers the repository path on a segment boundary, compared in the
   case of each account's type; none covers it: no credential. The repository path is read the
   way the Git relay reaches it (the URL path, trailing slashes and one `.git` removed, nothing
-  else: `cheminDeLUrl`). A path that is not plain segments (query, percent-encoding, `@`, empty
+  else: `repoPathOfUrl`). A path that is not plain segments (query, percent-encoding, `@`, empty
   or dot segment, second `.git`) is only covered by a whole-host account, and by none as soon
   as an account of that host is narrowed to a path.
 - The token lives in the [secrets vault](#secrets-vault): one `git` secret per connector, scope
@@ -269,7 +269,7 @@ Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `githu
   secret. `has_token` is true only when the secret is a `git` secret for that host and path,
   active (not `unverified`) and decryptable with the current key.
 - The token is **never** returned by the listing. It is read only through `lireSecretPourUsage`
-  (`resolveGitCredential` and `jetonDuConnecteur`, `apps/core/src/git/connecteurs.ts`), which checks
+  (`resolveGitCredential` and `connectorToken`, `apps/core/src/git/connectors.ts`), which checks
   kind, state, scope and policy, counts the use and writes `vault.secret.used` (a refusal,
   `vault.secret.refused`); the target is `<host>/<repository path>`, so the vault itself refuses
   a repository outside the secret's path even if the connector row says otherwise: connection
@@ -280,11 +280,10 @@ Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `githu
   reads a routine run from that `chat_id` (`routine:<id>:run:<id>`, its sub-agents' `…#task-<id>`
   included), so the secret's `subagents` and `routines` policy applies and the audit log carries
   `chat_id`, `run` and `subagent`. The tool host keys its 15-second cache by that signed caller.
-- `GET /api/internal/git/credential/available` tells the tools whether such a token exists (same
-  rules, nothing decrypted for the caller, no use counted, nothing logged): `git_clone` and
-  `git_submit` use it to choose their message; only the network operation itself reads the token.
-  `GET /api/internal/git/connector-hosts` (hosts allowed by the anti-SSRF guard) also reads the
-  account from the signed identity.
+- Only the network operation itself reads the token; when it fails, the message of `git_clone` and
+  `git_submit` says whether a token was found. `GET /api/internal/git/connector-hosts` (scopes of
+  the Git accounts, for a network profile whose Git rule allows only them) also reads the account
+  from the signed identity.
 - An old `/work/.git-credentials.json` (written by the Python core, but writable by the agent) is
   imported once per account, for a host already registered by the account or by an administrator:
   its tokens become `git` secrets in state `unverified` with `meta.source` `sandbox-file`, which
@@ -301,7 +300,7 @@ Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `githu
   whose token is still `unverified` (imported from the sandbox file: its type and API base come
   from the agent). Push and pull never save it).
 
-- **Anti-SSRF** (`packages/security/src/ssrf.ts`, `apps/core/src/git/garde.ts`)
+- **Anti-SSRF** (`packages/security/src/ssrf.ts`, `apps/core/src/git/guard.ts`)
   on remote URLs.
 - Authentication is added by the host's Git relay
   (`apps/toolhost/src/files/relais-git.ts`) — no credential enters the

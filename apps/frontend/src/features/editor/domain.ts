@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/domain.ts — editor domain injected into its SFC components: the `setupEditor` surface and the root keys its templates read. */
+import type { ConnecteurGit } from "@elpis/contracts";
 import { inject, onMounted, provide } from "vue";
 import type { InjectionKey, ShallowUnwrapRef } from "vue";
 
@@ -18,17 +19,6 @@ interface ImportProgress {
   skipped: number;
 }
 
-interface GitConnector {
-  id: string | number;
-  host: string;
-  /** `""`: the whole host; path of an organization or a repo; `null`: no scope (inactive). */
-  path: string | null;
-  label?: string;
-  has_token?: boolean;
-  to_verify?: boolean;
-  [key: string]: unknown;
-}
-
 /** Root keys (settings, chat) read by the editor templates. */
 interface EditorRoot {
   settings: EditorSettings;
@@ -41,7 +31,7 @@ interface EditorRoot {
   openContextMenu(ev: MouseEvent | KeyboardEvent, type: string, item: unknown): void;
   openSettingsTab(tab: string): unknown;
   renderMarkdown(source: string): string;
-  gitConnectors: GitConnector[];
+  gitConnectors: ConnecteurGit[];
   loadGitConnectors(): unknown;
   persistEditorUi(value: EditorUi): Promise<void>;
 }

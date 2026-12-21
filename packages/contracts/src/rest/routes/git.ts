@@ -7,7 +7,6 @@ import type { ContratRoute } from "../contrat";
 
 export const routes: readonly ContratRoute[] = [
   c("git", "GET", "/api/git/connectors", git.schemaReponseConnecteursGit),
-  c("git", "POST", "/api/git/connectors/parse", git.schemaReponseAnalyseUrlGit, git.schemaCorpsAnalyseUrlGit),
   c("git", "POST", "/api/git/connectors", git.schemaReponseConnecteurGitCree, git.schemaCorpsConnecteurGit),
   c("git", "PUT", "/api/git/connectors/:cid", schemaOk, git.schemaCorpsMajConnecteurGit),
   c("git", "DELETE", "/api/git/connectors/:cid", schemaOk),

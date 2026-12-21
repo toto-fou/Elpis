@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/git/famille.ts — famille `git` servie par l'hôte (llm_core/tools/git_tools.py) : 10 outils, définitions figées par le golden, compte de l'appel, identifiants (lus, jamais reçus) et PR par rappel au core. */
+/** apps/toolhost/src/mcp/git/famille.ts — `git` family served by the host: 10 tools, definitions frozen by the golden file, account of the call, credentials (read, never received) and PRs through a callback to the core. */
 import type { PortProfilRappel } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
-import type { CompteRappel, SourceGit } from "../../files";
+import type { GitSource } from "../../files";
 import { getUsername, typedToolFromGolden } from "@elpis/mcp-tools";
-import type { ContexteAppel, Golden, ToolDefinition } from "@elpis/mcp-tools";
+import type { Golden, ToolArgumentsSchema, ToolDefinition } from "@elpis/mcp-tools";
 import type { z } from "zod";
 import {
   gitAbandonArgumentsSchema,
@@ -21,99 +21,73 @@ import {
 import goldenGit from "./git.golden.json" with { type: "json" };
 import { lireSousAgent } from "@elpis/security";
 
+import { strErreurAnglais } from "../anglais";
 import { brancherRappelProfil, Espace } from "../espace";
 import { gitAction } from "./action";
 import { gitClone } from "./clone";
-import { appelDe, CompteGit, errGit, strExc } from "./commun";
-import { gitWrite } from "./ecriture";
-import { gitQuery } from "./requete";
+import { callerOf, GitAccount, gitError } from "./common";
+import { gitWrite } from "./write";
+import { gitQuery } from "./query";
 import { gitRf } from "./rf";
-import { gitAbandon, gitCommit, gitInspect, gitStartWork, gitSubmit, refusSansRemote } from "./travail";
-import type { PortPr } from "./travail";
+import { gitAbandon, gitCommit, gitInspect, gitStartWork, gitSubmit, noRemoteRefusal } from "./work";
+import type { PrPort } from "./work";
 
-/** Ce que la famille demande au core : identifiants et hôtes des comptes git (présence sans lecture comprise), identité, profil réseau, PR. */
-export type RappelGit = SourceGit &
+/** What the family asks of the core: credentials and hosts of the git accounts (presence without reading included), identity, network profile, PR. */
+export type RappelGit = GitSource &
   PortProfilRappel &
-  Partial<PortPr> & {
+  Partial<PrPort> & {
     identityForUsername(
       username: string,
     ): Promise<{ readonly user_id: number; readonly network_profile_id: string } | null>;
-    identifiantGitDisponible?(compte: CompteRappel, remoteUrl: string): Promise<boolean>;
   };
 
-const SANS_RAPPEL: SourceGit = {
+const NO_CALLBACK: GitSource = {
   gitCredential: async () => null,
-  connectorHosts: async () => [],
   connectorScopes: async () => [],
 };
 
-/** Outils de la famille `git`, dans l'ordre de `register` (git_tools.py), chacun sur le bac du compte de l'appel (panne de l'espace → `unexpected: …`). */
-export function outilsGit(rappel: RappelGit | null = null): ToolDefinition[] {
-  const g = goldenGit as Golden;
-  const source: CompteGit["source"] = rappel ?? SANS_RAPPEL;
-  const pr: PortPr | null = rappel?.ouvrirPr ? { ouvrirPr: rappel.ouvrirPr.bind(rappel) } : null;
-  const surCompte =
-    <A>(f: (c: CompteGit, a: A, ctx: ContexteAppel) => Promise<Dict>, remoteDAbord?: (a: A) => string) =>
-    async (a: A, ctx: ContexteAppel): Promise<Dict> => {
-      const username = getUsername(ctx);
-      let c: CompteGit;
-      try {
-        c = new CompteGit(username, await Espace.pour(username), source, appelDe(ctx));
-      } catch (e) {
-        return errGit(`unexpected: ${strExc(e)}`);
-      }
-      if (remoteDAbord !== undefined && lireSousAgent(ctx.meta?.["subagent"])?.type === "pr") {
-        const refus = await refusSansRemote(c, remoteDAbord(a));
-        if (refus !== null) return refus;
-      }
-      return f(c, a, ctx);
-    };
-  const repoOf = (a: { readonly repo: string }): string => a.repo;
+/** Tools of the `git` family, in registration order, each on the sandbox of the call's account (space failure → `unexpected: …`); `remoteFirst`: repository whose remote a `pr` sub-agent needs before anything else. */
+export function outilsGit(callback: RappelGit | null = null): ToolDefinition[] {
+  const source: GitAccount["source"] = callback ?? NO_CALLBACK;
+  const pr: PrPort | null = callback?.ouvrirPr ? { ouvrirPr: callback.ouvrirPr.bind(callback) } : null;
+  const tool = <S extends ToolArgumentsSchema>(
+    name: string,
+    schema: S,
+    run: (c: GitAccount, a: z.output<S>) => Promise<Dict>,
+    remoteFirst?: (a: z.output<S>) => string,
+  ): ToolDefinition =>
+    typedToolFromGolden(goldenGit as Golden, name, {
+      arguments: schema,
+      traiter: async (a, ctx) => {
+        const username = getUsername(ctx);
+        let c: GitAccount;
+        try {
+          c = new GitAccount(username, await Espace.pour(username), source, callerOf(ctx));
+        } catch (e) {
+          return gitError(`unexpected: ${strErreurAnglais(e)}`);
+        }
+        if (remoteFirst !== undefined && lireSousAgent(ctx.meta?.["subagent"])?.type === "pr") {
+          const refusal = await noRemoteRefusal(c, remoteFirst(a));
+          if (refusal !== null) return refusal;
+        }
+        return run(c, a);
+      },
+    });
   return [
-    typedToolFromGolden(g, "git_query", {
-      arguments: gitQueryArgumentsSchema,
-      traiter: surCompte((c, a) => gitQuery(c, a)),
-    }),
-    typedToolFromGolden(g, "git_write", {
-      arguments: gitWriteArgumentsSchema,
-      traiter: surCompte((c, a) => gitWrite(c, a)),
-    }),
-    typedToolFromGolden(g, "git_action", {
-      arguments: gitActionArgumentsSchema,
-      traiter: surCompte((c, a) => gitAction(c, a)),
-    }),
-    typedToolFromGolden(g, "git_rf", {
-      arguments: gitRfArgumentsSchema,
-      traiter: surCompte((c, a) => gitRf(c, a)),
-    }),
-    typedToolFromGolden(g, "git_inspect", {
-      arguments: gitInspectArgumentsSchema,
-      traiter: surCompte((c, a) => gitInspect(c, a)),
-    }),
-    typedToolFromGolden(g, "git_start_work", {
-      arguments: gitStartWorkArgumentsSchema,
-      traiter: surCompte<z.output<typeof gitStartWorkArgumentsSchema>>((c, a) => gitStartWork(c, a), repoOf),
-    }),
-    typedToolFromGolden(g, "git_commit", {
-      arguments: gitCommitArgumentsSchema,
-      traiter: surCompte<z.output<typeof gitCommitArgumentsSchema>>((c, a) => gitCommit(c, a), repoOf),
-    }),
-    typedToolFromGolden(g, "git_submit", {
-      arguments: gitSubmitArgumentsSchema,
-      traiter: surCompte((c, a) => gitSubmit(c, pr, a)),
-    }),
-    typedToolFromGolden(g, "git_abandon", {
-      arguments: gitAbandonArgumentsSchema,
-      traiter: surCompte((c, a) => gitAbandon(c, a)),
-    }),
-    typedToolFromGolden(g, "git_clone", {
-      arguments: gitCloneArgumentsSchema,
-      traiter: surCompte((c, a) => gitClone(c, a)),
-    }),
+    tool("git_query", gitQueryArgumentsSchema, gitQuery),
+    tool("git_write", gitWriteArgumentsSchema, gitWrite),
+    tool("git_action", gitActionArgumentsSchema, gitAction),
+    tool("git_rf", gitRfArgumentsSchema, gitRf),
+    tool("git_inspect", gitInspectArgumentsSchema, gitInspect),
+    tool("git_start_work", gitStartWorkArgumentsSchema, gitStartWork, (a) => a.repo),
+    tool("git_commit", gitCommitArgumentsSchema, gitCommit, (a) => a.repo),
+    tool("git_submit", gitSubmitArgumentsSchema, (c, a) => gitSubmit(c, pr, a)),
+    tool("git_abandon", gitAbandonArgumentsSchema, gitAbandon),
+    tool("git_clone", gitCloneArgumentsSchema, gitClone),
   ];
 }
 
-/** Famille `git` de l'hôte (forme `FabriqueNative`) : espace de chaque appel = bac du compte sous le profil effectif. */
+/** Host `git` family (`FabriqueNative` shape): the space of each call is the account's sandbox under the effective profile. */
 export function familleGit(o: { readonly rappel?: RappelGit | null } = {}): {
   famille: string;
   outils: readonly ToolDefinition[];

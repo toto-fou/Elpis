@@ -1,33 +1,33 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/registre-toolhost.ts — registre des routes REST servies par l'hôte d'outils (`/api/sandbox/*`, `/api/terminal/*`) : méthode, chemin, corps, réponse de succès ; hors main, donc registre à part. */
+/** packages/contracts/src/rest/registre-toolhost.ts — registry of the REST routes served by the tool host (`/api/sandbox/*`, `/api/terminal/*`): method, path, body, success reply; outside main, hence a separate registry. */
 import { motif } from "./registre";
 import type { ContratToolhost } from "./contrat";
 export type { ContratToolhost } from "./contrat";
 
-import { routes as bacFichiers } from "./routes/toolhost/bac-fichiers";
-import { routes as bacInstantanes } from "./routes/toolhost/bac-instantanes";
-import { routes as bacOffice } from "./routes/toolhost/bac-office";
-import { routes as bacGit } from "./routes/toolhost/bac-git";
-import { routes as bacTerminal } from "./routes/toolhost/bac-terminal";
+import { routes as sandboxFiles } from "./routes/toolhost/bac-fichiers";
+import { routes as sandboxSnapshots } from "./routes/toolhost/bac-instantanes";
+import { routes as sandboxOffice } from "./routes/toolhost/bac-office";
+import { routes as sandboxGit } from "./routes/toolhost/sandbox-git";
+import { routes as sandboxTerminal } from "./routes/toolhost/bac-terminal";
 
 /** Domain lists in assembly order, as for `CONTRATS_REST`. */
 export const CONTRATS_REST_TOOLHOST: readonly ContratToolhost[] = [
-  bacFichiers,
-  bacInstantanes,
-  bacOffice,
-  bacGit,
-  bacTerminal,
+  sandboxFiles,
+  sandboxSnapshots,
+  sandboxOffice,
+  sandboxGit,
+  sandboxTerminal,
 ].flatMap((routes) => routes);
 
-const MOTIFS = CONTRATS_REST_TOOLHOST.map((r) => ({
+const PATTERNS = CONTRATS_REST_TOOLHOST.map((r) => ({
   r,
   re: motif(r.chemin),
-  statique: !r.chemin.includes(":"),
+  isStatic: !r.chemin.includes(":"),
 }));
 
-/** Contrat d'une requête concrète de l'hôte (chaîne de requête ignorée) ; un chemin fixe l'emporte sur un chemin paramétré. */
-export function contratToolhostDe(methode: string, url: string): ContratToolhost | undefined {
-  const chemin = url.split("?")[0] ?? url;
-  const candidats = MOTIFS.filter((m) => m.r.methode === methode && m.re.test(chemin));
-  return (candidats.find((m) => m.statique) ?? candidats[0])?.r;
+/** Contract of a concrete host request (query string ignored); a fixed path wins over a parameterized one. */
+export function contratToolhostDe(method: string, url: string): ContratToolhost | undefined {
+  const path = url.split("?")[0] ?? url;
+  const candidates = PATTERNS.filter((m) => m.r.methode === method && m.re.test(path));
+  return (candidates.find((m) => m.isStatic) ?? candidates[0])?.r;
 }

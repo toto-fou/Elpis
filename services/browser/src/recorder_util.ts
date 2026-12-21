@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** services/browser/src/recorder_util.ts — recorder: values of secret fields replaced by an environment variable (one per field), secrets taken out of evaluations and addresses, evaluations noted without being replayed, gestures in <iframe> replayed in their frame. */
+import { masquerSecretsTexte } from "@elpis/security/secrets";
 
 /** Attributes of a field that tell whether it is secret (type, name, id, labels, placeholder). */
 export interface AttributsChamp {
@@ -98,22 +99,16 @@ export function variablePourChamp(
   return variables.get(k)!;
 }
 
-/** `fill`/`type` event of a secret field: value taken out, `secret` = name of the variable (one per field when `variables` is given) that replaces it at replay. */
+/** `fill`/`type` event of a secret field, or whose value reads as a secret: value taken out, `secret` = name of the variable (one per field when `variables` is given) that replaces it at replay. */
 export function masquerSecret<E extends EvenementEnregistre>(
   evt: E,
   champ: AttributsChamp = {},
   variables: Map<string, string> | null = null,
 ): E | (Omit<E, "value" | "text"> & { secret: string }) {
   const l = evt.locator || {};
-  const famille = variableSecrete(champ, [
-    l.name,
-    l.label,
-    l.placeholder,
-    l.test_id,
-    l.css,
-    l.xpath,
-    evt.selector,
-  ]);
+  const famille =
+    variableSecrete(champ, [l.name, l.label, l.placeholder, l.test_id, l.css, l.xpath, evt.selector]) ??
+    (masquerSecretsTexte(String(evt.value ?? evt.text ?? "")).n ? "SECRET" : null);
   if (!famille) return evt;
   const { value: _valeur, text: _texte, ...reste } = evt;
   return { ...reste, secret: variablePourChamp(famille, cleChamp(evt, champ || {}), variables) };
@@ -142,7 +137,7 @@ const PARAMS_SECRETS =
 const estParamSecret = (nom: string): boolean =>
   MOTS_SECRETS.some(([motif]) => motif.test(nom)) || PARAMS_SECRETS.test(nom);
 
-/** Address without credentials (`user:pass@`) nor value of a sensitive parameter (query and fragment: token, key, password, secret, auth, code, session…), replaced by `***`. */
+/** Address without credentials (`user:pass@`) nor value of a sensitive parameter (query and fragment: token, key, password, secret, auth, code, session…, or a value that reads as a secret), replaced by `***`. */
 export function masquerUrl<U>(url: U): U | string {
   if (typeof url !== "string" || !url) return url;
   let u: URL;
@@ -161,7 +156,7 @@ export function masquerUrl<U>(url: U): U | string {
   const masquer = (params: URLSearchParams): boolean => {
     let touche = false;
     for (const nom of new Set(params.keys()))
-      if (estParamSecret(nom)) {
+      if (estParamSecret(nom) || params.getAll(nom).some((v) => masquerSecretsTexte(v).n)) {
         params.set(nom, "***");
         touche = true;
       }

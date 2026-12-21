@@ -7,7 +7,7 @@ import { reducedMotion } from "../../platform/motion";
 import { escapeHtml } from "../../utils/pure-utils";
 import { enrichBlock } from "../chat/render/enrichment";
 import { wrapCodeBlocks } from "../chat/render/code-blocks";
-import { markdownEngine } from "../chat/render/instance";
+import { markdownEngine, purifier } from "../chat/render/instance";
 import { log } from "../../platform/log";
 
 const KEY_MARKER = /^<!--\s*aide:\s*([a-z0-9-]+)\s*-->\s*$/;
@@ -253,8 +253,7 @@ function renderSection(md: string): string {
   if (html !== undefined) return html;
   markdownEngine();
   try {
-    const out = marked.parse(md);
-    html = typeof out === "string" ? wrapCodeBlocks(out) : escapeHtml(md);
+    html = purifier()(marked.parser(marked.lexer(md)), wrapCodeBlocks);
   } catch {
     html = escapeHtml(md);
   }

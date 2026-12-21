@@ -54,16 +54,6 @@
         "deny": "Non",
         "deny_help": "Ne peut ni charger ni décharger"
       }
-    },
-    "share": {
-      "aria": "Partager",
-      "title": "Transférer",
-      "group": "Groupe :",
-      "select_all": "Sélectionner tous les membres visibles",
-      "no_member": "Aucun membre disponible.",
-      "sending": "Envoi…",
-      "send": "Envoyer",
-      "quoted": "\"{{title}}\""
     }
   },
   "secrets": {
@@ -1662,7 +1652,6 @@
     "delete_failed": "Suppression impossible : demandez à votre administrateur.",
     "delete_unconfirmed": "Suppression non confirmée : vérifiez la liste ou demandez à votre administrateur.",
     "ax": {
-      "unavailable": "Mémoire AX indisponible : demandez à votre administrateur.",
       "delete_failed": "Suppression impossible : demandez à votre administrateur.",
       "credentials_deleted": "Credentials supprimes",
       "mark_failed": "Marquage impossible : demandez à votre administrateur.",
@@ -1671,8 +1660,6 @@
       "wipe": "Effacer",
       "wipe_failed": "Effacement impossible : demandez à votre administrateur.",
       "unconfirmed": "Opération non confirmée : vérifiez la liste ou demandez à votre administrateur.",
-      "tree_unavailable": "Arbre de {{site}} indisponible : demandez à votre administrateur.",
-      "empty_tree": "(vide)",
       "delete_site_with_credentials": "Supprimer le site \"{{site}}\" ET ses credentials ? Action irreversible.",
       "delete_site": "Supprimer le site \"{{site}}\" (garde les credentials) ?",
       "site_deleted": "Site supprime : {{nodes}} noeuds, {{transitions}} transitions",

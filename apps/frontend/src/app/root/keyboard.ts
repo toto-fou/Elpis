@@ -57,7 +57,6 @@ export function createKeyboard(s: KeyboardState) {
   const largeModalOpen = computed(() => {
     const r = m.settings;
     const c = m.chat;
-    const a = m.admin;
     const e = m.editor;
     return !!(
       isOn(r?.showSettingsModal) ||
@@ -71,12 +70,12 @@ export function createKeyboard(s: KeyboardState) {
       isOn(c?.runDetails) ||
       !!c?.assistantForm.value.open ||
       !!c?.templateFill.open ||
-      isOn(a?.showAxModal) ||
+      isOn(m.ax?.showAxModal) ||
       isOn(e?.showGitCloneModal) ||
       isOn(e?.showGitRemoteModal) ||
       isOn(e?.showGitPushAuth) ||
       isOn(e?.showGitMergeModal) ||
-      isOn(a?.resetTarget) ||
+      isOn(m.admin?.resetTarget) ||
       isOn(m.auth?.showNewUserModal) ||
       isOn(m.routines?.routineIsEditing)
     );
@@ -209,8 +208,8 @@ export function createKeyboard(s: KeyboardState) {
       c.closeTaskModal();
       return true;
     }
-    if (a?.showAxModal.value) {
-      a.showAxModal.value = false;
+    if (m.ax?.showAxModal.value) {
+      m.ax.showAxModal.value = false;
       return true;
     }
     if (ed?.quickOpenVisible.value) {

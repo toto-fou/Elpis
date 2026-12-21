@@ -38,7 +38,6 @@
     "restore_failed": "Your current chat could not be restored. Reopen it from the history, or ask your administrator if the problem persists."
   },
   "chunks": {
-    "console": "Console",
     "settings": "Settings",
     "mcp": "MCP",
     "git": "Git",

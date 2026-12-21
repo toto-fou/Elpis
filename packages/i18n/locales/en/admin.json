@@ -54,16 +54,6 @@
         "deny": "No",
         "deny_help": "Can neither load nor unload"
       }
-    },
-    "share": {
-      "aria": "Share",
-      "title": "Transfer",
-      "group": "Group:",
-      "select_all": "Select all visible members",
-      "no_member": "No member available.",
-      "sending": "Sending…",
-      "send": "Send",
-      "quoted": "\"{{title}}\""
     }
   },
   "secrets": {
@@ -1645,7 +1635,6 @@
     "delete_failed": "Deletion failed: ask your administrator.",
     "delete_unconfirmed": "Deletion not confirmed: check the list or ask your administrator.",
     "ax": {
-      "unavailable": "AX memory unavailable: ask your administrator.",
       "delete_failed": "Deletion failed: ask your administrator.",
       "credentials_deleted": "Credentials deleted",
       "mark_failed": "Could not mark: ask your administrator.",
@@ -1654,8 +1643,6 @@
       "wipe": "Erase",
       "wipe_failed": "Could not erase: ask your administrator.",
       "unconfirmed": "Operation not confirmed: check the list or ask your administrator.",
-      "tree_unavailable": "Tree of {{site}} unavailable: ask your administrator.",
-      "empty_tree": "(empty)",
       "delete_site_with_credentials": "Delete the site \"{{site}}\" AND its credentials? This cannot be undone.",
       "delete_site": "Delete the site \"{{site}}\" (keeps the credentials)?",
       "site_deleted": "Site deleted: {{nodes}} nodes, {{transitions}} transitions",

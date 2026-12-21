@@ -5,6 +5,7 @@ import { log } from "../../platform/log";
 import { computed, nextTick, onScopeDispose, ref, watch } from "vue";
 
 import { canonPath } from "../../utils/pure-utils";
+import { slideEnd } from "../common/glide";
 import type { SessionManager } from "../auth/session";
 import { setupEditorTerminal } from "../terminal/sessions";
 import { setupEditorShortcutsHelp } from "./shortcuts-help";
@@ -12,6 +13,7 @@ import { setupEditorPreview } from "./preview";
 import { withAdvice } from "./failure";
 import { setupEditorStatusBar } from "./status-bar";
 import { loadMonaco } from "./loader";
+import type { Monaco } from "./monaco";
 import { setupEditorDiff } from "./diff";
 import { setupEditorDisk } from "./disk";
 import { applyEdit, replaceContent } from "./model-writing";
@@ -117,7 +119,6 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
       monacoRef.originalModel = d?.original ?? null;
       return d;
     },
-    smoothOpenLayout: () => page._smoothOpenLayout(),
     closeEditorCtxMenu: () => tools.closeEditorCtxMenu(),
     openEditorCtxMenu: (ev) => tools._openEditorCtxMenu(ev),
     editorCtxComplete: () => ai.editorCtxComplete(),
@@ -595,25 +596,26 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
   > | null = null;
   let imageQueued = false;
 
-  /** Creates the editors once (concurrent calls shared); loads the Monaco module on the first call. */
-  function initMonaco(): Promise<void> {
-    if (monacoRef.instance) return Promise.resolve();
-    if (monacoRef.initPromise) return monacoRef.initPromise;
-    const monaco = window.monaco;
-    if (!monaco) {
-      monacoRef.initPromise = loadMonaco()
-        .then(() => {
-          monacoRef.initPromise = null;
-          return initMonaco();
-        })
-        .catch(() => {
-          monacoRef.initPromise = null;
-        });
-      return monacoRef.initPromise;
-    }
-    monacoRef.initPromise = Promise.resolve().then(() => {
+  /** Monaco; on its first load, its evaluation, its languages and the editors that follow are a task each: a press or a key gets through in between. */
+  async function readyMonaco(): Promise<Monaco> {
+    if (window.monaco) return window.monaco;
+    const pause = (): Promise<void> => new Promise((resolve) => setTimeout(resolve));
+    const monaco = await loadMonaco();
+    await pause();
+    registerRobotFramework(monaco);
+    await pause();
+    return monaco;
+  }
+
+  const panelSlid = (): Promise<void> => slideEnd(document.querySelector("[data-editor-root]"));
+
+  /** Creates the editors once (concurrent calls shared), the panel in place: their work would take frames from its slide. Loads the Monaco module on the first call, a later call tries again after a failure. */
+  async function initMonaco(): Promise<void> {
+    await panelSlid();
+    if (monacoRef.instance) return;
+    const create = (monaco: Monaco): void => {
       const el = document.getElementById("monaco-editor");
-      if (!el) return;
+      if (!el) throw new Error("no editor on the page");
       registerRobotFramework(monaco);
       const blurSave = (): boolean => settings.value?.editor_auto_save === "on_blur";
       editors = createEditors(
@@ -684,12 +686,11 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
               void saving.saveEditorContent({ path: p });
           },
           resize() {
-            // No layout per frame during the opening animation (jank).
-            if (showEditor.value && settings.value.enable_editor && !page.opening() && !imageQueued) {
+            if (showEditor.value && settings.value.enable_editor && !imageQueued) {
               imageQueued = true;
               requestAnimationFrame(() => {
                 imageQueued = false;
-                page._forceLayout();
+                page.robustLayout();
               });
             }
           },
@@ -703,8 +704,27 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
       setTimeout(() => {
         void _maybeRestoreRescued();
       }, 0);
-    });
+    };
+    monacoRef.initPromise ??= readyMonaco()
+      .then(create)
+      .catch((err: unknown) => {
+        log.warn("[editor] Monaco not started, tried again at the next opening:", err);
+        monacoRef.initPromise = null;
+      });
     return monacoRef.initPromise;
+  }
+
+  /** Releases the editors, whose elements leave the page or no longer serve: the next opening creates new ones. */
+  function releaseEditors(): void {
+    editors?.dispose();
+    editors = null;
+    Object.assign(monacoRef, {
+      instance: null,
+      instance2: null,
+      diff: null,
+      initPromise: null,
+      originalModel: null,
+    });
   }
 
   /** Releases editors, models, terminals, streams, timers and polls (session end, editor disabled). */
@@ -720,15 +740,7 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     e.isTypingEffect.value = false;
     isEditorDirty.value = false;
     registry.disposeAll();
-    if (editors) {
-      editors.dispose();
-      editors = null;
-    }
-    monacoRef.instance = null;
-    monacoRef.instance2 = null;
-    monacoRef.diff = null;
-    monacoRef.initPromise = null;
-    monacoRef.originalModel = null;
+    releaseEditors();
     e.pathsNeedingReload.clear();
     for (const k of Object.keys(originalFileContent)) delete originalFileContent[k];
     for (const k of Object.keys(e.tabViewStates)) delete e.tabViewStates[k];
@@ -750,11 +762,14 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     showEditor.value = !showEditor.value;
     if (!showEditor.value) return;
     void fs.loadSandboxFiles();
-    await nextTick();
+    await panelSlid();
+    // Closed before it was there: nothing to start.
+    if (!showEditor.value) return;
     await initMonaco();
+    if (!showEditor.value) return;
     const p = activeTabPath.value;
     if (!p) {
-      page._smoothOpenLayout();
+      page.robustLayout();
       return;
     }
     const reread = !modelOk(p) || e.pathsNeedingReload.has(p);
@@ -771,11 +786,12 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
       log.debug("[editor] editor already disposed:", err);
     }
     tabs._restoreViewStateFor(p);
-    page._smoothOpenLayout();
+    page.robustLayout();
   }
 
-  /** Session-end cleanup: Git state (credentials prefilled), terminals, viewers. */
+  /** Session-end cleanup, signed out or expired: editors, Git state (credentials prefilled), terminals, viewers. */
   function resetOnLogout(): void {
+    releaseEditors();
     try {
       git.resetOnLogout();
     } catch (err) {
@@ -923,6 +939,7 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     monacoRef,
     models,
     initMonaco,
+    editorHasTabs: tabMemory.hasTabs,
     toggleEditor,
     openFile: tabs.openFile,
     refreshPreview: preview.refreshPreview,

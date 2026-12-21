@@ -41,12 +41,6 @@ export interface CtxAuth {
   readonly showEditor?: Ref<boolean>;
   readonly openTabs?: Ref<unknown[]>;
   readonly models?: Record<string, Disposable>;
-  readonly monacoRef?: {
-    instance: Disposable | null;
-    diff: Disposable | null;
-    initPromise: unknown;
-    originalModel: unknown;
-  };
   loadSettingsData?(): unknown;
   loadChatsList?(): unknown;
   loadSandboxFiles?(): unknown;
@@ -66,7 +60,6 @@ interface AuthDeps {
 /** Globals set by `index.html`/`admin.html` and read here. */
 export interface ElpisWindow {
   __ADMIN_ONLY_MODE__?: unknown;
-  __APP_MODE__?: unknown;
   __ADMIN_APP_URL__?: unknown;
   __MAIN_APP_URL__?: unknown;
   location: { href: string };
@@ -83,7 +76,6 @@ const publicConfigSchema = z.looseObject({
   app_logo_url: z.unknown().optional(),
   admin_url: z.unknown().optional(),
   main_url: z.unknown().optional(),
-  app_mode: z.unknown().optional(),
   features: recordSchema.nullish(),
   i18n: recordSchema.nullish(),
   login_methods: z.unknown().optional(),
@@ -154,11 +146,6 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
   );
   let returnHandled = false;
 
-  const isSplitMode = (): boolean => {
-    const mode = pageWin().__APP_MODE__ || "";
-    return mode === "main" || mode === "admin" || !!ctx.adminAppUrl?.value;
-  };
-
   async function loadPublicConfig(): Promise<void> {
     const r = await http.request("/api/public-config", {}, { schema: publicConfigSchema, ignore401: true });
     if (r.type !== "ok") return;
@@ -205,7 +192,6 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
       pageWin().__MAIN_APP_URL__ = data.main_url;
       if (ctx.mainAppUrl && ctx.mainAppUrl.value !== undefined) ctx.mainAppUrl.value = data.main_url;
     }
-    if (data.app_mode) pageWin().__APP_MODE__ = data.app_mode;
     if (data.features && ctx.features?.value) {
       const f = data.features;
       ctx.features.value = {
@@ -317,9 +303,6 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
             user.value = null;
             leaveProvider(loggedOut);
           }
-        } else if (data.is_admin && !isSplitMode()) {
-          isAdminView.value = true;
-          runInBackground(ctx.loadUsers);
         }
       } else if (r.type === "network") {
         loginError.value = t("auth:errors.offline");
@@ -357,9 +340,6 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
         showToast(t("auth:toast.password_updated"));
         if (pageWin().__ADMIN_ONLY_MODE__) {
           if (user.value && user.value.is_admin) runInBackground(ctx.loadUsers);
-        } else if (user.value && user.value.is_admin && !isSplitMode()) {
-          isAdminView.value = true;
-          runInBackground(ctx.loadUsers);
         }
       } else if (r.type === "expired") {
         // No signed-in session to announce here: the sign-in card takes over, with its message.
@@ -443,21 +423,6 @@ export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
     if (models) {
       for (const m of Object.values(models)) attempt(() => m.dispose());
       for (const k of Object.keys(models)) delete models[k];
-    }
-    const monaco = ctx.monacoRef;
-    if (monaco) {
-      if (monaco.instance) {
-        const i = monaco.instance;
-        attempt(() => i.dispose());
-        monaco.instance = null;
-      }
-      if (monaco.diff) {
-        const d = monaco.diff;
-        attempt(() => d.dispose());
-        monaco.diff = null;
-      }
-      monaco.initPromise = null;
-      monaco.originalModel = null;
     }
     attempt(() => ctx.resetChatOnLogout?.(true));
     attempt(() => ctx.resetEditorOnLogout?.());

@@ -8,7 +8,6 @@ declare global {
     __ADMIN_ONLY_MODE__?: unknown;
     __ADMIN_APP_URL__?: unknown;
     __MAIN_APP_URL__?: unknown;
-    __APP_MODE__?: unknown;
   }
 }
 

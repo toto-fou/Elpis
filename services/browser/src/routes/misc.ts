@@ -174,9 +174,10 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
       try {
         if (!req.session!.traceActive)
           return res.json({ ok: false, error: "tracing not active (start the session with trace=true)" });
-        const file = `trace_${req.body.session_id}_${Date.now()}.zip`;
+        const { id } = req.session!;
+        const file = `trace_${id}_${Date.now()}.zip`;
         // Among the recordings of the session: a trace its account did not get is given again when the session closes.
-        const local = path.join(RECORDINGS_DIR, req.sessionId!, file);
+        const local = path.join(RECORDINGS_DIR, id, file);
         await req.session!.context.tracing.stop({ path: local });
         req.session!.traceActive = false;
         const given = await giveFile(`downloads/${req.session!.group}`, file, local);

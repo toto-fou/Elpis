@@ -29,9 +29,9 @@ export const OFFICIAL_TRY_MS = 2500;
 type Recording = GivenFile | { file: string; error: string };
 
 /** Files of a session that ended: its images removed, what it recorded (HAR, videos) given to its account. */
-async function settleFiles(sid: string, group: string): Promise<Recording[]> {
-  cleanupSessionScreenshots(sid);
-  const dir = path.join(RECORDINGS_DIR, sid);
+async function settleFiles({ id, group }: Session): Promise<Recording[]> {
+  cleanupSessionScreenshots(id);
+  const dir = path.join(RECORDINGS_DIR, id);
   if (!fs.existsSync(dir)) return [];
   const given = await Promise.all(
     fs.readdirSync(dir).map((file) =>
@@ -73,7 +73,7 @@ export async function closeSession(
     noteFailure("sessions.closeSession", e);
     /* already closed */
   }
-  return settleFiles(sid, s.group);
+  return settleFiles(s);
 }
 
 // Live session of `owner` as [sid, session], or null; a session whose page crashed is closed on the way so the caller can create a clean one, and one opened with a TLS policy (for a vault secret) is never taken back.
@@ -198,11 +198,11 @@ async function _launchBrowser(ctx: ServiceContext): Promise<Browser> {
   browser.on("disconnected", () => {
     console.warn("[GLOBAL] Browser disconnected, reset...");
     ctx.navigateur = null;
-    const lost = [...ctx.sessions];
+    const lost = [...ctx.sessions.values()];
     ctx.sessions.clear();
     // A video is complete some 25 ms after Chromium is gone (measured): a second leaves a margin.
     setTimeout(() => {
-      for (const [sid, { group }] of lost) settleFiles(sid, group).catch(tolerated("sessions.disconnected"));
+      for (const s of lost) settleFiles(s).catch(tolerated("sessions.disconnected"));
     }, 1000);
   });
   return browser;

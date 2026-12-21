@@ -41,6 +41,7 @@ test("closeSession: a context that fails to close is warned about, never an unha
   const ctx = creerContexte(0);
   let closed = false;
   ctx.sessions.set("sid-0002", {
+    id: "sid-0002",
     _lock: makeLock(),
     context: {
       close: async () => {

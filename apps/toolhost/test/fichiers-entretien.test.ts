@@ -43,7 +43,11 @@ describe("thread des remplacements", () => {
     const voisine = new SessionCalcul();
     const debut = Date.now();
     const [r, autre] = await Promise.all([
-      avecFilCalcul((fil) => fil.lot(CATASTROPHE, ["a.txt"], [TEXTE], 10, Date.now() + 300)),
+      // Thread started first: on a loaded machine its start alone can outlast the 300 ms, and the batch would then stop before the regex.
+      avecFilCalcul(async (fil) => {
+        await fil.un(SIMPLE, { kind: "file" }, Buffer.from("aa"));
+        return fil.lot(CATASTROPHE, ["a.txt"], [TEXTE], 10, Date.now() + 300);
+      }),
       voisine.un(SIMPLE, { kind: "file" }, Buffer.from("aa")),
     ]);
     clearInterval(minuterie);

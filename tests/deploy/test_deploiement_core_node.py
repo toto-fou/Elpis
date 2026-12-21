@@ -433,7 +433,7 @@ def test_doctor_navigateur_dans_la_sandbox_seulement(racine):
 
 FAUX_CORE = """#!/bin/sh
 [ "$1" = -v ] && { echo v24.21.0; exit 0; }
-case " $* " in *" --familles-relayees "*) echo git; exit 0 ;; esac
+case " $* " in *" --familles-relayees "*) echo git; exit 0 ;; *" config "*) exit 0 ;; esac
 case "${FAUX_CORE:-vivant}" in
     vivant) echo "core $APP_MODE en route"; exec sleep 60 ;;
     *) echo "erreur fatale au démarrage de $APP_MODE"; exit 1 ;;
@@ -517,7 +517,7 @@ CODE_REDEMARRAGE = 75
 
 FAUX_CORE_RELANCABLE = """#!/bin/bash
 [ "$1" = -v ] && { echo v24.21.0; exit 0; }
-case " $* " in *" --familles-relayees "*) echo git; exit 0 ;; esac
+case " $* " in *" --familles-relayees "*) echo git; exit 0 ;; *" config "*) exit 0 ;; esac
 echo "demarrage $APP_MODE $$"
 trap 'echo "HUP $APP_MODE"; exit 75' HUP
 trap 'echo "TERM $APP_MODE"; exit 0' TERM

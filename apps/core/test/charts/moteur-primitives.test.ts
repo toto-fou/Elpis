@@ -77,7 +77,7 @@ describe("arithmetic as Python does it", () => {
     ["somme", "sum() compensated as Python 3.13 does (integers, then floats)"],
     ["fsomme", "math.fsum"],
     ["statistiques", "statistics: quartiles, median, mean"],
-    ["puissances", "cube root and log2"],
+    ["puissances", "cube root and log2 (without the inputs where pow differs with FMA)"],
     ["plancher_log10", "floor of log10 and the power of ten above it"],
     ["p10_negatives", "negative powers of ten"],
     ["divisions", "a // b on floats"],

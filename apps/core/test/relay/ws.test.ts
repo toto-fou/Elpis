@@ -158,6 +158,11 @@ describe("relais WebSocket : messages et identité", () => {
   });
 
   it("gros message binaire intact ; au-delà de 16 Mio, fermeture 1009 comme uvicorn", async () => {
+    // A 150 ms heartbeat cuts the link while the 16 MiB are still on their way, and the client then loses the 1009.
+    await banc.fermer();
+    banc = await monterBanc({ battementMs: 60_000 });
+    banc.manifeste({ main: { url: hote.url, token: JETON, relay: true } });
+    cookie = await banc.connecter(1);
     const c = await ouvrirWs(banc, "/ws/terminal/gros", { cookie });
     const charge = Buffer.alloc(5 * 1024 * 1024, 9);
     c.ws.send(charge, { binary: true });

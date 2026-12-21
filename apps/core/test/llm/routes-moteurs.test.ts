@@ -44,12 +44,16 @@ let dossier: string;
 const envAvant = {
   ELPIS_AUDIT_DIR: process.env["ELPIS_AUDIT_DIR"],
   ELPIS_ENGINE_ACCESS_DIR: process.env["ELPIS_ENGINE_ACCESS_DIR"],
+  LLAMA_IP: process.env["LLAMA_IP"],
+  LLAMA_PORT: process.env["LLAMA_PORT"],
 };
 
 beforeAll(() => {
   dossier = mkdtempSync(path.join(tmpdir(), "elpis-routes-moteurs-"));
   process.env["ELPIS_AUDIT_DIR"] = path.join(dossier, "audit");
   process.env["ELPIS_ENGINE_ACCESS_DIR"] = path.join(dossier, "acces");
+  delete process.env["LLAMA_IP"];
+  delete process.env["LLAMA_PORT"];
   oublierConfigurationAudit();
   configurerChiffrement({ cleEnv: "unit-test-master-key", fichierCle: path.join(dossier, ".k") });
   configurerCoffre({

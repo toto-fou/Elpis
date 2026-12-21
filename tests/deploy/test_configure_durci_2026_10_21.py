@@ -107,6 +107,7 @@ def test_step_access_acme_refuse_un_domaine_invalide(conf, monkeypatch):
             return None
     a = Arguments(https="acme", domain="evil host", acme_email="", host="")
     monkeypatch.setattr(conf, "port_in_use", lambda p: False)
+    monkeypatch.setattr(conf.shutil, "which", lambda nom: f"/usr/bin/{nom}")
     with pytest.raises(SystemExit) as e:
         conf.step_access(conf.Prompter(False), a, {}, {})
     assert e.value.code == 2

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/observability/series.test.ts — fuseaux (zoneinfo, heure locale de la libc) et calendrier des séries rejoués sur des vecteurs figés (vecteurs). */
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +17,9 @@ import {
 import type { Agregat, Fuseau, PlanSeaux } from "../../src/observability/series";
 
 type FuseauVecteur = string | [number, string];
+
+/** TZif files of the tzdata the vectors were recorded with: the machine's own may already follow newer rules. */
+const ZONES = [fileURLToPath(new URL("../vecteurs/zoneinfo-2026a", import.meta.url))];
 
 const { entrees, sorties } = JSON.parse(
   readFileSync(new URL("../vecteurs/observabilite-series.json", import.meta.url), "utf8"),
@@ -50,7 +54,7 @@ function rendu(p: PlanSeaux): PlanRendu {
 }
 
 function fuseau(f: FuseauVecteur): Fuseau {
-  if (typeof f === "string") return { zone: zoneNommee(f), decalageFixe: 0, nom: f, serveur: false };
+  if (typeof f === "string") return { zone: zoneNommee(f, ZONES), decalageFixe: 0, nom: f, serveur: false };
   return { zone: null, decalageFixe: f[0], nom: f[1], serveur: true };
 }
 
@@ -59,7 +63,7 @@ function plan(i: number): PlanSeaux {
   return planBuckets(since, until, gran, fuseau(f));
 }
 describe.each(entrees.zones)("zone %s", (nom) => {
-  const zone = zoneNommee(nom);
+  const zone = zoneNommee(nom, ZONES);
 
   it("fromutc : décalage, abréviation et repli de chaque instant", () => {
     const obtenus = (sorties.instants[nom] ?? []).map(([ts]) => {

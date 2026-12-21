@@ -64,6 +64,10 @@ const { createVoicePlayer } = require("../../apps/frontend/src/features/voice/pl
 const { createVoice } = require("../../apps/frontend/src/features/voice/voice.ts");
 
 const attends = (ms) => new Promise((r) => setTimeout(r, ms || 0));
+/** Waits until `cond()` holds, 2 s at most. */
+async function jusqua(cond) {
+  for (let i = 0; i < 400 && !cond(); i++) await attends(5);
+}
 
 (async () => {
   /** HttpClient sur un faux fetch : chaque appel reste en attente jusqu'à ``rends(i)``,
@@ -116,17 +120,20 @@ const attends = (ms) => new Promise((r) => setTimeout(r, ms || 0));
     const net = fauxReseau();
     const erreurs = [];
     const p = createVoicePlayer({ http: net.http, onError: (m) => erreurs.push(m) });
+    const avant = lecteurs.length;
     p.enqueue("Première phrase.", false);
+    await jusqua(() => net.appels.length > 0);
     net.rends(0);
-    await attends(5);
+    await jusqua(() => lecteurs.length > avant && !lecteurs[lecteurs.length - 1].paused);
     const audio = lecteurs[lecteurs.length - 1];
-    assert.equal(audio.paused, false, "la première phrase devait jouer");
+    assert.equal(audio && audio.paused, false, "la première phrase devait jouer");
     p.stop();
     await attends(120); // fondu de 60 ms
+    const appels = net.appels.length;
     p.enqueue("Après le stop.", false);
-    await attends(5);
+    await jusqua(() => net.appels.length > appels);
     net.rends(net.appels.length - 1);
-    await attends(5);
+    await jusqua(() => !audio.paused);
     assert.equal(audio.paused, false, "plus rien ne se lit après un Stop");
     assert.deepEqual(erreurs, []);
   });

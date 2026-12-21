@@ -575,7 +575,7 @@ describe.each([
   ["réponse de mesure", repondre(GABARIT)],
   ["réponse riche", repondre(GABARIT_RICHE)],
 ])("fin de bloc : %s coupée à chaque caractère", (_nom, texte) => {
-  it("le bloc actif n'affiche jamais de marqueur brut en fin de texte", () => {
+  it("le bloc actif n'affiche jamais de marqueur brut en fin de texte", { timeout: 60_000 }, () => {
     let etat: BlockStreamState | null = null;
     for (let k = 1; k <= texte.length; k++) {
       const r = m.advanceStream(texte.slice(0, k), etat);

@@ -546,7 +546,9 @@
       "loading": "Chargement...",
       "empty_tree": "(vide)",
       "admin_note": "Actions de suppression disponibles dans le panel admin.",
-      "manage": "Gérer"
+      "manage": "Gérer",
+      "unavailable": "Mémoire AX indisponible : demandez à votre administrateur.",
+      "tree_unavailable": "Arbre de {{site}} indisponible : demandez à votre administrateur."
     },
     "model_props": {
       "label": "Propriétés du modèle",

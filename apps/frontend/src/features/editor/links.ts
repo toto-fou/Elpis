@@ -78,7 +78,6 @@ export interface EditorLinks {
   rightEditor(): CodeEditor | null;
   /** Diff editor and original model, created when first needed. */
   diffs(): { diff: DiffEditor; original: Model } | null;
-  smoothOpenLayout(): void;
   closeEditorCtxMenu(): void;
   openEditorCtxMenu(e: MouseEvent): void;
   editorCtxComplete(): Promise<void>;

@@ -12,6 +12,7 @@ import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import GenerationRow from "./GenerationRow.vue";
+import { reducedMotion } from "../../platform/motion";
 
 interface Field {
   key: NumberKey;
@@ -163,7 +164,7 @@ const SEGMENT_INACTIVE = "text-slate-600 hover:text-slate-800";
 </script>
 
 <template>
-  <Transition name="volet" v-bind="hooks">
+  <Transition name="volet" :css="reducedMotion()" v-bind="hooks">
     <div
       v-show="settings.showSamplingPanel"
       class="elpis-slide-panel w-[320px] h-full shrink-0 flex flex-col bg-slate-50 z-20 border-l border-slate-200 rounded-l-[10px] overflow-hidden"
@@ -223,7 +224,7 @@ const SEGMENT_INACTIVE = "text-slate-600 hover:text-slate-800";
                 type="button"
                 class="text-xs font-medium text-blue-600 hover:text-blue-700 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                 :title="t('settings:generation.compaction_title')"
-                data-precharge="reglages"
+                data-precharge="settings"
                 @click="settings.openSettingsTab('compaction')"
               >
                 {{ t("settings:generation.adjust") }}

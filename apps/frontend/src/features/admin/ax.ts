@@ -2,15 +2,11 @@
 /** apps/frontend/src/features/admin/ax.ts — AX memory (sites visited by the assistant browser): list, ASCII tree, deletions and "stale" marking, single or grouped. */
 import type { Ref } from "vue";
 
-import { asObjectArray, asNumber, asObject, asString } from "../../utils/json-read";
-import { objectSchema, reportFailure, reportReadFailure } from "./failure";
+import { asNumber, asObject } from "../../utils/json-read";
+import { createAxMemory } from "../chat/modals/ax-memory";
+import { objectSchema, reportFailure } from "./failure";
 import type { BaseAdmin } from "./state";
 import { t } from "../../platform/i18n";
-
-interface SiteAx {
-  site: string;
-  [key: string]: unknown;
-}
 
 const ambiguous = () => ({ ambigu: t("admin:connections.ax.unconfirmed") });
 
@@ -22,58 +18,14 @@ export function createAx(b: BaseAdmin) {
     ctx.openTypedConfirm
       ? ctx.openTypedConfirm(title, message, word, label)
       : openConfirm(title, message, true, label);
-  const axSites: Ref<SiteAx[]> = ref([]);
+  const memory = createAxMemory(b);
+  const { axSites, axExpanded, axTrees, toggleAxSite } = memory;
   const axSelected: Ref<string[]> = ref([]);
-  const axExpanded: Ref<Record<string, boolean>> = ref({});
-  const axTrees: Ref<Record<string, string>> = ref({});
-  const axTreeLoading: Ref<Record<string, boolean>> = ref({});
-  const axLoading = ref(false);
-  const showAxModal = ref(false);
 
   async function loadAxSites(): Promise<void> {
-    axLoading.value = true;
-    try {
-      const r = await http.request("/api/ax/sites", {}, { schema: objectSchema });
-      if (r.type !== "ok") {
-        reportReadFailure(ctx, r, t("admin:connections.ax.unavailable"));
-        return;
-      }
-      axSites.value = asObjectArray(r.value["sites"]) as SiteAx[];
-      axSelected.value = [];
-    } finally {
-      axLoading.value = false;
-    }
-  }
-  async function openAxModal(): Promise<void> {
-    showAxModal.value = true;
-    await loadAxSites();
+    if (await memory.loadAxSites()) axSelected.value = [];
   }
 
-  async function toggleAxSite(site: string): Promise<void> {
-    if (axExpanded.value[site]) {
-      axExpanded.value = { ...axExpanded.value, [site]: false };
-      return;
-    }
-    axExpanded.value = { ...axExpanded.value, [site]: true };
-    if (!axTrees.value[site]) {
-      axTreeLoading.value = { ...axTreeLoading.value, [site]: true };
-      try {
-        const r = await http.request(
-          "/api/ax/sites/" + encodeURIComponent(site) + "/tree-ascii",
-          {},
-          { schema: objectSchema },
-        );
-        if (r.type === "ok")
-          axTrees.value = {
-            ...axTrees.value,
-            [site]: asString(r.value["ascii"]) || t("admin:connections.ax.empty_tree"),
-          };
-        else reportFailure(ctx, r, t("admin:connections.ax.tree_unavailable", { site }));
-      } finally {
-        axTreeLoading.value = { ...axTreeLoading.value, [site]: false };
-      }
-    }
-  }
   function toggleSelectAllAx(ev: Event): void {
     const checked = ev.target instanceof HTMLInputElement && ev.target.checked;
     axSelected.value = checked ? axSites.value.map((s) => s.site) : [];
@@ -217,16 +169,9 @@ export function createAx(b: BaseAdmin) {
   }
 
   return {
-    axSites,
+    ...memory,
     axSelected,
-    axExpanded,
-    axTrees,
-    axTreeLoading,
-    axLoading,
-    showAxModal,
-    openAxModal,
     loadAxSites,
-    toggleAxSite,
     toggleSelectAllAx,
     deleteSite,
     deleteCreds,

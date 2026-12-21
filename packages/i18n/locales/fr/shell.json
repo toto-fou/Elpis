@@ -39,7 +39,6 @@
     "restore_failed": "Votre conversation en cours n'a pas pu être restaurée. Rouvrez-la depuis l'historique, ou demandez à votre administrateur si le problème persiste."
   },
   "chunks": {
-    "console": "La console",
     "settings": "Paramètres",
     "mcp": "La gestion MCP",
     "git": "Git",

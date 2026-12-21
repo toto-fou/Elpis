@@ -14,6 +14,7 @@ import { StreamTracker } from "../stream-tracker";
 import { endTurn } from "./turn-end.ts";
 import type { ReadRun } from "./state.ts";
 import { fmtTokens } from "./formats.ts";
+import { bubbleHead } from "../list/grouping.ts";
 import { WAITING_PHRASES } from "./waiting-phrase.ts";
 import type { ChatCore } from "./links.ts";
 import { captureSession } from "../../auth/session-guard";
@@ -885,7 +886,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     await doGenerate(true);
   }
 
-  // Regenerate: truncation from the reply (confirmation if messages follow).
+  // Regenerate: truncation from the head of the displayed bubble, so a reply resumed by background tasks starts again from the user's message (confirmation if messages follow).
   async function retryGeneration(index: number): Promise<void> {
     if (r.isStreaming.value) return;
     const msgs = r.messages.value;
@@ -902,7 +903,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       );
       if (!ok) return;
     }
-    msgs.splice(index);
+    msgs.splice(bubbleHead(msgs, index));
     l.resetDiffCardState();
     await generateResponse();
   }

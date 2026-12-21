@@ -503,7 +503,7 @@ describe("exécuteur", () => {
     );
   });
 
-  it("skills : bloc (index et attachés) ajouté au prompt système ou devenu système ; sans skill attaché, l'index seul ; serveur intégré toujours là", async () => {
+  it("skills : bloc (index et attachés) ajouté au prompt système, ou au socle sans prompt système ; sans skill attaché, l'index seul ; serveur intégré toujours là", async () => {
     const seen: unknown[] = [];
     state.block = async (uid, ids) => {
       seen.push([uid, [...(ids as string[])]]);
@@ -527,7 +527,7 @@ describe("exécuteur", () => {
     const c = await routine({ skills: ["veille"] });
     await makeScheduler(capture).executeRun(c, await admit(c));
     expect(messages[1]).toEqual([
-      { role: "system", content: "BLOC-SEUL" },
+      { role: "system", content: `${config.SYSTEM_PROMPT_DEFAULT.trim()}\n\nBLOC-SEUL` },
       { role: "user", content: "do it" },
     ]);
     seen.length = 0;

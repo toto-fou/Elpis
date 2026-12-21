@@ -196,22 +196,28 @@ function installHooks(purify: Purify): void {
   });
 }
 
+/** Sanitiser of an HTML; `decorate` works on the sanitised nodes of an HTML with code blocks, before they become text. */
+export type Purifier = (html: unknown, decorate?: (root: ParentNode) => void) => string;
+
 /** Sanitises an HTML; without a usable DOMPurify, the text is escaped (never raw HTML). */
-export function createPurifier(purify: Purify | undefined): (html: unknown) => string {
+export function createPurifier(purify: Purify | undefined): Purifier {
   if (purify && typeof purify.sanitize === "function") installHooks(purify);
-  return (html) => {
+  return (html, decorate) => {
     if (html === null || html === undefined) return "";
     const raw = String(html as string);
     if (!raw) return "";
     if (purify && typeof purify.sanitize === "function") {
       try {
-        return neutralizeRemoteMedia(
-          purify.sanitize(raw, {
-            ADD_ATTR: ["target"],
-            FORBID_TAGS: FORBIDDEN_TAGS,
-            FORBID_ATTR: FORBIDDEN_ATTRIBUTES,
-          }),
-        );
+        const config = {
+          ADD_ATTR: ["target"],
+          FORBID_TAGS: FORBIDDEN_TAGS,
+          FORBID_ATTR: FORBIDDEN_ATTRIBUTES,
+        };
+        if (!decorate || !/<pre/i.test(raw)) return neutralizeRemoteMedia(purify.sanitize(raw, config));
+        const holder = document.createElement("template");
+        holder.content.append(purify.sanitize(raw, { ...config, RETURN_DOM_FRAGMENT: true }) ?? "");
+        decorate(holder.content);
+        return neutralizeRemoteMedia(holder.innerHTML);
       } catch (err) {
         log.warnThrottled("sanitizer", "[chat] sanitizer failed, text escaped", err);
         return escapeHtml(raw);

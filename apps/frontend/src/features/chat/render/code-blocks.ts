@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/render/code-blocks.ts — code block decoration (wrapper, header, actions) added after sanitising, and Copy / Preview actions by event delegation. */
+/** apps/frontend/src/features/chat/render/code-blocks.ts — code block decoration (wrapper, header, actions) added to sanitised nodes, and Copy / Preview actions by event delegation. */
 import { restaurerMarqueursTour } from "@elpis/common/marqueurs-tour";
 
 import { escapeHtml } from "../../../utils/pure-utils.ts";
@@ -13,15 +13,6 @@ export const ACTION_ATTRIBUTE = "elpis-act";
 
 const SPECIAL_LANGUAGES = new Set(["chart-ref", "elpis-skin", "mermaid", "svg"]);
 const SVG_LANGUAGES = new Set(["", "xml", "html", "plaintext"]);
-const PURE_BLOCK = /<pre><code class="([^"]*)">([\s\S]*?)<\/code><\/pre>/g;
-const ENTITIES: Readonly<Record<string, string>> = {
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  amp: "&",
-  "#39": "'",
-  "#x27": "'",
-};
 const copyIcon = (): string =>
   `<i class="ph ph-copy"></i><span class="sr-only">${t("common:actions.copy")}</span>`;
 const copyFailedIcon = (): string =>
@@ -46,28 +37,9 @@ const previews = new WeakMap<Element, PreviewOpen>();
 const handled = new WeakSet<Event>();
 let installed = false;
 
-function decoder(s: string): string {
-  return s.replace(/&(lt|gt|quot|amp|#39|#x27);/g, (_, e: string) => ENTITIES[e] ?? "");
-}
-
-/** Text of a code block HTML: everything from a "<" to the next ">" is removed, an unclosed tag with what follows; no "<" remains. */
-function withoutTags(html: string): string {
-  let text = "";
-  let start = 0;
-  for (;;) {
-    const opens = html.indexOf("<", start);
-    if (opens < 0) return text + html.slice(start);
-    text += html.slice(start, opens);
-    const closed = html.indexOf(">", opens + 1);
-    if (closed < 0) return text;
-    start = closed + 1;
-  }
-}
-
 /** Language (in lowercase) read from the `class` attribute of a `code`: first `language-…` class. */
 function languageOfClasses(classes: string): string {
-  for (const c of decoder(classes).split(/\s+/))
-    if (c.startsWith("language-")) return c.slice(9).toLowerCase();
+  for (const c of classes.split(/\s+/)) if (c.startsWith("language-")) return c.slice(9).toLowerCase();
   return "";
 }
 
@@ -94,14 +66,18 @@ export function wrapBlock(lang: string, classes: string, body: string): string {
   );
 }
 
-/** Decorates the ordinary `<pre><code>` blocks of an already sanitised HTML; the others stay as they are. */
-export function wrapCodeBlocks(html: string): string {
-  if (!html.includes("<pre>")) return html;
-  return html.replace(PURE_BLOCK, (all, classes: string, body: string) => {
-    const lang = languageOfClasses(classes);
-    if (!isPlainBlock(lang, () => decoder(withoutTags(body)))) return all;
-    return wrapBlock(lang, classes, body);
-  });
+/** Decorates the ordinary `<pre><code>` blocks of sanitised nodes; the others stay as they are. Never on a string: an attribute value could pass for a block. */
+export function wrapCodeBlocks(root: ParentNode): void {
+  for (const code of root.querySelectorAll("pre > code[class]")) {
+    const pre = code.parentElement;
+    if (!pre || pre.attributes.length || pre.childNodes.length > 1 || code.attributes.length > 1) continue;
+    const lang = languageOfClasses(code.className);
+    if (!isPlainBlock(lang, () => code.textContent)) continue;
+    const shell = document.createElement("template");
+    shell.innerHTML = wrapBlock(lang, "", "");
+    shell.content.querySelector("code")?.replaceWith(code);
+    pre.replaceWith(shell.content);
+  }
 }
 
 function preOf(wrapper: Element): HTMLElement | null {

@@ -7,6 +7,7 @@ import type { BlockStreamState, MarkedToken, Links, MarkedLexer } from "./stream
 import { isPlainBlock, wrapCodeBlocks, wrapBlock } from "./code-blocks.ts";
 import { activeLanguage, t } from "../../../platform/i18n.ts";
 import { log } from "../../../platform/log";
+import type { Purifier } from "./sanitizing.ts";
 
 interface CodeToken {
   text?: string;
@@ -25,7 +26,7 @@ export interface Parser {
 interface EngineDeps {
   parser: Parser | undefined;
   /** Explicit sanitiser: marked's hook does not run when the parser is called alone. */
-  purifier: (html: unknown) => string;
+  purifier: Purifier;
 }
 
 export interface StreamResult {
@@ -230,9 +231,7 @@ export function createMarkdownEngine(dep: EngineDeps): MarkdownEngine {
 
   function parse(md: string): string | null {
     const a = dep.parser;
-    if (!a) return null;
-    const html = a.parse(md);
-    return typeof html === "string" ? wrapCodeBlocks(html) : null;
+    return a ? renderTokens(new a.Lexer().lex(md)) : null;
   }
 
   function parseLiteral(md: string): string | null {
@@ -247,7 +246,7 @@ export function createMarkdownEngine(dep: EngineDeps): MarkdownEngine {
   function renderTokens(tokens: readonly MarkedToken[]): string {
     const a = dep.parser;
     if (!a) return "";
-    return wrapCodeBlocks(dep.purifier(a.Parser.parse(tokens)));
+    return dep.purifier(a.Parser.parse(tokens), wrapCodeBlocks);
   }
 
   const stream = dep.parser

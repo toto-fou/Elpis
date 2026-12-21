@@ -1,37 +1,28 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/captures.ts — captures servies par l'hôte (shared_infra/routes/tools.py) : JPEG et PNG du service navigateur du bac du compte, à son seul propriétaire. */
+/** apps/toolhost/src/captures.ts — images served by the host: JPEG and PNG of the browser service of the account's sandbox, to their owner only. */
 import { HttpError } from "@elpis/common";
 import { parseParams, textParam } from "@elpis/http";
-import { getPwSessionOwner, requeteService } from "@elpis/browser";
+import { classerErreur, getPwSessionOwner, requeteService } from "@elpis/browser";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { Famille } from "./app";
 import type { Journal } from "./journal";
-import { serviceLu } from "./mcp/browser/bac";
+import { readService } from "./mcp/browser/sandbox-service";
 
 const CHEMIN_CAPTURE = "/api/playwright/screenshot/:filename";
-// Étapes en JPEG (PNG avant 2026-11, toujours relues dans l'historique), vision en JPEG, le reste en PNG.
+// Steps in JPEG (PNG before 2026-11, still read back in the history), vision in JPEG, the rest in PNG.
 const MOTIFS = [
   /^step_([A-Za-z0-9-]{8,64})_[0-9]+\.(?:jpg|png)$/u,
   /^vision_([A-Za-z0-9-]{8,64})_[0-9]+\.jpg$/u,
   /^shot_([A-Za-z0-9-]{8,64})_[0-9]+\.png$/u,
-  /^(?:live|smart|view)_([A-Za-z0-9-]{8,64})\.png$/u,
 ] as const;
 const SANS_CACHE = { "cache-control": "no-store, no-cache, must-revalidate", pragma: "no-cache" } as const;
 const ESSAIS = 4;
-// Codes of an impossible connection (« All connection attempts failed »).
-const CONNEXION = /^(E(?!RR_)[A-Z_]+|UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET)$/u;
 
 interface ContexteCaptures {
   readonly journal: Journal;
-  /** Attente entre deux essais (tests). */
+  /** Wait between two tries (tests). */
   readonly attendre?: (ms: number) => Promise<void>;
-}
-
-function messageTransport(e: unknown): string {
-  const code = (e as { code?: unknown } | null)?.code;
-  if (typeof code === "string" && CONNEXION.test(code)) return "All connection attempts failed";
-  return e instanceof Error ? e.message : String(e);
 }
 
 /** Accepted capture name and the session identifier it carries; 400 otherwise. */
@@ -66,10 +57,11 @@ async function servirCapture(
     throw new HttpError(403, "Access denied: not your session");
   }
   const attendre = ctx.attendre ?? ((ms: number) => new Promise<void>((fin) => setTimeout(fin, ms)));
-  // La capture est lue au service du bac du compte, par son socket.
-  const service = serviceLu(proprietaire);
+  // The image is read from the service of the account's sandbox, through its socket.
+  const service = readService(proprietaire);
   try {
     for (let essai = 0; essai < ESSAIS; essai++) {
+      if (essai > 0) await attendre(300 * essai);
       const r = await requeteService(service, `/screenshots/${filename}`, { delaiMs: 5000 });
       if (r.statut === 200)
         return rep
@@ -81,12 +73,13 @@ async function servirCapture(
         ctx.journal.warn(`[pw_screenshot] PLAYWRIGHT_ERROR: ${filename} → ${r.statut}`);
         throw new HttpError(502, `Playwright returned ${r.statut}`);
       }
-      await attendre(300 * (essai + 1));
     }
   } catch (e) {
     if (e instanceof HttpError) throw e;
-    ctx.journal.error(`[pw_screenshot] PLAYWRIGHT_DOWN: ${proprietaire} (${messageTransport(e)})`);
-    throw new HttpError(503, `Playwright unreachable: ${messageTransport(e)}`);
+    const { genre, message } = classerErreur(e);
+    const cause = genre === "connexion" ? "All connection attempts failed" : message;
+    ctx.journal.error(`[pw_screenshot] PLAYWRIGHT_DOWN: ${proprietaire} (${cause})`);
+    throw new HttpError(503, `Playwright unreachable: ${cause}`);
   }
   ctx.journal.warn(
     `[pw_screenshot] NOT_READY: ${filename} 404 after ${ESSAIS} retries (file never appeared)`,

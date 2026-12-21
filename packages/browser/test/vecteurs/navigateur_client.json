@@ -73,11 +73,6 @@
     {"target":"","selector":"text=OK|nth=1","valeur":"text=OK|nth=1"},
     {"target":"role=link","selector":"","valeur":"role=link"}
   ],
-  "verbes": [
-    {"outil":"pw_page","args":{"op":" inspect "},"valeur":"inspect"},
-    {"outil":"pw_act","args":{"action":"click","do":"fill"},"valeur":"click"},
-    {"outil":"pw_x","args":{"op":"y"},"valeur":""}
-  ],
   "locateurs": [
     {"kw":{},"valeur":[{"by_role":null,"by_name":null,"by_text":null,"by_label":null,"by_placeholder":null,"by_test_id":null,"by_css":null,"by_xpath":null,"by_alt":null,"by_title":null,"ref":null,"nth":null,"max":5},{"role":"","name":"","text":"","label":"","placeholder":"","test_id":"","css":"","xpath":"","ref":"","nth":-1}]},
     {"kw":{"target":"role=button|name=OK|nth=2"},"valeur":[{"by_role":"button","by_name":"OK","by_text":null,"by_label":null,"by_placeholder":null,"by_test_id":null,"by_css":null,"by_xpath":null,"by_alt":null,"by_title":null,"ref":null,"nth":2,"max":5},{"role":"button","name":"OK","text":"","label":"","placeholder":"","test_id":"","css":"","xpath":"","ref":"","nth":2}]},
@@ -91,11 +86,11 @@
   ],
   "captures": [
     {"r":{"status":"success","screenshot":"shot_s_1.png","screenshot_step":3},"kw":{},"valeur":{"ok":true,"action":"screenshot","screenshot":"shot_s_1.png","screenshot_url":"/api/playwright/screenshot/shot_s_1.png","full_page":false,"screenshot_step":3}},
-    {"r":{"screenshot":"a.png","elements":[1]},"kw":{"full_page":true,"target":"css=.x"},"valeur":{"ok":true,"action":"screenshot","screenshot":"a.png","screenshot_url":"/api/playwright/screenshot/a.png","full_page":true,"target":"css=.x","elements":[1]}},
+    {"r":{"screenshot":"a.png"},"kw":{"full_page":true,"target":"css=.x"},"valeur":{"ok":true,"action":"screenshot","screenshot":"a.png","screenshot_url":"/api/playwright/screenshot/a.png","full_page":true,"target":"css=.x"}},
     {"r":{"error":"x"},"kw":{},"valeur":{"error":"x"}},
     {"r":"pas un dict","kw":{},"valeur":{"ok":false,"error":"invalid_response","message":"The browser service sent a screenshot reply that could not be read."}},
     {"r":{"screenshot":"","screenshot_step":"3"},"kw":{"full_page":1},"valeur":{"ok":false,"error":"invalid_response","message":"The browser service sent a screenshot reply that could not be read."}},
-    {"r":{"screenshot":null,"screenshot_step":true,"elements":[]},"kw":{"target":""},"valeur":{"ok":false,"error":"invalid_response","message":"The browser service sent a screenshot reply that could not be read."}},
+    {"r":{"screenshot":null,"screenshot_step":true},"kw":{"target":""},"valeur":{"ok":false,"error":"invalid_response","message":"The browser service sent a screenshot reply that could not be read."}},
     {"r":{},"kw":{},"valeur":{"ok":true,"action":"screenshot","screenshot":null,"screenshot_url":null,"full_page":false}}
   ],
   "inspections": [
@@ -135,49 +130,6 @@
     {"params":{"a":"x y/z","\u00e9":"\u00fc&=?#","n":1,"f":1.5,"b":true,"aucun":null},"valeur":"a=x+y%2Fz&%C3%A9=%C3%BC%26%3D%3F%23&n=1&f=1.5&b=true"},
     {"params":{"l":[1,null,"a b"],"t":"~*'()!.-_","vide":""},"valeur":"l=1&l=a+b&t=%7E*%27%28%29%21.-_&vide="},
     {"params":{"session_id":"s1","owner":"u_0123","max_items":200},"valeur":"session_id=s1&owner=u_0123&max_items=200"}
-  ],
-  "points_d_entree": [
-    ["GET","/frames"],
-    ["GET","/health"],
-    ["GET","/list_tabs"],
-    ["GET","/mock/list"],
-    ["GET","/network"],
-    ["GET","/observe"],
-    ["GET","/recorder/dump"],
-    ["GET","/recorder/status"],
-    ["GET","/sessions"],
-    ["GET","/smart_inspect"],
-    ["POST","/a11y_audit"],
-    ["POST","/action"],
-    ["POST","/chain"],
-    ["POST","/cleanup"],
-    ["POST","/close_tab"],
-    ["POST","/dialog"],
-    ["POST","/element_info"],
-    ["POST","/element_screenshot"],
-    ["POST","/evaluate"],
-    ["POST","/expect"],
-    ["POST","/extract_table"],
-    ["POST","/extract_text"],
-    ["POST","/handle_dropdown"],
-    ["POST","/locator"],
-    ["POST","/mock/add"],
-    ["POST","/mock/clear"],
-    ["POST","/mock/remove"],
-    ["POST","/new_tab"],
-    ["POST","/print_pdf"],
-    ["POST","/recorder/clear"],
-    ["POST","/recorder/start"],
-    ["POST","/recorder/stop"],
-    ["POST","/save_state"],
-    ["POST","/screenshot"],
-    ["POST","/start"],
-    ["POST","/stop"],
-    ["POST","/switch_tab"],
-    ["POST","/trace_export"],
-    ["POST","/visual"],
-    ["POST","/wait_for"],
-    ["POST","/wait_for_dynamic"]
   ],
   "script": {
     "/ok": [
@@ -237,7 +189,7 @@
     "/nav": [
       502,
       "application/json",
-      "{\"error\": \"Navigation \u00e9chou\u00e9e vers x : net::ERR_NAME\"}",
+      "{\"code\": \"navigation_failed\", \"error\": \"Navigation \u00e9chou\u00e9e vers x : net::ERR_NAME\"}",
       0
     ],
     "/erreur-texte": [

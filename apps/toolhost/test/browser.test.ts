@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
+import { surchargerConfig } from "@elpis/config";
 import { compilerSchema, meilleureErreur } from "@elpis/mcp";
 import { getPwSessionOwner, jugeRelaisBac, pwOwner } from "@elpis/browser";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
@@ -14,7 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import { ClientBrut } from "@elpis/mcp-tools/test";
 import { familleBrowser } from "../src/mcp/browser";
-import { injectionsNavigateurBac } from "../src/mcp/browser/bac";
+import { browserOverrides } from "../src/mcp/browser/sandbox-service";
 import { journalMuet } from "./aides";
 import { FauxNavigateur, SESSION, SITE } from "./faux-navigateur";
 
@@ -180,7 +181,7 @@ describe("famille browser servie par l'hôte", () => {
     expect(texte(await attendre())).toContain('"error":"session_expired"');
     faux.imposees.set("POST /wait_for_dynamic", [[500, { error: { cause: "x" } }]]);
     expect(texte(await attendre())).toContain(`"message":"wait failed (500)"`);
-    injectionsNavigateurBac.service = () => faux.absent;
+    browserOverrides.service = () => faux.absent;
     expect(texte(await attendre())).toContain('"message":"connection_refused"');
   });
 
@@ -305,7 +306,7 @@ describe("famille browser servie par l'hôte", () => {
 
   it("adresse refusée par le profil du bac : le modèle lit ce que refuse le réseau, jamais l'identifiant du profil", async () => {
     const b = await client();
-    injectionsNavigateurBac.juge = () =>
+    browserOverrides.judge = () =>
       jugeRelaisBac(() => ({ id: "profil_2", mode: "none", ips: [], domains: [], ports: [] }));
     const r = await b.appeler(
       "pw_session",
@@ -342,5 +343,44 @@ describe("famille browser servie par l'hôte", () => {
         await sante({ ...commun, sessions: [{ id: "abcd1234…", tabs: 2, active_tab: 0 }], session_count: 2 }),
       ),
     ).toBeNull();
+  });
+
+  it("pw_session save_state: a state of any size is kept whole by the host, loaded back, and none of it reaches the model", async () => {
+    const restore = surchargerConfig({ SANDBOX_DIR: path.join(dossier, "sb") });
+    try {
+      const b = await client();
+      const call = async (args: Dict): Promise<string> =>
+        texte(await b.appeler("pw_session", args, { username: "bob" }));
+      const cookies = Array.from({ length: 300 }, (_, i) => ({
+        name: `c${i}`,
+        value: `COOKIE-${"v".repeat(400)}`,
+      }));
+      const state = {
+        cookies,
+        origins: [{ origin: SITE, localStorage: [{ name: "k", value: "L".repeat(60_000) }] }],
+      };
+      await call({ action: "start", url: `${SITE}/` });
+      faux.imposees.set("POST /save_state", [
+        [200, { status: "saved", state_id: SESSION, state }],
+        [200, { status: "saved", partial: cookies }],
+        [403, { error: "Not saved.", code: "secret_session_not_saved" }],
+      ]);
+      const save = { action: "save_state", session_id: SESSION };
+      expect(JSON.parse(await call(save))).toEqual({ status: "saved", state_id: SESSION });
+      const lost = await call(save);
+      expect(lost).toContain('"error":"state_not_saved"');
+      expect(lost).not.toContain("COOKIE");
+      expect(await call(save)).toContain('"error":"secret_session_not_saved"');
+      faux.vues.length = 0;
+      await call({ action: "start", url: `${SITE}/`, load_state_id: SESSION });
+      const sent = JSON.parse(faux.vues.find((v) => v.chemin === "/start")?.corps ?? "{}") as Dict;
+      expect(sent["storage_state"]).toEqual(state);
+      faux.vues.length = 0;
+      const unknown = await call({ action: "start", url: `${SITE}/`, load_state_id: "0f8fad5b-none" });
+      expect(unknown).toContain('"error":"state_not_found"');
+      expect(faux.vues).toEqual([]);
+    } finally {
+      restore();
+    }
   });
 });

@@ -26,7 +26,7 @@ import {
   protectionsDe,
   reglagesBac,
   reglagesMontages,
-  reglagesNavigateurBac,
+  browserMountSources,
   RUN_SPEC,
   sandboxAdminConfigDepuis,
   UserSandbox,
@@ -46,10 +46,10 @@ const machine = (adresses: string[], diffusions?: string[]): HoteMachine => ({
 });
 // Navigateur absent pour ces tests : son étiquette ne dépend pas d'un service construit dans l'arbre.
 beforeAll(() => {
-  reglagesNavigateurBac.playwright = "/nonexistent/ms-playwright";
+  browserMountSources.playwright = "/nonexistent/ms-playwright";
 });
 afterAll(() => {
-  reglagesNavigateurBac.playwright = null;
+  browserMountSources.playwright = null;
 });
 
 const MACHINE_A = machine(["127.0.0.1", "::1", "2001:db8::7", "192.0.2.7", "172.17.0.1"], ["192.0.2.255"]);

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/routes/page.ts — outils de page : /screenshot, /a11y_audit, /visual, /element_info, /wait_for, /network, /extract_table, /extract_text. */
-import fs from "fs";
+/** services/browser/src/routes/page.ts — page tools: /screenshot, /a11y_audit, /visual, /element_info, /wait_for, /network, /extract_table, /extract_text. */
 import path from "path";
 import type { Application, Request, Response } from "express";
-import type { Frame, Page } from "playwright";
-import { nomCaptureExplicite } from "../captures.ts";
+import type { Page } from "playwright";
+import { keepImage, explicitScreenshotName } from "../captures.ts";
 import type { ServiceContext } from "../contexte.ts";
+import { accountFile, giveFile } from "../handover.ts";
 import {
   INDICE_PLAFOND,
   PLAFOND_SORTIE,
@@ -15,44 +15,29 @@ import {
 } from "../localisateur.ts";
 import { regionsModifiees, selecteurUnique, sourceDe } from "../page_util.ts";
 import type { Boite, RegionsModifiees } from "../page_util.ts";
-import { BASELINE_DIR, SCREENSHOT_DIR } from "../reglages.ts";
+import { SCREENSHOT_DIR } from "../settings.ts";
 import { intercepteurs, repondreErreur } from "../requete.ts";
 import { bornerValeur, couperTexte, jsonLength, summarizeNetwork } from "../result_util.ts";
-import { safeOwner, sous } from "../session_util.ts";
 import { bestEffort, handleExpected, tolerated } from "../best-effort.ts";
 
-// ======================== VISUAL REGRESSION (in-browser canvas diff) ========================
-// Compare la page (ou un élément) à un baseline "golden". Premier passage (ou
-// update=true) → enregistre le baseline. Sinon → diff pixel via canvas DANS la
-// page (0 dépendance Node) + génère une heatmap rouge inspectable par un modèle
-// à vision. passed = diff_ratio <= threshold.
-// Zones modifiées rendues par /visual (les plus fournies d'abord ; diff_bbox couvre toutes les zones).
+// Changed regions returned by /visual (busiest first; diff_bbox covers every region).
 const VISUAL_MAX_REGIONS = 10;
-// Nombre de pixels changés toléré au plus quand aucun seuil n'est donné.
-const VISUAL_DEFAUT_MAX_PIXELS = 200;
-const VISUAL_ATTENTE_MS = parseInt(process.env.PW_VISUAL_WAIT_MS || "5000", 10);
-const COULEUR_MASQUE = "#FF00FF";
+// Most changed pixels tolerated when no threshold is given.
+const VISUAL_DEFAULT_MAX_PIXELS = 200;
+const VISUAL_WAIT_MS = 5000;
+const MASK_COLOR = "#FF00FF";
+// Difference of one colour channel from which a pixel counts as changed.
+const PIXEL_TOLERANCE = 30;
 
-/** Élément tel que les rappels côté page le lisent : les propriétés de contrôle de formulaire, de lien et de liste qu'il peut avoir. */
-type ElementLu = HTMLElement &
+/** Element as the page-side callbacks read it: the form control, link and list properties it may have. */
+type PageElement = HTMLElement &
   Partial<
     Pick<HTMLInputElement, "type" | "value" | "placeholder" | "disabled" | "checked" | "readOnly" | "src"> &
       Pick<HTMLAnchorElement, "href"> &
       Pick<HTMLSelectElement, "options">
   >;
 
-/** Élément interactif numéroté sur la capture annotée. */
-interface ElementAnnote {
-  idx: number;
-  tag: string;
-  role: string | null;
-  text: string;
-  rect: Boite;
-  center: { x: number; y: number };
-  disabled: boolean;
-}
-
-/** Violation WCAG trouvée par /a11y_audit. */
+/** WCAG violation found by /a11y_audit. */
 interface Violation {
   rule: string;
   impact: string;
@@ -63,15 +48,15 @@ interface Violation {
   count?: number;
 }
 
-/** Tailles de la référence et de la capture courante comparées par /visual. */
-interface DimsVisuel {
+/** Sizes of the baseline and of the current screenshot compared by /visual. */
+interface VisualDims {
   baseline: { w: number; h: number };
   current: { w: number; h: number };
 }
 
-/** Comparaison faite dans la page par /visual : tailles trop petites pour comparer, ou diff de la zone commune. */
-type ComparaisonVisuelle =
-  | { size_mismatch: true; dims: DimsVisuel }
+/** Comparison done in the page by /visual: sizes too small to compare, or diff of the common area. */
+type VisualComparison =
+  | { size_mismatch: true; dims: VisualDims }
   | {
       size_mismatch?: undefined;
       w: number;
@@ -79,68 +64,58 @@ type ComparaisonVisuelle =
       diff_pixels: number;
       total: number;
       diff_ratio: number;
-      dims: DimsVisuel;
+      dims: VisualDims;
       size_drift: number;
       diff_png: string;
       zones: RegionsModifiees;
     };
 
-/** Page ou cadre fouillé par /wait_for (une page n'a pas isDetached). */
-type Cadre = Pick<Frame, "waitForSelector"> & Partial<Pick<Frame, "isDetached">>;
-
-/** Corps de /screenshot. */
-interface CorpsCapture {
-  session_id: string;
-  selector?: string;
+/** Body of /screenshot. */
+interface ScreenshotBody {
   full_page?: boolean;
-  annotate?: boolean;
-  skip_image?: boolean;
 }
 
-/** Corps de /a11y_audit. */
-interface CorpsAudit {
+/** Body of /a11y_audit. */
+interface AuditBody {
   scope?: string;
 }
 
-/** Corps de /visual. */
-interface CorpsVisuel {
+/** Body of /visual. */
+interface VisualBody {
   name?: string;
   selector?: string | null;
   threshold?: number;
-  pixel_tolerance?: number;
   update?: boolean;
   mask?: string[];
 }
 
-/** Corps de /element_info. */
-interface CorpsElement {
+/** Body of /element_info. */
+interface ElementBody {
   selector: string;
 }
 
-/** Corps de /wait_for. */
-interface CorpsAttente {
+/** Body of /wait_for. */
+interface WaitBody {
   selector: string;
-  state?: "attached" | "detached" | "visible" | "hidden";
-  timeout?: number;
+  timeout: number;
 }
 
-/** Requête de /network (un type, pas une interface : il doit rester assignable à la Query générique). */
-type QueryReseau = {
+/** Query of /network (a type, not an interface: it must stay assignable to the generic Query). */
+type NetworkQuery = {
   filter?: string;
   last?: string;
-  types?: string;
 };
 
-/** Corps de /extract_table. */
-interface CorpsTableau {
+/** Body of /extract_table. */
+interface TableBody {
   selector?: string;
   max_rows?: number | string;
   offset?: number | string;
   styles?: boolean;
 }
 
-/** Corps de /extract_text. */
-interface CorpsTexte {
+/** Body of /extract_text. */
+interface TextBody {
   selector?: string;
   include_hidden?: boolean;
   include_frames?: boolean;
@@ -148,11 +123,11 @@ interface CorpsTexte {
   offset?: number | string;
 }
 
-// Rectangles des zones masquées en pixels de la capture (page entière, ou relatifs à l'élément `selector`), et les masques sans élément.
-async function zonesMasquees(page: Page, selector: string | null, masques: string[]) {
+// Rectangles of the masked zones in screenshot pixels (whole page, or relative to the `selector` element), and the masks with no element.
+async function maskedZones(page: Page, selector: string | null, masks: string[]) {
   const rects: Boite[] = [],
-    absents: string[] = [];
-  const origine = selector
+    missing: string[] = [];
+  const origin = selector
     ? await page
         .locator(selector)
         .first()
@@ -162,8 +137,8 @@ async function zonesMasquees(page: Page, selector: string | null, masques: strin
         })
         .catch(() => ({ x: 0, y: 0 }))
     : null;
-  for (const m of masques) {
-    const boites = await page
+  for (const m of masks) {
+    const boxes = await page
       .locator(m)
       .evaluateAll(
         (els, rel) =>
@@ -181,30 +156,29 @@ async function zonesMasquees(page: Page, selector: string | null, masques: strin
               };
             })
             .filter((b) => b.w > 1 && b.h > 1),
-        origine,
+        origin,
       )
       .catch(tolerated("page.evaluateAll", []));
-    if (boites.length) rects.push(...boites);
-    else absents.push(m);
+    if (boxes.length) rects.push(...boxes);
+    else missing.push(m);
   }
-  return { rects, absents };
+  return { rects, missing };
 }
 
-// ======================== EXTRACT TEXT ========================
-// Morceau d'un texte à partir de `offset`, sous le plafond commun : longueur totale, et la suite à demander s'il en reste.
-function morceauTexte(complet: string, offset: number) {
-  const morceau = couperTexte(complet.slice(offset), PLAFOND_SORTIE);
-  const fin = offset + morceau.length;
+// Part of a text from `offset`, under the shared cap: total length, and the continuation to ask for when some remains.
+function textChunk(full: string, offset: number) {
+  const chunk = couperTexte(full.slice(offset), PLAFOND_SORTIE);
+  const end = offset + chunk.length;
   return {
-    text: morceau,
-    total_length: complet.length,
+    text: chunk,
+    total_length: full.length,
     ...(offset ? { offset } : {}),
-    ...(fin < complet.length
+    ...(end < full.length
       ? {
           truncated: true,
-          next_offset: fin,
-          omitted: `${complet.length - fin} of ${complet.length} characters after this part`,
-          hint: `${INDICE_PLAFOND} Call again with offset=${fin} for the rest, or narrow with target=.`,
+          next_offset: end,
+          omitted: `${full.length - end} of ${full.length} characters after this part`,
+          hint: `${INDICE_PLAFOND} Call again with offset=${end} for the rest, or narrow with target=.`,
         }
       : {}),
   };
@@ -212,98 +186,21 @@ function morceauTexte(complet: string, offset: number) {
 
 export function registerPageRoutes(app: Application, ctx: ServiceContext) {
   const { getSession, autoSnapshot } = intercepteurs(ctx);
-  // ======================== SCREENSHOT ANNOTÉ ========================
-  app.post(
-    "/screenshot",
-    getSession,
-    autoSnapshot,
-    async (req: Request<CorpsCapture>, res: Response): Promise<Response | void> => {
-      try {
-        const { page } = req.session!;
-        const { selector, full_page = false, annotate = false, skip_image = false } = req.body;
-        const filename = nomCaptureExplicite(req);
-        const filepath = path.join(SCREENSHOT_DIR, filename);
+  app.post("/screenshot", getSession, autoSnapshot, async (req: Request<ScreenshotBody>, res: Response) => {
+    try {
+      const screenshot = explicitScreenshotName(req);
+      await req.session!.page.screenshot({
+        path: path.join(SCREENSHOT_DIR, screenshot),
+        fullPage: req.body.full_page,
+      });
+      res.json({ status: "success", screenshot });
+    } catch (e) {
+      repondreErreur(res, e);
+    }
+  });
 
-        if (selector && !skip_image) {
-          const { locator } = await resoudreRepli(page, selector);
-          await locator.screenshot({ path: filepath });
-        } else if (annotate) {
-          const elementsMap = await page.evaluate(() => {
-            const interactives = document.querySelectorAll<ElementLu>(
-              'a, button, input, select, textarea, [role="button"], [role="link"], [role="checkbox"], ' +
-                '[role="tab"], [role="menuitem"], [role="option"], [role="combobox"], [onclick], ' +
-                '[tabindex]:not([tabindex="-1"]), summary',
-            );
-            const map: ElementAnnote[] = [];
-            let idx = 0;
-            interactives.forEach((el) => {
-              const rect = el.getBoundingClientRect();
-              if (rect.width < 5 || rect.height < 5) return;
-              const style = window.getComputedStyle(el);
-              if (style.display === "none" || style.visibility === "hidden") return;
-              const label = document.createElement("div");
-              label.textContent = String(idx);
-              label.style.cssText = `position:fixed;z-index:99999;background:#FF0000;color:#FFF;font-size:11px;font-weight:bold;padding:1px 4px;border-radius:3px;pointer-events:none;line-height:1.2;left:${rect.left}px;top:${Math.max(0, rect.top - 16)}px;`;
-              label.className = "__pw_annotation__";
-              document.body.appendChild(label);
-              const border = document.createElement("div");
-              border.style.cssText = `position:fixed;z-index:99998;border:2px solid #FF0000;pointer-events:none;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;`;
-              border.className = "__pw_annotation__";
-              document.body.appendChild(border);
-              map.push({
-                idx,
-                tag: el.tagName.toLowerCase(),
-                role: el.getAttribute("role"),
-                text: (
-                  el.textContent ||
-                  (el.type === "password" ? "" : el.value) ||
-                  el.placeholder ||
-                  el.getAttribute("aria-label") ||
-                  ""
-                )
-                  .trim()
-                  .substring(0, 80),
-                rect: {
-                  x: Math.round(rect.left),
-                  y: Math.round(rect.top),
-                  w: Math.round(rect.width),
-                  h: Math.round(rect.height),
-                },
-                center: {
-                  x: Math.round(rect.left + rect.width / 2),
-                  y: Math.round(rect.top + rect.height / 2),
-                },
-                disabled: el.disabled || el.getAttribute("aria-disabled") === "true",
-              });
-              idx++;
-            });
-            return map;
-          });
-          if (!skip_image) await page.screenshot({ path: filepath, fullPage: false });
-          await page.evaluate(() =>
-            document.querySelectorAll(".__pw_annotation__").forEach((el) => el.remove()),
-          );
-          return res.json({
-            status: "success",
-            screenshot: skip_image ? null : filename,
-            elements: elementsMap,
-          });
-        } else if (!skip_image) {
-          await page.screenshot({ path: filepath, fullPage: full_page });
-        }
-        res.json({ status: "success", screenshot: skip_image ? null : filename });
-      } catch (e) {
-        repondreErreur(res, e);
-      }
-    },
-  );
-
-  // ======================== A11Y AUDIT (WCAG — dependency-free) ========================
-  // Checker WCAG maison injecté dans la page. PAS de lib externe (axe-core est
-  // MPL-2.0, hors politique MIT/Apache-2.0). Couvre les violations à fort impact
-  // pour une IHM : alt d'image, label de champ, nom accessible, contraste AA,
-  // ids dupliqués, lang du document, ordre des titres, tabindex positif.
-  app.post("/a11y_audit", getSession, async (req: Request<CorpsAudit>, res: Response) => {
+  // WCAG checker of our own, run in the page (axe-core is MPL-2.0, outside the licence policy): image alt, field label, accessible name, AA contrast, duplicate ids, document lang, heading order, positive tabindex.
+  app.post("/a11y_audit", getSession, async (req: Request<AuditBody>, res: Response) => {
     try {
       const { page } = req.session!;
       const scope = req.body.scope || "body";
@@ -312,8 +209,8 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           const root = document.querySelector(scopeSel) || document.body;
           const V: Violation[] = [];
           const unique: typeof selecteurUnique = new Function(`return (${srcUnique})`)();
-          // Sélecteur lisible (id, classes) s'il désigne cet élément seul, sinon chemin vérifié unique.
-          const candidat = (el: Element) => {
+          // Readable selector (id, classes) when it designates this element alone, otherwise a path checked unique.
+          const candidate = (el: Element) => {
             let s = el.tagName.toLowerCase();
             if (el.id) s = "#" + CSS.escape(el.id);
             else if (typeof el.className === "string" && el.className.trim())
@@ -328,7 +225,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
             return s;
           };
           const sel = (el: Element | null | undefined) =>
-            el && el.tagName ? unique(el, candidat(el), candidat) : "";
+            el && el.tagName ? unique(el, candidate(el), candidate) : "";
           const add = (rule: string, impact: string, el: Element, message: string) =>
             V.push({
               rule,
@@ -376,7 +273,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
             if (ph && ph.trim()) return ph.trim();
             return "";
           };
-          // 1. images sans alt
+          // 1. images without alt
           root.querySelectorAll("img").forEach((img) => {
             if (
               !visible(img) ||
@@ -384,23 +281,24 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
               img.getAttribute("aria-hidden") === "true"
             )
               return;
-            if (img.getAttribute("alt") === null) add("image-alt", "serious", img, "<img> sans attribut alt");
+            if (img.getAttribute("alt") === null)
+              add("image-alt", "serious", img, "<img> without alt attribute");
           });
-          // 2. champs de formulaire sans nom accessible
+          // 2. form fields without accessible name
           root
             .querySelectorAll(
               "input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]), select, textarea",
             )
             .forEach((el) => {
               if (visible(el) && !accName(el))
-                add("label", "serious", el, `<${el.tagName.toLowerCase()}> sans label/aria-label`);
+                add("label", "serious", el, `<${el.tagName.toLowerCase()}> without label/aria-label`);
             });
-          // 3. boutons/liens sans nom accessible
+          // 3. buttons/links without accessible name
           root.querySelectorAll("button, a[href], [role=button]").forEach((el) => {
             if (visible(el) && !accName(el))
-              add("control-name", "serious", el, `${el.tagName.toLowerCase()} sans nom accessible`);
+              add("control-name", "serious", el, `${el.tagName.toLowerCase()} without accessible name`);
           });
-          // 4. ids dupliqués
+          // 4. duplicate ids
           const ids: Record<string, Element[]> = {};
           root.querySelectorAll("[id]").forEach((el) => {
             (ids[el.id] = ids[el.id] || []).push(el);
@@ -414,33 +312,34 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
                 selector: sel(els[0]),
                 id,
                 count: els.length,
-                message: `id "${id}" dupliqué ${els.length}×`,
+                message: `id "${id}" duplicated ${els.length}×`,
                 text: "",
               }),
             );
-          // 5. lang du document
+          // 5. document lang
           if (!document.documentElement.getAttribute("lang"))
             V.push({
               rule: "html-lang",
               impact: "serious",
               selector: "html",
-              message: "<html> sans attribut lang",
+              message: "<html> without lang attribute",
               text: "",
             });
-          // 6. ordre des titres
+          // 6. heading order
           let prev = 0;
           root.querySelectorAll("h1,h2,h3,h4,h5,h6").forEach((h) => {
             if (!visible(h)) return;
             const lvl = +h.tagName[1]!;
-            if (prev && lvl > prev + 1) add("heading-order", "moderate", h, `saut de titre h${prev}→h${lvl}`);
+            if (prev && lvl > prev + 1)
+              add("heading-order", "moderate", h, `heading level skipped h${prev}→h${lvl}`);
             prev = lvl;
           });
-          // 7. tabindex positif
+          // 7. positive tabindex
           root.querySelectorAll("[tabindex]").forEach((el) => {
             const t = parseInt(el.getAttribute("tabindex")!, 10);
-            if (t > 0) add("tabindex", "moderate", el, `tabindex=${t} (>0) casse l'ordre de tabulation`);
+            if (t > 0) add("tabindex", "moderate", el, `tabindex=${t} (>0) breaks the tab order`);
           });
-          // 8. contraste du texte (WCAG 2.x AA : 4,5:1, 3:1 pour le grand texte) ; fond résolu par les ancêtres, images et dégradés écartés
+          // 8. text contrast (WCAG 2.x AA: 4.5:1, 3:1 for large text); background resolved through the ancestors, images and gradients skipped
           const MAX_CONTRAST = 500;
           const parseRGBA = (s: string) => {
             const m = String(s).match(/[\d.]+/g);
@@ -457,21 +356,21 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           };
           const over = (top: { c: number[]; a: number }, under: number[]) =>
             top.c.map((v, i) => v * top.a + under[i]! * (1 - top.a));
-          // Fond effectif : couches de fond des ancêtres composées sur blanc ; `null` si une image ou un dégradé intervient.
+          // Effective background: ancestor background layers composed on white; `null` when an image or a gradient intervenes.
           const bgOf = (el: Element) => {
-            const couches: { c: number[]; a: number }[] = [];
+            const layers: { c: number[]; a: number }[] = [];
             for (let e: Element | null = el; e; e = e.parentElement) {
               const st = getComputedStyle(e);
               if (st.backgroundImage && st.backgroundImage !== "none") return null;
               const k = parseRGBA(st.backgroundColor);
               if (k && k.a > 0) {
-                couches.push(k);
+                layers.push(k);
                 if (k.a >= 1) break;
               }
             }
-            return couches.reduceRight((under, k) => over(k, under), [255, 255, 255]);
+            return layers.reduceRight((under, k) => over(k, under), [255, 255, 255]);
           };
-          const portes = new Set();
+          const seen = new Set();
           let skippedBg = 0,
             checked = 0,
             capped = false;
@@ -480,12 +379,12 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
             const el = n.parentElement;
             if (
               !el ||
-              portes.has(el) ||
+              seen.has(el) ||
               !n.textContent!.trim() ||
               /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(el.tagName)
             )
               continue;
-            portes.add(el);
+            seen.add(el);
             if (!visible(el) || el.closest("[disabled]")) continue;
             if (checked >= MAX_CONTRAST) {
               capped = true;
@@ -523,8 +422,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
             a[v.rule] = (a[v.rule] || 0) + 1;
             return a;
           }, {});
-          // Audit tools web 2026-09-05 — `total/by_impact` seuls ne disaient pas
-          // si 45 violations = 45 contrastes réels ou un checker incomplet.
+          // `total/by_impact` alone cannot tell 45 real contrast violations from an incomplete checker: say what ran and what was skipped.
           return {
             ok: true,
             scope: scopeSel,
@@ -562,63 +460,69 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
     }
   });
 
+  // Compares the page (or an element) with a reference image: the first run (or update=true) records it, then the pixels are compared by canvas IN the page (no Node dependency), with a red map of the differences for a vision model; passed = diff_ratio <= threshold.
   app.post(
     "/visual",
     getSession,
-    async (req: Request<CorpsVisuel>, res: Response): Promise<Response | void> => {
+    async (req: Request<VisualBody>, res: Response): Promise<Response | void> => {
       try {
         const { page } = req.session!;
         const name = (req.body.name || "default").replace(/[^a-zA-Z0-9_-]/g, "_");
         const selector = req.body.selector || null;
-        // Sans seuil explicite : au plus 0,1 % des pixels ET au plus VISUAL_DEFAUT_MAX_PIXELS (0,86 % d'une petite page passait à 1 %).
-        const seuilExplicite = typeof req.body.threshold === "number";
-        const threshold = seuilExplicite ? req.body.threshold! : 0.001;
-        const tol = typeof req.body.pixel_tolerance === "number" ? req.body.pixel_tolerance : 30;
+        // Without explicit threshold: at most 0.1% of the pixels AND at most VISUAL_DEFAULT_MAX_PIXELS (0.86% of a small page used to pass as 1%).
+        const explicitThreshold = typeof req.body.threshold === "number";
+        const threshold = explicitThreshold ? req.body.threshold! : 0.001;
         const update = req.body.update === true;
-        // Références par propriétaire : un compte ne compare ni n'écrase
-        // celles d'un autre.
-        const dossierRef = sous(BASELINE_DIR, safeOwner(req.session!.owner) || "_");
-        fs.mkdirSync(dossierRef, { recursive: true });
-        const baselinePath = sous(dossierRef, `${name}.png`);
+        // Baselines per owner: an account neither compares against nor overwrites another's.
+        const baselines = `baselines/${req.session!.owner}`;
+        const baseline = update ? null : await accountFile(`${baselines}/${name}.png`);
 
-        // Élément absent : erreur claire après une courte attente, pas les 30 s de la capture.
-        if (selector && !(await attendrePresence(page.locator(selector), VISUAL_ATTENTE_MS))) {
+        // Missing element: clear error after a short wait, not the 30 s of the screenshot.
+        if (selector && !(await attendrePresence(page.locator(selector), VISUAL_WAIT_MS))) {
           return res.status(404).json({
-            error: `No element matches selector ${JSON.stringify(selector)} (waited ${VISUAL_ATTENTE_MS / 1000} s).`,
+            error: `No element matches selector ${JSON.stringify(selector)} (waited ${VISUAL_WAIT_MS / 1000} s).`,
             code: "element_not_found",
             fix: "Check the selector with pw_find, or compare the whole page without selector=.",
           });
         }
-        // Zones masquées (mask=) : peintes de la même couleur dans la capture et dans la référence avant la comparaison.
-        const masques = Array.isArray(req.body.mask)
+        // Masked zones (mask=): painted the same color in the capture and in the baseline before comparing.
+        const masks = Array.isArray(req.body.mask)
           ? req.body.mask.filter((m) => typeof m === "string" && m.trim()).slice(0, 20)
           : [];
         const target = selector ? page.locator(selector).first() : page;
         const curBuf = await target.screenshot({
           ...(selector ? {} : { fullPage: true }),
-          timeout: VISUAL_ATTENTE_MS,
-          ...(masques.length ? { mask: masques.map((m) => page.locator(m)), maskColor: COULEUR_MASQUE } : {}),
+          timeout: VISUAL_WAIT_MS,
+          ...(masks.length ? { mask: masks.map((m) => page.locator(m)), maskColor: MASK_COLOR } : {}),
         });
-        const zonesMasque = masques.length
-          ? await zonesMasquees(page, selector, masques)
-          : { rects: [], absents: [] };
+        const maskZones = masks.length
+          ? await maskedZones(page, selector, masks)
+          : { rects: [], missing: [] };
 
-        if (!fs.existsSync(baselinePath) || update) {
-          fs.writeFileSync(baselinePath, curBuf);
+        const masked = masks.length
+          ? {
+              masked: maskZones.rects.length,
+              ...(maskZones.missing.length ? { mask_not_found: maskZones.missing } : {}),
+            }
+          : {};
+        // Same bytes: no pixel to compare.
+        const same = { passed: true, size_mismatch: false, pixel_diff_failed: false, fail_reason: null };
+        if (baseline?.equals(curBuf))
+          return res.json({ ok: true, name, ...same, ...masked, diff_ratio: 0, diff_pixels: 0 });
+        if (baseline === null) {
+          const given = await giveFile(baselines, `${name}.png`, curBuf);
           return res.json({
             ok: true,
             name,
+            ...same,
+            ...masked,
+            baseline: given.path,
             baseline_created: true,
-            passed: true,
-            ...(masques.length ? { masked: zonesMasque.rects.length } : {}),
-            size_mismatch: false,
-            pixel_diff_failed: false,
-            fail_reason: null,
-            message: update ? "baseline mise à jour" : "baseline créée (premier passage)",
+            message: update ? "baseline updated" : "baseline created (first run)",
           });
         }
 
-        const baseB64 = "data:image/png;base64," + fs.readFileSync(baselinePath).toString("base64");
+        const baseB64 = "data:image/png;base64," + baseline.toString("base64");
         const curB64 = "data:image/png;base64," + curBuf.toString("base64");
         const result = await page.evaluate(
           async ({
@@ -628,8 +532,8 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
             srcRegions,
             maxRegions,
             rects,
-            couleur,
-          }): Promise<ComparaisonVisuelle> => {
+            color,
+          }): Promise<VisualComparison> => {
             const load = (src: string) =>
               new Promise<HTMLImageElement>((ok, ko) => {
                 const i = new Image();
@@ -638,16 +542,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
                 i.src = src;
               });
             const [a, b] = await Promise.all([load(baseB64), load(curB64)]);
-            // Une capture fullPage n'est PAS stable au pixel près : mesuré, le
-            // scrollHeight passe de 1621 à 1622 entre la pose du baseline et la
-            // capture suivante (la capture elle-même déclenche un reflow). Un
-            // rejet sec sur « dimensions différentes » rendait donc pw_visual
-            // inutilisable : le baseline qu'il venait de créer ne pouvait plus
-            // jamais correspondre (audit 2026-08-08).
-            //
-            // On compare l'INTERSECTION et on rapporte l'écart de taille. Un
-            // vrai changement de mise en page reste visible : soit il déplace
-            // assez de pixels, soit l'écart de dimensions dépasse la tolérance.
+            // A fullPage capture is NOT pixel-stable (measured: scrollHeight goes from 1621 to 1622 between setting the baseline and the next capture, which itself triggers a reflow), so rejecting different dimensions made pw_visual unusable. Compare the INTERSECTION and report the size drift: a real layout change still shows, by enough moved pixels or a drift beyond the tolerance.
             const dims = { baseline: { w: a.width, h: a.height }, current: { w: b.width, h: b.height } };
             const w = Math.min(a.width, b.width),
               h = Math.min(a.height, b.height);
@@ -659,16 +554,16 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
             c.width = w;
             c.height = h;
             const x = c.getContext("2d")!;
-            const peindre = () => {
-              x.fillStyle = couleur;
+            const paint = () => {
+              x.fillStyle = color;
               for (const r of rects) x.fillRect(r.x, r.y, r.w, r.h);
             };
             x.drawImage(a, 0, 0);
-            peindre();
+            paint();
             const da = x.getImageData(0, 0, w, h).data;
             x.clearRect(0, 0, w, h);
             x.drawImage(b, 0, 0);
-            peindre();
+            paint();
             const db = x.getImageData(0, 0, w, h).data;
             const out = x.createImageData(w, h),
               od = out.data;
@@ -691,7 +586,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
                 od[i] = 255;
                 od[i + 1] = 0;
                 od[i + 2] = 0;
-                od[i + 3] = 255; // rouge = différence
+                od[i + 3] = 255; // red = difference
                 const p = i >> 2,
                   px = p % w,
                   py = (p - px) / w,
@@ -711,7 +606,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
                 od[i + 1] = db[i + 1]!;
                 od[i + 2] = db[i + 2]!;
                 od[i + 3] = 60;
-              } // fond atténué
+              } // faded background
             }
             x.putImageData(out, 0, 0);
             const zones: RegionsModifiees = new Function(`return (${srcRegions})`)()(
@@ -732,24 +627,20 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
               diff_ratio: nd / (w * h),
               dims,
               size_drift,
-              diff_png: c.toDataURL("image/png"),
+              diff_png: nd ? c.toDataURL("image/png") : "",
               zones,
             };
           },
           {
             baseB64,
             curB64,
-            tol,
+            tol: PIXEL_TOLERANCE,
             srcRegions: sourceDe(regionsModifiees),
             maxRegions: VISUAL_MAX_REGIONS,
-            rects: zonesMasque.rects,
-            couleur: COULEUR_MASQUE,
+            rects: maskZones.rects,
+            color: MASK_COLOR,
           },
         );
-
-        const ts = Date.now();
-        const curName = `visual_${name}_current_${ts}.png`;
-        fs.writeFileSync(sous(SCREENSHOT_DIR, curName), curBuf);
 
         if (result.size_mismatch) {
           return res.json({
@@ -760,28 +651,17 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
             pixel_diff_failed: null,
             fail_reason: "size_mismatch",
             dims: result.dims,
-            screenshot_url: `/screenshots/${curName}`,
-            message: "images incomparables (relance avec update=true si volontaire)",
+            message: "The images cannot be compared (run again with update=true if the change is intended).",
           });
         }
-        // Dérive de taille tolérée : au-delà, c'est un vrai changement de mise
-        // en page et il doit faire échouer la comparaison, même si les pixels
-        // communs sont identiques.
+        // Tolerated size drift: beyond it, it is a real layout change and must fail the comparison even when the common pixels are identical.
         const SIZE_DRIFT_MAX = 0.02;
         const sizeChanged = (result.size_drift || 0) > SIZE_DRIFT_MAX;
 
-        const diffName = `visual_${name}_diff_${ts}.png`;
-        const baseName = `visual_${name}_baseline_${ts}.png`;
-        fs.copyFileSync(baselinePath, sous(SCREENSHOT_DIR, baseName));
-        fs.writeFileSync(
-          sous(SCREENSHOT_DIR, diffName),
-          Buffer.from(result.diff_png.split(",")[1]!, "base64"),
-        );
-
-        // Audit tools web 2026-09-05 — deux causes d'échec DISTINCTES, dites
-        // séparément : pixels au-delà du seuil, et/ou dimensions qui ont bougé.
+        // Two DISTINCT failure causes, said separately: pixels beyond the threshold, and/or dimensions that moved.
         const pixelFailed =
-          result.diff_ratio > threshold || (!seuilExplicite && result.diff_pixels > VISUAL_DEFAUT_MAX_PIXELS);
+          result.diff_ratio > threshold ||
+          (!explicitThreshold && result.diff_pixels > VISUAL_DEFAULT_MAX_PIXELS);
         const failReason =
           [pixelFailed ? "pixel_diff" : null, sizeChanged ? "size_mismatch" : null]
             .filter(Boolean)
@@ -791,13 +671,8 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           name,
           passed: !pixelFailed && !sizeChanged,
           threshold,
-          ...(masques.length
-            ? {
-                masked: zonesMasque.rects.length,
-                ...(zonesMasque.absents.length ? { mask_not_found: zonesMasque.absents } : {}),
-              }
-            : {}),
-          ...(seuilExplicite ? {} : { max_diff_pixels: VISUAL_DEFAUT_MAX_PIXELS }),
+          ...masked,
+          ...(explicitThreshold ? {} : { max_diff_pixels: VISUAL_DEFAULT_MAX_PIXELS }),
           pixel_diff_failed: pixelFailed,
           size_mismatch: sizeChanged,
           fail_reason: failReason,
@@ -810,10 +685,10 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           compared: { w: result.w, h: result.h },
           dims: result.dims,
           ...(result.size_drift ? { size_drift: result.size_drift } : {}),
-          ...(sizeChanged ? { size_changed: true, message: "la page a changé de dimensions" } : {}),
-          screenshot_url: `/screenshots/${curName}`,
-          baseline_url: `/screenshots/${baseName}`,
-          diff_url: `/screenshots/${diffName}`,
+          ...(sizeChanged ? { size_changed: true, message: "The page changed its dimensions." } : {}),
+          ...(result.diff_png
+            ? { diff_url: keepImage(req.sessionId!, Buffer.from(result.diff_png.split(",")[1]!, "base64")) }
+            : {}),
         });
       } catch (e) {
         res.status(500).json({ error: (e as Error).message });
@@ -821,12 +696,11 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
     },
   );
 
-  // ======================== ELEMENT INFO ========================
-  app.post("/element_info", getSession, autoSnapshot, async (req: Request<CorpsElement>, res: Response) => {
+  app.post("/element_info", getSession, autoSnapshot, async (req: Request<ElementBody>, res: Response) => {
     try {
       const { page } = req.session!;
       const { locator } = await resoudreRepli(page, req.body.selector);
-      const info = await locator.evaluate((el: ElementLu) => {
+      const info = await locator.evaluate((el: PageElement) => {
         const rect = el.getBoundingClientRect();
         const style = window.getComputedStyle(el);
         function toHex(rgb: string) {
@@ -841,7 +715,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           id: el.id,
           classes: el.className?.toString() || "",
           text: el.textContent?.trim().substring(0, 300),
-          // Valeur d'un champ mot de passe jamais rendue, ni par la propriété ni par l'attribut.
+          // Value of a password field is never returned, neither by property nor by attribute.
           value: el.type === "password" ? undefined : el.value,
           href: el.href,
           src: el.src,
@@ -889,62 +763,51 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
     }
   });
 
-  // ======================== WAIT FOR ========================
-  app.post("/wait_for", getSession, autoSnapshot, async (req: Request<CorpsAttente>, res: Response) => {
+  app.post("/wait_for", getSession, autoSnapshot, async (req: Request<WaitBody>, res: Response) => {
     try {
       const { page } = req.session!;
-      const { selector, state = "visible", timeout = 15000 } = req.body;
-      const allFrames: Cadre[] = [page, ...getAllFrames(page)];
+      const { selector, timeout } = req.body;
       let found = false;
-      for (const frame of allFrames) {
-        if (frame.isDetached?.()) continue;
+      for (const frame of getAllFrames(page)) {
         try {
-          await frame.waitForSelector(selector, { state, timeout: Math.min(timeout, 5000) });
+          await frame.waitForSelector(selector, { timeout });
           found = true;
           break;
         } catch (e) {
           handleExpected("page.waitForSelector", e);
         }
       }
-      if (!found) await page.waitForSelector(selector, { state, timeout });
+      if (!found) await page.waitForSelector(selector, { timeout });
       res.json({ status: "found" });
     } catch (e) {
       res.status(500).json({ error: (e as Error).message, status: "not_found" });
     }
   });
 
-  // ======================== NETWORK LOG ========================
-  // Audit tools web 2026-09-05 — rendait `{logs, count}` avec du XHR tiers
-  // seulement. Désormais : documents + XHR/fetch, `by_host` sur tout le journal
-  // filtré, `total` avant plafond, et sous le plafond les entrées document /
-  // same-origin d'abord (cf. summarizeNetwork).
-  app.get("/network", getSession, autoSnapshot, async (req: Request<unknown, QueryReseau>, res: Response) => {
-    try {
-      const { networkLog, page } = req.session!;
-      const { filter, last = 50, types } = req.query;
-      const typeSet = types
-        ? new Set(
-            String(types)
-              .split(",")
-              .map((t) => t.trim())
-              .filter(Boolean),
-          )
-        : null;
-      const out = summarizeNetwork(networkLog, { last, filter: filter || "", types: typeSet });
-      const pageUrl = bestEffort("page.url", () => page.url()) ?? "";
-      res.json({ ...out, page_url: pageUrl });
-    } catch (e) {
-      res.status(500).json({ error: (e as Error).message });
-    }
-  });
+  // Documents + XHR/fetch, `by_host` over the whole filtered log, `total` before the cap, and under the cap the document and same-origin entries first (summarizeNetwork).
+  app.get(
+    "/network",
+    getSession,
+    autoSnapshot,
+    async (req: Request<unknown, NetworkQuery>, res: Response) => {
+      try {
+        const { networkLog, page } = req.session!;
+        const { filter, last } = req.query;
+        const out = summarizeNetwork(networkLog, { last, filter });
+        const pageUrl = bestEffort("page.url", () => page.url()) ?? "";
+        res.json({ ...out, page_url: pageUrl });
+      } catch (e) {
+        res.status(500).json({ error: (e as Error).message });
+      }
+    },
+  );
 
-  // ======================== EXTRACT TABLE ========================
-  // Lignes d'un tableau par pages (`max_rows`, 50 par défaut, `offset`), texte des cellules seul sauf `styles` (couleurs), sous le plafond commun.
+  // Table rows by page (`max_rows`, 50 by default, `offset`), cell text only except `styles` (colors), under the shared cap.
   app.post(
     "/extract_table",
     getSession,
     autoSnapshot,
-    async (req: Request<CorpsTableau>, res: Response): Promise<Response | void> => {
+    async (req: Request<TableBody>, res: Response): Promise<Response | void> => {
       try {
         const { page } = req.session!;
         const selector = req.body.selector || "table";
@@ -960,7 +823,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
               if (a !== undefined && a < 0.05) return null;
               return "#" + [r, g, b].map((x) => Math.round(x!).toString(16).padStart(2, "0")).join("");
             }
-            const net = (c: HTMLElement) => (c.innerText || "").replace(/\s+/g, " ").trim();
+            const cellText = (c: HTMLElement) => (c.innerText || "").replace(/\s+/g, " ").trim();
             let table: HTMLElement | null;
             try {
               table = document.querySelector<HTMLElement>(sel);
@@ -972,25 +835,25 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
             const tag = table.tagName.toLowerCase();
 
             if (tag === "table") {
-              const tete = Array.from(
+              const headCells = Array.from(
                 table.querySelectorAll<HTMLElement>("thead th, thead td, tr:first-child th"),
               );
-              const headers = tete.map(net);
-              const lignes = Array.from(table.querySelectorAll("tbody tr, tr")).filter(
+              const headers = headCells.map(cellText);
+              const allRows = Array.from(table.querySelectorAll("tbody tr, tr")).filter(
                 (row, i) =>
                   !(i === 0 && headers.length > 0 && row.querySelector("th")) &&
                   row.querySelectorAll("td, th").length > 0,
               );
-              const rows = lignes.slice(offset, offset + maxRows).map((row) => {
+              const rows = allRows.slice(offset, offset + maxRows).map((row) => {
                 const out: Record<string, unknown> = {};
                 const actions: { column: string; text: string; tag: string; href?: string }[] = [];
                 row.querySelectorAll<HTMLElement>("td, th").forEach((c, j) => {
                   const key = headers[j] || `col_${j}`;
                   if (styles) {
                     const cs = window.getComputedStyle(c);
-                    out[key] = { text: net(c), bg: toHex(cs.backgroundColor), color: toHex(cs.color) };
-                  } else out[key] = net(c);
-                  for (const btn of c.querySelectorAll<ElementLu>('button, a, [role="button"]'))
+                    out[key] = { text: cellText(c), bg: toHex(cs.backgroundColor), color: toHex(cs.color) };
+                  } else out[key] = cellText(c);
+                  for (const btn of c.querySelectorAll<PageElement>('button, a, [role="button"]'))
                     actions.push({
                       column: key,
                       text: btn.textContent!.trim().substring(0, 50),
@@ -1006,19 +869,19 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
                 type: "html-table",
                 headers,
                 rows,
-                total_rows: lignes.length,
+                total_rows: allRows.length,
                 ...(styles
                   ? {
-                      headers_with_colors: tete.map((c) => {
+                      headers_with_colors: headCells.map((c) => {
                         const cs = window.getComputedStyle(c);
-                        return { text: net(c), bg: toHex(cs.backgroundColor), color: toHex(cs.color) };
+                        return { text: cellText(c), bg: toHex(cs.backgroundColor), color: toHex(cs.color) };
                       }),
                     }
                   : {}),
               };
             }
 
-            // Pseudo-table (divs avec role=grid, etc.)
+            // Pseudo-table (divs with role=grid, etc.)
             const roleRows = Array.from(
               table.querySelectorAll('[role="row"], [style*="display: table-row"], [class*="row"]'),
             )
@@ -1027,7 +890,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
                   row.querySelectorAll<HTMLElement>(
                     '[role="gridcell"], [role="columnheader"], [style*="display: table-cell"], [class*="cell"], [class*="col"]',
                   ),
-                ).map(net),
+                ).map(cellText),
               )
               .filter((cells) => cells.length > 0);
             if (roleRows.length > 0)
@@ -1037,7 +900,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
                 total_rows: roleRows.length,
               };
 
-            return { text: net(table).substring(0, 5000), type: "raw" };
+            return { text: cellText(table).substring(0, 5000), type: "raw" };
           },
           { sel: selector, offset, maxRows, styles },
         );
@@ -1048,21 +911,21 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
             fix: 'List the tables with pw_page(action="inspect") (tables[].selector) and pass one as target=.',
           });
         if (!Array.isArray(data.rows)) return res.json(data);
-        const { rows, ...entete } = data;
-        const b = bornerValeur(rows, PLAFOND_SORTIE - jsonLength(entete) - 400);
-        const rendues = b.value!.length;
-        const suite = offset + rendues < data.total_rows! ? offset + rendues : null;
+        const { rows, ...header } = data;
+        const b = bornerValeur(rows, PLAFOND_SORTIE - jsonLength(header) - 400);
+        const rendered = b.value!.length;
+        const nextOffset = offset + rendered < data.total_rows! ? offset + rendered : null;
         res.json({
-          ...entete,
+          ...header,
           rows: b.value,
           offset,
-          count: rendues,
-          ...(suite !== null
+          count: rendered,
+          ...(nextOffset !== null
             ? {
                 truncated: true,
-                next_offset: suite,
-                omitted: `${data.total_rows! - offset - rendues} of ${data.total_rows} rows after this page`,
-                hint: `${b.truncated ? `${INDICE_PLAFOND} ` : ""}Call again with offset=${suite} for the next rows (max= rows per call, up to 500).`,
+                next_offset: nextOffset,
+                omitted: `${data.total_rows! - offset - rendered} of ${data.total_rows} rows after this page`,
+                hint: `${b.truncated ? `${INDICE_PLAFOND} ` : ""}Call again with offset=${nextOffset} for the next rows (max= rows per call, up to 500).`,
               }
             : {}),
         });
@@ -1075,7 +938,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
     "/extract_text",
     getSession,
     autoSnapshot,
-    async (req: Request<CorpsTexte>, res: Response): Promise<Response | void> => {
+    async (req: Request<TextBody>, res: Response): Promise<Response | void> => {
       try {
         const { page } = req.session!;
         const {
@@ -1090,12 +953,12 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           ? await locator.evaluate((el) => el.textContent)
           : await locator.innerText();
         const clean = (t: string | null) => (t || "").replace(/\s+/g, " ").trim();
-        // Le texte PROPRE d'un shadow root (ouvert) n'apparaît jamais dans innerText : celui des hôtes DANS la cible (elle comprise) est ajouté.
+        // The OWN text of an (open) shadow root never appears in innerText: that of the hosts INSIDE the target (itself included) is added.
         let shadowText = "";
         if (pierce_shadow !== false) {
           shadowText = await locator
             .evaluate(
-              (cible) => {
+              (target) => {
                 const parts: string[] = [];
                 const textOf = (root: Node) => {
                   let out = "";
@@ -1111,7 +974,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
                   while ((n = it.nextNode())) out += n.textContent + " ";
                   return out.replace(/\s+/g, " ").trim();
                 };
-                const hote = (host: Element, depth: number) => {
+                const visitHost = (host: Element, depth: number) => {
                   const sr = host.shadowRoot;
                   if (!sr) return;
                   const t = textOf(sr);
@@ -1120,10 +983,10 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
                 };
                 const walk = (root: Element | ShadowRoot, depth: number) => {
                   if (depth > 4) return;
-                  for (const host of root.querySelectorAll("*")) hote(host, depth);
+                  for (const host of root.querySelectorAll("*")) visitHost(host, depth);
                 };
-                hote(cible, 0);
-                walk(cible, 0);
+                visitHost(target, 0);
+                walk(target, 0);
                 return parts.join("\n");
               },
               undefined,
@@ -1131,19 +994,14 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
             )
             .catch(tolerated("page.evaluate", ""));
         }
-        // Le texte d'une <iframe> n'apparaît JAMAIS dans celui du document
-        // parent : sur une appli encadrée, extract_text rendait la coquille et
-        // rien d'autre. Opt-in pour ne pas mélanger les documents par défaut.
+        // The text of an <iframe> NEVER appears in its parent document's: on a framed app extract_text returned the shell only; opt-in so documents are not mixed by default.
         if (include_frames) {
           const parts = [clean(text)];
           const kids = getAllFrames(page).filter((f) => f !== page.mainFrame() && !f.isDetached());
           let read = 0;
           for (const f of kids) {
             try {
-              const ft = await Promise.race([
-                f.locator("body").innerText(),
-                new Promise<null>((r) => setTimeout(() => r(null), 2500)),
-              ]);
+              const ft = await f.locator("body").innerText({ timeout: 2500 });
               if (ft && clean(ft)) {
                 parts.push(`\n[iframe ${f.url()}]\n` + clean(ft));
                 read++;
@@ -1154,14 +1012,14 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           }
           if (shadowText) parts.push(shadowText);
           return res.json({
-            ...morceauTexte(parts.join("\n"), offset),
+            ...textChunk(parts.join("\n"), offset),
             frames_read: read,
             frames_total: kids.length,
             ...(shadowText ? { shadow_text_included: true } : {}),
           });
         }
         res.json({
-          ...morceauTexte(clean(text) + (shadowText ? "\n" + shadowText : ""), offset),
+          ...textChunk(clean(text) + (shadowText ? "\n" + shadowText : ""), offset),
           ...(shadowText ? { shadow_text_included: true } : {}),
         });
       } catch (e) {

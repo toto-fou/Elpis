@@ -1,33 +1,32 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/gestes.ts — aides de page des gestes : select natif, fichiers d'upload, retour en arrière après un geste raté, attente après une action, éléments d'arbre, glisser-déposer. */
+/** services/browser/src/gestes.ts — page helpers of the gestures: native select, upload files, way back after a failed gesture, wait after an action, tree items, drag and drop. */
 import path from "path";
 import type { Locator, Page } from "playwright";
 
 import type { ServiceContext } from "./contexte.ts";
-import { humanMouseMove } from "./interaction.ts";
 import { locatorFromParams, smartResolveLocator } from "./localisateur.ts";
 import { erreurCodee } from "./requete.ts";
 import type { ParamsCible } from "./result_util.ts";
-import { noteFailure, tolerated } from "./best-effort.ts";
+import { networkQuiet, noteFailure, tolerated } from "./best-effort.ts";
 
-/** Fichier d'un upload prêt pour setInputFiles. */
+/** Upload file ready for setInputFiles. */
 interface FichierUpload {
   name: string;
   mimeType: string;
   buffer: Buffer;
 }
 
-/** Fichier tel que l'envoie l'hôte d'outils, avant validation. */
+/** File as the tool host sends it, before validation. */
 interface FichierEnvoye {
   name?: unknown;
   content_base64?: unknown;
   mime_type?: unknown;
 }
 
-/** Option voulue d'un <select> : un texte, ou une liste pour un <select multiple>. */
+/** Wanted option of a <select>: a text, or a list for a <select multiple>. */
 type OptionVoulue = string | string[];
 
-/** Option voulue par valeur, par libellé, ou devinée (value/text). */
+/** Option wanted by value, by label, or guessed (value/text). */
 interface OptionsVoulues {
   option_value?: OptionVoulue;
   option_label?: OptionVoulue;
@@ -35,12 +34,11 @@ interface OptionsVoulues {
   text?: OptionVoulue;
 }
 
-/** Choix d'option de selectOptionSmart. */
 interface ChoixOption extends OptionsVoulues {
   timeout?: number;
 }
 
-/** Option d'un <select> lue dans la page. */
+/** Option of a <select> read in the page. */
 interface OptionLue {
   i: number;
   value: string;
@@ -48,7 +46,7 @@ interface OptionLue {
   disabled: boolean;
 }
 
-/** Option retenue ; `values` et `labels` pour un <select multiple>. */
+/** Option kept; `values` and `labels` for a <select multiple>. */
 export interface OptionChoisie {
   value: string;
   label: string;
@@ -57,20 +55,20 @@ export interface OptionChoisie {
   labels?: string[];
 }
 
-/** Élément lu comme un <select> natif (les autres n'ont pas `options`). */
+/** Element read as a native <select> (the others have no `options`). */
 type SelectPeutEtre = HTMLElement & Partial<Pick<HTMLSelectElement, "options" | "multiple">>;
 
-/** Attente après une action : millisecondes, 'network', 'selector:<css>' ou 'text:<texte>'. */
+/** Wait after an action: milliseconds, 'network', 'selector:<css>' or 'text:<text>'. */
 export type AttenteApresAction = number | string;
 
-/** Geste tenté sur un nœud d'arbre, et s'il a donné l'état voulu. */
+/** Gesture tried on a tree item, and whether it gave the wanted state. */
 interface EssaiDepliage {
   via: string;
   ok: boolean;
   error?: string;
 }
 
-/** Nœud d'arbre avant et après expandTreeItem ; `method` : le geste qui a marché, null si aucun. */
+/** Tree item before and after expandTreeItem; `method`: the gesture that worked, null if none. */
 interface Depliage {
   expanded_before: boolean | null;
   expanded: boolean | null;
@@ -79,18 +77,15 @@ interface Depliage {
   warning?: string;
 }
 
-/** Champs du corps d'une action lus par performDrag. */
+/** Fields of an action body that performDrag reads. */
 interface CorpsGlisser {
   to?: ParamsCible | null;
   target_selector?: string;
-  dx?: number | null;
-  dy?: number | null;
   direction?: string;
   amount?: number;
-  human?: boolean;
 }
 
-/** Glisser-déposer fait : moyen, destination résolue, ou décalage appliqué. */
+/** Drag done: means, resolved destination, or applied offset. */
 export interface Glisser {
   method: string;
   destination?: string | null;
@@ -99,21 +94,7 @@ export interface Glisser {
   dy?: number;
 }
 
-// ── <select> natif : choisir SANS essai-erreur ────────────────────────
-//
-// The old ladder tried selectOption({value}) then, on failure,
-// selectOption({label}). A selectOption that matches nothing burns its
-// WHOLE timeout before throwing: measured at 10.05 s for a choice by
-// label (0.05 s per value), while the tool client cuts at 10 s.
-// So choosing an option by its displayed text, the NORMAL case
-// (the only thing the model sees), failed by construction.
-//
-// On lit donc la liste des options UNE fois (un evaluate, ~1 ms), on décide en
-// JS, et on ne fait qu'un seul selectOption qui ne peut plus échouer.
-// Ordre de correspondance : valeur exacte → libellé exact → libellé trimé →
-// insensible à la casse → sous-chaîne. Renvoie l'option retenue, ou lève une
-// erreur qui LISTE les libellés disponibles.
-// Fichiers d'un upload : contenus envoyés par l'hôte d'outils (lus dans le bac du compte), jamais un chemin du serveur.
+// Upload files: contents sent by the tool host (read in the account's sandbox), never a path of the server.
 export function fichiersUpload(files: unknown): FichierUpload[] {
   if (!Array.isArray(files) || files.length === 0)
     throw erreurCodee("files_required", "upload needs files: a list of {name, content_base64, mime_type?}.", {
@@ -137,6 +118,7 @@ export function fichiersUpload(files: unknown): FichierUpload[] {
   });
 }
 
+// A selectOption that matches nothing burns its whole timeout: the options are read once and the choice is made here (exact value or label, then looser); an unknown one lists the labels.
 export async function selectOptionSmart(
   locator: Locator,
   { option_value, option_label, value, text, timeout = 10000 }: ChoixOption,
@@ -169,7 +151,7 @@ export async function selectOptionSmart(
   }
   const opts = lu.opts;
   const pick = (pred: (o: OptionLue) => boolean) => opts.find((o) => !o.disabled && pred(o));
-  // Option voulue : par valeur (option_value), par libellé (option_label), sinon valeur ou libellé devinés (value/text).
+  // Wanted option: by value (option_value), by label (option_label), else a guessed value or label (value/text).
   const trouver = ({ option_value, option_label, value, text }: OptionsVoulues) => {
     let hit: OptionLue | null | undefined = null;
     if (option_value) hit = pick((o) => o.value === option_value);
@@ -209,7 +191,7 @@ export async function selectOptionSmart(
         fix: "Pass option_label= with one of the labels in `options` (or option_value= with its value).",
       },
     );
-  // <select multiple> : une liste (ou des textes séparés par des virgules, sauf s'ils forment une option) sélectionne chaque option nommée.
+  // <select multiple>: a list (or texts separated by commas, unless they form an option) selects each named option.
   const champ = (["option_value", "option_label", "value", "text"] as const).find(
     (k) => ({ option_value, option_label, value, text })[k],
   );
@@ -252,7 +234,7 @@ export async function selectOptionSmart(
   return { value: hit.value, label: hit.label, index: hit.i };
 }
 
-// URL de l'onglet après un goto en échec, une fois engagée la page d'erreur du navigateur (1 s au plus).
+// Address of the tab after a failed goto, once the error page of the browser is committed (1 s at most).
 export async function urlApresEchec(page: Page, avant: string): Promise<string> {
   const fin = Date.now() + 1000;
   for (;;) {
@@ -268,7 +250,7 @@ export async function urlApresEchec(page: Page, avant: string): Promise<string> 
   }
 }
 
-// Retour à la page d'avant un goto en échec, une fois chargée la page d'erreur du navigateur : URL finale de l'onglet.
+// Back to the page before a failed goto, once the error page of the browser has loaded: final address of the tab.
 export async function revenirApresEchec(page: Page, urlErreur: string, echeance: number): Promise<string> {
   await page.waitForLoadState("load", { timeout: 1000 }).catch(tolerated("gestes.waitForLoadState"));
   const delai = Math.max(1000, Math.min(15000, echeance - Date.now()));
@@ -291,11 +273,7 @@ export async function postActionWait(
 ): Promise<void> {
   if (!wait_after) return;
   if (typeof wait_after === "number") await page.waitForTimeout(wait_after);
-  else if (wait_after === "network")
-    await Promise.race([
-      page.waitForLoadState("networkidle").catch(tolerated("gestes.waitForLoadState")),
-      page.waitForTimeout(6000),
-    ]);
+  else if (wait_after === "network") await networkQuiet(page, 6000);
   else if (typeof wait_after === "string" && wait_after.startsWith("selector:")) {
     const sel = wait_after.replace("selector:", "");
     await page
@@ -309,12 +287,6 @@ export async function postActionWait(
   }
 }
 
-// ── Déplier / replier un nœud d'arbre ───────────────────────────────
-// Un clic simple sur un treeitem GWT (CellTree) SÉLECTIONNE sans déplier :
-// mesuré `click role=treeitem|name=Tables → success, expanded:false`. On
-// essaie ce qu'un humain ferait, dans l'ordre, et on VÉRIFIE l'état après
-// chaque geste : l'icône de bascule, le clavier (ArrowRight/ArrowLeft —
-// CellTree comme tout arbre ARIA), le double-clic, le clic.
 async function readExpanded(locator: Locator): Promise<boolean | null> {
   return locator
     .evaluate((el) => {
@@ -327,6 +299,8 @@ async function readExpanded(locator: Locator): Promise<boolean | null> {
     })
     .catch(tolerated("gestes.evaluate", null));
 }
+
+// A click may only SELECT a tree item (GWT CellTree): the toggle icon, the arrow keys, the double click and the click are tried in turn, the state checked after each.
 export async function expandTreeItem(
   page: Page,
   locator: Locator,
@@ -382,10 +356,7 @@ export async function expandTreeItem(
   };
 }
 
-// ── Glisser-déposer ──────────────────────────────────────────────────
-// dragTo (pointeur) d'abord ; s'il lève, événements HTML5 synthétiques avec
-// un DataTransfer partagé (pages qui écoutent dragstart/drop sans suivre la
-// souris). Sans destination : décalage en pixels.
+// Synthetic HTML5 events with one shared DataTransfer, for pages that listen to dragstart/drop without following the mouse.
 async function html5DragDrop(srcLoc: Locator, dstLoc: Locator): Promise<boolean> {
   const dstHandle = await dstLoc
     .elementHandle({ timeout: 2000 })
@@ -405,6 +376,19 @@ async function html5DragDrop(srcLoc: Locator, dstLoc: Locator): Promise<boolean>
     }, dstHandle)
     .catch(tolerated("gestes.evaluate", false));
 }
+
+/** Offset in pixels of a direction; `fallback` when it is absent or unknown. */
+export function decalage(direction: string | undefined, amount: number, fallback = "down"): [number, number] {
+  const axes: Record<string, [number, number]> = {
+    down: [0, amount],
+    up: [0, -amount],
+    right: [amount, 0],
+    left: [-amount, 0],
+  };
+  return axes[direction ?? fallback] ?? axes[fallback]!;
+}
+
+// dragTo (pointer) first, then HTML5 events; without a destination, an offset in pixels.
 export async function performDrag(
   ctx: ServiceContext,
   page: Page,
@@ -412,7 +396,7 @@ export async function performDrag(
   body: CorpsGlisser | null | undefined,
   timeout: number,
 ): Promise<Glisser> {
-  const { to, target_selector, dx, dy, direction, amount, human = false } = body || {};
+  const { to, target_selector, direction, amount } = body || {};
   let dstLoc: Locator | null = null,
     dstVia: string | null = null;
   if (
@@ -433,21 +417,6 @@ export async function performDrag(
     }
   }
   if (dstLoc) {
-    const sb = await srcLoc.boundingBox().catch(tolerated("gestes.boundingBox", null));
-    const db = await dstLoc.boundingBox().catch(tolerated("gestes.boundingBox", null));
-    if (human && sb && db) {
-      await humanMouseMove(page, 960, 540, sb.x + sb.width / 2, sb.y + sb.height / 2);
-      await page.mouse.down();
-      await humanMouseMove(
-        page,
-        sb.x + sb.width / 2,
-        sb.y + sb.height / 2,
-        db.x + db.width / 2,
-        db.y + db.height / 2,
-      );
-      await page.mouse.up();
-      return { method: "human-drag", destination: dstVia };
-    }
     let dragErr: string | null = null;
     try {
       await srcLoc.dragTo(dstLoc, { timeout });
@@ -459,30 +428,16 @@ export async function performDrag(
       return { method: "html5-events", destination: dstVia, dragto_error: dragErr };
     throw new Error(`drag failed: ${dragErr}`);
   }
-  let ddx = dx,
-    ddy = dy;
-  const noXY = (ddx === undefined || ddx === null) && (ddy === undefined || ddy === null);
-  if (noXY && (direction || amount !== undefined)) {
-    const amt = amount === undefined ? 100 : Number(amount);
-    const map: Record<string, [number, number]> = {
-      down: [0, amt],
-      up: [0, -amt],
-      right: [amt, 0],
-      left: [-amt, 0],
-    };
-    [ddx, ddy] = map[direction || "right"] || [amt, 0];
-  }
-  if ((ddx === undefined || ddx === null) && (ddy === undefined || ddy === null))
-    throw new Error(
-      "drag needs a destination (to=/target_selector=) or an offset (direction=/amount=, dx/dy)",
-    );
+  if (!direction && amount === undefined)
+    throw new Error("drag needs a destination (to=/target_selector=) or an offset (direction=/amount=)");
+  const [dx, dy] = decalage(direction, amount ?? 100, "right");
   const box = await srcLoc.boundingBox();
   if (!box) throw new Error("drag source has no bounding box (hidden?)");
   const cx = box.x + box.width / 2,
     cy = box.y + box.height / 2;
   await page.mouse.move(cx, cy);
   await page.mouse.down();
-  await page.mouse.move(cx + (ddx || 0), cy + (ddy || 0), { steps: 15 });
+  await page.mouse.move(cx + dx, cy + dy, { steps: 15 });
   await page.mouse.up();
-  return { method: "offset", dx: ddx || 0, dy: ddy || 0 };
+  return { method: "offset", dx, dy };
 }

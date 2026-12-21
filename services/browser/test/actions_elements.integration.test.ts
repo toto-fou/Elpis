@@ -3,10 +3,12 @@
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { demarrerService, raisonDeSauter } from "./aides/service.ts";
-import type { Service } from "./aides/service.ts";
+import fs from "node:fs";
+import path from "node:path";
+import { startService, skipReason } from "./helpers/service.ts";
+import type { Service } from "./helpers/service.ts";
 
-const SAUT = await raisonDeSauter();
+const SAUT = await skipReason();
 
 const SITE = "http://93.184.216.34";
 const OWNER = "essai";
@@ -57,8 +59,7 @@ interface ElementTrouve {
 // Résultat d'une étape de /chain.
 interface Etape {
   success: boolean;
-  screenshot_file: string;
-  screenshot_path: string;
+  screenshot_url: string;
   code: string;
   duration_ms: number;
   alternatives: { target: string }[];
@@ -93,12 +94,12 @@ let sid = "";
 
 async function api(route: string, corps: Record<string, unknown> = {}) {
   const r = await svc.post(route, { owner: OWNER, session_id: sid, ...corps });
-  return { status: r.statut, corps: r.corps };
+  return { status: r.status, corps: r.body };
 }
 
 async function lire(route: string) {
   const r = await svc.get(`${route}${route.includes("?") ? "&" : "?"}owner=${OWNER}&session_id=${sid}`);
-  return { status: r.statut, corps: r.corps };
+  return { status: r.status, corps: r.body };
 }
 
 // Page d'essai ouverte par un vrai goto ; le DOM est neuf à chaque appel.
@@ -115,7 +116,7 @@ async function evaluer(script: string) {
 
 before(async () => {
   if (SAUT) return;
-  svc = await demarrerService<Corps>({ env: { FORCE_COLOR: "1" } });
+  svc = await startService<Corps>({ env: { FORCE_COLOR: "1" } });
   const r = await api("/start", { url: "about:blank", isolated: true });
   assert.equal(r.status, 200, JSON.stringify(r.corps));
   sid = r.corps.session_id;
@@ -141,7 +142,7 @@ after(async () => {
   if (svc) {
     // eslint-disable-next-line elpis/no-silent-failure -- the session may already be closed
     if (sid) await api("/stop", {}).catch(() => {});
-    await svc.arreter();
+    await svc.stop();
   }
 });
 
@@ -218,16 +219,14 @@ test(
     assert.equal(c.status, 200, JSON.stringify(c.corps));
     const echec = c.corps.results[0]!;
     assert.equal(echec.success, false);
-    assert.match(echec.screenshot_file, /^fail_/);
-    assert.equal(echec.screenshot_path, `${svc.dossier}/screenshots/${echec.screenshot_file}`);
+    assert.match(echec.screenshot_url, /^\/api\/playwright\/screenshot\/step_[A-Za-z0-9-]+_[0-9]+\.jpg$/);
+    assert.ok(fs.existsSync(path.join(svc.folder, "screenshots", path.basename(echec.screenshot_url))));
     assert.match(echec.code, /^[a-z][a-z0-9_]*$/);
     propre(c.corps);
     const p = await api("/print_pdf", {});
     assert.equal(p.status, 200, JSON.stringify(p.corps));
-    assert.ok(
-      p.corps.path.startsWith(`${svc.dossier}/downloads/essai/page_`) && p.corps.path.endsWith(".pdf"),
-      p.corps.path,
-    );
+    assert.match(p.corps.path, /^\/work\/downloads\/essai\/page_.*\.pdf$/);
+    assert.equal(svc.file(p.corps.path).subarray(0, 5).toString(), "%PDF-");
     propre(p.corps);
   },
 );

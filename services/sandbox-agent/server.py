@@ -2103,6 +2103,10 @@ def _executer(argv: list, cwd: str, env: Dict[str, str], delai_s: float,
         rc, expire = p.wait(timeout=delai_s), False
     except subprocess.TimeoutExpired:
         rc, expire = 124, True
+        # git removes its lock files when it is asked to stop; killed outright, it leaves them.
+        with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+            os.killpg(p.pid, signal.SIGTERM)
+            p.wait(timeout=2)
     with contextlib.suppress(OSError):
         os.killpg(p.pid, signal.SIGKILL)
     p.wait()

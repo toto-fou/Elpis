@@ -17,7 +17,7 @@ vi.mock("../src/files", async (orig) => ({
   currentSession: mocks.currentSession,
 }));
 
-import { poserCertificat } from "../src/mcp/browser/bac";
+import { writeCertificate } from "../src/mcp/browser/sandbox-service";
 import { bestEffortQuiet } from "../src/best-effort";
 import { statsLignes, uidFor, WorkChanges } from "../src/mcp/changements";
 import { noterDeplacement, noterEcriture } from "../src/mcp/fs/acces";
@@ -53,15 +53,15 @@ describe("redactedCause", () => {
   });
 });
 
-describe("poserCertificat", () => {
+describe("writeCertificate", () => {
   it("is silent for an absent file", () => {
-    expect(poserCertificat(path.join(racine, "ca.pem"), "PEM")).toBe(false);
+    expect(writeCertificate(path.join(racine, "ca.pem"), "PEM")).toBe(false);
     expect(warn).not.toHaveBeenCalled();
   });
   it("traces an unexpected read failure without leaking the path, then replaces the file", () => {
     const parent = path.join(racine, "not-a-dir");
     writeFileSync(parent, "x");
-    expect(() => poserCertificat(path.join(parent, "ca.pem"), "PEM")).toThrow();
+    expect(() => writeCertificate(path.join(parent, "ca.pem"), "PEM")).toThrow();
     expect(logged()).toContain("browser: reading the installed certificate");
     expect(logged()).toContain("ENOTDIR");
     expect(logged()).not.toContain(racine);

@@ -3,10 +3,10 @@
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { demarrerService, raisonDeSauter } from "./aides/service.ts";
-import type { Service } from "./aides/service.ts";
+import { startService, skipReason } from "./helpers/service.ts";
+import type { Service } from "./helpers/service.ts";
 
-const SAUT = await raisonDeSauter();
+const SAUT = await skipReason();
 
 const SITE = "http://93.184.216.34";
 const OWNER = "essai";
@@ -77,12 +77,12 @@ let sid = "";
 
 async function api(route: string, corps: Record<string, unknown> = {}) {
   const r = await svc.post(route, { owner: OWNER, session_id: sid, ...corps });
-  return { status: r.statut, corps: r.corps };
+  return { status: r.status, corps: r.body };
 }
 
 async function lire(route: string, params: Record<string, string> = {}) {
   const q = new URLSearchParams({ owner: OWNER, session_id: sid, ...params });
-  return (await svc.get(`${route}?${q}`)).corps;
+  return (await svc.get(`${route}?${q}`)).body;
 }
 
 // Nombre d'éléments que Playwright trouve pour ce sélecteur (cachés compris).
@@ -93,7 +93,7 @@ async function nombre(selecteur: string) {
 
 before(async () => {
   if (SAUT) return;
-  svc = await demarrerService<Corps>();
+  svc = await startService<Corps>();
   const { status, corps } = await api("/start", { url: "about:blank", isolated: true });
   assert.equal(status, 200, JSON.stringify(corps));
   sid = corps.session_id;
@@ -109,7 +109,7 @@ before(async () => {
 });
 
 after(async () => {
-  if (svc) await svc.arreter();
+  if (svc) await svc.stop();
 });
 
 test(

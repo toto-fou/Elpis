@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: MIT
-// services/browser/src/secret_util.ts — connexion avec un secret du coffre : formes encodées du mot de passe (garde réseau, purge des sorties de /login), contrôle et détection des champs, saisie.
+/** services/browser/src/secret_util.ts — login with a secret of the vault: encoded forms of the password (network guard, purge of the outputs of /login), check and detection of the fields, typing. */
 
 import type { ElementHandle, Locator, Page, Request as RequetePw } from "playwright";
 import { noteFailure, tolerated } from "./best-effort.ts";
 
-/** Poignée d'un champ ou d'un bouton de la page (à libérer par qui la reçoit). */
+/** Handle of a field or of a button of the page (released by who receives it). */
 export type Poignee = ElementHandle<HTMLElement | SVGElement>;
 
-/** Erreur d'une connexion par secret : code stable, statut HTTP, champs joints à la réponse. */
+/** Error of a login by secret: stable code, HTTP status, fields joined to the reply. */
 export interface ErreurSecret extends Error {
   code: string;
   statut: number;
   details?: Record<string, unknown>;
 }
 
-/** Description d'un champ sans sa valeur. */
+/** Description of a field without its value. */
 export interface DescriptionChamp {
   tag?: string;
   type?: string;
@@ -24,7 +24,7 @@ export interface DescriptionChamp {
   label?: string;
 }
 
-/** Champs de connexion trouvés sans cible. */
+/** Login fields found without a target. */
 interface ChampsDetectes {
   username: Poignee | null;
   password: Poignee | null;
@@ -34,7 +34,7 @@ const LONGUEUR_MIN_PURGE = 3;
 const MASQUE = "[secret]";
 const TYPES_IDENTIFIANT = new Set<string | null>(["text", "email", "tel", "url", "search", "number"]);
 
-/** `scheme://host[:port]` d'une adresse http(s) (WHATWG), `null` sinon (about:, data:, srcdoc, origine opaque). */
+/** `scheme://host[:port]` of an http(s) address (WHATWG), else `null` (about:, data:, srcdoc, opaque origin). */
 export function origineDe(adresse: unknown): string | null {
   if (typeof adresse !== "string" || !adresse.trim() || !URL.canParse(adresse.trim())) return null;
   const u = new URL(adresse.trim());
@@ -42,7 +42,6 @@ export function origineDe(adresse: unknown): string | null {
   return u.origin === "null" ? null : u.origin;
 }
 
-/** Erreur codée d'une connexion : code stable, statut HTTP et champs joints à la réponse. */
 export function erreurSecret(
   code: string,
   message: string,
@@ -56,9 +55,7 @@ export function erreurSecret(
   return e;
 }
 
-// ── Formes du mot de passe et purge ─────────────────────────────────────
-
-/** Formes sous lesquelles une valeur peut revenir : brute, URL et formulaire (%xx en majuscules et en minuscules, tout octet encodé), HTML (entités nommées, décimales et hexadécimales, texte et attribut sérialisés), JSON (`\/`, `\uXXXX` des non-ASCII, des caractères HTML, des deux ou de tous), base64 (trois variantes), hexadécimal ; même liste que formesValeur du relais (packages/browser/src/relais.ts). */
+/** Forms under which a value can come back: raw, URL and form (%xx in upper and lower case, every byte encoded), HTML (named, decimal and hexadecimal entities, serialized text and attribute), JSON (`\/`, `\uXXXX` of the non-ASCII, of the HTML characters, of both or of all), base64 (three variants), hexadecimal; same list as formesValeur of the relay (packages/browser/src/relais.ts). */
 export function formesSecret(v: unknown): string[] {
   if (typeof v !== "string" || v.length < LONGUEUR_MIN_PURGE) return [];
   const octets = Buffer.from(v, "utf8");
@@ -81,7 +78,7 @@ export function formesSecret(v: unknown): string[] {
     );
   } catch (e) {
     if (!(e instanceof URIError)) throw e;
-    /* demi-paire de substitution : pas de forme URL */
+    /* half of a surrogate pair: no URL form */
   }
   for (const p of pourcents) {
     out.add(p);
@@ -122,20 +119,20 @@ export function formesSecret(v: unknown): string[] {
   return [...out].filter((x) => x.length >= LONGUEUR_MIN_PURGE).sort((a, b) => b.length - a.length);
 }
 
-// Chaîne purgée des seules occurrences ENTIÈRES d'une forme : un morceau n'est jamais masqué (le masquage partiel ferait un oracle sur un texte fourni).
+// Only the WHOLE occurrences of a form are purged: a piece is never masked (a partial mask would be an oracle on a given text).
 function purgerChaine(s: string, formes: readonly string[]): string {
   let t = s;
   for (const f of formes) if (t.includes(f)) t = t.split(f).join(MASQUE);
   return t;
 }
 
-/** Texte purgé des `formes` (adresse, titre, message, ligne de journal), à appeler AVANT toute coupure ; tel quel sans formes. */
+/** Text purged of the `formes` (address, title, message, log line), to call BEFORE any cut; as it is without forms. */
 export function purgerTexte(texte: unknown, formes: readonly string[] | null | undefined): string {
   const s = typeof texte === "string" ? texte : String(texte ?? "");
   return formes && formes.length ? purgerChaine(s, formes) : s;
 }
 
-/** Corps et en-têtes d'une requête Playwright en un texte ; vide s'ils ne sont pas lisibles. */
+/** Body and headers of a Playwright request as one text; empty when they cannot be read. */
 export function chargeRequete(rq: Pick<RequetePw, "postData" | "headers">): string {
   try {
     return [rq.postData() || "", ...Object.values(rq.headers())].join("\n");
@@ -145,7 +142,7 @@ export function chargeRequete(rq: Pick<RequetePw, "postData" | "headers">): stri
   }
 }
 
-/** Une requête sortante porte-t-elle l'une des formes (adresse, corps ou en-têtes) ? */
+/** Does an outgoing request carry one of the forms (address, body or headers)? */
 export function requetePorteSecret(
   url: string | null | undefined,
   corps: string | null | undefined,
@@ -155,9 +152,7 @@ export function requetePorteSecret(
   return false;
 }
 
-// ── Champs de connexion ─────────────────────────────────────────────────
-
-/** Élément unique parmi les VISIBLES (`nth` compte parmi eux) ; poignée à libérer par l'appelant. */
+/** The one element among the VISIBLE ones (`nth` counts among them); the caller releases its handle. */
 export async function choisirVisible(
   candidats: Locator,
   { timeout, nth = null, quoi = "target" }: { timeout: number; nth?: number | null; quoi?: string },
@@ -193,7 +188,7 @@ export async function choisirVisible(
   return h;
 }
 
-/** Contrôle d'un champ avant tout secret, sans valeur : origine http(s) de son frame, partagée par chaque frame parent jusqu'à la page, type réel, éditable, opaque. Rend l'origine. */
+/** Check of a field before any secret, without a value: http(s) origin of its frame, shared by each parent frame up to the page, real type, editable, not transparent. Returns the origin. */
 export async function controlerPoignee(h: Poignee, champ: string): Promise<string> {
   const frame = await h.ownerFrame();
   const origine = frame ? origineDe(frame.url()) : null;
@@ -254,7 +249,7 @@ export async function controlerPoignee(h: Poignee, champ: string): Promise<strin
   return origine;
 }
 
-/** Cible explicite contrôlée : un seul élément visible, puis `controlerPoignee`. Rend `{ h, origine }` ; la poignée est à libérer. */
+/** Explicit target checked: one visible element, then `controlerPoignee`. Returns `{ h, origine }`; the handle is to be released. */
 export async function controlerChamp(
   candidats: Locator,
   { champ, timeout, nth = null }: { champ: string; timeout: number; nth?: number | null },
@@ -268,7 +263,7 @@ export async function controlerChamp(
   }
 }
 
-/** Formulaire englobant (ou formaction du bouton) : ni GET explicite, ni autre origine que `origine` ; lu sans propriété écrasable par un champ nommé. */
+/** Enclosing form (or formaction of the button): neither an explicit GET nor another origin than `origine`; read without a property that a named field could override. */
 export async function verifierFormulaire(h: Poignee, origine: string): Promise<void> {
   const f = await h.evaluate((el) => {
     const attr = (n: Element, a: string) => Element.prototype.getAttribute.call(n, a);
@@ -308,7 +303,7 @@ export async function verifierFormulaire(h: Poignee, origine: string): Promise<v
     );
 }
 
-/** Saisit la valeur (`fill`) puis, pour le mot de passe, revérifie dans la page sans rien en rendre : type, champ actif, longueur saisie ; sinon champ vidé et refus. */
+/** Types the value (`fill`) then, for the password, checks again in the page without returning any of it: type, active field, typed length; else field emptied and refusal. */
 export async function remplirChamp(
   h: Poignee,
   valeur: string,
@@ -340,7 +335,7 @@ export async function remplirChamp(
   );
 }
 
-/** Bouton par défaut du formulaire du champ (celui qu'Entrée déclenche sans submit_target) : ni formmethod autre que POST, ni formaction d'une autre origine. */
+/** Default button of the field's form (the one Enter triggers without submit_target): neither a formmethod other than POST nor a formaction of another origin. */
 export async function verifierBoutonParDefaut(h: Poignee, origine: string): Promise<void> {
   const b = await h.evaluate((el) => {
     const attr = (n: Element, a: string) => Element.prototype.getAttribute.call(n, a);
@@ -379,7 +374,7 @@ export async function verifierBoutonParDefaut(h: Poignee, origine: string): Prom
     );
 }
 
-/** Vide un champ (échec de connexion) ; sans erreur s'il a disparu. */
+/** Empties a field (failed login); no error when it is gone. */
 export async function viderChamp(h: Poignee): Promise<void> {
   await h
     .evaluate((el) => {
@@ -388,7 +383,7 @@ export async function viderChamp(h: Poignee): Promise<void> {
     .catch(tolerated("secret_util.evaluate"));
 }
 
-/** Description d'un champ sans sa valeur : balise, type, name, id, autocomplete, libellé. */
+/** Description of a field without its value: tag, type, name, id, autocomplete, label. */
 export async function decrireChamp(h: Poignee): Promise<DescriptionChamp> {
   return h
     .evaluate((el: HTMLElement & { labels?: NodeListOf<HTMLLabelElement> | null }) => {
@@ -414,7 +409,7 @@ export async function decrireChamp(h: Poignee): Promise<DescriptionChamp> {
     .catch(tolerated("secret_util.evaluate", {}));
 }
 
-// Poignées des éléments visibles d'un sélecteur, sur tous les frames de la page.
+// Handles of the visible elements of a selector, over every frame of the page.
 async function visiblesPartout(page: Page, selecteur: string): Promise<Poignee[]> {
   const out: Poignee[] = [];
   for (const f of page.frames()) {
@@ -432,7 +427,7 @@ async function visiblesPartout(page: Page, selecteur: string): Promise<Poignee[]
   return out;
 }
 
-// Nombre d'éléments visibles d'un sélecteur sur tous les frames, sans poignée.
+// Number of visible elements of a selector over every frame, without a handle.
 async function compteVisibles(page: Page, selecteur: string): Promise<number> {
   let n = 0;
   for (const f of page.frames())
@@ -445,7 +440,7 @@ async function compteVisibles(page: Page, selecteur: string): Promise<number> {
   return n;
 }
 
-// Candidats du même formulaire que `ref` quand `ref` en a un ; sinon la liste telle quelle.
+// Candidates of the same form as `ref` when it has one; else the list as it is.
 async function memeFormulaire(liste: Poignee[], ref: Poignee | null): Promise<Poignee[]> {
   if (!ref) return liste;
   const formRef = await ref
@@ -467,7 +462,7 @@ async function memeFormulaire(liste: Poignee[], ref: Poignee | null): Promise<Po
   return gardes;
 }
 
-// Champ texte, e-mail ou téléphone visible et éditable qui précède le mot de passe dans son formulaire ; null sans formulaire.
+// Visible and editable text, e-mail or phone field that precedes the password in its form; null without a form.
 async function precedentDansFormulaire(mdp: Poignee): Promise<Poignee | null> {
   const r = await mdp
     .evaluateHandle((pw: HTMLInputElement) => {
@@ -500,7 +495,7 @@ async function precedentDansFormulaire(mdp: Poignee): Promise<Poignee | null> {
   return el || null;
 }
 
-// Choix parmi des candidats : un seul → lui, aucun → null, plusieurs → secret_target_required avec leur description.
+// Choice among candidates: one → it, none → null, several → secret_target_required with their description.
 async function unSeul(champ: string, liste: Poignee[], autres: Poignee[]): Promise<Poignee | null> {
   if (liste.length <= 1) {
     for (const h of autres) await h.dispose().catch(tolerated("secret_util.dispose"));
@@ -517,7 +512,7 @@ async function unSeul(champ: string, liste: Poignee[], autres: Poignee[]): Promi
   );
 }
 
-/** Champs trouvés sans cible (tous frames) : mot de passe current-password ou seul visible, identifiant username, email ou texte qui le précède dans son formulaire ; ambiguïté → secret_target_required. */
+/** Fields found without a target (every frame): current-password or only visible password; username, e-mail or text identifier that precedes it in its form; ambiguity → secret_target_required. */
 export async function detecterChamps(
   page: Page,
   {

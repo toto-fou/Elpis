@@ -82,6 +82,8 @@ const SHARED_NAMES: Readonly<Record<string, readonly string[]>> = {
     "PLAGES_METADONNEES",
     "PROFILE_ID_RE",
     "RUN_SPEC",
+    "AGENT_RUN_DIR",
+    "BROWSER_STATES_DIR",
     "WORK_SUBDIR",
     "adressesEpinglables",
     "amont",

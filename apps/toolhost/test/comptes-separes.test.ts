@@ -9,7 +9,7 @@ import { prendreVerrouEcriture } from "../src/files";
 import { getPwSessionOwner, pwOwnerPath, registerPwSessionOwner } from "@elpis/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { poserCertificat } from "../src/mcp/browser/bac";
+import { writeCertificate } from "../src/mcp/browser/sandbox-service";
 import { cacheRoot } from "../src/office/apercu";
 import { dossierVerrous, releaseLock, surchargerDossierVerrous, tryLock } from "../src/office/conversion";
 
@@ -131,7 +131,7 @@ describe("chemins lus par le compte des bacs", () => {
     const ca = path.join(dossier, "browser-ca.crt");
     const avant = process.umask(0o077);
     try {
-      poserCertificat(ca, "PEM\n");
+      writeCertificate(ca, "PEM\n");
     } finally {
       process.umask(avant);
     }

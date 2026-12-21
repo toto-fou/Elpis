@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/motif.ts — expression régulière fournie par l'appelant (url-matches, pw_mock is_regex) : compilée et essayée à part, sous un délai, pour qu'un motif coûteux n'arrête jamais le service. */
+/** services/browser/src/motif.ts — regular expression given by the caller (url-matches, pw_mock is_regex): compiled and tried apart, under a time limit, so that a costly pattern never stops the service. */
 import vm from "node:vm";
 
 import { isErrno } from "./best-effort.ts";
 
-/** Longueur d'un motif, et durée accordée à sa compilation comme à chacun de ses essais (ms). */
+/** Length of a pattern, and time given to its compilation and to each try (ms). */
 const LONGUEUR_MAX = 2000;
 const DELAI_MS = 100;
 
-/** Motif compilé : `test` rend faux si l'essai dépasse son délai (retour arrière sans fin). */
+/** Compiled pattern: `test` is false when the try exceeds its time (endless backtracking). */
 export interface Motif {
   test(texte: string): boolean;
 }
@@ -16,7 +16,7 @@ export interface Motif {
 const COMPILER = new vm.Script("re = new RegExp(source, drapeaux)");
 const ESSAYER = new vm.Script("re.test(texte)");
 
-/** Motif de l'appelant ; lève l'erreur de syntaxe d'un motif invalide ou trop long. */
+/** Pattern of the caller; throws the syntax error of an invalid or too long one. */
 export function compilerMotif(source: string, drapeaux = ""): Motif {
   if (source.length > LONGUEUR_MAX)
     throw new SyntaxError(`the pattern is longer than ${LONGUEUR_MAX} characters`);

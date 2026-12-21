@@ -5097,43 +5097,43 @@
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abc123&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abc123&owner=bob"
       ],
       "resultat": "http://shop.example.com/cart"
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abc123&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abc123&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abc123&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abc123&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abc123&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abc123&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abc123&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abc123&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abc123&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abc123&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abc123&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abc123&owner=bob"
       ],
       "resultat": null
     },
@@ -5167,226 +5167,128 @@
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=sess_02&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=sess_02&owner=bob"
       ],
       "resultat": "http://shop.example.com/cart"
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=sess_02&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=sess_02&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=sess_02&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=sess_02&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=sess_02&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=sess_02&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=sess_02&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=sess_02&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=sess_02&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=sess_02&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=sess_02&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=sess_02&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=unicod&owner=bob&skip_screenshot=true&level=lite"
-      ],
-      "resultat": "http://shop.example.com/cart"
-    },
-    {
-      "demandes": [
-        "GET /smart_inspect?session_id=unicod&owner=bob&skip_screenshot=true&level=lite"
-      ],
-      "resultat": null
-    },
-    {
-      "demandes": [
-        "GET /smart_inspect?session_id=unicod&owner=bob&skip_screenshot=true&level=lite"
-      ],
-      "resultat": null
-    },
-    {
-      "demandes": [
-        "GET /smart_inspect?session_id=unicod&owner=bob&skip_screenshot=true&level=lite"
-      ],
-      "resultat": null
-    },
-    {
-      "demandes": [
-        "GET /smart_inspect?session_id=unicod&owner=bob&skip_screenshot=true&level=lite"
-      ],
-      "resultat": null
-    },
-    {
-      "demandes": [
-        "GET /smart_inspect?session_id=unicod&owner=bob&skip_screenshot=true&level=lite"
-      ],
-      "resultat": null
-    },
-    {
-      "demandes": [
-        "GET /smart_inspect?session_id=unicod&owner=bob&skip_screenshot=true&level=lite"
-      ],
-      "resultat": null
-    },
-    {
-      "demandes": [
-        "GET /smart_inspect?session_id=abcdef&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=unicod&owner=bob"
       ],
       "resultat": "http://shop.example.com/cart"
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abcdef&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=unicod&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abcdef&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=unicod&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abcdef&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=unicod&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abcdef&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=unicod&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abcdef&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=unicod&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abcdef&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=unicod&owner=bob"
       ],
       "resultat": null
     },
     {
-      "demandes": [],
-      "resultat": null
-    },
-    {
-      "demandes": [],
-      "resultat": null
-    },
-    {
-      "demandes": [],
-      "resultat": null
-    },
-    {
-      "demandes": [],
-      "resultat": null
-    },
-    {
-      "demandes": [],
-      "resultat": null
-    },
-    {
-      "demandes": [],
-      "resultat": null
-    },
-    {
-      "demandes": [],
-      "resultat": null
-    },
-    {
       "demandes": [
-        "GET /smart_inspect?session_id=abcdef&owner=u_adf75813ef1c30be4ff9c922b56ec96a&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abcdef&owner=bob"
       ],
       "resultat": "http://shop.example.com/cart"
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abcdef&owner=u_adf75813ef1c30be4ff9c922b56ec96a&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abcdef&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abcdef&owner=u_adf75813ef1c30be4ff9c922b56ec96a&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abcdef&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abcdef&owner=u_adf75813ef1c30be4ff9c922b56ec96a&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abcdef&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abcdef&owner=u_adf75813ef1c30be4ff9c922b56ec96a&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abcdef&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abcdef&owner=u_adf75813ef1c30be4ff9c922b56ec96a&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abcdef&owner=bob"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=abcdef&owner=u_adf75813ef1c30be4ff9c922b56ec96a&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abcdef&owner=bob"
       ],
-      "resultat": null
-    },
-    {
-      "demandes": [],
-      "resultat": null
-    },
-    {
-      "demandes": [],
-      "resultat": null
-    },
-    {
-      "demandes": [],
-      "resultat": null
-    },
-    {
-      "demandes": [],
-      "resultat": null
-    },
-    {
-      "demandes": [],
-      "resultat": null
-    },
-    {
-      "demandes": [],
-      "resultat": null
-    },
-    {
-      "demandes": [],
       "resultat": null
     },
     {
@@ -5419,43 +5321,141 @@
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=recent1&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abcdef&owner=u_adf75813ef1c30be4ff9c922b56ec96a"
       ],
       "resultat": "http://shop.example.com/cart"
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=recent1&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abcdef&owner=u_adf75813ef1c30be4ff9c922b56ec96a"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=recent1&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abcdef&owner=u_adf75813ef1c30be4ff9c922b56ec96a"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=recent1&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abcdef&owner=u_adf75813ef1c30be4ff9c922b56ec96a"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=recent1&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abcdef&owner=u_adf75813ef1c30be4ff9c922b56ec96a"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=recent1&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abcdef&owner=u_adf75813ef1c30be4ff9c922b56ec96a"
       ],
       "resultat": null
     },
     {
       "demandes": [
-        "GET /smart_inspect?session_id=recent1&owner=bob&skip_screenshot=true&level=lite"
+        "GET /url?session_id=abcdef&owner=u_adf75813ef1c30be4ff9c922b56ec96a"
+      ],
+      "resultat": null
+    },
+    {
+      "demandes": [],
+      "resultat": null
+    },
+    {
+      "demandes": [],
+      "resultat": null
+    },
+    {
+      "demandes": [],
+      "resultat": null
+    },
+    {
+      "demandes": [],
+      "resultat": null
+    },
+    {
+      "demandes": [],
+      "resultat": null
+    },
+    {
+      "demandes": [],
+      "resultat": null
+    },
+    {
+      "demandes": [],
+      "resultat": null
+    },
+    {
+      "demandes": [],
+      "resultat": null
+    },
+    {
+      "demandes": [],
+      "resultat": null
+    },
+    {
+      "demandes": [],
+      "resultat": null
+    },
+    {
+      "demandes": [],
+      "resultat": null
+    },
+    {
+      "demandes": [],
+      "resultat": null
+    },
+    {
+      "demandes": [],
+      "resultat": null
+    },
+    {
+      "demandes": [],
+      "resultat": null
+    },
+    {
+      "demandes": [
+        "GET /url?session_id=recent1&owner=bob"
+      ],
+      "resultat": "http://shop.example.com/cart"
+    },
+    {
+      "demandes": [
+        "GET /url?session_id=recent1&owner=bob"
+      ],
+      "resultat": null
+    },
+    {
+      "demandes": [
+        "GET /url?session_id=recent1&owner=bob"
+      ],
+      "resultat": null
+    },
+    {
+      "demandes": [
+        "GET /url?session_id=recent1&owner=bob"
+      ],
+      "resultat": null
+    },
+    {
+      "demandes": [
+        "GET /url?session_id=recent1&owner=bob"
+      ],
+      "resultat": null
+    },
+    {
+      "demandes": [
+        "GET /url?session_id=recent1&owner=bob"
+      ],
+      "resultat": null
+    },
+    {
+      "demandes": [
+        "GET /url?session_id=recent1&owner=bob"
       ],
       "resultat": null
     },

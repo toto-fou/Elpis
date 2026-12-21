@@ -148,7 +148,7 @@ describe.each(MOTEURS)("suppression d'un compte avec son bac (%s)", (moteur) => 
       ).toEqual([
         "rm -fv elpis-sb-pbacfaux",
         expect.stringMatching(new RegExp(`^${racine} ${purge} sh -c chown `, "u")),
-        expect.stringMatching(new RegExp(`^${racine} ${purge} pkill -KILL -U 10001$`, "u")),
+        expect.stringMatching(new RegExp(`^${racine} ${purge} pkill -KILL -U 10001,10002$`, "u")),
         expect.stringMatching(new RegExp(`^${racine} ${purge} find /work -xdev -mindepth 1 -delete$`, "u")),
         expect.stringMatching(new RegExp(`^rm -fv ${purge}$`, "u")),
       ]);

@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   statSync,
@@ -226,6 +227,14 @@ describe.skipIf(!PYTHON)("agent réel", () => {
     expect(r.stdout.trim()).toBe("Elpis <elpis@localhost>");
     const lent = await c.git("", ["-c", "alias.dort=!sleep 5", "dort"], { timeoutS: 0.5 });
     expect([lent.returncode, lent.timed_out]).toEqual([124, true]);
+    // Cut while it holds the index: its lock goes with it.
+    writeFileSync(path.join(bac.sandboxPath, "p", ".gitattributes"), "*.slow filter=slow\n");
+    writeFileSync(path.join(bac.sandboxPath, "p", "a.slow"), "x\n");
+    const cut = await c.git("p", ["-c", "filter.slow.clean=sleep 5", "add", "a.slow"], { timeoutS: 0.5 });
+    expect([cut.returncode, existsSync(path.join(bac.sandboxPath, "p", ".git", "index.lock"))]).toEqual([
+      124,
+      false,
+    ]);
     const bavard = await c.git("", ["-c", "alias.bavard=!head -c 300000 /dev/zero | tr '\\0' x", "bavard"], {
       maxOut: 1000,
     });

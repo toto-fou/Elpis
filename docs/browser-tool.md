@@ -98,38 +98,47 @@ ignored (one info line from the tool host at start).
   `/opt/elpis/browser-service/dist/main.mjs`; no source, token or other file of that folder),
   its resolved `node_modules` (Playwright) at `/opt/elpis/browser-service/node_modules`, the
   installation's Node runtime at `/opt/elpis/node` and the Playwright cache at
-  `/opt/elpis/ms-playwright` (`packages/sandbox/src/navigateur.ts`). The `elpis.browser` label (hash of
+  `/opt/elpis/ms-playwright` (`packages/sandbox/src/browser.ts`). The `elpis.browser` label (hash of
   the mounts and of their sources' inodes) recreates a container whose mounts changed or whose
   bundle was rebuilt by an update (a container created before the browser was installed is
-  recreated once). The mounted files must be readable by the sandbox UID (10001): `./elpis
+  recreated once). The mounted files must be readable by every account of the container: `./elpis
   doctor` checks it.
-- **Start and stop.** The first `pw_*` call of the account (`serviceDuCompte`,
-  `apps/toolhost/src/mcp/browser/bac.ts`) makes sure the container runs, opens the account's
-  secret relay, copies the relay CA certificate to `/run/elpis/browser-ca.crt`, then starts
-  the bundle detached as `exec_user` (`docker exec -d`, environment passed through a 0600 file
-  of the host, never on a command line). The start script imports the CA into the NSS database of
-  the service's own profile (`/work/.elpis-browser/home/.pki/nssdb`). The service only listens on
-  `/run/elpis/browser.sock` (`FIREFOX_SERVICE_SOCKET`), requires the sandbox token
-  (`BROWSER_SERVICE_TOKEN`; it refuses to start without either), and stops after
-  `browser.sandbox_idle_minutes` (15) without a call; the next
-  tool starts it again (`browser_service_unreachable` when it stops answering in between). Tool
-  calls count as sandbox activity. A stopped or recreated container takes the service with it;
-  the relay forgets the secrets bound to sessions of a service that restarted. The browser
-  service and relay tokens are kept by the tool host in memory and in its private runtime
-  directory (`RuntimeDirectory=elpis-toolhost`, else `user_db/run/navigateur`), renewed at each
-  start of the browser service, never in the sandbox folder. main never reads them: it asks the
-  tool host (`/api/internal/browser/cleanup-children`, `/api/internal/browser/session-url`).
-- **Data.** Screenshots, saved states, HAR, traces, videos and the service log live in
-  `/work/.elpis-browser/` (the service's working folder); downloads land in
-  `/work/downloads/<owner>/`, recorder dumps are also written to `/work/recordings/`, and returned
-  paths are the real `/work` paths. Uploads still read `/work` through the sandbox agent.
+- **Its own account.** The service runs as UID 10002, the agent's commands as `exec_user` (10001):
+  the agent's shell reads neither its memory nor its files, and the host refuses a socket that
+  another account made (rootless Docker and `userns-remap` shift these numbers: the host reads the
+  right one at each start). With `sudo`, the agent is root in its sandbox and reaches all of it.
+- **Start and stop.** The first `pw_*` call of the account (`accountService`,
+  `apps/toolhost/src/mcp/browser/sandbox-service.ts`) makes sure the container runs, copies the relay
+  CA certificate to `/run/elpis/browser-ca.crt`, opens the account's secret relay, then starts the
+  bundle with `docker exec`; the start script trusts the CA in the service's own profile. The
+  service only listens on `/run/elpis/browser.sock` and stops after `browser.sandbox_idle_minutes`
+  (15) without a call; the next tool starts it again (`browser_service_unreachable` when it stops
+  answering in between). Tool calls count as sandbox activity. A stopped or recreated container
+  takes the service with it; the relay forgets the secrets bound to sessions of a service that
+  restarted.
+- **Tokens.** The service's and the relay's are renewed at each start and go through standard
+  input, never in an environment, on a command line or in the sandbox folder. The tool host keeps
+  them in memory and in its private runtime directory (`RuntimeDirectory=elpis-toolhost`, else
+  `user_db/run/navigateur`). main never reads them: it asks the tool host
+  (`/api/internal/browser/cleanup-children`, `/api/internal/browser/session-url`).
+- **Data.** Screenshots, recordings under way and the service log live in
+  `/var/lib/elpis-browser/`, a volume that only the service reads and that goes with the container
+  (it is on Docker's disk, outside the quota of `/work`). The images a tool returns, those of a
+  failed step and of `pw_visual` included, open through `/api/playwright/screenshot/`, for their
+  account alone and until the session closes. The service has no right in `/work`: the sandbox
+  agent writes there what is for the account. Downloads, PDF, traces (`trace_export`), HAR and
+  videos (when the session closes) land in `/work/downloads/<owner>/`, recorder dumps in
+  `/work/recordings/`, references of `pw_visual` in `/work/baselines/<owner>/`. Uploads read `/work`
+  the same way. Saved states (`save_state`) stay out of the sandbox: the tool host keeps them in the
+  account's folder, beside `/work` (`.elpis-browser/`, private files, 30 days), and sends one back
+  when a session loads it.
 - **Routing.** `serviceNavigateur(username)` (`packages/browser/src/mode.ts`) is the only
   resolver: the account's socket and sandbox token. The `pw_*` tools, the screenshot route (chat
   images and vision models) and the AX session URL of the core use it; the socket is opened
   without following links (`O_PATH|O_NOFOLLOW`, checked to be a socket). At startup, main sends
   `/cleanup_children` to the service of every sandbox that has a service token (orphaned
   sub-agent sessions, see "Web session" in [subagents.md](subagents.md)).
-- **Network.** Inside the sandbox, the service's filtering proxy (`proxy_guard.js`) reaches the
+- **Network.** Inside the sandbox, the service's filtering proxy (`proxy_guard.ts`) reaches the
   sandbox loopback directly (`localhost`, `127.0.0.0/8`, `::1`: sites served in `/work`), and
   sends everything else to the **secret relay** of the host over `/run/elpis/browser-relay.sock`
   (`CONNECT` for https, absolute-form requests for http, a relay token). The relay
@@ -189,13 +198,12 @@ concurrent connections), and upstream connections try the judged addresses with 
 control characters from the sandbox-written log.
 
 Limits and residual risks: a page that hashes or encrypts the password before sending it cannot
-log in (`secret_not_substituted`, detected when no substitution happened); session cookies live
-in the sandbox; WebSocket traffic is relayed but never substituted or scrubbed; the sandbox user
-is root in its container, so it can use the service socket and its token (no more than the `pw_*`
-tools already do), read the session cookies, read the browser service's memory (and so a live
-placeholder or binding key), and send the placeholder to the secret's own origin during an armed
-login window (one submission): the value then only reaches that origin, and what it reflects is
-scrubbed while the binding lives unless the origin transforms it (case change, hashing). **An
+log in (`secret_not_substituted`, detected when no substitution happened); WebSocket
+traffic is relayed but never substituted or scrubbed; an agent that may use `sudo` can read the
+session cookies and the browser service's memory (its token, a live placeholder or binding key),
+and send the placeholder to the secret's own origin during an armed login window (one
+submission): the value then only reaches that origin, and what it reflects is scrubbed while the
+binding lives unless the origin transforms it (case change, hashing). **An
 origin that stores the submitted value and shows it later** (a profile field, an echo page) can
 give it back once the binding is gone (session closed or expired): the relay no longer knows the
 value then. Sites sharing a covered origin's address and port (CDN) are intercepted too while the

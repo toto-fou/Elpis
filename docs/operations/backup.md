@@ -48,8 +48,9 @@ memory or of the instance skill library is not followed either, and the archive 
 never holds the private key of the browser relay authority (`user_db/browser-relay-ca/`), and a restore leaves the
 one in use: it is created again when missing, and the sandboxes' browsers then trust the new one.
 
-The browser's saved states (session cookies) are in each sandbox, under
-`/work/.elpis-browser/cookies/`: they travel with the sandboxes' archive.
+The browser's saved states (session cookies) are in each account's folder, beside its `/work`
+(`.elpis-browser/`): they travel with the sandboxes' archive. With one account per service, a restore leaves
+them out and says so: the account saves them again.
 
 Not included, to be backed up separately: `config.json`, `.env`, `mcp.json`,
 the key of the secrets vault (`/etc/elpis/vault.key`, see

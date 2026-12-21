@@ -15,13 +15,13 @@ import {
   balayerPartsOrphelines,
   definirFabriqueAgent,
   ExecError,
-  MONTAGES_NAVIGATEUR,
+  BROWSER_MOUNTS,
   netcfgHash,
   configBacDepuis,
   PATH_COMPTE,
   reglagesBac,
   reglagesMontages,
-  reglagesNavigateurBac,
+  browserMountSources,
   RUN_SPEC,
   sandboxAdminConfigDepuis,
   UserSandbox,
@@ -57,12 +57,12 @@ let travail: string;
 let attente: number;
 
 beforeAll(() => {
-  reglagesNavigateurBac.playwright = "/nonexistent/ms-playwright";
+  browserMountSources.playwright = "/nonexistent/ms-playwright";
 });
 
 afterAll(() => {
   reglagesMontages.agentDir = null;
-  reglagesNavigateurBac.playwright = null;
+  browserMountSources.playwright = null;
 });
 
 beforeEach(() => {
@@ -146,8 +146,8 @@ describe("constantes", () => {
     expect("privdrop" in (await import("../src/index"))).toBe(false);
   });
 
-  it("version des options de lancement : 13", () => {
-    expect(RUN_SPEC).toBe("13");
+  it("version des options de lancement : 14", () => {
+    expect(RUN_SPEC).toBe("14");
   });
 });
 
@@ -297,7 +297,7 @@ describe("exec : entrée directe sous l'UID du compte", () => {
   });
 });
 
-describe("agent et navigateur : sous exec_user, PATH du compte", () => {
+describe("agent : sous exec_user, PATH du compte", () => {
   it("startAgent", async () => {
     const { sb, cli } = bacDe(null);
     await sb.startAgent();
@@ -316,23 +316,6 @@ describe("agent et navigateur : sous exec_user, PATH du compte", () => {
     expect(argv[9]).toBe("python3");
     expect(JSON.stringify(argv)).not.toContain("setpriv");
   });
-
-  it("startNavigateur", async () => {
-    const { sb, cli } = bacDe(null);
-    await sb.startNavigateur({ A: "1" });
-    const argv = cli.appels.at(-1) as unknown[];
-    expect(argv.slice(0, 8)).toEqual([
-      "exec",
-      "-d",
-      "--user",
-      "10001:10001",
-      "-e",
-      `PATH=${PATH_COMPTE}`,
-      "-e",
-      "A",
-    ]);
-    expect(JSON.stringify(argv)).not.toContain("setpriv");
-  });
 });
 
 describe("étapes root de l'hôte : exec -u 0:0 -e PATH=<système> -w /", () => {
@@ -349,7 +332,7 @@ describe("étapes root de l'hôte : exec -u 0:0 -e PATH=<système> -w /", () => 
     await sb.purge();
     const pkill = cli.appels.find((a) => a.includes("pkill")) as unknown[];
     const find = cli.appels.find((a) => a.includes("find")) as unknown[];
-    expect(pkill.slice(0, 12)).toEqual(["exec", ...ROOT, CONTENEUR, "pkill", "-KILL", "-U", "10001"]);
+    expect(pkill.slice(0, 12)).toEqual(["exec", ...ROOT, CONTENEUR, "pkill", "-KILL", "-U", "10001,10002"]);
     expect(find.slice(0, 9)).toEqual(["exec", ...ROOT, CONTENEUR, "find"]);
     expect(find).toContain("-delete");
   });
@@ -366,10 +349,10 @@ describe("étapes root de l'hôte : exec -u 0:0 -e PATH=<système> -w /", () => 
 
   it("arrêt du navigateur", async () => {
     const { sb, cli } = bacDe(null);
-    await sb.stopNavigateur();
+    await sb.stopBrowser();
     const pkill = cli.appels.find((a) => a.includes("pkill")) as unknown[];
     expect(pkill.slice(0, 11)).toEqual(["exec", ...ROOT, CONTENEUR, "pkill", "-TERM", "-f"]);
-    expect(pkill[11]).toBe(MONTAGES_NAVIGATEUR.bundle);
+    expect(pkill[11]).toBe(BROWSER_MOUNTS.bundle);
   });
 
   it("balayage des parts orphelines", async () => {
@@ -494,11 +477,12 @@ describe("garde de l'entrée du conteneur", () => {
     return r;
   }
 
-  it("startAgent, startNavigateur, exec, purge : refus, aucun exec n'atteint docker", async () => {
+  it("startAgent, startBrowser, stopBrowser, exec, purge : refus, aucun exec n'atteint docker", async () => {
     for (const appel of [
       (sb: UserSandbox) => sb.startAgent(),
       (sb: UserSandbox) => sb.startAgent(true),
-      (sb: UserSandbox) => sb.startNavigateur({ A: "1" }),
+      (sb: UserSandbox) => sb.startBrowser(1, ["s", "r"]),
+      (sb: UserSandbox) => sb.stopBrowser(),
       (sb: UserSandbox) => sb.exec(["id"]),
       (sb: UserSandbox) => sb.purge(),
     ]) {
@@ -508,12 +492,6 @@ describe("garde de l'entrée du conteneur", () => {
       expect(cli.appels.filter((a) => a[0] === "exec")).toEqual([]);
       expect(cli.lances).toEqual([]);
     }
-  });
-
-  it("stopNavigateur : retour silencieux, aucun pkill", async () => {
-    const { sb, cli } = bacRefuse(NET_SANS_GAIN);
-    await expect(sb.stopNavigateur()).resolves.toBeUndefined();
-    expect(cli.appels.filter((a) => a.includes("pkill"))).toEqual([]);
   });
 
   it("réconciliation des droits : refus journalisé, le sh root ne part pas", async () => {

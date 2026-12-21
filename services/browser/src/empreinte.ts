@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/empreinte.ts — `node services/browser/dist/empreinte.mjs` : le bundle voisin vient-il des sources du dépôt (`ELPIS_RACINE`, sinon trois niveaux au-dessus) ? Pour l'installeur et le diagnostic, sans charger le service. */
+/** services/browser/src/empreinte.ts — `node services/browser/dist/empreinte.mjs`: does the bundle next to it come from the sources of the repository (`ELPIS_RACINE`, else three levels up)? For the installer and the diagnosis, without loading the service. */
 import path from "node:path";
 
 import { verifierEmpreinteBundle } from "@elpis/common/empreinte";

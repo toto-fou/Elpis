@@ -35,6 +35,7 @@ import {
 import { parseChatMessageText, parsePwToolResult, parseSessionId, parseVerb } from "../src/tool-call-schema";
 import { jugeRelaisBac } from "../src/url";
 import { urlCouranteDeSession } from "../src/url-session";
+import "./index";
 
 // ── Seeded generator ──
 
@@ -186,17 +187,12 @@ describe("replies of the browser service", () => {
       anything(r, {
         screenshot: () => pick(r, [...TEXTS, null]),
         screenshot_step: () => pick(r, [1, 2, 9, 0, -1]),
-        elements: () => [{ a: 1 }],
       }),
     parseScreenshotReply,
     (v) =>
       isObject(v) &&
       (v["screenshot"] === undefined || v["screenshot"] === null || typeof v["screenshot"] === "string") &&
-      (v["screenshot_step"] === undefined || positiveInteger(v["screenshot_step"])) &&
-      (v["elements"] === undefined || Array.isArray(v["elements"])),
-    (reply, v) => {
-      if (isObject(v) && Array.isArray(v["elements"])) expect(reply.raw["elements"]).toBe(v["elements"]);
-    },
+      (v["screenshot_step"] === undefined || positiveInteger(v["screenshot_step"])),
   );
   prove(
     "parseInspection",
@@ -224,7 +220,6 @@ describe("replies of the browser service", () => {
     (r) =>
       anything(r, {
         session_id: () => pick(r, TEXTS),
-        sid: () => pick(r, TEXTS),
         ok: () => r() < 0.5,
         error: () => pick(r, TEXTS),
         status: () => "started",
@@ -233,7 +228,6 @@ describe("replies of the browser service", () => {
     (v) =>
       isObject(v) &&
       textOrAbsent(v["session_id"]) &&
-      textOrAbsent(v["sid"]) &&
       (v["ok"] === undefined || typeof v["ok"] === "boolean") &&
       textOrAbsent(v["error"]),
   );
@@ -289,7 +283,6 @@ describe("replies of the browser service", () => {
       error: conflict.error,
       session_id: "abc",
     });
-    expect(parseStartReply({ sid: "old" })?.fields).toEqual({ sid: "old" });
     expect(parseStartReply({ session_id: 5 })).toBeNull();
     const item = {
       session_id: "abc",
@@ -338,7 +331,6 @@ describe("replies of the browser service", () => {
         screenshot: () => "a.png",
         screenshot_step: () => 3,
         error: () => "x",
-        elements: () => [1],
         interactives: () => [{ role: "a", type: "b", name: "", text: "t" }],
       });
       const nodes = axExtractNodesFromInspect(v);
@@ -385,7 +377,7 @@ describe("tool calls and results", () => {
         session_id: () => pick(r, TEXTS),
         ok: () => r() < 0.5,
         error: () => pick(r, TEXTS),
-        screenshot: () => pick(r, [...TEXTS, null, { screenshot_path: "/a", screenshot_file: "f.png" }]),
+        screenshot: () => pick(r, [...TEXTS, null]),
         screenshot_step: () => pick(r, [1, 5, 0, -2]),
         vision_screenshot: () => "v.jpg",
       });
@@ -403,14 +395,12 @@ describe("tool calls and results", () => {
         return false;
       }
       const shot = isObject(d) ? d["screenshot"] : undefined;
-      const failureShot =
-        isObject(shot) && textOrAbsent(shot["screenshot_path"]) && textOrAbsent(shot["screenshot_file"]);
       return (
         isObject(d) &&
         textOrAbsent(d["session_id"]) &&
         (d["ok"] === undefined || typeof d["ok"] === "boolean") &&
         textOrAbsent(d["error"]) &&
-        (shot === undefined || shot === null || typeof shot === "string" || failureShot) &&
+        (shot === undefined || shot === null || typeof shot === "string") &&
         (d["screenshot_step"] === undefined || positiveInteger(d["screenshot_step"])) &&
         textOrAbsent(d["vision_screenshot"])
       );
@@ -466,16 +456,13 @@ describe("tool calls and results", () => {
     ).toBe("http://current.example/abcdef012345");
     expect(await detectSessionUrl([withSession, 5], "alice", read)).toBeNull();
   });
-  it("a failure result carries its capture paths: read without a warning, never taken for a file name", () => {
-    const text =
-      '{"ok": false, "error": "click_failed", "screenshot": {"screenshot_path": "/a/b.png", "screenshot_file": "b.png"}}';
+  it("a failure result carries the address of its capture: read without a warning, never shown as the one asked for", () => {
+    const address = "/api/playwright/screenshot/shot_abcdef012345_1797713347562.png";
+    const text = JSON.stringify({ ok: false, error: "click_failed", screenshot_url: address });
     expect(parsePwToolResult(text, "tool result")).not.toBeNull();
     expect(warnings).toEqual([]);
     expect(extractPwScreenshotUrl("pw_page", { session_id: "abcdef012345" }, text, 1)).toBeNull();
-    const reply = {
-      error: "click_failed",
-      screenshot: { screenshot_path: "/a/b.png", screenshot_file: "b.png" },
-    };
+    const reply = { error: "click_failed", screenshot_url: address };
     expect(screenshotResult(reply)).toBe(reply);
   });
 });

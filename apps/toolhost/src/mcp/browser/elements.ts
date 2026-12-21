@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/browser/elements.ts — `pw_find`, `pw_act` (crochets de la mémoire AX avant et après le geste) et `pw_chain` : cibles en DSL traduites pour le service. */
+/** apps/toolhost/src/mcp/browser/elements.ts — `pw_find`, `pw_act` (AX memory before and after the gesture) and `pw_chain`: DSL targets translated for the service. */
 import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
@@ -72,7 +72,7 @@ const BY_DSL: readonly (readonly [string, string])[] = [
   ["xpath", "by_xpath"],
 ];
 
-/** Ordre des `by_*` dans le corps d'un geste de `pw_act` (celui de `_build_locator_payload`). */
+/** Order of the `by_*` in the body of a `pw_act` gesture. */
 const BY_ACT = [
   "by_role",
   "by_name",
@@ -86,12 +86,12 @@ const BY_ACT = [
   "by_title",
 ] as const;
 
-/** Paramètres `by_*` non nuls d'une cible DSL. */
+/** Non-null `by_*` fields of a DSL target. */
 export function byNonNuls(target: string): Dict {
   return Object.fromEntries(Object.entries(dslToByKw(target)).filter(([, v]) => v !== null));
 }
 
-/** `pw_find` : sans cible, inspection légère ; sinon `/locator` (DSL prioritaire, `max_items` l'emporte sur `max`). */
+/** `pw_find`: light inspection without a target; else `/locator` (the DSL first, `max_items` over `max`). */
 export function pwFind(s: ServicesBrowser) {
   return async (a: FindArgs, ctx: ContexteAppel): Promise<unknown> => {
     const o = await ouvrirAppel(ctx, s, a.session_id);
@@ -100,7 +100,7 @@ export function pwFind(s: ServicesBrowser) {
     const target = mergeTarget(a.target, a.selector);
     const seuls = [a.role, a.text, a.label, a.placeholder, a.test_id, a.css, a.xpath, a.alt, a.title];
     if (!target && !seuls.some((v) => v)) {
-      const params: Dict = { session_id: a.session_id, level: "lite", skip_screenshot: "true" };
+      const params: Dict = { session_id: a.session_id, level: "lite" };
       if (a.max_items) params["max_items"] = clampItems(a.max_items);
       return client.req("GET", "/smart_inspect", { params });
     }
@@ -134,7 +134,7 @@ function texteDe(d: Dict, ...cles: string[]): string {
   return "";
 }
 
-/** Rôle et nom retenus pour la mémoire AX d'un geste : paramètres, puis valeurs déduites du geste. */
+/** Role and name kept for the AX memory of a gesture: its fields, then what the gesture implies. */
 function roleEtNom(geste: string, resolus: Dict): [string, string] {
   let role = texteDe(resolus, "role");
   let nom = texteDe(resolus, "name", "text", "label", "placeholder", "test_id");
@@ -154,7 +154,7 @@ function roleEtNom(geste: string, resolus: Dict): [string, string] {
   return [role, nom];
 }
 
-/** `pw_act` : `pick` (toute liste déroulante), navigation (garde de l'adresse ; ni élément ni transition AX), gestes sur une cible (`nth`, `strict`, fichiers du bac pour `upload` ; transition AX s'ils changent de page) ; page jointe au résultat. */
+/** `pw_act`: `pick` (any dropdown list), navigation (address guard; neither element nor AX transition), gestures on a target (`nth`, `strict`, files of the sandbox for `upload`; AX transition when they change page); the page is joined to the result. */
 export function pwAct(s: ServicesBrowser) {
   return async (a: ActArgs, ctx: ContexteAppel): Promise<unknown> => {
     const o = await ouvrirAppel(ctx, s, a.session_id);
@@ -288,7 +288,7 @@ export function pwAct(s: ServicesBrowser) {
   };
 }
 
-/** Étape de `pw_chain` pour le service : verbe en `type`, cible DSL en `by_*` plus sélecteur de repli, `v`/`value` vers `key`, `value` ou `text`. */
+/** Step of `pw_chain` for the service: verb as `type`, DSL target as `by_*` plus the fallback selector, `v`/`value` to `key`, `value` or `text`. */
 function etape(brute: Dict): Dict {
   const e: Dict = { ...brute };
   const prendre = (k: string): unknown => {
@@ -316,7 +316,7 @@ function etape(brute: Dict): Dict {
             : champ("text") ||
               champ("css") ||
               (champ("xpath") ? `xpath=${champ("xpath")}` : champ("role") && champ("name"));
-    // Cible sans clé (`#resultats`, un texte) : lue par le service comme un sélecteur ou un texte, jamais perdue.
+    // Target without a key (`#results`, a text): the service reads it as a selector or a text, it is never lost.
     const nue = Object.keys(d).length === 0 ? cible.trim() : "";
     if ((repli || nue) && !Object.hasOwn(e, "selector")) e["selector"] = repli || nue;
     delete e["target"];
@@ -331,7 +331,7 @@ function etape(brute: Dict): Dict {
   return e;
 }
 
-/** Transitions des étapes de `/chain` qui ont changé de page (`navigated`, `url_before`, `url`) apprises par la mémoire AX, comme un geste de pw_act. */
+/** Steps of `/chain` that changed page (`navigated`, `url_before`, `url`), learnt by the AX memory as a pw_act gesture is. */
 async function apprendreEtapes(s: ServicesBrowser, ax: Base, actions: Dict[], r: unknown): Promise<void> {
   if (!estDict(r) || !Array.isArray(r["results"])) return;
   for (const res of r["results"] as unknown[]) {
@@ -357,7 +357,7 @@ async function apprendreEtapes(s: ServicesBrowser, ax: Base, actions: Dict[], r:
   }
 }
 
-/** `pw_chain` : étapes traduites et jouées en un aller-retour (`/chain`), étapes qui ont navigué apprises (mémoire AX), page jointe au résultat. */
+/** `pw_chain`: steps translated and played in one round trip (`/chain`), those that navigated learnt (AX memory), the page joined to the result. */
 export function pwChain(s: ServicesBrowser) {
   return async (a: ChainArgs, ctx: ContexteAppel, brut: Dict): Promise<unknown> => {
     const o = await ouvrirAppel(ctx, s, a.session_id);

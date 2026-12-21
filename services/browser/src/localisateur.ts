@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/localisateur.ts — résolution de cible : localisateurs officiels Playwright, refs distribuées par pw_find, replis (shadow DOM, cadres, texte), candidats et erreurs d'introuvable. */
+/** services/browser/src/localisateur.ts — target resolution: Playwright's official locators, refs given by pw_find, fallbacks (shadow DOM, frames, text), candidates and not-found errors. */
 import type { Frame, Locator, Page } from "playwright";
 
 import type { RefLocator, ServiceContext } from "./contexte.ts";
@@ -17,19 +17,19 @@ import {
 } from "./result_util.ts";
 import { noteFailure, tolerated } from "./best-effort.ts";
 
-/** Portée d'un localisateur : la page ou l'un de ses cadres (même API Locator). */
+/** Scope of a locator: the page or one of its frames (same Locator API). */
 type Portee = Page | Frame;
 
-/** Paramètres lus par resolveOfficialLocator : la cible, plus le nom accessible entier (`whole_name`) et un filtre CSS de descendant (`filter_has`). */
+/** What resolveOfficialLocator reads: the target, plus the whole accessible name (`whole_name`) and a CSS filter on a descendant (`filter_has`). */
 export interface ParamsLocalisateur extends ParamsCible {
   whole_name?: boolean;
   filter_has?: string;
 }
 
-/** Paramètres de cible d'un outil (ref ou by_*) tels que reçus : `nth` peut arriver vide (''). */
+/** Target of a tool (ref or by_*) as received: `nth` can come empty (''). */
 type ParamsOutil = Omit<ParamsLocalisateur, "nth"> & { nth?: number | string | null };
 
-/** Liste retenue pour une cible by_* : `n` éléments, par nom entier (`exact`, `partial` = correspondances par sous-chaîne) ou par sous-chaîne. */
+/** List kept for a by_* target: `n` elements, by whole name (`exact`, `partial` = matches by substring) or by substring. */
 interface ListeCible {
   liste: Locator;
   n: number;
@@ -38,17 +38,17 @@ interface ListeCible {
   params: ParamsLocalisateur;
 }
 
-/** Cible d'un outil : l'élément `nth` ou toute la liste (`loc`) ; `refBase` quand elle est donnée par une ref. */
+/** Target of a tool: the `nth` element or the whole list (`loc`); `refBase` when a ref gave it. */
 export interface CibleResolue extends ListeCible {
   nth: number | null;
   loc: Locator;
   refBase?: string;
 }
 
-/** Élément trouvé dans la page avec son point de clic vérifié. */
+/** Element found in the page with its checked click point. */
 type PointTrouve = PointDeClic & { found: true };
 
-/** Élément trouvé par l'échelle de repli : son localisateur et la page ou le cadre qui le contient. */
+/** Element found by the fallback ladder: its locator and the page or frame that holds it. */
 interface RepliLocator {
   locator: Locator;
   frame: Portee;
@@ -56,7 +56,7 @@ interface RepliLocator {
   coords?: undefined;
 }
 
-/** Élément atteignable seulement par sa position (shadow DOM, parcours du texte) : point de clic vérifié. */
+/** Element that only its position reaches (shadow DOM, text walk): checked click point. */
 interface RepliPoint {
   locator: null;
   frame: Page;
@@ -67,7 +67,7 @@ interface RepliPoint {
   element: ElementDecrit;
 }
 
-/** Texte pris pour un sélecteur qui ne correspond à rien. */
+/** Text taken for a selector that matches nothing. */
 interface RepliAbsent {
   locator: null;
   frame: Page;
@@ -75,10 +75,9 @@ interface RepliAbsent {
   coords?: undefined;
 }
 
-/** Résultat de smartResolveLocator. */
 export type Repli = RepliLocator | RepliPoint | RepliAbsent;
 
-/** Élément tel que decrireNoeud le décrit : rôle ARIA, nom accessible approché, états ; `in_viewport` et `xpath` sur demande. */
+/** Element as decrireNoeud describes it: ARIA role, approximate accessible name, states; `in_viewport` and `xpath` on request. */
 export interface NoeudDecrit {
   tag: string;
   role: string | null;
@@ -92,7 +91,7 @@ export interface NoeudDecrit {
   xpath?: string;
 }
 
-/** Élément lu par decrireNoeud : les propriétés de contrôle de formulaire, absentes des autres éléments. */
+/** Element read by decrireNoeud: the form control properties, absent from the other elements. */
 type ElementLu = Element &
   Partial<
     Pick<
@@ -101,10 +100,9 @@ type ElementLu = Element &
     >
   >;
 
-/** Rôle accepté par getByRole. */
 type RoleAria = Parameters<Page["getByRole"]>[0];
 
-/** Candidat d'une cible ambiguë, avec une ref que pw_act peut réutiliser. */
+/** Candidate of an ambiguous target, with a ref that pw_act can use again. */
 interface CandidatCible {
   index: number;
   ref: string;
@@ -113,10 +111,10 @@ interface CandidatCible {
   text?: string;
 }
 
-/** État de clic d'un localisateur : son point de clic vérifié quand il est visible. */
+/** Click state of a locator: its checked click point when it is visible. */
 type EtatClic = (PointDeClic & { visible: true }) | { visible: false };
 
-/** Élément interactif visible proche d'un sélecteur en échec. */
+/** Visible interactive element close to a failed selector. */
 interface Alternative {
   selector: string;
   tag: string;
@@ -126,17 +124,14 @@ interface Alternative {
   center: { x: number; y: number };
 }
 
-/** Options de resoudreRepli : paramètres de cible pour l'erreur d'introuvable, position de clic acceptée, attente de grâce. */
+/** Options of resoudreRepli: target fields for the not-found error, accepted click position, grace wait. */
 interface OptionsRepli {
   params?: ParamsCible | null;
   coords?: boolean;
   graceMs?: number;
 }
 
-// ==========================================
-// SHADOW DOM — SCAN RÉCURSIF PROFOND
-// ==========================================
-// Élément trouvé dans les racines shadow ouvertes par un sélecteur CSS (toute profondeur) : point de clic vérifié (`pointDeClic`), null sinon.
+// Element found in the open shadow roots by a CSS selector (any depth): checked click point (`pointDeClic`), else null.
 async function shadowDOMQuery(page: Page, selector: string): Promise<PointTrouve | null> {
   try {
     return await page.evaluate(
@@ -168,7 +163,7 @@ async function shadowDOMQuery(page: Page, selector: string): Promise<PointTrouve
   }
 }
 
-// Élément dont le texte RENDU (sans <script> ni <style>) contient `text`, page et racines shadow ouvertes : point de clic vérifié, null sinon.
+// Element whose RENDERED text (without <script> nor <style>) contains `text`, page and open shadow roots: checked click point, else null.
 export async function shadowDOMQueryByText(page: Page, text: string): Promise<PointTrouve | null> {
   try {
     return await page.evaluate(
@@ -213,10 +208,7 @@ export async function shadowDOMQueryByText(page: Page, text: string): Promise<Po
   }
 }
 
-// ==========================================
-// LOCATOR RÉSILIENT v3 — 10 STRATÉGIES
-// ==========================================
-// Frames attachées de la page, une fois chacune (page.frames() les donne déjà toutes, enfants compris).
+// Attached frames of the page, once each (page.frames() already gives the nested ones).
 export function getAllFrames(page: Page, maxDepth = 5): Frame[] {
   const frames: Frame[] = [];
   const vues = new Set<Frame>();
@@ -239,8 +231,7 @@ export function getAllFrames(page: Page, maxDepth = 5): Frame[] {
 }
 
 export function isLikelyText(selector: string): boolean {
-  // More permissive: accept anything that looks like human-readable text.
-  // Only exclude clear CSS/XPath patterns.
+  // Whatever looks like human text is accepted: only clear CSS or XPath patterns are left out.
   if (!selector || selector.length < 2) return false;
   if (selector.startsWith("#") || selector.startsWith(".") || selector.startsWith("[")) return false;
   if (selector.startsWith("//") || selector.startsWith("(//")) return false;
@@ -275,17 +266,11 @@ async function tryLocatorInContext(
   return null;
 }
 
-// ═══════════════════════════════════════════════════════════════════
-//  Official Playwright Locator API resolver
-// ═══════════════════════════════════════════════════════════════════
-// Convertit un set de paramètres EXPLICITES (by_role, by_text, etc.) en
-// Locator Playwright officiel via getByRole/Text/Label/etc.
-// → Aucune chaîne CSS à parser, aucune ambiguïté, fiabilité maximale.
 function escapeRegex(s: unknown): string {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// Élément décrit DANS la page : rôle ARIA (explicite, sinon implicite du HTML), nom accessible approché, états, sans la valeur d'une case.
+// Element described IN the page: ARIA role (explicit, else the implicit one of the HTML), approximate accessible name, states, without the value of a checkbox.
 export function decrireNoeud(el: ElementLu, { xpath = false }: { xpath?: boolean } = {}): NoeudDecrit {
   const tag = el.tagName.toLowerCase();
   const type = (el.getAttribute("type") || "").toLowerCase();
@@ -409,6 +394,7 @@ export function decrireNoeud(el: ElementLu, { xpath = false }: { xpath?: boolean
   return out;
 }
 
+// Explicit fields (by_role, by_text…) go straight to Playwright's getBy* API: no CSS string to parse.
 export function resolveOfficialLocator(page: Portee, params: ParamsLocalisateur): Locator | null {
   const {
     by_role,
@@ -429,7 +415,7 @@ export function resolveOfficialLocator(page: Portee, params: ParamsLocalisateur)
   let loc: Locator;
   if (by_role) {
     const opts: { name?: string | RegExp; exact?: boolean } = {};
-    // whole_name : nom entier (casse et espaces de bord ignorés) au lieu d'une sous-chaîne.
+    // whole_name: the whole name (case and edge spaces ignored) instead of a substring.
     const coupe = typeof by_name === "string" && by_name.length > 1 && by_name.endsWith("…");
     const nom = coupe ? by_name.slice(0, -1) : by_name;
     if (by_name)
@@ -471,9 +457,7 @@ export function resolveOfficialLocator(page: Portee, params: ParamsLocalisateur)
   return loc;
 }
 
-// Store des Locators par session : ref opaque → { sid, locator, expires_at }
-// Permet à pw_find de renvoyer un ref que pw_act peut réutiliser sans
-// reconstruire la stratégie.
+// Locators of a session by opaque ref, so that pw_act reuses what pw_find found.
 export const REF_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 export function storeLocatorRef(
@@ -492,7 +476,7 @@ export function storeLocatorRef(
     frame,
     expires_at: Date.now() + REF_TTL_MS,
   });
-  // GC périodique opportuniste
+  // Expired refs are dropped once the table has grown.
   if (locatorRefs.size > 200) {
     const now = Date.now();
     for (const [k, v] of locatorRefs.entries()) {
@@ -517,11 +501,7 @@ export function resolveRef(
   }
   // Cross-session safety: a ref minted for session A must not be usable in B.
   if (sid && entry.sid !== sid) return null;
-  // Reconstruit le locator depuis params (le Locator stocké peut être
-  // détaché si la page a navigué). Plus robuste de re-résoudre — mais sur le
-  // BON scope : si le ref provient d'une iframe, on retrouve ce frame dans
-  // page.frames() et on re-résout dessus (sinon l'élément serait introuvable
-  // côté page principale). Mécanisme Playwright natif (Frame == API Locator).
+  // Resolved again from its fields (a stored Locator can be detached), on the frame it came from.
   let scope: Portee = page;
   if (entry.frame && (entry.frame.name || entry.frame.url)) {
     const fr = page
@@ -536,16 +516,16 @@ export function resolveRef(
   return resolveOfficialLocator(scope, entry.params);
 }
 
-// Attente courte d'une cible absente avant « element_not_found » (la page peut finir de s'afficher).
-export const NOT_FOUND_GRACE_MS = parseInt(process.env.PW_NOT_FOUND_GRACE_MS || "2000", 10);
-// Plafond commun des grosses sorties (eval, extract, text), en caractères JSON comptés comme le client : sous son budget de 24 000, rien n'y est recoupé.
-export const PLAFOND_SORTIE = parseInt(process.env.PW_OUTPUT_MAX_CHARS || "20000", 10);
+// Short wait for an absent target before "element_not_found" (the page may finish rendering).
+export const NOT_FOUND_GRACE_MS = 2000;
+// Shared cap of the large outputs (eval, extract, text), in JSON characters counted as the client does: under its budget of 24,000 nothing is cut again.
+export const PLAFOND_SORTIE = 20_000;
 export const INDICE_PLAFOND = `Output capped at ${PLAFOND_SORTIE} characters.`;
 
-// Délai par défaut d'un geste, commun à /action et /chain, sous le délai du client (10 s) : l'erreur du service arrive d'abord.
-export const ACTION_TIMEOUT_MS = parseInt(process.env.PW_ACTION_TIMEOUT_MS || "8000", 10);
+// Default time of a gesture, shared by /action and /chain, below the client's 10 s: the error of the service arrives first.
+export const ACTION_TIMEOUT_MS = 8000;
 
-// Nombre d'éléments d'un locator, après une courte attente (`graceMs`) s'il n'y en a encore aucun.
+// Number of elements of a locator, after a short wait (`graceMs`) when there is none yet.
 export async function attendrePresence(loc: Locator, graceMs: number): Promise<number> {
   let n = await loc.count().catch(tolerated("localisateur.count", 0));
   const fin = Date.now() + Math.max(0, graceMs);
@@ -556,7 +536,7 @@ export async function attendrePresence(loc: Locator, graceMs: number): Promise<n
   return n;
 }
 
-// Cible by_* résolue de même par tous les outils : nom entier préféré à une sous-chaîne, `nth` compté sur la liste retenue (`liste`, `n`) ; `loc` = l'élément `nth` ou la liste.
+// A by_* target resolved the same way by every tool: whole name preferred to a substring, `nth` counted on the kept list (`liste`, `n`); `loc` = the `nth` element or the list.
 export async function resoudreCible(
   scope: Portee,
   params: ParamsOutil | null | undefined,
@@ -588,7 +568,7 @@ export async function resoudreCible(
   return { ...r, nth: k, loc: r.liste.nth(k), params: { ...r.params, nth: k } };
 }
 
-// Le sélecteur de repli trouve-t-il un élément (échelle smartResolveLocator : texte, attributs, iframes, shadow DOM) ?
+// Does the fallback selector find an element (smartResolveLocator: text, attributes, iframes, shadow DOM)?
 export async function trouveParRepli(page: Page, selector: string): Promise<boolean> {
   try {
     const r = await smartResolveLocator(page, selector);
@@ -603,7 +583,7 @@ export async function trouveParRepli(page: Page, selector: string): Promise<bool
   }
 }
 
-// Repli par chaîne : un élément réel (un sélecteur CSS/XPath peut apparaître pendant `graceMs`), sinon element_not_found avec les cibles proches ; `coords` admis pour un clic seulement.
+// Fallback by string: a real element (a CSS/XPath selector may appear within `graceMs`), else element_not_found with the closest targets; `coords` allowed for a click only.
 export function resoudreRepli(
   page: Page,
   selector: string,
@@ -630,7 +610,7 @@ export async function resoudreRepli(
   );
 }
 
-// Case cochée par script en dernier recours : une vraie case ou un bouton radio seulement, sinon l'erreur du geste.
+// A box ticked by script as a last resort: a real checkbox or radio button only, else the error of the gesture.
 export async function cocherParScript(locator: Locator, etat: boolean, erreur: unknown): Promise<void> {
   const fait = await locator
     .evaluate(
@@ -647,7 +627,7 @@ export async function cocherParScript(locator: Locator, etat: boolean, erreur: u
   if (!fait) throw erreur;
 }
 
-// Clic qui atteindrait un autre élément que la cible (calque, bandeau, dialogue posé dessus) : rien n'a été cliqué.
+// A click that would reach another element than the target (layer, banner, dialog over it): nothing was clicked.
 export function erreurInterception(
   cible: ElementDecrit | null | undefined,
   couvert: ElementDecrit | null | undefined,
@@ -668,7 +648,7 @@ export function erreurInterception(
   );
 }
 
-// État de clic d'un locator (`pointDeClic` dans sa frame) ; null s'il n'est plus attaché.
+// Click state of a locator (`pointDeClic` in its frame); null when it is no longer attached.
 export async function etatClic(
   loc: Locator,
   position: { x?: number; y?: number } | null = null,
@@ -681,7 +661,7 @@ export async function etatClic(
     );
 }
 
-// Cibles proposées pour une cible introuvable : rôles et noms de l'instantané ARIA de la page, les plus proches d'abord.
+// Targets offered for one that is not found: roles and names of the page's ARIA snapshot, closest first.
 export async function suggestionsCible(
   page: Page,
   params: ParamsCible | null | undefined,
@@ -708,7 +688,7 @@ export async function suggestionsCible(
   return classerSuggestions(noeudsAria(instantane), { name: voulu || "", role: p.by_role || "" }, max);
 }
 
-// Erreur « element_not_found » d'une cible, avec les cibles proposées.
+// The "element_not_found" error of a target, with the targets offered.
 export async function erreurIntrouvable(
   page: Page,
   params: ParamsCible | null | undefined,
@@ -727,7 +707,7 @@ export async function erreurIntrouvable(
   });
 }
 
-// Premiers éléments d'une cible ambiguë, chacun avec un ref réutilisable par pw_act.
+// First elements of an ambiguous target, each with a ref that pw_act can use again.
 export async function candidatsCible(
   ctx: ServiceContext,
   loc: Locator,
@@ -757,15 +737,10 @@ export async function candidatsCible(
 }
 
 export async function smartResolveLocator(page: Page, selector: string): Promise<Repli> {
-  // ── Auto-correct: tag:text("X") and text="X" → tag:has-text("X") ──
-  // Le LLM utilise souvent ces syntaxes inspirées de la doc Playwright,
-  // mais elles ne sont PAS valides dans page.locator() / page.click().
-  // :has-text() est l'extension CSS officielle Playwright qui marche partout.
+  // Models write tag:text("X") and text="X", which page.locator() refuses: both become :has-text(), Playwright's CSS extension.
   const origSelector = selector;
-  // tag:text("X") → tag:has-text("X")  (et :text='X', :text=`X`)
   selector = selector.replace(/:text\((["'`])([^"'`]+)\1\)/g, ":has-text($1$2$1)");
   selector = selector.replace(/:text=(["'`])([^"'`]+)\1/g, ":has-text($1$2$1)");
-  // text="X" en début / standalone → has-text. Note : on garde si combiné avec tag:.
   if (/^text=["']/.test(selector)) {
     const m = selector.match(/^text=(["'])(.+)\1$/);
     if (m) selector = `*:has-text("${echapperCss(m[2]!.replace(/\\(.)/gs, "$1"))}")`;
@@ -784,12 +759,11 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
   const textLike = isLikelyText(selector);
   const VIS_T = 150; // fast visibility probe timeout
 
-  // ─── Strategy 1 : Direct selector (CSS, XPath, Playwright syntax) ───
+  // Direct selector (CSS, XPath, Playwright syntax).
   const mainLoc = await tryLocatorInContext(page, selector, VIS_T);
   if (mainLoc) return { locator: mainLoc, frame: page, strategy: "direct" };
 
-  // ─── Strategy 2 : Text-based matching (LLM's most common usage) ─────
-  // This is the key improvement for div/span-based apps.
+  // Text matching, what a model asks most often, for apps built on <div> and <span>.
   if (!isXPath && !isPlaywrightSyntax && textLike) {
     // 2a. getByText — direct text content match (case-insensitive)
     try {
@@ -807,8 +781,7 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
       /* next strategy */
     }
 
-    // 2b. :has-text() — finds CONTAINER that contains this text anywhere in descendants.
-    // Critical for: <div class="btn"><span>Valider</span></div>
+    // The container that holds the text in a descendant: <div class="btn"><span>Valider</span></div>.
     try {
       for (const tag of ["button", "a", '[role="button"]', "[onclick]", "div", "span", "li", "td", "label"]) {
         const ht = await plusInterieurVisible(page.locator(`${tag}:has-text("${echapperCss(selector)}")`));
@@ -834,7 +807,7 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
       /* next strategy */
     }
 
-    // 2d. XPath sur le texte PROPRE d'un élément rendu (jamais html/body ni le source d'un <script>), casse ignorée en second.
+    // XPath on the OWN text of a rendered element (never html/body nor the source of a <script>), case ignored on a second try.
     try {
       const rendu =
         "not(ancestor-or-self::script or ancestor-or-self::style or ancestor-or-self::noscript or ancestor-or-self::template)";
@@ -877,7 +850,7 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
     }
   }
 
-  // ─── Strategy 3 : Iframes with original selector ───
+  // The same selector in the iframes.
   try {
     const allFrames = getAllFrames(page);
     for (const frame of allFrames) {
@@ -890,7 +863,7 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
     /* next strategy */
   }
 
-  // ─── Strategy 4 : Attribute matching (aria-label, placeholder, name, title) ───
+  // Attributes: aria-label, placeholder, name, title.
   if (!isXPath && !isPlaywrightSyntax) {
     const escapedSel = echapperCss(selector);
     const attrChecks = [
@@ -931,7 +904,7 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
     }
   }
 
-  // ─── Strategy 5 : Shadow DOM ───
+  // Shadow DOM.
   if (!isXPath) {
     const shadowResult = await shadowDOMQuery(page, selector);
     if (shadowResult?.found)
@@ -959,8 +932,7 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
     }
   }
 
-  // ─── Strategy 6 : JS deep text search with interactive ancestor climb ───
-  // Last resort: find ANY element containing the text via JS, then climb to clickable ancestor
+  // Last resort: any element with the text, then up to its clickable ancestor.
   if (textLike) {
     try {
       const jsResult = await page.evaluate(
@@ -1025,15 +997,13 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
     }
   }
 
-  // ─── Strategy 7 : sélecteur CSS/XPath tel quel, jamais un texte pris pour un sélecteur ───
+  // CSS/XPath selector as it is, never a text taken for a selector.
   if (textLike && !isPlaywrightSyntax) return { locator: null, frame: page, strategy: "not_found" };
   const fallback = isXPath ? page.locator(`xpath=${selector}`) : page.locator(selector);
   return { locator: fallback.first(), frame: page, strategy: "fallback" };
 }
 
-// ==========================================
-// SMART RETRY CONTEXT (Feature 3)
-// ==========================================
+// Visible interactive elements close to a selector that failed.
 export async function findAlternatives(
   page: Page,
   failedSelector: string,
@@ -1096,13 +1066,7 @@ export async function findAlternatives(
   }
 }
 
-// ════════════════════════════════════════════════════════════════════
-// MISSING ENDPOINTS — added v5.1 (matching firefox_tools.py contract)
-// ════════════════════════════════════════════════════════════════════
-// These endpoints back pw_expect, pw_observe, pw_mock, pw_recorder, and
-// pw_page("screenshot", target=...).
-
-// Cible d'un outil par ref ou by_* (resoudreCible) : `{ loc, n, nth… }`, `null` sans critère ou pour un ref inconnu.
+// Target of a tool by ref or by_* (resoudreCible): `{ loc, n, nth… }`, `null` without criteria or for an unknown ref.
 export async function cibleDepuisParams(
   ctx: ServiceContext,
   page: Page,
@@ -1132,7 +1096,7 @@ export async function cibleDepuisParams(
   return resoudreCible(page, byParams, graceMs);
 }
 
-// Locator d'un outil (/expect, /wait_for, captures, glisser) : premier élément si `first` (sauf ref), la liste entière pour les comptages.
+// Locator of a tool (/expect, /wait_for, captures, drag): first element if `first` (except a ref), the whole list for the counts.
 export async function locatorFromParams(
   ctx: ServiceContext,
   page: Page,

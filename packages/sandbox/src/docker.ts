@@ -51,8 +51,6 @@ export interface OptionsAppelDocker {
   /** Cancellation: the process is killed, its end awaited, then the reason thrown. */
   readonly signal?: AbortSignal;
   readonly binaire?: string;
-  /** Variables ajoutées à l'environnement du processus (résolution de `-e NOM` par docker). */
-  readonly env?: Readonly<Record<string, string>>;
 }
 
 /** `create_subprocess_exec` + `communicate()` borné : au délai, le processus est tué (SIGKILL) et rendu dès sa fin, sans attendre un descendant qui tiendrait ses tubes ; une erreur de lancement (ENOENT…) est levée. */
@@ -66,7 +64,6 @@ export function appelDocker(
   return new Promise((resoudre, rejeter) => {
     const proc = spawn(options.binaire ?? binaireDocker(), [...args], {
       stdio: [entree ? "pipe" : "ignore", "pipe", "pipe"],
-      ...(options.env ? { env: { ...process.env, ...options.env } } : {}),
     });
     const sortie: Buffer[] = [];
     const erreur: Buffer[] = [];

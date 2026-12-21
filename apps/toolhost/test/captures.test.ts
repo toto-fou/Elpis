@@ -9,8 +9,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { creerFamilleCaptures, sessionDeLaCapture } from "../src/captures";
 import { creerAppToolhost } from "../src/app";
-import { injectionsNavigateurBac } from "../src/mcp/browser/bac";
+import { browserOverrides } from "../src/mcp/browser/sandbox-service";
 import { configTest, dossierTemporaire, entetes, journalMuet } from "./aides";
+import "@elpis/browser/test";
 
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 
@@ -20,7 +21,7 @@ describe("noms de capture", () => {
     expect(sessionDeLaCapture("step_sess-BBB-2222_0.png")).toBe("sess-BBB-2222");
     expect(sessionDeLaCapture("step_sess-BBB-2222_7.jpg")).toBe("sess-BBB-2222");
     expect(sessionDeLaCapture("vision_sessAAAA1111_3.jpg")).toBe("sessAAAA1111");
-    expect(sessionDeLaCapture("view_sessCCCC3333.png")).toBe("sessCCCC3333");
+    expect(sessionDeLaCapture("shot_sessCCCC3333_1.png")).toBe("sessCCCC3333");
     for (const [nom, detail] of [
       ["shot_sessAAAA1111_1.gif", "Invalid filename"],
       ["shot_sessAAAA1111_1.jpg", "Invalid screenshot filename pattern"],
@@ -75,7 +76,7 @@ describe("GET /api/playwright/screenshot/{filename}", () => {
     vi.stubEnv("PW_OWNERS_DIR", proprietaires);
   });
   afterAll(async () => {
-    injectionsNavigateurBac.service = null;
+    browserOverrides.service = null;
     vi.unstubAllEnvs();
     await new Promise<void>((fin) => service.close(() => fin()));
     fermerDossier();
@@ -83,7 +84,7 @@ describe("GET /api/playwright/screenshot/{filename}", () => {
 
   /** Hôte dont le service du bac de chaque compte est le faux service (ou un socket absent). */
   async function app(absent = false): ReturnType<typeof creerAppToolhost> {
-    injectionsNavigateurBac.service = (compte) => {
+    browserOverrides.service = (compte) => {
       comptes.push(compte);
       return { socket: absent ? `${socket}.absent` : socket, jeton: "" };
     };
@@ -153,11 +154,11 @@ describe("GET /api/playwright/screenshot/{filename}", () => {
     const a = await app();
     recu.length = 0;
     const autre = await a.inject({
-      url: "/api/playwright/screenshot/view_sessBBBB2222.png",
+      url: "/api/playwright/screenshot/shot_sessBBBB2222_1.png",
       headers: entetes(),
     });
     const inconnue = await a.inject({
-      url: "/api/playwright/screenshot/view_sessZZZZ9999.png",
+      url: "/api/playwright/screenshot/shot_sessZZZZ9999_1.png",
       headers: entetes(),
     });
     expect([autre.statusCode, autre.json()]).toEqual([403, { detail: "Access denied: not your session" }]);
@@ -178,7 +179,7 @@ describe("GET /api/playwright/screenshot/{filename}", () => {
       headers: entetes(),
     });
     expect([r.statusCode, r.json()]).toEqual([404, { detail: "Screenshot not ready" }]);
-    expect(attentes).toEqual([300, 600, 900, 1200]);
+    expect(attentes).toEqual([300, 600, 900]);
     expect(recu).toHaveLength(4);
     const e = await a.inject({
       url: "/api/playwright/screenshot/shot_sessAAAA1111_500.png",

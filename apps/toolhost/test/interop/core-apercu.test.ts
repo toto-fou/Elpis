@@ -19,10 +19,11 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { remplacerBase } from "@elpis/core/test";
-import { injectionsNavigateurBac } from "../../src/mcp/browser/bac";
+import { browserOverrides } from "../../src/mcp/browser/sandbox-service";
 import { BacTest, PYTHON } from "../files/aides";
 import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";
+import "@elpis/browser/test";
 
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 const lignesCore: string[] = [];
@@ -59,7 +60,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : aperçus, captures et trames", 
       rep.writeHead(404).end();
     });
     await new Promise<void>((fin) => navigateur.listen(path.join(dossier, "browser.sock"), fin));
-    injectionsNavigateurBac.service = () => ({ socket: path.join(dossier, "browser.sock"), jeton: "" });
+    browserOverrides.service = () => ({ socket: path.join(dossier, "browser.sock"), jeton: "" });
     const proprietaires = path.join(dossier, "pw-owners");
     const trames = path.join(dossier, "trames");
     mkdirSync(proprietaires, { mode: 0o700 });
@@ -139,7 +140,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : aperçus, captures et trames", 
       await bac?.arreter();
       await new Promise<void>((fin) => (amont ? amont.close(() => fin()) : fin()));
       await new Promise<void>((fin) => (navigateur ? navigateur.close(() => fin()) : fin()));
-      injectionsNavigateurBac.service = null;
+      browserOverrides.service = null;
       vi.unstubAllEnvs();
       remplacerBase(undefined);
       oublierManifeste();

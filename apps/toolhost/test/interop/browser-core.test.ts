@@ -111,9 +111,9 @@ describe("core TS → hôte TS : famille browser native, mémoire AX dans la bas
     });
     expect(faux.vues.map((v) => `${v.methode} ${v.chemin}`)).toEqual([
       "POST /start",
-      "GET /smart_inspect",
+      "GET /url",
       "POST /action",
-      "GET /smart_inspect",
+      "GET /url",
       "GET /smart_inspect",
     ]);
     for (const v of faux.vues)

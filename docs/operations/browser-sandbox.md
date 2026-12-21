@@ -11,7 +11,7 @@ The browser runs only inside each account's sandbox (see `docs/configuration/bro
    (`services/browser/dist/main.mjs`, built by the installer from `services/browser/src`, shipped
    prebuilt in the offline package; `./elpis upgrade` rebuilds it), its `node_modules`
    (Playwright), the Node runtime and the Playwright cache (Chromium headless shell), mounted
-   read-only in the sandboxes and readable by the sandbox UID 10001 (nothing else of
+   read-only in the sandboxes and readable by every account of the container (nothing else of
    `services/browser/` is mounted; `chmod o+rx services/browser/node_modules services/browser/dist`
    if they were created 0700). `./elpis doctor` checks that the bundle matches the sources.
 3. Preferably two CPUs per sandbox (`"executors": {"limits": {"cpu_quota_pct": 200}}`):
@@ -32,10 +32,10 @@ the tool host, delete the folder, start the tool host.
 
 **Doctor.** `./elpis doctor` checks Docker and the sandbox image (the browser needs both), the
 browser files, the CA (and its 0600 key), the Chromium headless shell, that the mounted files are
-readable by the sandbox UID, the CPU quota, and, for each running sandbox service (reached without
+readable in the sandbox, the CPU quota, and, for each running sandbox service (reached without
 following links), that the relay socket of its account is listening.
 
 **Logs.** `./elpis logs browser <account> [-f]` (the account is required) shows the service log of that account's sandbox
-(`/work/.elpis-browser/service.log`, rotated at 5 MB), without control characters (the sandbox
-writes it). Relay refusals and upstream failures are in
+(`/var/lib/elpis-browser/service.log`, rotated at 5 MB, gone with the container), without control characters (the
+sandbox writes it). Relay refusals and upstream failures are in
 the tool host log (`[relay <account>]`).

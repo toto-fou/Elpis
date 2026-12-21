@@ -102,7 +102,7 @@ describe("pw_act : strict, nth et erreurs codées du service", () => {
           candidates: [{ ref: "loc_a#0" }],
         },
       ],
-      [500, { error: "Cannot read properties of undefined (reading 'buffer')" }],
+      [500, { code: "browser_error", error: "Cannot read properties of undefined (reading 'buffer')" }],
     ]);
     const agir = (): Promise<Dict> =>
       b.appeler(

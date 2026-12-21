@@ -15,8 +15,8 @@ import {
   reglagesServiceBac,
   requeteService,
   serviceNavigateur,
-  servicesDesBacs,
 } from "../src/mode";
+import "./index";
 
 const tmp = mkdtempSync(path.join(tmpdir(), "nav-mode-"));
 let restaurer: () => void = () => undefined;
@@ -33,19 +33,15 @@ afterAll(() => {
 });
 
 describe("résolveur du service navigateur", () => {
-  it("socket et jeton du bac du compte ; services des bacs dont le jeton est posé", () => {
-    expect(servicesDesBacs()).toEqual([]);
+  it("socket et jeton du bac du compte", () => {
     const c = cheminsNavigateurBac("alice");
     expect(c.socket).toBe(path.join(tmp, "sb", "alice", AGENT_RUN_DIR, "browser.sock"));
     expect(serviceNavigateur("alice")).toEqual({ socket: c.socket, jeton: "" });
     mkdirSync(path.dirname(c.socket), { recursive: true });
-    mkdirSync(path.join(tmp, "sb", "bob"), { recursive: true });
     expect(path.dirname(c.jeton)).toBe(path.join(tmp, "run", "navigateur"));
-    expect(c.jeton.startsWith(c.dossier)).toBe(false);
     mkdirSync(path.dirname(c.jeton), { recursive: true });
     writeFileSync(c.jeton, "jeton-du-bac\n");
     expect(serviceNavigateur("alice")).toEqual({ socket: c.socket, jeton: "jeton-du-bac" });
-    expect(servicesDesBacs()).toEqual([{ socket: c.socket, jeton: "jeton-du-bac" }]);
   });
 
   it("dossier des jetons : RUNTIME_DIRECTORY (première entrée), sinon <data>/user_db/run ; jamais dans <P>", () => {
@@ -80,6 +76,26 @@ describe("résolveur du service navigateur", () => {
         code: "ENOTSOCK",
       });
     } finally {
+      srv.close();
+    }
+  });
+
+  it("a socket that another account made, at the place of the service's, never receives the token", async () => {
+    const c = cheminsNavigateurBac("alice");
+    const seen: unknown[] = [];
+    const srv = createServer((req, res) => (seen.push(req.headers), res.end("{}")));
+    await new Promise<void>((ok) => srv.listen(c.socket, () => ok()));
+    const call = (): Promise<{ statut: number }> =>
+      requeteService(serviceNavigateur("alice"), "/health", { delaiMs: 2000 });
+    try {
+      // Second line of the token's file: the account of the service, read when it started.
+      writeFileSync(c.jeton, `t\n${reglagesServiceBac.uid + 1}\n`);
+      await expect(call()).rejects.toMatchObject({ code: "ENOTSOCK" });
+      expect(seen).toEqual([]);
+      writeFileSync(c.jeton, `t\n${reglagesServiceBac.uid}\n`);
+      expect((await call()).statut).toBe(200);
+    } finally {
+      rmSync(c.jeton);
       srv.close();
     }
   });

@@ -33,6 +33,8 @@ function lancer(
     p.stdout.on("data", (b: Buffer) => (out += b.toString()));
     p.once("error", echec);
     p.once("close", (rc) => fin({ rc, out, ms: Date.now() - t0 }));
+    // A command that ends without reading its input closes the pipe first.
+    p.stdin.on("error", () => undefined);
     p.stdin.end(entree);
   });
 }

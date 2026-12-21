@@ -2,12 +2,11 @@
 // services/browser/test/limites_outils.integration.test.ts — vrai service et Chromium contre des pages locales : limites relevées par l'essai d'usage des outils pw_* (faux succès du repli, texte, inspection, tailles, eval, mocks, recorder, sessions, petits manques).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import http from "node:http";
 
-import { demarrerService, portDe, raisonDeSauter } from "./aides/service.ts";
-import type { Reponse, Service } from "./aides/service.ts";
+import { startWithSite, skipReason } from "./helpers/service.ts";
+import type { Reply, Service } from "./helpers/service.ts";
 
-const SAUTER = await raisonDeSauter();
+const SAUTER = await skipReason();
 const OWNER = "limites";
 const PAGES: Record<string, string> = {
   "/ferme": `<title>Fermé</title><div id="hote"></div><p id="out">rien</p><script>
@@ -144,7 +143,7 @@ interface EvaluationPlafonnee {
 }
 
 let service!: Service<Corps>;
-let pages!: http.Server;
+let stop: (() => Promise<void>) | undefined;
 let base = "";
 let sid = "";
 
@@ -153,11 +152,11 @@ const api = <T = Corps>(route: string, corps: Record<string, unknown> = {}) =>
 const ouvrir = (chemin: string) => api("/action", { type: "goto", url: `${base}${chemin}` });
 const texteDe = async (css: string) =>
   (await api("/evaluate", { script: `return document.querySelector(${JSON.stringify(css)}).textContent` }))
-    .corps.result;
+    .body.result;
 
 before(async () => {
   if (SAUTER) return;
-  pages = http.createServer((req, res) => {
+  ({ service, base, stop } = await startWithSite<Corps>((req, res) => {
     if (req.url === "/fichier.txt") {
       res.writeHead(200, {
         "content-type": "text/plain",
@@ -167,22 +166,13 @@ before(async () => {
     }
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     return res.end(PAGES[req.url!.split("?")[0]!] || `<title>${req.url}</title>`);
-  });
-  await new Promise<void>((r) => pages.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${portDe(pages)}`;
-  service = await demarrerService<Corps>();
+  }));
   const r = await service.post("/start", { owner: OWNER, url: `${base}/`, isolated: true });
-  assert.equal(r.statut, 200, r.texte);
-  sid = r.corps.session_id;
+  assert.equal(r.status, 200, r.text);
+  sid = r.body.session_id;
 });
 
-after(async () => {
-  if (service) await service.arreter();
-  if (pages) {
-    pages.closeAllConnections();
-    await new Promise((r) => pages.close(r));
-  }
-});
+after(() => stop?.());
 
 test(
   "pw_act : pas de faux succès par repli (shadow fermé, élément pas encore créé, bouton couvert) ; un calque temporaire reste attendu",
@@ -190,14 +180,14 @@ test(
   async () => {
     await ouvrir("/ferme");
     let r = await api("/action", { type: "click", by_text: "Bouton fermé", selector: "Bouton fermé" });
-    assert.equal(r.statut, 404, r.texte);
-    assert.equal(r.corps.code, "element_not_found");
+    assert.equal(r.status, 404, r.text);
+    assert.equal(r.body.code, "element_not_found");
     assert.equal(await texteDe("#out"), "rien");
 
     await ouvrir("/tardif");
     r = await api("/action", { type: "click", by_role: "button", by_name: "Tardif", selector: "Tardif" });
-    assert.equal(r.statut, 404, r.texte);
-    assert.equal(r.corps.code, "element_not_found");
+    assert.equal(r.status, 404, r.text);
+    assert.equal(r.body.code, "element_not_found");
     assert.equal(await texteDe("#late"), "");
 
     await ouvrir("/couvert");
@@ -207,18 +197,18 @@ test(
     ]) {
       const t0 = Date.now();
       r = await api("/action", { type: "click", ...corps });
-      assert.equal(r.statut, 409, r.texte);
-      assert.equal(r.corps.code, "click_intercepted");
-      assert.equal(r.corps.covering_element.css, "div#voile.calque");
-      assert.match(r.corps.error, /nothing was clicked/);
+      assert.equal(r.status, 409, r.text);
+      assert.equal(r.body.code, "click_intercepted");
+      assert.equal(r.body.covering_element.css, "div#voile.calque");
+      assert.match(r.body.error, /nothing was clicked/);
       assert.ok(Date.now() - t0 < 9500, `${Date.now() - t0} ms : sous le délai du client`);
     }
     assert.equal(await texteDe("#out"), "rien");
 
     await ouvrir("/temporaire");
     r = await api("/action", { type: "click", by_role: "button", by_name: "Couvert", selector: "Couvert" });
-    assert.equal(r.statut, 200, r.texte);
-    assert.equal(r.corps.resolved_element?.css, "button", r.texte);
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.body.resolved_element?.css, "button", r.text);
     assert.equal(await texteDe("#out"), "clic");
   },
 );
@@ -228,8 +218,7 @@ test(
   { skip: SAUTER, timeout: 60000 },
   async () => {
     await ouvrir("/texte");
-    const texte = async (selector: string) =>
-      (await api("/extract_text", selector ? { selector } : {})).corps;
+    const texte = async (selector: string) => (await api("/extract_text", selector ? { selector } : {})).body;
     const out = await texte("#out");
     assert.equal(out.text, "Résultat");
     assert.equal(out.shadow_text_included, undefined);
@@ -252,14 +241,14 @@ test(
         await service.get(
           `/smart_inspect?owner=${OWNER}&session_id=${sid}&level=lite&viewport_only=true&max_items=30&skip_screenshot=true`,
         )
-      ).corps;
+      ).body;
     await ouvrir("/inspect");
     const vue = await inspecter();
     const long = vue.interactives.find((i) => i.text.startsWith("Libellé"))!;
     assert.equal(long.name.length, 80);
     assert.ok(long.name.endsWith("…"), long.name);
     let r = await api("/action", { type: "click", by_role: "button", by_name: long.name });
-    assert.equal(r.statut, 200, r.texte);
+    assert.equal(r.status, 200, r.text);
     assert.equal(await texteDe("#out"), "long");
     const edits = vue.interactives.filter((i) => i.name === "Edit");
     assert.equal(edits.length, 3);
@@ -269,9 +258,9 @@ test(
         await api("/evaluate", {
           script: `return document.querySelectorAll(${JSON.stringify(e.selector)}).length`,
         })
-      ).corps.result;
+      ).body.result;
       assert.equal(n, 1, e.selector);
-      assert.equal((await api("/action", { type: "click", by_css: e.selector })).statut, 200);
+      assert.equal((await api("/action", { type: "click", by_css: e.selector })).status, 200);
       assert.equal(await texteDe("#out"), `e${k + 1}`);
     }
     assert.deepEqual(
@@ -297,11 +286,11 @@ test(
     assert.ok(grand.omitted.offscreen > 2900, JSON.stringify(grand.omitted));
     assert.ok(grand.omitted.over_max < 100, JSON.stringify(grand.omitted));
     r = await api("/action", { type: "click", by_role: "button", by_name: "Edit", nth: 2500 });
-    assert.equal(r.statut, 200, r.texte);
+    assert.equal(r.status, 200, r.text);
     assert.equal(await texteDe("#out"), "edit 2500");
-    assert.match(r.corps.resolved_selector, /\.nth\(2500\)$/);
-    assert.equal(r.corps.matched, 3000);
-    assert.match(r.corps.warning, /^3000 elements match .*acted on nth=2500/);
+    assert.match(r.body.resolved_selector, /\.nth\(2500\)$/);
+    assert.equal(r.body.matched, 3000);
+    assert.match(r.body.warning, /^3000 elements match .*acted on nth=2500/);
   },
 );
 
@@ -311,7 +300,7 @@ test(
   async () => {
     await ouvrir("/table");
     const taille = (v: unknown) => JSON.stringify(v).length;
-    let t = (await api("/extract_table", { selector: "#t" })).corps;
+    let t = (await api("/extract_table", { selector: "#t" })).body;
     assert.equal(t.rows.length, 50);
     assert.equal(t.total_rows, 3000);
     assert.equal(t.next_offset, 50);
@@ -322,12 +311,12 @@ test(
       _actions: [{ column: "col_2", text: "Edit", tag: "button" }],
     });
     assert.ok(taille(t) < 20000);
-    t = (await api("/extract_table", { selector: "#t", offset: 2990, max_rows: 50, styles: true })).corps;
+    t = (await api("/extract_table", { selector: "#t", offset: 2990, max_rows: 50, styles: true })).body;
     assert.equal(t.rows.length, 10);
     assert.equal(t.next_offset, undefined);
     assert.deepEqual(t.rows[0]!.Nom, { text: "Ligne 2990", bg: null, color: "#ff0000" });
     assert.equal(t.rows[0]!._row_bg, "#eeeeee");
-    t = (await api("/extract_table", { selector: "#t", max_rows: 500 })).corps;
+    t = (await api("/extract_table", { selector: "#t", max_rows: 500 })).body;
     assert.ok(
       t.rows.length < 500 && t.next_offset === t.rows.length,
       `${t.rows.length} lignes, suite ${t.next_offset}`,
@@ -336,23 +325,23 @@ test(
     assert.ok(taille(t) < 24000);
 
     let e = await api<EvaluationPlafonnee>("/evaluate", { script: "return 'x'.repeat(60000)" });
-    assert.equal(e.corps.result.length, 19998);
-    assert.equal(e.corps.omitted, "40002 of 60000 characters");
-    assert.match(e.corps.hint, /capped at 20000/);
+    assert.equal(e.body.result.length, 19998);
+    assert.equal(e.body.omitted, "40002 of 60000 characters");
+    assert.match(e.body.hint, /capped at 20000/);
     e = await api<EvaluationPlafonnee>("/evaluate", {
       script: 'return Array.from({ length: 3000 }, (_, i) => ({ id: i, nom: "ligne " + i }))',
     });
-    assert.ok(Array.isArray(e.corps.result) && e.corps.result.length > 100);
-    assert.equal(e.corps.omitted, `${3000 - e.corps.result.length} of 3000 items`);
-    assert.ok(taille(e.corps) < 24000);
+    assert.ok(Array.isArray(e.body.result) && e.body.result.length > 100);
+    assert.equal(e.body.omitted, `${3000 - e.body.result.length} of 3000 items`);
+    assert.ok(taille(e.body) < 24000);
 
-    const x = (await api("/extract_text", { selector: "#long" })).corps;
+    const x = (await api("/extract_text", { selector: "#long" })).body;
     assert.equal(x.total_length, 59999);
     assert.ok(
       x.truncated && x.next_offset > 3000 && x.next_offset < 20000,
       JSON.stringify({ ...x, text: x.text.length }),
     );
-    const suite = (await api("/extract_text", { selector: "#long", offset: x.next_offset })).corps;
+    const suite = (await api("/extract_text", { selector: "#long", offset: x.next_offset })).body;
     assert.equal(suite.offset, x.next_offset);
     const k = x.next_offset % 6;
     assert.equal(suite.text.slice(0, 6), "mot é mot é ".slice(k, k + 6));
@@ -370,25 +359,25 @@ test(
       ['const x = 1; throw new Error("deux " + x)', /deux 1/],
     ] as const) {
       const r = await evaluer(script);
-      assert.equal(r.statut, 500, r.texte);
-      assert.match(r.corps.error, attendu);
-      assert.doesNotMatch(r.corps.error, /SyntaxError/);
+      assert.equal(r.status, 500, r.text);
+      assert.match(r.body.error, attendu);
+      assert.doesNotMatch(r.body.error, /SyntaxError/);
     }
-    assert.equal((await evaluer("document.title // titre")).corps.result, "/");
-    assert.deepEqual((await evaluer("[1, 2].map(x => { return x * 2 })")).corps.result, [2, 4]);
-    assert.equal((await evaluer("let a = 2; return a * 3")).corps.result, 6);
-    assert.equal((await evaluer("await new Promise(r => setTimeout(() => r(7), 50))")).corps.result, 7);
+    assert.equal((await evaluer("document.title // titre")).body.result, "/");
+    assert.deepEqual((await evaluer("[1, 2].map(x => { return x * 2 })")).body.result, [2, 4]);
+    assert.equal((await evaluer("let a = 2; return a * 3")).body.result, 6);
+    assert.equal((await evaluer("await new Promise(r => setTimeout(() => r(7), 50))")).body.result, 7);
 
     const t0 = Date.now();
     const bloquee = evaluer("await new Promise(() => {})");
     await new Promise((r) => setTimeout(r, 200));
     const suivantes = [evaluer("return 1"), evaluer("return 2")];
     const r = await bloquee;
-    assert.equal(r.statut, 408, r.texte);
-    assert.equal(r.corps.code, "eval_timeout");
+    assert.equal(r.status, 408, r.text);
+    assert.equal(r.body.code, "eval_timeout");
     assert.ok(Date.now() - t0 < 9500, `${Date.now() - t0} ms`);
     assert.deepEqual(
-      (await Promise.all(suivantes)).map((x) => x.corps.result),
+      (await Promise.all(suivantes)).map((x) => x.body.result),
       [1, 2],
     );
     assert.ok(Date.now() - t0 < 10000, `${Date.now() - t0} ms`);
@@ -402,10 +391,10 @@ test(
     await ouvrir("/");
     const lire = async (chemin: string) =>
       (await api("/evaluate", { script: `return await (await fetch(${JSON.stringify(chemin)})).text()` }))
-        .corps.result;
+        .body.result;
     let r = await api("/mock/add", { url_pattern: "/api/.*\\?id=\\d+$", is_regex: true, body: "brute" });
-    assert.equal(r.statut, 200, r.texte);
-    assert.equal(r.corps.is_regex, true);
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.body.is_regex, true);
     assert.equal(await lire("/api/x?id=12"), "brute");
     assert.notEqual(await lire("/api/x?id=ab"), "brute");
     await api("/mock/add", { url_pattern: "/ITEMS\\/\\d+/i", is_regex: true, body: "délimitée" });
@@ -420,21 +409,21 @@ test(
       [{ url_pattern: "" }, "url_pattern"],
     ] as const) {
       r = await api("/mock/add", corps);
-      assert.equal(r.statut, 400, r.texte);
-      assert.equal(r.corps.code, "invalid_mock");
-      assert.equal(r.corps.field, champ);
+      assert.equal(r.status, 400, r.text);
+      assert.equal(r.body.code, "invalid_mock");
+      assert.equal(r.body.field, champ);
     }
     assert.match(
-      (await api("/mock/add", { url_pattern: "([", is_regex: true })).corps.error,
+      (await api("/mock/add", { url_pattern: "([", is_regex: true })).body.error,
       /not a valid regular expression/,
     );
     r = await api("/mock/add", { url_pattern: "/api/.*", body: "sous-chaîne" });
-    assert.match(r.corps.warning, /is_regex=true/);
+    assert.match(r.body.warning, /is_regex=true/);
     await api("/mock/add", { url_pattern: "/api/p", body: "premier" });
     r = await api("/mock/add", { url_pattern: "/api/p", body: "dernier" });
-    assert.match(r.corps.note, /first added \(still active\) wins/);
+    assert.match(r.body.note, /first added \(still active\) wins/);
     assert.equal(await lire("/api/p"), "premier");
-    const liste = (await service.get(`/mock/list?owner=${OWNER}&session_id=${sid}`)).corps;
+    const liste = (await service.get(`/mock/list?owner=${OWNER}&session_id=${sid}`)).body;
     assert.equal(liste.count, 5);
     assert.match(liste.precedence, /first added/);
     await api("/mock/clear");
@@ -449,20 +438,20 @@ test(
     await ouvrir("/cadres");
     await new Promise((r) => setTimeout(r, 500));
     const ref = async (corps: Record<string, unknown>) =>
-      (await api("/locator", { ...corps, include_frames: true, visible_only: false, max: 1 })).corps
+      (await api("/locator", { ...corps, include_frames: true, visible_only: false, max: 1 })).body
         .matches[0]!.ref;
     assert.equal(
       (await api("/action", { type: "fill", ref: await ref({ by_placeholder: "Ville" }), text: "Lyon" }))
-        .statut,
+        .status,
       200,
     );
     assert.equal(
       (await api("/action", { type: "click", ref: await ref({ by_role: "button", by_name: "Valider" }) }))
-        .statut,
+        .status,
       200,
     );
     const choix = await api("/handle_dropdown", { selector: "#ville", option_text: "Lyon" });
-    assert.equal(choix.corps.type, "custom-dropdown", choix.texte);
+    assert.equal(choix.body.type, "custom-dropdown", choix.text);
     const envoi = await api("/action", {
       type: "upload",
       by_css: "#f",
@@ -471,10 +460,10 @@ test(
         { name: "b.txt", content_base64: "Yg==" },
       ],
     });
-    assert.equal(envoi.statut, 200, envoi.texte);
+    assert.equal(envoi.status, 200, envoi.text);
     await ouvrir("/cadres");
     const dump = async (format: string) =>
-      (await service.get(`/recorder/dump?owner=${OWNER}&session_id=${sid}&format=${format}`)).corps;
+      (await service.get(`/recorder/dump?owner=${OWNER}&session_id=${sid}&format=${format}`)).body;
 
     const pw = (await dump("playwright")).script;
     const cadre = `page.frameLocator('#ext').frameLocator('iframe[name="int"]')`;
@@ -542,46 +531,46 @@ test(
         script: `await new Promise(r => setTimeout(r, ${ms})); return ${ms}`,
       });
     const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
-    const evincees = (r: Reponse<Corps>) => (r.corps.evicted_sessions || []).map((e) => e.session_id);
-    const principale = (await demarrer({})).corps.session_id;
-    const s1 = (await demarrer({ isolated: true })).corps.session_id;
-    const s2 = (await demarrer({ isolated: true })).corps.session_id;
+    const evincees = (r: Reply<Corps>) => (r.body.evicted_sessions || []).map((e) => e.session_id);
+    const principale = (await demarrer({})).body.session_id;
+    const s1 = (await demarrer({ isolated: true })).body.session_id;
+    const s2 = (await demarrer({ isolated: true })).body.session_id;
 
     let r = await demarrer({ isolated: true });
-    assert.equal(r.statut, 200, r.texte);
+    assert.equal(r.status, 200, r.text);
     assert.deepEqual(evincees(r), [s1], "une isolée cède avant la session principale");
-    assert.match(r.corps.warning, /closed \(.*\): to stay within at most 3 sessions per owner/);
-    assert.equal(r.corps.evicted_sessions![0]!.isolated, true);
-    const s3 = r.corps.session_id;
+    assert.match(r.body.warning, /closed \(.*\): to stay within at most 3 sessions per owner/);
+    assert.equal(r.body.evicted_sessions![0]!.isolated, true);
+    const s3 = r.body.session_id;
 
     const occupee = occuper(s2, 5000);
     await pause(300);
     r = await demarrer({ isolated: true });
     assert.deepEqual(evincees(r), [s3], "la session occupée est gardée");
-    const s4 = r.corps.session_id;
-    assert.equal((await occupee).corps.result, 5000);
+    const s4 = r.body.session_id;
+    assert.equal((await occupee).body.result, 5000);
 
     r = await demarrer({ tls: "strict" });
     assert.deepEqual(evincees(r), [s2]);
-    const secret = r.corps.session_id;
+    const secret = r.body.session_id;
     r = await demarrer({ isolated: true });
     assert.deepEqual(evincees(r), [s4], "la session du secret est gardée");
-    const s5 = r.corps.session_id;
+    const s5 = r.body.session_id;
 
     const occupees = [occuper(principale, 4000), occuper(s5, 4000)];
     await pause(300);
     r = await demarrer({ isolated: true });
-    assert.equal(r.statut, 503, r.texte);
-    assert.equal(r.corps.code, "browser_quota");
-    assert.deepEqual(r.corps.protected_sessions.map((p) => p.why).sort(), [
+    assert.equal(r.status, 503, r.text);
+    assert.equal(r.body.code, "browser_quota");
+    assert.deepEqual(r.body.protected_sessions.map((p) => p.why).sort(), [
       "busy",
       "busy",
       "opened for a secret",
     ]);
-    assert.match(r.corps.fix, /pw_session\(action='stop'/);
+    assert.match(r.body.fix, /pw_session\(action='stop'/);
     await Promise.all(occupees);
 
-    const liste = (await service.get(`/sessions?owner=${o}`)).corps;
+    const liste = (await service.get(`/sessions?owner=${o}`)).body;
     assert.deepEqual(liste.sessions.map((x) => x.session_id).sort(), [principale, secret, s5].sort());
     assert.deepEqual(
       [liste.max, liste.max_per_owner, liste.max_per_group, liste.effective_max],
@@ -598,45 +587,43 @@ test(
   async () => {
     await ouvrir("/petits");
     let r = await api("/action", { type: "select_option", by_css: "#m", option_label: "A, C" });
-    assert.equal(r.statut, 200, r.texte);
-    assert.deepEqual(r.corps.selected.labels, ["A", "C"]);
+    assert.equal(r.status, 200, r.text);
+    assert.deepEqual(r.body.selected.labels, ["A", "C"]);
     assert.deepEqual(
       (
         await api("/evaluate", {
           script: "return [...document.querySelector('#m').selectedOptions].map(o => o.value)",
         })
-      ).corps.result,
+      ).body.result,
       ["A", "c"],
     );
     const chaine = await api("/chain", { actions: [{ type: "select", by_css: "#m", value: ["B", "c"] }] });
-    assert.deepEqual(chaine.corps.results[0]!.selected.values, ["B", "c"], chaine.texte);
+    assert.deepEqual(chaine.body.results[0]!.selected.values, ["B", "c"], chaine.text);
 
     r = await api("/action", { type: "click", by_css: "#dl" });
-    assert.equal(r.statut, 200, r.texte);
-    assert.deepEqual(r.corps.downloads, [
-      { file: "b.txt", path: `${service.dossier}/downloads/${OWNER}/b.txt`, size: 3 },
-    ]);
+    assert.equal(r.status, 200, r.text);
+    assert.deepEqual(r.body.downloads, [{ file: "b.txt", path: `/work/downloads/${OWNER}/b.txt`, size: 3 }]);
 
     r = await api("/action", { type: "click", by_css: "#toile", position: { x: 20, y: 80 } });
-    assert.equal(r.statut, 200, r.texte);
+    assert.equal(r.status, 200, r.text);
     assert.equal(await texteDe("#pos"), "20,80");
     r = await api("/action", { type: "click", by_css: "#toile", position: { x: -1, y: 5 } });
-    assert.equal(r.corps.code, "invalid_position");
+    assert.equal(r.body.code, "invalid_position");
 
-    assert.equal((await api("/visual", { name: "masque", update: true })).corps.baseline_created, true);
+    assert.equal((await api("/visual", { name: "masque", update: true })).body.baseline_created, true);
     await api("/evaluate", {
       script: "document.getElementById('horloge').textContent = '12:34:56'; return 1",
     });
-    const sans = (await api("/visual", { name: "masque" })).corps;
+    const sans = (await api("/visual", { name: "masque" })).body;
     assert.equal(sans.passed, false, JSON.stringify(sans));
-    const avec = (await api("/visual", { name: "masque", mask: ["#horloge", "#absent"] })).corps;
+    const avec = (await api("/visual", { name: "masque", mask: ["#horloge", "#absent"] })).body;
     assert.equal(avec.passed, true, JSON.stringify(avec));
     assert.equal(avec.masked, 1);
     assert.deepEqual(avec.mask_not_found, ["#absent"]);
     const t0 = Date.now();
     r = await api("/visual", { name: "absent", selector: "#nulle-part" });
-    assert.equal(r.statut, 404, r.texte);
-    assert.equal(r.corps.code, "element_not_found");
+    assert.equal(r.status, 404, r.text);
+    assert.equal(r.body.code, "element_not_found");
     assert.ok(Date.now() - t0 < 7000, `${Date.now() - t0} ms`);
   },
 );

@@ -94,6 +94,7 @@ def test_modules_action_failure_leaves_the_previous_node_modules(installer_depot
     bs = _installer_tree(installer_depot, tmp_path, failing)
     r = _run(installer_depot, tmp_path, "navigateur-modules", *flag)
     assert r.returncode == 1 and message in r.stderr and "node_modules en place inchangé" in r.stderr, r.stdout + r.stderr
+    assert sum(c.startswith("npm ci") for c in _installer_calls(tmp_path)) == (2 if failing == "npm" else 1)   # npm ci tried twice
     assert "installés" not in r.stdout
     assert (bs / "node_modules/marker").read_text(encoding="utf-8") == "old"
     assert _leftovers(bs) == [] and _ih._restes(installer_depot) == []

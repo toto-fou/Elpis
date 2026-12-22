@@ -312,6 +312,22 @@ def test_construction_arretee_faute_de_memoire(depot, tmp_path, action, libelle,
         assert _restes(depot) == []
 
 
+# npm ci that fails once (network cut, binary still busy right after its extraction) is tried a second time, then the build goes on; failing twice stops with the message.
+@pytest.mark.parametrize("echecs", [1, 2])
+def test_npm_ci_repris_une_fois(depot, tmp_path, echecs):
+    compte = tmp_path / "ci"
+    npm = (f'case "$1" in ci) echo ci >> "{compte}"; [ "$(wc -l < "{compte}")" -gt {echecs} ] || exit 1 ;; '
+           'run) mkdir -p apps/frontend/dist/.vite && : > apps/frontend/dist/.vite/manifest.json ;; esac')
+    _node_env(depot, _version(tmp_path, "24.21.0", npm=npm))
+    r = _installer(depot, "web", PATH=_faux_curl(tmp_path), ELPIS_NODE=str(_faux_node(depot)))
+    assert len(compte.read_text().splitlines()) == 2 and "npm ci échoué : second essai." in r.stderr, r.stdout + r.stderr
+    if echecs == 1:
+        assert r.returncode == 0 and "Frontend construit" in r.stdout, r.stdout + r.stderr
+    else:
+        assert r.returncode == 1 and "npm ci échoué deux fois" in r.stderr, r.stdout + r.stderr
+    assert _restes(depot) == []
+
+
 FAUX_NODE = """#!/bin/sh
 case "$1" in
     -v) echo v24.21.0 ;;

@@ -9,6 +9,7 @@ export const projects: Table = {
     { name: "user_id", type: "int", null: false },
     { name: "name", type: "text", null: false },
     { name: "instructions", type: "text", null: false, default: "" },
+    { name: "folder", type: "text", null: false, default: "" },
     { name: "created_at", type: "real", null: false },
     { name: "updated_at", type: "real", null: false },
   ],

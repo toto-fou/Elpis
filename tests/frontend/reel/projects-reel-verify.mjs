@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** tests/frontend/reel/projects-reel-verify.mjs — projects against the real TS core: creation, instructions (draft, save), first chat started in the project, new chat staying in it, move by the menu and undo, header link, deletion keeping the chats. */
+/** tests/frontend/reel/projects-reel-verify.mjs — projects against the real TS core: creation, instructions (draft, save), first chat started in the project, new chat staying in it, move by the menu and undo, header link, memory, sandbox folder (its routes simulated), deletion keeping the chats. */
 // Run: ELPIS_NODE_MODULES=…/services/browser/node_modules node tests/frontend/reel/projects-reel-verify.mjs (ELPIS_SHOTS=dir: screenshots)
 import {
   demarrerCoreReel,
@@ -138,6 +138,114 @@ try {
   await area.locator("[data-project]").first().click();
   v.ok("project page lists its chat", (await area.locator("[data-project-chat-row]").count()) === 1);
   await shot("project");
+
+  await area.locator('[data-project-tab="memory"]').click();
+  v.ok("memory off: the page says so", await apparait(area.locator("[data-project-memory-off]")));
+  await area.locator("[data-mem-edit]").click();
+  await area.locator("[data-mem-add-memory]").click();
+  await area.locator("[data-mem-entry-memory]").fill("Le socle est écrit en TypeScript.");
+  await page.keyboard.press("Escape");
+  await area.locator("[data-project]").first().click();
+  await area.locator('[data-project-tab="memory"]').click();
+  v.ok(
+    "memory: the edit in progress survives leaving the page",
+    (await area.locator("[data-mem-entry-memory]").inputValue()).startsWith("Le socle"),
+  );
+  await area.locator("[data-mem-save]").click();
+  const notes = async (q = "") => (await api.req("GET", "/api/memory/state" + q)).memory_md.entries;
+  v.ok(
+    "memory: saved in the project, not in the general one",
+    (await apparait(area.locator("[data-mem-text]", { hasText: "TypeScript" }))) &&
+      (await notes(`?project_id=${id}`)).length === 1 &&
+      (await notes()).length === 0,
+  );
+  await shot("memory");
+
+  // The sandbox needs a container: its routes are simulated here.
+  const disk = new Map([["code", ["AGENTS.md"]]]);
+  const node = (path, type) => ({ name: path.split("/").pop(), path, type });
+  await page.route("**/api/sandbox/mkdir", async (r) => {
+    const { path } = r.request().postDataJSON();
+    if (!disk.has(path)) disk.set(path, []);
+    await r.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/sandbox/tree", async (r) => {
+    const { paths } = r.request().postDataJSON();
+    const items = (p) =>
+      p === ""
+        ? [...disk.keys()].map((d) => node(d, "folder"))
+        : disk.get(p).map((f) => node(p + "/" + f, "file"));
+    const there = paths.filter((p) => p === "" || disk.has(p));
+    await r.fulfill({
+      json: {
+        root: "",
+        folders: there.map((path) => ({ path, mtime_ns: "1", truncated: false, items: items(path) })),
+        gone: paths.filter((p) => !there.includes(p)),
+      },
+    });
+  });
+  await page.route("**/api/sandbox/download?*", (r) =>
+    r.fulfill({ status: 200, contentType: "text/plain", headers: { "x-mtime-ns": "1" }, body: "# Rules" }),
+  );
+  await area.locator('[data-project-tab="folder"]').click();
+  await area.locator("[data-project-folder-choose]").click();
+  v.ok(
+    "folder: the project name is proposed",
+    (await area.locator("[data-project-folder-path]").inputValue()) === "Elpis",
+  );
+  await area.locator("[data-project-folder-path]").fill("code");
+  await shot("folder-choice");
+  await area.locator("[data-project-folder-link]").click();
+  v.ok(
+    "folder: linked, its files listed",
+    (await apparait(area.locator('[data-project-file="AGENTS.md"]'))) &&
+      (await projects())[0].folder === "code",
+  );
+  await shot("folder");
+  await area.locator('[data-project-file="AGENTS.md"]').click();
+  v.ok(
+    "folder: a file opens in a tab of the editor",
+    await apparait(page.getByRole("tab", { name: /AGENTS\.md/ }).first()),
+  );
+  await page.locator("[data-menu-projects]").click();
+  await area.locator("[data-project]").first().click();
+  await area.locator('[data-project-tab="folder"]').click();
+  await area.locator("[data-project-folder-editor]").click();
+  v.ok(
+    "folder: open and visible in the editor's explorer",
+    // A click on trial reaches the row only when nothing covers it.
+    await page
+      .getByRole("treeitem", { name: /AGENTS\.md/ })
+      .first()
+      .click({ trial: true })
+      .then(
+        () => true,
+        () => false,
+      ),
+  );
+  await shot("folder-editor");
+  await page.locator("[data-menu-projects]").click();
+  await area.locator("[data-project]").first().click();
+  await api.req("PUT", "/api/settings", { memory_enabled: true });
+  await area.locator("[data-project-chat]").click();
+  await page.locator("textarea:visible").first().fill("Où en est-on ?");
+  await page.keyboard.press("Enter");
+  await apparait(page.locator("[data-chat-project]", { hasText: "Elpis" }));
+  await disparait(page.locator('button[title="Arrêter la génération"]'));
+  const sent = JSON.stringify(core.llm.completions().at(-1).corps.messages);
+  v.ok(
+    "the model receives the notes and the folder of the project",
+    sent.includes("Le socle est écrit en TypeScript.") && sent.includes("Folder: code"),
+  );
+
+  await page.locator("[data-menu-projects]").click();
+  disk.delete("code");
+  await area.locator("[data-project]").first().click();
+  await area.locator('[data-project-tab="folder"]').click();
+  v.ok("folder gone: said, never unlinked", await apparait(area.locator("[data-project-folder-missing]")));
+  await area.locator("[data-project-folder-unlink]").click();
+  v.ok("folder: unlinked", await apparait(area.locator("[data-project-folder-choose]")));
+
   const before = (await chats()).length;
   await area.locator("[data-project-delete]").click();
   await page.waitForTimeout(300);

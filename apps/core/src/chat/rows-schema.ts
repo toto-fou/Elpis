@@ -88,6 +88,8 @@ const memorySnapshotSchema = z.object({
   seen: text,
   /** Rank of the question that carries the last announcement. */
   rank: z.number({ error: "expected an integer" }).int().nonnegative().optional(),
+  /** Project whose memory was shown; absent: none. */
+  project: z.number({ error: "expected an integer" }).int().optional(),
 });
 
 /** The frozen memory of a conversation (`meta_json.memory_snapshot`). */

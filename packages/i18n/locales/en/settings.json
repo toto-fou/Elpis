@@ -870,13 +870,14 @@
     "notes": "Notes",
     "erase": {
       "title": "Erase the memory",
-      "help": "Permanently deletes everything the assistant has remembered (profile, notes, scopes). This cannot be undone.",
+      "help": "Permanently deletes everything the assistant has remembered (profile, notes, memory of the projects). This cannot be undone.",
       "button": "Erase all"
     },
     "errors": {
       "load": "Unable to load the memory.",
       "entry": "{{kind}}: {{reason}}",
       "network": "network error",
+      "changed": "The memory changed during the edit: cancel, then start again.",
       "refused": "save refused",
       "erase": "The memory could not be erased."
     },
@@ -896,7 +897,7 @@
     "saved": "Memory saved.",
     "erase_confirm": {
       "title": "Erase the whole memory?",
-      "message": "Everything the assistant has remembered (profile, notes, scopes) will be permanently deleted. This cannot be undone.",
+      "message": "Everything the assistant has remembered (profile, notes, memory of the projects) will be permanently deleted. This cannot be undone.",
       "confirm": "Erase"
     },
     "erased": "Memory erased.",

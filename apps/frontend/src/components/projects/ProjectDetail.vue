@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/projects/ProjectDetail.vue — one project: its chats (title filter, menu of each row) and its instructions (draft kept until saved). -->
+<!-- apps/frontend/src/components/projects/ProjectDetail.vue — one project: its chats (title filter, menu of each row), instructions (draft kept until saved), memory and sandbox folder. -->
 <script setup lang="ts">
 import { PROJECT_INSTRUCTIONS_MAX } from "@elpis/contracts";
 import type { Project } from "@elpis/contracts";
@@ -10,11 +10,20 @@ import { titleMatches } from "../../features/chat/history/search";
 import { shortDate } from "../../features/projects/dates";
 import { PROJECTS_KEY } from "../../features/projects/projects";
 import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
+import ProjectFolder from "./ProjectFolder.vue";
+import ProjectMemory from "./ProjectMemory.vue";
 
 const props = defineProps<{ project: Project }>();
 const p = useDomain(PROJECTS_KEY);
 const PAGE = 50;
-const TABS = ["chats", "instructions"] as const;
+const TABS = ["chats", "instructions", "memory", "folder"] as const;
+const LABELS: Record<(typeof TABS)[number], TextKey> = {
+  chats: "projects:tab_chats",
+  instructions: "projects:tab_instructions",
+  memory: "projects:tab_memory",
+  folder: "projects:tab_folder",
+};
 const tab = ref<(typeof TABS)[number]>("chats");
 const filter = ref("");
 const limit = ref(PAGE);
@@ -39,10 +48,11 @@ async function save(): Promise<void> {
   saving.value = false;
 }
 
-/** Arrow keys between the two tabs: focus and selection follow. */
+/** Arrow keys between the tabs: focus and selection follow. */
 function onTabKey(e: KeyboardEvent): void {
   if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-  tab.value = tab.value === "chats" ? "instructions" : "chats";
+  const step = e.key === "ArrowRight" ? 1 : TABS.length - 1;
+  tab.value = TABS[(TABS.indexOf(tab.value) + step) % TABS.length] ?? "chats";
   globalThis.document.getElementById("project-tab-" + tab.value)?.focus();
 }
 </script>
@@ -74,9 +84,7 @@ function onTabKey(e: KeyboardEvent): void {
           :data-project-tab="id"
           @click="tab = id"
         >
-          {{
-            id === "chats" ? t("projects:tab_chats", { total: all.length }) : t("projects:tab_instructions")
-          }}
+          {{ t(LABELS[id], { total: all.length }) }}
         </button>
       </div>
 
@@ -140,7 +148,7 @@ function onTabKey(e: KeyboardEvent): void {
       </div>
 
       <div
-        v-else
+        v-else-if="tab === 'instructions'"
         id="project-panel-instructions"
         role="tabpanel"
         aria-labelledby="project-tab-instructions"
@@ -178,6 +186,17 @@ function onTabKey(e: KeyboardEvent): void {
             </button>
           </template>
         </div>
+      </div>
+
+      <div
+        v-else
+        :id="'project-panel-' + tab"
+        role="tabpanel"
+        :aria-labelledby="'project-tab-' + tab"
+        class="flex flex-col gap-3"
+      >
+        <ProjectMemory v-if="tab === 'memory'" :project="project" />
+        <ProjectFolder v-else :project="project" />
       </div>
     </div>
   </div>

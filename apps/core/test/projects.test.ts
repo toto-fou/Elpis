@@ -144,9 +144,23 @@ describe("projects", () => {
     },
   );
 
+  it("keeps the folder relative to the sandbox root and refuses a way out", async () => {
+    let p = await create("A");
+    const link = async (folder: string) => {
+      const r = await call("PATCH", `/api/projects/${p.id}`, { folder, updated_at: p.updated_at });
+      if (r.status === 200) p = r.json;
+      return r;
+    };
+    expect((await link("/work/code/./web/")).json["folder"]).toBe("code/web");
+    for (const bad of ["../x", "/etc", "a\nb", "."]) expect((await link(bad)).status).toBe(422);
+    expect((await link("")).json["folder"]).toBe("");
+  });
+
   it("shows the model the name, and the guidance only when there is some", () => {
-    const p = { id: 1, name: "A", instructions: "", updated_at: 0 };
+    const p = { id: 1, name: "A", instructions: "", folder: "", updated_at: 0 };
     expect(projectBlock(p)).toBe("<project>\nName: A\n</project>");
     expect(projectBlock({ ...p, instructions: "Be brief." })).toContain("Be brief.\n</project>");
+    expect(projectBlock({ ...p, folder: "code/web" })).toContain("Folder: code/web");
+    expect(projectBlock(p, true)).toContain("Memory:");
   });
 });

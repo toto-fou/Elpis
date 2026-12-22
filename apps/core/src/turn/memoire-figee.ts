@@ -36,6 +36,8 @@ export function memoireDuTour(
     readonly annoncer: boolean;
     /** Rank of the current question: edited or regenerated, it loses the announcement it carried. */
     readonly rank: number;
+    /** Project of the chat: the memory tool writes in its store. */
+    readonly project?: number | undefined;
   },
 ): MemoireDuTour {
   // Nothing left: the head is emptied, and past announcements still in the history are answered by a last one.
@@ -45,15 +47,19 @@ export function memoireDuTour(
   const now = actuel ?? "";
   if (!o.garder) return { bloc: now, annonce: null };
   const seen = empreinteMemoire(now);
+  const filed = o.project === undefined ? {} : { project: o.project };
   const neuve: MemoireDuTour = {
     bloc: now,
     annonce: null,
-    aEnregistrer: { text: now, round: o.round, seen },
+    aEnregistrer: { text: now, round: o.round, seen, ...filed },
   };
   if (figee === null || figee.round !== o.round) return neuve;
+  // Moved to another project and no question to say so: the head must not show a store the tool no longer writes in.
+  if (!o.annoncer && figee.project !== o.project) return neuve;
   const told = figee.rank === undefined || o.rank > figee.rank;
   if ((told && figee.seen === seen) || !o.annoncer) return { bloc: figee.text, annonce: null };
   const annonce = annonceMemoire(now);
   if (annonce.length > ANNONCE_MEMOIRE_MAX) return neuve;
-  return { bloc: figee.text, annonce, aEnregistrer: { ...figee, seen, rank: o.rank } };
+  const { project: _shown, ...kept } = figee;
+  return { bloc: figee.text, annonce, aEnregistrer: { ...kept, seen, rank: o.rank, ...filed } };
 }

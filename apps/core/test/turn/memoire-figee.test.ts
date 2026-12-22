@@ -47,6 +47,13 @@ describe("memoireDuTour", () => {
     expect([r.bloc, r.annonce]).toEqual(["", annonceMemoire("")]);
   });
 
+  it("moved to another project, then a turn with no question: the head is refreshed", () => {
+    const moved = { ...TOUR, annoncer: false, project: 2 };
+    const r = memoireDuTour(B, { ...figee(A), project: 1 }, moved);
+    expect([r.bloc, r.annonce, r.aEnregistrer?.project]).toEqual([B, null, 2]);
+    expect(memoireDuTour(B, { ...figee(A), project: 2 }, moved)).toEqual({ bloc: A, annonce: null });
+  });
+
   it("emptied memory: announced as empty", () => {
     const r = memoireDuTour("", figee(A), TOUR);
     expect(r.bloc).toBe(A);

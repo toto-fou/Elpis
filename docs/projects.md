@@ -1,19 +1,19 @@
 # Projects
 
-> A project keeps chats together and gives them the same instructions.
+> A project keeps chats together and gives them the same instructions, memory and folder.
 > Overview: [architecture.md](architecture.md).
 
-A project belongs to one account: a name (60 characters, unique for the account) and
-instructions (4,000 characters). A chat is in one project or none
+A project belongs to one account: a name (60 characters, unique for the account),
+instructions (4,000 characters) and a sandbox folder (optional). A chat is in one project or none
 (`chats.project_id`). Code: `apps/core/src/projects/`, `apps/frontend/src/features/projects/`.
 
-| Route                                         | Role                                                                                                                                      |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/projects`                           | the projects of the account                                                                                                               |
-| `POST /api/projects`                          | `{name}`; 409 `project_name_taken`                                                                                                        |
-| `PATCH /api/projects/:id`                     | `{name?, instructions?, updated_at}`; `updated_at` is the version the edit started from, 409 `project_changed` when another one is stored |
-| `DELETE /api/projects/:id?chats=keep\|delete` | `keep` (default): the chats leave the project; `delete`: its active chats go with it, archived ones are kept                              |
-| `PUT /api/saved/chats/:chat_id/project`       | `{project_id}`, `null` to take the chat out                                                                                               |
+| Route                                         | Role                                                                                                                                               |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/projects`                           | the projects of the account                                                                                                                        |
+| `POST /api/projects`                          | `{name}`; 409 `project_name_taken`                                                                                                                 |
+| `PATCH /api/projects/:id`                     | `{name?, instructions?, folder?, updated_at}`; `updated_at` is the version the edit started from, 409 `project_changed` when another one is stored |
+| `DELETE /api/projects/:id?chats=keep\|delete` | `keep` (default): the chats leave the project; `delete`: its active chats go with it, archived ones are kept                                       |
+| `PUT /api/saved/chats/:chat_id/project`       | `{project_id}`, `null` to take the chat out                                                                                                        |
 
 `POST /api/saved/chats/new` takes a `project_id`, and each row of the chat list carries it: the
 interface counts and lists the chats of a project from that list.
@@ -22,7 +22,22 @@ interface counts and lists the chats of a project from that list.
 project is never deleted automatically. Out of a project it counts again: the chats beyond the cap
 are then archived, not deleted, and the answer of the route says how many (`archived`).
 
-**What the model receives.** A `<project>` block (name, instructions) before the memory, in the
-system head, frozen for the conversation. A change (instructions, chat moved) is announced once
+**Memory.** The `memory` store of a project's chats is a `MEMORY.md` of their own
+(`memory/scopes/<hash of project:<id>>/`): nothing passes from a project to another, nor to
+the general notes. `USER.md` stays common. The scope is read from the project of the calling
+chat at each call, a subagent takes that of its root chat. In a project, `session_search`
+covers the chats of the project only; outside, every chat of the account. The page of the project reads
+and edits its notes through `/api/memory/state?project_id=`. An edit started before another write is refused
+(409 `memory_changed`). The notes are erased with the project, and by "Erase all" in the memory
+settings. A chat moved while the assistant answers writes in its new project from that moment.
+
+**Folder.** `projects.folder`, relative to `/work`; its **Folder** tab links an existing folder or
+creates it, lists its files and opens them in the editor or the terminal. The model is told the
+folder and to read its `AGENTS.md` with its own tools: the file is repository content, so it is
+never pasted into the system head. The folder is not a boundary: the assistant still reaches the
+rest of the sandbox. Unlinking it or deleting the project touches no file.
+
+**What the model receives.** A `<project>` block (name, folder, instructions, purpose of the memory) before the memory, in the
+system head, frozen for the conversation. A change (instructions, folder, memory, chat moved) is announced once
 after the next question, so the prompt prefix cache stays valid; see [memory.md](memory.md).
 Subagents receive their instructions from the assistant, not the project block.

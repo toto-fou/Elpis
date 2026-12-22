@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/settings/memory.ts — Settings › Memory: state of USER.md and MEMORY.md of the account (`/api/memory/state`), editing by draft, erasing. */
+/** apps/frontend/src/features/settings/memory.ts — long-term memory (`/api/memory/state`): reading, editing by draft, erasing; the account's in Settings › Memory, a project's on its page. */
 import { schemaReponseEtatMemoire } from "@elpis/contracts";
 import type { ReponseEtatMemoire } from "@elpis/contracts";
 import { computed, ref } from "vue";
-import type { Ref } from "vue";
+import type { Ref, ShallowUnwrapRef } from "vue";
 
 import { formatDate } from "../../platform/format";
 import type { HttpClient } from "../../platform/http/client";
@@ -12,13 +12,12 @@ import type { ApiResult } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
 
-type MemoryKind = "user" | "memory";
+export type MemoryKind = "user" | "memory";
 const FILE_KEY: Record<MemoryKind, "user_md" | "memory_md"> = { user: "user_md", memory: "memory_md" };
 
 interface MemoryContext {
   showToast?(message: string, type?: string): void;
   openConfirm?(title: string, message: string, danger: boolean, label?: string): Promise<boolean>;
-  openChatById?(id: string): unknown;
 }
 
 /** What the module reads from the settings composition (`settings.ts`): the settings document, its snapshot, the normal close of the modal. */
@@ -27,6 +26,14 @@ interface MemoryDeps {
   readonly snapshot: Ref<string>;
   readonly showSettingsModal: Ref<boolean>;
   closeSettings(): Promise<unknown> | unknown;
+}
+
+/** Which memory is shown: its stores, the project it belongs to, how a chat is opened from a note. */
+interface MemoryTarget {
+  readonly kinds: readonly MemoryKind[];
+  /** Project of the memory; absent: the account. */
+  readonly projectId?: number;
+  openChat(id: string): unknown;
 }
 
 interface MemoryOrigin {
@@ -46,7 +53,10 @@ function detail(r: ApiResult<unknown>): string | null {
   return null;
 }
 
-export function setupMemory(ctx: MemoryContext | null | undefined, dep: MemoryDeps, http: HttpClient) {
+/** Reading, editing and erasing of one memory. */
+export function createMemory(ctx: MemoryContext | null | undefined, target: MemoryTarget, http: HttpClient) {
+  const query = target.projectId === undefined ? "" : `?project_id=${target.projectId}`;
+  const url = (path = ""): string => `/api/memory/state${path}${query}`;
   const toast = (m: string, type?: string): void => ctx?.showToast?.(m, type);
   const userMemory: Ref<ReponseEtatMemoire | null> = ref(null);
   const userMemoryLoading = ref(false);
@@ -61,9 +71,7 @@ export function setupMemory(ctx: MemoryContext | null | undefined, dep: MemoryDe
     userMemoryLoading.value = true;
     userMemoryError.value = "";
     try {
-      const d = valueOrNull(
-        await http.request("/api/memory/state", {}, { schema: schemaReponseEtatMemoire }),
-      );
+      const d = valueOrNull(await http.request(url(), {}, { schema: schemaReponseEtatMemoire }));
       if (d) userMemory.value = d;
       else userMemoryError.value = t("settings:memory.errors.load");
     } finally {
@@ -99,10 +107,7 @@ export function setupMemory(ctx: MemoryContext | null | undefined, dep: MemoryDe
 
   async function openMemoryOrigin(kind: MemoryKind, i: number): Promise<void> {
     const o = memoryOrigin(kind, i);
-    if (!o?.canOpen || !o.chatId || !ctx?.openChatById) return;
-    await dep.closeSettings();
-    if (dep.showSettingsModal.value) return;
-    ctx.openChatById(o.chatId);
+    if (o?.canOpen && o.chatId) await target.openChat(o.chatId);
   }
 
   function startMemoryEdit(): void {
@@ -121,6 +126,9 @@ export function setupMemory(ctx: MemoryContext | null | undefined, dep: MemoryDe
   const addMemoryEntry = (kind: MemoryKind): void => {
     memoryDraft.value[kind].push("");
   };
+  const editMemoryEntry = (kind: MemoryKind, i: number, text: string): void => {
+    memoryDraft.value[kind][i] = text;
+  };
   const removeMemoryEntry = (kind: MemoryKind, i: number): void => {
     memoryDraft.value[kind].splice(i, 1);
   };
@@ -134,19 +142,19 @@ export function setupMemory(ctx: MemoryContext | null | undefined, dep: MemoryDe
     const max = memoryLimit(kind);
     return !!max && memoryEditing.value && memoryDraftChars(kind) > max;
   }
-  const memoryOverLimit = computed(() => memoryOver("user") || memoryOver("memory"));
+  const memoryOverLimit = computed(() => target.kinds.some(memoryOver));
 
   const changed = (kind: MemoryKind): boolean => {
     const before = storedEntries(kind);
     const after = cleanEntries(memoryDraft.value[kind]);
     return after.length !== before.length || after.some((e, i) => e !== before[i]);
   };
-  const memoryDirty = computed(() => memoryEditing.value && (changed("user") || changed("memory")));
+  const memoryDirty = computed(() => memoryEditing.value && target.kinds.some(changed));
 
   async function saveMemoryEdit(): Promise<void> {
     if (memorySaving.value || !userMemory.value) return;
     const jobs: Array<{ kind: MemoryKind; entries: string[]; emptied: boolean }> = [];
-    for (const kind of ["user", "memory"] as const) {
+    for (const kind of target.kinds) {
       if (!changed(kind)) continue;
       const after = cleanEntries(memoryDraft.value[kind]);
       jobs.push({ kind, entries: after, emptied: !after.length && storedEntries(kind).length > 0 });
@@ -169,21 +177,24 @@ export function setupMemory(ctx: MemoryContext | null | undefined, dep: MemoryDe
     const errors: string[] = [];
     try {
       for (const j of jobs) {
-        const r = await http.request(`/api/memory/state/${j.kind}`, {
+        const r = await http.request(url(`/${j.kind}`), {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ entries: j.entries }),
+          body: JSON.stringify({ entries: j.entries, before: storedEntries(j.kind) }),
         });
         if (r.type === "ok") continue;
         const msg = detail(r);
         errors.push(
           t("settings:memory.errors.entry", {
             kind: t(j.kind === "user" ? "settings:memory.profile_short" : "settings:memory.notes"),
-            reason: msg
-              ? msg
-              : msg === null
-                ? t("settings:memory.errors.network")
-                : t("settings:memory.errors.refused"),
+            reason:
+              msg === "memory_changed"
+                ? t("settings:memory.errors.changed")
+                : msg
+                  ? msg
+                  : msg === null
+                    ? t("settings:memory.errors.network")
+                    : t("settings:memory.errors.refused"),
           }),
         );
       }
@@ -211,7 +222,7 @@ export function setupMemory(ctx: MemoryContext | null | undefined, dep: MemoryDe
     if (!ok) return;
     userMemoryDeleting.value = true;
     try {
-      const r = await http.request("/api/memory/state", { method: "DELETE" });
+      const r = await http.request(url(), { method: "DELETE" });
       if (r.type === "ok") {
         toast(t("settings:memory.erased"), "success");
         await loadUserMemory();
@@ -222,6 +233,44 @@ export function setupMemory(ctx: MemoryContext | null | undefined, dep: MemoryDe
       userMemoryDeleting.value = false;
     }
   }
+
+  return {
+    userMemory,
+    userMemoryLoading,
+    userMemoryError,
+    userMemoryDeleting,
+    loadUserMemory,
+    memoryEditing,
+    memorySaving,
+    memorySaveError,
+    memoryDraft,
+    memoryOverLimit,
+    memoryDirty,
+    startMemoryEdit,
+    cancelMemoryEdit,
+    saveMemoryEdit,
+    addMemoryEntry,
+    editMemoryEntry,
+    removeMemoryEntry,
+    memoryDraftChars,
+    memoryLimit,
+    memoryOver,
+    memoryOrigin,
+    openMemoryOrigin,
+    deleteUserMemory,
+  };
+}
+
+/** What the shared memory components read. */
+export type MemoryView = ShallowUnwrapRef<ReturnType<typeof createMemory>>;
+
+/** Settings › Memory: the account's memory and its switch. */
+export function setupMemory(
+  ctx: (MemoryContext & { openChatById?(id: string): unknown }) | null | undefined,
+  dep: MemoryDeps,
+  http: HttpClient,
+) {
+  const toast = (m: string, type?: string): void => ctx?.showToast?.(m, type);
 
   async function persistMemoryEnabled(): Promise<void> {
     const val = !!dep.settings.value.memory_enabled;
@@ -251,29 +300,9 @@ export function setupMemory(ctx: MemoryContext | null | undefined, dep: MemoryDe
     toast(t(val ? "settings:memory.enabled" : "settings:memory.disabled"));
   }
 
-  return {
-    userMemory,
-    userMemoryLoading,
-    userMemoryError,
-    userMemoryDeleting,
-    loadUserMemory,
-    persistMemoryEnabled,
-    memoryEditing,
-    memorySaving,
-    memorySaveError,
-    memoryDraft,
-    memoryOverLimit,
-    memoryDirty,
-    startMemoryEdit,
-    cancelMemoryEdit,
-    saveMemoryEdit,
-    addMemoryEntry,
-    removeMemoryEntry,
-    memoryDraftChars,
-    memoryLimit,
-    memoryOver,
-    memoryOrigin,
-    openMemoryOrigin,
-    deleteUserMemory,
+  const openChat = async (id: string): Promise<void> => {
+    await dep.closeSettings();
+    if (!dep.showSettingsModal.value) ctx?.openChatById?.(id);
   };
+  return { ...createMemory(ctx, { kinds: ["user", "memory"], openChat }, http), persistMemoryEnabled };
 }

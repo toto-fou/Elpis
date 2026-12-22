@@ -264,6 +264,9 @@ function createCtx(l: CtxLinks) {
     openInEditor(path: string, line?: number, column?: number): unknown {
       return m.editor?.openPathFromChat(path, line, column);
     },
+    openFolder(folder: string, terminal?: boolean): unknown {
+      return m.editor?.openFolder(folder, terminal);
+    },
     /** Image shown in a chat, opened in the Studio's editor. */
     openInStudio(id: string): Promise<void> {
       return m.studio?.openStudioImage(id) ?? Promise.resolve();

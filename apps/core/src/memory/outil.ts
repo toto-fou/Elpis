@@ -22,11 +22,10 @@ import * as memoryJournal from "./journal";
 import type { memoryArgumentsSchema, sessionSearchArgumentsSchema } from "./memory-arguments-schema";
 import { sanitizeEntryText, StoreBusyError } from "./magasin";
 import type { MarkdownStore, StoreOpResult } from "./magasin";
-import { safeUsername, storeFor } from "./portee";
+import { safeUsername, scopeFolder, storeFor } from "./portee";
 import { migrateLegacyMemory } from "./migration";
-import { queryWords, sessionMessageByRef, sessionSearchSnippets } from "./sessions";
+import { queryWords, SEARCH_ROLES, sessionMessageByRef, sessionSearchSnippets } from "./sessions";
 
-const MEMORY_SCOPE = "user";
 /** Word cap of a `session_search` query (SQL blocks the main loop: 50,000 words = 4 s). */
 export const MAX_MOTS_REQUETE = 1000;
 const ENTRY_EXCERPT_CHARS = 60;
@@ -50,6 +49,8 @@ export interface DependancesMemoire {
   limites?: () => [number, number];
   /** Fabrique du magasin (tests : magasin en panne) ; absent : `storeFor`. */
   magasin?: (kind: string, username: string, scope: string, limites: [number, number]) => MarkdownStore;
+  /** Scope of the `memory` store: that of the chat's project; absent: the account. */
+  scope?: () => Promise<string>;
   /** Horloge de l'audit (`time.time()`). */
   horloge?: () => number;
   /** `ctx.info`. */
@@ -61,6 +62,8 @@ export interface DependancesSessionSearch {
   base: Executeur;
   /** `get_user(username)["id"]`, `null` si le compte n'existe pas. */
   idUtilisateur(username: string): Promise<number | null>;
+  /** Project of the calling chat: only its chats are searched; absent or `null`: every chat of the account. */
+  project?: (uid: number) => Promise<number | null>;
 }
 
 const gardeSurs = (s: string): string =>
@@ -198,6 +201,7 @@ async function auditer(
   horloge: () => number,
   act: string,
   store: string,
+  scope: string,
   res: StoreOpResult,
 ): Promise<void> {
   try {
@@ -206,7 +210,7 @@ async function auditer(
       ts: horloge(),
       action: act,
       store,
-      scope: MEMORY_SCOPE,
+      scope,
       ok: Boolean(res.ok),
       error: res.error,
       error_code: res.error_code,
@@ -235,10 +239,13 @@ export async function memory(
   const { title, content, target, store } = args;
   const oldText = args.old_text;
   let memDir: string;
+  let scope = "user";
   let md: MarkdownStore;
   try {
-    memDir = await migrateLegacyMemory(dep.racine, username);
-    md = (dep.magasin ?? defautMagasin(dep.racine))(store, username, MEMORY_SCOPE, limites);
+    // The user profile is common to every project.
+    if (store === "memory" && dep.scope) scope = await dep.scope();
+    memDir = scopeFolder(await migrateLegacyMemory(dep.racine, username), scope);
+    md = (dep.magasin ?? defautMagasin(dep.racine))(store, username, scope, limites);
   } catch (e) {
     return errEnvelope("memory_store_unavailable", `memory store unavailable: ${messageDe(e)}`, {
       retryable: true,
@@ -261,7 +268,7 @@ export async function memory(
     else if (act === "replace") res = await md.replace(tgt, content || "");
     else if (act === "remove") res = await md.remove(tgt);
     else res = await md.rewrite(content || "");
-    await auditer(memDir, dep.horloge ?? (() => Date.now() / 1000), act, store, res);
+    await auditer(memDir, dep.horloge ?? (() => Date.now() / 1000), act, store, scope, res);
     if (res.ok && !res.unchanged) {
       try {
         op = await memoryJournal.append(memDir, {
@@ -346,7 +353,7 @@ export async function sessionSearch(
     let hit;
     try {
       const uid = await dep.idUtilisateur(username);
-      hit = uid !== null ? await sessionMessageByRef(dep.base, uid, ref) : null;
+      hit = uid !== null ? await sessionMessageByRef(dep.base, uid, ref, await dep.project?.(uid)) : null;
     } catch (e) {
       return errEnvelope("search_failed", `search failed: ${messageDe(e)}`, { retryable: true });
     }
@@ -371,7 +378,7 @@ export async function sessionSearch(
     const lim = Math.max(1, Math.min(20, args.limit));
     const mots = queryWords(q);
     const cherchee = mots.length > MAX_MOTS_REQUETE ? mots.slice(0, MAX_MOTS_REQUETE).join(" ") : q;
-    rows = await sessionSearchSnippets(dep.base, uid, cherchee, lim);
+    rows = await sessionSearchSnippets(dep.base, uid, cherchee, lim, SEARCH_ROLES, await dep.project?.(uid));
   } catch (e) {
     return errEnvelope("search_failed", `search failed: ${messageDe(e)}`, { retryable: true });
   }

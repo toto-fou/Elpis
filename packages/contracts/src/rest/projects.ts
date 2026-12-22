@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/projects.ts — projects of an account (`/api/projects*`): a name and instructions shared by their chats. */
+/** packages/contracts/src/rest/projects.ts — projects of an account (`/api/projects*`): a name, instructions and a sandbox folder shared by their chats. */
 import { z } from "zod";
 
 import { entier, horodatage } from "./commun";
@@ -8,12 +8,20 @@ const PROJECT_NAME_MAX = 60;
 export const PROJECT_INSTRUCTIONS_MAX = 4000;
 
 const name = z.string().trim().min(1).max(PROJECT_NAME_MAX);
+/** One line: it is shown to the model. */
+const folder = z
+  .string()
+  .trim()
+  .max(400)
+  .regex(/^\P{Cc}*$/u);
 const instructions = z.string().trim().max(PROJECT_INSTRUCTIONS_MAX);
 
 export const projectSchema = z.object({
   id: entier,
   name: z.string(),
   instructions: z.string(),
+  /** Relative to `/work`; empty: none. */
+  folder: z.string(),
   updated_at: horodatage,
 });
 export type Project = z.infer<typeof projectSchema>;
@@ -24,6 +32,7 @@ export const projectCreateSchema = z.object({ name });
 export const projectUpdateSchema = z.object({
   name: name.optional(),
   instructions: instructions.optional(),
+  folder: folder.optional(),
   updated_at: horodatage,
 });
 /** `null` takes the chat out of its project. */

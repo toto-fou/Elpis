@@ -36,7 +36,11 @@ export const schemaReponseEtatMemoire = z.object({
 });
 export type ReponseEtatMemoire = z.infer<typeof schemaReponseEtatMemoire>;
 
-export const schemaCorpsEcritureMemoire = z.object({ entries: z.array(z.string()) });
+/** `before`: the entries the edit started from; a store that no longer holds them answers 409 `memory_changed`. */
+export const schemaCorpsEcritureMemoire = z.object({
+  entries: z.array(z.string()),
+  before: z.array(z.string()).optional(),
+});
 export const schemaReponseEcritureMemoire = z.object({
   ok: z.literal(true),
   state: schemaEtatFichierMemoire,

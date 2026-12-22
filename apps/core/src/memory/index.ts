@@ -28,10 +28,13 @@ export {
   DEFAULT_USER_LIMIT,
   LEGACY_MEMORY_SUBDIR,
   MEMORY_SUBDIR,
+  projectScope,
   resolvePaths,
   safeUsername,
+  scopeFolder,
   scopeHash,
   storeFor,
+  storeIn,
 } from "./portee";
 export type { Limites } from "./portee";
 export {

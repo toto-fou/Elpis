@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/projects/projects.ts — projects of the account: list, open page, project of the current or next chat, moves; counts are read from the loaded chat list. */
-import { projectLeftSchema, projectListSchema, projectSchema } from "@elpis/contracts";
-import type { Project } from "@elpis/contracts";
-import { computed, inject, ref } from "vue";
+import { projectLeftSchema, projectListSchema, projectSchema, treeFoldersSchema } from "@elpis/contracts";
+import type { NoeudArbre, Project } from "@elpis/contracts";
+import { computed, inject, reactive, ref } from "vue";
 import type { InjectionKey, Ref, ShallowUnwrapRef } from "vue";
 
 import type { HttpClient } from "../../platform/http/client";
@@ -12,6 +12,8 @@ import { compareText } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import { forgetChat } from "../chat/history/opening";
 import type { SavedChat } from "../chat/history/history";
+import { createMemory } from "../settings/memory";
+import type { MemoryView } from "../settings/memory";
 
 interface ProjectsRefs {
   currentView: Ref<string>;
@@ -39,6 +41,9 @@ interface ProjectsContext {
   ): Promise<string | null>;
   loadChatsList(): unknown;
   startNewChat(): unknown;
+  openChat(id: string): unknown;
+  openFile(path: string): unknown;
+  openFolder(folder: string, terminal?: boolean): unknown;
 }
 
 /** Where a chat goes: a project id, out of any project, or a project to create. */
@@ -50,6 +55,17 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
   const projects = ref<Project[]>([]);
   /** Instructions typed and not saved yet, by project: they survive leaving the page. */
   const instructionDrafts = ref<Record<number, string>>({});
+
+  /** Memory of each project opened: an edit in progress survives leaving the page. */
+  const memories = new Map<number, MemoryView>();
+  function projectMemory(projectId: number): MemoryView {
+    let view = memories.get(projectId);
+    if (!view) {
+      view = reactive(createMemory(ctx, { kinds: ["memory"], projectId, openChat: ctx.openChat }, http));
+      memories.set(projectId, view);
+    }
+    return view;
+  }
 
   const chats = (): SavedChat[] => ctx.chats?.value ?? [];
   /** Most recent first, as the chat list. */
@@ -72,9 +88,9 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     return typeof id === "number" ? id : null;
   };
 
-  function report(r: ApiResult<unknown>): void {
+  function report(r: ApiResult<unknown>, text?: string): void {
     const taken = r.type === "conflict" && r.error.detail === "project_name_taken";
-    const message = failureMessage(r, t(taken ? "projects:name_taken" : "projects:save_failed"));
+    const message = failureMessage(r, text ?? t(taken ? "projects:name_taken" : "projects:save_failed"));
     if (message !== null) ctx.showToast(message, "error");
   }
 
@@ -88,8 +104,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
   async function loadProjects(): Promise<void> {
     const r = await http.request("/api/projects", {}, { schema: projectListSchema });
     if (r.type !== "ok") {
-      const message = failureMessage(r, t("projects:load_failed"));
-      if (message !== null) ctx.showToast(message, "error");
+      report(r, t("projects:load_failed"));
       return;
     }
     projects.value = [...r.value.items].sort((a, b) => compareText(a.name, b.name));
@@ -126,7 +141,10 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     return r.value;
   }
 
-  async function update(p: Project, edit: { name?: string; instructions?: string }): Promise<boolean> {
+  async function update(
+    p: Project,
+    edit: { name?: string; instructions?: string; folder?: string },
+  ): Promise<boolean> {
     const r = await http.request(
       `/api/projects/${p.id}`,
       { method: "PATCH" },
@@ -156,6 +174,41 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     ctx.showToast(t("projects:instructions_saved"));
   }
 
+  /** Items of a sandbox folder (`""`: its root), folders first; `null`: it is not there; `undefined`: not read. */
+  async function projectFolderItems(path: string): Promise<NoeudArbre[] | null | undefined> {
+    const r = await http.request(
+      "/api/sandbox/tree",
+      { method: "POST" },
+      { json: { paths: [path], budget: 0 }, schema: treeFoldersSchema },
+    );
+    if (r.type === "ok") return r.value.folders.find((f) => f.path === path)?.items ?? null;
+    report(r, t("projects:folder_failed"));
+    return undefined;
+  }
+
+  /** Links a sandbox folder to the project, created when it is not there; `""` unlinks it and touches no file. */
+  async function setProjectFolder(p: Project, typed: string): Promise<boolean> {
+    const path = typed.trim();
+    if (path) {
+      const r = await http.request("/api/sandbox/mkdir", { method: "POST" }, { json: { path } });
+      if (r.type !== "ok") {
+        report(r, t("projects:folder_failed"));
+        return false;
+      }
+    }
+    return update(p, { folder: path });
+  }
+
+  /** The editor lives beside the chat: the page gives way to it. */
+  function openProjectFile(path: string): void {
+    currentView.value = "chat";
+    ctx.openFile(path);
+  }
+  function openProjectFolder(folder: string, terminal = false): void {
+    currentView.value = "chat";
+    ctx.openFolder(folder, terminal);
+  }
+
   async function deleteProject(p: Project): Promise<void> {
     const count = projectChats(p.id).length;
     const title = t("projects:delete_title", { name: p.name });
@@ -176,6 +229,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     for (const c of projectChats(p.id)) forgetChat(c.id);
     projects.value = projects.value.filter((x) => x.id !== p.id);
     delete instructionDrafts.value[p.id];
+    memories.delete(p.id);
     if (openProject.value === p.id) openProject.value = null;
     if (chatProject.value === p.id) chatProject.value = null;
     if (shownDeleted) ctx.startNewChat();
@@ -226,6 +280,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
   function resetProjects(): void {
     projects.value = [];
     instructionDrafts.value = {};
+    memories.clear();
     openProject.value = null;
     chatProject.value = null;
   }
@@ -244,6 +299,11 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     createProject,
     renameProject,
     saveInstructions,
+    projectMemory,
+    projectFolderItems,
+    setProjectFolder,
+    openProjectFile,
+    openProjectFolder,
     deleteProject,
     moveChat,
     resetProjects,
@@ -255,6 +315,8 @@ export type ProjectsSurface = ReturnType<typeof createProjects>;
 /** Root keys the projects components read besides the module. */
 interface ProjectsRoot {
   readonly currentView: string;
+  readonly settings: { memory_enabled?: boolean };
+  openSettingsTab(tab: string): unknown;
   loadChat(id: string): unknown;
   startNewChat(): unknown;
   openContextMenu(e: Event, type: string, item: { id: string; title: string }): unknown;

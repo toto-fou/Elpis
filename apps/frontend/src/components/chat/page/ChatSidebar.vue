@@ -11,6 +11,7 @@ import { rowPress, forgetPreload } from "../../../features/chat/history/opening"
 import { mergeResults } from "../../../features/chat/history/search";
 import { useProjects } from "../../../features/projects/projects";
 import { t } from "../../../platform/i18n";
+import BetaBadge from "../../common/BetaBadge.vue";
 import HistoryList from "./HistoryList.vue";
 import AccountMenu from "./AccountMenu.vue";
 import MorePagesMenu from "./MorePagesMenu.vue";
@@ -282,7 +283,7 @@ const isCurrent = (id: string): boolean =>
                   b.currentView === 'projects' ? 'text-blue-300' : 'text-slate-400 group-hover:text-slate-200'
                 "
               ></i>
-              <span class="flex-1 truncate">{{ t("projects:title") }}</span>
+              <span class="flex-1 truncate">{{ t("projects:title") }}<BetaBadge /></span>
             </button>
 
             <button

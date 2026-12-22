@@ -8,7 +8,8 @@
 `apps/core/src/memory/` — a
 `MarkdownStore` is a file view over a list
 of **entries** separated by `§` (alone on its line). Two stores:
-`MEMORY.md` (environment/projects) and `USER.md` (profile).
+`MEMORY.md` (environment, decisions) and `USER.md` (profile). A project has its own
+`MEMORY.md`, see [projects.md](projects.md).
 
 - **Strict character limit**: an `add` that would exceed it returns an
   explicit error — **never** silent truncation. This is what forces

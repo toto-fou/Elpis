@@ -620,6 +620,7 @@ CREATE TABLE "projects" (
   "user_id" INTEGER NOT NULL,
   "name" TEXT NOT NULL,
   "instructions" TEXT NOT NULL DEFAULT '',
+  "folder" TEXT NOT NULL DEFAULT '',
   "created_at" REAL NOT NULL,
   "updated_at" REAL NOT NULL,
   UNIQUE ("user_id", "name"),

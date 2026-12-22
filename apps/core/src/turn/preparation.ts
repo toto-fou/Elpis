@@ -36,6 +36,7 @@ import { BUILTIN_KEY, connectorKey } from "../llm/moteurs";
 import { continueFinalSupport } from "../llm/parametres";
 import { diffusion, ErreurPortAbsent } from "../llm/ports";
 import { buildDefaultManager } from "../memory/gestionnaire";
+import { projectScope } from "../memory/portee";
 import type { MemoryManager } from "../memory/gestionnaire";
 import { hasActiveAgents } from "../tools/builtin/task/roster";
 import { VIEW_IMAGE } from "../tools/builtin/view-image";
@@ -491,12 +492,17 @@ export async function prepareTurn(
   const execId = `chat-${runId}`;
   const epingles = data.pinned_skills.filter((s): s is string => typeof s === "string" && s !== "");
 
+  const project = existingChat?.project_id ? await getProject(base, uid, existingChat.project_id) : null;
   let memoireLue: string | null = null;
   let memoireIllisible = false;
   let memManager: MemoryManager | null = null;
   try {
-    if (memoryOn) {
-      memManager = buildDefaultManager(username, "user", { app: "chat", sessionId: chatId });
+    // Chat unread: its project is unknown, so is the memory it may show.
+    if (memoryOn && !chatReadFailed) {
+      memManager = buildDefaultManager(username, project ? projectScope(project.id) : "user", {
+        app: "chat",
+        sessionId: chatId,
+      });
       await memManager.initialize(chatId);
       memoireLue = await memManager.systemPromptBlock();
     }
@@ -505,8 +511,8 @@ export async function prepareTurn(
     memManager = null;
     memoireIllisible = true;
   }
-  const project = existingChat?.project_id ? await getProject(base, uid, existingChat.project_id) : null;
-  if (project) memoireLue = [projectBlock(project), memoireLue].filter(Boolean).join("\n\n");
+  if (project)
+    memoireLue = [projectBlock(project, memManager !== null), memoireLue].filter(Boolean).join("\n\n");
   let comprPrevState: Dict | null = null;
   try {
     if (existingChat)
@@ -525,6 +531,7 @@ export async function prepareTurn(
         garder: !chatReadFailed,
         annoncer: !isContinue && reveil === null,
         rank: messages.filter((m) => m["role"] === "user").length - 1,
+        project: project?.id,
       });
   const n = new Date();
   const today = `${EN_MONTHS[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()}`;

@@ -882,13 +882,14 @@
     "notes": "Notes",
     "erase": {
       "title": "Effacer la mémoire",
-      "help": "Supprime définitivement tout ce que l'assistant a retenu (profil, notes, scopes). Irréversible.",
+      "help": "Supprime définitivement tout ce que l'assistant a retenu (profil, notes, mémoire des projets). Irréversible.",
       "button": "Effacer tout"
     },
     "errors": {
       "load": "Impossible de charger la mémoire.",
       "entry": "{{kind}} : {{reason}}",
       "network": "erreur réseau",
+      "changed": "La mémoire a changé pendant l'édition : annulez, puis recommencez.",
       "refused": "enregistrement refusé",
       "erase": "Échec de la suppression de la mémoire."
     },
@@ -908,7 +909,7 @@
     "saved": "Mémoire enregistrée.",
     "erase_confirm": {
       "title": "Effacer toute la mémoire ?",
-      "message": "Tout ce que l'assistant a retenu (profil, notes, scopes) sera supprimé définitivement. Cette action est irréversible.",
+      "message": "Tout ce que l'assistant a retenu (profil, notes, mémoire des projets) sera supprimé définitivement. Cette action est irréversible.",
       "confirm": "Effacer"
     },
     "erased": "Mémoire effacée.",

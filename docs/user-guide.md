@@ -725,7 +725,7 @@ The application keeps a limited number of active conversations, set by the admin
 ## Projects
 <!-- aide: projects -->
 
-A project keeps chats together and gives them the same instructions.
+A project keeps chats together and gives them the same instructions, a memory and a folder. This feature is in beta.
 
 1. In the sidebar, click **Projects**, then **New project**.
 2. In the **Instructions** tab, write what the assistant must follow in every chat of the project, then click **Save**.
@@ -733,11 +733,13 @@ A project keeps chats together and gives them the same instructions.
 
 Good to know:
 
+- **Memory** tab: what the assistant remembers for this project (decisions, conventions, open items). You can correct or erase it. Nothing passes to another project; your personal preferences apply everywhere. Long-term memory must be on in the settings.
+- **Folder** tab: the sandbox folder where the assistant works, existing or new. It reads its `AGENTS.md` when there is one. You open the files in the editor or the terminal from there.
 - To file an existing chat, open its menu, then **Move to**.
 - Under an empty chat, the **Project** chip picks the project before the first message.
 - **New chat** from a chat of a project stays in the project.
 - The chats of a project do not count in the limit of active chats: they are not deleted automatically. Out of the project, they count again; beyond the limit, the oldest ones are archived.
-- When you delete a project, you choose to keep its chats or delete them. Archived ones are kept.
+- When you delete a project, its instructions and its memory are erased, its files are kept, and you choose to keep its chats or delete them. Archived ones are kept.
 
 ## Subagents
 <!-- aide: agents -->

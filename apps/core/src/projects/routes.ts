@@ -5,10 +5,12 @@ import { chatProjectSchema, projectCreateSchema, projectUpdateSchema } from "@el
 import { ErreurIntegrite } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
+import { ErreurCheminBac, lexicalRel } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
 import { utilisateur } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
+import { eraseProjectMemory } from "../memory/routes";
 import type { Famille } from "../routes";
 import {
   createProject,
@@ -21,6 +23,16 @@ import {
 
 function projectIdOf(req: FastifyRequest): number {
   return parseParams(req, { path: { project_id: intParam() } }).path.project_id;
+}
+
+/** Folder kept relative to the sandbox root, as its file routes read it. */
+function sandboxFolder(typed: string): string {
+  try {
+    return lexicalRel("/work", typed, { tilde: false, allowRoot: false });
+  } catch (e) {
+    if (e instanceof ErreurCheminBac) throw new HttpError(422, "project_folder_outside");
+    throw e;
+  }
 }
 
 /** The only integrity rule of the table is the unique name. */
@@ -52,8 +64,12 @@ export function projectRoutes(base: Base): Famille {
         chemin: "/api/projects",
         processus: ["main"],
         acces: "session",
-        traiter: async (req) =>
-          named(createProject(base, utilisateur(req), parseBody(req, projectCreateSchema).name)),
+        traiter: async (req) => {
+          const uid = utilisateur(req);
+          const project = await named(createProject(base, uid, parseBody(req, projectCreateSchema).name));
+          await eraseProjectMemory(base, uid, project.id);
+          return project;
+        },
       },
       {
         methode: "PATCH",
@@ -63,7 +79,9 @@ export function projectRoutes(base: Base): Famille {
         traiter: async (req) => {
           const uid = utilisateur(req);
           const id = projectIdOf(req);
-          const written = await named(updateProject(base, uid, id, parseBody(req, projectUpdateSchema)));
+          const edit = parseBody(req, projectUpdateSchema);
+          if (edit.folder) edit.folder = sandboxFolder(edit.folder);
+          const written = await named(updateProject(base, uid, id, edit));
           const project = await getProject(base, uid, id);
           if (!project) throw new HttpError(404, "project not found");
           if (!written) throw new HttpError(409, "project_changed");
@@ -77,8 +95,11 @@ export function projectRoutes(base: Base): Famille {
         acces: "session",
         traiter: async (req) => {
           const { chats } = parseParams(req, { query: { chats: textParam().default("keep") } }).query;
-          const archived = await deleteProject(base, utilisateur(req), projectIdOf(req), chats === "delete");
+          const uid = utilisateur(req);
+          const id = projectIdOf(req);
+          const archived = await deleteProject(base, uid, id, chats === "delete");
           if (archived === null) throw new HttpError(404, "project not found");
+          await eraseProjectMemory(base, uid, id);
           return { archived };
         },
       },

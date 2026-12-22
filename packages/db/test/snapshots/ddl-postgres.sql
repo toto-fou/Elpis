@@ -126,6 +126,7 @@ CREATE TABLE IF NOT EXISTS "projects" (
   "user_id" BIGINT NOT NULL,
   "name" TEXT NOT NULL,
   "instructions" TEXT NOT NULL DEFAULT '',
+  "folder" TEXT NOT NULL DEFAULT '',
   "created_at" DOUBLE PRECISION NOT NULL,
   "updated_at" DOUBLE PRECISION NOT NULL,
   UNIQUE ("user_id", "name"),
@@ -134,6 +135,7 @@ CREATE TABLE IF NOT EXISTS "projects" (
 ADD "user_id" BIGINT NOT NULL
 ADD "name" TEXT NOT NULL
 ADD "instructions" TEXT NOT NULL DEFAULT ''
+ADD "folder" TEXT NOT NULL DEFAULT ''
 ADD "created_at" DOUBLE PRECISION NOT NULL
 ADD "updated_at" DOUBLE PRECISION NOT NULL
 

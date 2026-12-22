@@ -186,6 +186,8 @@ export function setupEditorTools(
   function revealFolderInTree(prefix: string): void {
     if (!prefix) return;
     if (!showExplorer.value) showExplorer.value = true;
+    s.git.explorerTab.value = "files";
+    if (e.sandboxSearch.value) e.sandboxSearch.value = "";
     getTree().reveal(prefix, { folder: true });
   }
   function collapseAllFolders(): void {

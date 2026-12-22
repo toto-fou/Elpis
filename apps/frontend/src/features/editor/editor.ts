@@ -780,6 +780,17 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     page.robustLayout();
   }
 
+  /** Folder shown in the explorer or in the terminal, the panel opened if needed. */
+  async function openFolder(folder: string, terminal = false): Promise<void> {
+    if (!settings.value.enable_editor) {
+      showToast(t("editor:tools.editor_disabled"), "info");
+      return;
+    }
+    if (!showEditor.value) await toggleEditor();
+    if (terminal) await tools.openTerminalHere(folder);
+    else tools.revealFolderInTree(folder);
+  }
+
   /** Session-end cleanup, signed out or expired: editors, Git state (credentials prefilled), terminals, viewers. */
   function resetOnLogout(): void {
     releaseEditors();
@@ -933,6 +944,7 @@ export function setupEditor(session: SessionManager, refs: SharedRefs, ctxIn: Ed
     initMonaco,
     editorHasTabs: tabMemory.hasTabs,
     toggleEditor,
+    openFolder,
     openFile: tabs.openFile,
     refreshPreview: preview.refreshPreview,
     updateDiffView: diff.updateDiffView,

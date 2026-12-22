@@ -72,7 +72,7 @@ describe("setupMemory", () => {
     const puts = vus.filter((v) => v[1] === "PUT");
     expect(puts).toHaveLength(1);
     expect(puts[0]![0]).toBe("/api/memory/state/memory");
-    expect(JSON.parse(puts[0]![2] as string)).toEqual({ entries: ["b", "c"] });
+    expect(JSON.parse(puts[0]![2] as string)).toEqual({ entries: ["b", "c"], before: ["b"] });
     expect(D.memoryEditing.value).toBe(false);
     expect(toasts).toContain("Mémoire enregistrée.");
   });

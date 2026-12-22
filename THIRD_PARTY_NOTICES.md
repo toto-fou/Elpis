@@ -156,7 +156,7 @@ BSD-3-Clause, 0BSD, Unlicense) are accepted: the build stops on any other.
 | @fastify/fast-json-stringify-compiler | 5.1.0 | MIT |
 | @fastify/forwarded | 3.0.2 | MIT |
 | @fastify/merge-json-schemas | 0.2.1 | MIT |
-| @fastify/multipart | 10.1.9 | MIT |
+| @fastify/multipart | 10.1.10 | MIT |
 | @fastify/proxy-addr | 5.1.1 | MIT |
 | @fastify/send | 4.2.1 | MIT |
 | @fastify/websocket | 11.3.8 | MIT |
@@ -192,7 +192,7 @@ BSD-3-Clause, 0BSD, Unlicense) are accepted: the build stops on any other.
 | i18next | 27.2.12 | MIT |
 | inherits | 2.0.4 | ISC |
 | ipaddr.js | 2.5.0 | MIT |
-| jose | 6.2.18 | MIT |
+| jose | 6.3.1 | MIT |
 | jpeg-js | 0.4.4 | BSD-3-Clause AND Apache-2.0 |
 | json-schema-ref-resolver | 3.0.0 | MIT |
 | json-schema-traverse | 1.0.0 | MIT |
@@ -275,7 +275,7 @@ the core bundle.
 | @fastify/fast-json-stringify-compiler | 5.1.0 | MIT |
 | @fastify/forwarded | 3.0.2 | MIT |
 | @fastify/merge-json-schemas | 0.2.1 | MIT |
-| @fastify/multipart | 10.1.9 | MIT |
+| @fastify/multipart | 10.1.10 | MIT |
 | @fastify/proxy-addr | 5.1.1 | MIT |
 | @fastify/websocket | 11.3.8 | MIT |
 | @modelcontextprotocol/sdk | 1.32.2 | MIT |

@@ -58,6 +58,38 @@ describe("a placement that does not read refuses the host", () => {
   });
 });
 
+describe("a placement that names a host not declared", () => {
+  it("gives no host; assigned accounts keep theirs, a stale assignment falls to the placement", async () => {
+    const banc = await monterBanc();
+    try {
+      const hosts = {
+        a: { url: "http://127.0.0.1:1", token: "t" },
+        b: { url: "http://127.0.0.2:1", token: "t" },
+      };
+      const id = async (uid: number | null): Promise<string | undefined> =>
+        (await sandboxHostFor(uid, false))?.id;
+      banc.manifeste(hosts, { strategy: "single", host: "zzz" });
+      expect([await id(40), await id(null)]).toEqual([undefined, undefined]);
+      banc.manifeste(hosts, { strategy: "by_user", host: "zzz" });
+      for (const [uid, host] of [
+        [41, "b"],
+        [42, "gone"],
+      ] as const)
+        await banc.base.base.run(
+          "INSERT INTO sandbox_placements(user_id, host_id, created_at, updated_at) VALUES (?, ?, 0, 0)",
+          [uid, host],
+        );
+      expect([await id(40), await id(41), await id(42)]).toEqual([undefined, "b", undefined]);
+      banc.manifeste(hosts, { strategy: "by_user", host: "b" });
+      expect(await id(42)).toBe("b");
+      banc.manifeste(hosts, { strategy: "single" });
+      expect(await id(40)).toBe("a");
+    } finally {
+      await banc.fermer();
+    }
+  });
+});
+
 describe("host replies", () => {
   it("the applied profile of a sandbox choice", () => {
     expect(appliedNetworkProfile({ ok: true, mode: "docker", network_profile_id: "lan", extra: 1 })).toBe(

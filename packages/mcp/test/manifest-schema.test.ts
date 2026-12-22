@@ -320,13 +320,31 @@ describe("hosts: resolution and tombstones", () => {
     expect(m.host("a").serve?.transports).toEqual(["http", "streamable-http", "sse"]);
   });
 
-  it("a host that is not declared keeps falling to main, then to the first declared", () => {
-    const m = load({
-      mcpServers: SERVERS,
-      toolHosts: { a: { url: "http://a" }, main: { url: "http://m" } },
-      placement: { host: "zzz" },
-    });
-    expect(m.host()).toEqual({ url: "http://m" });
+  it("a placement that names a host not declared gives no host and no token, never another's", () => {
+    const toolHosts = { a: { url: "http://a", token: "ta" }, main: { url: "http://m", token: "tm" } };
+    const m = load({ mcpServers: SERVERS, toolHosts, placement: { host: "zzz" } });
+    expect([m.host(), m.hostBaseUrl(), m.mcpBaseUrl(), m.hostToken()]).toEqual([{}, "", "", ""]);
+    expect(m.host("a")).toEqual(toolHosts.a);
+    const spaced = load({ mcpServers: SERVERS, toolHosts, placement: { host: " a " } });
+    expect(spaced.host()).toEqual(toolHosts.a);
+    const own = { " a ": { url: "http://own" }, ...toolHosts };
+    expect(load({ mcpServers: SERVERS, toolHosts: own, placement: { host: " a " } }).host()).toEqual(
+      own[" a "],
+    );
+    expect(m.warnings).toContain(
+      'placement/host : "zzz" is not declared in toolHosts or sandboxHosts, no other host takes its place',
+    );
+  });
+
+  it("without a named host, main then the first declared; without any host section, the toolhost entry", () => {
+    const [a, main] = [{ url: "http://a" }, { url: "http://m" }];
+    for (const placement of [undefined, { strategy: "single" }, { host: "" }]) {
+      expect(load({ mcpServers: SERVERS, toolHosts: { a, main }, placement }).host()).toEqual(main);
+      expect(load({ mcpServers: SERVERS, toolHosts: { a }, placement }).host()).toEqual(a);
+    }
+    const m = load({ mcpServers: SERVERS, placement: { host: "main" } });
+    expect(m.chooseHost()).toBeNull();
+    expect(m.warnings.filter((w) => w.startsWith("placement"))).toEqual([]);
   });
 
   it("the typed accessor hands over hosts, tombstones, placement and order", () => {

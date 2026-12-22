@@ -303,6 +303,13 @@ def test_mcp_json_illisible_laisse_tel_quel(conf, tmp_path, capsys):
     assert "illisible" in capsys.readouterr().err
 
 
+def test_relay_migration_points_the_placement_at_the_host_it_adds(conf, tmp_path):
+    p = tmp_path / "mcp.json"
+    p.write_text(json.dumps({"mcpServers": {}, "placement": {"strategy": "by_user", "host": "local"}}))
+    assert conf.migrate_sandbox_relay(p) is True
+    assert json.loads(p.read_text())["placement"] == {"strategy": "by_user", "host": "main"}
+
+
 def test_exemple_mcp_json_active_le_relais():
     doc = json.loads((REPO / "mcp.example.json").read_text())
     assert all(h.get("relay") is True and h.get("token") for h in doc["sandboxHosts"].values())

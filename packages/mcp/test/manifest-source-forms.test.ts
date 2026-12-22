@@ -329,9 +329,9 @@ export const FILE_ROWS = [
   ),
   r(
     "placement",
-    "named host absent falls to main",
+    "named host absent: no host",
     { toolHosts: { a: { url: "http://a" }, main: { url: "http://m" } }, placement: { host: "zzz" } },
-    { host: { url: "http://m" }, hostBaseUrl: "http://m", hostToken: "", placement: { host: "zzz" } },
+    { host: {}, hostBaseUrl: "", hostToken: "", placement: { host: "zzz" } },
   ),
   r(
     "placement",
@@ -355,7 +355,7 @@ export const FILE_ROWS = [
     "placement",
     "host integer",
     { toolHosts: { a: { url: "http://a" } }, placement: { host: 5 } },
-    { host: { url: "http://a" }, hostBaseUrl: "http://a", hostToken: "", placement: { host: "5" } },
+    { host: {}, hostBaseUrl: "", hostToken: "", placement: { host: "5" } },
   ),
   r(
     "placement",

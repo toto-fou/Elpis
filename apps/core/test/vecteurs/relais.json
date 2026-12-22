@@ -6355,13 +6355,7 @@
    "placement": {
     "host": "absent"
    },
-   "hote": {
-    "id": "x",
-    "url": "http://x",
-    "token": "",
-    "relay": true,
-    "ws": "ws://x"
-   }
+   "hote": null
   },
   {
    "nom": "surcharges_premier",

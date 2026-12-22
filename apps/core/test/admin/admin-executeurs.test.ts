@@ -465,6 +465,19 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     expect(hotes.requetes[1]?.corps).toContain('name="archive"; filename="work.tar.gz"');
   });
 
+  it("moving an account whose default host is not declared: refused, no other host is read", async () => {
+    preparer("MCP", {
+      sandboxHosts: {
+        b: { url: "{h}/b", token: "jeton-b", relay: true },
+        a: { url: "{h}/a", token: "jeton-a", relay: true },
+      },
+      placement: { strategy: "by_user", host: "zzz" },
+    });
+    const r = await appel(1, "POST", "/api/admin/toolhosts/placements/4/migrate", { host_id: "b" });
+    expect([r.statusCode, r.json()]).toEqual([502, { detail: "migration impossible : hôte inconnu : zzz" }]);
+    expect(hotes.requetes).toEqual([]);
+  });
+
   it("config.json illisible : enregistrement refusé (500) et fichier intact, au lieu de repartir de {}", async () => {
     const chemin = path.join(d, "config.json");
     for (const brut of ['{"executors": {', Buffer.from([0x7b, 0xff, 0x7d])]) {

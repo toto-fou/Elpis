@@ -93,7 +93,9 @@ ouvre les fournisseurs voulus dans Console › Modèles › Accès utilisateurs
 
 ## Prérequis
 
-- Debian 12/13 ou Ubuntu 24.04 (amd64), avec `sudo` (ou lancé en root).
+- Debian 12/13 ou Ubuntu 24.04 (amd64), avec `sudo` (ou lancé en root). Debian 13 est la
+  référence : le Docker de Debian 12 (20.10) isole moins les sandboxes entre elles que
+  Docker 26 ou plus récent ([SECURITY.md](SECURITY.md)) ; l'installeur et `./elpis doctor` le signalent.
 - `git` pour cloner le dépôt (`sudo apt install git`), ou l'archive de la
   version voulue.
 - Un moteur d'inférence : `llama-server` (llama.cpp) ou tout serveur

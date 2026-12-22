@@ -96,7 +96,9 @@ permissions › Allowed providers (`llm.allowed_provider_types`,
 
 ## Requirements
 
-- Debian 12/13 or Ubuntu 24.04 (amd64), with `sudo` (or run as root).
+- Debian 12/13 or Ubuntu 24.04 (amd64), with `sudo` (or run as root). Debian 13 is the
+  reference: the Docker of Debian 12 (20.10) isolates the sandboxes from each other less
+  than Docker 26 or later ([SECURITY.md](SECURITY.md)); the installer and `./elpis doctor` say so.
 - `git` to clone the repository (`sudo apt install git`), or the archive of
   the release you want.
 - An inference engine: `llama-server` (llama.cpp) or any

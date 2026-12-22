@@ -1860,7 +1860,7 @@ sys.exit(0 if lu.startswith(b"HTTP/1.1 200") and b'"ok":true' in lu else 1)
 PY
 }
 
-# Isolation des bacs : script de démarrage, réseau sans trafic entre bacs, filtrage du pont, version de Docker, swap, root remappé ou noyau applicatif, sudo ; script, réseau, filtrage et version comptés (compteur bad), le reste en conseil.
+# Isolation des bacs : script de démarrage, réseau sans trafic entre bacs, filtrage du pont, version de Docker, swap, root remappé ou noyau applicatif, sudo ; script, réseau et filtrage comptés (compteur bad), le reste en conseil (Docker d'avant 26 : limite acceptée, Debian 13 conseillée).
 # Docker et image des bacs ; un compte par service, sous l'opérateur sans accès à Docker (seul l'hôte d'outils le pilote) : absent ou arrêté, en défaut ; sinon non vérifiables, pas en défaut.
 doctor_docker() {
     local image
@@ -1920,10 +1920,10 @@ json_app() {
 }
 
 doctor_isolation_bac() {
-    local sec runtime sudo_permis reseau version majeure ouverts
+    local sec runtime sudo_permis reseau version ouverts
     if [ -r "$ROOT/services/sandbox-agent/demarrage.sh" ]; then ok "script de démarrage des bacs présent"
     else warn "script de démarrage des bacs absent (services/sandbox-agent/demarrage.sh) : aucun bac ne démarre ; réinstallez ou mettez à jour"; bad=$((bad + 1)); fi
-    [ -n "$(docker info --format '{{.ServerVersion}}' 2>/dev/null)" ] || return 0  # docker unreachable: skipped
+    version="$(docker info --format '{{.ServerVersion}}' 2>/dev/null)"; [ -n "$version" ] || return 0  # docker unreachable: skipped
     sec="$(docker info --format '{{join .SecurityOptions " "}}' 2>/dev/null)"  # old docker: empty list
     # network absent is the answer
     if reseau="$(docker network inspect elpis-sandbox --format '{{.Driver}}|{{.EnableIPv6}}|{{index .Options "com.docker.network.bridge.enable_icc"}}|{{index .Options "com.docker.network.bridge.name"}}' 2>/dev/null)"; then
@@ -1935,8 +1935,7 @@ doctor_isolation_bac() {
     else
         info "réseau des bacs : créé au premier bac d'un profil ouvert ou filtré"
     fi
-    version="$(docker version --format '{{.Server.Version}}' 2>/dev/null)"; majeure="${version%%.*}"  # docker unreachable: empty version
-    case "$majeure" in ''|*[!0-9]*) ;; *) if [ "$majeure" -lt 26 ]; then warn "Docker $version : la coupure entre bacs demande Docker 26 ou plus récent (avant, l'IPv6 lien-local des interfaces relie les conteneurs)"; bad=$((bad + 1)); fi ;; esac
+    case "${version%%.*}" in ''|*[!0-9]*) ;; *) [ "${version%%.*}" -ge 26 ] || warn "Docker $version : la coupure entre bacs demande Docker 26 ou plus récent (avant, l'IPv6 lien-local des interfaces relie les conteneurs) ; limite acceptée, isolation complète sous Debian 13 ou Ubuntu 24.04" ;; esac
     # missing docker option: not false
     [ "$(docker info --format '{{.SwapLimit}}' 2>/dev/null)" != false ] || warn "noyau sans limite du swap des conteneurs : un bac peut dépasser sa mémoire en swap (cgroup swap à activer)"
     runtime="$(conf_json 'try: print(((conf(sys.argv[1]).get("executors") or {}).get("runtime") or ""))

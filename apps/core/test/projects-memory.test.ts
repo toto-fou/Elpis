@@ -14,13 +14,14 @@ import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { upsertChat } from "../src/chat/stockage";
-import { memory } from "../src/memory/outil";
+import { memory, sessionSearch } from "../src/memory/outil";
 import type { ArgsMemoire } from "../src/memory/outil";
 import { projectScope, resolvePaths, storeFor } from "../src/memory/portee";
 import { creerFamilleMemoire } from "../src/memory/routes";
 import { MarkdownMemoryProvider } from "../src/memory/fournisseur";
 import { reglerJournalPourTests } from "../src/memory/journal";
 import { sessionIndexMessage, sessionMessageByRef, sessionSearchSnippets } from "../src/memory/sessions";
+import { recallFor } from "../src/memory/recall";
 import { projectRoutes } from "../src/projects/routes";
 import { createProject, projectOfChat, setChatProject } from "../src/projects/store";
 import { appTest } from "./aides";
@@ -212,5 +213,108 @@ describe("memory of a project", () => {
     expect(block).toMatch(/\] older than the journal/u);
     expect(block).toContain("] (2026-12-01) kept");
     expect(block).toContain("] (2026-12-03, commit 5d6e7f8) build with npm");
+  });
+
+  const tool = async (scope: string, args: Partial<ArgsMemoire>) =>
+    (await memory(
+      { racine: root, scope: () => Promise.resolve(scope) },
+      { username: "alice", chatId: "c1" },
+      { action: "add", store: "memory", ...args } as ArgsMemoire,
+    )) as Record<string, unknown>;
+
+  it("keeps every note of a project, shows the latest whole and the others by title", async () => {
+    const scope = projectScope(7);
+    for (let i = 0; i < 40; i++)
+      expect((await remember(scope, "memory", `Subject ${i}\n${"detail ".repeat(40)}`)).op).toBeTruthy();
+    const block = await new MarkdownMemoryProvider("alice", scope, root, {
+      memoryLimit: 2200,
+      userLimit: 1375,
+    }).systemPromptBlock();
+    expect(await storeFor("memory", "alice", scope, root).entries()).toHaveLength(40);
+    expect(block).toMatch(/Subject 39\ndetail/u);
+    expect(block).toMatch(/Subject 0$/mu);
+    expect(block).not.toMatch(/Subject 0\ndetail/u);
+    expect(block.length).toBeLessThan(8000);
+  });
+
+  it("refuses to rewrite a project memory as a whole, points at the close notes", async () => {
+    const scope = projectScope(7);
+    await tool(scope, { content: "Invoice rounding is done on each line" });
+    expect((await tool(scope, { action: "rewrite", content: "short" }))["ok"]).toBe(false);
+    const close = await tool(scope, { content: "Invoice rounding is done on the total" });
+    expect(String(close["note"])).toContain("on each line");
+    expect(String((await tool(scope, { content: "Deploy on Fridays" }))["note"])).not.toContain(
+      "Close notes",
+    );
+  });
+
+  it("undoes one write among later ones", async () => {
+    const a = await createProject(t.base, 1, "A");
+    const scope = projectScope(a.id);
+    await remember(scope, "memory", "one");
+    const { op } = (await tool(scope, { action: "replace", target: "one", content: "two" })) as {
+      op: string;
+    };
+    await remember(scope, "memory", "three");
+    expect((await call("POST", `/api/memory/ops/${op}/undo`)).status).toBe(200);
+    expect((await state(a.id)).memory_md.entries).toEqual(["one", "three"]);
+  });
+
+  it("finds a replaced note by a search, told as no longer current; not one the user erased", async () => {
+    const a = await createProject(t.base, 1, "A");
+    const scope = projectScope(a.id);
+    await remember(scope, "memory", "The build uses make");
+    await tool(scope, { action: "replace", target: "uses make", content: "The build uses npm" });
+    const search = async (query: string) =>
+      (await sessionSearch(
+        {
+          base: t.base,
+          idUtilisateur: () => Promise.resolve(1),
+          project: () => Promise.resolve(a.id),
+          notes: () => storeFor("memory", "alice", scope, root),
+        },
+        { username: "alice", userId: 1 } as never,
+        { query, limit: 5, ref: null } as never,
+      )) as { matches: { role: string; excerpt: string }[] };
+    const found = (await search("build")).matches;
+    expect(found.map((m) => m.excerpt)).toEqual(["The build uses npm", "The build uses make"]);
+    expect(found[1]?.role).toContain("no longer current");
+    await call("PUT", `/api/memory/state/memory?project_id=${a.id}`, { entries: [] });
+    expect((await search("npm")).matches).toEqual([]);
+  });
+
+  it("joins to a question what the project knows, once, and nothing off topic", async () => {
+    const a = await createProject(t.base, 1, "A");
+    const scope = projectScope(a.id);
+    await remember(scope, "memory", "Arrondi de la TVA\nIl se fait à la ligne, jamais sur le total.");
+    await remember(scope, "memory", "Déploiement\nLe serveur de recette redémarre la nuit.");
+    for (const [id, project] of [
+      ["past", a.id],
+      ["other", null],
+    ] as const) {
+      await upsertChat(t.base, 1, id, `Chat ${id}`, [], 1);
+      if (project) await setChatProject(t.base, 1, id, project);
+      await sessionIndexMessage(t.base, {
+        user_id: 1,
+        app: "chat",
+        session_id: id,
+        scope_key: "",
+        role: "user",
+        content: `Les imprimantes thermiques de ${id} coupent le ticket`,
+      });
+    }
+    const ask = (text: string, seen = "", chatId = "new") =>
+      recallFor(t.base, { uid: 1, username: "alice", projectId: a.id, chatId, text, seen });
+    const block = (await ask("comment on arrondit la TVA ?")) ?? "";
+    expect(block).toContain("jamais sur le total");
+    expect(block).not.toContain("recette");
+    expect(await ask("comment on arrondit la TVA ?", block)).toBeNull();
+    const past = (await ask("quelles imprimantes thermiques ?")) ?? "";
+    expect(past).toContain('Chat "Chat past"');
+    expect(past).not.toContain("Chat other");
+    expect(await ask("quelles imprimantes thermiques ?", past)).toBeNull();
+    expect(await ask("quelles imprimantes thermiques ?", "", "past")).toBeNull();
+    expect(await ask("écris un poème sur la mer")).toBeNull();
+    expect(await ask("et le ?")).toBeNull();
   });
 });

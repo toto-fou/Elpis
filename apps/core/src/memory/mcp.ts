@@ -10,7 +10,7 @@ import type { Golden, ToolDefinition } from "@elpis/mcp-tools";
 
 import { memoryArgumentsSchema, sessionSearchArgumentsSchema } from "./memory-arguments-schema";
 import { memory, sessionSearch } from "./outil";
-import { projectScope } from "./portee";
+import { projectScope, storeFor } from "./portee";
 import type { PortComptesMemoire } from "./ports";
 import { folderCommit } from "../projects/folder";
 import { getProject, projectOfChat } from "../projects/store";
@@ -79,6 +79,8 @@ export function outilsMemoire(dep: DependancesOutilsMemoire): ToolDefinition[] {
             base: dep.base,
             idUtilisateur: (nom) => dep.comptes.idUtilisateur(nom),
             project: (uid) => project(ctx, uid),
+            notes: (id) =>
+              storeFor("memory", getUsername(ctx), projectScope(id), (dep.racine ?? racineMemoire)()),
           },
           identite(ctx),
           args,

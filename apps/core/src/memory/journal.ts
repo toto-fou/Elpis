@@ -11,11 +11,14 @@ import type { Dict } from "@elpis/common";
 import { journalRecordSchema, undoLinkSchema } from "./journal-schema";
 import type { JournalRecord } from "./journal-schema";
 import { readTextLf } from "./magasin";
+import { isProjectFolder } from "./portee";
 
 export const JOURNAL_NAME = ".journal.jsonl";
 export const MAX_RECORDS = 200;
 /** Rognage amorti : le fichier n'est réécrit qu'au-delà de cette taille. */
 const TRIM_AT = MAX_RECORDS + 50;
+/** A project keeps its history: short lines, that date its notes and hold the replaced ones. */
+const MAX_PROJECT_RECORDS = 5000;
 
 const sources = {
   horloge: (): number => Date.now() / 1000,
@@ -102,6 +105,8 @@ export async function append(memDir: string, e: Ecriture): Promise<string | null
   const apres = [...e.after];
   if (avant.length === apres.length && avant.every((x, i) => x === apres[i])) return null;
   const op = sources.jeton();
+  const delta = isProjectFolder(memDir);
+  const change = delta ? diff({ before: avant, after: apres }) : { removed: avant, added: apres };
   const rec: Dict = {
     op,
     ts: sources.horloge(),
@@ -110,8 +115,9 @@ export async function append(memDir: string, e: Ecriture): Promise<string | null
     store: e.store,
     chat_id: e.chat_id || null,
     title: e.title || null,
-    before: avant,
-    after: apres,
+    ...(delta ? { delta } : {}),
+    before: change.removed,
+    after: change.added,
   };
   if (e.undo_of) rec["undo_of"] = e.undo_of;
   if (e.commit) rec["commit"] = e.commit;
@@ -121,8 +127,9 @@ export async function append(memDir: string, e: Ecriture): Promise<string | null
     await mkdir(memDir, { recursive: true });
     await appendFile(chemin, ligne, "utf8");
     const lignes = await lireLignes(chemin);
-    if (lignes.length > TRIM_AT) {
-      await writeFile(`${chemin}.tmp`, lignes.slice(-MAX_RECORDS).join("\n") + "\n", "utf8");
+    if (lignes.length > (delta ? MAX_PROJECT_RECORDS + 50 : TRIM_AT)) {
+      const kept = delta ? MAX_PROJECT_RECORDS : MAX_RECORDS;
+      await writeFile(`${chemin}.tmp`, lignes.slice(-kept).join("\n") + "\n", "utf8");
       await rename(`${chemin}.tmp`, chemin);
     }
   });
@@ -130,7 +137,7 @@ export async function append(memDir: string, e: Ecriture): Promise<string | null
 }
 
 /** Entries added and removed (multiset difference, order kept): a `replace` is one removed and one added. */
-export function diff(rec: JournalRecord): { added: string[]; removed: string[] } {
+export function diff(rec: Pick<JournalRecord, "before" | "after">): { added: string[]; removed: string[] } {
   const without = (from: readonly string[], removed: readonly string[]): string[] => {
     const rest = [...removed];
     const out: string[] = [];
@@ -142,6 +149,34 @@ export function diff(rec: JournalRecord): { added: string[]; removed: string[] }
     return out;
   };
   return { added: without(rec.after, rec.before), removed: without(rec.before, rec.after) };
+}
+
+/** The entries once the write is undone; `null` when they changed in a way that forbids it. */
+export function reverted(rec: JournalRecord, current: readonly string[]): string[] | null {
+  if (!rec.delta)
+    return current.length === rec.after.length && current.every((e, i) => e === rec.after[i])
+      ? [...rec.before]
+      : null;
+  if (!rec.after.every((e) => current.includes(e))) return null;
+  const at = rec.after.length ? current.indexOf(rec.after[0] ?? "") : current.length;
+  const rest = (part: readonly string[]): string[] => part.filter((e) => !rec.after.includes(e));
+  return [...rest(current.slice(0, at)), ...rec.before, ...rest(current.slice(at))];
+}
+
+/** Notes the assistant replaced or removed, latest first; not those the user erased. */
+export async function archived(
+  memDir: string,
+  store: string,
+  current: readonly string[],
+): Promise<{ text: string; ts: unknown }[]> {
+  const out = new Map<string, { text: string; ts: unknown }>();
+  for (const rec of (await records(memDir)).toReversed()) {
+    if (rec.store !== store) continue;
+    for (const text of diff(rec).removed)
+      if (!current.includes(text) && !out.has(text))
+        out.set(text, { text, ts: rec.source === "tool" ? rec.ts : null });
+  }
+  return [...out.values()].filter((n) => n.ts !== null);
 }
 
 /** The write that made a note appear: its date (as the file holds it), source, chat, `op`, and commit of the project folder when known. */

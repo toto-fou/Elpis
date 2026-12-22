@@ -23,6 +23,8 @@ export const journalRecordSchema = z.object({
   chat_id: optionalText,
   /** Commit of the project folder when the note was written. */
   commit: z.string().optional(),
+  /** `before` and `after` hold only what the write changed. */
+  delta: z.boolean().optional(),
   before: entryList,
   after: entryList,
 });

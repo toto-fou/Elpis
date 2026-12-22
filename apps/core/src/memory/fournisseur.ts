@@ -2,11 +2,13 @@
 /** apps/core/src/memory/fournisseur.ts — fournisseurs de mémoire (interface et fournisseur intégré Markdown au bloc figé par tour), port de _provider.py et _builtin_provider.py. */
 import path from "node:path";
 
+import { safeSlice } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { origins } from "./journal";
 import { isoDay } from "./outil";
-import { storeFor } from "./portee";
+import { joinLines } from "./magasin";
+import { isProjectFolder, storeFor } from "./portee";
 
 /** Stratégie de mémoire branchable ; ses crochets ne doivent pas lever (la mémoire ne bloque jamais la conversation). */
 export abstract class MemoryProvider {
@@ -54,6 +56,39 @@ export interface ReglagesFournisseur {
 const NOTES_GUIDE =
   "Dates (and Git commits) before notes are added by the system: never write them. When the files or the user contradict a note, correct the note.";
 
+/** Characters of a project's notes shown whole, then as titles: the announcement of a change stays under `ANNONCE_MEMOIRE_MAX`. */
+const WHOLE_BUDGET = 3000;
+const TITLES_BUDGET = 2500;
+const TITLE_MAX = 120;
+
+/** Notes of a project within a budget: the latest written are whole, the others by their first line, the rest is counted. */
+export function showWithinBudget(lines: readonly string[], marks: readonly string[]): string {
+  const latest = lines
+    .map((line, i) => ({ line, i, mark: marks[i] ?? "" }))
+    .sort((a, b) => (a.mark === b.mark ? b.i - a.i : a.mark < b.mark ? 1 : -1));
+  const whole = new Set<number>();
+  const titles: string[] = [];
+  let left = WHOLE_BUDGET;
+  let room = TITLES_BUDGET;
+  let hidden = 0;
+  for (const { line, i } of latest) {
+    const first = line.split("\n", 1)[0] ?? "";
+    const title = first.length > TITLE_MAX ? `${safeSlice(first, 0, TITLE_MAX)}…` : first;
+    if (line.length <= left) {
+      whole.add(i);
+      left -= line.length;
+    } else if (title.length <= room) {
+      titles.push(title);
+      room -= title.length;
+    } else hidden += 1;
+  }
+  const shown = joinLines(lines.filter((_, i) => whole.has(i)));
+  const more = hidden ? `\n(${hidden} older notes not listed)` : "";
+  return titles.length + hidden === 0
+    ? shown
+    : `${shown}\n\nOther notes, by title only; read one with \`session_search\` before you use or replace it:\n${titles.join("\n")}${more}`;
+}
+
 /** Day each note was written, and commit of the project then; `""` when the journal does not know. */
 async function noteMarks(memDir: string, kind: string, entries: readonly string[]): Promise<string[]> {
   return (await origins(memDir, kind, entries)).map((o) => {
@@ -98,7 +133,11 @@ export class MarkdownMemoryProvider extends MemoryProvider {
       storeFor(kind, this.username, this.scopeKey, this.sandboxDir, this.limites);
     const render = (kind: string): Promise<string> => {
       const store = magasin(kind);
-      return store.renderBlock((entries) => noteMarks(path.dirname(store.path), kind, entries));
+      const folder = path.dirname(store.path);
+      return store.renderBlock(
+        (entries) => noteMarks(folder, kind, entries),
+        isProjectFolder(folder) ? showWithinBudget : undefined,
+      );
     };
     const parties = [await render("user"), await render("memory")].filter((p) => p);
     return parties.length === 0

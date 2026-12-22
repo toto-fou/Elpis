@@ -37,6 +37,7 @@ import { continueFinalSupport } from "../llm/parametres";
 import { diffusion, ErreurPortAbsent } from "../llm/ports";
 import { buildDefaultManager } from "../memory/gestionnaire";
 import { projectScope } from "../memory/portee";
+import { recallFor } from "../memory/recall";
 import type { MemoryManager } from "../memory/gestionnaire";
 import { hasActiveAgents } from "../tools/builtin/task/roster";
 import { VIEW_IMAGE } from "../tools/builtin/view-image";
@@ -62,6 +63,8 @@ import type { OrigineReveil } from "./ports-jobs";
 import type { TurnBody } from "./turn-body-schema";
 
 const log = journal("uvicorn.error");
+/** Questions during which a recalled note is not repeated. */
+const RECALL_MEMORY = 10;
 
 /** Ce que la préparation a décidé pour le tour (gel superficiel : les listes sont celles du payload ou de la base). */
 export interface TurnPlan {
@@ -538,6 +541,26 @@ export async function prepareTurn(
         rank: messages.filter((m) => m["role"] === "user").length - 1,
         project: project?.id,
       });
+  let recalled: string | null = null;
+  if (project && memManager && !isContinue && reveil === null)
+    try {
+      // A note recalled for one of the last questions is still in the thread; that of an edited question goes with it.
+      const recent = Object.entries(existingChat?.llm_user_suffixes ?? {}).filter(([key]) => {
+        const age = messages.filter((m) => m["role"] === "user").length - 1 - Number.parseInt(key, 10);
+        return age > 0 && age <= RECALL_MEMORY;
+      });
+      recalled = await recallFor(base, {
+        uid,
+        username,
+        projectId: project.id,
+        chatId,
+        text: derniereQuestion,
+        seen: [memoire.bloc, memoire.annonce, ...recent.map(([, text]) => text)].join("\n"),
+      });
+    } catch (e) {
+      log.warn(`[chat.memory] recall failed (${String(e)})`);
+    }
+  const memorySuffix = suffixeDeQuestion(memoire.annonce, recalled) || null;
   const n = new Date();
   const today = `${EN_MONTHS[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()}`;
   let modelLabel = (target.model || selectedModel || "").trim();
@@ -645,7 +668,7 @@ export async function prepareTurn(
     } catch (e) {
       log.debug(`[chat.enfants_interrompus] ${String(e)}`);
     }
-  const suffixe = suffixeDeQuestion(secretsSuffix, jobSuffix, memoire.annonce);
+  const suffixe = suffixeDeQuestion(secretsSuffix, jobSuffix, memorySuffix);
   if (suffixe) joindreALaQuestion(msgsForLlm, suffixe);
   const plan: TurnPlan = {
     userId: uid,
@@ -695,7 +718,7 @@ export async function prepareTurn(
     jobSuffix,
     runsAnnonces,
     secretsSuffix,
-    memorySuffix: memoire.annonce,
+    memorySuffix,
     ...("aEnregistrer" in memoire ? { memorySnapshot: memoire.aEnregistrer } : {}),
     instantane: {
       run_id: runId,

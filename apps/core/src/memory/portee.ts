@@ -52,12 +52,23 @@ export interface Limites {
   userLimit?: number;
 }
 
+/** Room of a project's notes: only a budget of them is shown at once (`fournisseur.ts`), nothing has to be shortened. */
+export const PROJECT_MEMORY_LIMIT = 60_000;
+
+/** The memory folder is that of a project, not of the account. */
+export function isProjectFolder(folder: string): boolean {
+  return path.posix.basename(path.posix.dirname(folder)) === "scopes";
+}
+
 /** USER.md or MEMORY.md of a memory folder (the account's, or a project's). */
 export function storeIn(folder: string, kind: string, limits: Limites = {}): MarkdownStore {
   const [label, limit]: [string, number] =
     kind === "user"
       ? ["USER.md", limits.userLimit ?? DEFAULT_USER_LIMIT]
-      : ["MEMORY.md", limits.memoryLimit ?? DEFAULT_MEMORY_LIMIT];
+      : [
+          "MEMORY.md",
+          isProjectFolder(folder) ? PROJECT_MEMORY_LIMIT : (limits.memoryLimit ?? DEFAULT_MEMORY_LIMIT),
+        ];
   return new MarkdownStore(path.posix.join(folder, label), limit, { label });
 }
 

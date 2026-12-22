@@ -288,6 +288,9 @@ function enTeteGabarit(label: string, chars: number, limit: number, pct: number)
   }
 }
 
+/** Entries as shown to the model: one after the other, separated by `§`. */
+export const joinLines = (lines: readonly string[]): string => lines.join(`\n${DELIM}\n`);
+
 export interface OptionsMagasin {
   label?: string;
   lockTimeoutS?: number;
@@ -473,7 +476,10 @@ export class MarkdownStore {
   }
 
   /** Bloc Markdown du prompt système : en-tête (gabarit `memory.header_template` éventuel) puis entrées préfixées de leur id et de la marque rendue par `marksOf`. */
-  async renderBlock(marksOf?: (entries: readonly string[]) => Promise<readonly string[]>): Promise<string> {
+  async renderBlock(
+    marksOf?: (entries: readonly string[]) => Promise<readonly string[]>,
+    show: (lines: readonly string[], marks: readonly string[]) => string = joinLines,
+  ): Promise<string> {
     const entrees = await this.entries();
     if (entrees.length === 0) return "";
     const chars = serialize(entrees).length;
@@ -484,7 +490,7 @@ export class MarkdownStore {
     const ids = entryIds(entrees);
     const marks = (await marksOf?.(entrees)) ?? [];
     const lines = entrees.map((e, i) => `[${ids[i] ?? ""}] ${marks[i] ? `(${marks[i]}) ` : ""}${e}`);
-    return `${tete}\n${lines.join(`\n${DELIM}\n`)}`;
+    return `${tete}\n${show(lines, marks)}`;
   }
 
   private transaction<T>(f: () => Promise<T>): Promise<T> {

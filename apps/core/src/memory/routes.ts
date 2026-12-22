@@ -128,8 +128,7 @@ function dossierMemoire(username: string): Promise<string> {
 
 /** `_file_stat` : entrées, compteurs et date d'un USER.md / MEMORY.md (illisible = vide). */
 async function etatFichier(p: string): Promise<Dict> {
-  const [limMemoire, limUtilisateur] = limites();
-  const limit = basename(p) === "USER.md" ? limUtilisateur : limMemoire;
+  const limit = editableStore(dirname(p), basename(p) === "USER.md" ? "user" : "memory").charLimit;
   if (statIfPresent(p) === undefined)
     return {
       exists: false,
@@ -302,11 +301,7 @@ async function vueOp(dossier: string, rec: JournalRecord): Promise<Dict> {
     n_after: rec.after.length,
     undone,
     can_undo:
-      !undone &&
-      rec.source !== "undo" &&
-      courant !== null &&
-      courant.length === rec.after.length &&
-      courant.every((e, i) => e === rec.after[i]),
+      !undone && rec.source !== "undo" && courant !== null && memoryJournal.reverted(rec, courant) !== null,
   };
 }
 
@@ -549,7 +544,11 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
           const kind = rec.store === "user" || rec.store === "memory" ? rec.store : "memory";
           let res: StoreOpResult;
           try {
-            res = await editableStore(dossier, kind).restore(rec.after, rec.before);
+            const store = editableStore(dossier, kind);
+            const current = rec.delta ? await store.entries() : rec.after;
+            const before = memoryJournal.reverted(rec, current);
+            if (before === null) throw new HttpError(409, "la mémoire a changé depuis cette écriture");
+            res = await store.restore(current, before);
           } catch (e) {
             if (e instanceof StoreBusyError) throw new HttpError(409, OCCUPE_ECRITURE);
             throw e;

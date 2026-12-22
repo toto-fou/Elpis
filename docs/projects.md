@@ -43,6 +43,14 @@ instead of telling the model to work there; the change, and the return of the fo
 once with the next question. A stopped sandbox is not started for it: the last state seen since the core
 started holds, "there" by default. Tool calls are not checked: they fail on their own.
 
+**Room and recall.** A project keeps up to 60,000 characters of notes. The model sees the latest whole and the
+others by title, within a budget (`memory/fournisseur.ts`); `rewrite` is refused. At each question, the system
+looks for the notes and passages of the project's other chats that cover enough of its words, and joins them as
+`<memory_recall>` (`memory/recall.ts`), or nothing. No model is called: BM25 over French and English stems
+(`memory/ranking.ts`), so a question that shares no word with a note does not find it. A write also returns the
+close notes, for the assistant to replace one that is no longer true. A replaced note stays in the write log
+(5,000 writes, each with only what it changed) and `session_search` finds it, marked as no longer current.
+
 **What the model receives.** A `<project>` block (name, folder, instructions, purpose of the memory) before the memory, in the
 system head, frozen for the conversation. A change (instructions, folder, memory, chat moved) is announced once
 after the next question, so the prompt prefix cache stays valid; see [memory.md](memory.md).

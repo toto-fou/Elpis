@@ -256,6 +256,7 @@ function chatAction(action: ChatAction): void {
         <ChatMenu
           :key="c.contextMenu.item?.id"
           :chat-id="String(c.contextMenu.item?.id ?? '')"
+          :open="c.contextMenu.isOpen"
           @action="chatAction"
         />
       </div>

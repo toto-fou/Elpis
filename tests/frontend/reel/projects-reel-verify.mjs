@@ -110,23 +110,43 @@ try {
   const other = (await chats()).find((c) => c.project_id === null);
   await page.locator(`[data-chat-id="${other.id}"]`).click({ button: "right" });
   await page.locator('[data-conv-action="move"]:visible').click();
-  const fits = () =>
-    page.locator("#custom-context-menu").evaluate((e) => {
-      const r = e.getBoundingClientRect();
-      return r.top >= 0 && r.bottom <= innerHeight;
-    });
-  v.ok("menu unfolded: inside the window", await fits());
-  await page.keyboard.press("Escape");
+  const panel = page.locator("[data-conv-move-panel]");
+  const beside = async () => {
+    // Placed once its opening animation is over.
+    await page.waitForTimeout(300);
+    const [m, q] = await Promise.all(
+      [page.locator("#custom-context-menu"), panel].map((l) => l.boundingBox()),
+    );
+    const apart = q.x >= m.x + m.width || q.x + q.width <= m.x;
+    return apart && q.y >= 0 && q.y + q.height <= page.viewportSize().height;
+  };
+  v.ok("move panel: beside the menu, inside the window", await beside());
+  await page.keyboard.press("ArrowLeft");
+  v.ok(
+    "left arrow: back to the menu, still open",
+    (await disparait(panel)) &&
+      (await page.locator('[data-conv-action="move"]:visible').evaluate((e) => e === document.activeElement)),
+  );
+  await page.keyboard.press("ArrowRight");
+  await apparait(panel);
+  await page.locator("textarea:visible").first().click();
+  v.ok("click elsewhere: the panel leaves with the menu", await disparait(panel));
   await page.setViewportSize({ width: 1440, height: 520 });
   await page.locator(`[data-chat-id="${other.id}"]`).click({ button: "right" });
-  // The same chat's menu reopens unfolded.
-  await page.locator(`[data-conv-move="${id}"]:visible`).waitFor();
-  v.ok("low window: menu unfolded inside it", await fits());
+  await page.locator('[data-conv-action="move"]:visible').click();
+  v.ok("low window: panel inside it", await beside());
   await page.setViewportSize({ width: 1440, height: 900 });
+  const level = async () => {
+    const [m, q] = await Promise.all(
+      [page.locator('[data-conv-action="move"]:visible'), panel].map((l) => l.boundingBox()),
+    );
+    return Math.abs(m.y - q.y) < 40;
+  };
+  v.ok("window resized: the panel follows its menu", (await beside()) && (await level()));
   await shot("move-menu");
   await page.locator(`[data-conv-move="${id}"]:visible`).click();
   v.ok(
-    "moved by the menu",
+    "moved by the panel",
     (await apparait(page.locator(`[data-chat-id="${other.id}"] [data-row-project]`))) &&
       (await chats()).find((c) => c.id === other.id).project_id === id,
   );
@@ -184,9 +204,6 @@ try {
       },
     });
   });
-  await page.route("**/api/sandbox/download?*", (r) =>
-    r.fulfill({ status: 200, contentType: "text/plain", headers: { "x-mtime-ns": "1" }, body: "# Rules" }),
-  );
   await area.locator('[data-project-tab="folder"]').click();
   await area.locator("[data-project-folder-choose]").click();
   v.ok(
@@ -197,19 +214,10 @@ try {
   await shot("folder-choice");
   await area.locator("[data-project-folder-link]").click();
   v.ok(
-    "folder: linked, its files listed",
-    (await apparait(area.locator('[data-project-file="AGENTS.md"]'))) &&
-      (await projects())[0].folder === "code",
+    "folder: linked",
+    (await apparait(area.locator("[data-project-folder-editor]"))) && (await projects())[0].folder === "code",
   );
   await shot("folder");
-  await area.locator('[data-project-file="AGENTS.md"]').click();
-  v.ok(
-    "folder: a file opens in a tab of the editor",
-    await apparait(page.getByRole("tab", { name: /AGENTS\.md/ }).first()),
-  );
-  await page.locator("[data-menu-projects]").click();
-  await area.locator("[data-project]").first().click();
-  await area.locator('[data-project-tab="folder"]').click();
   await area.locator("[data-project-folder-editor]").click();
   v.ok(
     "folder: open and visible in the editor's explorer",

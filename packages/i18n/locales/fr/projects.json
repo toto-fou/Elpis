@@ -52,6 +52,5 @@
   "folder_unlink": "Retirer",
   "folder_missing": "Dossier introuvable.",
   "folder_recreate": "Recréer",
-  "folder_empty": "Dossier vide.",
   "folder_failed": "Dossier inaccessible."
 }

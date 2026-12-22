@@ -409,7 +409,7 @@ export function createContextMenu() {
     const x = Math.min(cx, window.innerWidth - 210);
     // Real height of the file menu (about ten entries): it does not overflow the bottom.
     const y = Math.max(8, Math.min(cy, window.innerHeight - (type === "chat" ? 230 : 360)));
-    // The chat menu unfolds its submenus: opened from the lower half, it grows upwards.
+    // The chat menu unfolds its export formats: opened from the lower half, it grows upwards.
     const bottom = type === "chat" && cy > window.innerHeight / 2 ? window.innerHeight - cy : null;
     contextMenu.value = { isOpen: true, x, y, bottom, type, item };
     keeper.remember();

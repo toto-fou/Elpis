@@ -50,6 +50,5 @@
   "folder_unlink": "Remove",
   "folder_missing": "Folder not found.",
   "folder_recreate": "Create again",
-  "folder_empty": "Empty folder.",
   "folder_failed": "Folder not reachable."
 }

@@ -734,7 +734,7 @@ A project keeps chats together and gives them the same instructions, a memory an
 Good to know:
 
 - **Memory** tab: what the assistant remembers for this project (decisions, conventions, open items). You can correct or erase it. Nothing passes to another project; your personal preferences apply everywhere. Long-term memory must be on in the settings.
-- **Folder** tab: the sandbox folder where the assistant works, existing or new. It reads its `AGENTS.md` when there is one. You open the files in the editor or the terminal from there.
+- **Folder** tab: the sandbox folder where the assistant works, existing or new. It reads its `AGENTS.md` when there is one. You open it in the editor or the terminal from there.
 - To file an existing chat, open its menu, then **Move to**.
 - Under an empty chat, the **Project** chip picks the project before the first message.
 - **New chat** from a chat of a project stays in the project.

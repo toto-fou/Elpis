@@ -42,7 +42,6 @@ interface ProjectsContext {
   loadChatsList(): unknown;
   startNewChat(): unknown;
   openChat(id: string): unknown;
-  openFile(path: string): unknown;
   openFolder(folder: string, terminal?: boolean): unknown;
 }
 
@@ -200,10 +199,6 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
   }
 
   /** The editor lives beside the chat: the page gives way to it. */
-  function openProjectFile(path: string): void {
-    currentView.value = "chat";
-    ctx.openFile(path);
-  }
   function openProjectFolder(folder: string, terminal = false): void {
     currentView.value = "chat";
     ctx.openFolder(folder, terminal);
@@ -302,7 +297,6 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     projectMemory,
     projectFolderItems,
     setProjectFolder,
-    openProjectFile,
     openProjectFolder,
     deleteProject,
     moveChat,

@@ -96,7 +96,6 @@ const r = createRoot({
         loadChatsList: () => chat()?.loadChatsList(),
         startNewChat: () => chat()?.startNewChat(),
         openChat: (id) => chat()?.loadChat(id),
-        openFile: ctx.openFile,
         openFolder: ctx.openFolder,
       }),
     ax: ({ http, ctx }) => createAxWindow({ http, ctx }),

@@ -32,7 +32,7 @@ and edits its notes through `/api/memory/state?project_id=`. An edit started bef
 settings. A chat moved while the assistant answers writes in its new project from that moment.
 
 **Folder.** `projects.folder`, relative to `/work`; its **Folder** tab links an existing folder or
-creates it, lists its files and opens them in the editor or the terminal. The model is told the
+creates it, and opens it in the editor or the terminal. The model is told the
 folder and to read its `AGENTS.md` with its own tools: the file is repository content, so it is
 never pasted into the system head. The folder is not a boundary: the assistant still reaches the
 rest of the sandbox. Unlinking it or deleting the project touches no file.

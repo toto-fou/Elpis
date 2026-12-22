@@ -123,11 +123,10 @@ function hoteDe(hostId: string): SandboxHost | null {
   return hostFromSpec(hostId, lireHotes().hotes.get(hostId) ?? {});
 }
 
-/** Host serving an account with no assignment (no local sandbox here): the placement one, else the first declared. */
-function hoteParDefaut(): string {
+/** Host serving an account with no assignment (no local sandbox here): the placement one, declared or not, else the first declared. */
+function defaultHost(): string {
   const { hotes, placement } = lireHotes();
-  const id = placement.host ?? "";
-  return id && hotes.has(id) ? id : (hotes.keys().next().value ?? "");
+  return placement.host || (hotes.keys().next().value ?? "");
 }
 
 /** `export_work`: tar.gz archive of the account's `/work` on this host (relay, 600 s); HTTP error in the common format. */
@@ -196,7 +195,7 @@ export async function migrateUser(
 ): Promise<Dict> {
   const source = await placementOf(uid);
   if (source === vers) return { ok: true, moved: false, from: source, to: vers, files: 0 };
-  const archive = await exporterTravail(uid, source || hoteParDefaut());
+  const archive = await exporterTravail(uid, source || defaultHost());
   const n = await importerTravail(uid, vers, archive);
   await assign(uid, vers);
   await bestEffort("[admin] sandbox mirror sync after move", () => synchroniserMiroir(uid));

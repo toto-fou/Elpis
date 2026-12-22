@@ -640,7 +640,7 @@ describe("saved chat lists: query forms", () => {
           if (typeof item === "object" && item !== null) Reflect.deleteProperty(item, "updated_at");
     }
     expect(got).toEqual({
-      "archived=0": [200, { items: [{ id: "c", title: "Titre", archived: false }] }],
+      "archived=0": [200, { items: [{ id: "c", title: "Titre", archived: false, project_id: null }] }],
       "archived=1": [200, { items: [] }],
       "archived= 1": [
         422,
@@ -724,13 +724,13 @@ describe("saved chat lists: query forms", () => {
         422,
         { detail: [{ type: "too_big", loc: ["query", "archived"], msg: "hors bornes", input: null }] },
       ],
-      repeated: [200, { items: [{ id: "c", title: "Titre", archived: false }] }],
+      repeated: [200, { items: [{ id: "c", title: "Titre", archived: false, project_id: null }] }],
       searchNoQ: [
         422,
         { detail: [{ type: "invalid_type", loc: ["query", "q"], msg: "champ requis", input: null }] },
       ],
       searchEmptyQ: [200, { items: [] }],
-      searchTitle: [200, { items: [{ id: "c", title: "Titre", archived: false }] }],
+      searchTitle: [200, { items: [{ id: "c", title: "Titre", archived: false, project_id: null }] }],
       searchDeepWord: [
         422,
         {
@@ -744,7 +744,7 @@ describe("saved chat lists: query forms", () => {
           ],
         },
       ],
-      searchDeep: [200, { items: [{ id: "c", title: "Titre", archived: false }] }],
+      searchDeep: [200, { items: [{ id: "c", title: "Titre", archived: false, project_id: null }] }],
     });
   });
 });

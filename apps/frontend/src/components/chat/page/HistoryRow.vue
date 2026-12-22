@@ -6,10 +6,13 @@ import { computed } from "vue";
 import { rowPress, forgetPreload } from "../../../features/chat/history/opening";
 import { BAR_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
 import type { ChatListItem } from "../../../features/chat/page/types";
+import { useProjects } from "../../../features/projects/projects";
 import { t } from "../../../platform/i18n";
 
 const props = defineProps<{ chat: ChatListItem }>();
 const b = useDomain(BAR_DOMAIN_KEY);
+const p = useProjects();
+const project = computed(() => p?.projectName(props.chat.project_id) ?? "");
 
 // Per-row computed states: a chat change or a run poll only re-renders the rows touched.
 const current = computed(
@@ -56,6 +59,14 @@ const inProgress = computed(() => b.activeRunIds.includes(String(props.chat.id))
       <span class="truncate flex-1 text-[13.5px]" :class="chat._renamed ? 'elpis-title-flash' : ''">{{
         chat.title
       }}</span>
+      <span
+        v-if="project"
+        class="flex items-center gap-1 max-w-[84px] shrink-0 text-[11px] font-normal text-slate-400"
+        :title="project"
+        data-row-project
+      >
+        <i class="ph ph-folder shrink-0" aria-hidden="true"></i><span class="truncate">{{ project }}</span>
+      </span>
       <!-- Run in progress (all tabs, all devices): breathing accent dot (still under reduced motion). -->
       <span
         v-if="inProgress"

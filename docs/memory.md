@@ -34,7 +34,8 @@ of **entries** separated by `§` (alone on its line). Two stores:
   so a memory write never invalidates the prompt prefix cache. A later change
   (by the agent, another conversation or Settings) is announced once as
   `<memory_update>` after the next question, stored with it and replayed; a
-  compaction refreshes the block (`apps/core/src/turn/memoire-figee.ts`).
+  compaction refreshes the block. The guidance of the chat's project is part of
+  the same block, see [projects.md](projects.md) (`apps/core/src/turn/memoire-figee.ts`).
 - **Host-owned** store, outside the sandbox.
 - Per-user **opt-in** (`settings.memory_enabled`, default OFF); instance
   switch `memory.enabled`.

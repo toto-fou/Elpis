@@ -48,6 +48,7 @@ describe("exécution d'une action", () => {
     expect(appels).toEqual([
       ["renameChat", "c2", "Revue"],
       ["archiveChat", "c2"],
+      ["loadChat", "c1"],
       ["loadChat", "c2"],
       ["exportChatAs", "pdf"],
     ]);

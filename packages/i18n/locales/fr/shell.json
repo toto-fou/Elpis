@@ -45,6 +45,7 @@
     "routines": "Routines",
     "agents": "Agents",
     "studio": "Studio",
+    "projects": "Les projets",
     "load_failed": "{{name}} : chargement impossible, vérifiez la connexion au serveur.",
     "updated": "Application mise à jour : rechargez la page pour ouvrir cette fenêtre."
   },

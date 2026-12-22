@@ -97,7 +97,7 @@ describe("chat rows (sqlite)", () => {
   it("a chat as the interface reads it; a stored NaN", async () => {
     const r = await app.inject({ method: "GET", url: "/api/saved/chats/c3" });
     expect(r.body).toBe(
-      '{"id":"c3","title":"T","updated_at":1700000000,"archived":false,' +
+      '{"id":"c3","title":"T","updated_at":1700000000,"archived":false,"project_id":null,' +
         '"messages":[{"role":"user","content":"é","x":1,"n":12345678901234567000}],' +
         '"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}',
     );

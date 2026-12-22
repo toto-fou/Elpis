@@ -336,6 +336,7 @@ CREATE TABLE "chats" (
   "archived" INTEGER NOT NULL DEFAULT 0,
   "archived_at" REAL,
   "meta_json" TEXT NOT NULL DEFAULT '{}',
+  "project_id" INTEGER DEFAULT NULL,
   FOREIGN KEY ("user_id") REFERENCES "users"("id")
 )
 
@@ -611,6 +612,18 @@ CREATE TABLE "oauth_tokens" (
   "last_used_at" REAL,
   FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE,
   FOREIGN KEY ("client_id") REFERENCES "oauth_clients"("client_id") ON DELETE CASCADE
+)
+
+table projects ON projects
+CREATE TABLE "projects" (
+  "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+  "user_id" INTEGER NOT NULL,
+  "name" TEXT NOT NULL,
+  "instructions" TEXT NOT NULL DEFAULT '',
+  "created_at" REAL NOT NULL,
+  "updated_at" REAL NOT NULL,
+  UNIQUE ("user_id", "name"),
+  FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE
 )
 
 table prompt_templates ON prompt_templates

@@ -102,16 +102,16 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
     }
     expect(bodies).toMatchInlineSnapshot(`
       [
-        "200 {"id":"m0","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "200 {"id":"m1","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":["fs","-edit"],"plan_mode":true,"todos":[{"content":"a","status":"pending","priority":"medium"}],"ctx_pruned_keys":["k1"],"ctx_usage":{"used":1,"total":2,"pct":50,"model":"m","ts":1.5},"llm_user_suffixes":{"0:abc":"s"},"secrets":[3,4]}",
-        "200 {"id":"m2","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[5,"k2"],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "200 {"id":"m3","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "200 {"id":"m4","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":true,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{"1:def":5}}",
-        "200 {"id":"m5","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{},"secrets":[3,4]}",
-        "200 {"id":"m6","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":true,"todos":[{"content":"a","status":"pending","priority":"medium"}],"ctx_pruned_keys":["k1"],"ctx_usage":{"used":1,"total":2,"pct":50,"model":"m","ts":1.5},"llm_user_suffixes":{"0:abc":"s"}}",
-        "200 {"id":"m7","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":["fs","-edit"],"plan_mode":true,"todos":[],"ctx_pruned_keys":[5,"k2"],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "200 {"id":"m8","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":true,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "200 {"id":"m9","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":true,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{"1:def":5},"secrets":[3,4]}",
+        "200 {"id":"m0","title":"T","updated_at":1700000000.25,"archived":false,"project_id":null,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"m1","title":"T","updated_at":1700000000.25,"archived":false,"project_id":null,"messages":[],"tools":["fs","-edit"],"plan_mode":true,"todos":[{"content":"a","status":"pending","priority":"medium"}],"ctx_pruned_keys":["k1"],"ctx_usage":{"used":1,"total":2,"pct":50,"model":"m","ts":1.5},"llm_user_suffixes":{"0:abc":"s"},"secrets":[3,4]}",
+        "200 {"id":"m2","title":"T","updated_at":1700000000.25,"archived":false,"project_id":null,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[5,"k2"],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"m3","title":"T","updated_at":1700000000.25,"archived":false,"project_id":null,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"m4","title":"T","updated_at":1700000000.25,"archived":false,"project_id":null,"messages":[],"tools":null,"plan_mode":true,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{"1:def":5}}",
+        "200 {"id":"m5","title":"T","updated_at":1700000000.25,"archived":false,"project_id":null,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{},"secrets":[3,4]}",
+        "200 {"id":"m6","title":"T","updated_at":1700000000.25,"archived":false,"project_id":null,"messages":[],"tools":null,"plan_mode":true,"todos":[{"content":"a","status":"pending","priority":"medium"}],"ctx_pruned_keys":["k1"],"ctx_usage":{"used":1,"total":2,"pct":50,"model":"m","ts":1.5},"llm_user_suffixes":{"0:abc":"s"}}",
+        "200 {"id":"m7","title":"T","updated_at":1700000000.25,"archived":false,"project_id":null,"messages":[],"tools":["fs","-edit"],"plan_mode":true,"todos":[],"ctx_pruned_keys":[5,"k2"],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"m8","title":"T","updated_at":1700000000.25,"archived":false,"project_id":null,"messages":[],"tools":null,"plan_mode":true,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"m9","title":"T","updated_at":1700000000.25,"archived":false,"project_id":null,"messages":[],"tools":null,"plan_mode":true,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{"1:def":5},"secrets":[3,4]}",
       ]
     `);
   });
@@ -130,19 +130,19 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
     }
     expect(out).toMatchInlineSnapshot(`
       [
-        "200 {"id":"t0","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"t0","title":"T","updated_at":1700000000.25,"archived":false,"project_id":null,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
         "plan=false todos=0",
-        "200 {"id":"t1","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"t1","title":"T","updated_at":1700000000.25,"archived":false,"project_id":null,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
         "plan=false todos=0",
-        "200 {"id":"t2","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"t2","title":"T","updated_at":1700000000.25,"archived":false,"project_id":null,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
         "plan=false todos=0",
-        "200 {"id":"t3","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"t3","title":"T","updated_at":1700000000.25,"archived":false,"project_id":null,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
         "plan=false todos=0",
-        "200 {"id":"t4","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"t4","title":"T","updated_at":1700000000.25,"archived":false,"project_id":null,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
         "plan=false todos=0",
-        "200 {"id":"t5","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":true,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"t5","title":"T","updated_at":1700000000.25,"archived":false,"project_id":null,"messages":[],"tools":null,"plan_mode":true,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
         "plan=true todos=0",
-        "200 {"id":"t6","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[1],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"t6","title":"T","updated_at":1700000000.25,"archived":false,"project_id":null,"messages":[],"tools":null,"plan_mode":false,"todos":[1],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
         "plan=false todos=0",
       ]
     `);
@@ -164,15 +164,15 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
     out.push((await get(2, "/api/saved/chats/search?q=T")).join(" "));
     expect(out).toMatchInlineSnapshot(`
       [
-        "200 {"id":"x0","title":"T","updated_at":1700000100.5,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "200 {"id":"x1","title":"T","updated_at":1700000100,"archived":true,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "200 {"id":"x2","title":"T","updated_at":1700000100.5,"archived":true,"messages":[1,2,18446744073709552000,null,0,10000000000000000],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "200 {"id":"x3","title":"T","updated_at":1700000100,"archived":false,"messages":{},"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "200 {"id":"x4","title":"T","updated_at":1700000100.5,"archived":true,"messages":"abc","tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"x0","title":"T","updated_at":1700000100.5,"archived":false,"project_id":null,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"x1","title":"T","updated_at":1700000100,"archived":true,"project_id":null,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"x2","title":"T","updated_at":1700000100.5,"archived":true,"project_id":null,"messages":[1,2,18446744073709552000,null,0,10000000000000000],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"x3","title":"T","updated_at":1700000100,"archived":false,"project_id":null,"messages":{},"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"x4","title":"T","updated_at":1700000100.5,"archived":true,"project_id":null,"messages":"abc","tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
         "500 Internal Server Error",
-        "200 {"items":[{"id":"x0","title":"T","updated_at":1700000100.5,"archived":false},{"id":"x3","title":"T","updated_at":1700000100,"archived":false}]}",
-        "200 {"items":[{"id":"x4","title":"T","updated_at":1700000100.5,"archived":true},{"id":"x1","title":"T","updated_at":1700000100,"archived":true}]}",
-        "200 {"items":[{"id":"x0","title":"T","updated_at":1700000100.5,"archived":false},{"id":"x3","title":"T","updated_at":1700000100,"archived":false}]}",
+        "200 {"items":[{"id":"x0","title":"T","updated_at":1700000100.5,"archived":false,"project_id":null},{"id":"x3","title":"T","updated_at":1700000100,"archived":false,"project_id":null}]}",
+        "200 {"items":[{"id":"x4","title":"T","updated_at":1700000100.5,"archived":true,"project_id":null},{"id":"x1","title":"T","updated_at":1700000100,"archived":true,"project_id":null}]}",
+        "200 {"items":[{"id":"x0","title":"T","updated_at":1700000100.5,"archived":false,"project_id":null},{"id":"x3","title":"T","updated_at":1700000100,"archived":false,"project_id":null}]}",
       ]
     `);
   });

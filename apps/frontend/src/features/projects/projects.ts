@@ -1,0 +1,270 @@
+// SPDX-License-Identifier: MIT
+/** apps/frontend/src/features/projects/projects.ts — projects of the account: list, open page, project of the current or next chat, moves; counts are read from the loaded chat list. */
+import { projectLeftSchema, projectListSchema, projectSchema } from "@elpis/contracts";
+import type { Project } from "@elpis/contracts";
+import { computed, inject, ref } from "vue";
+import type { InjectionKey, Ref, ShallowUnwrapRef } from "vue";
+
+import type { HttpClient } from "../../platform/http/client";
+import { failureMessage } from "../../platform/http/result";
+import type { ApiResult } from "../../platform/http/result";
+import { compareText } from "../../platform/format";
+import { t } from "../../platform/i18n";
+import { forgetChat } from "../chat/history/opening";
+import type { SavedChat } from "../chat/history/history";
+
+interface ProjectsRefs {
+  currentView: Ref<string>;
+  currentChatId: Ref<string | null>;
+  /** Project of the displayed chat, or the one the next chat starts in. */
+  chatProject: Ref<number | null>;
+  /** Project whose page is open; `null`: the list. */
+  openProject: Ref<number | null>;
+}
+
+interface ProjectsContext {
+  readonly http: HttpClient;
+  readonly chats: Ref<SavedChat[]> | undefined;
+  showToast(
+    message: string,
+    type?: string,
+    options?: { duration?: number; actionLabel?: string; onAction?: () => void },
+  ): void;
+  openPrompt(title: string, value?: string): Promise<string | null>;
+  openConfirm(title: string, text?: string, danger?: boolean, label?: string): Promise<boolean>;
+  openChoice(
+    title: string,
+    message: string,
+    choices: readonly { id: string; label: string; tone?: string }[],
+  ): Promise<string | null>;
+  loadChatsList(): unknown;
+  startNewChat(): unknown;
+}
+
+/** Where a chat goes: a project id, out of any project, or a project to create. */
+export type MoveTarget = number | "none" | "new";
+
+export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
+  const { currentView, currentChatId, chatProject, openProject } = refs;
+  const { http } = ctx;
+  const projects = ref<Project[]>([]);
+  /** Instructions typed and not saved yet, by project: they survive leaving the page. */
+  const instructionDrafts = ref<Record<number, string>>({});
+
+  const chats = (): SavedChat[] => ctx.chats?.value ?? [];
+  /** Most recent first, as the chat list. */
+  const chatsByProject = computed(() => {
+    const out = new Map<number, SavedChat[]>();
+    for (const c of chats()) {
+      if (typeof c.project_id !== "number") continue;
+      const list = out.get(c.project_id);
+      if (list) list.push(c);
+      else out.set(c.project_id, [c]);
+    }
+    return out;
+  });
+  const projectChats = (id: number): readonly SavedChat[] => chatsByProject.value.get(id) ?? [];
+  const names = computed(() => new Map(projects.value.map((p) => [p.id, p.name])));
+  const projectName = (id: unknown): string => names.value.get(id as number) ?? "";
+  const projectOf = (chatId: string): number | null => {
+    if (chatId === currentChatId.value) return chatProject.value;
+    const id = chats().find((c) => c.id === chatId)?.project_id;
+    return typeof id === "number" ? id : null;
+  };
+
+  function report(r: ApiResult<unknown>): void {
+    const taken = r.type === "conflict" && r.error.detail === "project_name_taken";
+    const message = failureMessage(r, t(taken ? "projects:name_taken" : "projects:save_failed"));
+    if (message !== null) ctx.showToast(message, "error");
+  }
+
+  /** Puts a written project in the list, in name order. */
+  function store(p: Project): void {
+    projects.value = [...projects.value.filter((x) => x.id !== p.id), p].sort((a, b) =>
+      compareText(a.name, b.name),
+    );
+  }
+
+  async function loadProjects(): Promise<void> {
+    const r = await http.request("/api/projects", {}, { schema: projectListSchema });
+    if (r.type !== "ok") {
+      const message = failureMessage(r, t("projects:load_failed"));
+      if (message !== null) ctx.showToast(message, "error");
+      return;
+    }
+    projects.value = [...r.value.items].sort((a, b) => compareText(a.name, b.name));
+    for (const r of [openProject, chatProject])
+      if (r.value !== null && !names.value.has(r.value)) r.value = null;
+  }
+
+  /** Opens the list, or the page of a project; the list is read again (another tab may have changed it). */
+  function openProjectsPage(id: number | null = null): void {
+    openProject.value = id;
+    currentView.value = "projects";
+    void loadProjects();
+  }
+
+  /** From a project to the list, from the list to the chat. */
+  function leaveProjectsPage(): void {
+    if (openProject.value !== null) openProject.value = null;
+    else currentView.value = "chat";
+  }
+
+  async function createProject(): Promise<Project | null> {
+    const name = (await ctx.openPrompt(t("projects:new")))?.trim();
+    if (!name) return null;
+    const r = await http.request(
+      "/api/projects",
+      { method: "POST" },
+      { json: { name }, schema: projectSchema },
+    );
+    if (r.type !== "ok") {
+      report(r);
+      return null;
+    }
+    store(r.value);
+    return r.value;
+  }
+
+  async function update(p: Project, edit: { name?: string; instructions?: string }): Promise<boolean> {
+    const r = await http.request(
+      `/api/projects/${p.id}`,
+      { method: "PATCH" },
+      { json: { ...edit, updated_at: p.updated_at }, schema: projectSchema },
+    );
+    if (r.type === "ok") {
+      store(r.value);
+      return true;
+    }
+    if (r.type === "conflict" && r.error.detail === "project_changed") {
+      ctx.showToast(t("projects:changed_elsewhere"), "error");
+      void loadProjects();
+    } else report(r);
+    return false;
+  }
+
+  async function renameProject(p: Project): Promise<void> {
+    const name = (await ctx.openPrompt(t("projects:rename"), p.name))?.trim();
+    if (name && name !== p.name) await update(p, { name });
+  }
+
+  async function saveInstructions(p: Project): Promise<void> {
+    const typed = instructionDrafts.value[p.id];
+    if (typed === undefined || !(await update(p, { instructions: typed }))) return;
+    // Text typed while saving stays a draft.
+    if (instructionDrafts.value[p.id] === typed) delete instructionDrafts.value[p.id];
+    ctx.showToast(t("projects:instructions_saved"));
+  }
+
+  async function deleteProject(p: Project): Promise<void> {
+    const count = projectChats(p.id).length;
+    const title = t("projects:delete_title", { name: p.name });
+    const choice = count
+      ? await ctx.openChoice(title, t("projects:delete_text_chats"), [
+          { id: "keep", label: t("projects:delete_keep"), tone: "primary" },
+          { id: "delete", label: t("projects:delete_chats"), tone: "danger" },
+        ])
+      : (await ctx.openConfirm(title, t("projects:delete_text"), true, t("common:actions.delete"))) && "keep";
+    if (!choice) return;
+    const r = await http.request(
+      `/api/projects/${p.id}?chats=${choice}`,
+      { method: "DELETE" },
+      { schema: projectLeftSchema },
+    );
+    if (r.type !== "ok") return report(r);
+    const shownDeleted = choice === "delete" && currentChatId.value !== null && chatProject.value === p.id;
+    for (const c of projectChats(p.id)) forgetChat(c.id);
+    projects.value = projects.value.filter((x) => x.id !== p.id);
+    delete instructionDrafts.value[p.id];
+    if (openProject.value === p.id) openProject.value = null;
+    if (chatProject.value === p.id) chatProject.value = null;
+    if (shownDeleted) ctx.startNewChat();
+    if (r.value.archived) tellArchived(r.value.archived);
+    void ctx.loadChatsList();
+  }
+
+  /** Chats out of a project count in the limit again: the oldest ones are archived, never deleted. */
+  function tellArchived(count: number): void {
+    ctx.showToast(t("projects:archived", { count }), "info", { duration: 8000 });
+  }
+
+  async function assign(chatId: string, id: number | null): Promise<number | null> {
+    const r = await http.request(
+      `/api/saved/chats/${encodeURIComponent(chatId)}/project`,
+      { method: "PUT" },
+      { json: { project_id: id }, schema: projectLeftSchema },
+    );
+    if (r.type !== "ok") {
+      report(r);
+      return null;
+    }
+    forgetChat(chatId);
+    const row = chats().find((c) => c.id === chatId);
+    if (row) row.project_id = id;
+    if (currentChatId.value === chatId) chatProject.value = id;
+    return r.value.archived;
+  }
+
+  async function moveChat(chatId: string, target: MoveTarget): Promise<void> {
+    const from = projectOf(chatId);
+    const to = target === "none" ? null : target === "new" ? (await createProject())?.id : target;
+    if (to === undefined || to === from) return;
+    const archived = await assign(chatId, to);
+    if (archived === null) return;
+    if (archived) {
+      tellArchived(archived);
+      void ctx.loadChatsList();
+      return;
+    }
+    ctx.showToast(
+      to === null ? t("projects:moved_out") : t("projects:moved", { name: projectName(to) }),
+      "success",
+      { duration: 6000, actionLabel: t("chat:history.undo"), onAction: () => void assign(chatId, from) },
+    );
+  }
+
+  function resetProjects(): void {
+    projects.value = [];
+    instructionDrafts.value = {};
+    openProject.value = null;
+    chatProject.value = null;
+  }
+
+  return {
+    projects,
+    chatProject,
+    openProject,
+    instructionDrafts,
+    projectChats,
+    projectName,
+    projectOf,
+    loadProjects,
+    openProjectsPage,
+    leaveProjectsPage,
+    createProject,
+    renameProject,
+    saveInstructions,
+    deleteProject,
+    moveChat,
+    resetProjects,
+  };
+}
+
+export type ProjectsSurface = ReturnType<typeof createProjects>;
+
+/** Root keys the projects components read besides the module. */
+interface ProjectsRoot {
+  readonly currentView: string;
+  loadChat(id: string): unknown;
+  startNewChat(): unknown;
+  openContextMenu(e: Event, type: string, item: { id: string; title: string }): unknown;
+}
+
+export type ProjectsDomain = ShallowUnwrapRef<ProjectsSurface> & ProjectsRoot;
+
+export const PROJECTS_KEY: InjectionKey<ProjectsDomain> = Symbol("elpis:projects");
+
+/** The projects domain, or `null` where the page provides none. */
+export function useProjects(): ProjectsDomain | null {
+  return inject(PROJECTS_KEY, null);
+}

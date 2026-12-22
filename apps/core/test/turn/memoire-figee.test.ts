@@ -9,7 +9,7 @@ import {
   memoireDuTour,
 } from "../../src/turn/memoire-figee";
 
-const TOUR = { round: 0, garder: true, annoncer: true };
+const TOUR = { round: 0, garder: true, annoncer: true, rank: 1 };
 const A = "# Memory (snapshot)\n\n## MEMORY.md\n[ab12] likes tea";
 const B = "# Memory (snapshot)\n\n## MEMORY.md\n[ab12] likes tea\n§\n[cd34] works on Elpis";
 const figee = (text: string, seen = text, round = 0) => ({ text, round, seen: empreinteMemoire(seen) });
@@ -32,8 +32,19 @@ describe("memoireDuTour", () => {
     expect(r.bloc).toBe(A);
     expect(r.annonce).toBe(annonceMemoire(B));
     expect(r.annonce).toContain("[cd34] works on Elpis");
-    expect(r.aEnregistrer).toEqual({ text: A, round: 0, seen: empreinteMemoire(B) });
+    expect(r.aEnregistrer).toEqual({ text: A, round: 0, seen: empreinteMemoire(B), rank: 1 });
     expect(memoireDuTour(B, figee(A, B), TOUR)).toEqual({ bloc: A, annonce: null });
+  });
+
+  it("the question that carried the change is edited or regenerated: announced again", () => {
+    const told = { ...figee(A, B), rank: 1 };
+    expect(memoireDuTour(B, told, TOUR).annonce).toBe(annonceMemoire(B));
+    expect(memoireDuTour(B, told, { ...TOUR, rank: 2 })).toEqual({ bloc: A, annonce: null });
+  });
+
+  it("nothing left after an announced change: the head is emptied and the removal announced", () => {
+    const r = memoireDuTour(null, { ...figee(A, B), rank: 1 }, { ...TOUR, rank: 2 });
+    expect([r.bloc, r.annonce]).toEqual(["", annonceMemoire("")]);
   });
 
   it("emptied memory: announced as empty", () => {

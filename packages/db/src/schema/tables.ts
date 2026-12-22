@@ -14,7 +14,7 @@ import {
   authTrials,
 } from "./auth";
 import { axCredentials, axNodes, axSelectors, axTransitions } from "./ax";
-import { chats, promptTemplates, savedPrompts, sessionMessages, sharedPrompts } from "./chats";
+import { chats, projects, promptTemplates, savedPrompts, sessionMessages, sharedPrompts } from "./chats";
 import { gitConnectors, llmConnectors, llmEnginePolicies, mcpSharedServers } from "./connectors";
 import { editorActionCache, editorRoutines, editorRoutineRuns, editorWebhookDeliveries } from "./editor";
 import { generatedImages, shellJobs, shellJobEvents } from "./jobs";
@@ -29,6 +29,7 @@ export const TABLES: readonly Table[] = [
   axSelectors,
   axTransitions,
   users,
+  projects,
   chats,
   editorActionCache,
   editorRoutines,

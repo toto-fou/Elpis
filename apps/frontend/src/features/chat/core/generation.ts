@@ -162,13 +162,16 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
   /** Creates the chat server-side if it does not exist (the armed plan mode is sealed in the same call). */
   async function ensureServerChat(source: string, run?: ReadRun): Promise<string | false> {
     if (r.currentChatId.value) return r.currentChatId.value;
+    const wanted = r.chatProject?.value ?? null;
     const res = await ctx.http.request(
       "/api/saved/chats/new",
       { method: "POST" },
-      { json: { plan_mode: !!e.planMode.value }, schema: schemaReponseNouveauChat },
+      { json: { plan_mode: !!e.planMode.value, project_id: wanted }, schema: schemaReponseNouveauChat },
     );
     if (res.type !== "ok" || !res.value.id) return false;
     const id = res.value.id;
+    const project_id = res.value.project_id === null ? null : wanted;
+    if (r.chatProject && project_id !== wanted) r.chatProject.value = null;
     const title =
       String(source || "")
         .substring(0, 60)
@@ -178,7 +181,7 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
       r.currentChatId.value = id;
       e.currentChatTitle.value = title;
     }
-    e.chats.value.unshift({ id, title, updated_at: Date.now() / 1000 });
+    e.chats.value.unshift({ id, title, updated_at: Date.now() / 1000, project_id });
     return id;
   }
 

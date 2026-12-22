@@ -7,6 +7,7 @@ oauth
 pont-mcp
 openapi
 chats
+projects
 prompts
 llm
 mcp

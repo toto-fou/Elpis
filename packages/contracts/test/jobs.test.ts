@@ -79,6 +79,7 @@ describe("REST des tâches de fond", () => {
       title: "T",
       updated_at: 1,
       archived: false,
+      project_id: null,
       messages: [],
       tools: null,
       plan_mode: false,

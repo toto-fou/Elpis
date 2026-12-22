@@ -197,7 +197,12 @@ describe("base Python réelle (SQLite, init_db() de la version Python)", () => {
     expect(r).toMatchObject({
       neuve: false,
       tamponnees: 0,
-      colonnesAjoutees: ["generated_images.parent_id", "generated_images.source", "generated_images.pending"],
+      colonnesAjoutees: [
+        "chats.project_id",
+        "generated_images.parent_id",
+        "generated_images.source",
+        "generated_images.pending",
+      ],
       colonnesImpossibles: [],
       echec: null,
     });

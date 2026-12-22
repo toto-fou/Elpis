@@ -44,6 +44,7 @@
     "routines": "Routines",
     "agents": "Agents",
     "studio": "Studio",
+    "projects": "Projects",
     "load_failed": "{{name}}: could not load. Check the connection to the server.",
     "updated": "Application updated: reload the page to open this window."
   },

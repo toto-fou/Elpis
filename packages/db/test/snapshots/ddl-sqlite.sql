@@ -120,6 +120,23 @@ ADD "suspended_at" REAL DEFAULT 0
 ADD "suspended_by" TEXT
 ADD "last_login_at" REAL DEFAULT 0
 
+-- projects
+CREATE TABLE IF NOT EXISTS "projects" (
+  "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+  "user_id" INTEGER NOT NULL,
+  "name" TEXT NOT NULL,
+  "instructions" TEXT NOT NULL DEFAULT '',
+  "created_at" REAL NOT NULL,
+  "updated_at" REAL NOT NULL,
+  UNIQUE ("user_id", "name"),
+  FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE
+)
+ADD "user_id" INTEGER NOT NULL
+ADD "name" TEXT NOT NULL
+ADD "instructions" TEXT NOT NULL DEFAULT ''
+ADD "created_at" REAL NOT NULL
+ADD "updated_at" REAL NOT NULL
+
 -- chats
 CREATE TABLE IF NOT EXISTS "chats" (
   "id" TEXT PRIMARY KEY,
@@ -130,6 +147,7 @@ CREATE TABLE IF NOT EXISTS "chats" (
   "archived" INTEGER NOT NULL DEFAULT 0,
   "archived_at" REAL,
   "meta_json" TEXT NOT NULL DEFAULT '{}',
+  "project_id" INTEGER DEFAULT NULL,
   FOREIGN KEY ("user_id") REFERENCES "users"("id")
 )
 CREATE INDEX IF NOT EXISTS "idx_chats_user_archived" ON "chats" ("user_id", "archived", "updated_at" DESC)
@@ -142,6 +160,7 @@ ADD "updated_at" REAL NOT NULL
 ADD "archived" INTEGER NOT NULL DEFAULT 0
 ADD "archived_at" REAL
 ADD "meta_json" TEXT NOT NULL DEFAULT '{}'
+ADD "project_id" INTEGER DEFAULT NULL
 
 -- editor_action_cache
 CREATE TABLE IF NOT EXISTS "editor_action_cache" (

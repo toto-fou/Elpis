@@ -11,6 +11,7 @@ import { routes as jetons } from "./routes/jetons";
 import { routes as adminMetriques } from "./routes/admin-metriques";
 import { routes as session } from "./routes/session";
 import { routes as chats } from "./routes/chats";
+import { routes as projects } from "./routes/projects";
 import { routes as jobs } from "./routes/jobs";
 import { routes as runs } from "./routes/runs";
 import { routes as reglages } from "./routes/reglages";
@@ -59,6 +60,7 @@ export const CONTRATS_REST: readonly ContratRoute[] = [
   adminMetriques,
   session,
   chats,
+  projects,
   jobs,
   runs,
   reglages,

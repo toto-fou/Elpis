@@ -14,6 +14,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { createProject, setChatProject, updateProject } from "../../src/projects/store";
 import { finalizeTurnMeta, getChat, upsertChat } from "../../src/chat/stockage";
 import { installerBaseExecutions } from "../../src/executions/registre";
 import { brancherLlm } from "../../src/llm/branchement";
@@ -118,6 +119,36 @@ describe("memory frozen for the conversation", () => {
     expect(p3.memorySnapshot).toBeUndefined();
   });
 
+  it("project guidance is frozen the same way, memory off", async () => {
+    await reglages(false);
+    const project = await createProject(t.base, 1, "Elpis");
+    await upsertChat(t.base, 1, "project1", "t", [], 1);
+    await setChatProject(t.base, 1, "project1", project.id);
+    const q1 = { role: "user", content: "first" };
+    const p1 = await tour("project1", [q1]);
+    expect(tete(p1)).toContain("<project>\nName: Elpis\n</project>");
+    await enregistrer(p1, "one", 2);
+
+    await updateProject(t.base, 1, project.id, { instructions: "Be brief.", updated_at: project.updated_at });
+    const p2 = await tour("project1", [
+      q1,
+      { role: "assistant", content: "one" },
+      { role: "user", content: "second" },
+    ]);
+    expect(tete(p2)).toBe(tete(p1));
+    expect(derniere(p2)).toContain("Be brief.");
+    await enregistrer(p2, "two", 3);
+
+    await setChatProject(t.base, 1, "project1", null);
+    const p3 = await tour("project1", [
+      q1,
+      { role: "assistant", content: "one" },
+      { role: "user", content: "x" },
+    ]);
+    // First question edited: every later announcement is gone with its question, this one says the project is.
+    expect(derniere(p3)).toContain("this conversation has no project");
+  });
+
   it("a new conversation starts from the current memory", async () => {
     await reglages(true);
     const p = await tour("figee2", [{ role: "user", content: "hello" }]);
@@ -125,11 +156,12 @@ describe("memory frozen for the conversation", () => {
     expect(p.memorySnapshot?.text).toContain("Works on Elpis");
   });
 
-  it("memory turned off: no block, the stored snapshot is removed", async () => {
+  it("memory turned off: no block, the changes announced earlier are cancelled", async () => {
     await reglages(false);
     const p = await tour("figee1", [{ role: "user", content: "off" }]);
     expect(String(tete(p) ?? "")).not.toContain("Likes tea");
-    expect(p.memorySnapshot).toBeNull();
+    expect(derniere(p)).toContain("Your memory is now empty");
+    expect(p.memorySnapshot?.text).toBe("");
     await finalizeTurnMeta(t.base, 1, "figee1", { memorySnapshot: null });
     expect((await getChat(t.base, 1, "figee1"))?.memory_snapshot).toBeNull();
   });

@@ -915,6 +915,7 @@ describe("persistTurn", () => {
     title,
     updated_at: updatedAt,
     archived: false,
+    project_id: null,
     messages,
     tools: null,
     plan_mode: false,

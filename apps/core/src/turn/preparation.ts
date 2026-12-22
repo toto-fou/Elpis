@@ -51,6 +51,7 @@ import {
   normalizeClientMessages,
 } from "./historique";
 import { preparerAnnonceEnfants } from "./enfants-interrompus";
+import { getProject, projectBlock } from "../projects/store";
 import { memoireDuTour } from "./memoire-figee";
 import { retirerFichiersJoints } from "./fichiers-joints";
 import type { Persister } from "./persistance";
@@ -504,6 +505,8 @@ export async function prepareTurn(
     memManager = null;
     memoireIllisible = true;
   }
+  const project = existingChat?.project_id ? await getProject(base, uid, existingChat.project_id) : null;
+  if (project) memoireLue = [projectBlock(project), memoireLue].filter(Boolean).join("\n\n");
   let comprPrevState: Dict | null = null;
   try {
     if (existingChat)
@@ -516,11 +519,12 @@ export async function prepareTurn(
   const figee = existingChat?.memory_snapshot ?? null;
   const manche = comprPrevState?.["round"];
   const memoire = memoireIllisible
-    ? { bloc: figee?.text ?? "", annonce: null }
+    ? { bloc: figee?.text ?? memoireLue ?? "", annonce: null }
     : memoireDuTour(memoireLue, figee, {
         round: typeof manche === "number" ? manche : 0,
         garder: !chatReadFailed,
         annoncer: !isContinue && reveil === null,
+        rank: messages.filter((m) => m["role"] === "user").length - 1,
       });
   const n = new Date();
   const today = `${EN_MONTHS[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()}`;

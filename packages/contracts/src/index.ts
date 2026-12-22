@@ -37,6 +37,7 @@ export * from "./rest/admin-metriques";
 export * from "./rest/git";
 export * from "./rest/ax";
 export * from "./rest/chats";
+export * from "./rest/projects";
 export * from "./rest/config";
 export * from "./rest/jetons";
 export * from "./rest/llm";

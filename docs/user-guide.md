@@ -722,6 +722,23 @@ The application keeps a limited number of active conversations, set by the admin
 - Export as **Markdown** to take the exchange into a document, as **JSON** to also keep the measurements of each answer.
 - If a conversation shows "Cette conversation n'existe plus." (This conversation no longer exists), it was deleted from another tab or another computer. The list updates by itself.
 
+## Projects
+<!-- aide: projects -->
+
+A project keeps chats together and gives them the same instructions.
+
+1. In the sidebar, click **Projects**, then **New project**.
+2. In the **Instructions** tab, write what the assistant must follow in every chat of the project, then click **Save**.
+3. Click **New chat**: the chat starts in the project.
+
+Good to know:
+
+- To file an existing chat, open its menu, then **Move to**.
+- Under an empty chat, the **Project** chip picks the project before the first message.
+- **New chat** from a chat of a project stays in the project.
+- The chats of a project do not count in the limit of active chats: they are not deleted automatically. Out of the project, they count again; beyond the limit, the oldest ones are archived.
+- When you delete a project, you choose to keep its chats or delete them. Archived ones are kept.
+
 ## Subagents
 <!-- aide: agents -->
 

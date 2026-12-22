@@ -38,6 +38,7 @@ describe("parseChatRow and parseChatSummaryRow", () => {
       title: "T",
       updated_at: 1.5,
       archived: false,
+      project_id: null,
       messages_json: "[]",
       meta_json: "{}",
     });

@@ -14,6 +14,7 @@ import StreamText from "../StreamText.vue";
 import ToolCard from "../tools/ToolCard.vue";
 import LaunchLine from "../tools/LaunchLine.vue";
 import MemoryEffect from "./MemoryEffect.vue";
+import TaskEffect from "./TaskEffect.vue";
 
 const GLYPH = { thought: "✻", dot: "●" } as const;
 const props = defineProps<{ entry: MessageEntry }>();
@@ -167,6 +168,7 @@ function dot(s: ToolStep): string {
         @open="(ri: number) => thread.openTaskModal(entry, ri)"
       />
       <LaunchLine v-else-if="b.k === 'job'" :step="b.step" :job="jobOf(b)" @open="openJob(b)" />
+      <TaskEffect v-else-if="b.k === 'taches'" :step="b.step" :first="b.first" />
       <div v-else-if="b.k === 'memoire' && memoryLines[b.index]" class="elpis-effects" data-effects>
         <MemoryEffect :line="memoryLines[b.index]!" />
       </div>

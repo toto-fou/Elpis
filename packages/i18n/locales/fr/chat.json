@@ -983,6 +983,16 @@
       "confirm_body_other": "La conversation sera régénérée depuis ce point. Les {{count}} messages qui suivent seront perdus.",
       "confirm_ok": "Modifier et régénérer",
       "confirm_body_many": "La conversation sera régénérée depuis ce point. Les {{count}} messages qui suivent seront perdus."
+    },
+    "tasks": {
+      "updating": "Mise à jour des tâches",
+      "failed": "Échec de la mise à jour des tâches",
+      "cleared": "Tâches effacées",
+      "finished": "Tâches terminées",
+      "created": "Tâches créées",
+      "count_one": "{{count}} tâche",
+      "count_other": "{{count}} tâches",
+      "count_many": "{{count}} tâches"
     }
   },
   "tools": {

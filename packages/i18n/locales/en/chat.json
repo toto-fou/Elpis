@@ -949,6 +949,15 @@
       "confirm_body_one": "The chat will be regenerated from this point. The message that follows will be lost.",
       "confirm_body_other": "The chat will be regenerated from this point. The {{count}} messages that follow will be lost.",
       "confirm_ok": "Edit and regenerate"
+    },
+    "tasks": {
+      "updating": "Updating tasks",
+      "failed": "Task update failed",
+      "cleared": "Tasks cleared",
+      "finished": "Tasks completed",
+      "created": "Tasks created",
+      "count_one": "{{count}} task",
+      "count_other": "{{count}} tasks"
     }
   },
   "tools": {

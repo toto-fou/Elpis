@@ -103,7 +103,7 @@ export function useTurn(entry: () => MessageEntry) {
   const preview = computed(() => {
     const c = captures.value[captures.value.length - 1];
     if (!c || !msg().isStreaming || !last.value || live.value) return null;
-    const i = blocks.value.findLastIndex((b) => b.k !== "reflexion");
+    const i = blocks.value.findLastIndex((b) => b.k !== "reflexion" && b.k !== "taches");
     const b = blocks.value[i];
     if (b?.k !== "etapes") return null;
     const linked = b.steps.some(

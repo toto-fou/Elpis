@@ -85,11 +85,11 @@ export function isMemoryWrite(step: EffectStep | null | undefined): boolean {
   return a === "add" || a === "replace" || a === "remove" || a === "rewrite";
 }
 
-function isTasks(step: EffectStep | null | undefined): boolean {
+export function isTasks(step: EffectStep | null | undefined): boolean {
   return !!step && (step._kind === "todo" || step.name === "todowrite");
 }
 
-function outcome(step: EffectStep): Record<string, unknown> | null {
+export function outcome(step: EffectStep): Record<string, unknown> | null {
   const r = step.result;
   if (r && typeof r === "object") return r as Record<string, unknown>;
   if (typeof r !== "string" || !r) return null;

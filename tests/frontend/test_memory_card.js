@@ -434,7 +434,7 @@ t("MIROIR : un step mémoire EN ÉCHEC reconstruit s'affiche bien", () => {
   assert.equal(r[0].action, "add");
 });
 
-// ── Liste de tâches : RIEN dans le fil (chip de la barre de prompt) ──
+// ── Liste de tâches : ligne à part (TaskEffect.vue), hors effets mémoire ──
 
 const tache = (res, extra) =>
   Object.assign(
@@ -448,7 +448,7 @@ const tache = (res, extra) =>
   );
 const effets = (steps) => depuisBac(M.effectLinesFor({ toolSteps: steps }));
 
-t("todowrite : aucune ligne dans le fil (terminé, en cours, refusé)", () => {
+t("todowrite : hors des effets mémoire (terminé, en cours, refusé)", () => {
   assert.deepStrictEqual(
     effets([
       tache({ done: 1, total: 3, in_progress: "B", completed_now: ["A"] }),
@@ -474,7 +474,7 @@ t("effets : seules les écritures mémoire restent, dans l'ordre des appels", ()
   );
 });
 
-t("toolStepsForDisplay retire todowrite (chip de la barre de prompt)", () => {
+t("toolStepsForDisplay retire todowrite (ligne à part)", () => {
   const steps = [tache({ done: 0, total: 1 }), { _kind: "todo", name: "x" }, { name: "shell" }];
   assert.deepStrictEqual(
     depuisBac(M.toolStepsForDisplay(steps)).map((s) => s.name),
@@ -482,7 +482,7 @@ t("toolStepsForDisplay retire todowrite (chip de la barre de prompt)", () => {
   );
 });
 
-t("MIROIR : todowrite reconstruit est taggé « todo », absent du fil", () => {
+t("MIROIR : todowrite reconstruit est taggé « todo », hors des étapes", () => {
   const histo = [
     {
       role: "assistant",

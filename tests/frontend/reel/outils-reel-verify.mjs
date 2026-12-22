@@ -75,7 +75,7 @@ try {
     // ── Effets mémoire : en cours, au passé, dépli, Annuler, Gérer la mémoire ──
     await ouvrir(b);
     const LIGNES = '[data-effects] > .elpis-effect';
-    core.llm.scripter({ appels: [{ nom: 'memory', args: { action: 'add', store: 'user', content: 'Préfère des réponses concises' } }], tokParS: 20 }, 'Je retiens que tu préfères des réponses concises.');
+    core.llm.scripter({ appels: [{ nom: 'memory', args: { action: 'add', store: 'user', content: 'Préfère des réponses concises' } }], tokParS: 20 }, 'Compris.');
     // L'état « en cours » d'un outil en processus ne dure que quelques dizaines de ms : un observateur le capte à son rendu.
     await page.evaluate(() => {
         window.__ecritureVue = false;
@@ -135,7 +135,7 @@ try {
     await page.mouse.click(950, 300);
     await pause(250);
     v.ok('tâches : clic extérieur → repliée', await page.locator(ITEMS).count() === 0);
-    v.ok('tâches : aucune ligne Tâches dans le fil, aucune pastille todowrite', !(await page.locator('[data-effects]').allInnerTexts()).some((t) => /Tâches/.test(t)) && !(await page.locator('details[data-pipeline] summary').allTextContents()).some((t) => /todowrite/.test(t)));
+    v.ok('tâches : leur ligne dans le fil, aucune pastille todowrite', /Tâches 1\/3\s*Écrire le test/.test(await page.locator('[data-effect-tasks]').last().innerText().catch(() => '')) && !(await page.locator('details[data-pipeline] summary').allTextContents()).some((t) => /todowrite/.test(t)));
     await ouvrir(a);
     v.ok('autre chat : pas de puce Tâches', await page.locator(PUCE).count() === 0);
     await ouvrir(c);

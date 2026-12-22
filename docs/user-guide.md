@@ -387,7 +387,7 @@ The **Déroulé** (Unfolding) setting, in Paramètres › **Chat** › **Afficha
 
 [The Tâches chip opens the list kept by the assistant](media/aide/chat-liste-de-taches.webm)
 
-For work in several steps, the assistant keeps its own task list. A **Tâches 1/4** chip then appears in the composer: one task done out of four.
+For work in several steps, the assistant keeps its own task list. A **Tâches 1/4** chip then appears in the composer: one task done out of four. Each update also leaves a line in the chat; click it to see the list at that moment.
 
 1. Click the chip. The **Tâches de la session** (Session tasks) list opens; finished tasks are crossed out.
 2. Click elsewhere, or the cross, to close it.

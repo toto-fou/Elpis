@@ -387,7 +387,7 @@ Le réglage **Déroulé**, dans Paramètres › **Chat** › **Affichage**, chan
 
 [La puce Tâches ouvre la liste tenue par l'assistant](../media/aide/chat-liste-de-taches.webm)
 
-Pour un travail en plusieurs étapes, l'assistant tient sa propre liste de tâches. Une puce **Tâches 1/4** apparaît alors dans la barre de saisie : une tâche faite sur quatre.
+Pour un travail en plusieurs étapes, l'assistant tient sa propre liste de tâches. Une puce **Tâches 1/4** apparaît alors dans la barre de saisie : une tâche faite sur quatre. Chaque mise à jour laisse aussi une ligne dans la conversation ; cliquez dessus pour voir la liste à ce moment.
 
 1. Cliquez sur la puce. La liste **Tâches de la session** s'ouvre ; les tâches faites sont barrées.
 2. Cliquez ailleurs, ou sur la croix, pour la refermer.

@@ -13,6 +13,7 @@ import StepsLine from "../tools/StepsLine.vue";
 import LaunchLine from "../tools/LaunchLine.vue";
 import CompactionMarker from "./CompactionMarker.vue";
 import MemoryEffect from "./MemoryEffect.vue";
+import TaskEffect from "./TaskEffect.vue";
 import ThinkingLine from "./ThinkingLine.vue";
 
 const props = defineProps<{ entry: MessageEntry }>();
@@ -146,6 +147,7 @@ const detachedRest = computed(() => {
           @compact="(o: boolean) => thread.setMsgUi(entry, { _compactOpen: o })"
         />
       </div>
+      <TaskEffect v-else-if="b.k === 'taches'" class="mb-1" :step="b.step" :first="b.first" />
       <div v-else-if="b.k === 'memoire' && memoryLines[b.index]" class="elpis-effects mb-1" data-effects>
         <MemoryEffect :line="memoryLines[b.index]!" />
       </div>

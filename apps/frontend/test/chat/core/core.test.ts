@@ -893,9 +893,11 @@ describe("tour complet", () => {
     expect(turnTimeline(m).map(cles)).toEqual([
       "R:je planifie",
       "T:Je prépare le plan.",
+      "taches",
       "etapes",
       "R:je coche",
       "T:Tâches cochées.",
+      "taches",
       "R:je conclus",
     ]);
     const fin = turnTimeline(m).at(-1);

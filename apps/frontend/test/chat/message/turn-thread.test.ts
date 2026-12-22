@@ -108,6 +108,7 @@ describe("chronologieTour", () => {
       "t:1",
       "a:2",
       "m:3",
+      "l:4",
       "c:5",
       "e:6",
       "r:fin",
@@ -135,7 +136,7 @@ describe("chronologieTour", () => {
       ],
       thinking: "je réfléchis",
     });
-    expect(blocs.map((b) => b.key)).toEqual(["r:1", "t:0", "e:1"]);
+    expect(blocs.map((b) => b.key)).toEqual(["r:1", "t:0", "l:0", "e:1"]);
     const deux = turnTimeline({
       segTexts: ["Je planifie."],
       toolSteps: [
@@ -143,7 +144,41 @@ describe("chronologieTour", () => {
         { name: "chart_bar", status: "done", seg: 0, thinking: "je réfléchis" },
       ],
     });
-    expect(deux.map((b) => b.key)).toEqual(["r:0", "t:0", "e:1"]);
+    expect(deux.map((b) => b.key)).toEqual(["r:0", "t:0", "l:0", "e:1"]);
+  });
+
+  it("liste de tâches : chaque appel garde sa ligne entre deux réflexions, la liste du moment au clic", async () => {
+    const appel = (checklist: string, thinking: string): ToolStep => ({
+      name: "todowrite",
+      status: "done",
+      seg: 0,
+      thinking,
+      args: { todos: [] },
+      result: JSON.stringify({ ok: true, checklist }),
+    });
+    const hote = monter({
+      role: "assistant",
+      toolSteps: [
+        appel("1. [in_progress] Lire\n2. [pending] Écrire", "un"),
+        appel("1. [completed] Lire\n2. [in_progress] Écrire\nle test", "deux"),
+        appel("1. [completed] Lire\n2. [cancelled] Écrire", "trois"),
+        { ...appel("", "quatre"), result: '{"ok":false,"error":"validation"}' },
+      ],
+    });
+    const lignes = [...hote.querySelectorAll("[data-effect-tasks]")];
+    expect(lignes.map((l) => l.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+      "Tâches créées2 tâches",
+      "Tâches 1/2Écrire le test",
+      "Tâches terminées1/2",
+      "Échec de la mise à jour des tâches",
+    ]);
+    lignes[1]?.querySelector("button")?.click();
+    await nextTick();
+    expect([...lignes[1]!.querySelectorAll("li")].map((l) => l.dataset["taskStatus"])).toEqual([
+      "completed",
+      "in_progress",
+    ]);
+    expect(lignes[1]?.querySelector(".animate-spin")).toBeNull();
   });
 
   it("réflexion en cours (rien d'écrit après) : vivante", () => {

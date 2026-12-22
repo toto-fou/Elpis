@@ -798,11 +798,9 @@
     },
     "application": {
       "title": "Application",
-      "help": "History and locations on disk.",
+      "help": "Conversation history.",
       "recent_help": "Beyond that, the oldest are archived.",
-      "recent": "Recent chats",
-      "sandboxes_help": "One subfolder per user.",
-      "sandboxes": "Sandboxes folder"
+      "recent": "Recent chats"
     },
     "features": {
       "title": "Features",

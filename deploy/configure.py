@@ -46,6 +46,7 @@ ROOT = Path(__file__).resolve().parents[1]
 log = logging.getLogger("elpis.deploy")
 CONFIG = ROOT / "config.json"
 ENV_FILE = ROOT / ".env"
+ENV_EXAMPLE = ROOT / ".env.example"
 # Data folder: checked and given by ./elpis.
 USER_DB = Path(os.environ.get("ELPIS_DATA_DIR") or ROOT) / "user_db"
 # Commandes du core (base, compte administrateur, connecteur cloud) : bundle construit par install.sh.
@@ -626,8 +627,13 @@ def read_env_file() -> Dict[str, str]:
     for line in texte.splitlines():
         if "=" in line and not line.lstrip().startswith("#"):
             k, v = line.split("=", 1)
-            out[k.strip()] = v.strip().strip('"')
+            out[env_key(k)] = v.strip().strip('"')
     return out
+
+
+def env_key(k: str) -> str:
+    """Name of a .env line's key, with or without ``export`` as ./elpis reads it."""
+    return re.sub(r"^export\s+", "", k.strip())
 
 
 def update_env_file(values: Dict[str, Optional[str]]) -> None:
@@ -642,11 +648,11 @@ def update_env_file(values: Dict[str, Optional[str]]) -> None:
     try:
         lines = read_text(ENV_FILE).splitlines()
     except FileNotFoundError:
-        lines = ["# Surcharges locales d'Elpis (KEY=VALUE). Lu par ./elpis et les unités systemd."]
+        lines = read_text(ENV_EXAMPLE).splitlines()
     seen = set()
     out = []
     for line in lines:
-        key = line.split("=", 1)[0].strip() if "=" in line and not line.lstrip().startswith("#") else None
+        key = env_key(line.split("=", 1)[0]) if "=" in line and not line.lstrip().startswith("#") else None
         if key in values:
             seen.add(key)
             if values[key] is not None:
@@ -1688,6 +1694,58 @@ def move_data_paths(old: str, new: str, folders: Sequence[str]) -> int:
     return 0
 
 
+# Same list as RETIRED_PATH_KEYS (packages/config/src/config-file-schema.ts): section, key, variable, default; removed with it in 0.5.0.
+RETIRED_PATH_KEYS = (
+    ("app", "db_path", "APP_DB_PATH", "user_db/app.db"),
+    ("app", "memory_dir", "APP_MEMORY_DIR", "user_db/memoire"),
+    ("app", "sandbox_dir", "APP_SANDBOX_DIR", "user_sandboxes"),
+    ("skills", "dir", "APP_SKILLS_DIR", "user_db/global_skills"),
+    ("skills", "user_dir", "APP_USER_SKILLS_DIR", None),
+    ("skins", "dir", "APP_SKINS_DIR", None),
+    ("office_preview", "cache_dir", "APP_OFFICE_CACHE_DIR", None),
+)
+
+
+def migrate_data_paths() -> int:
+    """Data folder paths taken out of config.json (``RETIRED_PATH_KEYS``): a key at its default, or whose variable .env already sets, removed; another value written to .env, then removed; kept (and still read) when .env cannot take it. Code 1: config.json or .env unreadable or not written."""
+    if not os.path.lexists(CONFIG) or not config_ecrivable():
+        return 0
+    cfg = read_config_strict(CONFIG)
+    if cfg is None:
+        warn("config.json est illisible : chemins des dossiers non repris dans .env.")
+        return 1
+    env = read_env_file()
+    to_env: Dict[str, str] = {}
+    removed: List[Tuple[Dict[str, Any], str]] = []
+    for sec, key, var, default in RETIRED_PATH_KEYS:
+        s = cfg.get(sec)
+        if not isinstance(s, dict) or key not in s:
+            continue
+        v = s[key].strip() if isinstance(s[key], str) else ""
+        custom = v != "" and v != default
+        if custom and env.get(var, "") == "":
+            if not ecrit_fichiers_operateur() or not re.fullmatch(r"[A-Za-z0-9._/+@-]+", v):
+                warn(f"config.json : {sec}.{key} gardé (lu jusqu'en 0.5.0) : écrivez {var}={v} dans .env.")
+                continue
+            to_env[var] = v
+        elif custom and env[var] != v:
+            info(f"config.json : {sec}.{key} ({v}) retiré : sans effet, {var}={env[var]} de .env prime.")
+        removed.append((s, key))
+    if not removed:
+        return 0
+    try:
+        if to_env:
+            update_env_file(to_env)
+            ok(".env : " + ", ".join(f"{k}={v}" for k, v in to_env.items()) + " (repris de config.json).")
+        for s, key in removed:
+            del s[key]
+        write_json(CONFIG, cfg)
+    except OSError as e:
+        warn(f"Chemins des dossiers non repris de config.json ({e.strerror}) : lus de config.json jusqu'en 0.5.0.")
+        return 1
+    return 0
+
+
 # =============================================================================
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="./elpis configure", description=(
@@ -1701,8 +1759,8 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--answers", metavar="FICHIER",
                    help="réponses de l'assistant (deploy/wizard.py) : aucune question")
     g.add_argument("--migrer-mcp", action="store_true",
-                   help="migrations sans question de mcp.json : relais, familles manquantes, familles du compte "
-                        "(./elpis start et upgrade)")
+                   help="migrations sans question qui suivent la version : mcp.json (relais, familles manquantes, "
+                        "familles du compte), chemins des dossiers repris de config.json dans .env (./elpis start et upgrade)")
     g.add_argument("--verifier-mcp", action="store_true",
                    help="code 1 si mcp.json vise encore l'ancien service appmcp (:8766) (./elpis doctor)")
     g.add_argument("--verifier-familles-mcp", action="store_true",
@@ -1857,7 +1915,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         migrate_sandbox_relay(chemin)
         migrate_missing_families(chemin)
         migrate_app_entries(chemin)
-        return 0
+        return migrate_data_paths()
     if a.ranger_secrets:
         return retirer_ranges(a.retirer) if a.retirer is not None else ranger_secrets(a.sortie, a.garder)
     if a.move_data_paths:
@@ -1886,6 +1944,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     interactive = (a.interactive or sys.stdin.isatty()) and not a.yes
     p = Prompter(interactive)
     os.chdir(ROOT)
+    migrate_data_paths()
+    if not ENV_FILE.exists():
+        update_env_file({})
 
     if CONFIG.exists() and not a.force:
         lue = read_config_strict(CONFIG)

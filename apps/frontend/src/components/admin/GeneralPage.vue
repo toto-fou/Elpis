@@ -14,7 +14,6 @@ const adm = useAdminDomain();
 /** Languages an instance can take as its own (not the pseudo-languages). */
 const INSTANCE_LANGUAGES = LANGUAGES.filter((l) => l.status !== "pseudo");
 const ENGINE_PLACEHOLDER = "llama.cpp";
-const SANDBOX_DIR_PLACEHOLDER = "user_sandboxes";
 </script>
 
 <template>
@@ -877,25 +876,6 @@ const SANDBOX_DIR_PLACEHOLDER = "user_sandboxes";
                 min="1"
                 max="500"
                 class="set-input adm-num"
-              />
-            </div>
-
-            <div class="adm-row">
-              <div>
-                <label
-                  class="adm-row__label"
-                  :title="t('admin:general.application.sandboxes_help')"
-                  for="cfg-sandbox-dir"
-                  >{{ t("admin:general.application.sandboxes") }}</label
-                >
-                <span class="sr-only">{{ t("admin:general.application.sandboxes_help") }}</span>
-              </div>
-              <input
-                id="cfg-sandbox-dir"
-                v-model="adm.configForm.app.sandbox_dir"
-                data-field="config:app.sandbox_dir"
-                :placeholder="SANDBOX_DIR_PLACEHOLDER"
-                class="set-input font-mono text-xs"
               />
             </div>
           </template>

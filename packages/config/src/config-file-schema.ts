@@ -627,6 +627,7 @@ const SITE_ALIAS = z.union([TEXT_FORM, z.number().refine(Number.isSafeInteger).t
 });
 
 const app = section({
+  /** Data folder paths (`db_path`, `memory_dir`, `sandbox_dir`): retired, see `RETIRED_PATH_KEYS`. */
   db_path: text("user_db/app.db"),
   max_recent_chats: int(100),
   max_upload_mb: int(50),
@@ -846,6 +847,21 @@ const voice = section({
   }),
 });
 
+/** Data folder paths that live in `.env`: their config.json key is read only when the variable is unset, with a warning unless it holds the default, until 0.5.0 (`./elpis configure` moves it to `.env`). Key, variable, default (`null`: computed). */
+export const RETIRED_PATH_KEYS: readonly (readonly [
+  key: string,
+  variable: string,
+  defaultPath: string | null,
+])[] = [
+  ["app.db_path", "APP_DB_PATH", "user_db/app.db"],
+  ["app.memory_dir", "APP_MEMORY_DIR", "user_db/memoire"],
+  ["app.sandbox_dir", "APP_SANDBOX_DIR", "user_sandboxes"],
+  ["skills.dir", "APP_SKILLS_DIR", "user_db/global_skills"],
+  ["skills.user_dir", "APP_USER_SKILLS_DIR", null],
+  ["skins.dir", "APP_SKINS_DIR", null],
+  ["office_preview.cache_dir", "APP_OFFICE_CACHE_DIR", null],
+];
+
 /** Keys of config.json read by this package; unknown keys are dropped from the view (writers keep the raw file). */
 export const configFileSchema = z.object({
   llama,
@@ -885,6 +901,7 @@ export const configFileSchema = z.object({
   office_preview: section({
     isolation: text("auto"),
     soffice_bin: text(""),
+    /** Retired, see `RETIRED_PATH_KEYS`. */
     cache_dir: text(""),
     timeout_s: int(60),
     wait_s: int(20),
@@ -902,12 +919,14 @@ export const configFileSchema = z.object({
     cache_ttl_days: int(14),
   }),
   skills: section({
+    /** `dir` and `user_dir`: retired, see `RETIRED_PATH_KEYS`. */
     dir: text("user_db/global_skills"),
     user_dir: textOrUnset(),
     char_budget: int(12000),
     index_budget: int(8000),
   }),
   skins: section({
+    /** Retired, see `RETIRED_PATH_KEYS`. */
     dir: textOrUnset(),
     // Per-skin choices: an entry that does not read is off (declared, so never the skin's own default).
     enabled: table(z.preprocess(offUnlessReadable, BOOLEAN_FORMS), { keepUnsetEntries: true }),

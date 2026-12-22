@@ -37,7 +37,7 @@ def test_the_data_and_the_paths_of_config_json_follow(instance):
     assert (r.returncode, r.stdout) == (0, f"{data}\n"), r.stderr
     assert not any((root / f).exists() for f in FOLDERS)
     assert (data / "user_sandboxes/alice/work/notes.md").read_text(encoding="utf-8") == "notes"
-    assert (root / ".env").read_text(encoding="utf-8") == f"\nELPIS_DATA_DIR={data}\n"
+    assert (root / ".env").read_text(encoding="utf-8") == (REPO / ".env.example").read_text(encoding="utf-8") + f"ELPIS_DATA_DIR={data}\n"
     assert json.loads((root / "config.json").read_text(encoding="utf-8")) == {
         "app": {"sandbox_dir": f"{data}/user_sandboxes", "context_config_path": "packages/config/context_config.json",
                 "system_prompts": {"chat": f"{data}/user_db/systems/chat.md", "title": "apps/core/systems/title.md"}},
@@ -65,6 +65,6 @@ def test_put_back_whole_when_config_json_cannot_follow(instance):
     root, data = instance
     (root / "config.json").write_text("{", encoding="utf-8")
     r = _elpis(root, "data-dir", str(data))
-    assert r.returncode == 1 and "données remises" in r.stderr, r.stderr
+    assert r.returncode == 1 and "tout est remis" in r.stderr, r.stderr
     assert all((root / f).is_dir() for f in FOLDERS) and (root / "user_sandboxes/alice/work/notes.md").exists()
     assert not any((data / f).exists() for f in FOLDERS) and not (root / ".env").exists()

@@ -33,7 +33,7 @@ import type { Env } from "./brut";
 import { parseConfigFile, recordReads, SANDBOX_IMPORT_MAX_PCT_DEFAULT } from "./config-file-schema";
 import type { ConfigFile, DesktopTargetEntry, LocalToolsOverride } from "./config-file-schema";
 import { envFlag, envFloat, envInt, envText } from "./env";
-import { reportConfigFallbacks } from "./report";
+import { reportConfigFallbacks, retiredPath } from "./report";
 import { promptFolders, promptSource } from "./system-prompts";
 
 export interface CibleDesktop {
@@ -665,7 +665,7 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const LOCAL_MCP_HOST = envText(env, "LOCAL_MCP_HOST") ?? mcp.local_host;
   const LOCAL_MCP_PORT = envInt(env, "LOCAL_MCP_PORT") ?? mcp.local_port;
   const LOCAL_MCP_SERVERS_RAW = mcp.local_servers;
-  const DB_BRUT = envText(env, "APP_DB_PATH") ?? app.db_path;
+  const DB_BRUT = envText(env, "APP_DB_PATH") ?? retiredPath("APP_DB_PATH", app.db_path);
   // The base file as written under the data folder, not resolved: the local token and the data folders follow its folder.
   const dbFolderAsWritten = path.posix.dirname(
     resolveRel(DB_BRUT.startsWith("/") ? DB_BRUT : `${DATA_DIR}/${DB_BRUT}`, DATA_DIR),
@@ -812,17 +812,26 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const AGENTS_ENABLED = task.enabled;
   const GIT_TOOL_TIMEOUT_S = clamp(5, 600, envInt(env, "APP_GIT_TOOL_TIMEOUT_S") ?? file.tools.git.timeout_s);
 
-  const SANDBOX_DIR = inData(envText(env, "APP_SANDBOX_DIR") ?? app.sandbox_dir);
-  const MEMORY_DIR = inData(trimWhiteSpace(envText(env, "APP_MEMORY_DIR") ?? app.memory_dir));
-  const SKILLS_DIR = inData(envText(env, "APP_SKILLS_DIR") ?? skills.dir);
+  const SANDBOX_DIR = inData(
+    envText(env, "APP_SANDBOX_DIR") ?? retiredPath("APP_SANDBOX_DIR", app.sandbox_dir),
+  );
+  const MEMORY_DIR = inData(
+    trimWhiteSpace(envText(env, "APP_MEMORY_DIR") ?? retiredPath("APP_MEMORY_DIR", app.memory_dir)),
+  );
+  const SKILLS_DIR = inData(envText(env, "APP_SKILLS_DIR") ?? retiredPath("APP_SKILLS_DIR", skills.dir));
   const USER_SKILLS_DIR = inData(
     envText(env, "APP_USER_SKILLS_DIR") ??
-      skills.user_dir ??
+      retiredPath("APP_USER_SKILLS_DIR", skills.user_dir) ??
       defautDonnees(dbFolder, DATA_DIR, "user_skills"),
   );
   const SKINS_DIR = inData(
-    envText(env, "APP_SKINS_DIR") ?? file.skins.dir ?? defautDonnees(dbFolder, DATA_DIR, "user_skins"),
+    envText(env, "APP_SKINS_DIR") ??
+      retiredPath("APP_SKINS_DIR", file.skins.dir) ??
+      defautDonnees(dbFolder, DATA_DIR, "user_skins"),
   );
+  // Read live by the tool host (office/apercu.ts): warned here, from the view that records no boot read.
+  if (envText(env, "APP_OFFICE_CACHE_DIR") === undefined)
+    retiredPath("APP_OFFICE_CACHE_DIR", parsed.file.office_preview.cache_dir.trim() || null);
   const SKILLS_CHAR_BUDGET = Math.max(0, envInt(env, "APP_SKILLS_CHAR_BUDGET") ?? skills.char_budget);
   const SKILLS_INDEX_BUDGET = Math.max(0, envInt(env, "APP_SKILLS_INDEX_BUDGET") ?? skills.index_budget);
 

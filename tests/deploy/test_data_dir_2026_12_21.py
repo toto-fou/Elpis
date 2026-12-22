@@ -42,7 +42,7 @@ def moved(fresh):
 
 def test_the_folder_is_created_and_kept(moved):
     root, data = moved
-    assert (root / ".env").read_text(encoding="utf-8") == f"\nELPIS_DATA_DIR={data}\n"
+    assert (root / ".env").read_text(encoding="utf-8") == (REPO / ".env.example").read_text(encoding="utf-8") + f"ELPIS_DATA_DIR={data}\n"
     assert (root / ".env").stat().st_mode & 0o777 == 0o600
     assert sorted(p.name for p in data.iterdir()) == sorted(STATE)
     assert all((data / d).stat().st_mode & 0o777 == 0o700 for d in STATE) and data.stat().st_mode & 0o005 == 0o005
@@ -198,7 +198,7 @@ def test_the_installer_log_leaves_no_data_folder_in_the_code(tmp_path, asked, en
     if logs:
         (tmp_path / "logs").mkdir()
     text = (REPO / "install.sh").read_text(encoding="utf-8")
-    body = "\n".join(re.search(rf"^{name}\(\) \{{.*?\}}$", text, re.M | (re.S if name == "journal_install" else 0))[0] for name in ("data_elsewhere", "journal_install"))
+    body = "\n".join(re.search(rf"^{name}\(\) \{{.*?\}}$", text, re.M | (re.S if name == "journal_install" else 0))[0] for name in ("env_pose", "data_elsewhere", "journal_install"))
     r = subprocess.run(["bash", "-c", f"unites_separees() {{ return 1; }}\n{body}\njournal_install"], capture_output=True, text=True, timeout=60,
                        env={"PATH": os.environ["PATH"], "ROOT": str(tmp_path), "NEW_DATA_DIR": asked})
     assert r.stdout.strip() == str(tmp_path / expected), r.stderr

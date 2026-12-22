@@ -92,7 +92,7 @@ def depot(tmp_ouvert):
     r = tmp_ouvert / "elpis"
     for d in ("deploy/node", "apps/core/dist", "apps/toolhost/dist", "venv/bin", "user_db/run", "logs"):
         (r / d).mkdir(parents=True)
-    for f in ("elpis", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/node/relance.sh", "deploy/prerequis-apt.sh",
+    for f in ("elpis", ".env.example", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/node/relance.sh", "deploy/prerequis-apt.sh",
               "deploy/prerequis-apt.txt", "deploy/droits.py"):
         shutil.copy2(REPO / f, r / f)
     shutil.copytree(REPO / "deploy/systemd", r / "deploy/systemd")

@@ -74,13 +74,13 @@ chunks (editor, language workers) imported only when the editor opens. License t
 
 | Component | Version | License | Files (npm package) | Upstream |
 |---|---|---|---|---|
-| Vue.js (esm-bundler build with the template compiler; `@vue/*` packages) | 3.5.47 | MIT | entry chunk (`vue`) | https://github.com/vuejs/core |
+| Vue.js (esm-bundler build with the template compiler; `@vue/*` packages) | 3.5.48 | MIT | entry chunk (`vue`) | https://github.com/vuejs/core |
 | marked | 17.0.6 | MIT | entry chunk (`marked`) | https://github.com/markedjs/marked |
 | DOMPurify | 3.5.1 | Apache-2.0 OR MPL-2.0 (Apache-2.0 retained) | entry chunk (`dompurify`) | https://github.com/cure53/DOMPurify |
 | Zod (schemas of `@elpis/contracts`, network validation) | 4.6.7 | MIT | entry chunks (`zod`) | https://github.com/colinhacks/zod — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
 | i18next (interface languages, through `@elpis/i18n`) | 27.2.12 | MIT | entry chunks (`i18next`) | https://github.com/i18next/i18next — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
 | i18next-vue | 5.4.0 | MIT | entry chunks (`i18next-vue`) | https://github.com/i18next/i18next-vue — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
-| highlight.js (browser build and `github-dark` theme) | 11.12.0 | BSD-3-Clause | `highlight.min.js`, `styles/github-dark.min.css` (`@highlightjs/cdn-assets`) | https://github.com/highlightjs/highlight.js |
+| highlight.js (browser build and `github-dark` theme) | 11.13.0 | BSD-3-Clause | `highlight.min.js`, `styles/github-dark.min.css` (`@highlightjs/cdn-assets`) | https://github.com/highlightjs/highlight.js |
 | Mermaid | 11.17.2 | MIT | `dist/mermaid.min.js` (`mermaid`) | https://github.com/mermaid-js/mermaid |
 | Apache ECharts (chat charts) | 6.1.0 | Apache-2.0 (NOTICE and embedded d3.js BSD-3-Clause parts in `THIRD_PARTY_LICENSES/echarts.txt`) | `dist/echarts.min.js`, `i18n/langFR.js` (`echarts`) | https://github.com/apache/echarts |
 | ZRender (bundled in `echarts.min.js`) | 6.1.0 | BSD-3-Clause | `dist/echarts.min.js` (`echarts`) | https://github.com/ecomfe/zrender |
@@ -159,7 +159,7 @@ BSD-3-Clause, 0BSD, Unlicense) are accepted: the build stops on any other.
 | @fastify/multipart | 10.1.9 | MIT |
 | @fastify/proxy-addr | 5.1.1 | MIT |
 | @fastify/send | 4.2.1 | MIT |
-| @fastify/websocket | 11.3.7 | MIT |
+| @fastify/websocket | 11.3.8 | MIT |
 | @lukeed/ms | 2.0.2 | MIT |
 | @modelcontextprotocol/sdk | 1.32.2 | MIT |
 | @pinojs/redact | 0.4.0 | MIT |
@@ -277,7 +277,7 @@ the core bundle.
 | @fastify/merge-json-schemas | 0.2.1 | MIT |
 | @fastify/multipart | 10.1.9 | MIT |
 | @fastify/proxy-addr | 5.1.1 | MIT |
-| @fastify/websocket | 11.3.7 | MIT |
+| @fastify/websocket | 11.3.8 | MIT |
 | @modelcontextprotocol/sdk | 1.32.2 | MIT |
 | @pinojs/redact | 0.4.0 | MIT |
 | abstract-logging | 2.0.1 | MIT |

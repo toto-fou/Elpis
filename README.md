@@ -131,7 +131,7 @@ time spent and the last lines of the current step. When it ends, the steps
 and the summary stay in the terminal; on a failure, the failed step, its last
 lines and the path of the installation log. The full output goes to that log
 (`/var/log/elpis-install.log` under root, otherwise `logs/install.log`, or `.install.log`
-with one account per service). With
+with one account per service or a separate data folder). With
 `--plain`, `--yes` or no terminal, the output scrolls as plain text instead.
 
 On the system side, it installs with `apt-get` (no questions, `apt-get update`
@@ -236,6 +236,7 @@ sudo ./elpis service install   # systemd services
 | `--no-browser` | without the browser service |
 | `--sandbox build\|pull\|none`, `--pull IMAGE` | sandbox image built, pulled, or none |
 | `--db sqlite\|postgres-local\|external` | database: SQLite file (default), PostgreSQL set up on the machine (`postgresql` package installed by apt), or an existing PostgreSQL server |
+| `--data-dir <dir>` | data folder outside the code (database, sandboxes, backups), such as `/var/lib/elpis`; first installation only |
 | `--offline <dir>` | no network, from a package built by `make_release.sh` (apt: LAN mirror or OS media) |
 | `--no-apt` | apt packages checked, never installed: if any is missing, the apt command to run, then stop |
 | `--skip-system` | apt packages neither checked nor installed (other systems) |

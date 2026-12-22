@@ -128,7 +128,7 @@ l'étape en cours. À la fin, les étapes et le bilan restent dans le terminal ;
 en cas d'échec, l'étape en cause, ses dernières lignes et le chemin du journal
 de l'installation. Toute la sortie va dans ce journal
 (`/var/log/elpis-install.log` sous root, sinon `logs/install.log`, ou `.install.log`
-avec un compte par service). Avec
+avec un compte par service ou un dossier des données à part). Avec
 `--plain`, `--yes` ou sans terminal, la sortie défile en texte simple.
 
 Côté système, il installe par `apt-get` (sans question, `apt-get update`
@@ -231,6 +231,7 @@ sudo ./elpis service install   # services systemd
 | `--no-browser` | sans le service navigateur |
 | `--sandbox build\|pull\|none`, `--pull IMAGE` | image sandbox construite, tirée, ou aucune |
 | `--db sqlite\|postgres-local\|external` | base de données : fichier SQLite (défaut), PostgreSQL préparé sur la machine (paquet `postgresql` installé par apt), ou serveur PostgreSQL existant |
+| `--data-dir <dossier>` | dossier des données hors du code (base, sandboxes, sauvegardes), par exemple `/var/lib/elpis` ; première installation seulement |
 | `--offline <dir>` | sans réseau, depuis un paquet produit par `make_release.sh` (apt : miroir du LAN ou support de l'OS) |
 | `--no-apt` | paquets apt vérifiés, jamais installés : s'il en manque, la commande apt à lancer, puis arrêt |
 | `--skip-system` | paquets apt ni vérifiés ni installés (autre système) |

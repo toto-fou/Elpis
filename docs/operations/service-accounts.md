@@ -44,7 +44,7 @@ and IPC, no namespace, same memory and task limits; only the bubblewrap probe of
 runs without the settings bubblewrap cannot live with); its
 environment goes through a file only root can read (`EnvironmentFile=`, removed afterwards), never
 through the unit's properties. Older systemd: `runuser -u elpis-admin`. Root reads no path from `config.json`: the data folders it prepares come
-from `.env` (or root's environment) and the installation's defaults, and the units fix them for
+from `.env` (or root's environment; `ELPIS_DATA_DIR`: `.env` only) and the installation's defaults, and the units fix them for
 the services (`APP_SANDBOX_DIR`, `APP_DB_PATH`, `APP_MEMORY_DIR`,
 `APP_SKILLS_DIR`, `APP_USER_SKILLS_DIR`, `APP_SKINS_DIR`,
 `APP_FILE_HISTORY_DIR`, `APP_OFFICE_CACHE_DIR`, `CHART_CACHE_DIR`), so that a path setting of

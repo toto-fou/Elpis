@@ -8,6 +8,8 @@
 #                                sandbox, voix, base, compte admin) ; avec des
 #                                options : sans assistant.  --yes = sans
 #                                question ; --help = toutes les options
+#  ./elpis data-dir [DOSSIER]    dossier des données ; DOSSIER (/var/lib/elpis) :
+#                                le choisit, avant la première configuration
 #  ./elpis start [--foreground]  démarre outils, app et admin (core
 #                                Node, apps/core/dist/main.mjs) ; attend
 #                                /api/health de main et admin (120 s au plus,
@@ -62,8 +64,10 @@ ROOT="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 cd "$ROOT"
 VENV="$ROOT/venv"
 PY="$VENV/bin/python"
-RUN_DIR="$ROOT/user_db/run"
-LOG_DIR="$ROOT/logs"
+# Folder of the instance's data: ELPIS_DATA_DIR of .env only (place_data), the code folder without it; the console account cannot read .env, root gives it the value (app_console).
+data_in() { DATA_DIR="${1%/}"; RUN_DIR="$DATA_DIR/user_db/run"; LOG_DIR="$DATA_DIR/logs"; }
+[ "$(id -un)" = elpis-admin ] || unset ELPIS_DATA_DIR
+data_in "${ELPIS_DATA_DIR:-$ROOT}"
 SERVICES=(toolhost main admin)
 # Services retirés : leurs unités systemd sont supprimées par « service install » et « service remove », leurs processus arrêtés par « stop » ; leurs données restent.
 SERVICES_RETIRES=(appmcp tools browser rag qdrant)
@@ -280,8 +284,8 @@ _ligne_env() {
 # Dossiers que la console écrit, comme son unité : état de la racine, journaux, config.json, dossier de la base et chemins fixés par les unités (validés par chemins_separes).
 ecritures_console() {
     local e
-    printf '%s\n' "$ROOT/user_db" "$LOG_DIR" "$ROOT/user_skins" "$ROOT/user_skills" \
-        "$AUDIT_DIR_SYS" "$APPLOG_DIR_SYS" "$CONFIG_SYS" "/run/$UNIT_PREFIX" "$(dirname -- "${DB_FICHIER:-$ROOT/user_db/app.db}")"
+    printf '%s\n' "$DATA_DIR/user_db" "$LOG_DIR" "$DATA_DIR/user_skins" "$DATA_DIR/user_skills" \
+        "$AUDIT_DIR_SYS" "$APPLOG_DIR_SYS" "$CONFIG_SYS" "/run/$UNIT_PREFIX" "$(dirname -- "${DB_FICHIER:-$DATA_DIR/user_db/app.db}")"
     for e in "${CHEMINS_FIXES[@]}"; do [ "${e%%=*}" = APP_DB_PATH ] || printf '%s\n' "${e#*=}"; done
 }
 
@@ -392,6 +396,7 @@ cmd_configure() {
         else app_console bash "$ROOT/elpis" configure "${a[@]}"; fi
         return
     fi
+    ELPIS_DATA_DIR="$(cmd_data_dir)" || exit 1; export ELPIS_DATA_DIR
     # Opérateur d'unités à un compte par service : les options que deploy/configure.py sert avant tout, sans le core (jamais les options dans le message : elles peuvent porter des secrets).
     if operateur_separe; then
         case " $* " in
@@ -549,6 +554,53 @@ charger_env() {
         fi
         export "$cle=$val"; ENV_PAIRES+=("$cle=$val")
     done < "$ROOT/.env"
+    val="${ELPIS_DATA_DIR:-}"
+    [ -n "$val" ] || return 0
+    grep -qxF -e "ELPIS_DATA_DIR=$val" -e "ELPIS_DATA_DIR=\"$val\"" -e "ELPIS_DATA_DIR='$val'" "$ROOT/.env" \
+        || die "$ROOT/.env : systemd lit cette ligne autrement ; écrivez-la ainsi, seule : ELPIS_DATA_DIR=$val"
+    [ "${val%/}" = "$DATA_DIR" ] || place_data "$val"
+}
+
+# Data folder used once checked: real path, holding user_db (disk not mounted, or data still in the code folder: the services would start on an empty instance).
+place_data() {
+    local d="${1%/}"
+    data_path_allowed "$d"
+    [ "$(realpath -e -- "$d/." 2>/dev/null)" = "$d" ] || die "Dossier des données $d : absent, ou chemin qui passe par un lien."
+    [ -d "$d/user_db" ] || die "Dossier des données $d : aucune donnée ici (disque non monté, ou données encore dans $ROOT)."
+    data_in "$d"
+}
+
+# Path that may hold the instance's data: /var/lib/elpis, or a folder root may open to the services (chemin_etat_sur), outside the code; stops otherwise.
+data_path_allowed() {
+    _chemin_unite "Dossier des données" "$1"
+    [ "$1" = "$SYS_PREFIXE/var/lib/$UNIT_PREFIX" ] || { [[ "$1/" != "$ROOT/"* ]] && (chemin_etat_sur "$1"); } \
+        || die "Dossier des données $1 refusé : choisissez $SYS_PREFIXE/var/lib/$UNIT_PREFIX, ou un dossier réservé à Elpis, hors du code."
+}
+
+# .env read; as root, checked first.
+lire_env() { if [ "$(id -u)" -eq 0 ]; then charger_env_sur; else charger_env; fi; }
+
+# Data folder for a command that does not read .env: read only when it sets one.
+load_data_dir() { [ "$ENV_CHARGE" = 1 ] || ! grep -qs ELPIS_DATA_DIR "$ROOT/.env" || lire_env; }
+
+# data-dir [FOLDER [--dry-run]]: prints the data folder; FOLDER: checked, created, then set in .env, for an instance that has no data yet.
+cmd_data_dir() {
+    local d op
+    load_data_dir
+    d="$(realpath -m -- "${1:-$DATA_DIR}")"
+    if [ "$d" != "$DATA_DIR" ]; then
+        [ "$DATA_DIR" = "$ROOT" ] && [ -z "$(ls -d -- "$ROOT"/{user_db,config.json} 2>/dev/null)" ] \
+            || die "Dossier des données : déjà choisi ($DATA_DIR). Il se choisit à la première installation."  # neither there: nothing listed
+        data_path_allowed "$d"
+        [ ! -e "$d" ] || [ -z "$(find "$d" -mindepth 1 \( -path "$d/audit" -o -path "$d/lost+found" \) -prune -o ! -type d -print -quit 2>&1)" ] \
+            || die "Dossier des données $d : il contient déjà des fichiers. Choisissez un dossier vide ; pour reprendre les données d'une instance, écrivez ELPIS_DATA_DIR=$d dans $ROOT/.env."
+        [ "${2:-}" != --dry-run ] || { printf '%s\n' "$d"; return; }
+        op="$(operateur)"
+        install -d -m 0700 -o "$op" -g "$(id -gn "$op")" -- "$d"/{user_db,user_sandboxes,user_skills,user_skins,backups,logs} && place_data "$d" \
+            && (umask 077 && printf '\nELPIS_DATA_DIR=%s\n' "$d" >> "$ROOT/.env") && chown --reference="$ROOT" -- "$ROOT/.env" \
+            || die "Dossier des données $d non préparé (voir ci-dessus)."
+    fi
+    printf '%s\n' "$DATA_DIR"
 }
 
 # .env sous root et un compte par service : absent, ou fichier ordinaire de root ou de l'opérateur qu'aucun compte des services ne peut écrire ni remplacer (deploy/droits.py sur), sinon arrêt ; puis lu comme des données.
@@ -574,10 +626,10 @@ charger_instance() {
         SANDBOX_DIR="$(core_cmd config SANDBOX_DIR 2>/dev/null)" \
             || die "Dossier des sandboxes illisible par le core (bundle d'une autre version, ou Node inutilisable) : ./install.sh, ou ./install.sh --offline <paquet de cette version>"
     fi
-    [ -n "$SANDBOX_DIR" ] || SANDBOX_DIR="$ROOT/user_sandboxes"
+    [ -n "$SANDBOX_DIR" ] || SANDBOX_DIR="$DATA_DIR/user_sandboxes"
     # Cache des graphiques : écrit par le core, relu par l'hôte d'outils ; un même dossier privé pour tous.
     CHART_DIR="${CHART_CACHE_DIR:-$RUN_DIR/charts}"
-    mkdir -p "$RUN_DIR" "$LOG_DIR" "$ROOT/user_db/logs"
+    mkdir -p "$RUN_DIR" "$LOG_DIR" "$DATA_DIR/user_db/logs"
     # Sous root (service install, backup), jamais un dossier choisi par config.json : service install crée ou refuse celui des sandboxes.
     [ "$(id -u)" -eq 0 ] || mkdir -p "$SANDBOX_DIR"
 }
@@ -588,16 +640,16 @@ charger_chemins_separes() {
     if [ "$(id -u)" -ne 0 ] && [ -L "$ROOT/config.json" ] && [ ! -f "$ROOT/config.json" ]; then
         die "config.json illisible pour ce compte ($(readlink -- "$ROOT/config.json")) : membre du groupe $GROUPE_DONNEES dans une nouvelle session, ou sudo."
     fi
-    if [ "$(id -u)" -eq 0 ]; then charger_env_sur; else charger_env; fi
+    lire_env
     NODE="$(node_bin)"; BIND_DEFAULT=127.0.0.1
     chemins_separes
 }
 
-# chemin_absolu CHEMIN : absolu (relatif à la racine), « // », « . » et « .. » résolus sans lire le disque ; un chemin à fin de ligne est rendu tel quel (refusé ensuite).
+# chemin_absolu CHEMIN : absolu (relatif au dossier des données), « // », « . » et « .. » résolus sans lire le disque ; un chemin à fin de ligne est rendu tel quel (refusé ensuite).
 chemin_absolu() {
     local p="$1" c r=() parties=()
     case "$p" in *$'\n'*|*$'\r'*) printf '%s' "$p"; return ;; esac
-    [[ "$p" == /* ]] || p="$ROOT/$p"
+    [[ "$p" == /* ]] || p="$DATA_DIR/$p"
     IFS=/ read -r -a parties <<< "$p"
     for c in "${parties[@]}"; do
         case "$c" in ''|.) ;; ..) [ "${#r[@]}" -eq 0 ] || unset 'r[-1]' ;; *) r+=("$c") ;; esac
@@ -607,7 +659,7 @@ chemin_absolu() {
 
 # defaut_donnees DOSSIER_BASE NOM DÉFAUT : défaut d'un dossier de données comme le core (defautDonnees) : DÉFAUT (relatif à la racine) si la base est dans user_db, sinon NOM près de la base, sauf s'il manque et que l'ancien dossier n'est pas vide.
 defaut_donnees() {
-    [ "$1" != "$ROOT/user_db" ] || { printf '%s\n' "$3"; return; }
+    [ "$1" != "$DATA_DIR/user_db" ] || { printf '%s\n' "$3"; return; }
     if [ ! -e "$1/$2" ] && [ -n "$(ls -A -- "$(chemin_absolu "$3")" 2>/dev/null)" ]; then printf '%s\n' "$3"; else printf '%s\n' "$1/$2"; fi  # missing folder counts as empty
 }
 
@@ -826,6 +878,7 @@ refuser_racine_separee() {
 # Le core d'abord, main et admin ensemble : les outils servent encore pendant qu'il finit.
 cmd_stop() {
     local i s
+    load_data_dir
     arreter main admin
     for (( i=${#SERVICES[@]}-1; i>=0; i-- )); do
         s="${SERVICES[$i]}"
@@ -883,6 +936,7 @@ cmd_logs() {
         exit "${PIPESTATUS[0]}"
     fi
     local files=()
+    load_data_dir
     if [ -n "$svc" ]; then files=("$LOG_DIR/$svc.log"); else files=("$LOG_DIR"/*.log); fi
     [ -e "${files[0]}" ] || die "Aucun journal dans $LOG_DIR."
     if [ "$(id -u)" -eq 0 ] || separe_vise; then poser_droits journal $([ "$follow" -eq 1 ] && echo --suivre) "${files[@]}"; exit $?; fi
@@ -970,11 +1024,11 @@ _chemins_hors_depot() {
 _ecritures_du_service() {
     local d s l=() vu=" " ro=() closed=""
     case "$1" in
-        main|admin) l=("$ROOT/user_db" "$LOG_DIR" "$ROOT/user_skins" "$ROOT/user_skills" "$CHART_DIR"
+        main|admin) l=("$DATA_DIR/user_db" "$LOG_DIR" "$DATA_DIR/user_skins" "$DATA_DIR/user_skills" "$CHART_DIR"
                        "$AUDIT_DIR_SYS" "$APPLOG_DIR_SYS")
                     if [ "$MODE_COMPTES" = separes ]; then ro=("$(fixe APP_FILE_HISTORY_DIR)" "$(fixe APP_OFFICE_CACHE_DIR)"); else l+=("$SANDBOX_DIR"); fi
                     [ "$1" = main ] || l+=("$CONFIG_SYS") ;;
-        toolhost)   l=("$ROOT/user_db" "$LOG_DIR" "$SANDBOX_DIR" "$CHART_DIR" "$AUDIT_DIR_SYS")
+        toolhost)   l=("$DATA_DIR/user_db" "$LOG_DIR" "$SANDBOX_DIR" "$CHART_DIR" "$AUDIT_DIR_SYS")
                     [ "$MODE_COMPTES" != separes ] || closed="$(fixe APP_MEMORY_DIR)" ;;
     esac
     while IFS=$'\t' read -r s d; do
@@ -1003,7 +1057,7 @@ _protection_home() {
     local d maison
     maison="$(getent passwd "$1" 2>/dev/null | cut -d: -f6)"  # unknown user: empty home handled by caller
     shift
-    for d in "$ROOT" "$SANDBOX_DIR" "$CHART_DIR" "$maison" "${PLAYWRIGHT_BROWSERS_PATH:-}" \
+    for d in "$ROOT" "$DATA_DIR" "$SANDBOX_DIR" "$CHART_DIR" "$maison" "${PLAYWRIGHT_BROWSERS_PATH:-}" \
              "${SSL_CERT_FILE:-}" "${SSL_CERT_DIR:-}" "${NODE_EXTRA_CA_CERTS:-}" "${GIT_SSL_CAINFO:-}" \
              "${ELPIS_SANDBOX_IMAGE_TAR:-}" "$@"; do
         case "$d" in /home|/home/*|/root|/root/*|/run/user|/run/user/*) echo read-only; return 0 ;; esac
@@ -1071,7 +1125,7 @@ _env_unite() { _env_retire "${1%%=*}"; SPEC_ENV+=("$1"); }
 # Dossier de la base pour root : celui d'APP_DB_PATH (environnement, .env), sinon user_db ; celui du core (DOSSIER, config.json compris) doit être le même, sinon rien, avec la marche à suivre.
 base_sure() {
     local b="${APP_DB_PATH:-user_db/app.db}"
-    [[ "$b" == /* ]] || b="$ROOT/$b"
+    [[ "$b" == /* ]] || b="$DATA_DIR/$b"
     b="${b%/*}"
     if [ "$(realpath -m -- "$b")" = "$(realpath -m -- "$1")" ]; then printf '%s\n' "$b"; return 0; fi
     warn "Base de config.json ($1) non confirmée par APP_DB_PATH (.env) : secrets et droits de ce dossier non posés (APP_DB_PATH=$1/… dans .env, puis sudo ./elpis service install)."
@@ -1097,7 +1151,7 @@ _render_units() {
         case "$(fixe APP_MEMORY_DIR)/" in "$SANDBOX_DIR/"*) die "APP_MEMORY_DIR ($(fixe APP_MEMORY_DIR)) est dans le dossier des sandboxes, que seul l'hôte d'outils écrit avec un compte par service : retirez-le de .env (défaut : user_db/memoire), puis relancez sudo ./elpis service install." ;; esac
         avertir_chemins_config
     else
-        db="$(core_cmd config DB_PATH 2>/dev/null)"; db="${db:-$ROOT/user_db/app.db}"; BASE_DONNEES="$(base_sure "${db%/*}")"  # core unavailable: default path
+        db="$(core_cmd config DB_PATH 2>/dev/null)"; db="${db:-$DATA_DIR/user_db/app.db}"; BASE_DONNEES="$(base_sure "${db%/*}")"  # core unavailable: default path
         groupe="$(id -gn "$run_user" 2>/dev/null)" || die "Groupe de $run_user introuvable (id -gn)."  # die reports the failure
         _mot_unite "Groupe de $run_user" "$groupe" nom
         run="0700 $run_user $groupe"; COMPTE_ETAT="$run_user"
@@ -1109,8 +1163,8 @@ _render_units() {
         "$CHART_DIR" "${db%/*}" "$nav" "$CLES_SYS"; printf '%s\n' "$ecr" | cut -s -f2)
     for e in "${valeurs[@]}"; do [ -z "$e" ] || _chemin_unite "Chemin d'unité" "$e"; done
     mapfile -t hors < <(printf '%s\n' "$ecr" | cut -s -f2; printf '%s\n' "${NODE:-}" "$nav"; readlink -f "${PY:-}" 2>/dev/null)  # missing interpreter: no path to check
-    GAB=([PREFIX]="$UNIT_PREFIX" [RUN]="$run" [ROOT]="$ROOT" [BASE]="${db%/*}" [VAULT_KEY_SYS]="$VAULT_KEY_SYS"
-         [VAULT_KEY_REPLI]="$repli" [AUDIT_KEY_SYS]="$AUDIT_KEY_SYS" [AFTER_DB]="${db_unit:+ $db_unit}" [WANTS_DB]="${db_unit:+Wants=$db_unit}"
+    GAB=([PREFIX]="$UNIT_PREFIX" [RUN]="$run" [ROOT]="$ROOT" [DATA]="$DATA_DIR" [BASE]="${db%/*}" [VAULT_KEY_SYS]="$VAULT_KEY_SYS"
+         [VAULT_KEY_REPLI]="$repli" [AUDIT_KEY_SYS]="$AUDIT_KEY_SYS" [AFTER_DB]="${db_unit:+ $db_unit}" [WANTS_DB]="${db_unit:+Wants=$db_unit}" [MOUNT]="$([ "$DATA_DIR" = "$ROOT" ] || printf '%s=%s\n' RequiresMountsFor "$DATA_DIR" AssertPathIsDirectory "$DATA_DIR/user_db")"
          [PROTECT_HOME]="$(_protection_home "$([ "$MODE_COMPTES" = separes ] && echo "$UNIT_PREFIX-toolhost" || echo "$run_user")" "${hors[@]}")")
     for s in "${SERVICES[@]}"; do
         svc_available "$s" || { warn "$s non installé : pas d'unité."; continue; }
@@ -1162,7 +1216,7 @@ avertir_chemins_config() {
             skins.dir) nom=APP_SKINS_DIR ;; office_preview.cache_dir) nom=APP_OFFICE_CACHE_DIR ;;
             backup.remote.dest_path)
                 rw=0
-                for d in "$ROOT/user_db" "$LOG_DIR"; do case "$v/" in "$d/"*) rw=1 ;; esac; done
+                for d in "$DATA_DIR/user_db" "$LOG_DIR"; do case "$v/" in "$d/"*) rw=1 ;; esac; done
                 for d in "$SANDBOX_DIR" "$(fixe APP_FILE_HISTORY_DIR)" "$(fixe APP_OFFICE_CACHE_DIR)"; do case "$v/" in "$d/"*) rw=2 ;; esac; done
                 case "$rw" in
                     0) warn "config.json : sauvegarde distante « montée » vers $v, hors des dossiers que main et la console écrivent : à leur ouvrir (sudo systemctl edit ${UNIT_PREFIX}-main ${UNIT_PREFIX}-admin, ReadWritePaths=$v)."; ECARTS_CONFIG=$((ECARTS_CONFIG + 1)) ;;
@@ -1227,7 +1281,7 @@ mode_des_comptes() {
     local ferme
     MODE_COMPTES=separes
     if [ "${ELPIS_COMPTE_UNIQUE:-0}" = 1 ]; then MODE_COMPTES=unique
-    elif ferme="$(dossier_ferme "$ROOT")"; then avertir_repli "$ferme"
+    elif ferme="$(dossier_ferme "$ROOT" || dossier_ferme "$DATA_DIR")"; then avertir_repli "$ferme"
     elif [ "$(id -u)" -eq 0 ] && id -u "$UNIT_PREFIX-main" >/dev/null 2>&1 \
             && ferme="$(chemin_refuse "$UNIT_PREFIX-main" r "$ROOT/elpis" r "$CORE_DIST/main.mjs" x "$NODE")"; then
         avertir_repli "$ferme"
@@ -1282,8 +1336,8 @@ chemin_etat_sur() {
     [ -z "${ETAT_VU[$1]+x}" ] || return "${ETAT_VU[$1]}"
     if [[ "$d" != /?* || "$d/" == */./* || "$d/" == */../* || "$d" == *//* ]]; then
         pourquoi="chemin relatif ou avec . ou .."
-    elif [[ "$d/" == "$ROOT/"* ]]; then
-        case "${d#"$ROOT"/}/" in user_db/*|user_sandboxes/*|logs/*|user_skins/*|user_skills/*) ;; *) pourquoi="dans le dépôt, hors de ses dossiers d'état" ;; esac
+    elif [[ "$d/" == "$DATA_DIR/"* || "$d/" == "$ROOT/"* ]]; then
+        case "${d#"$DATA_DIR"/}/" in user_db/*|user_sandboxes/*|logs/*|user_skins/*|user_skills/*) ;; *) pourquoi="dans le dépôt ou le dossier des données, hors des dossiers d'état" ;; esac
     elif [[ "$ROOT/" == "$d/"* ]]; then pourquoi="parent du dépôt"
     elif [ "$d" = /home ] || getent passwd | cut -d: -f6 | grep -qxF -- "$d"; then pourquoi="dossier personnel"
     elif case "$d/" in /etc/*|/run/*|/proc/*|/sys/*|/dev/*|/usr/*|/boot/*|/var/log/*|/var/lib/private/*|"$SYS_PREFIXE"/etc/*|"$SYS_PREFIXE"/var/log/*|\
@@ -1302,7 +1356,7 @@ dossier_donnees() {
     local opts=(--admis "$3" --creer)
     chemin_etat_sur "$1" || return 1
     case "$1/" in
-        "$ROOT/"*) ;;
+        "$DATA_DIR/"*) ;;
         *) [ -n "${6:-}" ] || opts=(--admis "$UNIT_PREFIX-main $UNIT_PREFIX-admin $UNIT_PREFIX-toolhost ${COMPTE_ETAT:-}" --groupe-racine "$GROUPE_DONNEES") ;;
     esac
     poser_droits dossier "$1" "$2" "${4:-root}" "${5:-$GROUPE_DONNEES}" "${opts[@]}" ${6:+--sous "$6"}
@@ -1323,13 +1377,13 @@ BACS_COMPTES=('[!.]*' '.supprime-*')
 
 # Droits du mode séparé, à chaque passage, services arrêtés, posés par deploy/droits.py au moment même : dossiers fixes du dépôt et dossiers de .env (jamais de config.json), refusés s'ils se chevauchent ; dossiers au groupe des données, contenu g+rwX ; seules les entrées de l'opérateur et des anciens comptes uniques sont reprises (jamais celles de root ni d'un service, qu'un service aurait pu y déplacer), dossiers de root compris ; secrets un à un, autorité du relais à l'hôte d'outils, run/chat_runs et run/task_resume privés à main, exclusions sur chaque parcours ; dossier des sandboxes à l'hôte d'outils seul (2750, ce que les anciens comptes et les services y ont laissé compris, sans écriture du groupe ; ce qui n'y est pas un dossier, à sa racine ou au /work et au dossier de l'agent d'un compte, mis à part d'abord ; dans chaque dossier de compte, /work laissé au compte des bacs, dossier de l'agent en 1707 (à l'hôte d'outils et au compte des bacs, fermé au groupe) sans toucher à son contenu ; relais en 0755, instantanés à part), historique des fichiers, cache des aperçus, verrous Office et jetons du navigateur laissés dans run/ privés à l'hôte d'outils, user_db/run au mode des données avant le cache des graphiques (créé par main au premier démarrage, il serait fermé à l'hôte d'outils), cache des graphiques à main et lisible du groupe (2750, 0640 ; tous écartés du parcours du dossier géré qui les contient, refusés s'ils en contiennent un) ; ailleurs, aucun dossier nommé work ni .elpis-agent parcouru ; backups/ privé à l'opérateur ; aucun lien suivi, aucun /work touché.
 droits_separes() {
-    local base="$1" op="$2" G="$GROUPE_DONNEES" og d n e=0 legs="" admis U="$ROOT/user_db" S="$SANDBOX_DIR" B="" x h
+    local base="$1" op="$2" G="$GROUPE_DONNEES" og d n e=0 legs="" admis U="$DATA_DIR/user_db" S="$SANDBOX_DIR" B="" x h
     og="$(id -gn "$op")" || return 1
     legs="$(comptes_repris "$op" "${3:-}")"
     admis="$legs $UNIT_PREFIX-main $UNIT_PREFIX-admin $UNIT_PREFIX-toolhost"
     local cle=(.vault.key .vault.key.lock .encryption_key .encryption_key.lock .session_secret .session_secret.lock)
     local partages=(.local_mcp_token) base_console=('.db_password*') envois=(.backup_ssh_key .backup_rsync_password)
-    local fixes=("$U" "$LOG_DIR" "$ROOT/backups") commun=() hors=() geres=() hote=() sauf_hote=() bacs=() motifs=() c charts=()
+    local fixes=("$U" "$LOG_DIR" "$DATA_DIR/backups") commun=() hors=() geres=() hote=() sauf_hote=() bacs=() motifs=() c charts=()
     commun=(--comptes "$legs" --comptes-dossiers root
             --prive "$UNIT_PREFIX-main:$U/run/chat_runs" --prive "$UNIT_PREFIX-main:$U/run/task_resume"
             --prive "$UNIT_PREFIX-toolhost:$U/run/office_locks" --prive "$UNIT_PREFIX-toolhost:$U/run/navigateur"
@@ -1385,7 +1439,7 @@ droits_separes() {
     fi
     for d in ${hote[@]+"${hote[@]}"} ${charts[@]+"${charts[@]}"}; do
         x=""; for h in "${geres[@]}"; do [ -z "$h" ] || [[ "$d/" != "$h/"?* ]] || x="$h"; done
-        [ -n "$x" ] || case "$d/" in "$ROOT/"*) ;; *) [ -e "$d" ] || [ -L "$d" ] || continue ;; esac
+        [ -n "$x" ] || case "$d/" in "$DATA_DIR/"*) ;; *) [ -e "$d" ] || [ -L "$d" ] || continue ;; esac
         if [ "$d" = "${charts[0]:-}" ]; then
             { dossier_donnees "$d" 2750 "$admis" "$UNIT_PREFIX-main" "$G" "$x" \
                 && poser_droits arbre "$d" "$G" g+r,g-w,o-rwx g+rXs,g-w,o-rwx --proprio "$UNIT_PREFIX-main" --comptes "$admis" --comptes-dossiers root ${x:+--sous "$x"}; } || e=1
@@ -1395,8 +1449,8 @@ droits_separes() {
             && poser_droits arbre "$d" "$G" go-rwx go-rwxs --proprio "$UNIT_PREFIX-toolhost" --comptes "$admis" --comptes-dossiers root ${x:+--sous "$x"}; } || e=1
     done
     { dossier_donnees "$LOG_DIR" 2770 "$admis" && poser_droits arbre "$LOG_DIR" "$G" g+rwX,o-rwx g+rwXs,o-rwx "${commun[@]}" --sauf browser-relay-ca; } || e=1
-    { poser_droits dossier "$ROOT/backups" 00700 "$op" "$og" --admis "$admis" --creer \
-        && poser_droits arbre "$ROOT/backups" "$og" go-rwx go-rwxs --proprio "$op" --comptes "root $legs"; } || e=1
+    { poser_droits dossier "$DATA_DIR/backups" 00700 "$op" "$og" --admis "$admis" --creer \
+        && poser_droits arbre "$DATA_DIR/backups" "$og" go-rwx go-rwxs --proprio "$op" --comptes "root $legs"; } || e=1
     for d in "${hors[@]}"; do
         { dossier_donnees "$d" 2770 "$admis" && poser_droits arbre "$d" "$G" g+rwX,o-rwx g+rwXs,o-rwx "${commun[@]}" --sauf browser-relay-ca; } || e=1
     done
@@ -1407,7 +1461,7 @@ droits_separes() {
 droits_unique() {
     local base="$1" u="$2" g d c e=0 comptes="root $2 ${3:-} $UNIT_PREFIX-main $UNIT_PREFIX-admin $UNIT_PREFIX-toolhost" liste=() sauf
     g="$(id -gn "$u")" || return 1
-    mapfile -t liste < <({ printf '%s\n' "$ROOT/user_db" "$base" "$SANDBOX_DIR" "$LOG_DIR" "${CHART_DIR:-}"; printf '%s\n' "${ECRITURES:-}" | cut -s -f2; } | sed '/^$/d' | sort -u)
+    mapfile -t liste < <({ printf '%s\n' "$DATA_DIR/user_db" "$base" "$SANDBOX_DIR" "$LOG_DIR" "${CHART_DIR:-}"; printf '%s\n' "${ECRITURES:-}" | cut -s -f2; } | sed '/^$/d' | sort -u)
     for d in "${liste[@]}"; do
         sauf=(); [ "$d" != "$SANDBOX_DIR" ] || for c in "${BACS_COMPTES[@]}"; do sauf+=(--sauf "$c/work" --sauf "$c/.elpis-agent/*"); done
         [ "$d" != "$SANDBOX_DIR" ] || sauf+=(--sauf '_snapshots/*')
@@ -1444,7 +1498,7 @@ adopter_skills() {
 
 # Repository skills/ folder of the versions before apps/core/skills: learned drafts and the administrators' skills taken into the instance library LIBRARY by root, services stopped, by deploy/droits.py, only towards the default library (user_db/global_skills), without following a link; the files those versions shipped stay there (removable); what is left is reported, nothing is stopped.
 adopt_global_skills() {
-    [ -d "$ROOT/skills" ] && [ ! -L "$ROOT/skills" ] && [ "${1%/}" = "$ROOT/user_db/global_skills" ] || return 0
+    [ -d "$ROOT/skills" ] && [ ! -L "$ROOT/skills" ] && [ "${1%/}" = "$DATA_DIR/user_db/global_skills" ] || return 0
     poser_droits global-skills "$ROOT/skills" "$1" \
         || warn "Skills de l'ancien dossier $ROOT/skills pas tous repris (voir ci-dessus) : à reprendre à la main."
 }
@@ -1457,8 +1511,8 @@ adopt_prompt_edits() {
         [ -n "$f" ] && [ -f "$ROOT/$f" ] && [ ! -L "$ROOT/$f" ] && files+=("$ROOT/$f")
     done < <(cd / && _hors_terminal runuser -u "$(stat -c %U -- "$ROOT")" -- git -C "$ROOT" diff --name-only HEAD -- apps/core/systems 2>/dev/null)  # not a git checkout: nothing to adopt
     [ "${#files[@]}" -gt 0 ] || return 0
-    poser_droits prompt-edits "$ROOT/user_db/systems" "$ROOT/apps/core/systems" "${files[@]}" \
-        || warn "Prompts modifiés pas tous repris dans $ROOT/user_db/systems (voir ci-dessus) : à reprendre à la main dans la console."
+    poser_droits prompt-edits "$DATA_DIR/user_db/systems" "$ROOT/apps/core/systems" "${files[@]}" \
+        || warn "Prompts modifiés pas tous repris dans $DATA_DIR/user_db/systems (voir ci-dessus) : à reprendre à la main dans la console."
 }
 
 # Un compte par service, services arrêtés : conteneurs des sandboxes en marche de cette instance (étiquette elpis.user_id, /work monté sous SANDBOXES) arrêtés par le seul client docker (stop, sinon kill), identifiants et chemins vérifiés ; redémarrés au premier usage une fois leurs montages revérifiés, couche du conteneur gardée ; un arrêt en échec fait échouer l'étape.
@@ -1480,7 +1534,7 @@ arreter_conteneurs_bacs() {
 # deplacer_memoire SANDBOXES MEMOIRE [COMPTE] [OPÉRATEUR ANCIENS] : mémoire des comptes hors du dossier des sandboxes, services arrêtés : SANDBOXES/<compte>/memory (et l'ancien .memory) déplacés dans MEMOIRE/<compte>/ par deploy/droits.py, sans suivre de lien ni changer de système de fichiers, sous le compte COMPTE s'il est donné (compte unique : jamais au nom de root), seulement vers le dossier par défaut (user_db/memoire) ; avec un compte par service, entrées de l'opérateur, des anciens comptes et des services données à main ; ce qui est laissé est signalé, rien n'est arrêté.
 deplacer_memoire() {
     local donner=()
-    [ -n "$1" ] && [ "${2%/}" = "$ROOT/user_db/memoire" ] && [ -d "$1" ] || return 0
+    [ -n "$1" ] && [ "${2%/}" = "$DATA_DIR/user_db/memoire" ] && [ -d "$1" ] || return 0
     ! separe_vise || donner=("$UNIT_PREFIX-main" "$GROUPE_DONNEES"
         "$(comptes_repris "${4:-}") $UNIT_PREFIX-main $UNIT_PREFIX-admin $UNIT_PREFIX-toolhost")
     if [ -n "${3:-}" ]; then (cd / && _hors_terminal runuser -u "$3" -- python3 -I "$ROOT/deploy/droits.py" memoire "$1" "$2")
@@ -1541,7 +1595,7 @@ cles_vers_systemd() {
 
 # cles_rendues COMPTE GROUPE : clés remises par systemd que le mode en place n'emploie pas (retour à un compte, retrait des services, systemd trop ancien) rendues à leurs fichiers du compte unique, sans suivre de lien : clés du coffre et du journal 0440 root:GROUPE dans /etc/elpis, clé de chiffrement et secret de session 0600 à COMPTE près de la base des unités séparées, jeton du RAG 0600 à COMPTE dans user_db/.rag_service_token, où le compte unique le lit (mode séparé sans clés de systemd : à root dans /etc/elpis), un fichier différent déjà là remplacé par le jeton en service, clé d'API de Qdrant retirée (un seul compte : Qdrant sans clé) ; une cible différente garde la clé ; magasin retiré une fois vide ; rien sans magasin.
 cles_rendues() {
-    local proprio="$1" g="$2" gb base jeton="$ROOT/user_db/.rag_service_token" jp="$1" jg e=0
+    local proprio="$1" g="$2" gb base jeton="$DATA_DIR/user_db/.rag_service_token" jp="$1" jg e=0
     [ -d "$CLES_SYS" ] || return 0
     command -v systemd-creds >/dev/null 2>&1 || { warn "systemd-creds absent : clés de $CLES_SYS non déchiffrables (installez systemd, ou remettez leurs copies hors de la machine à leurs emplacements)."; return 1; }
     gb="$(id -gn "$proprio")" || return 1
@@ -1588,6 +1642,7 @@ cmd_service() {
     if [ "$action" = "print" ]; then
         local tmp; tmp="$(mktemp -d)"; TMP_PRINT="$tmp"; trap _nettoyer_rendu EXIT
         mkdir "$tmp/tmpfiles.d"
+        load_data_dir
         mode_des_comptes
         _render_units "$tmp" "${ELPIS_USER:-$(id -un)}" "$tmp/tmpfiles.d"
         for s in "$tmp"/*.service "$tmp"/*.target "$tmp/tmpfiles.d/${UNIT_PREFIX}.conf"; do
@@ -1706,7 +1761,7 @@ cmd_service() {
                     || warn "Droits du compte unique incomplets (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
                 deplacer_memoire "$SANDBOX_DIR" "$(core_cmd config MEMORY_DIR 2>/dev/null)" "$run_user"  # empty value: deplacer_memoire skips
             fi
-            if compgen -G "$ROOT/logs/audit/audit-*.jsonl" >/dev/null; then
+            if compgen -G "$DATA_DIR/logs/audit/audit-*.jsonl" >/dev/null; then
                 audit_deplacer "$ecrivain" || warn "Fichiers de logs/audit non déplacés (voir ci-dessus)."
             fi
             systemctl restart "${UNIT_PREFIX}.target"
@@ -1958,7 +2013,7 @@ doctor_navigateur_bac() {
     local ca cpu pw nm sb s d j jt h tc="" n=0 voit=1 rev vus=()
     # Navigateur non installé : déjà signalé par le contrôle « service navigateur ».
     [ -d "$ROOT/services/browser/node_modules" ] || return 0
-    ca="${ELPIS_BROWSER_CA_DIR:-$ROOT/user_db/browser-relay-ca}"
+    ca="${ELPIS_BROWSER_CA_DIR:-$DATA_DIR/user_db/browser-relay-ca}"
     if [ -d "$ca" ] && [ ! -x "$ca" ]; then
         info "navigateur dans le bac : autorité du relais ($ca) réservée au compte de l'hôte d'outils, non vérifiable par ce compte (doctor avec sudo)"
     else
@@ -2025,7 +2080,7 @@ doctor_comptes() {
                      *) warn "ptrace non limité (kernel.yama.ptrace_scope) : la console peut tracer les commandes que root lance sous son compte (sudo ./elpis service install)"; bad=$((bad+1)) ;;
                  esac ;;
         unique) info "comptes des services : un seul compte, choisi (ELPIS_COMPTE_UNIQUE=1)" ;;
-        repli) c="$(dossier_ferme "$ROOT")" && c=" : $c sans droit de traversée pour les autres comptes"
+        repli) c="$(dossier_ferme "$ROOT" || dossier_ferme "$DATA_DIR")" && c=" : $c sans droit de traversée pour les autres comptes"
                warn "comptes des services : un seul compte (repli$c) ; pour un compte par service : installation dans /opt/elpis, ou dossiers parents traversables et code lisible par les autres comptes (docs/operations/service-accounts.md), puis sudo ./elpis service install"; bad=$((bad+1)) ;;
         *) warn "comptes des services : un seul compte (unités d'avant les comptes séparés) : sudo ./elpis service install pour un compte par service"; bad=$((bad+1)) ;;
     esac
@@ -2036,8 +2091,8 @@ doctor_comptes() {
     [ "${#CHEMINS_FIXES[@]}" -gt 0 ] || chemins_separes
     sb="$SANDBOX_DIR"
     ECARTS_CONFIG=0; avertir_chemins_config; bad=$((bad + ECARTS_CONFIG))
-    for c in "$ROOT/user_db|2771 root $GROUPE_DONNEES" "${sb:-$ROOT/user_sandboxes}|2750 $UNIT_PREFIX-toolhost $GROUPE_DONNEES" "$LOG_DIR|2770 root $GROUPE_DONNEES" \
-             "$ROOT/backups|700" "$SYS_PREFIXE/etc/elpis|751 root root"; do
+    for c in "$DATA_DIR/user_db|2771 root $GROUPE_DONNEES" "${sb:-$DATA_DIR/user_sandboxes}|2750 $UNIT_PREFIX-toolhost $GROUPE_DONNEES" "$LOG_DIR|2770 root $GROUPE_DONNEES" \
+             "$DATA_DIR/backups|700" "$SYS_PREFIXE/etc/elpis|751 root root"; do
         chemin="${c%%|*}"; attendu="${c#*|}"
         [ -e "$chemin" ] || continue
         vu="$(stat -c '%a %U %G' -- "$chemin" 2>/dev/null)"  # path absent: reported by the caller
@@ -2066,7 +2121,7 @@ doctor_journaux() {
     done
     if [ ! -d "$AUDIT_DIR_SYS" ]; then
         warn "journal de sécurité : dossier de repli logs/audit (sudo ./elpis audit setup)"; bad=$((bad+1))
-    elif compgen -G "$ROOT/logs/audit/audit-*.jsonl" >/dev/null; then
+    elif compgen -G "$DATA_DIR/logs/audit/audit-*.jsonl" >/dev/null; then
         warn "journal de sécurité : fichiers restés dans logs/audit, ni transmis ni purgés (services arrêtés : ./elpis stop ou sudo systemctl stop ${UNIT_PREFIX}.target, puis sudo ./elpis audit setup, qui les déplace ou les ajoute au fichier du même jour)"; bad=$((bad+1))
     fi
     doctor_cle "$compte" "$admis"
@@ -2139,7 +2194,7 @@ doctor_cles_systemd() {
             [ "$(id -u)" -ne 0 ] || ! cle_presente "$n" || { warn "unité $s sans la clé $n (sudo ./elpis service install)"; bad=$((bad+1)); }
         done
     done
-    base="$(dirname -- "${DB_FICHIER:-$ROOT/user_db/app.db}")"
+    base="$(dirname -- "${DB_FICHIER:-$DATA_DIR/user_db/app.db}")"
     for f in "$VAULT_KEY_SYS" "$AUDIT_KEY_SYS" "$base/.encryption_key" "$base/.session_secret"; do
         [ ! -e "$f" ] || { warn "clé en clair restée : $f (sudo ./elpis service install la chiffre, puis la retire)"; bad=$((bad+1)); }
     done
@@ -2280,7 +2335,7 @@ doctor_paquets_rsyslog() {
 cmd_doctor() {
     local bad=0 sortie
     if separe_vise; then
-        if [ "$(id -u)" -eq 0 ]; then charger_env_sur; else charger_env; fi
+        lire_env
         NODE="$(node_bin)"; chemins_separes
     else
         charger_env
@@ -2360,7 +2415,7 @@ cmd_doctor() {
         check "config.json" "./elpis configure" test -f "$ROOT/config.json"
     fi
     check "mcp.json" "./elpis configure" test -f "$ROOT/mcp.json"
-    check "jeton MCP" "./elpis configure" test -s "$ROOT/user_db/.local_mcp_token"
+    check "jeton MCP" "./elpis configure" test -s "$DATA_DIR/user_db/.local_mcp_token"
     local th_host="${LOCAL_MCP_HOST:-127.0.0.1}"; [ "$th_host" = 0.0.0.0 ] && th_host=127.0.0.1
     check "hôte d'outils ($th_host:$MCP_PORT)" "./elpis logs toolhost" curl --noproxy '*' -fsS -m 3 -o /dev/null "http://$th_host:$MCP_PORT/health"
     if [ -f "$HOTE_DIST/main.mjs" ]; then
@@ -2472,14 +2527,14 @@ cmd_backup() {
     esac
     op="${SUDO_USER:-}"; [ -n "$op" ] && [ "$op" != root ] || op="$(stat -c %U -- "$ROOT")"
     og="$(id -gn "$op")" || return 1
-    poser_droits dossier "$ROOT/backups" 0700 "$op" "$og" --creer || die "Dossier $ROOT/backups refusé (voir ci-dessus)."
-    tmp="$(mktemp "$ROOT/backups/.sauvegarde.XXXXXX")" || die "Archive temporaire impossible dans $ROOT/backups."
+    poser_droits dossier "$DATA_DIR/backups" 0700 "$op" "$og" --creer || die "Dossier $DATA_DIR/backups refusé (voir ci-dessus)."
+    tmp="$(mktemp "$DATA_DIR/backups/.sauvegarde.XXXXXX")" || die "Archive temporaire impossible dans $DATA_DIR/backups."
     app_console --brut --env ELPIS_SAUVEGARDE_SUR_SORTIE=1 "$NODE" "$CORE_DIST/exploitation.mjs" backup "$@" > "$tmp"; rc=$?
     if [ ! -s "$tmp" ] || { [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ] && [ "$rc" -ne 3 ]; }; then rm -f -- "$tmp"; return "$rc"; fi
     nom="backup_${libelle}_$(date +%s)$([ "$rc" -ne 3 ] || echo _incomplet).zip"
-    { chown -- "$op:$og" "$tmp" && chmod 0600 -- "$tmp" && mv -n -T -- "$tmp" "$ROOT/backups/$nom"; } \
-        || { rm -f -- "$tmp"; die "Archive non rangée dans $ROOT/backups."; }
-    printf '%s\n' "$ROOT/backups/$nom"
+    { chown -- "$op:$og" "$tmp" && chmod 0600 -- "$tmp" && mv -n -T -- "$tmp" "$DATA_DIR/backups/$nom"; } \
+        || { rm -f -- "$tmp"; die "Archive non rangée dans $DATA_DIR/backups."; }
+    printf '%s\n' "$DATA_DIR/backups/$nom"
     return "$rc"
 }
 
@@ -2505,6 +2560,7 @@ cmd_db() {
 # Compte des services pour « audit setup » et « vault setup » (COMPTE_SETUP, MODE_COMPTES des unités) : mode séparé, l'écrivain du journal ${UNIT_PREFIX}-main ; sinon User= des unités, ELPIS_USER, SUDO_USER ; jamais root ; root exigé hors arborescence factice.
 compte_setup() {
     local quoi="$1" unite
+    load_data_dir
     MODE_COMPTES="$(mode_installe)"
     if [ "$MODE_COMPTES" = separes ]; then
         unite="$UNIT_PREFIX-main"
@@ -2570,7 +2626,7 @@ cmd_vault() {
             need_exploitation
             refuser_operateur_separe "vault $*"
             if [ "$1" = rekey ] && [ "${2:-}" = --from ] && [ -n "${3:-}" ]; then
-                f="$3"; case "$f" in /*) ;; *) f="$ROOT/$f" ;; esac
+                f="$3"; case "$f" in /*) ;; *) f="$DATA_DIR/$f" ;; esac
                 set -- rekey --from "$f" "${@:4}"
                 ! racine_separee || ! cles_systemd || CLES_REMISES=("vault-ancienne.key=$f")
             fi
@@ -2765,7 +2821,7 @@ audit_deplacer() {
     local compte="$1" f nom jour hier="" deplaces=0 fusionnes=0 gardes=0 recents=0 echec=0
     [[ -d $AUDIT_DIR_SYS && ! -L $AUDIT_DIR_SYS ]] || { warn "$AUDIT_DIR_SYS absent : rien n'est déplacé."; return 1; }
     ecrivains_en_marche && hier="$(date -u -d yesterday +%F)"
-    for f in "$ROOT"/logs/audit/audit-*.jsonl; do
+    for f in "$DATA_DIR"/logs/audit/audit-*.jsonl; do
         [[ -e $f || -L $f ]] || continue
         if [[ -L $f || ! -f $f ]]; then warn "$f : lien symbolique ou fichier spécial, laissé (à vérifier)."; continue; fi
         nom="${f##*/}"; jour="${nom#audit-}"; jour="${jour%.jsonl}"
@@ -2889,7 +2945,7 @@ cle_coffre_systemd() {
     info "Copie hors de la machine : sudo sh -c 'umask 077; systemd-creds decrypt --name=vault.key $cle FICHIER' (support hors ligne, à part des sauvegardes d'Elpis)."
     if cle_des_unites vault.key; then info "Les services la reçoivent au démarrage : sudo systemctl restart ${UNIT_PREFIX}.target."
     else info "Unités sans cette clé : sudo ./elpis service install."; fi
-    [ ! -e "$ROOT/user_db/.vault.key" ] \
+    [ ! -e "$DATA_DIR/user_db/.vault.key" ] \
         || info "Clé de repli trouvée (user_db/.vault.key) : après le redémarrage, sudo ./elpis vault rekey --from user_db/.vault.key, puis supprimez-la."
 }
 
@@ -2915,7 +2971,7 @@ vault_setup() {
     [ "$vu" = "$attendu" ] || die "$VAULT_KEY_SYS : $vu (attendu $attendu)."
     ok "Clé du coffre en place : $VAULT_KEY_SYS ($([ "$MODE_COMPTES" = separes ] && echo "main et la console" || echo "compte $COMPTE_SETUP"), groupe $GRP_CLE)."
     info "Les services la lisent au démarrage : sudo systemctl restart ${UNIT_PREFIX}.target (ou ./elpis restart)."
-    if [ -e "$ROOT/user_db/.vault.key" ]; then
+    if [ -e "$DATA_DIR/user_db/.vault.key" ]; then
         info "Clé de repli trouvée (user_db/.vault.key) : après le redémarrage, ./elpis vault rekey --from user_db/.vault.key, puis supprimez-la."
     fi
 }
@@ -3065,6 +3121,7 @@ puis ./elpis restart. Sans elle, fichiers, éditeur et git des sandboxes ne marc
 # =============================================================================
 case "${1:-}" in
     configure) shift; cmd_configure "$@" ;;
+    data-dir)  shift; cmd_data_dir "$@" ;;
     start)     shift; cmd_start "$@" ;;
     stop)      cmd_stop ;;
     restart)   refuser_racine_separee restart; load_runtime; need_core; cmd_migrations; cmd_stop; cmd_start ;;

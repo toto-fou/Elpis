@@ -46,7 +46,8 @@ ROOT = Path(__file__).resolve().parents[1]
 log = logging.getLogger("elpis.deploy")
 CONFIG = ROOT / "config.json"
 ENV_FILE = ROOT / ".env"
-USER_DB = ROOT / "user_db"
+# Data folder: checked and given by ./elpis.
+USER_DB = Path(os.environ.get("ELPIS_DATA_DIR") or ROOT) / "user_db"
 # Commandes du core (base, compte administrateur, connecteur cloud) : bundle construit par install.sh.
 CORE_CLI = ROOT / "apps" / "core" / "dist" / "exploitation.mjs"
 CORE_ABSENT = "core non construit (apps/core/dist/exploitation.mjs absent) : lancer ./install.sh"
@@ -1178,7 +1179,7 @@ def chemin_base(cfg: Dict[str, Any]) -> Path:
     p = Path(brut if brut.strip() else "user_db/app.db")
     if p.is_absolute():
         return p
-    return Path(os.path.abspath(ROOT / p)) if os.geteuid() == 0 else Path(os.path.realpath(ROOT / p))
+    return Path((os.path.abspath if os.geteuid() == 0 else os.path.realpath)(USER_DB.parent / p))
 
 
 def db_dir(cfg: Dict[str, Any]) -> Path:
@@ -1429,7 +1430,7 @@ def show_secret(line: str) -> None:
             tty.write(c("1", line) + "\n")
         print("    (secret affiché sur le terminal, non journalisé)")
     except OSError:
-        path = ROOT / "user_db" / "admin-initial-password.txt"
+        path = USER_DB / "admin-initial-password.txt"
         write_private(path, line.strip() + "\n", mode=0o600)
         print(f"    (pas de terminal : secret écrit dans {path}, lisible par son "
               f"seul propriétaire ; supprimez-le après la première connexion)")

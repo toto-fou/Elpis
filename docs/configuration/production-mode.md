@@ -35,7 +35,8 @@ sudo ./elpis service install    # or: service remove ; ./elpis service print to 
 # Minimal launch
 
 ```bash
-export APP_SESSION_SECRET="$(cat user_db/.session_secret)"
+export ELPIS_DATA_DIR="$(./elpis data-dir)"
+export APP_SESSION_SECRET="$(cat "$ELPIS_DATA_DIR/user_db/.session_secret")"
 ELPIS_RACINE=$PWD APP_MODE=main node/bin/node apps/core/dist/main.mjs
 ```
 

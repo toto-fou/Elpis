@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/relay/hotes.ts — hôtes d'outils déclarés dans mcp.json (`sandboxHosts`/`toolHosts`, `placement`) et hôte d'un compte. */
+/** apps/core/src/relay/hotes.ts — tool hosts declared in mcp.json (`sandboxHosts`/`toolHosts`, `placement`) and the host of an account. */
 import { hostname, urlsplit, journalDe, warnThrottled, trimEndChars } from "@elpis/common";
 import { declaredHosts } from "@elpis/mcp";
 import type { HostDescriptor, Placement } from "@elpis/mcp";
@@ -51,7 +51,7 @@ export function lireHotes(): HotesDeclares {
   }
 }
 
-/** `_is_loopback` : hôte vide, `localhost`, `127.0.0.1` ou `::1`. */
+/** Empty host, `localhost`, `127.0.0.1` or `::1`. */
 export function isLoopback(url: string): boolean {
   let hote: string;
   try {
@@ -63,7 +63,7 @@ export function isLoopback(url: string): boolean {
   return hote === "127.0.0.1" || hote === "localhost" || hote === "::1" || hote === "";
 }
 
-/** `host_from_spec` : `relay` explicite, sinon actif hors loopback ; `null` sans URL. */
+/** Host of a descriptor: `relay` as written, else on outside the loopback; `null` without a URL. */
 export function hostFromSpec(id: string, spec: HostDescriptor): SandboxHost | null {
   const url = (spec.url ?? "").trim();
   if (!url) return null;
@@ -75,7 +75,7 @@ export function hostFromSpec(id: string, spec: HostDescriptor): SandboxHost | nu
   };
 }
 
-/** `sandbox_host_for` : hôte du placement, `by_user` par la table (affectation enregistrée au premier passage, sauf `affecter` faux), sinon le premier déclaré. */
+/** Host of an account: the placement's (never another in its place), the table's for `by_user` (assignment stored on first use, unless `affecter` is false), else the first declared. */
 export async function sandboxHostFor(uid: number | null, affecter = true): Promise<SandboxHost | null> {
   let declares: HotesDeclares;
   try {
@@ -102,9 +102,7 @@ export async function sandboxHostFor(uid: number | null, affecter = true): Promi
     }
   }
   if (declares.unreadable.has(id)) return null;
-  if (!id || !hotes.has(id)) {
-    id = declares.order[0] ?? "";
-    if (declares.unreadable.has(id)) return null;
-  }
+  if (!hotes.has(id)) id = placement.host || (declares.order[0] ?? "");
+  if (declares.unreadable.has(id)) return null;
   return hostFromSpec(id, hotes.get(id) ?? {});
 }

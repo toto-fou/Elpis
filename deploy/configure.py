@@ -1246,7 +1246,8 @@ def migrate_sandbox_relay(path: Path) -> bool:
     blocs = [doc[k] for k in ("sandboxHosts", "toolHosts") if isinstance(doc.get(k), dict) and doc[k]]
     if not blocs:
         doc["sandboxHosts"] = {"main": {"url": "http://127.0.0.1:8765"}}
-        doc.setdefault("placement", {"strategy": "single", "host": "main"})
+        placement = doc.get("placement")
+        doc["placement"] = {"strategy": "single", **(placement if isinstance(placement, dict) else {}), "host": "main"}
         blocs, changed = [doc["sandboxHosts"]], True
     for hosts in blocs:
         for spec in hosts.values():

@@ -326,7 +326,7 @@ describe("families served in process: memory, skill, chart", () => {
       ],
       [
         '{"action": "ADD", "store": "memory"}',
-        refusal("memory", 'action: expected one of "add", "replace", "remove", "rewrite", got "ADD"'),
+        refusal("memory", 'action: expected one of "read", "add", "replace", "remove", "rewrite", got "ADD"'),
       ],
       [
         '{"action": "add", "store": "Memory"}',
@@ -748,7 +748,7 @@ describe("every tool of memory, skill and chart", () => {
 
 const CHECKED_OWN = 1369;
 const OWN_DEFAULTS: Record<string, unknown> = {
-  memory: { action: "add", store: "memory", content: null, target: null, old_text: null, title: null },
+  memory: { action: "read", store: "memory", content: null, target: null, old_text: null, title: null },
   session_search: { query: "", limit: 5, ref: null },
   skill_save: {
     name: "x",

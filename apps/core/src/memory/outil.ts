@@ -22,12 +22,14 @@ import type { z } from "zod";
 
 import * as memoryJournal from "./journal";
 import type { memoryArgumentsSchema, sessionSearchArgumentsSchema } from "./memory-arguments-schema";
-import { entryIds, sanitizeEntryText, StoreBusyError } from "./magasin";
+import { sanitizeEntryText, StoreBusyError } from "./magasin";
 import type { MarkdownStore, StoreOpResult } from "./magasin";
 import { isProjectFolder, safeUsername, scopeFolder, storeFor } from "./portee";
 import { migrateLegacyMemory } from "./migration";
 import { rank } from "./ranking";
+import { readNotes, searchNotes } from "./reading";
 import { queryWords, SEARCH_ROLES, sessionMessageByRef, sessionSearchSnippets } from "./sessions";
+import { isoDay } from "./time";
 
 /** Word cap of a `session_search` query (SQL blocks the main loop: 50,000 words = 4 s). */
 export const MAX_MOTS_REQUETE = 1000;
@@ -283,6 +285,7 @@ export async function memory(
   }
   const act = args.action;
   const tgt = trimKeyText(target || oldText || "");
+  if (act === "read") return readNotes(md, store, tgt || trimKeyText(content || ""));
   if ((act === "replace" || act === "remove") && !tgt)
     return errEnvelope("target_required", `${act} requires target`, {
       fix: "Pass target = the [xxxx] id shown before the entry, or an exact excerpt.",
@@ -366,14 +369,6 @@ function messageDe(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** `_iso_day`: local day YYYY-MM-DD of a timestamp in seconds, `""` when it is not a date. */
-export function isoDay(ts: number): string {
-  const d = new Date(ts * 1000);
-  if (Number.isNaN(d.getTime())) return "";
-  const deux = (n: number): string => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
-}
-
 function correspondance(r: { ref: number; ts: number; title: string; role: string; excerpt: string }): Dict {
   return {
     ref: r.ref,
@@ -384,26 +379,15 @@ function correspondance(r: { ref: number; ts: number; title: string; role: strin
   };
 }
 
-/** Notes of a project that answer a search, whole: current ones first, then those that were replaced or removed. */
+/** Notes of a project as `session_search` gives them. */
 async function projectNotes(store: MarkdownStore, query: string, limit: number): Promise<Dict[]> {
-  const folder = path.dirname(store.path);
-  const entries = await store.entries();
-  const ids = entryIds(entries);
-  const origins = await memoryJournal.origins(folder, "memory", entries);
-  const current = entries.map((text, i) => ({ text, ts: origins[i]?.ts, role: `note [${ids[i] ?? ""}]` }));
-  const old = (await memoryJournal.archived(folder, "memory", entries)).map((n) => ({
-    ...n,
-    role: "archived note, no longer current",
+  return (await searchNotes(store, "memory", query, limit)).map((n) => ({
+    ref: 0,
+    date: n.day,
+    chat: "",
+    role: n.id ? `note [${n.id}]` : "archived note, no longer current",
+    excerpt: n.text,
   }));
-  return [current, old].flatMap((notes) =>
-    rank(query, notes, { gate: 0.3, limit }).map(({ item }) => ({
-      ref: 0,
-      date: typeof item.ts === "number" ? isoDay(item.ts) : "",
-      chat: "",
-      role: item.role,
-      excerpt: item.text,
-    })),
-  );
 }
 
 /** Corps de l'outil `session_search` : `model_dump()` de SessionSearchResult ou ErrEnvelope ; seul le compte de l'identité est lu. */

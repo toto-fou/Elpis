@@ -237,7 +237,7 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   Charts are read from the `chart` family cache (`<tmp>/elpis_charts`,
   or `CHART_CACHE_DIR`): a remote tool host must share this folder
   with the app, otherwise an `!id` cannot be found.
-- **`memory`** (main) — `memory` (add/replace/remove/rewrite targeted by short
+- **`memory`** (main) — `memory` (read; add/replace/remove/rewrite targeted by short
   id or normalized substring) and `session_search` (FTS5 over the history).
 - **`skill`** (main) and **`skill_run`** (tool host) — `skill_save` (create, update or restore a
   personal skill and its files), `skill_delete` (personal skills, last version kept), `skill_get`,

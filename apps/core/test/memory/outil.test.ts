@@ -21,13 +21,13 @@ import { records } from "../../src/memory/journal";
 import {
   fmtEntry,
   identiteMemoire,
-  isoDay,
   limitesMemoire,
   memory,
   sessionSearch,
   safeChatIdOutil,
   safeUsernameOutil,
 } from "../../src/memory/outil";
+import { isoDay } from "../../src/memory/time";
 import {
   memoryArgumentsSchema,
   sessionSearchArgumentsSchema,

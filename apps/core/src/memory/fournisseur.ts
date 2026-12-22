@@ -6,7 +6,7 @@ import { noteParts, safeSlice } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { origins } from "./journal";
-import { isoDay } from "./outil";
+import { isoDay } from "./time";
 import { joinLines } from "./magasin";
 import { isProjectFolder, storeFor } from "./portee";
 
@@ -95,7 +95,7 @@ export function showWithinBudget(lines: readonly string[], marks: readonly strin
   const more = hidden ? `\n(${hidden} older notes not listed)` : "";
   return titles.length + hidden === 0
     ? shown
-    : `${shown}\n\nOther notes, by title only; read one with \`session_search\` before you use or replace it:\n${titles
+    : `${shown}\n\nOther notes, by title only; open one with \`memory\` action=read before you use or replace it:\n${titles
         .sort((a, b) => a.folder.localeCompare(b.folder))
         .map((x) => x.title)
         .join("\n")}${more}`;

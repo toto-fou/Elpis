@@ -341,4 +341,33 @@ describe("memory of a project", () => {
     expect(titles.length).toBeGreaterThan(8);
     expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)));
   });
+
+  it("reads notes as files: by ids, folder, title or words; every title without a target", async () => {
+    const scope = projectScope(7);
+    const id = String((await tool(scope, { content: "Décisions / Arrondi de la TVA\nÀ la ligne." }))["id"]);
+    const other = String((await tool(scope, { content: "Décisions / Devise\nEuro." }))["id"]);
+    await tool(scope, { content: "Pièges / Verrou\nRelancer le service." });
+    await tool(scope, { action: "replace", target: other, content: "Décisions / Devise\nEuro et dollar." });
+    const read = async (target: string | null) => {
+      const r = await tool(scope, { action: "read", target });
+      expect([r["ok"], r["action"]]).toEqual([true, "read"]);
+      return (r["entries"] as string[]).map((e) => e.replace(/ \(\d{4}-\d\d-\d\d\)/u, ""));
+    };
+    const rounding = `[${id}] Décisions / Arrondi de la TVA\nÀ la ligne.`;
+    expect(await read(`[${id}]`)).toEqual([rounding]);
+    expect(await read("Arrondi de la TVA")).toEqual([rounding]);
+    expect(await read("comment on arrondit la TVA ?")).toEqual([rounding]);
+    expect(await read("decisions")).toHaveLength(2);
+    expect((await read("devise en euro")).map((e) => e.split("\n")[1])).toEqual(["Euro et dollar.", "Euro."]);
+    expect((await read("devise en euro"))[1]).toContain("no longer true");
+    const titles = await read(null);
+    expect(titles).toHaveLength(3);
+    expect(titles.join()).not.toContain("À la ligne");
+    expect(await read("xyz introuvable")).toEqual(titles);
+    for (let i = 0; i < 12; i++) await tool(scope, { content: `Longues / N${i}\n${"mot ".repeat(500)}` });
+    const long = await read("Longues");
+    expect(long).toHaveLength(12);
+    expect(long.join("").length).toBeLessThan(17_000);
+    expect(long.at(-1)).toMatch(/Longues \/ N11$/u);
+  });
 });

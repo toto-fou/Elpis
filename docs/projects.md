@@ -53,7 +53,10 @@ looks for the notes and passages of the project's other chats that cover enough 
 `<memory_recall>` (`memory/recall.ts`), or nothing. No model is called: BM25 over French and English stems
 (`memory/ranking.ts`), so a question that shares no word with a note does not find it. A write also returns the
 close notes, for the assistant to replace one that is no longer true. A replaced note stays in the write log
-(5,000 writes, each with only what it changed) and `session_search` finds it, marked as no longer current.
+(5,000 writes, each with only what it changed) and a search finds it, marked as no longer current.
+
+**Reading.** `memory` action=read opens notes as files (`memory/reading.ts`): `target` is ids, a folder, a title or
+words; without it, every title. One reading gives up to 16,000 characters, the rest by title.
 
 **What the model receives.** A `<project>` block (name, folder, instructions, purpose of the memory) before the memory, in the
 system head, frozen for the conversation. A change (instructions, folder, memory, chat moved) is announced once

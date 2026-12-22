@@ -41,13 +41,13 @@ export {
   errEnvelope,
   fmtEntry,
   identiteMemoire,
-  isoDay,
   limitesMemoire,
   memory,
   safeChatIdOutil,
   safeUsernameOutil,
   sessionSearch,
 } from "./outil";
+export { isoDay } from "./time";
 export type {
   ArgsMemoire,
   ArgsSessionSearch,

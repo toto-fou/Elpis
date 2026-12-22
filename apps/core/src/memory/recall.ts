@@ -9,7 +9,7 @@ import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { origins } from "./journal";
 import { entryIds } from "./magasin";
-import { isoDay } from "./outil";
+import { isoDay } from "./time";
 import { projectScope, storeFor } from "./portee";
 import { keywords, rank } from "./ranking";
 import { sessionSearchSnippets } from "./sessions";

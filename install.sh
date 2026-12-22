@@ -284,13 +284,17 @@ journal_install() {
     return 1
 }
 JOURNAL_INSTALL=""
-# Tout ce qui s'affiche part aussi dans le journal FICHIER (l'assistant écrit sur /dev/tty : ses écrans et les mots de passe n'y passent pas), filtré en une passe (deploy/droits.py filtre) : un texte venu des services n'y écrit aucune séquence ; installation interactive au terminal : affichée par deploy/suivi.py (écran de suivi après l'assistant), journal tenu même s'il s'arrête.
+# Tout ce qui s'affiche part aussi dans le journal FICHIER (l'assistant écrit sur /dev/tty : ses écrans et les mots de passe n'y passent pas), filtré en une passe (deploy/droits.py filtre) : un texte venu des services n'y écrit aucune séquence ; installation interactive au terminal : affichée par deploy/suivi.py (écran de suivi après l'assistant), journal tenu même s'il s'arrête ; filtres lancés d'une copie privée, retirée à leur fin : le déplacement du dépôt par l'installation standard ne les touche pas.
 ecrire_journal() {
-    if ! command -v python3 >/dev/null 2>&1; then exec > >(tee -a "$1") 2>&1
-    elif [ -t 1 ] && [ "$INTERACTIVE" -eq 1 ] && [ "$PLAIN" -eq 0 ] && suivi_preparer; then
-        exec > >(python3 -I "$ROOT/deploy/droits.py" filtre | tee -i -p -a "$1" \
-            | python3 -I "$ROOT/deploy/suivi.py" --journal "$1" --acquit "$SUIVI_ACQUIT") 2>&1
-    else exec > >(python3 -I "$ROOT/deploy/droits.py" filtre | tee -a "$1") 2>&1; fi
+    local filtres=(droits.py) d=""
+    if ! command -v python3 >/dev/null 2>&1; then exec > >(tee -a "$1") 2>&1; return; fi
+    [ -t 1 ] && [ "$INTERACTIVE" -eq 1 ] && [ "$PLAIN" -eq 0 ] && filtres+=(suivi.py tui.py)
+    d="$(mktemp -d)" && (cd -- "$ROOT/deploy" && cp -- "${filtres[@]}" "$d/") \
+        || { [ -z "$d" ] || rm -rf -- "$d"; die "Journal de l'installation : filtres non copiés dans un dossier temporaire (voir ci-dessus) ; rien n'est installé."; }
+    if [ "${#filtres[@]}" -gt 1 ] && suivi_preparer; then
+        exec > >(python3 -I "$d/droits.py" filtre | tee -i -p -a "$1" \
+            | python3 -I "$d/suivi.py" --journal "$1" --acquit "$SUIVI_ACQUIT"; rm -rf -- "$d") 2>&1
+    else exec > >(python3 -I "$d/droits.py" filtre | tee -a "$1"; rm -rf -- "$d") 2>&1; fi
 }
 # suivi_preparer : dossier d'acquittement (0700) et clé des repères, posés tout ou rien.
 suivi_preparer() {

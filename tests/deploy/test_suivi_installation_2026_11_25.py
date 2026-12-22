@@ -249,6 +249,27 @@ def test_chaine_du_journal_d_install_sh(tmp_path):
     assert e.vu.count(ENTREE) == 1 and "✓ Python" in _apres(e.vu, SORTIE) and "rc=0" in e.vu
 
 
+# Log filters started from a private copy, removed when they end: the clone moved while python3 is still starting loses nothing (before: deploy/droits.py gone, install.sh killed at its next output).
+def test_journal_garde_quand_le_depot_est_deplace(tmp_path):
+    depot = tmp_path / "depot"
+    (depot / "deploy").mkdir(parents=True)
+    for nom in ("droits.py", "suivi.py", "tui.py"):
+        (depot / "deploy" / nom).write_bytes((REPO / "deploy" / nom).read_bytes())
+    lent = tmp_path / "bin"
+    lent.mkdir()
+    (lent / "python3").write_text(f'#!/bin/sh\nsleep 0.5\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
+    (lent / "python3").chmod(0o755)
+    journal, temp = tmp_path / "install.log", tmp_path / "temp"
+    temp.mkdir()
+    script = (f'ROOT="{depot}"; INTERACTIVE=0; PLAIN=1\n' + _bloc_journal() + f'ecrire_journal "{journal}"\n'
+              f'mv "{depot}" "{tmp_path}/ailleurs"\necho "après le déplacement"\nexec >/dev/null 2>&1; wait\n')
+    r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=30,
+                       env={**ENV, "PATH": f"{lent}:{ENV['PATH']}", "TMPDIR": str(temp)})
+    assert r.returncode == 0, r.stderr
+    assert "après le déplacement" in journal.read_text(encoding="utf-8"), r.stdout + r.stderr
+    assert not any(temp.iterdir())   # the copy is gone with its filter
+
+
 # Plan annoncé = étapes de la suite, dans l'ordre où elles passent (install_core à sa place).
 def test_plan_conforme_aux_etapes():
     texte = (REPO / "install.sh").read_text(encoding="utf-8")

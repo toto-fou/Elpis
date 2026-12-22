@@ -30,7 +30,7 @@
     "@elpis/security": "*",
     "@elpis/skills": "*",
     "@elpis/locks": "*",
-    "@fastify/multipart": "10.1.9",
+    "@fastify/multipart": "10.1.10",
     "@fastify/send": "4.2.1",
     "@fastify/websocket": "11.3.8",
     "@modelcontextprotocol/sdk": "1.32.2",

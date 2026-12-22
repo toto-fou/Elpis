@@ -143,6 +143,13 @@ bundle_navigateur_sain() {
     return 0
 }
 
+# npm_ci : npm ci dans le dossier courant, repris une fois après un échec passager (réseau coupé en plein téléchargement, ETXTBSY d'un postinstall).
+npm_ci() {
+    npm ci --no-audit --no-fund && return 0
+    avert "npm ci échoué : second essai."
+    npm ci --no-audit --no-fund
+}
+
 # npm ci une fois par exécution (npm de l'archive officielle, jamais dans node/) ; NPM_CHEMIN = PATH de la construction.
 preparer_npm() {
     [ -n "$NPM_CHEMIN" ] && return 0
@@ -153,8 +160,8 @@ preparer_npm() {
     installer_npm "$npm_tmp"
     NPM_CHEMIN="$npm_tmp/bin:$PATH"
     case "$node" in */*) NPM_CHEMIN="$(dirname "$node"):$NPM_CHEMIN" ;; esac
-    ( cd "$ROOT" && PATH="$NPM_CHEMIN" npm ci --no-audit --no-fund ) \
-        || die "npm ci échoué (réseau vers le registre npm ? hors ligne : ./install.sh --offline <paquet>)."
+    ( cd "$ROOT" && PATH="$NPM_CHEMIN" npm_ci ) \
+        || die "npm ci échoué deux fois (réseau vers le registre npm ? hors ligne : ./install.sh --offline <paquet>)."
 }
 
 # construire LIBELLÉ ARGS… : npm ARGS… à la racine, avec le npm de la construction ; tuée par le système (code 137, le plus souvent faute de mémoire), le dit.
@@ -252,8 +259,8 @@ installer_navigateur_modules() {
     chemin="$tmp/bin:$PATH"
     case "$node" in */*) chemin="$(dirname "$node"):$chemin" ;; esac
     info "Service navigateur : npm ci…"
-    ( umask 022; cd "$neuf" && PATH="$chemin" npm ci --no-audit --no-fund ) \
-        || die "npm ci du service navigateur échoué (réseau ?) : node_modules en place inchangé."
+    ( umask 022; cd "$neuf" && PATH="$chemin" npm_ci ) \
+        || die "npm ci du service navigateur échoué deux fois (réseau ?) : node_modules en place inchangé."
     if [ "$AVEC_SHELL" -eq 1 ]; then
         info "Headless shell de Chromium et ffmpeg (Playwright)…"
         ( umask 022; cd "$neuf" && PATH="$chemin" PLAYWRIGHT_SKIP_BROWSER_GC=1 ./node_modules/.bin/playwright install --only-shell chromium ) \

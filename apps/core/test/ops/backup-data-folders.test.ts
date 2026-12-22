@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/ops/backup-data-folders.test.ts — accounts' memory and instance skills are in the archive wherever the instance keeps them; the browser relay authority never is. */
+/** apps/core/test/ops/backup-data-folders.test.ts — accounts' memory, instance skills and the keys beside the database are in the archive wherever the instance keeps them; the browser relay authority never is. */
 import {
   chmodSync,
   existsSync,
@@ -202,6 +202,83 @@ describe("keys at the root of user_db/", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe("keys beside the database", () => {
+  const KEYS = [".vault.key", ".encryption_key", ".session_secret"];
+
+  it("in user_db/ with the database: archived once each, as user_db/<key>", async () => {
+    for (const k of KEYS) write(`user_db/${k}`, k);
+    const { file } = await makeBackupZip(base, "db", { folder: root });
+    const zip = await LecteurZip.ouvrir(file);
+    try {
+      expect(
+        zip
+          .noms()
+          .filter((n) => KEYS.some((k) => n.endsWith(k)))
+          .toSorted(),
+      ).toEqual(KEYS.map((k) => `user_db/${k}`).toSorted());
+    } finally {
+      await zip.fermer();
+    }
+  });
+
+  it("database path holding `..` after a link: each key archived from where the services read it", async () => {
+    mkdirSync(join(root, "x", "db"), { recursive: true });
+    mkdirSync(join(root, "y", "a"), { recursive: true });
+    symlinkSync(join(root, "y", "a"), join(root, "x", "link"));
+    restores.push(surchargerConfig({ DB_PATH: `${root}/x/link/../db/app.db` }));
+    write("x/db/.vault.key", "vault");
+    write("y/db/.encryption_key", "encryption");
+    write("y/db/.session_secret", "session");
+    const { texts } = await archive();
+    expect(KEYS.map((k) => texts[`user_db/${k}`])).toEqual(["vault", "encryption", "session"]);
+  });
+
+  describe("database outside user_db/", () => {
+    beforeEach(async () => {
+      restores.push(surchargerConfig({ DB_PATH: join(root, "db", "app.db") }));
+      invalidateConfigCache();
+      mkdirSync(join(root, "db"));
+      const outside = ouvrirBase({ backend: "sqlite", path: join(root, "db", "app.db") });
+      await initialiserBase(outside);
+      await outside.fermer();
+    });
+
+    it("archived from the database's folder; a former key left in user_db/ is listed, not archived", async () => {
+      for (const k of KEYS) write(`db/${k}`, `live ${k}`);
+      write("user_db/.session_secret", "former");
+      const { name, texts } = await archive();
+      expect(name).not.toContain("_incomplet");
+      expect(KEYS.map((k) => texts[`user_db/${k}`])).toEqual(KEYS.map((k) => `live ${k}`));
+      expect(texts["backup-warnings.txt"]).toContain("/user_db/.session_secret — ancienne clé");
+    });
+
+    it("restored beside the database, private with one account per service, whatever the entry's spelling", async () => {
+      vi.stubEnv("ELPIS_GROUPE_DONNEES", String(process.getgid?.() ?? 0));
+      try {
+        const zip = incoming({
+          "user_db/.vault.key": "vault",
+          "user_db/./.encryption_key": "encryption",
+          [`user_db/${root}/user_db/.session_secret`]: "session",
+        });
+        expect((await restoreFromZip(zip, "db", instanceFolders(), base)).errors).toEqual([]);
+        expect(
+          KEYS.map((k) => [
+            readFileSync(join(root, "db", k), "utf8"),
+            (statSync(join(root, "db", k)).mode & 0o777).toString(8),
+          ]),
+        ).toEqual([
+          ["vault", "600"],
+          ["encryption", "600"],
+          ["session", "600"],
+        ]);
+        expect(KEYS.filter((k) => existsSync(join(root, "user_db", k)))).toEqual([]);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
   });
 });
 

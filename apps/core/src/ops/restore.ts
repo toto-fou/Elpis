@@ -29,6 +29,7 @@ import { errorText, estErreurOs } from "./erreurs-os";
 import {
   accountsOfSandboxes,
   DB_ANNEXES,
+  dbKeyFiles,
   TOOL_HOST_DIRS,
   HOST_ONLY,
   MOVABLE_DIRS,
@@ -221,11 +222,14 @@ export async function restoreFromZip(
         mkdirSync(root, { recursive: true });
         ecrireSous(root, rel, data, options.fileMode === undefined ? {} : { modeFichier: options.fileMode });
       } else {
-        const target = targetUnder(root, rel);
+        const named = targetUnder(root, rel);
+        const live = path.dirname(named) === realUserDb ? keyFiles.get(path.basename(named)) : undefined;
+        const key = live !== undefined;
+        const target = live ?? named;
         mkdirSync(path.dirname(target), { recursive: true });
-        // One account per service: what main keeps in the folders of user_db/ is shared; the keys at its root are not, whatever the entry's spelling.
-        if (options.isPrivate)
-          writePrivate(target, data, groupeDonnees() !== null && path.dirname(target) !== realUserDb);
+        // One account per service: what main keeps in the folders of user_db/ is shared; the files at its root are not, nor the keys, put back beside the database wherever it is.
+        if (options.isPrivate || key)
+          writePrivate(target, data, groupeDonnees() !== null && !key && path.dirname(target) !== realUserDb);
         else writeFileSync(target, data);
       }
       restored.push(entry);
@@ -242,6 +246,7 @@ export async function restoreFromZip(
   };
 
   const realUserDb = realpathLenient(d.userDbDir);
+  const keyFiles = new Map(dbKeyFiles(d.dbPath));
   const memory = { under: true, fileMode: modePartage(0o600) };
   const zf = await LecteurZip.ouvrir(zipPath);
   try {

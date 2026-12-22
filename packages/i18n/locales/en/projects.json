@@ -53,6 +53,9 @@
   "folder_failed": "Folder not reachable.",
   "notes_unfiled": "No folder",
   "note_important": "Important",
+  "note_add": "Add a note",
+  "note_title": "Title",
+  "note_details": "Details (optional)",
   "notes_edit_help": "First line: Folder / Title. A new name creates a folder. Start with “!” for an important note.",
   "note_folders": {
     "decisions": "Decisions",

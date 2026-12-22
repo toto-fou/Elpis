@@ -733,7 +733,7 @@ A project keeps chats together and gives them the same instructions, a memory an
 
 Good to know:
 
-- **Memory** tab: what the assistant remembers for this project filed in folders: **Decisions**, **Rules**, **Architecture**, **Environment**, **Procedures**, **Incidents**, **Domain**. To add one, edit a note and write `Folder / Title` on its first line; the assistant sees the notes marked **Important** first. You can correct or erase it. Nothing passes to another project; your personal preferences apply everywhere. Long-term memory must be on in the settings.
+- **Memory** tab: what the assistant remembers for this project filed in folders: **Decisions**, **Rules**, **Architecture**, **Environment**, **Procedures**, **Incidents**, **Domain**. Open a folder to read its notes or add one. To add a folder, edit a note and write `Folder / Title` on its first line; the assistant sees the notes marked **Important** first. You can correct or erase it. Nothing passes to another project; your personal preferences apply everywhere. Long-term memory must be on in the settings.
 - **Folder** tab: the sandbox folder where the assistant works, existing or new. It reads its `AGENTS.md` when there is one. If the folder disappears from the sandbox, the assistant is told with your next message. You open it in the editor or the terminal from there.
 - To file an existing chat, open its menu, then **Move to**.
 - Under an empty chat, the **Project** chip picks the project before the first message.

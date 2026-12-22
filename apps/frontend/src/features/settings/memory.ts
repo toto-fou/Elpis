@@ -211,6 +211,13 @@ export function createMemory(ctx: MemoryContext | null | undefined, target: Memo
     await loadUserMemory();
   }
 
+  /** Adds one note without opening the edit; `false`: refused, the reason is in `memorySaveError`. */
+  async function addNote(text: string): Promise<boolean> {
+    memoryDraft.value = { user: storedEntries("user").slice(), memory: [...storedEntries("memory"), text] };
+    await saveMemoryEdit();
+    return !memorySaveError.value;
+  }
+
   async function deleteUserMemory(): Promise<void> {
     if (userMemoryDeleting.value) return;
     const ok = await ctx?.openConfirm?.(
@@ -249,6 +256,7 @@ export function createMemory(ctx: MemoryContext | null | undefined, target: Memo
     startMemoryEdit,
     cancelMemoryEdit,
     saveMemoryEdit,
+    addNote,
     addMemoryEntry,
     editMemoryEntry,
     removeMemoryEntry,

@@ -55,6 +55,9 @@
   "folder_failed": "Dossier inaccessible.",
   "notes_unfiled": "Sans dossier",
   "note_important": "Important",
+  "note_add": "Ajouter une note",
+  "note_title": "Titre",
+  "note_details": "Détails (facultatif)",
   "notes_edit_help": "Première ligne : Dossier / Titre. Un nouveau nom crée un dossier. Commencez par « ! » pour une note importante.",
   "note_folders": {
     "decisions": "Décisions",

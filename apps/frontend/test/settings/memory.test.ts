@@ -117,4 +117,19 @@ describe("setupMemory", () => {
     expect(JSON.parse(dep.snapshot.value).memory_enabled).toBe(true);
     expect(toasts).toEqual(["Mémoire long-terme activée."]);
   });
+
+  it("ajout d'une note : la liste entière part avec l'état lu ; refus : la raison est gardée", async () => {
+    let refus = false;
+    const { D, vus } = monter((_u, o) =>
+      o?.method === "PUT" && refus ? json({ detail: "memory_changed" }, 409) : json(ETAT([], ["A"])),
+    );
+    await D.loadUserMemory();
+    expect(await D.addNote("Rules / B")).toBe(true);
+    expect(vus.filter(([, m]) => m === "PUT").map(([u, , b]) => [u, JSON.parse(String(b))])).toEqual([
+      ["/api/memory/state/memory", { entries: ["A", "Rules / B"], before: ["A"] }],
+    ]);
+    refus = true;
+    expect(await D.addNote("Rules / C")).toBe(false);
+    expect(D.memorySaveError.value).not.toBe("");
+  });
 });

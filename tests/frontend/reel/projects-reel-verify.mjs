@@ -178,16 +178,34 @@ try {
   const notes = async (q = "") => (await api.req("GET", "/api/memory/state" + q)).memory_md.entries;
   v.ok(
     "memory: saved in the project, not in the general one",
-    (await apparait(area.locator("[data-project-note]", { hasText: "Langage du socle" }))) &&
+    (await apparait(area.locator("[data-project-notes-folder]").first())) &&
       (await notes(`?project_id=${id}`)).length === 1 &&
       (await notes()).length === 0,
   );
+  const folders = area.locator("[data-project-notes-folder]");
+  v.ok(
+    "memory: the seven folders are there, even empty, closed",
+    (await folders.count()) === 7 && (await area.locator("[data-project-notes-folder][open]").count()) === 0,
+  );
+  const rules = folders.filter({ hasText: "Règles" });
+  await rules.locator("summary").first().click();
+  await rules.locator("[data-note-add]").click();
+  await shot("note-form");
+  await rules.locator("input").fill("Numéros de facture");
+  await rules.locator("textarea").fill("Ne jamais les changer.");
+  await rules.locator("[data-note-save]").click();
+  v.ok(
+    "memory: a note added in an empty folder, which stays open",
+    (await apparait(rules.locator("[data-project-note]", { hasText: "Numéros de facture" }))) &&
+      (await notes(`?project_id=${id}`))[1] === "Rules / Numéros de facture\nNe jamais les changer.",
+  );
+  await folders.first().locator("summary").first().click();
   v.ok(
     "memory: filed in its folder, the text opens under the title",
-    (await area.locator("[data-project-notes-folder] > summary").innerText()).includes("Décisions") &&
-      !(await area.locator("[data-mem-text]").isVisible()),
+    (await folders.first().locator("summary").first().innerText()).includes("Décisions") &&
+      !(await area.locator("[data-mem-text]").first().isVisible()),
   );
-  await area.locator("[data-project-note] > summary").click();
+  await area.locator("[data-project-note] > summary").first().click();
   v.ok("memory: note opened", await apparait(area.locator("[data-mem-text]", { hasText: "TypeScript" })));
   await shot("memory");
 

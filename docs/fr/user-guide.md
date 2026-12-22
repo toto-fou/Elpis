@@ -733,7 +733,7 @@ Un projet regroupe des conversations et leur donne les mêmes instructions, une 
 
 À savoir :
 
-- Onglet **Mémoire** : ce que l'assistant retient pour ce projet rangé par dossiers : **Décisions**, **Règles**, **Architecture**, **Environnement**, **Procédures**, **Incidents**, **Métier**. Pour en ajouter un, modifiez une note et écrivez `Dossier / Titre` sur sa première ligne ; l'assistant voit d'abord les notes marquées **Important**. Vous pouvez le corriger ou l'effacer. Rien ne passe dans un autre projet ; vos préférences personnelles s'appliquent partout. La mémoire long-terme doit être activée dans les paramètres.
+- Onglet **Mémoire** : ce que l'assistant retient pour ce projet rangé par dossiers : **Décisions**, **Règles**, **Architecture**, **Environnement**, **Procédures**, **Incidents**, **Métier**. Ouvrez un dossier pour lire ses notes ou en ajouter une. Pour ajouter un dossier, modifiez une note et écrivez `Dossier / Titre` sur sa première ligne ; l'assistant voit d'abord les notes marquées **Important**. Vous pouvez le corriger ou l'effacer. Rien ne passe dans un autre projet ; vos préférences personnelles s'appliquent partout. La mémoire long-terme doit être activée dans les paramètres.
 - Onglet **Dossier** : le dossier de la sandbox où l'assistant travaille, existant ou nouveau. Il lit son `AGENTS.md` s'il y en a un. Si le dossier disparaît de la sandbox, l'assistant en est prévenu à votre message suivant. Vous l'ouvrez dans l'éditeur ou le terminal depuis cet onglet.
 - Pour ranger une conversation existante, ouvrez son menu, puis **Déplacer vers**.
 - Sous une conversation vide, la puce **Projet** choisit le projet avant le premier message.

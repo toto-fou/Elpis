@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/projects/ProjectNotes.vue — notes of a project by folder: titles, opened one by one. -->
+<!-- apps/frontend/src/components/projects/ProjectNotes.vue — notes of a project by folder: titles, opened one by one, a note added in its folder. -->
 <script setup lang="ts">
 import { folderKey, NOTE_FOLDERS, noteParts, standardFolder } from "@elpis/common/note-head";
 import type { NoteFolder, NoteParts } from "@elpis/common/note-head";
@@ -8,6 +8,7 @@ import { computed } from "vue";
 import type { MemoryView } from "../../features/settings/memory";
 import { t } from "../../platform/i18n";
 import MemoryOrigin from "../settings/MemoryOrigin.vue";
+import NoteForm from "./NoteForm.vue";
 
 const props = defineProps<{ memory: MemoryView }>();
 const entries = computed(() => props.memory.userMemory?.memory_md.entries ?? []);
@@ -22,6 +23,8 @@ const names = computed<Record<NoteFolder, string>>(() => ({
 }));
 
 interface Folder {
+  /** As stored in a note; `""`: the notes without folder. */
+  readonly folder: string;
   readonly name: string;
   readonly rank: number;
   readonly notes: (NoteParts & { index: number })[];
@@ -30,13 +33,13 @@ interface Folder {
 function emptyFolder(folder: string): Folder {
   const standard = standardFolder(folder);
   return standard
-    ? { name: names.value[standard], rank: NOTE_FOLDERS.indexOf(standard), notes: [] }
-    : { name: folder, rank: NOTE_FOLDERS.length + (folder ? 0 : 1), notes: [] };
+    ? { folder: standard, name: names.value[standard], rank: NOTE_FOLDERS.indexOf(standard), notes: [] }
+    : { folder, name: folder, rank: NOTE_FOLDERS.length + (folder ? 0 : 1), notes: [] };
 }
 
-/** The folders of every project in their order, the user's, then the notes without one; in a folder, the important ones first, then the latest. */
+/** The folders of every project in their order, even empty, the user's, then the notes without one; in a folder, the important ones first, then the latest. */
 const folders = computed(() => {
-  const out = new Map<string, Folder>();
+  const out = new Map(NOTE_FOLDERS.map((name) => [folderKey(name), emptyFolder(name)]));
   entries.value.forEach((text, index) => {
     const note = { ...noteParts(text), index };
     const key = folderKey(note.folder);
@@ -51,10 +54,7 @@ const folders = computed(() => {
 </script>
 
 <template>
-  <p v-if="!entries.length" class="text-xs text-slate-400 italic px-1 py-1.5">
-    {{ t("settings:memory.empty") }}
-  </p>
-  <details v-for="f in folders" :key="f.name" open class="project-notes" data-project-notes-folder>
+  <details v-for="f in folders" :key="f.name" class="project-notes" data-project-notes-folder>
     <summary class="flex items-center gap-2 py-1.5 cursor-pointer text-sm font-medium text-slate-700">
       <i class="ph ph-caret-right project-notes-caret text-xs text-slate-400" aria-hidden="true"></i>
       <i class="ph ph-folder text-slate-400" aria-hidden="true"></i>
@@ -89,6 +89,7 @@ const folders = computed(() => {
           <MemoryOrigin :memory="memory" kind="memory" :index="n.index" />
         </div>
       </details>
+      <NoteForm v-if="f.folder" :memory="memory" :folder="f.folder" />
     </div>
   </details>
 </template>

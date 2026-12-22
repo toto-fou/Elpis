@@ -69,6 +69,8 @@ setsid() { [ "${1:-}" = -w ] && shift; "$@"; }; sysctl() { trace sysctl "$@"; }
 install() { trace install "$@"; }; sudo() { :; }; docker() { :; }
 load_runtime() { SANDBOX_DIR="$ROOT/user_sandboxes"; CHART_DIR="$ROOT/user_db/run/charts"; NODE=/bin/true; }
 need_core() { :; }
+# Données gardées dans le code : service install n'y déplace rien ici (déplacement : test_data_move_2026_12_22).
+deplacer_donnees() { :; }
 node_bin() { echo /bin/true; }
 _render_units() {
     trace render "$MODE_COMPTES" "$2"; if [ "$MODE_COMPTES" = separes ]; then chemins_separes; else load_runtime; fi

@@ -269,6 +269,7 @@ systemd-tmpfiles() { :; }; load_runtime() { :; }; need_core() { :; }; config_ver
 droits_unique() { :; }; cles_systemd() { return 1; }; cles_rendues() { :; }
 _render_units() { UNITS_WANTS=(); ECRITURES=""; }
 audit_setup() { echo "audit_setup $1 | $2"; }; cmd_stop() { echo "cmd_stop $COMPTES_ARRET"; }
+DATA_DIR=/var/lib/elpis  # data outside the code: nothing to move
 """
     r = _bash(depot, _fonctions("cmd_service", "compte_services", "mode_installe", "compte_unique", "cle_regroupee",
                                 "mode_des_comptes"),

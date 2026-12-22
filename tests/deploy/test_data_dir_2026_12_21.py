@@ -55,8 +55,6 @@ def test_the_folder_is_created_and_kept(moved):
 
 def test_without_the_setting_the_code_folder(depot):
     assert _elpis(depot, "data-dir").stdout == f"{depot}\n"
-    r = _elpis(depot, "data-dir", str(_sys(depot) / "var/lib/elpis"))
-    assert r.returncode == 1 and "déjà choisi" in r.stderr and not (depot / ".env").exists()
 
 
 @pytest.mark.parametrize("path", ["relative", "/", "/etc/elpis-data", "/var/log/elpis-data", "/home", "/srv/a b", "/srv/../etc", "{root}/user_db/data", "{parent}"])
@@ -193,12 +191,15 @@ def test_installer_plan_names_the_folder(fresh):
     assert not data.exists() and not (fresh / ".env").exists()
 
 
-@pytest.mark.parametrize("asked, env, expected", [("", "", "logs/install.log"), ("/var/lib/elpis", "", ".install.log"), ("", "ELPIS_DATA_DIR=/var/lib/elpis\n", ".install.log")])
-def test_the_installer_log_leaves_no_data_folder_in_the_code(tmp_path, asked, env, expected):
+@pytest.mark.parametrize("asked, env, logs, expected", [("", "", True, "logs/install.log"), ("", "", False, ".install.log"),
+                                                     ("/var/lib/elpis", "", True, ".install.log"), ("", "ELPIS_DATA_DIR=/var/lib/elpis\n", True, ".install.log")])
+def test_the_installer_log_leaves_no_data_folder_in_the_code(tmp_path, asked, env, logs, expected):
     (tmp_path / ".env").write_text(env, encoding="utf-8")
+    if logs:
+        (tmp_path / "logs").mkdir()
     text = (REPO / "install.sh").read_text(encoding="utf-8")
     body = "\n".join(re.search(rf"^{name}\(\) \{{.*?\}}$", text, re.M | (re.S if name == "journal_install" else 0))[0] for name in ("data_elsewhere", "journal_install"))
     r = subprocess.run(["bash", "-c", f"unites_separees() {{ return 1; }}\n{body}\njournal_install"], capture_output=True, text=True, timeout=60,
                        env={"PATH": os.environ["PATH"], "ROOT": str(tmp_path), "NEW_DATA_DIR": asked})
     assert r.stdout.strip() == str(tmp_path / expected), r.stderr
-    assert (tmp_path / "logs").exists() == (expected == "logs/install.log")
+    assert (tmp_path / "logs").exists() == logs

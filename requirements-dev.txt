@@ -4,9 +4,9 @@
 pytest==9.2.0
 pytest-asyncio==1.5.0         # required by pytest.ini (asyncio_mode = auto)
 pytest-xdist==3.9.0           # parallel run (-n auto)
-mypy==2.4.1                   # typing (scope: [tool.mypy] of pyproject.toml)
+mypy==2.5.0                   # typing (scope: [tool.mypy] of pyproject.toml)
 
 # ---- HTTP: test client of the desktop agent's tests, client of the sandbox agent's tests ----
 fastapi==0.168.1
-starlette==1.10.0
+starlette==1.11.1
 httpx==0.28.1

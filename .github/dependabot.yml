@@ -12,6 +12,12 @@ updates:
       - dependency-name: "@elpis/*"
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # Until typescript-eslint accepts TypeScript 7.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # Mermaid 12 lays out and colours every diagram anew, 13 is a rewrite: a change of its own.
+      - dependency-name: "mermaid"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /services/browser
     schedule:

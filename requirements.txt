@@ -6,4 +6,4 @@
 -r services/office/requirements.txt
 
 # ---- Tools run as subprocesses ----
-ruff==0.17.7                 # the editor's lint (/api/sandbox/lint)
+ruff==0.17.8                 # the editor's lint (/api/sandbox/lint)

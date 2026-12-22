@@ -30,7 +30,7 @@
     background: var(--surface-3); color: var(--text-500);
 }
 .elpis-effect-caret { flex: none; font-size: 9px; color: var(--text-300); transition: transform .15s ease; }
-.elpis-effect.is-open .elpis-effect-caret { transform: rotate(90deg); }
+.elpis-effect.is-open > .elpis-effect-head .elpis-effect-caret { transform: rotate(90deg); }
 .elpis-effect.is-error .elpis-effect-ico,
 .elpis-effect.is-error .elpis-effect-label { color: var(--danger-text); }
 .elpis-effect.is-full .elpis-effect-ico,

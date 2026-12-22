@@ -26,7 +26,7 @@ export type ThreadBlock =
   | { k: "agents"; key: string; agents: TurnAgent[] }
   | { k: "job"; key: string; step: ToolStep; flat: number }
   | { k: "taches"; key: string; step: ToolStep; first: boolean }
-  | { k: "memoire"; key: string; flat: number; index: number }
+  | { k: "memoire"; key: string; indexes: number[] }
   | { k: "compression"; key: string; step: ToolStep; flat: number };
 
 export interface ThreadMessage {
@@ -103,8 +103,10 @@ export function turnTimeline(m: ThreadMessage, now = Date.now()): ThreadBlock[] 
     } else if (isJobLaunch(s)) blocks.push({ k: "job", key: "j:" + flat, step: s, flat });
     else if (isTasks(s))
       blocks.push({ k: "taches", key: "l:" + flat, step: s, first: !blocks.some((b) => b.k === "taches") });
-    else if (isMemoryWrite(s)) blocks.push({ k: "memoire", key: "m:" + flat, flat, index: memoryRank++ });
-    else if (s._kind === "compression") blocks.push({ k: "compression", key: "c:" + flat, step: s, flat });
+    else if (isMemoryWrite(s)) {
+      if (last?.k === "memoire") last.indexes.push(memoryRank++);
+      else blocks.push({ k: "memoire", key: "m:" + flat, indexes: [memoryRank++] });
+    } else if (s._kind === "compression") blocks.push({ k: "compression", key: "c:" + flat, step: s, flat });
     else {
       const e = { step: s, flat, number: ++number };
       if (last?.k === "etapes") last.steps.push(e);

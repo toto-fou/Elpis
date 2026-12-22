@@ -4,6 +4,7 @@ import { createApp, h, nextTick, reactive } from "vue";
 import type { App, ComponentPublicInstance } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import MemoryEffects from "../../../src/components/chat/message/MemoryEffects.vue";
 import MessageBody from "../../../src/components/chat/message/MessageBody.vue";
 import { turnTimeline, turnTexts } from "../../../src/features/chat/message/timeline";
 import type { MessageContext, DisplayedMessage } from "../../../src/features/chat/message/types";
@@ -179,6 +180,32 @@ describe("chronologieTour", () => {
       "in_progress",
     ]);
     expect(lignes[1]?.querySelector(".animate-spin")).toBeNull();
+  });
+
+  it("écritures de mémoire qui se suivent : une ligne à déplier ; une réflexion ou un outil les sépare", async () => {
+    const note: ToolStep = { name: "memory", status: "done", seg: 0, args: { action: "add" } };
+    const blocs = turnTimeline({
+      toolSteps: [note, note, lit("a", 1), note, { ...note, thinking: "encore" }],
+    });
+    expect(blocs.flatMap((b) => (b.k === "memoire" ? [b.indexes] : []))).toEqual([[0, 1], [2], [3]]);
+
+    const ligne = (title: string, extra = {}) => ({
+      key: title,
+      kind: "memory",
+      label: "Mémorisé",
+      title,
+      ...extra,
+    });
+    const lines = [ligne("Un"), ligne("Deux"), ligne("Trois", { label: "Échec", error: true })];
+    const hote = document.body.appendChild(document.createElement("div"));
+    app = createApp({ render: () => h(MemoryEffects, { lines }) });
+    app.provide(THREAD_DOMAIN_KEY, contexte());
+    app.mount(hote);
+    const groupe = hote.querySelector("[data-effect-group]");
+    expect(groupe?.textContent?.replace(/\s+/g, " ").trim()).toBe("Mémorisé3 notes1 échec");
+    groupe?.querySelector("button")?.click();
+    await nextTick();
+    expect(groupe?.querySelectorAll("[data-effect-memory]").length).toBe(3);
   });
 
   it("réflexion en cours (rien d'écrit après) : vivante", () => {

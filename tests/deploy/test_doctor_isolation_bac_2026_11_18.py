@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 import subprocess
 from pathlib import Path
@@ -40,7 +41,6 @@ case "$*" in
   *ServerVersion*) [ "{int(docker_ko)}" = 1 ] && exit 1; echo '{version}' ;;
   *SecurityOptions*) [ "{int(docker_ko)}" = 1 ] && exit 1; echo '{secu}' ;;
   "network inspect"*) [ -n '{reseau}' ] && echo '{reseau}' || exit 1 ;;
-  "version"*) echo '{version}' ;;
   *SwapLimit*) echo '{swap}' ;;
   *) exit 1 ;;
 esac
@@ -80,11 +80,21 @@ def test_reseau_des_bacs_absent_ou_non_conforme(tmp_path):
     assert "réseau des bacs : pont dédié, trafic entre bacs coupé" in out
 
 
-@pytest.mark.parametrize("version,compte", [("25.0.5", 1), ("26.0.0", 0), ("27.1.1", 0), ("28.0.1", 0), ("", 0), ("x.y", 0)])
-def test_version_de_docker(tmp_path, version, compte):
+@pytest.mark.parametrize("version,signale", [("20.10.24", True), ("25.0.5", True), ("26.0.0", False), ("27.1.1", False), ("28.0.1", False), ("", False), ("x.y", False)])
+def test_version_de_docker(tmp_path, version, signale):
+    """Docker d'avant 26 (Debian 12) : limite acceptée, signalée sans compter comme un problème."""
     bad, out, err = _jouer(tmp_path, reseau="", version=version)
-    assert bad == compte
-    assert ("la coupure entre bacs demande Docker 26" in err) == (compte == 1)
+    assert bad == 0
+    assert ("la coupure entre bacs demande Docker 26" in err) == signale
+    assert ("isolation complète sous Debian 13" in err) == signale
+
+
+@pytest.mark.parametrize("version,signale", [("20.10.24+dfsg1", True), ("25.0.5", True), ("26.1.5+dfsg1", False), ("", False), ("x.y", False)])
+def test_installeur_signale_un_docker_ancien(version, signale):
+    corps = re.search(r"^old_docker\(\) \{.*?^\}", (REPO / "install.sh").read_text(encoding="utf-8"), re.S | re.M)[0]
+    r = subprocess.run(["bash", "-c", f'note_warn() {{ echo "AVERTI $*"; }}\ndocker() {{ echo \'{version}\'; }}\n{corps}\nold_docker docker'],
+                       capture_output=True, text=True, timeout=30)
+    assert r.stdout.startswith(f"AVERTI Docker {version} :") == signale, r.stdout + r.stderr
 
 
 def test_limite_de_swap_du_noyau(tmp_path):

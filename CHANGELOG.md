@@ -6,6 +6,31 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.9 — 2026-12-22
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.** Without the new data folder setting, the services are the same.
+- **A `placement.host` that names an undeclared tool host is now refused.** Until now another host was used without a word: if loading `mcp.json` warns about the name, correct it.
+
+### Added
+
+- **Data folder outside the code**, for a new instance: `./install.sh --data-dir FOLDER` or `./elpis data-dir FOLDER`, for example `/var/lib/elpis`. The services do not start without it, so a missing disk never opens an empty instance. Moving an existing instance comes later.
+
+### Changed
+
+- **Debian 12:** the installer and `./elpis doctor` say that its Docker (20.10) isolates the sandboxes from each other less than Docker 26 or later. Doctor gives it as advice, no longer as a problem. Debian 13 is the reference.
+- **Dependencies updated**, among them Vue 3.5.48, Playwright 1.66.1, uvicorn 0.58.0, Starlette 1.11.1, jose 6.3.1 and @fastify/multipart 10.1.10. `npm audit` goes from 10 advisories to 3, none high.
+
+### Fixed
+
+- **Regenerate** on a reply that waited for a background task redoes the whole reply from your message, not only its end.
+- **Tool hosts:** a placement naming an undeclared host no longer falls back to another host. Loading `mcp.json` warns with the name.
+
+### Security
+
+- **Secret checks** before a commit and while recording a browser session recognise more values: model provider keys, quoted passwords in code, passwords in addresses. The recorder looks at the typed value too, not only at the name of its field.
+
 ## 0.4.8 — 2026-12-21
 
 ### Upgrading

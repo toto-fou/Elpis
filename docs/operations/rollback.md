@@ -5,11 +5,12 @@ the database from before the upgrade.
 
 ```bash
 sudo systemctl stop elpis.target
+data="$(./elpis data-dir)"
 git update-index -q --refresh      # install.sh touched tracked files
 git reset --keep a1b2c3d           # start commit printed by upgrade
 venv/bin/pip install -r requirements.txt
 # SQLite database: the backup snapshot is a standalone file.
-unzip -p backups/backup_complet_<horodatage>.zip db/app.db > user_db/app.db
+unzip -p "$data"/backups/backup_complet_<horodatage>.zip db/app.db > "$data"/user_db/app.db
 sudo systemctl start elpis.target
 ```
 

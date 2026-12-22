@@ -76,6 +76,7 @@ as missing.
 |---|---|---|---|
 | `APP_CONFIG_PATH` | — | `config.json` (root) | Config path |
 | `APP_CONTEXT_CONFIG` | `app.context_config_path` | `packages/config/context_config.json` | LLM texts |
+| `ELPIS_DATA_DIR` | — | the code folder | Folder every relative data path starts from (`user_db/`, `user_sandboxes/`, `user_skills/`, `user_skins/`, `backups/`…); absolute path of an existing folder, read from `.env` by `./elpis` and the services. Set by [`--data-dir`](installation.md#data-folder) |
 | `APP_DB_PATH` | `app.db_path` | `user_db/app.db` | SQLite file (default engine) |
 | `APP_SESSION_SECRET` | `app.session_secret` | `user_db/.session_secret` | Session signing |
 | `APP_SESSION_SECRET_FILE` | — | — | File holding the session secret, after `APP_SESSION_SECRET` and before `app.session_secret`, then ignored: read only, never created nor replaced; missing, unreadable or shorter than 40 characters, the start is refused. Set by the units to the key handed by systemd (`%d/session.secret`) |

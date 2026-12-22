@@ -61,6 +61,9 @@
 #    --caddy-cert FILE --caddy-key FILE
 #                                     certificat de votre PKI (fullchain) pour le frontal
 #                                     Caddy, au lieu de la CA locale (relancer = renouveler)
+#    --data-dir DOSSIER               dossier des données (base, sandboxes,
+#                                     sauvegardes), hors du code : /var/lib/elpis ;
+#                                     à la première installation seulement
 #    --with-agpl   | --no-agpl        acceptées sans effet (anciens scripts)
 #    --with-browser | --no-browser    service navigateur (Chromium, dans la sandbox)
 #    --db sqlite|postgres-local|external
@@ -98,6 +101,7 @@
 #
 #  Journal complet : sous root, /var/log/elpis-install.log ; sinon
 #  logs/install.log, ou .install.log à la racine sous un compte par service
+#  ou avec un dossier des données à part
 #  (les écrans de l'assistant n'y passent pas, les mots de passe non plus).
 # =============================================================================
 set -uo pipefail
@@ -126,7 +130,7 @@ PYBIN="${PYTHON_BIN:-python3}"
 WITH_OFFICE=""; WITH_CADDY=""; WITH_BROWSER=""; CADDY_CERT=""; CADDY_KEY=""
 SANDBOX_MODE=""; DB_MODE=""; DO_SYSTEM=1; DO_APT=1; OFFLINE_DIR=""; PULL_REF="${ELPIS_SANDBOX_PULL_REF:-}"
 ASSUME_YES=0; DRY_RUN=0; DO_CONFIGURE=""; AFTER=""; PLAIN=0   # AFTER : service | start | none
-CONFIGURE_ARGS=(); ARGS_INSTALL=("$@"); MODE_INSTALL=""; DEPLACE=0; HORS_STANDARD=0   # MODE_INSTALL : standard | essai ; DEPLACE : relancé après le déplacement
+DATA_DIR="$ROOT"; NEW_DATA_DIR=""; CONFIGURE_ARGS=(); ARGS_INSTALL=("$@"); MODE_INSTALL=""; DEPLACE=0; HORS_STANDARD=0   # MODE_INSTALL : standard | essai ; DEPLACE : relancé après le déplacement
 while [ $# -gt 0 ]; do
     case "$1" in
         --with-office)  WITH_OFFICE=1 ;;  --no-office)  WITH_OFFICE=0 ;;
@@ -138,6 +142,8 @@ while [ $# -gt 0 ]; do
                         [ -e "$_f" ] || { echo "$1 : $_f introuvable." >&2; exit 2; }
                         if [ "$1" = "--caddy-cert" ]; then CADDY_CERT="$_f"; else CADDY_KEY="$_f"; fi
                         shift ;;
+        --data-dir)     NEW_DATA_DIR="${2:?--data-dir attend un dossier}"; shift ;;
+        --data-dir=*)   NEW_DATA_DIR="${1#*=}"; [ -n "$NEW_DATA_DIR" ] || { echo "--data-dir attend un dossier" >&2; exit 2; } ;;
         --with-agpl|--no-agpl)
                         echo "$1 ignorée : les extras AGPL (PyMuPDF, pdf2docx) ne sont plus installés." >&2 ;;
         --with-voice|--no-voice)
@@ -252,12 +258,15 @@ die()  { local MSG; _propre "$@"; printf '\033[1;31m[erreur ]\033[0m %s\n' "$MSG
 # Unités systemd à un compte par service installées (ELPIS_COMPTES=separes dans main, admin ou toolhost).
 unites_separees() { grep -qsx 'Environment="ELPIS_COMPTES=separes"' /etc/systemd/system/elpis-{main,admin,toolhost}.service; }
 
+# Data folder outside the code folder: asked for on the command line, or named in .env.
+data_elsewhere() { [ -n "$NEW_DATA_DIR" ] || grep -qs ELPIS_DATA_DIR "$ROOT/.env"; }
+
 # ── Journal ──────────────────────────────────────────────────────────────────
-# journal_install : chemin du journal : root, /var/log/elpis-install.log ; sinon logs/install.log, à défaut .install.log à la racine (seul, sous un compte par service : logs/ est aux services) ; dossier de ce compte (root : de root) fermé en écriture aux autres (groupe privé du compte admis, umask 002), fichier ordinaire de ce compte à un seul lien, créé 0600 : jamais un lien qu'un service aurait posé vers ld.so.preload ou authorized_keys ; tout refusé : rien, journal désactivé.
+# journal_install : chemin du journal : root, /var/log/elpis-install.log ; sinon logs/install.log, à défaut .install.log à la racine (seul, sous un compte par service ou avec les données ailleurs : logs/ est aux services) ; dossier de ce compte (root : de root) fermé en écriture aux autres (groupe privé du compte admis, umask 002), fichier ordinaire de ce compte à un seul lien, créé 0600 : jamais un lien qu'un service aurait posé vers ld.so.preload ou authorized_keys ; tout refusé : rien, journal désactivé.
 journal_install() {
     local d f moi masque refus=""; moi="$(id -u)"
     if [ "$moi" -eq 0 ]; then set -- /var/log/elpis-install.log; masque=8#002
-    elif unites_separees; then set -- "$ROOT/.install.log"; masque=8#022
+    elif unites_separees || data_elsewhere; then set -- "$ROOT/.install.log"; masque=8#022
     else mkdir -p "$ROOT/logs" 2>/dev/null; set -- "$ROOT/logs/install.log" "$ROOT/.install.log"; masque=8#022; fi  # refused folder is reported by the loop below
     for f in "$@"; do
         d="${f%/*}"; refus+="${refus:+, }$f"
@@ -747,6 +756,12 @@ if [ "$AFTER" = service ] && [ "$ADMIN_OK" -eq 1 ] && ! config_presente && [ "${
 fi
 # Le socle d'abord : l'assistant tourne en Python (--dry-run : avec les autres groupes, dans son plan).
 [ "$DRY_RUN" -eq 1 ] || installer_prerequis socle
+# Data folder of .env, or the one asked for: checked by ./elpis data-dir before anything is installed (--dry-run), created once the installation is confirmed.
+set_data_dir() {
+    data_elsewhere || return 0
+    DATA_DIR="$(${NEW_DATA_DIR:+$SUDO} bash "$ROOT/elpis" data-dir ${NEW_DATA_DIR:+"$NEW_DATA_DIR" ${1:-}})" || die "Dossier des données refusé (voir ci-dessus) : rien n'est installé$(deplace_ici)."
+}
+set_data_dir --dry-run
 
 # Commande d'un utilisateur, lancée sous le compte de l'application quand le
 # script tourne en root (venv, Chromium, démarrage).
@@ -797,7 +812,7 @@ run_wizard() {   # run_wizard [--in FICHIER] [--start PAGE] [--banner TEXTE]
     [ -n "$ANSWERS_PATH" ] || ANSWERS_PATH="$(mktemp -d)/install-answers.json" || die "Dossier temporaire indisponible."
     ANSWERS="$ANSWERS_PATH"
     ELPIS_WIZ_ADMIN="$ADMIN_OK" ELPIS_WIZ_OFFLINE="$OFFLINE_DIR" ELPIS_WIZ_OS="$OS_NAME" ELPIS_WIZ_MODE="$MODE_INSTALL" \
-    ELPIS_WIZ_PRESET="$(preset_json)" ELPIS_WIZ_APT="$(apt_json)" \
+    ELPIS_DATA_DIR="$DATA_DIR" ELPIS_WIZ_PRESET="$(preset_json)" ELPIS_WIZ_APT="$(apt_json)" \
     ELPIS_WIZ_CONFIGURE_ARGS="$(python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "${CONFIGURE_ARGS[@]}")" \
         python3 "$ROOT/deploy/wizard.py" install --out "$ANSWERS" "$@"
 }
@@ -982,6 +997,7 @@ plan_dry_run() {
     etape "bundles du core, de l'hôte d'outils et de l'interface ($src) : $([ -f "$ROOT/apps/core/dist/main.mjs" ] && echo "gardés s'ils correspondent aux sources, sinon reconstruits" || echo "construits") $([ -z "$OFFLINE_DIR" ] && echo "(npm ci, npm run build, npm de l'archive retiré ensuite)")"
     if [ -n "$OFFLINE_DIR" ]; then dry_paquet_hors_ligne; else DRY_RESEAU+=("registre npm"); fi
     etape "bubblewrap : sondé ; sans lui, aperçus Office indisponibles$([ "$AS_ROOT" -eq 1 ] || echo " (profil AppArmor posé par sudo s'il est bloqué)")"
+    [ "$DATA_DIR" = "$ROOT" ] || etape "dossier des données : $DATA_DIR"
     case "$DB_MODE" in
         keep) etape "base de données : gardée (config.json inchangé, user_db/ en place)" ;;
         sqlite) etape "base de données : SQLite (user_db/app.db, créée au premier démarrage)" ;;
@@ -1024,8 +1040,8 @@ plan_dry_run() {
     if config_presente; then
         [ "$DO_CONFIGURE" = 1 ] || gardes+=(config.json)
         [ -e "$ROOT/.env" ] && gardes+=(.env)
-        [ -d "$ROOT/user_db" ] && gardes+=("user_db/ (base$([ -f "$ROOT/user_db/app.db" ] && echo " SQLite app.db"), jetons)")
-        [ -d "$ROOT/user_sandboxes" ] && gardes+=(user_sandboxes/)
+        [ -d "$DATA_DIR/user_db" ] && gardes+=("user_db/ (base$([ -f "$DATA_DIR/user_db/app.db" ] && echo " SQLite app.db"), jetons)")
+        [ -d "$DATA_DIR/user_sandboxes" ] && gardes+=(user_sandboxes/)
         info "Installation existante, gardés tels quels : $(printf '%s, ' "${gardes[@]}" | sed 's/, $//')$([ -f "$ROOT/mcp.json" ] && echo " ; mcp.json mis à jour (relais, familles d'outils)")."
         [ "$ASSUME_YES" -eq 1 ] \
             || info "Sans --yes, dans un terminal, ./install.sh rouvrirait l'assistant, pré-rempli avec cette configuration, et la réappliquerait (./elpis configure)."
@@ -1055,6 +1071,7 @@ if [ "$TUI" -eq 0 ] && [ "$INTERACTIVE" -eq 1 ] && [ "$(ask_yn "Lancer l'install
     info "Annulé$(deplace_ici)."
     exit 0
 fi
+set_data_dir
 # Écran de suivi : après l'assistant, si sudo ne redemandera pas de mot de passe ; ses étapes, dans l'ordre de la suite.
 suivi_debut() {
     [ "$TUI" -eq 1 ] && [ -n "$SUIVI_ACQUIT" ] && [ -n "$SUIVI_CLE" ] || return 0
@@ -1086,13 +1103,14 @@ installer_prerequis "${GROUPES_APT[@]}"
 # récursion. Un chown -R ici rendait /work illisible en écriture à l'agent
 # jusqu'au redémarrage de son conteneur. Sous des unités à un compte par service : ni les bacs ni les dossiers que les services écrivent (état, sauvegardes), propriétaire seul changé.
 chown_depot() {
-    local qui="$APP_USER:" etat=()
-    unites_separees && { qui="$APP_USER"; etat=(-o -path "$ROOT/user_db" -o -path "$ROOT/logs" -o -path "$ROOT/user_skins" -o -path "$ROOT/user_skills"
-                                                -o -path "$ROOT/backups"); }
-    find "$ROOT" \( -path "$ROOT/user_sandboxes" "${etat[@]}" \) -prune -o -exec chown -h "$qui" {} +
-    if [ -d "$ROOT/user_sandboxes" ] && [ "${#etat[@]}" -eq 0 ]; then
-        chown "$APP_USER": "$ROOT/user_sandboxes"
-        find "$ROOT/user_sandboxes" -mindepth 1 -maxdepth 1 -type d -exec chown "$APP_USER": {} +
+    local qui="$APP_USER:" etat=() lieux=("$ROOT")
+    [ "$DATA_DIR" = "$ROOT" ] || lieux+=("$DATA_DIR"/{user_db,logs,user_skins,user_skills,backups})
+    unites_separees && { qui="$APP_USER"; etat=(-o -path "$DATA_DIR/user_db" -o -path "$DATA_DIR/logs" -o -path "$DATA_DIR/user_skins" -o -path "$DATA_DIR/user_skills"
+                                                -o -path "$DATA_DIR/backups"); }
+    find "${lieux[@]}" \( -path "$DATA_DIR/user_sandboxes" "${etat[@]}" \) -prune -o -exec chown -h "$qui" {} +
+    if [ -d "$DATA_DIR/user_sandboxes" ] && [ "${#etat[@]}" -eq 0 ]; then
+        chown "$APP_USER": "$DATA_DIR/user_sandboxes"
+        find "$DATA_DIR/user_sandboxes" -mindepth 1 -maxdepth 1 -type d -exec chown "$APP_USER": {} +
     fi
 }
 # En root : le dépôt appartient au compte de l'application (venv, Chromium,
@@ -1175,8 +1193,8 @@ install_core() {
 DB_CONFIGURE_ARGS=(); DB_ERR=""; DB_CHECK_MSG=""
 # Mot de passe de la base locale (user_db/.db_password, dossier que les services écrivent) : lu ou créé par deploy/droits.py, sans lien suivi ni chmod/chown par chemin, 48 chiffres hexadécimaux seulement.
 db_password() {
-    mkdir -p "$ROOT/user_db"
-    python3 -I "$ROOT/deploy/droits.py" mdp-base "$ROOT/user_db" .db_password "$APP_USER" --admis elpis-admin
+    mkdir -p "$DATA_DIR/user_db"
+    python3 -I "$ROOT/deploy/droits.py" mdp-base "$DATA_DIR/user_db" .db_password "$APP_USER" --admis elpis-admin
 }
 as_user() {   # as_user COMPTE COMMANDE… (root : runuser ; sinon sudo -u)
     local u="$1"; shift
@@ -1395,8 +1413,8 @@ esac
 [ "$WITH_CADDY" -eq 1 ] && { suivi_etape "Caddy (HTTPS)"; install_caddy; }
 # Sous des unités à un compte par service, ces dossiers sont aux services (sudo ./elpis service install les pose) : rien n'y est créé ni changé ici.
 if ! unites_separees; then
-    mkdir -p "$ROOT/user_db/logs" "$ROOT/user_sandboxes" "$ROOT/logs"
-    chmod 700 "$ROOT/user_sandboxes"   # la racine isole les sandboxes des autres comptes de l'hôte
+    mkdir -p "$DATA_DIR/user_db/logs" "$DATA_DIR/user_sandboxes" "$DATA_DIR/logs"
+    chmod 700 "$DATA_DIR/user_sandboxes"   # la racine isole les sandboxes des autres comptes de l'hôte
 fi
 chmod +x "$ROOT/elpis" || warn "chmod +x ./elpis refusé : lancer « bash elpis »."
 
@@ -1456,7 +1474,7 @@ if config_presente; then
                     || note_warn "Installation des services échouée (sudo ./elpis service install)."
                 # Repli sur un seul compte, quelle qu'en soit la cause (umask, relance après --start) : jamais une fin « verte ».
                 grep -qsx 'Environment="ELPIS_COMPTES=repli"' /etc/systemd/system/elpis-main.service \
-                    && note_warn "Services sous un seul compte (repli) : le code n'est pas accessible aux comptes des services ; ./elpis doctor dit pourquoi et quoi faire."
+                    && note_warn "Services sous un seul compte (repli) : le code ou les données ne sont pas accessibles aux comptes des services ; ./elpis doctor dit pourquoi et quoi faire."
             else
                 note_warn "Services systemd : droits administrateur requis (sudo ./elpis service install)."
             fi
@@ -1502,7 +1520,7 @@ case "$access_mode" in
 esac
 cat <<EOF
 
-  Dossier       : $ROOT$([ "$DEPLACE" -eq 1 ] && echo "   (dépôt déplacé ici : cd $ROOT)")
+  Dossier       : $ROOT$([ "$DEPLACE" -eq 1 ] && echo "   (dépôt déplacé ici : cd $ROOT)")$([ "$DATA_DIR" = "$ROOT" ] || printf '\n  Données       : %s' "$DATA_DIR")
   Accès         : $access
   Configuration : ./elpis configure        Diagnostic : ./elpis doctor
   Démarrage     : ./elpis start | stop | status | logs

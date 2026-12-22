@@ -29,14 +29,42 @@ export function noteParts(text: string): NoteParts {
   };
 }
 
-/** Same folder whatever its case and accents. */
-export const folderKey = (folder: string): string =>
-  folder.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/gu, " ").trim();
+/** Folders of every project, as stored; each with the other names it is given (French, near words). */
+const FOLDER_NAMES = {
+  Decisions: ["Décisions"],
+  Rules: ["Règles", "Conventions"],
+  Architecture: [],
+  Environment: ["Environnement"],
+  Procedures: ["Procédures"],
+  Incidents: ["Pitfalls", "Pièges"],
+  Domain: ["Métier"],
+} as const;
+export type NoteFolder = keyof typeof FOLDER_NAMES;
+export const NOTE_FOLDERS = Object.keys(FOLDER_NAMES) as NoteFolder[];
 
-/** The note filed under the folder as the others already spell it. */
-export function fileAlike(text: string, others: readonly string[]): string {
+/** Without case, accents nor plural. */
+const plain = (s: string): string =>
+  s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/gu, " ").trim().replace(/s$/u, "");
+
+const BY_NAME = new Map(
+  NOTE_FOLDERS.flatMap((folder) =>
+    [folder, ...FOLDER_NAMES[folder]].map((name) => [plain(name), folder] as const),
+  ),
+);
+
+/** The folder of every project that a name designates. */
+export const standardFolder = (name: string): NoteFolder | undefined => BY_NAME.get(plain(name));
+
+/** Same folder whatever its spelling and language. */
+export const folderKey = (name: string): string => plain(standardFolder(name) ?? name);
+
+/** The note as it is filed: in a folder of every project, or one the notes already use; another is not created, its name (`refused`) joins the title. */
+export function fileNote(text: string, others: readonly string[]): { text: string; refused: string } {
   const { folder } = noteParts(text);
-  if (!folder) return text;
-  const known = others.map((o) => noteParts(o).folder).find((f) => folderKey(f) === folderKey(folder));
-  return known === undefined || known === folder ? text : text.replace(folder, () => known);
+  if (!folder) return { text, refused: "" };
+  const known =
+    standardFolder(folder) ??
+    others.map((o) => noteParts(o).folder).find((f) => f !== "" && folderKey(f) === folderKey(folder));
+  if (known === undefined) return { text: text.replace(" / ", " - "), refused: folder };
+  return { text: text.replace(folder, () => known), refused: "" };
 }

@@ -318,26 +318,31 @@ describe("memory of a project", () => {
     expect(await ask("et le ?")).toBeNull();
   });
 
-  it("files the notes: folder spelled as the others, told when missing, important ones whole, titles by folder", async () => {
+  it("files the notes: in the folders of every project, no other created, important ones whole, titles by folder", async () => {
     const scope = projectScope(7);
     await tool(scope, { content: "! Règles / Ne pas pousser sur main\nLe dépôt est public." });
     expect(String((await tool(scope, { content: "Tests are slow" }))["note"])).toContain("It has no folder");
     for (let i = 0; i < 24; i++)
       await tool(scope, {
-        content: `${i % 2 ? "Pièges" : "décisions"} / Sujet ${i}\n${"détail ".repeat(40)}`,
+        content: `${i % 2 ? "Incidents" : "décisions"} / Sujet ${i}\n${"détail ".repeat(40)}`,
       });
-    const filed = await tool(scope, { content: "PIEGES / Verrou\nLe relancer." });
+    const filed = await tool(scope, { content: "Pièges / Verrou\nLe relancer." });
     expect(filed["id"]).toBeTruthy();
     expect(String(filed["note"])).not.toContain("no folder");
     expect(await storeFor("memory", "alice", scope, root).entries()).toContain(
-      "Pièges / Verrou\nLe relancer.",
+      "Incidents / Verrou\nLe relancer.",
+    );
+    const other = await tool(scope, { content: "Bugs / Écran noir\nPilote absent." });
+    expect(String(other["note"])).toContain('No folder "Bugs"');
+    expect(await storeFor("memory", "alice", scope, root).entries()).toContain(
+      "Bugs - Écran noir\nPilote absent.",
     );
     const block = await new MarkdownMemoryProvider("alice", scope, root, {
       memoryLimit: 2200,
       userLimit: 1375,
     }).systemPromptBlock();
     expect(block).toContain("Le dépôt est public.");
-    const titles = (block.split("by title only")[1] ?? "").match(/décisions|Pièges/gu) ?? [];
+    const titles = (block.split("by title only")[1] ?? "").match(/Decisions|Incidents/gu) ?? [];
     expect(titles.length).toBeGreaterThan(8);
     expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)));
   });
@@ -353,20 +358,22 @@ describe("memory of a project", () => {
       expect([r["ok"], r["action"]]).toEqual([true, "read"]);
       return (r["entries"] as string[]).map((e) => e.replace(/ \(\d{4}-\d\d-\d\d\)/u, ""));
     };
-    const rounding = `[${id}] Décisions / Arrondi de la TVA\nÀ la ligne.`;
+    const rounding = `[${id}] Decisions / Arrondi de la TVA\nÀ la ligne.`;
     expect(await read(`[${id}]`)).toEqual([rounding]);
     expect(await read("Arrondi de la TVA")).toEqual([rounding]);
     expect(await read("comment on arrondit la TVA ?")).toEqual([rounding]);
-    expect(await read("decisions")).toHaveLength(2);
+    expect(await read("décisions")).toHaveLength(2);
+    expect(await read("Décisions / Arrondi de la TVA")).toEqual([rounding]);
     expect((await read("devise en euro")).map((e) => e.split("\n")[1])).toEqual(["Euro et dollar.", "Euro."]);
     expect((await read("devise en euro"))[1]).toContain("no longer true");
     const titles = await read(null);
     expect(titles).toHaveLength(3);
     expect(titles.join()).not.toContain("À la ligne");
     expect(await read("xyz introuvable")).toEqual(titles);
+    await storeFor("memory", "alice", scope, root).add("Longues / N");
     for (let i = 0; i < 12; i++) await tool(scope, { content: `Longues / N${i}\n${"mot ".repeat(500)}` });
     const long = await read("Longues");
-    expect(long).toHaveLength(12);
+    expect(long).toHaveLength(13);
     expect(long.join("").length).toBeLessThan(17_000);
     expect(long.at(-1)).toMatch(/Longues \/ N11$/u);
   });

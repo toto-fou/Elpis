@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/projects/ProjectNotes.vue — notes of a project by folder: titles, opened one by one. -->
 <script setup lang="ts">
-import { folderKey, noteParts } from "@elpis/common/note-head";
+import { folderKey, NOTE_FOLDERS, noteParts, standardFolder } from "@elpis/common/note-head";
+import type { NoteFolder, NoteParts } from "@elpis/common/note-head";
 import { computed } from "vue";
 
 import type { MemoryView } from "../../features/settings/memory";
@@ -10,22 +11,42 @@ import MemoryOrigin from "../settings/MemoryOrigin.vue";
 
 const props = defineProps<{ memory: MemoryView }>();
 const entries = computed(() => props.memory.userMemory?.memory_md.entries ?? []);
-/** Folders by name, the notes without one last; in a folder, the important ones first, then the latest. */
+const names = computed<Record<NoteFolder, string>>(() => ({
+  Decisions: t("projects:note_folders.decisions"),
+  Rules: t("projects:note_folders.rules"),
+  Architecture: t("projects:note_folders.architecture"),
+  Environment: t("projects:note_folders.environment"),
+  Procedures: t("projects:note_folders.procedures"),
+  Incidents: t("projects:note_folders.incidents"),
+  Domain: t("projects:note_folders.domain"),
+}));
+
+interface Folder {
+  readonly name: string;
+  readonly rank: number;
+  readonly notes: (NoteParts & { index: number })[];
+}
+
+function emptyFolder(folder: string): Folder {
+  const standard = standardFolder(folder);
+  return standard
+    ? { name: names.value[standard], rank: NOTE_FOLDERS.indexOf(standard), notes: [] }
+    : { name: folder, rank: NOTE_FOLDERS.length + (folder ? 0 : 1), notes: [] };
+}
+
+/** The folders of every project in their order, the user's, then the notes without one; in a folder, the important ones first, then the latest. */
 const folders = computed(() => {
-  const out = new Map<
-    string,
-    { name: string; notes: (ReturnType<typeof noteParts> & { index: number })[] }
-  >();
+  const out = new Map<string, Folder>();
   entries.value.forEach((text, index) => {
     const note = { ...noteParts(text), index };
     const key = folderKey(note.folder);
-    const folder = out.get(key) ?? { name: note.folder, notes: [] };
+    const folder = out.get(key) ?? emptyFolder(note.folder);
     folder.notes.push(note);
     out.set(key, folder);
   });
   for (const f of out.values())
     f.notes.sort((a, b) => Number(b.important) - Number(a.important) || b.index - a.index);
-  return [...out.values()].sort((a, b) => Number(!a.name) - Number(!b.name) || a.name.localeCompare(b.name));
+  return [...out.values()].sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
 });
 </script>
 

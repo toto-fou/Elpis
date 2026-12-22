@@ -45,7 +45,9 @@ started holds, "there" by default. Tool calls are not checked: they fail on thei
 
 **Notes.** First line `Folder / Title` (`! ` before it: important), details, then an optional `Keywords:` line
 (`packages/common/src/note-head.ts`, read by the core and the page). What to note, when and how is told by
-`memory/notes-guide.ts`. The system spells a folder as the notes already do, and tells the model when one is missing.
+`memory/notes-guide.ts`. Seven folders exist in every project (`NOTE_FOLDERS`),
+stored in English, shown in the language of the page. Only the user creates others, by an edit; the assistant may then use
+them. A note it files elsewhere is kept without folder, and it is given the list.
 
 **Room and recall.** A project keeps up to 60,000 characters of notes. The model sees the important ones, then the latest,
 whole and the others by title, grouped by folder, within a budget (`memory/fournisseur.ts`); `rewrite` is refused. At each question, the system

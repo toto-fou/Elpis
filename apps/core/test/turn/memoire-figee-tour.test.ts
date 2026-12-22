@@ -211,9 +211,9 @@ describe("memory frozen for the conversation", () => {
     await notes.add("Decisions / Currency\nEuro only.");
     const p4 = await tour("recall1", [...messages, { role: "user", content: "hello again" }]);
     expect(tete(p4)).toBe(tete(p1));
-    expect(tete(p4)).toContain("What to note:");
+    expect(tete(p4)).toContain("Folders, each for one question:");
     expect(derniere(p4)).toContain("Euro only.");
-    expect(derniere(p4)).not.toContain("What to note:");
+    expect(derniere(p4)).not.toContain("Folders, each for one question:");
   });
 
   it("a new conversation starts from the current memory", async () => {

@@ -63,10 +63,12 @@ async function find(store: MarkdownStore, kind: string, target: string): Promise
     .filter(Boolean);
   const byId = notes.filter((n) => ids.includes(n.id));
   if (byId.length === new Set(ids).size) return byId;
-  const key = folderKey(target.replace(/\s*\/\s*$/u, ""));
+  const asked = noteParts(target.replace(/\s*\/\s*$/u, ""));
+  const same = (a: string, b: string): boolean => a !== "" && folderKey(a) === folderKey(b);
   const named = notes.filter((n) => {
     const { folder, title } = noteParts(n.text);
-    return [folder, title, `${folder} / ${title}`].some((name) => name !== "" && folderKey(name) === key);
+    if (asked.folder) return same(folder, asked.folder) && same(title, asked.title);
+    return same(folder, asked.title) || same(title, asked.title);
   });
   return named.length ? named : searchNotes(store, kind, target, SEARCH_LIMIT);
 }

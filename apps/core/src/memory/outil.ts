@@ -7,9 +7,10 @@ import path from "node:path";
 import {
   bestEffort,
   estErreurAnnulation,
-  fileAlike,
+  fileNote,
   isFolderNameAlnum,
   journalDe,
+  NOTE_FOLDERS,
   noteParts,
   safeSlice,
   trimKeyText,
@@ -204,11 +205,11 @@ function savedResult(
   return { ok: true, action: act, store, id: eid, op: op ?? "", usage, note };
 }
 
-/** A note without folder is kept; the model is told how to file it. */
-function unfiled(act: string, content: string): string {
-  return act === "remove" || noteParts(content).folder
-    ? ""
-    : " It has no folder: replace it once with `Folder / Title` as its first line.";
+/** A note without folder is kept; the model is told where to file it. */
+function unfiled(act: string, content: string, refused: string): string {
+  if (act === "remove" || noteParts(content).folder) return "";
+  const why = refused ? `No folder "${refused}" in this project` : "It has no folder";
+  return ` ${why}: replace it once with \`Folder / Title\` as its first line, folder among ${NOTE_FOLDERS.join(", ")}.`;
 }
 
 /** Notes about the same subject as the one just written: the system finds them, the model tells a duplicate or a contradiction. */
@@ -299,8 +300,9 @@ export async function memory(
       fix: "There is room for every note: add, replace or remove ONE note at a time.",
     });
   const ofProject = isProjectFolder(memDir);
+  let refused = "";
   if (ofProject && content && (act === "add" || act === "replace"))
-    content = fileAlike(trimKeyText(content), await md.entries());
+    ({ text: content, refused } = fileNote(trimKeyText(content), await md.entries()));
   let res: StoreOpResult;
   let op: string | null = null;
   // Read before the write: nothing slow between the store and its journal.
@@ -341,7 +343,9 @@ export async function memory(
     );
     const saved = savedResult(act, store, res, content, op);
     const close =
-      ofProject && !res.unchanged ? unfiled(act, content ?? "") + closeNotes(res, content ?? "") : "";
+      ofProject && !res.unchanged
+        ? unfiled(act, content ?? "", refused) + closeNotes(res, content ?? "")
+        : "";
     return close ? { ...saved, note: `${String(saved["note"])}${close}` } : saved;
   }
   return {

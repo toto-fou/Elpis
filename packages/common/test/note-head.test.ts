@@ -2,7 +2,7 @@
 /** packages/common/test/note-head.test.ts — reading of a project note: folder, title, importance, keywords; same folder whatever its spelling. */
 import { describe, expect, it } from "vitest";
 
-import { fileAlike, noteParts } from "../src/note-head";
+import { fileNote, NOTE_FOLDERS, noteParts } from "../src/note-head";
 
 describe("noteParts", () => {
   it("reads every part", () => {
@@ -25,9 +25,18 @@ describe("noteParts", () => {
   ])("%j", (text, folder, title) => {
     expect(noteParts(text)).toMatchObject({ folder, title, important: false, keywords: "" });
   });
-  it("files a note under the spelling already used", () => {
-    expect(fileAlike("! decisions / X\ndecisions", ["Décisions / Y"])).toBe("! Décisions / X\ndecisions");
-    expect(fileAlike("Pièges / X", ["Décisions / Y"])).toBe("Pièges / X");
-    expect(fileAlike("no folder", ["Décisions / Y"])).toBe("no folder");
+  it("files a note in a folder of every project, whatever its spelling or language", () => {
+    for (const name of ["decisions", "Décision", "DÉCISIONS"])
+      expect(fileNote(`! ${name} / X\n${name}`, [])).toEqual({
+        text: `! Decisions / X\n${name}`,
+        refused: "",
+      });
+    expect(fileNote("Pièges / X", []).text).toBe("Incidents / X");
+    expect(NOTE_FOLDERS).toHaveLength(7);
+  });
+  it("uses a folder of the user, does not create one", () => {
+    expect(fileNote("paie / X", ["Paie / Y"])).toEqual({ text: "Paie / X", refused: "" });
+    expect(fileNote("Bugs / X", ["Paie / Y"])).toEqual({ text: "Bugs - X", refused: "Bugs" });
+    expect(fileNote("no folder", ["Paie / Y"])).toEqual({ text: "no folder", refused: "" });
   });
 });

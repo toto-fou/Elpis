@@ -39,7 +39,7 @@
   "delete_chats": "Les supprimer",
   "tab_memory": "Mémoire",
   "tab_folder": "Dossier",
-  "memory_help": "Ce que l'assistant retient pour ce projet : décisions, conventions, reste à faire. Vos préférences personnelles s'appliquent aussi.",
+  "memory_help": "Ce que l'assistant retient pour ce projet, rangé par dossiers. Vos préférences personnelles s'appliquent aussi.",
   "memory_off": "La mémoire est désactivée : l'assistant ne retient rien pour ce projet.",
   "memory_open_settings": "Ouvrir les paramètres",
   "folder_none": "Aucun dossier. L'assistant travaillera dans celui que vous choisissez.",
@@ -55,5 +55,14 @@
   "folder_failed": "Dossier inaccessible.",
   "notes_unfiled": "Sans dossier",
   "note_important": "Important",
-  "notes_edit_help": "Première ligne : Dossier / Titre. Commencez par « ! » pour une note importante."
+  "notes_edit_help": "Première ligne : Dossier / Titre. Un nouveau nom crée un dossier. Commencez par « ! » pour une note importante.",
+  "note_folders": {
+    "decisions": "Décisions",
+    "rules": "Règles",
+    "architecture": "Architecture",
+    "environment": "Environnement",
+    "procedures": "Procédures",
+    "incidents": "Incidents",
+    "domain": "Métier"
+  }
 }

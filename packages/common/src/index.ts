@@ -87,3 +87,4 @@ export { fixedText, generalText } from "./number-format";
 export { trimWhiteSpace } from "./white-space";
 export { base64Strict } from "./base64-strict";
 export { encodeUtf8Strict, Utf8EncodeError, utf8Lossy } from "./utf8-strict";
+export { fileAlike, folderKey, noteParts } from "./note-head";

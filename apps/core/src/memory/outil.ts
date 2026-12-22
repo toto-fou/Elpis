@@ -5,13 +5,15 @@ import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 
 import {
-  isFolderNameAlnum,
-  utf8Lossy,
   bestEffort,
   estErreurAnnulation,
+  fileAlike,
+  isFolderNameAlnum,
   journalDe,
+  noteParts,
   safeSlice,
   trimKeyText,
+  utf8Lossy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, reloadMemoryConfigFromDisk } from "@elpis/config";
@@ -200,12 +202,20 @@ function savedResult(
   return { ok: true, action: act, store, id: eid, op: op ?? "", usage, note };
 }
 
+/** A note without folder is kept; the model is told how to file it. */
+function unfiled(act: string, content: string): string {
+  return act === "remove" || noteParts(content).folder
+    ? ""
+    : " It has no folder: replace it once with `Folder / Title` as its first line.";
+}
+
 /** Notes about the same subject as the one just written: the system finds them, the model tells a duplicate or a contradiction. */
 function closeNotes(res: StoreOpResult, content: string): string {
   const written = sanitizeEntryText(trimKeyText(content));
+  const { title, body } = noteParts(written);
   const others = res.entries.map((text, i) => ({ text, id: res.entry_ids[i] ?? "" }));
   const close = rank(
-    written,
+    `${title}\n${body}`,
     others.filter((n) => n.text !== written),
     { gate: 0.35, limit: 2 },
   );
@@ -255,7 +265,8 @@ export async function memory(
 ): Promise<Dict> {
   const [username, chat] = identiteMemoire(identite);
   const limites = (dep.limites ?? limitesMemoire)();
-  const { title, content, target, store } = args;
+  const { title, target, store } = args;
+  let { content } = args;
   const oldText = args.old_text;
   let memDir: string;
   let scope = "user";
@@ -284,6 +295,9 @@ export async function memory(
     return errEnvelope("rewrite_refused", "a project memory is not rewritten as a whole", {
       fix: "There is room for every note: add, replace or remove ONE note at a time.",
     });
+  const ofProject = isProjectFolder(memDir);
+  if (ofProject && content && (act === "add" || act === "replace"))
+    content = fileAlike(trimKeyText(content), await md.entries());
   let res: StoreOpResult;
   let op: string | null = null;
   // Read before the write: nothing slow between the store and its journal.
@@ -323,7 +337,8 @@ export async function memory(
       `memory ${act} on ${store} for ${username} (${res.usage_pct.toFixed(1)}% · ${res.chars}/${res.limit})`,
     );
     const saved = savedResult(act, store, res, content, op);
-    const close = isProjectFolder(memDir) && !res.unchanged ? closeNotes(res, content ?? "") : "";
+    const close =
+      ofProject && !res.unchanged ? unfiled(act, content ?? "") + closeNotes(res, content ?? "") : "";
     return close ? { ...saved, note: `${String(saved["note"])}${close}` } : saved;
   }
   return {

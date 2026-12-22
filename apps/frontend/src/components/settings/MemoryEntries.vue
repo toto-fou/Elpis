@@ -5,6 +5,7 @@ import { computed } from "vue";
 
 import type { MemoryKind, MemoryView } from "../../features/settings/memory";
 import { t } from "../../platform/i18n";
+import MemoryOrigin from "./MemoryOrigin.vue";
 
 const props = defineProps<{ memory: MemoryView; kind: MemoryKind; icon: string; title: string }>();
 const file = computed(() => props.memory.userMemory?.[props.kind === "user" ? "user_md" : "memory_md"]);
@@ -37,19 +38,7 @@ const file = computed(() => props.memory.userMemory?.[props.kind === "user" ? "u
           >
             {{ e }}
           </div>
-          <div v-if="memory.memoryOrigin(kind, i)" class="mem-origin" data-mem-origin>
-            {{ memory.memoryOrigin(kind, i)?.date }} ·
-            <button
-              v-if="memory.memoryOrigin(kind, i)?.canOpen"
-              type="button"
-              class="mem-origin-link"
-              :title="t('settings:memory.open_chat', { label: memory.memoryOrigin(kind, i)?.label })"
-              @click="memory.openMemoryOrigin(kind, i)"
-            >
-              {{ memory.memoryOrigin(kind, i)?.label }}
-            </button>
-            <span v-else>{{ memory.memoryOrigin(kind, i)?.label }}</span>
-          </div>
+          <MemoryOrigin :memory="memory" :kind="kind" :index="i" />
         </div>
       </div>
       <div v-else class="text-xs text-slate-400 italic px-1 py-1.5">{{ t("settings:memory.empty") }}</div>

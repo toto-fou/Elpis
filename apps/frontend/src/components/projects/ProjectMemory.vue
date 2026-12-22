@@ -8,6 +8,7 @@ import { PROJECTS_KEY } from "../../features/projects/projects";
 import { t } from "../../platform/i18n";
 import MemoryActions from "../settings/MemoryActions.vue";
 import MemoryEntries from "../settings/MemoryEntries.vue";
+import ProjectNotes from "./ProjectNotes.vue";
 
 const props = defineProps<{ project: Project }>();
 const p = useDomain(PROJECTS_KEY);
@@ -37,5 +38,9 @@ if (!memory.memoryEditing) void memory.loadUserMemory();
   <p v-if="memory.userMemoryError || memory.memorySaveError" role="alert" class="text-xs text-red-600">
     {{ memory.userMemoryError || memory.memorySaveError }}
   </p>
-  <MemoryEntries :memory="memory" kind="memory" icon="ph-note" :title="t('settings:memory.notes')" />
+  <template v-if="memory.memoryEditing">
+    <p class="text-xs text-slate-500">{{ t("projects:notes_edit_help") }}</p>
+    <MemoryEntries :memory="memory" kind="memory" icon="ph-note" :title="t('settings:memory.notes')" />
+  </template>
+  <div v-else-if="memory.userMemory"><ProjectNotes :memory="memory" /></div>
 </template>

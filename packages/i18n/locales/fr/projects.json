@@ -52,5 +52,8 @@
   "folder_unlink": "Retirer",
   "folder_missing": "Dossier introuvable.",
   "folder_recreate": "Recréer",
-  "folder_failed": "Dossier inaccessible."
+  "folder_failed": "Dossier inaccessible.",
+  "notes_unfiled": "Sans dossier",
+  "note_important": "Important",
+  "notes_edit_help": "Première ligne : Dossier / Titre. Commencez par « ! » pour une note importante."
 }

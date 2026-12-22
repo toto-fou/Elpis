@@ -163,22 +163,31 @@ try {
   v.ok("memory off: the page says so", await apparait(area.locator("[data-project-memory-off]")));
   await area.locator("[data-mem-edit]").click();
   await area.locator("[data-mem-add-memory]").click();
-  await area.locator("[data-mem-entry-memory]").fill("Le socle est écrit en TypeScript.");
+  await area
+    .locator("[data-mem-entry-memory]")
+    .fill("! Décisions / Langage du socle\nLe socle est écrit en TypeScript.\nKeywords: TS, code");
   await page.keyboard.press("Escape");
   await area.locator("[data-project]").first().click();
   await area.locator('[data-project-tab="memory"]').click();
   v.ok(
     "memory: the edit in progress survives leaving the page",
-    (await area.locator("[data-mem-entry-memory]").inputValue()).startsWith("Le socle"),
+    (await area.locator("[data-mem-entry-memory]").inputValue()).includes("Le socle"),
   );
   await area.locator("[data-mem-save]").click();
   const notes = async (q = "") => (await api.req("GET", "/api/memory/state" + q)).memory_md.entries;
   v.ok(
     "memory: saved in the project, not in the general one",
-    (await apparait(area.locator("[data-mem-text]", { hasText: "TypeScript" }))) &&
+    (await apparait(area.locator("[data-project-note]", { hasText: "Langage du socle" }))) &&
       (await notes(`?project_id=${id}`)).length === 1 &&
       (await notes()).length === 0,
   );
+  v.ok(
+    "memory: filed in its folder, the text opens under the title",
+    (await area.locator("[data-project-notes-folder] > summary").innerText()).includes("Décisions") &&
+      !(await area.locator("[data-mem-text]").isVisible()),
+  );
+  await area.locator("[data-project-note] > summary").click();
+  v.ok("memory: note opened", await apparait(area.locator("[data-mem-text]", { hasText: "TypeScript" })));
   await shot("memory");
 
   // The sandbox needs a container: its routes are simulated here.

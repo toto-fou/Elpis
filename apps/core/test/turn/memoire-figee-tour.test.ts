@@ -206,6 +206,14 @@ describe("memory frozen for the conversation", () => {
     expect(derniere(p2)).toContain("never on the total");
     expect(p3.memorySuffix).toBeNull();
     expect(p3.msgsForLlm.slice(0, p2.msgsForLlm.length)).toEqual(p2.msgsForLlm);
+
+    // A change announces the notes, not their rules again.
+    await notes.add("Decisions / Currency\nEuro only.");
+    const p4 = await tour("recall1", [...messages, { role: "user", content: "hello again" }]);
+    expect(tete(p4)).toBe(tete(p1));
+    expect(tete(p4)).toContain("What to note:");
+    expect(derniere(p4)).toContain("Euro only.");
+    expect(derniere(p4)).not.toContain("What to note:");
   });
 
   it("a new conversation starts from the current memory", async () => {

@@ -317,4 +317,28 @@ describe("memory of a project", () => {
     expect(await ask("écris un poème sur la mer")).toBeNull();
     expect(await ask("et le ?")).toBeNull();
   });
+
+  it("files the notes: folder spelled as the others, told when missing, important ones whole, titles by folder", async () => {
+    const scope = projectScope(7);
+    await tool(scope, { content: "! Règles / Ne pas pousser sur main\nLe dépôt est public." });
+    expect(String((await tool(scope, { content: "Tests are slow" }))["note"])).toContain("It has no folder");
+    for (let i = 0; i < 24; i++)
+      await tool(scope, {
+        content: `${i % 2 ? "Pièges" : "décisions"} / Sujet ${i}\n${"détail ".repeat(40)}`,
+      });
+    const filed = await tool(scope, { content: "PIEGES / Verrou\nLe relancer." });
+    expect(filed["id"]).toBeTruthy();
+    expect(String(filed["note"])).not.toContain("no folder");
+    expect(await storeFor("memory", "alice", scope, root).entries()).toContain(
+      "Pièges / Verrou\nLe relancer.",
+    );
+    const block = await new MarkdownMemoryProvider("alice", scope, root, {
+      memoryLimit: 2200,
+      userLimit: 1375,
+    }).systemPromptBlock();
+    expect(block).toContain("Le dépôt est public.");
+    const titles = (block.split("by title only")[1] ?? "").match(/décisions|Pièges/gu) ?? [];
+    expect(titles.length).toBeGreaterThan(8);
+    expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)));
+  });
 });

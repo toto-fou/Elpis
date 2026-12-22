@@ -50,5 +50,8 @@
   "folder_unlink": "Remove",
   "folder_missing": "Folder not found.",
   "folder_recreate": "Create again",
-  "folder_failed": "Folder not reachable."
+  "folder_failed": "Folder not reachable.",
+  "notes_unfiled": "No folder",
+  "note_important": "Important",
+  "notes_edit_help": "First line: Folder / Title. Start with “!” for an important note."
 }

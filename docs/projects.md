@@ -43,8 +43,12 @@ instead of telling the model to work there; the change, and the return of the fo
 once with the next question. A stopped sandbox is not started for it: the last state seen since the core
 started holds, "there" by default. Tool calls are not checked: they fail on their own.
 
-**Room and recall.** A project keeps up to 60,000 characters of notes. The model sees the latest whole and the
-others by title, within a budget (`memory/fournisseur.ts`); `rewrite` is refused. At each question, the system
+**Notes.** First line `Folder / Title` (`! ` before it: important), details, then an optional `Keywords:` line
+(`packages/common/src/note-head.ts`, read by the core and the page). What to note, when and how is told by
+`memory/notes-guide.ts`. The system spells a folder as the notes already do, and tells the model when one is missing.
+
+**Room and recall.** A project keeps up to 60,000 characters of notes. The model sees the important ones, then the latest,
+whole and the others by title, grouped by folder, within a budget (`memory/fournisseur.ts`); `rewrite` is refused. At each question, the system
 looks for the notes and passages of the project's other chats that cover enough of its words, and joins them as
 `<memory_recall>` (`memory/recall.ts`), or nothing. No model is called: BM25 over French and English stems
 (`memory/ranking.ts`), so a question that shares no word with a note does not find it. A write also returns the

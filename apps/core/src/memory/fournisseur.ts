@@ -2,7 +2,7 @@
 /** apps/core/src/memory/fournisseur.ts — fournisseurs de mémoire (interface et fournisseur intégré Markdown au bloc figé par tour), port de _provider.py et _builtin_provider.py. */
 import path from "node:path";
 
-import { safeSlice } from "@elpis/common";
+import { noteParts, safeSlice } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { origins } from "./journal";
@@ -60,25 +60,34 @@ const NOTES_GUIDE =
 const WHOLE_BUDGET = 3000;
 const TITLES_BUDGET = 2500;
 const TITLE_MAX = 120;
+/** `[id] (date, commit)` before a note. */
+const SYSTEM_MARKS = /^\[[^\]]*\] (?:\(\d{4}-[^)]*\) )?/u;
 
-/** Notes of a project within a budget: the latest written are whole, the others by their first line, the rest is counted. */
+/** Notes of a project within a budget: the important ones then the latest are whole, the others by their first line, grouped by folder, the rest is counted. */
 export function showWithinBudget(lines: readonly string[], marks: readonly string[]): string {
   const latest = lines
-    .map((line, i) => ({ line, i, mark: marks[i] ?? "" }))
-    .sort((a, b) => (a.mark === b.mark ? b.i - a.i : a.mark < b.mark ? 1 : -1));
+    .map((line, i) => {
+      const { important, folder } = noteParts(line.replace(SYSTEM_MARKS, ""));
+      return { line, i, mark: marks[i] ?? "", important, folder };
+    })
+    .sort(
+      (a, b) =>
+        Number(b.important) - Number(a.important) ||
+        (a.mark === b.mark ? b.i - a.i : a.mark < b.mark ? 1 : -1),
+    );
   const whole = new Set<number>();
-  const titles: string[] = [];
+  const titles: { title: string; folder: string }[] = [];
   let left = WHOLE_BUDGET;
   let room = TITLES_BUDGET;
   let hidden = 0;
-  for (const { line, i } of latest) {
+  for (const { line, i, folder } of latest) {
     const first = line.split("\n", 1)[0] ?? "";
     const title = first.length > TITLE_MAX ? `${safeSlice(first, 0, TITLE_MAX)}…` : first;
     if (line.length <= left) {
       whole.add(i);
       left -= line.length;
     } else if (title.length <= room) {
-      titles.push(title);
+      titles.push({ title, folder });
       room -= title.length;
     } else hidden += 1;
   }
@@ -86,7 +95,10 @@ export function showWithinBudget(lines: readonly string[], marks: readonly strin
   const more = hidden ? `\n(${hidden} older notes not listed)` : "";
   return titles.length + hidden === 0
     ? shown
-    : `${shown}\n\nOther notes, by title only; read one with \`session_search\` before you use or replace it:\n${titles.join("\n")}${more}`;
+    : `${shown}\n\nOther notes, by title only; read one with \`session_search\` before you use or replace it:\n${titles
+        .sort((a, b) => a.folder.localeCompare(b.folder))
+        .map((x) => x.title)
+        .join("\n")}${more}`;
 }
 
 /** Day each note was written, and commit of the project then; `""` when the journal does not know. */

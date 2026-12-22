@@ -21,7 +21,7 @@ import { createProject, setChatProject, updateProject } from "../../src/projects
 import { finalizeTurnMeta, getChat, upsertChat } from "../../src/chat/stockage";
 import { installerBaseExecutions } from "../../src/executions/registre";
 import { brancherLlm } from "../../src/llm/branchement";
-import { storeFor } from "../../src/memory/portee";
+import { projectScope, storeFor } from "../../src/memory/portee";
 import { reglerExecutionPourTests } from "../../src/turn/execution";
 import { reglerJournalPourTests } from "../../src/turn/journal-run";
 import { suffixeQuestion } from "../../src/turn/persistance";
@@ -175,6 +175,37 @@ describe("memory frozen for the conversation", () => {
     expect(head).toContain("Folder: code/site (relative to /work). Work there");
     expect(told).toEqual(["", "missing", "", "back"]);
     expect(folderMissing).toHaveBeenLastCalledWith(1, "alice", "code/site");
+  });
+
+  it("a project note shown by its title comes whole with the question it answers, once, then replayed", async () => {
+    await reglages(true);
+    const project = await createProject(t.base, 1, "Billing");
+    const notes = storeFor("memory", "alice", projectScope(project.id), config.MEMORY_DIR);
+    await notes.add(`Invoice rounding\nDone on each line, never on the total. ${"detail ".repeat(60)}`);
+    for (let i = 0; i < 20; i++) await notes.add(`Topic ${i}\n${"filler ".repeat(60)}`);
+    await upsertChat(t.base, 1, "recall1", "t", [], 1);
+    await setChatProject(t.base, 1, "recall1", project.id);
+    const messages: Dict[] = [];
+    const plans: TurnPlan[] = [];
+    for (const [i, content] of [
+      "hello",
+      "how is invoice rounding done?",
+      "invoice rounding again",
+    ].entries()) {
+      messages.push({ role: "user", content });
+      const p = await tour("recall1", [...messages]);
+      plans.push(p);
+      await enregistrer(p, `answer ${i}`, i + 2);
+      messages.push({ role: "assistant", content: `answer ${i}` });
+    }
+    const [p1, p2, p3] = plans as [TurnPlan, TurnPlan, TurnPlan];
+    expect(tete(p1)).toContain("Invoice rounding");
+    expect(tete(p1)).not.toContain("never on the total");
+    expect(p1.memorySuffix).toBeNull();
+    expect(derniere(p2)).toContain("<memory_recall>");
+    expect(derniere(p2)).toContain("never on the total");
+    expect(p3.memorySuffix).toBeNull();
+    expect(p3.msgsForLlm.slice(0, p2.msgsForLlm.length)).toEqual(p2.msgsForLlm);
   });
 
   it("a new conversation starts from the current memory", async () => {

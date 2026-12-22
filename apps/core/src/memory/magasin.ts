@@ -472,8 +472,8 @@ export class MarkdownStore {
     });
   }
 
-  /** Bloc Markdown du prompt système : en-tête (gabarit `memory.header_template` éventuel) puis entrées préfixées de leur id. */
-  async renderBlock(): Promise<string> {
+  /** Bloc Markdown du prompt système : en-tête (gabarit `memory.header_template` éventuel) puis entrées préfixées de leur id et de la marque rendue par `marksOf`. */
+  async renderBlock(marksOf?: (entries: readonly string[]) => Promise<readonly string[]>): Promise<string> {
     const entrees = await this.entries();
     if (entrees.length === 0) return "";
     const chars = serialize(entrees).length;
@@ -482,7 +482,9 @@ export class MarkdownStore {
       enTeteGabarit(this.label, chars, this.charLimit, pct) ??
       `## ${this.label}  (${chars}/${this.charLimit} chars · ${pct.toFixed(1)}%)`;
     const ids = entryIds(entrees);
-    return `${tete}\n${entrees.map((e, i) => `[${ids[i] ?? ""}] ${e}`).join(`\n${DELIM}\n`)}`;
+    const marks = (await marksOf?.(entrees)) ?? [];
+    const lines = entrees.map((e, i) => `[${ids[i] ?? ""}] ${marks[i] ? `(${marks[i]}) ` : ""}${e}`);
+    return `${tete}\n${lines.join(`\n${DELIM}\n`)}`;
   }
 
   private transaction<T>(f: () => Promise<T>): Promise<T> {

@@ -52,6 +52,7 @@ import {
   normalizeClientMessages,
 } from "./historique";
 import { preparerAnnonceEnfants } from "./enfants-interrompus";
+import { folderMissing } from "../projects/folder";
 import { getProject, projectBlock } from "../projects/store";
 import { memoireDuTour } from "./memoire-figee";
 import { retirerFichiersJoints } from "./fichiers-joints";
@@ -511,8 +512,12 @@ export async function prepareTurn(
     memManager = null;
     memoireIllisible = true;
   }
-  if (project)
-    memoireLue = [projectBlock(project, memManager !== null), memoireLue].filter(Boolean).join("\n\n");
+  if (project) {
+    const missing = project.folder !== "" && (await folderMissing(uid, username, project.folder));
+    memoireLue = [projectBlock(project, memManager !== null, missing), memoireLue]
+      .filter(Boolean)
+      .join("\n\n");
+  }
   let comprPrevState: Dict | null = null;
   try {
     if (existingChat)

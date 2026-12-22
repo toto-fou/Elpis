@@ -734,7 +734,7 @@ Un projet regroupe des conversations et leur donne les mêmes instructions, une 
 À savoir :
 
 - Onglet **Mémoire** : ce que l'assistant retient pour ce projet (décisions, conventions, reste à faire). Vous pouvez le corriger ou l'effacer. Rien ne passe dans un autre projet ; vos préférences personnelles s'appliquent partout. La mémoire long-terme doit être activée dans les paramètres.
-- Onglet **Dossier** : le dossier de la sandbox où l'assistant travaille, existant ou nouveau. Il lit son `AGENTS.md` s'il y en a un. Vous l'ouvrez dans l'éditeur ou le terminal depuis cet onglet.
+- Onglet **Dossier** : le dossier de la sandbox où l'assistant travaille, existant ou nouveau. Il lit son `AGENTS.md` s'il y en a un. Si le dossier disparaît de la sandbox, l'assistant en est prévenu à votre message suivant. Vous l'ouvrez dans l'éditeur ou le terminal depuis cet onglet.
 - Pour ranger une conversation existante, ouvrez son menu, puis **Déplacer vers**.
 - Sous une conversation vide, la puce **Projet** choisit le projet avant le premier message.
 - **Nouveau chat** depuis une conversation de projet reste dans le projet.
@@ -1422,7 +1422,7 @@ Désactiver l'interrupteur ne supprime rien : l'assistant cesse seulement de lir
 
 - Écrivez vous-même votre profil dès l'activation : votre métier, votre niveau, le ton et le format de réponse que vous préférez. Les premières réponses en tiennent compte.
 - Les compteurs à droite de chaque partie, par exemple `133 / 1375`, montrent la place utilisée. Quand une partie est pleine, l'assistant doit regrouper ou retirer des notes avant d'en ajouter : la ligne affiche alors **Mémoire pleine**. Faites le tri vous-même avec **Éditer**.
-- Relisez la mémoire de temps en temps. Une note fausse ou périmée oriente toutes les conversations suivantes.
+- Relisez la mémoire de temps en temps. Une note fausse ou périmée oriente toutes les conversations suivantes. L'assistant voit la date de chaque note, et doit la corriger quand vos fichiers ou vous la contredisez.
 - Quand la mémoire est active, l'assistant peut aussi chercher dans vos conversations passées. Demandez-lui « qu'avions-nous décidé sur le format des journaux ? ».
 - Une information à retenir pour une procédure entière a plutôt sa place dans un skill : voir [Les skills](#les-skills).
 - `/settings memory` ouvre la même page que `/memory`.

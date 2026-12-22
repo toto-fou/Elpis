@@ -734,7 +734,7 @@ A project keeps chats together and gives them the same instructions, a memory an
 Good to know:
 
 - **Memory** tab: what the assistant remembers for this project (decisions, conventions, open items). You can correct or erase it. Nothing passes to another project; your personal preferences apply everywhere. Long-term memory must be on in the settings.
-- **Folder** tab: the sandbox folder where the assistant works, existing or new. It reads its `AGENTS.md` when there is one. You open it in the editor or the terminal from there.
+- **Folder** tab: the sandbox folder where the assistant works, existing or new. It reads its `AGENTS.md` when there is one. If the folder disappears from the sandbox, the assistant is told with your next message. You open it in the editor or the terminal from there.
 - To file an existing chat, open its menu, then **Move to**.
 - Under an empty chat, the **Project** chip picks the project before the first message.
 - **New chat** from a chat of a project stays in the project.
@@ -1422,7 +1422,7 @@ Turning off the switch deletes nothing: the assistant only stops reading and wri
 
 - Write your profile yourself as soon as you turn it on: your job, your level, the tone and format of answer you prefer. The first answers take it into account.
 - The counters to the right of each part, for example `133 / 1375`, show the space used. When a part is full, the assistant has to group or remove notes before adding any: the line then shows **Mémoire pleine** (Memory full). Sort it out yourself with **Éditer**.
-- Reread the memory from time to time. A wrong or outdated note steers all the following conversations.
+- Reread the memory from time to time. A wrong or outdated note steers all the following conversations. The assistant sees the date of each note, and must correct it when your files or you contradict it.
 - When memory is on, the assistant can also search your past conversations. Ask it "qu'avions-nous décidé sur le format des journaux ?" (what did we decide about the log format?).
 - Information to remember for a whole procedure belongs rather in a skill: see [Skills](#skills).
 - `/settings memory` opens the same page as `/memory`.

@@ -23,6 +23,7 @@ import {
   gitPullBodySchema,
 } from "@elpis/contracts";
 import {
+  AgentError,
   findRepos,
   NOT_IN_INDEX,
   overwrittenBy,
@@ -117,6 +118,8 @@ interface TypedCredentials {
 
 /** Query parameter of the repository (empty: the sandbox root). */
 const REPO_QUERY = { repo: textParam().default("") };
+/** `commit`: read it too, any value. */
+const FOLDER_QUERY = { repo: textParam(), commit: textParam().default("") };
 
 /** Name of a remote or a commit sent by the client; never an option (leading `-`). */
 function refArg(value: string, what: string): string {
@@ -427,6 +430,28 @@ function shortMessage(r: GitResult): string {
   return safeSlice((r.stdout || r.stderr).trim(), 0, 200);
 }
 
+/** Folder of a project as its agent sees it, a stopped sandbox left as it is: there or not (`null`: cannot tell), and its short commit. */
+async function projectFolder(
+  ctx: ContexteFichiers,
+  uid: number,
+  repo: string,
+  withCommit: boolean,
+): Promise<{ present: boolean | null; commit: string | null }> {
+  const rel = await relativePath(ctx, uid, repo);
+  try {
+    const agent = await ctx.bac.agent(uid);
+    const { kind } = une(await agent.stat([rel], { passive: true }));
+    const present = kind === "dir" ? true : kind === "missing" ? false : null;
+    if (!present || !withCommit) return { present, commit: null };
+    const args = ["rev-parse", "--short", "--verify", "HEAD"];
+    const r = await run(agent, rel, args, { timeoutS: 2, maxOut: 256, passive: true });
+    return { present, commit: r.returncode === 0 ? r.stdout.trim() : null };
+  } catch (e) {
+    if (e instanceof AgentError) return { present: null, commit: null };
+    throw e;
+  }
+}
+
 export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
   const route = (
     method: "GET" | "POST",
@@ -473,6 +498,10 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
     route("GET", "status", (q, uid) =>
       repoStatus(ctx, uid, parseParams(q, { query: REPO_QUERY }).query.repo),
     ),
+    route("GET", "folder", async (q, uid) => {
+      const { repo, commit } = parseParams(q, { query: FOLDER_QUERY }).query;
+      return projectFolder(ctx, uid, repo, commit !== "");
+    }),
     route("GET", "branches", async (q, uid) => {
       const d = await openRepo(ctx, uid, parseParams(q, { query: REPO_QUERY }).query.repo);
       const fields = "--format=%(HEAD)%00%(symref)%00%(refname)";

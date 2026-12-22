@@ -162,5 +162,8 @@ describe("projects", () => {
     expect(projectBlock({ ...p, instructions: "Be brief." })).toContain("Be brief.\n</project>");
     expect(projectBlock({ ...p, folder: "code/web" })).toContain("Folder: code/web");
     expect(projectBlock(p, true)).toContain("Memory:");
+    const gone = projectBlock({ ...p, folder: "code/web" }, false, true);
+    expect(gone).toContain("Folder: code/web (relative to /work) is missing now");
+    expect(gone).not.toContain("Work there");
   });
 });

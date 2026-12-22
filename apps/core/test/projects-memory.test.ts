@@ -18,6 +18,8 @@ import { memory } from "../src/memory/outil";
 import type { ArgsMemoire } from "../src/memory/outil";
 import { projectScope, resolvePaths, storeFor } from "../src/memory/portee";
 import { creerFamilleMemoire } from "../src/memory/routes";
+import { MarkdownMemoryProvider } from "../src/memory/fournisseur";
+import { reglerJournalPourTests } from "../src/memory/journal";
 import { sessionIndexMessage, sessionMessageByRef, sessionSearchSnippets } from "../src/memory/sessions";
 import { projectRoutes } from "../src/projects/routes";
 import { createProject, projectOfChat, setChatProject } from "../src/projects/store";
@@ -173,5 +175,42 @@ describe("memory of a project", () => {
     const other = all.find((r) => r.session_id === "out");
     expect(await sessionMessageByRef(t.base, 1, other?.ref ?? 0, a.id)).toBeNull();
     expect(await sessionMessageByRef(t.base, 1, other?.ref ?? 0)).not.toBeNull();
+  });
+
+  it("dates the notes shown to the model, with the commit of the project when there is one", async () => {
+    const scope = projectScope(7);
+    const day = (d: number) => new Date(2026, 11, d, 12).getTime() / 1000;
+    const write = async (d: number, args: Partial<ArgsMemoire>, commit: string | null) => {
+      const undo = reglerJournalPourTests({ horloge: () => day(d) });
+      try {
+        const r = await memory(
+          { racine: root, scope: () => Promise.resolve(scope), commit: () => Promise.resolve(commit) },
+          { username: "alice", chatId: "c" },
+          {
+            action: "add",
+            store: "memory",
+            content: null,
+            target: null,
+            old_text: null,
+            title: null,
+            ...args,
+          },
+        );
+        expect(r["ok"]).toBe(true);
+      } finally {
+        undo();
+      }
+    };
+    await storeFor("memory", "alice", scope, root).add("older than the journal");
+    await write(1, { content: "kept" }, null);
+    await write(2, { content: "build with make" }, "1a2b3c4");
+    await write(3, { action: "replace", target: "build with make", content: "build with npm" }, "5d6e7f8");
+    const block = await new MarkdownMemoryProvider("alice", scope, root, {
+      memoryLimit: 2200,
+      userLimit: 1375,
+    }).systemPromptBlock();
+    expect(block).toMatch(/\] older than the journal/u);
+    expect(block).toContain("] (2026-12-01) kept");
+    expect(block).toContain("] (2026-12-03, commit 5d6e7f8) build with npm");
   });
 });

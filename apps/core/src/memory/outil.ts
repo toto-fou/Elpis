@@ -51,6 +51,8 @@ export interface DependancesMemoire {
   magasin?: (kind: string, username: string, scope: string, limites: [number, number]) => MarkdownStore;
   /** Scope of the `memory` store: that of the chat's project; absent: the account. */
   scope?: () => Promise<string>;
+  /** Commit of the project folder, joined to the journal line of a write; `null`: none. */
+  commit?: () => Promise<string | null>;
   /** Horloge de l'audit (`time.time()`). */
   horloge?: () => number;
   /** `ctx.info`. */
@@ -263,6 +265,9 @@ export async function memory(
     });
   let res: StoreOpResult;
   let op: string | null = null;
+  // Read before the write: nothing slow between the store and its journal.
+  const commit =
+    store === "memory" && dep.commit ? await bestEffort("[memory] project commit", dep.commit) : null;
   try {
     if (act === "add") res = await md.add(content || "");
     else if (act === "replace") res = await md.replace(tgt, content || "");
@@ -279,6 +284,7 @@ export async function memory(
           source: "tool",
           chat_id: chat && chat !== "default" ? chat : null,
           title,
+          commit: commit ?? null,
         });
       } catch {
         op = null;

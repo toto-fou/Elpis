@@ -12,7 +12,8 @@ import { memoryArgumentsSchema, sessionSearchArgumentsSchema } from "./memory-ar
 import { memory, sessionSearch } from "./outil";
 import { projectScope } from "./portee";
 import type { PortComptesMemoire } from "./ports";
-import { projectOfChat } from "../projects/store";
+import { folderCommit } from "../projects/folder";
+import { getProject, projectOfChat } from "../projects/store";
 import { conversationRacine } from "../secrets/attache";
 
 /** `_memory_root` : `MCP_MEMORY_ROOT` s'il est posé, sinon `MEMORY_DIR` de la configuration (relu à chaque appel, comme les routes). */
@@ -42,20 +43,33 @@ export function outilsMemoire(dep: DependancesOutilsMemoire): ToolDefinition[] {
   return [
     typedToolFromGolden(g, "memory", {
       arguments: memoryArgumentsSchema,
-      traiter: (args, ctx) =>
-        memory(
+      traiter: (args, ctx) => {
+        let found: Promise<{ uid: number; id: number } | null> | undefined;
+        // Account and project of the call, read once.
+        const of = () =>
+          (found ??= (async () => {
+            const uid = await dep.comptes.idUtilisateur(getUsername(ctx));
+            const id = uid === null ? null : await project(ctx, uid);
+            return uid === null || id === null ? null : { uid, id };
+          })());
+        return memory(
           {
             racine: (dep.racine ?? racineMemoire)(),
             info: (m) => ctx.info(m),
             scope: async () => {
-              const uid = await dep.comptes.idUtilisateur(getUsername(ctx));
-              const id = uid === null ? null : await project(ctx, uid);
-              return id === null ? "user" : projectScope(id);
+              const id = (await of())?.id;
+              return id === undefined ? "user" : projectScope(id);
+            },
+            commit: async () => {
+              const p = await of();
+              const folder = p && (await getProject(dep.base, p.uid, p.id))?.folder;
+              return folder ? folderCommit(p.uid, getUsername(ctx), folder) : null;
             },
           },
           identite(ctx),
           args,
-        ),
+        );
+      },
     }),
     typedToolFromGolden(g, "session_search", {
       arguments: sessionSearchArgumentsSchema,

@@ -424,3 +424,24 @@ describe.skipIf(!PYTHON)("log and merge-preview with separators inside a field",
     expect(preview.body["commits"]).toMatchObject([{ message: "side | change", author: "D | E" }]);
   }, 60_000);
 });
+
+describe("folder of a project", () => {
+  const folder = async (repo: string, commit = "1") => (await call("GET", "folder", { repo, commit })).body;
+
+  it("tells a missing folder from one that is there, and reads the commit on demand", async () => {
+    const head = git(localRepo(), "rev-parse", "--short", "HEAD").trim();
+    mkdirSync(path.join(work, "p/sub"));
+    mkdirSync(path.join(work, "plain"));
+    expect(await folder("p")).toEqual({ present: true, commit: head });
+    expect(await folder("p/sub")).toEqual({ present: true, commit: head });
+    expect(await folder("p", "")).toEqual({ present: true, commit: null });
+    expect(await folder("plain")).toEqual({ present: true, commit: null });
+    expect(await folder("gone/deep")).toEqual({ present: false, commit: null });
+  });
+
+  it("follows no link out of the sandbox: it cannot tell", async () => {
+    symlinkSync("/etc", path.join(work, "out"));
+    expect(await folder("out")).toEqual({ present: null, commit: null });
+    expect((await call("GET", "folder", { repo: "../x" })).status).toBe(403);
+  });
+});

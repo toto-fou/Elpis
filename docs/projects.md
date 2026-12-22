@@ -37,6 +37,12 @@ folder and to read its `AGENTS.md` with its own tools: the file is repository co
 never pasted into the system head. The folder is not a boundary: the assistant still reaches the
 rest of the sandbox. Unlinking it or deleting the project touches no file.
 
+At the start of each turn the core asks the agent of the sandbox whether the folder is there
+(`GET /api/sandbox/git/folder`, `projects/folder.ts`). When it is missing, the project block says so
+instead of telling the model to work there; the change, and the return of the folder, are announced
+once with the next question. A stopped sandbox is not started for it: the last state seen since the core
+started holds, "there" by default. Tool calls are not checked: they fail on their own.
+
 **What the model receives.** A `<project>` block (name, folder, instructions, purpose of the memory) before the memory, in the
 system head, frozen for the conversation. A change (instructions, folder, memory, chat moved) is announced once
 after the next question, so the prompt prefix cache stays valid; see [memory.md](memory.md).

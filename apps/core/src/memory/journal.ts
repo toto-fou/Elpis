@@ -93,6 +93,7 @@ export interface Ecriture {
   chat_id?: string | null;
   title?: string | null;
   undo_of?: string | null;
+  commit?: string | null;
 }
 
 /** Ajoute une écriture et rend son `op` ; `null` si rien n'a changé (un ajout idempotent n'est pas une écriture). */
@@ -113,6 +114,7 @@ export async function append(memDir: string, e: Ecriture): Promise<string | null
     after: apres,
   };
   if (e.undo_of) rec["undo_of"] = e.undo_of;
+  if (e.commit) rec["commit"] = e.commit;
   const ligne = JSON.stringify(rec) + "\n";
   const chemin = journalPath(memDir);
   await avecVerrou(`${chemin}.lock`, {}, async () => {
@@ -142,12 +144,13 @@ export function diff(rec: JournalRecord): { added: string[]; removed: string[] }
   return { added: without(rec.after, rec.before), removed: without(rec.before, rec.after) };
 }
 
-/** The write that made a note appear: its date (as the file holds it), source, chat and `op`. */
+/** The write that made a note appear: its date (as the file holds it), source, chat, `op`, and commit of the project folder when known. */
 export interface Origin {
   ts: unknown;
   source: string | null;
   chat_id: string | null;
   op: string;
+  commit?: string;
 }
 
 /** For each current entry, the write that made it appear; `null` when it predates the journal. */
@@ -161,7 +164,13 @@ export async function origins(
     let trouve: Origin | null = null;
     for (const rec of recs.toReversed()) {
       if (!rec.after.includes(texte) || rec.before.includes(texte)) continue;
-      const candidat: Origin = { ts: rec.ts ?? null, source: rec.source, chat_id: rec.chat_id, op: rec.op };
+      const candidat: Origin = {
+        ts: rec.ts ?? null,
+        source: rec.source,
+        chat_id: rec.chat_id,
+        op: rec.op,
+        ...(rec.commit ? { commit: rec.commit } : {}),
+      };
       if (rec.source !== "undo") return candidat;
       trouve ??= candidat;
     }

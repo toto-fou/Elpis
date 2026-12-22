@@ -29,6 +29,11 @@ of **entries** separated by `§` (alone on its line). Two stores:
   without erasing everything. It uses the same store (so the same lock
   and the same limit) and leaves a `source:"settings"` audit line — otherwise the
   log would suggest all the content comes from the assistant.
+- **Dated notes**: the block given to the model shows the day each note was last
+  written, and the short Git commit of the project folder then when there is one
+  (`[a1f4] (2026-12-22, commit 1a2b3c4) …`). Both come from the write log
+  (`.journal.jsonl`, `origins`), never from the text of the note: a note older than
+  the log has no date.
 - `elpis.verrou.v1.1` lock with timeout (`StoreBusyError` on contention).
 - **Frozen for the conversation**: the memory block is taken on the first turn
   and replayed byte-identical in the system head (`meta_json.memory_snapshot`),

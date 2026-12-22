@@ -12,7 +12,10 @@ import { config, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+const { folderMissing } = vi.hoisted(() => ({ folderMissing: vi.fn() }));
+vi.mock("../../src/projects/folder", () => ({ folderMissing, folderCommit: vi.fn() }));
 
 import { createProject, setChatProject, updateProject } from "../../src/projects/store";
 import { finalizeTurnMeta, getChat, upsertChat } from "../../src/chat/stockage";
@@ -147,6 +150,31 @@ describe("memory frozen for the conversation", () => {
     ]);
     // First question edited: every later announcement is gone with its question, this one says the project is.
     expect(derniere(p3)).toContain("this conversation has no project");
+  });
+
+  it("a project folder that disappears, then comes back, is announced once each time", async () => {
+    await reglages(false);
+    const project = await createProject(t.base, 1, "Site");
+    await updateProject(t.base, 1, project.id, { folder: "code/site", updated_at: project.updated_at });
+    await upsertChat(t.base, 1, "folder1", "t", [], 1);
+    await setChatProject(t.base, 1, "folder1", project.id);
+    const messages: Dict[] = [];
+    const told: string[] = [];
+    let head: unknown;
+    for (const [i, missing] of [false, true, true, false].entries()) {
+      folderMissing.mockResolvedValue(missing);
+      messages.push({ role: "user", content: `question ${i}` });
+      const p = await tour("folder1", [...messages]);
+      head ??= tete(p);
+      expect(tete(p)).toBe(head);
+      const text = p.memorySuffix ?? "";
+      told.push(text.includes("is missing now") ? "missing" : text.includes("Work there") ? "back" : text);
+      await enregistrer(p, `answer ${i}`, i + 2);
+      messages.push({ role: "assistant", content: `answer ${i}` });
+    }
+    expect(head).toContain("Folder: code/site (relative to /work). Work there");
+    expect(told).toEqual(["", "missing", "", "back"]);
+    expect(folderMissing).toHaveBeenLastCalledWith(1, "alice", "code/site");
   });
 
   it("a new conversation starts from the current memory", async () => {

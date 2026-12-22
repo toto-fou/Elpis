@@ -288,7 +288,8 @@ describe("gestionnaire", () => {
     expect(ext.appels).toEqual(["initialize:s1"]);
     const bloc = await g.systemPromptBlock();
     expect(bloc.endsWith("\n\nbloc externe")).toBe(true);
-    expect(bloc.startsWith("# Memory (snapshot)\n\n## MEMORY.md  (4/2200 chars · 0.2%)")).toBe(true);
+    expect(bloc.startsWith("# Memory (snapshot)\n\n")).toBe(true);
+    expect(bloc).toContain("\n\n## MEMORY.md  (4/2200 chars · 0.2%)");
     ext.echec = true;
     await g.initialize("s2");
     expect(await g.systemPromptBlock()).toBe(bloc.slice(0, -"\n\nbloc externe".length));

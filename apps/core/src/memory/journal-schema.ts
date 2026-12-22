@@ -21,6 +21,8 @@ export const journalRecordSchema = z.object({
   source: optionalText,
   title: optionalText,
   chat_id: optionalText,
+  /** Commit of the project folder when the note was written. */
+  commit: z.string().optional(),
   before: entryList,
   after: entryList,
 });

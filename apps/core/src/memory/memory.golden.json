@@ -74,7 +74,7 @@
               }
             ],
             "default": null,
-            "description": "Short first-person sentence IN THE USER'S LANGUAGE (French by default), shown to the user while writing (e.g. \u00ab Je retiens que tu pr\u00e9f\u00e8res des r\u00e9ponses concises \u00bb). Purely visual: does not affect what is memorized."
+            "description": "The fact itself, IN THE USER'S LANGUAGE, 12 words at most, shown to the user after \"Remembered\" (e.g. \u00ab Export : virgules dans les montants \u00bb). Never \"I\", \"noted\" or \"I will remember\". Purely visual: does not affect what is memorized."
           }
         },
         "required": [

@@ -283,7 +283,8 @@ const isCurrent = (id: string): boolean =>
                   b.currentView === 'projects' ? 'text-blue-300' : 'text-slate-400 group-hover:text-slate-200'
                 "
               ></i>
-              <span class="flex-1 truncate">{{ t("projects:title") }}<BetaBadge /></span>
+              <span class="flex-1 truncate">{{ t("projects:title") }}</span>
+              <BetaBadge />
             </button>
 
             <button

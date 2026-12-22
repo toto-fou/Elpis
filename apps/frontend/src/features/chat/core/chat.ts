@@ -284,7 +284,6 @@ export function setupChat(
       attachedFiles: e.attachedFiles,
       user,
       chatProject: refs.chatProject,
-      openProject: refs.openProject,
     } as unknown as HistoryRefs,
     {
       http: ctx.http,

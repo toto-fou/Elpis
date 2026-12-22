@@ -68,7 +68,7 @@ async function create(): Promise<void> {
         <button type="button" :class="DANGER" data-project-delete @click="p.deleteProject(open)">
           <i class="ph ph-trash" aria-hidden="true"></i> {{ t("common:actions.delete") }}
         </button>
-        <button type="button" :class="PRIMARY" data-project-chat @click="p.startNewChat()">
+        <button type="button" :class="PRIMARY" data-project-chat @click="p.startProjectChat()">
           <i class="ph ph-plus" aria-hidden="true"></i> {{ t("chat:page.sidebar.new_chat") }}
         </button>
       </template>

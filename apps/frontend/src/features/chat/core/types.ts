@@ -257,7 +257,6 @@ export interface ChatRootRefs {
   showSidebar?: Ref<boolean>;
   features?: Ref<Record<string, unknown> | null>;
   chatProject?: Ref<number | null>;
-  openProject?: Ref<number | null>;
 }
 
 export interface ToastOptions {

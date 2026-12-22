@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** tests/frontend/reel/projects-reel-verify.mjs — projects against the real TS core: creation, instructions (draft, save), first chat started in the project, new chat staying in it, move by the menu and undo, header link, memory, sandbox folder (its routes simulated), deletion keeping the chats. */
+/** tests/frontend/reel/projects-reel-verify.mjs — projects against the real TS core: creation, instructions (draft, save), first chat started in the project, new chat out of it, move by the menu and undo, header link, memory, sandbox folder (its routes simulated), deletion keeping the chats. */
 // Run: ELPIS_NODE_MODULES=…/services/browser/node_modules node tests/frontend/reel/projects-reel-verify.mjs (ELPIS_SHOTS=dir: screenshots)
 import {
   demarrerCoreReel,
@@ -103,8 +103,9 @@ try {
   );
   await page.keyboard.press("Control+Shift+O");
   v.ok(
-    "new chat from a project chat stays in it",
-    await apparait(page.locator("[data-project-chip]", { hasText: "Elpis" })),
+    "new chat from a project chat: no project until the user picks one",
+    (await apparait(page.locator("[data-project-chip]"))) &&
+      !(await page.locator("[data-project-chip] button").first().innerText()).includes("Elpis"),
   );
 
   const other = (await chats()).find((c) => c.project_id === null);

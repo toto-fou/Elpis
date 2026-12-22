@@ -45,7 +45,6 @@ export interface HistoryRefs {
   attachedFiles?: Ref<unknown[]>;
   user?: Ref<unknown>;
   chatProject?: Ref<number | null> | undefined;
-  openProject?: Ref<number | null> | undefined;
 }
 
 interface ToastOptions {
@@ -432,10 +431,9 @@ export function createChatHistory(
     if (a && (isStreaming.value || list.length !== a.n || list[a.n - 1] !== a.last)) forgetChat(a.id);
   }
 
-  // The new chat stays in the project of the chat left, or of the project page it is started from.
+  // A new chat has no project: the user picks one.
   async function startNewChat(): Promise<void> {
-    if (currentView.value === "projects" && refs.chatProject)
-      refs.chatProject.value = refs.openProject?.value ?? null;
+    if (refs.chatProject) refs.chatProject.value = null;
     currentView.value = "chat";
     sequence++;
     openingChat.value = null;

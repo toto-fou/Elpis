@@ -737,7 +737,7 @@ Un projet regroupe des conversations et leur donne les mêmes instructions, une 
 - Onglet **Dossier** : le dossier de la sandbox où l'assistant travaille, existant ou nouveau. Il lit son `AGENTS.md` s'il y en a un. Si le dossier disparaît de la sandbox, l'assistant en est prévenu à votre message suivant. Vous l'ouvrez dans l'éditeur ou le terminal depuis cet onglet.
 - Pour ranger une conversation existante, ouvrez son menu, puis **Déplacer vers**.
 - Sous une conversation vide, la puce **Projet** choisit le projet avant le premier message.
-- **Nouveau chat** depuis une conversation de projet reste dans le projet.
+- **Nouveau chat** commence sans projet, même depuis une conversation de projet. Seul le bouton de la page du projet la commence dans le projet.
 - Les conversations d'un projet ne comptent pas dans la limite des conversations actives : elles ne sont pas supprimées automatiquement. Sorties du projet, elles comptent de nouveau ; au-delà de la limite, les plus anciennes sont archivées.
 - À la suppression d'un projet, ses instructions et sa mémoire sont effacées, ses fichiers sont gardés, et vous choisissez de garder ses conversations ou de les supprimer. Celles qui sont archivées sont gardées.
 

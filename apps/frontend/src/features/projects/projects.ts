@@ -280,6 +280,13 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     chatProject.value = null;
   }
 
+  /** New chat asked from the page of a project: the only one that starts in a project by itself. */
+  function startProjectChat(): void {
+    const id = openProject.value;
+    ctx.startNewChat();
+    chatProject.value = id;
+  }
+
   return {
     projects,
     chatProject,
@@ -300,6 +307,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     openProjectFolder,
     deleteProject,
     moveChat,
+    startProjectChat,
     resetProjects,
   };
 }
@@ -312,7 +320,6 @@ interface ProjectsRoot {
   readonly settings: { memory_enabled?: boolean };
   openSettingsTab(tab: string): unknown;
   loadChat(id: string): unknown;
-  startNewChat(): unknown;
   openContextMenu(e: Event, type: string, item: { id: string; title: string }): unknown;
 }
 

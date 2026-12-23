@@ -62,8 +62,10 @@ systemd services do not start: never an empty instance. `config.json`, `.env` an
   `.env`. `./elpis sandbox-dir` alone prints the folder in use.
 - Each account's `/work` keeps its files; the sandbox containers are rebuilt on their next use.
 - Nothing moves while Elpis runs without systemd units (`./elpis stop` first), when `.env` names a path inside a
-  folder that moves, when that folder is a link, or when the other disk lacks the space; a failure puts everything
-  back.
+  folder that moves (or a relative data path outside them), when that folder is a link, or when the other disk lacks
+  the space; a failure puts everything back.
+- From another disk, each folder is copied in full before it is removed: if the removal fails half-way, the copy is
+  kept and the warning names what is left to remove.
 - On a remote tool host, the sandboxes live in the `sandbox_dir` of its `toolhost.json`.
 
 <a id="env-file"></a>**`.env`.** The first configuration writes it from `.env.example`: the installation settings,

@@ -5,13 +5,14 @@
     {
       "name": "memory",
       "title": "Memory",
-      "description": "Curate your long-term memory (persists across sessions).\n\nTwo stores: 'memory' (MEMORY.md \u2014 environment facts, project conventions,\ntechniques learned, work done) and 'user' (USER.md \u2014 who the user is: role,\npreferences, durable habits).\n\nActions:\n  \u2022 add     \u2014 append an entry (`content`). Idempotent for identical text.\n  \u2022 replace \u2014 replace the entry targeted by `target` with `content`.\n  \u2022 remove  \u2014 delete the entry targeted by `target`.\n  \u2022 rewrite \u2014 replace the WHOLE store with `content` (entries separated by a\n              --- line): one-call consolidation when the budget is full.\n\n`target` = the [a1f4] id shown before each entry (in the memory block and in\nresult `entries`) \u2014 the safe form \u2014 or an exact excerpt of ONE entry\n(case/whitespace tolerant).\n\nEach store has a character LIMIT: exceeding it \u2192 ok=false with usage stats;\nconsolidate, then retry. On failure read `error` (code), `message` and `fix`\n(the corrective move); `entries` lists the current ids and `closest` suggests\nthe likely target \u2014 never resend the same call unchanged. On success the\nresult is short: `id` of the entry written (use it to target that entry later\nin this turn; other entries keep their ids) and `usage`. A success is final:\ndo not repeat it.",
+      "description": "Curate your long-term memory (persists across sessions).\n\nTwo stores: 'memory' (MEMORY.md \u2014 environment facts, project conventions,\ntechniques learned, work done) and 'user' (USER.md \u2014 who the user is: role,\npreferences, durable habits).\n\nActions:\n  \u2022 read    \u2014 open notes: `target` = ids, a folder, or words to look for; none:\n              every title.\n  \u2022 add     \u2014 append an entry (`content`). Idempotent for identical text.\n  \u2022 replace \u2014 replace the entry targeted by `target` with `content`.\n  \u2022 remove  \u2014 delete the entry targeted by `target`.\n  \u2022 rewrite \u2014 replace the WHOLE store with `content` (entries separated by a\n              --- line): one-call consolidation when the budget is full.\n\n`target` = the [a1f4] id shown before each entry (in the memory block and in\nresult `entries`) \u2014 the safe form \u2014 or an exact excerpt of ONE entry\n(case/whitespace tolerant).\n\nEach store has a character LIMIT: exceeding it \u2192 ok=false with usage stats;\nconsolidate, then retry. On failure read `error` (code), `message` and `fix`\n(the corrective move); `entries` lists the current ids and `closest` suggests\nthe likely target \u2014 never resend the same call unchanged. On success the\nresult is short: `id` of the entry written (use it to target that entry later\nin this turn; other entries keep their ids) and `usage`. A success is final:\ndo not repeat it.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "add | replace | remove | rewrite.",
+            "description": "read | add | replace | remove | rewrite.",
             "enum": [
+              "read",
               "add",
               "replace",
               "remove",
@@ -49,7 +50,7 @@
               }
             ],
             "default": null,
-            "description": "Target for replace/remove: the id shown in brackets (e.g. [a1f4]) \u2014 the safe form \u2014 or an exact excerpt of ONE entry."
+            "description": "Target for replace/remove: the id shown in brackets (e.g. [a1f4]) \u2014 the safe form \u2014 or an exact excerpt of ONE entry. For read: ids, a folder, or words."
           },
           "old_text": {
             "anyOf": [
@@ -73,7 +74,7 @@
               }
             ],
             "default": null,
-            "description": "Short first-person sentence IN THE USER'S LANGUAGE (French by default), shown to the user while writing (e.g. \u00ab Je retiens que tu pr\u00e9f\u00e8res des r\u00e9ponses concises \u00bb). Purely visual: does not affect what is memorized."
+            "description": "The fact itself, IN THE USER'S LANGUAGE, 12 words at most, shown to the user after \"Remembered\" (e.g. \u00ab Export : virgules dans les montants \u00bb). Never \"I\", \"noted\" or \"I will remember\". Purely visual: does not affect what is memorized."
           }
         },
         "required": [
@@ -519,7 +520,7 @@
       "parametres": [
         {
           "nom": "action",
-          "annotation": "Literal['add', 'replace', 'remove', 'rewrite']",
+          "annotation": "Literal['read', 'add', 'replace', 'remove', 'rewrite']",
           "requis": true
         },
         {

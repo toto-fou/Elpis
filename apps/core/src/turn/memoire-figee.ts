@@ -4,8 +4,9 @@ import { createHash } from "node:crypto";
 
 import type { MemorySnapshot } from "../chat/rows-schema";
 import { neutraliserBalisesHarnais } from "../context/elagage";
+import { PROJECT_NOTES_GUIDE } from "../memory/notes-guide";
 
-/** Longest announcement: beyond it the head is refreshed instead (room for the longest instructions, the profile and the notes). */
+/** Longest announcement: beyond it the head is refreshed instead (room for the longest instructions, the profile and the notes shown; `SUFFIXE_LLM_MAX` keeps some for the recall). */
 export const ANNONCE_MEMOIRE_MAX = 12_500;
 
 export interface MemoireDuTour {
@@ -59,7 +60,12 @@ export function memoireDuTour(
   if (!o.annoncer && figee.project !== o.project) return neuve;
   const told = figee.rank === undefined || o.rank > figee.rank;
   if ((told && figee.seen === seen) || !o.annoncer) return { bloc: figee.text, annonce: null };
-  const annonce = annonceMemoire(now);
+  // The guide never changes: when the head holds it, the announcement does not repeat it.
+  const annonce = annonceMemoire(
+    figee.text.includes(PROJECT_NOTES_GUIDE)
+      ? now.replace(PROJECT_NOTES_GUIDE, () => "Memory: same rules for the notes as in the snapshot.")
+      : now,
+  );
   if (annonce.length > ANNONCE_MEMOIRE_MAX) return neuve;
   const { project: _shown, ...kept } = figee;
   return { bloc: figee.text, annonce, aEnregistrer: { ...kept, seen, rank: o.rank, ...filed } };

@@ -73,3 +73,26 @@
 .mem-origin-link:hover { color: var(--text-700); }
 .mem-origin-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
 
+/* Folders and notes of a project: the caret turns, no native marker. */
+.project-notes > summary {
+  list-style: none;
+}
+.project-notes > summary::-webkit-details-marker {
+  display: none;
+}
+.project-notes > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 3px;
+}
+.project-notes-caret {
+  transition: transform 0.15s ease;
+}
+.project-notes[open] > summary > .project-notes-caret {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .project-notes-caret {
+    transition: none;
+  }
+}

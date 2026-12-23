@@ -569,7 +569,7 @@ export function pruneOldVisionFrames(messages: unknown[], keep = 2, seuil = keep
 /** Balises que seul le harnais écrit (jalons, brief, règles et messages du parent d'un enfant, annonces, tâches ouvertes, événements de job et de routine, bloc `<task>`, notes de sites, mémoire) rendues inertes dans un texte tiers. */
 export function neutraliserBalisesHarnais(texte: string): string {
   return texte.replace(
-    /<(\/?\s*(?:harness_status|task_context|interrupted_subagents|todo_status|job_event|routine_event|subagent_rules|parent_instruction|ax_site_notes|memory_update|task(?:_meta|_result)?))(?=[\s>/]|$)/giu,
+    /<(\/?\s*(?:harness_status|task_context|interrupted_subagents|todo_status|job_event|routine_event|subagent_rules|parent_instruction|ax_site_notes|memory_recall|memory_update|task(?:_meta|_result)?))(?=[\s>/]|$)/giu,
     "&lt;$1",
   );
 }

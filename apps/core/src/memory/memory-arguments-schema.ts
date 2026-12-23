@@ -4,7 +4,7 @@ import { choice, integer, text } from "@elpis/mcp-tools";
 import { z } from "zod";
 
 export const memoryArgumentsSchema = z.strictObject({
-  action: choice("add", "replace", "remove", "rewrite"),
+  action: choice("read", "add", "replace", "remove", "rewrite"),
   store: choice("memory", "user"),
   content: text().nullable().default(null),
   target: text().nullable().default(null),

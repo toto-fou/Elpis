@@ -725,7 +725,7 @@ The application keeps a limited number of active conversations, set by the admin
 ## Projects
 <!-- aide: projects -->
 
-A project keeps chats together and gives them the same instructions and a folder. This feature is in beta.
+A project keeps chats together and gives them the same instructions, a memory and a folder. This feature is in beta.
 
 1. In the sidebar, click **Projects**, then **New project**.
 2. In the window of the project, open **Instructions**, write what the assistant must follow in every chat of the project, then click **Save**. The name is edited at the top.
@@ -734,12 +734,13 @@ A project keeps chats together and gives them the same instructions and a folder
 Good to know:
 
 - Right-click a card for its actions: **New chat**, **Open in the editor**, **Edit**, **Delete**.
+- **Memory** section: what the assistant remembers for this project filed in folders: **Decisions**, **Rules**, **Architecture**, **Environment**, **Procedures**, **Incidents**, **Domain**. Open a folder to read its notes or add one. To add a folder, edit a note and write `Folder / Title` on its first line; the assistant sees the notes marked **Important** first. You can correct or erase it. Nothing passes to another project; your personal preferences apply everywhere. Long-term memory must be on in the settings.
 - **Folder** section: the sandbox folder where the assistant works, existing or new. It reads its `AGENTS.md` when there is one. If the folder disappears from the sandbox, the assistant is told with your next message. You open it in the editor or the terminal from there.
 - To file an existing chat, open its menu, then **Move to**.
 - Under an empty chat, the **Project** chip picks the project before the first message.
 - **New chat** starts without a project, even from a chat of a project. Only the button of a project starts it in the project.
 - The chats of a project do not count in the limit of active chats: they are not deleted automatically. Out of the project, they count again; beyond the limit, the oldest ones are archived.
-- When you delete a project, its instructions are erased, its files are kept, and you choose to keep its chats or delete them. Archived ones are kept.
+- When you delete a project, its instructions and its memory are erased, its files are kept, and you choose to keep its chats or delete them. Archived ones are kept.
 
 ## Subagents
 <!-- aide: agents -->
@@ -1422,7 +1423,7 @@ Turning off the switch deletes nothing: the assistant only stops reading and wri
 
 - Write your profile yourself as soon as you turn it on: your job, your level, the tone and format of answer you prefer. The first answers take it into account.
 - The counters to the right of each part, for example `133 / 1375`, show the space used. When a part is full, the assistant has to group or remove notes before adding any: the line then shows **Mémoire pleine** (Memory full). Sort it out yourself with **Éditer**.
-- Reread the memory from time to time. A wrong or outdated note steers all the following conversations.
+- Reread the memory from time to time. A wrong or outdated note steers all the following conversations. The assistant sees the date of each note, and must correct it when your files or you contradict it.
 - When memory is on, the assistant can also search your past conversations. Ask it "qu'avions-nous décidé sur le format des journaux ?" (what did we decide about the log format?).
 - Information to remember for a whole procedure belongs rather in a skill: see [Skills](#skills).
 - `/settings memory` opens the same page as `/memory`.

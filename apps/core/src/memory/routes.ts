@@ -27,7 +27,10 @@ import {
   memoryJournal,
   migrateLegacyMemory,
   parseEntries,
-  storeFor,
+  projectScope,
+  scopeFolder,
+  isProjectFolder,
+  storeIn,
   storeTransaction,
   StoreBusyError,
 } from ".";
@@ -37,11 +40,13 @@ import type { JournalRecord } from "./journal-schema";
 import type { Origin } from "./journal";
 import { readTextLf } from "./magasin";
 import { appendOrReport } from "./write-trace";
+import { getProject } from "../projects/store";
 import { rmtree } from "../skills/chemins";
 import { journal } from "../journal";
 import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
+import { supprimerEntreeSous } from "@elpis/security";
 import type { CoreModule } from "../core-module";
 import { getUser } from "@elpis/auth";
 import { installerComptesMemoire, installerIndexSessions } from ".";
@@ -52,6 +57,7 @@ interface DependancesMemoire {
 }
 
 const MAX_ENTREES = 500;
+const MAX_PROJECT_NOTES = 2000;
 const MAX_CARACTERES = 200_000;
 const OCCUPE_EFFACEMENT = "écriture mémoire en cours, réessaie";
 const OCCUPE_ECRITURE = "écriture mémoire en cours, réessayez";
@@ -70,11 +76,44 @@ function limites(): [number, number] {
   return [Math.trunc(config.MEMORY_MD_CHAR_LIMIT), Math.trunc(config.USER_MD_CHAR_LIMIT)];
 }
 
-function magasinDe(username: string, kind: string): MarkdownStore {
+function editableStore(folder: string, kind: string): MarkdownStore {
   const [memoryLimit, userLimit] = limites();
-  return storeFor(kind === "user" ? "user" : "memory", username, "user", config.MEMORY_DIR, {
-    memoryLimit,
-    userLimit,
+  return storeIn(folder, kind, { memoryLimit, userLimit });
+}
+
+/** Scope asked by `?project_id=`, a project of the account; without it, the account's own. */
+async function scopeOf(base: Base, uid: number, req: FastifyRequest): Promise<string> {
+  const { project_id } = parseParams(req, { query: { project_id: intParam().default(0) } }).query;
+  if (!project_id) return "user";
+  if (!(await getProject(base, uid, project_id))) throw new HttpError(404, "project not found");
+  return projectScope(project_id);
+}
+
+/** Folders of the projects' memories of an account. */
+async function scopeFolders(dossier: string): Promise<string[]> {
+  const scopes = join(dossier, "scopes");
+  if (statIfPresent(scopes) === undefined) return [];
+  return (await readdir(scopes))
+    .sort()
+    .map((nom) => join(scopes, nom))
+    .filter((d) => statIfPresent(d)?.isDirectory() === true);
+}
+
+/** A write of the account by its `op`, with the memory folder that holds it. */
+async function findWrite(dossier: string, op: string): Promise<{ folder: string; rec: JournalRecord }> {
+  for (const folder of [dossier, ...(await scopeFolders(dossier))]) {
+    const rec = await memoryJournal.get(folder, op);
+    if (rec !== null) return { folder, rec };
+  }
+  throw new HttpError(404, OP_INCONNUE);
+}
+
+/** Erases the memory of a project deleted, or created on a number that a restored database gives again; what cannot be removed is logged. */
+export async function eraseProjectMemory(base: Base, uid: number, projectId: number): Promise<void> {
+  await bestEffort("[memory] project memory erase", async () => {
+    await supprimerEntreeSous(
+      scopeFolder(await dossierMemoire(await nomDuCompte(base, uid)), projectScope(projectId)),
+    );
   });
 }
 
@@ -91,8 +130,7 @@ function dossierMemoire(username: string): Promise<string> {
 
 /** `_file_stat` : entrées, compteurs et date d'un USER.md / MEMORY.md (illisible = vide). */
 async function etatFichier(p: string): Promise<Dict> {
-  const [limMemoire, limUtilisateur] = limites();
-  const limit = basename(p) === "USER.md" ? limUtilisateur : limMemoire;
+  const limit = editableStore(dirname(p), basename(p) === "USER.md" ? "user" : "memory").charLimit;
   if (statIfPresent(p) === undefined)
     return {
       exists: false,
@@ -142,7 +180,13 @@ async function titresDesChats(base: Base, uid: number, ids: readonly string[]): 
 }
 
 /** `_add_origins`: date, source and chat of each note; a chat adds its title and whether it still exists. */
-async function ajouterOrigines(base: Base, uid: number, dossier: string, out: Dict): Promise<void> {
+async function ajouterOrigines(
+  base: Base,
+  uid: number,
+  dossier: string,
+  folder: string,
+  out: Dict,
+): Promise<void> {
   const parMagasin: [Dict, (Origin | null)[]][] = [];
   const chats: string[] = [];
   for (const [kind, cle] of [
@@ -151,7 +195,7 @@ async function ajouterOrigines(base: Base, uid: number, dossier: string, out: Di
   ] as const) {
     const etat = out[cle] as Dict;
     const origines = await memoryJournal.origins(
-      dossier,
+      kind === "user" ? dossier : folder,
       kind,
       (etat["entries"] as string[] | undefined) ?? [],
     );
@@ -167,26 +211,20 @@ async function ajouterOrigines(base: Base, uid: number, dossier: string, out: Di
 }
 
 /** `api_memory_state` : USER.md, MEMORY.md (avec l'origine de chaque note) et les portées matérialisées. */
-async function etatMemoire(base: Base, uid: number, username: string): Promise<Dict> {
+async function etatMemoire(base: Base, uid: number, username: string, scope: string): Promise<Dict> {
   const dossier = await dossierMemoire(username);
+  const folder = scopeFolder(dossier, scope);
   const out: Dict = {
     username,
     user_md: await etatFichier(join(dossier, "USER.md")),
-    memory_md: await etatFichier(join(dossier, "MEMORY.md")),
+    memory_md: await etatFichier(join(folder, "MEMORY.md")),
     scopes: [],
   };
-  await bestEffort("[memory] origins lookup", () => ajouterOrigines(base, uid, dossier, out));
-  const scopes = join(dossier, "scopes");
-  if (statIfPresent(scopes) !== undefined) {
-    for (const nom of (await readdir(scopes)).sort()) {
-      const d = join(scopes, nom);
-      if (statIfPresent(d)?.isDirectory() !== true) continue;
-      const mf = join(d, "MEMORY.md");
-      if (statIfPresent(mf) === undefined) continue;
-      const etat = await etatFichier(mf);
-      etat["scope_hash"] = nom;
-      (out["scopes"] as Dict[]).push(etat);
-    }
+  await bestEffort("[memory] origins lookup", () => ajouterOrigines(base, uid, dossier, folder, out));
+  for (const d of scope === "user" ? await scopeFolders(dossier) : []) {
+    const mf = join(d, "MEMORY.md");
+    if (statIfPresent(mf) === undefined) continue;
+    (out["scopes"] as Dict[]).push({ ...(await etatFichier(mf)), scope_hash: basename(d) });
   }
   return out;
 }
@@ -243,12 +281,12 @@ function ligneResultat(res: StoreOpResult): Dict {
 }
 
 /** `_op_view` : entrées ajoutées et retirées, annulée ou non, annulable si le magasin est resté dans l'état « après ». */
-async function vueOp(dossier: string, username: string, rec: JournalRecord): Promise<Dict> {
+async function vueOp(dossier: string, rec: JournalRecord): Promise<Dict> {
   const d = memoryJournal.diff(rec);
   const undone = await memoryJournal.isUndone(dossier, rec.op);
   let courant: string[] | null;
   try {
-    courant = await magasinDe(username, rec.store === "user" ? "user" : "memory").entries();
+    courant = await editableStore(dossier, rec.store ?? "memory").entries();
   } catch {
     courant = null;
   }
@@ -265,11 +303,7 @@ async function vueOp(dossier: string, username: string, rec: JournalRecord): Pro
     n_after: rec.after.length,
     undone,
     can_undo:
-      !undone &&
-      rec.source !== "undo" &&
-      courant !== null &&
-      courant.length === rec.after.length &&
-      courant.every((e, i) => e === rec.after[i]),
+      !undone && rec.source !== "undo" && courant !== null && memoryJournal.reverted(rec, courant) !== null,
   };
 }
 
@@ -356,7 +390,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
         acces: "session",
         traiter: async (req) => {
           const uid = utilisateur(req);
-          return etatMemoire(base, uid, await nomDuCompte(base, uid));
+          return etatMemoire(base, uid, await nomDuCompte(base, uid), await scopeOf(base, uid, req));
         },
       },
       {
@@ -369,14 +403,16 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
           const kind = pathKind(req);
           if (kind !== "user" && kind !== "memory") throw new HttpError(404, "magasin inconnu");
           const username = await nomDuCompte(base, uid);
-          const brut = parseBody(req, schemaCorpsEcritureMemoire).entries;
-          if (brut.length > MAX_ENTREES) throw new HttpError(400, `trop d'entrées (max ${MAX_ENTREES})`);
+          const { entries: brut, before } = parseBody(req, schemaCorpsEcritureMemoire);
+          const scope = kind === "user" ? "user" : await scopeOf(base, uid, req);
+          const max = scope === "user" ? MAX_ENTREES : MAX_PROJECT_NOTES;
+          if (brut.length > max) throw new HttpError(400, `trop d'entrées (max ${max})`);
           const entries = brut.map((e) => trimKeyText(e)).filter((e) => e !== "");
           if (entries.reduce((n, e) => n + e.length, 0) > MAX_CARACTERES)
             throw new HttpError(400, "contenu démesuré");
-          const dossier = await dossierMemoire(username);
+          const dossier = scopeFolder(await dossierMemoire(username), scope);
           const chemin = join(dossier, kind === "user" ? "USER.md" : "MEMORY.md");
-          if (entries.length === 0) {
+          if (entries.length === 0 && !before?.length) {
             const [supprime, erreur, avantTexte] = await supprimerSousVerrou(chemin);
             if (erreur) throw new HttpError(409, erreur);
             if (supprime)
@@ -393,7 +429,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
               ts: horodatage(),
               action: "rewrite",
               store: kind,
-              scope: "user",
+              scope,
               source: "settings",
               ok: true,
               error: null,
@@ -406,7 +442,10 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
           }
           let res: StoreOpResult;
           try {
-            res = await magasinDe(username, kind).setEntries(entries);
+            const store = editableStore(dossier, kind);
+            res = before ? await store.restore(before, entries) : await store.setEntries(entries);
+            // An unreadable file shows as empty: the edit repairs it.
+            if (res.error_code === "read_failed") res = await store.setEntries(entries);
           } catch (e) {
             if (e instanceof StoreBusyError) throw new HttpError(409, OCCUPE_ECRITURE);
             throw e;
@@ -415,10 +454,11 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
             ts: horodatage(),
             action: "rewrite",
             store: kind,
-            scope: "user",
+            scope,
             source: "settings",
             ...ligneResultat(res),
           });
+          if (res.error_code === "changed") throw new HttpError(409, "memory_changed");
           if (!res.ok) throw new HttpError(400, res.error || "écriture refusée");
           await appendOrReport("[memory] journal append", async () =>
             memoryJournal.append(dossier, {
@@ -452,8 +492,9 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const username = await nomDuCompte(base, utilisateur(req));
-          const dossier = await dossierMemoire(username);
+          const uid = utilisateur(req);
+          const scope = await scopeOf(base, uid, req);
+          const dossier = scopeFolder(await dossierMemoire(await nomDuCompte(base, uid)), scope);
           const removed: string[] = [];
           const errors: string[] = [];
           for (const nom of ["USER.md", "MEMORY.md", ".audit.jsonl"]) {
@@ -487,10 +528,8 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
           const uid = utilisateur(req);
           const op = opValide(pathOp(req));
           const username = await nomDuCompte(base, uid);
-          const dossier = await dossierMemoire(username);
-          const rec = await memoryJournal.get(dossier, op);
-          if (rec === null) throw new HttpError(404, OP_INCONNUE);
-          return vueOp(dossier, username, rec);
+          const { folder, rec } = await findWrite(await dossierMemoire(username), op);
+          return vueOp(folder, rec);
         },
       },
       {
@@ -502,15 +541,17 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
           const uid = utilisateur(req);
           const op = opValide(pathOp(req));
           const username = await nomDuCompte(base, uid);
-          const dossier = await dossierMemoire(username);
-          const rec = await memoryJournal.get(dossier, op);
-          if (rec === null) throw new HttpError(404, OP_INCONNUE);
+          const { folder: dossier, rec } = await findWrite(await dossierMemoire(username), op);
           if (rec.source === "undo") throw new HttpError(409, "une annulation ne s'annule pas");
           if (await memoryJournal.isUndone(dossier, op)) throw new HttpError(409, "écriture déjà annulée");
           const kind = rec.store === "user" || rec.store === "memory" ? rec.store : "memory";
           let res: StoreOpResult;
           try {
-            res = await magasinDe(username, kind).restore(rec.after, rec.before);
+            const store = editableStore(dossier, kind);
+            const current = await store.entries();
+            const before = memoryJournal.reverted(rec, current);
+            if (before === null) throw new HttpError(409, "la mémoire a changé depuis cette écriture");
+            res = await store.restore(current, before);
           } catch (e) {
             if (e instanceof StoreBusyError) throw new HttpError(409, OCCUPE_ECRITURE);
             throw e;
@@ -535,7 +576,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
             ts: horodatage(),
             action: "undo",
             store: kind,
-            scope: "user",
+            scope: isProjectFolder(dossier) ? basename(dossier) : "user",
             source: "undo",
             ok: true,
             error: null,
@@ -546,7 +587,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
             n_entries: res.n_entries,
             undo_of: op,
           });
-          return { ok: true, op: await vueOp(dossier, username, rec) };
+          return { ok: true, op: await vueOp(dossier, rec) };
         },
       },
     ],

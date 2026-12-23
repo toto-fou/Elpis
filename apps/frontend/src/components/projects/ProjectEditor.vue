@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/projects/ProjectEditor.vue — project dialog, laid out as the routine editor: name on top, sections on the left (chats, instructions, folder), actions at the bottom. -->
+<!-- apps/frontend/src/components/projects/ProjectEditor.vue — project dialog, laid out as the routine editor: name on top, sections on the left (chats, instructions, memory, folder), actions at the bottom. -->
 <script setup lang="ts">
 import { PROJECT_INSTRUCTIONS_MAX, PROJECT_NAME_MAX } from "@elpis/contracts";
 import type { Project } from "@elpis/contracts";
@@ -12,15 +12,18 @@ import { PROJECTS_KEY } from "../../features/projects/projects";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 import ProjectFolder from "./ProjectFolder.vue";
+import ProjectMemory from "./ProjectMemory.vue";
 
 const props = defineProps<{ project: Project }>();
 const p = useDomain(PROJECTS_KEY);
 const PAGE = 50;
-const TABS: readonly { id: "chats" | "instructions" | "folder"; label: TextKey; icon: string }[] = [
-  { id: "chats", label: "projects:tab_chats", icon: "ph-chat-circle" },
-  { id: "instructions", label: "projects:tab_instructions", icon: "ph-note-pencil" },
-  { id: "folder", label: "projects:tab_folder", icon: "ph-folder" },
-];
+const TABS: readonly { id: "chats" | "instructions" | "memory" | "folder"; label: TextKey; icon: string }[] =
+  [
+    { id: "chats", label: "projects:tab_chats", icon: "ph-chat-circle" },
+    { id: "instructions", label: "projects:tab_instructions", icon: "ph-note-pencil" },
+    { id: "memory", label: "projects:tab_memory", icon: "ph-brain" },
+    { id: "folder", label: "projects:tab_folder", icon: "ph-folder" },
+  ];
 const tab = ref<(typeof TABS)[number]["id"]>("chats");
 const filter = ref("");
 const limit = ref(PAGE);
@@ -180,6 +183,7 @@ async function save(): Promise<void> {
                 t("projects:instructions_length", { used: text.length, max: PROJECT_INSTRUCTIONS_MAX })
               }}</span>
             </template>
+            <ProjectMemory v-else-if="tab === 'memory'" :project="project" />
             <ProjectFolder v-else :project="project" />
           </div>
         </div>

@@ -11,11 +11,12 @@ import type { Dict } from "@elpis/common";
 import { journalRecordSchema, undoLinkSchema } from "./journal-schema";
 import type { JournalRecord } from "./journal-schema";
 import { readTextLf } from "./magasin";
+import { isProjectFolder } from "./portee";
 
 export const JOURNAL_NAME = ".journal.jsonl";
 export const MAX_RECORDS = 200;
-/** Rognage amorti : le fichier n'est réécrit qu'au-delà de cette taille. */
-const TRIM_AT = MAX_RECORDS + 50;
+/** A project keeps its history: short lines, that date its notes and hold the replaced ones. */
+const MAX_PROJECT_RECORDS = 5000;
 
 const sources = {
   horloge: (): number => Date.now() / 1000,
@@ -93,6 +94,7 @@ export interface Ecriture {
   chat_id?: string | null;
   title?: string | null;
   undo_of?: string | null;
+  commit?: string | null;
 }
 
 /** Ajoute une écriture et rend son `op` ; `null` si rien n'a changé (un ajout idempotent n'est pas une écriture). */
@@ -101,6 +103,8 @@ export async function append(memDir: string, e: Ecriture): Promise<string | null
   const apres = [...e.after];
   if (avant.length === apres.length && avant.every((x, i) => x === apres[i])) return null;
   const op = sources.jeton();
+  const delta = isProjectFolder(memDir);
+  const change = delta ? diff({ before: avant, after: apres }) : { removed: avant, added: apres };
   const rec: Dict = {
     op,
     ts: sources.horloge(),
@@ -109,18 +113,22 @@ export async function append(memDir: string, e: Ecriture): Promise<string | null
     store: e.store,
     chat_id: e.chat_id || null,
     title: e.title || null,
-    before: avant,
-    after: apres,
+    ...(delta ? { delta } : {}),
+    before: change.removed,
+    after: change.added,
   };
   if (e.undo_of) rec["undo_of"] = e.undo_of;
+  if (e.commit) rec["commit"] = e.commit;
   const ligne = JSON.stringify(rec) + "\n";
   const chemin = journalPath(memDir);
   await avecVerrou(`${chemin}.lock`, {}, async () => {
     await mkdir(memDir, { recursive: true });
     await appendFile(chemin, ligne, "utf8");
     const lignes = await lireLignes(chemin);
-    if (lignes.length > TRIM_AT) {
-      await writeFile(`${chemin}.tmp`, lignes.slice(-MAX_RECORDS).join("\n") + "\n", "utf8");
+    const kept = delta ? MAX_PROJECT_RECORDS : MAX_RECORDS;
+    // Rewritten once in 50 writes only.
+    if (lignes.length > kept + 50) {
+      await writeFile(`${chemin}.tmp`, lignes.slice(-kept).join("\n") + "\n", "utf8");
       await rename(`${chemin}.tmp`, chemin);
     }
   });
@@ -128,7 +136,7 @@ export async function append(memDir: string, e: Ecriture): Promise<string | null
 }
 
 /** Entries added and removed (multiset difference, order kept): a `replace` is one removed and one added. */
-export function diff(rec: JournalRecord): { added: string[]; removed: string[] } {
+export function diff(rec: Pick<JournalRecord, "before" | "after">): { added: string[]; removed: string[] } {
   const without = (from: readonly string[], removed: readonly string[]): string[] => {
     const rest = [...removed];
     const out: string[] = [];
@@ -142,12 +150,48 @@ export function diff(rec: JournalRecord): { added: string[]; removed: string[] }
   return { added: without(rec.after, rec.before), removed: without(rec.before, rec.after) };
 }
 
-/** The write that made a note appear: its date (as the file holds it), source, chat and `op`. */
+/** The entries once the write is undone; `null` when they changed in a way that forbids it. */
+export function reverted(rec: JournalRecord, current: readonly string[]): string[] | null {
+  if (!rec.delta)
+    return current.length === rec.after.length && current.every((e, i) => e === rec.after[i])
+      ? [...rec.before]
+      : null;
+  const rest = diff({ before: rec.after, after: [...current] }).added;
+  const back = rec.before.filter((e) => !rest.includes(e));
+  if (rest.length !== current.length - rec.after.length || back.length + rec.after.length === 0) return null;
+  const at = rec.after.length ? current.indexOf(rec.after[0] ?? "") : rest.length;
+  return [...rest.slice(0, at), ...back, ...rest.slice(at)];
+}
+
+/** Notes replaced, latest first; not the removed ones nor their earlier texts. */
+export async function archived(
+  memDir: string,
+  store: string,
+  current: readonly string[],
+): Promise<{ text: string; ts: unknown }[]> {
+  const out = new Map<string, { text: string; ts: unknown }>();
+  const erased = new Set<string>();
+  for (const rec of (await records(memDir)).toReversed()) {
+    if (rec.store !== store) continue;
+    const { added, removed } = diff(rec);
+    const gone =
+      rec.source === "undo" || added.length < removed.length || added.some((text) => erased.has(text));
+    for (const text of removed) {
+      if (current.includes(text) || out.has(text) || erased.has(text)) continue;
+      if (gone) erased.add(text);
+      else out.set(text, { text, ts: rec.ts });
+    }
+  }
+  return [...out.values()];
+}
+
+/** The write that made a note appear: its date (as the file holds it), source, chat, `op`, and commit of the project folder when known. */
 export interface Origin {
   ts: unknown;
   source: string | null;
   chat_id: string | null;
   op: string;
+  commit?: string;
 }
 
 /** For each current entry, the write that made it appear; `null` when it predates the journal. */
@@ -156,12 +200,18 @@ export async function origins(
   store: string,
   entries: readonly string[],
 ): Promise<(Origin | null)[]> {
-  const recs = (await records(memDir)).filter((r) => r.store === store);
+  const recs = (await records(memDir)).filter((r) => r.store === store).toReversed();
   return entries.map((texte) => {
     let trouve: Origin | null = null;
-    for (const rec of recs.toReversed()) {
+    for (const rec of recs) {
       if (!rec.after.includes(texte) || rec.before.includes(texte)) continue;
-      const candidat: Origin = { ts: rec.ts ?? null, source: rec.source, chat_id: rec.chat_id, op: rec.op };
+      const candidat: Origin = {
+        ts: rec.ts ?? null,
+        source: rec.source,
+        chat_id: rec.chat_id,
+        op: rec.op,
+        ...(rec.commit ? { commit: rec.commit } : {}),
+      };
       if (rec.source !== "undo") return candidat;
       trouve ??= candidat;
     }

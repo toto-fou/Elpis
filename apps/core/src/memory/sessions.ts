@@ -126,6 +126,23 @@ export function ftsTerms(rawTokens: readonly string[], dialecte: Dialecte): stri
   return rawTokens.map((t) => `"${t.replaceAll('"', '""')}"`).join(" OR ");
 }
 
+/** Search limited to the chats of a project, `except` one of them. */
+interface ProjectSearch {
+  readonly projectId?: number | null;
+  readonly except?: string;
+}
+
+/** Restricts messages (`sm`) to the chats of a project and their subagents (`<chat>#task-…`), as filed now. */
+function inProject({ projectId, except }: ProjectSearch): [string, Valeur[]] {
+  if (projectId === null || projectId === undefined) return ["", []];
+  return [
+    " AND EXISTS (SELECT 1 FROM chats c WHERE c.user_id = sm.user_id AND c.project_id = ? " +
+      "AND (c.id = sm.session_id OR c.id || '#task-' = substr(sm.session_id, 1, length(c.id) + 6))) " +
+      "AND sm.session_id <> ?",
+    [projectId, except ?? ""],
+  ];
+}
+
 /** `_fts_snippet_sql` : extraits (`snippet()` en FTS5, `ts_headline` en PostgreSQL), mots trouvés entre « ». */
 export function ftsSnippetSql(
   rawTokens: readonly string[],
@@ -133,9 +150,11 @@ export function ftsSnippetSql(
   roles: readonly string[],
   lim: number,
   dialecte: Dialecte,
+  within: ProjectSearch = {},
 ): [string, Valeur[]] {
   const q = ftsTerms(rawTokens, dialecte);
   const ph = roles.map(() => "?").join(",");
+  const [only, project] = inProject(within);
   if (dialecte === "postgres") {
     const opts =
       `StartSel=«, StopSel=», MaxWords=${SNIPPET_TOKENS}, MinWords=12, ` +
@@ -146,10 +165,10 @@ export function ftsSnippetSql(
         `'${opts}') AS snip ` +
         "FROM session_messages sm " +
         "WHERE sm.content_tsv @@ websearch_to_tsquery('elpis_simple', ?) " +
-        `AND sm.user_id = ? AND sm.role IN (${ph}) ` +
+        `AND sm.user_id = ? AND sm.role IN (${ph})${only} ` +
         "ORDER BY ts_rank_cd(sm.content_tsv, websearch_to_tsquery('elpis_simple', ?)) DESC " +
         "LIMIT ?",
-      [q, q, userId, ...roles, q, lim],
+      [q, q, userId, ...roles, ...project, q, lim],
     ];
   }
   return [
@@ -157,9 +176,9 @@ export function ftsSnippetSql(
       `snippet(session_messages_fts, 0, '«', '»', ' … ', ${SNIPPET_TOKENS}) AS snip ` +
       "FROM session_messages_fts " +
       "JOIN session_messages sm ON sm.id = session_messages_fts.rowid " +
-      `WHERE session_messages_fts MATCH ? AND sm.user_id = ? AND sm.role IN (${ph}) ` +
+      `WHERE session_messages_fts MATCH ? AND sm.user_id = ? AND sm.role IN (${ph})${only} ` +
       "ORDER BY bm25(session_messages_fts) LIMIT ?",
-    [q, userId, ...roles, lim],
+    [q, userId, ...roles, ...project, lim],
   ];
 }
 
@@ -214,6 +233,7 @@ export async function sessionSearchSnippets(
   query: string,
   limit = 5,
   roles: readonly string[] | null = SEARCH_ROLES,
+  within: ProjectSearch = {},
 ): Promise<ExtraitSession[]> {
   if (!query || !query.trim() || userId === null || userId === undefined) return [];
   const lim = Math.max(1, Math.min(50, limit));
@@ -221,6 +241,7 @@ export async function sessionSearchSnippets(
   if (!brut.length) return [];
   const rolesRetenus = roles && roles.length ? roles : SEARCH_ROLES;
   const uid = userId;
+  const [only, project] = inProject(within);
   const out: Omit<ExtraitSession, "title">[] = [];
   const ligne = (
     r: { id: number; app: string; session_id: string; role: string; ts: number },
@@ -234,17 +255,17 @@ export async function sessionSearchSnippets(
     snippet,
   });
   try {
-    const [sql, params] = ftsSnippetSql(brut, uid, rolesRetenus, lim, x.dialecte);
+    const [sql, params] = ftsSnippetSql(brut, uid, rolesRetenus, lim, x.dialecte, within);
     for (const r of readEach(snippetRowSchema, await x.all(sql, params), "[memory] snippet row"))
       out.push(ligne(r, replier(r.snip)));
   } catch (e) {
     warnThrottled("[memory] full-text snippet search", e);
     try {
       const rows = await x.all(
-        "SELECT id, app, session_id, role, content, ts FROM session_messages " +
-          `WHERE user_id = ? AND ${ciLike("content", x.dialecte)} AND role IN (${rolesRetenus.map(() => "?").join(",")}) ` +
+        "SELECT id, app, session_id, role, content, ts FROM session_messages sm " +
+          `WHERE user_id = ? AND ${ciLike("content", x.dialecte)} AND role IN (${rolesRetenus.map(() => "?").join(",")})${only} ` +
           "ORDER BY ts DESC LIMIT ?",
-        [uid, `%${query.trim()}%`, ...rolesRetenus, lim],
+        [uid, `%${query.trim()}%`, ...rolesRetenus, ...project, lim],
       );
       out.length = 0;
       for (const r of readEach(passageRowSchema, rows, "[memory] snippet row"))
@@ -264,14 +285,16 @@ export async function sessionMessageByRef(
   x: Executeur,
   userId: number | null | undefined,
   ref: number,
+  projectId?: number | null,
 ): Promise<MessageSession | null> {
   if (userId === null || userId === undefined || ref <= 0) return null;
   const uid = userId;
+  const [only, project] = inProject({ projectId });
   let r: PassageRow | null;
   try {
     const row = await x.get(
-      "SELECT id, app, session_id, role, content, ts FROM session_messages WHERE id = ? AND user_id = ?",
-      [ref, uid],
+      `SELECT id, app, session_id, role, content, ts FROM session_messages sm WHERE id = ? AND user_id = ?${only}`,
+      [ref, uid, ...project],
     );
     r = row === undefined ? null : readOne(passageRowSchema, row, "[memory] session message row");
   } catch (e) {

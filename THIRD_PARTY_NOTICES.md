@@ -162,6 +162,8 @@ BSD-3-Clause, 0BSD, Unlicense) are accepted: the build stops on any other.
 | @fastify/websocket | 11.3.8 | MIT |
 | @lukeed/ms | 2.0.2 | MIT |
 | @modelcontextprotocol/sdk | 1.32.2 | MIT |
+| @orama/stemmers | 3.1.18 | Apache-2.0 |
+| @orama/stopwords | 3.1.18 | Apache-2.0 |
 | @pinojs/redact | 0.4.0 | MIT |
 | abstract-logging | 2.0.1 | MIT |
 | ajv | 8.20.0 | MIT |
@@ -199,6 +201,7 @@ BSD-3-Clause, 0BSD, Unlicense) are accepted: the build stops on any other.
 | libwebp | 1.6.0 | BSD-3-Clause AND MIT AND Apache-2.0 WITH LLVM-exception |
 | light-my-request | 6.6.0 | BSD-3-Clause |
 | mime | 3.0.0 | MIT |
+| minisearch | 7.2.0 | MIT |
 | node-addon-api | 8.9.2 | MIT |
 | oauth4webapi | 3.8.9 | MIT |
 | on-exit-leak-free | 2.1.2 | MIT |

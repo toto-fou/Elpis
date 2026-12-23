@@ -24,21 +24,24 @@ export {
 export type { OptionsMagasin, ResolutionCible, StoreOpResult } from "./magasin";
 export { migrateLegacyMemory } from "./migration";
 export {
+  isProjectFolder,
   DEFAULT_MEMORY_LIMIT,
   DEFAULT_USER_LIMIT,
   LEGACY_MEMORY_SUBDIR,
   MEMORY_SUBDIR,
+  projectScope,
   resolvePaths,
   safeUsername,
+  scopeFolder,
   scopeHash,
   storeFor,
+  storeIn,
 } from "./portee";
 export type { Limites } from "./portee";
 export {
   errEnvelope,
   fmtEntry,
   identiteMemoire,
-  isoDay,
   limitesMemoire,
   memory,
   safeChatIdOutil,

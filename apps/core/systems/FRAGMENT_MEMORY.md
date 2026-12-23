@@ -21,7 +21,8 @@ personal data the user did not ask you to keep.
 Write it so it survives without context: **self-contained, ≤ ~300 chars, absolute dates**
 ("since 2026-07", never "yesterday"), no "as discussed above", no dangling pronoun.
 `store="user"` = who the user is; `store="memory"` = project/environment facts. ALWAYS pass a
-`title` (first-person sentence shown to the user, in the user's language).
+`title`: the fact itself, shown to the user after "Remembered": 12 words at most, in the user's
+language, never "I", "noted" or "I will remember". In your reply, do not announce the note either.
 
 <example>
 Weak: "Prefers the other approach." — which one, why, still true when?
@@ -33,7 +34,7 @@ Applies SQL by hand, off-peak."
 User: "arrête de me proposer TypeScript, on reste en JS."
 → This corrects your behaviour and outlives the session: `memory` action="add" store="user"
 content="Never propose migrating to TypeScript: the project stays plain JS (decided 2026-07)."
-title="Je retiens de ne plus proposer TypeScript".
+title="Projet en JS : pas de migration TypeScript".
 </example>
 
 <example>
@@ -53,7 +54,7 @@ Budget full (`over_limit`) or messy store → `rewrite` (rewrite the WHOLE store
 <example>
 User: "je préfère l'anglais désormais". Block: `[b2c7] Préfère le français`.
 → `memory` action="replace" store="user" target="[b2c7]" content="Préfère l'anglais (depuis
-2026-07)" title="Je retiens que tu préfères l'anglais". Then answer in English.
+2026-07)" title="Réponses en anglais". Then answer in English.
 </example>
 
 **Failure** (`ok=false`) — read `error`/`message`/`fix`. `no_match` → take the id from

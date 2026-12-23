@@ -625,15 +625,17 @@ def read_env_file() -> Dict[str, str]:
     except (PermissionError, IsADirectoryError, UnicodeDecodeError):
         return dict(os.environ)
     for line in texte.splitlines():
-        if "=" in line and not line.lstrip().startswith("#"):
-            k, v = line.split("=", 1)
-            out[env_key(k)] = v.strip().strip('"')
+        k = env_key(line)
+        if k is not None:
+            out[k] = line.split("=", 1)[1].strip().strip('"')
     return out
 
 
-def env_key(k: str) -> str:
-    """Name of a .env line's key, with or without ``export`` as ./elpis reads it."""
-    return re.sub(r"^export\s+", "", k.strip())
+def env_key(line: str) -> Optional[str]:
+    """Key of a .env assignment line, with or without ``export`` as ./elpis reads it; None for a comment or another line."""
+    if "=" not in line or line.lstrip().startswith("#"):
+        return None
+    return re.sub(r"^export\s+", "", line.split("=", 1)[0].strip())
 
 
 def update_env_file(values: Dict[str, Optional[str]]) -> None:
@@ -652,7 +654,7 @@ def update_env_file(values: Dict[str, Optional[str]]) -> None:
     seen = set()
     out = []
     for line in lines:
-        key = env_key(line.split("=", 1)[0]) if "=" in line and not line.lstrip().startswith("#") else None
+        key = env_key(line)
         if key in values:
             seen.add(key)
             if values[key] is not None:
@@ -1664,13 +1666,14 @@ def ranger_secrets(sortie: Optional[str], garder: bool = False) -> int:
 
 
 def move_data_paths(old: str, new: str, folders: Sequence[str]) -> int:
-    """``--move-data-paths OLD NEW FOLDER…``: paths of config.json under OLD/FOLDER rewritten under NEW/FOLDER, and relative values of the settings read from the code (``app.context_config_path``, ``app.system_prompts.*``) that start with FOLDER made absolute under NEW; code 0: written or nothing to change, 1: config.json unreadable or not written."""
+    """``--move-data-paths OLD NEW FOLDER…``: paths of config.json under OLD/FOLDER rewritten under NEW/FOLDER, relative values of the settings read from the code (``app.context_config_path``, ``app.system_prompts.*``) that start with FOLDER made absolute under NEW, and relative data folder paths (``RETIRED_PATH_KEYS``) outside every FOLDER made absolute under OLD; code 0: written or nothing to change, 1: config.json unreadable or not written."""
     if not os.path.lexists(CONFIG):
         return 0
     cfg = read_config_strict(CONFIG)
     if cfg is None:
         warn("config.json est illisible : chemins des données non réécrits.")
         return 1
+    data_keys = {f".{sec}.{key}" for sec, key, _, _ in RETIRED_PATH_KEYS}
 
     def moved(v: Any, key: str) -> Any:
         if isinstance(v, dict):
@@ -1679,6 +1682,8 @@ def move_data_paths(old: str, new: str, folders: Sequence[str]) -> int:
             return [moved(x, key) for x in v]
         if not isinstance(v, str):
             return v
+        if key in data_keys and v and not v.startswith("/") and v.split("/", 1)[0] not in folders:
+            return f"{old}/{v}"
         from_code = key == ".app.context_config_path" or key.startswith(".app.system_prompts.")
         rel = v[len(old) + 1:] if v.startswith(f"{old}/") else v if from_code else ""
         return f"{new}/{rel}" if rel.split("/", 1)[0] in folders else v
@@ -1716,7 +1721,7 @@ def migrate_data_paths() -> int:
         return 1
     env = read_env_file()
     to_env: Dict[str, str] = {}
-    removed: List[Tuple[Dict[str, Any], str]] = []
+    changed = False
     for sec, key, var, default in RETIRED_PATH_KEYS:
         s = cfg.get(sec)
         if not isinstance(s, dict) or key not in s:
@@ -1730,15 +1735,14 @@ def migrate_data_paths() -> int:
             to_env[var] = v
         elif custom and env[var] != v:
             info(f"config.json : {sec}.{key} ({v}) retiré : sans effet, {var}={env[var]} de .env prime.")
-        removed.append((s, key))
-    if not removed:
+        del s[key]
+        changed = True
+    if not changed:
         return 0
     try:
         if to_env:
             update_env_file(to_env)
             ok(".env : " + ", ".join(f"{k}={v}" for k, v in to_env.items()) + " (repris de config.json).")
-        for s, key in removed:
-            del s[key]
         write_json(CONFIG, cfg)
     except OSError as e:
         warn(f"Chemins des dossiers non repris de config.json ({e.strerror}) : lus de config.json jusqu'en 0.5.0.")

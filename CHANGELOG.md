@@ -6,6 +6,28 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.11 — 2026-12-23
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.** The database gets its new table and column by itself at start.
+
+### Added
+
+- **Projects (beta).** A project groups chats and gives them the same instructions and the same sandbox folder. Its page lists the projects as cards; a chat is filed with **Move to** in its menu, or started from the project. Project chats do not count in the limit of active chats.
+- **Project memory (beta).** Each project keeps its own notes, filed in seven folders, which you can read, add, correct and erase. The assistant opens them on demand, and gets the ones that match your question, without another model.
+- **Task list in the chat.** Each update leaves a line; click it to see the list at that moment.
+
+### Changed
+
+- **Memory in the chat:** writes in a row share one line, and the text shown for a note states the fact.
+- **Dated notes:** the assistant sees the day each note was written, in every chat.
+- **Routines:** the **New** button sits over the cards.
+
+### Fixed
+
+- **Routines:** on a medium screen, the sidebar no longer covers the left of the dialog. Leaving unsaved changes offers **Discard** instead of **Delete**.
+
 ## 0.4.10 — 2026-12-23
 
 ### Upgrading

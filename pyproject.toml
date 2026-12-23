@@ -1,6 +1,6 @@
 [project]
 name = "elpis"
-version = "0.4.10"
+version = "0.4.11"
 description = "Self-hosted LLM assistant: agentic chat, per-user sandbox, code editor and scheduled routines."
 readme = "README.md"
 license = "MIT"

@@ -98,7 +98,7 @@ The SBOM (`npm sbom` in `make_release.sh`) therefore lists the internal packages
 - **A release groups merged work.** A patch release batches compatible changes
   and fixes; it is not cut for each pull request.
 - Versions are `X.Y.Z`, with no pre-release suffix. A version exists once its
-  tag `vX.Y.Z` is pushed, and only the maintainer tags.
+  tag `vX.Y.Z` is pushed, which merging its release pull request does.
 - Until 1.0.0:
   - `0.Y.0` (minor): anything an administrator must act on: a renamed or
     removed setting, a removed feature, a new prerequisite (sandbox image,
@@ -124,8 +124,8 @@ npm run bump -- --check  # every location agrees (also run by the CI)
 
 1. Open a "Release X.Y.Z" pull request with that change.
 2. Test that commit on a staging instance: there are no release-candidate tags.
-3. Merge, tag the merge commit (`git tag vX.Y.Z && git push origin vX.Y.Z`) and
-   publish the GitHub release from its `CHANGELOG.md` section.
+3. Merge: `.github/workflows/release.yml` tags the merge commit `vX.Y.Z` and
+   publishes the GitHub release from its `CHANGELOG.md` section.
 
 `npm run bump` refuses a version that is not newer, and 1.0.0 or above without
 `--stable`.

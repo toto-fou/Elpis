@@ -18,6 +18,7 @@ def conf(tmp_path, monkeypatch):
     spec.loader.exec_module(mod)
     monkeypatch.setattr(mod, "ROOT", tmp_path)
     monkeypatch.setattr(mod, "CONFIG", tmp_path / "config.json")
+    monkeypatch.setattr(mod, "ENV_FILE", tmp_path / ".env")
     return mod
 
 

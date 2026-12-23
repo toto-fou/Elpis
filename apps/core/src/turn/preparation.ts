@@ -2,7 +2,7 @@
 /** apps/core/src/turn/preparation.ts — préparation d'un tour : payload client → plan (cible, serveurs MCP résolus côté serveur, interrupteurs du compte, historique, titre, secrets attachés avant le flux), ressources et base de l'enregistrement optimiste (chatbot_app/turn/preparation.py). */
 import { getUsernameById, ligneUtilisateur, readUserSettings } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
-import { bestEffortDetached, estDict, HttpError, safeSlice } from "@elpis/common";
+import { bestEffort, bestEffortDetached, estDict, HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
@@ -36,6 +36,8 @@ import { BUILTIN_KEY, connectorKey } from "../llm/moteurs";
 import { continueFinalSupport } from "../llm/parametres";
 import { diffusion, ErreurPortAbsent } from "../llm/ports";
 import { buildDefaultManager } from "../memory/gestionnaire";
+import { projectScope } from "../memory/portee";
+import { recallFor } from "../memory/recall";
 import type { MemoryManager } from "../memory/gestionnaire";
 import { hasActiveAgents } from "../tools/builtin/task/roster";
 import { VIEW_IMAGE } from "../tools/builtin/view-image";
@@ -497,8 +499,12 @@ export async function prepareTurn(
   let memoireIllisible = false;
   let memManager: MemoryManager | null = null;
   try {
-    if (memoryOn) {
-      memManager = buildDefaultManager(username, "user", { app: "chat", sessionId: chatId });
+    // Chat unread: its project is unknown, so is the memory it may show.
+    if (memoryOn && !chatReadFailed) {
+      memManager = buildDefaultManager(username, project ? projectScope(project.id) : "user", {
+        app: "chat",
+        sessionId: chatId,
+      });
       await memManager.initialize(chatId);
       memoireLue = await memManager.systemPromptBlock();
     }
@@ -509,7 +515,9 @@ export async function prepareTurn(
   }
   if (project) {
     const missing = project.folder !== "" && (await folderMissing(uid, username, project.folder));
-    memoireLue = [projectBlock(project, missing), memoireLue].filter(Boolean).join("\n\n");
+    memoireLue = [projectBlock(project, memManager !== null, missing), memoireLue]
+      .filter(Boolean)
+      .join("\n\n");
   }
   let comprPrevState: Dict | null = null;
   try {
@@ -577,6 +585,22 @@ export async function prepareTurn(
     comprPrevState = null;
   }
 
+  // After the compaction: a note is recalled again once the model no longer reads it.
+  const recalled =
+    project && memManager && !isContinue && reveil === null
+      ? await bestEffort("[chat.memory] recall", () =>
+          recallFor(base, {
+            uid,
+            username,
+            projectId: project.id,
+            chatId,
+            text: retirerFichiersJoints(derniereQuestion),
+            seen: [memoire.annonce, ...msgsForLlm.map((m) => msgText(m["content"]))].join("\n"),
+          }),
+        )
+      : null;
+  const memorySuffix = suffixeDeQuestion(memoire.annonce, recalled) || null;
+
   const secretsSuffix =
     reveil !== null || chatReadFailed
       ? null
@@ -638,7 +662,7 @@ export async function prepareTurn(
     } catch (e) {
       log.debug(`[chat.enfants_interrompus] ${String(e)}`);
     }
-  const suffixe = suffixeDeQuestion(secretsSuffix, jobSuffix, memoire.annonce);
+  const suffixe = suffixeDeQuestion(secretsSuffix, jobSuffix, memorySuffix);
   if (suffixe) joindreALaQuestion(msgsForLlm, suffixe);
   const plan: TurnPlan = {
     userId: uid,
@@ -688,7 +712,7 @@ export async function prepareTurn(
     jobSuffix,
     runsAnnonces,
     secretsSuffix,
-    memorySuffix: memoire.annonce,
+    memorySuffix,
     ...("aEnregistrer" in memoire ? { memorySnapshot: memoire.aEnregistrer } : {}),
     instantane: {
       run_id: runId,

@@ -10,6 +10,7 @@ import type { FastifyRequest } from "fastify";
 
 import { utilisateur } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
+import { eraseProjectMemory } from "../memory/routes";
 import type { Famille } from "../routes";
 import {
   createProject,
@@ -65,7 +66,9 @@ export function projectRoutes(base: Base): Famille {
         acces: "session",
         traiter: async (req) => {
           const uid = utilisateur(req);
-          return named(createProject(base, uid, parseBody(req, projectCreateSchema).name));
+          const project = await named(createProject(base, uid, parseBody(req, projectCreateSchema).name));
+          await eraseProjectMemory(base, uid, project.id);
+          return project;
         },
       },
       {
@@ -92,8 +95,11 @@ export function projectRoutes(base: Base): Famille {
         acces: "session",
         traiter: async (req) => {
           const { chats } = parseParams(req, { query: { chats: textParam().default("keep") } }).query;
-          const archived = await deleteProject(base, utilisateur(req), projectIdOf(req), chats === "delete");
+          const uid = utilisateur(req);
+          const id = projectIdOf(req);
+          const archived = await deleteProject(base, uid, id, chats === "delete");
           if (archived === null) throw new HttpError(404, "project not found");
+          await eraseProjectMemory(base, uid, id);
           return { archived };
         },
       },

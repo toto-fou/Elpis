@@ -5,13 +5,16 @@ import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 
 import {
-  isFolderNameAlnum,
-  utf8Lossy,
   bestEffort,
   estErreurAnnulation,
+  fileNote,
+  isFolderNameAlnum,
   journalDe,
+  NOTE_FOLDERS,
+  noteParts,
   safeSlice,
   trimKeyText,
+  utf8Lossy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, reloadMemoryConfigFromDisk } from "@elpis/config";
@@ -22,11 +25,13 @@ import * as memoryJournal from "./journal";
 import type { memoryArgumentsSchema, sessionSearchArgumentsSchema } from "./memory-arguments-schema";
 import { sanitizeEntryText, StoreBusyError } from "./magasin";
 import type { MarkdownStore, StoreOpResult } from "./magasin";
-import { safeUsername, storeFor } from "./portee";
+import { isProjectFolder, safeUsername, scopeFolder, storeFor } from "./portee";
 import { migrateLegacyMemory } from "./migration";
-import { queryWords, sessionMessageByRef, sessionSearchSnippets } from "./sessions";
+import { rank } from "./ranking";
+import { readNotes, searchNotes } from "./reading";
+import { queryWords, SEARCH_ROLES, sessionMessageByRef, sessionSearchSnippets } from "./sessions";
+import { isoDay } from "./time";
 
-const MEMORY_SCOPE = "user";
 /** Word cap of a `session_search` query (SQL blocks the main loop: 50,000 words = 4 s). */
 export const MAX_MOTS_REQUETE = 1000;
 const ENTRY_EXCERPT_CHARS = 60;
@@ -50,6 +55,10 @@ export interface DependancesMemoire {
   limites?: () => [number, number];
   /** Fabrique du magasin (tests : magasin en panne) ; absent : `storeFor`. */
   magasin?: (kind: string, username: string, scope: string, limites: [number, number]) => MarkdownStore;
+  /** Scope of the `memory` store: that of the chat's project; absent: the account. */
+  scope?: () => Promise<string>;
+  /** Commit of the project folder, joined to the journal line of a write; `null`: none. */
+  commit?: () => Promise<string | null>;
   /** Horloge de l'audit (`time.time()`). */
   horloge?: () => number;
   /** `ctx.info`. */
@@ -61,6 +70,10 @@ export interface DependancesSessionSearch {
   base: Executeur;
   /** `get_user(username)["id"]`, `null` si le compte n'existe pas. */
   idUtilisateur(username: string): Promise<number | null>;
+  /** Project of the calling chat: only its chats are searched; absent or `null`: every chat of the account. */
+  project?: (uid: number) => Promise<number | null>;
+  /** Memory folder of a project, whose notes are searched too. */
+  notes?: (projectId: number) => MarkdownStore;
 }
 
 const gardeSurs = (s: string): string =>
@@ -139,12 +152,14 @@ function fmtIndex(res: StoreOpResult, i: number | null): string | null {
 }
 
 /** `_fix_for` : geste correctif selon le code d'échec du magasin. */
-function fixFor(res: StoreOpResult): string | null {
+function fixFor(res: StoreOpResult, ofProject: boolean): string | null {
   const code = res.error_code;
   if (!code) return null;
   if (code === "no_match") {
     const c = fmtIndex(res, res.closest_index);
-    const base = "Reuse the exact bracketed id from entries.";
+    const base = ofProject
+      ? "Read the titles with action=read, then use the bracketed id."
+      : "Reuse the exact bracketed id from entries.";
     return c ? `${base} Likely candidate: ${c}` : base;
   }
   if (code === "ambiguous") {
@@ -157,7 +172,7 @@ function fixFor(res: StoreOpResult): string | null {
   if (code === "over_limit")
     return (
       `Budget full (${res.chars}/${res.limit}c). Consolidate: remove/replace an ` +
-      "entry, or action=rewrite to rewrite the whole store shorter."
+      `entry${ofProject ? "." : ", or action=rewrite to rewrite the whole store shorter."}`
     );
   if (code === "empty_content")
     return "Pass the text in content (for rewrite: entries separated by a --- line).";
@@ -171,6 +186,7 @@ function savedResult(
   res: StoreOpResult,
   content: string | null,
   op: string | null,
+  more: string,
 ): Dict {
   let eid = "";
   if (act === "add" || act === "replace") {
@@ -189,7 +205,29 @@ function savedResult(
   else if (act === "remove") note = "Removed. Done — do not repeat this call.";
   else
     note = `Store rewritten (${res.n_entries} entries, new ids next turn). Done — do not repeat this call.`;
-  return { ok: true, action: act, store, id: eid, op: op ?? "", usage, note };
+  return { ok: true, action: act, store, id: eid, op: op ?? "", usage, note: note + more };
+}
+
+/** A note without folder is kept; the model is told where to file it. */
+function unfiled(content: string, refused: string): string {
+  if (noteParts(content).folder) return "";
+  const why = refused ? `No folder "${refused}" in this project` : "It has no folder";
+  return ` ${why}: replace it once with \`Folder / Title\` as its first line, folder among ${NOTE_FOLDERS.join(", ")}.`;
+}
+
+/** Notes about the same subject as the one just written: the system finds them, the model tells a duplicate or a contradiction. */
+function closeNotes(res: StoreOpResult, content: string): string {
+  const written = sanitizeEntryText(trimKeyText(content));
+  const { title, body } = noteParts(written);
+  const others = res.entries.map((text, i) => ({ text, id: res.entry_ids[i] ?? "" }));
+  const close = rank(
+    `${title}\n${body}`,
+    others.filter((n) => n.text !== written),
+    { gate: 0.35, limit: 2 },
+  );
+  if (!close.length) return "";
+  const list = close.map(({ item }) => fmtEntry(item.id, item.text, 160)).join(" ; ");
+  return ` Close notes: ${list}. Only if one now says the same or is no longer true: replace or remove it.`;
 }
 
 /** Écrit une ligne d'audit JSONL à côté du magasin ; best-effort. */
@@ -198,6 +236,7 @@ async function auditer(
   horloge: () => number,
   act: string,
   store: string,
+  scope: string,
   res: StoreOpResult,
 ): Promise<void> {
   try {
@@ -206,7 +245,7 @@ async function auditer(
       ts: horloge(),
       action: act,
       store,
-      scope: MEMORY_SCOPE,
+      scope,
       ok: Boolean(res.ok),
       error: res.error,
       error_code: res.error_code,
@@ -232,20 +271,28 @@ export async function memory(
 ): Promise<Dict> {
   const [username, chat] = identiteMemoire(identite);
   const limites = (dep.limites ?? limitesMemoire)();
-  const { title, content, target, store } = args;
+  const { title, target, store } = args;
+  let { content } = args;
   const oldText = args.old_text;
   let memDir: string;
+  let scope = "user";
   let md: MarkdownStore;
   try {
-    memDir = await migrateLegacyMemory(dep.racine, username);
-    md = (dep.magasin ?? defautMagasin(dep.racine))(store, username, MEMORY_SCOPE, limites);
+    // The user profile is common to every project.
+    if (store === "memory" && dep.scope) scope = await dep.scope();
+    memDir = scopeFolder(await migrateLegacyMemory(dep.racine, username), scope);
+    md = (dep.magasin ?? defautMagasin(dep.racine))(store, username, scope, limites);
   } catch (e) {
     return errEnvelope("memory_store_unavailable", `memory store unavailable: ${messageDe(e)}`, {
       retryable: true,
     });
   }
   const act = args.action;
-  const tgt = trimKeyText(target || oldText || "");
+  const ofProject = isProjectFolder(memDir);
+  const asked = trimKeyText(target || oldText || "");
+  // In brackets, the id of a note that is gone never designates another note by its text.
+  const tgt = ofProject ? asked.replace(/^(?=.*\d)[\da-f]{4,12}$/iu, "[$&]") : asked;
+  if (act === "read") return readNotes(md, store, asked || trimKeyText(content || ""));
   if ((act === "replace" || act === "remove") && !tgt)
     return errEnvelope("target_required", `${act} requires target`, {
       fix: "Pass target = the [xxxx] id shown before the entry, or an exact excerpt.",
@@ -254,14 +301,24 @@ export async function memory(
     return errEnvelope("content_required", "rewrite requires content", {
       fix: "Pass the ENTIRE new store content in content, entries separated by a --- line.",
     });
+  if (act === "rewrite" && ofProject)
+    return errEnvelope("rewrite_refused", "a project memory is not rewritten as a whole", {
+      fix: "There is room for every note: add, replace or remove ONE note at a time.",
+    });
+  let refused = "";
+  if (ofProject && content && (act === "add" || act === "replace"))
+    ({ text: content, refused } = fileNote(trimKeyText(content), await md.entries()));
   let res: StoreOpResult;
   let op: string | null = null;
+  // Read before the write: nothing slow between the store and its journal.
+  const commit =
+    store === "memory" && dep.commit ? await bestEffort("[memory] project commit", dep.commit) : null;
   try {
     if (act === "add") res = await md.add(content || "");
     else if (act === "replace") res = await md.replace(tgt, content || "");
     else if (act === "remove") res = await md.remove(tgt);
     else res = await md.rewrite(content || "");
-    await auditer(memDir, dep.horloge ?? (() => Date.now() / 1000), act, store, res);
+    await auditer(memDir, dep.horloge ?? (() => Date.now() / 1000), act, store, scope, res);
     if (res.ok && !res.unchanged) {
       try {
         op = await memoryJournal.append(memDir, {
@@ -272,6 +329,7 @@ export async function memory(
           source: "tool",
           chat_id: chat && chat !== "default" ? chat : null,
           title,
+          commit: commit ?? null,
         });
       } catch {
         op = null;
@@ -288,7 +346,11 @@ export async function memory(
     await dep.info?.(
       `memory ${act} on ${store} for ${username} (${res.usage_pct.toFixed(1)}% · ${res.chars}/${res.limit})`,
     );
-    return savedResult(act, store, res, content, op);
+    const more =
+      ofProject && !res.unchanged && act !== "remove"
+        ? unfiled(content ?? "", refused) + closeNotes(res, content ?? "")
+        : "";
+    return savedResult(act, store, res, content, op, more);
   }
   return {
     ok: res.ok,
@@ -296,13 +358,14 @@ export async function memory(
     store,
     error: res.error_code,
     message: res.error,
-    fix: fixFor(res),
+    fix: fixFor(res, ofProject),
     closest: fmtIndex(res, res.closest_index),
     chars: res.chars,
     limit: res.limit,
     usage_pct: res.usage_pct,
     n_entries: res.n_entries,
-    entries: fmtEntries(res),
+    // The whole list of a project would be long: the candidates are in `fix`.
+    entries: ofProject ? [] : fmtEntries(res),
   };
 }
 
@@ -315,14 +378,6 @@ function messageDe(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** `_iso_day`: local day YYYY-MM-DD of a timestamp in seconds, `""` when it is not a date. */
-export function isoDay(ts: number): string {
-  const d = new Date(ts * 1000);
-  if (Number.isNaN(d.getTime())) return "";
-  const deux = (n: number): string => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
-}
-
 function correspondance(r: { ref: number; ts: number; title: string; role: string; excerpt: string }): Dict {
   return {
     ref: r.ref,
@@ -331,6 +386,20 @@ function correspondance(r: { ref: number; ts: number; title: string; role: strin
     role: r.role,
     excerpt: r.excerpt,
   };
+}
+
+/** Characters of a note in a search; `memory` action=read gives it whole. */
+const EXCERPT_MAX = 800;
+
+/** Notes of a project as `session_search` gives them. */
+async function projectNotes(store: MarkdownStore, query: string, limit: number): Promise<Dict[]> {
+  return (await searchNotes(store, "memory", query, limit)).map((n) => ({
+    ref: 0,
+    date: n.day,
+    chat: "",
+    role: n.id ? `note [${n.id}]` : "archived note, no longer current",
+    excerpt: n.text.length > EXCERPT_MAX ? `${safeSlice(n.text, 0, EXCERPT_MAX)}…` : n.text,
+  }));
 }
 
 /** Corps de l'outil `session_search` : `model_dump()` de SessionSearchResult ou ErrEnvelope ; seul le compte de l'identité est lu. */
@@ -346,7 +415,7 @@ export async function sessionSearch(
     let hit;
     try {
       const uid = await dep.idUtilisateur(username);
-      hit = uid !== null ? await sessionMessageByRef(dep.base, uid, ref) : null;
+      hit = uid !== null ? await sessionMessageByRef(dep.base, uid, ref, await dep.project?.(uid)) : null;
     } catch (e) {
       return errEnvelope("search_failed", `search failed: ${messageDe(e)}`, { retryable: true });
     }
@@ -365,17 +434,20 @@ export async function sessionSearch(
   }
   if (!q) return errEnvelope("empty_query", "query is empty", { fix: "Pass keywords to search for." });
   let rows;
+  let notes: Dict[] = [];
   try {
     const uid = await dep.idUtilisateur(username);
     if (uid === null) return { ok: true, query: q, matches: [], count: 0, error: null };
     const lim = Math.max(1, Math.min(20, args.limit));
     const mots = queryWords(q);
     const cherchee = mots.length > MAX_MOTS_REQUETE ? mots.slice(0, MAX_MOTS_REQUETE).join(" ") : q;
-    rows = await sessionSearchSnippets(dep.base, uid, cherchee, lim);
+    const projectId = await dep.project?.(uid);
+    if (projectId && dep.notes) notes = await projectNotes(dep.notes(projectId), cherchee, lim);
+    rows = await sessionSearchSnippets(dep.base, uid, cherchee, lim, SEARCH_ROLES, { projectId });
   } catch (e) {
     return errEnvelope("search_failed", `search failed: ${messageDe(e)}`, { retryable: true });
   }
-  const matches = rows.map((r) =>
+  const passages = rows.map((r) =>
     correspondance({
       ref: Math.trunc(Number(r.ref || 0)),
       ts: r.ts,
@@ -384,5 +456,6 @@ export async function sessionSearch(
       excerpt: r.snippet,
     }),
   );
+  const matches = [...notes, ...passages];
   return { ok: true, query: q, matches, count: matches.length, error: null };
 }

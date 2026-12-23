@@ -725,7 +725,7 @@ L'application garde un nombre limité de conversations actives, fixé par l'admi
 ## Les projets
 <!-- aide: projects -->
 
-Un projet regroupe des conversations et leur donne les mêmes instructions et un dossier. Cette fonctionnalité est en bêta.
+Un projet regroupe des conversations et leur donne les mêmes instructions, une mémoire et un dossier. Cette fonctionnalité est en bêta.
 
 1. Dans la barre latérale, cliquez sur **Projets**, puis sur **Nouveau projet**.
 2. Dans la fenêtre du projet, ouvrez **Instructions**, écrivez ce que l'assistant doit suivre dans toutes les conversations du projet, puis cliquez sur **Enregistrer**. Le nom se modifie en haut.
@@ -734,12 +734,13 @@ Un projet regroupe des conversations et leur donne les mêmes instructions et un
 À savoir :
 
 - Clic droit sur une carte pour ses actions : **Nouveau chat**, **Ouvrir dans l'éditeur**, **Modifier**, **Supprimer**.
+- Section **Mémoire** : ce que l'assistant retient pour ce projet rangé par dossiers : **Décisions**, **Règles**, **Architecture**, **Environnement**, **Procédures**, **Incidents**, **Métier**. Ouvrez un dossier pour lire ses notes ou en ajouter une. Pour ajouter un dossier, modifiez une note et écrivez `Dossier / Titre` sur sa première ligne ; l'assistant voit d'abord les notes marquées **Important**. Vous pouvez le corriger ou l'effacer. Rien ne passe dans un autre projet ; vos préférences personnelles s'appliquent partout. La mémoire long-terme doit être activée dans les paramètres.
 - Section **Dossier** : le dossier de la sandbox où l'assistant travaille, existant ou nouveau. Il lit son `AGENTS.md` s'il y en a un. Si le dossier disparaît de la sandbox, l'assistant en est prévenu à votre message suivant. Vous l'ouvrez dans l'éditeur ou le terminal depuis cette section.
 - Pour ranger une conversation existante, ouvrez son menu, puis **Déplacer vers**.
 - Sous une conversation vide, la puce **Projet** choisit le projet avant le premier message.
 - **Nouveau chat** commence sans projet, même depuis une conversation de projet. Seul le bouton d'un projet la commence dans le projet.
 - Les conversations d'un projet ne comptent pas dans la limite des conversations actives : elles ne sont pas supprimées automatiquement. Sorties du projet, elles comptent de nouveau ; au-delà de la limite, les plus anciennes sont archivées.
-- À la suppression d'un projet, ses instructions sont effacées, ses fichiers sont gardés, et vous choisissez de garder ses conversations ou de les supprimer. Celles qui sont archivées sont gardées.
+- À la suppression d'un projet, ses instructions et sa mémoire sont effacées, ses fichiers sont gardés, et vous choisissez de garder ses conversations ou de les supprimer. Celles qui sont archivées sont gardées.
 
 ## Les sous-agents
 <!-- aide: agents -->
@@ -1422,7 +1423,7 @@ Désactiver l'interrupteur ne supprime rien : l'assistant cesse seulement de lir
 
 - Écrivez vous-même votre profil dès l'activation : votre métier, votre niveau, le ton et le format de réponse que vous préférez. Les premières réponses en tiennent compte.
 - Les compteurs à droite de chaque partie, par exemple `133 / 1375`, montrent la place utilisée. Quand une partie est pleine, l'assistant doit regrouper ou retirer des notes avant d'en ajouter : la ligne affiche alors **Mémoire pleine**. Faites le tri vous-même avec **Éditer**.
-- Relisez la mémoire de temps en temps. Une note fausse ou périmée oriente toutes les conversations suivantes.
+- Relisez la mémoire de temps en temps. Une note fausse ou périmée oriente toutes les conversations suivantes. L'assistant voit la date de chaque note, et doit la corriger quand vos fichiers ou vous la contredisez.
 - Quand la mémoire est active, l'assistant peut aussi chercher dans vos conversations passées. Demandez-lui « qu'avions-nous décidé sur le format des journaux ? ».
 - Une information à retenir pour une procédure entière a plutôt sa place dans un skill : voir [Les skills](#les-skills).
 - `/settings memory` ouvre la même page que `/memory`.

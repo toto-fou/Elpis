@@ -34,10 +34,17 @@ export function resolvePaths(
   const base = path.posix.join(sandboxDir, safeUsername(username), MEMORY_SUBDIR);
   // `trimKeyText`: the stored scope folder name (`scopes/<sha1[:12]>`) depends on it.
   const portee = trimKeyText(scopeKey || "");
-  const memoire = PORTEES_RACINE.has(portee)
-    ? path.posix.join(base, "MEMORY.md")
-    : path.posix.join(base, "scopes", scopeHash(portee), "MEMORY.md");
-  return [memoire, path.posix.join(base, "USER.md")];
+  return [path.posix.join(scopeFolder(base, portee), "MEMORY.md"), path.posix.join(base, "USER.md")];
+}
+
+/** Scope of a project's memory. */
+export function projectScope(projectId: number): string {
+  return `project:${projectId}`;
+}
+
+/** Folder of a scope under the memory folder of an account: its MEMORY.md, write log and audit. */
+export function scopeFolder(memoryDir: string, scopeKey: string): string {
+  return PORTEES_RACINE.has(scopeKey) ? memoryDir : path.posix.join(memoryDir, "scopes", scopeHash(scopeKey));
 }
 
 export interface Limites {
@@ -45,7 +52,27 @@ export interface Limites {
   userLimit?: number;
 }
 
-/** Magasin `user` (USER.md) ou `memory` (MEMORY.md) de ce compte et de cette portée. */
+/** Room of a project's notes: only a budget of them is shown at once (`fournisseur.ts`), nothing has to be shortened. */
+const PROJECT_MEMORY_LIMIT = 60_000;
+
+/** The memory folder is that of a project, not of the account. */
+export function isProjectFolder(folder: string): boolean {
+  return /\/scopes\/[\da-f]{12}$/u.test(folder);
+}
+
+/** USER.md or MEMORY.md of a memory folder (the account's, or a project's). */
+export function storeIn(folder: string, kind: string, limits: Limites = {}): MarkdownStore {
+  const [label, limit]: [string, number] =
+    kind === "user"
+      ? ["USER.md", limits.userLimit ?? DEFAULT_USER_LIMIT]
+      : [
+          "MEMORY.md",
+          isProjectFolder(folder) ? PROJECT_MEMORY_LIMIT : (limits.memoryLimit ?? DEFAULT_MEMORY_LIMIT),
+        ];
+  return new MarkdownStore(path.posix.join(folder, label), limit, { label });
+}
+
+/** Store of an account: `user` (common) or `memory` (of the scope). */
 export function storeFor(
   kind: string,
   username: string | null | undefined,
@@ -54,7 +81,5 @@ export function storeFor(
   limites: Limites = {},
 ): MarkdownStore {
   const [memoire, utilisateur] = resolvePaths(username, scopeKey, sandboxDir);
-  if (kind === "user")
-    return new MarkdownStore(utilisateur, limites.userLimit ?? DEFAULT_USER_LIMIT, { label: "USER.md" });
-  return new MarkdownStore(memoire, limites.memoryLimit ?? DEFAULT_MEMORY_LIMIT, { label: "MEMORY.md" });
+  return storeIn(path.posix.dirname(kind === "user" ? utilisateur : memoire), kind, limites);
 }

@@ -31,12 +31,14 @@ import {
 } from "./elagage";
 import {
   callArguments,
+  callId,
   callName,
   callsOf,
   contentParts,
   hasFlag,
   isEmptyContent,
   partText,
+  resultId,
   roleOf,
   textContent,
   toolCallsOf,
@@ -330,18 +332,19 @@ async function indexCoveredTurnsFts(
     const sid = sessionId || "compressed";
     const now = Date.now() / 1000;
     const rows: LigneIndexSession[] = [];
+    const ofMemory = memoryCalls(toCompress);
     for (const m of toCompress) {
       if (!estDict(m)) continue;
       const role = roleOf(m);
       if (role === "tool") {
         const c = textContent(m);
-        if (c === null || !c.trim() || estMarqueurElague(c)) continue;
+        if (c === null || !c.trim() || estMarqueurElague(c) || ofMemory.has(resultId(m) ?? "")) continue;
         if (dejaIndexees?.size && dejaIndexees.has(pruneKey(m) ?? "\0")) continue;
         rows.push(ligneSortie(uid, app, sid, now, c));
       } else if (role === "assistant") {
         for (const tc of callsOf(m)) {
           const name = callName(tc);
-          if (name === null) continue;
+          if (name === null || name === "memory") continue;
           const args = callArguments(tc);
           const txt = `${name} ${typeof args === "string" ? args : ""}`.trim();
           rows.push({
@@ -367,6 +370,15 @@ async function indexCoveredTurnsFts(
   }
 }
 
+/** Ids of the calls of the `memory` tool: its notes have their own search, where a removed one is gone. */
+const memoryCalls = (messages: readonly unknown[]): Set<string | null> =>
+  new Set(
+    messages
+      .flatMap(callsOf)
+      .filter((tc) => callName(tc) === "memory")
+      .map(callId),
+  );
+
 /** Indexe, avant leur effacement de la vue, les sorties d'outils dont la clé d'élagage est dans `cles` (même format que la compression) ; best-effort. */
 export async function indexPrunedToolOutputs(
   messages: readonly unknown[],
@@ -376,8 +388,9 @@ export async function indexPrunedToolOutputs(
   app = "chat",
 ): Promise<number> {
   const voulues = new Set(cles);
+  const ofMemory = memoryCalls(messages);
   const sorties = messages.flatMap((m) => {
-    if (!estDict(m) || roleOf(m) !== "tool") return [];
+    if (!estDict(m) || roleOf(m) !== "tool" || ofMemory.has(resultId(m) ?? "")) return [];
     const c = textContent(m);
     return c !== null && c.trim() !== "" && voulues.has(pruneKey(m) ?? "\0") ? [c] : [];
   });

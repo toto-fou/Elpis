@@ -12,6 +12,7 @@
     "./cron": "./src/cron.ts",
     "./marqueurs-tour": "./src/marqueurs-tour.ts",
     "./legacy": "./src/legacy/index.ts",
+    "./note-head": "./src/note-head.ts",
     "./repo-url": "./src/repo-url.ts",
     "./text-slicing": "./src/text-slicing.ts"
   }

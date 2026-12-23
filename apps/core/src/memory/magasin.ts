@@ -30,6 +30,8 @@ const SEPARATEUR_REECRITURE = /(?<![^\n])[ \t]*(?:-{3,}|§)[ \t]*(?![^\n])/u;
 const LIGNE_DELIM = /(?<![^\n])([ \t]*)§([ \t]*)(?![^\n])/gu;
 const ID_CROCHETS = /^\p{White_Space}*\[([0-9a-fA-F]{4,40})\]\p{White_Space}*([\s\S]*)$/u;
 const ID_NU = /^[0-9a-fA-F]{4,12}$/u;
+/** Start of the target compared with every note, to name the closest. */
+const CLOSEST_CHARS = 200;
 const BLANCS = /\p{White_Space}+/gu;
 const ELLIPSES = ["…", "..."] as const;
 const DECODEUR = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -44,6 +46,13 @@ export class StoreBusyError extends Error {
 /** Fichier présent mais illisible (E/S, UTF-8 invalide) : levé sur le seul chemin de mutation, jamais confondu avec « vide ». */
 export class StoreReadError extends Error {
   override name = "StoreReadError";
+}
+
+/** A note of the prompt: its line, the mark in it (date, commit) and its text. */
+export interface ShownNote {
+  readonly line: string;
+  readonly mark: string;
+  readonly text: string;
 }
 
 /** Result of a curation operation; snake_case fields (serialized by the routes and the journal). */
@@ -201,7 +210,7 @@ export function resolveTarget(
   const touches = normes.flatMap((n, i) => (n.includes(aiguille) ? [i] : []));
   if (touches.length === 1) return { ...rien(), index: touches[0] ?? null, matched_by: "substring" };
   if (touches.length > 1) return { ...rien(), candidates: touches };
-  const a = Array.from(aiguille);
+  const a = Array.from(aiguille).slice(0, CLOSEST_CHARS);
   let meilleur: number | null = null;
   let score = 0;
   normes.forEach((n, i) => {
@@ -287,6 +296,9 @@ function enTeteGabarit(label: string, chars: number, limit: number, pct: number)
     return null;
   }
 }
+
+/** Entries as shown to the model: one after the other, separated by `§`. */
+export const joinLines = (lines: readonly string[]): string => lines.join(`\n${DELIM}\n`);
 
 export interface OptionsMagasin {
   label?: string;
@@ -472,8 +484,11 @@ export class MarkdownStore {
     });
   }
 
-  /** Bloc Markdown du prompt système : en-tête (gabarit `memory.header_template` éventuel) puis entrées préfixées de leur id. */
-  async renderBlock(): Promise<string> {
+  /** Bloc Markdown du prompt système : en-tête (gabarit `memory.header_template` éventuel) puis entrées préfixées de leur id et de la marque rendue par `marksOf`. */
+  async renderBlock(
+    marksOf?: (entries: readonly string[]) => Promise<readonly string[]>,
+    show: (notes: readonly ShownNote[]) => string = (notes) => joinLines(notes.map((n) => n.line)),
+  ): Promise<string> {
     const entrees = await this.entries();
     if (entrees.length === 0) return "";
     const chars = serialize(entrees).length;
@@ -482,7 +497,12 @@ export class MarkdownStore {
       enTeteGabarit(this.label, chars, this.charLimit, pct) ??
       `## ${this.label}  (${chars}/${this.charLimit} chars · ${pct.toFixed(1)}%)`;
     const ids = entryIds(entrees);
-    return `${tete}\n${entrees.map((e, i) => `[${ids[i] ?? ""}] ${e}`).join(`\n${DELIM}\n`)}`;
+    const marks = (await marksOf?.(entrees)) ?? [];
+    const notes = entrees.map((text, i) => {
+      const mark = marks[i] ?? "";
+      return { line: `[${ids[i] ?? ""}] ${mark && `(${mark}) `}${text}`, mark, text };
+    });
+    return `${tete}\n${show(notes)}`;
   }
 
   private transaction<T>(f: () => Promise<T>): Promise<T> {

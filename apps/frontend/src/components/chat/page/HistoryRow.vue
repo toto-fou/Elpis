@@ -59,14 +59,6 @@ const inProgress = computed(() => b.activeRunIds.includes(String(props.chat.id))
       <span class="truncate flex-1 text-[13.5px]" :class="chat._renamed ? 'elpis-title-flash' : ''">{{
         chat.title
       }}</span>
-      <span
-        v-if="project"
-        class="flex items-center gap-1 max-w-[84px] shrink-0 text-[11px] font-normal text-slate-400"
-        :title="project"
-        data-row-project
-      >
-        <i class="ph ph-folder shrink-0" aria-hidden="true"></i><span class="truncate">{{ project }}</span>
-      </span>
       <!-- Run in progress (all tabs, all devices): breathing accent dot (still under reduced motion). -->
       <span
         v-if="inProgress"
@@ -75,6 +67,15 @@ const inProgress = computed(() => b.activeRunIds.includes(String(props.chat.id))
         :aria-label="t('chat:page.history_row.generating_label')"
         :title="t('chat:page.history_row.generating')"
       ></span>
+      <!-- Project of the chat: icon alone, last so that it lines up from row to row. -->
+      <i
+        v-if="project"
+        class="ph ph-folder shrink-0 text-sm text-slate-400"
+        role="img"
+        :aria-label="project"
+        :title="project"
+        data-row-project
+      ></i>
     </button>
   </div>
 </template>

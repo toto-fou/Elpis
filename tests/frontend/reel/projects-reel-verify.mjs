@@ -91,8 +91,9 @@ try {
   );
   await disparait(page.locator('button[title="Arrêter la génération"]'));
   v.ok(
-    "sidebar row names the project",
-    await apparait(page.locator("[data-row-project]", { hasText: "Elpis" })),
+    "sidebar row: project icon alone, name on hover",
+    (await apparait(page.locator('[data-row-project][title="Elpis"]'))) &&
+      (await page.locator("[data-row-project]").first().innerText()).trim() === "",
   );
   await shot("chat");
   await page.reload();

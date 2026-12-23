@@ -15,8 +15,6 @@ import { isProjectFolder } from "./portee";
 
 export const JOURNAL_NAME = ".journal.jsonl";
 export const MAX_RECORDS = 200;
-/** Rognage amorti : le fichier n'est réécrit qu'au-delà de cette taille. */
-const TRIM_AT = MAX_RECORDS + 50;
 /** A project keeps its history: short lines, that date its notes and hold the replaced ones. */
 const MAX_PROJECT_RECORDS = 5000;
 
@@ -127,8 +125,9 @@ export async function append(memDir: string, e: Ecriture): Promise<string | null
     await mkdir(memDir, { recursive: true });
     await appendFile(chemin, ligne, "utf8");
     const lignes = await lireLignes(chemin);
-    if (lignes.length > (delta ? MAX_PROJECT_RECORDS + 50 : TRIM_AT)) {
-      const kept = delta ? MAX_PROJECT_RECORDS : MAX_RECORDS;
+    const kept = delta ? MAX_PROJECT_RECORDS : MAX_RECORDS;
+    // Rewritten once in 50 writes only.
+    if (lignes.length > kept + 50) {
       await writeFile(`${chemin}.tmp`, lignes.slice(-kept).join("\n") + "\n", "utf8");
       await rename(`${chemin}.tmp`, chemin);
     }
@@ -164,7 +163,7 @@ export function reverted(rec: JournalRecord, current: readonly string[]): string
   return [...rest.slice(0, at), ...back, ...rest.slice(at)];
 }
 
-/** Notes the assistant replaced, latest first; not the removed ones, by it or by the user, nor their earlier texts. */
+/** Notes replaced, latest first; not the removed ones nor their earlier texts. */
 export async function archived(
   memDir: string,
   store: string,
@@ -175,7 +174,8 @@ export async function archived(
   for (const rec of (await records(memDir)).toReversed()) {
     if (rec.store !== store) continue;
     const { added, removed } = diff(rec);
-    const gone = rec.source !== "tool" || !added.length || added.some((text) => erased.has(text));
+    const gone =
+      rec.source === "undo" || added.length < removed.length || added.some((text) => erased.has(text));
     for (const text of removed) {
       if (current.includes(text) || out.has(text) || erased.has(text)) continue;
       if (gone) erased.add(text);

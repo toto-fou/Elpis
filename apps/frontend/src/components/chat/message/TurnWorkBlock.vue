@@ -74,7 +74,8 @@ const title = computed(() => {
   if (inProgress.value && v)
     return t("chat:message.block.step", { number: v.number, label: stepText(v.step) });
   if (inProgress.value) return live.value ? t("chat:message.block.writing") : t("chat:message.block.working");
-  const parts = [t("chat:message.block.work_steps", { count: steps.value.length })];
+  const count = steps.value.length;
+  const parts = [count ? t("chat:message.block.work_steps", { count }) : t("chat:message.block.work")];
   if (failures.value) parts.push(t("chat:message.block.failures", { count: failures.value }));
   return parts.join(" · ");
 });

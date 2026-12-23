@@ -20,8 +20,6 @@ interface ProjectsRefs {
   currentChatId: Ref<string | null>;
   /** Project of the displayed chat, or the one the next chat starts in. */
   chatProject: Ref<number | null>;
-  /** Project whose page is open; `null`: the list. */
-  openProject: Ref<number | null>;
 }
 
 interface ProjectsContext {
@@ -45,15 +43,17 @@ interface ProjectsContext {
   openFolder(folder: string, terminal?: boolean): unknown;
 }
 
-type ProjectDraft = { name?: string; instructions?: string };
+type ProjectDraft = Partial<Pick<Project, "name" | "instructions">>;
 
 /** Where a chat goes: a project id, out of any project, or a project to create. */
 export type MoveTarget = number | "none" | "new";
 
 export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
-  const { currentView, currentChatId, chatProject, openProject } = refs;
+  const { currentView, currentChatId, chatProject } = refs;
   const { http } = ctx;
   const projects = ref<Project[]>([]);
+  /** Project whose dialog is open; `null`: the list. */
+  const openProject = ref<number | null>(null);
   /** Name and instructions typed and not saved yet, by project: they survive a chat opened from the dialog. */
   const projectDrafts = ref<Record<number, ProjectDraft>>({});
 
@@ -125,7 +125,9 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     const id = openProject.value;
     if (id === null) return;
     if (projectDrafts.value[id]) {
-      if (!(await ctx.openConfirm(t("projects:discard_title"), t("projects:discard_text"), true))) return;
+      const discard = t("common:actions.discard");
+      if (!(await ctx.openConfirm(t("projects:discard_title"), t("projects:discard_text"), true, discard)))
+        return;
       delete projectDrafts.value[id];
     }
     openProject.value = null;
@@ -153,10 +155,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     return r.value;
   }
 
-  async function update(
-    p: Project,
-    edit: { name?: string; instructions?: string; folder?: string },
-  ): Promise<boolean> {
+  async function update(p: Project, edit: ProjectDraft & { folder?: string }): Promise<boolean> {
     const r = await http.request(
       `/api/projects/${p.id}`,
       { method: "PATCH" },
@@ -217,8 +216,11 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     return update(p, { folder: path });
   }
 
-  /** The editor lives beside the chat: the page gives way to it. */
-  function openProjectFolder(folder: string, terminal = false): void {
+  /** The editor lives beside the chat: the page gives way to it, unless the folder is gone. */
+  async function openProjectFolder(folder: string, terminal = false): Promise<void> {
+    const items = await projectFolderItems(folder);
+    if (items === null) ctx.showToast(t("projects:folder_missing"), "error");
+    if (!items) return;
     currentView.value = "chat";
     ctx.openFolder(folder, terminal);
   }
@@ -336,7 +338,7 @@ export type ProjectsSurface = ReturnType<typeof createProjects>;
 /** Root keys the projects components read besides the module. */
 interface ProjectsRoot {
   readonly currentView: string;
-  readonly settings: { memory_enabled?: boolean };
+  readonly settings: { memory_enabled?: boolean; enable_editor?: boolean };
   openSettingsTab(tab: string): unknown;
   loadChat(id: string): unknown;
   openContextMenu(e: Event, type: string, item: { id: string; title: string }): unknown;

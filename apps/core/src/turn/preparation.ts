@@ -2,7 +2,7 @@
 /** apps/core/src/turn/preparation.ts — préparation d'un tour : payload client → plan (cible, serveurs MCP résolus côté serveur, interrupteurs du compte, historique, titre, secrets attachés avant le flux), ressources et base de l'enregistrement optimiste (chatbot_app/turn/preparation.py). */
 import { getUsernameById, ligneUtilisateur, readUserSettings } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
-import { bestEffortDetached, estDict, HttpError, safeSlice } from "@elpis/common";
+import { bestEffort, bestEffortDetached, estDict, HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
@@ -63,8 +63,6 @@ import type { OrigineReveil } from "./ports-jobs";
 import type { TurnBody } from "./turn-body-schema";
 
 const log = journal("uvicorn.error");
-/** Questions during which a recalled note is not repeated. */
-const RECALL_MEMORY = 10;
 
 /** Ce que la préparation a décidé pour le tour (gel superficiel : les listes sont celles du payload ou de la base). */
 export interface TurnPlan {
@@ -541,27 +539,6 @@ export async function prepareTurn(
         rank: messages.filter((m) => m["role"] === "user").length - 1,
         project: project?.id,
       });
-  let recalled: string | null = null;
-  if (project && memManager && !isContinue && reveil === null)
-    try {
-      // A note recalled for one of the last questions is still in the thread; that of an edited question goes with it.
-      const rank = messages.filter((m) => m["role"] === "user").length - 1;
-      const recent = Object.entries(existingChat?.llm_user_suffixes ?? {}).filter(([key]) => {
-        const age = rank - Number.parseInt(key, 10);
-        return age > 0 && age <= RECALL_MEMORY;
-      });
-      recalled = await recallFor(base, {
-        uid,
-        username,
-        projectId: project.id,
-        chatId,
-        text: retirerFichiersJoints(derniereQuestion),
-        seen: [memoire.bloc, memoire.annonce, ...recent.map(([, text]) => text)].join("\n"),
-      });
-    } catch (e) {
-      log.warn(`[chat.memory] recall failed (${String(e)})`);
-    }
-  const memorySuffix = suffixeDeQuestion(memoire.annonce, recalled) || null;
   const n = new Date();
   const today = `${EN_MONTHS[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()}`;
   let modelLabel = (target.model || selectedModel || "").trim();
@@ -607,6 +584,22 @@ export async function prepareTurn(
     log.warn(`[chats] apply état de compression échoué (non-fatal) : ${String(e)}`);
     comprPrevState = null;
   }
+
+  // After the compaction: a note is recalled again once the model no longer reads it.
+  const recalled =
+    project && memManager && !isContinue && reveil === null
+      ? await bestEffort("[chat.memory] recall", () =>
+          recallFor(base, {
+            uid,
+            username,
+            projectId: project.id,
+            chatId,
+            text: retirerFichiersJoints(derniereQuestion),
+            seen: [memoire.annonce, ...msgsForLlm.map((m) => msgText(m["content"]))].join("\n"),
+          }),
+        )
+      : null;
+  const memorySuffix = suffixeDeQuestion(memoire.annonce, recalled) || null;
 
   const secretsSuffix =
     reveil !== null || chatReadFailed

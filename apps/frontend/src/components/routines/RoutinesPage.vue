@@ -66,6 +66,7 @@ const rt = useRoutinesDomain();
       </div>
     </div>
 
-    <RoutineEditor />
+    <!-- Out of the page, whose layer is under the sidebar; the class of the page on it keeps its skin rules. -->
+    <Teleport to="body"><RoutineEditor /></Teleport>
   </div>
 </template>

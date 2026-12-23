@@ -23,7 +23,7 @@ const waitsAt = computed(() => rt.editedWaitsAt);
       role="dialog"
       aria-modal="true"
       aria-labelledby="routine-editor-title"
-      class="fixed inset-0 z-[6000] flex items-center justify-center bg-slate-900/60 p-4"
+      class="elpis-routines-page fixed inset-0 z-[6000] flex items-center justify-center bg-slate-900/60 p-4"
       data-routine-editor
       @click.self="rt.cancelRoutineEdit()"
     >

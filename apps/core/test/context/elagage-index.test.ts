@@ -88,6 +88,15 @@ describe("H-02 : index de session avant l'effacement d'une sortie", () => {
     await t.fermer();
   });
 
+  it("never indexes the results of the memory tool: a removed note would stay found", async () => {
+    const messages = conversation();
+    const named = JSON.parse(
+      JSON.stringify(messages).replaceAll(/"name":"[^"]+"/gu, '"name":"memory"'),
+    ) as Dict[];
+    const keys = await selectPruneKeys(messages, { ctxSize: 100_000 });
+    expect(await indexPrunedToolOutputs(named, keys, "alice", "memory-calls")).toBe(0);
+  });
+
   it("élaguer, puis session_search retrouve une chaîne exacte de la sortie effacée ; la compression ne la réindexe pas", async () => {
     const messages = conversation();
     const cles = await selectPruneKeys(messages, { ctxSize: 100_000 });

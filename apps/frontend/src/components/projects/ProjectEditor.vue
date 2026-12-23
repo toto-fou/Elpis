@@ -68,6 +68,7 @@ async function save(): Promise<void> {
         </span>
         <input
           v-model="name"
+          :readonly="saving"
           type="text"
           :maxlength="PROJECT_NAME_MAX"
           :aria-label="t('projects:name')"
@@ -86,10 +87,10 @@ async function save(): Promise<void> {
         </button>
       </header>
 
-      <div class="flex-1 min-h-0 flex">
+      <div class="flex-1 min-h-0 flex flex-col md:flex-row">
         <nav
           :aria-label="t('projects:sections')"
-          class="w-52 shrink-0 flex flex-col gap-0.5 p-3 border-r border-slate-200 bg-slate-50"
+          class="md:w-52 shrink-0 flex flex-col gap-0.5 p-3 border-b md:border-b-0 md:border-r border-slate-200 bg-slate-50"
         >
           <button
             v-for="x in TABS"
@@ -170,6 +171,7 @@ async function save(): Promise<void> {
             <template v-else-if="tab === 'instructions'">
               <textarea
                 v-model="text"
+                :readonly="saving"
                 rows="17"
                 :maxlength="PROJECT_INSTRUCTIONS_MAX"
                 :aria-label="t('projects:tab_instructions')"

@@ -861,7 +861,8 @@
       "view_step_capture": "Voir la capture de l’étape {{number}}",
       "view_capture": "Voir la capture",
       "work_steps_many": "Travail · {{count}} étapes",
-      "failures_many": "{{count}} échecs"
+      "failures_many": "{{count}} échecs",
+      "work": "Travail"
     },
     "thinking_live": "Réflexion…",
     "answer_now": "Répondre maintenant",

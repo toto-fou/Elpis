@@ -82,7 +82,7 @@ async function create(): Promise<void> {
         <ul v-else class="space-y-2.5">
           <li v-for="{ project, last, summary, at } in cards" :key="project.id">
             <article
-              class="relative flex items-center gap-4 pl-5 pr-4 py-4 border border-slate-200 rounded-xl bg-white hover:border-blue-200 transition-colors"
+              class="relative flex flex-wrap items-center gap-4 pl-5 pr-4 py-4 border border-slate-200 rounded-xl bg-white hover:border-blue-200 transition-colors"
               :data-project-card="project.id"
               @contextmenu.prevent="
                 p.openContextMenu($event, 'project', { id: String(project.id), title: project.name })
@@ -94,7 +94,7 @@ async function create(): Promise<void> {
               >
                 <i class="ph ph-folder text-lg"></i>
               </span>
-              <div class="flex-1 min-w-0">
+              <div class="flex-1 min-w-40">
                 <h3 class="flex text-[15px] font-semibold">
                   <button
                     type="button"
@@ -110,7 +110,7 @@ async function create(): Promise<void> {
                   {{ t("projects:card_activity", { when: formatRelativeTime(at) }) }}
                 </p>
               </div>
-              <div class="relative z-[1] flex items-center gap-1.5 shrink-0">
+              <div class="relative z-[1] ml-auto flex items-center gap-1.5 shrink-0">
                 <!-- The only optional action comes first: the others keep their place from card to card. -->
                 <button
                   v-if="last"
@@ -140,7 +140,7 @@ async function create(): Promise<void> {
                   data-card-action="edit"
                   @click="p.openProject = project.id"
                 >
-                  <i class="ph ph-pencil-simple" aria-hidden="true"></i>{{ t("projects:edit") }}
+                  <i class="ph ph-pencil-simple" aria-hidden="true"></i>{{ t("common:actions.edit") }}
                 </button>
               </div>
             </article>
@@ -149,8 +149,11 @@ async function create(): Promise<void> {
       </section>
     </div>
 
-    <Transition name="modal">
-      <ProjectEditor v-if="open" :key="open.id" :project="open" />
-    </Transition>
+    <!-- Out of the page, whose layer is under the sidebar. -->
+    <Teleport to="body">
+      <Transition name="modal">
+        <ProjectEditor v-if="open" :key="open.id" :project="open" />
+      </Transition>
+    </Teleport>
   </div>
 </template>

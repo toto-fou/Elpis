@@ -144,7 +144,6 @@ interface RootRefs {
   features: Ref<Record<string, boolean>>;
   editorStylesheet: Ref<string>;
   chatProject: Ref<number | null>;
-  openProject: Ref<number | null>;
 }
 
 /** What the factory of an optional module receives. */
@@ -664,7 +663,6 @@ export function createRoot(options: RootOptions = {}) {
     features,
     editorStylesheet: ref(""),
     chatProject: ref(null),
-    openProject: ref(null),
   };
 
   const scrollLock = { apply: (): void => {} };

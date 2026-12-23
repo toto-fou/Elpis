@@ -2,7 +2,7 @@
 /** apps/frontend/src/features/settings/memory.ts — long-term memory (`/api/memory/state`): reading, editing by draft, erasing; the account's in Settings › Memory, a project's on its page. */
 import { schemaReponseEtatMemoire } from "@elpis/contracts";
 import type { ReponseEtatMemoire } from "@elpis/contracts";
-import { computed, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 import type { Ref, ShallowUnwrapRef } from "vue";
 
 import { formatDate } from "../../platform/format";
@@ -65,6 +65,14 @@ export function createMemory(ctx: MemoryContext | null | undefined, target: Memo
   const memoryEditing = ref(false);
   const memorySaving = ref(false);
   const memorySaveError = ref("");
+  /** Notes being typed, by folder: they survive leaving the page. */
+  const noteDrafts = new Map<string, { title: string; details: string }>();
+  const noteDraft = (folder: string): { title: string; details: string } => {
+    const draft = noteDrafts.get(folder) ?? reactive({ title: "", details: "" });
+    noteDrafts.set(folder, draft);
+    return draft;
+  };
+  const dropNoteDraft = (folder: string): void => void noteDrafts.delete(folder);
   const memoryDraft: Ref<Record<MemoryKind, string[]>> = ref({ user: [], memory: [] });
 
   async function loadUserMemory(): Promise<void> {
@@ -258,6 +266,8 @@ export function createMemory(ctx: MemoryContext | null | undefined, target: Memo
     startMemoryEdit,
     cancelMemoryEdit,
     saveMemoryEdit,
+    noteDraft,
+    dropNoteDraft,
     addNote,
     addMemoryEntry,
     editMemoryEntry,

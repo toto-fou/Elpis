@@ -8,6 +8,7 @@ import { neutraliserMarqueursTour } from "@elpis/security";
 import { origins } from "./journal";
 import { isoDay } from "./time";
 import { joinLines } from "./magasin";
+import type { ShownNote } from "./magasin";
 import { isProjectFolder, storeFor } from "./portee";
 
 /** Stratégie de mémoire branchable ; ses crochets ne doivent pas lever (la mémoire ne bloque jamais la conversation). */
@@ -62,21 +63,10 @@ const TITLES_BUDGET = 2500;
 const TITLE_MAX = 120;
 
 /** Notes of a project within a budget: the important ones then the latest are whole, the others by their first line, grouped by folder, the rest is counted. */
-function showWithinBudget(
-  lines: readonly string[],
-  marks: readonly string[],
-  entries: readonly string[],
-): string {
-  const latest = lines
-    .map((line, i) => {
-      const { important, folder } = noteParts(entries[i] ?? "");
-      return { line, i, mark: marks[i] ?? "", important, folder };
-    })
-    .sort(
-      (a, b) =>
-        Number(b.important) - Number(a.important) ||
-        (a.mark === b.mark ? b.i - a.i : a.mark < b.mark ? 1 : -1),
-    );
+function showWithinBudget(notes: readonly ShownNote[]): string {
+  const latest = notes
+    .map((n, i) => ({ ...noteParts(n.text), line: n.line, day: n.mark.slice(0, 10), i }))
+    .sort((a, b) => Number(b.important) - Number(a.important) || b.day.localeCompare(a.day) || b.i - a.i);
   const whole = new Set<number>();
   const titles: { title: string; folder: string }[] = [];
   let left = WHOLE_BUDGET;
@@ -93,7 +83,7 @@ function showWithinBudget(
       room -= title.length;
     } else hidden += 1;
   }
-  const shown = joinLines(lines.filter((_, i) => whole.has(i)));
+  const shown = joinLines(notes.filter((_, i) => whole.has(i)).map((n) => n.line));
   const more = hidden ? `\n(${hidden} older notes not listed)` : "";
   return titles.length + hidden === 0
     ? shown

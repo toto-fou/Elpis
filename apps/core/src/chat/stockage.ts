@@ -344,7 +344,7 @@ interface FinTour {
 }
 
 /** Longueur enregistrée d'un suffixe LLM de question (au-delà, coupé : le tour doit envoyer la même borne). */
-export const SUFFIXE_LLM_MAX = 18_000;
+export const SUFFIXE_LLM_MAX = 24_000;
 /** Above the questions a context holds between two compactions: one lost sooner would change the prompt already read. */
 const SUFFIXES_MAX = 200;
 

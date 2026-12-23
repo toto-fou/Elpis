@@ -79,7 +79,7 @@ function nextText(r: ListedRoutine): string {
           <span>{{ t("routines:list.paused", { count: pausedCount }) }}</span>
         </template>
       </span>
-      <div class="ml-auto flex items-center gap-2">
+      <div class="ml-auto flex flex-wrap items-center gap-2">
         <span id="routine-sort-label" class="text-xs text-slate-500">{{ t("routines:sort.label") }}</span>
         <div
           role="radiogroup"

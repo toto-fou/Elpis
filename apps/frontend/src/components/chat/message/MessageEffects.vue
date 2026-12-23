@@ -17,5 +17,5 @@ const taskSteps = computed(() => (props.entry.msg.toolSteps ?? []).filter(isTask
 
 <template>
   <TaskEffect v-if="taskSteps.length" :step="taskSteps.at(-1)!" :first="taskSteps.length === 1" />
-  <MemoryEffects v-if="lines.length" :lines="lines" aria-live="polite" />
+  <MemoryEffects :lines="lines" aria-live="polite" />
 </template>

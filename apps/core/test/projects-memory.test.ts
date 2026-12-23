@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { upsertChat } from "../src/chat/stockage";
 import { memory, sessionSearch } from "../src/memory/outil";
 import type { ArgsMemoire } from "../src/memory/outil";
-import { projectScope, resolvePaths, storeFor } from "../src/memory/portee";
+import { isProjectFolder, projectScope, resolvePaths, scopeFolder, storeFor } from "../src/memory/portee";
 import { creerFamilleMemoire } from "../src/memory/routes";
 import { MarkdownMemoryProvider } from "../src/memory/fournisseur";
 import { reverted, reglerJournalPourTests } from "../src/memory/journal";
@@ -171,7 +171,7 @@ describe("memory of a project", () => {
     expect(await projectOfChat(t.base, 2, "in")).toBeNull();
     const all = await sessionSearchSnippets(t.base, 1, "alpha");
     expect(all.map((r) => r.session_id).sort()).toEqual(["in", "in#task-1", "out"]);
-    const kept = await sessionSearchSnippets(t.base, 1, "alpha", 5, null, a.id);
+    const kept = await sessionSearchSnippets(t.base, 1, "alpha", 5, null, { projectId: a.id });
     expect(kept.map((r) => r.session_id).sort()).toEqual(["in", "in#task-1"]);
     const other = all.find((r) => r.session_id === "out");
     expect(await sessionMessageByRef(t.base, 1, other?.ref ?? 0, a.id)).toBeNull();
@@ -288,12 +288,90 @@ describe("memory of a project", () => {
     expect(found.map((m) => m.excerpt)).toEqual(["The build uses npm", "The build uses make"]);
     expect(found[1]?.role).toContain("no longer current");
     await remember(scope, "memory", "The door code is 4512");
-    await tool(scope, { action: "replace", target: "4512", content: "The door code is 7788" });
-    await tool(scope, { action: "remove", target: "7788" });
+    await tool(scope, { action: "replace", target: "code is 4512", content: "The door code is 7788" });
+    // The digits are not the id of a note: nothing is removed by them alone.
+    expect(await tool(scope, { action: "remove", target: "7788" })).toMatchObject({ ok: false });
+    await tool(scope, { action: "remove", target: "code is 7788" });
     expect((await search("door code")).matches).toEqual([]);
+    await call("PUT", `/api/memory/state/memory?project_id=${a.id}`, { entries: ["The build uses npm 11"] });
+    expect((await search("make")).matches).toHaveLength(1);
     await call("PUT", `/api/memory/state/memory?project_id=${a.id}`, { entries: [] });
     expect((await search("npm")).matches).toEqual([]);
     expect((await search("make")).matches).toEqual([]);
+  });
+
+  it("reads and searches under a limit, whatever the shape of the notes", async () => {
+    const a = await createProject(t.base, 1, "A");
+    const scope = projectScope(a.id);
+    for (let i = 0; i < 6; i++) await remember(scope, "memory", `Rules / N${i} ${`word${i} `.repeat(1200)}`);
+    for (const target of ["", "Rules", "zzzz", `a${" ".repeat(80_000)}b`])
+      expect(JSON.stringify(await tool(scope, { action: "read", target })).length).toBeLessThan(20_000);
+    const store = storeFor("memory", "alice", scope, root);
+    const found = (await sessionSearch(
+      {
+        base: t.base,
+        idUtilisateur: () => Promise.resolve(1),
+        project: () => Promise.resolve(a.id),
+        notes: () => store,
+      },
+      { username: "alice", userId: 1 } as never,
+      { query: "word1", limit: 20, ref: null } as never,
+    )) as { matches: { excerpt: string }[] };
+    expect(found.matches[0]?.excerpt.length).toBeLessThan(900);
+  });
+
+  it("an account named scopes is not a project", () => {
+    expect(isProjectFolder("/data/scopes/memory")).toBe(false);
+    expect(isProjectFolder(scopeFolder("/data/scopes/memory", projectScope(1)))).toBe(true);
+  });
+
+  it("recalls a passage of another chat, cut, when the current one is full of the same words", async () => {
+    const a = await createProject(t.base, 1, "A");
+    const say = async (id: string, content: string): Promise<unknown> =>
+      sessionIndexMessage(t.base, {
+        user_id: 1,
+        app: "chat",
+        session_id: id,
+        scope_key: "",
+        role: "user",
+        content,
+      });
+    for (const id of ["past", "now"]) {
+      await upsertChat(t.base, 1, id, id, [], 1);
+      await setChatProject(t.base, 1, id, a.id);
+    }
+    await say("past", `empreinte certificat ${"0f".repeat(20_000)}`);
+    for (let i = 0; i < 25; i++) await say("now", `empreinte certificat ${i}`);
+    const block = await recallFor(t.base, {
+      uid: 1,
+      username: "alice",
+      projectId: a.id,
+      chatId: "now",
+      text: "quelle empreinte du certificat ?",
+      seen: "",
+    });
+    expect(block).toContain('Chat "past"');
+    expect(block?.length).toBeLessThan(1200);
+  });
+
+  it("shows whole the latest notes of a day, whatever their commits", async () => {
+    const a = await createProject(t.base, 1, "A");
+    const scope = projectScope(a.id);
+    for (const [content, commit] of [
+      [`Rules / Old\n${"old ".repeat(600)}`, "ffff111"],
+      [`Rules / New\n${"new ".repeat(600)}`, "0000111"],
+    ] as const)
+      await memory(
+        { racine: root, scope: () => Promise.resolve(scope), commit: () => Promise.resolve(commit) },
+        { username: "alice", chatId: "c1" },
+        { action: "add", store: "memory", content } as ArgsMemoire,
+      );
+    const block = await new MarkdownMemoryProvider("alice", scope, root, {
+      memoryLimit: 2200,
+      userLimit: 1375,
+    }).systemPromptBlock();
+    expect(block).toContain("new new");
+    expect(block).not.toContain("old old");
   });
 
   it("joins to a question what the project knows, once, and nothing off topic", async () => {
@@ -359,7 +437,7 @@ describe("memory of a project", () => {
     const other = await tool(scope, { content: "Bugs / Écran noir\nPilote absent." });
     expect(String(other["note"])).toContain('No folder "Bugs"');
     expect(await storeFor("memory", "alice", scope, root).entries()).toContain(
-      "Bugs - Écran noir\nPilote absent.",
+      "Bugs/Écran noir\nPilote absent.",
     );
     const block = await new MarkdownMemoryProvider("alice", scope, root, {
       memoryLimit: 2200,

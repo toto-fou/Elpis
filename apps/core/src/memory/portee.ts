@@ -57,7 +57,7 @@ const PROJECT_MEMORY_LIMIT = 60_000;
 
 /** The memory folder is that of a project, not of the account. */
 export function isProjectFolder(folder: string): boolean {
-  return path.posix.basename(path.posix.dirname(folder)) === "scopes";
+  return /\/scopes\/[\da-f]{12}$/u.test(folder);
 }
 
 /** USER.md or MEMORY.md of a memory folder (the account's, or a project's). */

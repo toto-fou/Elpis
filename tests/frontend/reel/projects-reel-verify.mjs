@@ -35,7 +35,8 @@ try {
   };
   const projects = async () => (await api.req("GET", "/api/projects")).items;
   const chats = async () => (await api.req("GET", "/api/saved/chats")).items;
-  const area = page.locator("[data-projects-page]");
+  // The page, and its dialog mounted at the end of the document.
+  const area = page.locator("[data-projects-page], [data-project-editor]");
   const prompt = async (text) => {
     const i = page.locator('[role="dialog"] input:visible').last();
     await i.fill(text);
@@ -237,6 +238,22 @@ try {
   await area.locator("[data-project]").first().click();
   v.ok("dialog lists its chat", (await area.locator("[data-project-chat-row]").count()) === 1);
   await shot("project");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  v.ok(
+    "smaller window: the dialog is over the sidebar",
+    await area.locator('[data-project-tab="chats"]').evaluate((e) => {
+      const b = e.getBoundingClientRect();
+      return e.contains(document.elementFromPoint(b.left + 4, b.top + b.height / 2));
+    }),
+  );
+  await shot("project-1280");
+  await page.setViewportSize({ width: 390, height: 800 });
+  v.ok(
+    "phone: room for the content of the dialog",
+    (await area.locator("[data-project-filter]").boundingBox()).width > 250,
+  );
+  await shot("project-phone");
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   await area.locator('[data-project-tab="memory"]').click();
   v.ok("memory off: the page says so", await apparait(area.locator("[data-project-memory-off]")));
@@ -271,6 +288,12 @@ try {
   await shot("note-form");
   await rules.locator("input").fill("Numéros de facture");
   await rules.locator("textarea").fill("Ne jamais les changer.");
+  await page.keyboard.press("Escape");
+  v.ok(
+    "memory: Escape folds the form, the dialog stays and the text is kept",
+    (await disparait(rules.locator("[data-note-form]"))) && (await nameField.isVisible()),
+  );
+  await rules.locator("[data-note-add]").click();
   await rules.locator("[data-note-save]").click();
   v.ok(
     "memory: a note added in an empty folder, which stays open",

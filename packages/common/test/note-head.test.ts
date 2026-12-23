@@ -40,9 +40,9 @@ describe("noteParts", () => {
     expect(performance.now() - start).toBeLessThan(200);
   });
   it("uses a folder of the user, does not create one", () => {
-    expect(fileNote("Frontend / API / Auth\na / b", []).text).toBe("Frontend - API - Auth\na / b");
+    expect(fileNote("Frontend / API / Auth\na / b", []).text).toBe("Frontend/API/Auth\na / b");
     expect(fileNote("paie / X", ["Paie / Y"])).toEqual({ text: "Paie / X", refused: "" });
-    expect(fileNote("Bugs / X", ["Paie / Y"])).toEqual({ text: "Bugs - X", refused: "Bugs" });
+    expect(fileNote("Bugs / X", ["Paie / Y"])).toEqual({ text: "Bugs/X", refused: "Bugs" });
     expect(fileNote("no folder", ["Paie / Y"])).toEqual({ text: "no folder", refused: "" });
   });
 });

@@ -186,6 +186,7 @@ function savedResult(
   res: StoreOpResult,
   content: string | null,
   op: string | null,
+  more: string,
 ): Dict {
   let eid = "";
   if (act === "add" || act === "replace") {
@@ -204,12 +205,12 @@ function savedResult(
   else if (act === "remove") note = "Removed. Done — do not repeat this call.";
   else
     note = `Store rewritten (${res.n_entries} entries, new ids next turn). Done — do not repeat this call.`;
-  return { ok: true, action: act, store, id: eid, op: op ?? "", usage, note };
+  return { ok: true, action: act, store, id: eid, op: op ?? "", usage, note: note + more };
 }
 
 /** A note without folder is kept; the model is told where to file it. */
-function unfiled(act: string, content: string, refused: string): string {
-  if (act === "remove" || noteParts(content).folder) return "";
+function unfiled(content: string, refused: string): string {
+  if (noteParts(content).folder) return "";
   const why = refused ? `No folder "${refused}" in this project` : "It has no folder";
   return ` ${why}: replace it once with \`Folder / Title\` as its first line, folder among ${NOTE_FOLDERS.join(", ")}.`;
 }
@@ -224,7 +225,7 @@ function closeNotes(res: StoreOpResult, content: string): string {
     others.filter((n) => n.text !== written),
     { gate: 0.35, limit: 2 },
   );
-  if (!written || !close.length) return "";
+  if (!close.length) return "";
   const list = close.map(({ item }) => fmtEntry(item.id, item.text, 160)).join(" ; ");
   return ` Close notes: ${list}. Only if one now says the same or is no longer true: replace or remove it.`;
 }
@@ -287,8 +288,11 @@ export async function memory(
     });
   }
   const act = args.action;
-  const tgt = trimKeyText(target || oldText || "");
-  if (act === "read") return readNotes(md, store, tgt || trimKeyText(content || ""));
+  const ofProject = isProjectFolder(memDir);
+  const asked = trimKeyText(target || oldText || "");
+  // In brackets, the id of a note that is gone never designates another note by its text.
+  const tgt = ofProject ? asked.replace(/^(?=.*\d)[\da-f]{4,12}$/iu, "[$&]") : asked;
+  if (act === "read") return readNotes(md, store, asked || trimKeyText(content || ""));
   if ((act === "replace" || act === "remove") && !tgt)
     return errEnvelope("target_required", `${act} requires target`, {
       fix: "Pass target = the [xxxx] id shown before the entry, or an exact excerpt.",
@@ -297,7 +301,6 @@ export async function memory(
     return errEnvelope("content_required", "rewrite requires content", {
       fix: "Pass the ENTIRE new store content in content, entries separated by a --- line.",
     });
-  const ofProject = isProjectFolder(memDir);
   if (act === "rewrite" && ofProject)
     return errEnvelope("rewrite_refused", "a project memory is not rewritten as a whole", {
       fix: "There is room for every note: add, replace or remove ONE note at a time.",
@@ -343,12 +346,11 @@ export async function memory(
     await dep.info?.(
       `memory ${act} on ${store} for ${username} (${res.usage_pct.toFixed(1)}% · ${res.chars}/${res.limit})`,
     );
-    const saved = savedResult(act, store, res, content, op);
-    const close =
-      ofProject && !res.unchanged
-        ? unfiled(act, content ?? "", refused) + closeNotes(res, content ?? "")
+    const more =
+      ofProject && !res.unchanged && act !== "remove"
+        ? unfiled(content ?? "", refused) + closeNotes(res, content ?? "")
         : "";
-    return close ? { ...saved, note: `${String(saved["note"])}${close}` } : saved;
+    return savedResult(act, store, res, content, op, more);
   }
   return {
     ok: res.ok,
@@ -386,6 +388,9 @@ function correspondance(r: { ref: number; ts: number; title: string; role: strin
   };
 }
 
+/** Characters of a note in a search; `memory` action=read gives it whole. */
+const EXCERPT_MAX = 800;
+
 /** Notes of a project as `session_search` gives them. */
 async function projectNotes(store: MarkdownStore, query: string, limit: number): Promise<Dict[]> {
   return (await searchNotes(store, "memory", query, limit)).map((n) => ({
@@ -393,7 +398,7 @@ async function projectNotes(store: MarkdownStore, query: string, limit: number):
     date: n.day,
     chat: "",
     role: n.id ? `note [${n.id}]` : "archived note, no longer current",
-    excerpt: n.text,
+    excerpt: n.text.length > EXCERPT_MAX ? `${safeSlice(n.text, 0, EXCERPT_MAX)}…` : n.text,
   }));
 }
 
@@ -438,7 +443,7 @@ export async function sessionSearch(
     const cherchee = mots.length > MAX_MOTS_REQUETE ? mots.slice(0, MAX_MOTS_REQUETE).join(" ") : q;
     const projectId = await dep.project?.(uid);
     if (projectId && dep.notes) notes = await projectNotes(dep.notes(projectId), cherchee, lim);
-    rows = await sessionSearchSnippets(dep.base, uid, cherchee, lim, SEARCH_ROLES, projectId);
+    rows = await sessionSearchSnippets(dep.base, uid, cherchee, lim, SEARCH_ROLES, { projectId });
   } catch (e) {
     return errEnvelope("search_failed", `search failed: ${messageDe(e)}`, { retryable: true });
   }

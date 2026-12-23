@@ -29,6 +29,7 @@ import {
   parseEntries,
   projectScope,
   scopeFolder,
+  isProjectFolder,
   storeIn,
   storeTransaction,
   StoreBusyError,
@@ -547,7 +548,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
           let res: StoreOpResult;
           try {
             const store = editableStore(dossier, kind);
-            const current = rec.delta ? await store.entries() : rec.after;
+            const current = await store.entries();
             const before = memoryJournal.reverted(rec, current);
             if (before === null) throw new HttpError(409, "la mémoire a changé depuis cette écriture");
             res = await store.restore(current, before);
@@ -575,7 +576,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
             ts: horodatage(),
             action: "undo",
             store: kind,
-            scope: basename(dirname(dossier)) === "scopes" ? basename(dossier) : "user",
+            scope: isProjectFolder(dossier) ? basename(dossier) : "user",
             source: "undo",
             ok: true,
             error: null,

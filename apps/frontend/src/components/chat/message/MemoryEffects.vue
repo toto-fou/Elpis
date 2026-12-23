@@ -11,11 +11,12 @@ import MemoryEffect from "./MemoryEffect.vue";
 const props = defineProps<{ lines: readonly EffectLine[] }>();
 const open = ref(false);
 const running = computed(() => props.lines.find((l) => l.running));
-const failures = computed(() => props.lines.filter((l) => l.error || l.full).length);
+const saved = computed(() => props.lines.filter((l) => !l.error && !l.full));
+const failures = computed(() => props.lines.length - saved.value.length);
 const label = computed(() => {
   if (running.value) return running.value.label;
-  const saved = props.lines.filter((l) => !l.error && !l.full);
-  const labels = new Set((saved.length ? saved : props.lines).map((l) => l.label));
+  if (!saved.value.length) return props.lines[0]!.label;
+  const labels = new Set(saved.value.map((l) => l.label));
   return labels.size === 1 ? [...labels][0]! : t("chat:message.memory.done.replace");
 });
 </script>
@@ -23,7 +24,12 @@ const label = computed(() => {
 <template>
   <div v-if="lines.length" class="elpis-effects" data-effects>
     <MemoryEffect v-if="lines.length === 1" :line="lines[0]!" />
-    <div v-else class="elpis-effect" :class="{ 'is-open': open }" data-effect-group>
+    <div
+      v-else
+      class="elpis-effect"
+      :class="{ 'is-error': !running && !saved.length, 'is-open': open }"
+      data-effect-group
+    >
       <button
         type="button"
         class="elpis-effect-head"

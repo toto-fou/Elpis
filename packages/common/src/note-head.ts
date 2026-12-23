@@ -67,6 +67,6 @@ export function fileNote(text: string, others: readonly string[]): { text: strin
     standardFolder(folder) ??
     others.map((o) => noteParts(o).folder).find((f) => f !== "" && folderKey(f) === folderKey(folder));
   if (known === undefined)
-    return { text: text.replace(/^[^\n]*/u, (first) => first.replaceAll(" / ", " - ")), refused: folder };
+    return { text: text.replace(/^[^\n]*/u, (first) => first.replaceAll(" / ", "/")), refused: folder };
   return { text: text.replace(folder, () => known), refused: "" };
 }

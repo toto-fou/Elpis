@@ -832,7 +832,8 @@
       "failures_other": "{{count}} failures",
       "view_thinking": "View the thinking of this call",
       "view_step_capture": "View the capture of step {{number}}",
-      "view_capture": "View the capture"
+      "view_capture": "View the capture",
+      "work": "Work"
     },
     "thinking_live": "Thinking…",
     "answer_now": "Answer now",

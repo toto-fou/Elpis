@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/projects/ProjectNotes.vue — notes of a project by folder: titles, opened one by one, a note added in its folder. -->
 <script setup lang="ts">
-import { folderKey, NOTE_FOLDERS, noteParts, standardFolder } from "@elpis/common/note-head";
+import { folderKey, NOTE_FOLDERS, noteParts } from "@elpis/common/note-head";
 import type { NoteFolder, NoteParts } from "@elpis/common/note-head";
 import { computed } from "vue";
 
@@ -26,30 +26,29 @@ interface Folder {
   /** As stored in a note; `""`: the notes without folder. */
   readonly folder: string;
   readonly name: string;
-  readonly rank: number;
   readonly notes: (NoteParts & { index: number })[];
-}
-
-function emptyFolder(folder: string): Folder {
-  const standard = standardFolder(folder);
-  return standard
-    ? { folder: standard, name: names.value[standard], rank: NOTE_FOLDERS.indexOf(standard), notes: [] }
-    : { folder, name: folder, rank: NOTE_FOLDERS.length + (folder ? 0 : 1), notes: [] };
 }
 
 /** The folders of every project in their order, even empty, the user's, then the notes without one; in a folder, the important ones first, then the latest. */
 const folders = computed(() => {
-  const out = new Map(NOTE_FOLDERS.map((name) => [folderKey(name), emptyFolder(name)]));
+  const out = new Map<string, Folder>(
+    NOTE_FOLDERS.map((f) => [folderKey(f), { folder: f, name: names.value[f], notes: [] }]),
+  );
   entries.value.forEach((text, index) => {
     const note = { ...noteParts(text), index };
     const key = folderKey(note.folder);
-    const folder = out.get(key) ?? emptyFolder(note.folder);
+    const folder = out.get(key) ?? { folder: note.folder, name: note.folder, notes: [] };
     folder.notes.push(note);
     out.set(key, folder);
   });
   for (const f of out.values())
     f.notes.sort((a, b) => Number(b.important) - Number(a.important) || b.index - a.index);
-  return [...out.values()].sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
+  const all = [...out.values()];
+  const own = all.splice(NOTE_FOLDERS.length);
+  return [
+    ...all,
+    ...own.sort((a, b) => Number(!a.folder) - Number(!b.folder) || a.name.localeCompare(b.name)),
+  ];
 });
 </script>
 

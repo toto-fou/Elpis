@@ -47,9 +47,10 @@ export function rank<T extends { readonly text: string }>(
   const question = shortQuestion(asked);
   const words = keywords(question);
   if (!words.length || !items.length) return [];
+  const wanted = new Set(words.flatMap(stems));
   const known = new Map<string, string[]>();
   const stemsOnce = (word: string): string[] => {
-    const found = known.get(word) ?? stems(word);
+    const found = known.get(word) ?? stems(word).filter((s) => wanted.has(s));
     known.set(word, found);
     return found;
   };
@@ -65,25 +66,26 @@ export function rank<T extends { readonly text: string }>(
     .filter((n) => n.length > 2)
     .map((n) => new RegExp(`(?<![\\p{L}\\p{N}_])${n}(?![\\p{L}\\p{N}_])`, "u"));
   const named = (id: number): boolean => {
-    const text = fold(items[id]?.text ?? "");
+    const text = names.length ? fold(items[id]?.text ?? "") : "";
     return names.some((n) => n.test(text));
   };
-  const score = new Map<number, number>();
-  const covered = new Map<number, number>();
+  const found = new Map<number, { id: number; score: number; covered: number }>();
   let total = 0;
   for (const word of words) {
     const hits = index.search(word);
     const weight = Math.log(1 + (items.length - hits.length + 0.5) / (hits.length + 0.5));
     total += weight;
     for (const h of hits) {
-      score.set(h.id as number, (score.get(h.id as number) ?? 0) + h.score);
-      covered.set(h.id as number, (covered.get(h.id as number) ?? 0) + weight);
+      const f = found.get(h.id as number) ?? { id: h.id as number, score: 0, covered: 0 };
+      f.score += h.score;
+      f.covered += weight;
+      found.set(f.id, f);
     }
   }
-  return [...score]
-    .map(([id, s]) => ({ id, s, coverage: (covered.get(id) ?? 0) / total }))
+  return [...found.values()]
+    .map((f) => ({ ...f, coverage: f.covered / total }))
     .filter((r) => r.coverage >= gate || named(r.id))
-    .sort((a, b) => b.s - a.s || b.id - a.id)
+    .sort((a, b) => b.score - a.score || b.id - a.id)
     .slice(0, limit)
     .map(({ id, coverage }) => ({ item: items[id] as T, coverage }));
 }

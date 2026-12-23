@@ -23,7 +23,8 @@ def instance(depot):
         (depot / f).write_text(text, encoding="utf-8")
     cfg = {
         "app": {"sandbox_dir": f"{depot}/user_sandboxes", "context_config_path": "packages/config/context_config.json",
-                "system_prompts": {"chat": "user_db/systems/chat.md", "title": "apps/core/systems/title.md"}},
+                "system_prompts": {"chat": "user_db/systems/chat.md", "title": "apps/core/systems/title.md"},
+                "memory_dir": "user_db/memoire", "db_path": "data/app.db"},
         "backup": {"remote": {"key_path": f"{depot}/user_db/.backup_ssh_key"}},
         "other": f"{depot}/user_dbx/kept",
     }
@@ -40,7 +41,8 @@ def test_the_data_and_the_paths_of_config_json_follow(instance):
     assert (root / ".env").read_text(encoding="utf-8") == (REPO / ".env.example").read_text(encoding="utf-8") + f"ELPIS_DATA_DIR={data}\n"
     assert json.loads((root / "config.json").read_text(encoding="utf-8")) == {
         "app": {"sandbox_dir": f"{data}/user_sandboxes", "context_config_path": "packages/config/context_config.json",
-                "system_prompts": {"chat": f"{data}/user_db/systems/chat.md", "title": "apps/core/systems/title.md"}},
+                "system_prompts": {"chat": f"{data}/user_db/systems/chat.md", "title": "apps/core/systems/title.md"},
+                "memory_dir": "user_db/memoire", "db_path": f"{root}/data/app.db"},
         "backup": {"remote": {"key_path": f"{data}/user_db/.backup_ssh_key"}},
         "other": f"{root}/user_dbx/kept",
     }
@@ -49,6 +51,7 @@ def test_the_data_and_the_paths_of_config_json_follow(instance):
 
 @pytest.mark.parametrize("prepare, told", [
     (lambda root: (root / ".env").write_text(f"APP_SANDBOX_DIR={root}/user_sandboxes/\n", encoding="utf-8"), "relatif au dossier des données"),
+    (lambda root: (root / ".env").write_text("APP_DB_PATH=data/app.db\n", encoding="utf-8"), "chemin relatif hors des dossiers"),
     (lambda root: ((root.parent / "skins").mkdir(), (root / "user_skins").symlink_to(root.parent / "skins")), "est un lien"),
     (lambda root: (root / "user_db/run/main.pid").write_text(str(os.getpid()), encoding="utf-8"), "tourne encore"),
     (lambda root: (_sys(root) / "etc/systemd/system/elpis-main.service").write_text("[Service]\n", encoding="utf-8"), "service install"),

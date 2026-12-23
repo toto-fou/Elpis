@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import re
+import subprocess
 
 import pytest
 
@@ -77,3 +79,64 @@ def test_put_back_whole_when_env_cannot_be_written(instance, unwritable, env):
     assert _kept(root, target) and (root / "user_sandboxes/.office-cache/a.pdf").exists()
     assert [p.name for p in target.iterdir()] == ["lost+found"]
     assert (root / ".env").read_text(encoding="utf-8") == env if env else not (root / ".env").exists()
+
+
+def test_a_relative_folder_of_env_is_read_from_the_data_folder(instance):
+    root, target = instance
+    (root / ".env").write_text("APP_SANDBOX_DIR=user_sandboxes\n", encoding="utf-8")
+    assert _elpis(root, "sandbox-dir").stdout == f"{root}/user_sandboxes\n"
+    r = _elpis(root, "sandbox-dir", str(target))
+    assert r.returncode == 0, r.stderr
+    assert (target / "alice/work/notes.md").exists() and not (root / "user_sandboxes").exists()
+
+
+def test_the_lost_and_found_of_a_mount_point_stays(instance):
+    root, target = instance
+    (root / "user_sandboxes/lost+found").mkdir()
+    r = _elpis(root, "sandbox-dir", str(target))
+    assert r.returncode == 0 and "laissé en place" in r.stderr, r.stderr
+    assert [p.name for p in (root / "user_sandboxes").iterdir()] == ["lost+found"]
+    assert (target / "alice/work/notes.md").exists()
+
+
+def _move_entry(src, folder):
+    """deplacer_entree of ./elpis with SRC on another disk than FOLDER (stat answers two devices)."""
+    body = re.search(r"^deplacer_entree\(\) \{.*?^\}", (REPO / "elpis").read_text(encoding="utf-8"), re.M | re.S)[0]
+    script = f'stat() {{ [ "$4" = "$SRC" ] && echo 1 || echo 2; }}\nwarn() {{ printf "%s\\n" "$*" >&2; }}\n{body}\ndeplacer_entree "$SRC" "$DIR"'
+    return subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60,
+                          env={"PATH": os.environ["PATH"], "SRC": str(src), "DIR": str(folder)})
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads and removes whatever the modes")
+def test_from_another_disk_a_source_not_fully_removed_keeps_the_whole_copy(tmp_path):
+    src, folder = tmp_path / "bacs", tmp_path / "ailleurs"
+    (src / "u1").mkdir(parents=True)
+    (src / "u1/f").write_text("f", encoding="utf-8")
+    (src / "u2/locked").mkdir(parents=True)
+    (src / "u2/locked/g").write_text("g", encoding="utf-8")
+    folder.mkdir()
+    (src / "u2/locked").chmod(0o555)
+    try:
+        r = _move_entry(src, folder)
+    finally:
+        for p in (src / "u2/locked", folder / "bacs/u2/locked"):
+            if p.exists():
+                p.chmod(0o755)
+    assert r.returncode == 0 and "pas entièrement effacé" in r.stderr, r.stderr
+    assert [(folder / "bacs" / f).read_text(encoding="utf-8") for f in ("u1/f", "u2/locked/g")] == ["f", "g"]
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads whatever the modes")
+def test_from_another_disk_a_failed_copy_alone_is_removed(tmp_path):
+    src, folder = tmp_path / "bacs", tmp_path / "ailleurs"
+    src.mkdir()
+    (src / "a").write_text("a", encoding="utf-8")
+    (src / "b").write_text("b", encoding="utf-8")
+    folder.mkdir()
+    (src / "b").chmod(0o000)
+    try:
+        r = _move_entry(src, folder)
+    finally:
+        (src / "b").chmod(0o600)
+    assert r.returncode == 1
+    assert sorted(p.name for p in src.iterdir()) == ["a", "b"] and list(folder.iterdir()) == []

@@ -517,8 +517,7 @@ apt_groupe_sert() {
 # systemd, que main, admin et l'hôte d'outils attendent au démarrage.
 _db_local_unit() { lanceur unite-base; }
 
-# Migrations de mcp.json sans question (relais, familles manquantes, familles du compte servies en processus par le core).
-# mcp.json et chemins de config.json qui suivent la version ; .env relu s'il l'était : il peut avoir pris des chemins.
+# mcp.json et chemins de config.json qui suivent la version, sans question ; .env relu s'il l'était : il peut avoir pris des chemins.
 migrer_mcp() { "$PY" "$ROOT/deploy/configure.py" --migrer-mcp || warn "mcp.json ou chemins de config.json non migrés : ./elpis configure"; [ "$ENV_CHARGE" != 1 ] || lire_env; }
 
 svc_available() {
@@ -634,7 +633,7 @@ DOSSIERS_DONNEES=(user_sandboxes user_skills user_skins backups logs sandbox_ima
 
 # deplacer_donnees DOSSIER : données du code déplacées dans DOSSIER (vu par dossier_libre), Elpis arrêté ; tout refus avant le premier déplacement, tout retour en arrière au moindre échec.
 deplacer_donnees() {
-    local d="$1" n e faits=()
+    local d="$1" n e v faits=()
     ! ecrivains_en_marche || die "Données non déplacées : Elpis tourne encore (./elpis stop), puis relancez."
     [ "$ENV_CHARGE" = 1 ] || lire_env
     for e in ${ENV_PAIRES[@]+"${ENV_PAIRES[@]}"}; do
@@ -642,6 +641,11 @@ deplacer_donnees() {
             [[ "${e#*=}/" != "$ROOT/$n/"* ]] \
                 || die "$ROOT/.env : ${e%%=*} nomme $ROOT/$n, que le déplacement emporte : écrivez ce chemin relatif au dossier des données, puis relancez ; rien n'est déplacé."
         done
+        v="${e#*=}"
+        case "${e%%=*}" in APP_*_DIR|APP_DB_PATH)
+            [[ "$v" == /* || " ${DOSSIERS_DONNEES[*]} " == *" ${v%%/*} "* ]] \
+                || die "$ROOT/.env : ${e%%=*} nomme un chemin relatif hors des dossiers que le déplacement emporte : écrivez-le en absolu, puis relancez ; rien n'est déplacé." ;;
+        esac
     done
     mkdir -p -- "$d" || die "Dossier des données $d non créé : rien n'est déplacé."
     for n in "${DOSSIERS_DONNEES[@]}"; do
@@ -676,11 +680,13 @@ annuler_deplacement() {
     die "$m : tout est remis dans $o."
 }
 
-# deplacer_entree CHEMIN DOSSIER : CHEMIN déplacé dans DOSSIER ; échec : copie partielle d'un autre disque retirée tant que CHEMIN reste entier.
+# deplacer_entree CHEMIN DOSSIER : CHEMIN déplacé dans DOSSIER ; d'un autre disque, copié en entier avant d'être effacé (échec de la copie : elle seule retirée, CHEMIN intact).
 deplacer_entree() {
-    mv -T -- "$1" "$2/${1##*/}" && return 0
-    [ ! -e "$1" ] || rm -rf -- "${2:?}/${1##*/}" || warn "$2/${1##*/} : copie partielle à retirer à la main."
-    return 1
+    local c="${2:?}/${1##*/}"
+    [ "$(stat -c %d -- "$1")" != "$(stat -c %d -- "$2")" ] || { mv -T -- "$1" "$c"; return; }
+    cp -a -T -- "$1" "$c" || { rm -rf -- "$c" || warn "$c : copie partielle à retirer à la main."; return 1; }
+    rm -rf -- "$1" || warn "$1 copié dans $c mais pas entièrement effacé : à retirer à la main une fois vérifié."
+    return 0
 }
 
 # place_suffisante DOSSIER CHEMIN… : place dans DOSSIER (existant) pour les CHEMIN d'un autre disque, sinon arrêt.
@@ -700,7 +706,7 @@ cmd_sandbox_dir() {
     local d e p unites faits=()
     load_runtime
     d="$(realpath -m -- "${1:-$SANDBOX_DIR}")"
-    [ "$d" != "$SANDBOX_DIR" ] || { printf '%s\n' "$SANDBOX_DIR"; return; }
+    [ "$d" != "$(realpath -m -- "$SANDBOX_DIR")" ] || { printf '%s\n' "$SANDBOX_DIR"; return; }
     unites="$(mode_installe)"
     [ -z "$unites" ] || [ "$(id -u)" -eq 0 ] || die "Elpis tourne en services : sudo ./elpis sandbox-dir $d"
     (chemin_etat_sur "$SANDBOX_DIR") || die "Dossier actuel des sandboxes $SANDBOX_DIR refusé (voir ci-dessus) : rien n'est déplacé."
@@ -730,7 +736,7 @@ cmd_sandbox_dir() {
         while IFS= read -r -d '' p; do
             deplacer_entree "$p" "$d" || annuler_deplacement "$SANDBOX_DIR" "$d" "$p non déplacé (voir ci-dessus)" ${faits[@]+"${faits[@]}"}
             faits+=("${p##*/}")
-        done < <(find "$SANDBOX_DIR" -mindepth 1 -maxdepth 1 -print0)
+        done < <(find "$SANDBOX_DIR" -mindepth 1 -maxdepth 1 ! -name lost+found -print0)
     fi
     ecrire_env APP_SANDBOX_DIR "$d" \
         || annuler_deplacement "$SANDBOX_DIR" "$d" "$ROOT/.env non écrit (voir ci-dessus)" ${faits[@]+"${faits[@]}"}
@@ -764,7 +770,7 @@ charger_instance() {
     charger_env
     NODE="$(node_bin)"
     BIND_DEFAULT="$(_bind_default)"
-    SANDBOX_DIR="${APP_SANDBOX_DIR:-}"
+    SANDBOX_DIR="${APP_SANDBOX_DIR:+$(chemin_absolu "$APP_SANDBOX_DIR")}"
     if [ -z "$SANDBOX_DIR" ] && [ -f "$CORE_DIST/exploitation.mjs" ]; then
         # die below reports the failure
         SANDBOX_DIR="$(core_cmd config SANDBOX_DIR 2>/dev/null)" \

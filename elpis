@@ -1385,15 +1385,16 @@ navigateurs_bac() {
     PLAYWRIGHT_BROWSERS_PATH="$copie"
 }
 
-# Comptes des services (MODE_COMPTES=separes) pour print et install : refus, avec la marche à suivre, si le dépôt, ou sous root le code ou Node, est fermé au compte de main déjà créé.
+# Comptes des services (MODE_COMPTES=separes) : si le dépôt, ou sous root le code ou Node, est fermé au compte de main déjà créé, install s'arrête avec la marche à suivre, print (apercu) le signale seulement.
 mode_des_comptes() {
-    local ferme
+    local ferme aide="Installez dans /opt/elpis, ou rendez les dossiers parents traversables et le code lisible par les autres comptes (docs/operations/service-accounts.md)"
     MODE_COMPTES=separes
     ferme="$(dossier_ferme "$ROOT" || dossier_ferme "$DATA_DIR")" \
         || { [ "$(id -u)" -eq 0 ] && id -u "$UNIT_PREFIX-main" >/dev/null 2>&1 \
              && ferme="$(chemin_refuse "$UNIT_PREFIX-main" r "$ROOT/elpis" r "$CORE_DIST/main.mjs" x "$NODE")"; } || return 0
+    [ "${1:-}" != apercu ] || { warn "Un compte par service impossible d'ici : $ferme n'est pas accessible aux comptes des services : sudo ./elpis service install refusera. $aide."; return 0; }
     remettre_services
-    die "Un compte par service impossible : $ferme n'est pas accessible aux comptes des services (ou sa sonde a échoué) ; unités et services remis tels quels. Installez dans /opt/elpis, ou rendez les dossiers parents traversables et le code lisible par les autres comptes (docs/operations/service-accounts.md), puis relancez sudo ./elpis service install."
+    die "Un compte par service impossible : $ferme n'est pas accessible aux comptes des services (ou sa sonde a échoué) ; unités et services remis tels quels. $aide, puis relancez sudo ./elpis service install."
 }
 
 # service install arrêté avant toute étape sans retour (RELANCER posé par lui, 1 si la cible tournait) : réglage ptrace retiré sans unités à un compte par service, services remis en marche s'ils tournaient.
@@ -1745,7 +1746,7 @@ cmd_service() {
         local tmp; tmp="$(mktemp -d)"; TMP_PRINT="$tmp"; trap _nettoyer_rendu EXIT
         mkdir "$tmp/tmpfiles.d"
         load_data_dir
-        mode_des_comptes
+        mode_des_comptes apercu
         _render_units "$tmp" "${ELPIS_USER:-$(id -un)}" "$tmp/tmpfiles.d"
         for s in "$tmp"/*.service "$tmp"/*.target "$tmp/tmpfiles.d/${UNIT_PREFIX}.conf"; do
             echo "### ${s#"$tmp"/}"; cat "$s"; echo

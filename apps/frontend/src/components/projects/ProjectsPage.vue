@@ -111,16 +111,7 @@ async function create(): Promise<void> {
                 </p>
               </div>
               <div class="relative z-[1] flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  :title="t('chat:page.sidebar.new_chat')"
-                  :aria-label="t('projects:card_chat_named', { name: project.name })"
-                  class="w-9 h-9 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center transition-colors"
-                  data-card-action="chat"
-                  @click="p.startProjectChat(project.id)"
-                >
-                  <i class="ph ph-plus text-lg" aria-hidden="true"></i>
-                </button>
+                <!-- The only optional action comes first: the others keep their place from card to card. -->
                 <button
                   v-if="last"
                   type="button"
@@ -131,6 +122,16 @@ async function create(): Promise<void> {
                   @click="p.loadChat(last.id)"
                 >
                   <i class="ph ph-chat-circle" aria-hidden="true"></i>{{ t("projects:card_last") }}
+                </button>
+                <button
+                  type="button"
+                  :title="t('chat:page.sidebar.new_chat')"
+                  :aria-label="t('projects:card_chat_named', { name: project.name })"
+                  class="w-9 h-9 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center transition-colors"
+                  data-card-action="chat"
+                  @click="p.startProjectChat(project.id)"
+                >
+                  <i class="ph ph-plus text-lg" aria-hidden="true"></i>
                 </button>
                 <button
                   type="button"

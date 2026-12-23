@@ -30,7 +30,8 @@ function run(action: () => unknown): void {
       data-menu-action="chat"
       @click="run(() => project && p.startProjectChat(project.id))"
     >
-      <i class="ph ph-plus text-slate-500" aria-hidden="true"></i>{{ t("chat:page.sidebar.new_chat") }}
+      <i class="ph ph-plus w-4 text-center shrink-0 text-slate-500" aria-hidden="true"></i
+      >{{ t("chat:page.sidebar.new_chat") }}
     </button>
     <button
       v-if="project.folder"
@@ -40,7 +41,8 @@ function run(action: () => unknown): void {
       data-menu-action="editor"
       @click="run(() => project && p.openProjectFolder(project.folder))"
     >
-      <i class="ph ph-code text-slate-500" aria-hidden="true"></i>{{ t("projects:menu_editor") }}
+      <i class="ph ph-code w-4 text-center shrink-0 text-slate-500" aria-hidden="true"></i
+      >{{ t("projects:menu_editor") }}
     </button>
     <button
       type="button"
@@ -49,7 +51,8 @@ function run(action: () => unknown): void {
       data-menu-action="edit"
       @click="run(() => project && (p.openProject = project.id))"
     >
-      <i class="ph ph-pencil-simple text-slate-500" aria-hidden="true"></i>{{ t("projects:edit") }}
+      <i class="ph ph-pencil-simple w-4 text-center shrink-0 text-slate-500" aria-hidden="true"></i
+      >{{ t("projects:edit") }}
     </button>
     <div class="h-px bg-slate-100 my-1 mx-2" role="separator"></div>
     <button
@@ -59,7 +62,8 @@ function run(action: () => unknown): void {
       data-menu-action="delete"
       @click="run(() => project && p.deleteProject(project))"
     >
-      <i class="ph ph-trash text-red-400" aria-hidden="true"></i>{{ t("common:actions.delete") }}
+      <i class="ph ph-trash w-4 text-center shrink-0 text-red-400" aria-hidden="true"></i
+      >{{ t("common:actions.delete") }}
     </button>
   </template>
 </template>

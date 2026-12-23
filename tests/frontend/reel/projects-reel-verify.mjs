@@ -186,7 +186,42 @@ try {
   v.ok("undo puts it back", await disparait(page.locator(`[data-chat-id="${other.id}"] [data-row-project]`)));
 
   await page.locator("[data-menu-projects]").click();
+  const empty = await api.req("POST", "/api/projects", { name: "Sans conversation" });
+  await page.reload();
+  await attendreMontage(page);
+  await page.locator("[data-menu-projects]").click();
+  await area.locator(`[data-project-card="${empty.id}"]`).waitFor();
+  const lefts = (sel) => page.locator(sel).evaluateAll((l) => l.map((e) => e.getBoundingClientRect().left));
+  const aligned = async (sel, count) => {
+    const l = await lefts(sel);
+    return l.length === count && l.every((x) => Math.abs(x - l[0]) < 0.1);
+  };
+  v.ok(
+    "cards: + and Edit at the same place with or without a chat",
+    (await aligned('[data-card-action="chat"]', 2)) && (await aligned('[data-card-action="edit"]', 2)),
+  );
   await shot("list");
+  await area.locator(`[data-project-card="${empty.id}"]`).click({ button: "right" });
+  await page.waitForTimeout(300);
+  const texts = (sel) =>
+    page.locator(sel).evaluateAll((l) =>
+      l.map((e) => {
+        const r = document.createRange();
+        r.selectNodeContents(e.querySelector("i").nextSibling);
+        return r.getBoundingClientRect().left;
+      }),
+    );
+  const inLine = (l) => l.length > 2 && l.every((x) => Math.abs(x - l[0]) < 0.1);
+  v.ok("menu: texts lined up", inLine(await texts("#custom-context-menu [data-menu-action]")));
+  await page.keyboard.press("Escape");
+  await area.locator(`[data-project="${empty.id}"]`).click();
+  await page.waitForTimeout(300);
+  v.ok("dialog: section names lined up", inLine(await texts("[data-project-tab]")));
+  await page.keyboard.press("Escape");
+  await disparait(nameField);
+  await api.req("DELETE", `/api/projects/${empty.id}`);
+  await page.locator("[data-menu-projects]").click();
+  await disparait(area.locator(`[data-project-card="${empty.id}"]`));
   await area.locator('[data-card-action="last"]').first().click();
   v.ok("card: last chat opened", await apparait(page.locator("[data-chat-project]", { hasText: "Elpis" })));
   await page.locator("[data-menu-projects]").click();

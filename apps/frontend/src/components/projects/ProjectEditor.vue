@@ -106,7 +106,7 @@ async function save(): Promise<void> {
             @click="tab = x.id"
           >
             <i
-              class="ph text-[17px]"
+              class="ph text-[17px] w-[18px] text-center shrink-0"
               :class="[x.icon, tab === x.id ? 'text-blue-600' : 'text-slate-400']"
               aria-hidden="true"
             ></i>

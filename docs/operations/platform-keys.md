@@ -18,7 +18,7 @@ The tool host never receives the vault key, the encryption key nor the session s
 `elpis-cle` keeps the remote backup credentials only. Without such a systemd (or with one account for every service),
 the files of [Service accounts](service-accounts.md#service-accounts) stay, and `./elpis doctor` says so.
 
-**Taking keys over.** At each `service install`, services stopped, a plaintext key found at its
+<a id="taking-keys-over"></a>**Taking keys over.** At each `service install`, services stopped, a plaintext key found at its
 former place is read without following links (a regular file with one link, belonging to root,
 the operator or a former single account, that nobody else can write), encrypted through a pipe
 (never a plaintext temporary file, never a command line), decrypted again and compared, and only

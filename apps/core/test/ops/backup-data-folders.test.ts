@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/ops/backup-data-folders.test.ts — accounts' memory, instance skills and the keys beside the database are in the archive wherever the instance keeps them; the browser relay authority never is. */
+/** apps/core/test/ops/backup-data-folders.test.ts — accounts' memory, instance skills and the keys beside the database are in the archive wherever the instance keeps them; the browser relay authority and the files of the machine never are. */
 import {
   chmodSync,
   existsSync,
@@ -11,12 +11,14 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { ecrireZip } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
+import { configurerCoffre } from "@elpis/security";
 import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -168,7 +170,7 @@ describe("accounts' memory and instance skills", () => {
 });
 
 describe("one account per service", () => {
-  it("restored data stays open to the services, the keys at the root of user_db/ stay private", async () => {
+  it("restored data stays open to the services, a file at the root of user_db/ stays private", async () => {
     vi.stubEnv("ELPIS_GROUPE_DONNEES", String(process.getgid?.() ?? 0));
     try {
       chmodSync(write("user_db/memoire/alice/memory/.journal.jsonl", "in use"), 0o640);
@@ -176,7 +178,7 @@ describe("one account per service", () => {
         "user_db/memoire/alice/memory/.journal.jsonl": "{}",
         "user_db/avatars/1.png": "png",
         "user_db/global_skills/report/SKILL.md": "skill",
-        "user_db/.session_secret": "secret",
+        "user_db/notes.txt": "notes",
       };
       expect((await restoreFromZip(incoming(entries), "db", instanceFolders(), base)).errors).toEqual([]);
       const modes = Object.keys(entries).map((f) => (statSync(join(root, f)).mode & 0o777).toString(8));
@@ -187,18 +189,76 @@ describe("one account per service", () => {
   });
 });
 
+describe("files of the machine", () => {
+  const MACHINE = [
+    ".session_secret",
+    ".local_mcp_token",
+    ".tool_categories_cache.json",
+    ".backup_ssh_key",
+    ".backup_known_hosts",
+    ".init_db.lock",
+    ".vault.key.lock.rendu",
+  ];
+
+  it("neither archived nor restored, whatever the member's spelling", async () => {
+    for (const n of MACHINE) write(`user_db/${n}`, `live ${n}`);
+    const { texts } = await archive();
+    expect(Object.keys(texts).filter((n) => MACHINE.some((m) => n.endsWith(m)))).toEqual([]);
+    const zip = incoming({
+      "user_db/.session_secret": "a",
+      "user_db/./.local_mcp_token": "b",
+      "user_db/avatars/../.tool_categories_cache.json": "c",
+      [`user_db/${root}/user_db/.backup_ssh_key`]: "d",
+      "user_db/.backup_known_hosts": "e",
+      "user_db/./.init_db.lock": "f",
+      "user_db/.vault.key.lock.rendu": "g",
+    });
+    const { restored, errors } = await restoreFromZip(zip, "db", instanceFolders(), base);
+    expect({ restored, errors }).toEqual({ restored: [], errors: [] });
+    expect(MACHINE.map((n) => readFileSync(join(root, "user_db", n), "utf8"))).toEqual(
+      MACHINE.map((n) => `live ${n}`),
+    );
+  });
+});
+
 describe("keys at the root of user_db/", () => {
   it.each([
-    ["with a dot", () => "user_db/./.session_secret"],
-    ["through a folder", () => "user_db/avatars/../.session_secret"],
-    ["as an absolute path", () => `user_db/${root}/user_db/.session_secret`],
-  ])("one account per service, entry written %s: private whatever the spelling", async (_case, entry) => {
-    vi.stubEnv("ELPIS_GROUPE_DONNEES", String(process.getgid?.() ?? 0));
+    ["with a dot", () => "user_db/./.encryption_key"],
+    ["through a folder", () => "user_db/avatars/../.encryption_key"],
+    ["as an absolute path", () => `user_db/${root}/user_db/.encryption_key`],
+  ])("one account, entry written %s: private whatever the spelling", async (_case, entry) => {
     mkdirSync(join(root, "user_db", "avatars"));
+    const zip = incoming({ [entry()]: "secret" });
+    expect((await restoreFromZip(zip, "db", instanceFolders(), base)).errors).toEqual([]);
+    expect((statSync(join(root, "user_db", ".encryption_key")).mode & 0o777).toString(8)).toBe("600");
+  });
+
+  it("one account per service: the console never writes a key; the one in service is restored as it is, another is told", async () => {
+    const told = (k: string): string =>
+      `user_db/${k} : clé différente de celle en service, non restaurée (un compte par service : la console ne change pas les clés, voir docs/operations/backup.md)`;
+    const vault = randomBytes(32).toString("hex");
+    vi.stubEnv("ELPIS_GROUPE_DONNEES", String(process.getgid?.() ?? 0));
+    vi.stubEnv("APP_ENCRYPTION_KEY_PATH", write("credentials/encryption.key", "encryption"));
+    configurerCoffre({
+      fichier: write("credentials/vault.key", `${vault}\n`),
+      repli: join(root, "user_db", ".vault.key"),
+    });
+    write("user_db/.encryption_key", "former");
     try {
-      const zip = incoming({ [entry()]: "secret" });
-      expect((await restoreFromZip(zip, "db", instanceFolders(), base)).errors).toEqual([]);
-      expect((statSync(join(root, "user_db", ".session_secret")).mode & 0o777).toString(8)).toBe("600");
+      const same = {
+        "user_db/./.vault.key": vault,
+        [`user_db/${root}/user_db/.encryption_key`]: "encryption",
+      };
+      const kept = await restoreFromZip(incoming(same), "db", instanceFolders(), base);
+      expect([kept.restored, kept.errors]).toEqual([Object.keys(same), []]);
+      const zip = incoming({
+        "user_db/.vault.key": randomBytes(32).toString("hex"),
+        "user_db/.encryption_key": "former",
+      });
+      const other = await restoreFromZip(zip, "db", instanceFolders(), base);
+      expect([other.restored, other.errors]).toEqual([[], [told(".vault.key"), told(".encryption_key")]]);
+      expect(existsSync(join(root, "user_db", ".vault.key"))).toBe(false);
+      expect(readFileSync(join(root, "user_db", ".encryption_key"), "utf8")).toBe("former");
     } finally {
       vi.unstubAllEnvs();
     }
@@ -206,7 +266,7 @@ describe("keys at the root of user_db/", () => {
 });
 
 describe("keys beside the database", () => {
-  const KEYS = [".vault.key", ".encryption_key", ".session_secret"];
+  const KEYS = [".vault.key", ".encryption_key"];
 
   it("in user_db/ with the database: archived once each, as user_db/<key>", async () => {
     for (const k of KEYS) write(`user_db/${k}`, k);
@@ -231,9 +291,8 @@ describe("keys beside the database", () => {
     restores.push(surchargerConfig({ DB_PATH: `${root}/x/link/../db/app.db` }));
     write("x/db/.vault.key", "vault");
     write("y/db/.encryption_key", "encryption");
-    write("y/db/.session_secret", "session");
     const { texts } = await archive();
-    expect(KEYS.map((k) => texts[`user_db/${k}`])).toEqual(["vault", "encryption", "session"]);
+    expect(KEYS.map((k) => texts[`user_db/${k}`])).toEqual(["vault", "encryption"]);
   });
 
   describe("database outside user_db/", () => {
@@ -248,49 +307,42 @@ describe("keys beside the database", () => {
 
     it("archived from the database's folder; a former key left in user_db/ is listed, not archived", async () => {
       for (const k of KEYS) write(`db/${k}`, `live ${k}`);
-      write("user_db/.session_secret", "former");
+      write("user_db/.encryption_key", "former");
       const { name, texts } = await archive();
       expect(name).not.toContain("_incomplet");
       expect(KEYS.map((k) => texts[`user_db/${k}`])).toEqual(KEYS.map((k) => `live ${k}`));
-      expect(texts["backup-warnings.txt"]).toContain("/user_db/.session_secret — ancienne clé");
+      expect(texts["backup-warnings.txt"]).toContain("/user_db/.encryption_key — ancienne clé");
     });
 
-    it("restored beside the database, private with one account per service, whatever the entry's spelling", async () => {
-      vi.stubEnv("ELPIS_GROUPE_DONNEES", String(process.getgid?.() ?? 0));
-      try {
-        const zip = incoming({
-          "user_db/.vault.key": "vault",
-          "user_db/./.encryption_key": "encryption",
-          [`user_db/${root}/user_db/.session_secret`]: "session",
-        });
-        expect((await restoreFromZip(zip, "db", instanceFolders(), base)).errors).toEqual([]);
-        expect(
-          KEYS.map((k) => [
-            readFileSync(join(root, "db", k), "utf8"),
-            (statSync(join(root, "db", k)).mode & 0o777).toString(8),
-          ]),
-        ).toEqual([
-          ["vault", "600"],
-          ["encryption", "600"],
-          ["session", "600"],
-        ]);
-        expect(KEYS.filter((k) => existsSync(join(root, "user_db", k)))).toEqual([]);
-      } finally {
-        vi.unstubAllEnvs();
-      }
+    it("restored beside the database, private, whatever the entry's spelling", async () => {
+      const zip = incoming({
+        "user_db/./.vault.key": "vault",
+        [`user_db/${root}/user_db/.encryption_key`]: "encryption",
+      });
+      expect((await restoreFromZip(zip, "db", instanceFolders(), base)).errors).toEqual([]);
+      expect(
+        KEYS.map((k) => [
+          readFileSync(join(root, "db", k), "utf8"),
+          (statSync(join(root, "db", k)).mode & 0o777).toString(8),
+        ]),
+      ).toEqual([
+        ["vault", "600"],
+        ["encryption", "600"],
+      ]);
+      expect(KEYS.filter((k) => existsSync(join(root, "user_db", k)))).toEqual([]);
     });
 
     it("a key in use that the archive replaces with other bytes is kept beside it, and told", async () => {
       write("db/.encryption_key", "in use");
-      write("db/.session_secret", "same");
-      const zip = incoming({ "user_db/.encryption_key": "former", "user_db/.session_secret": "same" });
+      write("db/.vault.key", "same");
+      const zip = incoming({ "user_db/.encryption_key": "former", "user_db/.vault.key": "same" });
       const { errors } = await restoreFromZip(zip, "db", instanceFolders(), base);
       expect(
-        [".encryption_key", ".encryption_key.before-restore", ".session_secret"].map((k) =>
+        [".encryption_key", ".encryption_key.before-restore", ".vault.key"].map((k) =>
           readFileSync(join(root, "db", k), "utf8"),
         ),
       ).toEqual(["former", "in use", "same"]);
-      expect(existsSync(join(root, "db", ".session_secret.before-restore"))).toBe(false);
+      expect(existsSync(join(root, "db", ".vault.key.before-restore"))).toBe(false);
       expect(errors).toEqual([
         `${join(root, "db", ".encryption_key")} : clé remplacée par celle de l'archive, l'ancienne gardée dans ${join(root, "db", ".encryption_key")}.before-restore`,
       ]);

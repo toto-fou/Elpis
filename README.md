@@ -218,6 +218,7 @@ sudo ./elpis service install   # systemd services
 ./elpis start | stop | status | logs [service] | doctor
 ./elpis backup | upgrade       # backup, upgrade (docs/operations.md)
 ./elpis db info | check | transfer | use       # database
+./elpis data-dir | sandbox-dir [FOLDER]        # data or sandboxes folder: print it, or move it there
 ```
 
 **Without questions** (automation, CI): every question has its option.
@@ -238,7 +239,7 @@ sudo ./elpis service install   # systemd services
 | `--no-browser` | without the browser service |
 | `--sandbox build\|pull\|none`, `--pull IMAGE` | sandbox image built, pulled, or none |
 | `--db sqlite\|postgres-local\|external` | database: SQLite file (default), PostgreSQL set up on the machine (`postgresql` package installed by apt), or an existing PostgreSQL server |
-| `--data-dir <dir>` | data folder outside the code (database, sandboxes, backups), such as `/var/lib/elpis`; first installation only |
+| `--data-dir <dir>` | data folder outside the code (database, sandboxes, backups), such as `/var/lib/elpis` (to move it later: [Moving the data](docs/configuration/installation.md#moving-data)) |
 | `--offline <dir>` | no network, from a package built by `make_release.sh` (apt: LAN mirror or OS media) |
 | `--no-apt` | apt packages checked, never installed: if any is missing, the apt command to run, then stop |
 | `--skip-system` | apt packages neither checked nor installed (other systems) |

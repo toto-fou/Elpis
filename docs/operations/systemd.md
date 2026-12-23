@@ -33,12 +33,12 @@ MemoryMax=16G
 ```
 
 The units are rendered for the paths in force at `service install`. Data folders that may
-live outside the installation (the folder of `app.db_path`, `MEMORY_DIR`,
-`USER_SKILLS_DIR`, `SKINS_DIR`, `APP_FILE_HISTORY_DIR`, `office_preview.cache_dir`, and
+live outside the installation (the folder of `APP_DB_PATH`, `APP_MEMORY_DIR`,
+`APP_USER_SKILLS_DIR`, `APP_SKINS_DIR`, `APP_FILE_HISTORY_DIR`, `APP_OFFICE_CACHE_DIR`, and
 `backup.remote.dest_path` of the "mounted" connector) are made writable for the services
 that write them; after changing one of them, run `sudo ./elpis service install` again (or add
-`ReadWritePaths=` in a drop-in). With one account per service, these folders come from `.env`
-only (see [Service accounts](service-accounts.md#service-accounts)). Every value written into a unit is checked
+`ReadWritePaths=` in a drop-in). The data folders come from `.env` (with one account per service, from it
+only: see [Service accounts](service-accounts.md#service-accounts)). Every value written into a unit is checked
 first, before any other test, and `service install` stops with nothing installed when one
 fails: a path must be absolute and made of letters, digits and `. _ @ + / -` only; any other
 value (URL, host) may not contain a control character (a line break among them), `"`, `\`,

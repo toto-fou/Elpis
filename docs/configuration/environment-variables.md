@@ -77,16 +77,16 @@ as missing.
 | `APP_CONFIG_PATH` | — | `config.json` (root) | Config path |
 | `APP_CONTEXT_CONFIG` | `app.context_config_path` | `packages/config/context_config.json` | LLM texts |
 | `ELPIS_DATA_DIR` | — | the code folder | Folder every relative data path starts from (`user_db/`, `user_sandboxes/`, `user_skills/`, `user_skins/`, `backups/`…); absolute path of an existing folder, read from `.env` by `./elpis` and the services. Set by [`--data-dir`](installation.md#data-folder) |
-| `APP_DB_PATH` | `app.db_path` | `user_db/app.db` | SQLite file (default engine) |
+| `APP_DB_PATH` | — | `user_db/app.db` | SQLite file (default engine) |
 | `APP_SESSION_SECRET` | `app.session_secret` | `user_db/.session_secret` | Session signing |
 | `APP_SESSION_SECRET_FILE` | — | — | File holding the session secret, after `APP_SESSION_SECRET` and before `app.session_secret`, then ignored: read only, never created nor replaced; missing, unreadable or shorter than 40 characters, the start is refused. Set by the units to the key handed by systemd (`%d/session.secret`) |
 | `APP_ENCRYPTION_KEY` | `app.encryption_key` | `.encryption_key` next to the database | Legacy (Fernet) encryption key |
 | `APP_ENCRYPTION_KEY_PATH` | — | — | File holding the legacy encryption key, after `APP_ENCRYPTION_KEY` and before `app.encryption_key`, then ignored: read only, never created (`.encryption_key` is then ignored); missing or invalid, encryption is unavailable (`CRITICAL` in the log). Set by the units to the key handed by systemd (`%d/encryption.key`) |
 | `APP_MAX_RECENT_CHATS` | `app.max_recent_chats` | `100` | Max active conversations — **destructive** beyond it (see below); re-read live |
-| `APP_SANDBOX_DIR` | `app.sandbox_dir` | `user_sandboxes` | Sandbox root (propagated as an absolute path) |
-| `APP_SKILLS_DIR` / `APP_USER_SKILLS_DIR` | `skills.dir` / `skills.user_dir` | `user_db/global_skills` / `user_skills` | Skill stores: instance library of the administrators (with the `learned/` drafts) / personal stores |
+| `APP_SANDBOX_DIR` | — | `user_sandboxes` | Sandbox root (propagated as an absolute path) |
+| `APP_SKILLS_DIR` / `APP_USER_SKILLS_DIR` | — | `user_db/global_skills` / `user_skills` | Skill stores: instance library of the administrators (with the `learned/` drafts) / personal stores |
 | `APP_SHIPPED_SKILLS_DIR` | — | `apps/core/skills` | Skills shipped with the application, read only, under the instance library (the tests point it elsewhere) |
-| `APP_SKINS_DIR` | `skins.dir` | `user_skins` | Skins imported or created from the console (one `<id>/` subfolder per skin) |
+| `APP_SKINS_DIR` | — | `user_skins` | Skins imported or created from the console (one `<id>/` subfolder per skin) |
 | `APP_MAX_UPLOAD_MB` | `app.max_upload_mb` | `50` | Cap per uploaded file |
 | `APP_BUILD_ID` | — | auto | Asset cache busting |
 | `APP_MODE` | — | `main` | `main` \| `admin` (missing or invalid → `main`) |
@@ -361,7 +361,7 @@ host (they write to its database); ``skill_run``
 ``docs/schemas/toolhost.schema.json``. ``toolhost.json › bind.host`` is
 ``127.0.0.1`` in the example: the app reaches the host through ``Caddyfile.toolhost``
 (TLS, ``reverse_proxy 127.0.0.1:8765``). Without this front end, ``0.0.0.0`` (or the private
-IP) is needed, with the port filtered to the Elpis host. ``app.memory_dir`` / ``APP_MEMORY_DIR``:
+IP) is needed, with the port filtered to the Elpis host. ``APP_MEMORY_DIR``:
 root of the memory store (default: ``user_db/memoire``; with one account per service, refused inside the sandbox root). **Upgrade**: the tool
 host, local or remote, is upgraded with the core (like the browser service):
 it strips the invisible joiner (U+2060) that the core slips into the turn markers of
@@ -386,8 +386,8 @@ PowerPoint documents in memory; sandbox files, history, the editor lock, charts
 from the core's cache, LibreOffice (``office_preview``) and ECharts rendering are done by the host.
 ``ELPIS_OFFICE_PARALLELE`` bounds the worker's simultaneous calls (8 by default).
 Native ``skill_run`` family: the account's skills are read from its protected store
-(``skills.user_dir``, local host) or, failing that, from the mirror
-``<sandbox_dir>/<account>/skills`` that the app pushes after every change (remote
+(``APP_USER_SKILLS_DIR``, local host) or, failing that, from the mirror
+``<APP_SANDBOX_DIR>/<account>/skills`` that the app pushes after every change (remote
 host, and local host with one account per service, where only the tool host writes the sandbox root); an old store left on a remote host by the Python core takes precedence over the
 mirror: delete it.
 Native ``git`` family: the network (clone, fetch, pull, push) goes through the authenticating

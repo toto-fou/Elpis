@@ -12,6 +12,9 @@
 #                                le choisit, avant la première configuration,
 #                                ou y déplace les données encore dans le code
 #                                (Elpis arrêté ; service install le fait aussi)
+#  ./elpis sandbox-dir [DOSSIER] dossier des sandboxes ; DOSSIER (vide) : y
+#                                déplace les sandboxes de tous les comptes
+#                                (Elpis arrêté ; sudo sous des unités systemd)
 #  ./elpis start [--foreground]  démarre outils, app et admin (core
 #                                Node, apps/core/dist/main.mjs) ; attend
 #                                /api/health de main et admin (120 s au plus,
@@ -514,8 +517,8 @@ apt_groupe_sert() {
 # systemd, que main, admin et l'hôte d'outils attendent au démarrage.
 _db_local_unit() { lanceur unite-base; }
 
-# Migrations de mcp.json sans question (relais, familles manquantes, familles du compte servies en processus par le core).
-migrer_mcp() { "$PY" "$ROOT/deploy/configure.py" --migrer-mcp || warn "mcp.json non migré : ./elpis configure"; }
+# mcp.json et chemins de config.json qui suivent la version, sans question ; .env relu s'il l'était : il peut avoir pris des chemins.
+migrer_mcp() { "$PY" "$ROOT/deploy/configure.py" --migrer-mcp || warn "mcp.json ou chemins de config.json non migrés : ./elpis configure"; [ "$ENV_CHARGE" != 1 ] || lire_env; }
 
 svc_available() {
     case "$1" in
@@ -583,7 +586,7 @@ data_path_allowed() {
 lire_env() { if [ "$(id -u)" -eq 0 ]; then charger_env_sur; else charger_env; fi; }
 
 # Data folder for a command that does not read .env: read only when it sets one.
-load_data_dir() { [ "$ENV_CHARGE" = 1 ] || ! grep -qs ELPIS_DATA_DIR "$ROOT/.env" || lire_env; }
+load_data_dir() { [ "$ENV_CHARGE" = 1 ] || ! grep -qsE '^[[:space:]]*(export[[:space:]]+)?ELPIS_DATA_DIR[[:space:]]*=' "$ROOT/.env" || lire_env; }
 
 # data-dir [FOLDER [--dry-run]]: prints the data folder; FOLDER: checked, then set in .env, created for an instance that has no data yet, or given the data still in the code folder when no systemd unit runs it (service install moves them).
 cmd_data_dir() {
@@ -602,7 +605,7 @@ cmd_data_dir() {
         else
             op="$(operateur)"
             install -d -m 0700 -o "$op" -g "$(id -gn "$op")" -- "$d"/{user_db,user_sandboxes,user_skills,user_skins,backups,logs} && place_data "$d" \
-                && ecrire_data_dir "$d" || die "Dossier des données $d non préparé (voir ci-dessus)."
+                && ecrire_env ELPIS_DATA_DIR "$d" || die "Dossier des données $d non préparé (voir ci-dessus)."
         fi
     fi
     printf '%s\n' "$DATA_DIR"
@@ -615,10 +618,14 @@ dossier_libre() {
         || die "Dossier des données $1 : il contient déjà des fichiers. Choisissez un dossier vide ; pour reprendre les données d'une instance, écrivez ELPIS_DATA_DIR=$1 dans $ROOT/.env."
 }
 
-# ecrire_data_dir DOSSIER : ELPIS_DATA_DIR ajouté à .env, rendu au propriétaire du dépôt avant l'écriture.
-ecrire_data_dir() {
-    { [ -e "$ROOT/.env" ] || (umask 077 && : > "$ROOT/.env"); } && chown --reference="$ROOT" -- "$ROOT/.env" \
-        && printf '\nELPIS_DATA_DIR=%s\n' "$1" >> "$ROOT/.env"
+# ecrire_env NOM VALEUR : NOM=VALEUR en fin de .env (ses autres lignes NOM retirées ; .env.example pour un .env neuf), 0600 au propriétaire du dépôt, remplacé d'un coup ; .env illisible : échec, rien d'écrit.
+ecrire_env() {
+    local t s="$ROOT/.env" rc
+    [ -e "$s" ] || s="$ROOT/.env.example"
+    t="$(mktemp "$ROOT/.env.XXXXXX")" || return 1
+    grep -vE "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=" -- "$s" > "$t"; rc=$?
+    [ "$rc" -le 1 ] && printf '%s=%s\n' "$1" "$2" >> "$t" && chown --reference="$ROOT" -- "$t" && mv -f -- "$t" "$ROOT/.env" \
+        || { rm -f -- "$t"; return 1; }
 }
 
 # Dossiers qu'emporte le déplacement des données : ceux que data-dir crée et l'image de sandbox déposée ; user_db en dernier, lui dit que les données sont encore dans le code.
@@ -626,7 +633,7 @@ DOSSIERS_DONNEES=(user_sandboxes user_skills user_skins backups logs sandbox_ima
 
 # deplacer_donnees DOSSIER : données du code déplacées dans DOSSIER (vu par dossier_libre), Elpis arrêté ; tout refus avant le premier déplacement, tout retour en arrière au moindre échec.
 deplacer_donnees() {
-    local d="$1" n e k besoin=0 libre faits=()
+    local d="$1" n e v faits=()
     ! ecrivains_en_marche || die "Données non déplacées : Elpis tourne encore (./elpis stop), puis relancez."
     [ "$ENV_CHARGE" = 1 ] || lire_env
     for e in ${ENV_PAIRES[@]+"${ENV_PAIRES[@]}"}; do
@@ -634,42 +641,109 @@ deplacer_donnees() {
             [[ "${e#*=}/" != "$ROOT/$n/"* ]] \
                 || die "$ROOT/.env : ${e%%=*} nomme $ROOT/$n, que le déplacement emporte : écrivez ce chemin relatif au dossier des données, puis relancez ; rien n'est déplacé."
         done
+        v="${e#*=}"
+        case "${e%%=*}" in APP_*_DIR|APP_DB_PATH)
+            [[ "$v" == /* || " ${DOSSIERS_DONNEES[*]} " == *" ${v%%/*} "* ]] \
+                || die "$ROOT/.env : ${e%%=*} nomme un chemin relatif hors des dossiers que le déplacement emporte : écrivez-le en absolu, puis relancez ; rien n'est déplacé." ;;
+        esac
     done
     mkdir -p -- "$d" || die "Dossier des données $d non créé : rien n'est déplacé."
     for n in "${DOSSIERS_DONNEES[@]}"; do
         [ ! -L "$ROOT/$n" ] || die "$ROOT/$n est un lien : remettez-y le dossier lui-même, puis relancez ; rien n'est déplacé."
-        [ -e "$ROOT/$n" ] && [ "$(stat -c %d -- "$ROOT/$n")" != "$(stat -c %d -- "$d")" ] || continue
-        k="$(du -sk -- "$ROOT/$n")" && k="${k%%$'\t'*}" || die "Taille de $ROOT/$n illisible (voir ci-dessus) : rien n'est déplacé."
-        besoin=$((besoin + k))
     done
-    [ "$besoin" -eq 0 ] || { libre="$(df -Pk -- "$d" | awk 'NR == 2 { print $4 }')"; [ "$besoin" -lt "${libre:-0}" ]; } \
-        || die "Place insuffisante dans $d : $besoin Ko à copier depuis un autre disque, ${libre:-?} Ko libres ; rien n'est déplacé."
+    place_suffisante "$d" "${DOSSIERS_DONNEES[@]/#/$ROOT/}"
     arreter_conteneurs_bacs "$ROOT/user_sandboxes" >&2 || die "Conteneurs des sandboxes pas tous arrêtés (voir ci-dessus) : rien n'est déplacé."
     info "Déplacement des données dans $d…" >&2
     # Neither Ctrl-C nor a lost terminal stops the moves half-way (the mv children inherit the ignored signals).
     trap '' HUP INT TERM
     for n in "${DOSSIERS_DONNEES[@]}"; do
         [ -e "$ROOT/$n" ] || continue
-        mv -T -- "$ROOT/$n" "$d/$n" || annuler_deplacement "$d" "$ROOT/$n non déplacé (voir ci-dessus)" ${faits[@]+"${faits[@]}"}
+        deplacer_entree "$ROOT/$n" "$d" || annuler_deplacement "$ROOT" "$d" "$ROOT/$n non déplacé (voir ci-dessus)" ${faits[@]+"${faits[@]}"}
         faits+=("$n")
     done
-    chemins_config "$ROOT" "$d" || annuler_deplacement "$d" "Chemins de config.json non réécrits (voir ci-dessus)" "${faits[@]}"
-    if ! ecrire_data_dir "$d"; then
+    chemins_config "$ROOT" "$d" || annuler_deplacement "$ROOT" "$d" "Chemins de config.json non réécrits (voir ci-dessus)" "${faits[@]}"
+    if ! ecrire_env ELPIS_DATA_DIR "$d"; then
         chemins_config "$d" "$ROOT" || warn "Chemins de config.json laissés sous $d : à remettre sous $ROOT."
-        annuler_deplacement "$d" "$ROOT/.env non écrit (voir ci-dessus)" "${faits[@]}"
+        annuler_deplacement "$ROOT" "$d" "$ROOT/.env non écrit (voir ci-dessus)" "${faits[@]}"
     fi
     trap - HUP INT TERM
     place_data "$d"
     info "Données déplacées dans $d : ${faits[*]} ; conteneurs des sandboxes recréés au prochain usage, /work gardé." >&2
 }
 
-# annuler_deplacement DOSSIER MESSAGE NOM… : dossiers déjà déplacés dans DOSSIER remis dans le code, du dernier au premier, puis arrêt sur MESSAGE.
+# annuler_deplacement ORIGINE DOSSIER MESSAGE NOM… : entrées NOM déjà déplacées dans DOSSIER remises dans ORIGINE, de la dernière à la première, puis arrêt sur MESSAGE.
 annuler_deplacement() {
-    local d="$1" m="$2" i; shift 2
+    local o="$1" d="$2" m="$3" i; shift 3
     for ((i = $#; i > 0; i--)); do
-        mv -T -- "$d/${!i}" "$ROOT/${!i}" || warn "$d/${!i} non remis dans $ROOT : à remettre à la main (mv -T $d/${!i} $ROOT/${!i})."
+        mv -T -- "$d/${!i}" "$o/${!i}" || warn "$d/${!i} non remis dans $o : à remettre à la main (mv -T $d/${!i} $o/${!i})."
     done
-    die "$m : données remises dans $ROOT."
+    die "$m : tout est remis dans $o."
+}
+
+# deplacer_entree CHEMIN DOSSIER : CHEMIN déplacé dans DOSSIER ; d'un autre disque, copié en entier avant d'être effacé (échec de la copie : elle seule retirée, CHEMIN intact).
+deplacer_entree() {
+    local c="${2:?}/${1##*/}"
+    [ "$(stat -c %d -- "$1")" != "$(stat -c %d -- "$2")" ] || { mv -T -- "$1" "$c"; return; }
+    cp -a -T -- "$1" "$c" || { rm -rf -- "$c" || warn "$c : copie partielle à retirer à la main."; return 1; }
+    rm -rf -- "$1" || warn "$1 copié dans $c mais pas entièrement effacé : à retirer à la main une fois vérifié."
+    return 0
+}
+
+# place_suffisante DOSSIER CHEMIN… : place dans DOSSIER (existant) pour les CHEMIN d'un autre disque, sinon arrêt.
+place_suffisante() {
+    local d="$1" p k besoin=0 libre; shift
+    for p in "$@"; do
+        [ -e "$p" ] && [ "$(stat -c %d -- "$p")" != "$(stat -c %d -- "$d")" ] || continue
+        k="$(du -sk -- "$p")" && k="${k%%$'\t'*}" || die "Taille de $p illisible (voir ci-dessus) : rien n'est déplacé."
+        besoin=$((besoin + k))
+    done
+    [ "$besoin" -eq 0 ] || { libre="$(df -Pk -- "$d" | awk 'NR == 2 { print $4 }')"; [ "$besoin" -lt "${libre:-0}" ]; } \
+        || die "Place insuffisante dans $d : $besoin Ko à copier depuis un autre disque, ${libre:-?} Ko libres ; rien n'est déplacé."
+}
+
+# sandbox-dir [DOSSIER] : dossier des sandboxes ; DOSSIER (vide ou absent, lost+found d'un point de montage à part) : sandboxes de tous les comptes déplacées dedans, APP_SANDBOX_DIR écrit dans .env, Elpis arrêté ; sous des unités, avec sudo : services arrêtés (relancés sur un échec), puis service install.
+cmd_sandbox_dir() {
+    local d e p unites faits=()
+    load_runtime
+    d="$(realpath -m -- "${1:-$SANDBOX_DIR}")"
+    [ "$d" != "$(realpath -m -- "$SANDBOX_DIR")" ] || { printf '%s\n' "$SANDBOX_DIR"; return; }
+    unites="$(mode_installe)"
+    [ -z "$unites" ] || [ "$(id -u)" -eq 0 ] || die "Elpis tourne en services : sudo ./elpis sandbox-dir $d"
+    (chemin_etat_sur "$SANDBOX_DIR") || die "Dossier actuel des sandboxes $SANDBOX_DIR refusé (voir ci-dessus) : rien n'est déplacé."
+    _chemin_unite "Dossier des sandboxes" "$d"
+    [[ "$d/" != "$SANDBOX_DIR/"* && "$d/" != "$ROOT/"* ]] && (chemin_etat_sur "$d") \
+        || die "Dossier des sandboxes $d refusé : choisissez un dossier réservé à Elpis, hors du code et de $SANDBOX_DIR."
+    [ ! -e "$d" ] || [ -z "$(find "$d" -mindepth 1 -maxdepth 1 ! -name lost+found -print -quit 2>&1)" ] \
+        || die "Dossier des sandboxes $d : il contient déjà des fichiers. Choisissez un dossier vide ; rien n'est déplacé."
+    [ ! -L "$SANDBOX_DIR" ] || die "$SANDBOX_DIR est un lien : remettez-y le dossier lui-même, puis relancez ; rien n'est déplacé."
+    for e in ${ENV_PAIRES[@]+"${ENV_PAIRES[@]}"}; do
+        [ "${e%%=*}" = APP_SANDBOX_DIR ] || [[ "$(chemin_absolu "${e#*=}")/" != "$SANDBOX_DIR/"* ]] \
+            || die "$ROOT/.env : ${e%%=*} nomme un chemin de $SANDBOX_DIR, que le déplacement emporte : changez-le d'abord ; rien n'est déplacé."
+    done
+    mkdir -p -- "$d" || die "Dossier des sandboxes $d non créé : rien n'est déplacé."
+    place_suffisante "$d" "$SANDBOX_DIR"
+    if [ -n "$unites" ]; then
+        systemctl stop "${UNIT_PREFIX}.target" || die "Services non arrêtés (voir ci-dessus) : rien n'est déplacé."
+        trap 'systemctl start "${UNIT_PREFIX}.target" || warn "Services non relancés : sudo systemctl start ${UNIT_PREFIX}.target"' EXIT
+    fi
+    ! ecrivains_en_marche || die "Sandboxes non déplacées : Elpis tourne encore (./elpis stop), puis relancez."
+    arreter_conteneurs_bacs "$SANDBOX_DIR" >&2 || die "Conteneurs des sandboxes pas tous arrêtés (voir ci-dessus) : rien n'est déplacé."
+    info "Déplacement des sandboxes de $SANDBOX_DIR dans $d…" >&2
+    trap '' HUP INT TERM
+    if [ -d "$SANDBOX_DIR" ]; then
+        chmod --reference="$SANDBOX_DIR" -- "$d" && { [ "$(id -u)" -ne 0 ] || chown --reference="$SANDBOX_DIR" -- "$d"; } \
+            || die "Droits de $d non posés (voir ci-dessus) : rien n'est déplacé."
+        while IFS= read -r -d '' p; do
+            deplacer_entree "$p" "$d" || annuler_deplacement "$SANDBOX_DIR" "$d" "$p non déplacé (voir ci-dessus)" ${faits[@]+"${faits[@]}"}
+            faits+=("${p##*/}")
+        done < <(find "$SANDBOX_DIR" -mindepth 1 -maxdepth 1 ! -name lost+found -print0)
+    fi
+    ecrire_env APP_SANDBOX_DIR "$d" \
+        || annuler_deplacement "$SANDBOX_DIR" "$d" "$ROOT/.env non écrit (voir ci-dessus)" ${faits[@]+"${faits[@]}"}
+    [ ! -d "$SANDBOX_DIR" ] || rmdir -- "$SANDBOX_DIR" || warn "$SANDBOX_DIR laissé en place (voir ci-dessus) : à retirer une fois vérifié."
+    trap - HUP INT TERM EXIT
+    info "Sandboxes déplacées dans $d (APP_SANDBOX_DIR de .env) : conteneurs recréés au prochain usage, /work gardé." >&2
+    [ -z "$unites" ] || cmd_service install
 }
 
 # chemins_config ANCIEN NOUVEAU : chemins de config.json qui nomment les dossiers emportés sous ANCIEN réécrits sous NOUVEAU (deploy/configure.py) ; root : Python du système, isolé.
@@ -696,7 +770,7 @@ charger_instance() {
     charger_env
     NODE="$(node_bin)"
     BIND_DEFAULT="$(_bind_default)"
-    SANDBOX_DIR="${APP_SANDBOX_DIR:-}"
+    SANDBOX_DIR="${APP_SANDBOX_DIR:+$(chemin_absolu "$APP_SANDBOX_DIR")}"
     if [ -z "$SANDBOX_DIR" ] && [ -f "$CORE_DIST/exploitation.mjs" ]; then
         # die below reports the failure
         SANDBOX_DIR="$(core_cmd config SANDBOX_DIR 2>/dev/null)" \
@@ -3204,6 +3278,7 @@ puis ./elpis restart. Sans elle, fichiers, éditeur et git des sandboxes ne marc
 case "${1:-}" in
     configure) shift; cmd_configure "$@" ;;
     data-dir)  shift; cmd_data_dir "$@" ;;
+    sandbox-dir) shift; cmd_sandbox_dir "$@" ;;
     start)     shift; cmd_start "$@" ;;
     stop)      cmd_stop ;;
     restart)   refuser_racine_separee restart; load_runtime; need_core; cmd_migrations; cmd_stop; cmd_start ;;

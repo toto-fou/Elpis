@@ -45,13 +45,32 @@ Answers are stored in a private temporary folder (`install-answers.json`, 0600,
 secrets included; never under `user_db/`), deleted at the end. `--plain` keeps the questions as
 plain lines; without a terminal (or with `TERM=dumb`), they are plain lines too.
 
-<a id="data-folder"></a>**Data folder.** `--data-dir /var/lib/elpis` keeps the instance's data out of the code: `user_db/`,
-`user_sandboxes/`, `user_skills/`, `user_skins/`, `backups/` and `logs/` are created there, and `ELPIS_DATA_DIR`
-is written in `.env`, the only place `./elpis` reads it from. `./elpis data-dir` prints the folder in use. It is
-chosen before the first configuration: an instance that already has data keeps it where it is. The folder is
-`/var/lib/elpis` or an empty one kept for Elpis alone, outside the code. When `user_db/` is not found there
-(disk not mounted, for example), `./elpis` stops and the systemd services do not start: never an empty
-instance. `config.json`, `.env` and `mcp.json` do not move.
+<a id="data-folder"></a>**Data folder.** `user_db/`, `user_sandboxes/`, `user_skills/`, `user_skins/`, `backups/` and
+`logs/` live in the data folder: `/var/lib/elpis` for a new installation under systemd units, the code folder for a
+trial, or the folder given with `--data-dir`. `ELPIS_DATA_DIR` is written in `.env`, the only place `./elpis` reads it
+from; `./elpis data-dir` prints the folder in use. The folder is `/var/lib/elpis` or an empty one kept for Elpis
+alone, outside the code. When `user_db/` is not found there (disk not mounted, for example), `./elpis` stops and the
+systemd services do not start: never an empty instance. `config.json`, `.env` and `mcp.json` do not move.
+
+<a id="moving-data"></a>**Moving the data.**
+
+- Data still in the code folder: `sudo ./elpis service install` moves them to `/var/lib/elpis`; without systemd
+  units, `./elpis data-dir FOLDER` moves them to FOLDER.
+- The sandboxes alone, to a larger disk for example: `./elpis sandbox-dir FOLDER`, or `sudo ./elpis sandbox-dir
+  FOLDER` under systemd units (the services are stopped first, then `service install` runs again). FOLDER is empty
+  or absent (a mount point holding only `lost+found` is accepted), outside the code; `APP_SANDBOX_DIR` is written in
+  `.env`. `./elpis sandbox-dir` alone prints the folder in use.
+- Each account's `/work` keeps its files; the sandbox containers are rebuilt on their next use.
+- Nothing moves while Elpis runs without systemd units (`./elpis stop` first), when `.env` names a path inside a
+  folder that moves (or a relative data path outside them), when that folder is a link, or when the other disk lacks
+  the space; a failure puts everything back.
+- From another disk, each folder is copied in full before it is removed: if the removal fails half-way, the copy is
+  kept and the warning names what is left to remove.
+- On a remote tool host, the sandboxes live in the `sandbox_dir` of its `toolhost.json`.
+
+<a id="env-file"></a>**`.env`.** The first configuration writes it from `.env.example`: the installation settings,
+the data folders among them, commented out with their default. The paths of the data folders are set there only
+(see [data folders](config-file.md#data-folders)).
 
 **Database.** Prepared (local server) and tested right after the venv,
 before the long steps. On failure, `--yes` stops (nothing is configured against
@@ -63,7 +82,7 @@ settings (back to the Database page), switching to SQLite, or aborting.
 | Browser service (`--with-browser`, `--no-browser`) | yes | `npm ci` + Chromium headless shell and ffmpeg (Playwright) |
 | Sandbox image (`--sandbox build\|pull\|none`, `--pull IMAGE`) | build | `docker build` of `deploy/docker/sandbox/`, or `docker pull` + tag |
 | Database (`--db sqlite\|postgres-local\|external`) | sqlite (first time; unchanged afterwards) | see [Database](#database) |
-| Data folder (`--data-dir DIR`) | the code folder | first installation only: see [Data folder](#data-folder) |
+| Data folder (`--data-dir DIR`) | `/var/lib/elpis` under systemd units, otherwise the code folder | see [Data folder](#data-folder); to move it later: [Moving the data](#moving-data) |
 | LibreOffice (`--with-office`, `--no-office`) | yes if already installed | docx/xlsx/pptx previews (LibreOffice nogui + bubblewrap, installed with apt) |
 | Caddy (`--with-caddy`, `--no-caddy`) | no | HTTPS front end (`caddy` package installed with apt, then configured by install.sh; see [HTTPS](https.md#https-caddy-front-end)) |
 | Configuration (`--configure`, `--no-configure`) | yes (first time) | `./elpis configure` |

@@ -190,8 +190,6 @@ function completeConfig(raw: Tree): ConfigAdmin {
     refresh_days: 30,
   });
 
-  if (c["app"]) fillMissing(section(c, "app"), { sandbox_dir: "user_sandboxes" });
-
   fillMissing(section(c, "features"), {
     office_preview: true,
     ...Object.fromEntries(BETA_FEATURE_IDS.map((f) => [f, true])),

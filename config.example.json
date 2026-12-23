@@ -8,9 +8,7 @@
     "api_key": ""
   },
   "app": {
-    "db_path": "user_db/app.db",
     "session_secret": "",
-    "sandbox_dir": "user_sandboxes",
     "enable_model_selector": true
   },
   "database": {

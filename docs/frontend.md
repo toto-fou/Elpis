@@ -183,7 +183,7 @@ the other colors are semantic (status).
   reading and writing settings and for `skins.default`; its identifier
   stays reserved for import.
 - **Plugins.** Imported (zip) or created from the console, stored in
-  `SKINS_DIR` (`APP_SKINS_DIR` or `skins.dir`, default `user_skins/`):
+  `SKINS_DIR` (`APP_SKINS_DIR`, default `user_skins/`):
   `<id>/skin.json` (`id, label, description, version, author, license,
 darkBase, swatch, tokens: {light, dark}, css?, brand?`), optional `skin.css` and
   `editeur.css`, `assets/` (png, jpg, webp, gif). Strict validation

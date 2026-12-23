@@ -74,6 +74,8 @@ export function useTurn(entry: () => MessageEntry) {
   const openMap = computed(() => msg()._threadOpen ?? {});
   const detail = computed(() => msg()._activeToolStep ?? null);
   const memoryLines = computed(() => thread.effectLinesFor(msg(), entry().idx));
+  const memoryLinesOf = (b: Extract<ThreadBlock, { k: "memoire" }>) =>
+    b.indexes.flatMap((i) => memoryLines.value[i] ?? []);
   const last = computed(() => entry().idx === thread.lastAssistantIdx);
 
   const live = computed(() => {
@@ -103,7 +105,7 @@ export function useTurn(entry: () => MessageEntry) {
   const preview = computed(() => {
     const c = captures.value[captures.value.length - 1];
     if (!c || !msg().isStreaming || !last.value || live.value) return null;
-    const i = blocks.value.findLastIndex((b) => b.k !== "reflexion");
+    const i = blocks.value.findLastIndex((b) => b.k !== "reflexion" && b.k !== "taches");
     const b = blocks.value[i];
     if (b?.k !== "etapes") return null;
     const linked = b.steps.some(
@@ -151,7 +153,7 @@ export function useTurn(entry: () => MessageEntry) {
     blocks,
     openMap,
     detail,
-    memoryLines,
+    memoryLinesOf,
     last,
     live,
     captures,

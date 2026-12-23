@@ -85,11 +85,11 @@ export function isMemoryWrite(step: EffectStep | null | undefined): boolean {
   return a === "add" || a === "replace" || a === "remove" || a === "rewrite";
 }
 
-function isTasks(step: EffectStep | null | undefined): boolean {
+export function isTasks(step: EffectStep | null | undefined): boolean {
   return !!step && (step._kind === "todo" || step.name === "todowrite");
 }
 
-function outcome(step: EffectStep): Record<string, unknown> | null {
+export function outcome(step: EffectStep): Record<string, unknown> | null {
   const r = step.result;
   if (r && typeof r === "object") return r as Record<string, unknown>;
   if (typeof r !== "string" || !r) return null;
@@ -97,7 +97,7 @@ function outcome(step: EffectStep): Record<string, unknown> | null {
     const o: unknown = JSON.parse(r);
     return o && typeof o === "object" ? (o as Record<string, unknown>) : null;
   } catch (err) {
-    log.debug("[chat] memory result is not JSON", err);
+    log.debug("[chat] effect result is not JSON", err);
     return null;
   }
 }

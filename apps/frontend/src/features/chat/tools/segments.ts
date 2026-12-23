@@ -155,8 +155,10 @@ export function parseToolHistorySegments(
         const c = e["content"];
         const resStr = restaurerMarqueursTour(typeof c === "string" ? c : c == null ? "" : JSON.stringify(c));
         st._is_error = resultIsError(resStr);
-        st.result = resStr.slice(0, RELOAD_RESULT_MAX);
-        if (resStr.length > RELOAD_RESULT_MAX) st.resultLength = resStr.length;
+        // The task list is read from its result: never cut.
+        const max = st.name === "todowrite" ? Infinity : RELOAD_RESULT_MAX;
+        st.result = resStr.slice(0, max);
+        if (resStr.length > max) st.resultLength = resStr.length;
         if (st.name === "execute_shell") {
           const shf = shellFieldsFromResult(resStr);
           if (shf) {

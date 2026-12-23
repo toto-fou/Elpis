@@ -1,11 +1,5 @@
-/* ================================================================
- * CHAT — LIGNES D'EFFETS : mémoire
- *   Écritures en mémoire, visibles dans le fil HORS du conteneur « Travail
- *   de l'assistant » (les tâches vivent dans le chip de la barre de prompt). Registre calme (même gabarit que
- *   les lignes de sous-agents) : icône + libellé au passé + extrait ; la
- *   ligne mémoire se déplie (ajouté / retiré, Annuler, Gérer la mémoire).
- *   Couleur = état seulement : rouge = échec, ambre = mémoire pleine.
- * ================================================================ */
+/* CHAT — effect lines: memory writes and task-list updates, out of the work container. Icon, label, excerpt; a click unfolds.
+   Colour tells a state only: red = failed, amber = memory full. */
 .elpis-effects { margin: 0.25rem 0 0.5rem; display: flex; flex-direction: column; gap: 0.1rem; }
 .elpis-effect { max-width: min(680px, 88vw); font-size: 12.5px; color: var(--text-500); }
 .elpis-effect-head {
@@ -30,7 +24,7 @@
     background: var(--surface-3); color: var(--text-500);
 }
 .elpis-effect-caret { flex: none; font-size: 9px; color: var(--text-300); transition: transform .15s ease; }
-.elpis-effect.is-open .elpis-effect-caret { transform: rotate(90deg); }
+.elpis-effect.is-open > .elpis-effect-head .elpis-effect-caret { transform: rotate(90deg); }
 .elpis-effect.is-error .elpis-effect-ico,
 .elpis-effect.is-error .elpis-effect-label { color: var(--danger-text); }
 .elpis-effect.is-full .elpis-effect-ico,

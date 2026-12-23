@@ -48,15 +48,6 @@ const rt = useRoutinesDomain();
             aria-hidden="true"
           ></i>
         </button>
-        <button
-          v-if="rt.routinesAllowed"
-          type="button"
-          class="h-9 px-3.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-sm font-medium transition-colors flex items-center gap-1.5"
-          data-routine-new
-          @click="rt.startCreateRoutine"
-        >
-          <i class="ph ph-plus" aria-hidden="true"></i> {{ t("routines:page.new") }}
-        </button>
       </div>
     </header>
 

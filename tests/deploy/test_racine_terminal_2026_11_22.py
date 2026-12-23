@@ -21,6 +21,7 @@ from tests.deploy.test_comptes_separes_2026_11_21 import (
     _trace,
     _unite,
 )
+from tests.deploy.test_vault_setup_2026_11_10 import FONCTIONS_RENDU, TALONS_RENDU
 
 depot = _cs.depot
 REPO = Path(__file__).resolve().parents[2]
@@ -178,17 +179,12 @@ def test_5_motifs_en_locale_c_et_commande_absolue(depot):
     r = _harnais(depot, "motif 'é' '^[A-Za-z]$' && echo oui || echo non; motif 'Ａ' '^[A-Za-z]+$' && echo oui || echo non",
                  talons="", LANG="C.UTF-8", LC_ALL="C.UTF-8")
     assert r.stdout.split() == ["non", "non"]
-    fonctions = _fonctions_elpis("_render_units", "_rendre_gabarit", "_ecritures_du_service", "_protection_home",
-                                 "_chemin_unite", "_valeur_unite", "_mot_unite", "_env_unite_sure", "_chemins_hors_depot",
-                                 "_nettoyer_rendu", "_compte_unite", "_umask_unite", "_env_comptes", "motif")
+    fonctions = _fonctions_elpis(*FONCTIONS_RENDU)
     talons = """
 info() { printf '[elpis] %s\\n' "$*"; }; warn() { printf '[warn ] %s\\n' "$*" >&2; }; die() { printf '[err  ] %s\\n' "$*" >&2; exit 1; }
-load_runtime() { :; }; need_core() { :; }; _db_local_unit() { :; }; _https_enabled() { return 1; }
-svc_available() { :; }; chemin_etat_sur() { :; }; base_sure() { printf '%s\\n' "$1"; }
-svc_spec() { SPEC_DIR="$ROOT"; SPEC_CMD=(+/bin/sh -c id); SPEC_ENV=(); }
-core_cmd() { :; }; lanceur() { :; }
-SERVICES=(main); VAULT_KEY_SYS=/etc/elpis/vault.key; AUDIT_KEY_SYS=/etc/elpis/audit.key; CONFIG_SYS=/etc/elpis/config
-SANDBOX_DIR=/srv/bacs; CHART_DIR=/srv/g; AUDIT_DIR_SYS=/a; APPLOG_DIR_SYS=/l; NODE=/n
+""" + TALONS_RENDU + """
+charger_chemins_separes() { DB_FICHIER=/srv/donnees/app.db; }
+svc_spec() { SPEC_DIR="$ROOT"; SPEC_CMD=(+/bin/sh -c id); SPEC_ENV=(); }; SERVICES=(main)
 """
     sortie = depot.parent / "unites-plus"
     sortie.mkdir()

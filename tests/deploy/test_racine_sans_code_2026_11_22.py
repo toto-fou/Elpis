@@ -56,15 +56,11 @@ esac
 '''
 
 
-# B1 — une valeur de config.json à fins de ligne ne devient jamais une ligne d'unité (ExecStartPre=+ sous root).
+# B1 — une valeur à fins de ligne ne devient jamais une ligne d'unité (ExecStartPre=+ sous root) : celle du core (config.json) n'y entre pas, celle de l'environnement est refusée.
 def test_b1_valeur_injectee_dans_une_unite_refusee(depot):
     (depot / "apps/core/dist/exploitation.mjs").write_text("", encoding="utf-8")
-    depot.parent.chmod(0o700)
     r = _print(depot, FAUX_NODE, FAUX_SANDBOX=INJECTION)
-    assert r.returncode != 0 and "ExecStartPre" not in r.stdout, r.stdout
-    assert "refusé pour une unité systemd" in r.stderr and "rien n'est installé" in r.stderr
-    # Sous un compte par service, la même valeur venue de l'environnement est refusée de même.
-    depot.parent.chmod(0o711)
+    assert r.returncode == 0 and "ExecStartPre" not in r.stdout and "/srv/x" not in r.stdout, r.stdout + r.stderr
     r = _print(depot, FAUX_NODE, APP_SANDBOX_DIR=INJECTION)
     assert r.returncode != 0 and "ExecStartPre" not in r.stdout and "refusé pour une unité systemd" in r.stderr
     r = _print(depot, FAUX_NODE, ADMIN_PUBLIC_URL='http://h/"\nExecStartPre=+/bin/true')
@@ -181,8 +177,8 @@ def test_i1_auth_sous_root_lit_env_seulement_apres_sa_verification(depot):
     assert not (depot.parent / "python-du-piege").exists()
 
 
-# I2 — dossiers de .env qui se chevauchent : refusés, ni secrets ni autorité ni journaux privés ouverts au groupe.
-@pytest.mark.parametrize("env", ["APP_SANDBOX_DIR={r}/user_db", "APP_SANDBOX_DIR={r}/user_db/run/chat_runs"])
+# I2 — dossiers de .env qui se chevauchent : refusés, ni secrets ni autorité ni journaux privés ouverts au groupe (mémoire hors des sandboxes, sinon l'installation s'arrête avant).
+@pytest.mark.parametrize("env", ["APP_SANDBOX_DIR={r}/user_db\nAPP_MEMORY_DIR={r}/logs/memoire", "APP_SANDBOX_DIR={r}/user_db/run/chat_runs"])
 def test_i2_dossiers_qui_se_chevauchent_refuses(depot, env):
     _unite_bloc4(depot)
     _etat(depot)

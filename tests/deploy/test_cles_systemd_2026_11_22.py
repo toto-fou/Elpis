@@ -234,11 +234,10 @@ def test_operator_doctor_leaves_the_office_preview_check_to_root(racine):
     assert not [l for l in trace if "exploitation.mjs office" in l]
 
 
-@pytest.mark.parametrize("version,env", [("249", {}), ("257", {"ELPIS_COMPTE_UNIQUE": "1"})])
-def test_sans_cles_systemd_unites_du_bloc5(depot, version, env):
+def test_sans_cles_systemd_unites_du_bloc5(depot):
     _poser(depot, vault_key=VAULT, audit_key=JOURNAL)
-    u = _print(depot, version, **env)
-    assert not any(_credentials(t) or "%d/" in t for t in u.values()), version
+    u = _print(depot, "249")
+    assert not any(_credentials(t) or "%d/" in t for t in u.values())
 
 
 # Rangement : chaque source du bloc 5 chiffrée par un tube, relue, puis retirée ; second passage sans rien changer.
@@ -357,31 +356,16 @@ def test_installation_separee_range_les_cles_avant_les_unites(depot):
     assert r.returncode == 0 and {p.name: p.stat().st_ctime_ns for p in _magasin(depot).iterdir()} == avant
 
 
-def test_jeton_du_rag_en_service_remplace_le_fichier_au_retour(depot):
+# Retrait des services : jeton du RAG en service à la place d'un fichier différent, clé de Qdrant retirée, magasin retiré.
+def test_jeton_du_rag_en_service_remplace_le_fichier_au_retrait(depot):
     _unite_bloc4(depot)
-    _poser(depot, rag_token="jeton-en-service\n")
+    _poser(depot, rag_token="jeton-en-service\n", qdrant_key="cle-qdrant")
     db = depot / "user_db"
     (db / ".rag_service_token").write_text("autre-jeton\n", encoding="utf-8")
     (db / ".rag_service_token").chmod(0o600)
-    r = _harnais(depot, INSTALLE_SEPARE, CREDS, ELPIS_COMPTE_UNIQUE="1", **_faux(depot))
+    r = _harnais(depot, 'MOI="$MOI"\ncmd_service remove', CREDS, **_faux(depot))
     assert r.returncode == 0 and "remplacé par elle" in r.stderr, r.stdout + r.stderr
     assert (db / ".rag_service_token").read_text(encoding="utf-8") == "jeton-en-service\n" and not _magasin(depot).exists()
-
-
-# Retour à un compte et retrait des services : chaque clé rendue à son fichier du compte unique, magasin retiré.
-def test_retour_au_compte_unique_rend_les_fichiers(depot):
-    _unite_bloc4(depot)
-    _poser(depot, vault_key=VAULT, encryption_key=FERNET, session_secret=SESSION, audit_key=JOURNAL, rag_token="jeton-rag\n",
-           qdrant_key="cle-qdrant")
-    r = _harnais(depot, INSTALLE_SEPARE, CREDS, ELPIS_COMPTE_UNIQUE="1", **_faux(depot))
-    assert r.returncode == 0, r.stdout + r.stderr
-    etc, db = _sys(depot) / "etc/elpis", depot / "user_db"
-    attendus = {etc / "vault.key": (VAULT, "440"), etc / "audit.key": (JOURNAL, "440"), db / ".encryption_key": (FERNET, "600"),
-                db / ".session_secret": (SESSION, "600"), db / ".rag_service_token": ("jeton-rag\n", "600")}
-    assert {p: (p.read_text(encoding="utf-8"), _mode(p)) for p in attendus} == attendus
-    assert not _magasin(depot).exists() and "rendues à leurs fichiers" in r.stdout
-    r = _harnais(depot, INSTALLE_SEPARE, CREDS, ELPIS_COMPTE_UNIQUE="1", **_faux(depot))
-    assert r.returncode == 0 and {p: (p.read_text(encoding="utf-8"), _mode(p)) for p in attendus} == attendus
 
 
 def test_retrait_des_services_ferme_les_dossiers_avant_les_cles(depot):
@@ -710,7 +694,7 @@ def test_config_json_range_en_deux_temps(depot):
     (depot / "config.json").chmod(0o600)
     (_sys(depot) / "etc/elpis").mkdir(parents=True)
     corps = (f'PY="{sys.executable}"; MODE_COMPTES=separes; BASE_DONNEES="$ROOT/user_db"; magasin_cles\n'
-             'ranger_secrets elpis-admin; echo "rc=$?"')
+             'ranger_secrets; echo "rc=$?"')
     talons = CREDS.replace('ranger_secrets() { trace ranger_secrets "$@"; }\n', "")
     r = _harnais(depot, corps, talons, **{**_faux(depot), "FAUX_CREDS_ECHEC": "encrypt"})
     assert "rc=1" in r.stdout and "pas tous écrits" in r.stderr, r.stdout + r.stderr
@@ -809,14 +793,13 @@ def test_ranger_secrets_second_temps_refus(conf, tmp_path, monkeypatch, capfd):
     assert json.loads((tmp_path / "config.json").read_text(encoding="utf-8")) == {"app": {"session_secret": FORT}}
 
 
-# Journal installé : chaque unité du journal exige la clé et nomme son chemin, quel que soit le mode (la ligne de _cles_unite, plus bas, la remplace par %d/audit.key quand systemd la remet).
-@pytest.mark.parametrize("cas", ["unique", "separe", "credentials", "cle_ignoree", "249"])
-def test_unites_du_journal_exigent_la_cle_dans_tous_les_modes(depot, cas):
+# Journal installé : chaque unité du journal exige la clé et nomme son chemin, clés remises par systemd ou non (la ligne de _cles_unite, plus bas, la remplace par %d/audit.key quand systemd la remet).
+@pytest.mark.parametrize("cas", ["separe", "credentials", "cle_ignoree", "249"])
+def test_unites_du_journal_exigent_la_cle(depot, cas):
     (_sys(depot) / "var/lib/elpis/audit").mkdir(parents=True, exist_ok=True)
     if cas in ("credentials", "cle_ignoree"):
         _poser(depot, vault_key=VAULT, **({"audit_key": JOURNAL} if cas == "credentials" else {}))
-    env = {"ELPIS_COMPTE_UNIQUE": "1"} if cas == "unique" else {}
-    u = _print(depot, "249" if cas == "249" else "257", **env)
+    u = _print(depot, "249" if cas == "249" else "257")
     for s in ("main", "admin", "toolhost"):
         lignes = u[f"elpis-{s}.service"].splitlines()
         assert 'Environment="ELPIS_AUDIT_KEY_REQUIRED=1"' in lignes, (cas, s)

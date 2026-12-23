@@ -73,7 +73,7 @@ RACINE_SIMULEE = (TALONS + 'eval "$(declare -f poser_droits | sed \'s|python3 -I
                   'declare -f poser_droits | grep -q FAUX_RACINE || exit 97\n')
 DROITS_SEPARES = ('MODE_COMPTES=separes; chemins_separes; deplacer_memoire "$SANDBOX_DIR" "$(fixe APP_MEMORY_DIR)"\n'
                   'droits_separes "$ROOT/user_db" "$MOI" ""')
-DROITS_UNIQUE = 'MODE_COMPTES=unique; chemins_separes; droits_unique "$ROOT/user_db" "$MOI" ""'
+DROITS_UNIQUE = 'chemins_separes; droits_unique "$ROOT/user_db" "$MOI" ""'
 SANDBOX_UID = 10001
 CLE = "a" * 40
 
@@ -463,7 +463,7 @@ def test_conteneurs_des_sandboxes_arretes_a_l_installation_separee(depot):
     assert "Conteneurs des sandboxes pas tous arrêtés" in r.stderr
 
 
-def test_retour_au_compte_unique_rend_aussi_les_dossiers_hors_du_depot(depot):
+def test_retrait_des_services_rend_aussi_les_dossiers_hors_du_depot(depot):
     _etat(depot)
     hist, office = depot.parent / "historique", depot.parent / "apercus"
     for d in (hist, office):

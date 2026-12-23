@@ -4,7 +4,7 @@
 [`deploy/systemd/`](../../deploy/systemd/) (`elpis-<service>.service`, `elpis.target`)
 into `/etc/systemd/system/`, and the runtime folder shared by main, admin and the tool
 host (`/run/elpis`: locks, turn journals, markers) into `/etc/tmpfiles.d/elpis.conf`.
-`./elpis service print` shows them without installing anything, in the mode `service install` would choose.
+`./elpis service print` shows them without installing anything.
 
 Each unit runs without privileges (`NoNewPrivileges=`, empty
 `CapabilityBoundingSet=`), with the system read-only (`ProtectSystem=strict`) except
@@ -14,13 +14,12 @@ protected kernel settings, modules and logs, and memory and task limits
 score of a unit (every unit stays under 5, "OK"). Per service:
 
 - main and admin: no new namespaces either; they write only their state folders (`user_db/`,
-  logs, system prompts, skills, skins; the sandboxes too under a single account), and
+  logs, system prompts, skills, skins), and
   the console the folder of `config.json` (below): the code of the installation stays read-only.
 - toolhost: bubblewrap (Office previews) needs namespaces and
   a fresh `/proc`, hence no `RestrictNamespaces=`, `ProtectKernelTunables=`,
   `ProtectKernelLogs=`, `ProtectHostname=` (it covers part of `/proc/sys`),
-  `RestrictSUIDSGID=` (its filter refuses a call bubblewrap makes) nor `PrivateUsers=`; the tool host keeps umask 022 under a single account, since the
-  sandboxes' account reads some of the files it creates (`0027` with one account per service, below).
+  `RestrictSUIDSGID=` (its filter refuses a call bubblewrap makes) nor `PrivateUsers=`; its umask is `0027` (below).
 
 `ProtectHome=` is `yes`, or `read-only` when the installation, a data folder, the
 services' account or the Playwright browsers sit under `/home`, `/root` or `/run/user`.
@@ -64,9 +63,8 @@ copied into `.env` from the operator's account, `mcp.json` is updated by `./elpi
 secrets and tokens are created by `service install`. `./elpis configure` without `sudo` stops
 with that advice before any question (`--migrer-mcp` and the checks that run no core,
 `--check-llm`, `--conseils-moteur`, `--verifier-mcp` and `--verifier-familles-mcp`, still run;
-`--check-db` needs `sudo`). With one
-account for every service, they belong to that account, and `sudo ./elpis configure` runs
-`deploy/configure.py` as root: it then writes every file through its folder opened without
+`--check-db` needs `sudo`). Without units (`./elpis start`), they belong to the operator, and
+`sudo ./elpis configure` runs `deploy/configure.py` as root: it then writes every file through its folder opened without
 following any link (a random temporary file created exclusively, then renamed; owner and group
 of the file it replaces, else of its folder), follows only the `config.json` link that
 `service install` set, never takes a path from `config.json` (the database folder comes from

@@ -255,26 +255,3 @@ def test_pid_hors_bornes_jamais_signale(depot, pid):
 def test_pid_d_un_processus_du_compte_signalable_hors_root(depot):
     r = _bash(depot, _fonctions("pid_signalable", "compte_services", "motif"), 'pid_signalable "$$"; echo "rc=$?"')
     assert "rc=0" in r.stdout
-
-
-@pytest.mark.skipif(AUTRE is None, reason="aucun autre compte local")
-@pytest.mark.parametrize("explicite", [False, True])
-def test_service_install_garde_le_compte_des_unites(depot, explicite):
-    _unite(depot, AUTRE)
-    talons = """
-id() { if [ "$#" -eq 1 ] && [ "$1" = -u ]; then echo 0; else command id "$@"; fi; }
-systemctl() { :; }; usermod() { :; }; sudo() { :; }; getent() { return 1; }; chown() { :; }; install() { :; }
-setsid() { [ "$1" = -w ] && shift; "$@"; }; runuser() { while [ "$1" != -- ]; do shift; done; shift; "$@"; }
-systemd-tmpfiles() { :; }; load_runtime() { :; }; need_core() { :; }; config_vers_console() { :; }; ranger_secrets() { :; }
-droits_unique() { :; }; cles_systemd() { return 1; }; cles_rendues() { :; }
-_render_units() { UNITS_WANTS=(); ECRITURES=""; }
-audit_setup() { echo "audit_setup $1 | $2"; }; cmd_stop() { echo "cmd_stop $COMPTES_ARRET"; }
-DATA_DIR=/var/lib/elpis  # data outside the code: nothing to move
-"""
-    r = _bash(depot, _fonctions("cmd_service", "compte_services", "mode_installe", "compte_unique", "cle_regroupee",
-                                "mode_des_comptes"),
-              talons + "cmd_service install", SUDO_USER=MOI, ELPIS_USER=MOI if explicite else "", ELPIS_COMPTE_UNIQUE="1")
-    attendu = MOI if explicite else AUTRE
-    assert f"audit_setup {attendu} | {AUTRE} " in r.stdout, r.stdout + r.stderr
-    assert f"cmd_stop {AUTRE} " in r.stdout
-    assert (f"Compte des services : {AUTRE} → {MOI}" in r.stdout) is explicite

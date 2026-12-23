@@ -120,8 +120,8 @@ def test_aucun_sh_c_dans_configure():
 
 # ── ./elpis lit .env comme des données ───────────────────────────────────────
 @pytest.fixture
-def racine(tmp_path):
-    r = tmp_path / "elpis"
+def racine(tmp_ouvert):
+    r = tmp_ouvert / "elpis"
     for d in ("deploy/node", "deploy/toolhost", "apps/core/dist", "apps/toolhost/dist", "venv/bin", "user_db/run"):
         (r / d).mkdir(parents=True)
     for f in ("elpis", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/node/relance.sh", "deploy/prerequis-apt.sh",
@@ -183,8 +183,3 @@ def test_charger_env_n_utilise_plus_source_et_doctor_n_evalue_plus():
     doctor = texte[texte.index("cmd_doctor() {"):]
     doctor = doctor[:doctor.index("\n}\n")]
     assert not re.search(r"\beval\b", doctor)
-
-
-def test_service_install_avertit_pour_le_groupe_docker():
-    texte = (REPO / "elpis").read_text(encoding="utf-8")
-    assert "Le groupe docker équivaut à root sur l'hôte" in texte and "SECURITY.md" in texte

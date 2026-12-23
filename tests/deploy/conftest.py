@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""tests/deploy/conftest.py — tmp_ouvert : dossier d'essai traversable par les autres comptes (0711, sous le dossier temporaire du système), pour les dépôts que « service print » doit rendre en un compte par service (sous les dossiers 0700 de pytest, il les juge fermés : repli)."""
+"""tests/deploy/conftest.py — tmp_ouvert : dossier d'essai traversable par les autres comptes (0711, sous le dossier temporaire du système), pour les dépôts que « service print » doit rendre (sous les dossiers 0700 de pytest, il les juge fermés et refuse)."""
 from __future__ import annotations
 
 import shutil

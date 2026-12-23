@@ -36,7 +36,7 @@ def _depot(dossier: Path) -> Path:
 
 
 def _env(**plus: str) -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if k not in ("ELPIS_COMPTE_UNIQUE", "ELPIS_DOSSIER_INSTALL")}
+    env = {k: v for k, v in os.environ.items() if k != "ELPIS_DOSSIER_INSTALL"}
     return {**env, **plus}
 
 
@@ -96,7 +96,7 @@ def test_service_dans_un_dossier_ferme_arrete_et_propose_standard(tmp_path):
     assert r.returncode == 1, r.stdout + r.stderr
     assert f"{ARRET} : {maison} n'est pas accessible aux comptes des services" in r.stderr, r.stderr
     assert "relancez avec --standard au lieu de --service (mêmes options) : le dépôt est alors déplacé dans /opt/elpis" in r.stderr
-    assert "./install.sh --start (sans service)" in r.stderr and "ELPIS_COMPTE_UNIQUE=1 ./install.sh" in r.stderr
+    assert "./install.sh --start (sans service)" in r.stderr and "ELPIS_COMPTE_UNIQUE" not in r.stderr
 
 
 # --standard, dossier fermé : pas d'arrêt, le dépôt serait déplacé (essai à blanc) ; le récapitulatif dit le dossier.
@@ -135,19 +135,16 @@ def test_depot_ouvert_sur_place(tmp_ouvert, option):
     assert ARRET not in r.stdout + r.stderr and "Installation standard :" not in r.stdout + r.stderr, r.stdout + r.stderr
 
 
-# Pas d'arrêt hors d'une première installation en services : lancement sans service, un seul compte demandé, configuration en place.
-@pytest.mark.parametrize("cas", ["start", "compte_unique", "configuration"])
+# Pas d'arrêt hors d'une première installation en services : lancement sans service, configuration en place.
+@pytest.mark.parametrize("cas", ["start", "configuration"])
 def test_aucun_arret_hors_premiere_installation_en_services(tmp_path, cas):
     maison = tmp_path / "maison"
     racine = _depot(maison)
     if cas == "configuration":
         (racine / "config.json").write_text("{}\n", encoding="utf-8")
     maison.chmod(0o700)
-    env = {"ELPIS_COMPTE_UNIQUE": "1"} if cas == "compte_unique" else {}
-    r = _install(racine, "--dry-run", "--start" if cas == "start" else "--service", **env)
+    r = _install(racine, "--dry-run", "--start" if cas == "start" else "--service")
     assert ARRET not in r.stdout + r.stderr
-    if cas == "compte_unique":
-        assert "démarrage         : service (un seul compte : ELPIS_COMPTE_UNIQUE=1)" in r.stdout
 
 
 # Installation réelle (sudo simulé), --service : arrêt avant la moindre installation, ni venv/ ni node/.
@@ -160,8 +157,7 @@ def test_installation_reelle_arretee_avant_toute_installation(tmp_path):
     assert r.returncode == 1 and ARRET in sortie and "--standard au lieu de --service" in sortie, sortie
     assert not (racine / "venv").exists() and not (racine / "node").exists()
     texte = (REPO / "install.sh").read_text(encoding="utf-8")
-    assert 'ELPIS_COMPTE_UNIQUE="${ELPIS_COMPTE_UNIQUE:-0}" "$ROOT/elpis" service install' in texte
-    assert "grep -qsx 'Environment=\"ELPIS_COMPTES=repli\"' /etc/systemd/system/elpis-main.service" in texte
+    assert "ELPIS_COMPTE_UNIQUE" not in texte and "ELPIS_COMPTES=repli" not in texte
 
 
 def _deplacer(tmp_path: Path, cible: Path | str, journal: str = "", deplace: int = 0, args: str = "") -> subprocess.CompletedProcess:

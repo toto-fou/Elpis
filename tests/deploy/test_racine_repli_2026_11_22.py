@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""tests/deploy/test_racine_repli_2026_11_22.py — quatrième relecture : repli sur un compte jamais forcé par un service (services arrêtés et ptrace limité avant les sondes, refus une fois un compte par service en place), PID d'un service vers son seul compte ; chaque attaque rejouée, rien ne se passe."""
+"""tests/deploy/test_racine_repli_2026_11_22.py — quatrième relecture : jamais de repli sur un compte (services arrêtés et ptrace limité avant les sondes, refus avec unités et services remis), PID d'un service vers son seul compte ; chaque attaque rejouée, rien ne se passe."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -22,20 +22,12 @@ def test_d_sonde_tuee_refus_et_services_remis(depot):
     _separe_en_place(depot)
     _cs._etat(depot)
     r = _harnais(depot, INSTALLE_SEPARE, FAUX_REFUS=str(depot / "elpis"))
-    assert r.returncode != 0 and "Un compte par service est en place" in r.stderr, r.stdout + r.stderr
+    assert r.returncode != 0 and "Un compte par service impossible" in r.stderr, r.stdout + r.stderr
     t = _trace(depot)
     assert not [l for l in t if l.startswith("render")] and "systemctl start elpis.target" in t
     # Services arrêtés et ptrace limité avant la première commande lancée sous un compte des services.
     premier = next(i for i, l in enumerate(t) if l.startswith("runuser"))
     assert t.index("systemctl stop elpis.target elpis-*.service") < premier
-
-
-def test_d_premiere_installation_garde_le_repli_avertit(depot):
-    _cs._unite_bloc4(depot)
-    r = _harnais(depot, INSTALLE_SEPARE, FAUX_REFUS=str(depot / "elpis"))
-    assert r.returncode == 0 and "Services sous un seul compte (repli)" in r.stderr, r.stdout + r.stderr
-    t = _trace(depot)
-    assert f"render repli {MOI}" in t and t.index("systemctl stop elpis.target elpis-*.service") < t.index(f"render repli {MOI}")
 
 
 def test_d_ptrace_limite_avant_la_premiere_sonde(depot):

@@ -71,7 +71,7 @@ running service can kill or trace the probes it runs under the services' account
 `ptrace` to a process's own descendants (`kernel.yama.ptrace_scope = 1` in
 `/etc/sysctl.d/05-elpis-ptrace.conf`, applied at once, only when the value is `0`; Ubuntu's
 default, a setting of the whole host; the file sorts first, so a stricter value of another
-file wins at boot); `service remove` and the return to one account remove the file (the
+file wins at boot); `service remove` removes the file (the
 kernel's value comes back at the next boot) and `./elpis doctor` checks the value. The messages of `./elpis` and `deploy/droits.py` replace
 control characters (line breaks included) by `?`: a file name chosen by a service adds no line
 to the terminal or a log. Root takes from the core only values it can check: the unit of the
@@ -128,19 +128,18 @@ files aside). Every walk leaves the secrets, the relay authority, `run/chat_runs
 | `/var/lib/elpis/audit`, `/var/log/elpis` | `2770 root:elpis-journal`, files `0660` |
 | `/run/elpis` | `2770 root:elpis-donnees` (systemd-tmpfiles) |
 
-Folders named by the settings (`.env`; with one account for every service, `config.json` too)
-are used by root, for rights and for the units' `ReadWritePaths=`, only if they are, inside the
+Folders named by the settings (`.env`) are used by root, for rights and for the units' `ReadWritePaths=`, only if they are, inside the
 installation, one of its state folders (`user_db`, `user_sandboxes`, `logs`, `user_skins`,
 `user_skills`) or a folder below them and, elsewhere, a folder that already exists and belongs to
 `root:elpis-donnees` or to an Elpis account; never `/`, the installation or one of its parents, a
 home folder, nor a system or Elpis folder. A refused folder is
 reported at each `service install` and left as it is: create it yourself
 (`sudo install -d -o root -g elpis-donnees -m 2770 /srv/elpis-data`), then run `service install`
-again. With one account for every service, a folder of that account is accepted too, and each
-pass gives the state folders back to it (`0700`), content left by the Elpis accounts included;
-coming back from one account per service, this is the first step, before any key is written
-into them. A non-empty folder of root goes to that account only if nobody else can write its
-parent (no write for group or others, or a parent of that account written by its private group).
+again. `service remove` gives the state folders back to the operator (`0700`), content left by the
+Elpis accounts included, then `config.json` (`/etc/elpis/config` `0700`, files `0600`), before any
+key is written into them. A non-empty folder of root goes to
+the operator only if nobody else can write its parent (no write for group or others, or a parent
+of the operator written by its private group).
 Under units with one account per service, `sudo ./install.sh` leaves the owners and groups of the
 state folders alone.
 
@@ -201,7 +200,7 @@ account per service, what the operator, a former single account or a service lef
 folder is then given to `elpis-main` (group `elpis-donnees`, `g+rwX`, nothing for others);
 anything else (root's included) is left as it is and reported. An empty destination is replaced; a link or a file
 is left with a notice; a destination that is not empty or another file system is reported and
-left as it is: move it by hand. Under systemd with one account, `./elpis upgrade` moves it too,
+left as it is: move it by hand. Under units of a previous version with one account, `./elpis upgrade` moves it too,
 between stopping and starting the units, when run by the units' account or root; with one account
 per service, it moves at the next `sudo ./elpis service install`: run it after upgrading (units
 installed before keep their memory folder until then). With one account, an account that has no
@@ -223,15 +222,9 @@ service accounts can pass through and not every account can write to (unless sti
 interrupted run and goes on from the new place with the same options (relative paths given to
 `--offline`, `--caddy-cert` and `--caddy-key` still point to the same files) and the same log.
 `--service` never moves the clone: it stops with the reason; code the service accounts cannot
-read stops both, with the `chmod` that opens it (`ELPIS_COMPTE_UNIQUE=1`: one account, no
-stop). Run by hand, `service install` keeps one account for every service, as
-before (fallback mode, `ELPIS_COMPTES=repli`), says why, and `./elpis doctor` warns at every
-run; `./install.sh` then ends with a warning. This fallback only happens on a first installation:
-once units with one account per service are installed, or the `elpis-main` account exists, a
-closed folder or a failed probe
-stops `service install` with the reason and leaves the units as they were (a service must not
-be able to force the fallback); one account is then chosen only explicitly
-(`sudo ELPIS_COMPTE_UNIQUE=1 ./elpis service install`). Without questions, wherever the clone is:
+read stops both, with the `chmod` that opens it. Run by hand, a closed folder or a failed probe
+stops `service install` with the reason and leaves the units and services as they were: there is
+no fallback to one account. Without questions, wherever the clone is:
 
 ```bash
 git clone https://github.com/toto-fou/Elpis.git elpis && cd elpis
@@ -247,6 +240,8 @@ move the folder, remove `venv/` (its scripts carry the old path), check the abso
 new place. Then run `sudo ./elpis service install` again: each pass converges to the mode
 in force, with no other command.
 
-To keep one account on purpose: `sudo ELPIS_COMPTE_UNIQUE=1 ./elpis service install`
-(`ELPIS_COMPTES=unique`; `ELPIS_USER` then names that account, `./elpis doctor` only reports
-it). `service remove` keeps the accounts and groups.
+Units of a previous version with one account for every service (`ELPIS_COMPTES=unique` or
+`repli`) keep running after an upgrade, and `./elpis doctor` warns about them: `sudo ./elpis
+service install` moves them to one account per service and takes over the files of the former
+account. To run Elpis under one account, run it without systemd (`./elpis start`, after
+`sudo ./elpis service remove`). `service remove` keeps the accounts and groups.

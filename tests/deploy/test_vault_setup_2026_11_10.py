@@ -291,28 +291,31 @@ def test_doctor_echec_du_core_compte_comme_un_defaut(tmp_path):
     assert "NON (Error: pool" in r.stderr and "Node.js" not in r.stderr and "bad=1" in r.stdout
 
 
+# Dépendances du rendu remplacées par des talons ; chemins des données fixés comme .env le ferait (CHEMINS_FIXES).
+TALONS_RENDU = """
+need_venv() { :; }; need_core() { :; }; _db_local_unit() { :; }; _https_enabled() { return 1; }; avertir_chemins_config() { :; }
+svc_available() { :; }; chemin_etat_sur() { :; }; _navigateurs() { :; }; cles_systemd() { return 1; }
+SERVICES=(toolhost main admin); VAULT_KEY_SYS=/etc/elpis/vault.key; AUDIT_KEY_SYS=/etc/elpis/audit.key; CONFIG_SYS=/etc/elpis/config
+SANDBOX_DIR=/srv/bacs; CHART_DIR=/srv/graphiques; AUDIT_DIR_SYS=/var/lib/elpis/audit; APPLOG_DIR_SYS=/var/log/elpis; NODE=/usr/bin/node
+GROUPE_DONNEES=elpis-donnees; GROUPE_CLE=elpis-cle; CLES_SYS=/etc/elpis/credentials
+"""
+FONCTIONS_RENDU = ("_render_units", "_rendre_gabarit", "_ecritures_du_service", "_protection_home", "_chemin_unite", "_valeur_unite",
+                   "_mot_unite", "_env_unite_sure", "_env_unite", "_env_retire", "motif", "fixe", "memoire_hors_des_bacs", "_chemins_hors_depot",
+                   "_nettoyer_rendu", "_env_comptes", "_cles_unite")
+
+
 def _unites(depot: Path, **env: str) -> dict[str, str]:
     """Unités rendues par `_render_units` (dépendances du rendu remplacées par des talons)."""
-    talons = """
-load_runtime() { :; }; need_core() { :; }; _db_local_unit() { :; }; _https_enabled() { return 1; }
-svc_available() { :; }; chemin_etat_sur() { :; }; base_sure() { printf '%s\n' "$1"; }
+    chemins = """
+charger_chemins_separes() { DB_FICHIER=/srv/donnees/app.db
+    CHEMINS_FIXES=(APP_USER_SKILLS_DIR=/srv/user_skills APP_SKINS_DIR=/srv/skins APP_OFFICE_CACHE_DIR=/srv/apercus); }
 svc_spec() { SPEC_DIR="$ROOT"; SPEC_CMD=(/bin/true "$1"); SPEC_ENV=(A=1); }
-core_cmd() {
-    case "$*" in "config DB_PATH") echo /srv/donnees/app.db ;; "config USER_SKILLS_DIR") echo /srv/user_skills ;;
-        "config SKINS_DIR") echo /srv/skins ;; esac
-}
-lanceur() { printf 'toolhost\t/srv/apercus\nmain admin\t/mnt/sauvegardes\n'; }
-SERVICES=(toolhost main admin); VAULT_KEY_SYS=/etc/elpis/vault.key; AUDIT_KEY_SYS=/etc/elpis/audit.key; CONFIG_SYS=/etc/elpis/config
-SANDBOX_DIR=/srv/bacs; CHART_DIR=/srv/graphiques; AUDIT_DIR_SYS=/var/lib/elpis/audit
-APPLOG_DIR_SYS=/var/log/elpis; NODE=/usr/bin/node
 """
     sortie = depot.parent / "unites"
     sortie.mkdir(exist_ok=True)
     if not (depot / "deploy/systemd").exists():
         shutil.copytree(REPO / "deploy/systemd", depot / "deploy/systemd")
-    fonctions = _fonctions("_render_units", "_rendre_gabarit", "_ecritures_du_service", "_protection_home", "_chemin_unite", "_valeur_unite", "_mot_unite", "_env_unite_sure", "motif",
-                          "_chemins_hors_depot", "_nettoyer_rendu", "_compte_unite", "_umask_unite", "_env_comptes")
-    r = _bash(depot, fonctions, talons + f'_render_units "{sortie}" {MOI}', **env)
+    r = _bash(depot, _fonctions(*FONCTIONS_RENDU), TALONS_RENDU + chemins + f'_render_units "{sortie}" {MOI}', **env)
     assert r.returncode == 0, r.stderr
     return {f.name: f.read_text(encoding="utf-8") for f in sortie.iterdir()}
 
@@ -384,11 +387,11 @@ def test_unites_dossiers_hors_du_depot_selon_le_service(depot):
     u = _unites(depot)
     for s in ("main", "admin"):
         lignes = u[f"elpis-{s}.service"].splitlines()
-        for d in ("/srv/user_skills", "/srv/skins", "/srv/donnees", "/mnt/sauvegardes"):
+        for d in ("/srv/user_skills", "/srv/skins", "/srv/donnees"):
             assert f"ReadWritePaths=-{d}" in lignes, (s, d)
-        assert "ReadWritePaths=-/srv/apercus" not in lignes, s
+        assert "ReadWritePaths=-/srv/apercus" not in lignes and "ReadOnlyPaths=-/srv/apercus" in lignes, s
     lignes = u["elpis-toolhost.service"].splitlines()
-    assert "ReadWritePaths=-/srv/apercus" in lignes and "ReadWritePaths=-/mnt/sauvegardes" not in lignes
+    assert "ReadWritePaths=-/srv/apercus" in lignes and "ReadWritePaths=-/srv/donnees" not in lignes
     assert "ReadWritePaths=-/srv/skins" not in lignes
 
 
@@ -416,8 +419,7 @@ def test_unites_main_et_console_sans_ecriture_dans_le_code(depot):
     u = _unites(depot)
     for s in ("main", "admin"):
         lignes = u[f"elpis-{s}.service"].splitlines()
-        assert not any(l.startswith("ReadOnlyPaths=") or l in (f"ReadWritePaths={depot}", f"ReadWritePaths=-{depot}")
-                       for l in lignes), s
+        assert not any(l in (f"ReadWritePaths={depot}", f"ReadWritePaths=-{depot}") for l in lignes), s
         assert f"ReadWritePaths=-{depot}/user_db" in lignes and f"ReadWritePaths=-{depot}/backups" not in lignes, s
         assert not any("/apps/core/" in l or l.endswith(("/system_prompts", "/skills")) for l in lignes), s
     assert "ReadWritePaths=-/etc/elpis/config" in u["elpis-admin.service"].splitlines()
@@ -426,14 +428,10 @@ def test_unites_main_et_console_sans_ecriture_dans_le_code(depot):
 
 @pytest.mark.parametrize("chemin", ["/srv/avec espace", "/srv/pour%cent"])
 def test_unites_chemin_a_espace_ou_pourcent_refuse_sans_rien_installer(depot, chemin):
-    texte = _fonctions("_render_units", "_rendre_gabarit", "_ecritures_du_service", "_protection_home", "_chemin_unite", "_valeur_unite", "_mot_unite", "_env_unite_sure", "motif",
-                       "_chemins_hors_depot", "_nettoyer_rendu", "_compte_unite", "_umask_unite", "_env_comptes")
-    talons = f"""
-load_runtime() {{ :; }}; need_core() {{ :; }}; _db_local_unit() {{ :; }}; _https_enabled() {{ return 1; }}
-svc_available() {{ :; }}; chemin_etat_sur() {{ :; }}; base_sure() {{ printf '%s\n' "$1"; }}; svc_spec() {{ SPEC_DIR="$ROOT"; SPEC_CMD=(/bin/true); SPEC_ENV=(); }}
-core_cmd() {{ [ "$*" = "config SKINS_DIR" ] && echo '{chemin}'; return 0; }}; lanceur() {{ :; }}
-SERVICES=(main); VAULT_KEY_SYS=/etc/elpis/vault.key; AUDIT_KEY_SYS=/etc/elpis/audit.key; CONFIG_SYS=/etc/elpis/config
-SANDBOX_DIR=/srv/bacs; CHART_DIR=/srv/g; AUDIT_DIR_SYS=/a; APPLOG_DIR_SYS=/l; NODE=/n
+    texte = _fonctions(*FONCTIONS_RENDU)
+    talons = TALONS_RENDU + f"""
+charger_chemins_separes() {{ DB_FICHIER=/srv/donnees/app.db; CHEMINS_FIXES=("APP_SKINS_DIR={chemin}"); }}
+svc_spec() {{ SPEC_DIR="$ROOT"; SPEC_CMD=(/bin/true); SPEC_ENV=(); }}; SERVICES=(main)
 """
     sortie = depot.parent / "unites-refus"
     sortie.mkdir()

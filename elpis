@@ -92,9 +92,8 @@ GROUPE_JOURNAL="${ELPIS_GROUPE_JOURNAL:-elpis-journal}"
 GROUPE_CLE="${ELPIS_GROUPE_CLE:-elpis-cle}"
 # Mode séparé (un compte par service) : état partagé par main, la console, l'hôte d'outils et l'opérateur.
 GROUPE_DONNEES=elpis-donnees
-# Dossiers d'état déjà jugés d'après leur seul chemin (chemin_etat_sur : 0 accepté, 1 refusé) ; COMPTE_ETAT : compte unique, propriétaire admis.
+# Dossiers d'état déjà jugés d'après leur seul chemin (chemin_etat_sur : 0 accepté, 1 refusé).
 declare -A ETAT_VU=()
-COMPTE_ETAT=""
 # Paires de .env (charger_env) et chemins fixés par les unités à un compte par service (chemins_separes), passés au code que root lance (app_console).
 ENV_PAIRES=(); CHEMINS_FIXES=(); ENV_CHARGE=0; ECARTS_CONFIG=0
 # Token file of the RAG service in separated mode, read only by cles_rendues for the keys of installs that had the RAG.
@@ -709,6 +708,8 @@ cmd_sandbox_dir() {
     [ "$d" != "$(realpath -m -- "$SANDBOX_DIR")" ] || { printf '%s\n' "$SANDBOX_DIR"; return; }
     unites="$(mode_installe)"
     [ -z "$unites" ] || [ "$(id -u)" -eq 0 ] || die "Elpis tourne en services : sudo ./elpis sandbox-dir $d"
+    [ -z "$unites" ] || [ "$unites" = separes ] \
+        || die "Services d'une version précédente sous un seul compte : sudo ./elpis service install d'abord (un compte par service), puis sudo ./elpis sandbox-dir $d ; rien n'est déplacé."
     (chemin_etat_sur "$SANDBOX_DIR") || die "Dossier actuel des sandboxes $SANDBOX_DIR refusé (voir ci-dessus) : rien n'est déplacé."
     _chemin_unite "Dossier des sandboxes" "$d"
     [[ "$d/" != "$SANDBOX_DIR/"* && "$d/" != "$ROOT/"* ]] && (chemin_etat_sur "$d") \
@@ -1000,7 +1001,7 @@ retirer_pid() {
     if [ "$(id -u)" -eq 0 ]; then poser_droits retirer "$RUN_DIR" "$1.pid" || true; else rm -f "$RUN_DIR/$1.pid"; fi  # pid file already gone is fine
 }
 
-# ptrace_restreint MODE : un compte par service : kernel.yama.ptrace_scope = 1 (défaut d'Ubuntu ; réglage de tout l'hôte) dans /etc/sysctl.d/05-elpis-ptrace.conf (trié en premier : une valeur plus stricte d'un autre fichier l'emporte au démarrage), écrit et appliqué seulement quand la valeur est 0 : la console ne trace plus les commandes que root lance sous son compte ; autre mode : fichier retiré (valeur rendue au prochain démarrage).
+# ptrace_restreint separes|retire : un compte par service : kernel.yama.ptrace_scope = 1 (défaut d'Ubuntu ; réglage de tout l'hôte) dans /etc/sysctl.d/05-elpis-ptrace.conf (trié en premier : une valeur plus stricte d'un autre fichier l'emporte au démarrage), écrit et appliqué seulement quand la valeur est 0 : la console ne trace plus les commandes que root lance sous son compte ; retire : fichier retiré (valeur rendue au prochain démarrage).
 ptrace_restreint() {
     local f="$SYS_PREFIXE/etc/sysctl.d/05-${UNIT_PREFIX}-ptrace.conf" v
     rm -f -- "$SYS_PREFIXE/etc/sysctl.d/60-${UNIT_PREFIX}.conf"
@@ -1149,37 +1150,28 @@ _rendre_gabarit() {
     done < "$1"
 }
 
-# _chemins_hors_depot DOSSIER_BASE → lignes « services<TAB>dossier » des dossiers de données que le core place hors du dépôt (il les connaît, pas ce script) ; un compte par service : ceux que les unités fixent (CHEMINS_FIXES) et le dossier de la base, jamais config.json.
+# _chemins_hors_depot DOSSIER_BASE → lignes « services<TAB>dossier » des dossiers de données que les unités fixent (CHEMINS_FIXES), et du dossier de la base ; jamais config.json.
 _chemins_hors_depot() {
-    local nom d e
-    if [ "${MODE_COMPTES:-}" = separes ]; then
-        for e in "${CHEMINS_FIXES[@]}"; do
-            case "${e%%=*}" in
-                APP_MEMORY_DIR|APP_SKILLS_DIR|APP_USER_SKILLS_DIR|APP_SKINS_DIR) printf 'main admin\t%s\n' "${e#*=}" ;;
-                APP_FILE_HISTORY_DIR|APP_OFFICE_CACHE_DIR) printf 'toolhost\t%s\n' "${e#*=}" ;;
-            esac
-        done
-        printf 'main admin\t%s\n' "$1"
-        return 0
-    fi
-    for nom in MEMORY_DIR USER_SKILLS_DIR SKINS_DIR; do
-        d="$(core_cmd config "$nom" 2>/dev/null)" || continue  # unset setting: skipped
-        [ -z "$d" ] || printf 'main admin\t%s\n' "$d"
+    local e
+    for e in "${CHEMINS_FIXES[@]}"; do
+        case "${e%%=*}" in
+            APP_MEMORY_DIR|APP_SKILLS_DIR|APP_USER_SKILLS_DIR|APP_SKINS_DIR) printf 'main admin\t%s\n' "${e#*=}" ;;
+            APP_FILE_HISTORY_DIR|APP_OFFICE_CACHE_DIR) printf 'toolhost\t%s\n' "${e#*=}" ;;
+        esac
     done
-    [ -z "$1" ] || printf 'main admin\t%s\n' "$1"
-    lanceur ecritures
+    printf 'main admin\t%s\n' "$1"
 }
 
-# Dossiers d'état d'un service : lignes ReadWritePaths= (ceux de _chemins_hors_depot, passés en 2e argument, que ce service écrit compris ; pour main et la console, ceux de la racine, config.json étant chez la console, et en mode séparé ni le dossier des sandboxes ni ceux de l'hôte d'outils, en lecture seule même dans user_db) ; chaque chemin validé d'abord (_chemin_unite), puis un dossier refusé d'après son chemin (chemin_etat_sur) est écarté.
+# Dossiers d'état d'un service : lignes ReadWritePaths= (ceux de _chemins_hors_depot, passés en 2e argument, que ce service écrit compris ; pour main et la console, ceux de la racine, config.json étant chez la console, ni le dossier des sandboxes ni ceux de l'hôte d'outils, en lecture seule même dans user_db) ; chaque chemin validé d'abord (_chemin_unite), puis un dossier refusé d'après son chemin (chemin_etat_sur) est écarté.
 _ecritures_du_service() {
     local d s l=() vu=" " ro=() closed=""
     case "$1" in
         main|admin) l=("$DATA_DIR/user_db" "$LOG_DIR" "$DATA_DIR/user_skins" "$DATA_DIR/user_skills" "$CHART_DIR"
                        "$AUDIT_DIR_SYS" "$APPLOG_DIR_SYS")
-                    if [ "$MODE_COMPTES" = separes ]; then ro=("$(fixe APP_FILE_HISTORY_DIR)" "$(fixe APP_OFFICE_CACHE_DIR)"); else l+=("$SANDBOX_DIR"); fi
+                    ro=("$(fixe APP_FILE_HISTORY_DIR)" "$(fixe APP_OFFICE_CACHE_DIR)")
                     [ "$1" = main ] || l+=("$CONFIG_SYS") ;;
         toolhost)   l=("$DATA_DIR/user_db" "$LOG_DIR" "$SANDBOX_DIR" "$CHART_DIR" "$AUDIT_DIR_SYS")
-                    [ "$MODE_COMPTES" != separes ] || closed="$(fixe APP_MEMORY_DIR)" ;;
+                    closed="$(fixe APP_MEMORY_DIR)" ;;
     esac
     while IFS=$'\t' read -r s d; do
         case " $s " in *" $1 "*) l+=("$d") ;; esac
@@ -1218,42 +1210,21 @@ _protection_home() {
 # Retire le dossier de rendu en cours (et celui de « service print ») quand le script s'arrête.
 _nettoyer_rendu() { rm -rf "${STAGE_RENDU:-}" "${TMP_PRINT:-}"; }
 
-# Compte d'une unité (User=, groupes) : un compte par service en mode séparé (Docker à l'hôte d'outils seul), le compte unique sinon.
-_compte_unite() {
-    case "$MODE_COMPTES:$1" in
-        separes:main|separes:admin) echo "User=$UNIT_PREFIX-$1" ;;
-        separes:toolhost) echo "User=$UNIT_PREFIX-toolhost"; if getent group docker >/dev/null; then echo "SupplementaryGroups=docker"; fi ;;
-        *) echo "User=$2" ;;
-    esac
-}
-
-# umask d'une unité : mode séparé, main et console 0007, hôte d'outils 0027 (le groupe des données lit ce qu'il écrit sans pouvoir l'écrire ; le code pose lui-même les modes de ce qu'il partage avec les bacs) ; compte unique : 0027, hôte d'outils 0022.
-_umask_unite() {
-    case "$MODE_COMPTES:$1" in
-        separes:main|separes:admin) echo 0007 ;;
-        separes:toolhost) echo 0027 ;;
-        *:toolhost) echo 0022 ;;
-        *) echo 0027 ;;
-    esac
-}
-
-# Environnement propre au mode des comptes : ELPIS_COMPTES (main, admin, toolhost) ; en mode séparé, les chemins des données fixés (CHEMINS_FIXES : config.json ne les change plus), ELPIS_GROUPE_DONNEES, ELPIS_GROUPE_CLE (main et console : groupe des secrets des sauvegardes distantes) et, pour l'hôte d'outils, les navigateurs des bacs (NAV).
+# Environnement des comptes des services : ELPIS_COMPTES, ELPIS_GROUPE_DONNEES, ELPIS_GROUPE_CLE (main et console : groupe des secrets des sauvegardes distantes), les navigateurs des bacs pour l'hôte d'outils (NAV), puis les chemins des données fixés (CHEMINS_FIXES : config.json ne les change plus).
 _env_comptes() {
     local e
-    case "$1" in main|admin|toolhost) SPEC_ENV+=("ELPIS_COMPTES=$MODE_COMPTES") ;; esac
-    [ "$MODE_COMPTES" = separes ] || return 0
+    SPEC_ENV+=("ELPIS_COMPTES=separes" "ELPIS_GROUPE_DONNEES=$GROUPE_DONNEES")
     case "$1" in
-        main|admin) SPEC_ENV+=("ELPIS_GROUPE_DONNEES=$GROUPE_DONNEES" "ELPIS_GROUPE_CLE=$GROUPE_CLE")
-                    for e in "${CHEMINS_FIXES[@]}"; do _env_unite "$e"; done ;;
-        toolhost) SPEC_ENV+=("ELPIS_GROUPE_DONNEES=$GROUPE_DONNEES"); [ -z "$2" ] || SPEC_ENV+=("PLAYWRIGHT_BROWSERS_PATH=$2")
-                  for e in "${CHEMINS_FIXES[@]}"; do _env_unite "$e"; done ;;
+        main|admin) SPEC_ENV+=("ELPIS_GROUPE_CLE=$GROUPE_CLE") ;;
+        toolhost) [ -z "$2" ] || SPEC_ENV+=("PLAYWRIGHT_BROWSERS_PATH=$2") ;;
     esac
+    for e in "${CHEMINS_FIXES[@]}"; do _env_unite "$e"; done
 }
 
 # Lignes des clés remises par systemd au service S (un compte par service, systemd 250 ou plus) : pour chaque clé de S présente dans le magasin (vu par ce compte), LoadCredentialEncrypted= et sa variable (%d : dossier des credentials du service) ; aucune sinon (fichiers du bloc 5).
 _cles_unite() {
     local n v
-    [ "$MODE_COMPTES" = separes ] && cles_systemd || return 0
+    cles_systemd || return 0
     for n in $(cles_du_service "$1"); do
         cle_presente "$n" || { [ "$n" != audit.key ] || warn "unité $1 sans la clé $n (absente de $CLES_SYS) : systemd ne la lui remet pas (sudo ./elpis audit setup, puis sudo ./elpis service install)"; continue; }
         printf 'LoadCredentialEncrypted=%s:%s/%s\n' "$n" "$CLES_SYS" "$n"
@@ -1272,50 +1243,37 @@ _env_retire() {
 # NOM=VALEUR dans l'environnement de l'unité en cours (SPEC_ENV), à la place d'une valeur déjà donnée.
 _env_unite() { _env_retire "${1%%=*}"; SPEC_ENV+=("$1"); }
 
-# Dossier de la base pour root : celui d'APP_DB_PATH (environnement, .env), sinon user_db ; celui du core (DOSSIER, config.json compris) doit être le même, sinon rien, avec la marche à suivre.
-base_sure() {
-    local b="${APP_DB_PATH:-user_db/app.db}"
-    [[ "$b" == /* ]] || b="$DATA_DIR/$b"
-    b="${b%/*}"
-    if [ "$(realpath -m -- "$b")" = "$(realpath -m -- "$1")" ]; then printf '%s\n' "$b"; return 0; fi
-    warn "Base de config.json ($1) non confirmée par APP_DB_PATH (.env) : secrets et droits de ce dossier non posés (APP_DB_PATH=$1/… dans .env, puis sudo ./elpis service install)."
+# Mémoire des comptes (APP_MEMORY_DIR) hors du dossier des sandboxes, que seul l'hôte d'outils écrit avec un compte par service.
+memoire_hors_des_bacs() {
+    case "$(fixe APP_MEMORY_DIR)/" in "$SANDBOX_DIR/"*) die "APP_MEMORY_DIR ($(fixe APP_MEMORY_DIR)) est dans le dossier des sandboxes, que seul l'hôte d'outils écrit avec un compte par service : retirez-le de .env (défaut : user_db/memoire), puis relancez sudo ./elpis service install." ;; esac
 }
 
-# _render_units DOSSIER COMPTE [DOSSIER_TMPFILES] → unités du mode MODE_COMPTES (COMPTE : compte unique, ou opérateur en mode séparé) rendues depuis deploy/systemd/ (UNITS_WANTS, ECRITURES et BASE_DONNEES remplis) ; un compte par service : chemins de .env et du dépôt (charger_chemins_separes), réglages du core lus sous le compte de la console ; chaque valeur rendue validée avant tout filtre, rendue en une passe ; dossier d'exécution partagé dans DOSSIER_TMPFILES s'il est donné ; tout est rendu à part, puis déplacé : un échec ne laisse aucune unité tronquée
+# _render_units DOSSIER OPÉRATEUR [DOSSIER_TMPFILES] → unités à un compte par service rendues depuis deploy/systemd/ (UNITS_WANTS, ECRITURES et BASE_DONNEES remplis) : chemins de .env et du dépôt (charger_chemins_separes), réglages du core lus sous le compte de la console ; chaque valeur rendue validée avant tout filtre, rendue en une passe ; dossier d'exécution partagé dans DOSSIER_TMPFILES s'il est donné ; tout est rendu à part, puis déplacé : un échec ne laisse aucune unité tronquée
 _render_units() {
-    local unit_dir="$1" run_user="$2" tmpfiles_dir="${3:-}" s e repli gabarits="$ROOT/deploy/systemd" ecr db hors=() groupe run nav="" db_unit valeurs=()
+    local unit_dir="$1" run_user="$2" tmpfiles_dir="${3:-}" s e repli gabarits="$ROOT/deploy/systemd" ecr hors=() nav="" db_unit valeurs=()
     local -A GAB
-    UNITS_WANTS=(); MODE_COMPTES="${MODE_COMPTES:-unique}"
-    if [ "$MODE_COMPTES" = separes ]; then need_venv; charger_chemins_separes; else load_runtime; fi
+    UNITS_WANTS=(); MODE_COMPTES=separes
+    need_venv; charger_chemins_separes
     need_core
-    _mot_unite "Compte des services" "$run_user" nom
     STAGE_RENDU="$(mktemp -d)" || die "Dossier temporaire indisponible."
     trap _nettoyer_rendu EXIT
     local stage="$STAGE_RENDU"
     db_unit="$(_db_local_unit)"
     [ -z "$db_unit" ] || motif "$db_unit" '^postgresql(@[0-9]{1,3}-main)?\.service$' \
         || die "Unité de la base : « $db_unit » refusée (postgresql.service ou postgresql@<version>-main.service seulement) : rien n'est installé."
-    if [ "$MODE_COMPTES" = separes ]; then
-        db="$DB_FICHIER"; BASE_DONNEES="${db%/*}"
-        run="2770 root $GROUPE_DONNEES"; nav="$(_navigateurs "$run_user")"; COMPTE_ETAT=""
-        case "$(fixe APP_MEMORY_DIR)/" in "$SANDBOX_DIR/"*) die "APP_MEMORY_DIR ($(fixe APP_MEMORY_DIR)) est dans le dossier des sandboxes, que seul l'hôte d'outils écrit avec un compte par service : retirez-le de .env (défaut : user_db/memoire), puis relancez sudo ./elpis service install." ;; esac
-        avertir_chemins_config
-    else
-        db="$(core_cmd config DB_PATH 2>/dev/null)"; db="${db:-$DATA_DIR/user_db/app.db}"; BASE_DONNEES="$(base_sure "${db%/*}")"  # core unavailable: default path
-        groupe="$(id -gn "$run_user" 2>/dev/null)" || die "Groupe de $run_user introuvable (id -gn)."  # die reports the failure
-        _mot_unite "Groupe de $run_user" "$groupe" nom
-        run="0700 $run_user $groupe"; COMPTE_ETAT="$run_user"
-    fi
-    repli="${db%/*}/.vault.key"
-    ecr="$(_chemins_hors_depot "${db%/*}")"; ECRITURES="$ecr"
+    BASE_DONNEES="${DB_FICHIER%/*}"; nav="$(_navigateurs "$run_user")"
+    memoire_hors_des_bacs
+    avertir_chemins_config
+    repli="$BASE_DONNEES/.vault.key"
+    ecr="$(_chemins_hors_depot "$BASE_DONNEES")"; ECRITURES="$ecr"
     # Toute valeur venue de .env, du core ou du système validée ici, avant le moindre filtre.
     mapfile -t valeurs < <(printf '%s\n' "$ROOT" "$VAULT_KEY_SYS" "$repli" "$AUDIT_KEY_SYS" "$SANDBOX_DIR" \
-        "$CHART_DIR" "${db%/*}" "$nav" "$CLES_SYS"; printf '%s\n' "$ecr" | cut -s -f2)
+        "$CHART_DIR" "$BASE_DONNEES" "$nav" "$CLES_SYS"; printf '%s\n' "$ecr" | cut -s -f2)
     for e in "${valeurs[@]}"; do [ -z "$e" ] || _chemin_unite "Chemin d'unité" "$e"; done
     mapfile -t hors < <(printf '%s\n' "$ecr" | cut -s -f2; printf '%s\n' "${NODE:-}" "$nav"; readlink -f "${PY:-}" 2>/dev/null)  # missing interpreter: no path to check
-    GAB=([PREFIX]="$UNIT_PREFIX" [RUN]="$run" [ROOT]="$ROOT" [DATA]="$DATA_DIR" [BASE]="${db%/*}" [VAULT_KEY_SYS]="$VAULT_KEY_SYS"
-         [VAULT_KEY_REPLI]="$repli" [AUDIT_KEY_SYS]="$AUDIT_KEY_SYS" [AFTER_DB]="${db_unit:+ $db_unit}" [WANTS_DB]="${db_unit:+Wants=$db_unit}" [MOUNT]="$([ "$DATA_DIR" = "$ROOT" ] || printf '%s=%s\n' RequiresMountsFor "$DATA_DIR" AssertPathIsDirectory "$DATA_DIR/user_db")"
-         [PROTECT_HOME]="$(_protection_home "$([ "$MODE_COMPTES" = separes ] && echo "$UNIT_PREFIX-toolhost" || echo "$run_user")" "${hors[@]}")")
+    GAB=([PREFIX]="$UNIT_PREFIX" [RUN]="2770 root $GROUPE_DONNEES" [ROOT]="$ROOT" [DATA]="$DATA_DIR" [BASE]="$BASE_DONNEES" [VAULT_KEY_SYS]="$VAULT_KEY_SYS"
+         [VAULT_KEY_REPLI]="$repli" [AFTER_DB]="${db_unit:+ $db_unit}" [WANTS_DB]="${db_unit:+Wants=$db_unit}" [MOUNT]="$([ "$DATA_DIR" = "$ROOT" ] || printf '%s=%s\n' RequiresMountsFor "$DATA_DIR" AssertPathIsDirectory "$DATA_DIR/user_db")"
+         [PROTECT_HOME]="$(_protection_home "$UNIT_PREFIX-toolhost" "${hors[@]}")")
     for s in "${SERVICES[@]}"; do
         svc_available "$s" || { warn "$s non installé : pas d'unité."; continue; }
         svc_spec "$s"
@@ -1324,9 +1282,10 @@ _render_units() {
         for e in "${SPEC_ENV[@]}"; do _env_unite_sure "$e"; done
         for e in "${SPEC_CMD[@]}"; do _mot_unite "Commande de $s" "$e" arg; done
         [[ "${SPEC_CMD[0]:-}" == /* ]] || die "Commande de $s : « ${SPEC_CMD[0]:-} » refusée (chemin absolu attendu, sans préfixe + @ - : !) : rien n'est installé."
-        GAB[COMPTE]="$(_compte_unite "$s" "$run_user")"
+        # Un compte par service, Docker à l'hôte d'outils seul ; umask 0007, 0027 pour l'hôte d'outils (le groupe des données lit sans écrire).
+        GAB[COMPTE]="User=$UNIT_PREFIX-$s"; GAB[UMASK]=0007
+        [ "$s" != toolhost ] || { GAB[UMASK]=0027; ! getent group docker >/dev/null || GAB[COMPTE]+=$'\nSupplementaryGroups=docker'; }
         GAB[CLES]="$(_cles_unite "$s")"
-        GAB[UMASK]="$(_umask_unite "$s")"
         GAB[WORKDIR]="$SPEC_DIR"
         GAB[EXEC]="$(printf '%q ' "${SPEC_CMD[@]}")"
         GAB[ENV]="$(for e in "${SPEC_ENV[@]}"; do printf 'Environment="%s"\n' "$e"; done)"
@@ -1426,29 +1385,25 @@ navigateurs_bac() {
     PLAYWRIGHT_BROWSERS_PATH="$copie"
 }
 
-# Mode des comptes (MODE_COMPTES) pour print et install : unique sur demande (ELPIS_COMPTE_UNIQUE=1), repli si le dépôt, ou sous root le code ou Node, est fermé au compte de main déjà créé, séparé sinon.
+# Comptes des services (MODE_COMPTES=separes) pour print et install : refus, avec la marche à suivre, si le dépôt, ou sous root le code ou Node, est fermé au compte de main déjà créé.
 mode_des_comptes() {
     local ferme
     MODE_COMPTES=separes
-    if [ "${ELPIS_COMPTE_UNIQUE:-0}" = 1 ]; then MODE_COMPTES=unique
-    elif ferme="$(dossier_ferme "$ROOT" || dossier_ferme "$DATA_DIR")"; then avertir_repli "$ferme"
-    elif [ "$(id -u)" -eq 0 ] && id -u "$UNIT_PREFIX-main" >/dev/null 2>&1 \
-            && ferme="$(chemin_refuse "$UNIT_PREFIX-main" r "$ROOT/elpis" r "$CORE_DIST/main.mjs" x "$NODE")"; then
-        avertir_repli "$ferme"
-    fi
+    ferme="$(dossier_ferme "$ROOT" || dossier_ferme "$DATA_DIR")" \
+        || { [ "$(id -u)" -eq 0 ] && id -u "$UNIT_PREFIX-main" >/dev/null 2>&1 \
+             && ferme="$(chemin_refuse "$UNIT_PREFIX-main" r "$ROOT/elpis" r "$CORE_DIST/main.mjs" x "$NODE")"; } || return 0
+    remettre_services
+    die "Un compte par service impossible : $ferme n'est pas accessible aux comptes des services (ou sa sonde a échoué) ; unités et services remis tels quels. Installez dans /opt/elpis, ou rendez les dossiers parents traversables et le code lisible par les autres comptes (docs/operations/service-accounts.md), puis relancez sudo ./elpis service install."
 }
 
-# Mode séparé impossible (chemin lu par les services fermé aux autres comptes) : repli sur un compte unique, avec la marche à suivre.
-avertir_repli() {
-    if [ "${SEPARE_ACQUIS:-0}" = 1 ]; then
-        systemctl start "${UNIT_PREFIX}.target" || warn "Services non relancés : ./elpis start une fois corrigé."
-        die "Un compte par service est en place, mais $1 n'est pas accessible à $UNIT_PREFIX-main (ou sa sonde a échoué) : rien n'est changé (unités et services remis tels quels). Rendez-le accessible aux autres comptes (docs/operations/service-accounts.md) et relancez, ou passez à un seul compte explicitement : sudo ELPIS_COMPTE_UNIQUE=1 ./elpis service install."
-    fi
-    MODE_COMPTES=repli
-    warn "Un compte par service impossible : $1 n'est pas accessible aux autres comptes. Services sous un seul compte (repli). Pour en changer : installation dans /opt/elpis, ou dossiers parents traversables et code lisible par les autres comptes (docs/operations/service-accounts.md), puis sudo ./elpis service install."
+# service install arrêté avant toute étape sans retour (RELANCER posé par lui, 1 si la cible tournait) : réglage ptrace retiré sans unités à un compte par service, services remis en marche s'ils tournaient.
+remettre_services() {
+    [ -n "${RELANCER:-}" ] || return 0
+    [ "$(mode_installe)" = separes ] || ptrace_restreint retire
+    [ "$RELANCER" != 1 ] || systemctl start "${UNIT_PREFIX}.target" || warn "Services non relancés : sudo systemctl start ${UNIT_PREFIX}.target une fois corrigé."
 }
 
-# Comptes du mode séparé, sans rien changer de ce qui est déjà en place (un compte existant doit être un compte système sans shell) : groupes, comptes système de main, de la console et de l'hôte d'outils (sans shell, groupe primaire des données), clé à main et à la console, journaux aux trois, opérateur dans le groupe des données.
+# Comptes du mode séparé, sans rien changer de ce qui est déjà en place (un compte existant doit être un compte système sans shell) : groupes, comptes système de main, de la console et de l'hôte d'outils (sans shell, groupe primaire des données), dossier de l'hôte d'outils.
 comptes_separes() {
     local s u g maison
     for g in "$GROUPE_DONNEES" "$GROUPE_CLE" "$GROUPE_JOURNAL"; do
@@ -1467,7 +1422,12 @@ comptes_separes() {
             usermod -g "$g" "$u" || return 1
         fi
     done
-    dossier_sur "$SYS_PREFIXE/var/lib/$UNIT_PREFIX-toolhost" 0700 "$UNIT_PREFIX-toolhost" "$GROUPE_DONNEES" || return 1
+    dossier_sur "$SYS_PREFIXE/var/lib/$UNIT_PREFIX-toolhost" 0700 "$UNIT_PREFIX-toolhost" "$GROUPE_DONNEES"
+}
+
+# membres_separes OPÉRATEUR : groupes des comptes des services, une fois leur accès au code vérifié : clé à main et à la console seules (un ancien compte unique en sort), journaux aux trois, opérateur dans le groupe des données.
+membres_separes() {
+    local s
     membres_exacts "$GROUPE_CLE" "$UNIT_PREFIX-main" "$UNIT_PREFIX-admin" || return 1
     for s in main admin toolhost; do membre "$UNIT_PREFIX-$s" "$GROUPE_JOURNAL" || return 1; done
     membre "$1" "$GROUPE_DONNEES"
@@ -1501,13 +1461,13 @@ chemin_etat_sur() {
     return 1
 }
 
-# Dossier d'état accepté d'après son chemin (chemin_etat_sur) mis à PROPRIO:GROUPE (root et le groupe des données par défaut) en MODE par deploy/droits.py, au moment même (aucun verdict gardé) ; ADMIS : propriétaires actuels admis ; dans le dépôt ou sous SOUS (dossier géré qui le contient, déjà posé), créé s'il manque ; ailleurs, existant, à un compte d'Elpis, au compte unique (COMPTE_ETAT) ou à root:<groupe des données>.
+# Dossier d'état accepté d'après son chemin (chemin_etat_sur) mis à PROPRIO:GROUPE (root et le groupe des données par défaut) en MODE par deploy/droits.py, au moment même (aucun verdict gardé) ; ADMIS : propriétaires actuels admis ; dans le dépôt ou sous SOUS (dossier géré qui le contient, déjà posé), créé s'il manque ; ailleurs, existant, à un compte d'Elpis ou à root:<groupe des données>.
 dossier_donnees() {
     local opts=(--admis "$3" --creer)
     chemin_etat_sur "$1" || return 1
     case "$1/" in
         "$DATA_DIR/"*) ;;
-        *) [ -n "${6:-}" ] || opts=(--admis "$UNIT_PREFIX-main $UNIT_PREFIX-admin $UNIT_PREFIX-toolhost ${COMPTE_ETAT:-}" --groupe-racine "$GROUPE_DONNEES") ;;
+        *) [ -n "${6:-}" ] || opts=(--admis "$UNIT_PREFIX-main $UNIT_PREFIX-admin $UNIT_PREFIX-toolhost" --groupe-racine "$GROUPE_DONNEES") ;;
     esac
     poser_droits dossier "$1" "$2" "${4:-root}" "${5:-$GROUPE_DONNEES}" "${opts[@]}" ${6:+--sous "$6"}
 }
@@ -1607,7 +1567,7 @@ droits_separes() {
     return "$e"
 }
 
-# Compte unique, à chaque passage, services arrêtés : dossiers d'état acceptés d'après leur chemin (base, sandboxes hors des /work de leurs comptes, journaux, cache des graphiques, dossiers hors du dépôt) rendus au compte COMPTE en 0700 par deploy/droits.py, contenu u+rwX à lui (ce qui était à root, à un ancien compte ANCIENS ou à un compte d'Elpis ; dossier de l'agent d'un compte sans son contenu, instantanés à part), secrets de la base à lui seul ; aucun lien suivi.
+# Compte unique (sans systemd, après le retrait des services), services arrêtés : dossiers d'état acceptés d'après leur chemin (base, sandboxes hors des /work de leurs comptes, journaux, cache des graphiques, dossiers hors du dépôt) rendus au compte COMPTE en 0700 par deploy/droits.py, contenu u+rwX à lui (ce qui était à root, à un ancien compte ANCIENS ou à un compte d'Elpis ; dossier de l'agent d'un compte sans son contenu, instantanés à part), secrets de la base à lui seul ; aucun lien suivi.
 droits_unique() {
     local base="$1" u="$2" g d c e=0 comptes="root $2 ${3:-} $UNIT_PREFIX-main $UNIT_PREFIX-admin $UNIT_PREFIX-toolhost" liste=() sauf
     g="$(id -gn "$u")" || return 1
@@ -1623,9 +1583,9 @@ droits_unique() {
     return "$e"
 }
 
-# Dossiers d'état d'un compte par service (chemins de .env et du dépôt, et ceux de l'hôte d'outils hors du dépôt : historique des fichiers, cache des aperçus) rendus et fermés au compte COMPTE par droits_unique, ANCIENS repris : au retour à un seul compte et au retrait des services, avant d'y rendre la moindre clé.
+# Dossiers d'état d'un compte par service (chemins de .env et du dépôt, et ceux de l'hôte d'outils hors du dépôt : historique des fichiers, cache des aperçus) rendus et fermés au compte COMPTE par droits_unique, ANCIENS repris : au retrait des services, avant d'y rendre la moindre clé.
 rendre_dossiers_separes() {
-    ( chemins_separes && ECRITURES="$(MODE_COMPTES=separes _chemins_hors_depot "${DB_FICHIER%/*}" | awk -F'\t' '$1 == "toolhost"')" \
+    ( chemins_separes && ECRITURES="$(_chemins_hors_depot "${DB_FICHIER%/*}" | awk -F'\t' '$1 == "toolhost"')" \
         && droits_unique "${DB_FICHIER%/*}" "$1" "${2:-}" )
 }
 
@@ -1692,24 +1652,17 @@ deplacer_memoire() {
         || warn "Mémoire de comptes pas toute reprise de $1 (voir ci-dessus) : à reprendre à la main."
 }
 
-# ranger_cfg COMPTE ARGUMENT… : deploy/configure.py --ranger-secrets ARGUMENT… sous le propriétaire de config.json : la console en mode séparé (app_console), le compte unique COMPTE sinon (runuser, hors du terminal de root).
-ranger_cfg() {
-    local c="$1"; shift
-    if [ "$MODE_COMPTES" = separes ]; then app_console "$PY" "$ROOT/deploy/configure.py" --ranger-secrets "$@"
-    else (cd / && _hors_terminal runuser -u "$c" -- "$PY" "$ROOT/deploy/configure.py" --ranger-secrets "$@"); fi
-}
-
-# Secrets de config.json rangés sans prendre de chemin à config.json, en deux temps : deploy/configure.py --ranger-secrets --garder les donne par un tube sous son propriétaire COMPTE, sans les retirer ; root les écrit (deploy/droits.py ranger, cibles vérifiées avant) près de la base de confiance, ou en clés remises par systemd, et les vérifie ; puis --retirer ôte de config.json les seuls secrets écrits, s'ils n'ont pas changé ; enfin le config.json.bak resté dans le dépôt est retiré.
+# Secrets de config.json rangés sans prendre de chemin à config.json, en deux temps : deploy/configure.py --ranger-secrets --garder les donne par un tube sous le compte de la console, sans les retirer ; root les écrit (deploy/droits.py ranger, cibles vérifiées avant) près de la base de confiance, ou en clés remises par systemd, et les vérifie ; puis --retirer ôte de config.json les seuls secrets écrits, s'ils n'ont pas changé ; enfin le config.json.bak resté dans le dépôt est retiré.
 ranger_secrets() {
-    local c="$1" f sortie liste rc magasin=() cibles=() cles=()
+    local f sortie liste rc magasin=() cibles=() cles=()
     [ -n "$BASE_DONNEES" ] || return 1
     cibles=("$BASE_DONNEES/.session_secret" "$BASE_DONNEES/.encryption_key")
-    if [ "$MODE_COMPTES" = separes ] && cles_systemd; then magasin=(--magasin "$CLES_SYS"); cibles=(); fi
+    if cles_systemd; then magasin=(--magasin "$CLES_SYS"); cibles=(); fi
     for f in ${cibles[@]+"${cibles[@]}"}; do
         [ -d "${f%/*}" ] && [ ! -L "${f%/*}" ] && [ ! -L "$f" ] && { [ ! -e "$f" ] || [ -f "$f" ]; } \
             || { warn "$f : dossier absent, lien ou fichier spécial : secrets laissés dans config.json (à vérifier, puis sudo ./elpis service install)."; return 1; }
     done
-    sortie="$(ranger_cfg "$c" --sortie - --garder)"; rc=$?
+    sortie="$(app_console "$PY" "$ROOT/deploy/configure.py" --ranger-secrets --sortie - --garder)"; rc=$?
     if [ "$rc" -ne 0 ]; then
         warn "Secrets de config.json non rangés (deploy/configure.py --ranger-secrets, code $rc) : relancez sudo ./elpis service install une fois corrigé."
         return 1
@@ -1718,7 +1671,7 @@ ranger_secrets() {
     [ "$rc" -eq 0 ] || warn "Secrets de config.json pas tous écrits (voir ci-dessus) : ceux-là restent dans config.json ; relancez sudo ./elpis service install une fois corrigé."
     mapfile -t cles < <(printf '%s\n' "$liste" | grep -xE 'app\.(session_secret|encryption_key)')
     if [ "${#cles[@]}" -gt 0 ]; then
-        printf '%s' "$sortie" | ranger_cfg "$c" --retirer "${cles[@]}" \
+        printf '%s' "$sortie" | app_console "$PY" "$ROOT/deploy/configure.py" --ranger-secrets --retirer "${cles[@]}" \
             || { warn "Secrets rangés mais pas tous retirés de config.json (voir ci-dessus) : relancez sudo ./elpis service install."; rc=1; }
     fi
     [ ! -f "$ROOT/config.json.bak" ] || [ -L "$ROOT/config.json.bak" ] || rm -f -- "$ROOT/config.json.bak"
@@ -1743,34 +1696,33 @@ cles_vers_systemd() {
     return "$e"
 }
 
-# cles_rendues COMPTE GROUPE : clés remises par systemd que le mode en place n'emploie pas (retour à un compte, retrait des services, systemd trop ancien) rendues à leurs fichiers du compte unique, sans suivre de lien : clés du coffre et du journal 0440 root:GROUPE dans /etc/elpis, clé de chiffrement et secret de session 0600 à COMPTE près de la base des unités séparées, jeton du RAG 0600 à COMPTE dans user_db/.rag_service_token, où le compte unique le lit (mode séparé sans clés de systemd : à root dans /etc/elpis), un fichier différent déjà là remplacé par le jeton en service, clé d'API de Qdrant retirée (un seul compte : Qdrant sans clé) ; une cible différente garde la clé ; magasin retiré une fois vide ; rien sans magasin.
+# cles_rendues COMPTE GROUPE : clés remises par systemd que le mode en place n'emploie pas (retrait des services, systemd trop ancien) rendues à leurs fichiers, sans suivre de lien : clés du coffre et du journal 0440 root:GROUPE dans /etc/elpis, clé de chiffrement et secret de session 0600 à COMPTE près de la base des unités séparées, jeton du RAG 0600 à COMPTE dans user_db/.rag_service_token (un compte par service : à root dans /etc/elpis), un fichier différent déjà là remplacé par le jeton en service, clé d'API de Qdrant retirée ; une cible différente garde la clé ; magasin retiré une fois vide ; rien sans magasin.
 cles_rendues() {
-    local proprio="$1" g="$2" gb base jeton="$DATA_DIR/user_db/.rag_service_token" jp="$1" jg e=0
+    local proprio="$1" g="$2" gb base jeton="$DATA_DIR/user_db/.rag_service_token" e=0
     [ -d "$CLES_SYS" ] || return 0
     command -v systemd-creds >/dev/null 2>&1 || { warn "systemd-creds absent : clés de $CLES_SYS non déchiffrables (installez systemd, ou remettez leurs copies hors de la machine à leurs emplacements)."; return 1; }
     gb="$(id -gn "$proprio")" || return 1
-    jg="$gb"; [ "${MODE_COMPTES:-}" != separes ] || { jeton="$JETON_RAG_SYS"; jp=root; jg=root; }
+    [ "${MODE_COMPTES:-}" != separes ] || jeton="$JETON_RAG_SYS"
     base="$(chemins_separes >/dev/null && dirname -- "$DB_FICHIER")" && [ -n "$base" ] || return 1
     poser_droits cle-rendre "$CLES_SYS" vault.key "$VAULT_KEY_SYS" root "$g" 0440 || e=1
     poser_droits cle-rendre "$CLES_SYS" audit.key "$AUDIT_KEY_SYS" root "$g" 0440 || e=1
     poser_droits cle-rendre "$CLES_SYS" encryption.key "$base/.encryption_key" "$proprio" "$gb" 0600 || e=1
     poser_droits cle-rendre "$CLES_SYS" session.secret "$base/.session_secret" "$proprio" "$gb" 0600 || e=1
-    poser_droits cle-rendre "$CLES_SYS" rag.token "$jeton" "$jp" "$jg" 0600 --remplacer || e=1
+    poser_droits cle-rendre "$CLES_SYS" rag.token "$jeton" "$proprio" "$gb" 0600 --remplacer || e=1
     poser_droits cle-rendre "$CLES_SYS" qdrant.key - root root 0600 || e=1
     [ "$e" -eq 0 ] || return 1
     rmdir -- "$CLES_SYS" 2>/dev/null || { warn "$CLES_SYS non vide : gardé (à vérifier)."; return 1; }  # non-empty folder is reported by warn
     info "Clés de la plateforme rendues à leurs fichiers ; $CLES_SYS retiré."
 }
 
-# Retrait des services : clés remises par systemd rendues à l'opérateur (compte unique d'un ./elpis start ou d'une prochaine installation) et au groupe de sa clé ; sous-shell : un .env refusé n'arrête que cette étape.
+# Retrait des services : clés remises par systemd rendues à l'opérateur (compte d'un ./elpis start) et au groupe de sa clé ; sous-shell : un .env refusé n'arrête que cette étape.
 cles_au_retrait() { ( op="$(operateur)"; charger_env_sur && groupe_de_cle "$op" && cles_rendues "$op" "$GRP_CLE" ); }
 
-# config.json chez la console (COMPTE : compte unique ou opérateur ; ADMIS : anciens propriétaires) : déplacé dans CONFIG_SYS avec .bak (0600, à elle seule) et .lock, lien laissé à sa place ; un fichier ordinaire remis à la place du lien (sed -i…) l'emporte ; dossier et fichier à la console en mode séparé, au compte unique sinon ; jamais un déplacement dans un lien.
+# config_vers_console ADMIS [COMPTE] : config.json déplacé dans CONFIG_SYS avec .bak (0600) et .lock, lien laissé à sa place ; un fichier ordinaire remis à la place du lien (sed -i…) l'emporte ; dossier et fichiers à la console (2750, 0640 au groupe des données), ou à COMPTE seul (0700, 0600 : retrait des services) ; ADMIS : anciens propriétaires ; jamais un déplacement dans un lien.
 config_vers_console() {
-    local lien="$ROOT/config.json" d="$CONFIG_SYS" f proprio="$1" groupe md=0700 mf=0600
-    if [ "$MODE_COMPTES" = separes ]; then proprio="$UNIT_PREFIX-admin"; groupe="$GROUPE_DONNEES"; md=2750; mf=0640
-    else groupe="$(id -gn "$1")" || return 1; fi
-    dossier_sur "$d" "$md" "$proprio" "$groupe" "$2" || return 1
+    local lien="$ROOT/config.json" d="$CONFIG_SYS" f proprio="${2:-$UNIT_PREFIX-admin}" groupe="$GROUPE_DONNEES" md=2750 mf=0640
+    [ -z "${2:-}" ] || { groupe="$(id -gn "$2")" && md=0700 && mf=0600; } || return 1
+    dossier_sur "$d" "$md" "$proprio" "$groupe" "$1" || return 1
     if [ -L "$lien" ]; then
         [ "$(readlink -- "$lien")" = "$d/config.json" ] || { warn "$lien : lien vers $(readlink -- "$lien"), pas vers $d/config.json : laissé (à vérifier)."; return 1; }
     elif [ -f "$lien" ]; then
@@ -1804,68 +1756,44 @@ cmd_service() {
     command -v systemctl >/dev/null || die "systemd absent."
     case "$action" in
         install)
-            # Mode : un compte par service, sauf ELPIS_COMPTE_UNIQUE=1 (unique) ou chemin lu par les services fermé aux autres comptes (repli) ; ELPIS_USER : l'opérateur, ou le compte unique (celui des unités en place par défaut, invite comprise).
-            local unique run_user ans ancien ecrivain
-            # Root ne lance pas le core avant de connaître le mode : .env vérifié et lu, Node ; les chemins viennent avec les unités.
+            # Un compte par service ; ELPIS_USER : l'opérateur, qui administre Elpis.
+            local run_user ancien
+            # Root ne lance pas le core : .env vérifié et lu, Node ; les chemins viennent avec les unités.
             need_venv
             charger_env_sur
             NODE="$(node_bin)"
             need_core
-            unique="$(compte_unique)"
+            run_user="${ELPIS_USER:-$(operateur)}"
+            [ -n "$run_user" ] && [ "$run_user" != root ] && id "$run_user" >/dev/null 2>&1 \
+                || die "Opérateur inconnu (compte qui administre Elpis, mis dans le groupe $GROUPE_DONNEES) : lancez via sudo depuis votre compte, ou ELPIS_USER=nom."
+            # Avant d'arrêter quoi que ce soit : nom de l'opérateur (listes de comptes), chemins de .env et mémoire hors des sandboxes, vérifiés comme pour les unités.
+            _mot_unite "Opérateur" "$run_user" nom
+            ( chemins_separes && memoire_hors_des_bacs ) || exit 1
             ancien="$(compte_services) $(stat -c %U -- "$AUDIT_DIR_SYS" 2>/dev/null)"  # folder absent: no extra account
-            # Avant toute sonde sous un compte des services : services arrêtés (main tuerait ou tracerait les sondes de son compte) et ptrace limité ; un compte par service déjà en place ne retombe jamais sur un seul compte sans ELPIS_COMPTE_UNIQUE=1.
-            SEPARE_ACQUIS=0; { [ "$(mode_installe)" = separes ] || id -u "$UNIT_PREFIX-main" >/dev/null 2>&1; } && SEPARE_ACQUIS=1
+            # Avant toute sonde sous un compte des services : services arrêtés (main tuerait ou tracerait les sondes de son compte) et ptrace limité ; remis tels quels si l'installation s'arrête avant de rien changer d'autre.
+            RELANCER=0; if systemctl is-active --quiet "${UNIT_PREFIX}.target"; then RELANCER=1; fi
             systemctl stop "${UNIT_PREFIX}.target" "${UNIT_PREFIX}-*.service" >/dev/null 2>&1 || true  # units may not exist yet
-            [ "${ELPIS_COMPTE_UNIQUE:-0}" = 1 ] || ptrace_restreint separes || true  # hardening is optional here; ptrace_restreint reports itself
+            ptrace_restreint separes || true  # hardening is optional here; ptrace_restreint reports itself
             mode_des_comptes
-            if [ "$MODE_COMPTES" = separes ]; then
-                run_user="${ELPIS_USER:-${SUDO_USER:-$(stat -c %U -- "$ROOT")}}"
-                [ -n "$run_user" ] && [ "$run_user" != root ] && id "$run_user" >/dev/null 2>&1 \
-                    || die "Opérateur inconnu (compte qui administre Elpis, mis dans le groupe $GROUPE_DONNEES) : lancez via sudo depuis votre compte, ou ELPIS_USER=nom."
-                comptes_separes "$run_user" || die "Comptes des services non préparés (voir ci-dessus)."
-                mode_des_comptes
-            fi
-            if [ "$MODE_COMPTES" = separes ]; then
-                ecrivain="$UNIT_PREFIX-main"
-                info "Comptes des services : un par service ($UNIT_PREFIX-main, $UNIT_PREFIX-admin, $UNIT_PREFIX-toolhost) ; opérateur $run_user (groupe $GROUPE_DONNEES)."
-                navigateurs_bac "$run_user" \
-                    || warn "Navigateurs de Playwright non copiés pour $UNIT_PREFIX-toolhost (voir ci-dessus) : navigateur des bacs indisponible ; relancez sudo ./elpis service install une fois corrigé."
-            else
-                run_user="${ELPIS_USER:-${unique:-${SUDO_USER:-}}}"
-                if [ -z "${ELPIS_USER:-}" ] && [ -t 0 ]; then
-                    read -r -p "  Utilisateur qui fera tourner les services [${run_user:-?}] : " ans || ans=""
-                    run_user="${ans:-$run_user}"
-                fi
-                if [ -n "$unique" ] && [ "$run_user" != "$unique" ]; then info "Compte des services : $unique → $run_user."; fi
-                [ -n "$run_user" ] && [ "$run_user" != root ] \
-                    || die "Utilisateur de service inconnu : lancez via sudo depuis votre compte, ou ELPIS_USER=nom."
-                id "$run_user" >/dev/null 2>&1 || die "Utilisateur $run_user inexistant (créez-le, ou ELPIS_USER=nom)."
-                ecrivain="$run_user"
-                # Il doit lire le dépôt et piloter Docker (sandbox).
-                (cd / && setsid -w runuser -u "$run_user" -- test -r "$ROOT/elpis") </dev/null >/dev/null 2>&1 \
-                    || die "$run_user ne peut pas lire le dépôt ($ROOT) : choisissez son propriétaire."
-                if getent group docker >/dev/null && ! id -nG "$run_user" | tr ' ' '\n' | grep -qx docker; then
-                    warn "Le groupe docker équivaut à root sur l'hôte : $run_user en deviendra membre. Machine dédiée conseillée (SECURITY.md)."
-                    usermod -aG docker "$run_user" && info "$run_user ajouté au groupe docker."
-                fi
-            fi
-            [ "$MODE_COMPTES" = separes ] || ptrace_restreint "$MODE_COMPTES"
-            # Retour à un seul compte : dossiers d'état du mode séparé (chemins de .env) rendus et fermés au compte unique avant tout le reste, avant d'y rendre la moindre clé.
-            if [ "$MODE_COMPTES" != separes ] && [ "$(mode_installe)" = separes ]; then
-                rendre_dossiers_separes "$run_user" "$ancien" \
-                    || warn "Dossiers d'état du mode séparé non tous rendus à $run_user (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
-            fi
-            # Clés remises par systemd que ce mode n'emploie pas (retour à un compte, systemd trop ancien) : rendues à leurs fichiers avant audit setup, qui en créerait une neuve.
-            if ! { [ "$MODE_COMPTES" = separes ] && cles_systemd; } && ! cles_rendues "$([ "$MODE_COMPTES" = separes ] && echo root || echo "$run_user")" root; then
-                systemctl start "${UNIT_PREFIX}.target" || warn "Services non relancés : ./elpis start une fois corrigé."
+            comptes_separes || { remettre_services; die "Comptes des services non préparés (voir ci-dessus) : unités et services remis tels quels."; }
+            mode_des_comptes
+            info "Comptes des services : un par service ($UNIT_PREFIX-main, $UNIT_PREFIX-admin, $UNIT_PREFIX-toolhost) ; opérateur $run_user (groupe $GROUPE_DONNEES)."
+            navigateurs_bac "$run_user" \
+                || warn "Navigateurs de Playwright non copiés pour $UNIT_PREFIX-toolhost (voir ci-dessus) : navigateur des bacs indisponible ; relancez sudo ./elpis service install une fois corrigé."
+            # Clés remises par systemd qu'il ne peut pas remettre (systemd trop ancien) : rendues à leurs fichiers avant audit setup, qui en créerait une neuve.
+            if ! cles_systemd && ! cles_rendues root root; then
+                remettre_services
                 die "Clés remises par systemd non rendues à leurs fichiers (voir ci-dessus) : unités et services remis tels quels."
             fi
-            audit_setup "$ecrivain" "$ancien" 0 \
+            # Dès ici, plus de retour aux unités en place : groupes des comptes des services posés.
+            membres_separes "$run_user" \
+                || die "Groupes des comptes des services non posés (voir ci-dessus) : services arrêtés ; relancez sudo ./elpis service install une fois corrigé."
+            audit_setup "$UNIT_PREFIX-main" "$ancien" 0 \
                 || warn "Journal de sécurité incomplet (voir ci-dessus) : sudo ./elpis audit setup une fois corrigé."
-            cle_regroupee "$VAULT_KEY_SYS" "$([ "$MODE_COMPTES" = separes ] && echo "$GROUPE_CLE" || echo "${GRP_CLE:-}")" \
+            cle_regroupee "$VAULT_KEY_SYS" "$GROUPE_CLE" \
                 || warn "Clé du coffre $VAULT_KEY_SYS non remise au groupe des services (sudo ./elpis vault setup)."
             # Avant les unités : sans config.json chez la console, main et la console ne pourraient plus l'écrire.
-            config_vers_console "$run_user" "$ancien" || die "config.json non rangé dans $CONFIG_SYS (voir ci-dessus) : unités et services laissés tels quels."
+            config_vers_console "$ancien" || die "config.json non rangé dans $CONFIG_SYS (voir ci-dessus) : unités et services laissés tels quels."
             # Données encore dans le code : déplacées dans /var/lib/<préfixe> après les étapes qui peuvent arrêter service install, avant celles qui suivent leurs chemins ; processus lancés à la main arrêtés d'abord.
             if [ "$DATA_DIR" = "$ROOT" ] && [ -d "$ROOT/user_db" ]; then
                 COMPTES_ARRET="$ancien $run_user" cmd_stop || true  # processes started by hand may be absent
@@ -1873,11 +1801,11 @@ cmd_service() {
                     || die "Données laissées dans $ROOT (voir ci-dessus) : services arrêtés ; relancez sudo ./elpis service install une fois corrigé."
                 lire_env
             fi
-            if [ "$MODE_COMPTES" = separes ] && cles_systemd; then
+            if cles_systemd; then
                 # Clés remises par systemd : rangées avant le rendu (valeurs de config.json d'abord, prises pour une clé absente seulement), les unités ne portant que les clés présentes ; processus lancés à la main arrêtés d'abord.
                 COMPTES_ARRET="$ancien $run_user" cmd_stop || true  # processes started by hand may be absent
                 chemins_separes; BASE_DONNEES="${DB_FICHIER%/*}"
-                { magasin_cles && ranger_secrets "$UNIT_PREFIX-admin"; } \
+                { magasin_cles && ranger_secrets; } \
                     || warn "Secrets de config.json non rangés (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
                 cles_vers_systemd "$run_user" "$ancien" \
                     || warn "Clés de la plateforme incomplètes dans $CLES_SYS (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
@@ -1894,39 +1822,27 @@ cmd_service() {
             systemctl daemon-reload
             systemctl enable "${UNITS_WANTS[@]}" "${UNIT_PREFIX}.target" >/dev/null
             # Les processus lancés à la main laisseraient les ports occupés ; le core peut prendre 300 s.
-            { [ "$MODE_COMPTES" = separes ] && cles_systemd; } || COMPTES_ARRET="$ancien $run_user" cmd_stop || true
+            cles_systemd || COMPTES_ARRET="$ancien $run_user" cmd_stop || true
             # Cible arrêtée : le contenu de /run/<préfixe> garderait l'ancien propriétaire si le compte change ; droits posés services arrêtés.
             systemctl stop "${UNIT_PREFIX}.target" || warn "Cible ${UNIT_PREFIX}.target non arrêtée (voir ci-dessus)."
             [ ! -d "/run/${UNIT_PREFIX}" ] || find "/run/${UNIT_PREFIX}" -xdev -mindepth 1 -delete || warn "/run/${UNIT_PREFIX} non vidé (voir ci-dessus) : propriétaires possiblement anciens."
-            { [ "$MODE_COMPTES" = separes ] && cles_systemd; } || ranger_secrets "$([ "$MODE_COMPTES" = separes ] && echo "$UNIT_PREFIX-admin" || echo "$run_user")" \
+            cles_systemd || ranger_secrets \
                 || warn "Secrets de config.json non rangés (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
-            if [ "$MODE_COMPTES" = separes ]; then
-                deplacer_memoire "$SANDBOX_DIR" "$(fixe APP_MEMORY_DIR)" "" "$run_user $ancien"
-                adopter_skills "$SANDBOX_DIR" "$(fixe APP_USER_SKILLS_DIR)"
-                adopt_global_skills "$(fixe APP_SKILLS_DIR)"
-                adopt_prompt_edits
-                arreter_conteneurs_bacs "$SANDBOX_DIR" \
-                    || warn "Conteneurs des sandboxes pas tous arrêtés (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
-                # Secret de session créé ici (0640 au groupe de la clé) : créé par main, il resterait illisible pour la console ; clés remises par systemd : déjà au magasin.
-                cles_systemd || [ -n "${APP_SESSION_SECRET:-}" ] || [ -z "$BASE_DONNEES" ] || poser_droits secret "$BASE_DONNEES" .session_secret \
-                    || warn "Secret de session non créé dans $BASE_DONNEES (voir ci-dessus)."
-                droits_separes "$BASE_DONNEES" "$run_user" "$ancien" || warn "Droits du mode séparé incomplets (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
-            else
-                adopt_global_skills "$(core_cmd config SKILLS_DIR 2>/dev/null)"  # empty value: adopt_global_skills skips
-                adopt_prompt_edits
-                droits_unique "$BASE_DONNEES" "$run_user" "$ancien" \
-                    || warn "Droits du compte unique incomplets (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
-                deplacer_memoire "$SANDBOX_DIR" "$(core_cmd config MEMORY_DIR 2>/dev/null)" "$run_user"  # empty value: deplacer_memoire skips
-            fi
+            deplacer_memoire "$SANDBOX_DIR" "$(fixe APP_MEMORY_DIR)" "" "$run_user $ancien"
+            adopter_skills "$SANDBOX_DIR" "$(fixe APP_USER_SKILLS_DIR)"
+            adopt_global_skills "$(fixe APP_SKILLS_DIR)"
+            adopt_prompt_edits
+            arreter_conteneurs_bacs "$SANDBOX_DIR" \
+                || warn "Conteneurs des sandboxes pas tous arrêtés (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
+            # Secret de session créé ici (0640 au groupe de la clé) : créé par main, il resterait illisible pour la console ; clés remises par systemd : déjà au magasin.
+            cles_systemd || [ -n "${APP_SESSION_SECRET:-}" ] || [ -z "$BASE_DONNEES" ] || poser_droits secret "$BASE_DONNEES" .session_secret \
+                || warn "Secret de session non créé dans $BASE_DONNEES (voir ci-dessus)."
+            droits_separes "$BASE_DONNEES" "$run_user" "$ancien" || warn "Droits du mode séparé incomplets (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
             if compgen -G "$DATA_DIR/logs/audit/audit-*.jsonl" >/dev/null; then
-                audit_deplacer "$ecrivain" || warn "Fichiers de logs/audit non déplacés (voir ci-dessus)."
+                audit_deplacer "$UNIT_PREFIX-main" || warn "Fichiers de logs/audit non déplacés (voir ci-dessus)."
             fi
             systemctl restart "${UNIT_PREFIX}.target"
-            if [ "$MODE_COMPTES" = separes ]; then
-                ok "Services installés et démarrés, un compte par service (opérateur $run_user) : systemctl status ${UNIT_PREFIX}.target"
-            else
-                ok "Services installés et démarrés (utilisateur $run_user, compte unique : $MODE_COMPTES) : systemctl status ${UNIT_PREFIX}.target"
-            fi
+            ok "Services installés et démarrés, un compte par service (opérateur $run_user) : systemctl status ${UNIT_PREFIX}.target"
             ;;
         remove)
             local etait; etait="$(mode_installe)"
@@ -1937,10 +1853,10 @@ cmd_service() {
             done
             rm -f "$unit_dir/${UNIT_PREFIX}.target" "/etc/tmpfiles.d/${UNIT_PREFIX}.conf"
             rm -rf "/run/${UNIT_PREFIX}"
-            # Comme au retour à un seul compte : dossiers d'état d'un compte par service rendus et fermés à l'opérateur avant d'y rendre la moindre clé.
+            # Dossiers d'état d'un compte par service, puis config.json, rendus et fermés à l'opérateur avant d'y rendre la moindre clé.
             if [ "$etait" = separes ]; then
-                ( op="$(operateur)"; charger_env_sur && rendre_dossiers_separes "$op" "" ) \
-                    || warn "Dossiers d'état non tous rendus à l'opérateur (voir ci-dessus) : relancez sudo ./elpis service remove une fois corrigé."
+                ( op="$(operateur)"; charger_env_sur && rendre_dossiers_separes "$op" "" && config_vers_console "$UNIT_PREFIX-admin" "$op" ) \
+                    || warn "Dossiers d'état ou config.json non tous rendus à l'opérateur (voir ci-dessus) : relancez sudo ./elpis service remove une fois corrigé."
             fi
             [ ! -d "$CLES_SYS" ] || cles_au_retrait \
                 || warn "Clés remises par systemd non toutes rendues à leurs fichiers (voir ci-dessus) : $CLES_SYS gardé ; relancez sudo ./elpis service remove une fois corrigé."
@@ -1952,7 +1868,7 @@ cmd_service() {
             # Refreshes the toolhost copy of the operator's browsers (separated accounts) when a copy is in use; called by cmd_upgrade.
             [ "$(mode_installe)" = separes ] && [ -d "$SYS_PREFIXE/var/lib/$UNIT_PREFIX-toolhost/ms-playwright" ] || return 0
             charger_env_sur
-            local op="${ELPIS_USER:-${SUDO_USER:-$(stat -c %U -- "$ROOT")}}"
+            local op="${ELPIS_USER:-$(operateur)}"
             [ -d "$(_navigateurs "$op")" ] || die "Navigateurs de Playwright de $op introuvables : ./elpis upgrade ou cd services/browser && ./node_modules/.bin/playwright install --only-shell chromium, puis sudo ./elpis service install."
             navigateurs_bac "$op" || die "Navigateurs de Playwright non copiés pour $UNIT_PREFIX-toolhost (voir ci-dessus)."
             ;;
@@ -2224,7 +2140,7 @@ except Exception: print(100)' "$ROOT/config.json" 2>/dev/null)"  # unreadable co
     [ "$n" -gt 0 ] || info "navigateur dans le bac : aucun service en marche (démarré au premier outil pw_* d'un compte)"
 }
 
-# Comptes des services (unités installées) : un par service, un seul choisi, repli ou unités d'avant ce réglage (marche à suivre) ; en mode séparé, groupe des données de cette session et droits des dossiers partagés (de backups/, le mode seul) ; appelée par cmd_doctor (compteur bad).
+# Comptes des services (unités installées) : un par service, ou unités d'une version précédente sous un seul compte (marche à suivre) ; en mode séparé, groupe des données de cette session et droits des dossiers partagés (de backups/, le mode seul) ; appelée par cmd_doctor (compteur bad).
 doctor_comptes() {
     local mode c chemin attendu vu sb
     mode="$(mode_installe)"
@@ -2235,10 +2151,8 @@ doctor_comptes() {
                      [1-3]) ok "ptrace limité (kernel.yama.ptrace_scope $(cat -- "$SYS_PREFIXE/proc/sys/kernel/yama/ptrace_scope"))" ;;
                      *) warn "ptrace non limité (kernel.yama.ptrace_scope) : la console peut tracer les commandes que root lance sous son compte (sudo ./elpis service install)"; bad=$((bad+1)) ;;
                  esac ;;
-        unique) info "comptes des services : un seul compte, choisi (ELPIS_COMPTE_UNIQUE=1)" ;;
-        repli) c="$(dossier_ferme "$ROOT" || dossier_ferme "$DATA_DIR")" && c=" : $c sans droit de traversée pour les autres comptes"
-               warn "comptes des services : un seul compte (repli$c) ; pour un compte par service : installation dans /opt/elpis, ou dossiers parents traversables et code lisible par les autres comptes (docs/operations/service-accounts.md), puis sudo ./elpis service install"; bad=$((bad+1)) ;;
-        *) warn "comptes des services : un seul compte (unités d'avant les comptes séparés) : sudo ./elpis service install pour un compte par service"; bad=$((bad+1)) ;;
+        *) c="$(dossier_ferme "$ROOT" || dossier_ferme "$DATA_DIR")" && c=" ; d'abord $c, sans droit de traversée pour les autres comptes : installation dans /opt/elpis, ou dossiers parents traversables et code lisible (docs/operations/service-accounts.md)"
+           warn "comptes des services : un seul compte (unités d'une version précédente) : sudo ./elpis service install pour un compte par service$c"; bad=$((bad+1)) ;;
     esac
     [ "$mode" = separes ] || return 0
     if id -nG "$(id -un)" | tr ' ' '\n' | grep -qxF -- "$GROUPE_DONNEES" && ! id -Gn | tr ' ' '\n' | grep -qxF -- "$GROUPE_DONNEES"; then
@@ -2723,7 +2637,7 @@ compte_setup() {
     else
         unite="$(compte_services)"
         if [ -n "$unite" ] && [ -n "${ELPIS_USER:-}" ] && [ "$ELPIS_USER" != "$unite" ]; then
-            die "Les services tournent sous $unite (User= des unités systemd), pas sous ELPIS_USER=$ELPIS_USER : sudo ELPIS_USER=$ELPIS_USER ./elpis service install pour changer de compte."
+            die "Les services tournent sous $unite (unités d'une version précédente), pas sous ELPIS_USER=$ELPIS_USER : sudo ./elpis service install les passe à un compte par service."
         fi
     fi
     COMPTE_SETUP="${unite:-${ELPIS_USER:-${SUDO_USER:-}}}"
@@ -2852,9 +2766,6 @@ mode_installe() {
         return 0
     done
 }
-
-# Compte unique des unités installées (mode unique, repli ou unités d'avant les comptes séparés) ; vide en mode séparé ou sans unité.
-compte_unique() { [ "$(mode_installe)" = separes ] || compte_services; }
 
 # Groupe propre aux comptes donnés (liste séparée par des espaces) : groupe local dont chaque membre est l'un d'eux, groupe primaire d'aucun autre compte.
 groupe_propre() {
@@ -3167,12 +3078,12 @@ ensure_sandbox_image() {
     return 0
 }
 
-# Unités relancées après une mise à jour ; compte unique (ses unités ne fixent pas le dossier de la mémoire) : arrêtées, mémoire des comptes déplacée sous le compte des unités (deplacer_memoire ; lancé par un autre compte : laissée, le core la recopie au premier usage), puis démarrées.
+# Unités relancées après une mise à jour ; unités d'une version précédente sous un seul compte (elles ne fixent pas le dossier de la mémoire) : arrêtées, mémoire des comptes déplacée sous le compte des unités (deplacer_memoire ; lancé par un autre compte : laissée, le core la recopie au premier usage), puis démarrées.
 relancer_unites() {
     local u=""
     if [ "$(mode_installe)" = separes ]; then sudo systemctl restart "${UNIT_PREFIX}.target"; return; fi
     sudo systemctl stop "${UNIT_PREFIX}.target" || return 1
-    if u="$(compte_unique)" && [ -n "$u" ]; then
+    if u="$(compte_services)" && [ -n "$u" ]; then
         if [ "$(id -u)" -eq 0 ]; then deplacer_memoire "${SANDBOX_DIR:-}" "$(core_cmd config MEMORY_DIR 2>/dev/null)" "$u"  # empty value: deplacer_memoire skips
         elif [ "$u" = "$(id -un)" ]; then deplacer_memoire "${SANDBOX_DIR:-}" "$(core_cmd config MEMORY_DIR 2>/dev/null)"; fi  # empty value: deplacer_memoire skips
     fi

@@ -135,10 +135,9 @@ def test_logs_are_read_in_the_data_folder(moved):
     assert _elpis(root, "logs").stdout == "line of main\n"
 
 
-@pytest.mark.parametrize("single", ["0", "1"])
-def test_units_write_only_in_the_data_folder(moved, single):
+def test_units_write_only_in_the_data_folder(moved):
     root, data = moved
-    units = _unites(root, ELPIS_PREFIXE_SYSTEME=str(_sys(root)), ELPIS_COMPTE_UNIQUE=single)
+    units = _unites(root, ELPIS_PREFIXE_SYSTEME=str(_sys(root)))
     for s in ("main", "admin", "toolhost"):
         lines = units[f"elpis-{s}.service"].splitlines()
         assert {f"RequiresMountsFor={data}", f"AssertPathIsDirectory={data}/user_db", f"ReadWritePaths=-{data}/user_db"} <= set(lines), s

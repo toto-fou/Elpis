@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import getpass
-import grp
 import os
 import re
 import shutil
@@ -224,8 +223,6 @@ def test_unites_durcies(racine):
     assert not any(ligne in (f"ReadWritePaths={racine}", f"ReadWritePaths=-{racine}") for ligne in lignes)
     assert "RuntimeDirectory=elpis-toolhost" in lignes and "RuntimeDirectoryMode=0700" in lignes
     assert unites["tmpfiles.d/elpis.conf"].strip().splitlines()[-1] == "d /run/elpis 2770 root elpis-donnees -"
-    unites = _unites(_elpis(racine, "service", "print", node=_faux_node(racine), ELPIS_COMPTE_UNIQUE="1").stdout)
-    assert unites["tmpfiles.d/elpis.conf"].strip().splitlines()[-1] == f"d /run/elpis 0700 {getpass.getuser()} {grp.getgrgid(os.getgid()).gr_name} -"
 
 
 @pytest.mark.skipif(shutil.which("systemd-analyze") is None, reason="systemd-analyze absent")
@@ -246,18 +243,13 @@ def test_exposition_des_unites_sous_le_seuil(racine, tmp_path):
         assert v.returncode == 0, (unite.name, v.stdout[-400:], v.stderr)
 
 
-@pytest.mark.parametrize("compte,navigateurs,unique,attendu", [
-    ("nobody", "", "1", "yes"),
-    ("nobody", "/run/user/0/ms-playwright", "1", "read-only"),
-    (None, "", "1", "read-only"),
-    (None, "", "", "yes"),
-])
-def test_protecthome_selon_les_emplacements(racine, compte, navigateurs, unique, attendu):
-    """Compte unique : son dossier personnel compte ; un compte par service : seuls les chemins utilisés comptent."""
-    if compte is None and not (Path.home().as_posix() + "/").startswith(("/home/", "/root/")):
+@pytest.mark.parametrize("navigateurs,attendu", [("", "yes"), ("/run/user/0/ms-playwright", "read-only")])
+def test_protecthome_selon_les_emplacements(racine, navigateurs, attendu):
+    """Seuls les chemins utilisés comptent, jamais le dossier personnel de l'opérateur."""
+    if not (Path.home().as_posix() + "/").startswith(("/home/", "/root/")):
         pytest.skip("compte courant hors de /home")
     env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(racine), "LANG": "C.UTF-8",
-           "ELPIS_USER": compte or getpass.getuser(), "ELPIS_NODE": str(_faux_node(racine)), "ELPIS_COMPTE_UNIQUE": unique}
+           "ELPIS_USER": getpass.getuser(), "ELPIS_NODE": str(_faux_node(racine))}
     if navigateurs:
         env["PLAYWRIGHT_BROWSERS_PATH"] = navigateurs
     r = subprocess.run(["bash", str(racine / "elpis"), "service", "print"], env=env, capture_output=True, text=True,

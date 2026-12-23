@@ -434,23 +434,20 @@ fi
 # =============================================================================
 #  0 bis. Droits — vérifiés AVANT toute question
 # =============================================================================
-# Compte unique des services systemd déjà installés (User= de main, admin ou toolhost, comme « ./elpis ») : gardé sans ELPIS_USER explicite ; rien pour des unités à un compte par service (l'opérateur reste celui de l'installation).
+# Compte des unités d'une version précédente sous un seul compte (User= de main, admin ou toolhost) : gardé sans ELPIS_USER jusqu'à leur passage à un compte par service (sudo ./elpis service install).
 compte_des_unites() {
-    local s u
+    local f
     unites_separees && return 0
-    for s in main admin toolhost; do
-        [ -f "/etc/systemd/system/elpis-$s.service" ] || continue
-        u="$(systemctl show -p User --value "elpis-$s.service" 2>/dev/null)"  # unit not loaded: read from the unit file on the next line
-        [ -n "$u" ] || u="$(sed -n 's/^User=//p' "/etc/systemd/system/elpis-$s.service" | tail -n 1)"
-        echo "$u"; return 0
+    for f in /etc/systemd/system/elpis-{main,admin,toolhost}.service; do
+        [ -f "$f" ] && { sed -n 's/^User=//p' "$f" | tail -n 1; return 0; }
     done
 }
 # Utilisateur normal : sudo demandé maintenant, une fois, puis gardé actif
 # pendant toute l'installation (la construction de l'image dure plus que les
 # 15 min de vie d'un jeton sudo, et les étapes système suivantes échouaient).
 # Root (sudo ./install.sh) : l'application tourne sous ELPIS_USER, sinon le
-# compte des unités en place, sinon celui qui a lancé sudo ou le propriétaire
-# du dépôt, jamais en root.
+# compte des unités d'une version précédente, sinon celui qui a lancé sudo ou
+# le propriétaire du dépôt, jamais en root.
 SUDO=""; AS_ROOT=0; ADMIN_OK=0; APP_USER="$(id -un)"; APP_HOME="${HOME:-}"
 COMPTE_UNITES="$(compte_des_unites)"
 if [ "$(id -u)" -eq 0 ]; then
@@ -728,7 +725,7 @@ vers_dossier_standard() {
 }
 # Première installation, démarrage pas encore choisi, services possibles : le mode d'abord, qui fixe le dossier (standard : un compte par service, dans le dossier de l'installation standard s'il le faut ; essai : sous ce compte, ./elpis start).
 if [ -z "$MODE_INSTALL" ] && [ -z "$AFTER" ] && [ "$INTERACTIVE" -eq 1 ] && [ "$ADMIN_OK" -eq 1 ] && have systemctl \
-        && ! config_presente && [ "${ELPIS_COMPTE_UNIQUE:-0}" != 1 ]; then
+        && ! config_presente; then
     if [ "$(depot_ferme)" ]; then ou="dépôt déplacé dans $(cible_install)"; else ou="sur place, $ROOT"; fi
     q="Où et comment installer Elpis ?"
     standard="Elpis démarre avec la machine ; $ou"; essai="./elpis start à la demande, sous votre compte, sans démarrage automatique"
@@ -745,7 +742,7 @@ if [ -z "$MODE_INSTALL" ] && [ -z "$AFTER" ] && [ "$INTERACTIVE" -eq 1 ] && [ "$
     esac
 fi
 # Services systemd sur une première installation, dépôt fermé aux comptes des services (dossier personnel, 0700 sous Debian) : installation standard, déplacé ; --service seul, arrêt avant la moindre installation, avec les commandes.
-if [ "$AFTER" = service ] && [ "$ADMIN_OK" -eq 1 ] && ! config_presente && [ "${ELPIS_COMPTE_UNIQUE:-0}" != 1 ] && ferme="$(depot_ferme)"; then
+if [ "$AFTER" = service ] && [ "$ADMIN_OK" -eq 1 ] && ! config_presente && ferme="$(depot_ferme)"; then
     cible="$(cible_install)"
     if [ "$ferme" = "$ROOT" ]; then
         msg="Un compte par service impossible d'ici : le code de $ROOT n'est pas lisible par les comptes des services. Rien n'est installé ; relancez ainsi : chmod -R o+rX $(cite_sh "$ROOT") && cd $(cite_sh "$ROOT") && ./install.sh (mêmes options)."
@@ -756,7 +753,7 @@ if [ "$AFTER" = service ] && [ "$ADMIN_OK" -eq 1 ] && ! config_presente && [ "${
         elif refus="$(refus_cible "$cible")"; then bloquer "Installation standard : $refus ; rien ne serait installé."
         else info "Installation standard : le dépôt serait déplacé de $ROOT vers $cible, puis l'installation continuerait de là."; fi
     else
-        msg="Un compte par service impossible d'ici : $ferme n'est pas accessible aux comptes des services, qui ne pourraient pas lire le code. Rien n'est installé ; relancez avec --standard au lieu de --service (mêmes options) : le dépôt est alors déplacé dans $cible. Sinon : ./install.sh --start (sans service), ou ELPIS_COMPTE_UNIQUE=1 ./install.sh (services sous un seul compte)."
+        msg="Un compte par service impossible d'ici : $ferme n'est pas accessible aux comptes des services, qui ne pourraient pas lire le code. Rien n'est installé ; relancez avec --standard au lieu de --service (mêmes options) : le dépôt est alors déplacé dans $cible. Sinon : ./install.sh --start (sans service)."
         [ "$DRY_RUN" -eq 1 ] || die "$msg"
         bloquer "$msg"
     fi
@@ -955,7 +952,7 @@ cat <<EOF
     LibreOffice       : $(yn "$WITH_OFFICE")
     Caddy (HTTPS)     : $(yn "$WITH_CADDY")
     configuration     : $([ "$TUI" -eq 1 ] && echo "réponses de l'assistant" || yn "$DO_CONFIGURE")
-    démarrage         : $AFTER$([ "$AFTER" = service ] && [ "${ELPIS_COMPTE_UNIQUE:-0}" = 1 ] && echo " (un seul compte : ELPIS_COMPTE_UNIQUE=1)")
+    démarrage         : $AFTER
     source            : ${OFFLINE_DIR:-en ligne}
 EOF
 echo
@@ -975,7 +972,7 @@ dry_paquet_hors_ligne() {
         || bloquer "Paquet hors ligne $OFFLINE_DIR incomplet, absents : ${manque[*]} (paquet d'une autre version ? make_release.sh)."
 }
 
-# Installation en services : le groupe docker n'est pas donné au compte de l'application (« service install » le donne à l'unité de l'hôte d'outils, ou au compte unique).
+# Installation en services : le groupe docker n'est pas donné au compte de l'application (« service install » le donne à l'unité de l'hôte d'outils).
 docker_au_compte() { [ "$AFTER" != service ]; }
 
 # --dry-run : chaque étape de l'installation sur cette machine, dans l'ordre, sans rien écrire ni appeler sudo.
@@ -987,7 +984,7 @@ plan_dry_run() {
     installer_prerequis "${GROUPES_APT[@]}"
     if [ "$DO_SYSTEM" -eq 1 ] && [ "$ADMIN_OK" -eq 1 ] && [ "$SANDBOX_MODE" != none ]; then
         if ! docker_au_compte; then
-            etape "Docker : service docker démarré (systemd) ; groupe docker donné par « sudo ./elpis service install » (unité de l'hôte d'outils, ou compte unique)"
+            etape "Docker : service docker démarré (systemd) ; groupe docker donné par « sudo ./elpis service install » (unité de l'hôte d'outils)"
         elif id -nG "$APP_USER" 2>/dev/null | tr ' ' '\n' | grep -qx docker; then
             etape "Docker : service docker démarré (systemd) ; $APP_USER déjà dans le groupe docker"
         else
@@ -1468,16 +1465,16 @@ fi
 # En root : tout ce que les étapes système ont créé revient au compte de
 # l'application (base SQLite, jetons, config, journaux), /work exclu.
 [ "$AS_ROOT" -eq 1 ] && chown_depot
-# Compte des services passé à audit setup et service install : ELPIS_USER s'il est donné, sinon celui des unités en place, sinon celui de l'installation.
-COMPTE_SERVICES="${ELPIS_USER:-${COMPTE_UNITES:-$APP_USER}}"
+# Opérateur passé à audit setup et service install : ELPIS_USER s'il est donné, sinon le compte des unités d'une version précédente, sinon celui de l'installation.
+OPERATEUR="${ELPIS_USER:-${COMPTE_UNITES:-$APP_USER}}"
 if [ -z "${ELPIS_USER:-}" ] && [ -n "$COMPTE_UNITES" ] && [ "$COMPTE_UNITES" != "$APP_USER" ]; then
-    info "Services sous « $COMPTE_UNITES » (unités systemd installées) : compte gardé (ELPIS_USER=nom pour en changer)."
+    info "Services d'une version précédente sous « $COMPTE_UNITES » : compte gardé (ELPIS_USER=nom pour en changer)."
 fi
 # Journal de sécurité hors du dépôt : dossiers, groupe de lecture rsyslog et clé de signature (droits administrateur) ; service install le met en place lui-même.
 if [ "$AFTER" = service ] && config_presente; then
     :
 elif [ "$ADMIN_OK" -eq 1 ]; then
-    $SUDO env ELPIS_USER="$COMPTE_SERVICES" "$ROOT/elpis" audit setup \
+    $SUDO env ELPIS_USER="$OPERATEUR" "$ROOT/elpis" audit setup \
         || note_warn "Journal de sécurité non installé (sudo ./elpis audit setup)."
 else
     note_warn "Journal de sécurité : droits administrateur requis (sudo ./elpis audit setup)."
@@ -1489,11 +1486,8 @@ if config_presente; then
         service)
             info "Services systemd…"
             if [ "$ADMIN_OK" -eq 1 ]; then
-                $SUDO env ELPIS_USER="$COMPTE_SERVICES" ELPIS_COMPTE_UNIQUE="${ELPIS_COMPTE_UNIQUE:-0}" "$ROOT/elpis" service install \
+                $SUDO env ELPIS_USER="$OPERATEUR" "$ROOT/elpis" service install \
                     || note_warn "Installation des services échouée (sudo ./elpis service install)."
-                # Repli sur un seul compte, quelle qu'en soit la cause (umask, relance après --start) : jamais une fin « verte ».
-                grep -qsx 'Environment="ELPIS_COMPTES=repli"' /etc/systemd/system/elpis-main.service \
-                    && note_warn "Services sous un seul compte (repli) : le code ou les données ne sont pas accessibles aux comptes des services ; ./elpis doctor dit pourquoi et quoi faire."
             else
                 note_warn "Services systemd : droits administrateur requis (sudo ./elpis service install)."
             fi

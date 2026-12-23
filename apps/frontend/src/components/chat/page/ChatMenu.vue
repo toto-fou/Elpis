@@ -1,16 +1,19 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/page/ChatMenu.vue — "Conversation" menu entries: Rename… (F2), Search, Export › (formats expanded in place), Archive, Delete; the parent carries role="menu". -->
+<!-- apps/frontend/src/components/chat/page/ChatMenu.vue — "Conversation" menu entries: Rename… (F2), Search, Export › (expanded in place), Move to › (panel beside), Archive, Delete; the parent carries role="menu". -->
 <script setup lang="ts">
 import { ref } from "vue";
 
-import { EXPORT_FORMATS } from "../../../features/chat/page/chat-menu";
+import { EXPORT_FORMATS, MENU_ITEM } from "../../../features/chat/page/chat-menu";
 import type { ChatAction } from "../../../features/chat/page/chat-menu";
+import { useProjects } from "../../../features/projects/projects";
 import { t } from "../../../platform/i18n";
+import MoveMenu from "./MoveMenu.vue";
 
+/** `open`: the parent menu is shown, for a parent that keeps it mounted. */
+const { open = true } = defineProps<{ chatId: string; open?: boolean }>();
 const emit = defineEmits<{ action: [action: ChatAction] }>();
 const exportOpen = ref(false);
-const ITEM =
-  "w-full text-left px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none rounded-lg flex items-center gap-2.5 transition-colors";
+const p = useProjects();
 const SHORTCUT = "ml-auto font-mono text-[11px] text-slate-500";
 const RENAME_KEY = "F2";
 </script>
@@ -19,7 +22,7 @@ const RENAME_KEY = "F2";
   <button
     type="button"
     role="menuitem"
-    :class="ITEM"
+    :class="MENU_ITEM"
     data-conv-action="renommer"
     @click="emit('action', 'renommer')"
   >
@@ -30,7 +33,7 @@ const RENAME_KEY = "F2";
   <button
     type="button"
     role="menuitem"
-    :class="ITEM"
+    :class="MENU_ITEM"
     data-conv-action="rechercher"
     @click="emit('action', 'rechercher')"
   >
@@ -42,7 +45,7 @@ const RENAME_KEY = "F2";
     role="menuitem"
     aria-haspopup="true"
     :aria-expanded="exportOpen ? 'true' : 'false'"
-    :class="ITEM"
+    :class="MENU_ITEM"
     data-conv-action="exporter"
     @click.stop="exportOpen = !exportOpen"
   >
@@ -64,18 +67,19 @@ const RENAME_KEY = "F2";
       :key="f.id"
       type="button"
       role="menuitem"
-      :class="ITEM"
+      :class="MENU_ITEM"
       :data-conv-export="f.id"
       @click="emit('action', `exporter:${f.id}`)"
     >
       {{ t(f.label) }}
     </button>
   </div>
+  <MoveMenu v-if="p" :chat-id="chatId" :projects="p" :menu-open="open" @action="emit('action', $event)" />
   <div class="h-px bg-slate-100 my-1 mx-2" role="separator"></div>
   <button
     type="button"
     role="menuitem"
-    :class="ITEM"
+    :class="MENU_ITEM"
     data-conv-action="archiver"
     @click="emit('action', 'archiver')"
   >
@@ -85,7 +89,7 @@ const RENAME_KEY = "F2";
   <button
     type="button"
     role="menuitem"
-    :class="[ITEM, 'text-red-600 hover:bg-red-50 focus:bg-red-50']"
+    :class="[MENU_ITEM, 'text-red-600 hover:bg-red-50 focus:bg-red-50']"
     data-conv-action="supprimer"
     @click="emit('action', 'supprimer')"
   >

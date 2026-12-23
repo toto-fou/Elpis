@@ -77,7 +77,8 @@ export function createKeyboard(s: KeyboardState) {
       isOn(e?.showGitMergeModal) ||
       isOn(m.admin?.resetTarget) ||
       isOn(m.auth?.showNewUserModal) ||
-      isOn(m.routines?.routineIsEditing)
+      isOn(m.routines?.routineIsEditing) ||
+      (s.currentView.value === "projects" && isOn(m.projects?.openProject))
     );
   });
 
@@ -309,6 +310,10 @@ export function createKeyboard(s: KeyboardState) {
       s.currentView.value = "chat";
       return true;
     }
+    if (view === "projects") {
+      m.projects?.leaveProjectsPage();
+      return true;
+    }
     if (view === "agents") {
       // In the sheet, Esc goes back to the grid; on the grid, to the chat.
       if (r?.agentForm.value) void r.leaveAgentForm();
@@ -351,7 +356,6 @@ export function createKeyboard(s: KeyboardState) {
       e.preventDefault();
       // No new chat under a window: its guards would be skipped.
       if (s.modalState.value.isOpen || isOn(r?.showSettingsModal)) return;
-      s.currentView.value = "chat";
       void c?.startNewChat();
     }
   }

@@ -5,10 +5,12 @@ import { computed } from "vue";
 
 import { MODELS_DOMAIN_KEY, PAGE_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
 import { countTasks, contextChip } from "../../../features/chat/page/chips";
+import { useProjects } from "../../../features/projects/projects";
 import { useChatPreferences } from "../../../features/settings/chat-display";
 import { t } from "../../../platform/i18n";
 import TaskItems from "../tools/TaskItems.vue";
 import TransitionMenu from "../../common/TransitionMenu.vue";
+import ProjectChip from "../../projects/ProjectChip.vue";
 import ContextTokens from "./ContextTokens.vue";
 import ContextGauge from "./ContextGauge.vue";
 
@@ -22,13 +24,19 @@ const pref = useChatPreferences();
 const tokens = computed(() => pref.context === "tokens" && (!!mod.liveGen || !!mod.ctxUsage?.total));
 const chip = computed(() => (pref.context === "tokens" ? null : contextChip(mod.liveGen, mod.ctxUsage)));
 const tasks = computed(() => countTasks(p.todoList ?? []));
-const visible = computed(() => p.planMode || tasks.value.total > 0 || !!chip.value || tokens.value);
+// Chosen before the first message; afterwards the chat moves by its menu.
+const projects = useProjects();
+const startsIn = computed(() => !!projects && !p.currentChatId && !p.messages.length);
+const visible = computed(
+  () => startsIn.value || p.planMode || tasks.value.total > 0 || !!chip.value || tokens.value,
+);
 const BULLET =
   "inline-flex items-center gap-1 h-7 px-1.5 rounded-lg text-xs font-medium text-slate-500 transition-colors";
 </script>
 
 <template>
   <div v-if="visible" class="flex flex-wrap items-center gap-0.5 min-w-0" data-puces-composeur>
+    <ProjectChip v-if="startsIn" />
     <span v-if="p.planMode" data-plan-chip>
       <button
         type="button"

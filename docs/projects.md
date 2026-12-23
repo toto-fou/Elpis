@@ -1,0 +1,40 @@
+# Projects
+
+> A project keeps chats together and gives them the same instructions and folder.
+> Overview: [architecture.md](architecture.md).
+
+A project belongs to one account: a name (60 characters, unique for the account),
+instructions (4,000 characters) and a sandbox folder (optional). A chat is in one project or none
+(`chats.project_id`). Code: `apps/core/src/projects/`, `apps/frontend/src/features/projects/`.
+
+| Route                                         | Role                                                                                                                                               |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/projects`                           | the projects of the account                                                                                                                        |
+| `POST /api/projects`                          | `{name}`; 409 `project_name_taken`                                                                                                                 |
+| `PATCH /api/projects/:id`                     | `{name?, instructions?, folder?, updated_at}`; `updated_at` is the version the edit started from, 409 `project_changed` when another one is stored |
+| `DELETE /api/projects/:id?chats=keep\|delete` | `keep` (default): the chats leave the project; `delete`: its active chats go with it, archived ones are kept                                       |
+| `PUT /api/saved/chats/:chat_id/project`       | `{project_id}`, `null` to take the chat out                                                                                                        |
+
+`POST /api/saved/chats/new` takes a `project_id`, and each row of the chat list carries it: the
+interface counts and lists the chats of a project from that list.
+
+**Cap on active chats.** `max_recent_chats` counts the chats outside a project only: a chat of a
+project is never deleted automatically. Out of a project it counts again: the chats beyond the cap
+are then archived, not deleted, and the answer of the route says how many (`archived`).
+
+**Folder.** `projects.folder`, relative to `/work`; its **Folder** section links an existing folder or
+creates it, and opens it in the editor or the terminal. The model is told the
+folder and to read its `AGENTS.md` with its own tools: the file is repository content, so it is
+never pasted into the system head. The folder is not a boundary: the assistant still reaches the
+rest of the sandbox. Unlinking it or deleting the project touches no file.
+
+At the start of each turn the core asks the agent of the sandbox whether the folder is there
+(`GET /api/sandbox/git/folder`, `projects/folder.ts`). When it is missing, the project block says so
+instead of telling the model to work there; the change, and the return of the folder, are announced
+once with the next question. A stopped sandbox is not started for it: the last state seen since the core
+started holds, "there" by default. Tool calls are not checked: they fail on their own.
+
+**What the model receives.** A `<project>` block (name, folder, instructions) before the memory, in the
+system head, frozen for the conversation. A change (instructions, folder, memory, chat moved) is announced once
+after the next question, so the prompt prefix cache stays valid; see [memory.md](memory.md).
+Subagents receive their instructions from the assistant, not the project block.

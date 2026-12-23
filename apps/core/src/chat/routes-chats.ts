@@ -38,6 +38,7 @@ import {
 import type { StoredChat } from "./stockage";
 import type { ChatSummaryRow } from "./rows-schema";
 import { listSharedPrompts } from "./prompts";
+import { setChatProject } from "../projects/store";
 import {
   buildStateSystemMessage,
   extractCompressionState,
@@ -98,7 +99,13 @@ function avecEtatCompression(existant: StoredChat, messages: readonly unknown[])
 
 /** A list row as the interface reads it. */
 function spelledSummary(r: ChatSummaryRow): Dict {
-  return { id: r.id, title: r.title, updated_at: r.updated_at, archived: r.archived };
+  return {
+    id: r.id,
+    title: r.title,
+    updated_at: r.updated_at,
+    archived: r.archived,
+    project_id: r.project_id,
+  };
 }
 
 function chatIdOf(req: FastifyRequest): string {
@@ -147,10 +154,12 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
           const chatId = randomBytes(12).toString("hex");
           await upsertChat(base, uid, chatId, TITRE_PAR_DEFAUT, [], maintenant());
           if (body.plan_mode === true) await setChatPlanMode(base, uid, chatId, true);
+          const noProject =
+            !!body.project_id && (await setChatProject(base, uid, chatId, body.project_id)) === null;
           await enforceRecentChatsCap(base, uid);
           const nom = (await getUsernameById(base, uid)) || `user_${uid}`;
           dep.logMetric?.("new_chat", 1, { user: nom });
-          return { id: chatId };
+          return { id: chatId, ...(noProject ? { project_id: null } : {}) };
         },
       },
       {

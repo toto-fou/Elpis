@@ -2,6 +2,21 @@
 /** packages/db/src/schema/chats.ts — table definitions of the chats domain. */
 import type { Table } from "./model";
 
+export const projects: Table = {
+  name: "projects",
+  cols: [
+    { name: "id", type: "id" },
+    { name: "user_id", type: "int", null: false },
+    { name: "name", type: "text", null: false },
+    { name: "instructions", type: "text", null: false, default: "" },
+    { name: "folder", type: "text", null: false, default: "" },
+    { name: "created_at", type: "real", null: false },
+    { name: "updated_at", type: "real", null: false },
+  ],
+  unique: [["user_id", "name"]],
+  fks: [{ cols: ["user_id"], table: "users", refCols: ["id"], onDelete: "CASCADE" }],
+};
+
 export const chats: Table = {
   name: "chats",
   cols: [
@@ -13,6 +28,7 @@ export const chats: Table = {
     { name: "archived", type: "int", null: false, default: 0 },
     { name: "archived_at", type: "real" },
     { name: "meta_json", type: "text", null: false, default: "{}" },
+    { name: "project_id", type: "int", default: null },
   ],
   fks: [{ cols: ["user_id"], table: "users", refCols: ["id"] }],
   indexes: [

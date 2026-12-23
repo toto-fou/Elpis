@@ -51,6 +51,8 @@ import {
   normalizeClientMessages,
 } from "./historique";
 import { preparerAnnonceEnfants } from "./enfants-interrompus";
+import { folderMissing } from "../projects/folder";
+import { getProject, projectBlock } from "../projects/store";
 import { memoireDuTour } from "./memoire-figee";
 import { retirerFichiersJoints } from "./fichiers-joints";
 import type { Persister } from "./persistance";
@@ -490,6 +492,7 @@ export async function prepareTurn(
   const execId = `chat-${runId}`;
   const epingles = data.pinned_skills.filter((s): s is string => typeof s === "string" && s !== "");
 
+  const project = existingChat?.project_id ? await getProject(base, uid, existingChat.project_id) : null;
   let memoireLue: string | null = null;
   let memoireIllisible = false;
   let memManager: MemoryManager | null = null;
@@ -504,6 +507,10 @@ export async function prepareTurn(
     memManager = null;
     memoireIllisible = true;
   }
+  if (project) {
+    const missing = project.folder !== "" && (await folderMissing(uid, username, project.folder));
+    memoireLue = [projectBlock(project, missing), memoireLue].filter(Boolean).join("\n\n");
+  }
   let comprPrevState: Dict | null = null;
   try {
     if (existingChat)
@@ -516,11 +523,13 @@ export async function prepareTurn(
   const figee = existingChat?.memory_snapshot ?? null;
   const manche = comprPrevState?.["round"];
   const memoire = memoireIllisible
-    ? { bloc: figee?.text ?? "", annonce: null }
+    ? { bloc: figee?.text ?? memoireLue ?? "", annonce: null }
     : memoireDuTour(memoireLue, figee, {
         round: typeof manche === "number" ? manche : 0,
         garder: !chatReadFailed,
         annoncer: !isContinue && reveil === null,
+        rank: messages.filter((m) => m["role"] === "user").length - 1,
+        project: project?.id,
       });
   const n = new Date();
   const today = `${EN_MONTHS[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()}`;

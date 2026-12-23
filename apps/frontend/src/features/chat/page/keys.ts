@@ -113,6 +113,7 @@ const HEADER: Keys<HeaderDomain> = {
   startChatTitleEdit: true,
   togglePanel: true,
   exportChatAs: true,
+  moveChat: true,
   openHelp: true,
   loadChat: true,
   renameChat: true,

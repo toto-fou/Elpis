@@ -23,6 +23,7 @@ import {
   gitPullBodySchema,
 } from "@elpis/contracts";
 import {
+  AgentError,
   findRepos,
   NOT_IN_INDEX,
   overwrittenBy,
@@ -117,6 +118,7 @@ interface TypedCredentials {
 
 /** Query parameter of the repository (empty: the sandbox root). */
 const REPO_QUERY = { repo: textParam().default("") };
+const FOLDER_QUERY = { repo: textParam() };
 
 /** Name of a remote or a commit sent by the client; never an option (leading `-`). */
 function refArg(value: string, what: string): string {
@@ -427,6 +429,23 @@ function shortMessage(r: GitResult): string {
   return safeSlice((r.stdout || r.stderr).trim(), 0, 200);
 }
 
+/** Folder of a project as its agent sees it, a stopped sandbox left as it is: there or not (`null`: cannot tell). */
+async function projectFolder(
+  ctx: ContexteFichiers,
+  uid: number,
+  repo: string,
+): Promise<{ present: boolean | null }> {
+  const rel = await relativePath(ctx, uid, repo);
+  try {
+    const agent = await ctx.bac.agent(uid);
+    const { kind } = une(await agent.stat([rel], { passive: true }));
+    return { present: kind === "dir" ? true : kind === "missing" ? false : null };
+  } catch (e) {
+    if (e instanceof AgentError) return { present: null };
+    throw e;
+  }
+}
+
 export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
   const route = (
     method: "GET" | "POST",
@@ -473,6 +492,9 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
     route("GET", "status", (q, uid) =>
       repoStatus(ctx, uid, parseParams(q, { query: REPO_QUERY }).query.repo),
     ),
+    route("GET", "folder", async (q, uid) => {
+      return projectFolder(ctx, uid, parseParams(q, { query: FOLDER_QUERY }).query.repo);
+    }),
     route("GET", "branches", async (q, uid) => {
       const d = await openRepo(ctx, uid, parseParams(q, { query: REPO_QUERY }).query.repo);
       const fields = "--format=%(HEAD)%00%(symref)%00%(refname)";

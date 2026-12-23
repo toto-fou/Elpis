@@ -9,7 +9,9 @@ import { BAR_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
 import { vScrollFade } from "../../../features/chat/page/scroll-fade";
 import { rowPress, forgetPreload } from "../../../features/chat/history/opening";
 import { mergeResults } from "../../../features/chat/history/search";
+import { useProjects } from "../../../features/projects/projects";
 import { t } from "../../../platform/i18n";
+import BetaBadge from "../../common/BetaBadge.vue";
 import HistoryList from "./HistoryList.vue";
 import AccountMenu from "./AccountMenu.vue";
 import MorePagesMenu from "./MorePagesMenu.vue";
@@ -17,6 +19,7 @@ import NotificationsBell from "./NotificationsBell.vue";
 import { reducedMotion } from "../../../platform/motion";
 
 const b = useDomain(BAR_DOMAIN_KEY);
+const p = useProjects();
 const rail = ref<HTMLElement | null>(null);
 // Expanded view: kept until its exit ends, the width slides with the gesture; focus moves from one view to the other.
 const {
@@ -168,6 +171,20 @@ const isCurrent = (id: string): boolean =>
       >
         <i class="ph ph-clock-countdown text-lg"></i>
       </button>
+      <button
+        v-if="p"
+        :title="t('projects:title')"
+        data-precharge="projects"
+        class="w-9 h-9 rounded-lg flex items-center justify-center transition-colors"
+        :class="
+          b.currentView === 'projects'
+            ? 'bg-blue-600/20 text-blue-300'
+            : 'text-slate-400 hover:bg-white/10 hover:text-white'
+        "
+        @click="p.openProjectsPage()"
+      >
+        <i class="ph ph-folders text-lg"></i>
+      </button>
       <MorePagesMenu :compact="true" />
       <div class="mt-auto flex flex-col items-center gap-1">
         <div class="w-6 h-px bg-white/10 my-0.5"></div>
@@ -228,7 +245,7 @@ const isCurrent = (id: string): boolean =>
 
         <!-- Primary action + vertical MENU (stacked items, claude.ai style).
                    "New chat" = the only solid blue item (main action).
-                   Then MCP / Sandbox (toggles) and Routines as lines of full
+                   Then MCP / Sandbox (toggles), Routines and Projects as lines of full
                    width, same visual language, tight rhythm; "More" groups the
                    Studio and Agents in a submenu (MorePagesMenu.vue).
                    MCP/Editor toggle currentView -> 'chat' so as not to open
@@ -312,6 +329,29 @@ const isCurrent = (id: string): boolean =>
                 "
               ></i>
               <span class="flex-1 truncate">{{ t("chat:page.sidebar.routines") }}</span>
+            </button>
+
+            <button
+              v-if="p"
+              :title="t('projects:subtitle')"
+              data-precharge="projects"
+              class="w-full text-left px-3 h-8 rounded-lg flex items-center gap-2.5 text-[13.5px] font-medium transition-colors group"
+              :class="
+                b.currentView === 'projects'
+                  ? 'bg-blue-600/20 text-white'
+                  : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+              "
+              data-menu-projects
+              @click="p.openProjectsPage()"
+            >
+              <i
+                class="ph ph-folders text-base shrink-0 transition-colors"
+                :class="
+                  b.currentView === 'projects' ? 'text-blue-300' : 'text-slate-400 group-hover:text-slate-200'
+                "
+              ></i>
+              <span class="flex-1 truncate">{{ t("projects:title") }}</span>
+              <BetaBadge />
             </button>
             <MorePagesMenu :compact="false" />
           </div>

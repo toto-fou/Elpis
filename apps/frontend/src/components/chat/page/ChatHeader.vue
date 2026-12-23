@@ -7,12 +7,14 @@ import { runChatAction } from "../../../features/chat/page/chat-menu";
 import type { ChatAction } from "../../../features/chat/page/chat-menu";
 import { HEADER_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
 import { focusFirst, navigateMenu } from "../../../features/chat/page/menu-keyboard";
+import { useProjects } from "../../../features/projects/projects";
 import { followSlidePanels } from "../../../features/common/glide";
 import { t } from "../../../platform/i18n";
 import TransitionMenu from "../../common/TransitionMenu.vue";
 import ChatMenu from "./ChatMenu.vue";
 
 const ent = useDomain(HEADER_DOMAIN_KEY);
+const p = useProjects();
 const btn = useTemplateRef<HTMLButtonElement>("button");
 const title = useTemplateRef<HTMLDivElement>("title");
 followSlidePanels({ block: () => title.value, anchor: () => "left" });
@@ -74,6 +76,19 @@ function onKey(e: KeyboardEvent): void {
           <i class="ph ph-list text-lg" aria-hidden="true"></i>
         </button>
 
+        <button
+          v-if="p && ent.currentChatId && p.projectName(p.chatProject)"
+          type="button"
+          class="flex items-center gap-1.5 min-w-0 rounded-md px-1.5 py-0.5 text-sm text-slate-500 hover:text-slate-700 hover:bg-slate-100/70 transition-colors"
+          :title="t('projects:open')"
+          data-chat-project
+          @click="p.openProjectsPage(p.chatProject)"
+        >
+          <i class="ph ph-folder shrink-0" aria-hidden="true"></i>
+          <span class="truncate max-w-[110px] md:max-w-[200px]">{{ p.projectName(p.chatProject) }}</span>
+          <i class="ph ph-caret-right text-[11px] shrink-0" aria-hidden="true"></i>
+        </button>
+
         <input
           v-if="ent.editingChatTitle"
           id="chat-title-edit-input"
@@ -130,7 +145,7 @@ function onKey(e: KeyboardEvent): void {
               class="menu-ancre-droite absolute right-0 top-full mt-1.5 w-56 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-1.5 space-y-0.5"
               @keydown="onKey"
             >
-              <ChatMenu @action="act" />
+              <ChatMenu :chat-id="ent.currentChatId ?? ''" @action="act" />
             </div>
           </TransitionMenu>
         </div>

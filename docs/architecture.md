@@ -260,6 +260,7 @@ The per-domain parts of the internal architecture live in their own pages:
 - [Subagents and agent bank](subagents.md)
 - [Docker sandbox and network profiles](sandbox.md)
 - [Skills loader](skills.md)
+- [Projects](projects.md)
 - [Long-term memory](memory.md)
 - [Routine scheduler and execution](routines.md)
 - [Voice engine](voice.md)

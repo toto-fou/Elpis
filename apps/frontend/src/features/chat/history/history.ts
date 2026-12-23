@@ -44,6 +44,7 @@ export interface HistoryRefs {
   inputRef: Ref<HTMLTextAreaElement | null>;
   attachedFiles?: Ref<unknown[]>;
   user?: Ref<unknown>;
+  chatProject?: Ref<number | null> | undefined;
 }
 
 interface ToastOptions {
@@ -403,7 +404,11 @@ export function createChatHistory(
     chats.value = Array.isArray(items) ? (items as SavedChat[]) : [];
     if (currentChatId.value) {
       const cur = chats.value.find((c) => c.id === currentChatId.value);
-      if (cur) currentChatTitle.value = cur.title;
+      if (cur) {
+        currentChatTitle.value = cur.title;
+        if (refs.chatProject)
+          refs.chatProject.value = typeof cur.project_id === "number" ? cur.project_id : null;
+      }
     }
   }
 
@@ -426,7 +431,9 @@ export function createChatHistory(
     if (a && (isStreaming.value || list.length !== a.n || list[a.n - 1] !== a.last)) forgetChat(a.id);
   }
 
+  // A new chat has no project: the user picks one.
   async function startNewChat(): Promise<void> {
+    if (refs.chatProject) refs.chatProject.value = null;
     currentView.value = "chat";
     sequence++;
     openingChat.value = null;
@@ -481,6 +488,7 @@ export function createChatHistory(
     }
     currentChatId.value = d.id as string;
     currentChatTitle.value = d.title as string;
+    if (refs.chatProject) refs.chatProject.value = typeof d.project_id === "number" ? d.project_id : null;
     if (deps.setTodoList) {
       const todos = Array.isArray(d.todos) ? d.todos : [];
       const open = todos.some(

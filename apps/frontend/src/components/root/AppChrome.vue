@@ -11,6 +11,7 @@ import { HEADER_DOMAIN_KEY } from "../../features/chat/page/domains";
 import A11yAnnouncer from "../A11yAnnouncer.vue";
 import ChatMenu from "../chat/page/ChatMenu.vue";
 import TransitionMenu from "../common/TransitionMenu.vue";
+import ProjectMenu from "../projects/ProjectMenu.vue";
 import StudioTileMenu from "../studio/StudioTileMenu.vue";
 import { t } from "../../platform/i18n";
 
@@ -162,7 +163,7 @@ function chatAction(action: ChatAction): void {
               v-model="c.modalState.inputValue"
               :placeholder="c.modalState.placeholder"
               class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors placeholder:text-slate-500 text-slate-700"
-              @keydown.enter="c.handleModalSubmit"
+              @keydown.enter.prevent="c.handleModalSubmit"
             />
           </div>
           <!-- Typed confirmation: the irreversible needs the word copied. -->
@@ -182,7 +183,7 @@ function chatAction(action: ChatAction): void {
               spellcheck="false"
               :placeholder="c.modalState.placeholder"
               class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors placeholder:text-slate-500 text-slate-700"
-              @keydown.enter="c.handleModalSubmit"
+              @keydown.enter.prevent="c.handleModalSubmit"
             />
           </div>
           <div v-if="c.modalState.type === 'choice'" class="flex flex-wrap justify-end gap-2 mt-2">
@@ -232,7 +233,7 @@ function chatAction(action: ChatAction): void {
     </div>
   </Transition>
 
-  <!-- Context menu (chats, Studio images, files, folders, explorer background): role=menu, focus on the first entry,
+  <!-- Context menu (chats, projects, Studio images, files, folders, explorer background): role=menu, focus on the first entry,
        up/down arrows; Escape goes through the global cascade. -->
   <TransitionMenu>
     <div
@@ -240,12 +241,28 @@ function chatAction(action: ChatAction): void {
       id="custom-context-menu"
       role="menu"
       :aria-label="t('shell:chrome.menu.label')"
-      class="menu-ancre-gauche fixed z-[8000] bg-white border border-slate-200 shadow-xl rounded-xl py-1 min-w-[180px]"
-      :style="{ top: c.contextMenu.y + 'px', left: c.contextMenu.x + 'px' }"
+      class="menu-ancre-gauche fixed z-[8000] bg-white border border-slate-200 shadow-xl rounded-xl py-1 min-w-[180px] overflow-y-auto"
+      :style="{
+        left: c.contextMenu.x + 'px',
+        ...(c.contextMenu.bottom === null
+          ? { top: c.contextMenu.y + 'px', maxHeight: `calc(100vh - ${c.contextMenu.y + 8}px)` }
+          : {
+              bottom: c.contextMenu.bottom + 'px',
+              maxHeight: `calc(100vh - ${c.contextMenu.bottom + 8}px)`,
+            }),
+      }"
       @keydown="c.onContextMenuKeydown"
     >
       <div v-if="c.contextMenu.type === 'chat'" class="px-1 w-56">
-        <ChatMenu @action="chatAction" />
+        <ChatMenu
+          :key="c.contextMenu.item?.id"
+          :chat-id="String(c.contextMenu.item?.id ?? '')"
+          :open="c.contextMenu.isOpen"
+          @action="chatAction"
+        />
+      </div>
+      <div v-if="c.contextMenu.type === 'project'" class="px-1 w-56">
+        <ProjectMenu :project-id="c.contextMenu.item?.id ?? ''" @close="c.handleContextAction('close')" />
       </div>
       <div v-if="c.contextMenu.type === 'image'" class="px-1 w-56" data-studio-menu>
         <StudioTileMenu :image-id="c.contextMenu.item?.id ?? ''" @close="c.handleContextAction('close')" />

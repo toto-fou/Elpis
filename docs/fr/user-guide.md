@@ -722,6 +722,25 @@ L'application garde un nombre limité de conversations actives, fixé par l'admi
 - Exportez en **Markdown** pour reprendre l'échange dans un document, en **JSON** pour garder aussi les mesures de chaque réponse.
 - Si une conversation affiche « Cette conversation n'existe plus. », elle a été supprimée depuis un autre onglet ou un autre poste. La liste se met à jour seule.
 
+## Les projets
+<!-- aide: projects -->
+
+Un projet regroupe des conversations et leur donne les mêmes instructions et un dossier. Cette fonctionnalité est en bêta.
+
+1. Dans la barre latérale, cliquez sur **Projets**, puis sur **Nouveau projet**.
+2. Dans la fenêtre du projet, ouvrez **Instructions**, écrivez ce que l'assistant doit suivre dans toutes les conversations du projet, puis cliquez sur **Enregistrer**. Le nom se modifie en haut.
+3. Sur la carte du projet, cliquez sur **+** : la conversation commence dans le projet. **Dernier chat** ouvre la plus récente.
+
+À savoir :
+
+- Clic droit sur une carte pour ses actions : **Nouveau chat**, **Ouvrir dans l'éditeur**, **Modifier**, **Supprimer**.
+- Section **Dossier** : le dossier de la sandbox où l'assistant travaille, existant ou nouveau. Il lit son `AGENTS.md` s'il y en a un. Si le dossier disparaît de la sandbox, l'assistant en est prévenu à votre message suivant. Vous l'ouvrez dans l'éditeur ou le terminal depuis cette section.
+- Pour ranger une conversation existante, ouvrez son menu, puis **Déplacer vers**.
+- Sous une conversation vide, la puce **Projet** choisit le projet avant le premier message.
+- **Nouveau chat** commence sans projet, même depuis une conversation de projet. Seul le bouton d'un projet la commence dans le projet.
+- Les conversations d'un projet ne comptent pas dans la limite des conversations actives : elles ne sont pas supprimées automatiquement. Sorties du projet, elles comptent de nouveau ; au-delà de la limite, les plus anciennes sont archivées.
+- À la suppression d'un projet, ses instructions sont effacées, ses fichiers sont gardés, et vous choisissez de garder ses conversations ou de les supprimer. Celles qui sont archivées sont gardées.
+
 ## Les sous-agents
 <!-- aide: agents -->
 

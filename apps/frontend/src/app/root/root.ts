@@ -95,6 +95,9 @@ const APP_ICON_PRESETS = [
   "ph-bookmark",
 ] as const;
 
+/** Most recent chats the sidebar always lists. */
+const RECENT_ROWS = 100;
+
 /** Signed-in user as the page reads it (session account and server fields). */
 interface RootUser {
   id?: number;
@@ -140,6 +143,7 @@ interface RootRefs {
   showSidebar: Ref<boolean>;
   features: Ref<Record<string, boolean>>;
   editorStylesheet: Ref<string>;
+  chatProject: Ref<number | null>;
 }
 
 /** What the factory of an optional module receives. */
@@ -160,6 +164,8 @@ interface OptionalModules {
   /** The Studio reads the chat when it acts (its picked model, a conversation to open). */
   studio?(c: ModuleContext, chat: () => Modules["chat"]): NonNullable<Modules["studio"]>;
   mascot?(c: ModuleContext): NonNullable<Modules["mascot"]>;
+  /** Projects read and move the chats of the list. */
+  projects?(c: ModuleContext, chat: () => Modules["chat"]): NonNullable<Modules["projects"]>;
 }
 
 type RootCtx = ReturnType<typeof createCtx>;
@@ -175,6 +181,7 @@ const EMPTY_MODULES = (): Modules => ({
   routines: null,
   studio: null,
   mascot: null,
+  projects: null,
 });
 
 /** Mounts a module; an exception leaves it absent without stopping the page from starting. */
@@ -255,6 +262,9 @@ function createCtx(l: CtxLinks) {
     },
     openInEditor(path: string, line?: number, column?: number): unknown {
       return m.editor?.openPathFromChat(path, line, column);
+    },
+    openFolder(folder: string, terminal?: boolean): unknown {
+      return m.editor?.openFolder(folder, terminal);
     },
     /** Image shown in a chat, opened in the Studio's editor. */
     openInStudio(id: string): Promise<void> {
@@ -652,6 +662,7 @@ export function createRoot(options: RootOptions = {}) {
     showSidebar,
     features,
     editorStylesheet: ref(""),
+    chatProject: ref(null),
   };
 
   const scrollLock = { apply: (): void => {} };
@@ -716,7 +727,8 @@ export function createRoot(options: RootOptions = {}) {
   m.ax = mount("createAxWindow", optional.ax);
   m.skills = mount("setupSkillsMenu", optional.skills);
   m.routines = mount("setupRoutinesMenu", optional.routines);
-  const { studio } = optional;
+  const { studio, projects } = optional;
+  m.projects = mount("createProjects", projects && ((c) => projects(c, () => m.chat)));
   m.studio = mount("setupStudio", studio && ((c) => studio(c, () => m.chat)));
   m.mascot = mount("setupMascotte", optional.mascot);
 
@@ -873,6 +885,7 @@ export function createRoot(options: RootOptions = {}) {
       // Console only: no inbox, no notifications, no resume (routes absent from the administration port).
       if (consoleOnly) return;
       m.settings?.startInboxPolling();
+      void m.projects?.loadProjects();
       void n.loadNotifications();
       tabs.restoreSession();
       return;
@@ -904,6 +917,7 @@ export function createRoot(options: RootOptions = {}) {
     attempt(() => ctx.resetChatOnLogout());
     attempt(() => ctx.resetEditorOnLogout());
     attempt(() => m.studio?.resetStudioOnLogout());
+    attempt(() => m.projects?.resetProjects());
     isStreaming.value = false;
     attempt(() => m.admin?.stopDashboardPolling());
     attempt(() => m.admin?.stopOverviewPolling());
@@ -940,13 +954,17 @@ export function createRoot(options: RootOptions = {}) {
   // Sidebar history, grouped by date (the rename flag follows the projection).
   const groupedHistory = computed(() => {
     const list = m.chat?.chats.value ?? [];
-    const items = list.map((ch) => ({
-      id: ch.id,
-      title: ch.title,
-      updated_at: ch.updated_at,
-      kind: "chat",
-      _renamed: ch._renamed || false,
-    }));
+    // Project chats have no cap: beyond the most recent rows, they are listed on their project page only.
+    const items = list
+      .filter((ch, i) => i < RECENT_ROWS || (ch.project_id ?? null) === null)
+      .map((ch) => ({
+        id: ch.id,
+        title: ch.title,
+        updated_at: ch.updated_at,
+        kind: "chat",
+        _renamed: ch._renamed || false,
+        project_id: ch.project_id ?? null,
+      }));
     if (!items.length) return [];
     const norm = (ts: unknown): number => {
       const v = Number(ts) || 0;
@@ -980,6 +998,7 @@ export function createRoot(options: RootOptions = {}) {
     ...m.routines,
     ...m.studio,
     ...m.mascot,
+    ...m.projects,
     openAgentsPage: ctx.openAgentsPage,
     closeAgentsPage: ctx.closeAgentsPage,
     ...m.editor,

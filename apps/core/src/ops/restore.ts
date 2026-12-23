@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/ops/restore.ts — restore of a console backup: database through SQLite's backup API, paths proven under their folder, sandboxes without following a link, memory into the instance's folder. */
-import { lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import type { Stats } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -29,6 +37,7 @@ import { errorText, estErreurOs } from "./erreurs-os";
 import {
   accountsOfSandboxes,
   DB_ANNEXES,
+  dbKeyFiles,
   TOOL_HOST_DIRS,
   HOST_ONLY,
   MOVABLE_DIRS,
@@ -221,11 +230,18 @@ export async function restoreFromZip(
         mkdirSync(root, { recursive: true });
         ecrireSous(root, rel, data, options.fileMode === undefined ? {} : { modeFichier: options.fileMode });
       } else {
-        const target = targetUnder(root, rel);
+        const named = targetUnder(root, rel);
+        const live = path.dirname(named) === realUserDb ? keyFiles.get(path.basename(named)) : undefined;
+        const target = live ?? named;
         mkdirSync(path.dirname(target), { recursive: true });
-        // One account per service: what main keeps in the folders of user_db/ is shared; the keys at its root are not, whatever the entry's spelling.
-        if (options.isPrivate)
-          writePrivate(target, data, groupeDonnees() !== null && path.dirname(target) !== realUserDb);
+        if (live !== undefined && live !== named) keepReplacedKey(live, data);
+        // One account per service: what main keeps in the folders of user_db/ is shared; the files at its root are not, nor the keys, put back beside the database wherever it is.
+        if (options.isPrivate || live)
+          writePrivate(
+            target,
+            data,
+            groupeDonnees() !== null && !live && path.dirname(target) !== realUserDb,
+          );
         else writeFileSync(target, data);
       }
       restored.push(entry);
@@ -241,7 +257,22 @@ export async function restoreFromZip(
     errors.push(reason);
   };
 
+  /** A key beside a database outside user_db/ that the archive replaces with other bytes (an archive made before 0.4.10 may hold a former key): kept as `<key>.before-restore`, and told. */
+  const keepReplacedKey = (live: string, data: Buffer): void => {
+    let current: Buffer;
+    try {
+      current = readFileSync(live);
+    } catch (e) {
+      if (estErreurOs(e) && e.code === "ENOENT") return;
+      throw e;
+    }
+    if (current.equals(data)) return;
+    copyFileSync(live, `${live}.before-restore`);
+    leaveOut(`${live} : clé remplacée par celle de l'archive, l'ancienne gardée dans ${live}.before-restore`);
+  };
+
   const realUserDb = realpathLenient(d.userDbDir);
+  const keyFiles = new Map(dbKeyFiles(d.dbPath));
   const memory = { under: true, fileMode: modePartage(0o600) };
   const zf = await LecteurZip.ouvrir(zipPath);
   try {

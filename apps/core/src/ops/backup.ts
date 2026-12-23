@@ -28,11 +28,14 @@ import { LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR } from "../memory/portee";
 import { cibleActive } from "./bascule";
 import { errorLine, errorText, estErreurOs } from "./erreurs-os";
 import {
+  encryptionKeyPath,
   ErreurCheminBac,
   etatEcritureAudit,
   lireDossierBrut,
   ouvrirFeuille,
   parcourirSous,
+  reglagesCoffreDeLEnvironnement,
+  REPLI_CLE_COFFRE,
 } from "@elpis/security";
 import { AGENT_RUN_DIR, WORK_SUBDIR } from "@elpis/sandbox/shared";
 import { transferer } from "./transfert";
@@ -74,6 +77,16 @@ const SCOPE_LABELS: Readonly<Record<string, string>> = {
 };
 const DATE_MIN: DateHeureZip = [1980, 1, 1, 0, 0, 0];
 const DATE_MAX: DateHeureZip = [2107, 12, 31, 23, 59, 58];
+
+/** Keys kept beside the database (vault fallback, encryption key, session secret), each named and placed as the services read it: archived as `user_db/<name>`, restored there. */
+export function dbKeyFiles(dbPath: string): [string, string][] {
+  const folder = path.posix.dirname(dbPath);
+  return [
+    [REPLI_CLE_COFFRE, reglagesCoffreDeLEnvironnement({}, folder).repli],
+    [".encryption_key", encryptionKeyPath(dbPath)],
+    [".session_secret", `${folder}/.session_secret`],
+  ];
+}
 
 export function isBackupScope(scope: unknown): scope is BackupScope {
   return typeof scope === "string" && (SCOPES as readonly string[]).includes(scope);
@@ -593,6 +606,15 @@ async function build(
         // The services write user_db/: a link to a file is never followed there, it would bring a file from outside into the archive.
         critical.push(userDb);
         startPart("user_db");
+        for (const [name, live] of dbKeyFiles(dbFile)) {
+          const former = path.posix.join(realUserDb, name);
+          const liveReal = realpathLenient(live);
+          excluded.add(former).add(liveReal);
+          if (realpathLenient(former) !== liveReal && statIfPresent(former) !== undefined)
+            skipped.push(`${former} — ancienne clé, remplacée par ${live} : non sauvegardée`);
+          critical.push(live);
+          await writeFile(live, `user_db/${name}`, true);
+        }
         const kept = (rel: string, folder: boolean): boolean =>
           !(folder && (RUNTIME_DIRS as readonly string[]).includes(rel));
         await addPath(userDb, "user_db", excluded, kept, true);

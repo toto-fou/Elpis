@@ -7,6 +7,7 @@ import { MODELS_DOMAIN_KEY, PAGE_DOMAIN_KEY, useDomain } from "../../../features
 import { countTasks, contextChip } from "../../../features/chat/page/chips";
 import { useChatPreferences } from "../../../features/settings/chat-display";
 import { t } from "../../../platform/i18n";
+import TaskItems from "../tools/TaskItems.vue";
 import TransitionMenu from "../../common/TransitionMenu.vue";
 import ContextTokens from "./ContextTokens.vue";
 import ContextGauge from "./ContextGauge.vue";
@@ -88,30 +89,7 @@ const BULLET =
               <i class="ph ph-x text-sm" aria-hidden="true"></i>
             </button>
           </div>
-          <ul class="px-3 py-2 space-y-1.5 max-h-64 overflow-y-auto text-xs">
-            <li v-for="(task, i) in p.todoList" :key="i" class="flex items-start gap-2">
-              <i
-                class="ph text-sm mt-0.5 shrink-0"
-                :class="{
-                  'ph-circle text-slate-400': task.status === 'pending',
-                  'ph-circle-notch text-blue-600 animate-spin motion-reduce:animate-none':
-                    task.status === 'in_progress',
-                  'ph-check text-emerald-600': task.status === 'completed',
-                  'ph-x text-slate-400': task.status === 'cancelled',
-                }"
-                aria-hidden="true"
-              ></i>
-              <span
-                class="min-w-0 break-words"
-                :class="{
-                  'text-slate-700': task.status === 'pending',
-                  'text-slate-900 font-medium': task.status === 'in_progress',
-                  'text-slate-500 line-through': task.status === 'completed' || task.status === 'cancelled',
-                }"
-                >{{ task.content }}</span
-              >
-            </li>
-          </ul>
+          <TaskItems class="px-3 py-2 max-h-64 overflow-y-auto" :tasks="p.todoList ?? []" live />
         </div>
       </TransitionMenu>
     </div>

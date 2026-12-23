@@ -12,7 +12,8 @@ import ToolCard from "../tools/ToolCard.vue";
 import StepsLine from "../tools/StepsLine.vue";
 import LaunchLine from "../tools/LaunchLine.vue";
 import CompactionMarker from "./CompactionMarker.vue";
-import MemoryEffect from "./MemoryEffect.vue";
+import MemoryEffects from "./MemoryEffects.vue";
+import TaskEffect from "./TaskEffect.vue";
 import ThinkingLine from "./ThinkingLine.vue";
 
 const props = defineProps<{ entry: MessageEntry }>();
@@ -22,7 +23,7 @@ const {
   blocks,
   openMap,
   detail,
-  memoryLines,
+  memoryLinesOf,
   last,
   live,
   viewer,
@@ -146,9 +147,8 @@ const detachedRest = computed(() => {
           @compact="(o: boolean) => thread.setMsgUi(entry, { _compactOpen: o })"
         />
       </div>
-      <div v-else-if="b.k === 'memoire' && memoryLines[b.index]" class="elpis-effects mb-1" data-effects>
-        <MemoryEffect :line="memoryLines[b.index]!" />
-      </div>
+      <TaskEffect v-else-if="b.k === 'taches'" class="mb-1" :step="b.step" :first="b.first" />
+      <MemoryEffects v-else-if="b.k === 'memoire'" class="mb-1" :lines="memoryLinesOf(b)" />
       <div v-else-if="b.k === 'compression'" class="my-2" :data-etape="b.step.callId || undefined">
         <CompactionMarker
           :state="compactionState(b.step)"

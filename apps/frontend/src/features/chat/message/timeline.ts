@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/message/timeline.ts — a turn as an ordered list, in arrival order: reasoning, text, consecutive steps grouped and numbered over the turn, sub-agents, background tasks, memory, compaction; same list vivante and on reload. */
+/** apps/frontend/src/features/chat/message/timeline.ts — a turn as an ordered list, in arrival order: reasoning, text, consecutive steps grouped and numbered over the turn, sub-agents, background tasks, task list, memory, compaction; same list vivante and on reload. */
 import type { ToolStep, SubAgentRun } from "../tools/types.ts";
-import { isMemoryWrite } from "./effects.ts";
+import { isMemoryWrite, isTasks } from "./effects.ts";
 import { isJobLaunch } from "./background-tasks.ts";
 
 export interface NumberedStep {
@@ -25,7 +25,8 @@ export type ThreadBlock =
   | { k: "etapes"; key: string; steps: NumberedStep[] }
   | { k: "agents"; key: string; agents: TurnAgent[] }
   | { k: "job"; key: string; step: ToolStep; flat: number }
-  | { k: "memoire"; key: string; flat: number; index: number }
+  | { k: "taches"; key: string; step: ToolStep; first: boolean }
+  | { k: "memoire"; key: string; indexes: number[] }
   | { k: "compression"; key: string; step: ToolStep; flat: number };
 
 export interface ThreadMessage {
@@ -42,7 +43,6 @@ export interface ThreadMessage {
 }
 
 const isAgent = (s: ToolStep): boolean => s._kind === "task" || s.name === "task";
-const isTasks = (s: ToolStep): boolean => s._kind === "todo" || s.name === "todowrite";
 
 function finalReasoningMs(m: ThreadMessage, now: number): number | null {
   if (typeof m._thinkingMs === "number") return m._thinkingMs;
@@ -85,12 +85,13 @@ export function turnTimeline(m: ThreadMessage, now = Date.now()): ThreadBlock[] 
         live: false,
       };
       const pos = textPos.get(seg);
-      if (pos !== undefined && pos === blocks.length - 1) blocks.splice(pos, 0, block);
+      // Task lists without reasoning, called in the same go, do not separate it from its text.
+      const sameCall = (b: ThreadBlock): boolean => b.k === "taches" && !b.step.thinking;
+      if (pos !== undefined && blocks.slice(pos + 1).every(sameCall)) blocks.splice(pos, 0, block);
       else blocks.push(block);
       lastReasoning = s.thinking;
     }
     textsUpTo(seg);
-    if (isTasks(s)) return;
     const last = blocks[blocks.length - 1];
     if (isAgent(s)) {
       const perCall = s.callId ? runs.findIndex((r) => r.callId === s.callId) : -1;
@@ -100,8 +101,12 @@ export function turnTimeline(m: ThreadMessage, now = Date.now()): ThreadBlock[] 
       if (last?.k === "agents") last.agents.push(agent);
       else blocks.push({ k: "agents", key: "a:" + flat, agents: [agent] });
     } else if (isJobLaunch(s)) blocks.push({ k: "job", key: "j:" + flat, step: s, flat });
-    else if (isMemoryWrite(s)) blocks.push({ k: "memoire", key: "m:" + flat, flat, index: memoryRank++ });
-    else if (s._kind === "compression") blocks.push({ k: "compression", key: "c:" + flat, step: s, flat });
+    else if (isTasks(s))
+      blocks.push({ k: "taches", key: "l:" + flat, step: s, first: !blocks.some((b) => b.k === "taches") });
+    else if (isMemoryWrite(s)) {
+      if (last?.k === "memoire") last.indexes.push(memoryRank++);
+      else blocks.push({ k: "memoire", key: "m:" + flat, indexes: [memoryRank++] });
+    } else if (s._kind === "compression") blocks.push({ k: "compression", key: "c:" + flat, step: s, flat });
     else {
       const e = { step: s, flat, number: ++number };
       if (last?.k === "etapes") last.steps.push(e);

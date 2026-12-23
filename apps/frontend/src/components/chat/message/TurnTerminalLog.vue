@@ -13,7 +13,8 @@ import MarkdownContent from "../MarkdownContent.vue";
 import StreamText from "../StreamText.vue";
 import ToolCard from "../tools/ToolCard.vue";
 import LaunchLine from "../tools/LaunchLine.vue";
-import MemoryEffect from "./MemoryEffect.vue";
+import MemoryEffects from "./MemoryEffects.vue";
+import TaskEffect from "./TaskEffect.vue";
 
 const GLYPH = { thought: "✻", dot: "●" } as const;
 const props = defineProps<{ entry: MessageEntry }>();
@@ -22,7 +23,7 @@ const {
   now,
   blocks,
   detail,
-  memoryLines,
+  memoryLinesOf,
   last,
   live,
   viewer,
@@ -167,9 +168,8 @@ function dot(s: ToolStep): string {
         @open="(ri: number) => thread.openTaskModal(entry, ri)"
       />
       <LaunchLine v-else-if="b.k === 'job'" :step="b.step" :job="jobOf(b)" @open="openJob(b)" />
-      <div v-else-if="b.k === 'memoire' && memoryLines[b.index]" class="elpis-effects" data-effects>
-        <MemoryEffect :line="memoryLines[b.index]!" />
-      </div>
+      <TaskEffect v-else-if="b.k === 'taches'" :step="b.step" :first="b.first" />
+      <MemoryEffects v-else-if="b.k === 'memoire'" :lines="memoryLinesOf(b)" />
       <div
         v-else-if="b.k === 'compression'"
         class="elpis-journal__ligne"

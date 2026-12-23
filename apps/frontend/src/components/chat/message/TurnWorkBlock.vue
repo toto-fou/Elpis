@@ -16,7 +16,8 @@ import { t } from "../../../platform/i18n";
 import MarkdownContent from "../MarkdownContent.vue";
 import ToolCard from "../tools/ToolCard.vue";
 import LaunchLine from "../tools/LaunchLine.vue";
-import MemoryEffect from "./MemoryEffect.vue";
+import MemoryEffects from "./MemoryEffects.vue";
+import TaskEffect from "./TaskEffect.vue";
 import ThinkingLine from "./ThinkingLine.vue";
 import StreamText from "../StreamText.vue";
 
@@ -27,7 +28,7 @@ const {
   blocks,
   openMap,
   detail,
-  memoryLines,
+  memoryLinesOf,
   last,
   live,
   viewer,
@@ -73,7 +74,8 @@ const title = computed(() => {
   if (inProgress.value && v)
     return t("chat:message.block.step", { number: v.number, label: stepText(v.step) });
   if (inProgress.value) return live.value ? t("chat:message.block.writing") : t("chat:message.block.working");
-  const parts = [t("chat:message.block.work_steps", { count: steps.value.length })];
+  const count = steps.value.length;
+  const parts = [count ? t("chat:message.block.work_steps", { count }) : t("chat:message.block.work")];
   if (failures.value) parts.push(t("chat:message.block.failures", { count: failures.value }));
   return parts.join(" · ");
 });
@@ -261,9 +263,8 @@ const stepDetail = (list: readonly NumberedStep[]): NumberedStep | null =>
             @open="(ri: number) => thread.openTaskModal(entry, ri)"
           />
           <LaunchLine v-else-if="b.k === 'job'" :step="b.step" :job="jobOf(b)" @open="openJob(b)" />
-          <div v-else-if="b.k === 'memoire' && memoryLines[b.index]" class="elpis-effects" data-effects>
-            <MemoryEffect :line="memoryLines[b.index]!" />
-          </div>
+          <TaskEffect v-else-if="b.k === 'taches'" :step="b.step" :first="b.first" />
+          <MemoryEffects v-else-if="b.k === 'memoire'" :lines="memoryLinesOf(b)" />
           <div
             v-else-if="b.k === 'compression'"
             class="flex items-center gap-1.5 text-[12px] text-slate-500"

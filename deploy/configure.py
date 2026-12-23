@@ -1657,6 +1657,37 @@ def ranger_secrets(sortie: Optional[str], garder: bool = False) -> int:
     return 0
 
 
+def move_data_paths(old: str, new: str, folders: Sequence[str]) -> int:
+    """``--move-data-paths OLD NEW FOLDER…``: paths of config.json under OLD/FOLDER rewritten under NEW/FOLDER, and relative values of the settings read from the code (``app.context_config_path``, ``app.system_prompts.*``) that start with FOLDER made absolute under NEW; code 0: written or nothing to change, 1: config.json unreadable or not written."""
+    if not os.path.lexists(CONFIG):
+        return 0
+    cfg = read_config_strict(CONFIG)
+    if cfg is None:
+        warn("config.json est illisible : chemins des données non réécrits.")
+        return 1
+
+    def moved(v: Any, key: str) -> Any:
+        if isinstance(v, dict):
+            return {k: moved(x, f"{key}.{k}") for k, x in v.items()}
+        if isinstance(v, list):
+            return [moved(x, key) for x in v]
+        if not isinstance(v, str):
+            return v
+        from_code = key == ".app.context_config_path" or key.startswith(".app.system_prompts.")
+        rel = v[len(old) + 1:] if v.startswith(f"{old}/") else v if from_code else ""
+        return f"{new}/{rel}" if rel.split("/", 1)[0] in folders else v
+
+    rewritten = moved(cfg, "")
+    if rewritten == cfg:
+        return 0
+    try:
+        write_json(CONFIG, rewritten)
+    except OSError as e:
+        warn(f"config.json non réécrit ({e.strerror}) : chemins des données laissés tels quels.")
+        return 1
+    return 0
+
+
 # =============================================================================
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="./elpis configure", description=(
@@ -1691,6 +1722,9 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--retirer", nargs="+", metavar="CLE",
                    help="second temps de --ranger-secrets : CLE retirées si leur valeur est encore celle de l'objet "
                         "JSON lu sur l'entrée standard")
+    g.add_argument("--move-data-paths", nargs="+", metavar="CHEMIN",
+                   help="ANCIEN NOUVEAU DOSSIER… : chemins de config.json sous ANCIEN/DOSSIER réécrits sous NOUVEAU "
+                        "(déplacement du dossier des données)")
     g.add_argument("--conseils-moteur", action="store_true",
                    help="affiche les drapeaux de lancement conseillés pour vLLM et SGLang, sans rien écrire")
     g = ap.add_argument_group("LLM")
@@ -1826,6 +1860,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
     if a.ranger_secrets:
         return retirer_ranges(a.retirer) if a.retirer is not None else ranger_secrets(a.sortie, a.garder)
+    if a.move_data_paths:
+        old, new, *folders = a.move_data_paths
+        return move_data_paths(old, new, folders)
     if a.check_llm:
         return check_llm(a)
     if a.conseils_moteur:

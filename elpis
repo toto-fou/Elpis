@@ -9,7 +9,9 @@
 #                                options : sans assistant.  --yes = sans
 #                                question ; --help = toutes les options
 #  ./elpis data-dir [DOSSIER]    dossier des données ; DOSSIER (/var/lib/elpis) :
-#                                le choisit, avant la première configuration
+#                                le choisit, avant la première configuration,
+#                                ou y déplace les données encore dans le code
+#                                (Elpis arrêté ; service install le fait aussi)
 #  ./elpis start [--foreground]  démarre outils, app et admin (core
 #                                Node, apps/core/dist/main.mjs) ; attend
 #                                /api/health de main et admin (120 s au plus,
@@ -583,24 +585,98 @@ lire_env() { if [ "$(id -u)" -eq 0 ]; then charger_env_sur; else charger_env; fi
 # Data folder for a command that does not read .env: read only when it sets one.
 load_data_dir() { [ "$ENV_CHARGE" = 1 ] || ! grep -qs ELPIS_DATA_DIR "$ROOT/.env" || lire_env; }
 
-# data-dir [FOLDER [--dry-run]]: prints the data folder; FOLDER: checked, created, then set in .env, for an instance that has no data yet.
+# data-dir [FOLDER [--dry-run]]: prints the data folder; FOLDER: checked, then set in .env, created for an instance that has no data yet, or given the data still in the code folder when no systemd unit runs it (service install moves them).
 cmd_data_dir() {
     local d op
     load_data_dir
     d="$(realpath -m -- "${1:-$DATA_DIR}")"
     if [ "$d" != "$DATA_DIR" ]; then
-        [ "$DATA_DIR" = "$ROOT" ] && [ -z "$(ls -d -- "$ROOT"/{user_db,config.json} 2>/dev/null)" ] \
-            || die "Dossier des données : déjà choisi ($DATA_DIR). Il se choisit à la première installation."  # neither there: nothing listed
-        data_path_allowed "$d"
-        [ ! -e "$d" ] || [ -z "$(find "$d" -mindepth 1 \( -path "$d/audit" -o -path "$d/lost+found" \) -prune -o ! -type d -print -quit 2>&1)" ] \
-            || die "Dossier des données $d : il contient déjà des fichiers. Choisissez un dossier vide ; pour reprendre les données d'une instance, écrivez ELPIS_DATA_DIR=$d dans $ROOT/.env."
+        [ "$DATA_DIR" = "$ROOT" ] && { [ -d "$ROOT/user_db" ] || [ ! -e "$ROOT/config.json" ]; } \
+            || die "Dossier des données : déjà choisi ($DATA_DIR)."
+        dossier_libre "$d"
         [ "${2:-}" != --dry-run ] || { printf '%s\n' "$d"; return; }
-        op="$(operateur)"
-        install -d -m 0700 -o "$op" -g "$(id -gn "$op")" -- "$d"/{user_db,user_sandboxes,user_skills,user_skins,backups,logs} && place_data "$d" \
-            && (umask 077 && printf '\nELPIS_DATA_DIR=%s\n' "$d" >> "$ROOT/.env") && chown --reference="$ROOT" -- "$ROOT/.env" \
-            || die "Dossier des données $d non préparé (voir ci-dessus)."
+        if [ -d "$ROOT/user_db" ]; then
+            [ -z "$(mode_installe)" ] \
+                || die "Elpis tourne en services : sudo ./elpis service install déplace ses données dans $SYS_PREFIXE/var/lib/$UNIT_PREFIX et réécrit les unités."
+            deplacer_donnees "$d"
+        else
+            op="$(operateur)"
+            install -d -m 0700 -o "$op" -g "$(id -gn "$op")" -- "$d"/{user_db,user_sandboxes,user_skills,user_skins,backups,logs} && place_data "$d" \
+                && ecrire_data_dir "$d" || die "Dossier des données $d non préparé (voir ci-dessus)."
+        fi
     fi
     printf '%s\n' "$DATA_DIR"
+}
+
+# dossier_libre DOSSIER : dossier permis aux données et sans fichier (journal de sécurité et lost+found à part), sinon arrêt.
+dossier_libre() {
+    data_path_allowed "$1"
+    [ ! -e "$1" ] || [ -z "$(find "$1" -mindepth 1 \( -path "$1/audit" -o -path "$1/lost+found" \) -prune -o ! -type d -print -quit 2>&1)" ] \
+        || die "Dossier des données $1 : il contient déjà des fichiers. Choisissez un dossier vide ; pour reprendre les données d'une instance, écrivez ELPIS_DATA_DIR=$1 dans $ROOT/.env."
+}
+
+# ecrire_data_dir DOSSIER : ELPIS_DATA_DIR ajouté à .env, rendu au propriétaire du dépôt avant l'écriture.
+ecrire_data_dir() {
+    { [ -e "$ROOT/.env" ] || (umask 077 && : > "$ROOT/.env"); } && chown --reference="$ROOT" -- "$ROOT/.env" \
+        && printf '\nELPIS_DATA_DIR=%s\n' "$1" >> "$ROOT/.env"
+}
+
+# Dossiers qu'emporte le déplacement des données : ceux que data-dir crée et l'image de sandbox déposée ; user_db en dernier, lui dit que les données sont encore dans le code.
+DOSSIERS_DONNEES=(user_sandboxes user_skills user_skins backups logs sandbox_images user_db)
+
+# deplacer_donnees DOSSIER : données du code déplacées dans DOSSIER (vu par dossier_libre), Elpis arrêté ; tout refus avant le premier déplacement, tout retour en arrière au moindre échec.
+deplacer_donnees() {
+    local d="$1" n e k besoin=0 libre faits=()
+    ! ecrivains_en_marche || die "Données non déplacées : Elpis tourne encore (./elpis stop), puis relancez."
+    [ "$ENV_CHARGE" = 1 ] || lire_env
+    for e in ${ENV_PAIRES[@]+"${ENV_PAIRES[@]}"}; do
+        for n in "${DOSSIERS_DONNEES[@]}"; do
+            [[ "${e#*=}/" != "$ROOT/$n/"* ]] \
+                || die "$ROOT/.env : ${e%%=*} nomme $ROOT/$n, que le déplacement emporte : écrivez ce chemin relatif au dossier des données, puis relancez ; rien n'est déplacé."
+        done
+    done
+    mkdir -p -- "$d" || die "Dossier des données $d non créé : rien n'est déplacé."
+    for n in "${DOSSIERS_DONNEES[@]}"; do
+        [ ! -L "$ROOT/$n" ] || die "$ROOT/$n est un lien : remettez-y le dossier lui-même, puis relancez ; rien n'est déplacé."
+        [ -e "$ROOT/$n" ] && [ "$(stat -c %d -- "$ROOT/$n")" != "$(stat -c %d -- "$d")" ] || continue
+        k="$(du -sk -- "$ROOT/$n")" && k="${k%%$'\t'*}" || die "Taille de $ROOT/$n illisible (voir ci-dessus) : rien n'est déplacé."
+        besoin=$((besoin + k))
+    done
+    [ "$besoin" -eq 0 ] || { libre="$(df -Pk -- "$d" | awk 'NR == 2 { print $4 }')"; [ "$besoin" -lt "${libre:-0}" ]; } \
+        || die "Place insuffisante dans $d : $besoin Ko à copier depuis un autre disque, ${libre:-?} Ko libres ; rien n'est déplacé."
+    arreter_conteneurs_bacs "$ROOT/user_sandboxes" >&2 || die "Conteneurs des sandboxes pas tous arrêtés (voir ci-dessus) : rien n'est déplacé."
+    info "Déplacement des données dans $d…" >&2
+    # Neither Ctrl-C nor a lost terminal stops the moves half-way (the mv children inherit the ignored signals).
+    trap '' HUP INT TERM
+    for n in "${DOSSIERS_DONNEES[@]}"; do
+        [ -e "$ROOT/$n" ] || continue
+        mv -T -- "$ROOT/$n" "$d/$n" || annuler_deplacement "$d" "$ROOT/$n non déplacé (voir ci-dessus)" ${faits[@]+"${faits[@]}"}
+        faits+=("$n")
+    done
+    chemins_config "$ROOT" "$d" || annuler_deplacement "$d" "Chemins de config.json non réécrits (voir ci-dessus)" "${faits[@]}"
+    if ! ecrire_data_dir "$d"; then
+        chemins_config "$d" "$ROOT" || warn "Chemins de config.json laissés sous $d : à remettre sous $ROOT."
+        annuler_deplacement "$d" "$ROOT/.env non écrit (voir ci-dessus)" "${faits[@]}"
+    fi
+    trap - HUP INT TERM
+    place_data "$d"
+    info "Données déplacées dans $d : ${faits[*]} ; conteneurs des sandboxes recréés au prochain usage, /work gardé." >&2
+}
+
+# annuler_deplacement DOSSIER MESSAGE NOM… : dossiers déjà déplacés dans DOSSIER remis dans le code, du dernier au premier, puis arrêt sur MESSAGE.
+annuler_deplacement() {
+    local d="$1" m="$2" i; shift 2
+    for ((i = $#; i > 0; i--)); do
+        mv -T -- "$d/${!i}" "$ROOT/${!i}" || warn "$d/${!i} non remis dans $ROOT : à remettre à la main (mv -T $d/${!i} $ROOT/${!i})."
+    done
+    die "$m : données remises dans $ROOT."
+}
+
+# chemins_config ANCIEN NOUVEAU : chemins de config.json qui nomment les dossiers emportés sous ANCIEN réécrits sous NOUVEAU (deploy/configure.py) ; root : Python du système, isolé.
+chemins_config() {
+    local py=("$PY")
+    [ "$(id -u)" -ne 0 ] || py=(python3 -I)
+    "${py[@]}" "$ROOT/deploy/configure.py" --move-data-paths "$1" "$2" "${DOSSIERS_DONNEES[@]}"
 }
 
 # .env sous root et un compte par service : absent, ou fichier ordinaire de root ou de l'opérateur qu'aucun compte des services ne peut écrire ni remplacer (deploy/droits.py sur), sinon arrêt ; puis lu comme des données.
@@ -1716,6 +1792,13 @@ cmd_service() {
                 || warn "Clé du coffre $VAULT_KEY_SYS non remise au groupe des services (sudo ./elpis vault setup)."
             # Avant les unités : sans config.json chez la console, main et la console ne pourraient plus l'écrire.
             config_vers_console "$run_user" "$ancien" || die "config.json non rangé dans $CONFIG_SYS (voir ci-dessus) : unités et services laissés tels quels."
+            # Données encore dans le code : déplacées dans /var/lib/<préfixe> après les étapes qui peuvent arrêter service install, avant celles qui suivent leurs chemins ; processus lancés à la main arrêtés d'abord.
+            if [ "$DATA_DIR" = "$ROOT" ] && [ -d "$ROOT/user_db" ]; then
+                COMPTES_ARRET="$ancien $run_user" cmd_stop || true  # processes started by hand may be absent
+                (dossier_libre "$SYS_PREFIXE/var/lib/$UNIT_PREFIX" && deplacer_donnees "$SYS_PREFIXE/var/lib/$UNIT_PREFIX") \
+                    || die "Données laissées dans $ROOT (voir ci-dessus) : services arrêtés ; relancez sudo ./elpis service install une fois corrigé."
+                lire_env
+            fi
             if [ "$MODE_COMPTES" = separes ] && cles_systemd; then
                 # Clés remises par systemd : rangées avant le rendu (valeurs de config.json d'abord, prises pour une clé absente seulement), les unités ne portant que les clés présentes ; processus lancés à la main arrêtés d'abord.
                 COMPTES_ARRET="$ancien $run_user" cmd_stop || true  # processes started by hand may be absent

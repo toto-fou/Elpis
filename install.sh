@@ -62,8 +62,9 @@
 #                                     certificat de votre PKI (fullchain) pour le frontal
 #                                     Caddy, au lieu de la CA locale (relancer = renouveler)
 #    --data-dir DOSSIER               dossier des données (base, sandboxes,
-#                                     sauvegardes), hors du code : /var/lib/elpis ;
-#                                     à la première installation seulement
+#                                     sauvegardes), hors du code ; à la première
+#                                     installation ; en services : /var/lib/elpis
+#                                     par défaut
 #    --with-agpl   | --no-agpl        acceptées sans effet (anciens scripts)
 #    --with-browser | --no-browser    service navigateur (Chromium, dans la sandbox)
 #    --db sqlite|postgres-local|external
@@ -100,8 +101,8 @@
 #       ELPIS_CFG_DB_PASSWORD, ELPIS_CFG_LLM_API_KEY)
 #
 #  Journal complet : sous root, /var/log/elpis-install.log ; sinon
-#  logs/install.log, ou .install.log à la racine sous un compte par service
-#  ou avec un dossier des données à part
+#  logs/install.log si les données sont dans le code, ou .install.log à la
+#  racine (instance neuve, un compte par service, données à part)
 #  (les écrans de l'assistant n'y passent pas, les mots de passe non plus).
 # =============================================================================
 set -uo pipefail
@@ -262,12 +263,12 @@ unites_separees() { grep -qsx 'Environment="ELPIS_COMPTES=separes"' /etc/systemd
 data_elsewhere() { [ -n "$NEW_DATA_DIR" ] || grep -qs ELPIS_DATA_DIR "$ROOT/.env"; }
 
 # ── Journal ──────────────────────────────────────────────────────────────────
-# journal_install : chemin du journal : root, /var/log/elpis-install.log ; sinon logs/install.log, à défaut .install.log à la racine (seul, sous un compte par service ou avec les données ailleurs : logs/ est aux services) ; dossier de ce compte (root : de root) fermé en écriture aux autres (groupe privé du compte admis, umask 002), fichier ordinaire de ce compte à un seul lien, créé 0600 : jamais un lien qu'un service aurait posé vers ld.so.preload ou authorized_keys ; tout refusé : rien, journal désactivé.
+# journal_install : chemin du journal : root, /var/log/elpis-install.log ; sinon logs/install.log des données restées dans le code, à défaut .install.log à la racine (seul pour une instance neuve, sous un compte par service ou avec les données ailleurs : jamais de logs/ créé dans le code) ; dossier de ce compte (root : de root) fermé en écriture aux autres (groupe privé du compte admis, umask 002), fichier ordinaire de ce compte à un seul lien, créé 0600 : jamais un lien qu'un service aurait posé vers ld.so.preload ou authorized_keys ; tout refusé : rien, journal désactivé.
 journal_install() {
     local d f moi masque refus=""; moi="$(id -u)"
     if [ "$moi" -eq 0 ]; then set -- /var/log/elpis-install.log; masque=8#002
-    elif unites_separees || data_elsewhere; then set -- "$ROOT/.install.log"; masque=8#022
-    else mkdir -p "$ROOT/logs" 2>/dev/null; set -- "$ROOT/logs/install.log" "$ROOT/.install.log"; masque=8#022; fi  # refused folder is reported by the loop below
+    elif unites_separees || data_elsewhere || [ ! -d "$ROOT/logs" ]; then set -- "$ROOT/.install.log"; masque=8#022
+    else set -- "$ROOT/logs/install.log" "$ROOT/.install.log"; masque=8#022; fi
     for f in "$@"; do
         d="${f%/*}"; refus+="${refus:+, }$f"
         [ -d "$d" ] && [ ! -L "$d" ] && [ "$(stat -c %u -- "$d")" = "$moi" ] || continue
@@ -908,6 +909,10 @@ if [ "$TUI" -eq 0 ]; then
             AFTER=none
         fi
     fi
+fi
+# New instance under systemd units: data in /var/lib/elpis, where service install would move them, unless --data-dir.
+if [ "$AFTER" = service ] && [ "$ADMIN_OK" -eq 1 ] && ! data_elsewhere && [ ! -e "$ROOT/user_db" ] && ! config_presente; then
+    NEW_DATA_DIR=/var/lib/elpis; set_data_dir --dry-run
 fi
 # Groupes de deploy/prerequis-apt.txt qu'exigent les composants choisis.
 GROUPES_APT=(socle)

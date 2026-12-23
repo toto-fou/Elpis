@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/memoire-figee.ts — memory block frozen in the system head for a whole conversation, later changes announced once after the question. */
+/** apps/core/src/turn/memoire-figee.ts — project and memory block frozen in the system head for a whole conversation, later changes announced once after the question. */
 import { createHash } from "node:crypto";
 
 import type { MemorySnapshot } from "../chat/rows-schema";
+import { neutraliserBalisesHarnais } from "../context/elagage";
 
-/** Longest announcement: beyond it the head is refreshed instead (a stored question suffix is cut at 8 000 characters). */
-export const ANNONCE_MEMOIRE_MAX = 5000;
+/** Longest announcement: beyond it the head is refreshed instead (room for the longest instructions, the profile and the notes). */
+export const ANNONCE_MEMOIRE_MAX = 12_500;
 
 export interface MemoireDuTour {
   /** Memory block of the system head. */
@@ -22,28 +23,44 @@ export function empreinteMemoire(bloc: string): string {
 
 export function annonceMemoire(bloc: string): string {
   return bloc
-    ? `<memory_update>\nYour memory changed after the snapshot in the system prompt was taken (by you, in another conversation or by the user). It now reads as follows and replaces that snapshot:\n\n${bloc}\n</memory_update>`
-    : "<memory_update>\nYour memory is now empty: disregard the memory snapshot in the system prompt.\n</memory_update>";
+    ? `<memory_update>\nYour memory or the project of this conversation changed after the snapshot in the system prompt was taken (by you, in another conversation or by the user). They now read as follows and replace that snapshot:\n\n${neutraliserBalisesHarnais(bloc)}\n</memory_update>`
+    : "<memory_update>\nYour memory is now empty and this conversation has no project: disregard their snapshot in the system prompt.\n</memory_update>";
 }
 
-/** `actuel` is the memory rendered now (`null`: memory off); the snapshot holds until a compaction, a change is announced once on a user question. */
+/** `actuel` is the project and memory rendered now (`null`: no project and memory off); the snapshot holds until a compaction, a change is announced once on a user question. */
 export function memoireDuTour(
   actuel: string | null,
-  figee: MemorySnapshot | null,
-  o: { readonly round: number; readonly garder: boolean; readonly annoncer: boolean },
+  stored: MemorySnapshot | null,
+  o: {
+    readonly round: number;
+    readonly garder: boolean;
+    readonly annoncer: boolean;
+    /** Rank of the current question: edited or regenerated, it loses the announcement it carried. */
+    readonly rank: number;
+    /** Project of the chat: the memory tool writes in its store. */
+    readonly project?: number | undefined;
+  },
 ): MemoireDuTour {
-  if (actuel === null)
-    return { bloc: "", annonce: null, ...(figee && o.garder ? { aEnregistrer: null } : {}) };
-  if (!o.garder) return { bloc: actuel, annonce: null };
-  const seen = empreinteMemoire(actuel);
+  // Nothing left: the head is emptied, and past announcements still in the history are answered by a last one.
+  if (actuel === null && (stored?.rank === undefined || !o.garder))
+    return { bloc: "", annonce: null, ...(stored && o.garder ? { aEnregistrer: null } : {}) };
+  const figee = actuel === null && stored ? { ...stored, text: "" } : stored;
+  const now = actuel ?? "";
+  if (!o.garder) return { bloc: now, annonce: null };
+  const seen = empreinteMemoire(now);
+  const filed = o.project === undefined ? {} : { project: o.project };
   const neuve: MemoireDuTour = {
-    bloc: actuel,
+    bloc: now,
     annonce: null,
-    aEnregistrer: { text: actuel, round: o.round, seen },
+    aEnregistrer: { text: now, round: o.round, seen, ...filed },
   };
   if (figee === null || figee.round !== o.round) return neuve;
-  if (figee.seen === seen || !o.annoncer) return { bloc: figee.text, annonce: null };
-  const annonce = annonceMemoire(actuel);
+  // Moved to another project and no question to say so: the head must not show a store the tool no longer writes in.
+  if (!o.annoncer && figee.project !== o.project) return neuve;
+  const told = figee.rank === undefined || o.rank > figee.rank;
+  if ((told && figee.seen === seen) || !o.annoncer) return { bloc: figee.text, annonce: null };
+  const annonce = annonceMemoire(now);
   if (annonce.length > ANNONCE_MEMOIRE_MAX) return neuve;
-  return { bloc: figee.text, annonce, aEnregistrer: { ...figee, seen } };
+  const { project: _shown, ...kept } = figee;
+  return { bloc: figee.text, annonce, aEnregistrer: { ...kept, seen, rank: o.rank, ...filed } };
 }

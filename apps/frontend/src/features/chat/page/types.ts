@@ -2,6 +2,7 @@
 /** apps/frontend/src/features/chat/page/types.ts — domains of the chat page (header, thread, composer, models), read and changed by its components. */
 import type { Secret } from "@elpis/contracts";
 
+import type { MoveTarget } from "../../projects/projects";
 import type { SurfaceChat } from "../core/chat";
 import type { Attachment } from "../composer/composer";
 import type { CacheConversation } from "../core/formats";
@@ -47,6 +48,7 @@ export interface HeaderDomain {
   startChatTitleEdit(): unknown;
   togglePanel(name: string): void;
   exportChatAs(format: string): unknown;
+  moveChat(id: string, target: MoveTarget): unknown;
   openHelp(): void;
   loadChat(id: string): unknown;
   renameChat(id: string, title: string): unknown;
@@ -344,6 +346,7 @@ export interface ChatListItem {
   id: string;
   title: string;
   _renamed?: boolean;
+  project_id?: unknown;
 }
 
 interface ChatGroup {

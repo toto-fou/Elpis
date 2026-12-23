@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: MIT
+/** apps/core/src/projects/routes.ts — `/api/projects*` and the project of a chat. */
+import { HttpError } from "@elpis/common";
+import { chatProjectSchema, projectCreateSchema, projectUpdateSchema } from "@elpis/contracts";
+import { ErreurIntegrite } from "@elpis/db";
+import type { Base } from "@elpis/db";
+import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
+import { ErreurCheminBac, lexicalRel } from "@elpis/security";
+import type { FastifyRequest } from "fastify";
+
+import { utilisateur } from "../accounts/routes";
+import type { CoreModule } from "../core-module";
+import type { Famille } from "../routes";
+import {
+  createProject,
+  deleteProject,
+  getProject,
+  listProjects,
+  setChatProject,
+  updateProject,
+} from "./store";
+
+function projectIdOf(req: FastifyRequest): number {
+  return parseParams(req, { path: { project_id: intParam() } }).path.project_id;
+}
+
+/** Folder kept relative to the sandbox root, as its file routes read it. */
+function sandboxFolder(typed: string): string {
+  try {
+    return lexicalRel("/work", typed, { tilde: false, allowRoot: false });
+  } catch (e) {
+    if (e instanceof ErreurCheminBac) throw new HttpError(422, "project_folder_outside");
+    throw e;
+  }
+}
+
+/** The only integrity rule of the table is the unique name. */
+async function named<T>(write: Promise<T>): Promise<T> {
+  try {
+    return await write;
+  } catch (e) {
+    if (e instanceof ErreurIntegrite) throw new HttpError(409, "project_name_taken");
+    throw e;
+  }
+}
+
+export function projectRoutes(base: Base): Famille {
+  return {
+    nom: "projects",
+    routes: [
+      {
+        methode: "GET",
+        chemin: "/api/projects",
+        processus: ["main"],
+        acces: "session",
+        traiter: async (req, rep) => {
+          rep.header("cache-control", "no-cache");
+          return { items: await listProjects(base, utilisateur(req)) };
+        },
+      },
+      {
+        methode: "POST",
+        chemin: "/api/projects",
+        processus: ["main"],
+        acces: "session",
+        traiter: async (req) => {
+          const uid = utilisateur(req);
+          return named(createProject(base, uid, parseBody(req, projectCreateSchema).name));
+        },
+      },
+      {
+        methode: "PATCH",
+        chemin: "/api/projects/:project_id",
+        processus: ["main"],
+        acces: "session",
+        traiter: async (req) => {
+          const uid = utilisateur(req);
+          const id = projectIdOf(req);
+          const edit = parseBody(req, projectUpdateSchema);
+          if (edit.folder) edit.folder = sandboxFolder(edit.folder);
+          const written = await named(updateProject(base, uid, id, edit));
+          const project = await getProject(base, uid, id);
+          if (!project) throw new HttpError(404, "project not found");
+          if (!written) throw new HttpError(409, "project_changed");
+          return project;
+        },
+      },
+      {
+        methode: "DELETE",
+        chemin: "/api/projects/:project_id",
+        processus: ["main"],
+        acces: "session",
+        traiter: async (req) => {
+          const { chats } = parseParams(req, { query: { chats: textParam().default("keep") } }).query;
+          const archived = await deleteProject(base, utilisateur(req), projectIdOf(req), chats === "delete");
+          if (archived === null) throw new HttpError(404, "project not found");
+          return { archived };
+        },
+      },
+      {
+        methode: "PUT",
+        chemin: "/api/saved/chats/:chat_id/project",
+        processus: ["main"],
+        acces: "session",
+        traiter: async (req) => {
+          const { chat_id } = parseParams(req, { path: { chat_id: textParam() } }).path;
+          const { project_id } = parseBody(req, chatProjectSchema);
+          const archived = await setChatProject(base, utilisateur(req), chat_id, project_id);
+          if (archived === null) throw new HttpError(404, "chat or project not found");
+          return { archived };
+        },
+      },
+    ],
+  };
+}
+
+export const module: CoreModule = { name: "projects", routes: (ctx) => projectRoutes(ctx.base) };

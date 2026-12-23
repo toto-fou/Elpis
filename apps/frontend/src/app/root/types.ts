@@ -8,6 +8,7 @@ import type { setupAdminRuns } from "../../features/admin/runs";
 import type { setupAdminSkins } from "../../features/admin/skins";
 import type { EditorSurface } from "../../features/editor/editor";
 import type { MascotSurface } from "../../features/mascot/mascot";
+import type { ProjectsSurface } from "../../features/projects/projects";
 import type { SettingsSurface } from "../../features/settings/settings";
 import type { RoutinesSurface } from "../../features/routines/routines";
 import type { SkillsSurface } from "../../features/skills/skills";
@@ -29,4 +30,5 @@ export interface Modules {
   routines: RoutinesSurface | null;
   studio: StudioSurface | null;
   mascot: MascotSurface | null;
+  projects: ProjectsSurface | null;
 }

@@ -9,6 +9,7 @@ import type { SettingsContext, VueApi } from "./types";
 export const HELP_SECTIONS: Readonly<Record<string, string>> = {
   routines: "routines",
   agents: "agents",
+  projects: "projects",
 };
 
 /** Key of the guide section matching the current screen; empty on the home page. */

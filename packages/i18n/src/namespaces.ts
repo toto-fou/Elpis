@@ -13,6 +13,7 @@ import type editor from "../locales/en/editor.json";
 import type images from "../locales/en/images.json";
 import type notifications from "../locales/en/notifications.json";
 import type pages from "../locales/en/pages.json";
+import type projects from "../locales/en/projects.json";
 import type routines from "../locales/en/routines.json";
 import type secrets from "../locales/en/secrets.json";
 import type settings from "../locales/en/settings.json";
@@ -35,6 +36,7 @@ export const NAMESPACES = [
   "settings",
   "admin",
   "agents",
+  "projects",
   "routines",
   "skills",
   "secrets",
@@ -82,6 +84,7 @@ declare module "i18next" {
       settings: typeof settings;
       admin: typeof admin;
       agents: typeof agents;
+      projects: typeof projects;
       routines: typeof routines;
       skills: typeof skills;
       secrets: typeof secrets;

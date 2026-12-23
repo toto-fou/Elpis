@@ -44,6 +44,7 @@ import { module as oauth } from "./tools/mcp/routes-oauth";
 import { module as openapi } from "./tools/routes-openapi";
 import { module as tools } from "./tools/routes";
 import { module as mcpBridge, wiring as mcpBridgeWiring } from "./relay/routes";
+import { module as projects } from "./projects/routes";
 import { module as prompts } from "./prompts/routes";
 import { module as routines } from "./routines/routes";
 import { module as secrets } from "./secrets/routes";
@@ -66,6 +67,7 @@ export const CORE_MODULES: readonly CoreModule[] = [
   mcpBridge,
   openapi,
   chats,
+  projects,
   prompts,
   journalFeed, // wire-only, "jobs" stage: before the LLM and engine ports that log
   llm,

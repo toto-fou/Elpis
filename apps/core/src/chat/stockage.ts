@@ -30,6 +30,7 @@ export type StoredChat = {
   title: string;
   updated_at: number;
   archived: boolean;
+  project_id: number | null;
   messages: unknown;
   tools: unknown[] | null;
   plan_mode: boolean;
@@ -77,7 +78,7 @@ export function installerCrochetsConversations(c: CrochetsConversations | null):
 }
 
 /** Après le commit d'une suppression : images, puis le crochet ; une panne ici ne défait pas la suppression. */
-async function apresSuppression(base: Base, uid: number, ids: readonly string[]): Promise<void> {
+export async function apresSuppression(base: Base, uid: number, ids: readonly string[]): Promise<void> {
   await purgerImages(base, uid, ids);
   if (ids.length === 0 || crochets.apresSuppression === undefined) return;
   try {
@@ -131,6 +132,7 @@ export async function getChat(x: Executeur, uid: number, chatId: string): Promis
     title: row.title,
     updated_at: row.updated_at,
     archived: row.archived,
+    project_id: row.project_id,
     messages: parseStoredJson(row.messages_json === "" ? "[]" : row.messages_json),
     tools: meta.tools,
     plan_mode: meta.plan_mode,
@@ -143,13 +145,19 @@ export async function getChat(x: Executeur, uid: number, chatId: string): Promis
   };
 }
 
+const SUMMARY_COLUMNS = "id, title, updated_at, archived, project_id";
+
+/** Chats of a list, newest first; the cap on active chats only counts those outside a project. */
 export async function listChats(x: Executeur, uid: number, archived: number): Promise<ChatSummaryRow[]> {
   const lignes = await x.all(
-    "SELECT id,title,updated_at,archived FROM chats WHERE user_id=? AND archived=? ORDER BY updated_at DESC",
+    `SELECT ${SUMMARY_COLUMNS} FROM chats WHERE user_id=? AND archived=? ORDER BY updated_at DESC`,
     [uid, archived],
   );
   const out = lignes.map(parseChatSummaryRow);
-  return archived === 0 ? out.slice(0, maxRecentChats()) : out;
+  if (archived !== 0) return out;
+  const cap = maxRecentChats();
+  let outside = 0;
+  return out.filter((c) => c.project_id !== null || outside++ < cap);
 }
 
 /** `d` without its `key`, or `d` itself when it has none. */
@@ -336,9 +344,11 @@ interface FinTour {
 }
 
 /** Longueur enregistrée d'un suffixe LLM de question (au-delà, coupé : le tour doit envoyer la même borne). */
-export const SUFFIXE_LLM_MAX = 8000;
+export const SUFFIXE_LLM_MAX = 24_000;
+/** Above the questions a context holds between two compactions: one lost sooner would change the prompt already read. */
+const SUFFIXES_MAX = 200;
 
-/** Suffixes LLM des questions : rangs réécrits retirés, ajouts et retraits, 40 derniers gardés. */
+/** Suffixes LLM des questions : rangs réécrits retirés, ajouts et retraits, les plus récents gardés. */
 function fusionnerSuffixes(
   meta: Dict,
   ajouts: Dict | null | undefined,
@@ -359,7 +369,7 @@ function fusionnerSuffixes(
       if (typeof v === "string" && v) fusion.set(safeSlice(k, 0, 64), safeSlice(v, 0, SUFFIXE_LLM_MAX));
     }
   }
-  meta["llm_user_suffixes"] = Object.fromEntries([...fusion].slice(-40));
+  meta["llm_user_suffixes"] = Object.fromEntries([...fusion].slice(-SUFFIXES_MAX));
 }
 
 /** `finalize_turn_meta` : écritures de fin de tour en une transaction ; chaque volet absent reste intact. */
@@ -438,19 +448,29 @@ export async function deleteAllChats(base: Base, uid: number, archived = 0): Pro
   return n;
 }
 
-/** `enforce_recent_chats_cap` : SUPPRIME les conversations actives au-delà du plafond, les plus anciennes d'abord. */
+/** Active chats beyond the cap, newest first; a chat of a project is never counted. */
+async function chatsBeyondCap(x: Executeur, uid: number): Promise<string[]> {
+  const rows = await x.all<{ id: string }>(
+    "SELECT id FROM chats WHERE user_id=? AND archived=0 AND project_id IS NULL ORDER BY updated_at DESC",
+    [uid],
+  );
+  return rows.slice(maxRecentChats()).map((r) => r.id);
+}
+
+/** Archives the active chats beyond the cap (chats that left a project must not be deleted by it); returns their number. */
+export async function archiveChatsBeyondCap(tx: Executeur, uid: number): Promise<number> {
+  const ids = await chatsBeyondCap(tx, uid);
+  for (const id of ids) await archiveChat(tx, uid, id);
+  return ids.length;
+}
+
+/** DELETES the active chats beyond the cap. */
 export async function enforceRecentChatsCap(base: Base, uid: number): Promise<void> {
-  const cap = maxRecentChats();
   const aSupprimer = await base.transaction(async (tx) => {
-    const ids = (
-      await tx.all<{ id: string }>(
-        "SELECT id FROM chats WHERE user_id=? AND archived=0 ORDER BY updated_at DESC",
-        [uid],
-      )
-    ).map((l) => l.id);
-    if (ids.length <= cap) return [];
+    const ids = await chatsBeyondCap(tx, uid);
+    if (ids.length === 0) return [];
     const epargnees = crochets.epargnees ? await crochets.epargnees(tx, uid) : null;
-    const surplus = ids.slice(cap).filter((id) => !epargnees?.has(id));
+    const surplus = ids.filter((id) => !epargnees?.has(id));
     if (surplus.length === 0) return [];
     await tx.run(
       `DELETE FROM chats WHERE user_id=? AND archived=0 AND id IN (${surplus.map(() => "?").join(",")})`,
@@ -530,13 +550,13 @@ export async function searchChats(
   const lignes =
     deep && q.length >= 3
       ? await x.all(
-          "SELECT id, title, updated_at, archived FROM chats " +
+          `SELECT ${SUMMARY_COLUMNS} FROM chats ` +
             `WHERE user_id=? AND archived=? AND (${ciLike("title", x.dialecte)} OR ${ciLike("messages_json", x.dialecte)}) ` +
             "ORDER BY updated_at DESC LIMIT ?",
           [uid, archived, motif, motif, cap],
         )
       : await x.all(
-          "SELECT id, title, updated_at, archived FROM chats " +
+          `SELECT ${SUMMARY_COLUMNS} FROM chats ` +
             `WHERE user_id=? AND archived=? AND ${ciLike("title", x.dialecte)} ORDER BY updated_at DESC LIMIT ?`,
           [uid, archived, motif, cap],
         );

@@ -1,13 +1,15 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/root/App.vue — root of the chat page (index.html): mounts every module, provides the injected domains, lays out the sidebar, the pages and the dialogs. -->
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onUnmounted, reactive, watch } from "vue";
+import { computed, defineAsyncComponent, nextTick, onUnmounted, provide, reactive, watch } from "vue";
 import { createRoutinesApi } from "../../features/routines/api";
 import { createRoutines } from "../../features/routines/routines";
 import { provideRoutinesDomain } from "../../features/routines/domain";
 import { createSkillsApi } from "../../features/skills/api";
 import { createSkills } from "../../features/skills/skills";
 import { provideSkillsDomain } from "../../features/skills/domain";
+import { createProjects, PROJECTS_KEY } from "../../features/projects/projects";
+import type { ProjectsDomain } from "../../features/projects/projects";
 import { createMascot } from "../../features/mascot/mascot";
 import { createImagesApi } from "../../features/images/api";
 import { createStudio } from "../../features/studio/studio";
@@ -83,6 +85,19 @@ const r = createRoot({
         showToast: ctx.showToast,
         chat,
       }),
+    projects: ({ http, refs, ctx }, chat) =>
+      createProjects(refs, {
+        http,
+        chats: chat()?.chats,
+        showToast: ctx.showToast,
+        openPrompt: ctx.openPrompt,
+        openConfirm: ctx.openConfirm,
+        openChoice: ctx.openChoice,
+        loadChatsList: () => chat()?.loadChatsList(),
+        startNewChat: () => chat()?.startNewChat(),
+        openChat: (id) => chat()?.loadChat(id),
+        openFolder: ctx.openFolder,
+      }),
     ax: ({ http, ctx }) => createAxWindow({ http, ctx }),
     mascot: ({ refs, ctx }) =>
       createMascot(
@@ -99,6 +114,7 @@ provideEditorDomain(r);
 provideRoutinesDomain(r);
 provideSkillsDomain(r);
 provideStudioDomain(r);
+provide(PROJECTS_KEY, r as unknown as ProjectsDomain);
 provideSettingsDomain(r);
 provideModalsDomain(r, false);
 
@@ -116,6 +132,7 @@ const LAZY_IMPORTS = {
   routines: () => import("../routines/RoutinesPage.vue"),
   agents: () => import("../agents/AgentsPage.vue"),
   studio: () => import("../studio/StudioPage.vue"),
+  projects: () => import("../projects/ProjectsPage.vue"),
 };
 type Lazy = keyof typeof LAZY_IMPORTS;
 const LAZY_NAMES = Object.keys(LAZY_IMPORTS) as Lazy[];
@@ -126,6 +143,7 @@ const LAZY_LABELS = {
   routines: "shell:chunks.routines",
   agents: "shell:chunks.agents",
   studio: "shell:chunks.studio",
+  projects: "shell:chunks.projects",
 } as const satisfies Record<Lazy, TextKey>;
 // Mounted (hidden by its own condition) as soon as its chunk is there, preloaded or requested.
 const mounted = reactive(Object.fromEntries(LAZY_NAMES.map((k) => [k, false])) as Record<Lazy, boolean>);
@@ -154,6 +172,7 @@ const GitModal = defineAsyncComponent(lazy.load.git);
 const PageRoutines = defineAsyncComponent(lazy.load.routines);
 const PageAgents = defineAsyncComponent(lazy.load.agents);
 const PageStudio = defineAsyncComponent(lazy.load.studio);
+const PageProjects = defineAsyncComponent(lazy.load.projects);
 
 // What the screen asks to show: the page reloaded after an update, a message and a retry on a network drop.
 const wanted = computed<Record<Lazy, boolean>>(() => ({
@@ -163,6 +182,7 @@ const wanted = computed<Record<Lazy, boolean>>(() => ({
   routines: r.currentView === "routines",
   agents: r.currentView === "agents",
   studio: r.currentView === "studio",
+  projects: r.currentView === "projects",
 }));
 watch(
   wanted,
@@ -202,6 +222,7 @@ watch(
     runWhenQuiet(
       () => ensureVendor("highlight"),
       () => lazy.preload("settings"),
+      () => lazy.preload("projects"),
       () => lazy.preload("routines"),
       () => r.settings.enable_mcp && lazy.preload("mcp"),
       () => r.features.agents && lazy.preload("agents"),
@@ -230,6 +251,7 @@ watch(
       <PageRoutines v-if="mounted.routines" />
       <PageAgents v-if="mounted.agents" />
       <PageStudio v-if="mounted.studio" />
+      <PageProjects v-if="mounted.projects" />
     </div>
   </div>
 

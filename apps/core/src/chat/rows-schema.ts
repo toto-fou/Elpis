@@ -23,12 +23,23 @@ const instant = z
 /** `archived` is an integer column: set when it is not 0. */
 const archivedFlag = z.number({ error: "expected an integer" }).transform((n) => n !== 0);
 
-const summaryColumns = z.object({ id: text, title: text, updated_at: instant, archived: archivedFlag });
+const summaryColumns = z.object({
+  id: text,
+  title: text,
+  updated_at: instant,
+  archived: archivedFlag,
+  project_id: z.number({ error: "expected an integer" }).nullable(),
+});
 const chatColumns = summaryColumns.extend({ messages_json: text, meta_json: text });
 
 /** Columns without which the row means nothing: the id, the instant the optimistic write compares, the history. */
 const REQUIRED: ReadonlySet<string> = new Set(["id", "updated_at", "messages_json"]);
-const COLUMN_DEFAULTS: Readonly<Record<string, unknown>> = { title: "", archived: 0, meta_json: "" };
+const COLUMN_DEFAULTS: Readonly<Record<string, unknown>> = {
+  title: "",
+  archived: 0,
+  meta_json: "",
+  project_id: null,
+};
 
 /** A row of the conversation lists. */
 export type ChatSummaryRow = z.output<typeof summaryColumns>;
@@ -75,6 +86,10 @@ const memorySnapshotSchema = z.object({
   text,
   round: z.number({ error: "expected an integer" }).int().nonnegative(),
   seen: text,
+  /** Rank of the question that carries the last announcement. */
+  rank: z.number({ error: "expected an integer" }).int().nonnegative().optional(),
+  /** Project whose memory was shown; absent: none. */
+  project: z.number({ error: "expected an integer" }).int().optional(),
 });
 
 /** The frozen memory of a conversation (`meta_json.memory_snapshot`). */

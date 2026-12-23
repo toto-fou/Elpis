@@ -59,6 +59,8 @@ export interface ContextMenuState {
   isOpen: boolean;
   x: number;
   y: number;
+  /** Distance from the bottom edge, for a menu that grows upwards; `null`: placed by `y`. */
+  bottom: number | null;
   type: string;
   item: ContextMenuItem | null;
 }
@@ -375,7 +377,14 @@ export function createModal() {
 }
 
 export function createContextMenu() {
-  const contextMenu = ref<ContextMenuState>({ isOpen: false, x: 0, y: 0, type: "", item: null });
+  const contextMenu = ref<ContextMenuState>({
+    isOpen: false,
+    x: 0,
+    y: 0,
+    bottom: null,
+    type: "",
+    item: null,
+  });
   const keeper = focusKeeper();
 
   const menuItems = (): HTMLElement[] => {
@@ -399,8 +408,13 @@ export function createContextMenu() {
     }
     const x = Math.min(cx, window.innerWidth - 210);
     // Real height of the file menu (about ten entries): it does not overflow the bottom.
-    const y = Math.max(8, Math.min(cy, window.innerHeight - (type === "chat" ? 230 : 360)));
-    contextMenu.value = { isOpen: true, x, y, type, item };
+    const y = Math.max(
+      8,
+      Math.min(cy, window.innerHeight - (["chat", "project"].includes(type) ? 230 : 360)),
+    );
+    // The chat menu unfolds its export formats: opened from the lower half, it grows upwards.
+    const bottom = type === "chat" && cy > window.innerHeight / 2 ? window.innerHeight - cy : null;
+    contextMenu.value = { isOpen: true, x, y, bottom, type, item };
     keeper.remember();
     void nextTick(() => menuItems()[0]?.focus());
   }

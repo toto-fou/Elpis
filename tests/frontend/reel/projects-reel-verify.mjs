@@ -200,6 +200,15 @@ try {
     "cards: + and Edit at the same place with or without a chat",
     (await aligned('[data-card-action="chat"]', 2)) && (await aligned('[data-card-action="edit"]', 2)),
   );
+  const right = (sel) =>
+    area
+      .locator(sel)
+      .first()
+      .evaluate((e) => e.getBoundingClientRect().right);
+  v.ok(
+    "New project: over the cards, on their right edge",
+    Math.abs((await right("[data-project-new]")) - (await right("[data-project-card]"))) < 0.1,
+  );
   await shot("list");
   await area.locator(`[data-project-card="${empty.id}"]`).click({ button: "right" });
   await page.waitForTimeout(300);

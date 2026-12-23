@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/projects/ProjectsPage.vue — projects page, laid out as the routines page: header, one card per project (right click: its menu), editor dialog. -->
+<!-- apps/frontend/src/components/projects/ProjectsPage.vue — projects page, laid out as the routines page: header, creation button over the cards, one card per project (right click: its menu), editor dialog. -->
 <script setup lang="ts">
 import { computed } from "vue";
 
@@ -54,14 +54,6 @@ async function create(): Promise<void> {
         <i class="ph ph-arrow-left text-lg" aria-hidden="true"></i>
       </button>
       <h2 class="font-bold text-base text-slate-900 tracking-tight">{{ t("projects:title") }}</h2>
-      <button
-        type="button"
-        class="ml-auto h-9 px-3.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-sm font-medium transition-colors flex items-center gap-1.5 shrink-0"
-        data-project-new
-        @click="create"
-      >
-        <i class="ph ph-plus" aria-hidden="true"></i> {{ t("projects:new") }}
-      </button>
     </header>
 
     <div class="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
@@ -71,6 +63,14 @@ async function create(): Promise<void> {
           <span v-if="cards.length" class="text-sm text-slate-500">{{
             t("projects:count", { count: cards.length })
           }}</span>
+          <button
+            type="button"
+            class="ml-auto h-9 px-3.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-sm font-medium transition-colors flex items-center gap-1.5 shrink-0"
+            data-project-new
+            @click="create"
+          >
+            <i class="ph ph-plus" aria-hidden="true"></i> {{ t("projects:new") }}
+          </button>
         </div>
         <p
           v-if="!cards.length"

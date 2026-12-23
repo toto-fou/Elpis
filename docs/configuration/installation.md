@@ -57,7 +57,8 @@ systemd services do not start: never an empty instance. `config.json`, `.env` an
 - Data still in the code folder: `sudo ./elpis service install` moves them to `/var/lib/elpis`; without systemd
   units, `./elpis data-dir FOLDER` moves them to FOLDER.
 - The sandboxes alone, to a larger disk for example: `./elpis sandbox-dir FOLDER`, or `sudo ./elpis sandbox-dir
-  FOLDER` under systemd units (the services are stopped first, then `service install` runs again). FOLDER is empty
+  FOLDER` under systemd units (the services are stopped first, then `service install` runs again; units of a
+  previous version under one account: `sudo ./elpis service install` first). FOLDER is empty
   or absent (a mount point holding only `lost+found` is accepted), outside the code; `APP_SANDBOX_DIR` is written in
   `.env`. `./elpis sandbox-dir` alone prints the folder in use.
 - Each account's `/work` keeps its files; the sandbox containers are rebuilt on their next use.

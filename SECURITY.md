@@ -175,10 +175,9 @@ account are a transient unit (`systemd-run`) that gets the console's keys the sa
 the keys are kept off the machine (`docs/operations/platform-keys.md`). The operator's commands
 never run the application's code on the services' configuration (without their keys, the core would
 create new ones next to the database): those that need it ask for `sudo`. When other accounts cannot
-reach the installation (a clone in a home folder) or with `ELPIS_COMPTE_UNIQUE=1`, every service
-keeps one account, which then drives Docker itself; `./elpis doctor` warns about this fallback
-at every run; a first `./install.sh` in a standard installation moves such a clone to `/opt/elpis`, and
-`--service` stops before installing anything.
+reach the installation (a clone in a home folder), `service install` stops with the reason: a first
+`./install.sh` in a standard installation moves such a clone to `/opt/elpis`, and `--service` stops
+before installing anything.
 `user_sandboxes/` is reserved to these accounts (2750, the tool host's): a container's root can
 place setuid files there; a dedicated `nosuid,nodev` mount point neutralizes them for the
 service accounts too.

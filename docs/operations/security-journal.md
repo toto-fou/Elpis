@@ -31,9 +31,9 @@ falls back to `logs/audit` in the repository, and its lines are unsigned if the 
 The service account is the `User=` of the installed units, otherwise `ELPIS_USER`, otherwise the
 account that ran `sudo`; it is never root. With one account per service (units installed in that
 mode, see "Service accounts"), the command sets that layout, whatever `ELPIS_USER` says. From a root shell (`su -`, `sudo -i`) there is no
-`SUDO_USER`: give the account, `sudo ELPIS_USER=name ./elpis audit setup`. When units are
-installed under another account than `ELPIS_USER`, the command refuses; change the account with
-`sudo ELPIS_USER=name ./elpis service install`.
+`SUDO_USER`: give the account, `sudo ELPIS_USER=name ./elpis audit setup`. When units of a
+previous version run under another account than `ELPIS_USER`, the command refuses:
+`sudo ./elpis service install` moves them to one account per service.
 
 ## After an update
 

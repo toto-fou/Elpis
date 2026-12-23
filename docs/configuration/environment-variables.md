@@ -111,10 +111,9 @@ Variables read by the services and by `./elpis audit`; the units set the first t
 | `ACCESS_LOG_TRUSTED_PROXIES` | `127.0.0.0/8,::1` | Proxies (addresses or networks, comma-separated) whose `X-Forwarded-For` is believed for the client address of the access log and of the security journal |
 | `ELPIS_GROUPE_JOURNAL` | `elpis-journal` | Group that reads the journal folders (`audit setup`; `adm` is accepted) |
 | `ELPIS_GROUPE_CLE` | `elpis-cle` | Group of the signing key when the service account's primary group is not its own (`audit setup`); with one account per service, group of the keys of main and the console, also set in their units (group of the remote backup credentials the console writes) |
-| `ELPIS_USER` | — | Service account (one account for every service), or the operator with one account per service, for `audit setup`, `service install` and `./install.sh` run as root; see [Production mode](production-mode.md#production-mode-systemd) |
-| `ELPIS_COMPTE_UNIQUE` | — | `1`: `service install` keeps one account for every service instead of one per service, and `./install.sh` (which passes it on) neither stops for nor moves a clone other accounts cannot reach ([operations.md](../operations/service-accounts.md#service-accounts)) |
+| `ELPIS_USER` | — | The operator, for `audit setup`, `service install` and `./install.sh` run as root (by default, the account of units of a previous version under one account, otherwise the one who ran `sudo`); see [Production mode](production-mode.md#production-mode-systemd) |
 | `ELPIS_DOSSIER_INSTALL` | `/opt/elpis` | Folder where the standard installation of `./install.sh` moves a clone the service accounts cannot reach: an absolute path outside the clone, absent or an empty folder, below folders (links followed) those accounts can pass through and not every account can write to |
-| `ELPIS_COMPTES` | set in the units | Mode of the service accounts (`separes`, `unique`, `repli`), shown by the console and `./elpis doctor`; not to be set by hand |
+| `ELPIS_COMPTES` | set in the units | Mode of the service accounts, `separes` (`unique` and `repli`: units of a previous version, until `sudo ./elpis service install`), shown by the console and `./elpis doctor`; not to be set by hand |
 | `ELPIS_GROUPE_DONNEES` | set in the units | With one account per service, `elpis-donnees`: the services create their shared files for this group; not to be set by hand |
 
 ## Secrets vault

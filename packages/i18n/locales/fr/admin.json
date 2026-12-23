@@ -881,9 +881,8 @@
   "security": {
     "accounts": {
       "separate": "séparés",
-      "single_chosen": "compte unique (choisi)",
       "single": "compte unique",
-      "fallback_detail": "L'installation n'est pas atteignable par des comptes séparés (voir la documentation).",
+      "single_detail": "Services installés par une version précédente : sudo ./elpis service install les passe à un compte par service.",
       "no_units": "sans unités systemd"
     },
     "passwords": {

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# deploy/systemd/elpis-toolhost.service — hôte d'outils (bacs Docker, fichiers, terminal, navigateur, Office) : gabarit rendu par « sudo ./elpis service install ».
+# deploy/systemd/elpis-toolhost.service — tool host (Docker sandboxes, files, terminal, browser, Office): template rendered by `sudo ./elpis service install`.
 [Unit]
 Description=Elpis — toolhost
 PartOf=@PREFIX@.target
@@ -10,7 +10,7 @@ After=network-online.target docker.service@AFTER_DB@
 [Service]
 Type=simple
 @COMPTE@
-# Jetons du navigateur des bacs : dossier d'exécution privé, vidé à l'arrêt, gardé d'une relance à l'autre.
+# Tokens of the sandboxes' browser: private runtime folder, emptied at stop, kept from one restart to the next.
 RuntimeDirectory=@PREFIX@-toolhost
 RuntimeDirectoryMode=0700
 RuntimeDirectoryPreserve=restart
@@ -23,17 +23,17 @@ EnvironmentFile=-@ROOT@/.env
 UnsetEnvironment=ELPIS_VAULT_KEY ELPIS_VAULT_KEY_PATH
 InaccessiblePaths=-@VAULT_KEY_SYS@
 InaccessiblePaths=-@VAULT_KEY_REPLI@
-# Ni le secret de session ni la clé de chiffrement héritée : main et la console seuls s'en servent.
+# Neither the session secret nor the inherited encryption key: only main and the console use them.
 InaccessiblePaths=-@BASE@/.session_secret -@BASE@/.encryption_key
 ExecStart=@EXEC@
-# Relancé après SIGHUP (sortie 75) comme le core ; ses PTY sont tués à l'arrêt.
+# Restarted after SIGHUP (exit 75) like the core; its PTYs are killed at stop.
 Restart=always
 SuccessExitStatus=75
 RestartSec=3
 KillMode=mixed
 TimeoutStopSec=30
 
-# Durcissement : ni espaces de noms, ni réglages du noyau, ni nom d'hôte protégés, ni setuid filtré (bubblewrap des aperçus Office monte un /proc neuf, essayé sous systemd), umask 022 (fichiers lus par le compte des bacs).
+# Hardening without RestrictNamespaces=, ProtectKernelTunables=, ProtectHostname= nor RestrictSUIDSGID=: bubblewrap (Office previews) mounts a fresh /proc (tried under systemd).
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 ProtectSystem=strict
@@ -50,7 +50,7 @@ RestrictRealtime=yes
 LockPersonality=yes
 SystemCallArchitectures=native
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
-# 0022 sous un compte unique, 0027 en comptes séparés (le groupe des données lit sans écrire) : le code pose lui-même les modes de ce qu'il partage avec les bacs.
+# 0027 (the data group reads without writing): the code sets the modes of what it shares with the sandboxes itself.
 UMask=@UMASK@
 MemoryMax=50%
 TasksMax=4096

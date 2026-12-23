@@ -10,13 +10,11 @@ sudo ./elpis service install    # or: service remove ; ./elpis service print to 
   Rerun `sudo ./elpis service install` after an update that changes the units
   (`./elpis upgrade` does not rewrite them).
 - Service accounts: one per service (`elpis-main`, `elpis-admin`, `elpis-toolhost`,
-  created by `service install`; only the tool host unit gets the `docker` group), when other
-  accounts can reach the installation (`/opt/elpis` recommended; from a home folder, a first
-  `./install.sh` in a standard installation, or with `--standard`, moves the clone there, and `--service`
-  stops before installing anything). Otherwise, or with `ELPIS_COMPTE_UNIQUE=1`, one account for every service: the one
-  who runs `sudo` (suggested, changeable; `ELPIS_USER=name` with no question), which must be
-  able to read the repository and is added to the `docker` group. Details, groups and rights:
-  [operations.md](../operations/service-accounts.md#service-accounts).
+  created by `service install`; only the tool host unit gets the `docker` group). Other accounts
+  must reach the installation (`/opt/elpis` recommended; from a home folder, a first
+  `./install.sh` in a standard installation, or with `--standard`, moves the clone there, `--service`
+  stops before installing anything, and `service install` stops with the reason). Details, groups
+  and rights: [operations.md](../operations/service-accounts.md#service-accounts).
 - `config.json` moves to `/etc/elpis/config/` (a link stays in the repository) and only the
   console writes it; with one account per service, `./elpis configure` runs with `sudo`, then
   `sudo ./elpis service install` again ([operations.md](../operations/systemd.md#configjson-under-systemd)).

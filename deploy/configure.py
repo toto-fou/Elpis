@@ -1486,8 +1486,8 @@ def apply_https(https: Dict[str, Any]) -> None:
     if mode == "off" or not shutil.which("caddy"):
         return
     if not ecrit_fichiers_operateur():
-        warn("Caddy non configuré sous le compte de la console : sudo deploy/caddy/install_caddy.sh (certificat local), "
-             "ou relancez l'assistant en compte unique pour Let's Encrypt.")
+        warn("Caddy non configuré sous le compte de la console : sudo deploy/caddy/install_caddy.sh (certificat local) ; "
+             "Let's Encrypt : Caddyfile à poser en root d'après deploy/caddy/Caddyfile.acme.template.")
         return
     if mode == "local":
         info("Certificat et Caddyfile du frontal (sudo)…")

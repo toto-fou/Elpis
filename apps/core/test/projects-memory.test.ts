@@ -268,7 +268,7 @@ describe("memory of a project", () => {
     expect(reverted(rec(["X"], ["Y"]), ["Z"])).toBeNull();
   });
 
-  it("finds a replaced note by a search, told as no longer current; not one the user erased", async () => {
+  it("finds a replaced note by a search, told as no longer current; not a removed one", async () => {
     const a = await createProject(t.base, 1, "A");
     const scope = projectScope(a.id);
     await remember(scope, "memory", "The build uses make");
@@ -287,6 +287,10 @@ describe("memory of a project", () => {
     const found = (await search("build")).matches;
     expect(found.map((m) => m.excerpt)).toEqual(["The build uses npm", "The build uses make"]);
     expect(found[1]?.role).toContain("no longer current");
+    await remember(scope, "memory", "The door code is 4512");
+    await tool(scope, { action: "replace", target: "4512", content: "The door code is 7788" });
+    await tool(scope, { action: "remove", target: "7788" });
+    expect((await search("door code")).matches).toEqual([]);
     await call("PUT", `/api/memory/state/memory?project_id=${a.id}`, { entries: [] });
     expect((await search("npm")).matches).toEqual([]);
     expect((await search("make")).matches).toEqual([]);

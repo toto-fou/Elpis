@@ -164,7 +164,7 @@ export function reverted(rec: JournalRecord, current: readonly string[]): string
   return [...rest.slice(0, at), ...back, ...rest.slice(at)];
 }
 
-/** Notes the assistant replaced or removed, latest first; not those the user erased, nor their earlier texts. */
+/** Notes the assistant replaced, latest first; not the removed ones, by it or by the user, nor their earlier texts. */
 export async function archived(
   memDir: string,
   store: string,
@@ -175,7 +175,7 @@ export async function archived(
   for (const rec of (await records(memDir)).toReversed()) {
     if (rec.store !== store) continue;
     const { added, removed } = diff(rec);
-    const gone = rec.source !== "tool" || added.some((text) => erased.has(text));
+    const gone = rec.source !== "tool" || !added.length || added.some((text) => erased.has(text));
     for (const text of removed) {
       if (current.includes(text) || out.has(text) || erased.has(text)) continue;
       if (gone) erased.add(text);

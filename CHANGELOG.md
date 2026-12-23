@@ -6,6 +6,21 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.12 — 2026-12-23
+
+### Upgrading
+
+- **Units that run every service under one account** (`ELPIS_COMPTE_UNIQUE=1`, or the automatic fallback) keep running, and `./elpis doctor` warns about them: run `sudo ./elpis service install` once to give each service its own account. Where the service accounts cannot reach the code or the data (a clone in a closed home folder, for example), it stops with the reason and leaves the units and the services as they were: install in `/opt/elpis`, or make the parent folders traversable and the code readable by the other accounts (`docs/operations/service-accounts.md`).
+
+### Changed
+
+- **One account per service under systemd, always.** `ELPIS_COMPTE_UNIQUE` is no longer read, and `service install` no longer falls back to one account for every service. To run Elpis under one account, run it without systemd: `sudo ./elpis service remove`, which now gives `config.json` back to the operator too, then `./elpis start`.
+- **Backups** no longer hold the files that belong to the machine: the session secret, the tool host token, the first administrator's secret, the key, password, known hosts and last sending of the remote backup, the tool categories cache and the locks of `user_db/`. A restore leaves the machine's own in place.
+
+### Fixed
+
+- **Full restore from the console** with one account per service: no more permission errors. The console never writes a platform key there: a key equal to the one in service counts as restored, another one is listed with the command that takes it over.
+
 ## 0.4.11 — 2026-12-23
 
 ### Upgrading

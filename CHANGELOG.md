@@ -6,6 +6,34 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.10 — 2026-12-23
+
+### Upgrading
+
+- **Data folder paths move to `.env`.** `./elpis upgrade` moves the data folder keys of `config.json` (`app.db_path`, `app.memory_dir`, `app.sandbox_dir`, `skills.dir`, `skills.user_dir`, `skins.dir`, `office_preview.cache_dir`) to `.env`; a key at its default is removed. A key left in `config.json` is still read, with a warning, until 0.5.0.
+- **Under systemd units, run `sudo ./elpis service install` once** to move the data still in the code folder to `/var/lib/elpis`. It stops the services; the sandbox containers are rebuilt on their next use, files in `/work` stay. If it refuses (a folder that `.env` names by an absolute path, a folder that is a link, not enough space…), the message says why and nothing moves.
+
+### Added
+
+- **Moving an existing instance's data:** `sudo ./elpis service install` to `/var/lib/elpis`, or `./elpis data-dir FOLDER` for an instance that no systemd unit runs. Any failure puts everything back; from another disk, each folder is copied in full before it is removed.
+- **`./elpis sandbox-dir FOLDER`** moves every account's sandbox to another folder or disk and writes `APP_SANDBOX_DIR` in `.env`. The guide gives the procedure under "Moving the data".
+- **A default `.env`:** a new `.env` starts from `.env.example`, with the data folder settings commented out at their default.
+
+### Changed
+
+- **Data folder paths live in `.env` only.** The admin console no longer offers the sandboxes folder.
+- **A new installation under systemd units** puts its data in `/var/lib/elpis` from the start, and no longer creates `logs/` in the code folder.
+
+### Fixed
+
+- **Backup with the database outside `user_db/`:** the vault fallback key, the encryption key and the session secret are now archived, and restored beside the database. A key in use that the archive replaces with other bytes is kept as `<key>.before-restore`, and the restore says so.
+- **Installer:** the standard installation no longer stops now and then (exit 141) when it moves the clone to `/opt/elpis`.
+- **Installer:** a passing `npm ci` failure (network reset, `ETXTBSY` of esbuild) is tried a second time instead of stopping the installation.
+
+### Security
+
+- **Dependencies:** es-toolkit 1.54.0, hono 4.13.28 and semver 7.8.6, for the advisories published on 22/12. `npm audit` finds none above low.
+
 ## 0.4.9 — 2026-12-22
 
 ### Upgrading

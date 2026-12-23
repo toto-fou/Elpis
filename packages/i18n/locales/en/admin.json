@@ -875,9 +875,8 @@
   "security": {
     "accounts": {
       "separate": "separate",
-      "single_chosen": "single account (chosen)",
       "single": "single account",
-      "fallback_detail": "The installation cannot be reached by separate accounts (see the documentation).",
+      "single_detail": "Services installed by a previous version: sudo ./elpis service install moves them to one account per service.",
       "no_units": "without systemd units"
     },
     "passwords": {

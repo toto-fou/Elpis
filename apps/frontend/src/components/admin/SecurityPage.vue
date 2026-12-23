@@ -11,16 +11,18 @@ const adm = useAdminDomain();
 const COOKIE_NAME_PLACEHOLDER = "mcpwebui_session";
 const CADDY_INSTALL_COMMAND = "sudo deploy/caddy/install_caddy.sh";
 
+/** Units of a previous version, under one account for every service. */
+const SINGLE = {
+  state: "warn",
+  icon: "ph-warning",
+  label: "admin:security.accounts.single",
+  detail: "admin:security.accounts.single_detail",
+} as const;
 /** System accounts of the services (`ELPIS_COMPTES` of the units): state, icon, label and detail. */
 const ACCOUNTS = {
   separes: { state: "ok", icon: "ph-check-circle", label: "admin:security.accounts.separate", detail: "" },
-  unique: { state: "off", icon: "ph-user", label: "admin:security.accounts.single_chosen", detail: "" },
-  repli: {
-    state: "warn",
-    icon: "ph-warning",
-    label: "admin:security.accounts.single",
-    detail: "admin:security.accounts.fallback_detail",
-  },
+  unique: SINGLE,
+  repli: SINGLE,
 } as const;
 const NO_UNITS = {
   state: "unknown",

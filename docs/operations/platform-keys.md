@@ -15,7 +15,7 @@ unit alone (`LoadCredentialEncrypted=`, read from the unit's `$CREDENTIALS_DIREC
 | `audit.key` | main, the console, the tool host | `ELPIS_AUDIT_KEY_PATH` | `/etc/elpis/audit.key`; none: created |
 
 The tool host never receives the vault key, the encryption key nor the session secret; rsyslog (`elpis-journal`) reads the log files only, no longer the signing key;
-`elpis-cle` keeps the remote backup credentials only. Without such a systemd (or with one account for every service),
+`elpis-cle` keeps the remote backup credentials only. Without such a systemd,
 the files of [Service accounts](service-accounts.md#service-accounts) stay, and `./elpis doctor` says so.
 
 **Taking keys over.** At each `service install`, services stopped, a plaintext key found at its
@@ -72,13 +72,11 @@ of the disk that includes `/var/lib/systemd/` holds both.
 | `session.secret` | `.session_secret` next to the database (without it, a new one is created: sessions are closed) |
 | `audit.key` | `/etc/elpis/audit.key` |
 
-**Back to one account, `service remove`.** `sudo ELPIS_COMPTE_UNIQUE=1 ./elpis service install`
-decrypts each key back to its file of the single account (`/etc/elpis/vault.key` and
-`/etc/elpis/audit.key` `0440`, root and the key group; `.encryption_key` and `.session_secret`
-`0600` next to the database, all of them to
-that account, the state folders being given back to it first), then removes `/etc/elpis/credentials/`; `service remove` does the same for
-the operator. A file already there that differs keeps the key in the folder, with a
-warning. Both can be run again.
+**Leaving systemd, `service remove`.** `sudo ./elpis service remove` decrypts each key back to its
+file for the operator (`/etc/elpis/vault.key` and `/etc/elpis/audit.key` `0440`, root and the key
+group; `.encryption_key` and `.session_secret` `0600` next to the database, all of them to the
+operator, the state folders being given back to it first), then removes `/etc/elpis/credentials/`.
+A file already there that differs keeps the key in the folder, with a warning. It can be run again.
 
 **Commands.** Under `sudo`, the commands that need a key (`vault status`, `vault rekey`,
 `secret ls`, `audit verify`, `doctor`, `backup`) run in the console's transient unit, which

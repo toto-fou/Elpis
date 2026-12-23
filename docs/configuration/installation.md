@@ -32,8 +32,9 @@ prompt), with the ticket kept alive for the whole installation. Without sudo: st
 or continue without anything that needs root (Caddy, local database,
 services). With `sudo ./install.sh`: the system
 steps run as root, the application (venv, Chromium, configuration,
-startup) runs under the account that ran sudo (`SUDO_USER`, or `ELPIS_USER`, or
-the repository owner) — never as root.
+startup) runs under `ELPIS_USER`, otherwise the account that ran sudo, otherwise
+the repository owner, or, for a repository of root, the account that opened the
+session (`su -` keeps it) — never as root.
 
 **Wizard.** ↑↓ move, Space check or choose, Enter confirm and
 advance, 1-9 direct choice, Tab / Shift+Tab change page, Esc quit without
@@ -59,7 +60,8 @@ systemd services do not start: never an empty instance. `config.json`, `.env` an
 - The sandboxes alone, to a larger disk for example: `./elpis sandbox-dir FOLDER`, or `sudo ./elpis sandbox-dir
   FOLDER` under systemd units (the services are stopped first, then `service install` runs again; units of a
   previous version under one account: `sudo ./elpis service install` first). FOLDER is empty
-  or absent (a mount point holding only `lost+found` is accepted), outside the code; `APP_SANDBOX_DIR` is written in
+  or absent (a mount point holding only `lost+found` is accepted), outside the code; under systemd units, the folders
+  above it let other accounts through (`chmod o+x`, as `/data` created by root does). `APP_SANDBOX_DIR` is written in
   `.env`. `./elpis sandbox-dir` alone prints the folder in use.
 - Each account's `/work` keeps its files; the sandbox containers are rebuilt on their next use.
 - Nothing moves while Elpis runs without systemd units (`./elpis stop` first), when `.env` names a path inside a

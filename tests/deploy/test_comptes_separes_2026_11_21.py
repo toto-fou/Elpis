@@ -280,6 +280,33 @@ def test_code_illisible_par_les_comptes_refuse(depot, inactif):
     assert ("systemctl start elpis.target" in t) is (not inactif), t
 
 
+# Dossier de .env hors des données sous un dossier fermé aux autres comptes : refus avant de toucher aux groupes, services relancés.
+def test_dossier_de_l_env_sous_un_dossier_ferme_refuse(depot):
+    _unite_bloc4(depot)
+    ferme = depot.parent / "ferme"
+    (ferme / "bacs").mkdir(parents=True)
+    (depot / ".env").write_text(f"APP_SANDBOX_DIR={ferme}/bacs\n", encoding="utf-8")
+    (depot / ".env").chmod(0o600)
+    ferme.chmod(0o700)
+    r = _harnais(depot, 'MOI="$MOI"\ncmd_service install')
+    assert r.returncode != 0
+    assert f"Un compte par service impossible : {ferme} n'est pas accessible aux comptes des services" in r.stderr, r.stdout + r.stderr
+    t = _trace(depot)
+    assert not [l for l in t if l.startswith(("render", "gpasswd", "usermod -aG"))] and "systemctl start elpis.target" in t, t
+
+
+# Aperçu : .env lu même sans ELPIS_DATA_DIR, son dossier sous un dossier fermé signalé comme l'installation le refuserait.
+def test_apercu_signale_un_dossier_de_l_env_ferme(depot):
+    ferme = depot.parent / "ferme"
+    (ferme / "bacs").mkdir(parents=True)
+    (depot / ".env").write_text(f"APP_SANDBOX_DIR={ferme}/bacs\n", encoding="utf-8")
+    (depot / ".env").chmod(0o600)
+    ferme.chmod(0o700)
+    r = _apercu(depot)
+    assert r.returncode == 0 and f"{ferme} n'est pas accessible aux comptes des services : sudo ./elpis service install refusera" in r.stderr, \
+        r.stdout + r.stderr
+
+
 # Aperçu sous root, dépôt fermé : unités montrées avec l'avertissement, jamais un service démarré.
 def test_apercu_sans_demarrer_les_services(depot):
     _unite_bloc4(depot)
@@ -306,6 +333,20 @@ def test_dossier_des_bacs_apres_le_passage_a_un_compte_par_service(depot):
     r = _harnais(depot, f'cmd_sandbox_dir "{depot.parent}/bacs"')
     assert r.returncode != 0 and "sudo ./elpis service install d'abord" in r.stderr, r.stdout + r.stderr
     assert (depot / "user_sandboxes/alice").is_dir() and not (depot.parent / "bacs").exists()
+
+
+# sandbox-dir sous un compte par service : nouveau dossier, ou autre dossier de .env, sous un dossier fermé aux autres comptes : refus, rien n'est arrêté ni déplacé.
+@pytest.mark.parametrize("cible,autre", [("ferme/bacs", ""), ("ouvert/bacs", "ferme/skills")])
+def test_dossier_des_bacs_sous_un_dossier_ferme_refuse(depot, cible, autre):
+    _unite(depot, "main", "elpis-main", "separes")
+    (depot / "user_sandboxes/alice").mkdir(parents=True)
+    ferme = depot.parent / "ferme"
+    (ferme / "skills").mkdir(parents=True)
+    ferme.chmod(0o700)
+    r = _harnais(depot, f'cmd_sandbox_dir "{depot.parent / cible}"', APP_SKILLS_DIR=str(depot.parent / autre) if autre else "")
+    assert r.returncode != 0 and f"{ferme} ne laisse pas passer les comptes des services" in r.stderr, r.stdout + r.stderr
+    assert (depot / "user_sandboxes/alice").is_dir() and not (depot.parent / cible / "alice").exists()
+    assert not [l for l in _trace(depot) if l.startswith("systemctl")], _trace(depot)
 
 
 def test_config_deja_rangee_puis_fichier_remis_a_sa_place(depot):
@@ -474,6 +515,60 @@ def test_doctor_unites_d_une_version_precedente_dossier_ferme(depot):
     depot.parent.chmod(0o700)
     r = _harnais(depot, 'core_cmd() { :; }; bad=0; doctor_comptes; echo "bad=$bad"', talons="")
     assert "/opt/elpis" in r.stdout + r.stderr and "bad=1" in r.stdout, r.stdout + r.stderr
+
+
+# Dossiers de .env hors du dépôt et des données : chaque dossier existant au-dessus, jusqu'à « / » ou à un autre dossier de .env (ici celui de la base) ;
+# ni le dossier lui-même, ni un dossier absent, ni un dossier ouvert au groupe des données.
+def test_dossier_env_ferme_dossiers_au_dessus(depot):
+    hors = depot.parent / "hors"
+    (hors / "prive/bacs").mkdir(parents=True)
+    (hors / "prive/bacs").chmod(0o750)
+    env = {"APP_SANDBOX_DIR": f"{hors}/prive/bacs", "APP_DB_PATH": f"{hors}/app.db", "APP_SKILLS_DIR": f"{hors}/absent/skills"}
+    corps = 'GROUPE_DONNEES="$(id -gn)"; r="$(dossier_env_ferme)"; echo "rc=$? [$r]"'
+    assert "rc=1 []" in _harnais(depot, corps, talons="", **env).stdout
+    (hors / "prive").chmod(0o750)
+    assert "rc=1 []" in _harnais(depot, corps, talons="", **env).stdout
+    (hors / "prive").chmod(0o700)
+    r = _harnais(depot, corps, talons="", **env)
+    assert f"rc=0 [{hors}/prive]" in r.stdout, r.stdout + r.stderr
+
+
+# Doctor sous un compte par service : dossier de .env sous un dossier fermé, un problème ; groupe des données pas encore pris par la session : vérifications sautées, sans compter.
+def test_doctor_dossier_de_l_env_ferme_et_session_sans_le_groupe(depot):
+    _unite(depot, "main", "elpis-main", "separes")
+    ferme = depot.parent / "ferme"
+    (ferme / "bacs").mkdir(parents=True)
+
+    def doctor(session: str) -> tuple[str, int]:
+        talon = 'id() { case "${1:-}" in -nG) echo "$MOI elpis-donnees" ;; -Gn) echo "$MOI ' + session + '" ;; *) command id "$@" ;; esac; }\n'
+        r = _harnais(depot, talon + 'core_cmd() { :; }; bad=0; doctor_comptes; echo "bad=$bad"', talons="",
+                     APP_SANDBOX_DIR=f"{ferme}/bacs")
+        return r.stdout + r.stderr, int(re.search(r"bad=(\d+)", r.stdout).group(1))
+
+    sortie, bad = doctor("elpis-donnees")
+    sortie_sans, bad_sans = doctor("")
+    assert "pas encore pris par cette session" in sortie_sans and "pas encore pris" not in sortie and bad_sans == bad, sortie_sans
+    ferme.chmod(0o700)
+    sortie_ferme, bad_ferme = doctor("elpis-donnees")
+    assert f"dossier {ferme} fermé aux comptes des services" in sortie_ferme and bad_ferme == bad + 1, sortie_ferme
+
+
+# config.json, lien dans un dossier que ce compte n'ouvre pas : sous un compte par service, sauté (sudo ./elpis doctor le vérifie) ; sans unités,
+# ou fichier absent d'un dossier ouvert, un problème.
+@pytest.mark.skipif(os.geteuid() == 0, reason="root lit un dossier 0000")
+@pytest.mark.parametrize("mode,dossier,niveau,bad", [("separes", 0o000, "[elpis]", 0), ("", 0o000, "[warn ]", 1), ("separes", 0o755, "[warn ]", 1)])
+def test_doctor_config_illisible_pour_ce_compte(depot, mode, dossier, niveau, bad):
+    conf = depot.parent / "conf"
+    conf.mkdir()
+    (depot / "config.json").unlink()
+    (depot / "config.json").symlink_to(conf / "config.json")
+    conf.chmod(dossier)
+    try:
+        r = _harnais(depot, f'MODE_COMPTES={mode}\ncheck() {{ echo "check $1"; }}; bad=0; doctor_config; echo "bad=$bad"', talons="")
+    finally:
+        conf.chmod(0o755)
+    sortie = r.stdout + r.stderr
+    assert any(niveau in l and "config.json : " in l for l in sortie.splitlines()) and f"bad={bad}" in r.stdout, sortie
 
 
 def test_doctor_cles_du_mode_separe(depot):
@@ -961,3 +1056,24 @@ def test_installeur_garde_le_compte_des_unites_precedentes_sans_docker(tmp_path)
     (unites / "elpis-main.service").write_text('[Service]\nUser=elpis-main\nEnvironment="ELPIS_COMPTES=separes"\n',
                                                encoding="utf-8")
     assert lancer().stdout.splitlines()[0] == "[]"
+
+
+# Installeur sous root : ELPIS_USER, compte des unités précédentes, compte qui a lancé sudo, propriétaire du dépôt, puis pour un dépôt de root le compte qui a ouvert la session (su -) ; jamais root.
+def test_installeur_compte_de_l_application_sous_root(tmp_path):
+    script = (f"eval \"$(sed -n '/^compte_application() {{/,/^}}/p' '{REPO}/install.sh')\"\n"
+              'stat() { echo "$FAUX_PROPRIO"; }\nlogname() { [ -n "${FAUX_SESSION:-}" ] && echo "$FAUX_SESSION"; }\n'
+              'echo "[$(compte_application)]"')
+
+    def compte(**env: str) -> str:
+        r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60,
+                           env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "ROOT": str(tmp_path), **env})
+        return r.stdout.strip()
+
+    assert compte(FAUX_PROPRIO="root", FAUX_SESSION="alice") == "[alice]"
+    assert compte(FAUX_PROPRIO="root", FAUX_SESSION="alice", SUDO_USER="root") == "[alice]"
+    assert compte(FAUX_PROPRIO="root", FAUX_SESSION="root") == "[]"
+    assert compte(FAUX_PROPRIO="root") == "[]"
+    assert compte(FAUX_PROPRIO="bob", FAUX_SESSION="alice") == "[bob]"
+    assert compte(FAUX_PROPRIO="root", FAUX_SESSION="alice", SUDO_USER="carol") == "[carol]"
+    assert compte(FAUX_PROPRIO="root", COMPTE_UNITES="erin", SUDO_USER="carol") == "[erin]"
+    assert compte(FAUX_PROPRIO="root", ELPIS_USER="dave", COMPTE_UNITES="erin") == "[dave]"

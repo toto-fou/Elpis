@@ -442,21 +442,24 @@ compte_des_unites() {
         [ -f "$f" ] && { sed -n 's/^User=//p' "$f" | tail -n 1; return 0; }
     done
 }
+# Compte de l'application sous root, jamais root : ELPIS_USER, unités d'une version précédente, sudo, propriétaire du dépôt, puis pour un dépôt de root le compte qui a ouvert la session (su - le garde : logname) ; vide si aucun.
+compte_application() {
+    local c="${ELPIS_USER:-${COMPTE_UNITES:-${SUDO_USER:-}}}"
+    { [ -n "$c" ] && [ "$c" != root ]; } || c="$(stat -c %U "$ROOT")"
+    [ "$c" != root ] || c="$(logname 2>/dev/null)" || c=""  # no login name (no terminal): none
+    [ "$c" = root ] || printf '%s\n' "$c"
+}
 # Utilisateur normal : sudo demandé maintenant, une fois, puis gardé actif
 # pendant toute l'installation (la construction de l'image dure plus que les
 # 15 min de vie d'un jeton sudo, et les étapes système suivantes échouaient).
-# Root (sudo ./install.sh) : l'application tourne sous ELPIS_USER, sinon le
-# compte des unités d'une version précédente, sinon celui qui a lancé sudo ou
-# le propriétaire du dépôt, jamais en root.
+# Root (sudo ./install.sh, ou su -) : l'application tourne sous compte_application.
 SUDO=""; AS_ROOT=0; ADMIN_OK=0; APP_USER="$(id -un)"; APP_HOME="${HOME:-}"
 COMPTE_UNITES="$(compte_des_unites)"
 if [ "$(id -u)" -eq 0 ]; then
     AS_ROOT=1; ADMIN_OK=1
-    APP_USER="${ELPIS_USER:-${COMPTE_UNITES:-${SUDO_USER:-}}}"
-    { [ -n "$APP_USER" ] && [ "$APP_USER" != root ]; } || APP_USER="$(stat -c %U "$ROOT")"
-    if [ "$APP_USER" = root ] || ! id "$APP_USER" >/dev/null 2>&1; then
-        die "Lancé en root sans compte pour faire tourner Elpis (le dépôt appartient à root). Clonez le dépôt avec un compte normal et lancez ./install.sh depuis ce compte, ou indiquez-le : ELPIS_USER=nom sudo ./install.sh"
-    fi
+    APP_USER="$(compte_application)"
+    [ -n "$APP_USER" ] || die "Lancé en root sans compte pour faire tourner Elpis (dépôt de root, session ouverte en root). Clonez le dépôt avec un compte normal, ou indiquez-le : ELPIS_USER=nom ./install.sh"
+    id "$APP_USER" >/dev/null 2>&1 || die "Compte « $APP_USER » absent de cette machine : ELPIS_USER=nom ./install.sh, avec un compte existant."
     APP_HOME="$(getent passwd "$APP_USER" | cut -d: -f6)"
     info "Lancé en root : étapes système en root, application sous « $APP_USER »."
 elif have sudo; then

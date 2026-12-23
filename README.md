@@ -201,7 +201,8 @@ database is set up and **tested** right after the Python environment: a
 failure stops the installation (or offers to retry, edit, or use SQLite).
 `sudo ./install.sh` works too: the application then runs under the account
 that ran sudo, never as root. As root without sudo (minimal Debian), it runs
-under the owner of the repository: clone it with that account, or name it
+under the owner of the repository, or, for a clone made as root, under the account
+that opened the session before `su -`; after a direct root login, name it
 (`ELPIS_USER=name ./install.sh`).
 
 Then open `http://<server>:8001` (or `https://<server>/` with HTTPS) and sign

@@ -240,6 +240,10 @@ move the folder, remove `venv/` (its scripts carry the old path), check the abso
 new place. Then run `sudo ./elpis service install` again: each pass converges to the mode
 in force, with no other command.
 
+The folders that `.env` names outside the code and the data folder count too: the folders above
+them must let other accounts through (`chmod o+x`), or `service install` and `sandbox-dir` stop
+before changing anything; `./elpis doctor` names the closed folder.
+
 Units of a previous version with one account for every service (`ELPIS_COMPTES=unique` or
 `repli`) keep running after an upgrade, and `./elpis doctor` warns about them: `sudo ./elpis
 service install` moves them to one account per service and takes over the files of the former

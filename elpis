@@ -700,7 +700,7 @@ place_suffisante() {
         || die "Place insuffisante dans $d : $besoin Ko à copier depuis un autre disque, ${libre:-?} Ko libres ; rien n'est déplacé."
 }
 
-# sandbox-dir [DOSSIER] : dossier des sandboxes ; DOSSIER (vide ou absent, lost+found d'un point de montage à part) : sandboxes de tous les comptes déplacées dedans, APP_SANDBOX_DIR écrit dans .env, Elpis arrêté ; sous des unités, avec sudo : services arrêtés (relancés sur un échec), puis service install.
+# sandbox-dir [DOSSIER] : dossier des sandboxes ; DOSSIER (vide ou absent, lost+found d'un point de montage à part ; sous des unités, sous des dossiers que les comptes des services traversent) : sandboxes de tous les comptes déplacées dedans, APP_SANDBOX_DIR écrit dans .env, Elpis arrêté ; sous des unités, avec sudo : services arrêtés (relancés sur un échec), puis service install.
 cmd_sandbox_dir() {
     local d e p unites faits=()
     load_runtime
@@ -721,7 +721,9 @@ cmd_sandbox_dir() {
         [ "${e%%=*}" = APP_SANDBOX_DIR ] || [[ "$(chemin_absolu "${e#*=}")/" != "$SANDBOX_DIR/"* ]] \
             || die "$ROOT/.env : ${e%%=*} nomme un chemin de $SANDBOX_DIR, que le déplacement emporte : changez-le d'abord ; rien n'est déplacé."
     done
-    mkdir -p -- "$d" || die "Dossier des sandboxes $d non créé : rien n'est déplacé."
+    (umask 022 && mkdir -p -- "$d") || die "Dossier des sandboxes $d non créé : rien n'est déplacé."
+    [ -z "$unites" ] || ! p="$(APP_SANDBOX_DIR="$d"; dossier_env_ferme)" \
+        || die "Dossier des sandboxes $d refusé : $p ne laisse pas passer les comptes des services (chmod o+x $p, ou un autre dossier), sur le chemin de $d ou d'un dossier de .env ; rien n'est déplacé."
     place_suffisante "$d" "$SANDBOX_DIR"
     if [ -n "$unites" ]; then
         systemctl stop "${UNIT_PREFIX}.target" || die "Services non arrêtés (voir ci-dessus) : rien n'est déplacé."
@@ -1350,6 +1352,24 @@ dossier_ferme() {
     done
 }
 
+# Premier dossier existant que les comptes des services ne traversent pas (ni o+x, ni g+x au groupe des données), d'un dossier de .env hors du dépôt et des données (base comprise) jusqu'à « / » ou à un autre dossier de .env (droits posés par root) ; chemins recalculés : à appeler dans $(…) ; échec si aucun.
+dossier_env_ferme() {
+    local f d g v dossiers
+    chemins_separes
+    dossiers=("${CHEMINS_FIXES[@]#*=}" "${DB_FICHIER%/*}")
+    for f in "${dossiers[@]}"; do
+        case "$f/" in "$ROOT/"*|"$DATA_DIR/"*) continue ;; esac
+        d="$f"
+        while [ "$d" != / ]; do
+            d="${d%/*}"; d="${d:-/}"
+            for g in "${dossiers[@]}"; do [ "$d" != "$g" ] || continue 3; done
+            v="$(stat -L -c '%a %G' -- "$d" 2>/dev/null)" || continue  # absent, or out of reach from this account: the folder above decides
+            (( 8#${v%% *} & 1 )) || { [ "${v#* }" = "$GROUPE_DONNEES" ] && (( 8#${v%% *} & 8 )); } || { echo "$d"; return 0; }
+        done
+    done
+    return 1
+}
+
 # Premier chemin que COMPTE ne peut pas lire (r) ou traverser et exécuter (x), essayé sous ce compte : chemin_refuse COMPTE r|x CHEMIN… ; échec si tout passe.
 chemin_refuse() {
     local compte="$1" t c; shift
@@ -1385,11 +1405,11 @@ navigateurs_bac() {
     PLAYWRIGHT_BROWSERS_PATH="$copie"
 }
 
-# Comptes des services (MODE_COMPTES=separes) : si le dépôt, ou sous root le code ou Node, est fermé au compte de main déjà créé, install s'arrête avec la marche à suivre, print (apercu) le signale seulement.
+# Comptes des services (MODE_COMPTES=separes) : dépôt, données ou dossier de .env fermés aux autres comptes, ou sous root code ou Node illisibles pour main déjà créé : install s'arrête avec la marche à suivre, print (apercu) le signale seulement.
 mode_des_comptes() {
-    local ferme aide="Installez dans /opt/elpis, ou rendez les dossiers parents traversables et le code lisible par les autres comptes (docs/operations/service-accounts.md)"
+    local ferme aide="Installez dans /opt/elpis, ou rendez traversables pour les autres comptes les dossiers qui mènent au code, aux données et aux dossiers de .env (chmod o+x), et le code lisible (docs/operations/service-accounts.md)"
     MODE_COMPTES=separes
-    ferme="$(dossier_ferme "$ROOT" || dossier_ferme "$DATA_DIR")" \
+    ferme="$(dossier_ferme "$ROOT" || dossier_ferme "$DATA_DIR" || dossier_env_ferme)" \
         || { [ "$(id -u)" -eq 0 ] && id -u "$UNIT_PREFIX-main" >/dev/null 2>&1 \
              && ferme="$(chemin_refuse "$UNIT_PREFIX-main" r "$ROOT/elpis" r "$CORE_DIST/main.mjs" x "$NODE")"; } || return 0
     [ "${1:-}" != apercu ] || { warn "Un compte par service impossible d'ici : $ferme n'est pas accessible aux comptes des services : sudo ./elpis service install refusera. $aide."; return 0; }
@@ -1745,7 +1765,7 @@ cmd_service() {
     if [ "$action" = "print" ]; then
         local tmp; tmp="$(mktemp -d)"; TMP_PRINT="$tmp"; trap _nettoyer_rendu EXIT
         mkdir "$tmp/tmpfiles.d"
-        load_data_dir
+        lire_env
         mode_des_comptes apercu
         _render_units "$tmp" "${ELPIS_USER:-$(id -un)}" "$tmp/tmpfiles.d"
         for s in "$tmp"/*.service "$tmp"/*.target "$tmp/tmpfiles.d/${UNIT_PREFIX}.conf"; do
@@ -2141,7 +2161,15 @@ except Exception: print(100)' "$ROOT/config.json" 2>/dev/null)"  # unreadable co
     [ "$n" -gt 0 ] || info "navigateur dans le bac : aucun service en marche (démarré au premier outil pw_* d'un compte)"
 }
 
-# Comptes des services (unités installées) : un par service, ou unités d'une version précédente sous un seul compte (marche à suivre) ; en mode séparé, groupe des données de cette session et droits des dossiers partagés (de backups/, le mode seul) ; appelée par cmd_doctor (compteur bad).
+# config.json pour cmd_doctor (check, compteur bad) : lien dont ce compte non root ne peut pas ouvrir le dossier sous un compte par service (celui de la console, groupe des données pas encore pris par la session) signalé sans compter, sudo ./elpis doctor le vérifie.
+doctor_config() {
+    local c; c="$(readlink -- "$ROOT/config.json")"  # not a link: empty, unused
+    if [ ! -L "$ROOT/config.json" ] || [ -f "$ROOT/config.json" ]; then check "config.json" "./elpis configure" test -f "$ROOT/config.json"
+    elif [ "$(id -u)" -ne 0 ] && separe_vise && [ ! -x "${c%/*}" ]; then info "config.json : non vérifiable par ce compte ($c) : nouvelle session (groupe $GROUPE_DONNEES), ou sudo ./elpis doctor"
+    else warn "config.json : lien vers $c, fichier absent ou illisible pour ce compte (droits : sudo ./elpis service install ; absent : ./elpis configure, avec sudo sous un compte par service)"; bad=$((bad+1)); fi
+}
+
+# Comptes des services (unités installées) : un par service, ou unités d'une version précédente sous un seul compte (marche à suivre) ; en mode séparé, groupe des données de cette session (absent : vérifications sautées), dossiers de .env atteignables et droits des dossiers partagés (de backups/, le mode seul) ; appelée par cmd_doctor (compteur bad).
 doctor_comptes() {
     local mode c chemin attendu vu sb
     mode="$(mode_installe)"
@@ -2157,9 +2185,10 @@ doctor_comptes() {
     esac
     [ "$mode" = separes ] || return 0
     if id -nG "$(id -un)" | tr ' ' '\n' | grep -qxF -- "$GROUPE_DONNEES" && ! id -Gn | tr ' ' '\n' | grep -qxF -- "$GROUPE_DONNEES"; then
-        warn "groupe $GROUPE_DONNEES absent de cette session (ouverte avant son ajout) : données des services illisibles d'ici (nouvelle session, ou sg $GROUPE_DONNEES -c './elpis doctor')"; bad=$((bad+1))
+        info "groupe $GROUPE_DONNEES pas encore pris par cette session (ouverte avant son ajout) : fichiers des services non vérifiés d'ici (nouvelle session, ou sudo ./elpis doctor)"
     fi
     [ "${#CHEMINS_FIXES[@]}" -gt 0 ] || chemins_separes
+    c="$(dossier_env_ferme)" && { warn "dossier $c fermé aux comptes des services : un dossier de .env passe par lui (chmod o+x $c, ou un autre dossier dans .env puis sudo ./elpis service install)"; bad=$((bad+1)); }
     sb="$SANDBOX_DIR"
     ECARTS_CONFIG=0; avertir_chemins_config; bad=$((bad + ECARTS_CONFIG))
     for c in "$DATA_DIR/user_db|2771 root $GROUPE_DONNEES" "${sb:-$DATA_DIR/user_sandboxes}|2750 $UNIT_PREFIX-toolhost $GROUPE_DONNEES" "$LOG_DIR|2770 root $GROUPE_DONNEES" \
@@ -2480,11 +2509,7 @@ cmd_doctor() {
         info "autorités de confiance : magasins par défaut (core : Node et /etc/ssl/certs) ; PKI interne : ./elpis configure --ca-file systeme"
     fi
     check "moteur Office (worker de l'hôte d'outils)" "venv/bin/pip install -r requirements.txt" doctor_office
-    if [ -L "$ROOT/config.json" ] && [ ! -f "$ROOT/config.json" ]; then
-        warn "config.json : illisible pour ce compte ($(readlink -- "$ROOT/config.json") : groupe $GROUPE_DONNEES dans une nouvelle session, ou sudo ./elpis doctor)"; bad=$((bad+1))
-    else
-        check "config.json" "./elpis configure" test -f "$ROOT/config.json"
-    fi
+    doctor_config
     check "mcp.json" "./elpis configure" test -f "$ROOT/mcp.json"
     check "jeton MCP" "./elpis configure" test -s "$DATA_DIR/user_db/.local_mcp_token"
     local th_host="${LOCAL_MCP_HOST:-127.0.0.1}"; [ "$th_host" = 0.0.0.0 ] && th_host=127.0.0.1

@@ -16,6 +16,7 @@ import path from "node:path";
 
 import {
   ecrireSecret,
+  isErrno,
   UnresolvablePathError,
   Utf8EncodeError,
   groupeDonnees,
@@ -39,13 +40,19 @@ import {
   DB_ANNEXES,
   dbKeyFiles,
   TOOL_HOST_DIRS,
-  HOST_ONLY,
+  machineFile,
   MOVABLE_DIRS,
   getWorkPort,
   RUNTIME_DIRS,
 } from "./backup";
 import type { BackupScope } from "./backup";
-import { ecrireSous, ErreurCheminBac } from "@elpis/security";
+import {
+  ecrireSous,
+  ErreurCheminBac,
+  etatCleCoffre,
+  REPLI_CLE_COFFRE,
+  validerCleCoffre,
+} from "@elpis/security";
 import { avecVerrou, cheminVerrou } from "@elpis/locks";
 import { LecteurZip } from "./zip-disque";
 
@@ -87,6 +94,32 @@ function targetUnder(base: string, rel: string): string {
   const under = root === "/" ? target !== "/" : target.startsWith(`${root}/`);
   if (target === root || !under) throw new RestoreRefusedError("chemin hors du dossier cible");
   return target;
+}
+
+/** Member `rel` named from inside the folder (`.` and `..` folded, an absolute name under one of `roots` made relative to it), for what a restore leaves in place whatever the spelling. */
+function placeIn(roots: readonly string[], rel: string): string {
+  const p = path.posix.normalize(rel);
+  const root = roots.find((r) => p.startsWith(`${r}/`));
+  return root === undefined ? p : p.slice(root.length + 1);
+}
+
+/** Bytes of `file`, `undefined` when it is missing. */
+function bytesIfPresent(file: string): Buffer | undefined {
+  try {
+    return readFileSync(file);
+  } catch (e) {
+    if (isErrno(e, "ENOENT")) return undefined;
+    throw e;
+  }
+}
+
+/** Whether a key of the archive is the one in service: the vault's by its identifier, wherever the vault reads it; the encryption key's by the file the services read (`APP_ENCRYPTION_KEY_PATH`, set for a key handed by systemd, otherwise beside the database). */
+function keyInService(name: string, live: string, data: Buffer): boolean {
+  if (name === REPLI_CLE_COFFRE) {
+    const key = validerCleCoffre(data.toString("latin1"));
+    return "kid" in key && key.kid === etatCleCoffre().kid;
+  }
+  return bytesIfPresent(process.env["APP_ENCRYPTION_KEY_PATH"]?.trim() || live)?.equals(data) === true;
 }
 
 /** `integrity_check` of the copy, then SQLite's backup API into the live database (SQLite locks respected, WAL kept). */
@@ -231,17 +264,22 @@ export async function restoreFromZip(
         ecrireSous(root, rel, data, options.fileMode === undefined ? {} : { modeFichier: options.fileMode });
       } else {
         const named = targetUnder(root, rel);
-        const live = path.dirname(named) === realUserDb ? keyFiles.get(path.basename(named)) : undefined;
+        const name = path.basename(named);
+        const live = path.dirname(named) === realUserDb ? keyFiles.get(name) : undefined;
+        if (live !== undefined && separate) {
+          if (keyInService(name, live, data)) restored.push(entry);
+          else
+            leaveOut(
+              `${entry} : clé différente de celle en service, non restaurée (un compte par service : la console ne change pas les clés, voir docs/operations/backup.md)`,
+            );
+          return;
+        }
         const target = live ?? named;
         mkdirSync(path.dirname(target), { recursive: true });
         if (live !== undefined && live !== named) keepReplacedKey(live, data);
-        // One account per service: what main keeps in the folders of user_db/ is shared; the files at its root are not, nor the keys, put back beside the database wherever it is.
+        // One account per service: what main keeps in the folders of user_db/ is shared; the files at its root are not.
         if (options.isPrivate || live)
-          writePrivate(
-            target,
-            data,
-            groupeDonnees() !== null && !live && path.dirname(target) !== realUserDb,
-          );
+          writePrivate(target, data, separate && !live && path.dirname(target) !== realUserDb);
         else writeFileSync(target, data);
       }
       restored.push(entry);
@@ -259,20 +297,15 @@ export async function restoreFromZip(
 
   /** A key beside a database outside user_db/ that the archive replaces with other bytes (an archive made before 0.4.10 may hold a former key): kept as `<key>.before-restore`, and told. */
   const keepReplacedKey = (live: string, data: Buffer): void => {
-    let current: Buffer;
-    try {
-      current = readFileSync(live);
-    } catch (e) {
-      if (estErreurOs(e) && e.code === "ENOENT") return;
-      throw e;
-    }
-    if (current.equals(data)) return;
+    const current = bytesIfPresent(live);
+    if (current === undefined || current.equals(data)) return;
     copyFileSync(live, `${live}.before-restore`);
     leaveOut(`${live} : clé remplacée par celle de l'archive, l'ancienne gardée dans ${live}.before-restore`);
   };
 
   const realUserDb = realpathLenient(d.userDbDir);
   const keyFiles = new Map(dbKeyFiles(d.dbPath));
+  const separate = groupeDonnees() !== null;
   const memory = { under: true, fileMode: modePartage(0o600) };
   const zf = await LecteurZip.ouvrir(zipPath);
   try {
@@ -317,10 +350,11 @@ export async function restoreFromZip(
       for (const entry of names) {
         if (!entry.startsWith("user_db/")) continue;
         const rel = entry.slice("user_db/".length);
+        const place = placeIn([d.userDbDir, realUserDb], rel);
         if (
-          dbFiles.has(rel) ||
-          (HOST_ONLY as readonly string[]).includes(rel) ||
-          (RUNTIME_DIRS as readonly string[]).includes(rel.split("/")[0] as string)
+          dbFiles.has(place) ||
+          machineFile(place) ||
+          (RUNTIME_DIRS as readonly string[]).includes(place.split("/")[0] as string)
         )
           continue;
         if (rel.startsWith(MEMORY_PREFIX))
@@ -342,7 +376,6 @@ export async function restoreFromZip(
     if (scope === "full" || scope === "sandboxes") {
       const accounts = await accountsOfSandboxes(base, journal);
       const workBatches = new Map<number, [string, string][]>();
-      const separate = groupeDonnees() !== null;
       let snapshots = 0;
       let browserStates = 0;
       for (const entry of names) {

@@ -45,16 +45,28 @@ import type { DateHeureZip } from "@elpis/common";
 export const SCOPES = ["full", "db", "sandboxes"] as const;
 export type BackupScope = (typeof SCOPES)[number];
 export const DB_ANNEXES = ["-wal", "-shm", "-journal"] as const;
-/** Files of `user_db/` that belong to this machine: neither backed up nor restored. */
-export const HOST_ONLY = [
+/** Files of `user_db/` that belong to this machine (secrets of its services and of its remote backup, set with `config.json`; state and caches made again). */
+const HOST_ONLY: readonly string[] = [
   ".db_password",
   ".db_password.pending",
   ".db_maintenance",
   ".db_job.json",
   ".config_boot.json",
-  ".backup_send.lock",
-  ".backup_send.lock.reprise",
-] as const;
+  ".session_secret",
+  ".local_mcp_token",
+  ".bootstrap_admin",
+  ".tool_categories_cache.json",
+  ".backup_ssh_key",
+  ".backup_rsync_password",
+  ".backup_known_hosts",
+  ".backup_last_send.json",
+];
+
+/** Member of `user_db/`, named from inside it, that is neither backed up nor restored: a file of the machine, or a lock at its root (`*.lock`, `*.lock.rendu`, `*.lock.perime.*`). */
+export function machineFile(rel: string): boolean {
+  return !rel.includes("/") && (HOST_ONLY.includes(rel) || /\.lock(\.|$)/.test(rel));
+}
+
 /** Sub-folders of `user_db/` neither backed up nor restored: running state (logs, PIDs), `rag-cache` left by the removed RAG (drop it once no install keeps one), file history and browser relay authority (tool host only; the authority is created again when missing). */
 export const RUNTIME_DIRS = ["logs", "run", "rag-cache", "file_history", "browser-relay-ca"] as const;
 /** Data folders a setting can move: archived as `user_db/<name>/`, their default place, wherever the instance keeps them. */
@@ -78,13 +90,11 @@ const SCOPE_LABELS: Readonly<Record<string, string>> = {
 const DATE_MIN: DateHeureZip = [1980, 1, 1, 0, 0, 0];
 const DATE_MAX: DateHeureZip = [2107, 12, 31, 23, 59, 58];
 
-/** Keys kept beside the database (vault fallback, encryption key, session secret), each named and placed as the services read it: archived as `user_db/<name>`, restored there. */
+/** Keys kept beside the database that its data needs (vault fallback, encryption key), each named and placed as the services read it: archived as `user_db/<name>`, restored there. */
 export function dbKeyFiles(dbPath: string): [string, string][] {
-  const folder = path.posix.dirname(dbPath);
   return [
-    [REPLI_CLE_COFFRE, reglagesCoffreDeLEnvironnement({}, folder).repli],
+    [REPLI_CLE_COFFRE, reglagesCoffreDeLEnvironnement({}, path.posix.dirname(dbPath)).repli],
     [".encryption_key", encryptionKeyPath(dbPath)],
-    [".session_secret", `${folder}/.session_secret`],
   ];
 }
 
@@ -616,7 +626,7 @@ async function build(
           await writeFile(live, `user_db/${name}`, true);
         }
         const kept = (rel: string, folder: boolean): boolean =>
-          !(folder && (RUNTIME_DIRS as readonly string[]).includes(rel));
+          folder ? !(RUNTIME_DIRS as readonly string[]).includes(rel) : !machineFile(rel);
         await addPath(userDb, "user_db", excluded, kept, true);
         for (const [dir, name] of movable) await addMovable(dir, name, userDb);
       }

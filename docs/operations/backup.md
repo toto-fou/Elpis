@@ -14,8 +14,15 @@ service's memory limit. Leave as much free space there as the largest archive. D
 
 With one account per service (see [Service accounts](service-accounts.md#service-accounts)), the files a
 restore from the console writes belong to the console's account and stay open to the data group, as those
-main writes: nothing to run afterwards. The keys at the root of `user_db/` are the exception: one that
-belongs to another account is kept, and listed among the errors. Of the
+main writes: nothing to run afterwards. The console never writes the keys of the platform: a key of the
+archive that is the one in service (beside the database, or handed by systemd) is restored as it is; another
+one, from an archive of another machine, is listed among the errors, and what it encrypted stays unreadable
+until it is back. For the fallback key of the vault, extract it to a file the console's account can read
+(with keys handed by systemd, one only root can read is enough) and run `sudo ./elpis vault rekey --from FILE`
+([Changing the key](vault-key.md#changing-the-key)); for the
+encryption key, write it beside the database as root, mode `0600`, then run `sudo ./elpis service install`
+([Taking keys over](platform-keys.md#taking-keys-over): with keys handed by systemd, the key in service,
+copied off the machine first, is removed beforehand). Of the
 sandboxes, it then restores each account's `/work` (through the tool host) and memory only: the
 tool host's own entries (markers, skills mirrors, Office cache, locks) are made again when needed,
 and the snapshots are not restored (the console lists them among the errors, the server journal
@@ -34,7 +41,7 @@ An archive made by 0.4.5 or earlier can also hold `mcp_custom_servers/`, the MCP
 instance. Nothing runs them any more: the rest is restored, and the errors say how many of these files were left out.
 
 The full archive contains the database (SQLite snapshot, whatever the engine),
-`user_db/` (including the encryption key, the session secret and, while no vault
+`user_db/` (including the encryption key and, while no vault
 key is set up, the fallback key of the secrets vault: protect them
 accordingly, the instance skill library `user_db/global_skills` and the prompts edited in the console `user_db/systems`, and the accounts' memory `user_db/memoire`, also in the **Database** scope), the sandboxes, the skins, the personal skills
 store and the security journal (`audit/`, see
@@ -52,13 +59,13 @@ The browser's saved states (session cookies) are in each account's folder, besid
 (`.elpis-browser/`): they travel with the sandboxes' archive. With one account per service, a restore leaves
 them out and says so: the account saves them again.
 
-Not included, to be backed up separately: `config.json`, `.env`, `mcp.json`,
-the key of the secrets vault (`/etc/elpis/vault.key`, see
-[Secrets vault key](vault-key.md#secrets-vault-key)),
-what is specific to the machine
-(`.db_password`, state of a database switch); logs, PID files, the
-editor's file history (`user_db/logs/`, `user_db/run/`,
-`user_db/file_history/`), neither backed up nor restored.
+Not included, to be backed up separately: `config.json`, `.env`, `mcp.json`, the key of the secrets vault
+(`/etc/elpis/vault.key`, see [Secrets vault key](vault-key.md#secrets-vault-key)) and the database password
+(`.db_password`). What belongs to the machine is neither backed up nor restored, and a restore leaves the
+machine's own in place: the state of a database switch, the session secret (a restore cuts every session
+anyway), the tool host token, the key, password, known hosts and last sending of the remote backup (set with
+`config.json`), the cache of tool categories, the logs, PID files and editor's file history
+(`user_db/logs/`, `user_db/run/`, `user_db/file_history/`).
 
 A restore from the console that replaces the database (**Full** or
 **Database** scope) cuts every session (global cut in `config.json`) as soon
@@ -71,10 +78,10 @@ and password changes made since the backup are undone, make them again after
 the restore. SSO accounts are checked again by their provider at their next
 sign-in.
 
-The `*.lock` files in `user_db/` (instance skill library included) and in the sandboxes are locks
-in use: useless in a backup, taken over automatically if their process has
-disappeared, and can be deleted with services stopped (like the
-`*.lock.perime.*` and `*.lock.rendu` files that a hard stop can leave).
+The locks at the root of `user_db/` (`*.lock`) are neither backed up nor restored. Elsewhere (the instance skill
+library, the sandboxes), the `*.lock` files are locks in use: useless in a backup, taken over automatically if
+their process has disappeared, and can be deleted with services stopped (like the `*.lock.perime.*` and
+`*.lock.rendu` files that a hard stop can leave).
 
 ```cron
 # Full backup every night at 3 a.m., under the application account (with one

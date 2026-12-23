@@ -23,7 +23,7 @@ const {
   now,
   blocks,
   detail,
-  memoryLines,
+  memoryLinesOf,
   last,
   live,
   viewer,
@@ -169,10 +169,7 @@ function dot(s: ToolStep): string {
       />
       <LaunchLine v-else-if="b.k === 'job'" :step="b.step" :job="jobOf(b)" @open="openJob(b)" />
       <TaskEffect v-else-if="b.k === 'taches'" :step="b.step" :first="b.first" />
-      <MemoryEffects
-        v-else-if="b.k === 'memoire'"
-        :lines="memoryLines.filter((_, i) => b.indexes.includes(i))"
-      />
+      <MemoryEffects v-else-if="b.k === 'memoire'" :lines="memoryLinesOf(b)" />
       <div
         v-else-if="b.k === 'compression'"
         class="elpis-journal__ligne"

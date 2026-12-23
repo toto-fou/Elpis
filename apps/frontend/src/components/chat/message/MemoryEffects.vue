@@ -14,7 +14,8 @@ const running = computed(() => props.lines.find((l) => l.running));
 const failures = computed(() => props.lines.filter((l) => l.error || l.full).length);
 const label = computed(() => {
   if (running.value) return running.value.label;
-  const labels = new Set(props.lines.filter((l) => !l.error && !l.full).map((l) => l.label));
+  const saved = props.lines.filter((l) => !l.error && !l.full);
+  const labels = new Set((saved.length ? saved : props.lines).map((l) => l.label));
   return labels.size === 1 ? [...labels][0]! : t("chat:message.memory.done.replace");
 });
 </script>

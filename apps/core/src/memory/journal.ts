@@ -157,26 +157,32 @@ export function reverted(rec: JournalRecord, current: readonly string[]): string
     return current.length === rec.after.length && current.every((e, i) => e === rec.after[i])
       ? [...rec.before]
       : null;
-  if (!rec.after.every((e) => current.includes(e))) return null;
-  const at = rec.after.length ? current.indexOf(rec.after[0] ?? "") : current.length;
-  const rest = (part: readonly string[]): string[] => part.filter((e) => !rec.after.includes(e));
-  return [...rest(current.slice(0, at)), ...rec.before, ...rest(current.slice(at))];
+  const rest = diff({ before: rec.after, after: [...current] }).added;
+  const back = rec.before.filter((e) => !rest.includes(e));
+  if (rest.length !== current.length - rec.after.length || back.length + rec.after.length === 0) return null;
+  const at = rec.after.length ? current.indexOf(rec.after[0] ?? "") : rest.length;
+  return [...rest.slice(0, at), ...back, ...rest.slice(at)];
 }
 
-/** Notes the assistant replaced or removed, latest first; not those the user erased. */
+/** Notes the assistant replaced or removed, latest first; not those the user erased, nor their earlier texts. */
 export async function archived(
   memDir: string,
   store: string,
   current: readonly string[],
 ): Promise<{ text: string; ts: unknown }[]> {
   const out = new Map<string, { text: string; ts: unknown }>();
+  const erased = new Set<string>();
   for (const rec of (await records(memDir)).toReversed()) {
     if (rec.store !== store) continue;
-    for (const text of diff(rec).removed)
-      if (!current.includes(text) && !out.has(text))
-        out.set(text, { text, ts: rec.source === "tool" ? rec.ts : null });
+    const { added, removed } = diff(rec);
+    const gone = rec.source !== "tool" || added.some((text) => erased.has(text));
+    for (const text of removed) {
+      if (current.includes(text) || out.has(text) || erased.has(text)) continue;
+      if (gone) erased.add(text);
+      else out.set(text, { text, ts: rec.ts });
+    }
   }
-  return [...out.values()].filter((n) => n.ts !== null);
+  return [...out.values()];
 }
 
 /** The write that made a note appear: its date (as the file holds it), source, chat, `op`, and commit of the project folder when known. */
@@ -194,10 +200,10 @@ export async function origins(
   store: string,
   entries: readonly string[],
 ): Promise<(Origin | null)[]> {
-  const recs = (await records(memDir)).filter((r) => r.store === store);
+  const recs = (await records(memDir)).filter((r) => r.store === store).toReversed();
   return entries.map((texte) => {
     let trouve: Origin | null = null;
-    for (const rec of recs.toReversed()) {
+    for (const rec of recs) {
       if (!rec.after.includes(texte) || rec.before.includes(texte)) continue;
       const candidat: Origin = {
         ts: rec.ts ?? null,

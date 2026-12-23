@@ -87,5 +87,4 @@ export { fixedText, generalText } from "./number-format";
 export { trimWhiteSpace } from "./white-space";
 export { base64Strict } from "./base64-strict";
 export { encodeUtf8Strict, Utf8EncodeError, utf8Lossy } from "./utf8-strict";
-export { fileNote, folderKey, NOTE_FOLDERS, noteParts, standardFolder } from "./note-head";
-export type { NoteFolder, NoteParts } from "./note-head";
+export { fileNote, folderKey, NOTE_FOLDERS, noteParts } from "./note-head";

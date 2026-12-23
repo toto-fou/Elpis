@@ -22,13 +22,11 @@ interface StoredNote {
   readonly day: string;
 }
 
-const dayOf = (ts: unknown): string => (typeof ts === "number" ? isoDay(ts) : "");
-
 async function currentNotes(store: MarkdownStore, kind: string): Promise<StoredNote[]> {
   const entries = await store.entries();
   const ids = entryIds(entries);
   const origins = await memoryJournal.origins(path.dirname(store.path), kind, entries);
-  return entries.map((text, i) => ({ text, id: ids[i] ?? "", day: dayOf(origins[i]?.ts) }));
+  return entries.map((text, i) => ({ text, id: ids[i] ?? "", day: isoDay(origins[i]?.ts) }));
 }
 
 /** Notes that answer words, whole: current ones first, then those that were replaced or removed. */
@@ -43,7 +41,7 @@ export async function searchNotes(
   const old = (await memoryJournal.archived(path.dirname(store.path), kind, texts)).map((n) => ({
     text: n.text,
     id: "",
-    day: dayOf(n.ts),
+    day: isoDay(n.ts),
   }));
   return [current, old].flatMap((notes) => rank(query, notes, { gate: 0.3, limit }).map((r) => r.item));
 }
@@ -62,7 +60,7 @@ async function find(store: MarkdownStore, kind: string, target: string): Promise
     .split(/[\s,;[\]]+/u)
     .filter(Boolean);
   const byId = notes.filter((n) => ids.includes(n.id));
-  if (byId.length === new Set(ids).size) return byId;
+  if (byId.length && ids.every((id) => /^[\da-f]{4,12}$/u.test(id))) return byId;
   const asked = noteParts(target.replace(/\s*\/\s*$/u, ""));
   const same = (a: string, b: string): boolean => a !== "" && folderKey(a) === folderKey(b);
   const named = notes.filter((n) => {

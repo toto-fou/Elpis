@@ -2,7 +2,7 @@
 /** packages/common/src/note-head.ts — how a project note is filed: `! Folder / Title` on its first line (`!`: important), details, then a `Keywords:` line. */
 
 const FOLDER_MAX = 40;
-const KEYWORDS = /\n[ \t]*Keywords:[ \t]*([^\n]*)\s*$/iu;
+const KEYWORDS = /^[ \t]*Keywords:/iu;
 
 export interface NoteParts {
   readonly important: boolean;
@@ -14,8 +14,9 @@ export interface NoteParts {
 }
 
 export function noteParts(text: string): NoteParts {
-  const keywords = KEYWORDS.exec(text)?.[1]?.trim() ?? "";
-  const [first = "", ...rest] = text.replace(KEYWORDS, "").split("\n");
+  const [first = "", ...rest] = text.trimEnd().split("\n");
+  const last = rest.at(-1) ?? "";
+  const keywords = KEYWORDS.test(last) ? (rest.pop() ?? "").replace(KEYWORDS, "").trim() : "";
   const important = /^\s*!\s/u.test(first);
   const head = first.replace(/^\s*!\s+/u, "").trim();
   const cut = head.indexOf(" / ");
@@ -65,6 +66,7 @@ export function fileNote(text: string, others: readonly string[]): { text: strin
   const known =
     standardFolder(folder) ??
     others.map((o) => noteParts(o).folder).find((f) => f !== "" && folderKey(f) === folderKey(folder));
-  if (known === undefined) return { text: text.replace(" / ", " - "), refused: folder };
+  if (known === undefined)
+    return { text: text.replace(/^[^\n]*/u, (first) => first.replaceAll(" / ", " - ")), refused: folder };
   return { text: text.replace(folder, () => known), refused: "" };
 }

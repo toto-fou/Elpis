@@ -4,6 +4,7 @@ import { stemmer as englishStem } from "@orama/stemmers/english";
 import { stemmer as frenchStem } from "@orama/stemmers/french";
 import { stopwords as englishStops } from "@orama/stopwords/english";
 import { stopwords as frenchStops } from "@orama/stopwords/french";
+import { safeSlice } from "@elpis/common";
 import MiniSearch from "minisearch";
 
 const fold = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -17,12 +18,21 @@ export function keywords(text: string): string[] {
 
 /** File names, constants and codes of a question (`auth.ts`, `MAX_SIZE`, `FACT020`): one found as it is in a text is enough. */
 const IDENTIFIER =
-  /(?<![\p{L}\p{N}_])(?:[\p{L}_][\p{L}\p{N}_-]*\.[a-z]{1,5}|\p{Lu}[\p{Lu}\p{N}_-]{3,}|\p{Lu}+\p{N}{2,}|\p{L}+_[\p{L}\p{N}_]+)(?![\p{L}\p{N}_])/gu;
+  /(?<![\p{L}\p{N}_-])(?:[\p{L}_][\p{L}\p{N}_-]*\.[a-z]{1,5}|\p{Lu}[\p{Lu}\p{N}_-]{3,}|\p{Lu}+\p{N}{2,}|\p{L}+_[\p{L}\p{N}_]+)(?![\p{L}\p{N}_])/gu;
 
 const stems = (word: string): string[] =>
   /\d/.test(word) ? [word] : [...new Set([frenchStem(word), englishStem(word)])];
 
-export interface Ranked<T> {
+/** Longest question searched: each word is a query, on the main loop. */
+const QUESTION_CHARS = 1000;
+
+/** The start and the end of a long question. */
+export const shortQuestion = (text: string): string =>
+  text.length > QUESTION_CHARS
+    ? `${safeSlice(text, 0, QUESTION_CHARS / 2)}\n${safeSlice(text, text.length - QUESTION_CHARS / 2)}`
+    : text;
+
+interface Ranked<T> {
   readonly item: T;
   /** Share of the information of the question found in the text, 0 to 1. */
   readonly coverage: number;
@@ -30,23 +40,33 @@ export interface Ranked<T> {
 
 /** The texts that cover at least `gate` of the question, best first; a first line weighs double, as a title. */
 export function rank<T extends { readonly text: string }>(
-  question: string,
+  asked: string,
   items: readonly T[],
   { gate, limit }: { gate: number; limit: number },
 ): Ranked<T>[] {
+  const question = shortQuestion(asked);
   const words = keywords(question);
   if (!words.length || !items.length) return [];
+  const known = new Map<string, string[]>();
+  const stemsOnce = (word: string): string[] => {
+    const found = known.get(word) ?? stems(word);
+    known.set(word, found);
+    return found;
+  };
   const index = new MiniSearch<{ id: number; title: string; text: string }>({
     fields: ["title", "text"],
     tokenize: keywords,
-    processTerm: stems,
+    processTerm: stemsOnce,
     searchOptions: { boost: { title: 2 } },
   });
   index.addAll(items.map(({ text }, id) => ({ id, title: text.split("\n", 1)[0] ?? "", text })));
-  const names = [...new Set(question.match(IDENTIFIER) ?? [])].map((n) => fold(n).replace(/\.[a-z]+$/u, ""));
+  const names = [...new Set(question.match(IDENTIFIER) ?? [])]
+    .map((n) => fold(n).replace(/\.[a-z]+$/u, ""))
+    .filter((n) => n.length > 2)
+    .map((n) => new RegExp(`(?<![\\p{L}\\p{N}_])${n}(?![\\p{L}\\p{N}_])`, "u"));
   const named = (id: number): boolean => {
     const text = fold(items[id]?.text ?? "");
-    return names.some((n) => text.includes(n));
+    return names.some((n) => n.test(text));
   };
   const score = new Map<number, number>();
   const covered = new Map<number, number>();

@@ -60,14 +60,16 @@ const NOTES_GUIDE =
 const WHOLE_BUDGET = 3000;
 const TITLES_BUDGET = 2500;
 const TITLE_MAX = 120;
-/** `[id] (date, commit)` before a note. */
-const SYSTEM_MARKS = /^\[[^\]]*\] (?:\(\d{4}-[^)]*\) )?/u;
 
 /** Notes of a project within a budget: the important ones then the latest are whole, the others by their first line, grouped by folder, the rest is counted. */
-export function showWithinBudget(lines: readonly string[], marks: readonly string[]): string {
+function showWithinBudget(
+  lines: readonly string[],
+  marks: readonly string[],
+  entries: readonly string[],
+): string {
   const latest = lines
     .map((line, i) => {
-      const { important, folder } = noteParts(line.replace(SYSTEM_MARKS, ""));
+      const { important, folder } = noteParts(entries[i] ?? "");
       return { line, i, mark: marks[i] ?? "", important, folder };
     })
     .sort(
@@ -104,7 +106,7 @@ export function showWithinBudget(lines: readonly string[], marks: readonly strin
 /** Day each note was written, and commit of the project then; `""` when the journal does not know. */
 async function noteMarks(memDir: string, kind: string, entries: readonly string[]): Promise<string[]> {
   return (await origins(memDir, kind, entries)).map((o) => {
-    const day = typeof o?.ts === "number" ? isoDay(o.ts) : "";
+    const day = isoDay(o?.ts);
     return day && o?.commit ? `${day}, commit ${o.commit}` : day;
   });
 }

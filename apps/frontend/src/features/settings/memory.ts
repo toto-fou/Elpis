@@ -213,6 +213,8 @@ export function createMemory(ctx: MemoryContext | null | undefined, target: Memo
 
   /** Adds one note without opening the edit; `false`: refused, the reason is in `memorySaveError`. */
   async function addNote(text: string): Promise<boolean> {
+    // The assistant may have written since the page was read.
+    await loadUserMemory();
     memoryDraft.value = { user: storedEntries("user").slice(), memory: [...storedEntries("memory"), text] };
     await saveMemoryEdit();
     return !memorySaveError.value;

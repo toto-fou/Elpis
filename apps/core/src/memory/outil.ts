@@ -152,12 +152,14 @@ function fmtIndex(res: StoreOpResult, i: number | null): string | null {
 }
 
 /** `_fix_for` : geste correctif selon le code d'échec du magasin. */
-function fixFor(res: StoreOpResult): string | null {
+function fixFor(res: StoreOpResult, ofProject: boolean): string | null {
   const code = res.error_code;
   if (!code) return null;
   if (code === "no_match") {
     const c = fmtIndex(res, res.closest_index);
-    const base = "Reuse the exact bracketed id from entries.";
+    const base = ofProject
+      ? "Read the titles with action=read, then use the bracketed id."
+      : "Reuse the exact bracketed id from entries.";
     return c ? `${base} Likely candidate: ${c}` : base;
   }
   if (code === "ambiguous") {
@@ -170,7 +172,7 @@ function fixFor(res: StoreOpResult): string | null {
   if (code === "over_limit")
     return (
       `Budget full (${res.chars}/${res.limit}c). Consolidate: remove/replace an ` +
-      "entry, or action=rewrite to rewrite the whole store shorter."
+      `entry${ofProject ? "." : ", or action=rewrite to rewrite the whole store shorter."}`
     );
   if (code === "empty_content")
     return "Pass the text in content (for rewrite: entries separated by a --- line).";
@@ -295,11 +297,11 @@ export async function memory(
     return errEnvelope("content_required", "rewrite requires content", {
       fix: "Pass the ENTIRE new store content in content, entries separated by a --- line.",
     });
-  if (act === "rewrite" && isProjectFolder(memDir))
+  const ofProject = isProjectFolder(memDir);
+  if (act === "rewrite" && ofProject)
     return errEnvelope("rewrite_refused", "a project memory is not rewritten as a whole", {
       fix: "There is room for every note: add, replace or remove ONE note at a time.",
     });
-  const ofProject = isProjectFolder(memDir);
   let refused = "";
   if (ofProject && content && (act === "add" || act === "replace"))
     ({ text: content, refused } = fileNote(trimKeyText(content), await md.entries()));
@@ -354,13 +356,14 @@ export async function memory(
     store,
     error: res.error_code,
     message: res.error,
-    fix: fixFor(res),
+    fix: fixFor(res, ofProject),
     closest: fmtIndex(res, res.closest_index),
     chars: res.chars,
     limit: res.limit,
     usage_pct: res.usage_pct,
     n_entries: res.n_entries,
-    entries: fmtEntries(res),
+    // The whole list of a project would be long: the candidates are in `fix`.
+    entries: ofProject ? [] : fmtEntries(res),
   };
 }
 

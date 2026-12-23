@@ -545,8 +545,9 @@ export async function prepareTurn(
   if (project && memManager && !isContinue && reveil === null)
     try {
       // A note recalled for one of the last questions is still in the thread; that of an edited question goes with it.
+      const rank = messages.filter((m) => m["role"] === "user").length - 1;
       const recent = Object.entries(existingChat?.llm_user_suffixes ?? {}).filter(([key]) => {
-        const age = messages.filter((m) => m["role"] === "user").length - 1 - Number.parseInt(key, 10);
+        const age = rank - Number.parseInt(key, 10);
         return age > 0 && age <= RECALL_MEMORY;
       });
       recalled = await recallFor(base, {
@@ -554,7 +555,7 @@ export async function prepareTurn(
         username,
         projectId: project.id,
         chatId,
-        text: derniereQuestion,
+        text: retirerFichiersJoints(derniereQuestion),
         seen: [memoire.bloc, memoire.annonce, ...recent.map(([, text]) => text)].join("\n"),
       });
     } catch (e) {

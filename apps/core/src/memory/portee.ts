@@ -53,7 +53,7 @@ export interface Limites {
 }
 
 /** Room of a project's notes: only a budget of them is shown at once (`fournisseur.ts`), nothing has to be shortened. */
-export const PROJECT_MEMORY_LIMIT = 60_000;
+const PROJECT_MEMORY_LIMIT = 60_000;
 
 /** The memory folder is that of a project, not of the account. */
 export function isProjectFolder(folder: string): boolean {

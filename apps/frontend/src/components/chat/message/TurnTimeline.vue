@@ -23,7 +23,7 @@ const {
   blocks,
   openMap,
   detail,
-  memoryLines,
+  memoryLinesOf,
   last,
   live,
   viewer,
@@ -148,11 +148,7 @@ const detachedRest = computed(() => {
         />
       </div>
       <TaskEffect v-else-if="b.k === 'taches'" class="mb-1" :step="b.step" :first="b.first" />
-      <MemoryEffects
-        v-else-if="b.k === 'memoire'"
-        class="mb-1"
-        :lines="memoryLines.filter((_, i) => b.indexes.includes(i))"
-      />
+      <MemoryEffects v-else-if="b.k === 'memoire'" class="mb-1" :lines="memoryLinesOf(b)" />
       <div v-else-if="b.k === 'compression'" class="my-2" :data-etape="b.step.callId || undefined">
         <CompactionMarker
           :state="compactionState(b.step)"

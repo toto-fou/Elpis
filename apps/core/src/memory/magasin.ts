@@ -478,7 +478,11 @@ export class MarkdownStore {
   /** Bloc Markdown du prompt système : en-tête (gabarit `memory.header_template` éventuel) puis entrées préfixées de leur id et de la marque rendue par `marksOf`. */
   async renderBlock(
     marksOf?: (entries: readonly string[]) => Promise<readonly string[]>,
-    show: (lines: readonly string[], marks: readonly string[]) => string = joinLines,
+    show: (
+      lines: readonly string[],
+      marks: readonly string[],
+      entries: readonly string[],
+    ) => string = joinLines,
   ): Promise<string> {
     const entrees = await this.entries();
     if (entrees.length === 0) return "";
@@ -490,7 +494,7 @@ export class MarkdownStore {
     const ids = entryIds(entrees);
     const marks = (await marksOf?.(entrees)) ?? [];
     const lines = entrees.map((e, i) => `[${ids[i] ?? ""}] ${marks[i] ? `(${marks[i]}) ` : ""}${e}`);
-    return `${tete}\n${show(lines, marks)}`;
+    return `${tete}\n${show(lines, marks, entrees)}`;
   }
 
   private transaction<T>(f: () => Promise<T>): Promise<T> {

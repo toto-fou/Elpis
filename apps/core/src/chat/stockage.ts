@@ -344,9 +344,11 @@ interface FinTour {
 }
 
 /** Longueur enregistrée d'un suffixe LLM de question (au-delà, coupé : le tour doit envoyer la même borne). */
-export const SUFFIXE_LLM_MAX = 12_000;
+export const SUFFIXE_LLM_MAX = 18_000;
+/** Above the questions a context holds between two compactions: one lost sooner would change the prompt already read. */
+const SUFFIXES_MAX = 200;
 
-/** Suffixes LLM des questions : rangs réécrits retirés, ajouts et retraits, 40 derniers gardés. */
+/** Suffixes LLM des questions : rangs réécrits retirés, ajouts et retraits, les plus récents gardés. */
 function fusionnerSuffixes(
   meta: Dict,
   ajouts: Dict | null | undefined,
@@ -367,7 +369,7 @@ function fusionnerSuffixes(
       if (typeof v === "string" && v) fusion.set(safeSlice(k, 0, 64), safeSlice(v, 0, SUFFIXE_LLM_MAX));
     }
   }
-  meta["llm_user_suffixes"] = Object.fromEntries([...fusion].slice(-40));
+  meta["llm_user_suffixes"] = Object.fromEntries([...fusion].slice(-SUFFIXES_MAX));
 }
 
 /** `finalize_turn_meta` : écritures de fin de tour en une transaction ; chaque volet absent reste intact. */

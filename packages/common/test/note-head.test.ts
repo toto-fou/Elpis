@@ -34,7 +34,13 @@ describe("noteParts", () => {
     expect(fileNote("Pièges / X", []).text).toBe("Incidents / X");
     expect(NOTE_FOLDERS).toHaveLength(7);
   });
+  it("reads a note with thousands of blanks after its keywords at once", () => {
+    const start = performance.now();
+    expect(noteParts(`Rules / A\nKeywords:${" ".repeat(50_000)}\nend`).keywords).toBe("");
+    expect(performance.now() - start).toBeLessThan(200);
+  });
   it("uses a folder of the user, does not create one", () => {
+    expect(fileNote("Frontend / API / Auth\na / b", []).text).toBe("Frontend - API - Auth\na / b");
     expect(fileNote("paie / X", ["Paie / Y"])).toEqual({ text: "Paie / X", refused: "" });
     expect(fileNote("Bugs / X", ["Paie / Y"])).toEqual({ text: "Bugs - X", refused: "Bugs" });
     expect(fileNote("no folder", ["Paie / Y"])).toEqual({ text: "no folder", refused: "" });

@@ -74,6 +74,8 @@ export function useTurn(entry: () => MessageEntry) {
   const openMap = computed(() => msg()._threadOpen ?? {});
   const detail = computed(() => msg()._activeToolStep ?? null);
   const memoryLines = computed(() => thread.effectLinesFor(msg(), entry().idx));
+  const memoryLinesOf = (b: Extract<ThreadBlock, { k: "memoire" }>) =>
+    b.indexes.flatMap((i) => memoryLines.value[i] ?? []);
   const last = computed(() => entry().idx === thread.lastAssistantIdx);
 
   const live = computed(() => {
@@ -151,7 +153,7 @@ export function useTurn(entry: () => MessageEntry) {
     blocks,
     openMap,
     detail,
-    memoryLines,
+    memoryLinesOf,
     last,
     live,
     captures,

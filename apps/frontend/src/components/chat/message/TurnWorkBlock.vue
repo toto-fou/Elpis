@@ -28,7 +28,7 @@ const {
   blocks,
   openMap,
   detail,
-  memoryLines,
+  memoryLinesOf,
   last,
   live,
   viewer,
@@ -263,10 +263,7 @@ const stepDetail = (list: readonly NumberedStep[]): NumberedStep | null =>
           />
           <LaunchLine v-else-if="b.k === 'job'" :step="b.step" :job="jobOf(b)" @open="openJob(b)" />
           <TaskEffect v-else-if="b.k === 'taches'" :step="b.step" :first="b.first" />
-          <MemoryEffects
-            v-else-if="b.k === 'memoire'"
-            :lines="memoryLines.filter((_, i) => b.indexes.includes(i))"
-          />
+          <MemoryEffects v-else-if="b.k === 'memoire'" :lines="memoryLinesOf(b)" />
           <div
             v-else-if="b.k === 'compression'"
             class="flex items-center gap-1.5 text-[12px] text-slate-500"

@@ -56,6 +56,7 @@ interface DependancesMemoire {
 }
 
 const MAX_ENTREES = 500;
+const MAX_PROJECT_NOTES = 2000;
 const MAX_CARACTERES = 200_000;
 const OCCUPE_EFFACEMENT = "écriture mémoire en cours, réessaie";
 const OCCUPE_ECRITURE = "écriture mémoire en cours, réessayez";
@@ -402,11 +403,12 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
           if (kind !== "user" && kind !== "memory") throw new HttpError(404, "magasin inconnu");
           const username = await nomDuCompte(base, uid);
           const { entries: brut, before } = parseBody(req, schemaCorpsEcritureMemoire);
-          if (brut.length > MAX_ENTREES) throw new HttpError(400, `trop d'entrées (max ${MAX_ENTREES})`);
+          const scope = kind === "user" ? "user" : await scopeOf(base, uid, req);
+          const max = scope === "user" ? MAX_ENTREES : MAX_PROJECT_NOTES;
+          if (brut.length > max) throw new HttpError(400, `trop d'entrées (max ${max})`);
           const entries = brut.map((e) => trimKeyText(e)).filter((e) => e !== "");
           if (entries.reduce((n, e) => n + e.length, 0) > MAX_CARACTERES)
             throw new HttpError(400, "contenu démesuré");
-          const scope = kind === "user" ? "user" : await scopeOf(base, uid, req);
           const dossier = scopeFolder(await dossierMemoire(username), scope);
           const chemin = join(dossier, kind === "user" ? "USER.md" : "MEMORY.md");
           if (entries.length === 0 && !before?.length) {

@@ -3,10 +3,11 @@
 import { createHash } from "node:crypto";
 
 import type { MemorySnapshot } from "../chat/rows-schema";
+import { neutraliserBalisesHarnais } from "../context/elagage";
 import { PROJECT_NOTES_GUIDE } from "../memory/notes-guide";
 
-/** Longest announcement: beyond it the head is refreshed instead (a stored question suffix is cut at 12 000 characters). */
-export const ANNONCE_MEMOIRE_MAX = 9000;
+/** Longest announcement: beyond it the head is refreshed instead (room for the longest instructions, the profile and the notes shown; `SUFFIXE_LLM_MAX` keeps some for the recall). */
+export const ANNONCE_MEMOIRE_MAX = 12_500;
 
 export interface MemoireDuTour {
   /** Memory block of the system head. */
@@ -23,7 +24,7 @@ export function empreinteMemoire(bloc: string): string {
 
 export function annonceMemoire(bloc: string): string {
   return bloc
-    ? `<memory_update>\nYour memory or the project of this conversation changed after the snapshot in the system prompt was taken (by you, in another conversation or by the user). They now read as follows and replace that snapshot:\n\n${bloc}\n</memory_update>`
+    ? `<memory_update>\nYour memory or the project of this conversation changed after the snapshot in the system prompt was taken (by you, in another conversation or by the user). They now read as follows and replace that snapshot:\n\n${neutraliserBalisesHarnais(bloc)}\n</memory_update>`
     : "<memory_update>\nYour memory is now empty and this conversation has no project: disregard their snapshot in the system prompt.\n</memory_update>";
 }
 

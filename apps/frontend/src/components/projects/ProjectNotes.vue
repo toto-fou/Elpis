@@ -64,7 +64,7 @@ const folders = computed(() => {
     <div class="space-y-1.5 pl-5 pb-2">
       <details
         v-for="n in f.notes"
-        :key="n.index"
+        :key="memory.userMemory?.memory_md.entry_ids[n.index] ?? n.index"
         class="project-notes bg-slate-50 border border-slate-200 rounded-lg px-3 py-2"
         data-project-note
       >

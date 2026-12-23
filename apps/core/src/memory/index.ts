@@ -47,7 +47,6 @@ export {
   safeUsernameOutil,
   sessionSearch,
 } from "./outil";
-export { isoDay } from "./time";
 export type {
   ArgsMemoire,
   ArgsSessionSearch,

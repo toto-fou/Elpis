@@ -216,6 +216,13 @@ describe("memory frozen for the conversation", () => {
     expect(derniere(p4)).not.toContain("Folders, each for one question:");
   });
 
+  it("keeps what was joined to the first questions of a long conversation", async () => {
+    await upsertChat(t.base, 1, "long", "Long", [], 1);
+    for (let i = 0; i < 60; i++)
+      await finalizeTurnMeta(t.base, 1, "long", { userSuffixes: { [`${i}:q`]: `joined ${i}` } });
+    expect(Object.keys((await getChat(t.base, 1, "long"))?.llm_user_suffixes ?? {})).toHaveLength(60);
+  });
+
   it("a new conversation starts from the current memory", async () => {
     await reglages(true);
     const p = await tour("figee2", [{ role: "user", content: "hello" }]);

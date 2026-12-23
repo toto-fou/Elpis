@@ -106,7 +106,7 @@ type ModelEntry = string | { id?: string; name?: string };
 /** Context provided by the legacy root (app.js). */
 interface CtxRoutines {
   showToast(message: string, type?: string): void;
-  openConfirm(heading: string, bodyText: string, danger?: boolean): Promise<boolean>;
+  openConfirm(heading: string, bodyText: string, danger?: boolean, label?: string): Promise<boolean>;
   engineModels?: (connector: EntityId | null) => ModelEntry[] | null | undefined;
   openFile?: (filePath: string) => unknown;
 }
@@ -564,7 +564,12 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   /** True when the form can be left: nothing changed, or the discard confirmed. */
   async function confirmDiscard(): Promise<boolean> {
     if (!routineDirty.value) return true;
-    return openConfirm(t("routines:confirm.discard.title"), t("routines:confirm.discard.text"), true);
+    return openConfirm(
+      t("routines:confirm.discard.title"),
+      t("routines:confirm.discard.text"),
+      true,
+      t("common:actions.discard"),
+    );
   }
 
   /** Closes the editor dialog, after confirmation when there are unsaved changes. */

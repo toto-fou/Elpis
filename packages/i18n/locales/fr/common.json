@@ -18,7 +18,8 @@
     "edit": "Modifier",
     "copy": "Copier",
     "create": "Créer",
-    "remove": "Retirer"
+    "remove": "Retirer",
+    "discard": "Abandonner"
   },
   "errors": {
     "network": "Erreur réseau",

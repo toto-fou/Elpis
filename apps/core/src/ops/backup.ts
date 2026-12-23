@@ -4,7 +4,6 @@ import { randomBytes } from "node:crypto";
 import {
   closeSync,
   constants,
-  existsSync,
   fstatSync,
   lstatSync,
   mkdtempSync,
@@ -611,7 +610,7 @@ async function build(
           const former = path.posix.join(realUserDb, name);
           const liveReal = realpathLenient(live);
           excluded.add(former).add(liveReal);
-          if (realpathLenient(former) !== liveReal && existsSync(former))
+          if (realpathLenient(former) !== liveReal && statIfPresent(former) !== undefined)
             skipped.push(`${former} — ancienne clé, remplacée par ${live} : non sauvegardée`);
           critical.push(live);
           await writeFile(live, `user_db/${name}`, true);

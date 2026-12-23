@@ -231,7 +231,7 @@ BSD-3-Clause, 0BSD, Unlicense) are accepted: the build stops on any other.
 | safe-regex2 | 5.1.1 | MIT |
 | safe-stable-stringify | 2.5.0 | MIT |
 | secure-json-parse | 4.1.0 | BSD-3-Clause |
-| semver | 7.8.5 | ISC |
+| semver | 7.8.6 | ISC |
 | set-cookie-parser | 2.7.2 | MIT |
 | setprototypeof | 1.2.0 | ISC |
 | sonic-boom | 4.2.1 | MIT |
@@ -337,7 +337,7 @@ the core bundle.
 | safe-regex2 | 5.1.1 | MIT |
 | safe-stable-stringify | 2.5.0 | MIT |
 | secure-json-parse | 4.1.0 | BSD-3-Clause |
-| semver | 7.8.5 | ISC |
+| semver | 7.8.6 | ISC |
 | set-cookie-parser | 2.7.2 | MIT |
 | sonic-boom | 4.2.1 | MIT |
 | split2 | 4.2.0 | ISC |

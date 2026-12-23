@@ -77,7 +77,8 @@ export function createKeyboard(s: KeyboardState) {
       isOn(e?.showGitMergeModal) ||
       isOn(m.admin?.resetTarget) ||
       isOn(m.auth?.showNewUserModal) ||
-      isOn(m.routines?.routineIsEditing)
+      isOn(m.routines?.routineIsEditing) ||
+      (s.currentView.value === "projects" && isOn(m.projects?.openProject))
     );
   });
 

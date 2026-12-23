@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { entier, horodatage } from "./commun";
 
-const PROJECT_NAME_MAX = 60;
+export const PROJECT_NAME_MAX = 60;
 export const PROJECT_INSTRUCTIONS_MAX = 4000;
 
 const name = z.string().trim().min(1).max(PROJECT_NAME_MAX);

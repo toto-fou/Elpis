@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** tests/frontend/reel/projects-reel-verify.mjs — projects against the real TS core: creation, instructions (draft, save), first chat started in the project, new chat out of it, move by the menu and undo, header link, memory, sandbox folder (its routes simulated), deletion keeping the chats. */
+/** tests/frontend/reel/projects-reel-verify.mjs — projects against the real TS core: creation, dialog (name and instructions: draft, discard, save), card and its right-click menu, first chat started in the project, new chat out of it, move by the menu and undo, header link, memory, sandbox folder (its routes simulated), deletion keeping the chats. */
 // Run: ELPIS_NODE_MODULES=…/services/browser/node_modules node tests/frontend/reel/projects-reel-verify.mjs (ELPIS_SHOTS=dir: screenshots)
 import {
   demarrerCoreReel,
@@ -51,28 +51,58 @@ try {
   await shot("empty");
   await area.locator("[data-project-new]").click();
   await prompt("Elpis");
-  v.ok("created project opens on its page", await apparait(area.locator("h2", { hasText: "Elpis" })));
+  const nameField = area.locator("[data-project-name]");
+  v.ok(
+    "created project opens in its dialog",
+    (await apparait(nameField)) && (await nameField.inputValue()) === "Elpis",
+  );
   await area.locator('[data-project-tab="instructions"]').click();
   await area.locator("[data-project-instructions]").fill("Réponds en français, en une phrase.");
+  await nameField.fill("Elpis 2");
   await page.keyboard.press("Escape");
-  await area.locator("[data-project]").first().click();
-  await area.locator('[data-project-tab="instructions"]').click();
+  v.ok("Escape with unsaved changes asks first", await apparait(page.locator("#app-modal-title")));
+  await page.keyboard.press("Escape");
   v.ok(
-    "unsaved instructions survive leaving the page",
-    (await area.locator("[data-project-instructions]").inputValue()).startsWith("Réponds"),
+    "refused: the dialog stays with what was typed",
+    (await nameField.inputValue()) === "Elpis 2" &&
+      (await area.locator("[data-project-instructions]").inputValue()).startsWith("Réponds"),
   );
   await shot("instructions");
   await area.locator("[data-project-save]").click();
   v.ok(
-    "save: button leaves, core holds the text",
-    (await disparait(area.locator("[data-project-save]"))) &&
+    "save: the dialog closes, core holds the name and the text",
+    (await disparait(nameField)) &&
+      (await projects())[0].name === "Elpis 2" &&
       (await projects())[0].instructions.startsWith("Réponds"),
   );
+  const card = area.locator("[data-project-card]").first();
+  await card.click({ button: "right" });
+  const entry = (a) => page.locator(`#custom-context-menu [data-menu-action="${a}"]`);
+  v.ok(
+    "right click: menu of the project, no editor entry without a folder",
+    (await apparait(entry("delete"))) && (await entry("editor").count()) === 0,
+  );
+  await shot("card-menu");
+  await entry("edit").click();
+  await nameField.fill("Elpis");
+  await area.locator("[data-project-save]").click();
+  v.ok("renamed from the menu", (await disparait(nameField)) && (await projects())[0].name === "Elpis");
+  await area.locator("[data-project]").first().click();
+  await nameField.fill("Perdu");
+  await area.locator("[data-project-close]").click();
+  await page.locator('[aria-labelledby="app-modal-title"] button:visible').last().click();
+  v.ok(
+    "cancel, confirmed: nothing kept",
+    (await disparait(nameField)) &&
+      (await projects())[0].name === "Elpis" &&
+      (await card.innerText()).includes("Elpis"),
+  );
+  await area.locator("[data-project]").first().click();
   const id = (await projects())[0].id;
 
   await area.locator("[data-project-chat]").click();
   v.ok(
-    "new chat from the page: chip set to the project",
+    "new chat from the dialog: chip set to the project",
     await apparait(page.locator("[data-project-chip]", { hasText: "Elpis" })),
   );
   await shot("chip");
@@ -157,8 +187,11 @@ try {
 
   await page.locator("[data-menu-projects]").click();
   await shot("list");
+  await area.locator('[data-card-action="last"]').first().click();
+  v.ok("card: last chat opened", await apparait(page.locator("[data-chat-project]", { hasText: "Elpis" })));
+  await page.locator("[data-menu-projects]").click();
   await area.locator("[data-project]").first().click();
-  v.ok("project page lists its chat", (await area.locator("[data-project-chat-row]").count()) === 1);
+  v.ok("dialog lists its chat", (await area.locator("[data-project-chat-row]").count()) === 1);
   await shot("project");
 
   await area.locator('[data-project-tab="memory"]').click();
@@ -276,6 +309,9 @@ try {
   );
 
   await page.locator("[data-menu-projects]").click();
+  await card.click({ button: "right" });
+  v.ok("right click: the linked folder opens from the menu", await apparait(entry("editor")));
+  await page.keyboard.press("Escape");
   disk.delete("code");
   await area.locator("[data-project]").first().click();
   await area.locator('[data-project-tab="folder"]').click();

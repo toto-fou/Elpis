@@ -728,16 +728,17 @@ The application keeps a limited number of active conversations, set by the admin
 A project keeps chats together and gives them the same instructions, a memory and a folder. This feature is in beta.
 
 1. In the sidebar, click **Projects**, then **New project**.
-2. In the **Instructions** tab, write what the assistant must follow in every chat of the project, then click **Save**.
-3. Click **New chat**: the chat starts in the project.
+2. In the window of the project, open **Instructions**, write what the assistant must follow in every chat of the project, then click **Save**. The name is edited at the top.
+3. On the card of the project, click **+**: the chat starts in the project. **Last chat** opens the most recent one.
 
 Good to know:
 
-- **Memory** tab: what the assistant remembers for this project filed in folders: **Decisions**, **Rules**, **Architecture**, **Environment**, **Procedures**, **Incidents**, **Domain**. Open a folder to read its notes or add one. To add a folder, edit a note and write `Folder / Title` on its first line; the assistant sees the notes marked **Important** first. You can correct or erase it. Nothing passes to another project; your personal preferences apply everywhere. Long-term memory must be on in the settings.
-- **Folder** tab: the sandbox folder where the assistant works, existing or new. It reads its `AGENTS.md` when there is one. If the folder disappears from the sandbox, the assistant is told with your next message. You open it in the editor or the terminal from there.
+- Right-click a card for its actions: **New chat**, **Open in the editor**, **Edit**, **Delete**.
+- **Memory** section: what the assistant remembers for this project filed in folders: **Decisions**, **Rules**, **Architecture**, **Environment**, **Procedures**, **Incidents**, **Domain**. Open a folder to read its notes or add one. To add a folder, edit a note and write `Folder / Title` on its first line; the assistant sees the notes marked **Important** first. You can correct or erase it. Nothing passes to another project; your personal preferences apply everywhere. Long-term memory must be on in the settings.
+- **Folder** section: the sandbox folder where the assistant works, existing or new. It reads its `AGENTS.md` when there is one. If the folder disappears from the sandbox, the assistant is told with your next message. You open it in the editor or the terminal from there.
 - To file an existing chat, open its menu, then **Move to**.
 - Under an empty chat, the **Project** chip picks the project before the first message.
-- **New chat** starts without a project, even from a chat of a project. Only the button of the project page starts it in the project.
+- **New chat** starts without a project, even from a chat of a project. Only the button of a project starts it in the project.
 - The chats of a project do not count in the limit of active chats: they are not deleted automatically. Out of the project, they count again; beyond the limit, the oldest ones are archived.
 - When you delete a project, its instructions and its memory are erased, its files are kept, and you choose to keep its chats or delete them. Archived ones are kept.
 

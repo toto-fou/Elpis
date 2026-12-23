@@ -45,6 +45,8 @@ interface ProjectsContext {
   openFolder(folder: string, terminal?: boolean): unknown;
 }
 
+type ProjectDraft = { name?: string; instructions?: string };
+
 /** Where a chat goes: a project id, out of any project, or a project to create. */
 export type MoveTarget = number | "none" | "new";
 
@@ -52,8 +54,8 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
   const { currentView, currentChatId, chatProject, openProject } = refs;
   const { http } = ctx;
   const projects = ref<Project[]>([]);
-  /** Instructions typed and not saved yet, by project: they survive leaving the page. */
-  const instructionDrafts = ref<Record<number, string>>({});
+  /** Name and instructions typed and not saved yet, by project: they survive a chat opened from the dialog. */
+  const projectDrafts = ref<Record<number, ProjectDraft>>({});
 
   /** Memory of each project opened: an edit in progress survives leaving the page. */
   const memories = new Map<number, MemoryView>();
@@ -118,9 +120,20 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     void loadProjects();
   }
 
+  /** Closes the project dialog, after confirmation when there are unsaved changes. */
+  async function closeProject(): Promise<void> {
+    const id = openProject.value;
+    if (id === null) return;
+    if (projectDrafts.value[id]) {
+      if (!(await ctx.openConfirm(t("projects:discard_title"), t("projects:discard_text"), true))) return;
+      delete projectDrafts.value[id];
+    }
+    openProject.value = null;
+  }
+
   /** From a project to the list, from the list to the chat. */
   function leaveProjectsPage(): void {
-    if (openProject.value !== null) openProject.value = null;
+    if (openProject.value !== null) void closeProject();
     else currentView.value = "chat";
   }
 
@@ -160,17 +173,23 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     return false;
   }
 
-  async function renameProject(p: Project): Promise<void> {
-    const name = (await ctx.openPrompt(t("projects:rename"), p.name))?.trim();
-    if (name && name !== p.name) await update(p, { name });
+  /** Keeps what is typed; a field back to its saved value leaves the draft. */
+  function draftProject(p: Project, edit: ProjectDraft): void {
+    const draft = { ...projectDrafts.value[p.id], ...edit };
+    if (draft.name === p.name) delete draft.name;
+    if (draft.instructions === p.instructions) delete draft.instructions;
+    if (Object.keys(draft).length) projectDrafts.value[p.id] = draft;
+    else delete projectDrafts.value[p.id];
   }
 
-  async function saveInstructions(p: Project): Promise<void> {
-    const typed = instructionDrafts.value[p.id];
-    if (typed === undefined || !(await update(p, { instructions: typed }))) return;
-    // Text typed while saving stays a draft.
-    if (instructionDrafts.value[p.id] === typed) delete instructionDrafts.value[p.id];
-    ctx.showToast(t("projects:instructions_saved"));
+  async function saveProject(p: Project): Promise<void> {
+    const draft = projectDrafts.value[p.id];
+    if (!draft || !(await update(p, draft))) return;
+    ctx.showToast(t("projects:saved"));
+    // Text typed while saving stays a draft, and the dialog stays open.
+    if (projectDrafts.value[p.id] !== draft) return;
+    delete projectDrafts.value[p.id];
+    if (openProject.value === p.id) openProject.value = null;
   }
 
   /** Items of a sandbox folder (`""`: its root), folders first; `null`: it is not there; `undefined`: not read. */
@@ -223,7 +242,7 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     const shownDeleted = choice === "delete" && currentChatId.value !== null && chatProject.value === p.id;
     for (const c of projectChats(p.id)) forgetChat(c.id);
     projects.value = projects.value.filter((x) => x.id !== p.id);
-    delete instructionDrafts.value[p.id];
+    delete projectDrafts.value[p.id];
     memories.delete(p.id);
     if (openProject.value === p.id) openProject.value = null;
     if (chatProject.value === p.id) chatProject.value = null;
@@ -274,15 +293,14 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
 
   function resetProjects(): void {
     projects.value = [];
-    instructionDrafts.value = {};
+    projectDrafts.value = {};
     memories.clear();
     openProject.value = null;
     chatProject.value = null;
   }
 
-  /** New chat asked from the page of a project: the only one that starts in a project by itself. */
-  function startProjectChat(): void {
-    const id = openProject.value;
+  /** New chat asked from a project: the only one that starts in a project by itself. */
+  function startProjectChat(id: number): void {
     ctx.startNewChat();
     chatProject.value = id;
   }
@@ -291,16 +309,17 @@ export function createProjects(refs: ProjectsRefs, ctx: ProjectsContext) {
     projects,
     chatProject,
     openProject,
-    instructionDrafts,
+    projectDrafts,
     projectChats,
     projectName,
     projectOf,
     loadProjects,
     openProjectsPage,
+    closeProject,
     leaveProjectsPage,
     createProject,
-    renameProject,
-    saveInstructions,
+    draftProject,
+    saveProject,
     projectMemory,
     projectFolderItems,
     setProjectFolder,

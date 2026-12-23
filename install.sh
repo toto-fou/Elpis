@@ -260,7 +260,9 @@ die()  { local MSG; _propre "$@"; printf '\033[1;31m[erreur ]\033[0m %s\n' "$MSG
 unites_separees() { grep -qsx 'Environment="ELPIS_COMPTES=separes"' /etc/systemd/system/elpis-{main,admin,toolhost}.service; }
 
 # Data folder outside the code folder: asked for on the command line, or named in .env.
-data_elsewhere() { [ -n "$NEW_DATA_DIR" ] || grep -qs ELPIS_DATA_DIR "$ROOT/.env"; }
+data_elsewhere() { [ -n "$NEW_DATA_DIR" ] || env_pose ELPIS_DATA_DIR; }
+# env_pose NOM : .env pose NOM (ligne hors commentaire, export admis).
+env_pose() { grep -qsE "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=" "$ROOT/.env"; }
 
 # ── Journal ──────────────────────────────────────────────────────────────────
 # journal_install : chemin du journal : root, /var/log/elpis-install.log ; sinon logs/install.log des données restées dans le code, à défaut .install.log à la racine (seul pour une instance neuve, sous un compte par service ou avec les données ailleurs : jamais de logs/ créé dans le code) ; dossier de ce compte (root : de root) fermé en écriture aux autres (groupe privé du compte admis, umask 002), fichier ordinaire de ce compte à un seul lien, créé 0600 : jamais un lien qu'un service aurait posé vers ld.so.preload ou authorized_keys ; tout refusé : rien, journal désactivé.
@@ -1429,8 +1431,9 @@ esac
 [ "$WITH_CADDY" -eq 1 ] && { suivi_etape "Caddy (HTTPS)"; install_caddy; }
 # Sous des unités à un compte par service, ces dossiers sont aux services (sudo ./elpis service install les pose) : rien n'y est créé ni changé ici.
 if ! unites_separees; then
-    mkdir -p "$DATA_DIR/user_db/logs" "$DATA_DIR/user_sandboxes" "$DATA_DIR/logs"
-    chmod 700 "$DATA_DIR/user_sandboxes"   # la racine isole les sandboxes des autres comptes de l'hôte
+    mkdir -p "$DATA_DIR/user_db/logs" "$DATA_DIR/logs"
+    # La racine isole les sandboxes des autres comptes de l'hôte ; déplacées (APP_SANDBOX_DIR), rien n'est recréé à l'ancienne place.
+    env_pose APP_SANDBOX_DIR || { mkdir -p "$DATA_DIR/user_sandboxes" && chmod 700 "$DATA_DIR/user_sandboxes"; }
 fi
 chmod +x "$ROOT/elpis" || warn "chmod +x ./elpis refusé : lancer « bash elpis »."
 
@@ -1459,8 +1462,8 @@ if [ "$DO_CONFIGURE" = 1 ]; then
         fi
     fi
 elif [ -f "$ROOT/mcp.json" ]; then
-    # Configuration gardée : mcp.json suit tout de même la version (relais, familles d'outils), comme ./elpis start.
-    as_app "$VENV/bin/python" "$ROOT/deploy/configure.py" --migrer-mcp || note_warn "mcp.json non migré : ./elpis configure."
+    # Configuration gardée : mcp.json suit tout de même la version (relais, familles d'outils), et les chemins des dossiers passent dans .env, comme ./elpis start.
+    as_app "$VENV/bin/python" "$ROOT/deploy/configure.py" --migrer-mcp || note_warn "mcp.json ou chemins de config.json non migrés : ./elpis configure."
 fi
 # En root : tout ce que les étapes système ont créé revient au compte de
 # l'application (base SQLite, jetons, config, journaux), /work exclu.

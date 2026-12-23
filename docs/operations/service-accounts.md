@@ -47,9 +47,9 @@ through the unit's properties. Older systemd: `runuser -u elpis-admin`. Root rea
 from `.env` (or root's environment; `ELPIS_DATA_DIR`: `.env` only) and the installation's defaults, and the units fix them for
 the services (`APP_SANDBOX_DIR`, `APP_DB_PATH`, `APP_MEMORY_DIR`,
 `APP_SKILLS_DIR`, `APP_USER_SKILLS_DIR`, `APP_SKINS_DIR`,
-`APP_FILE_HISTORY_DIR`, `APP_OFFICE_CACHE_DIR`, `CHART_CACHE_DIR`), so that a path setting of
-`config.json` has no effect: `service install` and `./elpis doctor` warn about each one that
-differs, with the line to put in `.env`. A mounted remote backup destination outside these
+`APP_FILE_HISTORY_DIR`, `APP_OFFICE_CACHE_DIR`, `CHART_CACHE_DIR`): a former path key left in
+`config.json` ([data folders](../configuration/config-file.md#data-folders)) has no effect, and `service install` and
+`./elpis doctor` warn about each one that differs, with the line to put in `.env`. A mounted remote backup destination outside these
 folders is reported too: open it to main and the console with a drop-in
 (`sudo systemctl edit elpis-main elpis-admin`, `ReadWritePaths=`). `.env` must be absent or a
 regular file of root or the operator, with one link, that no service account can write or
@@ -102,7 +102,7 @@ files aside). Every walk leaves the secrets, the relay authority, `run/chat_runs
 
 | Path | Rights |
 |---|---|
-| `user_db/` (and the folder of `app.db_path`, when `APP_DB_PATH` in `.env` names it too) | `2771 root:elpis-donnees`; content group `elpis-donnees`, `g+rwX`, nothing for others |
+| `user_db/` (and the folder of the database, when `APP_DB_PATH` in `.env` moves it) | `2771 root:elpis-donnees`; content group `elpis-donnees`, `g+rwX`, nothing for others |
 | `.vault.key`, `.encryption_key`, `.session_secret` (and their `.lock`) | `0640 root:elpis-cle`; with [keys handed by systemd](platform-keys.md#platform-keys), moved into `/etc/elpis/credentials/` (a fallback vault key kept for `vault rekey` stays here) |
 | `.local_mcp_token` | `0640 root:elpis-donnees` |
 | `.db_password*` | `0640 elpis-admin:elpis-donnees` (the console rewrites it) |
@@ -243,7 +243,7 @@ For an existing installation, either let other accounts through its parent folde
 (`chmod o+x /home/alice`: they can then reach paths they know, not list the folder; the files
 keep their own rights), or move it: stop the services (`sudo systemctl stop elpis.target`),
 move the folder, remove `venv/` (its scripts carry the old path), check the absolute paths of
-`config.json` (`sandbox_dir`, `app.db_path`…), then run `./install.sh --yes --service` from the
+`.env` (`APP_SANDBOX_DIR`, `APP_DB_PATH`…), then run `./install.sh --yes --service` from the
 new place. Then run `sudo ./elpis service install` again: each pass converges to the mode
 in force, with no other command.
 

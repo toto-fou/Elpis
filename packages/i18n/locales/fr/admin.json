@@ -801,11 +801,9 @@
     },
     "application": {
       "title": "Application",
-      "help": "Historique et emplacements sur disque.",
+      "help": "Historique des conversations.",
       "recent_help": "Au-delà, les plus anciennes sont archivées.",
-      "recent": "Conversations récentes",
-      "sandboxes_help": "Un sous-dossier par utilisateur.",
-      "sandboxes": "Dossier des sandboxes"
+      "recent": "Conversations récentes"
     },
     "features": {
       "title": "Fonctionnalités",

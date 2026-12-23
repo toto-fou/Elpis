@@ -7,7 +7,7 @@
 
 `apps/core/src/skills/bibliotheque.ts` — three sources merged by precedence **user >
 learned > global** (learned drafts never reach the model). Global = the instance library
-(`skills.dir`, default `user_db/global_skills/`, with `learned/`) over the read-only shipped
+(`APP_SKILLS_DIR`, default `user_db/global_skills/`, with `learned/`) over the read-only shipped
 library `apps/core/skills/`: an instance copy shadows the shipped skill of the same id
 (origin `shipped`, `modified` or `instance` in the summaries).
 

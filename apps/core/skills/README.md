@@ -40,7 +40,7 @@ apps/core/skills/
     assets/apercu.html     ← script-free HTML/CSS mockup, rendered by the chat card to validate the theme
 ```
 
-Instance library (`skills.dir`, default `user_db/global_skills/`, written by the administrators):
+Instance library (`APP_SKILLS_DIR`, default `user_db/global_skills/`, written by the administrators):
 
 ```
 user_db/global_skills/
@@ -161,10 +161,10 @@ sub-skills and its bundle.
 
 ## Configuration
 
-Variables (env / `config.json` › `skills.*`):
+Variables (env, `.env` for the folder / `config.json` › `skills.*`):
 
 | Key | Default | Role |
 |---|---|---|
-| `APP_SKILLS_DIR` / `skills.dir` | `user_db/global_skills` | Instance library (global skills of the administrators, `learned/`). |
+| `APP_SKILLS_DIR` | `user_db/global_skills` | Instance library (global skills of the administrators, `learned/`). |
 | `APP_SKILLS_CHAR_BUDGET` / `skills.char_budget` | `12000` | Characters of the attached bodies. |
 | `APP_SKILLS_INDEX_BUDGET` / `skills.index_budget` | `8000` | Characters of the index (0 = no limit). |

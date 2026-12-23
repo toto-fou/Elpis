@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/ops/restore.ts — restore of a console backup: database through SQLite's backup API, paths proven under their folder, sandboxes without following a link, memory into the instance's folder. */
-import { lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import type { Stats } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -224,12 +232,16 @@ export async function restoreFromZip(
       } else {
         const named = targetUnder(root, rel);
         const live = path.dirname(named) === realUserDb ? keyFiles.get(path.basename(named)) : undefined;
-        const key = live !== undefined;
         const target = live ?? named;
         mkdirSync(path.dirname(target), { recursive: true });
+        if (live !== undefined && live !== named) keepReplacedKey(live, data);
         // One account per service: what main keeps in the folders of user_db/ is shared; the files at its root are not, nor the keys, put back beside the database wherever it is.
-        if (options.isPrivate || key)
-          writePrivate(target, data, groupeDonnees() !== null && !key && path.dirname(target) !== realUserDb);
+        if (options.isPrivate || live)
+          writePrivate(
+            target,
+            data,
+            groupeDonnees() !== null && !live && path.dirname(target) !== realUserDb,
+          );
         else writeFileSync(target, data);
       }
       restored.push(entry);
@@ -243,6 +255,20 @@ export async function restoreFromZip(
   const leaveOut = (reason: string): void => {
     journal?.warn(`restauration : ${reason}`);
     errors.push(reason);
+  };
+
+  /** A key beside a database outside user_db/ that the archive replaces with other bytes (an archive made before 0.4.10 may hold a former key): kept as `<key>.before-restore`, and told. */
+  const keepReplacedKey = (live: string, data: Buffer): void => {
+    let current: Buffer;
+    try {
+      current = readFileSync(live);
+    } catch (e) {
+      if (estErreurOs(e) && e.code === "ENOENT") return;
+      throw e;
+    }
+    if (current.equals(data)) return;
+    copyFileSync(live, `${live}.before-restore`);
+    leaveOut(`${live} : clé remplacée par celle de l'archive, l'ancienne gardée dans ${live}.before-restore`);
   };
 
   const realUserDb = realpathLenient(d.userDbDir);

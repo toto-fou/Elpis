@@ -279,6 +279,22 @@ describe("keys beside the database", () => {
         vi.unstubAllEnvs();
       }
     });
+
+    it("a key in use that the archive replaces with other bytes is kept beside it, and told", async () => {
+      write("db/.encryption_key", "in use");
+      write("db/.session_secret", "same");
+      const zip = incoming({ "user_db/.encryption_key": "former", "user_db/.session_secret": "same" });
+      const { errors } = await restoreFromZip(zip, "db", instanceFolders(), base);
+      expect(
+        [".encryption_key", ".encryption_key.before-restore", ".session_secret"].map((k) =>
+          readFileSync(join(root, "db", k), "utf8"),
+        ),
+      ).toEqual(["former", "in use", "same"]);
+      expect(existsSync(join(root, "db", ".session_secret.before-restore"))).toBe(false);
+      expect(errors).toEqual([
+        `${join(root, "db", ".encryption_key")} : clé remplacée par celle de l'archive, l'ancienne gardée dans ${join(root, "db", ".encryption_key")}.before-restore`,
+      ]);
+    });
   });
 });
 

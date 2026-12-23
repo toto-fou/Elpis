@@ -4,7 +4,7 @@
 [`deploy/systemd/`](../../deploy/systemd/) (`elpis-<service>.service`, `elpis.target`)
 into `/etc/systemd/system/`, and the runtime folder shared by main, admin and the tool
 host (`/run/elpis`: locks, turn journals, markers) into `/etc/tmpfiles.d/elpis.conf`.
-`./elpis service print` shows them without installing anything.
+`./elpis service print` shows them without installing anything; where the service accounts cannot reach the installation, it says so (`service install` refuses there).
 
 Each unit runs without privileges (`NoNewPrivileges=`, empty
 `CapabilityBoundingSet=`), with the system read-only (`ProtectSystem=strict`) except

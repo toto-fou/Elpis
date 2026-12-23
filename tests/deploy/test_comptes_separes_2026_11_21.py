@@ -280,13 +280,13 @@ def test_code_illisible_par_les_comptes_refuse(depot, inactif):
     assert ("systemctl start elpis.target" in t) is (not inactif), t
 
 
-# Aperçu sous root, dépôt fermé : refus sans jamais démarrer de service.
-def test_apercu_refuse_sans_demarrer_les_services(depot):
+# Aperçu sous root, dépôt fermé : unités montrées avec l'avertissement, jamais un service démarré.
+def test_apercu_sans_demarrer_les_services(depot):
     _unite_bloc4(depot)
     depot.parent.chmod(0o700)
     r = _harnais(depot, 'MOI="$MOI"\ncmd_service print')
-    assert r.returncode != 0 and "Un compte par service impossible" in r.stderr, r.stdout + r.stderr
-    assert not [l for l in _trace(depot) if l.startswith("systemctl start")], _trace(depot)
+    assert r.returncode == 0 and "service install refusera" in r.stderr, r.stdout + r.stderr
+    assert not [l for l in _trace(depot) if l.startswith("systemctl")], _trace(depot)
 
 
 # Valeurs refusées dans les unités (mémoire dans le dossier des sandboxes) : arrêt avant d'arrêter les services.
@@ -780,10 +780,10 @@ def test_compte_de_service_existant_hors_comptes_systeme_refuse(depot):
     assert not [l for l in _trace(depot) if l.startswith("render")]
 
 
-def test_apercu_des_unites_refuse_comme_l_installation(depot):
+def test_apercu_des_unites_la_ou_l_installation_refuserait(depot):
     depot.parent.chmod(0o700)
     r = _apercu(depot)
-    assert r.returncode != 0 and "Un compte par service impossible" in r.stderr and "###" not in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 0 and "service install refusera" in r.stderr and "User=elpis-main" in r.stdout, r.stdout + r.stderr
 
 
 def _droits(*args: str, entree: str | None = None) -> subprocess.CompletedProcess:

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/settings/mcp.ts — the account's MCP servers: two-pane manager (list, editable detail, test, pinning), shared library, templates. */
+/** apps/frontend/src/features/settings/mcp.ts — the account's MCP servers: two-pane manager (list, editable detail, test, pinning), shared library, templates, address-led filling. */
 import {
   schemaReponseServeurPartage,
   schemaReponseServeursPartages,
@@ -23,7 +23,9 @@ const mcpSettingsSchema = z.looseObject({ mcp_servers: z.unknown().optional() })
 const MAX_PAIRS = 20;
 const FLASH_MS = 1600;
 
-type McpScope = "perso" | "partage";
+type McpScope = "personal" | "shared";
+/** Selection key of a server not saved yet. */
+export const NEW_KEY = "new";
 
 /** Single form for the detail: a personal or published server, `id` empty for a new one. */
 interface McpForm {
@@ -58,9 +60,12 @@ export interface McpTestState {
   busy: boolean;
   ok: boolean | null;
   msg: string;
-  tools: number;
   ms: number;
+  /** Names of the tools the last successful test listed. */
+  names: string[];
 }
+
+const failed = (msg: string): McpTestState => ({ busy: false, ok: false, msg, ms: 0, names: [] });
 
 type McpStateKind = "ok" | "err" | "none" | "busy";
 
@@ -96,13 +101,26 @@ const PRESET_URLS = {
 /** Label of a server type: HTTP and SSE are protocol names, `stdio` reads "Local". */
 export const mcpTypeLabel = (type: string): string =>
   type === "stdio" ? t("settings:mcp.type.local") : type === "http" ? "HTTP" : type === "sse" ? "SSE" : type;
+/** Type an address points to: one ending in /sse is SSE, any other Streamable HTTP. */
+export const mcpTypeFromUrl = (url: string): "http" | "sse" =>
+  /\/sse\/?(?:[?#].*)?$/i.test(url.trim()) ? "sse" : "http";
+/** Name proposed from the host: « https://mcp.gitea.example.com/mcp » gives « Gitea ». */
+export function mcpNameFromUrl(url: string): string {
+  const text = url.trim();
+  if (!URL.canParse(text)) return "";
+  const host = new URL(text).hostname;
+  const label = host.split(".").find((l) => l && !/^(mcp|www|api|\d+)$/i.test(l)) ?? "";
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+/** Part of a template address to replace, in capitals: « VOTRE-JENKINS ». */
+const placeholderOf = (url: string): string => /\b[A-Z]{2,}(?:-[A-Z]{2,})+\b/.exec(url)?.[0] ?? "";
 export const MCP_ICONS: Readonly<Record<string, string>> = {
   http: "ph-globe",
   sse: "ph-broadcast",
   stdio: "ph-terminal-window",
 };
 
-const emptyForm = (scope: McpScope = "perso"): McpForm => ({
+const emptyForm = (scope: McpScope = "personal"): McpForm => ({
   scope,
   id: "",
   name: "",
@@ -162,13 +180,15 @@ const fingerprint = (f: McpForm): string =>
     f.env.map((p) => p.name),
   ]);
 
-/** Missing required fields, by field name (shown under the field). */
-export function mcpFormErrors(f: McpForm): Record<string, string> {
+/** Missing required fields, by field name (shown under the field); a template placeholder left in the address counts. */
+export function mcpFormErrors(f: McpForm, placeholder = ""): Record<string, string> {
   const e: Record<string, string> = {};
   if (!f.name.trim()) e["name"] = t("settings:mcp.errors.name_required");
   if (f.type === "stdio") {
     if (!f.command.trim()) e["command"] = t("settings:mcp.errors.command_required");
   } else if (!f.url.trim()) e["url"] = t("settings:mcp.errors.address_required");
+  else if (placeholder && f.url.includes(placeholder))
+    e["url"] = t("settings:mcp.errors.replace_placeholder", { token: placeholder });
   return e;
 }
 
@@ -180,7 +200,7 @@ export function mcpTestSummary(
   if (test?.busy) return { kind: "busy", text: t("settings:mcp.test.running") };
   if (!test || test.ok === null) return { kind: "none", text: t("settings:mcp.test.not_tested") };
   if (test.ok) {
-    const tools = t("settings:mcp.test.tools", { count: test.tools });
+    const tools = t("settings:mcp.test.tools", { count: test.names.length });
     return {
       kind: "ok",
       text: long ? t("settings:mcp.test.tools_ms", { tools, ms: test.ms }) : tools,
@@ -253,7 +273,18 @@ export function createMcp(
   const mcpFlash = ref("");
   const mcpTests: Ref<Record<string, McpTestState>> = ref({});
   const mcpSearch = ref("");
+  /** Name and type that still follow the address, until the person sets their own. */
+  const mcpAuto = ref({ name: false, type: false });
+  const mcpPlaceholder = ref("");
   const sharedMcpServers: Ref<ServeurPartage[]> = ref([]);
+  const mcpPlaceholderLeft = computed(
+    () => !!mcpPlaceholder.value && !!mcpForm.value?.url.includes(mcpPlaceholder.value),
+  );
+  /** A shared server the administrator turned off: nobody can show it in the panel. */
+  const mcpInactive = computed(() => {
+    const f = mcpForm.value;
+    return f?.scope === "shared" && sharedMcpServers.value.find((s) => s.id === f.id)?.enabled === false;
+  });
   let flashTimer: ReturnType<typeof setTimeout> | null = null;
   const inFlightTests = new Map<number, string | null>();
   const testedConfig: Record<string, string> = {};
@@ -340,12 +371,14 @@ export function createMcp(
   }
 
   const mcpIsPinned = (scope: McpScope, id: string): boolean =>
-    scope === "perso" ? !!settings.value.mcp_servers?.find((s) => s.id === id)?.visible : isSharedVisible(id);
+    scope === "personal"
+      ? !!settings.value.mcp_servers?.find((s) => s.id === id)?.visible
+      : isSharedVisible(id);
 
   async function mcpTogglePanel(): Promise<void> {
     const f = mcpForm.value;
     if (!f?.id) return;
-    await (f.scope === "perso" ? toggleServerVisibility(f.id) : toggleSharedVisibility(f.id));
+    await (f.scope === "personal" ? toggleServerVisibility(f.id) : toggleSharedVisibility(f.id));
   }
 
   /** Toggles the id in the active list; the per-chat state is pushed by the MCP panel watcher. */
@@ -356,7 +389,7 @@ export function createMcp(
     else config.value.active_mcp_ids.push(id);
   }
 
-  /** Loads the selection (« p:<id> », « s:<id> » or « nouveau ») into the detail. */
+  /** Loads the selection (« p:<id> », « s:<id> » or NEW_KEY) into the detail. */
   function load(key: string | null): void {
     mcpSel.value = key;
     mcpConfirming.value = false;
@@ -364,23 +397,25 @@ export function createMcp(
     mcpErrors.value = {};
     mcpError.value = "";
     mcpFlash.value = "";
-    retargetTests("nouveau", null);
-    delete mcpTests.value["nouveau"];
+    retargetTests(NEW_KEY, null);
+    delete mcpTests.value[NEW_KEY];
+    mcpAuto.value = { name: key === NEW_KEY, type: key === NEW_KEY };
+    mcpPlaceholder.value = "";
     const id = key ? key.slice(2) : "";
-    if (key === "nouveau") mcpForm.value = emptyForm();
+    if (key === NEW_KEY) mcpForm.value = emptyForm();
     else if (key?.startsWith("p:")) {
       const srv = settings.value.mcp_servers?.find((s) => s.id === id);
-      mcpForm.value = srv ? formFrom(srv, "perso") : null;
+      mcpForm.value = srv ? formFrom(srv, "personal") : null;
     } else if (key?.startsWith("s:")) {
       const srv = sharedMcpServers.value.find((s) => s.id === id);
-      mcpForm.value = srv ? formFrom(srv, "partage") : null;
+      mcpForm.value = srv ? formFrom(srv, "shared") : null;
     } else mcpForm.value = null;
-    mcpOrig.value = key === "nouveau" ? snapshotOf(emptyForm()) : snapshotOf(mcpForm.value);
+    mcpOrig.value = snapshotOf(mcpForm.value);
   }
 
   const firstKey = (): string => {
     const p = settings.value.mcp_servers?.[0];
-    return p ? `p:${p.id}` : "nouveau";
+    return p ? `p:${p.id}` : NEW_KEY;
   };
 
   /** Changes the selection; an entry in progress goes through the guard first. */
@@ -393,7 +428,7 @@ export function createMcp(
     load(key);
   }
 
-  const mcpNew = (): void => mcpSelect("nouveau");
+  const mcpNew = (): void => mcpSelect(NEW_KEY);
 
   function mcpApplyTemplate(key: string): void {
     const p = MCP_PRESETS[key];
@@ -401,6 +436,8 @@ export function createMcp(
     if (!p || !f || f.id) return;
     Object.assign(f, emptyForm(f.scope), cloneValue(p));
     f.url = t(PRESET_URLS[key as keyof typeof PRESET_URLS]);
+    mcpPlaceholder.value = placeholderOf(f.url);
+    mcpAuto.value = { name: false, type: false };
     mcpErrors.value = {};
   }
 
@@ -408,7 +445,26 @@ export function createMcp(
     const f = mcpForm.value;
     if (!f || type === "stdio") return;
     f.type = type;
+    mcpAuto.value.type = false;
     mcpErrors.value = {};
+  }
+
+  /** Address typed: the type, and the name of a new server, follow it until the person sets them. */
+  function mcpSetUrl(url: string): void {
+    const f = mcpForm.value;
+    if (!f) return;
+    f.url = url;
+    if (mcpAuto.value.type) f.type = mcpTypeFromUrl(url);
+    if (mcpAuto.value.name) f.name = mcpNameFromUrl(url);
+    mcpClearError("url");
+  }
+
+  function mcpSetName(name: string): void {
+    const f = mcpForm.value;
+    if (!f) return;
+    f.name = name;
+    mcpAuto.value.name = false;
+    mcpClearError("name");
   }
 
   /** Scope of a new server. */
@@ -523,15 +579,15 @@ export function createMcp(
   async function mcpSave(): Promise<boolean> {
     const f = mcpForm.value;
     if (!f || mcpBusy.value) return false;
-    mcpErrors.value = mcpFormErrors(f);
+    mcpErrors.value = mcpFormErrors(f, mcpPlaceholder.value);
     mcpError.value = "";
     if (Object.keys(mcpErrors.value).length) return false;
     const fresh = !f.id;
     mcpBusy.value = true;
     try {
-      const id = f.scope === "perso" ? await savePersonal(f) : await savePublished(f);
+      const id = f.scope === "personal" ? await savePersonal(f) : await savePublished(f);
       if (!id) return false;
-      const keyBefore = fresh ? "nouveau" : id;
+      const keyBefore = fresh ? NEW_KEY : id;
       if (testedConfig[keyBefore] === fingerprint(f)) {
         retargetTests(keyBefore, id);
         const trial = mcpTests.value[keyBefore];
@@ -540,10 +596,10 @@ export function createMcp(
         retargetTests(keyBefore, null);
         delete mcpTests.value[id];
       }
-      load(`${f.scope === "perso" ? "p" : "s"}:${id}`);
+      load(`${f.scope === "personal" ? "p" : "s"}:${id}`);
       flash(
         fresh
-          ? t(f.scope === "partage" ? "settings:mcp.flash.published" : "settings:mcp.flash.added")
+          ? t(f.scope === "shared" ? "settings:mcp.flash.published" : "settings:mcp.flash.added")
           : t("common:states.saved"),
       );
       return true;
@@ -556,14 +612,14 @@ export function createMcp(
   async function mcpRunTest(): Promise<void> {
     const f = mcpForm.value;
     if (!f) return;
-    const key = f.id || "nouveau";
+    const key = f.id || NEW_KEY;
     const body = serverBody(f);
-    if (f.scope === "partage") body["shared"] = true;
+    if (f.scope === "shared") body["shared"] = true;
     if (f.id) body["id"] = f.id;
     const n = ++testNumber;
     inFlightTests.set(n, key);
     testedConfig[key] = fingerprint(f);
-    mcpTests.value[key] = { busy: true, ok: null, msg: "", tools: 0, ms: 0 };
+    mcpTests.value[key] = { busy: true, ok: null, msg: "", ms: 0, names: [] };
     let state: McpTestState;
     const r = await http.request(
       "/api/mcp/test",
@@ -572,23 +628,16 @@ export function createMcp(
     );
     if (r.type === "ok")
       state = r.value.ok
-        ? { busy: false, ok: true, msg: "", tools: r.value.tools.length, ms: r.value.ms }
-        : { busy: false, ok: false, msg: r.value.error || t("settings:mcp.test.failed"), tools: 0, ms: 0 };
-    else if (r.type === "invalid")
-      state = { busy: false, ok: false, msg: t("settings:mcp.test.failed"), tools: 0, ms: 0 };
+        ? { busy: false, ok: true, msg: "", ms: r.value.ms, names: r.value.tools }
+        : failed(r.value.error || t("settings:mcp.test.failed"));
+    else if (r.type === "invalid") state = failed(t("settings:mcp.test.failed"));
     else if (r.type === "rejected" || r.type === "forbidden" || r.type === "conflict")
-      state = {
-        busy: false,
-        ok: false,
-        msg:
-          failureMessage(r, t("settings:mcp.test.refused"), { detail: true }) ??
+      state = failed(
+        failureMessage(r, t("settings:mcp.test.refused"), { detail: true }) ??
           t("settings:mcp.test.request_failed"),
-        tools: 0,
-        ms: 0,
-      };
-    else if (r.type === "server")
-      state = { busy: false, ok: false, msg: legacyErrorMessage(r), tools: 0, ms: 0 };
-    else state = { busy: false, ok: false, msg: t("settings:mcp.test.request_failed"), tools: 0, ms: 0 };
+      );
+    else if (r.type === "server") state = failed(legacyErrorMessage(r));
+    else state = failed(t("settings:mcp.test.request_failed"));
     const target = inFlightTests.get(n);
     inFlightTests.delete(n);
     if (target) mcpTests.value[target] = state;
@@ -666,7 +715,7 @@ export function createMcp(
     if (mcpBusy.value) return;
     const guard = mcpGuard.value;
     mcpGuard.value = null;
-    if (guard === "fermer") closePanel();
+    if (guard === "close") closePanel();
     else if (guard) load(guard);
   }
 
@@ -675,7 +724,7 @@ export function createMcp(
     const guard = mcpGuard.value;
     mcpGuard.value = null;
     if (!(await mcpSave())) return;
-    if (guard === "fermer") closePanel();
+    if (guard === "close") closePanel();
     else if (guard) load(guard);
   }
 
@@ -690,7 +739,7 @@ export function createMcp(
     if (mcpBusy.value) return;
     if (mcpGuard.value) mcpGuard.value = null;
     else if (mcpConfirming.value) mcpConfirming.value = false;
-    else if (mcpDirty.value) mcpGuard.value = "fermer";
+    else if (mcpDirty.value) mcpGuard.value = "close";
     else closePanel();
   }
 
@@ -709,6 +758,10 @@ export function createMcp(
     mcpFlash,
     mcpTests,
     mcpSearch,
+    mcpAuto,
+    mcpPlaceholder,
+    mcpPlaceholderLeft,
+    mcpInactive,
     mcpPersonalList,
     mcpSharedList,
     sharedMcpServers,
@@ -724,7 +777,8 @@ export function createMcp(
     mcpApplyTemplate,
     mcpSetType,
     mcpSetScope,
-    mcpClearError,
+    mcpSetUrl,
+    mcpSetName,
     mcpAddPair,
     mcpRemovePair,
     mcpSave,

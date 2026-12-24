@@ -14,6 +14,7 @@ import { ELPIS_LOGO } from "../../features/common/logo";
 import type { Template } from "../../features/chat/composer/templates";
 import type { AgentsSlash } from "../../features/chat/composer/slash";
 import { openingChat, forgetPreload, preload } from "../../features/chat/history/opening";
+import { titleMatches } from "../../features/chat/history/search";
 import type { ChatContext, ChatMessageData, ChatRootRefs } from "../../features/chat/core/types";
 import { purifier } from "../../features/chat/render/instance";
 import { createSandboxImport } from "../../features/editor/sandbox-import";
@@ -564,8 +565,6 @@ export function createRoot(options: RootOptions = {}) {
   const systemAlert = ref("");
   const showInfoModal = ref(false);
   const showExportMenu = ref(false);
-  // "More" submenu of the side panel (Studio, Agents): the Escape cascade closes it.
-  const pagesMenuOpen = ref(false);
   const imgZoom = ref<string | null>(null);
   // A single live log: the system stream writes to it, the console reads it.
   const liveLogs = ref<unknown[]>([]);
@@ -812,10 +811,8 @@ export function createRoot(options: RootOptions = {}) {
     showInfoModal,
     imgZoom,
     showNotifPanel: n.showNotifPanel,
-    pagesMenuOpen,
     currentView,
     handleModalCancel: modal.handleModalCancel,
-    closeContextMenu: menu.closeContextMenu,
   });
 
   // ── Life cycle ──────────────────────────────────────────────────────────
@@ -951,42 +948,14 @@ export function createRoot(options: RootOptions = {}) {
     tabs.purgeSession(before === null ? null : { id: before });
   });
 
-  // Sidebar history, grouped by date (the rename flag follows the projection).
-  const groupedHistory = computed(() => {
-    const list = m.chat?.chats.value ?? [];
-    // Project chats have no cap: beyond the most recent rows, they are listed on their project page only.
-    const items = list
-      .filter((ch, i) => i < RECENT_ROWS || (ch.project_id ?? null) === null)
-      .map((ch) => ({
-        id: ch.id,
-        title: ch.title,
-        updated_at: ch.updated_at,
-        kind: "chat",
-        _renamed: ch._renamed || false,
-        project_id: ch.project_id ?? null,
-      }));
-    if (!items.length) return [];
-    const norm = (ts: unknown): number => {
-      const v = Number(ts) || 0;
-      return !v ? 0 : v > 1e12 ? v : v * 1000;
-    };
-    items.sort((a, b) => norm(b.updated_at) - norm(a.updated_at));
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const yesterday = today - 86400000;
-    const week = today - 7 * 86400000;
-    const buckets = [
-      { key: "today", label: t("shell:history.today"), items: [] as typeof items },
-      { key: "yesterday", label: t("shell:history.yesterday"), items: [] as typeof items },
-      { key: "week", label: t("shell:history.last_7_days"), items: [] as typeof items },
-      { key: "older", label: t("shell:history.older"), items: [] as typeof items },
-    ];
-    for (const it of items) {
-      const ts = norm(it.updated_at);
-      const t = ts >= today ? 0 : ts >= yesterday ? 1 : ts >= week ? 2 : 3;
-      buckets[t]?.items.push(it);
-    }
-    return buckets.filter((b) => b.items.length);
+  // Sidebar list, newest first: what a search matches, otherwise all but the older project chats, which their project page lists.
+  const chatHistory = computed(() => {
+    const search = m.chat?.chatSearch.value.trim();
+    return (m.chat?.chats.value ?? [])
+      .toSorted((a, b) => Number(b.updated_at) - Number(a.updated_at))
+      .filter((ch, i) =>
+        search ? titleMatches(ch.title, search) : i < RECENT_ROWS || (ch.project_id ?? null) === null,
+      );
   });
 
   // Wanted order: low-priority modules first, the root's own state last (it always wins).
@@ -1005,7 +974,7 @@ export function createRoot(options: RootOptions = {}) {
     ...m.chat,
     openingChat,
     preloadChat: (id: string): void => preload(http, id, session.generation),
-    groupedHistory,
+    chatHistory,
     ...m.auth,
     user,
     settings,
@@ -1027,7 +996,6 @@ export function createRoot(options: RootOptions = {}) {
     imgZoom,
     liveLogs,
     showExportMenu,
-    pagesMenuOpen,
     notifications: n.notifications,
     notifUnread: n.notifUnread,
     showNotifPanel: n.showNotifPanel,
@@ -1050,10 +1018,7 @@ export function createRoot(options: RootOptions = {}) {
     loadMoreNotifs: n.loadMoreNotifs,
     toggleNotifReadState: n.toggleNotifReadState,
     notifIcon: n.notifIcon,
-    notifColor: n.notifColor,
     isNotifNew: n.isNotifNew,
-    groupedNotifications: n.groupedNotifications,
-    closeNotifPanel: n.closeNotifPanel,
     adminAppUrl,
     mainAppUrl,
     features,

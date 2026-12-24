@@ -16,10 +16,8 @@ export interface KeyboardState {
   readonly showInfoModal: Ref<boolean>;
   readonly imgZoom: Ref<string | null>;
   readonly showNotifPanel: Ref<boolean>;
-  readonly pagesMenuOpen: Ref<boolean>;
   readonly currentView: Ref<string>;
   handleModalCancel(): void;
-  closeContextMenu(): void;
 }
 
 /** Event marked by the cascade: the editor's fullscreen fallback does not replay the same Esc. */
@@ -282,16 +280,8 @@ export function createKeyboard(s: KeyboardState) {
       s.showNotifPanel.value = false;
       return true;
     }
-    if (s.pagesMenuOpen.value) {
-      s.pagesMenuOpen.value = false;
-      return true;
-    }
     if (r?.showSharedPrompts.value) {
       r.showSharedPrompts.value = false;
-      return true;
-    }
-    if (s.contextMenu.value.isOpen) {
-      s.closeContextMenu();
       return true;
     }
     // Fullscreen pages last: a window opened on top closes first.

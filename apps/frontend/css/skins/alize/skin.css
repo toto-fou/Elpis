@@ -1,27 +1,27 @@
 /* SPDX-License-Identifier: MIT */
-/* apps/frontend/css/skins/alize/skin.css — une seule feuille posée sur un fond d'air marin : pas de filets, de l'espace, et la page ouverte dans un rail se fond dans la feuille. */
+/* apps/frontend/css/skins/alize/skin.css — a single sheet over sea air: no rules, room, and the open page of a rail is one with the sheet. */
 
-/* ── Jetons : clair ─────────────────────────────────────────────────────── */
+/* ── Tokens: light ──────────────────────────────────────────────────────── */
 body.elpis-skin-alize {
     --az-air:     #eaf1f0;
-    --az-feuille: #ffffff;
-    --az-voile:   #f3f7f6;
-    --az-brume:   #e4ecea;
-    --az-encre:   #0e2b2e;
-    --az-lagon:   #00676c;
+    --az-sheet: #ffffff;
+    --az-veil:   #f3f7f6;
+    --az-mist:   #e4ecea;
+    --az-ink:   #0e2b2e;
+    --az-lagoon:   #00676c;
     --az-mono:    "Atkinson Hyperlegible Mono", "JetBrains Mono", Consolas, monospace;
-    --az-ombre-flottant: 0 12px 36px -16px rgb(14 43 46 / 0.2), 0 1px 3px rgb(14 43 46 / 0.05);
-    --az-ombre-modale: 0 24px 60px -24px rgb(14 43 46 / 0.28), 0 2px 8px rgb(14 43 46 / 0.06);
-    --az-voile-modale: rgb(14 43 46 / 0.32);
+    --az-shadow-float: 0 12px 36px -16px rgb(14 43 46 / 0.2), 0 1px 3px rgb(14 43 46 / 0.05);
+    --az-shadow-modal: 0 24px 60px -24px rgb(14 43 46 / 0.28), 0 2px 8px rgb(14 43 46 / 0.06);
+    --az-veil-modal: rgb(14 43 46 / 0.32);
     --az-selection: rgb(0 103 108 / 0.16);
-    --az-syn-mot: #00597a;
-    --az-syn-texte: #14683f;
-    --az-syn-nombre: #8a4b00;
+    --az-syn-keyword: #00597a;
+    --az-syn-string: #14683f;
+    --az-syn-number: #8a4b00;
     --az-syn-type: #6a3d9a;
-    --az-syn-fonction: #a0325a;
-    --az-syn-com: #587174;
-    --az-syn-ajout: #dff3e6;
-    --az-syn-retrait: #fbe6e4;
+    --az-syn-function: #a0325a;
+    --az-syn-comment: #587174;
+    --az-syn-added: #dff3e6;
+    --az-syn-removed: #fbe6e4;
 
     --radius:    0.75rem;
     --radius-sm: 0.5rem;
@@ -30,16 +30,16 @@ body.elpis-skin-alize {
     --radius-xl: 1rem;
 
     --app-bg:    var(--az-air);
-    --surface:   var(--az-feuille);
-    --surface-2: var(--az-voile);
+    --surface:   var(--az-sheet);
+    --surface-2: var(--az-veil);
     --surface-3: #edf3f2;
-    --surface-4: var(--az-brume);
+    --surface-4: var(--az-mist);
     --surface-5: #cbd8d6;
     --border:            #dbe5e3;
     --border-soft:       #e9efee;
     --table-cell-border: #e9efee;
 
-    --text-900: var(--az-encre);
+    --text-900: var(--az-ink);
     --text-800: #16353a;
     --text-700: #2c4a4d;
     --text-600: #3f5a5d;
@@ -49,18 +49,18 @@ body.elpis-skin-alize {
     --text-max: #06181a;
 
     --prose-body:       #1d3b3f;
-    --prose-heading:    var(--az-encre);
-    --prose-strong:     var(--az-encre);
-    --prose-link:       var(--az-lagon);
+    --prose-heading:    var(--az-ink);
+    --prose-strong:     var(--az-ink);
+    --prose-link:       var(--az-lagoon);
     --prose-link-hover: #00555a;
 
     --code-inline-bg:     #edf3f2;
     --code-inline-fg:     #00555a;
     --code-inline-border: transparent;
-    --code-bg:        var(--az-voile);
+    --code-bg:        var(--az-veil);
     --code-fg:        #16353a;
     --code-border:    transparent;
-    --code-header-bg: var(--az-voile);
+    --code-header-bg: var(--az-veil);
     --code-header-fg: #546d70;
 
     --danger-surface:     rgb(179 38 30 / 0.06);
@@ -75,13 +75,13 @@ body.elpis-skin-alize {
     --scrollbar-thumb-hover:  #a9bbb9;
     --scrollbar-thumb-custom: #cbd8d6;
 
-    --accent:             var(--az-lagon);
+    --accent:             var(--az-lagoon);
     --accent-strong:      #00555a;
     --accent-500:         #007a80;
     --accent-400:         #1a9096;
     --accent-300:         #7cc8ca;
     --accent-fg:          #ffffff;
-    --accent-text:        var(--az-lagon);
+    --accent-text:        var(--az-lagoon);
     --accent-text-strong: #00555a;
     --accent-surface:     #e8f4f4;
     --accent-surface-2:   #d6ebeb;
@@ -115,17 +115,17 @@ body.elpis-skin-alize {
     --rail-bg-2:         var(--az-air);
     --rail-border:       #d5e0de;
     --rail-text:         #2c4a4d;
-    --rail-text-strong:  var(--az-encre);
+    --rail-text-strong:  var(--az-ink);
     --rail-muted:        #4f686b;
     --rail-hover:        rgb(14 43 46 / 0.05);
     --rail-chip:         rgb(14 43 46 / 0.06);
-    --rail-active-bg:    var(--az-feuille);
-    --rail-input-bg:     var(--az-feuille);
+    --rail-active-bg:    var(--az-sheet);
+    --rail-input-bg:     var(--az-sheet);
     --rail-input-border: #d5e0de;
     --rail-ok:           #0b6b4f;
     --rail-ok-strong:    #08543e;
 
-    --toast-bg:       var(--az-encre);
+    --toast-bg:       var(--az-ink);
     --toast-fg:       #ffffff;
     --toast-error-bg: #b3261e;
     --toast-error-fg: #ffffff;
@@ -136,38 +136,38 @@ body.elpis-skin-alize {
     font-family: "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
-/* ── Jetons : sombre, l'eau profonde au crépuscule ──────────────────────── */
+/* ── Tokens: dark, deep water at dusk ───────────────────────────────────── */
 body.elpis-skin-alize.elpis-app-dark {
     --az-air:     #0d1c1f;
-    --az-feuille: #14272a;
-    --az-voile:   #1a2f33;
-    --az-brume:   #233a3e;
-    --az-encre:   #e8f1f0;
-    --az-lagon:   #5ccbcb;
-    --az-ombre-flottant: 0 14px 40px -16px rgb(0 0 0 / 0.6), 0 1px 3px rgb(0 0 0 / 0.3);
-    --az-ombre-modale: 0 24px 60px -24px rgb(0 0 0 / 0.7), 0 2px 8px rgb(0 0 0 / 0.3);
-    --az-voile-modale: rgb(3 12 14 / 0.6);
+    --az-sheet: #14272a;
+    --az-veil:   #1a2f33;
+    --az-mist:   #233a3e;
+    --az-ink:   #e8f1f0;
+    --az-lagoon:   #5ccbcb;
+    --az-shadow-float: 0 14px 40px -16px rgb(0 0 0 / 0.6), 0 1px 3px rgb(0 0 0 / 0.3);
+    --az-shadow-modal: 0 24px 60px -24px rgb(0 0 0 / 0.7), 0 2px 8px rgb(0 0 0 / 0.3);
+    --az-veil-modal: rgb(3 12 14 / 0.6);
     --az-selection: rgb(92 203 203 / 0.26);
-    --az-syn-mot: #7fd0e6;
-    --az-syn-texte: #9ad9ac;
-    --az-syn-nombre: #e6c07e;
+    --az-syn-keyword: #7fd0e6;
+    --az-syn-string: #9ad9ac;
+    --az-syn-number: #e6c07e;
     --az-syn-type: #c9b6ef;
-    --az-syn-fonction: #f0a9bf;
-    --az-syn-com: #8ba3a4;
-    --az-syn-ajout: rgb(63 184 146 / 0.18);
-    --az-syn-retrait: rgb(240 137 124 / 0.18);
+    --az-syn-function: #f0a9bf;
+    --az-syn-comment: #8ba3a4;
+    --az-syn-added: rgb(63 184 146 / 0.18);
+    --az-syn-removed: rgb(240 137 124 / 0.18);
 
     --app-bg:    var(--az-air);
-    --surface:   var(--az-feuille);
-    --surface-2: var(--az-voile);
+    --surface:   var(--az-sheet);
+    --surface-2: var(--az-veil);
     --surface-3: #1e3438;
-    --surface-4: var(--az-brume);
+    --surface-4: var(--az-mist);
     --surface-5: #2f484c;
     --border:            rgb(220 240 238 / 0.13);
     --border-soft:       rgb(220 240 238 / 0.07);
     --table-cell-border: rgb(220 240 238 / 0.07);
 
-    --text-900: var(--az-encre);
+    --text-900: var(--az-ink);
     --text-800: #dfe9e8;
     --text-700: #c9d8d8;
     --text-600: #b3c4c4;
@@ -179,7 +179,7 @@ body.elpis-skin-alize.elpis-app-dark {
     --prose-body:       #d3e0df;
     --prose-heading:    #eef5f4;
     --prose-strong:     #f6fafa;
-    --prose-link:       var(--az-lagon);
+    --prose-link:       var(--az-lagoon);
     --prose-link-hover: #8fdede;
 
     --code-inline-bg:     #1f363a;
@@ -203,7 +203,7 @@ body.elpis-skin-alize.elpis-app-dark {
     --scrollbar-thumb-hover:  rgb(220 240 238 / 0.28);
     --scrollbar-thumb-custom: rgb(220 240 238 / 0.14);
 
-    --accent:             var(--az-lagon);
+    --accent:             var(--az-lagoon);
     --accent-strong:      #7ad8d8;
     --accent-500:         #5ccbcb;
     --accent-400:         #7ad8d8;
@@ -243,12 +243,12 @@ body.elpis-skin-alize.elpis-app-dark {
     --rail-bg-2:         var(--az-air);
     --rail-border:       rgb(220 240 238 / 0.12);
     --rail-text:         #c9d8d8;
-    --rail-text-strong:  var(--az-encre);
+    --rail-text-strong:  var(--az-ink);
     --rail-muted:        #98acad;
     --rail-hover:        rgb(220 240 238 / 0.06);
     --rail-chip:         rgb(220 240 238 / 0.08);
-    --rail-active-bg:    var(--az-feuille);
-    --rail-input-bg:     var(--az-feuille);
+    --rail-active-bg:    var(--az-sheet);
+    --rail-input-bg:     var(--az-sheet);
     --rail-input-border: rgb(220 240 238 / 0.14);
     --rail-ok:           #6fd3ad;
     --rail-ok-strong:    #95e0c4;
@@ -267,33 +267,24 @@ body.elpis-skin-alize.elpis-app-dark {
 
 body.elpis-skin-alize ::selection { background: var(--az-selection); }
 
-/* ── La coque : le rail à même le fond, une seule feuille ───────────────── */
-body.elpis-skin-alize aside.elpis-slide-panel {
-    border-right-width: 0;
-    border-radius: 0;
-}
+/* ── The shell: the rail straight on the background, a single sheet ─────── */
+body.elpis-skin-alize aside.adm-rail { border-right-width: 0; }
 @media (min-width: 1024px) {
-    body.elpis-skin-alize aside.elpis-slide-panel:not(.pointer-events-none) + .flex-1,
+    body.elpis-skin-alize aside.elpis-rail:not([inert]) + .flex-1,
     body.elpis-skin-alize aside.adm-rail + .adm-main {
         margin: 0.625rem 0.625rem 0.625rem 0;
         border-radius: 1.125rem;
         overflow: clip;
     }
-    body.elpis-skin-alize aside.elpis-slide-panel {
-        --tw-shadow: 0 0 #0000;
-        --tw-shadow-colored: 0 0 #0000;
-    }
 }
 
-/* ── La page ouverte fait corps avec la feuille : rangée sans bord droit, coins rentrants ── */
-body.elpis-skin-alize .chat-history-scroll { padding-left: 0.625rem; padding-right: 0; }
-body.elpis-skin-alize .chat-history-scroll [data-chat-row] {
-    height: 2.125rem;
-    width: calc(100% - 0.625rem);
-    border-radius: 0.625rem;
+/* ── What is open is one with the sheet: no right edge, re-entrant corners ── */
+body.elpis-skin-alize .elpis-rail-row[aria-current]:not(.elpis-bubble *) {
+    position: relative;
+    border-right-width: 0;
+    border-radius: 20px 0 0 20px / 13px 0 0 13px;
+    background-color: var(--surface);
 }
-body.elpis-skin-alize .chat-history-scroll [data-chat-row]:is(.bg-blue-600\/20, [aria-current="page"]),
-body.elpis-skin-alize aside.elpis-slide-panel .w-\[260px\] > .px-2 button.bg-blue-600\/20,
 body.elpis-skin-alize .adm-nav :is(.adm-nav__entry, .adm-nav__sub)[aria-current="page"],
 body.elpis-skin-alize [data-rail-parametres] nav button[aria-current="page"] {
     position: relative;
@@ -304,116 +295,41 @@ body.elpis-skin-alize [data-rail-parametres] nav button[aria-current="page"] {
 }
 body.elpis-skin-alize [data-rail-parametres] nav button[aria-current="page"] { color: var(--text-900); }
 body.elpis-skin-alize [data-rail-parametres] nav button[aria-current="page"] > i { color: var(--accent-text); }
-body.elpis-skin-alize aside.elpis-slide-panel .w-\[260px\] > .px-2 button.bg-blue-600\/20 {
-    width: calc(100% + 0.5rem);
-    padding-right: 1.25rem;
-}
-body.elpis-skin-alize .chat-history-scroll [data-chat-row]:is(.bg-blue-600\/20, [aria-current="page"])::before,
-body.elpis-skin-alize .chat-history-scroll [data-chat-row]:is(.bg-blue-600\/20, [aria-current="page"])::after,
-body.elpis-skin-alize aside.elpis-slide-panel .w-\[260px\] > .px-2 button.bg-blue-600\/20::before,
-body.elpis-skin-alize aside.elpis-slide-panel .w-\[260px\] > .px-2 button.bg-blue-600\/20::after,
-body.elpis-skin-alize .adm-nav :is(.adm-nav__entry, .adm-nav__sub)[aria-current="page"]::before,
-body.elpis-skin-alize .adm-nav :is(.adm-nav__entry, .adm-nav__sub)[aria-current="page"]::after,
-body.elpis-skin-alize [data-rail-parametres] nav button[aria-current="page"]::before,
-body.elpis-skin-alize [data-rail-parametres] nav button[aria-current="page"]::after {
+body.elpis-skin-alize :is(.elpis-rail-row:not(.elpis-bubble *), .adm-nav__entry, .adm-nav__sub, [data-rail-parametres] nav button)[aria-current]::before,
+body.elpis-skin-alize :is(.elpis-rail-row:not(.elpis-bubble *), .adm-nav__entry, .adm-nav__sub, [data-rail-parametres] nav button)[aria-current]::after {
     content: "";
     position: absolute;
     right: 0;
+    bottom: 100%;
     width: 0.75rem;
     height: 0.75rem;
+    background: radial-gradient(circle at 0 0, transparent 0.72rem, var(--surface) 0.75rem);
     pointer-events: none;
 }
-body.elpis-skin-alize .chat-history-scroll [data-chat-row]:is(.bg-blue-600\/20, [aria-current="page"])::before,
-body.elpis-skin-alize aside.elpis-slide-panel .w-\[260px\] > .px-2 button.bg-blue-600\/20::before,
-body.elpis-skin-alize .adm-nav :is(.adm-nav__entry, .adm-nav__sub)[aria-current="page"]::before,
-body.elpis-skin-alize [data-rail-parametres] nav button[aria-current="page"]::before {
-    bottom: 100%;
-    background: radial-gradient(circle at 0 0, transparent 0.72rem, var(--surface) 0.75rem);
-}
-body.elpis-skin-alize .chat-history-scroll [data-chat-row]:is(.bg-blue-600\/20, [aria-current="page"])::after,
-body.elpis-skin-alize aside.elpis-slide-panel .w-\[260px\] > .px-2 button.bg-blue-600\/20::after,
-body.elpis-skin-alize .adm-nav :is(.adm-nav__entry, .adm-nav__sub)[aria-current="page"]::after,
-body.elpis-skin-alize [data-rail-parametres] nav button[aria-current="page"]::after {
+body.elpis-skin-alize :is(.elpis-rail-row:not(.elpis-bubble *), .adm-nav__entry, .adm-nav__sub, [data-rail-parametres] nav button)[aria-current]::after {
     top: 100%;
+    bottom: auto;
     background: radial-gradient(circle at 0 100%, transparent 0.72rem, var(--surface) 0.75rem);
 }
-/* Rangée qui touche la feuille : le focus reste à l'intérieur, le bord du rail couperait l'anneau. */
-body.elpis-skin-alize .chat-history-scroll [data-chat-open]:focus-visible,
-body.elpis-skin-alize aside.elpis-slide-panel .w-\[260px\] > .px-2 button.bg-blue-600\/20:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--accent-400);
-}
-
-/* ── Le rail : plus haut, plus calme, sans filet ────────────────────────── */
-body.elpis-skin-alize aside.elpis-slide-panel .border-t { border-top-color: transparent; }
-body.elpis-skin-alize aside.elpis-slide-panel .elpis-rail-foot {
-    background: transparent;
-    padding-block: 0.75rem;
-    --sb-ring-offset: var(--rail-bg);
-}
-body.elpis-skin-alize aside.elpis-slide-panel .w-\[260px\] > .px-2 button.h-8 {
-    height: 2.125rem;
-    font-size: 0.875rem;
-    font-weight: 400;
-}
-body.elpis-skin-alize aside.elpis-slide-panel .text-\[13\.5px\] { font-size: 0.875rem; }
-body.elpis-skin-alize aside.elpis-slide-panel .chat-history-scroll .text-\[11px\] {
-    font-size: 0.75rem;
-    font-weight: 500;
-    letter-spacing: 0;
-    padding-top: 1.125rem;
-    color: var(--rail-muted);
-}
-body.elpis-skin-alize aside.elpis-slide-panel .chat-history-scroll .text-\[11px\]:first-child { padding-top: 0.375rem; }
-body.elpis-skin-alize aside.elpis-slide-panel .mx-2.mt-3\.5 { margin-top: 1rem; padding-top: 0.25rem; }
-body.elpis-skin-alize aside.elpis-slide-panel .mx-2.mt-3\.5 > span { font-size: 0.8125rem; }
-
-body.elpis-skin-alize aside.elpis-slide-panel .rounded-full.bg-blue-600.w-8 {
-    background: var(--surface);
-    color: var(--text-800);
-    --tw-ring-color: transparent;
-}
-
-/* « Nouveau chat » : un disque d'accent et un mot, pas un bloc plein. */
-body.elpis-skin-alize aside.elpis-slide-panel .w-\[260px\] button.bg-blue-700 {
-    justify-content: flex-start;
-    gap: 0.375rem;
-    height: 2.5rem;
-    margin-bottom: 0.25rem;
-    padding: 0 0.25rem;
-    background: transparent;
-    color: var(--rail-text-strong);
-    font-size: 0.9375rem;
-    --tw-ring-color: transparent;
-    --tw-shadow: 0 0 #0000;
-    --tw-shadow-colored: 0 0 #0000;
-}
-body.elpis-skin-alize aside.elpis-slide-panel .w-\[260px\] button.bg-blue-700:hover { background: var(--rail-hover); }
-body.elpis-skin-alize aside.elpis-slide-panel .w-\[260px\] button.bg-blue-700 > i {
+/* "New chat": a disc of accent and a word, not a filled block. */
+body.elpis-skin-alize .elpis-rail-new { background-color: transparent; color: var(--rail-text-strong); }
+body.elpis-skin-alize .elpis-rail-new > i {
     display: grid;
     place-items: center;
-    width: 1.5rem;
-    height: 1.5rem;
-    border-radius: 999px;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    border-radius: 50%;
     background: var(--accent);
     color: var(--accent-fg);
-    font-size: 0.8125rem;
+    font-size: 13px;
 }
-body.elpis-skin-alize aside.elpis-slide-panel .w-12 button.bg-blue-700 {
-    width: 1.875rem;
-    height: 1.875rem;
-    border-radius: 999px;
-    background: var(--accent);
-    --tw-ring-color: transparent;
-    --tw-shadow: 0 0 #0000;
-    --tw-shadow-colored: 0 0 #0000;
-}
-body.elpis-skin-alize aside.elpis-slide-panel .w-12 button.bg-blue-700:hover { background: var(--accent-strong); }
 
-/* ── En-tête et fil ─────────────────────────────────────────────────────── */
+/* ── Header and thread ──────────────────────────────────────────────────── */
 body.elpis-skin-alize main > header > .relative { padding: 1rem 1.25rem 0; }
 body.elpis-skin-alize main > .overflow-y-auto.elpis-fil { scrollbar-gutter: stable both-edges; }
 
-/* ── Conversation : votre message dans un voile, la réponse à même la feuille ── */
+/* ── Conversation: your message on a veil, the reply straight on the sheet ── */
 body.elpis-skin-alize .elpis-chat-col { row-gap: 2.75rem; }
 body.elpis-skin-alize .elpis-msg-user > .shrink-0 { display: none; }
 body.elpis-skin-alize .elpis-msg-user > .flex-1 {
@@ -439,7 +355,7 @@ body.elpis-skin-alize .elpis-msg-user > .flex-1 > .flex.items-baseline {
     bottom: 100%;
     margin: 0;
 }
-/* Le nom reste lu par les lecteurs d'écran. */
+/* Screen readers still read the name. */
 body.elpis-skin-alize .elpis-msg-user > .flex-1 > .flex.items-baseline > span {
     position: absolute;
     width: 1px;
@@ -508,7 +424,7 @@ body.elpis-skin-alize .markdown-body blockquote {
 }
 body.elpis-skin-alize .markdown-body hr { margin: 2.25em 0; border-top: 1px solid var(--border-soft); }
 
-/* Tableaux : pas de cadre ni de majuscules, des lignes fines. */
+/* Tables: no frame, no capitals, thin lines. */
 body.elpis-skin-alize .markdown-body table { margin: 1.6em 0; border: 0; border-radius: 0; }
 body.elpis-skin-alize .markdown-body th {
     padding: 0.5rem 1rem 0.5rem 0;
@@ -522,7 +438,7 @@ body.elpis-skin-alize .markdown-body th {
 }
 body.elpis-skin-alize .markdown-body td { padding: 0.625rem 1rem 0.625rem 0; }
 
-/* Code en ligne et blocs : un aplat clair, la coloration suit le fond. */
+/* Inline code and blocks: a light tint; the syntax colours follow the background. */
 body.elpis-skin-alize .markdown-body code:not(pre code) {
     padding: 0.14em 0.42em;
     border-width: 0;
@@ -556,18 +472,18 @@ body.elpis-skin-alize .copy-sticky .code-actions button:hover {
     box-shadow: none;
 }
 body.elpis-skin-alize .copy-sticky .code-actions button { border-color: transparent; }
-body.elpis-skin-alize :is(.hljs-keyword, .hljs-doctag, .hljs-template-tag, .hljs-template-variable, .hljs-meta .hljs-keyword, .hljs-type, .hljs-variable.language_) { color: var(--az-syn-mot); }
-body.elpis-skin-alize :is(.hljs-title, .hljs-title.class_, .hljs-title.function_, .hljs-title.class_.inherited__) { color: var(--az-syn-fonction); }
-body.elpis-skin-alize :is(.hljs-string, .hljs-regexp, .hljs-meta .hljs-string, .hljs-name, .hljs-quote, .hljs-selector-tag, .hljs-selector-pseudo) { color: var(--az-syn-texte); }
-body.elpis-skin-alize :is(.hljs-number, .hljs-literal, .hljs-attr, .hljs-attribute, .hljs-operator, .hljs-selector-attr, .hljs-selector-class, .hljs-selector-id, .hljs-variable, .hljs-meta, .hljs-bullet) { color: var(--az-syn-nombre); }
+body.elpis-skin-alize :is(.hljs-keyword, .hljs-doctag, .hljs-template-tag, .hljs-template-variable, .hljs-meta .hljs-keyword, .hljs-type, .hljs-variable.language_) { color: var(--az-syn-keyword); }
+body.elpis-skin-alize :is(.hljs-title, .hljs-title.class_, .hljs-title.function_, .hljs-title.class_.inherited__) { color: var(--az-syn-function); }
+body.elpis-skin-alize :is(.hljs-string, .hljs-regexp, .hljs-meta .hljs-string, .hljs-name, .hljs-quote, .hljs-selector-tag, .hljs-selector-pseudo) { color: var(--az-syn-string); }
+body.elpis-skin-alize :is(.hljs-number, .hljs-literal, .hljs-attr, .hljs-attribute, .hljs-operator, .hljs-selector-attr, .hljs-selector-class, .hljs-selector-id, .hljs-variable, .hljs-meta, .hljs-bullet) { color: var(--az-syn-number); }
 body.elpis-skin-alize :is(.hljs-built_in, .hljs-symbol) { color: var(--az-syn-type); }
-body.elpis-skin-alize :is(.hljs-comment, .hljs-code, .hljs-formula) { color: var(--az-syn-com); }
+body.elpis-skin-alize :is(.hljs-comment, .hljs-code, .hljs-formula) { color: var(--az-syn-comment); }
 body.elpis-skin-alize :is(.hljs-subst, .hljs-emphasis, .hljs-strong) { color: var(--code-fg); }
-body.elpis-skin-alize .hljs-section { color: var(--az-syn-mot); }
-body.elpis-skin-alize .hljs-addition { color: var(--code-fg); background-color: var(--az-syn-ajout); }
-body.elpis-skin-alize .hljs-deletion { color: var(--code-fg); background-color: var(--az-syn-retrait); }
+body.elpis-skin-alize .hljs-section { color: var(--az-syn-keyword); }
+body.elpis-skin-alize .hljs-addition { color: var(--code-fg); background-color: var(--az-syn-added); }
+body.elpis-skin-alize .hljs-deletion { color: var(--code-fg); background-color: var(--az-syn-removed); }
 
-/* Terminal en direct : toujours sombre, dans la teinte de l'eau profonde. */
+/* Live terminal: always dark, in the shade of deep water. */
 body.elpis-skin-alize .shell-live {
     border: 0;
     border-radius: 0.875rem;
@@ -576,21 +492,21 @@ body.elpis-skin-alize .shell-live {
 }
 body.elpis-skin-alize .shell-live-header { border-bottom: 0; background: #0b1d20; font-family: var(--az-mono); }
 
-/* Réflexion : un aplat discret, jamais une couleur de plus. */
+/* Thinking: a quiet tint, never one more colour. */
 body.elpis-skin-alize [data-think] [class*="text-violet"] { color: var(--text-500); }
 body.elpis-skin-alize [data-think] [class*="border-violet"] { border-color: var(--border); }
 
-/* ── Composeur : une île posée sur la feuille, envoi en disque ──────────── */
+/* ── Composer: an island on the sheet, its send button a disc ───────────── */
 body.elpis-skin-alize .elpis-compose-card {
     border: 1px solid var(--border);
     border-radius: 1.375rem;
     background: var(--surface);
-    box-shadow: var(--az-ombre-flottant);
+    box-shadow: var(--az-shadow-float);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
 }
 body.elpis-skin-alize .elpis-compose-card:focus-within { border-color: var(--accent-300); }
-/* Le texte s'efface avant de passer sous l'île. */
+/* The text fades before it goes under the island. */
 body.elpis-skin-alize .bottom-6 > .elpis-compose-col::before {
     content: "";
     position: absolute;
@@ -602,14 +518,7 @@ body.elpis-skin-alize .bottom-6 > .elpis-compose-col::before {
 body.elpis-skin-alize .elpis-compose-card .bg-blue-600.h-8.w-8 { border-radius: 999px; }
 body.elpis-skin-alize .elpis-compose-card .bg-blue-600.h-8.w-8:disabled { background: var(--surface-3); color: var(--text-400); }
 
-/* Menu « Plus » du rail : une petite feuille. */
-body.elpis-skin-alize aside.elpis-slide-panel .elpis-rail-flyout {
-    --sb-ring-offset: var(--surface);
-    border-color: transparent;
-    background: var(--surface);
-}
-
-/* ── Accueil ────────────────────────────────────────────────────────────── */
+/* ── Welcome ────────────────────────────────────────────────────────────── */
 body.elpis-skin-alize .elpis-welcome h2 {
     font-size: 1.75rem;
     font-weight: 600;
@@ -618,7 +527,7 @@ body.elpis-skin-alize .elpis-welcome h2 {
 }
 body.elpis-skin-alize .elpis-welcome p { font-size: 1rem; font-weight: 400; }
 
-/* ── Fonds translucides en sombre : la teinte de la feuille, pas le gris du socle ── */
+/* ── Translucent backgrounds in dark: the shade of the sheet, not the grey of the base ── */
 body.elpis-skin-alize.elpis-app-dark .bg-white\/60 { background-color: color-mix(in srgb, var(--surface) 60%, transparent); }
 body.elpis-skin-alize.elpis-app-dark .bg-white\/70 { background-color: color-mix(in srgb, var(--surface) 70%, transparent); }
 body.elpis-skin-alize.elpis-app-dark .bg-white\/80 { background-color: color-mix(in srgb, var(--surface) 80%, transparent); }
@@ -628,7 +537,7 @@ body.elpis-skin-alize.elpis-app-dark .bg-slate-50\/50 { background-color: color-
 body.elpis-skin-alize.elpis-app-dark .bg-slate-50\/60 { background-color: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 body.elpis-skin-alize.elpis-app-dark .bg-slate-50\/80 { background-color: color-mix(in srgb, var(--surface-2) 80%, transparent); }
 
-/* ── Formes et reliefs ──────────────────────────────────────────────────── */
+/* ── Shapes and elevation ───────────────────────────────────────────────── */
 body.elpis-skin-alize .rounded-lg { border-radius: 0.625rem; }
 body.elpis-skin-alize .rounded-xl { border-radius: 0.875rem; }
 body.elpis-skin-alize .rounded-2xl { border-radius: 1.25rem; }
@@ -637,21 +546,21 @@ body.elpis-skin-alize :is(.shadow, .shadow-sm, .shadow-md) {
     --tw-shadow-colored: 0 0 #0000;
 }
 body.elpis-skin-alize :is(.shadow-lg, .shadow-xl) {
-    --tw-shadow: var(--az-ombre-flottant);
-    --tw-shadow-colored: var(--az-ombre-flottant);
+    --tw-shadow: var(--az-shadow-float);
+    --tw-shadow-colored: var(--az-shadow-float);
 }
 body.elpis-skin-alize .shadow-2xl {
-    --tw-shadow: var(--az-ombre-modale);
-    --tw-shadow-colored: var(--az-ombre-modale);
+    --tw-shadow: var(--az-shadow-modal);
+    --tw-shadow-colored: var(--az-shadow-modal);
 }
 body.elpis-skin-alize .font-mono { font-family: var(--az-mono); }
-/* Une seule couleur d'accent : les violets résiduels la rejoignent. */
+/* One accent colour: the violets left join it. */
 body.elpis-skin-alize :is(.text-violet-600, .text-violet-700, .text-purple-700) { color: var(--accent-text); }
 body.elpis-skin-alize :is(.bg-violet-50, .bg-violet-100, .bg-violet-500\/15) { background-color: var(--accent-surface); }
 body.elpis-skin-alize .hover\:bg-violet-100:hover { background-color: var(--accent-surface-2); }
 body.elpis-skin-alize .bg-violet-600 { background-color: var(--accent); color: var(--accent-fg); }
 body.elpis-skin-alize .hover\:bg-violet-700:hover { background-color: var(--accent-strong); }
-/* Choix segmenté : blanc pour ce qui est retenu, comme la page ouverte. */
+/* Segmented choice: white for what is chosen, like the open page. */
 body.elpis-skin-alize .adm-seg {
     gap: 0.125rem;
     padding: 0.125rem;
@@ -671,20 +580,17 @@ body.elpis-skin-alize.elpis-app-dark .adm-seg__btn.is-active {
     background: var(--surface-5);
     box-shadow: none;
 }
-body.elpis-skin-alize .set-seg { border-radius: 0.625rem; }
-body.elpis-skin-alize .set-seg__btn { border-radius: 0.5rem; }
 body.elpis-skin-alize .uppercase {
     letter-spacing: 0;
     text-transform: none;
 }
-body.elpis-skin-alize :is(.bg-slate-900\/80, .bg-slate-900\/60, .bg-slate-900\/50, .bg-slate-900\/40) { background-color: var(--az-voile-modale); }
-body.elpis-skin-alize .bg-gradient-to-tr.from-blue-500 { background-image: none; background-color: var(--surface-4); color: var(--text-800); }
+body.elpis-skin-alize :is(.bg-slate-900\/80, .bg-slate-900\/60, .bg-slate-900\/50, .bg-slate-900\/40) { background-color: var(--az-veil-modal); }
 body.elpis-skin-alize .shadow-2xl.ring-1 { --tw-ring-color: transparent; }
 body.elpis-skin-alize input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
 body.elpis-skin-alize textarea,
 body.elpis-skin-alize select { border-radius: var(--radius-md); }
 
-/* ── Paramètres ─────────────────────────────────────────────────────────── */
+/* ── Settings ───────────────────────────────────────────────────────────── */
 body.elpis-skin-alize [data-rail-parametres] {
     border-right-width: 0;
     background: var(--app-bg);

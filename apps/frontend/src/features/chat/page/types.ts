@@ -349,12 +349,6 @@ export interface ChatListItem {
   project_id?: unknown;
 }
 
-interface ChatGroup {
-  key: string;
-  label: string;
-  items: readonly ChatListItem[];
-}
-
 interface NotificationApp {
   id: string;
   kind: string;
@@ -362,11 +356,6 @@ interface NotificationApp {
   body?: string;
   created_at: string;
   read_at?: string | null;
-}
-
-interface NotifGroup {
-  label: string;
-  items: readonly NotificationApp[];
 }
 
 /** Sidebar: brand, pages menu, chat search and history, notifications, account. */
@@ -377,7 +366,6 @@ export type BarDomain = Pick<
   | "bulkDeleteChats"
   | "chatSearch"
   | "chatSearchRef"
-  | "chatSearchResults"
   | "chatSelectMode"
   | "chatSelected"
   | "closeChatSearch"
@@ -406,13 +394,13 @@ export type BarDomain = Pick<
   readonly brandName: string;
   readonly appLogo: string;
   readonly user: { avatar?: string; username: string; is_admin?: boolean; role?: string };
-  readonly groupedHistory: readonly ChatGroup[];
+  /** Conversations of the sidebar, newest first. */
+  readonly chatHistory: readonly ChatListItem[];
   /** Conversation being opened (row marked before the reply), or `null`. */
   readonly openingChat: string | null;
   /** Starts reading a conversation on its row press, before the click that opens it. */
   preloadChat(id: string): void;
   readonly notifications: readonly NotificationApp[];
-  readonly groupedNotifications: readonly NotifGroup[];
   readonly notifUnread: number;
   readonly showNotifPanel: boolean;
   readonly notifLoading: boolean;
@@ -421,7 +409,6 @@ export type BarDomain = Pick<
   readonly notifNowTick: number;
   notifTimeAgo(ts: string, tick: number): string;
   notifIcon(kind: string): string;
-  notifColor(kind: string): string;
   isNotifNew(n: NotificationApp): boolean;
   openNotifItem(n: NotificationApp): unknown;
   toggleNotifReadState(n: NotificationApp): unknown;
@@ -431,11 +418,11 @@ export type BarDomain = Pick<
   loadNotifications(): unknown;
   loadMoreNotifs(): unknown;
   toggleNotifPanel(): unknown;
+  /** Menu of a conversation, whose row stays marked while it is open. */
+  readonly contextMenu: { readonly isOpen: boolean; readonly item: { readonly id?: unknown } | null };
   openContextMenu(e: Event, type: string, item: ChatListItem): unknown;
   toggleEditor(): unknown;
   openRoutinesPage(): unknown;
-  /** "More" submenu of the open panel (Studio, Agents). */
-  pagesMenuOpen: boolean;
   /** Image generation available: the "Studio" entry shows the account's images. */
   readonly imageAvailable: boolean;
   openStudio(): unknown;

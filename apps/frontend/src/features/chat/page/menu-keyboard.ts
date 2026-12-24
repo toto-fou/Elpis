@@ -4,7 +4,7 @@
 const SELECTOR = '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]';
 
 /** The menu's own entries, in order, without those of its submenus, hidden parts or disabled ones. */
-export function menuEntries(menu: HTMLElement): HTMLElement[] {
+function menuEntries(menu: HTMLElement): HTMLElement[] {
   return [...menu.querySelectorAll<HTMLElement>(SELECTOR)].filter(
     (el) =>
       el.closest('[role="menu"]') === menu && !el.closest("[hidden]") && !(el as HTMLButtonElement).disabled,

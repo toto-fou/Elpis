@@ -116,7 +116,7 @@ From top to bottom:
 - **Conversations**: your conversations, from the most recent to the oldest. The magnifying glass searches for a conversation; the neighboring icon lets you tick several. See [Conversations](#conversations).
 - **At the bottom**: your name (the account menu), the bell for [Notifications](#notifications), the gear icon for [Settings](#settings). A shield is added if you are an administrator or a moderator.
 
-A colored dot to the right of **MCP** or **Sandbox** shows that the panel is open. A dot to the right of a conversation shows that an answer is in progress there.
+A colored dot to the right of **MCP** or **Sandbox** shows that the panel is open. A feather to the right of a conversation shows that an answer is being written there. In front of its title, a folder marks the conversation of a project; the other conversations have lines of text.
 
 The **MCP** and **Sandbox** entries can be switched off in Paramètres (Settings) › **Fonctionnalités** (Features) › **Modules**. An entry that is missing from the **Plus** menu has not been opened for your account: ask your administrator.
 
@@ -633,18 +633,18 @@ Each exchange with the assistant is a conversation, kept in the sidebar. You can
 
 1. Click **Nouveau chat** (New chat), at the top of the sidebar, or press `Ctrl+Shift+O`.
 2. Send your first message. The conversation is saved and gets a title, written by the model.
-3. To come back to it, click its title under **Conversations**. Conversations are sorted by date: **Aujourd'hui** (Today), **Hier** (Yesterday), **7 derniers jours** (Last 7 days), **Plus ancien** (Older).
-4. To act on a conversation, right-click its title, or open the **Conversation** menu (the three dots at the top right of the thread). Both offer **Renommer…** (Rename), **Rechercher** (Search), **Exporter** (Export), **Archiver** (Archive) and **Supprimer** (Delete).
+3. To come back to it, click its title under **Conversations**. The most recent ones come first.
+4. To act on a conversation, right-click its title. For the open conversation, the **Conversation** menu (the three dots at the top right of the thread) does the same. Both offer **Renommer…** (Rename), **Rechercher** (Search), **Exporter** (Export), **Archiver** (Archive) and **Supprimer** (Delete).
 
-A dot to the right of a title shows that an answer is in progress in that conversation.
+A feather to the right of a title shows that an answer is being written in that conversation.
 
 ### Finding a conversation
 
 [Searching for a conversation by its title and opening it](media/aide/conversations-rechercher.webm)
 
 1. Click the **Rechercher un chat** (Search for a chat) magnifying glass, to the right of **Conversations**.
-2. Type a few letters of the title. The **Résultats** (Results) list updates with each keystroke.
-3. Click a result to open it. `Esc`, or the field's cross, closes the search.
+2. Type a few letters of the title. The list keeps only the matching conversations, with each keystroke.
+3. Click a conversation to open it. `Esc`, or the field's cross, closes the search.
 
 The search covers titles. To find a word in the text, open the conversation and search inside it.
 
@@ -692,8 +692,8 @@ If background tasks are running for this conversation, the confirmation warns yo
 [Ticking three conversations and archiving them](media/aide/conversations-selection.webm)
 
 1. Click **Sélectionner** (Select), next to the magnifying glass. A box appears in front of each title.
-2. Tick the conversations. The sidebar shows "3 sélectionné(s)" (3 selected).
-3. At the bottom of the sidebar, click **Archiver (3)** or **Supprimer**.
+2. Tick the conversations. The sidebar shows "3 sélectionnés" (3 selected).
+3. At the bottom of the sidebar, click **Archiver** or **Supprimer**.
 
 What to know:
 
@@ -717,7 +717,7 @@ The application keeps a limited number of active conversations, set by the admin
 
 ### Getting the most out of it
 
-- The right-click on a title gives the same menu as the three dots: no need to open the conversation to rename, archive or delete it.
+- The right-click on a title gives its menu: no need to open the conversation to rename, archive or delete it.
 - The sidebar search reads only titles. Give a meaningful title to the conversations you will want to find again.
 - Export as **Markdown** to take the exchange into a document, as **JSON** to also keep the measurements of each answer.
 - If a conversation shows "Cette conversation n'existe plus." (This conversation no longer exists), it was deleted from another tab or another computer. The list updates by itself.
@@ -1588,8 +1588,8 @@ The bell, at the bottom of the sidebar, tells you what finished without you: a r
 
 ### The essentials
 
-1. When a notification arrives, a message appears at the bottom right and a red badge on the bell counts the unread notifications.
-2. Click the bell. The list opens, sorted by date: **Aujourd'hui** (Today), **Hier** (Yesterday), **Cette semaine** (This week), **Plus ancien** (Older).
+1. When a notification arrives, a message appears at the bottom right and a badge on the bell counts the unread notifications.
+2. Click the bell. The list opens, newest first; the titles in bold are the new ones.
 3. Click a notification to go to its source. The one for a routine opens the [Routines](#routines) page on that routine and its log.
 
 Opening the list marks everything as read: the badge disappears.
@@ -1603,8 +1603,8 @@ The answer of a conversation that you left while it was being written is announc
 ### Managing the list
 
 - When you hover over a notification, two buttons appear: **Marquer comme non lu** (Mark as unread) (or **Marquer comme lu** (Mark as read)) and **Supprimer** (Delete).
-- **Tout lu** (All read) marks the whole list as read.
-- **Effacer** (Clear) empties the list. A message offers **Annuler** (Undo) for a few seconds.
+- At the top of the list, the double check marks everything as read.
+- The trash can empties the list. A message offers **Annuler** (Undo) for a few seconds.
 - **Voir plus** (See more), at the bottom of a long list, loads older notifications.
 
 ### Getting the most out of it

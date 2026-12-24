@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/page/chat-menu.ts — "Conversation" menu shared by the header, the panel row and the right click: entries and execution on a conversation, loaded first if not open. */
+/** apps/frontend/src/features/chat/page/chat-menu.ts — "Conversation" menu shared by the header and the right click: entries and execution on a conversation, loaded first if not open. */
 import type { TextKey } from "../../../platform/i18n";
 import type { MoveTarget } from "../../projects/projects";
 

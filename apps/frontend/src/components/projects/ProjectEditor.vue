@@ -30,9 +30,7 @@ const limit = ref(PAGE);
 const saving = ref(false);
 
 const all = computed(() => p.projectChats(props.project.id));
-const found = computed(() =>
-  filter.value.trim() ? all.value.filter((c) => titleMatches(c.title, filter.value)) : all.value,
-);
+const found = computed(() => all.value.filter((c) => titleMatches(c.title, filter.value)));
 const field = (key: "name" | "instructions") =>
   computed({
     get: () => p.projectDrafts[props.project.id]?.[key] ?? props.project[key],

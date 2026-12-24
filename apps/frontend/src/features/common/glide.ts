@@ -39,7 +39,6 @@ interface Follower {
 
 /** A panel or a rail that opens or closes. */
 interface Move {
-  readonly el: HTMLElement;
   readonly entering: boolean;
   /** Leaves the page its final layout; reads nothing after its own writes. */
   settle(): void;
@@ -53,8 +52,11 @@ interface Gesture {
   readonly followers: Map<Follower, Box>;
   /** The rail, and what is displayed beside it: chat, panels, pages. */
   readonly seen: Map<HTMLElement, Box>;
+  /** Left edge of what the rail holds. */
+  readonly inner: number;
   readonly held: Undo[];
-  readonly moves: Move[];
+  /** One per panel or rail: turned back within the gesture, it only makes its last move. */
+  readonly moves: Map<HTMLElement, Move>;
   /** Resolved once everything has started to glide. */
   readonly played: Promise<void>;
 }
@@ -70,6 +72,8 @@ const boxOf = (el: Element): Box => {
   return { left, width };
 };
 const px = (n: number): string => `${Math.round(n * 100) / 100}px`;
+const innerLeft = (rail: Element | null): number =>
+  rail?.firstElementChild?.lastElementChild?.getBoundingClientRect().left ?? 0;
 const railOfPage = (): HTMLElement | null => document.querySelector("[data-slide-rail]");
 
 /** Element displayed (style only, no layout); true where the API is missing. */
@@ -111,7 +115,7 @@ export function openGesture(): Gesture | null {
   const played = Promise.resolve()
     .then(() => nextTick())
     .then(play);
-  gesture = { followers: places, seen, held, moves: [], played };
+  gesture = { followers: places, seen, inner: innerLeft(rail), held, moves: new Map(), played };
   return gesture;
 }
 
@@ -182,12 +186,12 @@ function begin(
   el: HTMLElement,
   animation: Animation,
   place: Box,
-  entering: boolean,
+  settled: boolean,
   undo: Undo = () => {},
 ): Animation {
   slides.set(el, { animation, place, undo });
-  // Entered: it has its place in the layout. Gone: it waits, out of sight, to be hidden.
-  if (entering)
+  // Settled: it has its place in the layout. Gone: it waits, out of sight, to be hidden.
+  if (settled)
     animation.addEventListener("finish", () => slides.get(el)?.animation === animation && stopSlide(el));
   return animation;
 }
@@ -228,54 +232,46 @@ export function slidePanel(panel: HTMLElement, entering: boolean): Promise<Anima
   });
 }
 
-/** Unfolds or folds a rail on the left: at its full width, it uncovers its content from its right edge, above the page already in place. */
-export function slideRail(rail: HTMLElement, content: HTMLElement, entering: boolean): Promise<Animation> {
+/** Unfolds or folds the rail on the left: held at the width of its content, it uncovers it from its right edge, above the page already in place. */
+export function slideRail(rail: HTMLElement, entering: boolean): Promise<Animation> {
+  const content = rail.firstElementChild as HTMLElement;
   const page = rail.nextElementSibling;
   const undo: Undo[] = [];
   let place: Box = { left: 0, width: 0 };
   let from = 0;
   let to = 0;
+  let shift = 0;
   return addMove(rail, entering, (g) => {
     const seen = g.seen.get(rail);
     return {
       settle: () => stopSlide(rail),
       measure() {
         place = boxOf(rail);
-        const overlaid = getComputedStyle(rail).position === "fixed";
-        const full = Math.max(place.width, content.offsetWidth);
-        const edge = seen ? seen.left + seen.width - place.left : 0;
-        from = edge - full;
-        to = (entering ? full : overlaid ? 0 : place.width) - full;
-        rail.toggleAttribute("data-slide-still", true);
-        undo.push(
-          holdWidth(rail, full, "slideFull"),
-          setStyles(rail, { marginRight: px(place.width - full) }),
-        );
-        if (entering && !overlaid && page instanceof HTMLElement) {
+        const full = content.offsetWidth;
+        shift = g.inner - innerLeft(rail);
+        from = (seen ? seen.left + seen.width - place.left : 0) - full;
+        to = place.width - full;
+        undo.push(holdWidth(rail, full, "slideFull"), setStyles(rail, { marginRight: px(to) }));
+        if (entering && page instanceof HTMLElement) {
           // Widened, the page would carry off what is set on its edge.
           const pinned = [...page.children].filter((el) => getComputedStyle(el).position === "absolute");
-          undo.push(widen(page, "Left", -from));
-          for (const el of pinned) undo.push(setStyles(el as HTMLElement, { left: px(-from) }));
+          undo.push(widen(page, "Left", to - from));
+          for (const el of pinned) undo.push(setStyles(el as HTMLElement, { left: px(to - from) }));
         }
         return Math.abs(to - from);
       },
       start(timing) {
-        const options: KeyframeAnimationOptions = { ...timing, fill: entering ? "none" : "forwards" };
-        const way = (sign: number): Keyframe[] => [
-          { translate: px(sign * from) },
-          { translate: px(sign * to) },
-        ];
-        // The content does not move with its rail: it stays in place, uncovered.
-        const still = content.animate(way(-1), options);
+        const options: KeyframeAnimationOptions = { ...timing, fill: "forwards" };
+        // The content does not move with its rail: it is uncovered, and only makes up for its new inset.
+        const still = content.animate([{ translate: px(shift - from) }, { translate: px(-to) }], options);
         undo.push(() => still.cancel());
-        const animation = rail.animate(way(1), options);
-        return begin(rail, animation, place, entering, () => {
-          // Its width is read before its own transition comes back, which would play the way again.
-          rail.toggleAttribute("data-slide-still", true);
-          undo.forEach((f) => f());
-          void rail.offsetWidth;
-          rail.removeAttribute("data-slide-still");
-        });
+        return begin(
+          rail,
+          rail.animate([{ translate: px(from) }, { translate: px(to) }], options),
+          place,
+          true,
+          () => undo.forEach((f) => f()),
+        );
       },
     };
   });
@@ -285,11 +281,11 @@ export function slideRail(rail: HTMLElement, content: HTMLElement, entering: boo
 function addMove(
   el: HTMLElement,
   entering: boolean,
-  build: (g: Gesture) => Omit<Move, "el" | "entering" | "started">,
+  build: (g: Gesture) => Omit<Move, "entering" | "started">,
 ): Promise<Animation> {
   return new Promise((started) => {
     const g = openGesture();
-    g?.moves.push({ el, entering, started, ...build(g) });
+    g?.moves.set(el, { entering, started, ...build(g) });
   });
 }
 
@@ -303,20 +299,16 @@ function slideDuration(distance: number, entering: boolean): number {
 function play(): void {
   const g = gesture;
   gesture = null;
-  if (!g?.moves.length) return;
+  if (!g?.moves.size) return;
+  const moves = [...g.moves.values()];
   for (const a of glides.keys()) endGlide(a);
   const rail = railOfPage();
   // Panels and pages this gesture neither opens nor closes; the chat glides by its blocks.
   const beside = [...g.seen].filter(
-    ([el]) =>
-      el !== rail &&
-      !g.moves.some((m) => m.el === el) &&
-      ![...followers].some((f) => el.contains(f.block()!)),
+    ([el]) => el !== rail && !g.moves.has(el) && ![...followers].some((f) => el.contains(f.block()!)),
   );
   for (const [el] of beside) if (!isLeaving(el)) stopSlide(el);
-  // A rail that changes too (back from full screen) takes its width at once: its own transition would move the page under the glide.
-  rail?.toggleAttribute("data-slide-still", true);
-  for (const m of g.moves) m.settle();
+  for (const m of moves) m.settle();
   for (const restore of g.held) restore();
   const moved: { f: Follower; block: HTMLElement; was: Box; is: Box; shift: number; room: number }[] = [];
   for (const [f, was] of g.followers) {
@@ -336,10 +328,9 @@ function play(): void {
     .filter(([el]) => isShown(el))
     .map(([el, was]) => ({ el, was, is: boxOf(el) }))
     .filter(({ was, is }) => Math.abs(was.left - is.left) >= 1);
-  if (rail && !slides.has(rail)) rail.removeAttribute("data-slide-still");
-  const duration = Math.max(...g.moves.map((m) => slideDuration(m.measure(), m.entering)));
+  const duration = Math.max(...moves.map((m) => slideDuration(m.measure(), m.entering)));
   const timing = { duration, easing: panelCurve() };
-  for (const m of g.moves) m.started(m.start(timing));
+  for (const m of moves) m.started(m.start(timing));
   for (const { el, was, is } of carried) carry(el, was, is, timing);
   for (const { f, block, was, is, shift, room } of moved) {
     const options = { ...timing, ...(f.pseudo && { pseudoElement: f.pseudo }) };

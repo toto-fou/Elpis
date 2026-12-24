@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/app/root/notifications.ts — notification center (bell): paged list, read and unread, live events, system notification, tab-title badge, end-of-chat signals from background chats. */
-import { computed, ref, watch } from "vue";
+import { ref, watch } from "vue";
 import type { Ref } from "vue";
 
 import {
@@ -15,7 +15,7 @@ import { captureSession } from "../../features/auth/session-guard";
 import type { HttpClient } from "../../platform/http/client";
 import type { ApiResult } from "../../platform/http/result";
 import { serverNowSeconds } from "../../platform/clock";
-import { formatRelative } from "../../platform/format";
+import { formatNumber } from "../../platform/format";
 import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import type { ToastOptions } from "./chrome";
@@ -30,11 +30,6 @@ export interface Notification {
   read_at: number | null;
   created_at: number;
   _onClick?: () => void;
-}
-
-interface NotificationGroup {
-  label: string;
-  items: Notification[];
 }
 
 /** Routines, for the deep link of a routine notification. */
@@ -59,9 +54,9 @@ export function notifTimeAgo(ts: number | null | undefined, _tick?: number): str
   if (!ts) return "";
   const s = Math.max(0, Math.floor(serverNowSeconds() - ts));
   if (s < 60) return t("shell:notifications.just_now");
-  if (s < 3600) return formatRelative(-Math.floor(s / 60), "minute", { style: "short" });
-  if (s < 86400) return formatRelative(-Math.floor(s / 3600), "hour", { style: "short" });
-  return formatRelative(-Math.floor(s / 86400), "day", { style: "short" });
+  if (s < 3600) return formatNumber(Math.floor(s / 60), { style: "unit", unit: "minute" });
+  if (s < 86400) return formatNumber(Math.floor(s / 3600), { style: "unit", unit: "hour" });
+  return formatNumber(Math.floor(s / 86400), { style: "unit", unit: "day" });
 }
 
 export function notifIcon(kind: string): string {
@@ -81,27 +76,6 @@ export function notifIcon(kind: string): string {
     default:
       return "ph-check-circle";
   }
-}
-
-export function notifColor(kind: string): string {
-  if (/error|failed/.test(kind || "")) return "text-red-500";
-  if (kind === "sandbox_quota") return "text-amber-500";
-  if (kind === "system_restart") return "text-slate-400";
-  if (kind === "chat_done") return "text-blue-500";
-  return "text-emerald-500";
-}
-
-function dayBucket(ts: number): string {
-  const now = new Date();
-  const d = new Date((ts || 0) * 1000);
-  const sameDay = (a: Date, b: Date): boolean =>
-    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (sameDay(d, now)) return t("common:time.today");
-  if (sameDay(d, yesterday)) return t("common:time.yesterday");
-  if (serverNowSeconds() - (ts || 0) < 7 * 86400) return t("shell:notifications.this_week");
-  return t("common:time.older");
 }
 
 export function createNotifications(dep: NotificationsDeps) {
@@ -127,20 +101,6 @@ export function createNotifications(dep: NotificationsDeps) {
   const notifNewIds = ref<Set<Notification["id"]>>(new Set());
 
   const isNotifNew = (n: Notification | null | undefined): boolean => !!n && notifNewIds.value.has(n.id);
-
-  const groupedNotifications = computed(() => {
-    const out: NotificationGroup[] = [];
-    let cur: NotificationGroup | null = null;
-    for (const n of notifications.value) {
-      const bucket = dayBucket(n.created_at);
-      if (!cur || cur.label !== bucket) {
-        cur = { label: bucket, items: [] };
-        out.push(cur);
-      }
-      cur.items.push(n);
-    }
-    return out;
-  });
 
   async function loadNotifications(): Promise<void> {
     notifLoading.value = true;
@@ -561,7 +521,6 @@ export function createNotifications(dep: NotificationsDeps) {
     notifUnread,
     showNotifPanel,
     toggleNotifPanel,
-    closeNotifPanel,
     loadNotifications,
     loadMoreNotifs,
     refreshNotifUnread,
@@ -574,9 +533,7 @@ export function createNotifications(dep: NotificationsDeps) {
     toggleNotifReadState,
     notifTimeAgo,
     notifIcon,
-    notifColor,
     isNotifNew,
-    groupedNotifications,
     notifyOSEnabled,
     notifyOSSupported,
     notifyOSSecure,

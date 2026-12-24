@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/history/search.ts — search inside the conversation (deferred highlight) and in chat history (panel titles filtered at once, a deferred request completes them, only the last one applies). */
+/** apps/frontend/src/features/chat/history/search.ts — search inside the conversation (deferred highlight) and in chat history (the list is filtered at once, a deferred request completes it, only the last one applies). */
 import type * as Vue from "vue";
 import type { Ref } from "vue";
 import { z } from "zod";
@@ -8,29 +8,20 @@ import type { HttpClient } from "../../../platform/http/client";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
 import { captureSession } from "../../auth/session-guard";
-
-/** Search reply: the list is read field by field below, an unexpected body gives an empty list. */
-const schemaSearch = z.unknown();
-
-interface SearchResult {
-  id?: string;
-  title?: string;
-  [key: string]: unknown;
-}
+import { chatsOf } from "./history";
+import type { SavedChat } from "./history";
 
 interface ChatSearchApi {
   messageSearch: Ref<string>;
   messageSearchActive: Ref<boolean>;
   messageSearchQ: Ref<string>;
   resetMessageSearch(): void;
-  chatSearch: Ref<string | null>;
-  chatSearchResults: Ref<SearchResult[]>;
+  chatSearch: Ref<string>;
   isSearchingChats: Ref<boolean>;
   searchOpen: Ref<boolean>;
   chatSearchRef: Ref<HTMLInputElement | null>;
   openChatSearch(): void;
   closeChatSearch(): void;
-  cancelPendingSearch(): void;
 }
 
 /** What the ported factories receive from Vue (the single bridge instance, also the Node harness stub). */
@@ -39,40 +30,13 @@ export type SearchVueApi = Pick<typeof Vue, "ref" | "watch" | "nextTick">;
 export const HIGHLIGHT_DELAY_MS = 250;
 export const SEARCH_DELAY_MS = 300;
 
-function readResults(body: unknown): SearchResult[] {
-  const items = body && typeof body === "object" ? (body as { items?: unknown }).items : null;
-  return Array.isArray(items) ? items.filter((x): x is SearchResult => !!x && typeof x === "object") : [];
-}
+/** Title containing the input, case ignored, as the server searches; all of them do an empty one. */
+export const titleMatches = (title: string, input: string): boolean =>
+  title.toLocaleLowerCase().includes(input.trim().toLocaleLowerCase());
 
-type FoundRow = { readonly id?: unknown; readonly title?: unknown };
-
-/** Title containing the input, case ignored (the server search runs on titles). */
-export function titleMatches(title: unknown, input: string): boolean {
-  const q = input.trim().toLocaleLowerCase();
-  const text = String(title ?? "").toLocaleLowerCase();
-  return !!q && text.includes(q);
-}
-
-/** Displayed results: panel titles first, in their order, then those the server adds after. */
-export function mergeResults<C extends FoundRow, S extends FoundRow>(
-  input: string,
-  known: readonly C[],
-  server: readonly S[],
-): (C | S)[] {
-  const out: (C | S)[] = known.filter((c) => titleMatches(c.title, input));
-  const seen = new Set(out.map((c) => String(c.id)));
-  for (const r of server) {
-    if (seen.has(String(r.id))) continue;
-    seen.add(String(r.id));
-    out.push(r);
-  }
-  return out;
-}
-
-/** Same contract as the former `setupChatSearch(vue, refs, { http })` in chat/_search.js. */
 export function createChatSearch(
   vue: SearchVueApi,
-  _refs: unknown,
+  { chats }: { readonly chats: Ref<SavedChat[]> },
   ctx: {
     http: HttpClient;
     showToast(message: string, type?: string): void;
@@ -107,8 +71,7 @@ export function createChatSearch(
     messageSearchActive.value = false;
   }
 
-  const chatSearch = ref<string | null>("");
-  const chatSearchResults = ref<SearchResult[]>([]);
+  const chatSearch = ref("");
   const isSearchingChats = ref(false);
   const searchOpen = ref(false);
   const chatSearchRef = ref<HTMLInputElement | null>(null);
@@ -118,12 +81,13 @@ export function createChatSearch(
     void nextTick(() => chatSearchRef.value?.focus());
   }
 
+  /** The rows come back first: the list does not animate while a search is open. */
   function closeChatSearch(): void {
     chatSearch.value = "";
-    searchOpen.value = false;
+    void nextTick(() => (searchOpen.value = false));
   }
 
-  let searchTimer: ReturnType<typeof setTimeout> | null = null;
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
   // Token: a slow reply to an overtaken request writes nothing and does not clear the indicator.
   let sequence = 0;
 
@@ -141,12 +105,14 @@ export function createChatSearch(
     const r = await http.request(
       "/api/saved/chats/search?q=" + encodeURIComponent(q),
       {},
-      { schema: schemaSearch },
+      { schema: z.unknown() },
     );
     if (seq === sequence) {
       if (r.type === "ok") {
         failureReported = false;
-        chatSearchResults.value = readResults(r.value);
+        // The server also finds the chats beyond the cap of the list: they join it, every action works on them.
+        const known = new Set(chats.value.map((c) => c.id));
+        chats.value.push(...chatsOf(r.value).filter((c) => !known.has(c.id)));
       } else if (r.type !== "stale" && r.type !== "aborted") {
         reportSearchFailure(r.type, sessionActive);
       }
@@ -154,32 +120,14 @@ export function createChatSearch(
     }
   }
 
-  watch(chatSearch, (val) => {
-    if (searchTimer) clearTimeout(searchTimer);
-    searchTimer = null;
+  // Again when the list is read again: it has lost what the search had added.
+  watch([chatSearch, chats], ([val]) => {
+    clearTimeout(searchTimer);
     // Each keystroke makes the request in flight stale: its reply writes nothing more.
     const seq = ++sequence;
-    if (!val || !String(val).trim()) {
-      chatSearchResults.value = [];
-      isSearchingChats.value = false;
-      return;
-    }
-    // Previous reply kept for what still matches: nothing flickers between two keystrokes.
-    const kept = chatSearchResults.value.filter((r) => titleMatches(r.title, String(val)));
-    if (kept.length !== chatSearchResults.value.length) chatSearchResults.value = kept;
-    isSearchingChats.value = true;
-    searchTimer = setTimeout(() => {
-      searchTimer = null;
-      void search(String(val), seq);
-    }, SEARCH_DELAY_MS);
+    isSearchingChats.value = !!val.trim();
+    if (isSearchingChats.value) searchTimer = setTimeout(() => void search(val, seq), SEARCH_DELAY_MS);
   });
-
-  function cancelPendingSearch(): void {
-    if (searchTimer) clearTimeout(searchTimer);
-    searchTimer = null;
-    sequence++;
-    isSearchingChats.value = false;
-  }
 
   return {
     messageSearch,
@@ -187,12 +135,10 @@ export function createChatSearch(
     messageSearchQ,
     resetMessageSearch,
     chatSearch,
-    chatSearchResults,
     isSearchingChats,
     searchOpen,
     chatSearchRef,
     openChatSearch,
     closeChatSearch,
-    cancelPendingSearch,
   };
 }

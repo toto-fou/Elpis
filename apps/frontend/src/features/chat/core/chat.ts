@@ -95,7 +95,7 @@ export function setupChat(
     { _getStreamMsgs: () => l.getStreamMsgs(), _patch: (i, p) => l.patch(i, p) },
   );
   const manual = createManualCompaction(c);
-  const search = createChatSearch(Vue, {}, { http: ctx.http, showToast: ctx.showToast });
+  const search = createChatSearch(Vue, e, { http: ctx.http, showToast: ctx.showToast });
   const sampling = modules.sampling(
     {
       selectedModel: e.selectedModel,
@@ -494,7 +494,6 @@ export function setupChat(
     clearPinnedSkills: () => {
       composerTyped.pinnedSkills.value = [];
     },
-    cancelPendingChatSearch: () => search.cancelPendingSearch(),
     resetDiffCardState: filesCard.resetDiffCardState,
     autoResize: chatRender.autoResize,
   } satisfies ChatLinks);
@@ -527,6 +526,8 @@ export function setupChat(
     inputMessage.value = "";
     composerTyped.pinnedSkills.value = [];
     secretsChat.clear();
+    search.closeChatSearch();
+    if (history.chatSelectMode.value) history.toggleChatSelectMode();
     e.todoList.value = [];
     e.queueStatus.value = null;
     jobs.jobsReset();
@@ -610,7 +611,6 @@ export function setupChat(
     editingMessageIndex: edition.editingMessageIndex,
     editMessageText: edition.editMessageText,
     chatSearch: search.chatSearch,
-    chatSearchResults: search.chatSearchResults,
     isSearchingChats: search.isSearchingChats,
     searchOpen: search.searchOpen,
     chatSearchRef: search.chatSearchRef,

@@ -33,7 +33,7 @@
     "@fastify/multipart": "10.1.10",
     "@fastify/send": "4.2.1",
     "@fastify/websocket": "11.3.8",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@orama/stemmers": "3.1.18",
     "@orama/stopwords": "3.1.18",
     "better-sqlite3": "13.1.1",

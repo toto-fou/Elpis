@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/settings/modale-mcp.test.ts — rendu du gestionnaire MCP à deux volets : sélection, Enregistrer dans l'en-tête, garde, lecture seule d'un serveur publié, secret inutilisable signalé à qui peut agir, portée Tous, suppression en ligne, pas d'import de dossier. */
+/** apps/frontend/test/settings/mcp-manager-modal.test.ts — rendering of the two-pane MCP manager: marks in the list, fields in the order of the work, the action bar and its guard, read-only shared server, inline deletion. */
 import { createApp, h, nextTick } from "vue";
 import type { App } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
 import McpManagerModal from "../../src/components/settings/McpManagerModal.vue";
 import { SETTINGS_DOMAIN_KEY } from "../../src/features/settings/domain";
-import { appels, etat } from "../chat/page/montage";
+import { appels as calls, etat as fakeDomain } from "../chat/page/montage";
 
 let app: App | null = null;
 afterEach(() => {
   app?.unmount();
   app = null;
-  appels.length = 0;
+  calls.length = 0;
   document.body.innerHTML = "";
 });
 
@@ -24,9 +24,17 @@ const GIT = {
   command: "",
   visible: true,
 };
-const ANNUAIRE = {
+const HIDDEN = {
+  id: "server_2",
+  name: "Notes",
+  type: "http",
+  url: "http://n.lan/mcp",
+  command: "",
+  visible: false,
+};
+const DIRECTORY = {
   id: "shared:3",
-  name: "Annuaire",
+  name: "Directory",
   type: "http",
   url: "http://a.lan/mcp",
   enabled: true,
@@ -34,7 +42,7 @@ const ANNUAIRE = {
   shared: true,
 };
 const form = (o: Record<string, unknown> = {}) => ({
-  scope: "perso",
+  scope: "personal",
   id: "server_1",
   name: "Git",
   type: "http",
@@ -49,20 +57,23 @@ const form = (o: Record<string, unknown> = {}) => ({
   enabled: true,
   ...o,
 });
+const passed = { busy: false, ok: true, msg: "", tools: 2, ms: 62, names: ["list_repos", "get_file"] };
 
-function monter(valeurs: Record<string, unknown>): Record<string, unknown> {
-  const rg = etat<Record<string, unknown>>({
+function mount(values: Record<string, unknown>): Record<string, unknown> {
+  const domain = fakeDomain<Record<string, unknown>>({
     showMcpManagerModal: true,
-    settings: { mcp_servers: [GIT] },
+    settings: { mcp_servers: [GIT, HIDDEN] },
     user: { username: "bob", role: "admin" },
-    sharedMcpServers: [ANNUAIRE],
-    mcpPersonalList: [GIT],
-    mcpSharedList: [ANNUAIRE],
+    sharedMcpServers: [DIRECTORY],
+    mcpPersonalList: [GIT, HIDDEN],
+    mcpSharedList: [DIRECTORY],
     pinnedServers: [GIT],
     mcpSearch: "",
     mcpSel: "p:server_1",
     mcpForm: form(),
-    mcpTests: { server_1: { busy: false, ok: true, msg: "", tools: 14, ms: 62 } },
+    mcpTests: { server_1: passed, server_2: { ...passed, ok: false, msg: "boom", names: [] } },
+    mcpAuto: { name: false, type: false },
+    mcpPlaceholder: "",
     mcpDirty: false,
     mcpGuard: null,
     mcpConfirming: false,
@@ -72,158 +83,208 @@ function monter(valeurs: Record<string, unknown>): Record<string, unknown> {
     mcpFlash: "",
     mcpIsPinned: () => true,
     isSharedVisible: () => false,
-    ...valeurs,
+    ...values,
   });
-  const hote = document.createElement("div");
-  document.body.appendChild(hote);
+  const host = document.createElement("div");
+  document.body.appendChild(host);
   app = createApp({ render: () => h(McpManagerModal) });
   app.config.warnHandler = () => {};
-  app.provide(SETTINGS_DOMAIN_KEY, rg as never);
-  app.mount(hote);
-  return rg;
+  app.provide(SETTINGS_DOMAIN_KEY, domain as never);
+  app.mount(host);
+  return domain;
 }
 
-const boutons = (): HTMLButtonElement[] => [...document.querySelectorAll<HTMLButtonElement>("button")];
-const bouton = (texte: string): HTMLButtonElement | undefined =>
-  boutons().find((b) => b.textContent?.trim() === texte);
+const buttons = (): HTMLButtonElement[] => [...document.querySelectorAll<HTMLButtonElement>("button")];
+const button = (text: string): HTMLButtonElement | undefined =>
+  buttons().find((b) => b.textContent?.trim() === text);
+const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>("[data-mcp-row]")];
+const footer = (): HTMLElement | null => document.querySelector("section footer");
 
-describe("ModaleMcp à deux volets", () => {
-  it("la ligne choisie est marquée, l'état du test est lisible et Enregistrer attend une saisie", () => {
-    monter({});
-    const ligne = document.querySelector<HTMLElement>('[data-mcp-ligne][aria-current="true"]');
-    expect(ligne?.textContent).toContain("Git");
-    expect(ligne?.textContent).toContain("14 outils");
-    expect(document.body.textContent).toContain("14 outils · 62 ms");
-    expect(bouton("Enregistrer")?.getAttribute("aria-disabled")).toBe("true");
-    expect(bouton("Tester")).toBeTruthy();
-    const pan = document.querySelector<HTMLInputElement>('input[aria-label="Afficher dans le panneau MCP"]');
-    expect(pan?.checked).toBe(true);
-    pan?.dispatchEvent(new Event("change"));
-    expect(appels.map((a) => a[0])).toContain("mcpTogglePanel");
+describe("two-pane MCP manager", () => {
+  it("list: new server first, a mark only for a failed test, a server out of the panel or another account's choice", () => {
+    mount({});
+    expect(rows().map((r) => r.textContent?.trim())).toEqual([
+      "Nouveau serveur",
+      "Git",
+      "NotesDernier test en échec",
+      "DirectoryPas dans le panneau",
+    ]);
+    expect(rows()[1]?.getAttribute("aria-current")).toBe("true");
+    rows()[3]?.click();
+    expect(calls.find((c) => c[0] === "mcpSelect")?.[1]).toBe("s:shared:3");
   });
 
-  it("une ligne appelle mcpChoisir ; la garde propose Abandonner et Enregistrer", async () => {
-    const rg = monter({ mcpDirty: true });
-    expect(bouton("Enregistrer")?.getAttribute("aria-disabled")).toBeNull();
-    document.querySelectorAll<HTMLElement>("[data-mcp-ligne]")[1]?.click();
-    expect(appels.find((a) => a[0] === "mcpSelect")?.[1]).toBe("s:shared:3");
-    rg["mcpGuard"] = "s:shared:3";
+  it("fields follow the work: address, name, authentication; the type is said under the address", () => {
+    mount({});
+    const labels = [...document.querySelectorAll("fieldset label[for]")].map((l) => l.textContent?.trim());
+    expect(labels).toEqual(["Adresse", "Nom", "Authentification"]);
+    expect(document.body.textContent).toContain("HTTP · passer en SSE");
+    button("passer en SSE")?.click();
+    expect(calls.find((c) => c[0] === "mcpSetType")?.[1]).toBe("sse");
+    const url = document.getElementById("mcp-url") as HTMLInputElement;
+    url.value = "https://x.example.com/sse";
+    url.dispatchEvent(new Event("input"));
+    expect(calls.find((c) => c[0] === "mcpSetUrl")?.[1]).toBe("https://x.example.com/sse");
+  });
+
+  it("action bar: Delete apart, the result opens the tools found, Test and Save waiting for a change", async () => {
+    mount({});
+    const bar = footer();
+    expect(
+      [...(bar?.querySelectorAll("button") ?? [])].map((b) => b.textContent?.replace(/\s+/g, " ").trim()),
+    ).toEqual(["Supprimer", "2 outils · 62 ms", "Tester", "Enregistrer"]);
+    expect(button("Enregistrer")?.getAttribute("aria-disabled")).toBe("true");
+    bar?.querySelector<HTMLButtonElement>("[aria-expanded]")?.click();
     await nextTick();
-    const garde = document.querySelector('[role="alert"]');
-    expect(garde?.textContent).toContain("Modifications non enregistrées");
-    bouton("Abandonner")?.click();
-    expect(appels.map((a) => a[0])).toContain("mcpDiscard");
+    expect(document.body.textContent).toContain("2 outils proposés par Git");
+    expect([...document.querySelectorAll("section li")].map((l) => l.textContent?.trim())).toEqual([
+      "list_repos",
+      "get_file",
+    ]);
   });
 
-  it("serveur publié vu par un compte ordinaire : lecture seule, ni Tester ni Enregistrer, pas d'import", () => {
-    monter({
+  it("Enter in a field saves; a change shows the unsaved mark and enables Save", async () => {
+    mount({ mcpDirty: true });
+    expect(document.querySelector('h4 [title="Modifications non enregistrées"]')).toBeTruthy();
+    expect(button("Enregistrer")?.getAttribute("aria-disabled")).toBeNull();
+    document
+      .getElementById("mcp-name")
+      ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(calls.map((c) => c[0])).toContain("mcpSave");
+  });
+
+  it("the guard takes the bar: Discard or Save", async () => {
+    const domain = mount({ mcpDirty: true });
+    domain["mcpGuard"] = "s:shared:3";
+    await nextTick();
+    expect(footer()?.getAttribute("role")).toBe("alert");
+    expect(footer()?.textContent).toContain("Modifications non enregistrées");
+    button("Abandonner")?.click();
+    expect(calls.map((c) => c[0])).toContain("mcpDiscard");
+  });
+
+  it("a refused test is read under the authentication, any other failure under the address", () => {
+    mount({
+      mcpTests: { server_1: { busy: false, ok: false, msg: "HTTP 401", tools: 0, ms: 0, names: [] } },
+    });
+    expect(document.body.textContent).toContain("Le serveur refuse l'accès (HTTP 401) : vérifiez le secret.");
+    app?.unmount();
+    mount({
+      mcpTests: {
+        server_1: { busy: false, ok: false, msg: "connexion refusée", tools: 0, ms: 0, names: [] },
+      },
+    });
+    expect(document.body.textContent).toContain("Échec du test : connexion refusée");
+    expect(document.getElementById("mcp-url")?.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("a template placeholder left in the address is pointed out, and Test waits for it", () => {
+    mount({
+      mcpSel: "new",
+      mcpForm: form({ id: "", name: "Jenkins", url: "https://VOTRE-JENKINS/mcp-server/sse", type: "sse" }),
+      mcpPlaceholder: "VOTRE-JENKINS",
+      mcpTests: {},
+    });
+    expect(document.body.textContent).toContain("Remplacez VOTRE-JENKINS par l'adresse de votre service.");
+    expect(button("Tester")?.disabled).toBe(true);
+  });
+
+  it("new server: the name suggested from the address says so; headers stay folded until asked for", async () => {
+    mount({
+      mcpSel: "new",
+      mcpForm: form({ id: "", name: "Gitea", url: "https://mcp.gitea.example.com/mcp" }),
+      mcpAuto: { name: true, type: true },
+      mcpTests: {},
+    });
+    expect(document.body.textContent).toContain("Proposé d'après l'adresse.");
+    expect(document.body.textContent).toContain("HTTP, reconnu à l'adresse");
+    expect(button("Supprimer")).toBeUndefined();
+    expect(document.querySelector("[data-mcp-pair]")).toBeNull();
+    button("En-têtes")?.click();
+    expect(calls.find((c) => c[0] === "mcpAddPair")?.[2]).toBe("headers");
+  });
+
+  it("shared server seen by an ordinary account: read only, no action bar", () => {
+    mount({
       user: { username: "alice", role: "user" },
       mcpSel: "s:shared:3",
-      mcpForm: form({ scope: "partage", id: "shared:3", name: "Annuaire", has_auth: true }),
+      mcpForm: form({ scope: "shared", id: "shared:3", name: "Directory", has_auth: true }),
     });
-    expect(bouton("Tester")).toBeUndefined();
-    expect(bouton("Enregistrer")).toBeUndefined();
+    expect(footer()).toBeNull();
     expect(document.body.textContent).toContain("Géré par l'administrateur");
+    expect(document.body.textContent).toContain("vous choisissez seulement de l'afficher");
   });
 
-  it("secret inutilisable : un compte ordinaire est renvoyé vers un administrateur pour un serveur publié ou une clé du coffre absente, invité à ressaisir le sien", () => {
-    monter({
+  it("unusable secret: an ordinary account is sent to an administrator for a shared server or a missing vault key, asked to re-enter its own", () => {
+    mount({
       user: { username: "alice", role: "user" },
       mcpSel: "s:shared:3",
       mcpForm: form({
-        scope: "partage",
+        scope: "shared",
         id: "shared:3",
-        name: "Annuaire",
+        name: "Directory",
         has_auth: true,
         secret_error: "undecryptable",
       }),
     });
     expect(document.body.textContent).toContain("demandez à un administrateur de le ressaisir");
     app?.unmount();
-    monter({ user: { username: "alice", role: "user" }, mcpForm: form({ secret_error: "key_unavailable" }) });
+    mount({ user: { username: "alice", role: "user" }, mcpForm: form({ secret_error: "key_unavailable" }) });
     expect(document.body.textContent).toContain("prévenez un administrateur");
     app?.unmount();
-    monter({ user: { username: "alice", role: "user" }, mcpForm: form({ secret_error: "missing" }) });
+    mount({ user: { username: "alice", role: "user" }, mcpForm: form({ secret_error: "missing" }) });
     expect(document.body.textContent).toContain("Secret retiré du coffre : ressaisissez-le.");
   });
 
-  it("nouveau serveur publié : ni Local ni modèle local, bouton Publier", () => {
-    monter({ mcpSel: "nouveau", mcpForm: form({ scope: "partage", id: "", name: "" }), mcpTests: {} });
-    expect(boutons().some((b) => b.textContent?.trim() === "Local")).toBe(false);
-    expect(bouton("Wiki.js (local)")).toBeUndefined();
-    expect(bouton("Publier")).toBeTruthy();
-    expect(document.body.textContent).toContain("Non testé");
+  it("new shared server: scope Tous, Publish button, nothing local", () => {
+    mount({ mcpSel: "new", mcpForm: form({ scope: "shared", id: "", name: "" }), mcpTests: {} });
+    expect(buttons().some((b) => b.textContent?.trim() === "Local")).toBe(false);
+    expect(button("Tous")?.getAttribute("aria-pressed")).toBe("true");
+    expect(button("Publier")).toBeTruthy();
   });
 
-  it("suppression : le même bouton confirme, à la même place ; un double-clic ne supprime pas", async () => {
-    const rg = monter({});
-    const avant = bouton("Supprimer");
-    const zone = avant?.parentElement;
-    avant?.click();
-    expect(appels.map((a) => a[0])).toContain("mcpRequestDelete");
-    rg["mcpConfirming"] = true;
+  it("deletion: the same button confirms in place; a double click does not delete", async () => {
+    const domain = mount({});
+    const before = button("Supprimer");
+    before?.click();
+    expect(calls.map((c) => c[0])).toContain("mcpRequestDelete");
+    domain["mcpConfirming"] = true;
     await nextTick();
-    const apres = bouton("Supprimer");
-    expect(apres).toBe(avant);
-    expect(zone?.firstElementChild).toBe(apres);
-    expect(apres?.getAttribute("aria-describedby")).toBe("mcp-suppr-q");
-    expect(document.getElementById("mcp-suppr-q")?.textContent).toContain(
+    const after = button("Confirmer la suppression");
+    expect(after).toBe(before);
+    expect(footer()?.firstElementChild).toBe(after);
+    expect(document.getElementById("mcp-delete-question")?.textContent).toContain(
       "cliquez de nouveau pour confirmer",
     );
-    apres?.click();
-    expect(appels.map((a) => a[0])).not.toContain("mcpDelete");
+    after?.click();
+    expect(calls.map((c) => c[0])).not.toContain("mcpDelete");
     await new Promise((r) => setTimeout(r, 420));
-    apres?.click();
-    expect(appels.map((a) => a[0])).toContain("mcpDelete");
-    bouton("Annuler")?.click();
-    expect(appels.map((a) => a[0])).toContain("mcpCancelDelete");
+    after?.click();
+    expect(calls.map((c) => c[0])).toContain("mcpDelete");
   });
 
-  it("serveur local déjà enregistré : type Local visible, grisé", () => {
-    monter({
-      mcpSel: "p:s",
-      mcpForm: form({ id: "s", name: "S", type: "stdio", command: "run" }),
-      mcpTests: {},
-    });
-    const local = boutons().find((b) => b.hasAttribute("aria-pressed") && b.textContent?.trim() === "Local");
-    expect(local?.disabled).toBe(true);
-    expect(document.getElementById("mcp-commande")?.hasAttribute("readonly")).toBe(true);
-    expect(document.body.textContent).toContain("Type plus pris en charge");
-    expect(document.getElementById("mcp-nom")?.hasAttribute("readonly")).toBe(true);
-    expect(bouton("Enregistrer")).toBeUndefined();
-    expect(bouton("Tester")).toBeUndefined();
-  });
-
-  for (const [role, attendu] of [
+  for (const [role, expected] of [
     ["admin", "Remplacez-le par une adresse HTTP ou SSE"],
     ["user", "Demandez à votre administrateur de le remplacer"],
   ] as const) {
-    it(`serveur local, rôle ${role} : avis adapté à ce qu'il peut faire`, () => {
-      monter({
+    it(`saved local server, role ${role}: read only, a notice fitted to what the account can do`, () => {
+      mount({
         user: { username: "alice", role },
         mcpSel: "p:s",
         mcpForm: form({ id: "s", name: "S", type: "stdio", command: "run" }),
         mcpTests: {},
       });
-      expect(document.body.textContent).toContain(attendu);
+      expect(document.body.textContent).toContain(expected);
+      expect(document.getElementById("mcp-command")?.hasAttribute("readonly")).toBe(true);
+      expect(document.getElementById("mcp-name")?.hasAttribute("readonly")).toBe(true);
+      expect(button("Enregistrer")).toBeUndefined();
+      expect(button("Tester")).toBeUndefined();
+      expect(button("Supprimer")).toBeTruthy();
     });
   }
 
-  it("compte ordinaire : ni type « Local » ni modèle local", () => {
-    monter({
-      user: { username: "alice", role: "user" },
-      mcpSel: "nouveau",
-      mcpForm: form({ id: "", name: "" }),
-      mcpTests: {},
-    });
-    expect(boutons().some((b) => b.textContent?.trim() === "Local")).toBe(false);
-    expect(bouton("Wiki.js (local)")).toBeUndefined();
-    expect(bouton("HTTP")).toBeTruthy();
-    expect(bouton("Wiki.js")).toBeTruthy();
-  });
-
-  it("aucun import de dossier, même pour l'admin", () => {
-    monter({});
+  it("no folder import, even for the administrator", () => {
+    mount({});
     expect(document.querySelector('button[aria-label="Importer un dossier"]')).toBeNull();
     expect(document.body.textContent).not.toContain("Dossiers");
   });

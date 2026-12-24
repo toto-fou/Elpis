@@ -1,20 +1,17 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/settings/McpRow.vue — row of the left MCP pane: icon, name, state or detail, pin to panel. -->
+<!-- apps/frontend/src/components/settings/McpRow.vue — row of the left MCP pane: icon, name, and a mark only when something needs a look. -->
 <script setup lang="ts">
 import { computed } from "vue";
 
 import { useSettingsDomain } from "../../features/settings/domain";
-import { t } from "../../platform/i18n";
-import McpStatus from "./McpStatus.vue";
 
 const props = defineProps<{
   rowKey: string;
   icon: string;
   name: string;
-  stateId?: string;
-  subtitle?: string;
-  pinned?: boolean;
-  disabled?: boolean;
+  /** Mark on the right (failed test, out of the panel, inactive, unreadable), with its text for the tooltip. */
+  mark?: { icon: string; text: string; danger?: boolean } | null;
+  accent?: boolean;
 }>();
 const settings = useSettingsDomain();
 const active = computed(() => settings.mcpSel === props.rowKey);
@@ -23,29 +20,29 @@ const active = computed(() => settings.mcpSel === props.rowKey);
 <template>
   <button
     type="button"
-    data-mcp-ligne
+    data-mcp-row
     :aria-current="active ? 'true' : undefined"
-    class="w-full flex items-center gap-2.5 min-h-[48px] px-2.5 py-1.5 rounded-lg text-left transition-colors"
-    :class="active ? 'bg-blue-50' : 'hover:bg-slate-100'"
+    class="w-full flex items-center gap-2.5 h-9 px-3 rounded-lg text-left text-[13.5px] transition-colors"
+    :class="[
+      active ? 'bg-white text-slate-900 font-semibold shadow-sm ring-1 ring-slate-200' : 'hover:bg-slate-100',
+      accent ? 'text-blue-600 font-medium' : active ? '' : 'text-slate-700',
+    ]"
     @click="settings.mcpSelect(rowKey)"
   >
-    <span
-      class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-600 flex items-center justify-center shrink-0"
-    >
-      <i class="ph text-base" :class="icon" aria-hidden="true"></i>
-    </span>
-    <span class="flex-1 min-w-0 flex flex-col">
-      <span class="text-sm font-semibold text-slate-800 truncate">{{ name }}</span>
-      <McpStatus v-if="stateId" :id="stateId" :disabled="disabled" />
-      <span v-else class="text-xs text-slate-500 truncate">{{ subtitle }}</span>
-    </span>
-    <template v-if="pinned">
+    <i
+      class="ph text-base shrink-0"
+      :class="[icon, accent || active ? 'text-blue-600' : 'text-slate-400']"
+      aria-hidden="true"
+    ></i>
+    <span class="flex-1 min-w-0 truncate">{{ name }}</span>
+    <template v-if="mark">
       <i
-        class="ph ph-push-pin text-sm text-blue-600 shrink-0"
-        :title="t('settings:mcp.row.pinned_title')"
+        class="ph text-[15px] shrink-0"
+        :class="[mark.icon, mark.danger ? 'text-red-600' : 'text-slate-400']"
+        :title="mark.text"
         aria-hidden="true"
       ></i>
-      <span class="sr-only">{{ t("settings:mcp.row.pinned_sr") }}</span>
+      <span class="sr-only">{{ mark.text }}</span>
     </template>
   </button>
 </template>

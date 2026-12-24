@@ -169,8 +169,8 @@
       "disabled": "Disabled"
     },
     "row": {
-      "pinned_title": "In the MCP panel",
-      "pinned_sr": "in the panel"
+      "failed": "Last test failed",
+      "hidden": "Not in the panel"
     },
     "manager": {
       "title": "MCP servers",
@@ -183,12 +183,11 @@
       "search_label": "Search a server",
       "no_result": "No result for “{{query}}”",
       "mine": "My servers",
-      "unsaved": "Not saved",
       "unreadable_admin": "Unreadable entry: delete it or create it again.",
       "unreadable_user": "Unreadable entry: ask your administrator.",
       "shared": "Shared",
-      "unpublished": "Not published",
-      "none_published": "No server published"
+      "none_published": "No server published",
+      "none_mine": "No server of yours"
     },
     "new_server": "New server",
     "panel": {
@@ -221,16 +220,23 @@
       "test_title": "Try the entered configuration without saving it",
       "discard": "Discard",
       "template_label": "Start from a template",
-      "template": "Template",
-      "show_in_panel": "Show in panel",
       "show_in_panel_label": "Show in the MCP panel",
-      "check_secret": "{{message}}: check the secret (Auth)",
+      "check_secret": "The server refuses access ({{message}}): check the secret.",
       "secret_unusable": "The secret of this shared server is unusable: ask an administrator to enter it again.",
       "admin_managed": "Managed by the administrator",
       "no_auth": "No authentication",
       "confirm_private": "“{{name}}”: click again to confirm.",
       "confirm_shared": "“{{name}}”: click again to confirm. It disappears from every account.",
-      "none_selected": "No server selected"
+      "none_selected": "No server selected",
+      "visible_me": "Visible to you only",
+      "visible_all": "Shared with every account",
+      "published_by_admin": "Published for everyone by the administrator: you only choose whether to show it.",
+      "tools_list_one": "{{count}} tool offered by {{name}}",
+      "tools_list_other": "{{count}} tools offered by {{name}}",
+      "tools_toggle": "Show the tools",
+      "test_failed": "Test failed: {{message}}",
+      "confirm_delete": "Confirm deletion",
+      "confirm_unpublish": "Confirm: remove for everyone"
     },
     "type": {
       "local": "Local"
@@ -258,9 +264,8 @@
       "command": "Command",
       "address": "Address",
       "active_title": "An inactive server stays published but is no longer offered",
-      "active": "Active",
       "active_label": "Active for everyone",
-      "auth": "Auth",
+      "auth": "Authentication",
       "user": "User",
       "header_name": "Header name",
       "secret": "Secret",
@@ -279,16 +284,20 @@
       "remove_named": "Remove {{name}}",
       "remove_variable": "Remove the variable",
       "remove_header": "Remove the header",
-      "add_variable": "Variable",
       "add_header": "Header",
-      "command_placeholder": "npx -y wikijs-mcp"
+      "command_placeholder": "npx -y wikijs-mcp",
+      "type_detected": "{{type}}, read from the address",
+      "type_switch": "switch to {{type}}",
+      "address_hint": "Paste the address the service gives, HTTP or SSE.",
+      "name_suggested": "Suggested from the address.",
+      "address_placeholder": "https://…/mcp"
     },
     "auth": {
       "none": "None",
       "bearer": "Token (Bearer)",
-      "basic": "Basic",
-      "api_key": "API key",
-      "raw": "Raw Authorization"
+      "basic": "Username and password",
+      "api_key": "API key in a header",
+      "raw": "Full Authorization header"
     },
     "preset": {
       "jenkins_url": "https://YOUR-JENKINS/mcp-server/sse",
@@ -302,7 +311,8 @@
       "publish_refused": "Publishing refused.",
       "publish_unconfirmed": "Publishing not confirmed: check the list or ask your administrator.",
       "delete_refused": "Deletion refused",
-      "delete_unconfirmed": "Deletion not confirmed: check the list or ask your administrator."
+      "delete_unconfirmed": "Deletion not confirmed: check the list or ask your administrator.",
+      "replace_placeholder": "Replace {{token}} with the address of your service."
     },
     "test": {
       "running": "Testing…",

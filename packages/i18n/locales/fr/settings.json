@@ -169,8 +169,8 @@
       "disabled": "Désactivé"
     },
     "row": {
-      "pinned_title": "Dans le panneau MCP",
-      "pinned_sr": "dans le panneau"
+      "failed": "Dernier test en échec",
+      "hidden": "Pas dans le panneau"
     },
     "manager": {
       "title": "Serveurs MCP",
@@ -184,12 +184,11 @@
       "search_label": "Rechercher un serveur",
       "no_result": "Aucun résultat pour « {{query}} »",
       "mine": "Mes serveurs",
-      "unsaved": "Non enregistré",
       "unreadable_admin": "Entrée illisible : supprimez-la ou recréez-la.",
       "unreadable_user": "Entrée illisible : demandez à votre administrateur.",
       "shared": "Partagés",
-      "unpublished": "Non publié",
-      "none_published": "Aucun serveur publié"
+      "none_published": "Aucun serveur publié",
+      "none_mine": "Aucun serveur à vous"
     },
     "new_server": "Nouveau serveur",
     "panel": {
@@ -222,16 +221,24 @@
       "test_title": "Éprouver la configuration saisie, sans l'enregistrer",
       "discard": "Abandonner",
       "template_label": "Partir d'un modèle",
-      "template": "Modèle",
-      "show_in_panel": "Afficher dans le panneau",
       "show_in_panel_label": "Afficher dans le panneau MCP",
-      "check_secret": "{{message}} : vérifier le secret (Auth)",
+      "check_secret": "Le serveur refuse l'accès ({{message}}) : vérifiez le secret.",
       "secret_unusable": "Secret de ce serveur partagé inutilisable : demandez à un administrateur de le ressaisir.",
       "admin_managed": "Géré par l'administrateur",
       "no_auth": "Sans authentification",
       "confirm_private": "« {{name}} » : cliquez de nouveau pour confirmer.",
       "confirm_shared": "« {{name}} » : cliquez de nouveau pour confirmer. Il disparaît de tous les comptes.",
-      "none_selected": "Aucun serveur choisi"
+      "none_selected": "Aucun serveur choisi",
+      "visible_me": "Visible de vous seul",
+      "visible_all": "Partagé avec tous les comptes",
+      "published_by_admin": "Publié pour tous par l'administrateur : vous choisissez seulement de l'afficher.",
+      "tools_list_one": "{{count}} outil proposé par {{name}}",
+      "tools_list_many": "{{count}} outils proposés par {{name}}",
+      "tools_list_other": "{{count}} outils proposés par {{name}}",
+      "tools_toggle": "Voir les outils",
+      "test_failed": "Échec du test : {{message}}",
+      "confirm_delete": "Confirmer la suppression",
+      "confirm_unpublish": "Confirmer : retirer pour tous"
     },
     "type": {
       "local": "Local"
@@ -259,14 +266,13 @@
       "command": "Commande",
       "address": "Adresse",
       "active_title": "Un serveur inactif reste publié mais n'est plus proposé",
-      "active": "Actif",
       "active_label": "Actif pour tous",
-      "auth": "Auth",
+      "auth": "Authentification",
       "user": "Utilisateur",
       "header_name": "Nom de l'en-tête",
       "secret": "Secret",
       "hint_bearer": "jeton seul, sans « Bearer »",
-      "hint_basic": "API token / password",
+      "hint_basic": "mot de passe ou jeton d'API",
       "hint_header": "valeur de la clé",
       "hint_raw": "Bearer eyJ… ou Basic dXNlcjpwYXNz",
       "variables": "Variables",
@@ -280,16 +286,20 @@
       "remove_named": "Retirer {{name}}",
       "remove_variable": "Retirer la variable",
       "remove_header": "Retirer l'en-tête",
-      "add_variable": "Variable",
       "add_header": "En-tête",
-      "command_placeholder": "npx -y wikijs-mcp"
+      "command_placeholder": "npx -y wikijs-mcp",
+      "type_detected": "{{type}}, reconnu à l'adresse",
+      "type_switch": "passer en {{type}}",
+      "address_hint": "Copiez l'adresse donnée par le service, en HTTP ou SSE.",
+      "name_suggested": "Proposé d'après l'adresse.",
+      "address_placeholder": "https://…/mcp"
     },
     "auth": {
       "none": "Aucune",
       "bearer": "Jeton (Bearer)",
-      "basic": "Basic",
-      "api_key": "Clé d'API",
-      "raw": "Authorization brut"
+      "basic": "Identifiant et mot de passe",
+      "api_key": "Clé d'API dans un en-tête",
+      "raw": "En-tête Authorization complet"
     },
     "preset": {
       "jenkins_url": "https://VOTRE-JENKINS/mcp-server/sse",
@@ -303,7 +313,8 @@
       "publish_refused": "Publication refusée.",
       "publish_unconfirmed": "Publication non confirmée : vérifiez la liste ou demandez à votre administrateur.",
       "delete_refused": "Suppression refusée",
-      "delete_unconfirmed": "Suppression non confirmée : vérifiez la liste ou demandez à votre administrateur."
+      "delete_unconfirmed": "Suppression non confirmée : vérifiez la liste ou demandez à votre administrateur.",
+      "replace_placeholder": "Remplacez {{token}} par l'adresse de votre service."
     },
     "test": {
       "running": "Test…",

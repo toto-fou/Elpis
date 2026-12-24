@@ -24,7 +24,7 @@ const total = computed(() => (settings.settings.mcp_servers || []).length + sett
       @click.self="settings.closeMcpManager"
     >
       <div
-        class="bg-white rounded-2xl shadow-2xl ring-1 ring-slate-200 w-full max-w-[940px] h-[min(640px,calc(100vh-2rem))] overflow-hidden flex flex-col"
+        class="bg-white rounded-2xl shadow-2xl ring-1 ring-slate-200 w-full max-w-[880px] h-[min(620px,calc(100vh-2rem))] overflow-hidden flex flex-col"
       >
         <header class="flex items-center gap-3 px-5 py-3.5 border-b border-slate-200 shrink-0">
           <span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
@@ -49,7 +49,7 @@ const total = computed(() => (settings.settings.mcp_servers || []).length + sett
           </button>
         </header>
         <div
-          class="flex-1 min-h-0 grid grid-cols-1 grid-rows-[minmax(0,40%)_minmax(0,1fr)] md:grid-cols-[300px_minmax(0,1fr)] md:grid-rows-1"
+          class="flex-1 min-h-0 grid grid-cols-1 grid-rows-[minmax(0,36%)_minmax(0,1fr)] md:grid-cols-[248px_minmax(0,1fr)] md:grid-rows-1"
         >
           <McpList />
           <McpDetail />

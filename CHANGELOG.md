@@ -6,6 +6,19 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.14 — 2026-12-24
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.**
+
+### Changed
+
+- **Chat sidebar**, redesigned: one grid for the pages, the conversations and the account, open or folded. The list is flat, newest first; an icon tells a project chat from the others, and a feather marks a reply being written.
+- **Menus of the sidebar**: More, notifications and the account open in a bubble held to their button. The menu of a conversation opens by right click or with the Menu key; the open conversation keeps its button in the header.
+- **Search of the conversations** filters the list itself, so every action works on its results.
+- **Elpis theme, light mode**: a light beige page and a brown ink instead of near black on white; code blocks and the paper editor follow. The dark mode does not change.
+
 ## 0.4.13 — 2026-12-24
 
 ### Upgrading

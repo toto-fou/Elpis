@@ -134,9 +134,12 @@ const globals = (): Globals & Partial<Pick<Window, "innerWidth" | "addEventListe
   globalThis as unknown as Globals;
 /** Wait after which the delete confirms without the background-task count (it stops them anyway). */
 export const TASKS_DELAY_MS = 3000;
+// Deletions waiting for their undo toast: sent on page unload (keepalive), left out of the lists the server still has them in.
+const pendingDeletes = new Set<string>();
 // One unload listener per page, whatever the number of history instances created.
 let unloadListening = false;
-const isNarrow = (): boolean => (globals().innerWidth ?? 1024) < 1024;
+/** Window where the sidebar is a drawer over the page. */
+export const isNarrow = (): boolean => (globals().innerWidth ?? 1024) < 1024;
 
 function callSafe(f: Callback | null | undefined): void {
   if (typeof f !== "function") return;
@@ -327,6 +330,12 @@ function objectOrEmpty(body: unknown): Record<string, unknown> {
   return isRecord(body) ? body : {};
 }
 
+/** Chats of a reply, without those whose deletion waits for its undo toast. */
+export function chatsOf(body: unknown): SavedChat[] {
+  const { items } = objectOrEmpty(body);
+  return Array.isArray(items) ? (items as SavedChat[]).filter((c) => !pendingDeletes.has(String(c.id))) : [];
+}
+
 /** Failure toast of a history screen: nothing when the session ended or the response is stale. */
 function report(
   showToast: CtxHistory["showToast"],
@@ -400,8 +409,7 @@ export function createChatHistory(
       return;
     }
     listReported = false;
-    const items = objectOrEmpty(r.value).items;
-    chats.value = Array.isArray(items) ? (items as SavedChat[]) : [];
+    chats.value = chatsOf(r.value);
     if (currentChatId.value) {
       const cur = chats.value.find((c) => c.id === currentChatId.value);
       if (cur) {
@@ -620,7 +628,8 @@ export function createChatHistory(
     };
     const wasCurrent = String(currentChatId.value) === idStr;
     const sent = http.request("/api/saved/chats/" + id + "/archive", { method: "POST" });
-    if (idx >= 0) chats.value.splice(idx, 1);
+    // A new array: a search under way asks again instead of bringing the chat back.
+    if (removed) chats.value = chats.value.filter((c) => c !== removed);
     if (wasCurrent) void startNewChat();
     const undoArchive = (): void =>
       void sent.then((r) => (r.type === "ok" ? unarchive([idStr], restore, sessionAlive) : undefined));
@@ -669,8 +678,6 @@ export function createChatHistory(
     await _doRenameChat(id, title);
   }
 
-  // Deletes waiting for the undo toast: sent on page unload (keepalive).
-  const pendingDeletes = new Set<string>();
   const g = globals();
   if (!unloadListening && typeof g.addEventListener === "function") {
     unloadListening = true;

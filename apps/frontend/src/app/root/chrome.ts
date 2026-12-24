@@ -3,9 +3,11 @@
 import { nextTick, ref } from "vue";
 import type { Ref } from "vue";
 
+import { focusFirst, navigateMenu } from "../../features/chat/page/menu-keyboard";
 import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
 import { focusKeeper, trapTab } from "../../utils/focus";
+import { useLayer } from "../../utils/layers";
 
 export interface ToastOptions {
   duration?: number;
@@ -387,10 +389,7 @@ export function createContextMenu() {
   });
   const keeper = focusKeeper();
 
-  const menuItems = (): HTMLElement[] => {
-    const menu = document.getElementById("custom-context-menu");
-    return menu ? [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')] : [];
-  };
+  const menu = (): HTMLElement | null => document.getElementById("custom-context-menu");
 
   /** Opened at the pointer by right click, or under the "…" button clicked (the row's position when the event has none). */
   function openContextMenu(
@@ -400,44 +399,34 @@ export function createContextMenu() {
   ): void {
     let cx = "clientX" in event ? event.clientX : 0;
     let cy = "clientY" in event ? event.clientY : 0;
+    let above = cy;
     const trigger = event.currentTarget instanceof Element ? event.currentTarget : null;
-    if (trigger && (event.type === "click" || (!cx && !cy))) {
-      const r = trigger.getBoundingClientRect();
-      cx = r.left;
-      cy = r.bottom;
-    }
-    const x = Math.min(cx, window.innerWidth - 210);
+    if (trigger && (event.type === "click" || (!cx && !cy)))
+      ({ left: cx, bottom: cy, top: above } = trigger.getBoundingClientRect());
+    else if (type === "chat") [cx, cy, above] = [cx + 4, cy + 4, above - 4];
+    const x = Math.min(cx, window.innerWidth - 234);
     // Real height of the file menu (about ten entries): it does not overflow the bottom.
     const y = Math.max(
       8,
       Math.min(cy, window.innerHeight - (["chat", "project"].includes(type) ? 230 : 360)),
     );
     // The chat menu unfolds its export formats: opened from the lower half, it grows upwards.
-    const bottom = type === "chat" && cy > window.innerHeight / 2 ? window.innerHeight - cy : null;
+    const bottom = type === "chat" && cy > window.innerHeight / 2 ? window.innerHeight - above : null;
     contextMenu.value = { isOpen: true, x, y, bottom, type, item };
     keeper.remember();
-    void nextTick(() => menuItems()[0]?.focus());
+    void nextTick(() => focusFirst(menu()));
   }
 
   function closeContextMenu(): void {
     contextMenu.value.isOpen = false;
     keeper.restore();
   }
+  useLayer(() => contextMenu.value.isOpen, closeContextMenu);
 
   /** Arrows, Home and End between entries; Esc goes through the global cascade. */
   function onContextMenuKeydown(e: KeyboardEvent): void {
-    if (!contextMenu.value.isOpen) return;
-    const items = menuItems();
-    if (items.length === 0) return;
-    const cur = items.indexOf(document.activeElement as HTMLElement);
-    let target: HTMLElement | undefined;
-    if (e.key === "ArrowDown") target = items[(cur + 1 + items.length) % items.length];
-    else if (e.key === "ArrowUp") target = items[(cur - 1 + items.length) % items.length];
-    else if (e.key === "Home") target = items[0];
-    else if (e.key === "End") target = items[items.length - 1];
-    else return;
-    e.preventDefault();
-    target?.focus();
+    const el = menu();
+    if (contextMenu.value.isOpen && el) navigateMenu(e, el);
   }
 
   return { contextMenu, openContextMenu, closeContextMenu, onContextMenuKeydown };

@@ -148,9 +148,7 @@
       "unread_many": "{{count}} notification(s) non lue(s)",
       "title": "Notifications",
       "mark_all_title": "Tout marquer comme lu",
-      "mark_all": "Tout lu",
       "clear_title": "Effacer toutes les notifications (Annuler possible)",
-      "clear": "Effacer",
       "load_failed": "Chargement impossible.",
       "empty": "Vos routines apparaîtront ici.",
       "unread_prefix": "Non lue :",
@@ -166,8 +164,7 @@
     },
     "more_menu": {
       "label": "Plus",
-      "title": "Plus — {{pages}}",
-      "title_open": "Plus — {{pages}} ({{page}} ouvert)"
+      "title": "Plus — {{pages}}"
     },
     "dock": {
       "state": {
@@ -246,6 +243,7 @@
       "collapse_panel": "Réduire le panneau",
       "new_chat_title": "Nouveau chat (Ctrl+Maj+O)",
       "new_chat": "Nouveau chat",
+      "new_chat_keys": "Ctrl Maj O",
       "search": "Rechercher",
       "mcp_on": "MCP — activés",
       "mcp": "MCP",
@@ -255,20 +253,17 @@
       "settings": "Paramètres",
       "admin": "Administration",
       "chats": "Conversations",
-      "selected_one": "{{count}} sélectionné(s)",
-      "selected_other": "{{count}} sélectionné(s)",
-      "selected_many": "{{count}} sélectionné(s)",
+      "selected_one": "{{count}} sélectionné",
+      "selected_other": "{{count}} sélectionnés",
+      "selected_many": "{{count}} sélectionnés",
       "search_chats": "Rechercher un chat",
       "search_placeholder": "Rechercher un chat…",
       "search_close": "Fermer la recherche",
       "select": "Sélectionner",
       "end_selection": "Terminer la sélection",
-      "results": "Résultats",
       "searching": "Recherche…",
       "no_results": "Aucun résultat",
-      "empty": "Aucune conversation pour l'instant.{br}Lancez-vous avec {new-chat}.",
-      "archive_count": "Archiver ({{count}})",
-      "delete": "Supprimer"
+      "empty": "Aucune conversation pour l'instant.{br}Lancez-vous avec {new-chat}."
     },
     "model_menu": {
       "label": "Modèle",

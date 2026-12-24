@@ -1,43 +1,41 @@
 /* SPDX-License-Identifier: MIT */
 /* ============================================================================
- *  Skin « Kiki »  —  l'agence en costume noir
+ *  "Kiki" skin — the agency in black suits
  * ----------------------------------------------------------------------------
- *  Tiré de la planche du trio (assets/mascotte/kiki_planche.png) : le papier
- *  CRÈME du fond de la planche, le NOIR des costumes, l'ORANGE du nœud de la
- *  grande, la braise du cigare et le laiton de la canne. Rien d'autre — une
- *  couleur qui n'est pas dans la planche n'est pas dans le skin.
+ *  Taken from the sheet of the trio (assets/mascotte/kiki_planche.png): its
+ *  CREAM paper, the BLACK of the suits, the ORANGE of the bow, the ember of the
+ *  cigar and the brass of the cane. Nothing else: a colour that is not on the
+ *  sheet is not in the skin.
  *
- *    crème     #f4efe6   fond (celui de la planche, à un cheveu près)
- *    costume   #1c1715   encre, rail
- *    nœud      #e8711a   décor, rehaut du mot KIKI
- *    orange AA #b4500c   fonds d'action (blanc dessus : 5,1:1)
- *    laiton    #c99a3a   canne — privilège admin sur le rail
+ *    cream     #f4efe6   background (the one of the sheet, within a hair)
+ *    suit      #1c1715   ink, rail
+ *    bow       #e8711a   decoration, highlight of the word KIKI
+ *    orange AA #b4500c   action backgrounds (white on it: 5.1:1)
+ *    brass     #c99a3a   cane: admin privilege on the rail
  *
- *  Le mot KIKI et le trio de l'accueil lisent `--cl-ink` / `--cl-clay` /
- *  `--cl-muted` (accueil.js les relit chaque seconde) : les lettres sont en
- *  costume, leur rehaut est le nœud.
+ *  The word KIKI and the trio of the welcome screen read `--cl-ink`,
+ *  `--cl-clay` and `--cl-muted` (features/mascot/home.ts).
  *
- *  Même contrat que les autres skins : tokens d'abord, sélecteurs ensuite et
- *  seulement pour ce que le bridge ne couvre pas. Tout est scopé sous
- *  ``body.elpis-skin-kiki`` → inerte tant que la classe n'est pas posée.
+ *  Tokens first, selectors only for what the bridge does not cover, all scoped
+ *  under ``body.elpis-skin-kiki``.
  * ========================================================================== */
 
-/* ───────────────────────────── TOKENS — CLAIR ───────────────────────────── */
+/* ───────────────────────────── TOKENS — LIGHT ───────────────────────────── */
 body.elpis-skin-kiki {
-    --cl-bg:        #f4efe6;          /* le fond de la planche */
-    --cl-sidebar:   #171311;          /* le costume */
+    --cl-bg:        #f4efe6;          /* background of the sheet */
+    --cl-sidebar:   #171311;          /* the suit */
     --cl-surface-2: #eee7db;
     --cl-surface-3: #e8dfd1;
     --cl-surface-4: #ddd2c1;
     --cl-ink:       #1c1715;
     --cl-ink-2:     #332b26;
-    --cl-muted:     #62574d;          /* 6,6:1 sur --surface */
+    --cl-muted:     #62574d;          /* 6.6:1 on --surface */
     --cl-border:    rgba(28, 23, 21, 0.13);
     --cl-border-2:  rgba(28, 23, 21, 0.20);
-    --cl-clay:      #e8711a;          /* le nœud — DÉCOR seulement (2,7:1) */
-    --cl-clay-deep: #a94b0b;          /* texte accent (5,4:1) */
+    --cl-clay:      #e8711a;          /* the bow, DECORATION only (2.7:1) */
+    --cl-clay-deep: #a94b0b;          /* accent text (5.4:1) */
     --cl-clay-fg:   #ffffff;
-    --cl-action:       #b4500c;       /* blanc dessus : 5,1:1 */
+    --cl-action:       #b4500c;       /* white on it: 5.1:1 */
     --cl-action-hover: #933f08;
     --cl-user-bubble: #ebe2d3;
 
@@ -49,7 +47,7 @@ body.elpis-skin-kiki {
     --danger-icon-bg:     #f3d6d2;
     --danger-icon-fg:     #c43a2f;
 
-    /* Coins francs : un costume est taillé, pas moulé. */
+    /* Sharp corners: a suit is cut, not moulded. */
     --radius:    0.5rem;
     --radius-sm: calc(var(--radius) - 3px);
     --radius-md: calc(var(--radius) - 1px);
@@ -70,7 +68,7 @@ body.elpis-skin-kiki {
     --text-700: var(--cl-ink-2);
     --text-600: #4d443d;
     --text-500: var(--cl-muted);
-    --text-400: #766a5e;              /* 5,0:1 sur --surface */
+    --text-400: #766a5e;              /* 5.0:1 on --surface */
     --text-max: #0f0c0b;
     --prose-body:       var(--cl-ink-2);
     --prose-heading:    var(--cl-ink);
@@ -97,7 +95,7 @@ body.elpis-skin-kiki {
     --accent-border:      var(--cl-clay);
     --accent-ring:        var(--cl-clay);
 
-    /* Succès : un vert bouteille sourd, seul vert toléré à côté du noir. */
+    /* Success: a muted bottle green, the only green allowed beside the black. */
     --ok:             #3f6b3a;
     --ok-strong:      #325530;
     --ok-soft:        #4d7a47;
@@ -109,19 +107,19 @@ body.elpis-skin-kiki {
     --ok-border:      rgba(63, 107, 58, 0.38);
     --ok-fg:          #ffffff;
 
-    /* Rail : le costume. Noir chaud, crème dessus, l'orange pour l'actif. */
+    /* Rail: the suit. Warm black, cream on it, orange for what is active. */
     --rail-bg:           var(--cl-sidebar);
     --rail-bg-2:         #100d0c;
     --rail-border:       #2a2320;
     --rail-text:         #e9e1d6;
     --rail-text-strong:  #fffaf2;
-    --rail-muted:        #a89c8f;     /* 6,9:1 */
+    --rail-muted:        #a89c8f;     /* 6.9:1 */
     --rail-hover:        rgba(244, 239, 230, 0.08);
     --rail-chip:         rgba(244, 239, 230, 0.07);
     --rail-active-bg:    rgba(232, 113, 26, 0.22);
     --rail-input-bg:     rgba(244, 239, 230, 0.06);
     --rail-input-border: rgba(244, 239, 230, 0.12);
-    --rail-ok:           #c99a3a;     /* le laiton de la canne */
+    --rail-ok:           #c99a3a;     /* brass of the cane */
     --rail-ok-strong:    #e0b85e;
 
     --toast-bg: #1c1715;
@@ -130,8 +128,8 @@ body.elpis-skin-kiki {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
-/* ───────────────────────────── TOKENS — SOMBRE ──────────────────────────── */
-/*  La nuit de l'agence : le costume devient le fond, le nœud reste allumé. */
+/* ───────────────────────────── TOKENS — DARK ────────────────────────────── */
+/*  The agency at night: the suit becomes the background, the bow stays lit. */
 body.elpis-skin-kiki.elpis-app-dark {
     --cl-bg:        #16120f;
     --cl-sidebar:   #0f0c0a;
@@ -140,12 +138,12 @@ body.elpis-skin-kiki.elpis-app-dark {
     --cl-surface-4: #362d27;
     --cl-ink:       #f1e9dd;
     --cl-ink-2:     #ddd3c5;
-    --cl-muted:     #a8998a;          /* 6,1:1 sur --surface-2 */
+    --cl-muted:     #a8998a;          /* 6.1:1 on --surface-2 */
     --cl-border:    rgba(244, 239, 230, 0.10);
     --cl-border-2:  rgba(244, 239, 230, 0.17);
     --cl-clay:      #f08a3c;
     --cl-clay-deep: #f39a52;
-    --cl-clay-fg:   #1a1410;          /* encre sur orange : 7,3:1 */
+    --cl-clay-fg:   #1a1410;          /* ink on orange: 7.3:1 */
     --cl-action:       var(--cl-clay);
     --cl-action-hover: #f5a061;
     --cl-user-bubble: #2a231e;
@@ -205,8 +203,8 @@ body.elpis-skin-kiki.elpis-app-dark {
     --rail-border: #241e1a;
 }
 
-/* ───────────────────────────── OMBRES ───────────────────────────────────── */
-/*  Courtes et nettes, comme l'ombre portée sous les pieds du trio. */
+/* ──────────────────────────────── SHADOWS ───────────────────────────────── */
+/*  Short and sharp, like the one under the feet of the trio. */
 body.elpis-skin-kiki .shadow-lg,
 body.elpis-skin-kiki .shadow-xl,
 body.elpis-skin-kiki .shadow-2xl { box-shadow: 0 6px 22px rgba(28, 23, 21, 0.12) !important; }
@@ -217,8 +215,8 @@ body.elpis-skin-kiki.elpis-app-dark .shadow-lg,
 body.elpis-skin-kiki.elpis-app-dark .shadow-xl,
 body.elpis-skin-kiki.elpis-app-dark .shadow-2xl { box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5) !important; }
 
-/* ───────────────────────────── TITRES ───────────────────────────────────── */
-/*  Gras, serrés, en capitales pour les grands : l'en-tête d'un dossier. */
+/* ──────────────────────────────── HEADINGS ──────────────────────────────── */
+/*  Bold, tight, large ones in capitals: the heading of a case file. */
 body.elpis-skin-kiki .markdown-body h1,
 body.elpis-skin-kiki .markdown-body h2,
 body.elpis-skin-kiki .elpis-welcome h1,
@@ -227,15 +225,14 @@ body.elpis-skin-kiki .elpis-welcome h2 {
     letter-spacing: -0.01em;
 }
 body.elpis-skin-kiki .markdown-body h1 { text-transform: uppercase; letter-spacing: 0.02em; }
-/* Le trait orange sous les titres de niveau 2 : le nœud, en filet. */
+/* Orange line under the level 2 headings: the bow, as a thin line. */
 body.elpis-skin-kiki .markdown-body h2 {
     border-bottom: 2px solid var(--cl-clay);
     padding-bottom: 0.15em;
 }
 
-/* ─────────────────────────── ACCENT : INDIGO → ORANGE ────────────────────── */
-/*  Les BLEUS passent par le bridge (--accent-*). Restent les indigo et les
- *  dégradés, hors familles. */
+/* ──────────────────────── ACCENT: INDIGO → ORANGE ───────────────────────── */
+/*  BLUES go through the bridge (--accent-*). Left here: indigo and gradients. */
 body.elpis-skin-kiki .bg-indigo-600,
 body.elpis-skin-kiki .bg-indigo-500 {
     background-color: var(--cl-action) !important;
@@ -270,23 +267,22 @@ body.elpis-skin-kiki .to-blue-600 {
 body.elpis-skin-kiki ::selection { background: rgba(232, 113, 26, 0.25); color: var(--cl-ink); }
 
 /* ───────────────────────────── RAIL ─────────────────────────────────────── */
-/*  Piloté par les --rail-*. Signature : le liseré orange à droite — la
- *  pochette du costume — et le survol des icônes qui prend la couleur du
- *  nœud. */
-body.elpis-skin-kiki aside.elpis-slide-panel { box-shadow: inset -2px 0 0 rgba(232, 113, 26, 0.55); }
-body.elpis-skin-kiki aside.elpis-slide-panel .hover\:text-white:hover { color: var(--cl-clay); }
+/*  Colours come from the --rail-* tokens. Signature: the orange edge on the
+ *  right (the pocket square of the suit), and icons that take the colour of the
+ *  bow on hover. */
+body.elpis-skin-kiki :is(.elpis-rail, .elpis-bubble) { --rail-accent: var(--accent-400); }
+body.elpis-skin-kiki aside.elpis-slide-panel:not([inert]) { border-right: 2px solid rgba(232, 113, 26, 0.55); }
+body.elpis-skin-kiki .elpis-rail-tool:not(.elpis-rail-admin):hover { color: var(--cl-clay); }
 
-/* LE LOGO DU RAIL : le trio, en pied. Au repos il respire ; au survol de
- * l'en-tête il se met en marche. Deux planches empilées plutôt qu'un état
- * piloté en JS : le survol est une affaire de CSS, rien à synchroniser.
- * La planche est carrée (72) et le trio large : une boîte de 44 le montre
- * entier, pieds posés sur le bas de l'en-tête. */
+/* THE LOGO OF THE RAIL: the trio, full length. At rest it breathes; on hover
+ * of the header it walks. Two stacked sheets rather than a state driven by
+ * code: hovering is a matter for CSS, nothing to keep in step. */
 .elpis-kiki-logo {
     position: relative;
     display: inline-block;
-    width: 58px;
-    height: 58px;
-    margin: -10px -6px -8px -8px;
+    width: 40px;
+    height: 40px;
+    margin: 0 3px 0 1px;
     flex-shrink: 0;
 }
 .elpis-kiki-logo .socle-mascotte {
@@ -298,25 +294,23 @@ body.elpis-skin-kiki aside.elpis-slide-panel .hover\:text-white:hover { color: v
 .elpis-kiki-logo .elpis-kiki-marche { visibility: hidden; }
 .elpis-kiki-hote:hover .elpis-kiki-logo .elpis-kiki-repos { visibility: hidden; }
 .elpis-kiki-hote:hover .elpis-kiki-logo .elpis-kiki-marche { visibility: visible; }
-/* Rail replié (48 px) : plus petit, même geste. */
-.elpis-kiki-logo--mini { width: 40px; height: 40px; margin: -4px; }
 
-/* ───────────────────────────── ACCUEIL ET PERCHOIR ───────────────────────── */
-/*  Le trio est le SUJET de l'accueil Kiki (source.json : `grandir` 1,3) : la
- *  scène a besoin de plus de hauteur que les 208 px du bloc ordinaire. Le
- *  bloc d'accueil fait 44dvh - 4rem, contenu en bas : 28dvh laissent la place
- *  au « Bonjour » et au sous-titre. */
+/* ─────────────────────────── WELCOME AND PERCH ──────────────────────────── */
+/*  The trio is the SUBJECT of this welcome screen (source.json: `grandir` 1.3):
+ *  the scene needs more height than the 208 px of the usual block. The welcome
+ *  block is 44dvh - 4rem high, its content at the bottom: 28dvh leave room for
+ *  the greeting and its subtitle. */
 body.elpis-skin-kiki .accueil--bloc { height: clamp(140px, 25dvh, 270px); }
 
-/*  Sur la barre de saisie, le trio en 96 px au lieu de 48 (la taille est
- *  posée en ligne dans chat.html, d'où le !important). */
+/*  On the composer, the trio at 96 px instead of 48 (an inline size, hence the
+ *  !important). */
 body.elpis-skin-kiki .perchoir { width: 96px; height: 96px; margin-bottom: -10px; }
 body.elpis-skin-kiki .perchoir .socle-mascotte { width: 96px !important; height: 96px !important; }
 body.elpis-skin-kiki .perchoir-zzz { left: 70px; bottom: 58px; }
 
-/* ───────────────────────────── BULLES CHAT ──────────────────────────────── */
-/*  L'utilisateur parle sur une fiche crème, marquée à gauche d'un trait
- *  orange — le dossier qu'on tend à l'agence. L'assistant, sans fond. */
+/* ────────────────────────────── CHAT BUBBLES ────────────────────────────── */
+/*  The user speaks on a cream card with an orange line on its left: the case
+ *  file handed to the agency. The assistant, without a background. */
 body.elpis-skin-kiki .elpis-msg-user > .flex-1 {
     background: var(--cl-user-bubble);
     border: 1px solid var(--cl-border);
@@ -326,7 +320,7 @@ body.elpis-skin-kiki .elpis-msg-user > .flex-1 {
 }
 body.elpis-skin-kiki .elpis-msg-assistant > .flex-1 { background: transparent; }
 
-/* ───────────────────────────── ZONE DE SAISIE ───────────────────────────── */
+/* ──────────────────────────────── COMPOSER ──────────────────────────────── */
 body.elpis-skin-kiki .elpis-compose-card {
     background: var(--surface) !important;
     border-color: var(--cl-border-2) !important;
@@ -340,7 +334,7 @@ body.elpis-skin-kiki .elpis-compose-card .bg-blue-600 {
 }
 body.elpis-skin-kiki .elpis-compose-card .hover\:bg-blue-700:hover { background-color: var(--cl-action-hover) !important; }
 
-/* Bloc « thinking » : la note de filature, en marge. */
+/* Thinking block: the note of a tail, in the margin. */
 body.elpis-skin-kiki [data-think] {
     background: var(--cl-surface-2);
     border: 1px dashed var(--cl-border-2);

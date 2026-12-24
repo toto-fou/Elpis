@@ -6,7 +6,7 @@ import type { Ref } from "vue";
 import { log } from "../../platform/log";
 import { reducedMotion } from "../../platform/motion";
 import { FOCUSABLE_SELECTOR } from "../../utils/focus";
-import { isShown, isSlidable, openGesture, slidePanel, slideRail, stopSlide } from "./glide";
+import { isShown, isSlidable, openGesture, slidePanel, stopSlide } from "./glide";
 
 export interface SlidePanelHooks {
   onBeforeEnter(el: Element): void;
@@ -19,19 +19,6 @@ export interface SlidePanelHooks {
 /** Content of a rail: marked for the transition's rules before its classes; a `> *` rule would restyle all of it. A sliding panel moves as one piece. */
 function markContent(el: Element): void {
   if (!isSlidable(el)) for (const c of el.children) c.classList.add("volet-contenu");
-}
-
-/** The rail an element belongs to, when that rail glides (`data-slide-rail`). */
-function railOf(el: Element | null | undefined): HTMLElement | null {
-  const rail = el?.closest("[data-slide-rail]");
-  return isSlidable(rail) ? rail : null;
-}
-
-/** Glide of the transition's root: a panel, or the content of a rail; null when it only fades. */
-function slide(el: Element, entering: boolean): Promise<Animation> | null {
-  if (isSlidable(el)) return slidePanel(el, entering);
-  const rail = railOf(el);
-  return rail && el instanceof HTMLElement ? slideRail(rail, el, entering) : null;
 }
 
 // Duration of the CSS transition set on an element, delay included (ms).
@@ -83,7 +70,7 @@ export function useSlidePanel(
       markContent(el);
     },
     onEnter(el) {
-      void slide(el, true);
+      if (isSlidable(el)) void slidePanel(el, true);
       if (trigger && !el.contains(trigger) && !isShown(trigger))
         focusEl(el.querySelector(FOCUSABLE_SELECTOR));
     },
@@ -97,15 +84,14 @@ export function useSlidePanel(
     },
     onLeave(el, done) {
       // The exit ends with the glide; without one, with the root's transition.
-      const gliding = slide(el, false);
-      if (gliding)
-        gliding
+      if (isSlidable(el))
+        slidePanel(el, false)
           .then((a) => a.finished)
           .then(done, (err: unknown) => log.debug("[panel] leave animation interrupted", err));
       else setTimeout(done, transitionDuration(el));
     },
     onAfterLeave(el) {
-      if (el) stopSlide(railOf(el) ?? el);
+      if (el) stopSlide(el);
       shown = false;
       if (open()) return;
       expanded.value = false;

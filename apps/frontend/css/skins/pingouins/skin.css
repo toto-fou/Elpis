@@ -1,21 +1,17 @@
 /* SPDX-License-Identifier: MIT */
 /* ============================================================================
- *  Skin « Pingouins 🐧 » (loufoque / troll)
+ *  "Pingouins 🐧" skin (silly on purpose)
  * ----------------------------------------------------------------------------
- *  Chaos ASSUMÉ mais utilisable : Comic Sans partout, couleurs criardes
- *  (rose fluo / vert citron / cyan / jaune), bulles légèrement penchées,
- *  carte de saisie multicolore, bloc « réflexion » encadré citron.
+ *  Chaos, but usable: Comic Sans everywhere, loud colours (neon pink, lime,
+ *  cyan, yellow), slightly tilted bubbles, a multicoloured composer, a lemon
+ *  frame around the thinking block.
  *
- *  Tout est scopé sous ``body.elpis-skin-pingouins`` → inerte tant que la classe
- *  n'est pas posée (cf. _applyAppSkin, app-settings.js).
- *
- *  Purement CSS : aucun JS, aucun pseudo-élément décoratif animé. Les seules
- *  transformations sont des ``rotate`` statiques (pas de mouvement), sans
- *  ``clip-path`` sur des conteneurs de contenu (on ne rogne jamais de texte).
- *  Offline-safe : aucune police téléchargée (Comic Sans = web-safe).
+ *  Everything is scoped under ``body.elpis-skin-pingouins``. CSS only: no
+ *  animated decoration, static ``rotate`` only, no ``clip-path`` on a container
+ *  of text, no downloaded font (Comic Sans is web-safe).
  * ========================================================================== */
 
-/* ───────────────────────────── TOKENS — CLAIR ───────────────────────────── */
+/* ───────────────────────────── TOKENS — LIGHT ───────────────────────────── */
 body.elpis-skin-pingouins {
     --tr-pink:   #ff2d95;
     --tr-lime:   #8ad400;
@@ -24,17 +20,17 @@ body.elpis-skin-pingouins {
     --tr-violet: #b026ff;
     --tr-ink:    #1a1030;
 
-    --radius:    1.1rem;             /* tout est bien rond et rebondi */
+    --radius:    1.1rem;             /* round and bouncy */
     --radius-sm: 0.6rem;
     --radius-md: 0.8rem;
     --radius-lg: var(--radius);
     --radius-xl: 1.4rem;
 
-    --app-bg:    #fff7fc;            /* rose très pâle */
+    --app-bg:    #fff7fc;            /* very pale pink */
     --surface:   #ffffff;
     --surface-2: #fdf0fa;
-    --surface-3: #eafcff;           /* cyan pâle */
-    --surface-4: #f3ffd6;           /* citron pâle */
+    --surface-3: #eafcff;           /* pale cyan */
+    --surface-4: #f3ffd6;           /* pale lemon */
     --surface-5: #ffe3f3;
     --border:            var(--tr-cyan);
     --border-soft:       #ffd0ec;
@@ -44,7 +40,7 @@ body.elpis-skin-pingouins {
     --text-700: #2c1d4d;
     --text-600: #4a3570;
     --text-500: #6b4f93;
-    --text-400: #7a5fa8;             /* AA 5.2:1 sur blanc (ex-#9a7fc0, 3.4:1) */
+    --text-400: #7a5fa8;             /* 5.2:1 on white */
     --text-max: #000000;
     --prose-body:       #2c1d4d;
     --prose-heading:    var(--tr-pink);
@@ -58,19 +54,18 @@ body.elpis-skin-pingouins {
     --scrollbar-thumb-hover:  var(--tr-violet);
     --scrollbar-thumb-custom: var(--tr-cyan);
 
-    /* ── Famille ACCENT (correctif skins) : bridge → rose fluo partout
-       (rings cyan pour le contraste criard assumé). */
+    /* ── ACCENT family: neon pink everywhere (cyan rings, for the loud contrast). */
     --accent:             var(--tr-pink);
-    /* Violet ÉCLAIRCI pour cet usage : --accent-strong est un FOND qui porte
-       l'encre --accent-fg. Le #b026ff de la signature n'y donnait que 3,9:1 ;
-       il reste inchangé pour le texte et la décoration (--prose-strong…). */
+    /* Violet LIGHTENED for this use: --accent-strong is a BACKGROUND under the
+       --accent-fg ink. The signature #b026ff gives only 3.9:1 there; it stays
+       as is for texts and decoration (--prose-strong…). */
     --accent-strong:      #c86bff;
     --accent-500:         var(--tr-pink);
     --accent-400:         var(--tr-cyan);
     --accent-300:         var(--tr-cyan);
-    --accent-fg:          #1a1030;   /* encre foncée du skin : 5,2:1 sur le rose
-                                        fluo, contre 3,5:1 en blanc. Le rose est
-                                        l'identité du skin, pas le blanc. */
+    --accent-fg:          #1a1030;   /* dark ink of the skin: 5.2:1 on the neon
+                                        pink, against 3.5:1 in white. Pink is the
+                                        identity of the skin, not white. */
     --accent-text:        #d6006e;
     --accent-text-strong: #b0005a;
     --accent-surface:     #ffe3f3;
@@ -78,9 +73,8 @@ body.elpis-skin-pingouins {
     --accent-border:      var(--tr-pink);
     --accent-ring:        var(--tr-cyan);
 
-    /* ── Rail (sidebar néon) — tokens. --rail-bg reste une COULEUR (offset
-       d'anneau de focus) ; le DÉGRADÉ du rail est posé par la règle skin
-       dédiée plus bas. */
+    /* ── Rail (neon sidebar). --rail-bg stays a COLOUR (offset of the focus
+       ring); the GRADIENT comes from the rule of the rail, below. */
     --rail-bg:           #2b0a3d;
     --rail-bg-2:         #2b0a3d;
     --rail-border:       rgba(255, 45, 149, 0.35);
@@ -94,10 +88,10 @@ body.elpis-skin-pingouins {
     font-family: "Comic Sans MS", "Comic Neue", "Chalkboard SE", "Segoe Print", cursive;
 }
 
-/* ───────────────────────────── TOKENS — SOMBRE ──────────────────────────── */
+/* ───────────────────────────── TOKENS — DARK ────────────────────────────── */
 body.elpis-skin-pingouins.elpis-app-dark {
     --tr-ink:    #ffffff;
-    --app-bg:    #140d22;            /* violet nuit néon */
+    --app-bg:    #140d22;            /* neon night violet */
     --surface:   #1f1438;
     --surface-2: #271a45;
     --surface-3: #102a33;
@@ -111,7 +105,7 @@ body.elpis-skin-pingouins.elpis-app-dark {
     --text-700: #f0e6ff;
     --text-600: #d3c2f5;
     --text-500: #b59be0;
-    --text-400: #ab93d8;             /* éclairci 2026-09-07 : 4,2:1 mesuré à 10px */
+    --text-400: #ab93d8;             /* 4.2:1 measured at 10px */
     --text-max: #ffffff;
     --prose-body:       #f0e6ff;
     --prose-heading:    var(--tr-pink);
@@ -125,37 +119,30 @@ body.elpis-skin-pingouins.elpis-app-dark {
     --scrollbar-thumb-hover:  var(--tr-lime);
     --scrollbar-thumb-custom: var(--tr-cyan);
 
-    /* Accent néon sur nuit violette : teintes translucides + texte éclairci. */
+    /* Neon accent on a violet night: translucent tints, lighter text. */
     --accent-text:        var(--tr-pink);
     --accent-text-strong: #ff7ab8;
     --accent-surface:     rgba(255, 45, 149, 0.18);
     --accent-surface-2:   rgba(255, 45, 149, 0.25);
 }
 
-/* ───────────────────────────── ACCENTS CRIARDS ──────────────────────────── */
-/* Bleus de marque → rose fluo : gérés par le bridge + tokens --accent-* du
-   bloc ci-dessus (énumération historique retirée). */
+/* ────────────────────────────── LOUD ACCENTS ────────────────────────────── */
+/* Brand blues become neon pink through the bridge and the --accent-* tokens above. */
 
-/* Cartes / panneaux : bordure cyan épaisse + ombre colorée. */
+/* Cards and panels: thick cyan border, coloured shadow. */
 body.elpis-skin-pingouins .shadow-lg,
 body.elpis-skin-pingouins .shadow-xl,
 body.elpis-skin-pingouins .shadow-2xl { box-shadow: 5px 5px 0 var(--tr-yellow), 9px 9px 0 var(--tr-cyan) !important; }
 
-/* ───────────────────────────── SIDEBAR CRIARDE ──────────────────────────── */
-/* Couleurs pilotées par les tokens --rail-* du bloc ci-dessus. Restent ici
-   le DÉGRADÉ (hors token : --rail-bg doit rester une couleur pour les
-   anneaux de focus) et la bordure lime en pointillés (largeur + style). */
-body.elpis-skin-pingouins aside.elpis-slide-panel {
-    background: linear-gradient(160deg, #2b0a3d 0%, #0a2b3d 100%) !important;
-    border-right: 3px dashed var(--tr-lime) !important;
-}
-/* Sous-menu « Plus » : le même dégradé et le même pointillé que le rail qu'il prolonge. */
-body.elpis-skin-pingouins aside.elpis-slide-panel .elpis-rail-flyout {
-    background: linear-gradient(160deg, #2b0a3d 0%, #0a2b3d 100%);
-    border: 2px dashed var(--tr-lime);
-}
+/* ───────────────────────────── LOUD SIDEBAR ─────────────────────────────── */
+/* Colours come from the --rail-* tokens above. Left here: the gradient (across
+   only: what stays in place while the list scrolls repeats it seamlessly) and
+   the dashed lime edge. */
+body.elpis-skin-pingouins :is(.elpis-rail, .elpis-bubble) { --rail-fill: linear-gradient(90deg, #2b0a3d, #0a2b3d); --rail-accent: var(--accent-400); }
+body.elpis-skin-pingouins aside.adm-rail { background: linear-gradient(160deg, #2b0a3d 0%, #0a2b3d 100%); }
+body.elpis-skin-pingouins aside.elpis-slide-panel:not([inert]) { border-right: 3px dashed var(--tr-lime); }
 
-/* ───────────────────────────── BULLES PENCHÉES ──────────────────────────── */
+/* ───────────────────────────── TILTED BUBBLES ───────────────────────────── */
 body.elpis-skin-pingouins .elpis-msg-user > .flex-1 {
     background: linear-gradient(135deg, #fff0fa, #eafcff) !important;
     border: 3px solid var(--tr-pink);
@@ -163,10 +150,9 @@ body.elpis-skin-pingouins .elpis-msg-user > .flex-1 {
     padding: 0.55rem 0.95rem;
     transform: rotate(1.5deg);
 }
-/* ⚠ Le dégradé ci-dessus est CLAIR et n'avait pas de variante sombre : en
-   mode sombre --prose-body passe au blanc cassé, donc texte presque blanc sur
-   rose/cyan pâle. On garde les deux teintes de la signature, en version
-   profonde, et on ré-assombrit l'encre. */
+/* ⚠ The gradient above is LIGHT: in dark mode --prose-body turns off-white,
+   almost white text on pale pink and cyan. Both signature hues stay, in a deep
+   version, with a light ink. */
 body.elpis-skin-pingouins.elpis-app-dark .elpis-msg-user > .flex-1 {
     background: linear-gradient(135deg, #3d0f33, #0b2f3d) !important;
     color: var(--text-800);
@@ -176,7 +162,7 @@ body.elpis-skin-pingouins .elpis-msg-assistant > .flex-1 {
     transform: rotate(-1deg);
 }
 
-/* ───────────────────────────── ZONE DE SAISIE ───────────────────────────── */
+/* ──────────────────────────────── COMPOSER ──────────────────────────────── */
 body.elpis-skin-pingouins .elpis-compose-card {
     background: var(--surface) !important;
     border: 3px solid var(--tr-cyan) !important;
@@ -190,14 +176,13 @@ body.elpis-skin-pingouins .elpis-compose-card .bg-blue-600 {
     border-radius: 9999px !important;
 }
 body.elpis-skin-pingouins .elpis-compose-card .hover\:bg-blue-700:hover { background-color: var(--tr-cyan) !important; }
-/* Onglet du dock au ras du bord gauche : la bordure de la carte fait 3 px. */
+/* Tab of the dock flush with the left edge: the border of the card is 3 px. */
 body.elpis-skin-pingouins .elpis-dock-onglet { left: -3px; }
 
-/* Bloc thinking : encadré citron */
+/* Thinking block: lemon frame */
 body.elpis-skin-pingouins [data-think] {
     background: var(--surface-4);
     border: 2px dashed var(--tr-violet);
     border-radius: var(--radius-md);
     padding: 0.4rem 0.7rem;
 }
-

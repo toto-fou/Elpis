@@ -116,7 +116,7 @@ De haut en bas :
 - **Conversations** : vos conversations, de la plus récente à la plus ancienne. La loupe cherche une conversation ; l'icône voisine permet d'en cocher plusieurs. Voir [Les conversations](#les-conversations).
 - **En bas** : votre nom (le menu du compte), la cloche des [Notifications](#notifications), la roue dentée des [Paramètres](#paramètres). Un bouclier s'ajoute si vous êtes administrateur ou modérateur.
 
-Un point de couleur à droite de **MCP** ou de **Sandbox** signale que le panneau est ouvert. Un point à droite d'une conversation signale qu'une réponse y est en cours.
+Un point de couleur à droite de **MCP** ou de **Sandbox** signale que le panneau est ouvert. Une plume à droite d'une conversation signale qu'une réponse s'y écrit. Devant son titre, un dossier désigne la conversation d'un projet ; les autres conversations portent des lignes de texte.
 
 Les entrées **MCP** et **Sandbox** se coupent dans Paramètres › **Fonctionnalités** › **Modules**. Une entrée absente du menu **Plus** n'a pas été ouverte pour votre compte : demandez à votre administrateur.
 
@@ -633,18 +633,18 @@ Chaque échange avec l'assistant est une conversation, gardée dans la barre lat
 
 1. Cliquez sur **Nouveau chat**, en haut de la barre latérale, ou appuyez sur `Ctrl+Maj+O`.
 2. Envoyez votre premier message. La conversation est enregistrée et reçoit un titre, rédigé par le modèle.
-3. Pour y revenir, cliquez sur son titre sous **Conversations**. Les conversations sont rangées par date : **Aujourd'hui**, **Hier**, **7 derniers jours**, **Plus ancien**.
-4. Pour agir sur une conversation, faites un clic droit sur son titre, ou ouvrez le menu **Conversation** (les trois points en haut à droite du fil). Les deux proposent **Renommer…**, **Rechercher**, **Exporter**, **Archiver** et **Supprimer**.
+3. Pour y revenir, cliquez sur son titre sous **Conversations**. Les plus récentes sont en premier.
+4. Pour agir sur une conversation, faites un clic droit sur son titre. Pour la conversation ouverte, le menu **Conversation** (les trois points en haut à droite du fil) fait de même. Les deux proposent **Renommer…**, **Rechercher**, **Exporter**, **Archiver** et **Supprimer**.
 
-Un point à droite d'un titre signale qu'une réponse est en cours dans cette conversation.
+Une plume à droite d'un titre signale qu'une réponse s'écrit dans cette conversation.
 
 ### Retrouver une conversation
 
 [Chercher une conversation par son titre et l'ouvrir](../media/aide/conversations-rechercher.webm)
 
 1. Cliquez sur la loupe **Rechercher un chat**, à droite de **Conversations**.
-2. Tapez quelques lettres du titre. La liste **Résultats** se met à jour à chaque frappe.
-3. Cliquez sur un résultat pour l'ouvrir. `Échap`, ou la croix du champ, ferme la recherche.
+2. Tapez quelques lettres du titre. La liste ne garde que les conversations correspondantes, à chaque frappe.
+3. Cliquez sur une conversation pour l'ouvrir. `Échap`, ou la croix du champ, ferme la recherche.
 
 La recherche porte sur les titres. Pour retrouver un mot dans le texte, ouvrez la conversation et cherchez dedans.
 
@@ -692,8 +692,8 @@ Si des tâches de fond tournent pour cette conversation, la confirmation vous pr
 [Cocher trois conversations et les archiver](../media/aide/conversations-selection.webm)
 
 1. Cliquez sur **Sélectionner**, à côté de la loupe. Une case apparaît devant chaque titre.
-2. Cochez les conversations. La barre latérale indique « 3 sélectionné(s) ».
-3. En bas de la barre latérale, cliquez sur **Archiver (3)** ou sur **Supprimer**.
+2. Cochez les conversations. La barre latérale indique « 3 sélectionnés ».
+3. En bas de la barre latérale, cliquez sur **Archiver** ou sur **Supprimer**.
 
 À savoir :
 
@@ -717,7 +717,7 @@ L'application garde un nombre limité de conversations actives, fixé par l'admi
 
 ### Pour en tirer le maximum
 
-- Le clic droit sur un titre donne le même menu que les trois points : inutile d'ouvrir la conversation pour la renommer, l'archiver ou la supprimer.
+- Le clic droit sur un titre donne son menu : inutile d'ouvrir la conversation pour la renommer, l'archiver ou la supprimer.
 - La recherche de la barre latérale ne lit que les titres. Donnez un titre parlant aux conversations que vous voudrez retrouver.
 - Exportez en **Markdown** pour reprendre l'échange dans un document, en **JSON** pour garder aussi les mesures de chaque réponse.
 - Si une conversation affiche « Cette conversation n'existe plus. », elle a été supprimée depuis un autre onglet ou un autre poste. La liste se met à jour seule.
@@ -1588,8 +1588,8 @@ La cloche, en bas de la barre latérale, vous signale ce qui s'est terminé sans
 
 ### L'essentiel
 
-1. Quand une notification arrive, un message s'affiche en bas à droite et une pastille rouge sur la cloche compte les notifications non lues.
-2. Cliquez sur la cloche. La liste s'ouvre, rangée par date : **Aujourd'hui**, **Hier**, **Cette semaine**, **Plus ancien**.
+1. Quand une notification arrive, un message s'affiche en bas à droite et une pastille sur la cloche compte les notifications non lues.
+2. Cliquez sur la cloche. La liste s'ouvre, la plus récente en premier ; les titres en gras sont les nouvelles.
 3. Cliquez sur une notification pour aller à sa source. Celle d'une routine ouvre la page [Routines](#les-routines) sur cette routine et son journal.
 
 Ouvrir la liste marque tout comme lu : la pastille disparaît.
@@ -1603,8 +1603,8 @@ La réponse d'une conversation que vous avez quittée pendant qu'elle s'écrivai
 ### Gérer la liste
 
 - Au survol d'une notification, deux boutons apparaissent : **Marquer comme non lu** (ou **Marquer comme lu**) et **Supprimer**.
-- **Tout lu** marque toute la liste comme lue.
-- **Effacer** vide la liste. Un message propose **Annuler** pendant quelques secondes.
+- En haut de la liste, la double coche marque tout comme lu.
+- La corbeille vide la liste. Un message propose **Annuler** pendant quelques secondes.
 - **Voir plus**, en bas d'une longue liste, charge les notifications plus anciennes.
 
 ### Pour en tirer le maximum

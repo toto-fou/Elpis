@@ -1,14 +1,13 @@
 /* ================================================================
- *  BRIDGE utilitaires Tailwind → tokens  (les deux modes)
+ *  BRIDGE: Tailwind utilities → tokens (both modes)
  * ================================================================
- *  ``body .bg-white`` (0,1,1) bat le ``.bg-white`` de Tailwind (0,1,0)
- *  quel que soit l'ordre d'injection du CDN runtime. La valeur du token
- *  change selon le mode/skin → une seule règle couvre clair ET sombre.
- *  Ne sont bridgés QUE les utilitaires « solides » dont la valeur claire
- *  par défaut == la couleur native Tailwind (parité garantie — exception
- *  assumée : text-slate-400/500, recalibrés AA via la rampe). Les
- *  états hover/focus/disabled restent gérés dans le bloc sombre plus bas
- *  (le mode clair y garde sa couleur native).
+ *  ``body .bg-white`` (0,1,1) beats Tailwind's ``.bg-white`` (0,1,0)
+ *  whatever the order of the sheets. The value of the token changes
+ *  with the mode and the skin: one rule covers light AND dark.
+ *  ONLY the solid utilities whose light default == the native Tailwind
+ *  colour are bridged (known exception: text-slate-400/500, set to AA
+ *  through the ramp). hover/focus/disabled states stay in the dark
+ *  block below (light keeps its native colour).
  * ================================================================ */
 body .bg-white          { background-color: var(--surface); }
 body .bg-slate-50       { background-color: var(--surface-2); }
@@ -26,27 +25,23 @@ body .text-slate-600    { color: var(--text-600); }
 body .text-slate-500    { color: var(--text-500); }
 body .text-slate-400    { color: var(--text-400); }
 body .text-slate-300    { color: var(--text-300); }
-/* Chrome ÉDITEUR (racine ``bg-[#1e1e1e]``, sombre par défaut) : la rampe
-   --text-300/400 est calibrée pour surfaces claires — on ré-asserte les
-   gris clairs d'origine. Le scope ``.elpis-editor-light`` (plus bas dans le
-   fichier, même spécificité donc gagnant) reprend la main en éditeur clair. */
+/* EDITOR chrome (``bg-[#1e1e1e]`` root, dark by default): the --text-300/400
+   ramp is meant for light surfaces, so the original light greys are set again.
+   ``.elpis-editor-light`` (below, same specificity) takes over in the light
+   editor. */
 .bg-\[\#1e1e1e\] .text-slate-300 { color: #cbd5e1; }
 .bg-\[\#1e1e1e\] .text-slate-400 { color: #94a3b8; }
 
-/* ── Bridge SÉMANTIQUE ─────────────────────────
-   Utilitaires accent/statut re-mappés sur les familles --accent / --ok /
-   --warn / --danger (valeurs claires == Tailwind natif → parité pixel en
-   Ardoise clair ; valeurs sombres via ``body.elpis-dark-surface``). Les
-   skins n'ont plus qu'à redéfinir les tokens ; leurs énumérations
-   historiques (0,2,1) restent prioritaires là où elles subsistent.
-   Rings : on pilote ``--tw-ring-color`` (consommée par la box-shadow
-   ring de Tailwind). */
-/* Accent (bleu). Les fonds PLEINS portent aussi ``color: var(--accent-fg)`` :
-   parité en Ardoise (le markup paire déjà text-white, --accent-fg = #fff),
-   et indispensable aux skins dont l'accent s'inverse (llamacpp sombre :
-   primary CLAIR → texte encre) ou s'éclaircit (elpis or → texte ivoire). */
+/* ── SEMANTIC bridge ─────────────────────────
+   Accent and status utilities mapped to the --accent / --ok / --warn / --danger
+   families (light values == native Tailwind; dark values through
+   ``body.elpis-dark-surface``): a skin only sets the tokens. Rings go through
+   ``--tw-ring-color``, read by the ring box-shadow of Tailwind. */
+/* Accent (blue). SOLID backgrounds also carry ``color: var(--accent-fg)``: the
+   same as text-white in Ardoise, and needed by the skins whose accent is
+   inverted (llamacpp in dark: LIGHT primary → ink text) or lighter (elpis gold
+   → ivory text). */
 body .bg-blue-600        { background-color: var(--accent); color: var(--accent-fg); }
-body .hover\:bg-blue-600:hover { background-color: var(--accent); }
 body .border-blue-600    { border-color: var(--accent); }
 body .accent-blue-600    { accent-color: var(--accent); }
 body .bg-blue-700        { background-color: var(--accent-strong); color: var(--accent-fg); }
@@ -59,7 +54,6 @@ body .focus\:border-blue-500:focus { border-color: var(--accent-500); }
 body .bg-blue-400        { background-color: var(--accent-400); }
 body .border-blue-400    { border-color: var(--accent-400); }
 body .text-blue-400      { color: var(--accent-400); }
-body .focus\:border-blue-400:focus { border-color: var(--accent-400); }
 body .text-blue-300      { color: var(--accent-300); }
 body .border-blue-300    { border-color: var(--accent-300); }
 body .hover\:border-blue-300:hover { border-color: var(--accent-300); }
@@ -75,19 +69,17 @@ body .ring-blue-200      { --tw-ring-color: var(--accent-border); }
 body .ring-blue-400      { --tw-ring-color: var(--accent-ring); }
 body .ring-blue-500      { --tw-ring-color: var(--accent-ring); }
 body .focus\:ring-blue-500:focus { --tw-ring-color: var(--accent-ring); }
-/* Toggles (peer-checked) : classe compilée en (0,3,0) → préfixe ``body``
-   pour battre le CDN quel que soit l'ordre d'injection. Les deux formes
-   de markup (.peer explicite / input direct) sont couvertes. */
+/* Toggles (peer-checked): compiled as (0,3,0), hence the ``body`` prefix. Both
+   forms of markup (explicit .peer / direct input) are covered. */
 body .peer:checked ~ .peer-checked\:bg-blue-600,
 body input:checked ~ .peer-checked\:bg-blue-600 { background-color: var(--accent); }
 body .peer:checked ~ .peer-checked\:border-blue-600,
 body input:checked ~ .peer-checked\:border-blue-600 { border-color: var(--accent); }
 body .peer:checked ~ .peer-checked\:bg-green-600,
 body input:checked ~ .peer-checked\:bg-green-600 { background-color: var(--ok); }
-/* OK / succès (emerald + green fusionnés) — fonds pleins : cf. note accent. */
+/* OK / success (emerald and green merged); solid backgrounds: see the accent. */
 body .bg-emerald-600     { background-color: var(--ok); color: var(--ok-fg); }
 body .bg-green-600       { background-color: var(--ok); color: var(--ok-fg); }
-body .hover\:bg-emerald-700:hover { background-color: var(--ok-strong); }
 body .bg-emerald-500     { background-color: var(--ok-soft); }
 body .text-emerald-500   { color: var(--ok-soft); }
 body .text-emerald-400   { color: var(--ok-400); }
@@ -111,8 +103,7 @@ body .text-amber-700     { color: var(--warn-text-strong); }
 body .bg-amber-50        { background-color: var(--warn-surface); }
 body .bg-amber-100       { background-color: var(--warn-surface-2); }
 body .border-amber-200   { border-color: var(--warn-border); }
-/* Danger (rouge) — mappé sur la famille --danger-* EXISTANTE (parité
-   exacte en clair ; en sombre les valeurs passent claire-sur-sombre). */
+/* Danger (red), mapped to the --danger-* family (light on dark in dark mode). */
 body .text-red-700       { color: var(--danger-strong); }
 body .text-red-600       { color: var(--danger-text); }
 body .text-red-500       { color: var(--danger-icon-fg); }
@@ -122,10 +113,10 @@ body .bg-red-100         { background-color: var(--danger-icon-bg); }
 body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     background-color: var(--app-bg);
-    /* Texte hérité : les <body> ne portent plus ``text-slate-800`` (une
-       classe Tailwind battrait cette règle et gèlerait le skin). */
+    /* Inherited text: <body> no longer carries ``text-slate-800``, which would
+       beat this rule and freeze the skin. */
     color: var(--text-800);
-    /* Contrôles natifs (checkbox/radio/range/progress) sur l'accent du skin. */
+    /* Native controls (checkbox/radio/range/progress) take the accent of the skin. */
     accent-color: var(--accent);
 }
 
@@ -137,15 +128,13 @@ body {
 @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
-/* ── Libellé vivant (composant LibelleVivant, .mem-wave) ──────────────────
-   Libellé d'un tour qui réfléchit, travaille ou écrit en mémoire : texte
-   normal en --text-400, balayé par un éclat --text-800 (état de progression,
-   sur la rampe de texte, pas un dégradé décoratif). L'éclat est une fenêtre
-   à bords adoucis qui glisse de gauche à droite et laisse voir une copie du
-   texte en couleur d'éclat qui glisse en sens inverse de la même distance :
-   la copie reste immobile sur le libellé, seule la fenêtre la révèle. Seuls
-   transform s'animent (compositeur). Fenêtre = 50 % du libellé, copie = 100 %.
-   Reduced-motion : balayage ralenti (cf. bloc dédié). */
+/* ── Live label (LiveLabel component, .mem-wave) ──────────────────────────
+   Label of a turn that thinks, works or writes to memory: text in --text-400,
+   swept by a --text-800 glint. The glint is a window with soft edges that glides
+   from left to right over a copy of the text in the glint colour; the copy glides
+   the other way by the same distance, so it stays still over the label. Only
+   transforms are animated. Window = 50 % of the label, copy = 100 %. Slower under
+   reduced motion (see its block). */
 .mem-wave {
     position: relative;
     contain: paint;
@@ -195,8 +184,8 @@ body {
 .markdown-body a { color: var(--prose-link); text-decoration: none; font-weight: 500; }
 .markdown-body a:hover { color: var(--prose-link-hover); text-decoration: underline; }
 
-/* Image EXTERNE neutralisée dans le markdown (anti-exfiltration, cf. rendu/purification.ts) : rendue comme un chip-lien cliquable au lieu d'un
-   chargement automatique. Hérite des couleurs de lien du skin. */
+/* EXTERNAL image blocked in the Markdown (no exfiltration, see features/chat/render/sanitizing.ts): a
+   link chip to click instead of an automatic load, in the link colours of the skin. */
 .elpis-ext-img {
     display: inline-flex;
     align-items: center;
@@ -211,12 +200,12 @@ body {
 }
 .elpis-ext-img:hover { opacity: 1; }
 
-/* Guide de la fenêtre d'aide : une section par écran, titres hiérarchisés. */
+/* Guide of the help window: one section per screen, headings by level. */
 .aide-guide > h2:first-child { margin-top: 0; font-size: 1.5rem; line-height: 1.25; }
 .aide-guide h3 { font-size: 1.125rem; margin-top: 2em; }
 .aide-guide h4 { font-size: 1rem; font-weight: 600; margin-top: 1.5em; margin-bottom: 0.5em; color: var(--prose-heading); }
 
-/* Clip de démonstration du guide (fenêtre d'aide, features/settings/aide-rendu.ts) : cadre 16:10 réservé avant le chargement, repère de lecture tant que le clip est en pause. */
+/* Demonstration clip of the guide (help window, features/settings/help-render.ts): 16:10 frame reserved before it loads, play mark while it is paused. */
 .aide-clip { margin: 1rem 0 1.5rem; }
 .aide-clip-cadre {
     position: relative;
@@ -249,7 +238,7 @@ body {
     .aide-clip-repere { transition: opacity 0.15s ease; }
 }
 
-/* Accessibilité : label lu par les lecteurs d'écran mais invisible */
+/* Label read by screen readers, invisible */
 .sr-only {
     position: absolute !important;
     width: 1px !important;
@@ -262,7 +251,7 @@ body {
     border: 0 !important;
 }
 
-/* Wrapper du bloc de code. Pas de overflow:hidden (casserait le sticky). */
+/* Wrapper of the code block. No overflow:hidden (it would break the sticky header). */
 .code-wrapper {
     margin: 1.25rem 0;
     border-radius: 0.75rem;
@@ -273,8 +262,7 @@ body {
     position: relative;
 }
 
-/* Header statique (plus sticky) — contient juste le langage et le bouton preview
-   éventuel. Disparaît naturellement quand on scrolle. */
+/* Static header: the language and, if any, the preview button. */
 .code-header {
     display: flex;
     align-items: center;
@@ -317,12 +305,10 @@ body {
     font-family: "JetBrains Mono", Consolas, Monaco, "Andale Mono", monospace;
 }
 
-/* Le ``<code>`` d'un bloc n'a PAS de fond propre : il hérite de celui du bloc.
-   Le thème vendorisé pose ``.hljs { background: #0d1117 }`` — sans cette
-   ré-assertion, la zone de texte se repeint d'un gris différent de son cadre
-   et dessine une bordure parasite (bordure parasite). Il faut
-   ``pre code.hljs`` : ``pre code`` seul (0,0,2) perd contre ``.hljs`` (0,1,0).
-   Vaut dans les DEUX modes — le bloc est sombre dans les deux. */
+/* The ``<code>`` of a block has NO background of its own. The vendored theme sets
+   ``.hljs { background: #0d1117 }``: without this rule, the text area shows a grey
+   border inside its frame. ``pre code.hljs`` is needed: ``pre code`` alone (0,0,2)
+   loses against ``.hljs`` (0,1,0). In BOTH modes: the block is dark in both. */
 pre code.hljs,
 pre code {
     background: transparent;
@@ -339,11 +325,9 @@ pre code {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* Narration intermédiaire (« journal de travail ») dans le conteneur
-   « Travail de l'assistant » : plus petite et grisée que la réponse
-   finale. Couleurs via tokens (--text-500) → dark + skins couverts. */
+/* Narration between tools (work log), in the "Assistant's work" container:
+   smaller and greyer than the final reply. */
 .markdown-body--worklog { font-size: 0.83rem; color: var(--text-500); }
 .markdown-body--worklog p { margin-bottom: 0.5em; }
 .markdown-body--worklog h1, .markdown-body--worklog h2, .markdown-body--worklog h3,
 .markdown-body--worklog strong { color: var(--text-500); }
-

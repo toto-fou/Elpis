@@ -34,7 +34,7 @@ then by each theme.
 | Warning | `--warn*` | pending, to watch |
 | Danger | `--danger-surface`, `--danger-border(-soft)`, `--danger-text`, `--danger-strong`, `--danger-icon-bg/fg` | error, destructive action |
 | Admin role | `--role-admin-text/surface/border` | role badge only |
-| Rail | `--rail-bg`, `--rail-bg-2`, `--rail-border`, `--rail-text(-strong)`, `--rail-muted`, `--rail-hover`, `--rail-active-bg`… | sidebars (chat and console), dark by default |
+| Rail | `--rail-bg`, `--rail-bg-2`, `--rail-border`, `--rail-text(-strong)`, `--rail-muted`, `--rail-hover`, `--rail-active-bg`… | sidebars (chat and console), dark by default; the chat's derives its fills from the text and the accent (a personal skin keeps its own), and takes `--rail-fill` (a gradient) and `--rail-radius` from a skin |
 | Code | `--code-bg`, `--code-fg`, `--code-border`, `--code-header-bg/fg`, `--code-inline-*` | code blocks (dark in both modes) and inline code |
 | Prose | `--prose-body`, `--prose-heading`, `--prose-strong`, `--prose-link(-hover)` | Markdown rendering of messages |
 | Misc | `--toast-*`, `--hl-bg/fg`, `--scrollbar-*` | toasts (stable inverted surface), search highlight, scrollbars |
@@ -167,7 +167,7 @@ De facto scale, to follow so a new layer finds its place:
   console (the rows of its grid, `.np-depli`) and of the activity dock above the
   composer (`elpis-dock` transition: fixed height, the chat follows), both cut
   under reduced motion.
-- Sliding panels (`.elpis-slide-panel`: history rail, console rail, MCP,
+- Sliding panels (`.elpis-slide-panel`: chat sidebar, console rail, MCP,
   Generation, editor) glide to their width (`--duree-longue` to open, `--duree`
   to close), and the chat column and the composer follow frame by frame: a
   width set at once reads as a jump. This is affordable because the thread is
@@ -175,9 +175,10 @@ De facto scale, to follow so a new layer finds its place:
   over 25 ms per gesture, none over 50). The panel's content keeps its final
   width, clipped by the panel, so it is not laid out again while the panel
   moves; it enters with the named transition `volet` (opacity on the transition
-  root, `transform` on its children; rails from the left, right panels from the
-  right) and leaves the same way. The rails get their width from a CSS
-  transition; a panel that is itself the transition root is driven by
+  root, `transform` on its children, from the left) and leaves the same way. The
+  console rail gets its width from a CSS transition; the chat sidebar takes its
+  width at once and glides by `translate`, the page with it (`slideRail`,
+  `features/common/glide.ts`); a panel that is itself the transition root is driven by
   `features/common/slide-panel.ts`, which also hands the focus over. A panel wider
   than 550 px glides proportionally longer, up to 1.5 times (the editor on a
   wide screen: 390 ms to open, 300 ms to close): at equal duration it would move
@@ -257,6 +258,14 @@ Composition rules:
 
 - **No card in a card**: one section = one surface; the objects of a list
   are rows, a complex object opens in a drawer or an inline editor.
+- **Chat sidebar** (`elpis-rail-*`, `css/rail.css`): one grid. Rows and buttons
+  are 32 px tall (New chat and the account, 40), icons centred at 24 px, texts start at 44 px; what is added on
+  the right goes in the columns centred at 24, 56 and 88 px from the edge.
+  Folded (56 px), the first column stays. Its menus are one
+  bubble (`.elpis-bubble`), in its colours and with its rows, held to their button
+  by a tip: More beside it, the account above its name, the
+  notifications above the bell and to the right, over the page. The menu
+  of a conversation has no button: a right click opens it at the pointer.
 - **Setting row**: short label on the left (detail in `title`), control
   sized to the data on the right, unit as a suffix.
 - **Buttons**: one family; a single primary (accent) button per screen;

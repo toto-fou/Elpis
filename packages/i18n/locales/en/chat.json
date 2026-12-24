@@ -144,9 +144,7 @@
       "unread_other": "{{count}} unread notification(s)",
       "title": "Notifications",
       "mark_all_title": "Mark all as read",
-      "mark_all": "All read",
       "clear_title": "Clear all notifications (can be undone)",
-      "clear": "Clear",
       "load_failed": "Could not load.",
       "empty": "Your routines will appear here.",
       "unread_prefix": "Unread:",
@@ -162,8 +160,7 @@
     },
     "more_menu": {
       "label": "More",
-      "title": "More — {{pages}}",
-      "title_open": "More — {{pages}} ({{page}} open)"
+      "title": "More — {{pages}}"
     },
     "dock": {
       "state": {
@@ -238,6 +235,7 @@
       "collapse_panel": "Collapse the panel",
       "new_chat_title": "New chat (Ctrl+Shift+O)",
       "new_chat": "New chat",
+      "new_chat_keys": "Ctrl Shift O",
       "search": "Search",
       "mcp_on": "MCP — enabled",
       "mcp": "MCP",
@@ -254,12 +252,9 @@
       "search_close": "Close the search",
       "select": "Select",
       "end_selection": "End selection",
-      "results": "Results",
       "searching": "Searching…",
       "no_results": "No results",
-      "empty": "No chats yet.{br}Start with {new-chat}.",
-      "archive_count": "Archive ({{count}})",
-      "delete": "Delete"
+      "empty": "No chats yet.{br}Start with {new-chat}."
     },
     "model_menu": {
       "label": "Model",

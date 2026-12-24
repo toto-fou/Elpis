@@ -12,13 +12,13 @@ interface OutsideClickState {
   readonly showNotifPanel: Ref<boolean>;
 }
 
-/** Closes what is open when the click lands outside its anchor (reference element or `data-…` attribute). */
+/** Closes what is open when the click lands outside its anchor (reference element or `data-…` attribute), even if it removes what it lands on. */
 export function createOutsideClick(s: OutsideClickState): (e: MouseEvent) => void {
   return (e) => {
-    const target = e.target instanceof Element ? e.target : null;
-    const outside = (selector: string): boolean => !target?.closest(selector);
-    const outsideOf = (el: HTMLElement | null | undefined): boolean =>
-      !!el && !el.contains(e.target as Node | null);
+    const path = e.composedPath();
+    const outside = (selector: string): boolean =>
+      !path.some((node) => node instanceof Element && node.matches(selector));
+    const outsideOf = (el: HTMLElement | null | undefined): boolean => !!el && !path.includes(el);
     if (s.isMenuOpen()) s.closeMenu();
     const chat = s.modules.chat;
     if (chat) {

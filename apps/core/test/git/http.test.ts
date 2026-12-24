@@ -107,7 +107,7 @@ describe("httpJson against a fake server (loopback allowed here only)", () => {
     const r = await httpJson(`http://depot-inconnu.test:${port}/same-host`, {
       ...options(),
       ssrfAllowHosts: [`depot-inconnu.test:${port}`],
-      resoudre: (h) => {
+      resolve: (h) => {
         resolutions.push(h);
         return Promise.resolve(["127.0.0.1"]);
       },
@@ -148,7 +148,7 @@ describe("httpJson against a fake server (loopback allowed here only)", () => {
       const host = `localhost:${(tls.address() as AddressInfo).port}`;
       const r = await httpJson(`https://${host}/x`, {
         ssrfAllowHosts: [host],
-        resoudre: () => Promise.resolve(["127.0.0.1"]),
+        resolve: () => Promise.resolve(["127.0.0.1"]),
       });
       expect(r).toEqual({ ok: false, status: 0, error: expect.stringContaining(`Network: ${NOT_TRUSTED}`) });
     } finally {
@@ -186,7 +186,7 @@ describe("httpJson against a fake server (loopback allowed here only)", () => {
   ])("no request that reaches a server: %s", async (url, error) => {
     const r = await httpJson(url, {
       ssrfAllowHosts: ["depot.lan\\.ailleurs.example", "127.0.0.1:1"],
-      resoudre: () => Promise.resolve(["10.0.0.9"]),
+      resolve: () => Promise.resolve(["10.0.0.9"]),
     });
     expect(r).toEqual({ ok: false, status: 0, error });
   });
@@ -299,7 +299,7 @@ describe("httpJson, strict policy", () => {
     expect(
       await httpJson("http://depot.lan/x", {
         ssrfAllowHosts: ["depot.lan"],
-        resoudre: () => Promise.resolve(["169.254.169.254"]),
+        resolve: () => Promise.resolve(["169.254.169.254"]),
       }),
     ).toEqual({ ok: false, status: 0, error: "blocked: resolves_to_blocked (169.254.169.254)" });
   });

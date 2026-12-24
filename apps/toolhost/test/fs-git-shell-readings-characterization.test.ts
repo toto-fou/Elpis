@@ -6,8 +6,8 @@ import type { ContexteAppel } from "@elpis/mcp-tools";
 
 import { AgentError, GitResult } from "../src/files";
 import type { AgentClient } from "../src/files";
-import { Espace } from "../src/mcp/espace";
-import type { FoundEntry } from "../src/mcp/espace";
+import { Space } from "../src/mcp/space";
+import type { FoundEntry } from "../src/mcp/space";
 import { statEntree } from "../src/mcp/fs/acces";
 import { outline, trouverReferences } from "../src/mcp/fs/code";
 import { trouverAvecContexte } from "../src/mcp/fs/edition";
@@ -26,7 +26,7 @@ const folder = (p: string) =>
   ({ path: p, kind: "dir", link: false, size: "0", mtime_ns: "0", mode: 0o755, ino: "1", dev: 1 }) as const;
 
 /** A `/work` whose agent answers from a script: git replies by joined arguments, files by path, every other path a folder. */
-class ScriptedSpace extends Espace {
+class ScriptedSpace extends Space {
   private readonly gits: Readonly<Record<string, { rc?: number; out?: string; err?: string }>>;
   private readonly files: Readonly<Record<string, string | Buffer | AgentError>>;
 
@@ -50,7 +50,7 @@ class ScriptedSpace extends Espace {
     return new GitResult({ returncode: s.rc ?? 0, stdout: s.out ?? "", stderr: s.err ?? "" });
   }
 
-  override async lire(rel: string) {
+  override async read(rel: string) {
     const f = this.files[rel] ?? new AgentError("not_found", "absent");
     if (f instanceof AgentError) throw f;
     const data = typeof f === "string" ? Buffer.from(f, "utf8") : f;
@@ -58,7 +58,7 @@ class ScriptedSpace extends Espace {
   }
 }
 
-const account = (s: Espace): GitAccount =>
+const account = (s: Space): GitAccount =>
   new GitAccount("alice", s, {
     gitCredential: async () => null,
     connectorScopes: async () => [],

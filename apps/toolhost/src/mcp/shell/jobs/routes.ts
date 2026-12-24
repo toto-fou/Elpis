@@ -8,8 +8,8 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
 import type { DefinitionRoute, Famille } from "../../../app";
-import type { CompteSigne } from "../../../rappel";
-import { reponseJson } from "../../../socle";
+import type { SignedAccount } from "../../../callback";
+import { jsonReply } from "../../../base";
 import { agentJobs, ID_JOB, reglagesShellJob } from "./outil";
 import type { AgentJobs } from "./outil";
 import type { VeilleurJobs } from "./veilleur";
@@ -31,18 +31,18 @@ const killBodySchema = z.object({
 interface DependancesRoutesJobs {
   readonly veilleur: () => VeilleurJobs | null;
   /** Agent du bac du compte ; défaut : l'instance du registre (profil inchangé), appelée en mode passif. */
-  readonly agent?: (compte: CompteSigne) => Promise<AgentJobs>;
+  readonly agent?: (compte: SignedAccount) => Promise<AgentJobs>;
 }
 
 /** Agent du bac d'un compte (registre du process), sans démarrer le conteneur ici. */
-async function agentDuCompte(compte: CompteSigne): Promise<AgentJobs> {
+async function agentDuCompte(compte: SignedAccount): Promise<AgentJobs> {
   return agentJobs(
     getUserSandbox(compte.user_id, compte.username, await racineTravail(compte.username)).agent,
   );
 }
 
 /** Compte de l'enveloppe signée (vérifiée par la porte). */
-function compteDe(requete: FastifyRequest): CompteSigne {
+function compteDe(requete: FastifyRequest): SignedAccount {
   const id = requete.identite;
   if (!id || id.user_id <= 0 || !id.username)
     throw new HttpError(401, "enveloppe d'identité absente ou invalide");
@@ -109,7 +109,7 @@ async function arreter(
     const r = issues[i];
     return typeof r === "object" ? r : { job_id: id, killed_pids: [], state: "lost" };
   });
-  return reponseJson(reponse, { ok: true, results });
+  return jsonReply(reponse, { ok: true, results });
 }
 
 /** `POST /api/internal/jobs/watch` : veille du compte (re)démarrée si elle ne tourne pas (idempotent) → `{ok, watching}`. */
@@ -122,7 +122,7 @@ async function veiller(
   const c = parseBody(requete, watchBodySchema);
   const v = dep.veilleur();
   const ids = c.job_ids.filter((id) => ID_JOB.test(id));
-  return reponseJson(reponse, { ok: true, watching: v !== null && v.veiller(compte, ids, c.since_seq) });
+  return jsonReply(reponse, { ok: true, watching: v !== null && v.veiller(compte, ids, c.since_seq) });
 }
 
 function routesJobs(dep: DependancesRoutesJobs): DefinitionRoute[] {

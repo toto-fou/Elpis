@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { mergeUserSettings } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { brancherGardeUrl } from "@elpis/mcp";
@@ -96,7 +96,7 @@ export async function creerBanc(): Promise<Banc> {
   const dossier = mkdtempSync(join(tmpdir(), "elpis-jobs-"));
   reglerJournalPourTests({ dossier: join(dossier, "runs"), balayage: false });
   const t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   for (const nom of ["alice", "bob"])
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES(?, 's', 'h', 0, 0)",

@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { HttpError } from "@elpis/common";
-import { configFileOf, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { configFileOf, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -203,7 +203,7 @@ describe("voice: routes replayed from the recording (fake LAN services)", () => 
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const nom of ["alice", "bob"])
       await t.base.run(
         "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES(?,?,?,?,0)",
@@ -211,7 +211,7 @@ describe("voice: routes replayed from the recording (fake LAN services)", () => 
       );
     dossier = mkdtempSync(path.join(tmpdir(), "elpis-voix-"));
     writeFileSync(path.join(dossier, "config.json"), "{}");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
     invalidateConfigCache();
     lan = await FauxLan.demarrer();
     ferme = await portFerme();
@@ -361,10 +361,10 @@ describe("voix : créneaux, débit et gardes", () => {
         voice: { enabled: true, stt: { endpoint_url: "http://stt" }, tts: { endpoint_url: "http://tts" } },
       }),
     );
-    const restaurer = surchargerConfig({ CONFIG_JSON_PATH: path.join(d, "config.json") });
+    const restaurer = overrideConfig({ CONFIG_JSON_PATH: path.join(d, "config.json") });
     invalidateConfigCache();
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin, settings_json) VALUES(?,?,?,?,0,?)",
       ["alice", "s", "h", 0, '{"voice_input_enabled": true, "voice_reply_enabled": true}'],
@@ -407,7 +407,7 @@ describe("voix : créneaux, débit et gardes", () => {
 
   it("un anonyme est refusé avant toute validation (écart E15)", async () => {
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const app = await appTest({
       familles: [creerFamilleVoix({ base: t.base })],
       gardes: {

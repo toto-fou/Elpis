@@ -12,19 +12,13 @@ import { brancherJournal } from "@elpis/common";
 
 import { configFileSchema, parseConfigFile, UNREADABLE } from "../src/config-file-schema";
 import { envFlag, envInt } from "../src/env";
-import {
-  calculerReglages,
-  configFile,
-  configFileOf,
-  reinitialiserCaches,
-  surchargerConfig,
-} from "../src/index";
+import { computeSettings, configFile, configFileOf, resetCaches, overrideConfig } from "../src/index";
 
 const RACINE = realpathSync(path.resolve(import.meta.dirname, "..", "..", ".."));
 const warnings: string[] = [];
 
 beforeEach(() => {
-  reinitialiserCaches();
+  resetCaches();
   warnings.length = 0;
   const keep =
     (level: string) =>
@@ -41,7 +35,7 @@ beforeEach(() => {
 
 afterEach(() => {
   brancherJournal(null);
-  reinitialiserCaches();
+  resetCaches();
 });
 
 const read = (raw: unknown) => parseConfigFile(raw);
@@ -264,7 +258,7 @@ describe("accepted forms", () => {
     expect(fallbacks).toEqual([]);
     expect(file.desktop.agent_timeout_sec).toBe(12);
     for (const key of Object.keys(retired)) expect(Object.keys(file.desktop)).not.toContain(key);
-    const { reglages } = calculerReglages(
+    const { reglages } = computeSettings(
       { APP_SERVICE: "toolhost", APP_REPLAY_SELF_HEAL_MAX: "1", APP_DESKTOP_STUDIO_MAX_NODES: "99" },
       { desktop: { ...retired, agent_timeout_sec: 12 } },
       RACINE,
@@ -510,7 +504,7 @@ describe("a fallback is warned once while it keeps failing, by path, never with 
   beforeEach(() => {
     dir = realpathSync(mkdtempSync(path.join(DOSSIER_TEST, "report-")));
     file = path.join(dir, "config.json");
-    restore = surchargerConfig({ CONFIG_JSON_PATH: file });
+    restore = overrideConfig({ CONFIG_JSON_PATH: file });
   });
 
   afterEach(() => restore());
@@ -531,7 +525,7 @@ describe("a fallback is warned once while it keeps failing, by path, never with 
       write({ llama: { timeout_sec: SECRET } });
       configFile();
     }
-    calculerReglages({ APP_SERVICE: "toolhost" }, { llama: { timeout_sec: SECRET } }, RACINE, file);
+    computeSettings({ APP_SERVICE: "toolhost" }, { llama: { timeout_sec: SECRET } }, RACINE, file);
     expect(warnings).toHaveLength(1);
     write({ llama: { timeout_sec: 30 } });
     configFile();
@@ -563,7 +557,7 @@ describe("a fallback is warned once while it keeps failing, by path, never with 
     envInt({ APP_DB_POOL_MAX: "x" }, "APP_DB_POOL_MAX");
     envInt({ APP_DB_POOL_MAX: "x" }, "APP_DB_POOL_MAX");
     expect(warnings).toHaveLength(1);
-    reinitialiserCaches();
+    resetCaches();
     envInt({ APP_DB_POOL_MAX: "x" }, "APP_DB_POOL_MAX");
     expect(warnings).toHaveLength(2);
   });

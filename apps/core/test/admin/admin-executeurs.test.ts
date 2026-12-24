@@ -29,12 +29,12 @@ import {
 import { adresseIpOuNul } from "@elpis/common";
 import type { AdresseIp } from "@elpis/common";
 import { DEFAUTS_SEUILS_DISQUE } from "@elpis/contracts";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetAuditConfiguration } from "@elpis/security";
 import type { HoteMachine } from "@elpis/security";
 import { avecVerrou } from "@elpis/locks";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
@@ -49,15 +49,15 @@ import {
 } from "../../src/admin/executeurs";
 import { DEFAUTS_JOBS } from "../../src/jobs/reglages";
 import { remplacerBase } from "../../src/base";
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import { creerFamilleAdminExecuteurs } from "../../src/admin/routes-executeurs";
-import { configParDefaut, creerAppToolhost } from "@elpis/toolhost";
-import { delaisDocker, routesConsole } from "@elpis/toolhost/test";
+import { defaultConfig, creerAppToolhost } from "@elpis/toolhost";
+import { dockerTimeouts, consoleRoutes } from "@elpis/toolhost/test";
 import { appTest, journalMuet, lignesAuditRecentes } from "../aides";
 import { FauxServeur } from "../llm/faux-serveur";
 import type { RequeteRecue } from "../llm/faux-serveur";
 import { configuredImage, executorsSection, profilReseauDepuis } from "@elpis/sandbox/test";
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 
 type Dict = Record<string, unknown>;
 
@@ -101,7 +101,7 @@ const T = 1_791_331_200;
 const T0 = 1_800_000_000.5;
 const ACTEUR = { id: 1, username: "admin" };
 const SECRET = "secret-de-test";
-const DELAIS_AVANT = { ...delaisDocker };
+const DELAIS_AVANT = { ...dockerTimeouts };
 const ENV = [
   "FAUX_DOCKER",
   "PATH",
@@ -116,7 +116,7 @@ afterAll(() => {
     if (valeur === undefined) delete process.env[nom];
     else process.env[nom] = valeur;
   }
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
 });
 
 function cookie(uid: number): string {
@@ -213,7 +213,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
       revoquerOauth: async () => 0,
       maintenant: () => T,
     };
-    const c = await composer(mode, t.base, journalMuet, dep);
+    const c = await composeCore(mode, t.base, journalMuet, dep);
     const familles = c.familles.map((f) =>
       f.nom === "admin-executeurs"
         ? creerFamilleAdminExecuteurs({
@@ -306,20 +306,20 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     process.env["ELPIS_SANDBOX_IMAGE_TAR"] = path.join(d, "archive.tar.gz");
     process.env["APP_MCP_MANIFEST"] = path.join(d, "mcp.json");
     process.env["ELPIS_AUDIT_DIR"] = path.join(d, "audit");
-    oublierConfigurationAudit();
-    oublierManifeste();
-    restaurer = surchargerConfig({
+    forgetAuditConfiguration();
+    forgetManifest();
+    restaurer = overrideConfig({
       CONFIG_JSON_PATH: path.join(d, "config.json"),
       SANDBOX_DIR: path.join(d, "sb"),
     });
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await peupler(t.base);
     remplacerBase(t.base);
     hotes = await FauxServeur.demarrer({ "*": repondreHote });
     hoteOutils = await creerAppToolhost({
-      tc: { ...configParDefaut(), token: SECRET },
-      familles: [{ nom: "bac", routes: routesConsole() }],
+      tc: { ...defaultConfig(), token: SECRET },
+      familles: [{ nom: "bac", routes: consoleRoutes() }],
       journal: journalMuet,
     });
     await hoteOutils.listen({ host: "127.0.0.1", port: 0 });
@@ -345,12 +345,12 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
 
   afterEach(async () => {
     vi.useRealTimers();
-    Object.assign(delaisDocker, DELAIS_AVANT);
+    Object.assign(dockerTimeouts, DELAIS_AVANT);
     await app.close();
     await hoteOutils.close();
     restaurer();
     remplacerBase(undefined);
-    oublierManifeste();
+    forgetManifest();
     await hotes.arreter();
     await t.fermer();
     rmSync(d, { recursive: true, force: true });
@@ -546,7 +546,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
   });
 
   it("délais Docker : démon muet = daemon_ok faux et processus tué, `docker ps` muet = 502", async () => {
-    Object.assign(delaisDocker, { version: 200, ps: 200 });
+    Object.assign(dockerTimeouts, { version: 200, ps: 200 });
     preparer("DOCKER", { "version.dort": "5", "ps-a.dort": "5" });
     const debut = performance.now();
     const sante = await appel(1, "GET", "/api/admin/executors/healthcheck");
@@ -878,7 +878,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
       expect((await etat()).corps["remote_toolhosts"]).toBe(false);
       const declarer = (hotesOutils: Dict): void => {
         preparer("MCP", { toolHosts: hotesOutils, mcpServers: {} });
-        oublierManifeste();
+        forgetManifest();
       };
       declarer({ main: { url: "{h}" }, voisin: { url: "http://192.0.2.10:8765" } });
       expect((await etat()).corps["remote_toolhosts"]).toBe(false);

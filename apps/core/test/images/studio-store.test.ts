@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createUser } from "@elpis/auth";
-import { configFileOf, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { configFileOf, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -46,9 +46,9 @@ describe.each(ENGINES)("versions and pending variants in the store (%s)", (engin
   beforeEach(async () => {
     t = ouvrirBaseDeTest(engine);
     base = t.base;
-    await initialiserBase(base);
+    await initDb(base);
     folder = mkdtempSync(join(tmpdir(), "elpis-studio-store-"));
-    restore = surchargerConfig({
+    restore = overrideConfig({
       DB_PATH: join(folder, "user_db", "app.db"),
       CONFIG_JSON_PATH: join(folder, "config.json"),
     });
@@ -94,7 +94,7 @@ describe.each(ENGINES)("versions and pending variants in the store (%s)", (engin
         "bytes, rel_path, thumb_rel_path, created_at) VALUES (?,?,NULL,'p','{}','m','image/png',64,48,10,'1/x.png','',?)",
       ["a".repeat(32), 1, 1_700_000_000],
     );
-    expect((await initialiserBase(base)).colonnesAjoutees).toEqual([
+    expect((await initDb(base)).colonnesAjoutees).toEqual([
       "generated_images.parent_id",
       "generated_images.source",
       "generated_images.pending",

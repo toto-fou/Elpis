@@ -19,8 +19,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createUser, parseStoredSettings } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { cheminCopieConfigJson, config, configFileOf, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { cheminCopieConfigJson, config, configFileOf, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -183,10 +183,10 @@ describe.each(MOTEURS)("magasin rejoué (%s)", (moteur) => {
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     dossier = mkdtempSync(join(tmpdir(), "elpis-images-magasin-"));
     writeFileSync(join(dossier, "config.json"), JSON.stringify({ image: { keep_per_user: 3 } }));
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       DB_PATH: join(dossier, "user_db", "app.db"),
       CONFIG_JSON_PATH: join(dossier, "config.json"),
     });
@@ -295,9 +295,9 @@ describe("magasin : comportement (test_images_magasin)", () => {
   beforeEach(async () => {
     t = ouvrirBaseDeTest("sqlite");
     base = t.base;
-    await initialiserBase(base);
+    await initDb(base);
     dossier = mkdtempSync(join(tmpdir(), "elpis-images-"));
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       DB_PATH: join(dossier, "user_db", "app.db"),
       CONFIG_JSON_PATH: join(dossier, "config.json"),
     });
@@ -516,9 +516,9 @@ describe("droits (test_images_config_acces)", () => {
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     dossier = mkdtempSync(join(tmpdir(), "elpis-images-acces-"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     comptes["admin"] = await createUser(t.base, "admin", "pw-admin-12", { isAdmin: 1 });
     comptes["alice"] = await createUser(t.base, "alice", "pw-alice-12");
     comptes["bob"] = await createUser(t.base, "bob", "pw-bob-1234");

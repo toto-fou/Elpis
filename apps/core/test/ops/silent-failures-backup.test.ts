@@ -4,8 +4,8 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase, ouvrirBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,7 +21,7 @@ beforeEach(async () => {
   R = mkdtempSync(join(tmpdir(), "elpis-silent-backup-"));
   mkdirSync(join(R, "user_db"));
   writeFileSync(join(R, "config.json"), "{}");
-  restaurer = surchargerConfig({
+  restaurer = overrideConfig({
     CONFIG_JSON_PATH: join(R, "config.json"),
     DB_PATH: join(R, "user_db", "app.db"),
     DB_BACKEND: "sqlite",
@@ -32,7 +32,7 @@ beforeEach(async () => {
   });
   invalidateConfigCache();
   base = ouvrirBase({ backend: "sqlite", path: join(R, "user_db", "app.db") });
-  await initialiserBase(base);
+  await initDb(base);
 });
 
 afterEach(async () => {

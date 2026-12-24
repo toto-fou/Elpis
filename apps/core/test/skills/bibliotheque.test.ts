@@ -24,7 +24,7 @@ import type { EntreeZipEcrite } from "@elpis/common";
 import {
   preparerFichiers,
   assainirTags,
-  avecVerrouEcriture,
+  withWriteLock,
   deleteGlobalSkill,
   deleteLearnedSkill,
   deleteUserSkill,
@@ -388,7 +388,7 @@ describe("sous le verrou d'écriture, l'inventaire vient du disque (51dd654)", (
     let liberer: () => void = () => undefined;
     const dedans = new Promise<void>((r) => (signaler = r));
     const tenu = new Promise<void>((r) => (liberer = r));
-    const pendant = avecVerrouEcriture(async () => {
+    const pendant = withWriteLock(async () => {
       const ici = await discoverSkillsBySource("global");
       signaler();
       await tenu;

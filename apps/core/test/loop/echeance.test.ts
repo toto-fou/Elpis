@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { CancelledError, estErreurAnnulation } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runChatMultiMcp } from "../../src/loop/orchestrateur";
@@ -306,7 +306,7 @@ describe("génération en cours à l'échéance", () => {
   });
 
   it("chat principal avec LLAMA_TOOL_LOOP_MAX_S : même coupure au mur relatif", async () => {
-    const remettre = surchargerConfig({ LLAMA_TOOL_LOOP_MAX_S: 0.5 });
+    const remettre = overrideConfig({ LLAMA_TOOL_LOOP_MAX_S: 0.5 });
     try {
       const lent = {
         pasMs: 100,
@@ -541,7 +541,7 @@ describe("sous-agent : échéance souple et délai dur (max_seconds de 3 s : éc
     dossier = mkdtempSync(path.join(tmpdir(), "elpis-echeance-"));
     process.env["ELPIS_TASK_RESUME_DIR"] = path.join(dossier, "reprise");
     writeFileSync(path.join(dossier, "config.json"), "{}");
-    remettre = surchargerConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
+    remettre = overrideConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
     invalidateConfigCache();
     installerManifesteMcp({ defaultOnCategories: () => [] });
   });

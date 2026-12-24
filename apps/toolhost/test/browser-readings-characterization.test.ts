@@ -11,8 +11,8 @@ import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { familleBrowser } from "../src/mcp/browser";
-import { fichiersUpload } from "../src/mcp/browser/fichiers";
+import { browserFamily } from "../src/mcp/browser";
+import { uploadFiles } from "../src/mcp/browser/fichiers";
 import { journalMuet } from "./aides";
 import { FauxNavigateur, SESSION, SITE } from "./faux-navigateur";
 
@@ -45,7 +45,7 @@ async function client(): Promise<Caller> {
   fake.brancher();
   vi.stubEnv("PW_OWNERS_DIR", path.join(folder, "owners"));
   const server = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
-  server.enregistrerFamille("browser", familleBrowser({ journal: journalMuet }).outils);
+  server.enregistrerFamille("browser", browserFamily({ journal: journalMuet }).outils);
   const connection = await ouvrirEnMemoire(server);
   open.push(connection);
   const c = new Client({ name: "test", version: "1" });
@@ -193,7 +193,7 @@ describe("pw_wait condition: the text of a failure of the service", () => {
 
 describe("pw_act upload: the content type of a file given by name", () => {
   it.each(CONTENT_TYPES)("%j", async (name, type) => {
-    const r = await fichiersUpload([{ name, content_base64: "eA==" }], "bob");
+    const r = await uploadFiles([{ name, content_base64: "eA==" }], "bob");
     expect("fichiers" in r ? r.fichiers.map((f) => f.mime_type) : r).toEqual([type]);
   });
 });

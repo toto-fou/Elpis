@@ -159,7 +159,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("branches of the agent", { timeout: 60_
     expect([c["ok"], String(c["next_step"]).includes("main")]).toEqual([true, false]);
     const bases: string[] = [];
     const port: PrPort = {
-      ouvrirPr: async (_account, request) => {
+      openPr: async (_account, request) => {
         bases.push(request.base);
         return { outcome: "opened", pr_url: "http://forge/1", pr_number: 1 };
       },
@@ -242,7 +242,7 @@ describe.skipIf(!PYTHON || !LAN_ADDRESS)("branches of the agent", { timeout: 60_
     await gitCommit(account, { repo: "p", message: "Work", scope: "auto", paths: [] });
     const bases: string[] = [];
     const pr: PrPort = {
-      ouvrirPr: async (_account, request) => {
+      openPr: async (_account, request) => {
         bases.push(request.base);
         return { outcome: "opened", pr_url: "http://forge/1" };
       },

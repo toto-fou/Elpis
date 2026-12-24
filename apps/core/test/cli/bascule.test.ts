@@ -15,8 +15,8 @@ import { join } from "node:path";
 
 import Database from "better-sqlite3";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase, ouvrirBase, tableNames, TABLES } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb, ouvrirBase, tableNames, TABLES } from "@elpis/db";
 import { PG_DE_TEST } from "@elpis/db/test";
 import Fastify from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -58,7 +58,7 @@ const SEED_PROPRE = [
 async function semer(chemin: string, seed: readonly string[]): Promise<void> {
   const b = ouvrirBase({ backend: "sqlite", path: chemin });
   try {
-    await initialiserBase(b);
+    await initDb(b);
     await b.exec("PRAGMA foreign_keys=OFF");
     for (const sql of seed) await b.exec(sql);
   } finally {
@@ -113,7 +113,7 @@ beforeEach(() => {
   dossier = mkdtempSync(join(tmpdir(), "elpis-bascule-"));
   mkdirSync(join(dossier, "user_db"));
   writeFileSync(join(dossier, "config.json"), "{}");
-  restaurer = surchargerConfig({
+  restaurer = overrideConfig({
     CONFIG_JSON_PATH: join(dossier, "config.json"),
     DB_PATH: join(dossier, "user_db", "app.db"),
     DB_BACKEND: "sqlite",
@@ -204,7 +204,7 @@ describe("échecs pendant le transfert : la source reste intacte, la cible est v
       JSON.stringify({ state: "running", pid: process.pid, updated_at: Date.now() / 1000 }),
     );
     expect(maintenanceActive()).toBe(true);
-    const restaurerGen = surchargerConfig({ DB_GENERATION: 1 });
+    const restaurerGen = overrideConfig({ DB_GENERATION: 1 });
     writeFileSync(cheminDrapeau(), JSON.stringify({ generation: 1, published: true }));
     expect(maintenanceActive()).toBe(false);
     restaurerGen();
@@ -397,7 +397,7 @@ describe.skipIf(!PG_DE_TEST)("PostgreSQL : bases jetables", () => {
 
     rmSync(cheminJob());
     restaurer();
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       CONFIG_JSON_PATH: join(dossier, "config.json"),
       DB_PATH: live,
       DB_BACKEND: "postgres",
@@ -436,7 +436,7 @@ describe.skipIf(!PG_DE_TEST)("PostgreSQL : bases jetables", () => {
     const live = join(dossier, "user_db", "app.db");
     await semer(live, SEED_PROPRE);
     restaurer();
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       CONFIG_JSON_PATH: join(dossier, "config.json"),
       DB_PATH: live,
       DB_BACKEND: "postgres",

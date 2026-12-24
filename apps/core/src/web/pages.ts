@@ -5,7 +5,7 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { bestEffort, isErrno, warnThrottled } from "@elpis/common";
-import { buildIdDepuis, configFile } from "@elpis/config";
+import { buildIdFrom, configFile } from "@elpis/config";
 import { SCRIPT_HABILLAGE } from "@elpis/contracts";
 import { findLanguage } from "@elpis/i18n";
 import type { TextKey, Translate } from "@elpis/i18n";
@@ -231,7 +231,7 @@ export class Pages {
   /** Un BUILD_ID hors de la forme sûre est remplacé par un identifiant neuf avant toute injection ; `texts` gives the catalogue texts of a language. */
   constructor(frontend: string, buildId: string, texts: (code: string) => Translate) {
     this.frontend = frontend;
-    this.buildId = buildIdDepuis(buildId);
+    this.buildId = buildIdFrom(buildId);
     this.texts = texts;
   }
 

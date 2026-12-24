@@ -7,14 +7,14 @@ import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { configView, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { configView, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configurerChiffrement, configurerCoffre, oublierConfigurationAudit } from "@elpis/security";
+import { configurerChiffrement, configurerCoffre, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import { appTest, journalMuet } from "../aides";
 
 const SECRET = "test-session-secret-0123456789abcdef";
@@ -47,8 +47,8 @@ export async function openHarness(): Promise<Harness> {
   writeFileSync(configPath, "{}");
   const auditBefore = process.env["ELPIS_AUDIT_DIR"];
   process.env["ELPIS_AUDIT_DIR"] = join(dir, "audit");
-  oublierConfigurationAudit();
-  const restore = surchargerConfig({
+  forgetAuditConfiguration();
+  const restore = overrideConfig({
     CONFIG_JSON_PATH: configPath,
     DATA_DIR: root,
     SANDBOX_DIR: join(dir, "sb"),
@@ -65,7 +65,7 @@ export async function openHarness(): Promise<Harness> {
     repli: join(dir, ".vault.key"),
   });
   const t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   const ids = {} as Record<AccountName, number>;
   for (const [name, password, admin] of ACCOUNTS)
     ids[name] = await createUser(t.base, name, password, { isAdmin: admin, maintenant: T0 });
@@ -82,9 +82,9 @@ export async function openHarness(): Promise<Harness> {
     jetonService: () => "",
     maintenant: () => T0,
   };
-  const main = await appTest({ ...(await composer("main", t.base, journalMuet, dep)) });
+  const main = await appTest({ ...(await composeCore("main", t.base, journalMuet, dep)) });
   const console_ = await appTest({
-    ...(await composer("admin", t.base, journalMuet, dep)),
+    ...(await composeCore("admin", t.base, journalMuet, dep)),
     mode: "admin",
   });
   return {
@@ -104,7 +104,7 @@ export async function openHarness(): Promise<Harness> {
         invalidateConfigCache();
         if (auditBefore === undefined) delete process.env["ELPIS_AUDIT_DIR"];
         else process.env["ELPIS_AUDIT_DIR"] = auditBefore;
-        oublierConfigurationAudit();
+        forgetAuditConfiguration();
         rmSync(dir, { recursive: true, force: true });
       }
     },

@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, dependancesParDefaut } from "@elpis/auth";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
@@ -20,9 +20,9 @@ import { creerFamilleAdminIntegrations } from "../../src/admin/routes-integratio
 import { creerFamilleAdminLlm } from "../../src/admin/routes-llm";
 import { creerFamilleAdminRuns } from "../../src/admin/routes-runs";
 import { creerFamilleSauvegarde } from "../../src/admin/routes-sauvegarde";
-import { creerFamilleAdminSecurite } from "../../src/admin/routes-securite";
-import { creerFamilleAdminVue } from "../../src/admin/routes-vue";
-import { reglerSystemePourTests } from "../../src/prompts/systeme";
+import { createAdminSecurityFamily } from "../../src/admin/routes-security";
+import { createAdminOverviewFamily } from "../../src/admin/routes-view";
+import { setPromptSettingsForTests } from "../../src/prompts/system";
 import { appTest, journalMuet } from "../aides";
 import { journalDeTest } from "../audit-log/aides-journal";
 import type { JournalDeTest } from "../audit-log/aides-journal";
@@ -147,25 +147,25 @@ beforeAll(async () => {
   audit = journalDeTest("admin");
   mkdirSync(join(root, "prompts"));
   writeFileSync(join(root, "prompts", "demo.md"), "demo\n");
-  restore = surchargerConfig({
+  restore = overrideConfig({
     CONFIG_JSON_PATH: join(root, "config.json"),
     DATA_DIR: root,
     DB_PATH: join(root, "app.db"),
   });
-  undoPrompts = reglerSystemePourTests({
-    dossierPrompts: () => join(root, "prompts"),
+  undoPrompts = setPromptSettingsForTests({
+    shippedFolder: () => join(root, "prompts"),
     overridesFolder: () => join(root, "prompt-overrides"),
   });
   writeConfig("{}");
   db = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(db.base);
+  await initDb(db.base);
   const admin = await createUser(db.base, "alice", "mdp-alice-1", { isAdmin: 1 });
   app = await appTest({
     mode: "admin",
     familles: [
       creerFamilleAdminConfig({ journal: journalMuet, fermerClientCompression: async () => {} }),
       creerFamilleAdminAudit({ journal: journalMuet }),
-      creerFamilleAdminSecurite({
+      createAdminSecurityFamily({
         base: db.base,
         auth: dependancesParDefaut(db.base),
         journal: journalMuet,
@@ -183,7 +183,7 @@ beforeAll(async () => {
         machine: async () => ({ adresses: [], reseaux: [] }),
       }),
       creerFamilleSauvegarde({ base: db.base, journal: journalMuet, env: {} }),
-      creerFamilleAdminVue({
+      createAdminOverviewFamily({
         base: db.base,
         journal: journalMuet,
         sondes: {

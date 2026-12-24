@@ -35,7 +35,7 @@ import { helpExit, parseCommandLine, usageExit } from "./arguments";
 import type { CommandText, Exit } from "./arguments";
 import { baseALaDemande, journalCli, sortieArguments, sortiesProcessus } from "./commun";
 import type { Sorties } from "./commun";
-import type { RetenirAudit } from "./journal-cli";
+import type { RetainAudit } from "./log-cli";
 
 const USAGE = "./elpis backup [-h] [--dest DEST] [{full,db,sandboxes}]";
 
@@ -114,7 +114,7 @@ interface BackupDeps {
   /** Accounts' /work; default: the tool host of each account's sandbox. */
   readonly workPort?: WorkPort;
   /** Details of the security journal line (`cli.backup`). */
-  readonly recordAudit?: RetenirAudit;
+  readonly recordAudit?: RetainAudit;
   /** Archive built in the temporary folder, then written to this descriptor (standard output: 1); default: 1 if `ELPIS_SAUVEGARDE_SUR_SORTIE=1`. */
   readonly outputFd?: number;
 }

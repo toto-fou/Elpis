@@ -8,11 +8,11 @@ import { join } from "node:path";
 
 import { createUser, dependancesParDefaut } from "@elpis/auth";
 import type { DependancesOAuth } from "@elpis/auth";
-import { configView, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { configView, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { load, oublierManifeste } from "@elpis/mcp";
+import { load, forgetManifest } from "@elpis/mcp";
 import type { Golden } from "@elpis/mcp-tools";
 import { tokenDigest } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
@@ -22,7 +22,7 @@ import { creerFamilleOpenapi } from "../../../src/tools/routes-openapi";
 import { creerPontMcp } from "../../../src/relay/routes";
 import type { PontMcp } from "../../../src/relay/routes";
 import { EXPOSABLE_FAMILIES, familyCfg } from "../../../src/tools/openapi";
-import { resoudreClientMcp } from "../../../src/tools/mcp/clients";
+import { resolveMcpClient } from "../../../src/tools/mcp/clients";
 import {
   creerServeurEnProcessus,
   enregistrerFamillesEnProcessus,
@@ -66,7 +66,7 @@ describe("famille skill servie en processus", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "alice", "mdp-alice", { isAdmin: 1 });
     await createUser(t.base, "bob", "mdp-bob", { isAdmin: 0 });
     await t.base.run(
@@ -92,10 +92,10 @@ describe("famille skill servie en processus", () => {
       APP_SANDBOX_DIR: join(dossier, "sandboxes"),
       SKILLS_LOCK_PATH: join(dossier, "skills.lock"),
     });
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     invalidateConfigCache();
     vi.stubEnv("APP_MCP_MANIFEST", join(dossier, "mcp.json"));
-    oublierManifeste();
+    forgetManifest();
     creerServeurEnProcessus({ limiteDebit: null, limiteConcurrence: null });
     enregistrerFamillesEnProcessus([["skill", outilsSkill()]]);
     const oauth: DependancesOAuth = { base: t.base, config: () => configView() };
@@ -123,7 +123,7 @@ describe("famille skill servie en processus", () => {
     } finally {
       oublierServeurEnProcessus();
       vi.unstubAllEnvs();
-      oublierManifeste();
+      forgetManifest();
       restaurer?.();
       remettreEnv?.();
       invalidateConfigCache();
@@ -140,8 +140,8 @@ describe("famille skill servie en processus", () => {
   it("client inprocess du pool : tools/list identique au golden, appels avec l'identité du _meta, erreurs en isError", async () => {
     const entree = load().get("elpis-skill");
     expect(entree?.type).toBe("inprocess");
-    const client = resoudreClientMcp(entree?.clientCfg() ?? {});
-    expect(client?.constructor.name).toBe("ClientMcpEnProcessus");
+    const client = resolveMcpClient(entree?.clientCfg() ?? {});
+    expect(client?.constructor.name).toBe("McpInProcessClient");
     if (client === null) return;
     const signal = new AbortController().signal;
     await client.connecter(signal);

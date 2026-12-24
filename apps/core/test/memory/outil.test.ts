@@ -9,8 +9,8 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { isErrno } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { parseToolArguments } from "@elpis/mcp-tools";
@@ -111,7 +111,7 @@ describe("outils memory et session_search rejoués", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await remplirSessions(t.base, { ...V.spec.base, recherches: [] });
     racine = await mkdtemp(path.join(os.tmpdir(), "elpis-outil-"));
   });
@@ -231,7 +231,7 @@ describe("aides des outils", () => {
   });
 
   it("limitesMemoire suit la config du process", () => {
-    const restaurer = surchargerConfig({ MEMORY_MD_CHAR_LIMIT: 3000.9, USER_MD_CHAR_LIMIT: 500 });
+    const restaurer = overrideConfig({ MEMORY_MD_CHAR_LIMIT: 3000.9, USER_MD_CHAR_LIMIT: 500 });
     try {
       expect(limitesMemoire()).toEqual([3000, 500]);
     } finally {
@@ -246,7 +246,7 @@ describe("droits sur un autre compte", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await remplirSessions(t.base, { ...V.spec.base, recherches: [] });
     racine = await mkdtemp(path.join(os.tmpdir(), "elpis-droits-"));
   });

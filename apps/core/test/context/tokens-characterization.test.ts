@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/context/tokens-characterization.test.ts — how the token counter reads a history: estimates, measured counts, texts sent to the tokenizer and per-message counts, outcome per form. */
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -45,7 +45,7 @@ let chatNo = 0;
 
 beforeAll(async () => {
   db = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(db.base);
+  await initDb(db.base);
   await db.base.run(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('u', 's', 'h', 0)",
   );

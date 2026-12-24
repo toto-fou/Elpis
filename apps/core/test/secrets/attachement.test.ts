@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import { surchargerConfig, UNREADABLE } from "@elpis/config";
-import { initialiserBase, ouvrirBase } from "@elpis/db";
+import { overrideConfig, UNREADABLE } from "@elpis/config";
+import { initDb, ouvrirBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import {
@@ -18,7 +18,7 @@ import {
   creerIdentite,
   Fernet,
   IDENTITY_HEADER,
-  oublierConfigurationAudit,
+  forgetAuditConfiguration,
   sign,
 } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
@@ -48,9 +48,9 @@ let bob = 0;
 const cle = randomBytes(32).toString("base64");
 
 beforeAll(async () => {
-  restaurer = surchargerConfig({ LOCAL_MCP_TOKEN: SVC });
+  restaurer = overrideConfig({ LOCAL_MCP_TOKEN: SVC });
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   const compte = (nom: string): Promise<number> =>
     t.base.insertId("INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES (?, '', '', 0)", [
       nom,
@@ -93,7 +93,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(dossier, { recursive: true, force: true });
   rmSync(journal, { recursive: true, force: true });
 });
@@ -490,7 +490,7 @@ describe("reprise des anciens identifiants AX", () => {
     const chemin = join(dossier, "core.db");
     const b = ouvrirBase({ backend: "sqlite", path: chemin });
     try {
-      await initialiserBase(b);
+      await initDb(b);
       const idAlice = await b.insertId(
         "INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('jean.dupont', '', '', 0)",
       );
@@ -589,7 +589,7 @@ describe("reprise des anciens identifiants AX", () => {
   it("sans clé Fernet : les lignes chiffrées attendent le démarrage suivant, les lignes en clair passent ; clé revenue : reprises", async () => {
     const b = ouvrirBase({ backend: "sqlite", path: join(dossier, "sans-cle.db") });
     try {
-      await initialiserBase(b);
+      await initDb(b);
       await b.run(
         "INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('alice', '', '', 0)",
       );

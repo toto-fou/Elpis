@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase, ouvrirBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb, ouvrirBase } from "@elpis/db";
 import { PG_DE_TEST } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -36,7 +36,7 @@ beforeAll(async () => {
   racine = mkdtempSync(join(tmpdir(), "elpis-cli-db-"));
   mkdirSync(join(racine, "user_db"));
   writeFileSync(join(racine, "config.json"), "{}");
-  restaurer = surchargerConfig({
+  restaurer = overrideConfig({
     CONFIG_JSON_PATH: join(racine, "config.json"),
     DB_PATH: join(racine, "user_db", "app.db"),
     DB_BACKEND: "sqlite",
@@ -44,7 +44,7 @@ beforeAll(async () => {
   });
   invalidateConfigCache();
   const b = ouvrirBase({ backend: "sqlite", path: join(racine, "user_db", "app.db") });
-  await initialiserBase(b);
+  await initDb(b);
   await b.exec(
     "INSERT INTO users(id, username, pass_salt, pass_hash, created_at, is_admin) VALUES (1,'alice','s','h',0,0)",
   );
@@ -122,7 +122,7 @@ describe("./elpis db", () => {
 
   it("use sqlite depuis un moteur retiré : refusé sans --force", async () => {
     config({});
-    const r2 = surchargerConfig({ DB_BACKEND: "mysql" });
+    const r2 = overrideConfig({ DB_BACKEND: "mysql" });
     try {
       const retenu: unknown[] = [];
       const r = await db(["use", "sqlite"], { retenirAudit: (d, a) => void retenu.push([a, d]) });
@@ -169,7 +169,7 @@ describe.skipIf(!PG_DE_TEST)("./elpis db sur PostgreSQL", () => {
     const cible = await creerBasePg();
     try {
       const b = ouvrirBase({ ...cible, backend: "postgres", tls: "off", timeout: 20, poolMax: 2 });
-      await initialiserBase(b);
+      await initDb(b);
       await b.fermer();
       config({});
       const invites: string[] = [];

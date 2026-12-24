@@ -26,21 +26,21 @@ import { gzipSync } from "node:zlib";
 import { brancherJournal, isErrno, journalStderr } from "@elpis/common";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { chargerAutorite, Feuilles } from "../src/autorite";
-import type { Autorite } from "../src/autorite";
+import { loadAuthority, LeafCertificates } from "../src/authority";
+import type { Authority } from "../src/authority";
 import {
-  defisAuth,
-  formesValeur,
-  connecterAdresses,
-  ouvrirSocketATous,
-  Purgeur,
-  reglagesRelaisNavigateur,
-  RelaisNavigateur,
-  remplacerOctets,
-  reponseDigest,
-  valeurPourCorps,
-} from "../src/relais";
-import type { LiaisonRelais } from "../src/relais";
+  authChallenges,
+  valueForms,
+  connectAddresses,
+  openSocketToAll,
+  Purger,
+  browserRelaySettings,
+  BrowserRelay,
+  replaceBytes,
+  digestResponse,
+  valueForBody,
+} from "../src/relay";
+import type { RelayBinding } from "../src/relay";
 import { jugeRelaisBac, reglagesJugeBac } from "../src/url";
 
 const SECRET = "p@ss w&rd=1";
@@ -51,22 +51,22 @@ const AVEC_CLE = `X-Elpis-Binding: ${CLE}\r\n`;
 
 describe("formes, encodages, purge en flux, Digest", () => {
   it("valeur encodée selon le corps, formes de la valeur", () => {
-    expect(valeurPourCorps(SECRET, "application/x-www-form-urlencoded; charset=UTF-8")).toBe(
+    expect(valueForBody(SECRET, "application/x-www-form-urlencoded; charset=UTF-8")).toBe(
       "p%40ss+w%26rd%3D1",
     );
-    expect(valeurPourCorps('a"b', "application/json")).toBe('a\\"b');
-    expect(valeurPourCorps(SECRET, "multipart/form-data; boundary=x")).toBe(SECRET);
-    const f = formesValeur(SECRET);
+    expect(valueForBody('a"b', "application/json")).toBe('a\\"b');
+    expect(valueForBody(SECRET, "multipart/form-data; boundary=x")).toBe(SECRET);
+    const f = valueForms(SECRET);
     for (const x of [SECRET, encodeURIComponent(SECRET), Buffer.from(SECRET).toString("base64")])
       expect(f).toContain(x);
-    expect(formesValeur("ab")).toEqual([]);
+    expect(valueForms("ab")).toEqual([]);
   });
 
   it("remplacement d'octets et purge à cheval sur deux morceaux", async () => {
-    expect(remplacerOctets(Buffer.from("xSECy SEC"), Buffer.from("SEC"), Buffer.from("*")).toString()).toBe(
+    expect(replaceBytes(Buffer.from("xSECy SEC"), Buffer.from("SEC"), Buffer.from("*")).toString()).toBe(
       "x*y *",
     );
-    const p = new Purgeur([Buffer.from("motdepasse")], Buffer.from(SUB));
+    const p = new Purger([Buffer.from("motdepasse")], Buffer.from(SUB));
     const morceaux: Buffer[] = [];
     p.on("data", (d: Buffer) => morceaux.push(d));
     const fin = new Promise((ok) => p.on("end", ok));
@@ -84,7 +84,7 @@ describe("formes, encodages, purge en flux, Digest", () => {
       qop: "auth",
       algorithme: "MD5",
     };
-    const h = reponseDigest(
+    const h = digestResponse(
       d,
       { username: "Mufasa", secret: "Circle Of Life" },
       "GET",
@@ -94,7 +94,7 @@ describe("formes, encodages, purge en flux, Digest", () => {
     );
     expect(h).toContain('response="6629fae49393a05397450978507c4ef1"');
     expect(h).toContain("nc=00000001");
-    const defis = defisAuth([
+    const defis = authChallenges([
       "WWW-Authenticate",
       'Digest realm="r", qop="auth,auth-int", nonce="n1", algorithm=SHA-256',
       "www-authenticate",
@@ -111,9 +111,9 @@ describe("formes, encodages, purge en flux, Digest", () => {
 // ── Relais réel sur un socket unix ────────────────────────────────────
 
 let dossier = "";
-let ac: Autorite;
-let acAmont: Autorite;
-let relais: RelaisNavigateur;
+let ac: Authority;
+let acAmont: Authority;
+let relais: BrowserRelay;
 let http: Server;
 let https: Server;
 let echo: ServeurNet;
@@ -168,8 +168,8 @@ function site(req: IncomingMessage, res: ServerResponse): void {
       return void res.end("basic ok");
     }
     if (req.url === "/digest") {
-      const p = defisAuth(["www-authenticate", auth])[0]?.params ?? {};
-      const attendu = reponseDigest(
+      const p = authChallenges(["www-authenticate", auth])[0]?.params ?? {};
+      const attendu = digestResponse(
         { realm: "zone", nonce: "n0nce", opaque: "op", qop: "auth", algorithme: "MD5" },
         { username: "alice", secret: SECRET },
         req.method ?? "GET",
@@ -199,12 +199,12 @@ const juge = async (h: string): Promise<{ ok: true; adresse: string } | { ok: fa
     ? { ok: true, adresse: "127.0.0.1" }
     : { ok: false, motif: `${h} is not allowed` };
 
-function liaison(o: Partial<LiaisonRelais> & { id: string; origines: string[] }): LiaisonRelais {
+function liaison(o: Partial<RelayBinding> & { id: string; origins: string[] }): RelayBinding {
   return {
     nom: "intranet",
     kind: "web-login",
     tls: "strict",
-    substitut: null,
+    placeholder: null,
     resoudre: async () => {
       resolutions++;
       return { username: "alice", secret: SECRET };
@@ -280,26 +280,26 @@ function tunnel(cible: string): Promise<{ ligne: string; s: Socket }> {
 
 beforeAll(async () => {
   dossier = mkdtempSync(path.join(tmpdir(), "relais-nav-"));
-  ac = chargerAutorite(path.join(dossier, "ca"));
-  acAmont = chargerAutorite(path.join(dossier, "ca-amont"));
+  ac = loadAuthority(path.join(dossier, "ca"));
+  acAmont = loadAuthority(path.join(dossier, "ca-amont"));
   http = createServer(site);
-  const feuillesAmont = new Feuilles(acAmont);
+  const feuillesAmont = new LeafCertificates(acAmont);
   https = createServerHttps({ SNICallback: (h, cb) => cb(null, feuillesAmont.contexte(h)) }, site);
   echo = createServerNet((s) => s.pipe(s));
   for (const srv of [http, https, echo])
     await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", () => ok()));
-  relais = new RelaisNavigateur({
+  relais = new BrowserRelay({
     socket: path.join(dossier, "relais.sock"),
-    jeton: JETON,
-    juger: juge,
-    autorite: ac,
-    caAmont: [acAmont.certPem],
+    token: JETON,
+    judge: juge,
+    authority: ac,
+    upstreamCa: [acAmont.certPem],
   });
-  await relais.ouvrir();
+  await relais.open();
 });
 
 afterAll(async () => {
-  await relais.fermer();
+  await relais.close();
   for (const srv of [http, https, echo]) srv.close();
   rmSync(dossier, { recursive: true, force: true });
 });
@@ -314,19 +314,19 @@ describe("autorité, un compte par service", () => {
 
   it("dossier de cet hôte fermé aux autres : rechargée ; ouvert au groupe, à un autre compte ou en lien : refusée, clé jamais lue ni écrite", () => {
     vi.stubEnv("ELPIS_GROUPE_DONNEES", String(process.getgid?.() ?? 0));
-    expect(chargerAutorite(path.join(dossier, "ca")).empreinte).toBe(ac.empreinte);
+    expect(loadAuthority(path.join(dossier, "ca")).empreinte).toBe(ac.empreinte);
     const ouvert = path.join(dossier, "ca-ouverte");
     mkdirSync(ouvert, { mode: 0o700 });
     chmodSync(ouvert, 0o2770);
-    expect(() => chargerAutorite(ouvert)).toThrow("browser relay authority refused");
+    expect(() => loadAuthority(ouvert)).toThrow("browser relay authority refused");
     expect(readdirSync(ouvert)).toEqual([]);
     symlinkSync(path.join(dossier, "ca"), path.join(dossier, "ca-lien"));
-    expect(() => chargerAutorite(path.join(dossier, "ca-lien"))).toThrow();
+    expect(() => loadAuthority(path.join(dossier, "ca-lien"))).toThrow();
     vi.spyOn(process, "geteuid").mockReturnValue((process.geteuid?.() ?? 0) + 1);
-    expect(() => chargerAutorite(path.join(dossier, "ca"))).toThrow("browser relay authority refused");
+    expect(() => loadAuthority(path.join(dossier, "ca"))).toThrow("browser relay authority refused");
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
-    expect(chargerAutorite(ouvert).empreinte).not.toBe(ac.empreinte);
+    expect(loadAuthority(ouvert).empreinte).not.toBe(ac.empreinte);
   });
 });
 
@@ -334,12 +334,12 @@ describe("relais des secrets (socket unix réel)", () => {
   it("autorité : clé 0600, certificat CA réutilisé au rechargement", () => {
     expect(statSync(path.join(dossier, "ca", "ca.key")).mode & 0o777).toBe(0o600);
     expect(new X509Certificate(ac.certPem).ca).toBe(true);
-    expect(chargerAutorite(path.join(dossier, "ca")).empreinte).toBe(ac.empreinte);
+    expect(loadAuthority(path.join(dossier, "ca")).empreinte).toBe(ac.empreinte);
   });
 
   it("chaque feuille est un certificat lisible, quel que soit le numéro de série tiré", () => {
     // Un numéro de série aléatoire qui commence par un octet nul doit rester un INTEGER valide (environ un tirage sur 256).
-    const feuilles = new Feuilles(ac);
+    const feuilles = new LeafCertificates(ac);
     for (let i = 0; i < 4000; i++) expect(() => feuilles.contexte(`h${i}.example`)).not.toThrow();
   });
 
@@ -356,15 +356,15 @@ describe("relais des secrets (socket unix réel)", () => {
     brancherJournal((d) => ({ ...journalStderr(d), warn: (...a: unknown[]) => avertis.push(a.join(" ")) }));
     try {
       const origine = `http://panne.test:${port(http)}`;
-      relais.lier(
+      relais.bind(
         liaison({
           id: "p1",
-          origines: [origine],
-          substitut: SUB,
+          origins: [origine],
+          placeholder: SUB,
           resoudre: () => Promise.reject(new Error("vault down password=SECRET123")),
         }),
       );
-      relais.armer("p1", 10_000);
+      relais.arm("p1", 10_000);
       const r = await viaRelais(`${origine}/session`, { methode: "POST", corps: `p=${SUB}` });
       expect(r.statut).toBeGreaterThan(0);
       expect(recus.at(-1)?.corps).not.toContain(SECRET);
@@ -377,13 +377,13 @@ describe("relais des secrets (socket unix réel)", () => {
 
   it("substitution : dans la fenêtre, vers l'origine du secret, corps de POST seulement ; réponse purgée ; refus comptés ailleurs", async () => {
     const origine = `http://login.test:${port(http)}`;
-    relais.lier(liaison({ id: "l1", origines: [origine], substitut: SUB }));
+    relais.bind(liaison({ id: "l1", origins: [origine], placeholder: SUB }));
     resolutions = 0;
     // Hors fenêtre : le substitut part tel quel.
     await viaRelais(`${origine}/session`, { methode: "POST", corps: `u=alice&p=${SUB}` });
     expect(recus.at(-1)?.corps).toBe(`u=alice&p=${SUB}`);
     expect(resolutions).toBe(0);
-    relais.armer("l1", 10_000);
+    relais.arm("l1", 10_000);
     // Autre origine, dans la fenêtre : jamais substitué.
     await viaRelais(`http://ailleurs.test:${port(http)}/x`, { methode: "POST", corps: `p=${SUB}` });
     expect(recus.at(-1)?.corps).toBe(`p=${SUB}`);
@@ -400,22 +400,22 @@ describe("relais des secrets (socket unix réel)", () => {
     // Une seule substitution par fenêtre : la deuxième soumission part avec le substitut.
     await viaRelais(`${origine}/api`, { methode: "POST", corps: `{"p":"${SUB}"}`, type: "application/json" });
     expect(recus.at(-1)?.corps).toBe(`{"p":"${SUB}"}`);
-    expect(relais.desarmer("l1")).toEqual({ substitutions: 1, refus: 3 });
+    expect(relais.disarm("l1")).toEqual({ substitutions: 1, refus: 3 });
     // JSON, dans une nouvelle fenêtre : valeur échappée en JSON.
-    relais.armer("l1", 10_000);
+    relais.arm("l1", 10_000);
     await viaRelais(`${origine}/api`, { methode: "POST", corps: `{"p":"${SUB}"}`, type: "application/json" });
     expect(JSON.parse(recus.at(-1)?.corps ?? "{}")).toEqual({ p: SECRET });
-    expect(relais.desarmer("l1")).toEqual({ substitutions: 1, refus: 0 });
+    expect(relais.disarm("l1")).toEqual({ substitutions: 1, refus: 0 });
     expect(resolutions).toBe(1);
     // Fenêtre fermée : de nouveau refusé, et la réponse reste purgée (valeur connue).
     await viaRelais(`${origine}/session`, { methode: "POST", corps: `p=${SUB}` });
     expect(recus.at(-1)?.corps).toBe(`p=${SUB}`);
-    relais.oublier("l1");
+    relais.forget("l1");
   });
 
   it("http-auth : défis Basic et Digest résolus par le relais, le navigateur ne voit que la réponse", async () => {
     const origine = `http://auth.test:${port(http)}`;
-    relais.lier(liaison({ id: "a1", kind: "http-auth", origines: [origine], cle: CLE }));
+    relais.bind(liaison({ id: "a1", kind: "http-auth", origins: [origine], key: CLE }));
     const b = await viaRelais(`${origine}/basic`, { entetes: AVEC_CLE });
     expect([b.statut, b.corps]).toEqual([200, "basic ok"]);
     const b2 = await viaRelais(`${origine}/basic`, { entetes: AVEC_CLE });
@@ -429,12 +429,12 @@ describe("relais des secrets (socket unix réel)", () => {
     expect(recus.at(-1)?.auth).toMatch(/nc=00000002/u);
     // Sans liaison : le 401 revient au navigateur.
     expect((await viaRelais(`http://autre.test:${port(http)}/basic`)).statut).toBe(401);
-    relais.oublier("a1");
+    relais.forget("a1");
   });
 
   it("http-auth lié à la session qui l'a demandé : sans sa clé (autre processus du bac), aucun Authorization ; clé jamais transmise à l'amont ; liaison échue sans prolongation", async () => {
     const origine = `http://session.test:${port(http)}`;
-    relais.lier(liaison({ id: "k1", kind: "http-auth", origines: [origine], cle: CLE }));
+    relais.bind(liaison({ id: "k1", kind: "http-auth", origins: [origine], key: CLE }));
     for (const entetes of ["", `X-Elpis-Binding: ${"0".repeat(48)}\r\n`]) {
       const r = await viaRelais(`${origine}/basic`, { entetes });
       expect(r.statut).toBe(401);
@@ -447,10 +447,10 @@ describe("relais des secrets (socket unix réel)", () => {
     await viaRelais(`${origine}/basic`, { entetes: AVEC_CLE });
     http.off("request", ecoute);
     expect(vus).toEqual(["-"]);
-    relais.oublier("k1");
+    relais.forget("k1");
     // Échéance : prolongée à chaque appel du compte, sinon la liaison est oubliée.
-    relais.lier(liaison({ id: "k2", kind: "http-auth", origines: [origine], cle: CLE, dureeMs: 200 }));
-    relais.prolonger(500);
+    relais.bind(liaison({ id: "k2", kind: "http-auth", origins: [origine], key: CLE, durationMs: 200 }));
+    relais.extend(500);
     await new Promise((ok) => setTimeout(ok, 300));
     expect(relais.ids()).toContain("k2");
     await new Promise((ok) => setTimeout(ok, 350));
@@ -466,8 +466,8 @@ describe("relais des secrets (socket unix réel)", () => {
     expect(await recu).toBe("octets bruts");
     intact.s.destroy();
     const origine = `https://secure.test:${port(https)}`;
-    relais.lier(liaison({ id: "s1", origines: [origine], substitut: SUB }));
-    relais.armer("s1", 10_000);
+    relais.bind(liaison({ id: "s1", origins: [origine], placeholder: SUB }));
+    relais.arm("s1", 10_000);
     const t = await tunnel(`secure.test:${port(https)}`);
     expect(t.ligne).toBe("HTTP/1.1 200 Connection Established");
     const tls = connexionTls({ socket: t.s, servername: "secure.test", ca: ac.certPem });
@@ -483,10 +483,10 @@ describe("relais des secrets (socket unix réel)", () => {
     const r = await lireReponse(tls);
     expect(recus.at(-1)?.corps).toBe(`p=${encodeURIComponent(SECRET).replaceAll("%20", "+")}`);
     expect(r.corps).toBe(`recu: ${SUB}`);
-    expect(relais.desarmer("s1").substitutions).toBe(1);
-    relais.oublier("s1");
+    expect(relais.disarm("s1").substitutions).toBe(1);
+    relais.forget("s1");
     // Autorité inconnue du client : la poignée de main échoue (le relais ne passe jamais pour l'amont).
-    relais.lier(liaison({ id: "s2", origines: [origine] }));
+    relais.bind(liaison({ id: "s2", origins: [origine] }));
     const t2 = await tunnel(`secure.test:${port(https)}`);
     const refuse = connexionTls({ socket: t2.s, servername: "secure.test", ca: acAmont.certPem });
     await expect(
@@ -495,21 +495,21 @@ describe("relais des secrets (socket unix réel)", () => {
         refuse.once("error", ko);
       }),
     ).rejects.toThrow();
-    relais.oublier("s2");
+    relais.forget("s2");
   });
 
   it("purge : %xx en minuscules, entités numériques, JSON \\/ et \\uXXXX, Basic renvoyé par l'amont ; TRACE, CONNECT dans le flux déchiffré, codage inconnu ou empilé refusés ; plage retirée", async () => {
     const riche = "Pa/ss&<é>\u{1F600}x";
     const origine = `http://formes.test:${port(http)}`;
-    relais.lier(
+    relais.bind(
       liaison({
         id: "f1",
-        origines: [origine, `https://formes.test:${port(https)}`],
-        substitut: SUB,
+        origins: [origine, `https://formes.test:${port(https)}`],
+        placeholder: SUB,
         resoudre: async () => ({ username: "alice", secret: riche }),
       }),
     );
-    relais.armer("f1", 10_000);
+    relais.arm("f1", 10_000);
     const r = await viaRelais(`${origine}/formes`, { methode: "POST", corps: `p=${SUB}` });
     expect(dernier).toBe(riche);
     expect(r.statut).toBe(200);
@@ -526,24 +526,24 @@ describe("relais des secrets (socket unix réel)", () => {
     await new Promise<void>((ok) => tls.once("secureConnect", () => ok()));
     tls.write("CONNECT ailleurs.test:443 HTTP/1.1\r\nHost: ailleurs.test:443\r\n\r\n");
     expect((await lireReponse(tls)).statut).toBe(405);
-    relais.oublier("f1");
+    relais.forget("f1");
     const basic = `http://echo.test:${port(http)}`;
-    relais.lier(liaison({ id: "b1", kind: "http-auth", origines: [basic], cle: CLE }));
+    relais.bind(liaison({ id: "b1", kind: "http-auth", origins: [basic], key: CLE }));
     const e = await viaRelais(`${basic}/echo-auth`, { entetes: AVEC_CLE });
     expect(e.statut).toBe(200);
     expect(recus.at(-1)?.auth).toBe("Basic " + Buffer.from(`alice:${SECRET}`).toString("base64"));
     expect(JSON.stringify(e)).not.toMatch(
       new RegExp(`${Buffer.from(`alice:${SECRET}`).toString("base64").slice(0, 12)}|alice:`, "u"),
     );
-    relais.oublier("b1");
+    relais.forget("b1");
   });
 
   it("interception décidée sur la destination jugée : adresse IP ou point final d'une origine de secret, port d'une origine http par CONNECT (en clair) ; lecture en retour purgée", async () => {
     const claire = `http://cible.test:${port(http)}`;
-    relais.lier(
-      liaison({ id: "i1", origines: [claire, `https://cible.test:${port(https)}`], substitut: SUB }),
+    relais.bind(
+      liaison({ id: "i1", origins: [claire, `https://cible.test:${port(https)}`], placeholder: SUB }),
     );
-    relais.armer("i1", 10_000);
+    relais.arm("i1", 10_000);
     await viaRelais(`${claire}/formes`, { methode: "POST", corps: `p=${SUB}` });
     expect(dernier).toBe(SECRET);
     // L'origine a gardé la valeur : relue par son adresse IP ou avec un point final, la réponse est purgée.
@@ -574,12 +574,12 @@ describe("relais des secrets (socket unix réel)", () => {
       expect(r.corps).not.toContain(SECRET);
       if (sni) expect(r.corps).toBe(`valeur: ${SUB}`);
     }
-    relais.oublier("i1");
+    relais.forget("i1");
   });
 
   it("WebSocket chiffré vers une origine de secret : amont vérifié (TLS strict par défaut), relâché seulement par la politique du secret", async () => {
-    const autreAc = chargerAutorite(path.join(dossier, "ca-inconnue"));
-    const feuilles = new Feuilles(autreAc);
+    const autreAc = loadAuthority(path.join(dossier, "ca-inconnue"));
+    const feuilles = new LeafCertificates(autreAc);
     const ws = createServerHttps({ SNICallback: (h, cb) => cb(null, feuilles.contexte(h)) }, (_q, r) =>
       r.end(),
     );
@@ -602,12 +602,12 @@ describe("relais des secrets (socket unix réel)", () => {
         await new Promise((ok) => tls.once("close", ok));
         return Buffer.concat(m).toString().split("\r\n")[0] ?? "";
       };
-      relais.lier(liaison({ id: "w1", origines: [origine] }));
+      relais.bind(liaison({ id: "w1", origins: [origine] }));
       expect(await essai()).toBe("");
-      relais.oublier("w1");
-      relais.lier(liaison({ id: "w2", origines: [origine], tls: "insecure" }));
+      relais.forget("w1");
+      relais.bind(liaison({ id: "w2", origins: [origine], tls: "insecure" }));
       expect(await essai()).toBe("HTTP/1.1 101 Switching Protocols");
-      relais.oublier("w2");
+      relais.forget("w2");
     } finally {
       ws.close();
     }
@@ -617,19 +617,19 @@ describe("relais des secrets (socket unix réel)", () => {
     const service = (await import(
       new URL("../../../services/browser/src/secret_util.ts", import.meta.url).href
     )) as {
-      formesSecret: (v: string) => string[];
+      secretForms: (v: string) => string[];
     };
     for (const v of [SECRET, "Pa/ss&<é>\u{1F600}x", "x'y\"z\u00a0q"])
-      expect(formesValeur(v)).toEqual(service.formesSecret(v));
+      expect(valueForms(v)).toEqual(service.secretForms(v));
   });
 
   it("corps bornés : trop gros vers une origine en fenêtre de connexion, 413 aussitôt (connu ou en morceaux) ; budget du relais dépassé, 503 ; ailleurs, relayé en flux", async () => {
     const origine = `http://borne.test:${port(http)}`;
-    relais.lier(liaison({ id: "c1", origines: [origine], substitut: SUB }));
-    relais.armer("c1", 10_000);
-    const avant = { ...reglagesRelaisNavigateur };
+    relais.bind(liaison({ id: "c1", origins: [origine], placeholder: SUB }));
+    relais.arm("c1", 10_000);
+    const avant = { ...browserRelaySettings };
     try {
-      reglagesRelaisNavigateur.corpsMax = 1024;
+      browserRelaySettings.maxBody = 1024;
       // Longueur annoncée trop grande : refus sans lire le corps (jamais d'attente sans fin).
       const annonce = connexionNet(path.join(dossier, "relais.sock"));
       annonce.on("error", () => undefined);
@@ -647,11 +647,11 @@ describe("relais des secrets (socket unix réel)", () => {
       );
       expect((await lireReponse(morceaux)).statut).toBe(413);
       // Budget du relais épuisé : 503.
-      reglagesRelaisNavigateur.tamponsMax = 10;
+      browserRelaySettings.maxBuffered = 10;
       expect((await viaRelais(`${origine}/session`, { methode: "POST", corps: `p=${SUB}` })).statut).toBe(
         503,
       );
-      reglagesRelaisNavigateur.tamponsMax = avant.tamponsMax;
+      browserRelaySettings.maxBuffered = avant.maxBuffered;
       // Hors fenêtre et hors secret : un gros corps passe en flux, entier.
       const gros = "y".repeat(50_000);
       expect(
@@ -659,8 +659,8 @@ describe("relais des secrets (socket unix réel)", () => {
       ).toBe(200);
       expect(recus.at(-1)?.corps.length).toBe(gros.length);
     } finally {
-      Object.assign(reglagesRelaisNavigateur, avant);
-      relais.oublier("c1");
+      Object.assign(browserRelaySettings, avant);
+      relais.forget("c1");
     }
   });
 
@@ -671,8 +671,8 @@ describe("relais des secrets (socket unix réel)", () => {
     try {
       const enClair = `http://abandon.test:${port(http)}`;
       const chiffree = `https://abandon.test:${port(https)}`;
-      relais.lier(liaison({ id: "ab", origines: [enClair, chiffree], substitut: SUB }));
-      relais.armer("ab", 10_000);
+      relais.bind(liaison({ id: "ab", origins: [enClair, chiffree], placeholder: SUB }));
+      relais.arm("ab", 10_000);
       const tete = (hote: string): string =>
         `POST /session HTTP/1.1\r\nHost: ${hote}\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 100000\r\n`;
       const clair = connexionNet(path.join(dossier, "relais.sock"));
@@ -694,7 +694,7 @@ describe("relais des secrets (socket unix réel)", () => {
       expect((await viaRelais(`${enClair}/ok`)).statut).toBe(200);
     } finally {
       process.off("unhandledRejection", surveiller);
-      relais.oublier("ab");
+      relais.forget("ab");
     }
   });
 
@@ -703,7 +703,7 @@ describe("relais des secrets (socket unix réel)", () => {
     writeFileSync(hote, "x", { mode: 0o600 });
     const lien = path.join(dossier, "lien.sock");
     symlinkSync(hote, lien);
-    expect(() => ouvrirSocketATous(lien)).toThrow(/not a socket/u);
+    expect(() => openSocketToAll(lien)).toThrow(/not a socket/u);
     expect(statSync(hote).mode & 0o777).toBe(0o600);
     expect(statSync(path.join(dossier, "relais.sock")).mode & 0o777).toBe(0o666);
   });
@@ -719,19 +719,19 @@ describe("relais des secrets (socket unix réel)", () => {
         }
       }).length;
     expect(ouverts()).toBe(1);
-    await relais.rouvrir();
+    await relais.reopen();
     expect(ouverts()).toBe(1);
   });
 
   it("dossier du socket refermé avec le serveur : aucun descripteur laissé", async () => {
     const sous = path.join(dossier, "autre");
     mkdirSync(sous);
-    const autre = new RelaisNavigateur({
+    const autre = new BrowserRelay({
       socket: path.join(sous, "r.sock"),
-      jeton: JETON,
-      juger: juge,
-      autorite: ac,
-      caAmont: [acAmont.certPem],
+      token: JETON,
+      judge: juge,
+      authority: ac,
+      upstreamCa: [acAmont.certPem],
     });
     const compte = (): number =>
       readdirSync("/proc/self/fd").filter((n) => {
@@ -742,9 +742,9 @@ describe("relais des secrets (socket unix réel)", () => {
           return false;
         }
       }).length;
-    await autre.ouvrir();
+    await autre.open();
     expect(compte()).toBe(1);
-    await autre.fermer();
+    await autre.close();
     expect(compte()).toBe(0);
   });
 
@@ -755,14 +755,14 @@ describe("relais des secrets (socket unix réel)", () => {
     const MOTIF =
       "the sandbox network is none: only sites served inside the sandbox (localhost) are reachable";
     const JOURNAL = "the sandbox network profile 'profil_2' has no network access";
-    const autre = new RelaisNavigateur({
+    const autre = new BrowserRelay({
       socket: path.join(sous, "r.sock"),
-      jeton: JETON,
-      juger: async () => ({ ok: false, motif: MOTIF, journal: JOURNAL }),
-      autorite: ac,
+      token: JETON,
+      judge: async () => ({ ok: false, motif: MOTIF, journal: JOURNAL }),
+      authority: ac,
       journal: (m) => void lignes.push(m),
     });
-    await autre.ouvrir();
+    await autre.open();
     const envoyer = (requete: string): ReturnType<typeof lireReponse> => {
       const s = connexionNet(path.join(sous, "r.sock"));
       s.write(requete);
@@ -789,19 +789,19 @@ describe("relais des secrets (socket unix réel)", () => {
         `refused websocket http://x.example: ${JOURNAL}`,
       ]);
     } finally {
-      await autre.fermer();
+      await autre.close();
     }
   });
 
   it("socket retiré par le bac : détecté, rouvert avec les liaisons", async () => {
-    relais.lier(liaison({ id: "k1", origines: ["http://k.test"] }));
+    relais.bind(liaison({ id: "k1", origins: ["http://k.test"] }));
     rmSync(path.join(dossier, "relais.sock"));
-    expect(relais.ecoute()).toBe(false);
-    await relais.rouvrir();
-    expect(relais.ecoute()).toBe(true);
+    expect(relais.listening()).toBe(false);
+    await relais.reopen();
+    expect(relais.listening()).toBe(true);
     expect(relais.ids()).toContain("k1");
     expect((await viaRelais(`http://ok.test:${port(http)}/`)).statut).toBe(200);
-    relais.oublier("k1");
+    relais.forget("k1");
   });
 });
 
@@ -879,20 +879,20 @@ describe("juge des destinations d'un bac", () => {
     const srv = createServerNet((s) => s.end());
     await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", () => ok()));
     const p = (srv.address() as AddressInfo).port;
-    const avant = { ...reglagesRelaisNavigateur };
+    const avant = { ...browserRelaySettings };
     try {
-      reglagesRelaisNavigateur.essaiSuivantMs = 100;
-      reglagesRelaisNavigateur.connexionMs = 1500;
+      browserRelaySettings.nextAttemptMs = 100;
+      browserRelaySettings.connectMs = 1500;
       // 192.0.2.1 (TEST-NET-1) ne répond jamais, ::1 sur ce port refuse : 127.0.0.1 est jointe vite.
       const t0 = performance.now();
-      const s = await connecterAdresses(["192.0.2.1", "::1", "127.0.0.1"], p);
+      const s = await connectAddresses(["192.0.2.1", "::1", "127.0.0.1"], p);
       expect(s.remoteAddress).toBe("127.0.0.1");
       expect(performance.now() - t0).toBeLessThan(1000);
       s.destroy();
-      reglagesRelaisNavigateur.connexionMs = 300;
-      await expect(connecterAdresses(["192.0.2.1"], p)).rejects.toThrow();
+      browserRelaySettings.connectMs = 300;
+      await expect(connectAddresses(["192.0.2.1"], p)).rejects.toThrow();
     } finally {
-      Object.assign(reglagesRelaisNavigateur, avant);
+      Object.assign(browserRelaySettings, avant);
       srv.close();
     }
   });

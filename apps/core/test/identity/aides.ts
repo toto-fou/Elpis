@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { configurerCoffre } from "@elpis/security";
 
 import { defautsFournisseur } from "../../src/identity/reglages";
@@ -33,7 +33,7 @@ export interface ConfigDeTest {
 export function configDeTest(o: { https?: boolean } = {}): ConfigDeTest {
   const dossier = mkdtempSync(join(tmpdir(), "elpis-auth-config-"));
   const chemin = join(dossier, "config.json");
-  const restaurer = surchargerConfig({ CONFIG_JSON_PATH: chemin });
+  const restaurer = overrideConfig({ CONFIG_JSON_PATH: chemin });
   invalidateConfigCache();
   return {
     chemin,

@@ -5,7 +5,7 @@ import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { oublierOccupations } from "@elpis/sandbox";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { AgentClient } from "../src/files";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -107,13 +107,13 @@ describe.skipIf(!PYTHON)("file routes over every state of a path (real agent)", 
     vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(tmp, "fh"));
     writeFileSync(path.join(tmp, "config.json"), JSON.stringify({ app: { sandbox_quota_mb: 5120 } }));
     invalidateConfigCache();
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       SANDBOX_DIR: path.join(tmp, "sb"),
       CONFIG_JSON_PATH: path.join(tmp, "config.json"),
     });
     oublierOccupations();
     execFileSync("sh", ["-c", `rm -rf "${W}"/* "${W}"/.[!.]* 2>/dev/null; true`]);
-    h = await hoteTest(configTest(), { bacFichiers: { racine: async () => W, agent: async () => agent } });
+    h = await hoteTest(configTest(), { filesSandbox: { racine: async () => W, agent: async () => agent } });
   });
 
   afterEach(async () => {

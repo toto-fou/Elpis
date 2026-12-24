@@ -18,7 +18,7 @@ import type * as NodeCrypto from "node:crypto";
 import { resetWarnThrottle } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { auditEvent, configureAudit, oublierConfigurationAudit } from "../src/audit";
+import { auditEvent, configureAudit, forgetAuditConfiguration } from "../src/audit";
 import { verifierJournalAudit } from "../src/audit-verification";
 import { urlsafeB64Decode } from "../src/base64";
 import {
@@ -48,11 +48,11 @@ let dir: string;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "elpis-readers-"));
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
 });
 
 afterEach(() => {
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   brancherJournal(null);
   rmSync(dir, { recursive: true, force: true });
 });
@@ -156,7 +156,7 @@ describe("audit `details`: form given by the caller → `details` bytes of the v
 
   it("a function or a symbol as details: the event is kept as `audit.event.lost`", () => {
     for (const details of [() => 1, Symbol("s")]) {
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       rmSync(join(dir, "audit"), { recursive: true, force: true });
       const line = auditFile(
         [{ at: 1764000000.5, event: { userId: 7, username: "alice", action: "x.y", details } }],

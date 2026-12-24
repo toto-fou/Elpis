@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { reinitialiserCaches, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { resetCaches, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -54,17 +54,17 @@ describe("memory routes on files they cannot read or remove", () => {
   beforeAll(async () => {
     T = realpathSync.native(mkdtempSync(path.join(tmpdir(), "elpis-memory-paths-")));
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES(?,?,?,?,?)",
       ["bob", "s", "h", 0, 0],
     );
-    restore = surchargerConfig({
+    restore = overrideConfig({
       MEMORY_DIR: path.join(T, "m"),
       SANDBOX_DIR: path.join(T, "sb"),
       CONFIG_JSON_PATH: path.join(T, "absent.json"),
     });
-    reinitialiserCaches();
+    resetCaches();
     app = await appTest({
       familles: [creerFamilleMemoire({ base: t.base })],
       gardes: {
@@ -79,7 +79,7 @@ describe("memory routes on files they cannot read or remove", () => {
 
   afterAll(async () => {
     restore();
-    reinitialiserCaches();
+    resetCaches();
     await app.close();
     await t.fermer();
     rmSync(T, { recursive: true, force: true });

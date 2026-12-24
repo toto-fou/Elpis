@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { creerCompte, demarrerCore } from "./aides";
@@ -37,7 +37,7 @@ beforeAll(async () => {
   core = await demarrerCore("admin");
   dossier = mkdtempSync(join(tmpdir(), "elpis-garde-console-"));
   audit = join(dossier, "audit");
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   configureAudit({ service: "admin", auditDir: audit, hmacKeyPath: join(dossier, "absente") });
   const uid = await creerCompte(core.base, "zoe", "mdp-de-zoe-1", 1);
   cookie = await core.connecter("zoe", "mdp-de-zoe-1");
@@ -54,7 +54,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await core.fermer();
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(dossier, { recursive: true, force: true });
 });
 

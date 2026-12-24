@@ -4,17 +4,17 @@ import { existsSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { AgentClient } from "../src/files";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
-import { RAPPEL_ABSENT } from "../src/files/commun";
+import { NO_CALLBACK } from "../src/files/common";
 import { ATTENTE_DISQUE_MS, gardeDisque } from "../src/mcp/disque";
 import type { GardeDisque } from "../src/mcp/disque";
-import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
+import { Space, installSpaceFactory } from "../src/mcp/space";
 import { outilsFs } from "../src/mcp/fs/famille";
 import { outilsShell } from "../src/mcp/shell/outil";
 import type { AppuisShell } from "../src/mcp/shell/outil";
@@ -33,14 +33,14 @@ const fermetures: (() => Promise<void>)[] = [];
 
 beforeEach(() => {
   [racine, nettoyer] = dossierTemporaire("elpis-disque-garde-");
-  restaurer = surchargerConfig({ CONFIG_JSON_PATH: path.join(racine, "config.json") });
+  restaurer = overrideConfig({ CONFIG_JSON_PATH: path.join(racine, "config.json") });
   vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(racine, "fh"));
   vi.stubEnv("FSTOOLS_FLOCK", "0");
 });
 
 afterEach(async () => {
   for (const f of fermetures.splice(0)) await f();
-  installerFabriqueEspace(null);
+  installSpaceFactory(null);
   vi.unstubAllEnvs();
   restaurer();
   await bac?.arreter();
@@ -88,7 +88,7 @@ async function appeler(c: Client, outil: string, args: Dict): Promise<Dict> {
 async function clientFs(g: GardeDisque | null): Promise<Client> {
   const b = new BacTest(racine, "alice");
   bac = b;
-  installerFabriqueEspace(async () => new Espace(b.sandboxPath, 7, new AgentClient(b)));
+  installSpaceFactory(async () => new Space(b.sandboxPath, 7, new AgentClient(b)));
   const serveur = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
   serveur.enregistrerFamille("fs", outilsFs(g));
   return connecter(serveur, "fs");
@@ -177,7 +177,7 @@ describe.skipIf(!PYTHON)("garde de remplissage des outils fichiers (harnais N-08
   });
 
   it("chemin réel : seuils de config.json relus sans redémarrage (abaissés pour l'essai), quota du compte par le rappel au core", async () => {
-    const rappel = { ...RAPPEL_ABSENT, quotaCompte: async () => 1 };
+    const rappel = { ...NO_CALLBACK, accountQuota: async () => 1 };
     const c = await clientFs({
       ...gardeDisque(rappel),
       lieu: async () => [9301, bac?.sandboxPath ?? ""] as const,
@@ -228,9 +228,9 @@ describe("garde de remplissage de execute_shell et shell_job (harnais N-08)", ()
       stats: async () => noter("stats"),
       bac: async () => noter("bac"),
       rappel: {
-        enregistrerJob: async () => noter("enregistrerJob"),
-        etatJob: async () => noter("etatJob"),
-        jobsDuCompte: async () => noter("jobsDuCompte"),
+        registerJob: async () => noter("enregistrerJob"),
+        reportJobState: async () => noter("etatJob"),
+        accountJobs: async () => noter("jobsDuCompte"),
       },
       veilleur: () => null,
       auditer: () => undefined,

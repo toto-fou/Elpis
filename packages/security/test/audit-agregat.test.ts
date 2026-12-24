@@ -6,11 +6,11 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { arreterAudit, configureAudit, oublierConfigurationAudit } from "../src/audit";
-import type { EvenementAudit } from "../src/audit";
+import { stopAudit, configureAudit, forgetAuditConfiguration } from "../src/audit";
+import type { AuditEvent } from "../src/audit";
 import { auditLecture, auditRafale, creerAgregatAudit, creerLecturesAudit } from "../src/audit-agregat";
 
-const refus = (ip: string): EvenementAudit => ({
+const refus = (ip: string): AuditEvent => ({
   userId: null,
   username: null,
   action: "auth.csrf.denied",
@@ -20,7 +20,7 @@ const refus = (ip: string): EvenementAudit => ({
 });
 
 /** Refus d'un compte (ou anonyme) sur une route, clé construite comme `auditerRefus`. */
-const refusDe = (ip: string, uid: number | null, action: string, route: string): [string, EvenementAudit] => [
+const refusDe = (ip: string, uid: number | null, action: string, route: string): [string, AuditEvent] => [
   `${action}|${ip}|${uid ?? "-"}|POST|${route}`,
   {
     userId: uid,
@@ -39,7 +39,7 @@ describe("creerAgregatAudit", () => {
 
   it("10 000 refus identiques : 2 lignes (la première, puis un résumé à la fin de la fenêtre)", () => {
     vi.useFakeTimers();
-    const ecrits: EvenementAudit[] = [];
+    const ecrits: AuditEvent[] = [];
     let t = 100;
     const a = creerAgregatAudit({ ecrire: (e) => ecrits.push(e), maintenant: () => t });
     for (let i = 0; i < 10_000; i++) {
@@ -60,7 +60,7 @@ describe("creerAgregatAudit", () => {
   });
 
   it("une occurrence isolée n'a pas de résumé ; plafond global atteint : le reste compté sous son IP", () => {
-    const ecrits: EvenementAudit[] = [];
+    const ecrits: AuditEvent[] = [];
     const a = creerAgregatAudit({ ecrire: (e) => ecrits.push(e), maxCles: 2, maxClesAnonymes: 2 });
     for (const ip of ["a", "b", "c", "d", "d"]) a.signaler(ip, refus(ip));
     a.vider();
@@ -79,7 +79,7 @@ describe("creerAgregatAudit", () => {
   });
 
   it("une IP qui multiplie les clés n'évince pas les refus des autres IP ni des autres actions", () => {
-    const ecrits: EvenementAudit[] = [];
+    const ecrits: AuditEvent[] = [];
     const a = creerAgregatAudit({ ecrire: (e) => ecrits.push(e), maxClesParSource: 8, maxClesParAction: 16 });
     for (let i = 0; i < 300; i++) a.signaler(`bruit|/x${i}`, refus("10.0.0.66"));
     for (let i = 0; i < 20; i++) a.signaler(`autre${i}|/y`, refus(`10.0.1.${i}`));
@@ -95,7 +95,7 @@ describe("creerAgregatAudit", () => {
   });
 
   it("IPv6 : les adresses d'un même /64 forment une source ; le refus d'un compte sur une autre IP reste écrit", () => {
-    const ecrits: EvenementAudit[] = [];
+    const ecrits: AuditEvent[] = [];
     const a = creerAgregatAudit({ ecrire: (e) => ecrits.push(e) });
     for (let i = 0; i < 16; i++)
       for (let k = 0; k < 8; k++) a.signaler(...refusDe(`fd00::a:${i}`, null, "auth.forbidden", `/r${k}`));
@@ -117,7 +117,7 @@ describe("creerAgregatAudit", () => {
   });
 
   it("de nombreuses IPv4 sans compte n'atteignent ni la place des comptes connectés ni leur débordement", () => {
-    const ecrits: EvenementAudit[] = [];
+    const ecrits: AuditEvent[] = [];
     const a = creerAgregatAudit({ ecrire: (e) => ecrits.push(e) });
     const actions = ["auth.forbidden", "auth.csrf.denied", "oauth.token.denied", "toolhost.gate.denied"];
     for (let i = 0; i < 1200; i++)
@@ -134,7 +134,7 @@ describe("creerAgregatAudit", () => {
   });
 
   it("IP commune (NAT, mandataire) : chaque compte a son quota, une action bruyante laisse passer les autres", () => {
-    const ecrits: EvenementAudit[] = [];
+    const ecrits: AuditEvent[] = [];
     const a = creerAgregatAudit({ ecrire: (e) => ecrits.push(e) });
     for (let k = 0; k < 8; k++) a.signaler(...refusDe("10.0.0.66", 9, "auth.forbidden", `/api/voice/x${k}`));
     for (let k = 0; k < 8; k++) a.signaler(...refusDe("10.0.0.66", 9, "auth.csrf.denied", `/api/y${k}`));
@@ -169,7 +169,7 @@ describe("creerAgregatAudit", () => {
   });
 
   it("débordement : un compte connecté prend la place d'une occurrence anonyme dans l'échantillon ; ligne bornée", () => {
-    const ecrits: EvenementAudit[] = [];
+    const ecrits: AuditEvent[] = [];
     const a = creerAgregatAudit({ ecrire: (e) => ecrits.push(e), maxCles: 0, maxClesAnonymes: 0 });
     const long = `/${"r".repeat(300)}`;
     for (let i = 0; i < 40; i++)
@@ -192,9 +192,9 @@ describe("creerAgregatAudit", () => {
 
 describe("creerLecturesAudit", () => {
   it("même clé dans la fenêtre comptée, clé nouvelle écrite ; table pleine : chaque lecture écrite", () => {
-    const ecrits: EvenementAudit[] = [];
+    const ecrits: AuditEvent[] = [];
     const l = creerLecturesAudit({ ecrire: (e) => ecrits.push(e), maxCles: 2, maintenant: () => 5 });
-    const lecture = (f: string): EvenementAudit => ({
+    const lecture = (f: string): AuditEvent => ({
       userId: 1,
       username: "alice",
       action: "admin.audit.search",
@@ -218,7 +218,7 @@ describe("creerLecturesAudit", () => {
 
   it("hors des quotas des refus : 1000 refus d'une IP ne retiennent pas la lecture d'un admin", () => {
     const dossier = mkdtempSync(join(tmpdir(), "elpis-lecture-"));
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     configureAudit({ service: "admin", auditDir: dossier, hmacKeyPath: join(dossier, "absente") });
     try {
       for (let i = 0; i < 1000; i++) auditRafale(`10.0.0.1|${i}`, { ...refus("10.0.0.1"), userId: 1 });
@@ -229,7 +229,7 @@ describe("creerLecturesAudit", () => {
         ip: "10.0.0.1",
         details: { from: "2026-11-01" },
       });
-      arreterAudit();
+      stopAudit();
       const lignes = readdirSync(dossier).flatMap((f) =>
         readFileSync(join(dossier, f), "utf8")
           .split("\n")
@@ -240,7 +240,7 @@ describe("creerLecturesAudit", () => {
         expect.objectContaining({ user_id: 1 }),
       ]);
     } finally {
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       rmSync(dossier, { recursive: true, force: true });
     }
   });
@@ -250,17 +250,17 @@ describe("auditRafale", () => {
   let dossier: string;
   beforeEach(() => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-rafale-"));
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     configureAudit({ service: "main", auditDir: dossier, hmacKeyPath: join(dossier, "absente") });
   });
   afterEach(() => {
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     rmSync(dossier, { recursive: true, force: true });
   });
 
   it("résumés en attente écrits avant audit.writer.stop", () => {
     for (let i = 0; i < 5; i++) auditRafale("10.0.0.1", refus("10.0.0.1"));
-    arreterAudit();
+    stopAudit();
     const lignes = readdirSync(dossier).flatMap((f) =>
       readFileSync(join(dossier, f), "utf8")
         .split("\n")
@@ -275,7 +275,7 @@ describe("auditRafale", () => {
   });
 
   it("refus de causes ou de fournisseurs différents dans la même minute : jamais fondus, chaque cause garde sa première ligne et son nombre", () => {
-    const refusPour = (reason: string, provider_id = "sso"): EvenementAudit => ({
+    const refusPour = (reason: string, provider_id = "sso"): AuditEvent => ({
       ...refus("10.0.0.1"),
       action: "auth.oidc.backchannel_logout.denied",
       details: { method: "POST", route: "/api/auth/oidc/:id/backchannel-logout", provider_id, reason },
@@ -284,7 +284,7 @@ describe("auditRafale", () => {
     for (const r of ["bad_audience", "bad_audience", "nonce_present", "expired", "expired", "expired"])
       auditRafale(cle, refusPour(r));
     auditRafale(cle, refusPour("expired", "autre"));
-    arreterAudit();
+    stopAudit();
     const lignes = readdirSync(dossier).flatMap((f) =>
       readFileSync(join(dossier, f), "utf8")
         .split("\n")

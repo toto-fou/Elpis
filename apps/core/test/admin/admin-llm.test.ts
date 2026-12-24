@@ -9,17 +9,17 @@ import path from "node:path";
 
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { config, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { config, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import type { Base, Valeur } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configurerChiffrement, configurerCoffre, oublierConfigurationAudit } from "@elpis/security";
+import { configurerChiffrement, configurerCoffre, forgetAuditConfiguration } from "@elpis/security";
 import { avecVerrou, cheminVerrou } from "@elpis/locks";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import { LLAMA_CAPABILITIES } from "../../src/llm/capacites";
 import { closeLlmClient } from "../../src/llm/client-http";
 import { getSharedSecret } from "../../src/llm/connecteurs";
@@ -97,7 +97,7 @@ beforeAll(() => {
   dossier = mkdtempSync(path.join(tmpdir(), "elpis-admin-llm-"));
   process.env["ELPIS_AUDIT_DIR"] = path.join(dossier, "audit");
   process.env["ELPIS_ENGINE_ACCESS_DIR"] = path.join(dossier, "acces");
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   configurerChiffrement({ cleEnv: "cle-maitre-des-vecteurs", fichierCle: path.join(dossier, ".k") });
   configurerCoffre({
     cleEnv: randomBytes(32).toString("base64"),
@@ -111,7 +111,7 @@ afterAll(() => {
     if (valeur === undefined) delete process.env[nom];
     else process.env[nom] = valeur;
   }
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(dossier, { recursive: true, force: true });
 });
 
@@ -171,7 +171,7 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
       revoquerOauth: async () => 0,
       maintenant: () => T,
     };
-    const c = await composer(mode, t.base, journalMuet, dep);
+    const c = await composeCore(mode, t.base, journalMuet, dep);
     return appTest({ ...c, mode });
   }
 
@@ -190,15 +190,15 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
 
   beforeEach(async () => {
     process.env["ELPIS_AUDIT_DIR"] = path.join(dossier, `audit-${moteur}-${Date.now()}`);
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await peupler(t.base);
     faux = await FauxServeur.demarrer();
     for (const [chemin, [statut, corps]] of Object.entries(V.faux)) faux.json(`GET ${chemin}`, corps, statut);
     configJson = path.join(dossier, `config-${moteur}.json`);
     writeFileSync(configJson, V.config_texte, "utf-8");
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       LLAMA_URL: `${faux.url}/v1/chat/completions`,
       LLAMA_PROVIDER_TYPE: "llamacpp",
       LLM_DEBUG_ENABLED: true,

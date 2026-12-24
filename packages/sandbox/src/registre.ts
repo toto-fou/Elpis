@@ -11,9 +11,9 @@ import {
 } from "@elpis/security";
 
 import type { AgentBac } from "./agent";
-import { loadAdminConfig, UserSandbox } from "./conteneur";
+import { loadAdminConfig, UserSandbox } from "./container";
 import { getReadinessCache } from "./disponibilite";
-import { ensureWorkSubdir } from "./travail";
+import { ensureWorkSubdir } from "./work";
 import { warnClass } from "./absence";
 
 const bacs = new Map<string, UserSandbox>();
@@ -35,7 +35,7 @@ export function getUserSandbox(
     deja.cfg = loadAdminConfig();
     if (networkProfileId !== null && networkProfileId !== deja.networkProfileId) {
       deja.networkProfileId = networkProfileId;
-      deja.oublierVerifications();
+      deja.forgetChecks();
     }
     return deja;
   }
@@ -88,9 +88,9 @@ export async function bacDuCompte(uid: number, username?: string): Promise<UserS
   );
 }
 
-/** Profil réseau effectif vu par main, par rappel `/api/internal/identity` (ClientRappel de l'hôte d'outils). */
+/** Profil réseau effectif vu par main, par rappel `/api/internal/identity` (CallbackClient de l'hôte d'outils). */
 export interface PortProfilRappel {
-  readonly actif: boolean;
+  readonly enabled: boolean;
   identityForUsername(username: string): Promise<{ readonly network_profile_id: string } | null>;
 }
 
@@ -104,7 +104,7 @@ export async function profilReseauEffectif(
   if (impose) return impose;
   const enveloppe = resolveNetworkProfileId(uid);
   if (enveloppe) return enveloppe;
-  if (rappel?.actif) {
+  if (rappel?.enabled) {
     let echec = false;
     const d = await rappel.identityForUsername(current()?.username || username).catch((e: unknown) => {
       warnThrottled("[sandbox] account identity unreadable, restrictive network profile used", e);

@@ -8,18 +8,18 @@ import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, ligneUtilisateur } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import type { Valeur } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { caddyEcoute, redemarrerApp } from "../src/admin/securite";
 import { creerFamilleAdminConfig } from "../src/admin/routes-config";
-import { creerFamilleAdminSecurite } from "../src/admin/routes-securite";
+import { createAdminSecurityFamily } from "../src/admin/routes-security";
 import { appTest, champsAuditV0, journalMuet } from "./aides";
 
 interface Etape {
@@ -69,13 +69,13 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [nom, admin] of V.comptes)
       await createUser(t.base, nom, `mdp-${nom}`, { isAdmin: admin, maintenant: horloge });
     dossier = mkdtempSync(join(tmpdir(), "elpis-admin-securite-"));
     audit = join(dossier, "audit");
     configJson = join(dossier, "config.json");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: configJson });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: configJson });
     invalidateConfigCache();
     configureAudit({
       service: "admin",
@@ -94,7 +94,7 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
     app = await appTest({
       mode: "admin",
       familles: [
-        creerFamilleAdminSecurite({
+        createAdminSecurityFamily({
           base: t.base,
           auth,
           journal: journalMuet,
@@ -134,7 +134,7 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
     } finally {
       restaurer?.();
       invalidateConfigCache();
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       await t?.fermer();
       if (dossier) rmSync(dossier, { recursive: true, force: true });
     }

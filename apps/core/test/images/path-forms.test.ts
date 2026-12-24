@@ -14,8 +14,8 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -61,7 +61,7 @@ describe("root: database path → image store", () => {
     ["{T}/db/sub/../app.db", "{T}/db/sub/../generated_images"],
   ];
   it.each(rows)("%j → %j", (dbPath, expected) => {
-    const undo = surchargerConfig({ DB_PATH: at(dbPath) });
+    const undo = overrideConfig({ DB_PATH: at(dbPath) });
     try {
       expect(back(root())).toBe(expected);
     } finally {
@@ -73,7 +73,7 @@ describe("root: database path → image store", () => {
 describe("storedFile: stored relative path → file under the store, or null", () => {
   let undo: () => void = () => undefined;
   beforeAll(() => {
-    undo = surchargerConfig({ DB_PATH: path.join(T, "db", "app.db") });
+    undo = overrideConfig({ DB_PATH: path.join(T, "db", "app.db") });
   });
   afterAll(() => {
     undo();
@@ -111,12 +111,12 @@ describe("a database path with `..` after a link: every store operation in the s
     mkdirSync(path.join(T, "y", "a"), { recursive: true });
     mkdirSync(path.join(T, "y", "db"));
     symlinkSync(path.join(T, "y", "a"), path.join(T, "x", "link"));
-    undo = surchargerConfig({
+    undo = overrideConfig({
       DB_PATH: `${T}/x/link/../db/app.db`,
       CONFIG_JSON_PATH: path.join(T, "absent.json"),
     });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const name of ["alice", "bob"])
       await t.base.run(
         "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES(?,?,?,?,?)",

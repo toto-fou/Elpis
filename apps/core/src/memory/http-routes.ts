@@ -20,12 +20,12 @@ import {
   renderFullDomForPrompt,
   wipeAll,
 } from "@elpis/browser/shared";
-import type { IdentifiantSite, IdentifiantsDesSites } from "@elpis/browser/shared";
+import type { SiteCredential, SiteCredentials } from "@elpis/browser/shared";
 import type { Famille } from "../routes";
 import { genreAttachable } from "../secrets/attache";
-import { origines } from "../secrets/portee";
+import { listOrigins } from "../secrets/scope";
 import { listerSecrets } from "../secrets/stockage";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import { boolParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
@@ -42,7 +42,7 @@ async function exigerRole(
   roles: readonly number[],
   message: string,
 ): Promise<number> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const moi = await ligneUtilisateur(base, uid);
   if (!moi || !roles.includes(Number(moi.is_admin))) {
     auditerRefus(req, "auth.role.denied", { required: roles.includes(2) ? "staff" : "admin" });
@@ -55,7 +55,7 @@ const exigerEquipe = (base: Base, req: FastifyRequest): Promise<number> =>
   exigerRole(base, req, [1, 2], "Admin or moderator required");
 
 /** Identifiants des sites du compte de la session, lus dans son coffre (`web-login`, `http-auth`, vérifiés d'abord puis les plus récemment utilisés) : nom de connexion, origine, usages ; jamais de valeur. */
-async function identifiantsDuCoffre(base: Base, req: FastifyRequest): Promise<IdentifiantsDesSites> {
+async function identifiantsDuCoffre(base: Base, req: FastifyRequest): Promise<SiteCredentials> {
   const uid = req.utilisateur?.id;
   if (!uid) return () => undefined;
   const secrets = (await listerSecrets(base, uid))
@@ -65,9 +65,9 @@ async function identifiantsDuCoffre(base: Base, req: FastifyRequest): Promise<Id
         Number(b.state === "active") - Number(a.state === "active") ||
         (b.last_used_at ?? 0) - (a.last_used_at ?? 0),
     );
-  const parSite = new Map<string, IdentifiantSite>();
+  const parSite = new Map<string, SiteCredential>();
   for (const s of secrets)
-    for (const origin of origines(s.scope)) {
+    for (const origin of listOrigins(s.scope)) {
       const [site] = normalizeUrl(origin);
       if (site && !parSite.has(site))
         parSite.set(site, { username: s.username, origin, use_count: s.use_count, last_ok: s.last_used_at });
@@ -94,7 +94,7 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
         processus: PROCESSUS,
         acces: "session",
         traiter: async (req) => {
-          utilisateur(req);
+          requestAccountId(req);
           const sites = await listSitesWithStats(base, await identifiantsDuCoffre(base, req));
           return { sites, count: sites.length };
         },
@@ -105,7 +105,7 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
         processus: PROCESSUS,
         acces: "session",
         traiter: async (req) => {
-          utilisateur(req);
+          requestAccountId(req);
           const s = site(req);
           const stats = await getSiteStats(base, s, await identifiantsDuCoffre(base, req));
           if (stats === null) throw introuvable(s);
@@ -118,7 +118,7 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
         processus: PROCESSUS,
         acces: "session",
         traiter: async (req) => {
-          utilisateur(req);
+          requestAccountId(req);
           const s = site(req);
           const arbre = await getTreeJson(base, s);
           if (arbre.paths.length === 0 && (await getSiteStats(base, s)) === null) throw introuvable(s);
@@ -131,7 +131,7 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
         processus: PROCESSUS,
         acces: "session",
         traiter: async (req) => {
-          utilisateur(req);
+          requestAccountId(req);
           const s = site(req);
           const ascii = await renderFullDomForPrompt(base, s, 50000);
           if (ascii) return { site: s, ascii };

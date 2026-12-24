@@ -14,38 +14,38 @@ import { promisify } from "node:util";
 import { creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
 import { definirFabriqueAgent, browserMountSources } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { AgentClient } from "../src/files";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import {
-  cheminsNavigateurBac,
-  chargerAutorite,
-  defisAuth,
+  sandboxBrowserPaths,
+  loadAuthority,
+  authChallenges,
   extractPwScreenshotUrl,
-  Feuilles,
+  LeafCertificates,
   jugeRelaisBac,
-  reponseDigest,
+  digestResponse,
 } from "@elpis/browser";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
-import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configurerCoffre, configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { creerApp, Journal } from "@elpis/core";
 import { creerFamilleSecrets, creerSecret, mergeMetaJson, upsertChat } from "@elpis/core/test";
 import { ClientBrut } from "@elpis/mcp-tools/test";
-import { familleBrowser } from "../src/mcp/browser";
+import { browserFamily } from "../src/mcp/browser";
 import {
   closeBrowserRelays,
   sweepIdleRelays,
   browserOverrides,
   relayOf,
 } from "../src/mcp/browser/sandbox-service";
-import { bacDuCompteOutil } from "../src/mcp/espace";
-import { ClientRappel } from "../src/rappel";
+import { toolAccountSandbox } from "../src/mcp/space";
+import { CallbackClient } from "../src/callback";
 import { journalMuet } from "./aides";
 
 const ACCOUNT = "e2enav";
@@ -98,8 +98,8 @@ function site(req: IncomingMessage, res: ServerResponse): void {
       return void res.writeHead(200, { "content-type": "text/html" }).end("<h1>Basic area</h1>");
     }
     if (url === "/digest") {
-      const p = defisAuth(["www-authenticate", auth])[0]?.params ?? {};
-      const expected = reponseDigest(
+      const p = authChallenges(["www-authenticate", auth])[0]?.params ?? {};
+      const expected = digestResponse(
         { realm: "bac", nonce: "n-bac", opaque: "o", qop: "auth", algorithme: "MD5" },
         { username: LOGIN_NAME, secret: SECRET },
         req.method ?? "GET",
@@ -152,14 +152,14 @@ beforeAll(async () => {
     systeme: path.join(tmpDir, "absente.key"),
     repli: path.join(tmpDir, ".vault.key"),
   });
-  const upstreamAuthority = chargerAutorite(path.join(tmpDir, "ca-amont"));
-  const leafCerts = new Feuilles(upstreamAuthority);
+  const upstreamAuthority = loadAuthority(path.join(tmpDir, "ca-amont"));
+  const leafCerts = new LeafCertificates(upstreamAuthority);
   http = createServer(site);
   https = createServerHttps({ SNICallback: (h, cb) => cb(null, leafCerts.contexte(h)) }, site);
   for (const s of [http, https]) await new Promise<void>((ok) => s.listen(0, "127.0.0.1", () => ok()));
   mkdirSync(path.join(tmpDir, "sb"), { recursive: true });
   writeFileSync(path.join(tmpDir, "config.json"), "{}");
-  restore = surchargerConfig({
+  restore = overrideConfig({
     LOCAL_MCP_TOKEN: SVC,
     CONFIG_JSON_PATH: path.join(tmpDir, "config.json"),
     SANDBOX_DIR: path.join(tmpDir, "sb"),
@@ -181,7 +181,7 @@ beforeAll(async () => {
     h.endsWith(".test") ? { ok: true, adresse: "127.0.0.1" } : isolatedJudge(h, p);
   browserOverrides.upstreamCa = [upstreamAuthority.certPem];
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   uid = await t.base.insertId(
     `INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('${ACCOUNT}', '', '', 0)`,
   );
@@ -216,13 +216,13 @@ beforeAll(async () => {
     extensions: [(a) => installerAuth(a, auth)],
   });
   await core.listen({ host: "127.0.0.1", port: 0 });
-  const callback = new ClientRappel({
+  const callback = new CallbackClient({
     appUrl: `http://127.0.0.1:${(core.server.address() as AddressInfo).port}`,
     jeton: SVC,
     journal: journalMuet,
   });
   const toolServer = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
-  toolServer.enregistrerFamille("browser", familleBrowser({ journal: journalMuet, rappel: callback }).outils);
+  toolServer.enregistrerFamille("browser", browserFamily({ journal: journalMuet, rappel: callback }).outils);
   connection = await ouvrirEnMemoire(toolServer, {
     jeton: {
       token: "",
@@ -270,7 +270,7 @@ afterAll(async () => {
   browserMountSources.service = null;
   definirFabriqueAgent(null);
   vi.unstubAllEnvs();
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(tmpDir, { recursive: true, force: true });
 }, 120_000);
 
@@ -387,7 +387,7 @@ describe.skipIf(!ENABLED)("browser in the sandbox, end to end (Docker, relay, co
     });
     // The page does go through the relay of the host before it goes down.
     await vi.waitFor(() => expect(beats).toBeGreaterThan(1), { timeout: 10_000 });
-    await relayOf(ACCOUNT)?.fermer();
+    await relayOf(ACCOUNT)?.close();
     const before = beats;
     const { stdout } = await dockerAsync("docker", [
       ...["exec", "-u", "10001:10001", CONTAINER, "python3", "-c"],
@@ -555,7 +555,7 @@ except TimeoutError:
       const sid = String(s["session_id"]);
       expect(JSON.stringify(await callTool("pw_page", { session_id: sid, action: "text" }))).toContain(title);
       // Another sandbox process, with the relay token, does not get the session's Authorization.
-      const relayToken = readFileSync(cheminsNavigateurBac(ACCOUNT).jetonRelais, "utf8").trim();
+      const relayToken = readFileSync(sandboxBrowserPaths(ACCOUNT).relayToken, "utf8").trim();
       const target = `http://${host}.test:${port(http)}/${host}`;
       const { stdout: raw } = await dockerAsync("docker", [
         "exec",
@@ -582,7 +582,7 @@ except TimeoutError:
   });
 
   it("a container stopped, then started again: the browser comes back, its folder still its own", async () => {
-    await (await bacDuCompteOutil(ACCOUNT)).stop();
+    await (await toolAccountSandbox(ACCOUNT)).stop();
     expect(await callTool("pw_session", { action: "health" })).toMatchObject({ ok: true });
     expect(docker("exec", CONTAINER, "stat", "-c", "%u %a", "/var/lib/elpis-browser").trim()).toBe(
       "10002 700",

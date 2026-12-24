@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ClientRappel } from "../src/rappel";
+import { CallbackClient } from "../src/callback";
 import { journalMuet, SVC } from "./aides";
 
 const servers: Server[] = [];
@@ -37,8 +37,8 @@ describe("secrets that cover an origin", () => {
     const url = await core({
       secrets: [secret, { name: 5 }, "x", { ...secret, name: "proxy", kind: "http-auth", subagents: true }],
     });
-    const c = new ClientRappel({ appUrl: url, jeton: SVC, journal: journalMuet });
-    expect(await c.secretsApplicables(call, { origin: "https://a.lan" })).toEqual({
+    const c = new CallbackClient({ appUrl: url, jeton: SVC, journal: journalMuet });
+    expect(await c.matchingSecrets(call, { origin: "https://a.lan" })).toEqual({
       ok: true,
       valeur: [
         { ...secret, subagents: false },
@@ -49,8 +49,8 @@ describe("secrets that cover an origin", () => {
 
   it("a reply without a list of secrets is no answer", async () => {
     for (const body of [{}, { secrets: "x" }, { secrets: null }]) {
-      const c = new ClientRappel({ appUrl: await core(body), jeton: SVC, journal: journalMuet });
-      expect(await c.secretsApplicables(call, { origin: "https://a.lan" })).toBeNull();
+      const c = new CallbackClient({ appUrl: await core(body), jeton: SVC, journal: journalMuet });
+      expect(await c.matchingSecrets(call, { origin: "https://a.lan" })).toBeNull();
     }
   });
 });
@@ -65,9 +65,9 @@ describe("AX import report", () => {
         { status: "exists" },
       ],
     });
-    const c = new ClientRappel({ appUrl: url, jeton: SVC, journal: journalMuet });
+    const c = new CallbackClient({ appUrl: url, jeton: SVC, journal: journalMuet });
     const line = { site: "https://a.lan", username: "u", password: "p" };
-    expect(await c.importerAx({ user_id: 7, username: "bob" }, [line, line, line, line])).toEqual([
+    expect(await c.importAx({ user_id: 7, username: "bob" }, [line, line, line, line])).toEqual([
       { status: "imported", reason: "", name: "a.lan" },
       { status: "failed", reason: "", name: "" },
       { status: "failed", reason: "", name: "" },

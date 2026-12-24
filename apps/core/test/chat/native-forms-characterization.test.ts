@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/chat/native-forms-characterization.test.ts — how the chat store and the prompt templates read values of unknown shape: the todo list written to a chat, a new title, a usage report, the text of a refused save and the fields of a template, form by form. */
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -54,7 +54,7 @@ describe("chat store writers", () => {
   let n = 0;
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES('alice','s','h',0,0)",
     );

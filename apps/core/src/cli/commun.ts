@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/cli/commun.ts — ce que partagent les commandes d'exploitation de `./elpis` : sorties, base ouverte au premier usage, journal sur stderr. */
 import type { Base } from "@elpis/db";
-import { ouvrirBase, reglagesBase } from "@elpis/db";
+import { ouvrirBase, dbSettings } from "@elpis/db";
 
 import { Journal } from "../journal";
 import type { Exit } from "./arguments";
@@ -25,7 +25,7 @@ export function sortieArguments(lu: Exit, s: Sorties): number {
 }
 
 /** Configuration database opened on first use (nothing is created before). */
-export function baseALaDemande(ouvrir: () => Base = () => ouvrirBase(reglagesBase())): {
+export function baseALaDemande(ouvrir: () => Base = () => ouvrirBase(dbSettings())): {
   readonly base: Base;
   fermer(): Promise<void>;
 } {

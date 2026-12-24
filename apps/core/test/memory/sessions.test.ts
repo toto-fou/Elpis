@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { pgFtsDocument, initialiserBase } from "@elpis/db";
+import { pgFtsDocument, initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 
@@ -87,7 +87,7 @@ describe("termes et SQL de la recherche de sessions (enregistrement)", () => {
 /** Base neuve remplie comme l'enregistrement (chaque test qui la modifie ouvre la sienne). */
 async function baseRemplie(moteur: "sqlite" | "postgres"): Promise<BaseDeTest> {
   const t = ouvrirBaseDeTest(moteur);
-  await initialiserBase(t.base);
+  await initDb(t.base);
   await remplirSessions(t.base, V.spec);
   return t;
 }
@@ -97,7 +97,7 @@ describe("recherches sur une base SQLite remplie comme l'enregistrement", () => 
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await remplirSessions(t.base, V.spec);
   });
   afterAll(async () => {
@@ -150,7 +150,7 @@ describe.each(PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as co
 
     beforeAll(async () => {
       t = ouvrirBaseDeTest(moteur);
-      await initialiserBase(t.base);
+      await initDb(t.base);
       await remplirSessions(t.base, V.spec);
     });
     afterAll(async () => {
@@ -215,7 +215,7 @@ describe("cas des tests pytest de l'index FTS5 (session_search_fts)", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const nom of ["alice", "bob"])
       await t.base.run(
         "INSERT INTO users(username, pass_salt, pass_hash, created_at, settings_json) VALUES (?,?,?,?,?)",

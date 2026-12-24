@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/files/agent-exact-ints.test.ts — pins how the sandbox agent's JSON answers are read: integers that can pass 2^53 arrive as decimal text and stay exact, JSON numbers read as `JSON.parse` reads them, too deep answers refused. */
 import { brancherJournal } from "@elpis/common";
-import { BAC_A_RELANCER } from "@elpis/sandbox";
+import { RESTART_SANDBOX } from "@elpis/sandbox";
 import { describe, expect, it } from "vitest";
 
-import { AgentError, entreeValide, objetJson, parseFrame } from "../../src/files/agent";
+import { AgentError, checkEntry, jsonObject, parseFrame } from "../../src/files/agent";
 import {
   archiveItemSchema,
   archiveStartSchema,
@@ -14,9 +14,9 @@ import {
   watchDoneSchema,
 } from "../../src/files/agent-frames-schema";
 import { agentHttp } from "../../src/files/ecritures";
-import { AGENT_PERIME, agentEnAnglais } from "../../src/mcp/anglais";
+import { AGENT_OUTDATED, agentErrorText } from "../../src/mcp/english";
 import { errAgent } from "../../src/mcp/fs/acces";
-import { refusAgent } from "../../src/office/apercu";
+import { refusAgent } from "../../src/office/preview";
 
 const bytes = (t: string): Uint8Array => Buffer.from(t, "utf8");
 const FRAME = '{"entry":"a.txt","kind":"file","size":"12","mtime_ns":"1764000000123456789","mode":420}';
@@ -25,11 +25,11 @@ const STAT =
 
 describe("agent JSON answers", () => {
   it("keeps mtime_ns, size and ino as their exact digits, to be sent back unchanged", () => {
-    const frame = parseFrame(archiveItemSchema, objetJson(bytes(FRAME)), "frame");
+    const frame = parseFrame(archiveItemSchema, jsonObject(bytes(FRAME)), "frame");
     if (!("entry" in frame)) throw new Error("not an entry");
-    const e = entreeValide(frame, 0);
+    const e = checkEntry(frame, 0);
     expect([e.mtime_ns, e.size, e.mode]).toEqual(["1764000000123456789", "12", 420]);
-    const st = parseFrame(statEntrySchema, objetJson(bytes(STAT)), "stat");
+    const st = parseFrame(statEntrySchema, jsonObject(bytes(STAT)), "stat");
     expect(st).toMatchObject({ mtime_ns: "-1000000001", ino: "18446744073709551615", size: "3", dev: 65 });
   });
   it("refuses those fields as JSON numbers, padded or signed text, and a negative size or inode", () => {
@@ -47,26 +47,26 @@ describe("agent JSON answers", () => {
       ["ino", "9007199254740993"],
     ] as const) {
       const text = STAT.replace(new RegExp(`"${field}":("[^"]*"|-?[0-9]+)`, "u"), `"${field}":${raw}`);
-      expect(() => parseFrame(statEntrySchema, objetJson(bytes(text)), "stat"), `${field} ${raw}`).toThrow(
+      expect(() => parseFrame(statEntrySchema, jsonObject(bytes(text)), "stat"), `${field} ${raw}`).toThrow(
         AgentError,
       );
     }
   });
   it("reads JSON numbers as JSON.parse does: a long integer rounded, -0 kept", () => {
-    const d = objetJson(bytes('{"a":-9223372036854775809,"b":-0,"c":1.0}'));
+    const d = jsonObject(bytes('{"a":-9223372036854775809,"b":-0,"c":1.0}'));
     expect(d?.["a"]).toBe(-9223372036854775808);
     expect(Object.is(d?.["b"], -0)).toBe(true);
     expect(d?.["c"]).toBe(1);
   });
   it("reads an integer of 4301 digits as Infinity, which no frame schema accepts", () => {
-    expect(objetJson(bytes('{"a":' + "9".repeat(4301) + "}"))).toEqual({ a: Infinity });
+    expect(jsonObject(bytes('{"a":' + "9".repeat(4301) + "}"))).toEqual({ a: Infinity });
   });
   it("refuses an answer nested deeper than 1,000 levels", () => {
     const nested = (n: number): string => "[".repeat(n) + "]".repeat(n);
-    expect(objetJson(bytes('{"a":' + nested(999) + "}"))).not.toBeNull();
-    expect(objetJson(bytes('{"a":' + nested(1000) + "}"))).toBeNull();
-    expect(objetJson(bytes('{"a":' + nested(20000) + "}"))).toBeNull();
-    expect(objetJson(bytes(nested(20000)))).toBeNull();
+    expect(jsonObject(bytes('{"a":' + nested(999) + "}"))).not.toBeNull();
+    expect(jsonObject(bytes('{"a":' + nested(1000) + "}"))).toBeNull();
+    expect(jsonObject(bytes('{"a":' + nested(20000) + "}"))).toBeNull();
+    expect(jsonObject(bytes(nested(20000)))).toBeNull();
   });
   it("refuses a decimal text of 41 digits, naming the field, and accepts 40", () => {
     const lines: string[] = [];
@@ -79,11 +79,11 @@ describe("agent JSON answers", () => {
     try {
       for (const field of ["size", "mtime_ns"] as const) {
         const ok = STAT.replace(new RegExp(`"${field}":"[^"]*"`, "u"), `"${field}":"${"1".repeat(40)}"`);
-        expect(parseFrame(statEntrySchema, objetJson(bytes(ok)), `stat ${field}`)).toMatchObject({
+        expect(parseFrame(statEntrySchema, jsonObject(bytes(ok)), `stat ${field}`)).toMatchObject({
           [field]: "1".repeat(40),
         });
         const bad = STAT.replace(new RegExp(`"${field}":"[^"]*"`, "u"), `"${field}":"${"1".repeat(41)}"`);
-        expect(() => parseFrame(statEntrySchema, objetJson(bytes(bad)), `stat ${field}`), field).toThrow(
+        expect(() => parseFrame(statEntrySchema, jsonObject(bytes(bad)), `stat ${field}`), field).toThrow(
           AgentError,
         );
         expect(lines.at(-1)).toContain(field);
@@ -98,13 +98,13 @@ describe("agent JSON answers", () => {
     expect(watchDoneSchema.safeParse(done(2 ** 53)).success).toBe(false);
   });
   it("refuses a non-object, a truncated frame and invalid UTF-8", () => {
-    expect(objetJson(bytes("[1]"))).toBeNull();
-    expect(objetJson(bytes("{"))).toBeNull();
-    expect(objetJson(Buffer.from([0x7b, 0x22, 0x61, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d]))).toBeNull();
+    expect(jsonObject(bytes("[1]"))).toBeNull();
+    expect(jsonObject(bytes("{"))).toBeNull();
+    expect(jsonObject(Buffer.from([0x7b, 0x22, 0x61, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d]))).toBeNull();
   });
   it("refuses a bare NaN as an invalid frame (the agent is untrusted)", () => {
-    expect(objetJson(bytes('{"a":NaN}'))).toBeNull();
-    expect(objetJson(bytes('{"a":Infinity}'))).toBeNull();
+    expect(jsonObject(bytes('{"a":NaN}'))).toBeNull();
+    expect(jsonObject(bytes('{"a":Infinity}'))).toBeNull();
   });
   /** The refusal of `raw` read with `schema` at the site `message`. */
   const refusal = (schema: Parameters<typeof parseFrame>[0], raw: unknown, message: string): AgentError => {
@@ -138,7 +138,7 @@ describe("agent JSON answers", () => {
     }));
     let e: AgentError;
     try {
-      e = refusal(statEntrySchema, objetJson(bytes(JSON.stringify(OLD_STAT))), "stat of an old agent");
+      e = refusal(statEntrySchema, jsonObject(bytes(JSON.stringify(OLD_STAT))), "stat of an old agent");
     } finally {
       brancherJournal(null);
     }
@@ -147,17 +147,17 @@ describe("agent JSON answers", () => {
       "[files] sandbox agent out of date (stat of an old agent): Error: its stat integers arrive as JSON numbers: the sandbox must restart to run the agent of this version",
     ]);
     // Changed (F4.2c): reworded (it read "is out of date: the sandbox must be restarted. Do not retry before").
-    expect(AGENT_PERIME).toBe(
+    expect(AGENT_OUTDATED).toBe(
       "The sandbox agent is out of date and the sandbox must restart. Do not retry until then; tell the user, " +
         "who can ask their administrator if it persists.",
     );
-    expect(errAgent(e, "a.txt")).toMatchObject({ error: "sandbox_outdated", fix: AGENT_PERIME });
-    expect(agentEnAnglais(e.code, e.message)).toBe(AGENT_PERIME);
+    expect(errAgent(e, "a.txt")).toMatchObject({ error: "sandbox_outdated", fix: AGENT_OUTDATED });
+    expect(agentErrorText(e.code, e.message)).toBe(AGENT_OUTDATED);
     expect([agentHttp(e, "Lecture").statusCode, agentHttp(e, "Lecture").detail]).toEqual([
       503,
-      BAC_A_RELANCER,
+      RESTART_SANDBOX,
     ]);
-    expect([refusAgent(e).status, refusAgent(e).message]).toEqual([503, BAC_A_RELANCER]);
+    expect([refusAgent(e).status, refusAgent(e).message]).toEqual([503, RESTART_SANDBOX]);
   });
 
   it("an older agent is recognised in every frame that carries those integers, and only there", () => {
@@ -181,7 +181,7 @@ describe("agent JSON answers", () => {
     ]);
   });
   it("decodes a UTF-8 BOM; refuses a UTF-16 frame (the agent writes UTF-8)", () => {
-    expect(objetJson(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), bytes('{"a":2}')]))).toEqual({ a: 2 });
-    expect(objetJson(Buffer.from('{"a":1}', "utf16le"))).toBeNull();
+    expect(jsonObject(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), bytes('{"a":2}')]))).toEqual({ a: 2 });
+    expect(jsonObject(Buffer.from('{"a":1}', "utf16le"))).toBeNull();
   });
 });

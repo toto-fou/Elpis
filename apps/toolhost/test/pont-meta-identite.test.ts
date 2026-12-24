@@ -13,7 +13,7 @@ import type { ContexteAppel } from "@elpis/mcp-tools";
 import { current } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { buildCallMeta, ClientMcpHttp, pickToolPayload } from "@elpis/core/test";
+import { buildCallMeta, McpHttpClient, pickToolPayload } from "@elpis/core/test";
 import type { FabriqueNative } from "../src/mcp/natives";
 import { configTest, hoteTest, SVC } from "./aides";
 
@@ -92,7 +92,7 @@ async function vues(appUrl: string, metas: (Dict | null)[]): Promise<Dict[]> {
   );
   await h.app.listen({ port: 0, host: "127.0.0.1" });
   const base = `http://127.0.0.1:${(h.app.server.address() as AddressInfo).port}`;
-  const cl = new ClientMcpHttp(`${base}/mcp/todo`, { Authorization: `Bearer ${SVC}` });
+  const cl = new McpHttpClient(`${base}/mcp/todo`, { Authorization: `Bearer ${SVC}` });
   const signal = AbortSignal.timeout(30_000);
   try {
     await cl.connecter(signal);

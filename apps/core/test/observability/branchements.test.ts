@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/observability/branchements.test.ts — observabilité branchée sur les autres lots : run de routine (exécution + contexte d'usage), usage versé dans l'exécution courante, tour du compresseur, compteurs du process. */
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -25,7 +25,7 @@ let t: BaseDeTest;
 
 beforeAll(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   installerBaseExecutions(t.base);
   brancherObservabilite(t.base);
 });

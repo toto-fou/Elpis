@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 import type { OptionsFlux } from "../../src/loop/flux-llm";
@@ -83,7 +83,7 @@ const OUTIL: Dict = {
 
 let restaurer: () => void = () => undefined;
 beforeEach(() => {
-  restaurer = surchargerConfig({ LLAMA_RETRIES: 0, LLAMA_REASONING_SOFT_BUDGET_TOKENS: 0 });
+  restaurer = overrideConfig({ LLAMA_RETRIES: 0, LLAMA_REASONING_SOFT_BUDGET_TOKENS: 0 });
 });
 afterEach(() => {
   restaurer();
@@ -98,7 +98,7 @@ function installer(c: FauxClient): FauxClient {
 /** Moteur par défaut du type donné, ou connecteur de ce type (`connecteur`). */
 function viser<T>(type: string, connecteur: boolean, fn: () => Promise<T>): Promise<T> {
   if (!connecteur) {
-    const remettre = surchargerConfig({ LLAMA_PROVIDER_TYPE: type });
+    const remettre = overrideConfig({ LLAMA_PROVIDER_TYPE: type });
     return fn().finally(remettre);
   }
   const cible = new LlmTarget({
@@ -459,7 +459,7 @@ describe("dialecte de requête", () => {
 
 /** Tour complet (boucle réelle, flux réel) contre un faux vLLM ou SGLang : ce que voit l'interface et ce qui s'enregistre. */
 async function tour(dialecte: Dialecte, appels: Scenario[], avecOutil = false): Promise<Dict> {
-  const remettre = surchargerConfig({ LLAMA_PROVIDER_TYPE: dialecte });
+  const remettre = overrideConfig({ LLAMA_PROVIDER_TYPE: dialecte });
   try {
     return await rejouer(
       {

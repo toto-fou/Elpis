@@ -17,11 +17,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase, ouvrirBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 
 import { remplacerBase } from "../../src/base";
 import { CycleDeVie } from "../../src/cycle";
@@ -78,7 +78,7 @@ beforeAll(async () => {
   racine = mkdtempSync(join(tmpdir(), "elpis-cli-sauvegarde-"));
   R = join(racine, "R");
   mkdirSync(join(R, "user_db"), { recursive: true });
-  restaurer = surchargerConfig({
+  restaurer = overrideConfig({
     DB_PATH: join(R, "user_db", "app.db"),
     DB_BACKEND: "sqlite",
     DATA_DIR: R,
@@ -87,7 +87,7 @@ beforeAll(async () => {
     USER_SKILLS_DIR: join(R, "skills"),
   });
   base = ouvrirBase({ backend: "sqlite", path: join(R, "user_db", "app.db") });
-  await initialiserBase(base);
+  await initDb(base);
   await base.exec(
     "INSERT INTO users(id, username, pass_salt, pass_hash, created_at, is_admin) VALUES (1,'alice','s','h',0,0)",
   );
@@ -146,7 +146,7 @@ describe("./elpis backup", () => {
 
   it("sans la base : code 1, aucune métrique de sauvegarde", async () => {
     const vide = mkdtempSync(join(tmpdir(), "elpis-cli-vide-"));
-    const r2 = surchargerConfig({ DB_PATH: join(vide, "absente.db") });
+    const r2 = overrideConfig({ DB_PATH: join(vide, "absente.db") });
     try {
       const avant = await base.valeurs("SELECT COUNT(*) FROM metric_events");
       const r = await lancer(["db", "--dest", join(vide, "b")]);
@@ -257,7 +257,7 @@ describe("flux de l'hôte d'outils", () => {
       JSON.stringify({ mcpServers: {}, sandboxHosts: { main: { url: hote.url, token: JETON } } }),
     );
     process.env["APP_MCP_MANIFEST"] = join(d, "mcp.json");
-    oublierManifeste();
+    forgetManifest();
     remplacerBase(base);
   });
 
@@ -266,7 +266,7 @@ describe("flux de l'hôte d'outils", () => {
     remplacerBase(undefined);
     if (manifesteAvant === undefined) delete process.env["APP_MCP_MANIFEST"];
     else process.env["APP_MCP_MANIFEST"] = manifesteAvant;
-    oublierManifeste();
+    forgetManifest();
     rmSync(d, { recursive: true, force: true });
   });
 

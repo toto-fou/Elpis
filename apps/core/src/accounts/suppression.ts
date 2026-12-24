@@ -7,7 +7,7 @@ import { groupeDonnees } from "@elpis/common";
 import { config, safeSandboxName } from "@elpis/config";
 import { estTableAbsente } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
-import { supprimerEntreeSous } from "@elpis/security";
+import { deleteEntryUnder } from "@elpis/security";
 
 import { purgerPersoCompte } from "../appearance/comptes-perso";
 import { purgerCacheGraphique } from "../charts/incrustation";
@@ -63,7 +63,7 @@ async function purgerDossiersDuNom(nom: string): Promise<void> {
   ];
   for (const entree of entrees) {
     try {
-      await supprimerEntreeSous(entree);
+      await deleteEntryUnder(entree);
     } catch (e) {
       log.error({ err: e }, `[users] purge de ${entree} échouée`);
     }
@@ -78,7 +78,7 @@ async function purgerDossiersDuNom(nom: string): Promise<void> {
 /** Account folder in the removed RAG's store (originals, extracted texts, page images): drop once no install from before its removal is left. */
 async function removeRagFolder(uid: number): Promise<void> {
   try {
-    await supprimerEntreeSous(path.join(path.dirname(config.DB_PATH), "rag", String(uid)));
+    await deleteEntryUnder(path.join(path.dirname(config.DB_PATH), "rag", String(uid)));
   } catch (e) {
     log.error({ err: e }, "[users] removing the account's RAG folder failed");
   }

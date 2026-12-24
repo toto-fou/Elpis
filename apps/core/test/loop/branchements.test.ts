@@ -7,9 +7,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { createUser, getUser } from "@elpis/auth";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import type { Executeur } from "@elpis/db";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -29,7 +29,7 @@ import { takeSlot } from "../../src/images/service";
 import { brancherLlm } from "../../src/llm/branchement";
 import { closeLlmClient } from "../../src/llm/client-http";
 import { closeAdminClient } from "../../src/llm/llama-http";
-import { buildCapabilityBlock, capabilityWantsRuntimeContext } from "../../src/prompts/systeme";
+import { buildCapabilityBlock, capabilityWantsRuntimeContext } from "../../src/prompts/system";
 import { fauxLlama } from "../llm/faux-serveur";
 import type { FauxServeur } from "../llm/faux-serveur";
 
@@ -41,10 +41,10 @@ let temporaire = "";
 beforeEach(async () => {
   temporaire = mkdtempSync(path.join(tmpdir(), "elpis-branchements-"));
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   brancherLlm(t.base);
   llama = await fauxLlama({ props: { total_slots: 1 }, modeles: { data: [] } });
-  restaurer = surchargerConfig({
+  restaurer = overrideConfig({
     LLAMA_URL: `${llama.url}/v1/chat/completions`,
     LLAMA_PROVIDER_TYPE: "llamacpp",
     LLAMA_MODEL: "golden-model",

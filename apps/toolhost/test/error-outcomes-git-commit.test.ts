@@ -22,8 +22,8 @@ vi.mock("../src/mcp/git/common", async (original) => {
   };
 });
 
-const { Espace, installerFabriqueEspace } = await import("../src/mcp/espace");
-const { familleGit } = await import("../src/mcp/git/famille");
+const { Space, installSpaceFactory } = await import("../src/mcp/space");
+const { gitFamily } = await import("../src/mcp/git/family");
 
 let root = "";
 let cleanup: () => void = () => undefined;
@@ -33,11 +33,11 @@ beforeEach(() => {
   [root, cleanup] = dossierTemporaire("elpis-errors-commit-");
   sandbox = new BacTest(root, "alice");
   vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(root, "fh"));
-  installerFabriqueEspace(async () => new Espace(sandbox.sandboxPath, 7, new AgentClient(sandbox)));
+  installSpaceFactory(async () => new Space(sandbox.sandboxPath, 7, new AgentClient(sandbox)));
 });
 
 afterEach(async () => {
-  installerFabriqueEspace(null);
+  installSpaceFactory(null);
   vi.unstubAllEnvs();
   await sandbox.arreter();
   cleanup();
@@ -46,7 +46,7 @@ afterEach(async () => {
 describe.skipIf(!PYTHON)("git_commit path guard", () => {
   it("a refused path is bad_path; a guard that fails for another reason is an unexpected failure", async () => {
     const server = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
-    const family = familleGit({});
+    const family = gitFamily({});
     server.enregistrerFamille(family.famille, family.outils);
     const connection = await ouvrirEnMemoire(server, { famille: "git" });
     const c = new Client({ name: "test", version: "1" });

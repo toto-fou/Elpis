@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { config, invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { config, invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { controleSante, listerConteneurs } from "../../src/admin/executeurs";
@@ -124,7 +124,7 @@ describe("backup of a file dated before 1980", () => {
     const file = join(dir, "user_db", "old.txt");
     writeFileSync(file, "x");
     utimesSync(file, 100, 100);
-    const undo = surchargerConfig({ DATA_DIR: dir });
+    const undo = overrideConfig({ DATA_DIR: dir });
     try {
       expect(await sauvegarde("db")).toMatchObject({
         state: "error",
@@ -146,7 +146,7 @@ describe("backup of a file with an impossible date", () => {
     const file = join(root, "user_db", "far.txt");
     writeFileSync(file, "x");
     utimesSync(file, 1e13, 1e13);
-    const undo = surchargerConfig({ DATA_DIR: root });
+    const undo = overrideConfig({ DATA_DIR: root });
     try {
       expect(await sauvegarde("db")).toMatchObject({
         state: "error",

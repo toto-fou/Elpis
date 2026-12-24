@@ -4,14 +4,14 @@ import { estDict, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { randomBytes } from "node:crypto";
 
-import { errPw, origineExacte, parseStartReply, pwOwner, recordPwSessionOwner } from "@elpis/browser";
+import { errPw, exactOrigin, parseStartReply, pwOwner, recordPwSessionOwner } from "@elpis/browser";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
-import type { SecretApplicable } from "../../rappel";
-import { listeDesSessions, ouvrirAppel, refusUrlAppel } from "./appel";
-import type { Appel, ServicesBrowser } from "./appel";
-import { lier, oublier, oublierProprietaire, sessionDuSecret } from "./liaisons";
-import type { LiaisonSession } from "./liaisons";
+import type { ApplicableSecret } from "../../callback";
+import { sessionList, openCall, callUrlRefusal } from "./call";
+import type { Call, ServicesBrowser } from "./call";
+import { bind, forget, forgetOwner, secretSession } from "./bindings";
+import type { SessionBinding } from "./bindings";
 import { bindingLifetimeMs, bindToRelay, forgetAtRelay } from "./sandbox-service";
 import { applicables, HORS_APPLICATION, refusSecret, resolutionDifferee, SANS_IDENTIFIANT } from "./secrets";
 import { bestEffortQuiet } from "../../best-effort";
@@ -23,7 +23,7 @@ type SessionArgs = z.output<typeof pwSessionArgumentsSchema>;
 
 /** Secret that opens the session: named (`secret=`), else the only attached one that covers the origin (without value). */
 interface SessionSecret {
-  readonly secret: SecretApplicable;
+  readonly secret: ApplicableSecret;
   readonly origin: string;
 }
 
@@ -46,7 +46,7 @@ async function pickSessionSecret(
   requested: string,
 ): Promise<{ refus: Dict } | { choice: SessionSecret | null; notice?: string }> {
   const name = requested.trim() || null;
-  const origin = origineExacte(url);
+  const origin = exactOrigin(url);
   if (!origin)
     return name === null
       ? { choice: null }
@@ -103,17 +103,17 @@ function creationOptions(a: SessionArgs): string[] {
 
 /** Session already opened by this owner for the same secret, origin and TLS: the address opens in it (no new session, no use of the secret); `null` when there is none or it is gone; with creation options, an unreadable or incomplete session list does not prove its absence: refusal, nothing opened. */
 async function reuseSession(
-  client: Appel["client"],
+  client: Call["client"],
   choice: SessionSecret,
   url: string,
   ignoredOptions: string[],
 ): Promise<Dict | null> {
-  const sid = sessionDuSecret(client.owner, choice.secret.name, choice.origin, choice.secret.tls);
+  const sid = secretSession(client.owner, choice.secret.name, choice.origin, choice.secret.tls);
   if (sid === null) return null;
   if (ignoredOptions.length) {
     const live = await client.req("GET", "/sessions");
     if (estDict(live) && live["ok"] === false) return live;
-    const list = listeDesSessions(live);
+    const list = sessionList(live);
     if (list?.sessions.some((x) => x.fields.session_id === sid))
       return errPw("session_options_need_new_session", "", {
         message: `The session already open for secret '${choice.secret.name}' is reused (one per secret): ${ignoredOptions.join(", ")} can only be set when a session is created, so they were NOT applied and nothing was opened.`,
@@ -127,7 +127,7 @@ async function reuseSession(
   }
   const r = await client.req("POST", "/action", { json: { session_id: sid, type: "goto", url } });
   if (estDict(r) && typeof r["error"] === "string" && SESSION_GONE.has(r["error"])) {
-    oublier(client.owner, sid);
+    forget(client.owner, sid);
     return null;
   }
   return {
@@ -146,17 +146,17 @@ async function reuseSession(
 async function startSession(
   a: SessionArgs,
   s: ServicesBrowser,
-  opened: Awaited<ReturnType<typeof ouvrirAppel>>,
+  opened: Awaited<ReturnType<typeof openCall>>,
 ): Promise<unknown> {
   if (opened.refus !== null) return opened.refus;
-  const { client, username, portee: scope } = opened.appel;
+  const { client, username, scope: scope } = opened.appel;
   const url = a.url;
   if (!(url || "").trim())
     return errPw("url_required", "", {
       message: "pw_session(action='start') requires url= — starting IS the navigation.",
       fix: "call pw_session(action='start', url='https://…'). An already-open session is reused and the url opens in a NEW TAB (pw_page action='tabs'/'tab_switch'). On a session you already have, pw_act(action='goto', url='https://…') navigates the current tab.",
     });
-  const blocked = await refusUrlAppel(opened.appel, url);
+  const blocked = await callUrlRefusal(opened.appel, url);
   if (blocked !== null) return blocked;
   const state = a.load_state_id ? savedState(username, client.owner, a.load_state_id) : null;
   if (a.load_state_id && state === null)
@@ -177,7 +177,7 @@ async function startSession(
     if (resumed !== null) return resumed;
   }
   const tls = choice?.secret.tls ?? "strict";
-  let link: LiaisonSession | null = null;
+  let link: SessionBinding | null = null;
   let serviceBinding: { key: string; origins: string[] } | null = null;
   if (choice !== null) {
     const origins = choice.secret.origins.length ? choice.secret.origins : [choice.origin];
@@ -193,11 +193,11 @@ async function startSession(
         id,
         nom: choice.secret.name,
         kind: choice.secret.kind,
-        origines: origins,
+        origins,
         tls,
-        substitut: null,
-        cle: bindingKey,
-        dureeMs: bindingLifetimeMs(),
+        placeholder: null,
+        key: bindingKey,
+        durationMs: bindingLifetimeMs(),
         resoudre: deferred,
       })
     )
@@ -208,10 +208,10 @@ async function startSession(
     link = {
       secret: choice.secret.name,
       kind: choice.secret.kind,
-      origines: origins,
+      origins,
       tls,
-      sousAgents: choice.secret.subagents,
-      relais: { compte: username, ids: [id] },
+      subAgents: choice.secret.subagents,
+      relay: { account: username, ids: [id] },
     };
     if (bindingKey !== null) serviceBinding = { key: bindingKey, origins: [...origins] };
   }
@@ -237,7 +237,7 @@ async function startSession(
     if (a[k] && !(k === "isolated" && scope === "compte-delegue")) body[k] = true;
   const started = parseStartReply(await client.req("POST", "/start", { json: body }));
   if (started === null) {
-    if (link !== null) forgetAtRelay(username, link.relais.ids);
+    if (link !== null) forgetAtRelay(username, link.relay.ids);
     return errPw("invalid_response", "", {
       message: "The browser service's reply to start could not be read, so no session was recorded for you.",
       fix: "Retry pw_session(action='start', ...).",
@@ -249,10 +249,10 @@ async function startSession(
   if (sid && username && isOpen)
     await bestEffortQuiet("browser: recording the session owner", () => recordPwSessionOwner(sid, username));
   if (link !== null && isOpen && sid) {
-    lier(client.owner, sid, link);
+    bind(client.owner, sid, link);
     result["secret"] = link.secret;
     if (link.kind === "web-login") result["secret_note"] = loginNote(link.secret);
-  } else if (link !== null) forgetAtRelay(username, link.relais.ids);
+  } else if (link !== null) forgetAtRelay(username, link.relay.ids);
   if (vault.notice && isOpen) result["secret_warning"] = vault.notice;
   return result;
 }
@@ -269,17 +269,17 @@ function refuseAccountClose(action: string): Dict {
 export function pwSession(s: ServicesBrowser) {
   return async (a: SessionArgs, ctx: ContexteAppel): Promise<unknown> => {
     const action = a.action;
-    const opened = await ouvrirAppel(ctx, s, action === "start" ? null : a.session_id);
+    const opened = await openCall(ctx, s, action === "start" ? null : a.session_id);
     if (action === "start") return startSession(a, s, opened);
     if (opened.refus !== null) return opened.refus;
     const { client } = opened.appel;
     if (
-      opened.appel.portee === "compte-delegue" &&
+      opened.appel.scope === "compte-delegue" &&
       (action === "stop" || action === "cleanup" || action === "cleanup_own")
     )
       return refuseAccountClose(action);
     const sid = a.session_id;
-    if (action === "stop") oublier(client.owner, sid);
+    if (action === "stop") forget(client.owner, sid);
     if (action === "stop" || action === "trace_export")
       return client.req("POST", `/${action}`, { json: { session_id: sid } });
     if (action === "save_state") {
@@ -300,7 +300,7 @@ export function pwSession(s: ServicesBrowser) {
     if (action === "list") {
       const r = await client.req("GET", "/sessions");
       const f = a.url_filter.toLowerCase();
-      const list = f ? listeDesSessions(r) : null;
+      const list = f ? sessionList(r) : null;
       if (list === null || !estDict(r)) return r;
       const kept = list.sessions
         .filter(({ fields }) => [fields.url, fields.origin ?? ""].some((t) => t.toLowerCase().includes(f)))
@@ -313,11 +313,11 @@ export function pwSession(s: ServicesBrowser) {
         ...(list.complete ? {} : { complete: false }),
       };
     }
-    if (action === "cleanup" || (action === "cleanup_own" && opened.appel.portee === "isolee"))
-      oublierProprietaire(client.owner);
+    if (action === "cleanup" || (action === "cleanup_own" && opened.appel.scope === "isolee"))
+      forgetOwner(client.owner);
     if (action === "cleanup") return client.req("POST", "/cleanup");
     if (action === "cleanup_own")
-      return opened.appel.portee === "isolee"
+      return opened.appel.scope === "isolee"
         ? client.req("POST", "/cleanup")
         : errPw("not_a_subagent", "", {
             message:

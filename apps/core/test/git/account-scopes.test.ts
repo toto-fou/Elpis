@@ -9,11 +9,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configurerCoffre, configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -22,7 +22,7 @@ import { createGitFamily } from "../../src/git/routes";
 import { userContext, createConnector, resolveGitCredential } from "../../src/git/connectors";
 import { setForbiddenAddresses } from "../../src/git/guard";
 import { saveGitCredential } from "../../src/git/resolver";
-import { elargit, normaliserPortee } from "../../src/secrets/portee";
+import { widensScope, normalizeScope } from "../../src/secrets/scope";
 import { portsMigrationsDuCore } from "../../src/secrets/reprise";
 import { COLONNES_SECRET, dechiffrerLigne, modifierSecret } from "../../src/secrets/stockage";
 import type { LigneSecret } from "../../src/secrets/stockage";
@@ -32,9 +32,9 @@ const ENGINES = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as 
 
 describe("scope in the vault (pure rules)", () => {
   it("vault scope: optional `path`, formatted, absent for the whole host; unknown key or unreadable path refused; narrowing does not widen", () => {
-    expect(normaliserPortee("git", { host: "GitHub.com" })).toEqual({ host: "github.com" });
-    expect(normaliserPortee("git", { host: "github.com", path: "" })).toEqual({ host: "github.com" });
-    expect(normaliserPortee("git", { host: "github.com", path: "/acme/api.git" })).toEqual({
+    expect(normalizeScope("git", { host: "GitHub.com" })).toEqual({ host: "github.com" });
+    expect(normalizeScope("git", { host: "github.com", path: "" })).toEqual({ host: "github.com" });
+    expect(normalizeScope("git", { host: "github.com", path: "/acme/api.git" })).toEqual({
       host: "github.com",
       path: "acme/api",
     });
@@ -44,18 +44,18 @@ describe("scope in the vault (pure rules)", () => {
       { host: "github.com", autre: "x" },
       { path: "acme" },
     ])
-      expect(() => normaliserPortee("git", raw), JSON.stringify(raw)).toThrow(/Invalid scope/u);
+      expect(() => normalizeScope("git", raw), JSON.stringify(raw)).toThrow(/Invalid scope/u);
     const h = { host: "github.com" };
     const org = { host: "github.com", path: "acme" };
     const repo = { host: "github.com", path: "acme/api" };
-    expect(elargit("git", h, org)).toBe(false);
-    expect(elargit("git", org, repo)).toBe(false);
-    expect(elargit("git", repo, repo)).toBe(false);
-    expect(elargit("git", repo, org)).toBe(true);
-    expect(elargit("git", org, h)).toBe(true);
-    expect(elargit("git", org, { host: "github.com", path: "autre" })).toBe(true);
-    expect(elargit("git", org, { host: "github.com", path: "Acme" })).toBe(true);
-    expect(elargit("git", org, { host: "gitlab.com", path: "acme" })).toBe(true);
+    expect(widensScope("git", h, org)).toBe(false);
+    expect(widensScope("git", org, repo)).toBe(false);
+    expect(widensScope("git", repo, repo)).toBe(false);
+    expect(widensScope("git", repo, org)).toBe(true);
+    expect(widensScope("git", org, h)).toBe(true);
+    expect(widensScope("git", org, { host: "github.com", path: "autre" })).toBe(true);
+    expect(widensScope("git", org, { host: "github.com", path: "Acme" })).toBe(true);
+    expect(widensScope("git", org, { host: "gitlab.com", path: "acme" })).toBe(true);
   });
 });
 
@@ -116,9 +116,9 @@ describe.each(ENGINES)("git accounts scoped by path (%s)", (engine) => {
       repli: join(folder, ".vault.key"),
     });
     configureAudit({ service: "main", auditDir: logDir, hmacKeyPath: "/nonexistent" });
-    restore = surchargerConfig({ DB_PATH: join(folder, "user_db", "app.db") });
+    restore = overrideConfig({ DB_PATH: join(folder, "user_db", "app.db") });
     t = ouvrirBaseDeTest(engine);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     bob = await createUser(t.base, "bob", "mdp-bob");
     alice = await createUser(t.base, "alice", "mdp-alice");
     setForbiddenAddresses(() => false);
@@ -152,7 +152,7 @@ describe.each(ENGINES)("git accounts scoped by path (%s)", (engine) => {
   afterAll(async () => {
     setForbiddenAddresses(null);
     restore();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     await app.close();
     await new Promise((ok) => srv.close(ok));
     await t.fermer();
@@ -351,12 +351,12 @@ describe.each(ENGINES)("git accounts scoped by path (%s)", (engine) => {
       "CREATE UNIQUE INDEX idx_gitconn_owner_host_label ON git_connectors (owner_user_id, host, label)",
     );
     await t.base.run("DELETE FROM schema_migrations WHERE name = '0030_git_account_scope'");
-    const withoutImpl = await initialiserBase(t.base);
+    const withoutImpl = await initDb(t.base);
     expect(withoutImpl.echec).toBeNull();
     expect(withoutImpl.colonnesAjoutees).toContain("git_connectors.path");
     expect(withoutImpl.differees.map((d) => d.name)).toEqual(["0030_git_account_scope"]);
     expect(await token(bob, "https://double.lan/acme/api.git")).toBeNull();
-    const r = await initialiserBase(t.base, {
+    const r = await initDb(t.base, {
       migrations: MIGRATIONS_DU_CORE,
       ports: portsMigrationsDuCore(),
     });
@@ -369,7 +369,7 @@ describe.each(ENGINES)("git accounts scoped by path (%s)", (engine) => {
     expect((await row(sole))["path"]).toBe("");
     const same = await create(bob, { host: "double.lan", path: "x", token: "t", label: "recent" });
     expect(await row(same)).toMatchObject({ path: "x", label: "recent" });
-    const replayed = await initialiserBase(t.base, {
+    const replayed = await initDb(t.base, {
       migrations: MIGRATIONS_DU_CORE,
       ports: portsMigrationsDuCore(),
     });

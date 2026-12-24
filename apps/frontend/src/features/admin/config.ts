@@ -598,7 +598,7 @@ export function createConfig(b: BaseAdmin) {
   }
 
   // ── Home screen mascots ───────────────────────────────────────
-  const MASCOTTES_ADMIN: Ref<AdminMascot[]> = ref([
+  const ADMIN_MASCOTS: Ref<AdminMascot[]> = ref([
     { id: "boite_or", label: t("admin:general.mascots.vault") },
     { id: "flamme", label: t("admin:general.mascots.flame") },
     { id: "flamme_bleue", label: t("admin:general.mascots.blue_flame"), preview: false },
@@ -608,7 +608,7 @@ export function createConfig(b: BaseAdmin) {
   void (async () => {
     const r = await http.request(BASE_MASCOT + "mascottes.json", {}, { schema: objectSchema });
     const l = r.type === "ok" ? asObjectArray(r.value["mascottes"]).filter((m) => m["id"]) : [];
-    if (l.length) MASCOTTES_ADMIN.value = l as unknown as AdminMascot[];
+    if (l.length) ADMIN_MASCOTS.value = l as unknown as AdminMascot[];
   })();
 
   const activeMascot = (id: string): boolean =>
@@ -627,10 +627,10 @@ export function createConfig(b: BaseAdmin) {
     } else {
       active.add(id);
     }
-    sc.mascottes_actives = MASCOTTES_ADMIN.value.map((m) => m.id).filter((x) => active.has(x));
+    sc.mascottes_actives = ADMIN_MASCOTS.value.map((m) => m.id).filter((x) => active.has(x));
     if (!active.has(sc.mascotte_defaut)) sc.mascotte_defaut = sc.mascottes_actives[0] ?? sc.mascotte_defaut;
   }
-  const MASCOT_PREVIEWS = computed(() => MASCOTTES_ADMIN.value.filter((m) => m.preview !== false));
+  const MASCOT_PREVIEWS = computed(() => ADMIN_MASCOTS.value.filter((m) => m.preview !== false));
   const homePreview: Ref<HTMLElement | null> = ref(null);
   const customPreview = ref("boite_or");
   let scene: PreviewScene | null = null;
@@ -702,7 +702,7 @@ export function createConfig(b: BaseAdmin) {
     homePreview,
     customPreview,
     MASCOT_PREVIEWS,
-    MASCOTTES_ADMIN,
+    ADMIN_MASCOTS,
     activeMascot,
     toggleMascot,
   };

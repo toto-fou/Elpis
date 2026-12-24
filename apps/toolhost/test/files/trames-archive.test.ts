@@ -2,7 +2,7 @@
 /** apps/toolhost/test/files/trames-archive.test.ts — the archive frames are read the same whatever the blocks the socket delivers, a frame held in one block is a view of it, and a frame across blocks is copied once. */
 import { describe, expect, it } from "vitest";
 
-import { AgentError, tramesArchive } from "../../src/files";
+import { AgentError, archiveFrames } from "../../src/files";
 
 function trame(genre: string, corps: Buffer): Buffer {
   const tete = Buffer.alloc(5);
@@ -17,7 +17,7 @@ async function* en(blocs: readonly Buffer[]): AsyncGenerator<Uint8Array> {
 
 async function lire(blocs: readonly Buffer[], maxi = 1 << 30): Promise<[string, Buffer][]> {
   const sortie: [string, Buffer][] = [];
-  for await (const t of tramesArchive(en(blocs), maxi)) sortie.push(t);
+  for await (const t of archiveFrames(en(blocs), maxi)) sortie.push(t);
   return sortie;
 }
 

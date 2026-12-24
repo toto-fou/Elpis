@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase, ouvrirBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
@@ -15,7 +15,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { ClientBrut } from "@elpis/mcp-tools/test";
 import { baseHote, fermerBaseHote, ouvrirBaseHote } from "../src/base-hote";
-import { outilsBrowser } from "../src/mcp/browser";
+import { browserTools } from "../src/mcp/browser";
 import { journalMuet } from "./aides";
 import { FauxNavigateur } from "./faux-navigateur";
 
@@ -40,9 +40,9 @@ beforeEach(async () => {
   configurerChiffrement({ cleEnv: "cle-de-test", fichierCle: FICHIER });
   cheminBase = path.join(dossier, `ax-${++numero}.db`);
   base = ouvrirBase({ backend: "sqlite", path: cheminBase });
-  await initialiserBase(base);
+  await initDb(base);
   const serveur = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
-  serveur.enregistrerFamille("browser", outilsBrowser({ ax: () => base, journal: journalMuet }));
+  serveur.enregistrerFamille("browser", browserTools({ ax: () => base, journal: journalMuet }));
   connexion = await ouvrirEnMemoire(serveur);
   b = new ClientBrut(connexion.transport);
   await b.demarrer();
@@ -102,7 +102,7 @@ describe("base de l'hôte : aucune clé de chiffrement", () => {
 
   function basePropre(): string {
     const d = mkdtempSync(path.join(dossier, "hote-"));
-    restaurations.push(surchargerConfig({ DB_BACKEND: "sqlite", DB_PATH: path.join(d, "toolhost.db") }));
+    restaurations.push(overrideConfig({ DB_BACKEND: "sqlite", DB_PATH: path.join(d, "toolhost.db") }));
     invalidateConfigCache();
     return d;
   }

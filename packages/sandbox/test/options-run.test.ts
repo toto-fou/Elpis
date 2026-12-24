@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { isErrno } from "@elpis/common";
 
-import { configBacDepuis, sandboxAdminConfigDepuis, UserSandbox } from "../src/index";
-import { argsRunPermis, verifierMontages } from "../src/options-run";
+import { configBacDepuis, sandboxAdminConfigFrom, UserSandbox } from "../src/index";
+import { allowedRunArgs, checkMounts } from "../src/run-options";
 import { dossierTemporaire, FauxCli } from "./aides";
 import { executorsSection } from "../src/test";
 
@@ -32,8 +32,8 @@ beforeEach(() => {
 
 afterEach(() => nettoyer());
 
-const garde = (...args: string[]): string[] => argsRunPermis(args).gardes;
-const refus = (...args: string[]): string[] => argsRunPermis(args).refus;
+const garde = (...args: string[]): string[] => allowedRunArgs(args).allowed;
+const refus = (...args: string[]): string[] => allowedRunArgs(args).refused;
 
 describe("options simples : forme rendue --option=valeur", () => {
   it.each([
@@ -49,7 +49,7 @@ describe("options simples : forme rendue --option=valeur", () => {
     [["--storage-opt", "size=5G"], ["--storage-opt=size=5G"]],
     [["--hostname", "bac"], ["--hostname=bac"]],
   ])("%j : %j", (args, attendu) => {
-    expect(argsRunPermis(args)).toEqual({ gardes: attendu, refus: [] });
+    expect(allowedRunArgs(args)).toEqual({ allowed: attendu, refused: [] });
   });
 
   it("alias courts : -c, -h, -e, -l et -v rendus sous leur option longue", () => {
@@ -63,17 +63,17 @@ describe("options simples : forme rendue --option=valeur", () => {
   });
 
   it("arguments vides ignorés, espaces retirés, ordre gardé", () => {
-    expect(argsRunPermis(["", "  ", "  --shm-size  ", " 1g ", "--hostname=b"])).toEqual({
-      gardes: ["--shm-size=1g", "--hostname=b"],
-      refus: [],
+    expect(allowedRunArgs(["", "  ", "  --shm-size  ", " 1g ", "--hostname=b"])).toEqual({
+      allowed: ["--shm-size=1g", "--hostname=b"],
+      refused: [],
     });
   });
 
   it("valeur manquante ou suivie d'une autre option : refusée, l'option suivante est jugée à part", () => {
     expect(refus("--shm-size")).toEqual(["--shm-size (valeur manquante)"]);
-    const r = argsRunPermis(["--shm-size", "--hostname=b"]);
-    expect(r.gardes).toEqual(["--hostname=b"]);
-    expect(r.refus).toEqual(["--shm-size (valeur manquante)"]);
+    const r = allowedRunArgs(["--shm-size", "--hostname=b"]);
+    expect(r.allowed).toEqual(["--hostname=b"]);
+    expect(r.refused).toEqual(["--shm-size (valeur manquante)"]);
   });
 
   it.each([
@@ -98,18 +98,18 @@ describe("options simples : forme rendue --option=valeur", () => {
     ["--tmpfs=/data"],
     ["--name=autre"],
   ])("option hors liste %s : refusée", (option) => {
-    const r = argsRunPermis([option]);
-    expect(r.gardes).toEqual([]);
-    expect(r.refus).toHaveLength(1);
-    expect(r.refus[0]).toContain("option non permise");
+    const r = allowedRunArgs([option]);
+    expect(r.allowed).toEqual([]);
+    expect(r.refused).toHaveLength(1);
+    expect(r.refused[0]).toContain("option non permise");
   });
 
   it("--cap-add refusé sous toutes ses formes", () => {
     for (const args of [["--cap-add=NET_ADMIN"], ["--cap-add", "SYS_ADMIN"], ["--cap-add=ALL"]]) {
-      const r = argsRunPermis(args);
-      expect(r.gardes).toEqual([]);
-      expect(r.refus).toHaveLength(1);
-      expect(r.refus[0]).toContain("--cap-add");
+      const r = allowedRunArgs(args);
+      expect(r.allowed).toEqual([]);
+      expect(r.refused).toHaveLength(1);
+      expect(r.refused[0]).toContain("--cap-add");
     }
   });
 });
@@ -134,9 +134,9 @@ describe("--ulimit : fichiers, pile et mémoire verrouillée seulement", () => {
     ["data=1"],
     ["x"],
   ])("%s refusé", (valeur) => {
-    const r = argsRunPermis(["--ulimit", valeur]);
-    expect(r.gardes).toEqual([]);
-    expect(r.refus).toEqual([`--ulimit ${valeur} (limite non permise (nofile, stack ou memlock))`]);
+    const r = allowedRunArgs(["--ulimit", valeur]);
+    expect(r.allowed).toEqual([]);
+    expect(r.refused).toEqual([`--ulimit ${valeur} (limite non permise (nofile, stack ou memlock))`]);
   });
 });
 
@@ -170,23 +170,23 @@ describe("variables d'environnement", () => {
     "MALLOC_PERTURB_",
   ])("variable réservée %s : refusée, sans la casse, nommée sans sa valeur", (nom) => {
     for (const variante of [nom, nom.toLowerCase(), nom[0] + nom.slice(1).toLowerCase()]) {
-      const r = argsRunPermis(["--env", `${variante}=valeur-secrete-42`]);
-      expect(r.gardes, variante).toEqual([]);
-      expect(r.refus, variante).toEqual([`--env ${variante} (variable réservée ou mal formée)`]);
+      const r = allowedRunArgs(["--env", `${variante}=valeur-secrete-42`]);
+      expect(r.allowed, variante).toEqual([]);
+      expect(r.refused, variante).toEqual([`--env ${variante} (variable réservée ou mal formée)`]);
       expect(JSON.stringify(r)).not.toContain("valeur-secrete-42");
     }
   });
 
   it("variable mal formée : sans valeur, nom invalide", () => {
     for (const valeur of ["SANS_EGAL", "=1", "1A=1", "A-B=1", "A B=1", ""]) {
-      const r = argsRunPermis(["--env", valeur]);
-      expect(r.gardes, valeur).toEqual([]);
-      expect(r.refus, valeur).toHaveLength(1);
+      const r = allowedRunArgs(["--env", valeur]);
+      expect(r.allowed, valeur).toEqual([]);
+      expect(r.refused, valeur).toHaveLength(1);
     }
   });
 
   it("un refus ne montre pas la valeur d'une variable permise qui suit un nom mal formé", () => {
-    const r = argsRunPermis(["--env=mot de passe=hunter2"]);
+    const r = allowedRunArgs(["--env=mot de passe=hunter2"]);
     expect(JSON.stringify(r)).not.toContain("hunter2");
   });
 });
@@ -198,10 +198,10 @@ describe("étiquettes", () => {
     expect(garde("--label", "Elpis.x=1")).toEqual(["--label=Elpis.x=1"]);
     for (const v of ["elpis.durci=0", "elpis.spec=1", "elpis.netcfg=x", "elpis.resolved=[]", "elpis.autre"]) {
       for (const args of [["--label", v], [`--label=${v}`], ["-l", v]]) {
-        const r = argsRunPermis(args);
-        expect(r.gardes, v).toEqual([]);
-        expect(r.refus, v).toHaveLength(1);
-        expect(r.refus[0]).toContain("étiquette réservée");
+        const r = allowedRunArgs(args);
+        expect(r.allowed, v).toEqual([]);
+        expect(r.refused, v).toHaveLength(1);
+        expect(r.refused[0]).toContain("étiquette réservée");
       }
     }
   });
@@ -212,9 +212,9 @@ describe("montages : lecture seule sur /mnt/<nom>, jugés sur leur forme, sans t
     `--mount=type=bind,source=${source},target=${cible},readonly`;
 
   it("--volume source:/mnt/<nom>:ro rendu en --mount, la source telle que saisie (vérifiée sur le disque à la création)", () => {
-    expect(argsRunPermis(["--volume", "/data/partage:/mnt/donnees:ro"])).toEqual({
-      gardes: [rendu("/mnt/donnees")],
-      refus: [],
+    expect(allowedRunArgs(["--volume", "/data/partage:/mnt/donnees:ro"])).toEqual({
+      allowed: [rendu("/mnt/donnees")],
+      refused: [],
     });
     expect(garde("-v", "/data/partage:/mnt/a.b_c-d:ro")).toEqual([rendu("/mnt/a.b_c-d")]);
     expect(garde("--volume=/data/partage:/mnt/x:ro")).toEqual([rendu("/mnt/x")]);
@@ -243,9 +243,9 @@ describe("montages : lecture seule sur /mnt/<nom>, jugés sur leur forme, sans t
       ["--mount", "type=bind,source=/data/partage,target=/mnt/x,readonly=false"],
       ["--mount", "type=bind,source=/data/partage,target=/mnt/x,ro=0"],
     ]) {
-      const r = argsRunPermis(args);
-      expect(r.gardes, args.join(" ")).toEqual([]);
-      expect(r.refus, args.join(" ")).toHaveLength(1);
+      const r = allowedRunArgs(args);
+      expect(r.allowed, args.join(" ")).toEqual([]);
+      expect(r.refused, args.join(" ")).toHaveLength(1);
     }
     expect(refus("--volume", "/data/partage:/mnt/x:rw")).toEqual([
       "--volume /data/partage:/mnt/x:rw (montage en lecture seule seulement)",
@@ -271,9 +271,9 @@ describe("montages : lecture seule sur /mnt/<nom>, jugés sur leur forme, sans t
         ["--volume", `/data/partage:${cible}:ro`],
         ["--mount", `type=bind,source=/data/partage,target=${cible},ro`],
       ]) {
-        const r = argsRunPermis(args);
-        expect(r.gardes, `${args[0]} ${cible}`).toEqual([]);
-        expect(r.refus, `${args[0]} ${cible}`).toHaveLength(1);
+        const r = allowedRunArgs(args);
+        expect(r.allowed, `${args[0]} ${cible}`).toEqual([]);
+        expect(r.refused, `${args[0]} ${cible}`).toHaveLength(1);
       }
     }
   });
@@ -288,9 +288,9 @@ describe("montages : lecture seule sur /mnt/<nom>, jugés sur leur forme, sans t
       ":/mnt/x:ro",
       "/data/partage:/mnt/x:ro:z",
     ]) {
-      const r = argsRunPermis(["--volume", v]);
-      expect(r.gardes, v).toEqual([]);
-      expect(r.refus, v).toHaveLength(1);
+      const r = allowedRunArgs(["--volume", v]);
+      expect(r.allowed, v).toEqual([]);
+      expect(r.refused, v).toHaveLength(1);
     }
   });
 
@@ -309,9 +309,9 @@ describe("montages : lecture seule sur /mnt/<nom>, jugés sur leur forme, sans t
       "type=bind,source=/data/partage,target=/mnt/x,ro,bind-propagation=shared",
       "type=bind,source=/data/partage,target=/mnt/x,ro,bind-nonrecursive",
     ]) {
-      const r = argsRunPermis(["--mount", v]);
-      expect(r.gardes, v).toEqual([]);
-      expect(r.refus, v).toHaveLength(1);
+      const r = allowedRunArgs(["--mount", v]);
+      expect(r.allowed, v).toEqual([]);
+      expect(r.refused, v).toHaveLength(1);
     }
   });
 
@@ -326,9 +326,9 @@ describe("montages : lecture seule sur /mnt/<nom>, jugés sur leur forme, sans t
       "/data/../etc",
       "/data//x/..",
     ]) {
-      const r = argsRunPermis(["--volume", `${s}:/mnt/x:ro`]);
-      expect(r.gardes, s).toEqual([]);
-      expect(r.refus, s).toHaveLength(1);
+      const r = allowedRunArgs(["--volume", `${s}:/mnt/x:ro`]);
+      expect(r.allowed, s).toEqual([]);
+      expect(r.refused, s).toHaveLength(1);
     }
     expect(refus("--volume", "/data/a=b:/mnt/x:ro")[0]).toContain("lettres, chiffres");
   });
@@ -365,9 +365,9 @@ describe("montages : lecture seule sur /mnt/<nom>, jugés sur leur forme, sans t
         ["--volume", `${s}:/mnt/x:ro`],
         ["--mount", `type=bind,source=${s},target=/mnt/x,ro`],
       ]) {
-        const r = argsRunPermis(args);
-        expect(r.gardes, s).toEqual([]);
-        expect(r.refus, s).toHaveLength(1);
+        const r = allowedRunArgs(args);
+        expect(r.allowed, s).toEqual([]);
+        expect(r.refused, s).toHaveLength(1);
       }
     }
   });
@@ -376,9 +376,9 @@ describe("montages : lecture seule sur /mnt/<nom>, jugés sur leur forme, sans t
 describe.skipIf(!SRV_SUR)("montages vérifiés sur le vrai disque", () => {
   it("/srv (root, non modifiable par un autre compte) : gardé, rendu sur son chemin résolu", async () => {
     const montage = (source: string): string => `--mount=type=bind,source=${source},target=/mnt/x,readonly`;
-    expect(await verifierMontages([montage("/srv")])).toEqual({
+    expect(await checkMounts([montage("/srv")])).toEqual({
       args: [montage(realpathSync("/srv"))],
-      refus: [],
+      refused: [],
     });
   });
 });
@@ -387,35 +387,35 @@ describe("limites de taille et de nombre", () => {
   it("argument de plus de 200 caractères, ou avec un retour à la ligne ou NUL : refusé, nommé sans sa valeur", () => {
     const long = `--hostname=${"a".repeat(190)}`;
     expect(long.length).toBeGreaterThan(200);
-    const r = argsRunPermis([long]);
-    expect(r.gardes).toEqual([]);
-    expect(r.refus).toEqual(["--hostname (argument invalide : une ligne, 200 caractères au plus)"]);
-    expect(argsRunPermis([`--env=SECRET=${"s".repeat(200)}`]).refus).toEqual([
+    const r = allowedRunArgs([long]);
+    expect(r.allowed).toEqual([]);
+    expect(r.refused).toEqual(["--hostname (argument invalide : une ligne, 200 caractères au plus)"]);
+    expect(allowedRunArgs([`--env=SECRET=${"s".repeat(200)}`]).refused).toEqual([
       "--env (argument invalide : une ligne, 200 caractères au plus)",
     ]);
     for (const a of ["--hostname=a\nb", "--hostname=a\rb", "--hostname=a\0b"]) {
-      const s = argsRunPermis([a]);
-      expect(s.gardes, JSON.stringify(a)).toEqual([]);
-      expect(s.refus, JSON.stringify(a)).toHaveLength(1);
-      expect(s.refus[0]).toContain("argument invalide");
+      const s = allowedRunArgs([a]);
+      expect(s.allowed, JSON.stringify(a)).toEqual([]);
+      expect(s.refused, JSON.stringify(a)).toHaveLength(1);
+      expect(s.refused[0]).toContain("argument invalide");
     }
     expect(garde(`--hostname=${"a".repeat(189)}`)).toHaveLength(1);
   });
 
   it("valeur séparée trop longue ou multiligne : non consommée, jugée à part", () => {
-    const r = argsRunPermis(["--shm-size", "x".repeat(201)]);
-    expect(r.gardes).toEqual([]);
-    expect(r.refus).toHaveLength(2);
-    expect(r.refus[0]).toBe("--shm-size (valeur manquante)");
+    const r = allowedRunArgs(["--shm-size", "x".repeat(201)]);
+    expect(r.allowed).toEqual([]);
+    expect(r.refused).toHaveLength(2);
+    expect(r.refused[0]).toBe("--shm-size (valeur manquante)");
   });
 
   it("32 options au plus : la 33e est refusée", () => {
     const trente_trois = Array.from({ length: 33 }, (_, i) => `--add-host=h${i}:192.0.2.1`);
-    const r = argsRunPermis(trente_trois);
-    expect(r.gardes).toHaveLength(32);
-    expect(r.refus).toHaveLength(1);
-    expect(r.refus[0]).toContain("trop d'options (32 au plus)");
-    expect(argsRunPermis(trente_trois.slice(0, 32)).refus).toEqual([]);
+    const r = allowedRunArgs(trente_trois);
+    expect(r.allowed).toHaveLength(32);
+    expect(r.refused).toHaveLength(1);
+    expect(r.refused[0]).toContain("trop d'options (32 au plus)");
+    expect(allowedRunArgs(trente_trois.slice(0, 32)).refused).toEqual([]);
   });
 
   it("les options refusées ne comptent pas dans les 32", () => {
@@ -423,14 +423,14 @@ describe("limites de taille et de nombre", () => {
       ...Array.from({ length: 10 }, () => "--privileged"),
       ...Array.from({ length: 32 }, (_, i) => `--add-host=h${i}:192.0.2.1`),
     ];
-    const r = argsRunPermis(args);
-    expect(r.gardes).toHaveLength(32);
-    expect(r.refus).toHaveLength(10);
+    const r = allowedRunArgs(args);
+    expect(r.allowed).toHaveLength(32);
+    expect(r.refused).toHaveLength(10);
   });
 
   it("un refus est tronqué à 80 caractères avant le motif", () => {
-    const r = argsRunPermis([`--privileged=${"x".repeat(150)}`]);
-    expect(r.refus).toEqual([`--privileged ${"x".repeat(67)} (option non permise)`]);
+    const r = allowedRunArgs([`--privileged=${"x".repeat(150)}`]);
+    expect(r.refused).toEqual([`--privileged ${"x".repeat(67)} (option non permise)`]);
   });
 });
 
@@ -465,7 +465,7 @@ describe("lecture de config.json et docker run", () => {
   });
 
   it("docker run : les options gardées arrivent sous la forme vérifiée, juste avant l'image", () => {
-    const cfg = sandboxAdminConfigDepuis(
+    const cfg = sandboxAdminConfigFrom(
       executorsSection({ extra_run_args: ["--shm-size", "2g", "-e", "A=1", "--cap-add=NET_ADMIN"] }),
       () => undefined,
     );

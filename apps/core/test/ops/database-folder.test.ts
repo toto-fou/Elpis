@@ -13,8 +13,8 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { dbPassword, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { generationPubliee, prendreVerrouSchema } from "@elpis/db";
+import { dbPassword, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { publishedGeneration, takeSchemaLock } from "@elpis/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { saved } from "../../src/admin/routes-base";
@@ -32,7 +32,7 @@ beforeAll(() => {
   mkdirSync(path.join(T, "y", "db"));
   symlinkSync(path.join(T, "y", "a"), path.join(T, "x", "link"));
   vi.stubEnv("APP_DB_PASSWORD", "");
-  undo = surchargerConfig({
+  undo = overrideConfig({
     DB_PATH: `${T}/x/link/../db/app.db`,
     CONFIG_JSON_PATH: path.join(T, "absent.json"),
   });
@@ -66,7 +66,7 @@ describe("files beside a database whose path holds `..` after a link", () => {
 
   it("the switchover flag and the job record are in the database's folder; startup reads that flag", () => {
     writeFileSync(cheminDrapeau(), JSON.stringify({ generation: 3, since: 0, published: true }));
-    expect([physicalFolder(cheminDrapeau()), physicalFolder(cheminJob()), generationPubliee()]).toEqual([
+    expect([physicalFolder(cheminDrapeau()), physicalFolder(cheminJob()), publishedGeneration()]).toEqual([
       "{T}/y/db",
       "{T}/y/db",
       3,
@@ -74,7 +74,7 @@ describe("files beside a database whose path holds `..` after a link", () => {
   });
 
   it("the schema lock is taken in the database's folder", async () => {
-    const lock = await prendreVerrouSchema();
+    const lock = await takeSchemaLock();
     try {
       expect(lock === null ? null : physicalFolder(lock.chemin)).toBe("{T}/y/db");
     } finally {

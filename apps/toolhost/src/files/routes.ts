@@ -3,18 +3,18 @@
 import type { DefinitionRoute } from "../app";
 import { routesArchives } from "./archives";
 import { routesTravail } from "./travail";
-import type { ContexteFichiers } from "./commun";
+import type { FilesContext } from "./common";
 import { routesDownloadJobs } from "./download-jobs";
-import { routesEcriture } from "./ecriture";
+import { writeRoutes } from "./write";
 import { routesLecture } from "./lecture";
 import { routesOutils } from "./outils";
 import { routesRecherche } from "./recherche";
 
-export function routesFichiers(ctx: ContexteFichiers): DefinitionRoute[] {
+export function routesFichiers(ctx: FilesContext): DefinitionRoute[] {
   return [
     ...routesLecture(ctx),
     ...routesDownloadJobs(ctx),
-    ...routesEcriture(ctx),
+    ...writeRoutes(ctx),
     ...routesRecherche(ctx),
     ...routesOutils(),
     ...routesArchives(ctx),

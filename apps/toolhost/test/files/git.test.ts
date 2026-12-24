@@ -28,13 +28,13 @@ import {
 import type { GitCredential } from "../../src/files/git-credential-schema";
 import type { GitSource } from "../../src/files/git";
 import {
-  activesDuTicket,
-  arreterRelais,
-  autoritesGit,
-  avecTicket,
-  reglagesRelais,
+  activeRequests,
+  stopRelays,
+  gitAuthorities,
+  withTicket,
+  relaySettings,
   UPLOAD,
-} from "../../src/files/relais-git";
+} from "../../src/files/git-relay";
 import { parseRepoUrl as upstreamOf, RelayRefused } from "@elpis/sandbox/shared";
 
 import { BacTest, dossierTemporaire, PYTHON } from "./aides";
@@ -54,7 +54,7 @@ let cleanup: () => void;
 let sandbox: BacTest;
 let agent: AgentClient;
 let upstream: Amont;
-const settings = { ...reglagesRelais };
+const settings = { ...relaySettings };
 
 beforeEach(async () => {
   [root, cleanup] = dossierTemporaire("elpis-git-");
@@ -65,11 +65,11 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  Object.assign(reglagesRelais, settings);
+  Object.assign(relaySettings, settings);
   vi.unstubAllEnvs();
   await upstream.fermer();
   await sandbox.arreter();
-  await arreterRelais();
+  await stopRelays();
   cleanup();
 });
 
@@ -311,7 +311,7 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
   it("the relay is tied to the ticket; revoked at the end of the operation; socket 0666", async () => {
     let name = "";
     let token = "";
-    await avecTicket(sandbox.relais, { url: upstream.url, service: UPLOAD, auth: BASIC }, async (relay) => {
+    await withTicket(sandbox.relais, { url: upstream.url, service: UPLOAD, auth: BASIC }, async (relay) => {
       name = relay.socket;
       token = relay.ticket;
       expect(JSON.stringify(relay)).not.toContain(JETON);
@@ -336,27 +336,27 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
 
   it("connections bounded per ticket and for the whole relay; preamble bounded in time", async () => {
     const line = "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1";
-    await avecTicket(sandbox.relais, { url: upstream.url, service: UPLOAD, auth: BASIC }, async (relay) => {
-      const active = (): number | null => activesDuTicket(relay.ticket);
-      const silent = Array.from({ length: reglagesRelais.connexionsMax }, () => {
+    await withTicket(sandbox.relais, { url: upstream.url, service: UPLOAD, auth: BASIC }, async (relay) => {
+      const active = (): number | null => activeRequests(relay.ticket);
+      const silent = Array.from({ length: relaySettings.maxTicketConnections }, () => {
         const s = connect(path.join(sandbox.relais, relay.socket));
         s.on("error", () => undefined);
         s.write(`ELPIS-RELAY/1 ${relay.ticket}\r\n`);
         return s;
       });
-      await waitFor(() => active() === reglagesRelais.connexionsMax);
+      await waitFor(() => active() === relaySettings.maxTicketConnections);
       expect(await rawRequest(relay.socket, relay.ticket, line)).toBe("");
       for (const s of silent) s.destroy();
       await waitFor(() => active() === 0);
       expect(await rawRequest(relay.socket, relay.ticket, line)).toMatch(/^HTTP\/1\.1 200/u);
 
-      reglagesRelais.preambuleS = 0.3;
+      relaySettings.preambleS = 0.3;
       const start = performance.now();
       const silentSocket = connect(path.join(sandbox.relais, relay.socket));
       await new Promise((done) => silentSocket.on("close", done));
       expect(performance.now() - start).toBeLessThan(3_000);
-      reglagesRelais.preambuleS = 5;
-      reglagesRelais.connexionsServeur = 3;
+      relaySettings.preambleS = 5;
+      relaySettings.maxConnections = 3;
       const opened = Array.from({ length: 3 }, () => {
         const s = connect(path.join(sandbox.relais, relay.socket));
         s.on("error", () => undefined);
@@ -371,7 +371,7 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
       await new Promise((done) => overflow.on("close", done));
       expect(received).toBe("");
       for (const s of opened) s.destroy();
-      reglagesRelais.connexionsServeur = 64;
+      relaySettings.maxConnections = 64;
       await new Promise((ok) => setTimeout(ok, 100));
       expect(await rawRequest(relay.socket, relay.ticket, line)).toMatch(/^HTTP\/1\.1 200/u);
     });
@@ -379,7 +379,7 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
 
   it("one request per connection: chained requests do not reach the upstream", async () => {
     const line = "GET /depot.git/info/refs?service=git-upload-pack HTTP/1.1\r\nHost: x\r\n\r\n";
-    await avecTicket(sandbox.relais, { url: upstream.url, service: UPLOAD, auth: BASIC }, async (relay) => {
+    await withTicket(sandbox.relais, { url: upstream.url, service: UPLOAD, auth: BASIC }, async (relay) => {
       const received = await new Promise<string>((done) => {
         const s = connect(path.join(sandbox.relais, relay.socket));
         let r = "";
@@ -411,7 +411,7 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
     await new Promise<void>((ok) => big.listen(0, "127.0.0.1", ok));
     const url = `http://127.0.0.1:${(big.address() as AddressInfo).port}/depot.git`;
     try {
-      await avecTicket(sandbox.relais, { url, service: UPLOAD }, async (relay, refusals) => {
+      await withTicket(sandbox.relais, { url, service: UPLOAD }, async (relay, refusals) => {
         const s = connect(path.join(sandbox.relais, relay.socket));
         s.on("error", () => undefined);
         await new Promise<void>((ok) => {
@@ -424,7 +424,7 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
         await new Promise((ok) => setTimeout(ok, 200));
         s.destroy();
         await waitFor(() => closed, 10_000);
-        await waitFor(() => activesDuTicket(relay.ticket) === 0);
+        await waitFor(() => activeRequests(relay.ticket) === 0);
         expect(refusals).toEqual([]);
         expect(written).toBeLessThan(512 << 20);
       });
@@ -466,7 +466,7 @@ describe.skipIf(!PYTHON)("network through the relay", () => {
     expect(readFileSync(trusted, "utf-8")).toContain("BEGIN TRUSTED CERTIFICATE");
     vi.stubEnv("GIT_SSL_CAINFO", trusted);
     const fingerprint = new X509Certificate(readFileSync(ca)).fingerprint256;
-    expect(autoritesGit().some((p) => new X509Certificate(p).fingerprint256 === fingerprint)).toBe(true);
+    expect(gitAuthorities().some((p) => new X509Certificate(p).fingerprint256 === fingerprint)).toBe(true);
   });
 
   it("upstream redirect refused, URL to fix", async () => {
@@ -544,7 +544,7 @@ describe.skipIf(!PYTHON)("repos, local pull, legacy credentials", () => {
     const received: [unknown, string][] = [];
     const importing = (created: number): GitSource => ({
       ...noConnector,
-      importAncien: async (account, d) => {
+      importLegacy: async (account, d) => {
         received.push([account, d.toString()]);
         return created;
       },

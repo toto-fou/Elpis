@@ -22,7 +22,7 @@ vi.mock("node:fs", async (original) => {
 });
 
 const { REGEX_SANS_FIL } = await import("../src/files/calcul-execution");
-const { Espace, installerFabriqueEspace } = await import("../src/mcp/espace");
+const { Space, installSpaceFactory } = await import("../src/mcp/space");
 const { outilsFs } = await import("../src/mcp/fs/famille");
 
 const META = { username: "alice", user_id: "7" };
@@ -35,11 +35,11 @@ beforeEach(() => {
   sandbox = new BacTest(root, "alice");
   vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(root, "fh"));
   vi.stubEnv("FSTOOLS_FLOCK", "0");
-  installerFabriqueEspace(async () => new Espace(sandbox.sandboxPath, 7, new AgentClient(sandbox)));
+  installSpaceFactory(async () => new Space(sandbox.sandboxPath, 7, new AgentClient(sandbox)));
 });
 
 afterEach(async () => {
-  installerFabriqueEspace(null);
+  installSpaceFactory(null);
   vi.unstubAllEnvs();
   await sandbox.arreter();
   cleanup();

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/test/options-run-disque.test.ts — sources des montages vérifiées sur le disque (`verifierMontages`) et à la création du conteneur : dossier existant, cible des liens, parents à root, données d'Elpis, disque muet ; disque simulé (`node:fs/promises`). */
+/** packages/sandbox/test/options-run-disque.test.ts — sources des montages vérifiées sur le disque (`checkMounts`) et à la création du conteneur : dossier existant, cible des liens, parents à root, données d'Elpis, disque muet ; disque simulé (`node:fs/promises`). */
 import type * as FsPromises from "node:fs/promises";
 import path from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { sandboxAdminConfigDepuis, UserSandbox } from "../src/index";
-import { reglagesSources, verifierMontages } from "../src/options-run";
+import { sandboxAdminConfigFrom, UserSandbox } from "../src/index";
+import { sourceSettings, checkMounts } from "../src/run-options";
 import { dossierTemporaire, FauxCli } from "./aides";
 import { executorsSection } from "../src/test";
 
@@ -67,35 +67,35 @@ beforeEach(() => {
 
 describe("verifierMontages", () => {
   it("dossier existant aux parents à root non modifiables : gardé tel quel, les autres options passent", async () => {
-    expect(await verifierMontages(["--shm-size=1g", montage("/data/partage"), "--env=A=1"])).toEqual({
+    expect(await checkMounts(["--shm-size=1g", montage("/data/partage"), "--env=A=1"])).toEqual({
       args: ["--shm-size=1g", montage("/data/partage"), "--env=A=1"],
-      refus: [],
+      refused: [],
     });
   });
 
   it("lien : jugé et rendu sur sa cible ; cible dans un dossier système écartée", async () => {
     disque.liens.set("/data/lien", "/data/partage");
-    expect((await verifierMontages([montage("/data/lien")])).args).toEqual([montage("/data/partage")]);
+    expect((await checkMounts([montage("/data/lien")])).args).toEqual([montage("/data/partage")]);
     disque.noeuds.set("/etc", ROOT);
     disque.liens.set("/data/vers-etc", "/etc");
-    const r = await verifierMontages([montage("/data/vers-etc")]);
+    const r = await checkMounts([montage("/data/vers-etc")]);
     expect(r.args).toEqual([]);
-    expect(r.refus).toEqual(["/data/vers-etc → /mnt/x (dossier système de l'hôte)"]);
+    expect(r.refused).toEqual(["/data/vers-etc → /mnt/x (dossier système de l'hôte)"]);
   });
 
   it("cible faite de caractères que Docker lirait comme des champs (virgule, égal) : écartée", async () => {
     disque.noeuds.set("/data/a,source=/", ROOT);
     disque.liens.set("/data/piege", "/data/a,source=/");
-    const r = await verifierMontages([montage("/data/piege")]);
+    const r = await checkMounts([montage("/data/piege")]);
     expect(r.args).toEqual([]);
-    expect(r.refus[0]).toContain("lettres, chiffres");
+    expect(r.refused[0]).toContain("lettres, chiffres");
   });
 
   it("source absente, ou qui n'est pas un dossier (fichier, socket) : écartée", async () => {
     disque.noeuds.set("/data/fichier", { dossier: false, uid: 0, mode: 0o100644 });
-    const r = await verifierMontages([montage("/data/absent"), montage("/data/fichier")]);
+    const r = await checkMounts([montage("/data/absent"), montage("/data/fichier")]);
     expect(r.args).toEqual([]);
-    expect(r.refus).toEqual([
+    expect(r.refused).toEqual([
       "/data/absent → /mnt/x (source absente, illisible ou sans réponse)",
       "/data/fichier → /mnt/x (source : un dossier attendu)",
     ]);
@@ -108,9 +108,9 @@ describe("verifierMontages", () => {
     ["parent qui est un lien", { dossier: true, uid: 0, mode: 0o120777, lien: true }],
   ] as const)("%s : écartée (la source pourrait être remplacée avant le montage)", async (_nom, parent) => {
     disque.noeuds.set("/data", parent);
-    const r = await verifierMontages([montage("/data/partage")]);
+    const r = await checkMounts([montage("/data/partage")]);
     expect(r.args).toEqual([]);
-    expect(r.refus).toEqual([
+    expect(r.refused).toEqual([
       "/data/partage → /mnt/x (un dossier parent de la source est modifiable par un autre compte que root)",
     ]);
   });
@@ -126,24 +126,24 @@ describe("verifierMontages", () => {
       ["CONFIG_JSON_PATH", "/data/partage/config.json"],
       ["DB_PATH", "/data/partage/app.db"],
     ])("%s dans la source ou la source elle-même : écartée", async (cle, valeur) => {
-      restaurer = surchargerConfig({ [cle]: valeur });
-      const r = await verifierMontages([montage("/data/partage")]);
+      restaurer = overrideConfig({ [cle]: valeur });
+      const r = await checkMounts([montage("/data/partage")]);
       expect(r.args).toEqual([]);
-      expect(r.refus).toEqual(["/data/partage → /mnt/x (données d'Elpis)"]);
+      expect(r.refused).toEqual(["/data/partage → /mnt/x (données d'Elpis)"]);
     });
   });
 
   it("disque muet : écartée au bout du délai, sans attendre la réponse", async () => {
-    const avant = reglagesSources.delaiMs;
-    reglagesSources.delaiMs = 30;
+    const avant = sourceSettings.timeoutMs;
+    sourceSettings.timeoutMs = 30;
     disque.muets.add("/data/partage");
     try {
       const debut = performance.now();
-      const r = await verifierMontages([montage("/data/partage")]);
-      expect(r.refus).toEqual(["/data/partage → /mnt/x (source absente, illisible ou sans réponse)"]);
+      const r = await checkMounts([montage("/data/partage")]);
+      expect(r.refused).toEqual(["/data/partage → /mnt/x (source absente, illisible ou sans réponse)"]);
       expect(performance.now() - debut).toBeLessThan(2000);
     } finally {
-      reglagesSources.delaiMs = avant;
+      sourceSettings.timeoutMs = avant;
     }
   });
 });
@@ -152,7 +152,7 @@ describe("création du conteneur", () => {
   it("montage écarté absent de docker run ; montage vérifié et autres options passés", async () => {
     const [tmp, nettoyer] = dossierTemporaire("elpis-montages-");
     try {
-      const cfg = sandboxAdminConfigDepuis(
+      const cfg = sandboxAdminConfigFrom(
         executorsSection({
           extra_run_args: [
             "--shm-size=2g",

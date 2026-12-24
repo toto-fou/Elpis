@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { brancherJournal, journalStderr, resetWarnThrottle } from "@elpis/common";
-import { config, surchargerConfig } from "@elpis/config";
+import { config, overrideConfig } from "@elpis/config";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { findImageArchive } from "../src/index";
@@ -45,7 +45,7 @@ describe("findImageArchive: ELPIS_SANDBOX_IMAGE_TAR, then the data folder, then 
     const shipped = path.join(T, "repo", "deploy", "docker", "sandbox", "elpis-sandbox-9.9.9.tar.gz");
     mkdirSync(path.dirname(shipped), { recursive: true });
     writeFileSync(shipped, "archive");
-    onTestFinished(surchargerConfig({ PROJECT_ROOT: path.join(T, "repo") }));
+    onTestFinished(overrideConfig({ PROJECT_ROOT: path.join(T, "repo") }));
     expect(findImageArchive("elpis/sandbox:9.9.9")).toBe(shipped);
   });
 

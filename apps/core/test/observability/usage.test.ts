@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { createUser } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -195,7 +195,7 @@ async function agreger(x: Executeur, nom: string, args: unknown[], kw: Kw): Prom
 
 async function baseAvecComptes(moteur: "sqlite" | "postgres"): Promise<BaseDeTest> {
   const t = ouvrirBaseDeTest(moteur);
-  await initialiserBase(t.base);
+  await initDb(t.base);
   for (const [nom, admin] of V.comptes) await createUser(t.base, nom, `mdp-${nom}`, { isAdmin: admin });
   return t;
 }

@@ -17,8 +17,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { ouvrirBase, tableNames } from "@elpis/db";
-import { surchargerConfig } from "@elpis/config";
-import { commandeStdioHote } from "@elpis/mcp";
+import { overrideConfig } from "@elpis/config";
+import { hostStdioCommand } from "@elpis/mcp";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -301,8 +301,8 @@ describe("bundle de l'hôte d'outils", () => {
     const racine = path.join(dossier, "racine");
     mkdirSync(path.join(racine, "apps", "toolhost"), { recursive: true });
     symlinkSync(fait.sortie, path.join(racine, "apps", "toolhost", "dist"));
-    const restaurer = surchargerConfig({ PROJECT_ROOT: racine });
-    const repli = commandeStdioHote(["fs"]);
+    const restaurer = overrideConfig({ PROJECT_ROOT: racine });
+    const repli = hostStdioCommand(["fs"]);
     restaurer();
     expect([repli.command, ...repli.args]).toEqual([
       process.execPath,

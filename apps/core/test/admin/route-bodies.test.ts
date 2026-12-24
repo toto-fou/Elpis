@@ -10,14 +10,14 @@ import {
   schemaCorpsCleSauvegarde,
   schemaCorpsCompressionConfig,
   schemaCorpsConnecteurPartage,
-  schemaCorpsEcoute,
+  schemaListenBody,
   schemaCorpsEnvoiSauvegarde,
   schemaCorpsEssaiImages,
   schemaCorpsEssaiVoix,
   schemaCorpsExecuteurs,
   schemaCorpsFichierConfig,
   schemaCorpsFournisseursAutorises,
-  schemaCorpsHttps,
+  schemaHttpsBody,
   schemaCorpsMajConnecteurPartage,
   schemaCorpsModelesVoix,
   schemaCorpsModificationConfig,
@@ -29,8 +29,8 @@ import {
   schemaCorpsVerificationJournal,
   schemaErreur422,
 } from "@elpis/contracts";
-import { configFile, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { configFile, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -73,8 +73,8 @@ const KEYS_READ: readonly (readonly [string, z.ZodObject, readonly string[]])[] 
     schemaCorpsReglagesJournal,
     ["retention_days", "hold", "hold_reason", "forwarding_expected"],
   ],
-  ["https", schemaCorpsHttps, ["enabled"]],
-  ["listen", schemaCorpsEcoute, ["listen"]],
+  ["https", schemaHttpsBody, ["enabled"]],
+  ["listen", schemaListenBody, ["listen"]],
   [
     "connector create",
     schemaCorpsConnecteurPartage,
@@ -152,11 +152,11 @@ describe("what the interface sends reaches the handlers", () => {
   beforeAll(async () => {
     root = mkdtempSync(join(tmpdir(), "elpis-route-bodies-"));
     audit = journalDeTest("admin");
-    restore = surchargerConfig({ CONFIG_JSON_PATH: file(), DATA_DIR: root });
+    restore = overrideConfig({ CONFIG_JSON_PATH: file(), DATA_DIR: root });
     writeFileSync(file(), "{}");
     invalidateConfigCache();
     db = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(db.base);
+    await initDb(db.base);
     app = await appTest({
       mode: "admin",
       familles: [

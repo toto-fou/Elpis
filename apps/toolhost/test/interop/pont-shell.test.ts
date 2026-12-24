@@ -8,21 +8,21 @@ import path from "node:path";
 
 import { createUser, creerJeton, dependancesParDefaut } from "@elpis/auth";
 import { resetImageLoadState, resetUserSandboxCache } from "@elpis/sandbox";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { composer as composerCore, creerApp, Journal } from "@elpis/core";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { composeCore as composerCore, creerApp, Journal } from "@elpis/core";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { fileEntry } from "../../src/files";
-import { oublierManifeste } from "@elpis/mcp";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetManifest } from "@elpis/mcp";
+import { forgetAuditConfiguration } from "@elpis/security";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { remplacerBase } from "@elpis/core/test";
-import { brancherRappelProfil } from "../../src/mcp/espace";
+import { setProfileCallback } from "../../src/mcp/space";
 import { oublierPlancherDebord } from "../../src/mcp/shell/budget";
 import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";
@@ -60,11 +60,11 @@ describe.skipIf(!ACTIF)(
       dossier = realpathSync(mkdtempSync(path.join(tmpdir(), "elpis-b3-03-pont-")));
       const config = path.join(dossier, "config.json");
       writeFileSync(config, JSON.stringify({ executors: { extra_run_args: ["--label", LOT] } }));
-      restaurer = surchargerConfig({ SANDBOX_DIR: path.join(dossier, "sb"), CONFIG_JSON_PATH: config });
+      restaurer = overrideConfig({ SANDBOX_DIR: path.join(dossier, "sb"), CONFIG_JSON_PATH: config });
       vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
       vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(dossier, "fh"));
       vi.stubEnv("ELPIS_AUDIT_DIR", path.join(dossier, "audit"));
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       const portCore = await portLibre();
       core = `http://127.0.0.1:${portCore}`;
       h = await hoteTest(
@@ -88,9 +88,9 @@ describe.skipIf(!ACTIF)(
         }),
       );
       vi.stubEnv("APP_MCP_MANIFEST", path.join(dossier, "mcp.json"));
-      oublierManifeste();
+      forgetManifest();
       t = ouvrirBaseDeTest("sqlite");
-      await initialiserBase(t.base);
+      await initDb(t.base);
       remplacerBase(t.base);
       const dep = dependancesParDefaut(t.base);
       for (const nom of COMPTES) {
@@ -111,15 +111,15 @@ describe.skipIf(!ACTIF)(
         await h?.fermer();
       } finally {
         for (const nom of COMPTES) supprimerConteneur(nom);
-        brancherRappelProfil(null);
+        setProfileCallback(null);
         resetUserSandboxCache();
         resetImageLoadState();
         oublierPlancherDebord();
-        oublierConfigurationAudit();
+        forgetAuditConfiguration();
         restaurer();
         vi.unstubAllEnvs();
         remplacerBase(undefined);
-        oublierManifeste();
+        forgetManifest();
         invalidateConfigCache();
         await t?.fermer();
         try {

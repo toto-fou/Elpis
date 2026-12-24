@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/relay/json-text.test.ts — the registered sandbox choice rewrites a stored settings row: what it keeps of the other keys, per stored form. */
 import { parseStoredJson } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -16,7 +16,7 @@ describe("stored settings rewritten by the registered sandbox choice", () => {
   let t: BaseDeTest;
   beforeEach(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     remplacerBase(t.base);
   });
   afterEach(async () => {

@@ -5,16 +5,16 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { IpConteneurApercu } from "@elpis/sandbox";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import type { FastifyInstance } from "fastify";
 
 import { creerAppToolhost } from "../src/app";
-import { creerFamilleCaptures } from "../src/captures";
+import { createScreenshotFamily } from "../src/captures";
 import { AgentError } from "../src/files";
-import { RAPPEL_ABSENT } from "../src/files/commun";
-import type { ContexteFichiers } from "../src/files/commun";
+import { NO_CALLBACK } from "../src/files/common";
+import type { FilesContext } from "../src/files/common";
 import { routesDownloadJobs } from "../src/files/download-jobs";
-import { routesEcriture } from "../src/files/ecriture";
+import { writeRoutes } from "../src/files/write";
 import { routesLecture } from "../src/files/lecture";
 import { routesOutils } from "../src/files/outils";
 import { routesRecherche } from "../src/files/recherche";
@@ -23,11 +23,11 @@ import { creerFamilleJobs } from "../src/mcp/shell/jobs/routes";
 import type { AgentJobs } from "../src/mcp/shell/jobs/outil";
 import type { VeilleurJobs } from "../src/mcp/shell/jobs/veilleur";
 import { routesOffice } from "../src/office/routes";
-import { routesConsole } from "../src/sandbox/console";
+import { consoleRoutes } from "../src/sandbox/console";
 import { routesInstantanes } from "../src/sandbox/instantanes";
-import { routesInternes } from "../src/sandbox/interne";
+import { internalRoutes } from "../src/sandbox/internal";
 import { routesMe } from "../src/sandbox/routes-me";
-import { creerFamilleSocle } from "../src/socle";
+import { createBaseFamily } from "../src/base";
 import type { Terminaux } from "../src/terminal/pty";
 import type { SessionsTerminal } from "../src/terminal/sessions";
 import { creerFamilleTerminal } from "../src/terminal/routes";
@@ -108,15 +108,15 @@ export async function layerHost(): Promise<LayerHost> {
   writeFileSync(path.join(tmp, "config.json"), JSON.stringify({ app: {} }));
   const env = { APP_FILE_HISTORY_DIR: process.env["APP_FILE_HISTORY_DIR"] };
   process.env["APP_FILE_HISTORY_DIR"] = path.join(tmp, "fh");
-  const restore = surchargerConfig({
+  const restore = overrideConfig({
     SANDBOX_DIR: path.join(tmp, "sb"),
     CONFIG_JSON_PATH: path.join(tmp, "config.json"),
   });
   invalidateConfigCache();
   const seen: Seen = [];
-  const ctx: ContexteFichiers = {
+  const ctx: FilesContext = {
     bac: { racine: () => Promise.resolve(work), agent: () => Promise.reject(AGENT_DOWN) },
-    rappel: RAPPEL_ABSENT,
+    rappel: NO_CALLBACK,
     journal: journalMuet,
   };
   const preview: IpConteneurApercu = { ip: () => Promise.resolve(null), oublier: () => undefined };
@@ -129,7 +129,7 @@ export async function layerHost(): Promise<LayerHost> {
         routes: [
           ...routesLecture(ctx),
           ...routesDownloadJobs(ctx),
-          ...routesEcriture(ctx),
+          ...writeRoutes(ctx),
           ...routesRecherche(ctx),
           ...routesOutils(),
           ...routesOffice(ctx),
@@ -142,12 +142,12 @@ export async function layerHost(): Promise<LayerHost> {
       }),
       { nom: "me", routes: routesMe(journalMuet) },
       creerFamilleJobs(fakeJobs(seen)),
-      { nom: "interne", routes: routesInternes() },
-      { nom: "console", routes: routesConsole() },
+      { nom: "interne", routes: internalRoutes() },
+      { nom: "console", routes: consoleRoutes() },
       { nom: "instantanes", routes: routesInstantanes() },
-      creerFamilleSocle({ tc: configTest() }),
+      createBaseFamily({ tc: configTest() }),
       creerFamilleTrames({ journal: journalMuet, strict: () => true }),
-      creerFamilleCaptures({ journal: journalMuet }),
+      createScreenshotFamily({ journal: journalMuet }),
       creerFamilleMandataireApercu({ journal: journalMuet, ipConteneur: preview }),
     ],
   });

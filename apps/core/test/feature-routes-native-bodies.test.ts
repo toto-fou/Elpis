@@ -4,12 +4,12 @@ import { writeFileSync } from "node:fs";
 
 import { config, invalidateConfigCache } from "@elpis/config";
 import {
-  schemaCorpsConnecteurGit,
+  gitConnectorBodySchema,
   schemaCorpsEcritureMemoire,
   webhookFilterBodySchema,
   schemaCorpsIdsPrompts,
   schemaCorpsLotAx,
-  schemaCorpsMajConnecteurGit,
+  gitConnectorUpdateBodySchema,
   routineUpdateBodySchema,
   schemaCorpsModelePrompt,
   schemaCorpsPartagePrompt,
@@ -20,7 +20,7 @@ import {
   schemaErreur422,
   speakBodySchema,
 } from "@elpis/contracts";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { z } from "zod";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -44,12 +44,12 @@ const KEYS_READ: readonly (readonly [string, z.ZodObject, readonly string[]])[] 
   ["POST|PUT /api/prompt-templates", schemaCorpsModelePrompt, ["name", "content", "title"]],
   [
     "POST /api/git/connectors",
-    schemaCorpsConnecteurGit,
+    gitConnectorBodySchema,
     ["provider_type", "host", "path", "token", "api_base", "label", "username"],
   ],
   [
     "PUT /api/git/connectors/:cid",
-    schemaCorpsMajConnecteurGit,
+    gitConnectorUpdateBodySchema,
     ["provider_type", "host", "path", "token", "api_base", "label", "username"],
   ],
   ...(["POST /api/routines", "PUT /api/routines/:routine_id"] as const).map(
@@ -391,7 +391,7 @@ describe("voice reply", () => {
     );
     invalidateConfigCache();
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin, settings_json) VALUES(?,?,?,?,0,?)",
       ["ada", "s", "h", 0, '{"voice_reply_enabled": false}'],

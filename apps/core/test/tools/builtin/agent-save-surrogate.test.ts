@@ -5,12 +5,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { getUserSettings } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ingestTools, reinitialiserRegistre } from "../../../src/tools/categories";
+import { ingestTools, resetRegistry } from "../../../src/tools/categories";
 import { buildAgentBuiltinTool } from "../../../src/tools/builtin/agent-save";
 
 type Dict = Record<string, unknown>;
@@ -42,14 +42,14 @@ const BON = {
 
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   await t.base.run(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES(?,?,?,?,?)",
     ["bob", "s", "h", 0, 0],
   );
   uid = (await t.base.get<{ id: number }>("SELECT id FROM users WHERE username='bob'"))!.id;
   root = mkdtempSync(join(tmpdir(), "elpis-agent-outil-"));
-  reinitialiserRegistre({ cheminCache: join(root, "cache.json") });
+  resetRegistry({ cachePath: join(root, "cache.json") });
   const meta = (cat: string): Dict => ({ category: { name: cat } });
   ingestTools([
     { name: "read_file", _meta: meta("fs") },

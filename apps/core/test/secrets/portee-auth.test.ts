@@ -3,14 +3,14 @@
 import { randomBytes } from "node:crypto";
 
 import { createUser } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { configurerCoffre } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ErreurSecret } from "../../src/secrets/erreurs";
-import { hote, nomReserveAuth, normaliserPortee } from "../../src/secrets/portee";
+import { scopeHost, isReservedAuthName, normalizeScope } from "../../src/secrets/scope";
 import { creerSecret, modifierSecret, rotation, supprimerSecret } from "../../src/secrets/stockage";
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
@@ -29,10 +29,10 @@ async function code(p: Promise<unknown>): Promise<string> {
 
 describe("portée par hôtes (sans base)", () => {
   it("hôte normalisé avec port explicite", () => {
-    expect(hote(normaliserPortee("token", { host: "IDP.Exemple.lan:443" }, INSTANCE))).toBe(
+    expect(scopeHost(normalizeScope("token", { host: "IDP.Exemple.lan:443" }, INSTANCE))).toBe(
       "idp.exemple.lan:443",
     );
-    expect(hote(normaliserPortee("token", { host: "[::1]:8443" }, INSTANCE))).toBe("[::1]:8443");
+    expect(scopeHost(normalizeScope("token", { host: "[::1]:8443" }, INSTANCE))).toBe("[::1]:8443");
   });
 
   it.each([
@@ -47,16 +47,16 @@ describe("portée par hôtes (sans base)", () => {
     ["port nul", { host: "a.lan:0" }],
     ["objet vide", {}],
   ])("refusée : %s", (_nom, brut) => {
-    expect(() => normaliserPortee("token", brut, INSTANCE)).toThrow(ErreurSecret);
+    expect(() => normalizeScope("token", brut, INSTANCE)).toThrow(ErreurSecret);
   });
 
   it("un secret de compte nommé `auth-x` n'a pas de portée par hôtes ; un jeton ordinaire reste sans portée", () => {
-    expect(() =>
-      normaliserPortee("token", { host: "a.lan:443" }, { proprietaire: 3, nom: "auth-x" }),
-    ).toThrow(ErreurSecret);
-    expect(normaliserPortee("token", {}, { proprietaire: 3, nom: "perso" })).toEqual({});
-    expect(nomReserveAuth("auth-x")).toBe(true);
-    expect(nomReserveAuth("x-auth-")).toBe(false);
+    expect(() => normalizeScope("token", { host: "a.lan:443" }, { proprietaire: 3, nom: "auth-x" })).toThrow(
+      ErreurSecret,
+    );
+    expect(normalizeScope("token", {}, { proprietaire: 3, nom: "perso" })).toEqual({});
+    expect(isReservedAuthName("auth-x")).toBe(true);
+    expect(isReservedAuthName("x-auth-")).toBe(false);
   });
 });
 
@@ -64,7 +64,7 @@ describe.each(MOTEURS)("noms réservés (%s)", (moteur) => {
   let t: BaseDeTest;
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     configurerCoffre({
       cleEnv: randomBytes(32).toString("base64"),
       systeme: "/nonexistent/k",

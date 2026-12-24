@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { readJsonFile } from "../src/brut";
+import { readJsonFile } from "../src/raw";
 import { UNREADABLE } from "../src/config-file-schema";
 import {
   BUDGET_DEFAUTS,

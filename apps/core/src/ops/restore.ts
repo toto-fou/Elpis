@@ -25,7 +25,7 @@ import {
   realpathLenient,
 } from "@elpis/common";
 import { config, inUserDb, writeTextAtomic } from "@elpis/config";
-import { initialiserBase, prendreVerrouSchema } from "@elpis/db";
+import { initDb, takeSchemaLock } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { AGENT_RUN_DIR, BROWSER_STATES_DIR, WORK_SUBDIR } from "@elpis/sandbox/shared";
 import Database from "better-sqlite3";
@@ -47,8 +47,8 @@ import {
 } from "./backup";
 import type { BackupScope } from "./backup";
 import {
-  ecrireSous,
-  ErreurCheminBac,
+  writeUnder,
+  SandboxPathError,
   etatCleCoffre,
   REPLI_CLE_COFFRE,
   validerCleCoffre,
@@ -144,9 +144,9 @@ async function restoreDatabase(source: string, dbPath: string): Promise<void> {
 
 /** Schema and migrations applied again under the schema lock to the restored database (backup of an older version), before any query; a failure is returned as text. */
 async function bringUpToDate(base: Base, journal?: Journal): Promise<string | null> {
-  const lock = await prendreVerrouSchema();
+  const lock = await takeSchemaLock();
   try {
-    const report = await initialiserBase(base, {
+    const report = await initDb(base, {
       migrations: MIGRATIONS_DU_CORE,
       ports: portsMigrationsDuCore(),
     });
@@ -206,7 +206,7 @@ function writePrivate(target: string, data: Buffer, shared: boolean): void {
 function isWriteRefusal(e: unknown): boolean {
   return (
     estErreurOs(e) ||
-    e instanceof ErreurCheminBac ||
+    e instanceof SandboxPathError ||
     e instanceof RestoreRefusedError ||
     e instanceof UnresolvablePathError
   );
@@ -261,7 +261,7 @@ export async function restoreFromZip(
     try {
       if (options.under) {
         mkdirSync(root, { recursive: true });
-        ecrireSous(root, rel, data, options.fileMode === undefined ? {} : { modeFichier: options.fileMode });
+        writeUnder(root, rel, data, options.fileMode === undefined ? {} : { modeFichier: options.fileMode });
       } else {
         const named = targetUnder(root, rel);
         const name = path.basename(named);

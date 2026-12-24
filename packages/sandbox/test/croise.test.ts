@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { bwrap, ensureWorkSubdir, reglagesCycle, sousVerrouDeCycle, WORK_RESERVED } from "../src/index";
@@ -50,7 +50,7 @@ let restaurer: () => void = () => undefined;
 
 beforeEach(() => {
   [tmp, nettoyer] = dossierTemporaire("elpis-bac-croise-");
-  restaurer = surchargerConfig({ SANDBOX_DIR: path.join(tmp, "sb") });
+  restaurer = overrideConfig({ SANDBOX_DIR: path.join(tmp, "sb") });
 });
 
 afterEach(() => {

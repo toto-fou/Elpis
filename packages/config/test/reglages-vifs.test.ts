@@ -12,7 +12,7 @@ import {
   desktopHotSettings,
   engineHotSettings,
   memoryHotSettings,
-} from "../src/reglages";
+} from "../src/settings";
 
 const RACINE = path.resolve(import.meta.dirname, "../../..");
 const eslint = new ESLint({ cwd: RACINE });

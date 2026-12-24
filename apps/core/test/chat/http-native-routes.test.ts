@@ -17,7 +17,7 @@ import {
   schemaCorpsSauvegardeMessages,
   schemaErreur422,
 } from "@elpis/contracts";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -36,7 +36,7 @@ let app: FastifyInstance;
 
 beforeAll(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   brancherLlm(t.base);
   await t.base.run(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES('alice','s','h',0,0)",

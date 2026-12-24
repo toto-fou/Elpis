@@ -6,8 +6,8 @@ import type { RequestListener, Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
-import { cheminsNavigateurBac } from "@elpis/browser";
+import { overrideConfig } from "@elpis/config";
+import { sandboxBrowserPaths } from "@elpis/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { entetes, hoteTest } from "./aides";
@@ -22,7 +22,7 @@ const serveurs: Server[] = [];
 const vus: { url: string; auth: unknown; corps: string }[] = [];
 
 beforeAll(async () => {
-  restaurer = surchargerConfig({ SANDBOX_DIR: path.join(tmp, "sb") });
+  restaurer = overrideConfig({ SANDBOX_DIR: path.join(tmp, "sb") });
   process.env["RUNTIME_DIRECTORY"] = path.join(tmp, "run");
   h = await hoteTest();
 });
@@ -43,10 +43,10 @@ afterAll(async () => {
 
 /** Faux service navigateur du bac de `compte`, avec son jeton dans le dossier privé de l'hôte. */
 async function lancerService(compte: string, jeton: string, repondre: RequestListener): Promise<void> {
-  const c = cheminsNavigateurBac(compte);
+  const c = sandboxBrowserPaths(compte);
   mkdirSync(path.dirname(c.socket), { recursive: true });
-  mkdirSync(path.dirname(c.jeton), { recursive: true });
-  writeFileSync(c.jeton, `${jeton}\n`);
+  mkdirSync(path.dirname(c.token), { recursive: true });
+  writeFileSync(c.token, `${jeton}\n`);
   const s = createServer((req, res) => {
     let corps = "";
     req.on("data", (b: Buffer) => (corps += b.toString()));

@@ -6,8 +6,8 @@ import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, ligneUtilisateur } from "@elpis/auth";
 import { brancherJournal, HttpError } from "@elpis/common";
-import { httpsPorts, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { httpsPorts, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -30,7 +30,7 @@ describe("admin fallbacks are traced", () => {
       warn: (...a: unknown[]) => void avertissements.push(a.join(" ")),
       error: () => undefined,
     }));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     invalidateConfigCache();
   });
 
@@ -63,7 +63,7 @@ describe("admin fallbacks are traced", () => {
 describe("rights lists that cannot be read are an error, not an empty list", () => {
   it("unreadable grants or group policies answer 503", async () => {
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const chef = await createUser(t.base, "chef", "mdp-chef-1", { isAdmin: 1 });
     const cible = await createUser(t.base, "bob", "mdp-bob-12", {});
     const app = await appTest({

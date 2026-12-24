@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { invalidateConfigCache, reloadDesktopConfigFromDisk, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, reloadDesktopConfigFromDisk, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -71,7 +71,7 @@ describe("desktop agent: transport, memos, settling", () => {
       }),
     );
     restaurer.push(
-      surchargerConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json"), VISION_ENDPOINT_URL: "" }),
+      overrideConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json"), VISION_ENDPOINT_URL: "" }),
     );
     invalidateConfigCache();
     reloadDesktopConfigFromDisk(true);
@@ -208,7 +208,7 @@ describe("mémoire des ancres (editor_action_cache)", () => {
     it(`épingle, relit, vieillit et purge (${moteur})`, async () => {
       const t = ouvrirBaseDeTest(moteur as "sqlite");
       try {
-        await initialiserBase(t.base);
+        await initDb(t.base);
         await recordActionAnchor(t.base, "alice::vm1", " Enregistrer ", "saveBtn", "button", [10.9, "20"]);
         expect(await lookupActionAnchor(t.base, "alice::vm1", "ENREGISTRER")).toEqual({
           auto_id: "saveBtn",

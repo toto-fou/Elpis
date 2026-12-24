@@ -16,7 +16,7 @@ import {
   resolvePersonal,
   sharedId,
 } from "@elpis/mcp";
-import type { CacheSecretsMcp, ConfigMcp } from "@elpis/mcp";
+import type { CacheSecretsMcp, McpConfig } from "@elpis/mcp";
 
 import { tokenHex } from "../loop/ports";
 import { getChat, getChatPlanMode, setTitleIfDefault, upsertChat } from "../chat/stockage";
@@ -41,7 +41,7 @@ import { recallFor } from "../memory/recall";
 import type { MemoryManager } from "../memory/gestionnaire";
 import { hasActiveAgents } from "../tools/builtin/task/roster";
 import { VIEW_IMAGE } from "../tools/builtin/view-image";
-import { assembleSystemMessages } from "../prompts/systeme";
+import { assembleSystemMessages } from "../prompts/system";
 import { annonceSecretsDuTour, annonceVisibleSecrets, derniereAnnonceSecrets } from "../secrets/annonce";
 import { idsDemandes, remplacerSecretsAttaches, secretsAttaches } from "../secrets/attache";
 import {
@@ -78,7 +78,7 @@ export interface TurnPlan {
   readonly selectedModel: string | null;
   readonly thinkingMode: boolean;
   readonly samplingOverride: Dict | null;
-  readonly activeMcpServers: ConfigMcp[];
+  readonly activeMcpServers: McpConfig[];
   /** Secrets MCP déchiffrés pendant ce tour (serveurs actifs, sous-agents), oubliés avec lui. */
   readonly secretsMcp: CacheSecretsMcp;
   readonly mcpOn: boolean;
@@ -164,7 +164,7 @@ export async function agentMcpConfigs(
   settings: Pick<StoredSettings, "mcp_servers" | "shared_mcp_visible">,
   uid: number | null,
   cache?: CacheSecretsMcp,
-): Promise<ConfigMcp[]> {
+): Promise<McpConfig[]> {
   return resolveForAgents(base, settings, {
     confiance: uid !== null ? await confianceDe(base, uid) : false,
     proprietaire: uid,
@@ -214,18 +214,18 @@ async function resoudreServeurs(
   settings: StoredSettings,
   actifs: readonly unknown[],
   cache: CacheSecretsMcp,
-): Promise<ConfigMcp[]> {
+): Promise<McpConfig[]> {
   const enConfiance = await confianceDe(base, uid);
   const visibles = new Set(
     (Array.isArray(settings.shared_mcp_visible) ? settings.shared_mcp_visible : []).filter(
       (v): v is string => typeof v === "string",
     ),
   );
-  const resolus: ConfigMcp[] = [];
+  const resolus: McpConfig[] = [];
   for (const srv of actifs) {
     if (!estDict(srv)) continue;
     const cats = srv["filter_categories"];
-    const avecCats = (cfg: ConfigMcp): ConfigMcp => {
+    const avecCats = (cfg: McpConfig): McpConfig => {
       if (cats !== null && cats !== undefined) cfg.filter_categories = cats;
       return cfg;
     };
@@ -241,7 +241,7 @@ async function resoudreServeurs(
       continue;
     }
     const rid = sharedId(id);
-    let cfg: ConfigMcp | null;
+    let cfg: McpConfig | null;
     if (rid !== null) {
       if (!visibles.has(String(id))) continue;
       cfg = await resolveConfig(base, rid, { cache });
@@ -401,7 +401,7 @@ export async function prepareTurn(
   const settings = await readUserSettings(base, uid);
   const username = (await getUsernameById(base, uid)) || `user_${uid}`;
   const secretsMcp: CacheSecretsMcp = new Map();
-  let activeMcpServers: ConfigMcp[] = actifs.length
+  let activeMcpServers: McpConfig[] = actifs.length
     ? await resoudreServeurs(base, uid, settings, actifs, secretsMcp)
     : [];
   const memoryOn = Boolean(config.MEMORY_ENABLED) && settings.memory_enabled;

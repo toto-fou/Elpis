@@ -22,7 +22,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { invalidateSkillsScanCache } from "@elpis/skills";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -43,7 +43,7 @@ beforeEach(() => {
   base = realpathSync(mkdtempSync(path.join(tmpdir(), "elpis-skill-run-")));
   vi.stubEnv("APP_SKILLS_DIR", path.join(base, "skills"));
   vi.stubEnv("APP_USER_SKILLS_DIR", path.join(base, "user_skills"));
-  restaurer = surchargerConfig({ SANDBOX_DIR: path.join(base, "sb") });
+  restaurer = overrideConfig({ SANDBOX_DIR: path.join(base, "sb") });
   mkdirSync(path.join(base, "skills"), { recursive: true });
   invalidateSkillsScanCache();
 });

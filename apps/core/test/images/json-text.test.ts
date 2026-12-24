@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser } from "@elpis/auth";
-import { cheminCopieConfigJson, config, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { cheminCopieConfigJson, config, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -70,9 +70,9 @@ describe.each(ENGINES)("stored image parameters and gallery (%s)", (engine) => {
   beforeEach(async () => {
     t = ouvrirBaseDeTest(engine);
     base = t.base;
-    await initialiserBase(base);
+    await initDb(base);
     dir = mkdtempSync(join(tmpdir(), "elpis-images-json-"));
-    restore = surchargerConfig({
+    restore = overrideConfig({
       DB_PATH: join(dir, "user_db", "app.db"),
       CONFIG_JSON_PATH: join(dir, "config.json"),
     });
@@ -136,7 +136,7 @@ describe("old key removed from the configuration copy", () => {
   let restore: () => void;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "elpis-images-copy-"));
-    restore = surchargerConfig({ CONFIG_JSON_PATH: join(dir, "config.json") });
+    restore = overrideConfig({ CONFIG_JSON_PATH: join(dir, "config.json") });
     writeFileSync(config.CONFIG_JSON_PATH, "{}", "utf-8");
   });
   afterEach(() => {

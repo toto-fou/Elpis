@@ -5,14 +5,14 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetAuditConfiguration } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { composer as composerHote, configParDefaut, creerAppToolhost } from "@elpis/toolhost";
-import { composer } from "../../src/composition";
+import { compose as composerHote, defaultConfig, creerAppToolhost } from "@elpis/toolhost";
+import { composeCore } from "../../src/composition";
 import { installerCrochetJournal } from "../../src/journal";
 import { installerRelaisModeles } from "../../src/llm/cache-modeles";
 import { installerDiffusion } from "../../src/llm/ports";
@@ -47,7 +47,7 @@ describe("corps des routes publiques en écriture", () => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-corps-publics-"));
     writeFileSync(join(dossier, "config.json"), "{}");
     process.env["ELPIS_AUDIT_DIR"] = join(dossier, "audit");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     invalidateConfigCache();
   });
 
@@ -55,7 +55,7 @@ describe("corps des routes publiques en écriture", () => {
     restaurer();
     if (auditAvant === undefined) delete process.env["ELPIS_AUDIT_DIR"];
     else process.env["ELPIS_AUDIT_DIR"] = auditAvant;
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     installerCrochetJournal(null);
     installerDiffusion(null);
     installerRelaisModeles(null);
@@ -66,10 +66,10 @@ describe("corps des routes publiques en écriture", () => {
     const ecarts: string[] = [];
     const vues = new Set<string>();
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     try {
       for (const mode of ["main", "admin"] as const) {
-        const c = await composer(mode, t.base, journalMuet, dependancesAuth(t.base));
+        const c = await composeCore(mode, t.base, journalMuet, dependancesAuth(t.base));
         const app = await appTest({ ...c, mode });
         try {
           await app.listen({ port: 0, host: "127.0.0.1" });
@@ -89,18 +89,18 @@ describe("corps des routes publiques en écriture", () => {
           }
         } finally {
           await app.close();
-          c.evenements.systemEvents.fermer({ type: "fin" });
+          c.events.systemEvents.fermer({ type: "fin" });
         }
       }
-      const hote = composerHote({ ...configParDefaut(), token: "corps" }, { journal: journalMuet });
-      const appHote = await creerAppToolhost({ tc: hote.tc, familles: hote.familles, journal: journalMuet });
+      const hote = composerHote({ ...defaultConfig(), token: "corps" }, { journal: journalMuet });
+      const appHote = await creerAppToolhost({ tc: hote.tc, familles: hote.families, journal: journalMuet });
       for (const r of appHote.elpis.routes)
         if (r.acces === "public" && r.methodes.some((m) => ECRITURE.has(m)) && r.corps === undefined)
           ecarts.push(
             `toolhost ${r.methodes.join(",")} ${r.chemin} (${r.famille}) : corps lu jusqu'au plafond global`,
           );
       await appHote.close();
-      await hote.fermer();
+      await hote.close();
     } finally {
       await t.fermer();
     }
@@ -111,8 +111,8 @@ describe("corps des routes publiques en écriture", () => {
 
   it("main : réponses attendues sans lire le corps (limite propre, session ou jeton vérifiés avant, corps ignoré)", async () => {
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
-    const c = await composer("main", t.base, journalMuet, dependancesAuth(t.base));
+    await initDb(t.base);
+    const c = await composeCore("main", t.base, journalMuet, dependancesAuth(t.base));
     const app = await appTest({ ...c, mode: "main" });
     try {
       await app.listen({ port: 0, host: "127.0.0.1" });
@@ -126,7 +126,7 @@ describe("corps des routes publiques en écriture", () => {
       expect(await statut("POST", "/api/sandbox/preview-token")).toBe("HTTP/1.1 404 Not Found");
     } finally {
       await app.close();
-      c.evenements.systemEvents.fermer({ type: "fin" });
+      c.events.systemEvents.fermer({ type: "fin" });
       await t.fermer();
     }
   });

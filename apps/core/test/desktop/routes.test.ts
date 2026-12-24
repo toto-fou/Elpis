@@ -6,8 +6,8 @@ import path from "node:path";
 
 import { getUser } from "@elpis/auth";
 import { ArchiveZip, HttpError } from "@elpis/common";
-import { invalidateConfigCache, reloadDesktopConfigFromDisk, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, reloadDesktopConfigFromDisk, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -62,11 +62,11 @@ describe("desktop routes", () => {
     process.env["DESKTOP_ACTIVE_PATH"] = path.join(dir, "active.json");
     writeFileSync(path.join(dir, "config.json"), JSON.stringify({ desktop: { targets: TARGETS } }));
     writeFileSync(path.join(dir, "ca.crt"), PEM);
-    restore.push(surchargerConfig({ CONFIG_JSON_PATH: path.join(dir, "config.json") }));
+    restore.push(overrideConfig({ CONFIG_JSON_PATH: path.join(dir, "config.json") }));
     invalidateConfigCache();
     reloadDesktopConfigFromDisk(true);
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [name, admin] of [
       ["alice", 1],
       ["bob", 0],
@@ -171,7 +171,7 @@ describe("desktop routes", () => {
     mkdirSync(path.join(root, "desktop-agent", "backends"), { recursive: true });
     writeFileSync(path.join(root, "desktop-agent", "server.py"), "print('agent')\n");
     writeFileSync(path.join(root, "desktop-agent", "backends", "__init__.py"), "");
-    const undo = surchargerConfig({ PROJECT_ROOT: root });
+    const undo = overrideConfig({ PROJECT_ROOT: root });
     try {
       const r = await call("GET", "/api/desktop/agent-bundle");
       expect([r.statusCode, r.headers["content-type"], r.headers["content-disposition"]]).toEqual([
@@ -186,7 +186,7 @@ describe("desktop routes", () => {
     } finally {
       undo();
     }
-    const none = surchargerConfig({ PROJECT_ROOT: path.join(dir, "empty") });
+    const none = overrideConfig({ PROJECT_ROOT: path.join(dir, "empty") });
     try {
       const r = await call("GET", "/api/desktop/agent-bundle");
       expect([r.statusCode, r.json()]).toEqual([

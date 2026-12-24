@@ -6,12 +6,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  cheminJournalCommun,
-  ecrivainJournalCommun,
-  LOG_MAX_BYTES,
-  tournerSiPlein,
-} from "../../src/events/journal-commun";
+import { sharedLogPath, sharedLogWriter, LOG_MAX_BYTES, rotateIfFull } from "../../src/events/shared-log";
 import { FileTail, logRecordToEvent } from "../../src/events/journal-staff";
 
 const dossiers: string[] = [];
@@ -28,10 +23,10 @@ afterEach(() => {
 
 describe("journal commun (write_event)", () => {
   it("one line per event, byte for byte the Python line apart from `ts` and `pid` for a message within the bound; a longer message is cut at 2000 UTF-16 units; directory created on the fly", async () => {
-    const chemin = cheminJournalCommun({ ELPIS_APP_LOG_DIR: path.join(racineTemporaire(), "logs") });
+    const chemin = sharedLogPath({ ELPIS_APP_LOG_DIR: path.join(racineTemporaire(), "logs") });
     const suivi = new FileTail(chemin);
     await suivi.skipToEnd();
-    const ecrire = ecrivainJournalCommun(chemin, "main");
+    const ecrire = sharedLogWriter(chemin, "main");
     ecrire({ level: "INFO", category: "app", message: 'é中😀 "q" \\ \n', logger: "system_events" });
     ecrire({ level: "WARNING", category: "llm", message: "😀".repeat(2001), logger: "system_events" });
     const lignes = readFileSync(chemin, "utf8").split("\n");
@@ -49,10 +44,10 @@ describe("journal commun (write_event)", () => {
 
   // Changed (F4.3): a lone surrogate is escaped (`\ud800`), the line stays valid UTF-8 and JSON; it was replaced by « ? ».
   it("a whole-second timestamp is written as an integer, a lone surrogate escaped, with the separators the rsyslog filter matches", () => {
-    const chemin = cheminJournalCommun({ ELPIS_APP_LOG_DIR: path.join(racineTemporaire(), "logs") });
+    const chemin = sharedLogPath({ ELPIS_APP_LOG_DIR: path.join(racineTemporaire(), "logs") });
     const horloge = vi.spyOn(Date, "now").mockReturnValue(1_759_843_045_000);
     try {
-      ecrivainJournalCommun(
+      sharedLogWriter(
         chemin,
         "main",
       )({
@@ -71,9 +66,9 @@ describe("journal commun (write_event)", () => {
 
   it("rotation : `.1` à `.3` gardés, le plus ancien supprimé ; contrôlée toutes les 256 lignes ; jamais d'exception", () => {
     const racine = racineTemporaire();
-    const chemin = cheminJournalCommun({ ELPIS_APP_LOG_DIR: path.join(racine, "logs") });
+    const chemin = sharedLogPath({ ELPIS_APP_LOG_DIR: path.join(racine, "logs") });
     expect(LOG_MAX_BYTES).toBe(8 * 1024 * 1024);
-    const ecrire = ecrivainJournalCommun(chemin, "admin", 1_000);
+    const ecrire = sharedLogWriter(chemin, "admin", 1_000);
     for (let i = 0; i < 255; i++) ecrire({ level: "INFO", category: "app", message: `n${i}`, logger: "l" });
     expect(existsSync(`${chemin}.1`)).toBe(false);
     ecrire({ level: "INFO", category: "app", message: "n255", logger: "l" });
@@ -89,19 +84,19 @@ describe("journal commun (write_event)", () => {
       [".3", "trois"],
     ];
     for (const [suffixe, contenu] of fichiers) writeFileSync(`${chemin}${suffixe}`, contenu);
-    tournerSiPlein(chemin, 1_000);
+    rotateIfFull(chemin, 1_000);
     expect(readFileSync(chemin, "utf8")).toBe("courant-assez-long");
-    tournerSiPlein(chemin, 10);
+    rotateIfFull(chemin, 10);
     expect([".1", ".2", ".3"].map((s) => readFileSync(`${chemin}${s}`, "utf8"))).toEqual([
       "courant-assez-long",
       "un",
       "deux",
     ]);
     expect(existsSync(chemin)).toBe(false);
-    expect(() => tournerSiPlein(chemin, 10)).not.toThrow();
+    expect(() => rotateIfFull(chemin, 10)).not.toThrow();
 
     writeFileSync(path.join(racine, "fichier"), "");
-    const impossible = ecrivainJournalCommun(path.join(racine, "fichier", "app.log.jsonl"), "main");
+    const impossible = sharedLogWriter(path.join(racine, "fichier", "app.log.jsonl"), "main");
     expect(() => impossible({ level: "INFO", category: "app", message: "x", logger: "l" })).not.toThrow();
   });
 });

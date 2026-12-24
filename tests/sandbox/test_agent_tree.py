@@ -25,7 +25,7 @@ class _Agent:
             (self.work / f).write_text("x")
         os.symlink("top.txt", self.work / "link")
         self.socket = str(self.folder / "a.sock")
-        self.srv = S.servir(str(self.work), self.socket)
+        self.srv = S.serve(str(self.work), self.socket)
         threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
 
     def tree(self, **body: object) -> list:

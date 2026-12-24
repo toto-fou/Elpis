@@ -32,9 +32,9 @@ import {
   PatternError,
   substitute,
 } from "../src/mcp/fs/pattern";
-import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
+import { Space, installSpaceFactory } from "../src/mcp/space";
 import { outilsFs } from "../src/mcp/fs/famille";
-import { familleGit } from "../src/mcp/git/famille";
+import { gitFamily } from "../src/mcp/git/family";
 import { configTest, hoteTest } from "./aides";
 
 /** Backtracking exponentiel que `verifierRegexSure` laisse passer : une vingtaine de secondes sur place sur ce poste, fini (un échec, jamais un blocage du test). */
@@ -58,13 +58,13 @@ beforeEach(() => {
   bac = new BacTest(racine, "alice");
   vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(racine, "fh"));
   vi.stubEnv("FSTOOLS_FLOCK", "0");
-  installerFabriqueEspace(async () => new Espace(bac.sandboxPath, 7, new AgentClient(bac)));
+  installSpaceFactory(async () => new Space(bac.sandboxPath, 7, new AgentClient(bac)));
   installerDelaiRegex?.(DELAI_MS);
 });
 
 afterEach(async () => {
   installerDelaiRegex?.(null);
-  installerFabriqueEspace(null);
+  installSpaceFactory(null);
   vi.unstubAllEnvs();
   await bac.arreter();
   nettoyer();
@@ -289,7 +289,7 @@ describe.skipIf(!PYTHON)("edit_file", () => {
 describe.skipIf(!PYTHON)("git_write", () => {
   it("find en regex : erreur à l'échéance, boucle libre, fichier intact ; motif ordinaire appliqué", async () => {
     const serveur = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
-    const fam = familleGit({ rappel: null });
+    const fam = gitFamily({ rappel: null });
     serveur.enregistrerFamille(fam.famille, fam.outils);
     const { c, fermer } = await clientDe(serveur, "git");
     try {

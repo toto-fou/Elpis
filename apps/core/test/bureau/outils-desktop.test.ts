@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { ErreurPython, pyJsonDumps, pyJsonLoads } from "@elpis/common/legacy";
 import type { Dict } from "@elpis/common";
-import { config, invalidateConfigCache, reloadDesktopConfigFromDisk, surchargerConfig } from "@elpis/config";
+import { config, invalidateConfigCache, reloadDesktopConfigFromDisk, overrideConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -80,9 +80,9 @@ describe("outils desktop_* rejoués contre desktop_tools.register()", () => {
       DESKTOP_MAX_ELEMENTS_CHAT: config.DESKTOP_MAX_ELEMENTS_CHAT,
     };
     restaurer.push(
-      surchargerConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") }),
-      () => surchargerConfig(avant),
-      surchargerConfig({ DESKTOP_DISABLE_SHELL: false, DESKTOP_EXPOSE_RAW_TOOLS: true }),
+      overrideConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") }),
+      () => overrideConfig(avant),
+      overrideConfig({ DESKTOP_DISABLE_SHELL: false, DESKTOP_EXPOSE_RAW_TOOLS: true }),
     );
     installerPrimitivesBureau(PRIMITIVES_AGENT);
     installerComptesBureau({ estAdmin: async (nom) => nom === "alice" });
@@ -109,7 +109,7 @@ describe("outils desktop_* rejoués contre desktop_tools.register()", () => {
   it("exposition : mêmes outils, dans l'ordre d'inscription, selon DESKTOP_DISABLE_SHELL et DESKTOP_EXPOSE_RAW_TOOLS", () => {
     expect(V.exposition).toHaveLength(4);
     for (const x of V.exposition) {
-      const retour = surchargerConfig({
+      const retour = overrideConfig({
         DESKTOP_DISABLE_SHELL: x.sans_shell,
         DESKTOP_EXPOSE_RAW_TOOLS: x.brut,
       });
@@ -169,7 +169,7 @@ describe("outils desktop_* rejoués contre desktop_tools.register()", () => {
         writeFileSync(path.join(dossier, "config.json"), texte);
         invalidateConfigCache();
         reloadDesktopConfigFromDisk(true);
-        surchargerConfig({ VISION_ENDPOINT_URL: "" });
+        overrideConfig({ VISION_ENDPOINT_URL: "" });
         continue;
       }
       if (e.actif !== undefined) {

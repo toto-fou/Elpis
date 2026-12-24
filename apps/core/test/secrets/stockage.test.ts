@@ -5,7 +5,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import {
@@ -13,13 +13,13 @@ import {
   configurerCoffre,
   configureAudit,
   lireCleCoffre,
-  oublierConfigurationAudit,
+  forgetAuditConfiguration,
 } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { rechiffrerCoffre, secretsParCle } from "../../src/secrets/cle";
 import { ErreurSecret } from "../../src/secrets/erreurs";
-import { aadSecret, hoteExact, normaliserPortee } from "../../src/secrets/portee";
+import { secretAad, exactHost, normalizeScope } from "../../src/secrets/scope";
 import {
   COLONNES_SECRET,
   dechiffrerLigne,
@@ -43,7 +43,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(journal, { recursive: true, force: true });
 });
 
@@ -76,20 +76,20 @@ async function code(p: Promise<unknown>): Promise<string> {
 describe("règles d'un secret (sans base)", () => {
   it("portées normalisées : origines exactes WHATWG dédoublonnées, hôte git, connecteur, serveur, jeton", () => {
     expect(
-      normaliserPortee("web-login", {
+      normalizeScope("web-login", {
         origins: ["HTTPS://Intranet.Example.LAN:443", "https://intranet.example.lan/", "http://idp.lan:8080"],
       }),
     ).toEqual({ origins: ["https://intranet.example.lan", "http://idp.lan:8080"] });
-    expect(normaliserPortee("http-auth", { origins: ["https://bücher.lan"] })).toEqual({
+    expect(normalizeScope("http-auth", { origins: ["https://bücher.lan"] })).toEqual({
       origins: ["https://xn--bcher-kva.lan"],
     });
-    expect(normaliserPortee("git", { host: " Git.Example.LAN:2222 " })).toEqual({
+    expect(normalizeScope("git", { host: " Git.Example.LAN:2222 " })).toEqual({
       host: "git.example.lan:2222",
     });
-    expect(normaliserPortee("llm", { connector_id: 3 })).toEqual({ connector_id: 3 });
-    expect(normaliserPortee("mcp", { server: "shared-4" })).toEqual({ server: "shared-4" });
-    expect(normaliserPortee("token", undefined)).toEqual({});
-    expect(hoteExact("[fe80::1]:22")).toBe("[fe80::1]:22");
+    expect(normalizeScope("llm", { connector_id: 3 })).toEqual({ connector_id: 3 });
+    expect(normalizeScope("mcp", { server: "shared-4" })).toEqual({ server: "shared-4" });
+    expect(normalizeScope("token", undefined)).toEqual({});
+    expect(exactHost("[fe80::1]:22")).toBe("[fe80::1]:22");
     for (const [genre, portee] of [
       ["web-login", { origins: [] }],
       ["web-login", { origins: ["https://a.lan/login"] }],
@@ -105,7 +105,7 @@ describe("règles d'un secret (sans base)", () => {
       ["mcp", { server: "a b" }],
       ["token", { origins: ["https://a.lan"] }],
     ] as const)
-      expect(() => normaliserPortee(genre, portee), JSON.stringify(portee)).toThrow(/Invalid scope/u);
+      expect(() => normalizeScope(genre, portee), JSON.stringify(portee)).toThrow(/Invalid scope/u);
   });
 
   it("AAD : propriétaire (0 pour l'instance), genre, nom et empreinte des colonnes liées, dont chacune compte", () => {
@@ -116,9 +116,9 @@ describe("règles d'un secret (sans base)", () => {
       version: 1,
       username: "adm",
     };
-    const aad = aadSecret(7, "web-login", "intranet", liees);
+    const aad = secretAad(7, "web-login", "intranet", liees);
     expect(aad).toMatch(/^vault\|v2\|7\|web-login\|intranet\|[0-9a-f]{64}$/u);
-    expect(aadSecret(null, "llm", "openai", liees)).toMatch(/^vault\|v2\|0\|llm\|openai\|/u);
+    expect(secretAad(null, "llm", "openai", liees)).toMatch(/^vault\|v2\|0\|llm\|openai\|/u);
     for (const autre of [
       { scope_json: '{"origins":["https://b.lan"]}' },
       { policy_json: liees.policy_json.replace("strict", "insecure") },
@@ -127,7 +127,7 @@ describe("règles d'un secret (sans base)", () => {
       { username: null },
       { username: "root" },
     ])
-      expect(aadSecret(7, "web-login", "intranet", { ...liees, ...autre }), JSON.stringify(autre)).not.toBe(
+      expect(secretAad(7, "web-login", "intranet", { ...liees, ...autre }), JSON.stringify(autre)).not.toBe(
         aad,
       );
   });
@@ -147,7 +147,7 @@ describe.each(MOTEURS)("coffre en base (%s)", (moteur) => {
       repli: join(dossier, ".vault.key"),
     });
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const ajouter = (nom: string): Promise<number> =>
       t.base.insertId("INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES (?, '', '', 0)", [
         nom,

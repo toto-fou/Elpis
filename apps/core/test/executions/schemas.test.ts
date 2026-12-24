@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/executions/schemas.test.ts — the timings, run, row and history schemas of the executions code: each form gives its reading, an item that does not read is skipped and traced, and a proof over 10,000 seeded values. */
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -115,7 +115,7 @@ describe("timeline rows that do not read", () => {
   it("an unreadable usage row and an unreadable tool row are skipped, the other events are listed", async () => {
     const t = ouvrirBaseDeTest("sqlite");
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       await upsertRun(
         {
           id: "chat-x",

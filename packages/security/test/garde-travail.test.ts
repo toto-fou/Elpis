@@ -42,7 +42,7 @@ describe("garde de l'invariant 9", () => {
   it("une lecture directe d'un fichier de /work par le code de production est relevée", () => {
     expect(readJsonFile(path.join(travail, "f.txt"))).toEqual({});
     expect(releverViolations()).toEqual([
-      `packages/config/src/brut.ts : readFile(${path.join(travail, "f.txt")}) sous ${travail}`,
+      `packages/config/src/raw.ts : readFile(${path.join(travail, "f.txt")}) sous ${travail}`,
     ]);
   });
 
@@ -54,7 +54,7 @@ describe("garde de l'invariant 9", () => {
       closeSync(fd);
     }
     expect(releverViolations()).toEqual([
-      `packages/config/src/brut.ts : readFile(${path.join(travail, "f.txt")}) sous ${travail}`,
+      `packages/config/src/raw.ts : readFile(${path.join(travail, "f.txt")}) sous ${travail}`,
     ]);
   });
 

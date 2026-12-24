@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
@@ -179,7 +179,7 @@ async function jouer(
   const reglages = Object.fromEntries(
     Object.entries({ ...V.config, ...(sc.config ?? {}) }).map(([k, v]) => [k, avecUrl(v)]),
   );
-  const restaurer = surchargerConfig(reglages as Parameters<typeof surchargerConfig>[0]);
+  const restaurer = overrideConfig(reglages as Parameters<typeof overrideConfig>[0]);
   try {
     const options = Object.fromEntries(
       Object.entries(sc.options ?? {}).map(([k, v]) => [camel(k), avecUrl(v)]),

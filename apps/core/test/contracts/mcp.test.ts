@@ -4,11 +4,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 import { configurerChiffrement } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { ingestTools, reinitialiserRegistre } from "../../src/tools/categories";
+import { ingestTools, resetRegistry } from "../../src/tools/categories";
 import { demarrerFauxServeur } from "../tools/mcp/faux-serveur";
 import type { FauxServeur } from "../tools/mcp/faux-serveur";
 import { CONTRATS_REST, schemaReponseTestMcp } from "@elpis/contracts";
@@ -25,7 +25,7 @@ const manifesteAvant = process.env["APP_MCP_MANIFEST"];
 beforeAll(async () => {
   dossier = mkdtempSync(join(tmpdir(), "elpis-contrats-mcp-"));
   process.env["APP_MCP_MANIFEST"] = join(dossier, "mcp.json");
-  oublierManifeste();
+  forgetManifest();
   configurerChiffrement({ cleEnv: "cle-de-test-contrats", fichierCle: join(dossier, ".k") });
   faux = await demarrerFauxServeur({ jeton: "jeton-mcp" });
   core = await demarrerCore();
@@ -40,8 +40,8 @@ afterAll(async () => {
   await faux.fermer();
   if (manifesteAvant === undefined) delete process.env["APP_MCP_MANIFEST"];
   else process.env["APP_MCP_MANIFEST"] = manifesteAvant;
-  oublierManifeste();
-  reinitialiserRegistre();
+  forgetManifest();
+  resetRegistry();
   rmSync(dossier, { recursive: true, force: true });
 });
 
@@ -62,8 +62,8 @@ describe("contrats REST : serveurs MCP (core réel)", () => {
         mcpServers: { meteo: { type: "http", url: "http://meteo/mcp", description: "Météo" } },
       }),
     );
-    oublierManifeste();
-    reinitialiserRegistre({ cheminCache: join(dossier, "categories.json") });
+    forgetManifest();
+    resetRegistry({ cachePath: join(dossier, "categories.json") });
     ingestTools(
       [
         {

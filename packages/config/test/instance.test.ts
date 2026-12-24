@@ -21,13 +21,13 @@ import {
   configView,
   HOT_RELOAD_PATHS,
   HOT_RELOAD_PREFIXES,
-  calculerReglages,
-  propagerEnv,
+  computeSettings,
+  propagateEnv,
   racineDepot,
-  rechargerConfig,
-  surchargerConfig,
+  reloadConfig,
+  overrideConfig,
 } from "../src/index";
-import type { Reglages } from "../src/index";
+import type { Settings } from "../src/index";
 
 const RACINE = realpathSync(path.resolve(import.meta.dirname, "..", "..", ".."));
 
@@ -63,7 +63,7 @@ describe("objet config du process", () => {
     );
     try {
       expect(bootConfigFile().vision.passes).toBe(2);
-      rechargerConfig();
+      reloadConfig();
       expect(config).toBe(meme);
       expect(config.LLAMA_IP).toBe("10.1.1.1");
       expect(config.VISION_PASSES).toBe(3);
@@ -73,7 +73,7 @@ describe("objet config du process", () => {
       expect(configView()).toEqual({ llama: { ip: "10.1.1.1" }, vision: { passes: 3 } });
     } finally {
       rmSync(config.CONFIG_JSON_PATH, { force: true });
-      rechargerConfig();
+      reloadConfig();
     }
     expect(config.LLAMA_IP).toBe("127.0.0.1");
   });
@@ -84,9 +84,9 @@ describe("objet config du process", () => {
     expect(config.BOOT_READ_PATHS.has("llama.ip")).toBe(true);
   });
 
-  it("surchargerConfig rend une fonction qui remet les valeurs précédentes", () => {
+  it("overrideConfig rend une fonction qui remet les valeurs précédentes", () => {
     const avant = config.LLAMA_MODEL;
-    const remettre = surchargerConfig({ LLAMA_MODEL: "autre", VISION_PASSES: 9 } satisfies Partial<Reglages>);
+    const remettre = overrideConfig({ LLAMA_MODEL: "autre", VISION_PASSES: 9 } satisfies Partial<Settings>);
     expect([config.LLAMA_MODEL, config.VISION_PASSES]).toEqual(["autre", 9]);
     remettre();
     expect(config.LLAMA_MODEL).toBe(avant);
@@ -100,7 +100,7 @@ describe("objet config du process", () => {
       CHART_CACHE_DIR: "/run/charts",
       ELPIS_AUDIT_DIR: "logs/audit",
     };
-    propagerEnv(env, config);
+    propagateEnv(env, config);
     expect(env).toEqual({
       APP_SANDBOX_DIR: "",
       APP_SKILLS_DIR: path.join(config.DATA_DIR, "library"),
@@ -114,8 +114,8 @@ describe("objet config du process", () => {
     mkdirSync(path.join(DOSSIER_TEST, "elsewhere", "inside"), { recursive: true });
     symlinkSync(path.join(DOSSIER_TEST, "elsewhere", "inside"), path.join(DOSSIER_TEST, "link"));
     const env = { APP_SANDBOX_DIR: "link/../boxes" };
-    const { reglages } = calculerReglages(env, {}, DOSSIER_TEST, path.join(DOSSIER_TEST, "config.json"));
-    propagerEnv(env, reglages);
+    const { reglages } = computeSettings(env, {}, DOSSIER_TEST, path.join(DOSSIER_TEST, "config.json"));
+    propagateEnv(env, reglages);
     const boxes = path.join(DOSSIER_TEST, "elsewhere", "boxes");
     expect([reglages.SANDBOX_DIR, env.APP_SANDBOX_DIR]).toEqual([boxes, boxes]);
   });

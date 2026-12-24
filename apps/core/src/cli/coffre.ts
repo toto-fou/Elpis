@@ -21,7 +21,7 @@ import { COLONNES_SECRET, porteeDe } from "../secrets/stockage";
 import type { LigneSecret } from "../secrets/stockage";
 import { baseALaDemande } from "./commun";
 import type { Sorties } from "./commun";
-import type { RetenirAudit } from "./journal-cli";
+import type { RetainAudit } from "./log-cli";
 
 const USAGE_VAULT = "usage : ./elpis vault status | ./elpis vault rekey --from FICHIER\n";
 const USAGE_SECRET = "usage : ./elpis secret ls [--user COMPTE]\n";
@@ -32,7 +32,7 @@ interface OptionsCoffre {
   reglages?: ReglagesCoffre;
   /** Base à ouvrir (défaut : celle de la configuration, ouverte au premier usage). */
   ouvrir?: () => Base;
-  retenir?: RetenirAudit;
+  retenir?: RetainAudit;
   /** Texte lu par `check-key` (défaut : l'entrée standard). */
   entree?: () => string;
 }
@@ -160,7 +160,7 @@ async function rechiffrer(
   argv: readonly string[],
   s: Sorties,
   base: Base,
-  retenir?: RetenirAudit,
+  retenir?: RetainAudit,
 ): Promise<number> {
   const fichier = argv[1];
   if (argv.length !== 2 || argv[0] !== "--from" || !fichier) {

@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { createUser, dependancesParDefaut, installerAuth, signerSession } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { configFileOf, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { configFileOf, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -20,7 +20,7 @@ import { CHEMINS_SECRETS_CONFIG } from "@elpis/contracts";
 import { dig, MASQUE_SECRET, plant, SECRETS_MASQUES } from "../../src/admin/config";
 import { creerFamilleAdminConfig } from "../../src/admin/routes-config";
 import { creerFamilleAdminIntegrations } from "../../src/admin/routes-integrations";
-import { creerFamilleConfig } from "../../src/accounts/http-routes";
+import { createConfigFamily } from "../../src/accounts/http-routes";
 import { configVoix } from "../../src/voice/config";
 import { appTest, journalMuet } from "../aides";
 
@@ -64,7 +64,7 @@ describe("secrets de config.json", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "root", "mdp-de-root-1", { isAdmin: 1 });
     const bob = await createUser(t.base, "bob", "mdp-de-bob-1", { isAdmin: 0 });
     auth = { ...dependancesParDefaut(t.base), secret: () => "secret-de-test" };
@@ -72,7 +72,7 @@ describe("secrets de config.json", () => {
     cookieBob = `mcpwebui_session=${signerSession({ user_id: bob, _login_ts: t0 - 10, _sid: "s", csrf: "x" }, "secret-de-test", t0)}`;
     dossier = mkdtempSync(join(tmpdir(), "elpis-secrets-config-"));
     fichier = join(dossier, "config.json");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: fichier, DATA_DIR: dossier });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: fichier, DATA_DIR: dossier });
     admin = await appTest({
       mode: "admin",
       familles: [
@@ -88,7 +88,7 @@ describe("secrets de config.json", () => {
       },
     });
     main = await appTest({
-      familles: [creerFamilleConfig({ auth })],
+      familles: [createConfigFamily({ auth })],
       extensions: [(a) => installerAuth(a, auth)],
     });
   });

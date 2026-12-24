@@ -5,7 +5,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { readFileSync } from "node:fs";
 
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { jetonInterne } from "@elpis/security";
@@ -95,7 +95,7 @@ describe("routes de redémarrage (vecteurs)", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     expect(await comptesDeTest(t.base)).toEqual(V.ids);
     main = new FauxMain();
     port = await main.ecouter();
@@ -228,7 +228,7 @@ describe("routes de redémarrage (vecteurs)", () => {
 describe("cache/invalidate : panne de l'invalidation", () => {
   it("500 « Erreur invalidation cache : … » ; compte disparu → user_<id>", async () => {
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await comptesDeTest(t.base);
     const notes: Message[] = [];
     let echec = true;
@@ -357,7 +357,7 @@ describe("rechargement par le cycle de vie", () => {
     const jetons = [verrousChat.acquire("gen", 1, "a"), verrousChat.acquire("gen", 1, "b")];
     const cycle = new CycleDeVie(journalMuet);
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const famille = creerFamilleAdminCycle({
       base: t.base,
       cycle,
@@ -400,7 +400,7 @@ describe("rechargement par le cycle de vie", () => {
 
   it("restart-self rend les générations de la source injectée (l'admin : celles de main)", async () => {
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const app = await appTest({
       mode: "admin",
       familles: [

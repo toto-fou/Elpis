@@ -12,12 +12,12 @@ import { canonicalJson, DecimalJson, floatLiteral } from "@elpis/common";
 import {
   auditEvent,
   configureAudit,
-  etatEcritureAudit,
-  jsonDetailsRapide,
-  oublierConfigurationAudit,
-  texteBorne,
+  auditWriteState,
+  fastJsonDetails,
+  forgetAuditConfiguration,
+  boundedText,
 } from "../src/audit";
-import type { EvenementAudit } from "../src/audit";
+import type { AuditEvent } from "../src/audit";
 
 const T = 1_762_600_000.123;
 const HOTE = "hôte\u{1F600}";
@@ -87,8 +87,8 @@ function ancienneLigneV1(r: Ancien, cle: Buffer | null): Buffer {
 }
 
 /** Reference line of `auditEvent`: the field-by-field path of 649f086e, with absent or null details as `{}` and the summary of an oversized line as the details JSON. */
-function ancienneLigne(e: EvenementAudit, seq: number, boot: string, cle: Buffer | null): Buffer {
-  const borne = (v: string | null | undefined): string | null => (v == null ? null : texteBorne(v, 256));
+function ancienneLigne(e: AuditEvent, seq: number, boot: string, cle: Buffer | null): Buffer {
+  const borne = (v: string | null | undefined): string | null => (v == null ? null : boundedText(v, 256));
   const r: Ancien = {
     time: new Date(Math.round(T * 1000)).toISOString(),
     ts: T,
@@ -110,9 +110,9 @@ function ancienneLigne(e: EvenementAudit, seq: number, boot: string, cle: Buffer
       octets = ancienneLigneV1(r, cle);
     }
     if (octets.length > 4096) {
-      r.username = texteBorne(r.username ?? "", 32) || null;
-      r.ip = texteBorne(r.ip ?? "", 64) || null;
-      r.action = texteBorne(r.action, 64);
+      r.username = boundedText(r.username ?? "", 32) || null;
+      r.ip = boundedText(r.ip ?? "", 64) || null;
+      r.action = boundedText(r.action, 64);
       r.details = { _truncated: true, _orig_len: octets.length };
       octets = ancienneLigneV1(r, cle);
     }
@@ -122,8 +122,8 @@ function ancienneLigne(e: EvenementAudit, seq: number, boot: string, cle: Buffer
     r.username = null;
     r.ip = null;
     r.details = {
-      action: texteBorne(e.action, 64),
-      error: texteBorne(erreur instanceof Error ? erreur.message : String(erreur), 200),
+      action: boundedText(e.action, 64),
+      error: boundedText(erreur instanceof Error ? erreur.message : String(erreur), 200),
     };
     octets = ancienneLigneV1(r, cle);
   }
@@ -232,7 +232,7 @@ const LIMITES: unknown[] = [
 ];
 
 /** Événements aux limites hors détails : identifiant non sûr ou flottant, demi-paires, champs longs, issue donnée. */
-const AUTRES: EvenementAudit[] = [
+const AUTRES: AuditEvent[] = [
   { userId: 2 ** 60, username: "u", action: "x" },
   { userId: 1.5, username: "u", action: "x" },
   { userId: 1e-7, username: "\uD800", action: "a\uDC00" },
@@ -250,7 +250,7 @@ const AUTRES: EvenementAudit[] = [
   { userId: 1, username: " ", action: "x.failed", ip: "::1", details: { a: 1 } },
 ];
 
-function aleatoires(n: number): EvenementAudit[] {
+function aleatoires(n: number): AuditEvent[] {
   const alea = generateur(20_261_108);
   const choix = <T>(a: readonly T[]): T => a[Math.floor(alea() * a.length)] as T;
   const feuilles = (): unknown[] => [
@@ -330,23 +330,23 @@ let dossier: string;
 
 beforeEach(() => {
   dossier = mkdtempSync(join(tmpdir(), "elpis-audit-octets-"));
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
 });
 
 afterEach(() => {
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(dossier, { recursive: true, force: true });
 });
 
 /** Écrit les événements avec et sans clé ; chaque ligne doit être, à l'octet, celle de l'ancien chemin. */
-function memesOctets(evenements: EvenementAudit[]): { perdues: number; tronquees: number } {
+function memesOctets(evenements: AuditEvent[]): { perdues: number; tronquees: number } {
   let perdues = 0;
   let tronquees = 0;
   for (const signe of [true, false]) {
     const cle = Buffer.from("k".repeat(40));
     writeFileSync(join(dossier, "k"), cle);
     const audit = join(dossier, signe ? "signe" : "nu");
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     configureAudit({
       service: "main",
       auditDir: audit,
@@ -355,7 +355,7 @@ function memesOctets(evenements: EvenementAudit[]): { perdues: number; tronquees
       maintenant: () => T,
     });
     for (const e of evenements) auditEvent(e);
-    const { boot, echecs } = etatEcritureAudit();
+    const { boot, echecs } = auditWriteState();
     expect(echecs).toBe(0);
     const ecrit = readFileSync(join(audit, readdirSync(audit)[0] ?? ""));
     const attendu = Buffer.concat(
@@ -381,7 +381,7 @@ const sansMotif = (ligne: string): string =>
 
 describe("lignes v1 : mêmes octets que l'ancien chemin", () => {
   it("cas limites (détails, identifiants, demi-paires, résumés, lignes perdues)", () => {
-    const evenements: EvenementAudit[] = [
+    const evenements: AuditEvent[] = [
       ...LIMITES.map((details) => ({
         userId: 3,
         username: "alice",
@@ -398,7 +398,7 @@ describe("lignes v1 : mêmes octets que l'ancien chemin", () => {
   });
 
   it("chemin rapide pris pour tout détail simple (mêmes octets), refusé hors du domaine", () => {
-    const rapide = LIMITES.map((d) => [d, jsonDetailsRapide(d ?? {})] as const);
+    const rapide = LIMITES.map((d) => [d, fastJsonDetails(d ?? {})] as const);
     const mal = rapide.flatMap(([d, r], i) => ((r === null) !== HORS_DOMAINE.has(d) ? [[i, r]] : []));
     expect(mal).toEqual([]);
     for (const [d, r] of rapide) if (r !== null) expect(r).toBe(jsonText(cleaned(d ?? {})));
@@ -407,7 +407,7 @@ describe("lignes v1 : mêmes octets que l'ancien chemin", () => {
     let ecarts = 0;
     for (const e of evenements) {
       const d = e.details ?? {};
-      const r = jsonDetailsRapide(d);
+      const r = fastJsonDetails(d);
       if (r === null) continue;
       pris += 1;
       if (r !== jsonText(cleaned(d))) ecarts += 1;
@@ -427,7 +427,7 @@ describe("lignes v1 : mêmes octets que l'ancien chemin", () => {
 describe("a decimal of the frozen zones in the details", () => {
   it("is written `1.0` on the fast and the slow path, `null` when it is not finite", () => {
     const details = { a: new DecimalJson(1), b: new DecimalJson(2.5), c: new DecimalJson(NaN) };
-    expect(jsonDetailsRapide(details)).toBe('{"a":1.0,"b":2.5,"c":null}');
+    expect(fastJsonDetails(details)).toBe('{"a":1.0,"b":2.5,"c":null}');
     const audit = join(dossier, "decimals");
     configureAudit({
       service: "main",
@@ -444,7 +444,7 @@ describe("a decimal of the frozen zones in the details", () => {
       action: "x",
       details: { "1": new DecimalJson(1), z: new DecimalJson(-Infinity) },
     });
-    expect(etatEcritureAudit().echecs).toBe(0);
+    expect(auditWriteState().echecs).toBe(0);
     const lignes = readFileSync(join(audit, readdirSync(audit)[0] ?? ""), "utf8").split("\n");
     expect(lignes.map((l) => /"details":(\{[^}]*\})/u.exec(l)?.[1])).toEqual([
       '{"a":1.0,"b":2.5,"c":null}',

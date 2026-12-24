@@ -5,18 +5,18 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { rewriteCss, rewriteHtml } from "../src/apercu-reecriture";
-import { chargerConfig } from "../src/config";
+import { loadConfig } from "../src/config";
 import type { AgentClient } from "../src/files";
 import { remoteUrl } from "../src/files/git";
-import { fileEntry, recordMove, recordWrite } from "../src/files/historique";
-import { commandesPush } from "../src/files/relais-git";
+import { fileEntry, recordMove, recordWrite } from "../src/files/history";
+import { readPushCommands } from "../src/files/git-relay";
 import { preparerRemplaceur, remplacement, remplacerDansTexte } from "../src/files/remplacement";
 import { cibleAmont } from "../src/mandataire-apercu";
-import { statsLignes } from "../src/mcp/changements";
+import { lineStats } from "../src/mcp/changes";
 import { readLogTail } from "../src/office/conversion";
 import { fmtDate, Format } from "../src/office/xlsx";
 import { dateHttp } from "../src/reponse-agent";
@@ -177,7 +177,7 @@ const HTTP_DATES: [seconds: number, date: string][] = [
 
 describe("line counts of the files a command changed", () => {
   it.each(LINE_STATS)("%j → %j", (before, after, stats) => {
-    expect(statsLignes(bytes(before), bytes(after))).toEqual(stats);
+    expect(lineStats(bytes(before), bytes(after))).toEqual(stats);
   });
 });
 
@@ -209,9 +209,9 @@ describe("the editor's replace, line by line", () => {
 
 describe("pkt-line length of a pushed command", () => {
   it.each(PKT_LENGTHS)("%j", async (length, outcome) => {
-    const got = await commandesPush(push(length), new Set(["refs/heads/main"])).then(
+    const got = await readPushCommands(push(length), new Set(["refs/heads/main"])).then(
       () => "relayed",
-      (e: unknown) => `${(e as { statut: number }).statut} ${(e as Error).message}`,
+      (e: unknown) => `${(e as { status: number }).status} ${(e as Error).message}`,
     );
     expect(got).toBe(outcome);
   });
@@ -270,13 +270,13 @@ describe("texts that quote a value", () => {
     const p = path.join(folder, "toolhost.json");
     writeFileSync(p, JSON.stringify({ families: ["fs", "pirate", "l'autre", 'dit "x"'] }));
     try {
-      expect(chargerConfig(p, {}).warnings.filter((w) => w.startsWith("famille"))).toEqual([
+      expect(loadConfig(p, {}).warnings.filter((w) => w.startsWith("famille"))).toEqual([
         `famille inconnue ignorée : "dit \\"x\\""`,
         `famille inconnue ignorée : "l'autre"`,
         `famille inconnue ignorée : "pirate"`,
       ]);
     } finally {
-      oublierManifeste();
+      forgetManifest();
     }
   });
 });

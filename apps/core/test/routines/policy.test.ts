@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/routines/policy.test.ts — routines policy from config.json: defaults, bounds, unreadable forms, group access. */
 import { UNREADABLE } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -14,7 +14,7 @@ let t: BaseDeTest;
 
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   for (const [name, admin] of [
     ["alice", 0],
     ["bob", 0],

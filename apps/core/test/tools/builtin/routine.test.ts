@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { reinitialiserCaches, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { resetCaches, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { BUILTIN_SENTINEL } from "@elpis/mcp";
@@ -13,7 +13,7 @@ import { OUTILS_JAMAIS_SOUS_AGENT, outilPermisSousAgent } from "@elpis/security"
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { installerPortsSkills } from "../../../src/skills/routes";
-import { ingestTools, reinitialiserRegistre, toolsDeniedFor } from "../../../src/tools/categories";
+import { ingestTools, resetRegistry, toolsDeniedFor } from "../../../src/tools/categories";
 import { setPolicy } from "../../../src/llm/acces-moteurs";
 import { deniedForRoutine } from "../../../src/routines/scheduler";
 import {
@@ -44,7 +44,7 @@ const BON = { name: "Veille", task_prompt: "Résume les nouvelles.", cron_expr: 
 
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   await t.base.run(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES(?,?,?,?,?)",
     ["bob", "s", "h", 0, 0],
@@ -55,12 +55,12 @@ beforeEach(async () => {
   });
   remises.push(
     poserEnv({ APP_SKILLS_DIR: join(racine, "global"), SKILLS_LOCK_PATH: join(racine, ".skills.lock") }),
-    surchargerConfig({ USER_SKILLS_DIR: join(racine, "user_skills"), SANDBOX_DIR: join(racine, "sb") }),
+    overrideConfig({ USER_SKILLS_DIR: join(racine, "user_skills"), SANDBOX_DIR: join(racine, "sb") }),
   );
-  reinitialiserCaches();
+  resetCaches();
   invalidateSkillsScanCache();
   installerPortsSkills(t.base);
-  reinitialiserRegistre({ cheminCache: join(racine, "cache.json") });
+  resetRegistry({ cachePath: join(racine, "cache.json") });
   const meta = (cat: string): Dict => ({ category: { name: cat } });
   ingestTools([
     { name: "read_file", _meta: meta("fs") },
@@ -267,7 +267,7 @@ describe("typage des arguments", () => {
         source: "live",
       }),
     );
-    reinitialiserRegistre({ cheminCache: cache });
+    resetRegistry({ cachePath: cache });
     expect(categoriesRoutine()).toEqual(["fs"]);
   });
 });
@@ -323,7 +323,7 @@ describe("refus en dur, registre alimenté de politiques (production)", () => {
   });
 
   it("registre vide : repli identique", () => {
-    reinitialiserRegistre({ cheminCache: join(racine, "vide.json") });
+    resetRegistry({ cachePath: join(racine, "vide.json") });
     expect(deniedForRoutine().has("routine_save")).toBe(true);
     expect(deniedForRoutine().has("ask_user")).toBe(true);
   });

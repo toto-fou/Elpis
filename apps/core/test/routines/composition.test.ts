@@ -5,13 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetAuditConfiguration } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import { CycleDeVie } from "../../src/cycle";
 import { installerCrochetJournal } from "../../src/journal";
 import { installerPublicationNotifications } from "../../src/notifications/envoi";
@@ -62,7 +62,7 @@ beforeEach(async () => {
   process.env["CRON_LOCK_PATH"] = join(dir, "cron.lock");
   process.env["ELPIS_AUDIT_DIR"] = join(dir, "audit");
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
 });
 
 afterEach(async () => {
@@ -70,7 +70,7 @@ afterEach(async () => {
   installScheduler(null);
   installerCrochetJournal(null);
   installerPublicationNotifications(null);
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   for (const [key, value] of [
     ["CRON_LOCK_PATH", saved.cron],
     ["ELPIS_AUDIT_DIR", saved.audit],
@@ -85,7 +85,7 @@ describe("routines dans la composition", () => {
   it("main : planificateur et leader installés, démarrés au cycle, arrêtés sans retenir le process", async () => {
     const lines: string[] = [];
     const cycle = new CycleDeVie(journalMuet);
-    await composer("main", t.base, journalMuet, dep(t.base), { cycle });
+    await composeCore("main", t.base, journalMuet, dep(t.base), { cycle });
     installerCrochetJournal((_niveau, message) => void lines.push(message));
     const p = processScheduler();
     expect([p !== null, processLeader() !== null]).toEqual([true, true]);
@@ -98,7 +98,7 @@ describe("routines dans la composition", () => {
   });
 
   it("admin : ni planificateur ni leader", async () => {
-    await composer("admin", t.base, journalMuet, dep(t.base), {
+    await composeCore("admin", t.base, journalMuet, dep(t.base), {
       cycle: new CycleDeVie(journalMuet),
     });
     expect([processScheduler(), processLeader()]).toEqual([null, null]);
@@ -106,7 +106,7 @@ describe("routines dans la composition", () => {
 
   it("routes des routines (session) et du webhook (publique) montées dans main seul", async () => {
     for (const mode of ["main", "admin"] as const) {
-      const c = await composer(mode, t.base, journalMuet, dep(t.base), {
+      const c = await composeCore(mode, t.base, journalMuet, dep(t.base), {
         cycle: new CycleDeVie(journalMuet),
       });
       const app = await appTest({ ...c, mode });

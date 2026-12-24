@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it, vi } from "vitest";
 
-import type { Reglages } from "@elpis/config";
+import type { Settings } from "@elpis/config";
 
 import { compareSummary } from "./aides";
 import type { Summary } from "./aides";
@@ -48,7 +48,7 @@ function texte(r: Recipe): string | null {
 async function avecPlafonds(limites: Record<string, number>) {
   vi.resetModules();
   const config = await import("@elpis/config");
-  config.surchargerConfig(limites as Partial<Reglages>);
+  config.overrideConfig(limites as Partial<Settings>);
   return import("../../src/loop/reprise-raisonnement");
 }
 

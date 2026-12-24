@@ -19,8 +19,8 @@ import { join } from "node:path";
 
 import { createUser } from "@elpis/auth";
 import { ArchiveZip, HttpError, isErrno, parseJsonLongInts } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { cheminVerrou, VerrouFichier } from "@elpis/locks";
@@ -163,7 +163,7 @@ describe("validations pures (vecteurs)", () => {
     expect(normalizeManifest(donnees, { hasCss: has_css }).label).toBe(label);
     expect(() => validateManifest(donnees, { hasCss: has_css })).toThrow("Nom : 40 caractères au plus.");
     const dossier = mkdtempSync(join(tmpdir(), "elpis-skin-stocke-"));
-    const restaurer = surchargerConfig({ SKINS_DIR: dossier });
+    const restaurer = overrideConfig({ SKINS_DIR: dossier });
     try {
       viderCachesSkins();
       mkdirSync(join(dossier, "brume"));
@@ -291,10 +291,10 @@ describe("scénario du moteur et routes /api/skins (vecteurs)", () => {
     racine = join(dossier, "user_skins");
     config = join(dossier, "config.json");
     writeFileSync(config, "{}");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: config, SKINS_DIR: racine });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: config, SKINS_DIR: racine });
     viderCachesSkins();
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "admin", "mdp-admin", { isAdmin: 1 });
     await createUser(t.base, "alice", "mdp-alice", { isAdmin: 0 });
     app = await appTest({ familles: [creerFamilleApparence({ base: t.base, mode: "admin" })], gardes });
@@ -404,7 +404,7 @@ describe("état, verrou de config.json et replis", () => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-skins-etat-"));
     config = join(dossier, "config.json");
     writeFileSync(config, JSON.stringify({ autre: { garde: 1.0 } }));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: config, SKINS_DIR: join(dossier, "user_skins") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: config, SKINS_DIR: join(dossier, "user_skins") });
     viderCachesSkins();
   });
 
@@ -452,7 +452,7 @@ describe("état, verrou de config.json et replis", () => {
   });
 
   it("registres illisibles : repli Elpis + Ardoise et mascottes d'origine", () => {
-    const r = surchargerConfig({ PROJECT_ROOT: dossier });
+    const r = overrideConfig({ PROJECT_ROOT: dossier });
     try {
       viderCachesSkins();
       expect(builtinSkins().map((s) => s["id"])).toEqual(["elpis", ""]);
@@ -466,7 +466,7 @@ describe("état, verrou de config.json et replis", () => {
 describe("gardes avant validation (écart E15)", () => {
   it("anonyme : 401 avant le refus de l'identifiant ou du nom d'image", async () => {
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const app = await appTest({ familles: [creerFamilleApparence({ base: t.base, mode: "admin" })], gardes });
     try {
       for (const url of ["/api/skins/Brume/skin.css", "/api/skins/brume/assets/x.svg"])

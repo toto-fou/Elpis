@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 
-import { AgentError, parseFrame, objetJson } from "../../src/files/agent";
+import { AgentError, parseFrame, jsonObject } from "../../src/files/agent";
 import {
   appendResultSchema,
   archiveDoneSchema,
@@ -210,7 +210,7 @@ function junk(r: () => number, depth: number): unknown {
 
 /** A seed with one random edit: a field replaced by junk, removed, an own `__proto__` key added, or the whole value replaced. */
 function mutate(r: () => number, seed: string, depth = 0): unknown {
-  const base = objetJson(Buffer.from(seed)) as Record<string, unknown>;
+  const base = jsonObject(Buffer.from(seed)) as Record<string, unknown>;
   const edits = Math.floor(r() * 3);
   let cur: unknown = base;
   for (let i = 0; i < edits; i++) {
@@ -290,7 +290,7 @@ describe("frame schemas on arbitrary input", () => {
         expect(fingerprint(raw)).toBe(before);
       }
       // The seed itself is accepted, and unedited seeds make the success path run for every schema.
-      expect(schema.safeParse(objetJson(Buffer.from(seed))).success).toBe(true);
+      expect(schema.safeParse(jsonObject(Buffer.from(seed))).success).toBe(true);
       expect(accepted).toBeGreaterThan(0);
     },
   );

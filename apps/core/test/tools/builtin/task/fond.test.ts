@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { CancelledError } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
 
@@ -131,7 +131,7 @@ function construire(runner: (o: OptionsRun) => Promise<SortieRun>, extra: Partia
 beforeEach(() => {
   dossier = mkdtempSync(path.join(tmpdir(), "elpis-taches-fond-"));
   process.env["ELPIS_TASK_RESUME_DIR"] = path.join(dossier, "reprise");
-  restaurer = surchargerConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
+  restaurer = overrideConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
   ecrireConfig({});
   installerManifesteMcp({ defaultOnCategories: () => [] });
   let i = 0;

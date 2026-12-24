@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, rechargerConfig, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, reloadConfig, overrideConfig } from "@elpis/config";
 import { cleImagesHeritee } from "@elpis/db";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -24,7 +24,7 @@ let restore: () => void = () => undefined;
 
 beforeEach(() => {
   writeFileSync(file, "{}");
-  restore = surchargerConfig({ CONFIG_JSON_PATH: file, DB_PATH: join(root, "db", "app.db") });
+  restore = overrideConfig({ CONFIG_JSON_PATH: file, DB_PATH: join(root, "db", "app.db") });
   invalidateConfigCache();
 });
 
@@ -310,7 +310,7 @@ describe("restart needed: settings read at start-up changed since", () => {
   afterEach(() => {
     if (saved === undefined) delete process.env["APP_CONFIG_PATH"];
     else process.env["APP_CONFIG_PATH"] = saved;
-    rechargerConfig();
+    reloadConfig();
   });
   /** File at start-up → file now → the paths reported. */
   const ROWS: [unknown, unknown, string[]][] = [
@@ -333,7 +333,7 @@ describe("restart needed: settings read at start-up changed since", () => {
     const bootFile = join(root, "boot-config.json");
     writeFileSync(bootFile, JSON.stringify(atStart));
     process.env["APP_CONFIG_PATH"] = bootFile;
-    rechargerConfig();
+    reloadConfig();
     const detector = new EmpreinteDemarrage(SOURCE_REDEMARRAGE);
     detector.enregistrer();
     writeFileSync(bootFile, JSON.stringify(now));

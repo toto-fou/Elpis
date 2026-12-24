@@ -5,14 +5,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { initialiserBase, ouvrirBase } from "@elpis/db";
+import { initDb, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ClientBrut } from "@elpis/mcp-tools/test";
-import { outilsBrowser } from "../src/mcp/browser";
+import { browserTools } from "../src/mcp/browser";
 import { journalMuet } from "./aides";
 import { FauxNavigateur, SESSION, SITE } from "./faux-navigateur";
 
@@ -31,9 +31,9 @@ beforeEach(async () => {
   faux.brancher();
   vi.stubEnv("PW_OWNERS_DIR", path.join(dossier, "owners"));
   base = ouvrirBase({ backend: "sqlite", path: path.join(dossier, `ax-${Date.now()}.db`) });
-  await initialiserBase(base);
+  await initDb(base);
   const serveur = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
-  serveur.enregistrerFamille("browser", outilsBrowser({ ax: () => base, journal: journalMuet }));
+  serveur.enregistrerFamille("browser", browserTools({ ax: () => base, journal: journalMuet }));
   connexion = await ouvrirEnMemoire(serveur);
   b = new ClientBrut(connexion.transport);
   await b.demarrer();

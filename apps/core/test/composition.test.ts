@@ -2,7 +2,7 @@
 /** apps/core/test/composition.test.ts — composition du core : authentification installée, gardes branchées, bus d'événements, relais. */
 import { createUser, signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,21 +13,21 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { auditEvent, jetonInterne, oublierConfigurationAudit } from "@elpis/security";
-import { oublierManifeste } from "@elpis/mcp";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { auditEvent, jetonInterne, forgetAuditConfiguration } from "@elpis/security";
+import { forgetManifest } from "@elpis/mcp";
 import type { FastifyInstance } from "fastify";
 
-import { composer, configurerAuditDuCore, serviceDuProcess } from "../src/composition";
+import { composeCore, configureCoreAudit, processService } from "../src/composition";
 import { brancherNettoyageNavigateursEnfants } from "../src/tools/routes";
 import { remplacerBase } from "../src/base";
 import { getChat, upsertChat } from "../src/chat/stockage";
 import { registerChatTask, unregisterChatTask, viderEtatPourTests } from "../src/turn/etat";
 import { CycleDeVie } from "../src/cycle";
 import { urlMainInterne } from "../src/events";
-import { cheminJournalCommun } from "../src/events/journal-commun";
+import { sharedLogPath } from "../src/events/shared-log";
 import { installerCrochetJournal } from "../src/journal";
-import { configurerJournalProcess, oublierJournalProcess } from "../src/observability/journal-acces";
+import { configureProcessLog, forgetProcessLog } from "../src/observability/access-log";
 import { images, installerDiffusion, installerImages } from "../src/llm/ports";
 import { traitementImages } from "../src/images/ports";
 import { installerRelaisModeles } from "../src/llm/cache-modeles";
@@ -53,7 +53,7 @@ beforeAll(() => {
 afterAll(() => {
   if (auditAvant === undefined) delete process.env["ELPIS_AUDIT_DIR"];
   else process.env["ELPIS_AUDIT_DIR"] = auditAvant;
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(auditIsole, { recursive: true, force: true });
 });
 const T = 1_791_331_200;
@@ -148,7 +148,7 @@ const familleTest: Famille = {
 
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   await t.base.run(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('alice', 's', 'h', 0)",
   );
@@ -184,7 +184,7 @@ function routesDe(app: FastifyInstance, famille: string): string[] {
 
 describe("composition du core", () => {
   it("session, garde et CSRF actifs sur les routes montées", async () => {
-    const c = await composer("main", t.base, journalMuet, dep);
+    const c = await composeCore("main", t.base, journalMuet, dep);
     const app = await appTest({ ...c, familles: [...c.familles, familleTest] });
     expect((await app.inject({ method: "GET", url: "/api/test/moi" })).json()).toEqual({
       detail: "not logged in",
@@ -204,7 +204,7 @@ describe("composition du core", () => {
   });
 
   it("save-messages : la garde « run en cours » est branchée, la sauvegarde du front n'écrase pas le tour", async () => {
-    const c = await composer("main", t.base, journalMuet, dep);
+    const c = await composeCore("main", t.base, journalMuet, dep);
     const app = await appTest({ ...c, mode: "main" });
     const cookie = `mcpwebui_session=${signerSession({ user_id: 1, _login_ts: T - 10 }, "secret-de-test", T)}`;
     await upsertChat(t.base, 1, "c1", "T", [{ role: "user", content: "q" }], 100);
@@ -230,7 +230,7 @@ describe("composition du core", () => {
   it("routes de B1-25 montées dans les process de l'inventaire, sous la garde de session", async () => {
     const cookie = `mcpwebui_session=${signerSession({ user_id: 1, _login_ts: T - 10 }, "secret-de-test", T)}`;
     for (const mode of ["main", "admin"] as const) {
-      const c = await composer(mode, t.base, journalMuet, dep);
+      const c = await composeCore(mode, t.base, journalMuet, dep);
       const app = await appTest({ ...c, mode });
       const montees = new Map(
         app.elpis.routes.flatMap((r) => r.methodes.map((m) => [`${m} ${r.chemin}`, r.acces])),
@@ -250,7 +250,7 @@ describe("composition du core", () => {
   it("console B1-33a : routes montées dans le seul process admin, sous la garde administrateur", async () => {
     const cookie = `mcpwebui_session=${signerSession({ user_id: 1, _login_ts: T - 10 }, "secret-de-test", T)}`;
     for (const mode of ["main", "admin"] as const) {
-      const c = await composer(mode, t.base, journalMuet, dep);
+      const c = await composeCore(mode, t.base, journalMuet, dep);
       const app = await appTest({ ...c, mode });
       const montees = new Map(
         app.elpis.routes.flatMap((r) => r.methodes.map((m) => [`${m} ${r.chemin}`, r.acces])),
@@ -309,10 +309,10 @@ describe("composition du core", () => {
     const avant = process.env["MAIN_INTERNAL_URL"];
     process.env["MAIN_INTERNAL_URL"] = `http://127.0.0.1:${(main.address() as AddressInfo).port}`;
     writeFileSync(join(dossier, "config.json"), "{}");
-    const restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    const restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     try {
       await t.base.run("UPDATE users SET is_admin=1 WHERE id=1");
-      const c = await composer("admin", t.base, journalMuet, dep, {
+      const c = await composeCore("admin", t.base, journalMuet, dep, {
         cycle: new CycleDeVie(journalMuet),
       });
       const app = await appTest({ ...c, mode: "admin" });
@@ -361,7 +361,7 @@ describe("composition du core", () => {
       "GET /api/admin/observability/audit-recent": "admin",
     };
     for (const mode of ["main", "admin"] as const) {
-      const c = await composer(mode, t.base, journalMuet, dep);
+      const c = await composeCore(mode, t.base, journalMuet, dep);
       const app = await appTest({ ...c, mode });
       const montees = new Map(
         app.elpis.routes.flatMap((r) => r.methodes.map((m) => [`${m} ${r.chemin}`, r.acces])),
@@ -380,15 +380,15 @@ describe("composition du core", () => {
   it("traitement des pixels branché au démarrage (main et admin) : la vision réduit ses captures", async () => {
     for (const mode of ["main", "admin"] as const) {
       installerImages(null);
-      await composer(mode, t.base, journalMuet, dep);
+      await composeCore(mode, t.base, journalMuet, dep);
       expect(images(), mode).toBe(traitementImages);
     }
   });
 
   it("notifications : publication live branchée sur le bus du process", async () => {
-    const c = await composer("main", t.base, journalMuet, dep);
+    const c = await composeCore("main", t.base, journalMuet, dep);
     const file = new FileAttente<ElementSysteme>();
-    c.evenements.systemEvents.clients.set(file, { staff: false, uid: 1 });
+    c.events.systemEvents.clients.set(file, { staff: false, uid: 1 });
     try {
       expect(await pousserNotification(t.base, 1, "routine_ok", "Fini")).not.toBeNull();
       expect(String(file.retirer())).toContain('"type":"notification"');
@@ -402,13 +402,13 @@ describe("composition du core", () => {
     const ecrit: string[] = [];
     const espion = vi.spyOn(process.stderr, "write").mockImplementation((t) => (ecrit.push(String(t)), true));
     try {
-      configurerAuditDuCore("main", journalMuet, {
+      configureCoreAudit("main", journalMuet, {
         ELPIS_AUDIT_DIR: d,
         ELPIS_AUDIT_KEY_PATH: join(d, "absente"),
       });
       expect(ecrit).toEqual([]);
-      oublierConfigurationAudit();
-      configurerAuditDuCore("main", journalMuet, {
+      forgetAuditConfiguration();
+      configureCoreAudit("main", journalMuet, {
         ELPIS_AUDIT_DIR: d,
         ELPIS_AUDIT_KEY_PATH: join(d, "absente"),
         ELPIS_AUDIT_KEY_REQUIRED: "1",
@@ -417,7 +417,7 @@ describe("composition du core", () => {
       expect(lignesAuditRecentes()[0]).toMatchObject({ action: "audit.key.unavailable" });
     } finally {
       espion.mockRestore();
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       rmSync(d, { recursive: true, force: true });
     }
   });
@@ -425,13 +425,13 @@ describe("composition du core", () => {
   it("audit du process : APP_SERVICE prioritaire, sinon le mode ; clé illisible journalisée", () => {
     const d = mkdtempSync(join(tmpdir(), "elpis-audit-core-"));
     try {
-      configurerAuditDuCore("admin", journalMuet, {
+      configureCoreAudit("admin", journalMuet, {
         ELPIS_AUDIT_DIR: d,
         ELPIS_AUDIT_KEY_PATH: join(d, "absente"),
       });
       auditEvent({ userId: 1, username: "a", action: "x" });
       expect(lignesAuditRecentes()[0]).toMatchObject({ service: "admin", action: "x" });
-      configurerAuditDuCore("main", journalMuet, {
+      configureCoreAudit("main", journalMuet, {
         APP_SERVICE: "Main",
         ELPIS_AUDIT_DIR: d,
         ELPIS_AUDIT_KEY_PATH: join(d, "absente"),
@@ -439,7 +439,7 @@ describe("composition du core", () => {
       auditEvent({ userId: 1, username: "a", action: "y" });
       expect(lignesAuditRecentes()[0]).toMatchObject({ service: "main", action: "y" });
       mkdirSync(join(d, "cle"));
-      configurerAuditDuCore("main", journalMuet, {
+      configureCoreAudit("main", journalMuet, {
         ELPIS_AUDIT_DIR: d,
         ELPIS_AUDIT_KEY_PATH: join(d, "cle"),
       });
@@ -447,15 +447,15 @@ describe("composition du core", () => {
       expect(lignesAuditRecentes()[0]).toMatchObject({ action: "z" });
       expect(lignesAuditRecentes()[0]).not.toHaveProperty("hmac");
     } finally {
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       rmSync(d, { recursive: true, force: true });
     }
   });
 
   it("bus d'événements : flux sur main et admin, canal interne dans main seul, empreinte au démarrage ; journal du process dans l'historique, logs diffusés dans le journal commun", async () => {
     const cycle = new CycleDeVie(journalMuet);
-    const admin = await composer("admin", t.base, journalMuet, dep);
-    const main = await composer("main", t.base, journalMuet, dep, { cycle });
+    const admin = await composeCore("admin", t.base, journalMuet, dep);
+    const main = await composeCore("main", t.base, journalMuet, dep, { cycle });
     const appAdmin = await appTest({ ...admin, mode: "admin" });
     const appMain = await appTest(main);
     expect(routesDe(appMain, "evenements")).toEqual([
@@ -465,12 +465,8 @@ describe("composition du core", () => {
       "GET /api/internal/status interne",
     ]);
     expect(routesDe(appAdmin, "evenements")).toEqual(["GET /api/system-events session"]);
-    expect([main.evenements.mode, main.evenements.versMain, admin.evenements.mode]).toEqual([
-      "main",
-      undefined,
-      "admin",
-    ]);
-    expect([admin.evenements.versMain?.url, admin.evenements.abonnement?.connecte]).toEqual([
+    expect([main.events.mode, main.events.versMain, admin.events.mode]).toEqual(["main", undefined, "admin"]);
+    expect([admin.events.versMain?.url, admin.events.abonnement?.connecte]).toEqual([
       urlMainInterne(),
       false,
     ]);
@@ -483,15 +479,15 @@ describe("composition du core", () => {
     expect(statut.json()).toMatchObject({ mode: "main", pid: process.pid, pending: expect.any(Array) });
 
     journalMuet.child({ domaine: "essai" }).warn("ligne témoin");
-    expect(main.evenements.systemEvents.getRecentLogs().at(-1)).toEqual({
+    expect(main.events.systemEvents.getRecentLogs().at(-1)).toEqual({
       id: expect.any(Number),
       message: expect.stringMatching(/^\d\d:\d\d:\d\d - WARNING - \[essai\] ligne témoin$/),
       level: "WARNING",
     });
-    main.evenements.systemEvents.broadcast({ type: "log", message: "[LLM] essai", level: "info" });
-    const derniere = readFileSync(cheminJournalCommun(), "utf8").trimEnd().split("\n").at(-1);
+    main.events.systemEvents.broadcast({ type: "log", message: "[LLM] essai", level: "info" });
+    const derniere = readFileSync(sharedLogPath(), "utf8").trimEnd().split("\n").at(-1);
     expect(JSON.parse(derniere ?? "null")).toMatchObject({
-      service: serviceDuProcess("main"),
+      service: processService("main"),
       level: "INFO",
       category: "app",
       message: "[LLM] essai",
@@ -505,15 +501,15 @@ describe("composition du core", () => {
   it("journal du process configuré : ligne de démarrage, écrivain partagé avec le bus, une ligne d'accès par requête", async () => {
     const racine = mkdtempSync(join(tmpdir(), "elpis-composition-acces-"));
     const cycle = new CycleDeVie(journalMuet);
-    const restoreDataDir = surchargerConfig({ DATA_DIR: racine });
+    const restoreDataDir = overrideConfig({ DATA_DIR: racine });
     try {
-      configurerJournalProcess("main", cheminJournalCommun());
-      const main = await composer("main", t.base, journalMuet, dep, { cycle });
+      configureProcessLog("main", sharedLogPath());
+      const main = await composeCore("main", t.base, journalMuet, dep, { cycle });
       const appMain = await appTest(main);
       await appMain.inject({ method: "GET", url: "/api/inexistant?jeton=secret" });
       await appMain.inject({ method: "GET", url: "/api/health" });
-      main.evenements.systemEvents.broadcast({ type: "log", message: "[LLM] essai", level: "info" });
-      const lignes = readFileSync(cheminJournalCommun(), "utf8")
+      main.events.systemEvents.broadcast({ type: "log", message: "[LLM] essai", level: "info" });
+      const lignes = readFileSync(sharedLogPath(), "utf8")
         .trimEnd()
         .split("\n")
         .map((l) => JSON.parse(l) as Record<string, unknown>);
@@ -529,7 +525,7 @@ describe("composition du core", () => {
       await cycle.executerArrets();
       await appMain.close();
     } finally {
-      oublierJournalProcess();
+      forgetProcessLog();
       restoreDataDir();
       rmSync(racine, { recursive: true, force: true });
     }
@@ -540,8 +536,8 @@ describe("composition du core", () => {
     const manifesteAvant = process.env["APP_MCP_MANIFEST"];
     process.env["APP_MCP_MANIFEST"] = join(vide, "absent.json");
     try {
-      const main = await composer("main", t.base, journalMuet, dep);
-      const admin = await composer("admin", t.base, journalMuet, dep);
+      const main = await composeCore("main", t.base, journalMuet, dep);
+      const admin = await composeCore("admin", t.base, journalMuet, dep);
       const appMain = await appTest(main);
       const appAdmin = await appTest({ ...admin, mode: "admin" });
       const relayes = [...RELAY_PREFIXES, ...PREVIEW_PREFIXES].map((p) => `${p}*`);
@@ -580,8 +576,8 @@ describe("composition du core", () => {
       });
       expect(dansAdmin.statusCode).toBe(404);
 
-      expect(await main.evenements.revoquer(1)).toEqual({ uid: 1, systeme: 0, terminaux: 0 });
-      expect(await main.evenements.revoquer(null)).toEqual({
+      expect(await main.events.revoquer(1)).toEqual({ uid: 1, systeme: 0, terminaux: 0 });
+      expect(await main.events.revoquer(null)).toEqual({
         uid: null,
         systeme: 0,
         terminaux: -1,
@@ -604,7 +600,7 @@ describe("composition du core", () => {
       join(dossier, "mcp.json"),
       JSON.stringify({ mcpServers: {}, sandboxHosts: { main: { url: hote.url, token: JETON } } }),
     );
-    oublierManifeste();
+    forgetManifest();
     remplacerBase(t.base);
     await createUser(t.base, "zoe", "mdp-de-zoe", { maintenant: T });
     let statut = 200;
@@ -622,7 +618,7 @@ describe("composition du core", () => {
       });
     try {
       for (const mode of ["main", "admin"] as const) {
-        const c = await composer(mode, t.base, journalMuet, dep);
+        const c = await composeCore(mode, t.base, journalMuet, dep);
         const app = await appTest({ ...c, mode });
         const avant = hote.requetes.length;
         const debut = performance.now();
@@ -642,7 +638,7 @@ describe("composition du core", () => {
       remplacerBase(undefined);
       if (manifesteAvant === undefined) delete process.env["APP_MCP_MANIFEST"];
       else process.env["APP_MCP_MANIFEST"] = manifesteAvant;
-      oublierManifeste();
+      forgetManifest();
       await hote.arreter();
       rmSync(dossier, { recursive: true, force: true });
     }
@@ -650,7 +646,7 @@ describe("composition du core", () => {
 
   it("voice and desktop in main only; public: the agent archive, the installers and the local CA", async () => {
     for (const mode of ["main", "admin"] as const) {
-      const c = await composer(mode, t.base, journalMuet, dep);
+      const c = await composeCore(mode, t.base, journalMuet, dep);
       const app = await appTest({ ...c, mode });
       expect([...routesDe(app, "voix"), ...routesDe(app, "desktop")], mode).toEqual(
         mode === "main"

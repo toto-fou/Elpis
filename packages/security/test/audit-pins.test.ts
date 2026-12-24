@@ -9,7 +9,7 @@ import type * as NodeCrypto from "node:crypto";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { auditEvent, configureAudit, oublierConfigurationAudit } from "../src/audit";
+import { auditEvent, configureAudit, forgetAuditConfiguration } from "../src/audit";
 import { CASES } from "./pin-cases";
 
 vi.mock("node:crypto", async (importOriginal) => {
@@ -27,11 +27,11 @@ let dir: string;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "elpis-audit-pin-"));
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
 });
 
 afterEach(() => {
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(dir, { recursive: true, force: true });
 });
 

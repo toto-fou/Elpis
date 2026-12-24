@@ -24,7 +24,7 @@ import { VIDEO_MODE } from "../images/engine-reply-schema";
 import { forgetCapabilities, getProvider } from "../images/service";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { refusEcritureCle } from "../llm/cle-coffre";
-import { origineExacte } from "../secrets/portee";
+import { exactHttpOrigin } from "../secrets/scope";
 import type { Acteur } from "../secrets/stockage";
 import { acteurDe } from "../secrets/routes";
 import type { CoreModule } from "../core-module";
@@ -158,7 +158,7 @@ async function saveKey(data: z.infer<typeof schemaCorpsCleImages>, base: Base, a
   const key = data.api_key.trim();
   if (key.length > KEY_MAX) throw new HttpError(400, "Clé trop longue.");
   const url = data.url == null ? getImageConfig().url : normUrl(data.url);
-  if (key && (!engineOrigin(url) || origineExacte(url) === null))
+  if (key && (!engineOrigin(url) || exactHttpOrigin(url) === null))
     throw new HttpError(400, "Renseignez d'abord l'adresse du moteur.");
   try {
     await enregistrerCleImages(base, key, url, actor);

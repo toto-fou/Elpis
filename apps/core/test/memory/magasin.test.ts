@@ -20,7 +20,7 @@ import { setTimeout as dormir } from "node:timers/promises";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { isErrno } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { VerrouFichier } from "@elpis/locks";
 
 import {
@@ -343,7 +343,7 @@ describe("gestionnaire", () => {
 
   it("la fabrique lit MEMORY_DIR et les limites de la config, sauf dossier fourni", async () => {
     const d = await tmp();
-    const remettre = surchargerConfig({ MEMORY_DIR: d, MEMORY_MD_CHAR_LIMIT: 300, USER_MD_CHAR_LIMIT: 250 });
+    const remettre = overrideConfig({ MEMORY_DIR: d, MEMORY_MD_CHAR_LIMIT: 300, USER_MD_CHAR_LIMIT: 250 });
     try {
       await storeFor("memory", "lea", "user", d).add("note");
       expect(await buildDefaultManager("lea").systemPromptBlock()).toContain(

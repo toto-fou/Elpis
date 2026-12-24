@@ -41,7 +41,7 @@ async function demarrer(scenario: Pick<Scenario, "env" | "config">) {
   vi.resetModules();
   for (const nom of ENV_MOTEUR) vi.stubEnv(nom, scenario.env[nom]);
   const cfg = await import("@elpis/config");
-  cfg.surchargerConfig(scenario.config as Parameters<typeof cfg.surchargerConfig>[0]);
+  cfg.overrideConfig(scenario.config as Parameters<typeof cfg.overrideConfig>[0]);
   return import("../../src/llm/constantes");
 }
 

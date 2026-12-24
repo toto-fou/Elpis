@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/main.ts — point d'entrée de l'hôte d'outils (`node apps/toolhost/dist/main.mjs`) : configuration, porte, routes, façade MCP, arrêt gracieux ; `--stdio` pour un applicatif tiers ; `--natif`, `--empreinte` et `--familles-natives` pour le lanceur ; `--familles-relayees` (aucune) et `--elpis-tools` (sans effet) pour les anciens `./elpis` et unités systemd d'une mise à jour. */
+/** apps/toolhost/src/main.ts — entry point of the tool host (`node apps/toolhost/dist/main.mjs`): configuration, gate, routes, MCP facade, graceful shutdown; `--stdio` for a third-party application; `--natif`, `--empreinte` and `--familles-natives` for the launcher; `--familles-relayees` (none) and `--elpis-tools` (no effect) for the `./elpis` and systemd units of before an update. */
 import path from "node:path";
 
 import { brancherJournal as brancherJournalCommun } from "@elpis/common";
@@ -7,22 +7,22 @@ import { verifierEmpreinteBundle } from "@elpis/common/empreinte";
 import { journalRacine } from "@elpis/http";
 import { parseFamilies } from "@elpis/mcp";
 import {
-  arreterAudit,
+  stopAudit,
   viderRafalesAudit,
   brancherJournal as brancherJournalSecurite,
   configureAudit,
   defaultAuditDir,
-  auditCleRequise,
+  auditKeyRequired,
   defaultAuditKeyPath,
-  demarrerAudit,
+  startAudit,
 } from "@elpis/security";
 import { brancherJournal as brancherJournalVerrous, definirProcessus } from "@elpis/locks";
-import { rechargerConfig } from "@elpis/config";
+import { reloadConfig } from "@elpis/config";
 
 import { creerAppToolhost } from "./app";
 import { fermerBaseHote, ouvrirBaseHote } from "./base-hote";
-import { appliquerEnvironnement, bindAutorise, chargerConfig, nativesPortees } from "./config";
-import { composer } from "./composition";
+import { applyEnvironment, isBindAllowed, loadConfig, portedNatives } from "./config";
+import { compose } from "./composition";
 import { CycleDeVie, DELAI_ARRET_MS } from "./cycle";
 import { journal } from "./journal";
 import { niveauDuJournal, parseFamiliesArgv } from "./lanceur";
@@ -31,16 +31,16 @@ import { FABRIQUES_NATIVES } from "./mcp/registre";
 import { verifierNatifs } from "./natif";
 import { servirStdio } from "./stdio";
 
-const GRACE_APRES_FORCAGE_MS = 2_000;
-/** Sortie après un SIGHUP : relance demandée au lanceur (relance.sh, SuccessExitStatus=75), comme le core. */
-const CODE_RELANCE = 75;
+const FORCE_GRACE_MS = 2_000;
+/** Exit after a SIGHUP: asks the launcher for a restart (relance.sh, SuccessExitStatus=75), like the core. */
+const RESTART_CODE = 75;
 
-/** Code de sortie d'une commande, d'un refus ou de la session stdio ; `null` : service démarré, arrêté par signal. */
-async function principal(argv: readonly string[]): Promise<number | null> {
-  const ecrire = (l: string): boolean => process.stdout.write(`${l}\n`);
-  if (argv.includes("--natif")) return verifierNatifs(ecrire);
+/** Exit code of a command, a refusal or the stdio session; `null`: service started, stopped by a signal. */
+async function main(argv: readonly string[]): Promise<number | null> {
+  const print = (l: string): boolean => process.stdout.write(`${l}\n`);
+  if (argv.includes("--natif")) return verifierNatifs(print);
   if (argv.includes("--familles-relayees")) {
-    ecrire("");
+    print("");
     return 0;
   }
   if (argv.includes("--elpis-tools")) {
@@ -53,112 +53,113 @@ async function principal(argv: readonly string[]): Promise<number | null> {
     return verifierEmpreinteBundle(
       import.meta.dirname,
       path.resolve(import.meta.dirname, "..", "..", ".."),
-      ecrire,
+      print,
     );
-  const niveau = niveauDuJournal(process.env["TOOLHOST_LOG_LEVEL"]);
-  if (niveau !== null) journalRacine.level = niveau;
+  const level = niveauDuJournal(process.env["TOOLHOST_LOG_LEVEL"]);
+  if (level !== null) journalRacine.level = level;
   definirProcessus("toolhost");
   brancherJournalCommun(journal);
   brancherJournalSecurite(journal);
   brancherJournalVerrous(journal);
   const log = journal("toolhost");
-  const tc = chargerConfig();
+  const tc = loadConfig();
   const fams = parseFamiliesArgv(argv);
   if (fams !== null) {
     tc.families = parseFamilies(fams, (w) => log.warn(w));
-    tc.familles_natives = nativesPortees(tc.families);
+    tc.familles_natives = portedNatives(tc.families);
   }
   if (argv.includes("--familles-natives")) {
     const natives = famillesNativesActives(tc, FABRIQUES_NATIVES, log);
     avertirFamillesIgnorees(tc, natives, log);
-    ecrire(natives.join(","));
+    print(natives.join(","));
     return 0;
   }
   if (argv.includes("--stdio") || tc.transport === "stdio") return servirStdio(tc, { journal: log });
-  appliquerEnvironnement(tc);
-  rechargerConfig();
+  applyEnvironment(tc);
+  reloadConfig();
   for (const w of tc.warnings) log.warn(w);
-  if (!bindAutorise(tc.host, Boolean(tc.token))) {
+  if (!isBindAllowed(tc.host, Boolean(tc.token))) {
     log.error(`REFUS : bind ${tc.host}:${tc.port} hors loopback sans jeton de service.`);
     return 2;
   }
   await ouvrirBaseHote(journal);
-  // Journal de sécurité : lignes signées « toolhost » (et non « main »), début et fin d'écriture du process.
+  // Security log: lines signed "toolhost" (not "main"), start and end of the writing of the process.
   try {
     configureAudit({
       service: "toolhost",
       auditDir: defaultAuditDir(process.env),
       hmacKeyPath: defaultAuditKeyPath(process.env),
-      cleRequise: auditCleRequise(process.env),
+      cleRequise: auditKeyRequired(process.env),
     });
   } catch (e) {
     log.warn({ err: e }, "[audit] configuration impossible : audit sans signature HMAC");
   }
-  demarrerAudit();
+  startAudit();
   const cycle = new CycleDeVie(journal("cycle"));
-  const composition = composer(tc, { journal: log, cycle });
-  cycle.alArret("service MCP", () => composition.fermer());
+  const composition = compose(tc, { journal: log, cycle });
+  cycle.alArret("service MCP", () => composition.close());
   cycle.alArret("base de l'hôte", fermerBaseHote);
-  cycle.alArret("journal de sécurité", arreterAudit);
+  cycle.alArret("journal de sécurité", stopAudit);
   const app = await creerAppToolhost({
     tc,
-    familles: composition.familles,
+    familles: composition.families,
     journal: log,
     arretEnCours: () => cycle.arretEnCours,
   });
   await cycle.demarrer();
   await app.listen({ host: tc.host, port: tc.port });
-  const servis = composition.natif?.transports() ?? [];
+  const served = composition.native?.transports() ?? [];
   const mcp =
-    servis.map((t) => (t === "http" ? "/mcp[/<famille>]" : "/sse[/<famille>]")).join(" + ") ||
+    served.map((t) => (t === "http" ? "/mcp[/<famille>]" : "/sse[/<famille>]")).join(" + ") ||
     "aucune famille";
   log.info(
     `hôte d'outils : http://${tc.host}:${tc.port}  (MCP ${mcp}, familles ${tc.families.join(", ")}` +
-      `${composition.natif ? ` dont natives ${composition.natif.familles.map((f) => f.famille).join(", ")}` : ""}, ` +
+      `${composition.native ? ` dont natives ${composition.native.familles.map((f) => f.famille).join(", ")}` : ""}, ` +
       `auth=${tc.token ? "bearer" : "aucune (loopback)"})`,
   );
-  let premier: NodeJS.Signals | null = null;
-  const sortie = (reussi: boolean): number => (premier === "SIGHUP" ? CODE_RELANCE : reussi ? 0 : 1);
-  const arreter = (signal: NodeJS.Signals): void => {
-    // Résumés de rafales en attente écrits dès le signal : un arrêt forcé ne les perd pas.
+  let firstSignal: NodeJS.Signals | null = null;
+  const exitCode = (succeeded: boolean): number =>
+    firstSignal === "SIGHUP" ? RESTART_CODE : succeeded ? 0 : 1;
+  const shutdown = (signal: NodeJS.Signals): void => {
+    // Pending burst summaries are written at the signal: a forced stop does not lose them.
     viderRafalesAudit();
-    if (premier !== null) {
+    if (firstSignal !== null) {
       log.warn(`${signal} reçu pendant l'arrêt : sortie immédiate`);
-      process.exit(sortie(false));
+      process.exit(exitCode(false));
     }
-    premier = signal;
+    firstSignal = signal;
     log.info(`${signal} reçu : arrêt gracieux (jusqu'à ${DELAI_ARRET_MS / 1000} s)`);
     cycle.annoncerArret();
-    const balayage = setInterval(() => app.server.closeIdleConnections(), 500);
-    const force = setTimeout(() => {
+    const idleSweep = setInterval(() => app.server.closeIdleConnections(), 500);
+    const forceTimer = setTimeout(() => {
       log.warn("délai d'arrêt dépassé : connexions fermées de force");
       app.server.closeAllConnections();
       setTimeout(() => {
         viderRafalesAudit();
-        process.exit(sortie(false));
-      }, GRACE_APRES_FORCAGE_MS).unref();
+        process.exit(exitCode(false));
+      }, FORCE_GRACE_MS).unref();
     }, DELAI_ARRET_MS);
     void app
       .close()
       .then(() => cycle.executerArrets())
       .then(() => {
-        clearInterval(balayage);
-        clearTimeout(force);
+        clearInterval(idleSweep);
+        clearTimeout(forceTimer);
         log.info("arrêt terminé");
-        process.exit(sortie(true));
+        process.exit(exitCode(true));
       })
       .catch((e: unknown) => {
         log.error({ err: e }, "arrêt en échec");
-        process.exit(sortie(false));
+        process.exit(exitCode(false));
       });
   };
-  process.on("SIGTERM", arreter);
-  process.on("SIGINT", arreter);
-  process.on("SIGHUP", arreter);
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
+  process.on("SIGHUP", shutdown);
   return null;
 }
 
-principal(process.argv.slice(2))
+main(process.argv.slice(2))
   .then((code) => {
     if (code !== null) process.exit(code);
   })

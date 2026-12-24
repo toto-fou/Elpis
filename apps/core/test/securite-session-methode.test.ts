@@ -11,7 +11,7 @@ import {
   validerSession,
 } from "@elpis/auth";
 import type { DependancesAuth, MethodeConnexion } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -32,7 +32,7 @@ describe("méthode de connexion relue à chaud (sessions et flux)", () => {
   beforeEach(async () => {
     cfg = configDeTest();
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     simple = await createUser(t.base, "bob", "mdp-bob", { isAdmin: 0 });
     admin = await createUser(t.base, "root", "mdp-root", { isAdmin: 1 });
     auth = { ...dependancesParDefaut(t.base), sessionAdmise };

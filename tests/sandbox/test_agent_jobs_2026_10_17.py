@@ -35,7 +35,7 @@ class _Bac:
         self.demarrer()
 
     def demarrer(self) -> None:
-        self.srv = S.servir(str(self.work), self.socket)
+        self.srv = S.serve(str(self.work), self.socket)
         threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
 
     def arreter(self) -> None:
@@ -262,7 +262,7 @@ def test_jb04_port_en_ecoute_sans_rien_ecrire(bac):
 
 
 def test_jb05_fichier_apparu_puis_silence(bac, monkeypatch):
-    monkeypatch.setitem(S._JOBS_BORNES, "idle", (1, 3600))
+    monkeypatch.setitem(S._JOBS_BOUNDS, "idle", (1, 3600))
     with bac.client() as c:
         ident = bac.id()
         (bac.work / "sortie").mkdir()
@@ -348,7 +348,7 @@ def test_regex_pathologique_desarmee_sans_bloquer_le_fil_http(bac, monkeypatch):
 
 
 def test_jb01_exit_a_l_heure_pendant_qu_un_job_deverse_50_mo_motif_arme(bac, monkeypatch):
-    monkeypatch.setitem(S._JOBS_BORNES, "idle", (1, 3600))
+    monkeypatch.setitem(S._JOBS_BOUNDS, "idle", (1, 3600))
     with bac.client() as c:
         bavard, court = bac.id(), bac.id()
         debut_bavard = time.monotonic()
@@ -369,7 +369,7 @@ def test_jb01_exit_a_l_heure_pendant_qu_un_job_deverse_50_mo_motif_arme(bac, mon
 
 
 def test_trieurs_bornes_un_job_attend_sans_perdre_de_ligne(bac, monkeypatch):
-    monkeypatch.setattr(S, "_JOBS_TRIEURS_MAX", 1)
+    monkeypatch.setattr(S, "_JOBS_EVALUATORS_MAX", 1)
     with bac.client() as c:
         premier, second = bac.id(), bac.id()
         _lancer(c, premier, "seq 20000; sleep 60", wake_on=["regex:^jamais$"])
@@ -559,7 +559,7 @@ def test_watch_signes_de_vie_puis_bilan(bac):
 
 
 def test_watch_reveil_immediat_et_regroupement(bac, monkeypatch):
-    monkeypatch.setattr(S, "_JOBS_GROUPE_S", 1.0)       # plus qu'un tour du superviseur : regroupement sûr
+    monkeypatch.setattr(S, "_JOBS_GROUP_S", 1.0)       # plus qu'un tour du superviseur : regroupement sûr
     with bac.client() as c, bac.client() as c2:
         rendu: list = []
         fil = threading.Thread(target=lambda: rendu.extend(_veiller(c2, 0, 20)))
@@ -588,7 +588,7 @@ def test_watch_reset_si_le_fichier_a_ete_recree(bac):
 
 
 def test_fichier_d_evenements_borne_seq_continue(bac, monkeypatch):
-    monkeypatch.setattr(S, "_JOBS_GARDES", 5)
+    monkeypatch.setattr(S, "_JOBS_KEPT", 5)
     bac.relancer()                                       # mémoire de l'agent bornée à 5
     with bac.client() as c:
         ids = [bac.id() for _ in range(9)]
@@ -614,7 +614,7 @@ def test_jb11_chain_depth_dans_chaque_evenement_du_journal_meme_apres_relance(ba
         _attendre_evenement(c, avec, "match")
         _attendre_evenement(c, avec, "exit")
         _lancer(c, repris, "sleep 1.5", chain_depth=0)
-        for v in (-1, "2", True, 1.5, S._JOBS_PROFONDEUR_MAX + 1):
+        for v in (-1, "2", True, 1.5, S._JOBS_DEPTH_MAX + 1):
             r = c.post("/v1/jobs/start", json={"id": bac.id(), "command": "true", "chain_depth": v})
             assert (r.status_code, r.json()["error"]) == (400, "bad_request"), v
         assert json.loads(bac.bg(f"job-{repris}.json").read_text())["chain_depth"] == 0
@@ -639,7 +639,7 @@ def test_jb15_sortie_de_50_mo_evenement_borne_journal_complet(bac):
         _lancer(c, ident, "yes \"$(printf 'x%.0s' $(seq 300))\" | head -c 52428800")
         _lancer(c, ligne_longue, "head -c 5000000 /dev/zero | tr '\\0' y; echo; printf 'fin sans retour'")
         e = _attendre_evenement(c, ident, "exit", 30)
-        assert len(json.dumps(e, separators=(",", ":"))) <= S._JOBS_EVENEMENT_MAX
+        assert len(json.dumps(e, separators=(",", ":"))) <= S._JOBS_EVENT_MAX
         assert 0 < len(e["tail"]) <= 20 and all(len(x) <= 200 for x in e["tail"])
         assert e["log_bytes"] == 52428800 == bac.bg(f"job-{ident}.log").stat().st_size
         assert e["log_lines"] == 52428800 // 301 + 1
@@ -650,8 +650,8 @@ def test_jb15_sortie_de_50_mo_evenement_borne_journal_complet(bac):
 
 
 def test_rotation_du_journal_garde_la_tete(bac, monkeypatch):
-    monkeypatch.setattr(S, "_JOBS_JOURNAL_MAX", 200_000)
-    monkeypatch.setattr(S, "_JOBS_JOURNAL_TETE", 1000)
+    monkeypatch.setattr(S, "_JOBS_LOG_MAX", 200_000)
+    monkeypatch.setattr(S, "_JOBS_LOG_HEAD", 1000)
     with bac.client() as c:
         ident = bac.id()
         (bac.work / "donnees").write_text("".join(f"ligne{i}\n" for i in range(1, 30001)))
@@ -666,7 +666,7 @@ def test_rotation_du_journal_garde_la_tete(bac, monkeypatch):
 
 
 def test_battement_la_fiche_reste_recente(bac, monkeypatch):
-    monkeypatch.setattr(S, "_JOBS_BATTEMENT_S", 0.3)
+    monkeypatch.setattr(S, "_JOBS_HEARTBEAT_S", 0.3)
     with bac.client() as c:
         ident = bac.id()
         _lancer(c, ident, "sleep 60")
@@ -679,7 +679,7 @@ def test_battement_la_fiche_reste_recente(bac, monkeypatch):
 
 
 def test_trop_de_jobs_vivants_et_id_deja_connu(bac, monkeypatch):
-    monkeypatch.setattr(S, "_JOBS_VIVANTS_MAX", 2)
+    monkeypatch.setattr(S, "_JOBS_ALIVE_MAX", 2)
     with bac.client() as c:
         a, b = bac.id(), bac.id()
         _lancer(c, a, "sleep 60")

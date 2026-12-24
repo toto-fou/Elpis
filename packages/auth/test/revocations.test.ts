@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/test/revocations.test.ts — révocation par `_sid` et par compte, sur SQLite et PostgreSQL. */
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -14,7 +14,7 @@ describe.each(MOTEURS)("révocations (%s)", (moteur) => {
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
   });
 
   afterEach(async () => {

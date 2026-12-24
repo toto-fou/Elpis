@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { chargerAutorite, RelaisNavigateur } from "@elpis/browser";
-import type { Autorite } from "@elpis/browser";
+import { loadAuthority, BrowserRelay } from "@elpis/browser";
+import type { Authority } from "@elpis/browser";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import type { ConnexionEnMemoire, JetonAcces } from "@elpis/mcp-tools";
 import { IDENTITY_HEADER, verify } from "@elpis/security";
@@ -17,10 +17,10 @@ import type { Identity } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ClientBrut } from "@elpis/mcp-tools/test";
-import { familleBrowser } from "../src/mcp/browser";
+import { browserFamily } from "../src/mcp/browser";
 import { closeBrowserRelays, setRelayForTests } from "../src/mcp/browser/sandbox-service";
-import { oublierTout } from "../src/mcp/browser/liaisons";
-import { ClientRappel } from "../src/rappel";
+import { forgetAll } from "../src/mcp/browser/bindings";
+import { CallbackClient } from "../src/callback";
 import { journalMuet, SVC } from "./aides";
 import { FauxNavigateur, SESSION, SITE } from "./faux-navigateur";
 
@@ -98,31 +98,31 @@ class FauxCore {
 
 let navigateur: FauxNavigateur;
 let core: FauxCore;
-let autorite: Autorite;
+let autorite: Authority;
 /** Relais des secrets du bac d'alice (sans trafic : ses liaisons et ses fenêtres seulement). */
-let relais: RelaisNavigateur;
+let relais: BrowserRelay;
 const ouvertes: ConnexionEnMemoire[] = [];
 
 beforeAll(async () => {
   navigateur = await FauxNavigateur.demarrer();
   core = await FauxCore.demarrer();
-  autorite = chargerAutorite(path.join(dossier, "ca"));
+  autorite = loadAuthority(path.join(dossier, "ca"));
 });
 
 beforeEach(() => {
   navigateur.brancher();
   vi.stubEnv("PW_OWNERS_DIR", path.join(dossier, "owners"));
-  relais = new RelaisNavigateur({
+  relais = new BrowserRelay({
     socket: path.join(dossier, "relais.sock"),
-    jeton: "j",
-    juger: async () => ({ ok: false, motif: "non" }),
-    autorite,
+    token: "j",
+    judge: async () => ({ ok: false, motif: "non" }),
+    authority: autorite,
   });
   setRelayForTests("alice", relais, Date.now());
 });
 
 afterEach(async () => {
-  oublierTout();
+  forgetAll();
   await closeBrowserRelays();
   FauxNavigateur.debrancher();
   for (const c of ouvertes.splice(0)) await c.fermer();
@@ -139,9 +139,9 @@ afterAll(async () => {
 });
 
 async function client(jeton: JetonAcces | null = DE_CONFIANCE): Promise<ClientBrut> {
-  const rappel = new ClientRappel({ appUrl: core.url, jeton: SVC, journal: journalMuet });
+  const rappel = new CallbackClient({ appUrl: core.url, jeton: SVC, journal: journalMuet });
   const serveur = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
-  serveur.enregistrerFamille("browser", familleBrowser({ journal: journalMuet, rappel }).outils);
+  serveur.enregistrerFamille("browser", browserFamily({ journal: journalMuet, rappel }).outils);
   const c = await ouvrirEnMemoire(serveur, { jeton });
   ouvertes.push(c);
   const b = new ClientBrut(c.transport);

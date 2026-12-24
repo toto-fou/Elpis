@@ -2,7 +2,7 @@
 /** apps/core/test/executions/reading-forms.test.ts — executions: what the counters, the engine timings, the sandbox samples, the ownership check and the timeline give for each form they receive. */
 import "../moteur-environnement";
 
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -57,7 +57,7 @@ describe("ownership of a run and its timeline", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const nom of ["alice", "bob"])
       await t.base.run(
         "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES(?,?,?,?,?)",

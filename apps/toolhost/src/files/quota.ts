@@ -6,7 +6,7 @@ import { sandboxUsageBytes, seuilsDisque } from "@elpis/sandbox";
 import { HttpError, warnThrottled } from "@elpis/common";
 import { configFile, sandboxImportMaxPct } from "@elpis/config";
 
-import type { RappelFichiers } from "./commun";
+import type { FilesCallback } from "./common";
 import { redactedCause } from "../redacted-cause";
 
 const MIO = 1024 * 1024;
@@ -29,14 +29,14 @@ export async function sousVerrouQuota<T>(uid: number, f: () => Promise<T>): Prom
 }
 
 /** `_user_quota_mb` : surcharge du compte, sinon `app.sandbox_quota_mb` ; 0 = illimité ; surcharge inconnue (core injoignable) : 503. */
-export async function quotaMb(rappel: Pick<RappelFichiers, "quotaCompte">, uid: number): Promise<number> {
-  const compte = await rappel.quotaCompte(uid);
+export async function quotaMb(rappel: Pick<FilesCallback, "accountQuota">, uid: number): Promise<number> {
+  const compte = await rappel.accountQuota(uid);
   if (compte === undefined) throw new HttpError(503, "Quota du compte indisponible (core injoignable)");
   return compte !== null ? compte : configFile().app.sandbox_quota_mb;
 }
 
 /** Effective quota of the account in bytes (/work import); unlimited or unreadable gives 5120 MB. */
-export async function quotaOctetsImport(rappel: RappelFichiers, uid: number): Promise<number> {
+export async function quotaOctetsImport(rappel: FilesCallback, uid: number): Promise<number> {
   try {
     const mb = await quotaMb(rappel, uid);
     return (mb > 0 ? mb : 5120) * MIO;
@@ -94,7 +94,7 @@ const CONSEIL =
 
 /** Remplissage (%) du quota effectif du compte et ce quota en Mo, usage du cache de la jauge (`maxAgeS` : plus récent) ; `null` si illimité. */
 async function remplissageQuota(
-  rappel: Pick<RappelFichiers, "quotaCompte">,
+  rappel: Pick<FilesCallback, "accountQuota">,
   uid: number,
   racine: string,
   maxAgeS?: number,
@@ -107,7 +107,7 @@ async function remplissageQuota(
 
 /** Constats en anglais (compte ou volume de `racine` à `seuilPct` % ou plus) : volume d'abord, sans attente ; quota borné, confirmé par un usage récent si `confirmer` (le cache fait foi si la mesure fraîche tarde). */
 async function constatsRemplissage(
-  rappel: Pick<RappelFichiers, "quotaCompte"> | null,
+  rappel: Pick<FilesCallback, "accountQuota"> | null,
   uid: number,
   racine: string,
   seuilPct: number,
@@ -129,7 +129,7 @@ async function constatsRemplissage(
 
 /** Alerte de remplissage en anglais au seuil d'alerte (`executors.disk.warn_pct` par défaut), `null` sinon ; jamais d'erreur. */
 export async function alerteRemplissage(
-  rappel: Pick<RappelFichiers, "quotaCompte"> | null,
+  rappel: Pick<FilesCallback, "accountQuota"> | null,
   uid: number,
   racine: string,
   seuilPct = seuilsDisque().warn_pct,
@@ -143,7 +143,7 @@ export async function alerteRemplissage(
 
 /** Motif de refus en anglais au seuil de refus (`executors.disk.refuse_pct` par défaut), confirmé par un usage récent ; `null` sinon, jamais d'erreur. */
 export async function refusRemplissage(
-  rappel: Pick<RappelFichiers, "quotaCompte"> | null,
+  rappel: Pick<FilesCallback, "accountQuota"> | null,
   uid: number,
   racine: string,
   seuilPct = seuilsDisque().refuse_pct,
@@ -166,7 +166,7 @@ interface Capacite {
 
 /** `_import_capacity` : capacité offerte à un import (`fresh` : usage exact, sans le cache de la jauge). */
 export async function capaciteImport(
-  rappel: RappelFichiers,
+  rappel: FilesCallback,
   uid: number,
   racine: string,
   fresh: boolean,

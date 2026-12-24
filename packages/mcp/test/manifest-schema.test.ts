@@ -9,14 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { invalidateConfigCache } from "@elpis/config";
 
-import {
-  declaredHosts,
-  normalizeEntry,
-  oublierManifeste,
-  originAllowed,
-  allowedOrigins,
-  reload,
-} from "../src";
+import { declaredHosts, normalizeEntry, forgetManifest, originAllowed, allowedOrigins, reload } from "../src";
 import {
   ENTRY_TOLERATED,
   HOST_TOLERATED,
@@ -40,13 +33,13 @@ function loadText(text: string): ReturnType<typeof reload> {
   writeFileSync(path.join(root, "mcp.json"), text);
   process.env["APP_MCP_MANIFEST"] = path.join(root, "mcp.json");
   const restore = instanceIn(root, "/py", "/node");
-  oublierManifeste();
+  forgetManifest();
   try {
     return reload();
   } finally {
     restore();
     delete process.env["APP_MCP_MANIFEST"];
-    oublierManifeste();
+    forgetManifest();
     rmSync(root, { recursive: true, force: true });
   }
 }
@@ -358,7 +351,7 @@ describe("hosts: resolution and tombstones", () => {
       }),
     );
     process.env["APP_MCP_MANIFEST"] = path.join(root, "mcp.json");
-    oublierManifeste();
+    forgetManifest();
     try {
       const d = declaredHosts();
       expect([...d.hosts.keys()]).toEqual(["a"]);
@@ -368,7 +361,7 @@ describe("hosts: resolution and tombstones", () => {
       expect(d.placementBlocked).toBe(false);
     } finally {
       delete process.env["APP_MCP_MANIFEST"];
-      oublierManifeste();
+      forgetManifest();
       rmSync(root, { recursive: true, force: true });
     }
   });

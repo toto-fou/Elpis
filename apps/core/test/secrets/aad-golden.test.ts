@@ -2,11 +2,11 @@
 /** apps/core/test/secrets/aad-golden.test.ts — golden value of the AES-GCM associated data of a stored secret. */
 import { expect, it } from "vitest";
 
-import { aadSecret } from "../../src/secrets/portee";
+import { secretAad } from "../../src/secrets/scope";
 
 // Changing this recipe makes every stored secret undecryptable.
 it("pins the associated data recipe", () => {
-  const out = aadSecret(7, "token", "api_key", {
+  const out = secretAad(7, "token", "api_key", {
     scope_json: '{"kind":"user"}',
     policy_json: '{"ask":true}',
     state: "active",

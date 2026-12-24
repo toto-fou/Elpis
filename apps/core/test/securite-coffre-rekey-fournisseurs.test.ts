@@ -2,7 +2,7 @@
 /** apps/core/test/securite-coffre-rekey-fournisseurs.test.ts — un changement de clé du coffre garde actifs les fournisseurs dont le secret enregistré est celui du dernier test, et laisse les autres « test à refaire » (SQLite, PostgreSQL si ELPIS_TEST_PG). */
 import { randomBytes } from "node:crypto";
 
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { cleCoffre, configurerCoffre } from "@elpis/security";
@@ -29,7 +29,7 @@ describe.each(MOTEURS)("changement de clé du coffre et fournisseurs (%s)", (mot
   let t: BaseDeTest;
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
   });
   afterEach(async () => {
     await t.fermer();

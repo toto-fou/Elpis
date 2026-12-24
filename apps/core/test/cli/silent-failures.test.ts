@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ecoute, httpsActif, sauvegardeSsh } from "../../src/cli/lanceur";
+import { listenAddress, httpsActive, backupOverSsh } from "../../src/cli/launcher";
 
 const warns: string[] = [];
 let dossier = "";
@@ -32,14 +32,14 @@ describe("launcher settings", () => {
     const chemin = join(dossier, "config.json");
     writeFileSync(chemin, "{not json");
     const s = { env: { APP_CONFIG_PATH: chemin } };
-    expect(ecoute(s)).toBe("127.0.0.1");
-    expect(httpsActif(s)).toBe(false);
+    expect(listenAddress(s)).toBe("127.0.0.1");
+    expect(httpsActive(s)).toBe(false);
     expect(warns.join("\n")).toContain("[launcher] read listen setting");
   });
 
   it("a missing config.json is the normal first-run case: defaults without a warning", () => {
     const s = { env: { APP_CONFIG_PATH: join(dossier, "absent.json") } };
-    expect(ecoute(s)).toBe("127.0.0.1");
+    expect(listenAddress(s)).toBe("127.0.0.1");
     expect(warns).toEqual([]);
   });
 });
@@ -49,7 +49,7 @@ describe("a switch written in another form than a boolean, 0, 1 or a boolean wor
   function read(
     file: unknown,
     key: string,
-    question: (s: Parameters<typeof httpsActif>[0]) => unknown,
+    question: (s: Parameters<typeof httpsActive>[0]) => unknown,
   ): string {
     const configPath = join(dossier, "config.json");
     writeFileSync(configPath, JSON.stringify(file));
@@ -78,7 +78,7 @@ describe("a switch written in another form than a boolean, 0, 1 or a boolean wor
     ];
     const rows = forms.map(
       ([label, v]) =>
-        `${label} -> ${read({ security: { https: { enabled: v } } }, "security.https.enabled", httpsActif)}`,
+        `${label} -> ${read({ security: { https: { enabled: v } } }, "security.https.enabled", httpsActive)}`,
     );
     expect(rows).toEqual([
       "absent -> false",
@@ -95,9 +95,9 @@ describe("a switch written in another form than a boolean, 0, 1 or a boolean wor
       '"false" -> true traced',
       "2 -> true traced",
     ]);
-    expect(read({ security: { https: { enabled: [] } } }, "security.https.enabled", (s) => ecoute(s))).toBe(
-      "127.0.0.1 traced",
-    );
+    expect(
+      read({ security: { https: { enabled: [] } } }, "security.https.enabled", (s) => listenAddress(s)),
+    ).toBe("127.0.0.1 traced");
   });
 
   it("remote backup: an odd form reads as off (the closed side) with one warning naming the key, never the value", () => {
@@ -118,7 +118,7 @@ describe("a switch written in another form than a boolean, 0, 1 or a boolean wor
     ];
     const rows = forms.map(
       ([label, v]) =>
-        `${label} -> ${read({ backup: { remote: { enabled: v } } }, "backup.remote.enabled", sauvegardeSsh)}`,
+        `${label} -> ${read({ backup: { remote: { enabled: v } } }, "backup.remote.enabled", backupOverSsh)}`,
     );
     expect(rows).toEqual([
       "absent -> false",

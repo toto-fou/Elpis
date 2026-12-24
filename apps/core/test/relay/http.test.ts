@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { parseStoredJson } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -273,7 +273,7 @@ describe("relais HTTP : refus au format FastAPI", () => {
     const preflight = { origin: origine, "access-control-request-method": "POST" };
     r = await brut(banc.url, "/api/sandbox/save", { methode: "OPTIONS", entetes: preflight });
     expect([r.statut, r.corps.toString()]).toEqual([401, '{"detail":"not logged in"}']);
-    const restaurer = surchargerConfig({ SESSION_SECRET: "secret-apercu" });
+    const restaurer = overrideConfig({ SESSION_SECRET: "secret-apercu" });
     try {
       const [jeton] = makePreviewToken(2);
       r = await brut(banc.url, `/api/sandbox/pvs/${jeton}/8000/`, { methode: "OPTIONS", entetes: preflight });
@@ -336,7 +336,7 @@ describe("relais HTTP : chemins (traversée refusée)", () => {
   });
 
   it("aperçu : traversée refusée aussi sans session", async () => {
-    const restaurer = surchargerConfig({ SESSION_SECRET: "secret-apercu" });
+    const restaurer = overrideConfig({ SESSION_SECRET: "secret-apercu" });
     try {
       const [jeton] = makePreviewToken(1);
       const r = await brut(banc.url, `/api/sandbox/pv/${jeton}/%2e%2e/%2e%2e/%2e%2e/manifest`);
@@ -592,7 +592,7 @@ describe("relais HTTP : corps et réponses en flux", () => {
 
 describe("jeton d'aperçu signé par main", () => {
   it("GET /api/sandbox/preview-token : servi par main avec SON secret, jamais relayé, anti-cache", async () => {
-    const restaurer = surchargerConfig({ SESSION_SECRET: "secret-de-main" });
+    const restaurer = overrideConfig({ SESSION_SECRET: "secret-de-main" });
     try {
       for (const chemin of ["/api/sandbox/preview-token", "/api/sandbox/preview%2Dtoken?x=1"]) {
         const r = await brut(banc.url, chemin, { entetes: { cookie } });
@@ -646,7 +646,7 @@ describe("jeton d'aperçu signé par main", () => {
 
 describe("relais HTTP : aperçus et placement", () => {
   it("pv/pvs : identité du jeton du chemin, cookie d'un autre compte ignoré ; jeton invalide → 403", async () => {
-    const restaurer = surchargerConfig({ SESSION_SECRET: "secret-apercu" });
+    const restaurer = overrideConfig({ SESSION_SECRET: "secret-apercu" });
     try {
       const [jeton] = makePreviewToken(2);
       const r = await brut(banc.url, `/api/sandbox/pv/${jeton}/site/index.html`, { entetes: { cookie } });
@@ -788,7 +788,7 @@ describe("relais HTTP : session revalidée sur les flux SSE", () => {
       false,
       true,
     ]);
-    const restaurer = surchargerConfig({ SESSION_SECRET: "secret-apercu" });
+    const restaurer = overrideConfig({ SESSION_SECRET: "secret-apercu" });
     try {
       const [jeton] = makePreviewToken(2);
       hote.traitements.set(`/api/sandbox/pvs/${jeton}/3000/sse`, emettre("text/event-stream"));
@@ -822,7 +822,7 @@ describe("relais HTTP : choix du bac à sable enregistré par main", () => {
         },
       }),
     );
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     hote.traitements.set("/api/sandbox/me", repondreMe);
     hote.traitements.set("/api/sandbox/m%65", repondreMe);
   });

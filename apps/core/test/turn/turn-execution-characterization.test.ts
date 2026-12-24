@@ -8,8 +8,8 @@ import { join } from "node:path";
 
 import { dependancesParDefaut, mergeUserSettings } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { createShared } from "@elpis/mcp";
@@ -344,7 +344,7 @@ describe("run journal", () => {
       maintenant: () => 1_700_000_000.5,
     });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     app = await appTest({
       familles: [creerFamilleChatControle({ base: t.base, auth: dependancesParDefaut(t.base) })],
       gardes: {
@@ -563,9 +563,9 @@ describe("gates a stored chat and the posted servers open", () => {
     // The skills block of the system text lists the shipped library: these rows read the real one.
     vi.stubEnv("APP_SHIPPED_SKILLS_DIR", join(import.meta.dirname, "..", "..", "skills"));
     dir = mkdtempSync(join(tmpdir(), "elpis-gates-char-"));
-    restore = surchargerConfig({ DB_PATH: join(dir, "user_db", "app.db") });
+    restore = overrideConfig({ DB_PATH: join(dir, "user_db", "app.db") });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     brancherLlm(t.base);
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES('alice','s','h',0,0)",

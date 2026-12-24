@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 
 import { brancherJournal } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -273,7 +273,7 @@ describe("store over a real database", () => {
   beforeEach(async () => {
     t = ouvrirBaseDeTest("sqlite");
     b = t.base;
-    await initialiserBase(b);
+    await initDb(b);
     for (const name of ["alice", "bob"])
       await b.run("INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES (?, 's', 'h', 0)", [
         name,

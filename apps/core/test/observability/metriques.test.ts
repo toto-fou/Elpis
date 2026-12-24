@@ -6,8 +6,8 @@ import path from "node:path";
 
 import { createUser } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { config, surchargerConfig } from "@elpis/config";
-import { initialiserBase, viderCacheDecalage } from "@elpis/db";
+import { config, overrideConfig } from "@elpis/config";
+import { initDb, viderCacheDecalage } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -152,7 +152,7 @@ function contexte(t: BaseDeTest): ContexteMetriques {
 
 async function remplir(t: BaseDeTest): Promise<void> {
   const x = t.base;
-  await initialiserBase(x);
+  await initDb(x);
   for (const [nom, admin] of E.comptes) {
     const id = await createUser(x, nom, `mdp-${nom}`, { isAdmin: admin });
     expect(id).toBe(S.ids[nom]);
@@ -198,7 +198,7 @@ async function remplir(t: BaseDeTest): Promise<void> {
 
 beforeAll(() => {
   racine = mkdtempSync(path.join(tmpdir(), "elpis-metriques-"));
-  restoreDataDir = surchargerConfig({ DATA_DIR: racine });
+  restoreDataDir = overrideConfig({ DATA_DIR: racine });
   for (const [rel, taille] of Object.entries(E.dossiers)) {
     mkdirSync(path.dirname(path.join(racine, rel)), { recursive: true });
     writeFileSync(path.join(racine, rel), Buffer.alloc(taille));

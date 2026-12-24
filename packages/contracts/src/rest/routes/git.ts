@@ -6,10 +6,10 @@ import { c } from "../contrat";
 import type { ContratRoute } from "../contrat";
 
 export const routes: readonly ContratRoute[] = [
-  c("git", "GET", "/api/git/connectors", git.schemaReponseConnecteursGit),
-  c("git", "POST", "/api/git/connectors", git.schemaReponseConnecteurGitCree, git.schemaCorpsConnecteurGit),
-  c("git", "PUT", "/api/git/connectors/:cid", schemaOk, git.schemaCorpsMajConnecteurGit),
+  c("git", "GET", "/api/git/connectors", git.gitConnectorsResponseSchema),
+  c("git", "POST", "/api/git/connectors", git.gitConnectorCreatedResponseSchema, git.gitConnectorBodySchema),
+  c("git", "PUT", "/api/git/connectors/:cid", schemaOk, git.gitConnectorUpdateBodySchema),
   c("git", "DELETE", "/api/git/connectors/:cid", schemaOk),
-  c("git", "GET", "/api/git/connectors/:cid/repos", git.schemaReponseDepotsGit),
-  c("git", "POST", "/api/git/connectors/:cid/test", git.schemaReponseEssaiGit),
+  c("git", "GET", "/api/git/connectors/:cid/repos", git.gitConnectorReposResponseSchema),
+  c("git", "POST", "/api/git/connectors/:cid/test", git.gitConnectorTestResponseSchema),
 ];

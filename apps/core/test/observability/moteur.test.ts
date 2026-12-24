@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -118,7 +118,7 @@ describe("échantillonneur et cycle de vie", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
   });
 
   afterAll(async () => {
@@ -231,7 +231,7 @@ describe("purge des métriques au démarrage (_run_startup_cleanup)", () => {
   ])("rétention %i j : %i ligne(s) gardée(s), WAL compacté", async (retention, gardees) => {
     const d = mkdtempSync(path.join(racine, "d-"));
     restaurations.push(
-      surchargerConfig({
+      overrideConfig({
         DB_BACKEND: "sqlite",
         DB_PATH: path.join(d, "app.db"),
         METRICS_RETENTION_DAYS: retention,

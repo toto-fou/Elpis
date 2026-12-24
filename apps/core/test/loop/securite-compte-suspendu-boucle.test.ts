@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 
 import { createUser } from "@elpis/auth";
 import { CancelledError } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -235,7 +235,7 @@ describe("boucle : compte suspendu relu à chaque étape, sans événement", () 
   it("le vrai branchement relit la base : seule la colonne de suspension est lue, un compte inconnu est actif", async () => {
     const t = ouvrirBaseDeTest("sqlite");
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       const uid = await createUser(t.base, "alice", "mdp-alice", { isAdmin: 0 });
       const requetes: string[] = [];
       const espion = new Proxy(t.base, {

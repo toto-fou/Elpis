@@ -26,7 +26,7 @@ class _Agent:
         (self.work / "a.txt").write_bytes(b"hello")
         os.utime(self.work / "a.txt", ns=(MTIME_NS, MTIME_NS))
         self.socket = str(self.folder / "a.sock")
-        self.srv = S.servir(str(self.work), self.socket)
+        self.srv = S.serve(str(self.work), self.socket)
         threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
 
     def client(self) -> httpx.Client:
@@ -106,5 +106,5 @@ def test_event_seq_beyond_2_53_not_continued(tmp_path):
         '{"seq":5,"job_id":"j-00000001","trigger":"exit"}\n'
         '{"seq":9007199254740993,"job_id":"j-00000002","trigger":"exit"}\n')
     jobs = S.Agent(str(tmp_path)).jobs
-    jobs._relire_evenements(str(bg))
+    jobs._reload_events(str(bg))
     assert jobs._seq == 5

@@ -15,17 +15,17 @@ import {
   verifyUser,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { creerFamilleComptes } from "../src/accounts/routes";
+import { createAccountFamily } from "../src/accounts/routes";
 import { creerFamilleAdminComptes } from "../src/admin/routes-comptes";
 import { creerFamilleAdminRattachement } from "../src/admin/routes-rattachement";
-import { creerFamilleAdminSecurite } from "../src/admin/routes-securite";
+import { createAdminSecurityFamily } from "../src/admin/routes-security";
 import { ancreIdentite } from "../src/identity/ancre";
 import { resoudreIdentite } from "../src/identity/provisionnement";
 import type { DependancesProvisionnement, ProfilIdentite } from "../src/identity/provisionnement";
@@ -114,7 +114,7 @@ async function consoleApp(): Promise<FastifyInstance> {
         revoquer,
         publierSuspension: async () => true,
       }),
-      creerFamilleAdminSecurite({ base: t.base, auth, journal, revoquer, diffuser: async () => undefined }),
+      createAdminSecurityFamily({ base: t.base, auth, journal, revoquer, diffuser: async () => undefined }),
       creerFamilleAdminRattachement({ base: t.base, auth, journal, revoquer }),
     ],
     gardes: {
@@ -133,7 +133,7 @@ async function mainApp(): Promise<FastifyInstance> {
     journal: root,
     extensions: [(instance) => installerAuth(instance, auth)],
     familles: [
-      creerFamilleComptes({
+      createAccountFamily({
         auth,
         mandataires: [],
         journal: root.child({ domaine: "comptes" }),
@@ -175,7 +175,7 @@ async function prepareLink(waiver: boolean): Promise<void> {
 
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   dir = mkdtempSync(join(tmpdir(), "elpis-oauth-revocation-"));
   configureAudit({ service: "admin", auditDir: join(dir, "audit"), hmacKeyPath: join(dir, "no-key") });
   records = [];
@@ -190,7 +190,7 @@ beforeEach(async () => {
     secret: () => SECRET,
     jetonService: () => "",
     maintenant: () => T0,
-    // The account journal, as `composer` wires these two.
+    // The account journal, as `composeCore` wires these two.
     avertir: (message, error) => accounts.warn({ err: error }, message),
     informer: (message) => accounts.info(message),
     revoquerOauth: async (uid) => {
@@ -205,7 +205,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   await t.fermer();
   rmSync(dir, { recursive: true, force: true });
 });

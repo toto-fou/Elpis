@@ -5,13 +5,13 @@ import { join } from "node:path";
 
 import { creerGardes } from "@elpis/auth";
 import { config } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerFamilleComptes } from "../src/accounts/routes";
+import { createAccountFamily } from "../src/accounts/routes";
 import type { Famille } from "../src/routes";
 import { appTest, journalMuet } from "./aides";
 import { dependancesAuth } from "./cli/aides";
@@ -27,7 +27,7 @@ describe.each(["main", "admin"] as const)("avatars servis par %s", (mode) => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const dossier = join(config.DATA_DIR, "user_db", "avatars");
     mkdirSync(dossier, { recursive: true });
     const fichiers: Record<string, Buffer | string> = {
@@ -43,7 +43,7 @@ describe.each(["main", "admin"] as const)("avatars servis par %s", (mode) => {
     const dep = dependancesAuth(t.base);
     app = await appTest({
       mode,
-      familles: [creerFamilleComptes({ auth: dep, mandataires: [], journal: journalMuet, mode })],
+      familles: [createAccountFamily({ auth: dep, mandataires: [], journal: journalMuet, mode })],
       gardes: creerGardes(dep),
     });
   });

@@ -7,12 +7,12 @@ import path from "node:path";
 
 import { createUser, creerJeton, dependancesParDefaut } from "@elpis/auth";
 import { invalidateConfigCache } from "@elpis/config";
-import { composer as composerCore, creerApp, Journal } from "@elpis/core";
-import { initialiserBase } from "@elpis/db";
+import { composeCore as composerCore, creerApp, Journal } from "@elpis/core";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { AgentClient } from "../../src/files";
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { FastifyInstance } from "fastify";
@@ -20,7 +20,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { BacTest, PYTHON } from "../files/aides";
 import { remplacerBase } from "@elpis/core/test";
-import { Espace, installerFabriqueEspace } from "../../src/mcp/espace";
+import { Space, installSpaceFactory } from "../../src/mcp/space";
 import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";
 
@@ -41,14 +41,14 @@ describe.skipIf(!PYTHON)("core TS → pont MCP → famille fs native de l'hôte 
     dossier = realpathSync(mkdtempSync(path.join(tmpdir(), "elpis-pont-fs-")));
     vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(dossier, "fh"));
     vi.stubEnv("FSTOOLS_FLOCK", "0");
-    installerFabriqueEspace(async (username) => {
+    installSpaceFactory(async (username) => {
       demandes.push(username);
       let bac = bacs.get(username);
       if (bac === undefined) {
         bac = new BacTest(dossier, username);
         bacs.set(username, bac);
       }
-      return new Espace(bac.sandboxPath, uids.get(username) ?? 0, new AgentClient(bac));
+      return new Space(bac.sandboxPath, uids.get(username) ?? 0, new AgentClient(bac));
     });
     h = await hoteTest(configTest({ families: ["fs", "git"], familles_natives: ["fs"] }));
     await h.app.listen({ port: 0, host: "127.0.0.1" });
@@ -69,9 +69,9 @@ describe.skipIf(!PYTHON)("core TS → pont MCP → famille fs native de l'hôte 
       }),
     );
     vi.stubEnv("APP_MCP_MANIFEST", path.join(dossier, "mcp.json"));
-    oublierManifeste();
+    forgetManifest();
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     remplacerBase(t.base);
     const dep = dependancesParDefaut(t.base);
     for (const nom of ["alice", "bob"]) {
@@ -93,10 +93,10 @@ describe.skipIf(!PYTHON)("core TS → pont MCP → famille fs native de l'hôte 
       await h?.fermer();
       for (const b of bacs.values()) await b.arreter();
     } finally {
-      installerFabriqueEspace(null);
+      installSpaceFactory(null);
       vi.unstubAllEnvs();
       remplacerBase(undefined);
-      oublierManifeste();
+      forgetManifest();
       invalidateConfigCache();
       await t?.fermer();
       if (dossier) rmSync(dossier, { recursive: true, force: true });

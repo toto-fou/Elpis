@@ -2,7 +2,7 @@
 /** packages/auth/src/cookie.ts — session cookie format: base64url(JSON) "." base64url(HMAC-SHA256), with the standard cookie attributes. */
 import { createHmac } from "node:crypto";
 
-import type { AttributsCookie } from "@elpis/config";
+import type { CookieAttributes } from "@elpis/config";
 import { egauxEnTempsConstant } from "@elpis/security";
 
 const CONTEXTE = "elpis.session.v1.";
@@ -44,16 +44,16 @@ export function lireSession(
   }
 }
 
-function drapeaux(a: AttributsCookie): string {
+function drapeaux(a: CookieAttributes): string {
   return `httponly; samesite=${a.same_site}${a.https_only ? "; secure" : ""}`;
 }
 
-export function enteteCookie(a: AttributsCookie, valeur: string): string {
+export function enteteCookie(a: CookieAttributes, valeur: string): string {
   return `${a.cookie_name}=${valeur}; path=/; Max-Age=${a.max_age}; ${drapeaux(a)}`;
 }
 
 /** Effacement : mêmes Path, SameSite, Secure et HttpOnly que la pose ; `maintenant` (epoch) date l'expiration, sinon 1970. */
-export function enteteEffacement(a: AttributsCookie, maintenant?: number): string {
+export function enteteEffacement(a: CookieAttributes, maintenant?: number): string {
   const date = new Date(maintenant === undefined ? 0 : Math.floor(maintenant) * 1000).toUTCString();
   return `${a.cookie_name}=""; path=/; expires=${date}; Max-Age=0; ${drapeaux(a)}`;
 }

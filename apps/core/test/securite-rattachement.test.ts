@@ -18,11 +18,11 @@ import {
   verifyUser,
 } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { composer } from "../src/composition";
+import { composeCore } from "../src/composition";
 import { creerFamilleAdminComptes } from "../src/admin/routes-comptes";
 import { ConnexionRefusee, etablirConnexion } from "../src/accounts/ouverture";
 import { creerFamilleAdminRattachement } from "../src/admin/routes-rattachement";
@@ -93,7 +93,7 @@ describe.each(MOTEURS)("rattachement et détachement des comptes (%s)", (moteur)
       jetonService: () => "",
       revoquerOauth: (uid: number) => revoquerOauthDuCompte(b.t.base, uid, 1),
     };
-    main = await appTest({ ...(await composer("main", b.t.base, journalMuet, dep)) });
+    main = await appTest({ ...(await composeCore("main", b.t.base, journalMuet, dep)) });
   };
 
   /** Rattache le compte à une identité du fournisseur (mot de passe local retiré, sessions d'avant coupées), comme une connexion SSO prouvée. */
@@ -149,7 +149,7 @@ describe.each(MOTEURS)("rattachement et détachement des comptes (%s)", (moteur)
   afterEach(async () => {
     await admin.close();
     await main.close();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     rmSync(audit, { recursive: true, force: true });
     await b.fermer();
   });

@@ -4,7 +4,7 @@ import { brancherJournal } from "@elpis/common";
 import { AgentError } from "../src/files";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { contextHit } from "../src/files/commun";
+import { contextHit } from "../src/files/common";
 import { apercuRecherche } from "../src/files/lecture";
 import { parseRuffDiagnostics } from "../src/files/ruff-schema";
 
@@ -148,7 +148,7 @@ describe("SANDBOX_TREE_MAX_ENTRIES", () => {
     vi.resetModules();
     if (value === undefined) vi.stubEnv("SANDBOX_TREE_MAX_ENTRIES", "");
     else vi.stubEnv("SANDBOX_TREE_MAX_ENTRIES", value);
-    return (await import("../src/files/commun")).TREE_MAX_ENTRIES;
+    return (await import("../src/files/common")).TREE_MAX_ENTRIES;
   };
 
   it("unset or blank: 20 000; an integer is taken; text that is none falls back to 20 000 with a warning", async () => {

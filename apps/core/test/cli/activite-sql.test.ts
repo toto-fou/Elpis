@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/cli/activite-sql.test.ts — console › Activité : comptes, total de la liste et synthèse par outil ; mêmes résultats que les requêtes d'origine, cache court, `fresh=1`, `count=0` (SQLite et PostgreSQL). */
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -58,7 +58,7 @@ for (const moteur of ["sqlite", "postgres"] as const) {
 
     beforeAll(async () => {
       t = ouvrirBaseDeTest(moteur);
-      await initialiserBase(t.base);
+      await initDb(t.base);
       await comptesDeTest(t.base);
       let graine = 11;
       const hasard = (n: number): number =>

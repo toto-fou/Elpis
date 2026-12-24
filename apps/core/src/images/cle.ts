@@ -6,7 +6,7 @@ import type { Base, Executeur } from "@elpis/db";
 import { base as baseApp } from "../base";
 import { journal } from "../journal";
 import { ErreurSecret } from "../secrets/erreurs";
-import { origineExacte, origines } from "../secrets/portee";
+import { exactHttpOrigin, listOrigins } from "../secrets/scope";
 import type { ConfigImage } from "./config";
 import {
   creerSecret,
@@ -30,8 +30,8 @@ async function ligneCle(x: Executeur): Promise<LigneSecret | null> {
 async function lire(cfg: Pick<ConfigImage, "url">, x: Executeur): Promise<{ cle: string; present: boolean }> {
   const l = await ligneCle(x);
   if (l === null) return { cle: "", present: false };
-  const origine = origineExacte(cfg.url);
-  if (origine === null || !origines(porteeDe(l)).includes(origine)) return { cle: "", present: true };
+  const origine = exactHttpOrigin(cfg.url);
+  if (origine === null || !listOrigins(porteeDe(l)).includes(origine)) return { cle: "", present: true };
   try {
     return { cle: dechiffrerLigne(l), present: true };
   } catch (e) {
@@ -67,7 +67,7 @@ export async function enregistrerCleImages(
   url: string,
   acteur: Acteur,
 ): Promise<void> {
-  const origine = origineExacte(url);
+  const origine = exactHttpOrigin(url);
   await base.ecriture(async () => {
     const l = await lireLigneParNom(base, null, NOM_CLE_IMAGES);
     if (l !== null && l.kind !== "token") {

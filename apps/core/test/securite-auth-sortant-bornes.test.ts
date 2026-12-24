@@ -10,13 +10,13 @@ import { lancerTest, testerFournisseur } from "../src/identity/essai";
 import type { ContexteEssai } from "../src/identity/essai";
 import { validerFournisseur } from "../src/identity/reglages";
 import {
-  classerErreur,
-  clientHttps,
-  connexionTls,
-  creerResolutionBornee,
-  ErreurSortant,
-  nomCourt,
-} from "../src/identity/sortant";
+  classifyError,
+  httpsClient,
+  openTlsConnection,
+  createBoundedResolution,
+  OutboundError,
+  shortName,
+} from "../src/identity/outbound";
 import { oidcValide } from "./identity/aides";
 import { creerAutorite, creerFeuille, effacer, OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
 import type { Autorite, Feuille } from "./identity/pki-openssl";
@@ -33,7 +33,7 @@ const echec = async (p: Promise<unknown>): Promise<string> => {
     await p;
     return "aucun";
   } catch (e) {
-    return e instanceof ErreurSortant ? e.code : `autre:${String(e)}`;
+    return e instanceof OutboundError ? e.code : `autre:${String(e)}`;
   }
 };
 
@@ -41,13 +41,13 @@ describe("résolution de nom bornée", () => {
   it("au plus N recherches du système en vol, chacune coupée à son délai, le fil n'étant rendu qu'à la fin réelle", async () => {
     const libres: (() => void)[] = [];
     let appels = 0;
-    const resoudre = creerResolutionBornee({
-      chercher: () => {
+    const resoudre = createBoundedResolution({
+      search: () => {
         appels += 1;
         return new Promise<string[]>((r) => libres.push(() => r(["10.0.0.5"])));
       },
-      delaiMs: 80,
-      simultanes: 2,
+      delayMs: 80,
+      concurrent: 2,
     });
     const rates = await Promise.allSettled([
       resoudre("a.invalid", 1),
@@ -180,7 +180,7 @@ describe("messages TLS et connexion TLS brute", () => {
   }
 
   it("classement : le service qui ne parle pas TLS, la version et le refus d'ALPN sont trois causes distinctes", () => {
-    const code = (c: string): string => classerErreur(Object.assign(new Error("x"), { code: c }));
+    const code = (c: string): string => classifyError(Object.assign(new Error("x"), { code: c }));
     expect(code("ERR_SSL_WRONG_VERSION_NUMBER")).toBe("pas_tls");
     expect(code("ERR_SSL_HTTP_REQUEST")).toBe("pas_tls");
     expect(code("ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION")).toBe("version_tls");
@@ -191,8 +191,8 @@ describe("messages TLS et connexion TLS brute", () => {
 
   it("une adresse https:// pointée sur un port en clair : « ce port ne parle pas TLS », au client https comme à la connexion brute et au bouton Tester", async () => {
     const port = await clair();
-    expect(await echec(connexionTls(NOM, port, { juger: VERS_BOUCLE, magasin: [] }))).toBe("pas_tls");
-    const c = clientHttps({ juger: VERS_BOUCLE, magasin: [] });
+    expect(await echec(openTlsConnection(NOM, port, { juger: VERS_BOUCLE, magasin: [] }))).toBe("pas_tls");
+    const c = httpsClient({ juger: VERS_BOUCLE, magasin: [] });
     expect(await echec(c.fetch(`https://${NOM}:${port}/`))).toBe("pas_tls");
     await c.fermer();
     const r = await testerFournisseur(oidcValide({ issuer: `https://${NOM}:${port}/realms/x` }), BON, {
@@ -205,8 +205,8 @@ describe("messages TLS et connexion TLS brute", () => {
     const avant = process.env["SSL_CERT_FILE"];
     process.env["SSL_CERT_FILE"] = "/nonexistent/elpis-ca.pem";
     try {
-      expect(await echec(connexionTls(NOM, 1, { juger: VERS_BOUCLE }))).toBe("magasin_illisible");
-      expect(await echec(connexionTls(NOM, 1, { juger: VERS_BOUCLE, caPem: "pas un certificat" }))).toBe(
+      expect(await echec(openTlsConnection(NOM, 1, { juger: VERS_BOUCLE }))).toBe("magasin_illisible");
+      expect(await echec(openTlsConnection(NOM, 1, { juger: VERS_BOUCLE, caPem: "pas un certificat" }))).toBe(
         "ca_illisible",
       );
       const r = await testerFournisseur(oidcValide({ issuer: `https://${NOM}:1/realms/x` }), BON, {
@@ -239,13 +239,16 @@ describe("messages TLS et connexion TLS brute", () => {
           }),
       );
       const port = (s.address() as AddressInfo).port;
-      const { socket, certificat } = await connexionTls(NOM, port, { juger: VERS_BOUCLE, caPem: ca.cert });
+      const { socket, certificat } = await openTlsConnection(NOM, port, {
+        juger: VERS_BOUCLE,
+        caPem: ca.cert,
+      });
       expect(socket.authorized).toBe(true);
       expect(certificat.adresse).toBe("127.0.0.1");
       await dormir(50);
       socket.destroy();
       expect(vus).toEqual([false]);
-      const c = clientHttps({ juger: VERS_BOUCLE, caPem: ca.cert });
+      const c = httpsClient({ juger: VERS_BOUCLE, caPem: ca.cert });
       await (await c.fetch(`https://${NOM}:${port}/`)).text();
       await c.fermer();
       expect(vus[1]).toBe("http/1.1");
@@ -256,10 +259,10 @@ describe("messages TLS et connexion TLS brute", () => {
 describe("champs du certificat présenté", () => {
   it("contrôle, mise en forme invisible et séparateurs de ligne ou de paragraphe sont retirés", () => {
     const brut = "a\u0000b​c‮d e f­g﻿h";
-    const propre = nomCourt({ CN: brut });
+    const propre = shortName({ CN: brut });
     expect(propre).toBe("a?b?c?d?e?f?g?h");
     expect(propre).not.toMatch(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u);
-    expect(nomCourt({ O: ["x".repeat(300)] })).toHaveLength(120);
+    expect(shortName({ O: ["x".repeat(300)] })).toHaveLength(120);
   });
 });
 

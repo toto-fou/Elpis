@@ -137,7 +137,7 @@ export function outilsMemoire(): DefinitionOutil[] {
   ];
 }
 
-export function outilsGit(): DefinitionOutil[] {
+export function gitTools(): DefinitionOutil[] {
   return [
     {
       nom: "git_query",

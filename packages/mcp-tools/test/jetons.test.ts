@@ -129,7 +129,7 @@ describe("vérificateur Bearer", () => {
           return Promise.resolve(base.get(j) ?? null);
         },
         introspection: {
-          actif: true,
+          enabled: true,
           introspectToken: (j) => {
             introspectes.push(j);
             return Promise.resolve(
@@ -183,7 +183,7 @@ describe("vérificateur Bearer", () => {
     const v = new VerificateurJetons({
       table,
       introspection: {
-        actif: true,
+        enabled: true,
         introspectToken: (j) => Promise.resolve(reponses[j] ?? null),
       },
     });

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { bestEffort } from "@elpis/common";
 import { config } from "@elpis/config";
 
-import { auditEvent, configureAudit, demarrerAudit, oublierConfigurationAudit } from "@elpis/security";
+import { auditEvent, configureAudit, startAudit, forgetAuditConfiguration } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const appelsHorloge = vi.hoisted(() => ({ n: 0 }));
@@ -24,8 +24,8 @@ vi.mock("node:child_process", async (importOriginal) => {
   };
 });
 
-import { alertesDe, etatJournalSecurite, oublierEtatJournal } from "../../src/audit-log/etat";
-import type { EtatJournal } from "../../src/audit-log/etat";
+import { alertsOf, securityLogState, forgetSecurityLogState } from "../../src/audit-log/state";
+import type { AuditLogState } from "../../src/audit-log/state";
 import { echantillonsDuProcess } from "../../src/observability/echantillonneur";
 import { arreterSuiviBoucle, latenceBoucle, suivreBoucle } from "../../src/observability/boucle";
 
@@ -66,7 +66,7 @@ beforeEach(() => {
     ["2026-11-06", 500],
   ] as const)
     writeFileSync(join(audit, `audit-${jour}.jsonl`), "x".repeat(taille - 1) + "\n");
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   configureAudit({
     service: "admin",
     auditDir: audit,
@@ -74,12 +74,12 @@ beforeEach(() => {
     maintenant: () => t,
     hote: "h",
   });
-  demarrerAudit();
+  startAudit();
   auditEvent({ userId: 1, username: "a", action: "auth.login" });
 });
 
 afterEach(() => {
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   arreterSuiviBoucle();
   rmSync(dossier, { recursive: true, force: true });
 });
@@ -88,11 +88,11 @@ const sans = async () => ({ agent: null, actif: null, regle: null });
 
 describe("etatJournalSecurite", () => {
   it("volume, jours, moyenne des jours complets, éligibles, écrivains ; alertes repli et signature", async () => {
-    const e = await etatJournalSecurite({
-      maintenant: () => t,
-      reglages: REGLAGES,
-      centralisation: sans,
-      horloge: async () => true,
+    const e = await securityLogState({
+      now: () => t,
+      settings: REGLAGES,
+      forwarding: sans,
+      clock: async () => true,
     });
     expect(e).toMatchObject({
       directory: audit,
@@ -112,11 +112,11 @@ describe("etatJournalSecurite", () => {
     expect(e.disk?.free_bytes).toBeGreaterThan(0);
     expect(e.alerts.map((a) => a.id).sort()).toEqual(["audit-fallback", "audit-key"]);
     chmodSync(audit, 0o755);
-    const ouvert = await etatJournalSecurite({
-      maintenant: () => t,
-      reglages: REGLAGES,
-      centralisation: sans,
-      horloge: async () => true,
+    const ouvert = await securityLogState({
+      now: () => t,
+      settings: REGLAGES,
+      forwarding: sans,
+      clock: async () => true,
     });
     expect(ouvert).toMatchObject({ mode: "0755", world_readable: true });
     expect(ouvert.alerts.find((a) => a.id === "audit-perms")?.level).toBe("danger");
@@ -130,12 +130,12 @@ describe("etatJournalSecurite", () => {
       "/etc/elpis/pki/ca.pem": CERT,
     };
     t = FIN_CERT - 10 * 86_400;
-    const e = await etatJournalSecurite({
-      maintenant: () => t,
-      reglages: { ...REGLAGES, hold: true, hold_reason: "Enquête", forwarding_expected: true },
-      centralisation: async () => ({ agent: "rsyslog", actif: false, regle }),
-      horloge: async () => false,
-      lire: async (c) => {
+    const e = await securityLogState({
+      now: () => t,
+      settings: { ...REGLAGES, hold: true, hold_reason: "Enquête", forwarding_expected: true },
+      forwarding: async () => ({ agent: "rsyslog", actif: false, regle }),
+      clock: async () => false,
+      read: async (c) => {
         const v = fichiers[c];
         if (v === undefined) throw new Error("ENOENT");
         return v;
@@ -177,14 +177,14 @@ describe("etatJournalSecurite", () => {
 
   it("certificats : règle lue sur 256 Kio au plus, FIFO ignorée sans attendre", async () => {
     const options = (regle: string) => ({
-      maintenant: () => t,
-      reglages: REGLAGES,
-      centralisation: async () => ({ agent: "rsyslog" as const, actif: true, regle }),
-      horloge: async () => true,
+      now: () => t,
+      settings: REGLAGES,
+      forwarding: async () => ({ agent: "rsyslog" as const, actif: true, regle }),
+      clock: async () => true,
     });
     const fifo = join(dossier, "regle.fifo");
     execFileSync("mkfifo", [fifo]);
-    expect((await etatJournalSecurite(options(fifo))).forwarding.certificates).toEqual([]);
+    expect((await securityLogState(options(fifo))).forwarding.certificates).toEqual([]);
     const ca = join(dossier, "ca.pem");
     const regle = join(dossier, "60-elpis.conf");
     writeFileSync(ca, CERT);
@@ -192,24 +192,24 @@ describe("etatJournalSecurite", () => {
       regle,
       `StreamDriver.CAFile="${ca}"\n#${"x".repeat(256 * 1024)}\nStreamDriver.CertFile="/au-dela.pem"\n`,
     );
-    const lus = (await etatJournalSecurite(options(regle))).forwarding.certificates;
+    const lus = (await securityLogState(options(regle))).forwarding.certificates;
     expect(lus.map((c) => [c.path, c.readable])).toEqual([[ca, true]]);
   });
 });
 
 describe("cache de l'état", () => {
   it("appels simultanés : un seul calcul partagé ; un oubli ne relance pas l'horloge (gardée 10 min)", async () => {
-    oublierEtatJournal();
+    forgetSecurityLogState();
     const avant = appelsHorloge.n;
-    const [a, b] = await Promise.all([etatJournalSecurite(), etatJournalSecurite()]);
+    const [a, b] = await Promise.all([securityLogState(), securityLogState()]);
     expect(a).toBe(b);
     const apres = appelsHorloge.n;
     expect(apres - avant).toBeLessThanOrEqual(1);
-    oublierEtatJournal();
-    const c = await etatJournalSecurite();
+    forgetSecurityLogState();
+    const c = await securityLogState();
     expect(c).not.toBe(a);
     expect(appelsHorloge.n).toBe(apres);
-    oublierEtatJournal();
+    forgetSecurityLogState();
   });
 
   it("des centaines de fichiers : tailles par lots, mêmes totaux", async () => {
@@ -218,31 +218,31 @@ describe("cache de l'état", () => {
       writeFileSync(join(audit, `audit-${jour}.jsonl`), "y".repeat(10));
     }
     const base = {
-      maintenant: () => t,
-      reglages: REGLAGES,
-      centralisation: sans,
-      horloge: async () => true,
+      now: () => t,
+      settings: REGLAGES,
+      forwarding: sans,
+      clock: async () => true,
     };
-    const e = await etatJournalSecurite(base);
+    const e = await securityLogState(base);
     expect(e.files).toBe(154);
     expect(e.bytes).toBe(readdirSync(audit).reduce((somme, n) => somme + statSync(join(audit, n)).size, 0));
     expect(e.oldest).toBe("2020-01-01");
   });
 
   it("un calcul commencé avant un oubli n'écrit pas le cache ; sans oubli, il est partagé", async () => {
-    oublierEtatJournal();
-    const enVol = etatJournalSecurite();
-    oublierEtatJournal();
+    forgetSecurityLogState();
+    const enVol = securityLogState();
+    forgetSecurityLogState();
     const ancien = await enVol;
-    const frais = await etatJournalSecurite();
+    const frais = await securityLogState();
     expect(frais).not.toBe(ancien);
-    expect(await etatJournalSecurite()).toBe(frais);
-    oublierEtatJournal();
+    expect(await securityLogState()).toBe(frais);
+    forgetSecurityLogState();
   });
 });
 
 describe("textes des alertes du journal", () => {
-  const sain: Omit<EtatJournal, "alerts"> = {
+  const sain: Omit<AuditLogState, "alerts"> = {
     directory: "/var/lib/elpis/audit",
     fallback_directory: false,
     mode: "2750",
@@ -282,7 +282,7 @@ describe("textes des alertes du journal", () => {
     generated_at: 0,
   };
   const alerte = (sur: Partial<typeof sain>, id: string) =>
-    alertesDe({ ...sain, ...sur }, 0).find((a) => a.id === id);
+    alertsOf({ ...sain, ...sur }, 0).find((a) => a.id === id);
   const cert = (jours: number, fin: string) => ({
     path: "/etc/elpis/pki/elpis-client.pem",
     role: "client" as const,
@@ -295,7 +295,7 @@ describe("textes des alertes du journal", () => {
   });
 
   it("état sain : aucune alerte", () => {
-    expect(alertesDe(sain, 0)).toEqual([]);
+    expect(alertsOf(sain, 0)).toEqual([]);
   });
 
   it("disque : « Plein dans N jours au rythme actuel (X Gio libres). », singulier à 1 jour", () => {

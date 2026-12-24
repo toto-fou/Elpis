@@ -3,7 +3,7 @@
 import { HttpError } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
-import { assainirSeuilsDisque, resolveNetworkProfileIdReglages } from "../src";
+import { assainirSeuilsDisque, resolveNetworkProfileIdFromSettings } from "../src";
 
 /** The warning threshold kept, or the status and text of the refusal. */
 function warnThreshold(value: unknown): number | string {
@@ -50,6 +50,6 @@ describe("console forms of a disk threshold", () => {
 
 describe("network profile of an account", () => {
   it.each(PROFILES)("%j", (settings, expected) => {
-    expect(resolveNetworkProfileIdReglages(settings)).toBe(expected);
+    expect(resolveNetworkProfileIdFromSettings(settings)).toBe(expected);
   });
 });

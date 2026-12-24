@@ -13,7 +13,7 @@ import {
   resolvedSecretReplySchema,
   savedCredentialReplySchema,
   tripwireReplySchema,
-} from "../src/rappel-schema";
+} from "../src/callback-schema";
 import { arbitraryValue, pick, seeded } from "./seeded";
 
 const SCHEMAS = {

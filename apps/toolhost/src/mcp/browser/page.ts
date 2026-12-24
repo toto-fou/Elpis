@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/page.ts — `pw_page` (inspection recorded by the AX memory, images, text, tabs…), `pw_dialog`, `pw_wait` (pause, or condition polled by slices with a heartbeat) and `pw_expect`. */
-import { setTimeout as dormir } from "node:timers/promises";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -18,13 +18,13 @@ import {
   recordInspection,
   screenshotResult,
 } from "@elpis/browser";
-import type { ClientNavigateur } from "@elpis/browser";
+import type { BrowserClient } from "@elpis/browser";
 import { Heartbeat } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
-import { borne, entierEnv, ouvrirAppel, refusUrlAppel } from "./appel";
-import type { ServicesBrowser } from "./appel";
-import { byNonNuls } from "./elements";
+import { clamp, envInteger, openCall, callUrlRefusal } from "./call";
+import type { ServicesBrowser } from "./call";
+import { byNonNull } from "./elements";
 import { bestEffortQuiet } from "../../best-effort";
 import type {
   pwDialogArgumentsSchema,
@@ -52,14 +52,14 @@ const CONDITIONS = [
 ];
 
 /** Raw `selector` trimmed, else the selector of the DSL target. */
-function selecteur(a: { readonly selector: string; readonly target: string }): string {
+function selector(a: { readonly selector: string; readonly target: string }): string {
   return a.selector.trim() || dslToSelector(a.target);
 }
 
 /** `pw_page`: operations on the page (`action`/`op`); the inspection feeds the AX memory (stale elements seen again or removed). */
 export function pwPage(s: ServicesBrowser) {
   return async (a: PageArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await ouvrirAppel(ctx, s, a.session_id);
+    const o = await openCall(ctx, s, a.session_id);
     if (o.refus !== null) return o.refus;
     const { client, ax } = o.appel;
     const op = first(a.action, a.op);
@@ -76,7 +76,7 @@ export function pwPage(s: ServicesBrowser) {
         session_id: sid,
         level: ["lite", "nav", "full"].includes(level) ? level : "lite",
         viewport_only: a.viewport_only ? "true" : "false",
-        max_items: borne(a.max_items, 1, 200),
+        max_items: clamp(a.max_items, 1, 200),
       };
       if (a.since_step > 0) params["since_step"] = a.since_step;
       if (a.include_frames) params["include_frames"] = "true";
@@ -94,18 +94,18 @@ export function pwPage(s: ServicesBrowser) {
       return r;
     }
     if (op === "screenshot") {
-      const cible = mergeTarget(a.target, a.selector);
+      const target = mergeTarget(a.target, a.selector);
       let r: unknown;
-      if (cible) {
-        const [charge] = buildLocatorPayload({ target: cible });
-        charge["session_id"] = sid;
-        r = await client.req("POST", "/element_screenshot", { json: charge });
+      if (target) {
+        const [payload] = buildLocatorPayload({ target });
+        payload["session_id"] = sid;
+        r = await client.req("POST", "/element_screenshot", { json: payload });
       } else
         r = await client.req("POST", "/screenshot", { json: { session_id: sid, full_page: a.full_page } });
-      return screenshotResult(r, { fullPage: a.full_page, target: cible });
+      return screenshotResult(r, { fullPage: a.full_page, target });
     }
     if (op === "wait") {
-      const css = selecteur(a);
+      const css = selector(a);
       if (!css)
         return errPw("target_required", "", {
           message: "pw_page(action='wait') needs the element to wait for.",
@@ -115,14 +115,14 @@ export function pwPage(s: ServicesBrowser) {
     }
     if (op === "eval") return client.req("POST", "/evaluate", { json: { session_id: sid, script: v } });
     if (op === "extract") {
-      const corps: Dict = { session_id: sid, max_rows: a.max, offset: a.offset };
-      if (a.level === "full") corps["styles"] = true;
-      const css = selecteur(a);
-      if (css) corps["selector"] = css;
-      return client.req("POST", "/extract_table", { json: corps });
+      const body: Dict = { session_id: sid, max_rows: a.max, offset: a.offset };
+      if (a.level === "full") body["styles"] = true;
+      const css = selector(a);
+      if (css) body["selector"] = css;
+      return client.req("POST", "/extract_table", { json: body });
     }
     if (op === "element") {
-      const css = selecteur(a);
+      const css = selector(a);
       if (!css)
         return errPw("target_required", "", {
           message: "element needs to know WHICH element to describe.",
@@ -132,19 +132,19 @@ export function pwPage(s: ServicesBrowser) {
     }
     if (op === "frames") return client.req("GET", "/frames", { params: { session_id: sid } });
     if (op === "text") {
-      const corps: Dict = { session_id: sid, offset: a.offset };
-      const css = selecteur(a);
-      if (css) corps["selector"] = css;
-      if (a.include_frames) corps["include_frames"] = true;
-      if (!a.pierce_shadow) corps["pierce_shadow"] = false;
-      const delai = a.include_frames ? Math.max(client.delaiS, 30) : null;
-      return client.req("POST", "/extract_text", { json: corps, timeout: delai });
+      const body: Dict = { session_id: sid, offset: a.offset };
+      const css = selector(a);
+      if (css) body["selector"] = css;
+      if (a.include_frames) body["include_frames"] = true;
+      if (!a.pierce_shadow) body["pierce_shadow"] = false;
+      const delay = a.include_frames ? Math.max(client.delaiS, 30) : null;
+      return client.req("POST", "/extract_text", { json: body, timeout: delay });
     }
     if (op === "tabs") return client.req("GET", "/list_tabs", { params: { session_id: sid } });
     if (op === "tab_new") {
       if (v) {
-        const bloque = await refusUrlAppel(o.appel, v);
-        if (bloque !== null) return bloque;
+        const blocked = await callUrlRefusal(o.appel, v);
+        if (blocked !== null) return blocked;
       }
       return client.req("POST", "/new_tab", {
         json: { session_id: sid, url: v, ...(a.switch ? { switch: true } : {}) },
@@ -170,7 +170,7 @@ export function pwPage(s: ServicesBrowser) {
 /** `pw_dialog`: policy of answer to the next native dialog (accept, dismiss, status, reset). */
 export function pwDialog(s: ServicesBrowser) {
   return async (a: DialogArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await ouvrirAppel(ctx, s, a.session_id);
+    const o = await openCall(ctx, s, a.session_id);
     if (o.refus !== null) return o.refus;
     const action = first(a.action) || "status";
     if (!["accept", "dismiss", "status", "reset"].includes(action))
@@ -188,15 +188,11 @@ export function pwDialog(s: ServicesBrowser) {
 }
 
 /** `pw_wait` on a condition: slices of `/wait_for_dynamic` (baseline passed back) until the deadline, 423/429 = session busy. */
-async function attendreCondition(
-  client: ClientNavigateur,
-  a: WaitArgs,
-  ctx: ContexteAppel,
-): Promise<unknown> {
+async function waitForCondition(client: BrowserClient, a: WaitArgs, ctx: ContexteAppel): Promise<unknown> {
   const sid = a.session_id;
-  const cibleDsl = mergeTarget(a.target, a.selector);
-  const sel = dslToSelector(cibleDsl);
-  const by = byNonNuls(cibleDsl);
+  const targetDsl = mergeTarget(a.target, a.selector);
+  const sel = dslToSelector(targetDsl);
+  const by = byNonNull(targetDsl);
   if (!sel && !Object.keys(by).length)
     return errPw(
       "target or selector required for a condition wait",
@@ -205,63 +201,63 @@ async function attendreCondition(
   const condition = a.condition;
   if (!CONDITIONS.includes(condition))
     return errPw(`condition=${JSON.stringify(condition)} unknown`, `use: ${CONDITIONS.join("|")}`);
-  const maxS = entierEnv("PLAYWRIGHT_WAIT_MAX_S", 300);
-  const trancheMs = entierEnv("PLAYWRIGHT_WAIT_CHUNK_MS", 8000);
-  const budget = borne(a.max_wait_s, 1, maxS);
-  const sonde = borne(a.poll_ms, 50, 5000);
+  const maxS = envInteger("PLAYWRIGHT_WAIT_MAX_S", 300);
+  const sliceMs = envInteger("PLAYWRIGHT_WAIT_CHUNK_MS", 8000);
+  const budget = clamp(a.max_wait_s, 1, maxS);
+  const probe = clamp(a.poll_ms, 50, 5000);
   const t0 = performance.now();
-  const echeance = t0 + budget * 1000;
-  const ecoule = (): number => Math.trunc(performance.now() - t0);
-  let ligneDeBase: Dict | null = null;
-  let dernier: Dict = {};
+  const expiry = t0 + budget * 1000;
+  const elapsed = (): number => Math.trunc(performance.now() - t0);
+  let baseLine: Dict | null = null;
+  let last: Dict = {};
   return new Heartbeat(ctx).avec(async () => {
     for (;;) {
-      const reste = echeance - performance.now();
-      if (reste <= 0) break;
-      const tranche = Math.max(200, Math.trunc(Math.min(trancheMs, reste)));
-      const charge: Dict = {
+      const rest = expiry - performance.now();
+      if (rest <= 0) break;
+      const slice = Math.max(200, Math.trunc(Math.min(sliceMs, rest)));
+      const payload: Dict = {
         session_id: sid,
         selector: sel,
         condition,
         expected_text: a.expected_text,
         attribute: a.attribute,
         expected_value: a.expected_value,
-        timeout: tranche,
-        poll_interval: sonde,
+        timeout: slice,
+        poll_interval: probe,
         ...by,
       };
-      if (ligneDeBase !== null) charge["baseline"] = ligneDeBase;
-      const [code, corps] = await client.reqStatus("POST", "/wait_for_dynamic", {
-        json: charge,
-        timeout: tranche / 1000 + 5,
+      if (baseLine !== null) payload["baseline"] = baseLine;
+      const [code, body] = await client.reqStatus("POST", "/wait_for_dynamic", {
+        json: payload,
+        timeout: slice / 1000 + 5,
       });
       if (code === 200) {
         const out: Dict = {
           ok: true,
           mode: "condition",
           condition,
-          status: corps["status"] ?? null,
+          status: body["status"] ?? null,
           selector: sel,
           session_id: sid,
-          elapsed_ms: ecoule(),
+          elapsed_ms: elapsed(),
         };
         for (const k of ["via", "polled_value", "text", "from", "to", "box", "attribute", "value"])
-          if (Object.hasOwn(corps, k)) out[k] = corps[k];
+          if (Object.hasOwn(body, k)) out[k] = body[k];
         return out;
       }
       if (code === 408) {
-        dernier = corps;
-        if (estDict(dernier["baseline"])) ligneDeBase = dernier["baseline"];
+        last = body;
+        if (estDict(last["baseline"])) baseLine = last["baseline"];
         continue;
       }
       if (code === 404) return errPw("Session not found", "start one with pw_session(action='start')");
       if (code === 410) return errPw("Session expired", "reopen with pw_session(action='start')");
       if (code === 423 || code === 429) {
-        await dormir(300);
+        await sleep(300);
         continue;
       }
       return errPw(
-        parseServiceError(corps)?.fields.error || `wait failed (${code})`,
+        parseServiceError(body)?.fields.error || `wait failed (${code})`,
         "check the selector and that the session is alive",
       );
     }
@@ -273,10 +269,10 @@ async function attendreCondition(
       selector: sel,
       session_id: sid,
       timed_out: true,
-      via: dernier["via"] ?? null,
-      polled_value: dernier["polled_value"] ?? null,
-      elapsed_ms: ecoule(),
-      hint: `condition '${condition}' on '${sel || cibleDsl}' not met within ${budget}s — polled_value shows what the element displayed last`,
+      via: last["via"] ?? null,
+      polled_value: last["polled_value"] ?? null,
+      elapsed_ms: elapsed(),
+      hint: `condition '${condition}' on '${sel || targetDsl}' not met within ${budget}s — polled_value shows what the element displayed last`,
     };
   });
 }
@@ -284,28 +280,28 @@ async function attendreCondition(
 /** `pw_wait`: fixed pause (`seconds`, without a session nor a target) or wait for a condition on a target. */
 export function pwWait(s: ServicesBrowser) {
   return async (a: WaitArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const secondes = a.seconds;
-    if (secondes && secondes > 0 && !(a.session_id && (a.target || a.selector))) {
-      const duree = Math.max(0, Math.min(secondes, entierEnv("PLAYWRIGHT_WAIT_MAX_S", 300)));
+    const seconds = a.seconds;
+    if (seconds && seconds > 0 && !(a.session_id && (a.target || a.selector))) {
+      const duration = Math.max(0, Math.min(seconds, envInteger("PLAYWRIGHT_WAIT_MAX_S", 300)));
       const t0 = performance.now();
-      await new Heartbeat(ctx).avec(() => dormir(duree * 1000));
+      await new Heartbeat(ctx).avec(() => sleep(duration * 1000));
       return { ok: true, mode: "duration", elapsed_ms: Math.trunc(performance.now() - t0) };
     }
-    const o = await ouvrirAppel(ctx, s, a.session_id);
+    const o = await openCall(ctx, s, a.session_id);
     if (o.refus !== null) return o.refus;
     if (!a.session_id)
       return errPw(
         "session_id required for a condition wait",
         "pw_wait(session_id=..., target=..., condition='hidden') — or pw_wait(seconds=N) for a fixed pause",
       );
-    return attendreCondition(o.appel.client, a, ctx);
+    return waitForCondition(o.appel.client, a, ctx);
   };
 }
 
 /** `pw_expect`: assertion on an element (DSL target as `by_*`) or on the page, the request lasting longer than the assertion. */
 export function pwExpect(s: ServicesBrowser) {
   return async (a: ExpectArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await ouvrirAppel(ctx, s, a.session_id);
+    const o = await openCall(ctx, s, a.session_id);
     if (o.refus !== null) return o.refus;
     const { client } = o.appel;
     const assertion = first(a.action, a.assertion);
@@ -315,15 +311,15 @@ export function pwExpect(s: ServicesBrowser) {
         message: "pw_expect needs to know WHICH assertion to check.",
         fix: "pw_expect(session_id, action='visible'|'text-equals'|'url-contains'|…). action= (legacy synonym: assertion=) is required.",
       });
-    const corps: Dict = {
+    const body: Dict = {
       session_id: a.session_id,
       assertion,
       value: mergeValue(a.value, a.v),
       timeout_ms: a.timeout_ms,
     };
-    if (target) Object.assign(corps, byNonNuls(target));
+    if (target) Object.assign(body, byNonNull(target));
     return client.req("POST", "/expect", {
-      json: corps,
+      json: body,
       timeout: Math.max(client.delaiS, Math.trunc(a.timeout_ms / 1000) + 5),
     });
   };

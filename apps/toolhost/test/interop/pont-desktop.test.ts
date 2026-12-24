@@ -6,12 +6,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { createUser, creerJeton, dependancesParDefaut } from "@elpis/auth";
-import { invalidateConfigCache, reloadDesktopConfigFromDisk, surchargerConfig } from "@elpis/config";
-import { composer as composerCore, creerApp, Journal } from "@elpis/core";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, reloadDesktopConfigFromDisk, overrideConfig } from "@elpis/config";
+import { composeCore as composerCore, creerApp, Journal } from "@elpis/core";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { FastifyInstance } from "fastify";
@@ -53,7 +53,7 @@ describe("core TS → pont MCP → famille desktop native de l'hôte TS", () => 
     vi.stubEnv("DESKTOP_SCREENS_DIR", path.join(dossier, "ecrans"));
     vi.stubEnv("DESKTOP_ACTIVE_PATH", path.join(dossier, "actif.json"));
     vi.stubEnv("ELPIS_AUDIT_DIR", path.join(dossier, "audit"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
     invalidateConfigCache();
     reloadDesktopConfigFromDisk(true);
     h = await hoteTest(configTest({ families: ["fs", "desktop"], familles_natives: ["desktop"] }));
@@ -75,9 +75,9 @@ describe("core TS → pont MCP → famille desktop native de l'hôte TS", () => 
       }),
     );
     vi.stubEnv("APP_MCP_MANIFEST", path.join(dossier, "mcp.json"));
-    oublierManifeste();
+    forgetManifest();
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     remplacerBase(t.base);
     const dep = dependancesParDefaut(t.base);
     for (const nom of ["alice", "bob"]) {
@@ -100,7 +100,7 @@ describe("core TS → pont MCP → famille desktop native de l'hôte TS", () => 
     } finally {
       vi.unstubAllEnvs();
       remplacerBase(undefined);
-      oublierManifeste();
+      forgetManifest();
       restaurer?.();
       invalidateConfigCache();
       await t?.fermer();

@@ -12,8 +12,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { surchargerConfig, invalidateConfigCache } from "@elpis/config";
-import { initialiserBase, ouvrirBase } from "@elpis/db";
+import { overrideConfig, invalidateConfigCache } from "@elpis/config";
+import { initDb, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -28,7 +28,7 @@ import {
   saveRemoteConfig,
   storeRsyncPassword,
   storeSshKey,
-} from "../../src/ops/sauvegarde-distante";
+} from "../../src/ops/remote-backup";
 
 let root: string;
 let base: Base;
@@ -38,7 +38,7 @@ beforeEach(async () => {
   root = mkdtempSync(join(tmpdir(), "elpis-error-outcomes-"));
   mkdirSync(join(root, "user_db"));
   writeFileSync(join(root, "config.json"), "{}");
-  restore = surchargerConfig({
+  restore = overrideConfig({
     CONFIG_JSON_PATH: join(root, "config.json"),
     DB_PATH: join(root, "user_db", "app.db"),
     DB_BACKEND: "sqlite",
@@ -49,7 +49,7 @@ beforeEach(async () => {
   });
   invalidateConfigCache();
   base = ouvrirBase({ backend: "sqlite", path: join(root, "user_db", "app.db") });
-  await initialiserBase(base);
+  await initDb(base);
 });
 
 afterEach(async () => {
@@ -188,7 +188,7 @@ async function restoreDatabaseOnly(config: string) {
   invalidateConfigCache();
   const p = join(root, "elpis-copie.db");
   const copie = ouvrirBase({ backend: "sqlite", path: p });
-  await initialiserBase(copie);
+  await initDb(copie);
   await copie.exec("PRAGMA wal_checkpoint(TRUNCATE)");
   await copie.fermer();
   const z = join(root, "r2.zip");

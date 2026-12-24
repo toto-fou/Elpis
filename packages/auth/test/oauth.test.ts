@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { ErreurPython, pyJsonLoads } from "@elpis/common/legacy";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -123,7 +123,7 @@ describe.each(MOTEURS)("stockage OAuth (%s)", (moteur) => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "alice", "mdp-alice", { isAdmin: 1 });
     await createUser(t.base, "bob", "mdp-bob", { isAdmin: 0 });
   });

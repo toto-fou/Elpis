@@ -3,8 +3,8 @@
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { CancelledError } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { OptionsRun } from "../../src/loop/orchestrateur";
 import { installerTokenHex } from "../../src/loop/ports";
 import type { SortieRun } from "../../src/loop/sortie";
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import { installerCrochetJournal } from "../../src/journal";
 import { installerRelaisModeles } from "../../src/llm/cache-modeles";
 import { installerDiffusion } from "../../src/llm/ports";
@@ -34,7 +34,7 @@ let restaurer: () => void = () => undefined;
 
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   await t.base.run(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('alice', 's', 'h', 0)",
   );
@@ -53,7 +53,7 @@ beforeEach(async () => {
     maintenant: () => T,
   };
   process.env["ELPIS_TASK_RESUME_DIR"] = mkdtempSync(path.join(tmpdir(), "elpis-reprise-"));
-  restaurer = surchargerConfig({
+  restaurer = overrideConfig({
     LLAMA_URL: "http://127.0.0.1:1/v1/chat/completions",
     LLAMA_PROVIDER_TYPE: "llamacpp",
   });
@@ -74,9 +74,9 @@ afterEach(async () => {
 
 describe("invariant 6 : aucune annulation par les événements système", () => {
   it("Stop et arrêt d'un sous-agent : chacun s'arrête par son signal ; sur le bus système, des journaux seulement, sans l'identifiant", async () => {
-    const c = await composer("main", t.base, journalMuet, dep);
+    const c = await composeCore("main", t.base, journalMuet, dep);
     const app = await appTest({ ...c, mode: "main" });
-    const bus = c.evenements.systemEvents;
+    const bus = c.events.systemEvents;
     const vus: unknown[] = [];
     const [fanout, broadcast, noter] = [
       bus.fanout.bind(bus),

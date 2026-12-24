@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase, ouvrirBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -72,7 +72,7 @@ beforeEach(async () => {
   symlinkSync(join(R, "outside", "absent.txt"), join(skins, "dead"));
   symlinkSync(join(R, "outside", "target.txt"), join(skins, "to-file"));
   symlinkSync(join(R, "outside"), join(skins, "to-dir"));
-  restoreConfig = surchargerConfig({
+  restoreConfig = overrideConfig({
     CONFIG_JSON_PATH: join(R, "config.json"),
     DB_PATH: join(userDb, "app.db"),
     DB_BACKEND: "sqlite",
@@ -83,7 +83,7 @@ beforeEach(async () => {
   });
   invalidateConfigCache();
   base = ouvrirBase({ backend: "sqlite", path: join(userDb, "app.db") });
-  await initialiserBase(base);
+  await initDb(base);
 });
 
 afterEach(async () => {
@@ -124,7 +124,7 @@ describe("backup: links in the walked folders", () => {
       const p = join(R, "i", "skins-odd");
       rmSync(p, { force: true });
       make(p);
-      const undo = surchargerConfig({ SKINS_DIR: p });
+      const undo = overrideConfig({ SKINS_DIR: p });
       try {
         const got = await skinsBackup();
         expect(got.warnings).toEqual([]);

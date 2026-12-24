@@ -12,11 +12,11 @@ import { MACHINE, resolve } from "@elpis/security/test";
 import { court } from "../../src/admin/vue";
 import { gitGuard } from "../../src/git/guard";
 import { shouldDropCredentials } from "../../src/git/http";
-import { jugeSortant } from "../../src/identity/sortant";
+import { outboundHostJudge } from "../../src/identity/outbound";
 import { engineOrigin } from "../../src/images/config";
 import { parseTarget } from "../../src/ops/transfert";
 import { isLoopback } from "../../src/relay/hotes";
-import { masquerAdresse, urlSansSecret } from "../../src/tools/mcp/clients";
+import { maskAddress, urlWithoutSecrets } from "../../src/tools/mcp/clients";
 import { reecrireUrlLocale } from "../../src/web/urls-publiques";
 
 /** A character as Python's repr writes it when it is not printable: \xNN, \uNNNN or \UNNNNNNNN. */
@@ -48,6 +48,14 @@ const REQUEST = {
   schema: "https",
 };
 
+/** Git verdict in the shape the corpus recorded (`motif`, `adresses`). */
+async function recordedVerdict(
+  v: ReturnType<typeof gitGuard>,
+): Promise<{ motif: string | null; adresses: readonly string[] | null }> {
+  const { reason, addresses } = await v;
+  return { motif: reason, adresses: addresses };
+}
+
 /** Callers given a URL. `gitGuard` reads the machine from `gitGuardSettings`, which the caller sets to `MACHINE`. */
 export const URL_COLUMNS: Readonly<Record<string, (u: string) => unknown>> = {
   "security.blockRemoteUrlReason.strict": (u) => blockRemoteUrlReason(u, { resoudre: resolve }),
@@ -66,15 +74,17 @@ export const URL_COLUMNS: Readonly<Record<string, (u: string) => unknown>> = {
     blockRemoteUrlReason(u, { allowSchemes: ["http"], resoudre: resolve }),
   "security.cibleNonAmbigue": (u) => cibleNonAmbigue(u)?.href ?? null,
   "core.gardeGit": (u) =>
-    gitGuard(u, { allowSchemes: ["https", "http", "git"], allowHosts: ["git.corp.lan"], resoudre: resolve }),
+    recordedVerdict(
+      gitGuard(u, { allowSchemes: ["https", "http", "git"], allowHosts: ["git.corp.lan"], resolve }),
+    ),
   "core.gardeGit.critical": (u) =>
-    gitGuard(u, { allowSchemes: ["https"], allowHosts: [], criticalOnly: true, resoudre: resolve }),
+    recordedVerdict(gitGuard(u, { allowSchemes: ["https"], allowHosts: [], criticalOnly: true, resolve })),
   "core.isLoopback": (u) => isLoopback(u),
   "core.engineOrigin": (u) => engineOrigin(u),
   "core.court": (u) => court(u),
   "core.parseTarget": (u) => parseTargetAsRecorded(u),
-  "core.urlSansSecret": (u) => urlSansSecret(u),
-  "core.masquerAdresse": (u) => masquerAdresse(`failed: ${u} | example.com:443 | 10.0.0.5 | localhost`, u),
+  "core.urlSansSecret": (u) => urlWithoutSecrets(u),
+  "core.masquerAdresse": (u) => maskAddress(`failed: ${u} | example.com:443 | 10.0.0.5 | localhost`, u),
   "core.retirerIdentifiants.to": (u) => shouldDropCredentials("https://example.com/a", u),
   "core.retirerIdentifiants.from": (u) => shouldDropCredentials(u, "https://example.com/b"),
   "core.reecrireUrlLocale": (u) => reecrireUrlLocale(u, REQUEST),
@@ -107,7 +117,7 @@ export function hostColumns(): Readonly<Record<string, (h: string) => unknown>> 
     resoudre: resolve,
   });
   const listed = jugeRelaisBac(() => LISTED, { allowlist: [], hote: MACHINE, resoudre: resolve });
-  const outbound = jugeSortant(resolve);
+  const outbound = outboundHostJudge(resolve);
   const proxies = analyserMandataires("127.0.0.0/8,::1,10.0.0.0/8,fd00::/8");
   return {
     "browser.jugeRelaisBac.bridge": (h) => open(h, 443),

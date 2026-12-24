@@ -19,11 +19,11 @@ import { join } from "node:path";
 import { creerJeton, dependancesParDefaut, mergeUserSettings, revoquerOauthDuCompte } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { decoderUtf8, HttpError, messageErreurOs } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { hachageAJour, oublierConfigurationAudit, viderRafalesAudit, verifyPassword } from "@elpis/security";
+import { hachageAJour, forgetAuditConfiguration, viderRafalesAudit, verifyPassword } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
@@ -34,7 +34,7 @@ import {
   urlDeBase,
   validerMotDePasse,
 } from "../src/accounts/aides";
-import { composer } from "../src/composition";
+import { composeCore } from "../src/composition";
 import { appTest, journalMuet, lignesAuditRecentes, lignesJournal } from "./aides";
 import { configDeTest, oidcValide } from "./identity/aides";
 
@@ -128,7 +128,7 @@ function texteAudit(): string {
 afterAll(() => {
   if (auditAvant === undefined) delete process.env["ELPIS_AUDIT_DIR"];
   else process.env["ELPIS_AUDIT_DIR"] = auditAvant;
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(audit, { recursive: true, force: true });
 });
 
@@ -164,9 +164,9 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     racine = mkdtempSync(join(tmpdir(), "elpis-racine-"));
-    restoreDataDir = surchargerConfig({ DATA_DIR: racine });
+    restoreDataDir = overrideConfig({ DATA_DIR: racine });
     config = {};
     const defaut = dependancesParDefaut(t.base);
     dep = {
@@ -182,7 +182,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
       jetonService: () => "",
       revoquerOauth: (uid) => revoquerOauthDuCompte(t.base, uid, Date.now() / 1000),
     };
-    const c = await composer("main", t.base, journalMuet, dep);
+    const c = await composeCore("main", t.base, journalMuet, dep);
     app = await appTest({ ...c });
   });
 
@@ -397,7 +397,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
     const cleAvant = process.env["ELPIS_AUDIT_KEY_PATH"];
     writeFileSync(cle, "k".repeat(32));
     process.env["ELPIS_AUDIT_KEY_PATH"] = cle;
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     try {
       expect((await login("fantome", "Secret-Fantome-1")).statusCode).toBe(401);
       expect(lignesAuditRecentes({ limit: 1 })[0]).toMatchObject({
@@ -407,7 +407,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
     } finally {
       if (cleAvant === undefined) delete process.env["ELPIS_AUDIT_KEY_PATH"];
       else process.env["ELPIS_AUDIT_KEY_PATH"] = cleAvant;
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
     }
     expect((await login("admin", "Secret-Mauvais-2")).statusCode).toBe(401);
     expect(lignesAuditRecentes({ limit: 1 })[0]).toMatchObject({
@@ -881,7 +881,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
   }, 10_000);
 
   it("aide : guide utilisateur seul ; absent ou illisible, un 503 sans détail", async () => {
-    onTestFinished(surchargerConfig({ PROJECT_ROOT: racine }));
+    onTestFinished(overrideConfig({ PROJECT_ROOT: racine }));
     await login("admin", "a", "127.0.0.1");
     const c = cookie(await login("admin", "a"));
     const lire = (q: string) =>
@@ -900,7 +900,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
   });
 
   it("clips de l'aide : fichier .webm du dossier livré, revalidé par son empreinte, plages d'octets, session exigée, tout autre nom refusé", async () => {
-    onTestFinished(surchargerConfig({ PROJECT_ROOT: racine }));
+    onTestFinished(overrideConfig({ PROJECT_ROOT: racine }));
     await login("admin", "a", "127.0.0.1");
     const c = cookie(await login("admin", "a"));
     const lire = (nom: string, entetes: Record<string, string> = { cookie: c }) =>

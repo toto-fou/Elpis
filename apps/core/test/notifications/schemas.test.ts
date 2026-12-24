@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { brancherJournal, readEach } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 
 import { countRowSchema, cursorRowSchema, notificationRowSchema } from "../../src/notifications/row-schema";
@@ -76,7 +76,7 @@ describe("a row that does not read", () => {
   it("a listing and a count come from the database through the same schemas", async () => {
     const t = ouvrirBaseDeTest("sqlite");
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       await t.base.run("INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES('a','s','h',0)");
       await t.base.run(
         "INSERT INTO notifications(owner_user_id, kind, title, body, ref_type, ref_id, created_at) VALUES(1,'k','t','','doc','12',1.0)",

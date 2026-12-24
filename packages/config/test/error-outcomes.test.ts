@@ -6,8 +6,8 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } fr
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { readJsonFile } from "../src/brut";
-import { writeTextAtomic } from "../src/vivant";
+import { readJsonFile } from "../src/raw";
+import { writeTextAtomic } from "../src/live";
 
 function folder(): string {
   return realpathSync(mkdtempSync(path.join(DOSSIER_TEST, "erreurs-")));

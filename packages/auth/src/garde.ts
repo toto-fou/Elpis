@@ -2,7 +2,7 @@
 /** packages/auth/src/garde.ts — require_user_id, rôles, et gardes d'accès du socle (session, staff, admin, loopback, service, interne). */
 
 import { HttpError, bestEffort } from "@elpis/common";
-import type { AttributsCookie } from "@elpis/config";
+import type { CookieAttributes } from "@elpis/config";
 import { estTableAbsente } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 import { egauxEnTempsConstant, jetonInterne } from "@elpis/security";
@@ -29,7 +29,7 @@ export type MotifRefus = "csrf" | "role" | "loopback" | "internal" | "service";
 export interface DependancesAuth {
   base: Executeur;
   config(): unknown;
-  attributsCookie(): AttributsCookie;
+  attributsCookie(): CookieAttributes;
   secret(): string;
   jetonService(): string;
   maintenant?(): number;

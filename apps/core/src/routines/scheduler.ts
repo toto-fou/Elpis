@@ -39,7 +39,7 @@ import {
   sharedId,
   signalerServeurIgnore,
 } from "@elpis/mcp";
-import type { ConfigMcp, StoredServer } from "@elpis/mcp";
+import type { McpConfig, StoredServer } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { extractThinking } from "../loop/chat-commun";
@@ -57,7 +57,7 @@ import { getLlmHealth } from "../llm/sante";
 import { pousserNotification } from "../notifications/envoi";
 import { pruneRefNotifications } from "../notifications/stockage";
 import { getToolCategoriesDict, toolsDeniedFor } from "../tools/categories";
-import { buildSkillsBlock } from "../prompts/systeme";
+import { buildSkillsBlock } from "../prompts/system";
 import {
   admitOrQueueRun,
   endWaitingRun,
@@ -248,7 +248,7 @@ export async function rehydrateMcpSecrets(
   settings: Pick<StoredSettings, "mcp_servers" | "shared_mcp_visible"> | null,
   trusted = false,
   owner: number | null = null,
-): Promise<ConfigMcp[]> {
+): Promise<McpConfig[]> {
   const servers = readStoredServers(settings?.mcp_servers);
   const visible = new Set(
     (Array.isArray(settings?.shared_mcp_visible) ? settings.shared_mcp_visible : []).filter(
@@ -264,7 +264,7 @@ export async function rehydrateMcpSecrets(
     if (s.url) byUrl.set(s.url, s);
     if (s.name) byName.set(s.name, s);
   }
-  const out: ConfigMcp[] = [];
+  const out: McpConfig[] = [];
   for (const item of snapshot) {
     if (!estDict(item)) continue;
     const cfg: Dict = { ...item };
@@ -616,7 +616,6 @@ export class Scheduler {
     this.waiting.delete(runId);
   }
 
-  /** Next pass over the waiting runs, after `delayMs`; an earlier request wins over a later one. */
   /** Watches while runs are registered here, at most one timer. */
   private watchTurnedOff(): void {
     if (this.offTimer !== null || this.stopped) return;
@@ -641,6 +640,7 @@ export class Scheduler {
     return stopped;
   }
 
+  /** Next pass over the waiting runs, after `delayMs`; an earlier request wins over a later one. */
   private scheduleQueuePass(delayMs: number): void {
     if (this.waiting.size === 0 || this.stopped) return;
     if (this.queuePass !== null) {

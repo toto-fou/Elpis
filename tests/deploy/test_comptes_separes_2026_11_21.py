@@ -938,12 +938,12 @@ def test_dossier_de_root_cede_sous_un_parent_du_seul_compte(tmp_path, monkeypatc
     parent.chmod(mode)
     moi, vrai = droits.pwd.getpwnam(MOI), droits.pwd.getpwuid
     # Rôle de root simulé : user_db « à root », groupe du dépôt privé à ce compte, sauf MEMBRES.
-    monkeypatch.setattr(droits, "RACINE", True)
+    monkeypatch.setattr(droits, "IS_ROOT", True)
     monkeypatch.setattr(droits.pwd, "getpwuid", lambda uid: vrai(0) if uid == moi.pw_uid else vrai(uid))
     monkeypatch.setattr(droits.pwd, "getpwall", lambda: [moi])
     monkeypatch.setattr(droits.grp, "getgrgid", lambda gid: droits.grp.struct_group((MOI, "x", gid, membres)))
     try:
-        assert droits.dossier([str(parent / "user_db"), "00700", MOI, GROUPE]) is cede
+        assert droits.folder([str(parent / "user_db"), "00700", MOI, GROUPE]) is cede
     finally:
         parent.chmod(0o755)
     assert (_mode(parent / "user_db") == "700") is cede
@@ -968,16 +968,16 @@ def test_cle_rendue_par_inode_et_jamais_sur_plusieurs_liens(tmp_path, monkeypatc
         vrai(db / "autre", db / dst)
 
     monkeypatch.setattr(droits.os, "replace", echange)
-    assert droits._poser_clair(str(db / ".encryption_key"), cle, "-", "-", 0o600, "encryption.key") is False
+    assert droits._place_plain(str(db / ".encryption_key"), cle, "-", "-", 0o600, "encryption.key") is False
     assert "remplacé par un autre fichier juste après l'écriture" in capfd.readouterr().err
     monkeypatch.setattr(droits.os, "replace", vrai)
     (db / ".encryption_key").unlink()
     (db / ".encryption_key").write_bytes(cle)
     os.link(db / ".encryption_key", tmp_path / "lien")
-    assert droits._poser_clair(str(db / ".encryption_key"), cle, "-", "-", 0o600, "encryption.key", True) is False
+    assert droits._place_plain(str(db / ".encryption_key"), cle, "-", "-", 0o600, "encryption.key", True) is False
     assert "plusieurs liens" in capfd.readouterr().err
     os.unlink(tmp_path / "lien")
-    assert droits._poser_clair(str(db / ".encryption_key"), cle, "-", "-", 0o600, "encryption.key") is True
+    assert droits._place_plain(str(db / ".encryption_key"), cle, "-", "-", 0o600, "encryption.key") is True
     assert _mode(db / ".encryption_key") == "600"
 
 

@@ -36,10 +36,10 @@ import {
   veritePy,
   versFlottantPy,
 } from "@elpis/common/legacy";
-import type { Dict, UrlDecoupee } from "@elpis/common";
+import type { Dict, SplitUrl } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
 import { blockRemoteUrlReason, egauxEnTempsConstant } from "@elpis/security";
-import type { Resolveur } from "@elpis/security";
+import type { Resolver } from "@elpis/security";
 
 import { valeur } from "./dict";
 import {
@@ -102,7 +102,7 @@ export interface DependancesOAuth extends PorteFraicheur {
   jetonUrl?(octets: number): string;
   /** `secrets.token_hex(n)`. */
   jetonHex?(octets: number): string;
-  resoudre?: Resolveur;
+  resoudre?: Resolver;
   /** GET https épinglé sur `ip` (nom d'origine pour SNI et Host) : corps borné, ou ErreurOAuth. */
   telecharger?(url: string, ip: string): Promise<Uint8Array>;
   avertir?(message: string, erreur: unknown): void;
@@ -210,7 +210,7 @@ function famillesListe(csv: unknown): string[] {
     .filter(Boolean);
 }
 
-function decouper(texte: string): UrlDecoupee | null {
+function decouper(texte: string): SplitUrl | null {
   try {
     return urlsplit(texte);
   } catch (e) {
@@ -262,7 +262,7 @@ function identifiants(netloc: string): [string | null, string | null] {
   return d < 0 ? [info, null] : [info.slice(0, d), info.slice(d + 1)];
 }
 
-function hote(p: UrlDecoupee): string {
+function hote(p: SplitUrl): string {
   return lowerPy(hostname(p) ?? "");
 }
 

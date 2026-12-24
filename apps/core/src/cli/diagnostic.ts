@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/cli/diagnostic.ts — contrôles de `./elpis doctor` faits par le core : dossiers de données sur disque local (verrou_fichier fs-local), réglages lus dans la configuration. */
+/** apps/core/src/cli/diagnostic.ts — checks of `./elpis doctor` made by the core: data folders on a local disk (fs-local file lock), settings read from the configuration. */
 import path from "node:path";
 
 import { config, DB_BACKENDS_RETIRED, inUserDb } from "@elpis/config";
@@ -7,8 +7,8 @@ import { systemesDistants } from "@elpis/locks";
 
 import type { Sorties } from "./commun";
 
-/** `chemins_de_donnees` : dossiers où vivent des verrous partagés (base, bacs, mémoire, skills, historique, exécution). */
-export function cheminsDeDonnees(env: NodeJS.ProcessEnv = process.env): string[] {
+/** Folders where shared locks live (database, sandboxes, memory, skills, history, runtime). */
+export function dataPaths(env: NodeJS.ProcessEnv = process.env): string[] {
   const out = [
     path.posix.dirname(config.DB_PATH),
     config.SANDBOX_DIR,
@@ -17,31 +17,31 @@ export function cheminsDeDonnees(env: NodeJS.ProcessEnv = process.env): string[]
     config.USER_SKILLS_DIR,
     env["APP_FILE_HISTORY_DIR"] || inUserDb("file_history"),
   ];
-  const execution = (env["ELPIS_RUNTIME_DIR"] ?? "").trim();
-  if (execution) out.push(execution);
+  const runtime = (env["ELPIS_RUNTIME_DIR"] ?? "").trim();
+  if (runtime) out.push(runtime);
   return out;
 }
 
 /** Local file-system check on [PATH…]: exit code 1 and the list if a folder is on a network file system. */
-export function fsLocal(chemins: readonly string[], s: Sorties, montages?: string): number {
-  const distants = systemesDistants(chemins.length ? chemins : cheminsDeDonnees(), montages);
-  if (distants === null) {
+export function fsLocal(paths: readonly string[], s: Sorties, mounts?: string): number {
+  const remote = systemesDistants(paths.length ? paths : dataPaths(), mounts);
+  if (remote === null) {
     s.sortie("mount table unreadable\n");
     return 1;
   }
-  s.sortie(`${distants.map(([c, fs]) => `${c} sur ${fs}`).join("; ") || "disques locaux"}\n`);
-  return distants.length ? 1 : 0;
+  s.sortie(`${remote.map(([c, fs]) => `${c} sur ${fs}`).join("; ") || "disques locaux"}\n`);
+  return remote.length ? 1 : 0;
 }
 
-/** `config NOM` : réglage texte de la configuration (SANDBOX_DIR, LLAMA_URL…) ; `base-retiree` : « oui » si le moteur est retiré. */
-export function reglage(nom: string, s: Sorties): number {
-  if (nom === "base-retiree") {
+/** `config NAME`: text setting of the configuration (SANDBOX_DIR, LLAMA_URL…); `base-retiree`: "oui" if the engine is retired. */
+export function printSetting(name: string, s: Sorties): number {
+  if (name === "base-retiree") {
     s.sortie(`${DB_BACKENDS_RETIRED.includes(config.DB_BACKEND) ? "oui" : "non"}\n`);
     return 0;
   }
-  const v = Object.hasOwn(config, nom) ? (config as unknown as Record<string, unknown>)[nom] : undefined;
+  const v = Object.hasOwn(config, name) ? (config as unknown as Record<string, unknown>)[name] : undefined;
   if (typeof v !== "string") {
-    s.erreur(`réglage inconnu ou non textuel : ${nom}\n`);
+    s.erreur(`réglage inconnu ou non textuel : ${name}\n`);
     return 2;
   }
   s.sortie(`${v}\n`);

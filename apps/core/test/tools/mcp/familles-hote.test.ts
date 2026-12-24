@@ -5,8 +5,8 @@ import { DOSSIER_MOTEUR } from "../../moteur-environnement";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { FAMILY_NAMES, oublierManifeste, PoolMcp } from "@elpis/mcp";
-import type { ConfigMcp } from "@elpis/mcp";
+import { FAMILY_NAMES, forgetManifest, PoolMcp } from "@elpis/mcp";
+import type { McpConfig } from "@elpis/mcp";
 import { getUsername, Heartbeat } from "@elpis/mcp-tools";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -14,17 +14,17 @@ import { argumentsRequis, hoteDesGoldens, lireGolden } from "@elpis/mcp-tools/te
 import type { HoteGoldens } from "@elpis/mcp-tools/test";
 import { installerCrochetJournal } from "../../../src/journal";
 import {
-  brancherDelaiFamille,
-  ClientMcpHttp,
-  ClientMcpParFamille,
-  delaiFamilleMs,
-  executerOutilMcp,
-  resoudreClientMcp,
+  setFamilyTimeout,
+  McpHttpClient,
+  McpPerFamilyClient,
+  familyTimeoutMs,
+  runMcpTool,
+  resolveMcpClient,
 } from "../../../src/tools/mcp/clients";
 
 type Dict = Record<string, unknown>;
 
-const SENTINELLE: ConfigMcp = {
+const SENTINELLE: McpConfig = {
   type: "stdio",
   name: "Outils Locaux",
   command: "DEFAULT_LOCAL_PYTHON",
@@ -47,7 +47,7 @@ const fichier = path.join(DOSSIER_MOTEUR, "mcp-familles-hote.json");
 
 function manifeste(entree: Dict): void {
   writeFileSync(fichier, JSON.stringify({ mcpServers: { "elpis-tools": entree } }));
-  oublierManifeste();
+  forgetManifest();
 }
 
 function pool(o: Partial<ConstructorParameters<typeof PoolMcp>[0]> = {}): PoolMcp {
@@ -79,13 +79,13 @@ afterEach(async () => {
   hote.chemins.length = 0;
   hote.enPanne.clear();
   hote.muettes.clear();
-  brancherDelaiFamille(undefined);
+  setFamilyTimeout(undefined);
   installerCrochetJournal(null);
 });
 
 afterAll(async () => {
   vi.unstubAllEnvs();
-  oublierManifeste();
+  forgetManifest();
   await hote.arreter();
 });
 
@@ -98,14 +98,14 @@ const toolhost = (familles: readonly string[], url = `${hote.base}/mcp`): Dict =
 describe("entrée de l'hôte d'outils à plusieurs familles", () => {
   it("une connexion par famille ; outils fusionnés = tools/list agrégé (goldens B3-00 : noms, ordre, définitions) = connexion unique à /mcp", async () => {
     manifeste(toolhost([...FAMILY_NAMES].reverse()));
-    const [client, outils] = await pool().getOrConnect(SENTINELLE, resoudreClientMcp);
-    expect(client).toBeInstanceOf(ClientMcpParFamille);
+    const [client, outils] = await pool().getOrConnect(SENTINELLE, resolveMcpClient);
+    expect(client).toBeInstanceOf(McpPerFamilyClient);
     expect(outils).toEqual(AGREGE);
     expect(outils).toHaveLength(88);
     const chemins = new Set(hote.chemins.map((c) => c.split("?")[0]));
     expect([...chemins].sort()).toEqual(FAMILY_NAMES.map((f) => `/mcp/${f}`).sort());
 
-    const unique = new ClientMcpHttp(`${hote.base}/mcp`);
+    const unique = new McpHttpClient(`${hote.base}/mcp`);
     try {
       await unique.connecter(new AbortController().signal);
       expect(await unique.listerOutils(new AbortController().signal)).toEqual(outils);
@@ -117,24 +117,24 @@ describe("entrée de l'hôte d'outils à plusieurs familles", () => {
   it("une seule famille, une entrée qui n'est pas une racine de montage, une entrée réseau perso : une seule connexion, à l'URL déclarée", async () => {
     manifeste(toolhost(["fs"]));
     const p = pool();
-    const [seule, outils] = await p.getOrConnect(SENTINELLE, resoudreClientMcp);
-    expect(seule).toBeInstanceOf(ClientMcpHttp);
+    const [seule, outils] = await p.getOrConnect(SENTINELLE, resolveMcpClient);
+    expect(seule).toBeInstanceOf(McpHttpClient);
     expect(outils).toEqual(AGREGE);
     expect(new Set(hote.chemins.map((c) => c.split("?")[0]))).toEqual(new Set(["/mcp"]));
 
     manifeste(toolhost(["fs", "todo"], `${hote.base}/mcp/fs`));
-    expect(resoudreClientMcp(SENTINELLE)).toBeInstanceOf(ClientMcpHttp);
+    expect(resolveMcpClient(SENTINELLE)).toBeInstanceOf(McpHttpClient);
     manifeste({ ...toolhost(["fs", "todo"]), "x-elpis": { role: "app", families: ["fs", "todo"] } });
-    expect(resoudreClientMcp(SENTINELLE)).toBeInstanceOf(ClientMcpHttp);
-    expect(resoudreClientMcp({ type: "http", name: "perso", url: `${hote.base}/mcp` })).toBeInstanceOf(
-      ClientMcpHttp,
+    expect(resolveMcpClient(SENTINELLE)).toBeInstanceOf(McpHttpClient);
+    expect(resolveMcpClient({ type: "http", name: "perso", url: `${hote.base}/mcp` })).toBeInstanceOf(
+      McpHttpClient,
     );
   });
 
   it("SSE : une connexion par famille sur /sse/<famille>", async () => {
     manifeste({ ...toolhost(["fs", "todo"], `${hote.base}/sse`), type: "sse" });
-    const [client, outils] = await pool().getOrConnect(SENTINELLE, resoudreClientMcp);
-    expect(client).toBeInstanceOf(ClientMcpParFamille);
+    const [client, outils] = await pool().getOrConnect(SENTINELLE, resolveMcpClient);
+    expect(client).toBeInstanceOf(McpPerFamilyClient);
     expect(outils).toEqual([...lireGolden("fs").outils, ...lireGolden("todo").outils]);
     expect(hote.chemins.filter((c) => c.startsWith("/sse")).sort()).toEqual(["/sse/fs", "/sse/todo"]);
   });
@@ -146,7 +146,7 @@ describe("entrée de l'hôte d'outils à plusieurs familles", () => {
       const progres: string[] = [];
       const battements: unknown[] = [];
       const r = p.callTool(SENTINELLE, OUTIL[famille] ?? "", args(famille), {
-        resolveClient: resoudreClientMcp,
+        resolveClient: resolveMcpClient,
         meta: { username: compte, call_id: id, attente_ms: ms },
         onProgress: (x) => void progres.push(String(x.message)),
         onLog: (x) => void battements.push((x["data"] as Dict | undefined)?.["extra"]),
@@ -180,9 +180,9 @@ describe("entrée de l'hôte d'outils à plusieurs familles", () => {
     hote.enPanne.add("desktop");
     const ingestions: number[] = [];
     const p = pool({ relisteIncompletS: 0.05, surConnexionIntegree: (o) => void ingestions.push(o.length) });
-    const [client, outils] = await p.getOrConnect(SENTINELLE, resoudreClientMcp);
+    const [client, outils] = await p.getOrConnect(SENTINELLE, resolveMcpClient);
     expect(outils).toEqual(AGREGE.filter((t) => !String(t["name"]).startsWith("desktop_")));
-    expect((client as ClientMcpParFamille).incomplet()).toBe(true);
+    expect((client as McpPerFamilyClient).incomplet()).toBe(true);
     expect(
       lignes.filter((l) =>
         l.includes("famille(s) desktop de 'elpis-tools' injoignable(s), outils retirés : HTTP 503"),
@@ -190,12 +190,12 @@ describe("entrée de l'hôte d'outils à plusieurs familles", () => {
     ).toHaveLength(1);
     const carte = new Map(AGREGE.map((t) => [String(t["name"]), SENTINELLE]));
     const refus = JSON.parse(
-      await executerOutilMcp(carte, "desktop_session", {}, { timeoutS: 5, pool: p }),
+      await runMcpTool(carte, "desktop_session", {}, { timeoutS: 5, pool: p }),
     ) as Dict;
     expect(refus["error"]).toContain("famille(s) desktop de 'elpis-tools' injoignable(s)");
     expect(
       JSON.parse(
-        await executerOutilMcp(carte, OUTIL["git"] ?? "", args("git"), {
+        await runMcpTool(carte, OUTIL["git"] ?? "", args("git"), {
           timeoutS: 5,
           pool: p,
           meta: { username: "u" },
@@ -205,11 +205,11 @@ describe("entrée de l'hôte d'outils à plusieurs familles", () => {
 
     hote.enPanne.clear();
     await new Promise((fin) => setTimeout(fin, 80));
-    expect((await p.getOrConnect(SENTINELLE, resoudreClientMcp))[1]).toEqual(AGREGE);
+    expect((await p.getOrConnect(SENTINELLE, resolveMcpClient))[1]).toEqual(AGREGE);
     expect(ingestions).toEqual([78, 88]);
-    expect((client as ClientMcpParFamille).incomplet()).toBe(false);
+    expect((client as McpPerFamilyClient).incomplet()).toBe(false);
     expect(
-      JSON.parse(await executerOutilMcp(carte, "desktop_session", {}, { timeoutS: 5, pool: p })),
+      JSON.parse(await runMcpTool(carte, "desktop_session", {}, { timeoutS: 5, pool: p })),
     ).toMatchObject({ famille: "desktop" });
 
     hote.enPanne.add("desktop");
@@ -219,24 +219,24 @@ describe("entrée de l'hôte d'outils à plusieurs familles", () => {
     ).toHaveLength(2);
 
     for (const f of FAMILY_NAMES) hote.enPanne.add(f);
-    await expect(pool().getOrConnect(SENTINELLE, resoudreClientMcp)).rejects.toThrow(
+    await expect(pool().getOrConnect(SENTINELLE, resolveMcpClient)).rejects.toThrow(
       "Échec connexion MCP 'Outils Locaux'",
     );
   });
 
   it("borne d'une famille entière quel que soit le délai de poignée de main (AbortSignal.timeout l'exige), sans borne s'il est infini", () => {
-    expect([30, 20, 10, 5, 0.5].map(delaiFamilleMs)).toEqual([20000, 13333, 6666, 3333, 333]);
-    expect([Infinity, Number.NaN].map(delaiFamilleMs)).toEqual([null, null]);
-    for (const s of [10, 20, 7]) expect(() => AbortSignal.timeout(delaiFamilleMs(s) ?? 0)).not.toThrow();
+    expect([30, 20, 10, 5, 0.5].map(familyTimeoutMs)).toEqual([20000, 13333, 6666, 3333, 333]);
+    expect([Infinity, Number.NaN].map(familyTimeoutMs)).toEqual([null, null]);
+    for (const s of [10, 20, 7]) expect(() => AbortSignal.timeout(familyTimeoutMs(s) ?? 0)).not.toThrow();
   });
 
   it("une famille qui ne répond pas est retirée à sa borne, les autres servies", async () => {
     manifeste(toolhost(FAMILY_NAMES));
     const lignes: string[] = [];
     installerCrochetJournal((niveau, message) => void lignes.push(`${niveau} ${message}`));
-    brancherDelaiFamille(1000);
+    setFamilyTimeout(1000);
     hote.muettes.add("browser");
-    const [, outils] = await pool().getOrConnect(SENTINELLE, resoudreClientMcp);
+    const [, outils] = await pool().getOrConnect(SENTINELLE, resolveMcpClient);
     expect(outils).toEqual(AGREGE.filter((t) => !String(t["name"]).startsWith("pw_")));
     expect(
       lignes.some((l) =>
@@ -252,10 +252,10 @@ describe("entrée de l'hôte d'outils à plusieurs familles", () => {
     const lignes: string[] = [];
     installerCrochetJournal((niveau, message) => void lignes.push(`${niveau} ${message}`));
     const p = pool();
-    await p.getOrConnect(SENTINELLE, resoudreClientMcp);
+    await p.getOrConnect(SENTINELLE, resolveMcpClient);
     const entree = p.entree(SENTINELLE);
     const options = (compte: string, ms = 0) => ({
-      resolveClient: resoudreClientMcp,
+      resolveClient: resolveMcpClient,
       meta: { username: compte, attente_ms: ms },
     });
     const long = p.callTool(SENTINELLE, "desktop_session", {}, options("bob", 600));
@@ -276,21 +276,19 @@ describe("entrée de l'hôte d'outils à plusieurs familles", () => {
   it("famille tombée en cours de route : erreur lisible de cette famille, les autres servies, l'entrée gardée ; un abandon pendant le rafraîchissement ne casse rien", async () => {
     manifeste(toolhost(FAMILY_NAMES));
     const p = pool();
-    const [client] = await p.getOrConnect(SENTINELLE, resoudreClientMcp);
+    const [client] = await p.getOrConnect(SENTINELLE, resolveMcpClient);
     const entree = p.entree(SENTINELLE);
     const carte = new Map(AGREGE.map((t) => [String(t["name"]), SENTINELLE]));
     hote.enPanne.add("git");
     hote.oublierSessions("git");
     const refus = JSON.parse(
-      await executerOutilMcp(carte, OUTIL["git"] ?? "", args("git"), { timeoutS: 5, pool: p }),
+      await runMcpTool(carte, OUTIL["git"] ?? "", args("git"), { timeoutS: 5, pool: p }),
     ) as Dict;
     expect(refus["error"]).toContain(
       "Tool 'git_query' unavailable: family 'git' of 'elpis-tools' unreachable.",
     );
     expect(
-      JSON.parse(
-        await executerOutilMcp(carte, OUTIL["memory"] ?? "", args("memory"), { timeoutS: 5, pool: p }),
-      ),
+      JSON.parse(await runMcpTool(carte, OUTIL["memory"] ?? "", args("memory"), { timeoutS: 5, pool: p })),
     ).toMatchObject({ famille: "memory" });
     expect(p.entree(SENTINELLE)).toBe(entree);
 
@@ -300,10 +298,10 @@ describe("entrée de l'hôte d'outils à plusieurs familles", () => {
     stop.abort();
     await expect(liste).rejects.toThrow();
     expect(
-      JSON.parse(await executerOutilMcp(carte, OUTIL["git"] ?? "", args("git"), { timeoutS: 5, pool: p })),
+      JSON.parse(await runMcpTool(carte, OUTIL["git"] ?? "", args("git"), { timeoutS: 5, pool: p })),
     ).toMatchObject({ famille: "git" });
     expect(
-      JSON.parse(await executerOutilMcp(carte, OUTIL["fs"] ?? "", args("fs"), { timeoutS: 5, pool: p })),
+      JSON.parse(await runMcpTool(carte, OUTIL["fs"] ?? "", args("fs"), { timeoutS: 5, pool: p })),
     ).toMatchObject({ famille: "fs" });
   });
 });

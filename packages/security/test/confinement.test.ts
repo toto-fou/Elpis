@@ -24,14 +24,14 @@ import { spawnSync } from "node:child_process";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
-  ecrireSous,
-  ErreurCheminBac,
-  ouvrirDossierSous,
-  ouvrirFeuille,
-  parcourirSous,
-  rouvrir,
-  saisirEntree,
-  supprimerArbreSous,
+  writeUnder,
+  SandboxPathError,
+  openFolderUnder,
+  openLeaf,
+  walkUnder,
+  reopen,
+  grabEntry,
+  deleteTreeUnder,
 } from "../src/confinement";
 
 let racine: string;
@@ -54,9 +54,9 @@ function lire(fd: number): string {
 /** Lecture gardée : dossier sans suivre de lien, puis la feuille (fichier régulier seulement). */
 function ouvrir(rel: string): number {
   const i = rel.lastIndexOf("/");
-  const dfd = ouvrirDossierSous(racine, i < 0 ? "" : rel.slice(0, i));
+  const dfd = openFolderUnder(racine, i < 0 ? "" : rel.slice(0, i));
   try {
-    return ouvrirFeuille(dfd, rel.slice(i + 1));
+    return openLeaf(dfd, rel.slice(i + 1));
   } finally {
     closeSync(dfd);
   }
@@ -73,7 +73,7 @@ describe("primitives par descripteurs", () => {
       expect(lire(ouvrir("f.txt"))).toBe("ok");
       for (const mauvais of ["lien", "lien/hostname", "fifo", "sock"])
         expect(() => closeSync(ouvrir(mauvais)), mauvais).toThrow();
-      expect(() => ouvrir("lien/hostname")).toThrow(ErreurCheminBac);
+      expect(() => ouvrir("lien/hostname")).toThrow(SandboxPathError);
     } finally {
       await new Promise((ok) => s.close(ok));
     }
@@ -82,7 +82,7 @@ describe("primitives par descripteurs", () => {
   it("antislash : un caractère de nom, jamais un séparateur", () => {
     mkdirSync(path.join(racine, "d"));
     writeFileSync(path.join(racine, "d", "f"), "autre");
-    ecrireSous(racine, "d\\f", Buffer.from("bon"));
+    writeUnder(racine, "d\\f", Buffer.from("bon"));
     expect(lire(ouvrir("d\\f"))).toBe("bon");
     expect(readFileSync(path.join(racine, "d", "f"), "utf-8")).toBe("autre");
   });
@@ -93,7 +93,7 @@ describe("primitives par descripteurs", () => {
     chmodSync(path.join(racine, "priv"), 0o311);
     try {
       expect(lire(ouvrir("priv/pub/f"))).toBe("x");
-      const fd = ouvrirDossierSous(racine, "priv/pub", { lisible: true });
+      const fd = openFolderUnder(racine, "priv/pub", { lisible: true });
       try {
         expect(readdirSync(`/proc/self/fd/${fd}`)).toEqual(["f"]);
       } finally {
@@ -106,9 +106,9 @@ describe("primitives par descripteurs", () => {
 
   it("l'écriture ne traverse aucun lien ; dossiers créés au mode demandé", () => {
     symlinkSync(path.dirname(racine), path.join(racine, "lien"));
-    expect(() => ecrireSous(racine, "lien/x.txt", Buffer.from("x"))).toThrow(ErreurCheminBac);
+    expect(() => writeUnder(racine, "lien/x.txt", Buffer.from("x"))).toThrow(SandboxPathError);
     expect(existsSync(path.join(path.dirname(racine), "x.txt"))).toBe(false);
-    ecrireSous(racine, "a/b/c.txt", Buffer.from("c"), { modeDossier: 0o700 });
+    writeUnder(racine, "a/b/c.txt", Buffer.from("c"), { modeDossier: 0o700 });
     expect(lstatSync(path.join(racine, "a")).mode & 0o777).toBe(0o700);
   });
 
@@ -116,20 +116,20 @@ describe("primitives par descripteurs", () => {
     mkdirSync(path.join(racine, "d"));
     writeFileSync(path.join(racine, "d", "f"), "contenu");
     symlinkSync("f", path.join(racine, "d", "l"));
-    const dfd = ouvrirDossierSous(racine, "d");
+    const dfd = openFolderUnder(racine, "d");
     try {
-      const pfd = saisirEntree(dfd, "l");
+      const pfd = grabEntry(dfd, "l");
       try {
-        expect(() => rouvrir(pfd)).toThrow();
+        expect(() => reopen(pfd)).toThrow();
       } finally {
         closeSync(pfd);
       }
-      const ffd = saisirEntree(dfd, "f");
-      expect(lire(rouvrir(ffd, constants.O_RDONLY))).toBe("contenu");
+      const ffd = grabEntry(dfd, "f");
+      expect(lire(reopen(ffd, constants.O_RDONLY))).toBe("contenu");
       closeSync(ffd);
-      expect(() => ouvrirFeuille(ouvrirDossierSous(racine), "d")).toThrow("is a directory");
-      const r = ouvrirDossierSous(racine);
-      const dossier = ouvrirFeuille(r, "d", { dossierPermis: true });
+      expect(() => openLeaf(openFolderUnder(racine), "d")).toThrow("is a directory");
+      const r = openFolderUnder(racine);
+      const dossier = openLeaf(r, "d", { dossierPermis: true });
       expect(readdirSync(`/proc/self/fd/${dossier}`).sort()).toEqual(["f", "l"]);
       closeSync(dossier);
       closeSync(r);
@@ -142,11 +142,7 @@ describe("primitives par descripteurs", () => {
     mkdirSync(path.join(racine, "a", "b"), { recursive: true });
     writeFileSync(path.join(racine, "a", "b", "f"), "");
     symlinkSync("/etc", path.join(racine, "a", "vers-etc"));
-    const vus = [...parcourirSous(racine)].map((d) => [
-      d.relDir,
-      [...d.dossiers].sort(),
-      [...d.fichiers].sort(),
-    ]);
+    const vus = [...walkUnder(racine)].map((d) => [d.relDir, [...d.dossiers].sort(), [...d.fichiers].sort()]);
     expect(vus).toEqual([
       ["", ["a"], []],
       ["a", ["b"], []],
@@ -172,7 +168,7 @@ describe("suppression par descripteurs (shutil.rmtree, _rmtree_safe_fd)", () => 
 
   it("arbre supprimé, lien interne retiré sans être suivi", async () => {
     const [travail, hote] = arbre();
-    await supprimerArbreSous(travail);
+    await deleteTreeUnder(travail);
     expect(existsSync(travail)).toBe(false);
     expect(readFileSync(path.join(hote, "precieux"), "utf8")).toBe("z");
   });
@@ -193,7 +189,7 @@ describe("suppression par descripteurs (shutil.rmtree, _rmtree_safe_fd)", () => 
     };
     syncBuiltinESMExports();
     try {
-      await supprimerArbreSous(travail);
+      await deleteTreeUnder(travail);
     } finally {
       fs.promises["readdir"] = original;
       syncBuiltinESMExports();
@@ -219,7 +215,7 @@ describe("suppression par descripteurs (shutil.rmtree, _rmtree_safe_fd)", () => 
     };
     syncBuiltinESMExports();
     try {
-      await supprimerArbreSous(travail);
+      await deleteTreeUnder(travail);
     } finally {
       fs.promises["readdir"] = original;
       syncBuiltinESMExports();
@@ -231,7 +227,7 @@ describe("suppression par descripteurs (shutil.rmtree, _rmtree_safe_fd)", () => 
     const [travail] = arbre();
     chmodSync(path.join(travail, "sous"), 0o500);
     try {
-      await expect(supprimerArbreSous(travail)).rejects.toMatchObject({
+      await expect(deleteTreeUnder(travail)).rejects.toMatchObject({
         code: "EACCES",
         path: path.join(travail, "sous", "g"),
       });

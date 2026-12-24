@@ -9,9 +9,9 @@ import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 
 import { creerAppToolhost } from "../src/app";
-import { composer } from "../src/composition";
-import type { Composition, OptionsComposition } from "../src/composition";
-import { configParDefaut } from "../src/config";
+import { compose } from "../src/composition";
+import type { Composition, CompositionOptions } from "../src/composition";
+import { defaultConfig } from "../src/config";
 import type { ToolhostConfig } from "../src/config";
 
 export const lignesJournal: string[] = [];
@@ -19,7 +19,7 @@ export const journalMuet = new Journal({ niveau: "trace", sortie: (l) => lignesJ
 export const SVC = "svc-jeton-de-service-de-test";
 
 export function configTest(partiel: Partial<ToolhostConfig> = {}): ToolhostConfig {
-  return { ...configParDefaut(), token: SVC, families: ["fs", "git"], ...partiel };
+  return { ...defaultConfig(), token: SVC, families: ["fs", "git"], ...partiel };
 }
 
 export function enveloppe(uid = 7, username = "hugo", cle = SVC, now?: number): string {
@@ -38,15 +38,15 @@ export interface HoteTest {
 
 export async function hoteTest(
   tc: ToolhostConfig = configTest(),
-  options: Partial<OptionsComposition> = {},
+  options: Partial<CompositionOptions> = {},
 ): Promise<HoteTest> {
-  const composition = composer(tc, { journal: journalMuet, ...options });
-  const app = await creerAppToolhost({ tc, familles: composition.familles, journal: journalMuet });
+  const composition = compose(tc, { journal: journalMuet, ...options });
+  const app = await creerAppToolhost({ tc, familles: composition.families, journal: journalMuet });
   return {
     app,
     composition,
     async fermer() {
-      await composition.fermer();
+      await composition.close();
       app.server.closeAllConnections();
       await app.close();
     },

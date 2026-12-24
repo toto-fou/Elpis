@@ -5,10 +5,10 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
 import { config } from "@elpis/config";
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { chargerConfig } from "../src/config";
+import { loadConfig } from "../src/config";
 
 interface Row {
   name: string;
@@ -277,7 +277,7 @@ const folder = mkdtempSync(path.join(tmpdir(), "elpis-toolhost-config-"));
 function view(row: Row): Record<string, unknown> {
   const file = path.join(folder, "toolhost.json");
   writeFileSync(file, row.raw ?? JSON.stringify(row.file));
-  const { path: _path, token: _token, ...rest } = chargerConfig(file, row.env ?? {});
+  const { path: _path, token: _token, ...rest } = loadConfig(file, row.env ?? {});
   const text = JSON.stringify(rest, (_k, v: unknown) =>
     typeof v === "number" && !Number.isFinite(v) ? String(v) : v,
   );
@@ -291,12 +291,12 @@ describe("toolhost.json: the forms each key reads", () => {
   beforeAll(() => {
     copyFileSync(path.join(config.PROJECT_ROOT, "mcp.example.json"), path.join(folder, "mcp.json"));
     vi.stubEnv("APP_MCP_MANIFEST", path.join(folder, "mcp.json"));
-    oublierManifeste();
+    forgetManifest();
     defaults = view({ name: "defaults", file: {} });
   });
   afterAll(() => {
     vi.unstubAllEnvs();
-    oublierManifeste();
+    forgetManifest();
     rmSync(folder, { recursive: true, force: true });
   });
 

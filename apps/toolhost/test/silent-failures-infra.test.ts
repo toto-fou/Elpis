@@ -7,8 +7,8 @@ import path from "node:path";
 import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { chargerConfig, lireFichierJeton } from "../src/config";
-import { RAPPEL_ABSENT } from "../src/files/commun";
+import { loadConfig, readTokenFile } from "../src/config";
+import { NO_CALLBACK } from "../src/files/common";
 import { bornee, espaceLibre, quotaOctetsImport, remplissageVolume } from "../src/files/quota";
 import { countPdfPages, readLogTail } from "../src/office/conversion";
 import { fallbackUnlessAbsent, warnUnlessAbsent } from "../src/redacted-cause";
@@ -76,26 +76,26 @@ describe("hostile JSON bodies", () => {
 
 describe("config token file", () => {
   it("returns an empty token quietly when absent", () => {
-    expect(lireFichierJeton(absent())).toBe("");
+    expect(readTokenFile(absent())).toBe("");
     expect(warn).not.toHaveBeenCalled();
   });
   it("refuses to start on a present but unreadable token file", () => {
-    expect(() => lireFichierJeton(racine)).toThrow(/refusing to start/u);
+    expect(() => readTokenFile(racine)).toThrow(/refusing to start/u);
     const f = path.join(racine, "token");
     writeFileSync(f, "secret-token\n");
-    expect(lireFichierJeton(f)).toBe("secret-token");
+    expect(readTokenFile(f)).toBe("secret-token");
   });
   it("chargerConfig refuses to start when the token file is unreadable, and when the manifest is", () => {
     const toolhost = path.join(racine, "toolhost.json");
     writeFileSync(toolhost, JSON.stringify({ token_file: racine }));
-    expect(() => chargerConfig(toolhost, {})).toThrow(/refusing to start/u);
+    expect(() => loadConfig(toolhost, {})).toThrow(/refusing to start/u);
     const manifest = path.join(racine, "mcp.json");
     writeFileSync(manifest, "{ not json");
     writeFileSync(toolhost, "{}");
     const avant = process.env["APP_MCP_MANIFEST"];
     process.env["APP_MCP_MANIFEST"] = manifest;
     try {
-      expect(() => chargerConfig(toolhost, {})).toThrow(/manifest.*refusing to start/su);
+      expect(() => loadConfig(toolhost, {})).toThrow(/manifest.*refusing to start/su);
     } finally {
       if (avant === undefined) delete process.env["APP_MCP_MANIFEST"];
       else process.env["APP_MCP_MANIFEST"] = avant;
@@ -105,7 +105,7 @@ describe("config token file", () => {
 
 describe("files quota", () => {
   it("falls back to the default import quota and traces the failure", async () => {
-    const rappel = { ...RAPPEL_ABSENT, quotaCompte: () => Promise.reject(new Error("core down")) };
+    const rappel = { ...NO_CALLBACK, accountQuota: () => Promise.reject(new Error("core down")) };
     await expect(quotaOctetsImport(rappel, 1)).resolves.toBe(5120 * 1024 * 1024);
     expect(logged()).toContain("files: reading the account quota");
   });

@@ -5,9 +5,9 @@ import type { Dict } from "@elpis/common";
 import { Journal } from "@elpis/http";
 import { describe, expect, it, vi } from "vitest";
 
-import type { Espace } from "../src/mcp/espace";
+import type { Space } from "../src/mcp/space";
 import { actuel, ecrireGarde, sauvegarde } from "../src/mcp/fs/acces";
-import { AGENT_PERIME } from "../src/mcp/anglais";
+import { AGENT_OUTDATED } from "../src/mcp/english";
 import { creerRappels } from "../src/mcp/office/rappels";
 import type { DepsRappels } from "../src/mcp/office/rappels";
 import { RefusRappel } from "../src/mcp/office/worker";
@@ -18,7 +18,7 @@ vi.mock("../src/mcp/fs/acces", async (importOriginal) => {
 });
 
 function rappels(lister: (rel: string) => Promise<{ entries: Dict[]; truncated: boolean; errors: number }>) {
-  const espace = { racine: "/sandbox/alice", lister } as unknown as Espace;
+  const espace = { racine: "/sandbox/alice", list: lister } as unknown as Space;
   const deps = {
     espace: () => Promise.resolve(espace),
     journal: new Journal(),
@@ -63,7 +63,7 @@ describe("rappel lister", () => {
     const perime = rappels(() => Promise.reject(erreurAgent("agent_outdated", "stat")));
     await expect(perime("lister", { chemin: "" }, Buffer.alloc(0))).rejects.toMatchObject({
       code: "sandbox_outdated",
-      fix: AGENT_PERIME,
+      fix: AGENT_OUTDATED,
       retryable: false,
     });
   });

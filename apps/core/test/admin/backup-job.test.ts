@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { creerCompte, demarrerCore } from "../contracts/aides";
@@ -30,7 +30,7 @@ beforeAll(async () => {
   // Text that deflates slowly enough for a cancel to land during the build.
   for (let i = 0; i < 4; i++)
     writeFileSync(join(sandboxes, "zoe", `f${i}.txt`), randomBytes(8 * 1024 * 1024).toString("hex"));
-  remettre = surchargerConfig({ SANDBOX_DIR: sandboxes });
+  remettre = overrideConfig({ SANDBOX_DIR: sandboxes });
   tmpAvant = process.env["TMPDIR"];
   process.env["TMPDIR"] = construction;
 });

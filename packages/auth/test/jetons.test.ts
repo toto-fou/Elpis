@@ -2,7 +2,7 @@
 /** packages/auth/test/jetons.test.ts — personal tokens: recordings (names, requests, policy) and life cycle on SQLite and PostgreSQL. */
 import { readFileSync } from "node:fs";
 
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { tokenDigest } from "@elpis/security";
@@ -111,7 +111,7 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
     horloge += 10_000_000;
     config = {};
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const ids: number[] = [];
     for (const nom of ["alice", "bob"]) {
       ids.push(

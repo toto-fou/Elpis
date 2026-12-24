@@ -8,9 +8,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { HttpError } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { schemaCorpsConnecteurPartage } from "@elpis/contracts";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { configurerChiffrement, configurerCoffre } from "@elpis/security";
@@ -104,7 +104,7 @@ function withConfig<T>(config: unknown, read: () => T): T {
   const dir = mkdtempSync(path.join(tmpdir(), "elpis-config-"));
   const file = path.join(dir, "config.json");
   writeFileSync(file, JSON.stringify(config));
-  const restore = surchargerConfig({ CONFIG_JSON_PATH: file });
+  const restore = overrideConfig({ CONFIG_JSON_PATH: file });
   invalidateConfigCache();
   try {
     return read();
@@ -237,7 +237,7 @@ describe.each(MOTEURS)("magasin des connecteurs (%s)", (moteur) => {
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [id, nom] of [
       [1, "alice"],
       [2, "bob"],
@@ -416,7 +416,7 @@ describe("coffre indisponible", () => {
   it("création d'une clé refusée sans rien écrire (jamais stockée en clair), connecteur sans clé accepté", async () => {
     const t = ouvrirBaseDeTest("sqlite");
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       coffre(true);
       const refus = await createConnector(t.base, {
         scope: "shared",

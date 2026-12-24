@@ -50,7 +50,7 @@ account is another path: `apps/core/src/accounts/reglages.ts` and `packages/cont
 1. **Schema.** Declare the key in `packages/config/src/config-file-schema.ts`, in its section's
    object: the forms it accepts, its default, and (`failClosed`) the value a protection takes
    when the written one does not read. Read it through `configFile()` (typed view) or `configView()`
-   (`packages/config/src/vivant.ts`), never from the raw file.
+   (`packages/config/src/live.ts`), never from the raw file.
 2. **Reading.** Read it where it is used, inside the function that needs it. A key read once
    at module load or at start is *restart-required*; the lint rule `elpis/reglages-vifs`
    refuses a hot-reloaded key frozen into a constant at import.

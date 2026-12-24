@@ -7,10 +7,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import type { Reglages } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import type { Settings } from "@elpis/config";
 
-import { allowedOrigins, originAllowed, oublierManifeste, reload } from "../src";
+import { allowedOrigins, originAllowed, forgetManifest, reload } from "../src";
 import { capturerJournal, instanceIn } from "./aides";
 
 type Dict = Record<string, unknown>;
@@ -53,7 +53,7 @@ function loadManifest(text: string): Loaded | { thrown: string } {
   const root = makeRoot({ "mcp.json": text });
   process.env["APP_MCP_MANIFEST"] = path.join(root, "mcp.json");
   const restore = instanceIn(root, "/py", "/node");
-  oublierManifeste();
+  forgetManifest();
   try {
     const m = reload();
     const scrub = (w: string): string => w.replaceAll(root, "<ROOT>");
@@ -75,7 +75,7 @@ function loadManifest(text: string): Loaded | { thrown: string } {
   } finally {
     restore();
     delete process.env["APP_MCP_MANIFEST"];
-    oublierManifeste();
+    forgetManifest();
     rmSync(root, { recursive: true, force: true });
   }
 }
@@ -623,15 +623,15 @@ describe("allowed origins", () => {
 describe("deprecated registry mcp.local_servers", () => {
   it("the synthesized manifest per registry form", () => {
     for (const [label, raw, expected] of REGISTRY_ROWS) {
-      const restoreConfig = surchargerConfig({
+      const restoreConfig = overrideConfig({
         LOCAL_MCP_SERVERS_RAW: raw as never,
         LOCAL_MCP_HOST: "127.0.0.1",
         LOCAL_MCP_PORT: 8765,
-      } as Partial<Reglages>);
+      } as Partial<Settings>);
       const root = makeRoot({});
       process.env["APP_MCP_MANIFEST"] = path.join(root, "none.json");
       const restore = instanceIn(root, "/py", "/node");
-      oublierManifeste();
+      forgetManifest();
       try {
         const m = reload();
         const synthesized = [...m.servers.values()]
@@ -652,7 +652,7 @@ describe("deprecated registry mcp.local_servers", () => {
         restore();
         restoreConfig();
         delete process.env["APP_MCP_MANIFEST"];
-        oublierManifeste();
+        forgetManifest();
         rmSync(root, { recursive: true, force: true });
       }
     }

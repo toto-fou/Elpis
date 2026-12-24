@@ -10,7 +10,7 @@ import {
   configFile,
   invalidateConfigCache,
   parseConfigFile,
-  rechargerConfig,
+  reloadConfig,
   UNREADABLE,
 } from "@elpis/config";
 import { brancherJournal, cleFernetPresente } from "@elpis/security";
@@ -46,7 +46,7 @@ beforeAll(async () => {
   process.env["APP_CONFIG_PATH"] = join(root, "config.json");
   process.env["APP_DB_PATH"] = join(root, "db", "app.db");
   writeFileSync(join(root, "config.json"), "{}");
-  rechargerConfig();
+  reloadConfig();
   admin = await appTest({
     mode: "admin",
     familles: [creerFamilleAdminConfig({ journal: journalMuet })],
@@ -66,7 +66,7 @@ afterAll(async () => {
     if (v === undefined) delete process.env[n];
     else process.env[n] = v;
   }
-  rechargerConfig();
+  reloadConfig();
   brancherJournal(null);
   rmSync(root, { recursive: true, force: true });
 });
@@ -95,7 +95,7 @@ describe("app.encryption_key holding a marker: the marker is nowhere but in the 
       const raw = { app: { encryption_key: value, sandbox_dir: "user_sandboxes" }, llama: { port: 8080 } };
       writeConfig(JSON.stringify(raw));
       capture();
-      rechargerConfig();
+      reloadConfig();
       const parsed = parseConfigFile(raw);
       expect(parsed.file.app.encryption_key).toEqual(read === "text" ? value : UNREADABLE);
       expect(bootConfigFile().app.encryption_key).toEqual(parsed.file.app.encryption_key);

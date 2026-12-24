@@ -8,14 +8,14 @@ import { join } from "node:path";
 
 import { createUser } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import { installerCrochetJournal } from "../../src/journal";
 import { installerRelaisModeles } from "../../src/llm/cache-modeles";
 import { installerDiffusion } from "../../src/llm/ports";
@@ -154,15 +154,15 @@ describe("CORS dans la composition de main (ordre des middlewares de server/app.
     dossier = mkdtempSync(join(tmpdir(), "elpis-cors-"));
     writeFileSync(join(dossier, "config.json"), "{}");
     vi.stubEnv("ELPIS_AUDIT_DIR", join(dossier, "audit"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     invalidateConfigCache();
     const t = ouvrirBaseDeTest("sqlite");
     fermer = () => t.fermer();
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "alice", "mot-de-passe-cors-1");
-    const c = await composer("main", t.base, journalMuet, dependancesAuth(t.base));
+    const c = await composeCore("main", t.base, journalMuet, dependancesAuth(t.base));
     fermer = async () => {
-      c.evenements.systemEvents.fermer({ type: "fin" });
+      c.events.systemEvents.fermer({ type: "fin" });
       await t.fermer();
     };
     app = await appTest({ ...c, mode: "main", corsOrigines: ["http://outil.lan:3000"] });
@@ -173,7 +173,7 @@ describe("CORS dans la composition de main (ordre des middlewares de server/app.
     await fermer?.();
     restaurer?.();
     vi.unstubAllEnvs();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     installerCrochetJournal(null);
     installerDiffusion(null);
     installerRelaisModeles(null);

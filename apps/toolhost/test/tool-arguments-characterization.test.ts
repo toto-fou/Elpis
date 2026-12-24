@@ -10,14 +10,14 @@ import type { ContexteAppel, ToolDefinition } from "@elpis/mcp-tools";
 import Fastify from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { familleBrowser } from "../src/mcp/browser";
+import { browserFamily } from "../src/mcp/browser";
 import { familleDesktop } from "../src/mcp/desktop";
 import { outilsFs } from "../src/mcp/fs/famille";
-import { outilsGit } from "../src/mcp/git/famille";
+import { gitTools } from "../src/mcp/git/family";
 import { familleOffice } from "../src/mcp/office/famille";
 import { familleShell } from "../src/mcp/shell/outil";
 import { familleSkillRun } from "../src/mcp/skill-run/outil";
-import { ClientRappel } from "../src/rappel";
+import { CallbackClient } from "../src/callback";
 import { configTest, journalMuet } from "./aides";
 
 /** JSON text of a value as the next hop would receive it: a float written with a point keeps it (`5.0`), a long integer is shown as the text `<digits>n`. */
@@ -63,14 +63,14 @@ interface Received {
 }
 
 let received: Received | null = null;
-const rappel = new ClientRappel({ appUrl: "", jeton: "", journal: journalMuet });
+const rappel = new CallbackClient({ appUrl: "", jeton: "", journal: journalMuet });
 const tc = configTest();
 const FAMILIES: readonly (readonly [string, readonly ToolDefinition[]])[] = [
   ["fs", outilsFs()],
   ["shell", familleShell({}).outils],
-  ["git", outilsGit(null)],
+  ["git", gitTools(null)],
   ["office", familleOffice({ tc, rappel, journal: journalMuet }).outils],
-  ["browser", familleBrowser({ journal: journalMuet }).outils],
+  ["browser", browserFamily({ journal: journalMuet }).outils],
   ["desktop", familleDesktop({ tc, rappel, journal: journalMuet }).outils],
   ["skill_run", familleSkillRun({}).outils],
 ];

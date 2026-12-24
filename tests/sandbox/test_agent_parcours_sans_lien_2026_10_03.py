@@ -57,22 +57,22 @@ def piege(request, tmp_path, monkeypatch):
 
 def test_listage(piege):
     agent, basculee = piege
-    vus = [e for e in agent.lister("", 10, 1000, True, (), 30.0) if "path" in e]
+    vus = [e for e in agent.list_entries("", 10, 1000, True, (), 30.0) if "path" in e]
     assert basculee, "le dossier n'a pas été ouvert"
     assert "secret.txt" not in str(vus), vus
-    fin = list(agent.lister("", 10, 1000, True, (), 30.0))[-1]
+    fin = list(agent.list_entries("", 10, 1000, True, (), 30.0))[-1]
     assert fin["done"]
 
 
 def test_releve_avant_apres_commande(piege):
     agent, basculee = piege
-    vus, autres, _complet = agent._parcourir(frozenset(), 1000, 30.0, True)
+    vus, autres, _complet = agent._walk(frozenset(), 1000, 30.0, True)
     assert basculee, "le dossier n'a pas été ouvert"
     assert not [r for r in [*vus, *autres] if "secret.txt" in r], (vus, autres)
 
 
 def test_taille(piege):
     agent, basculee = piege
-    r = agent._taille(agent.racine, 30.0)
+    r = agent._size(agent.root, 30.0)
     assert basculee, "le dossier n'a pas été ouvert"
     assert int(r["bytes"]) < len(SECRET), r         # the secret is not counted

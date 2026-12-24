@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { HttpError } from "@elpis/common";
-import { reinitialiserCaches, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { resetCaches, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -73,7 +73,7 @@ interface Bench {
 /** Accounts, connectors, policy and skills recorded; startup ports set as in `composer`. */
 async function setUpBench(engine: "sqlite" | "postgres"): Promise<Bench> {
   const t: BaseDeTest = ouvrirBaseDeTest(engine);
-  await initialiserBase(t.base);
+  await initDb(t.base);
   for (const [name, admin] of V.comptes)
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES(?,?,?,?,?)",
@@ -88,11 +88,11 @@ async function setUpBench(engine: "sqlite" | "postgres"): Promise<Bench> {
     SKILLS_LOCK_PATH: join(root, ".skills_write.lock"),
     ELPIS_ENGINE_ACCESS_DIR: join(root, "acces"),
   });
-  const restoreConfig = surchargerConfig({
+  const restoreConfig = overrideConfig({
     USER_SKILLS_DIR: join(root, "user_skills"),
     SANDBOX_DIR: join(root, "sb"),
   });
-  reinitialiserCaches();
+  resetCaches();
   invalidateSkillsScanCache();
   installerPortsSkills(t.base);
   brancherLlm(t.base);

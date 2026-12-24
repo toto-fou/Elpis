@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { isErrno } from "@elpis/common";
 
-import { ENVELOPPE_EXEC } from "../src/conteneur";
+import { EXEC_WRAPPER } from "../src/container";
 import { dossierTemporaire } from "./aides";
 
 let dossier = "";
@@ -20,7 +20,7 @@ beforeEach(() => {
 
 afterEach(() => nettoyer());
 
-/** `sh -c ENVELOPPE_EXEC -- <délai> <cmd…>` comme le lance `docker exec` ; code, sortie et durée. */
+/** `sh -c EXEC_WRAPPER -- <délai> <cmd…>` comme le lance `docker exec` ; code, sortie et durée. */
 function lancer(
   delai: number,
   cmd: string[],
@@ -28,7 +28,7 @@ function lancer(
 ): Promise<{ rc: number | null; out: string; ms: number }> {
   return new Promise((fin, echec) => {
     const t0 = Date.now();
-    const p = spawn("sh", ["-c", ENVELOPPE_EXEC, "--", String(delai), ...cmd], { cwd: dossier });
+    const p = spawn("sh", ["-c", EXEC_WRAPPER, "--", String(delai), ...cmd], { cwd: dossier });
     let out = "";
     p.stdout.on("data", (b: Buffer) => (out += b.toString()));
     p.once("error", echec);

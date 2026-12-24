@@ -3,17 +3,17 @@
 export {
   AgentClient,
   AgentError,
-  bilanArchive,
-  decalagesEntre,
-  entreeValide,
-  LIGNE_MAX,
-  lignesNdjson,
-  objetJson,
-  reglagesAgent,
-  relSous,
-  surchargerVersionAttendue,
-  tramesArchive,
-  versionAttendue,
+  archiveReport,
+  offsetsBetween,
+  checkEntry,
+  LINE_MAX,
+  ndjsonLines,
+  jsonObject,
+  agentSettings,
+  isUnder,
+  overrideExpectedVersion,
+  archiveFrames,
+  expectedVersion,
 } from "./agent";
 export type { AgentListing, AgentRead, GrepFound, ResultatGitAgent } from "./agent";
 export type {
@@ -55,14 +55,14 @@ export {
 export type { CallbackAccount, EnteredCredentials, GitSource, NetworkOptions, PullMode } from "./git";
 export {
   currentSession,
-  dossierCompte,
+  accountDir,
   fileEntry,
   getBlob,
   KEEP_SESSIONS,
   MAX_FILE,
   MAX_VERSIONS,
   normRel,
-  racineHistorique,
+  historyRoot,
   recordMove,
   recordWrite,
   recordWrites,
@@ -73,7 +73,7 @@ export {
   TOO_BIG,
   UNKNOWN,
   USER_CAP,
-} from "./historique";
-export type { ContenuHistorique, EcritureHistorique } from "./historique";
-export { arreterRelais, commandesPush } from "./relais-git";
+} from "./history";
+export type { HistoryContent, HistoryWrite } from "./history";
+export { stopRelays, readPushCommands } from "./git-relay";
 export * from "./verrou-ecriture";

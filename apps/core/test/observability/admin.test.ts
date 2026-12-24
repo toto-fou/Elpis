@@ -8,11 +8,11 @@ import { createUser, ligneUtilisateur } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase, viderCacheDecalage } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb, viderCacheDecalage } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configureAudit, oublierConfigurationAudit, viderRafalesAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration, viderRafalesAudit } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -129,7 +129,7 @@ function contexte(t: BaseDeTest): ContexteMetriques {
 async function remplir(t: BaseDeTest): Promise<void> {
   const x = t.base;
   const T0 = E.t0;
-  await initialiserBase(x);
+  await initDb(x);
   for (const [nom, admin] of E.comptes)
     expect(await createUser(x, nom, `mdp-${nom}`, { isAdmin: admin })).toBe(S.ids[nom]);
   const alice = S.ids["alice"] as number;
@@ -188,7 +188,7 @@ describe.each(MOTEURS)("console Métriques rejouée (%s)", (moteur) => {
     dossier = mkdtempSync(path.join(tmpdir(), "elpis-admin-metriques-"));
     writeFileSync(path.join(dossier, "config.json"), "{}");
     mkdirSync(path.join(dossier, "audit"));
-    restaurations.push(surchargerConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") }));
+    restaurations.push(overrideConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") }));
     invalidateConfigCache();
     configureAudit({
       service: "admin",
@@ -232,7 +232,7 @@ describe.each(MOTEURS)("console Métriques rejouée (%s)", (moteur) => {
     vi.useRealTimers();
     await app.close();
     await t.fermer();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     while (restaurations.length) restaurations.pop()?.();
     invalidateConfigCache();
     if (tzAvant === undefined) delete process.env["TZ"];

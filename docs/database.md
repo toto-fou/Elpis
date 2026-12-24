@@ -17,7 +17,7 @@ position.
 | `postgres.ts`, `sql.ts` | pg: bounded pool, `?` → `$n`, values and errors reread as in SQLite |
 | `schema/model.ts`, `schema/<domain>.ts` | declarative reference schema (tables, indexes, foreign keys), rendered for each engine; full text |
 | `dialecte.ts` | what differs between engines: write start, inserted identifier, case-insensitive `LIKE`, local dates, JSON… |
-| `init.ts`, `demarrage.ts`, `migration.ts` | schema creation and migrations under lock (`schema_migrations` table, registry `MIGRATIONS_TS`, implementations passed by `main`), permissions, cleanup at startup |
+| `init.ts`, `startup.ts`, `migration.ts` | schema creation and migrations under lock (`schema_migrations` table, registry `MIGRATIONS_TS`, implementations passed by `main`), permissions, cleanup at startup |
 | `erreurs.ts` | errors classified like those of `sqlite3` (integrity, operation, data…) |
 
 Copy between engines: `apps/core/src/ops/transfert.ts` (`./elpis db transfer`).

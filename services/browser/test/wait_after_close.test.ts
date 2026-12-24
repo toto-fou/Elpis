@@ -4,9 +4,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import { errors } from "playwright";
-import { creerContexte } from "../src/contexte.ts";
-import type { Session } from "../src/contexte.ts";
-import { postActionWait, WaitAfterError } from "../src/gestes.ts";
+import { createContext } from "../src/context.ts";
+import type { Session } from "../src/context.ts";
+import { postActionWait, WaitAfterError } from "../src/gestures.ts";
 import { makeLock } from "../src/session_lock.ts";
 import { closeSession } from "../src/sessions.ts";
 
@@ -38,7 +38,7 @@ test("postActionWait: a wait_after text that never shows up fails too, a bounded
 });
 
 test("closeSession: a context that fails to close is warned about, never an unhandled rejection", async () => {
-  const ctx = creerContexte(0);
+  const ctx = createContext(0);
   let closed = false;
   ctx.sessions.set("sid-0002", {
     id: "sid-0002",

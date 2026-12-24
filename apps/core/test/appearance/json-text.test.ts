@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { ecrireZip } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { importZip, saveFromEditor } from "../../src/appearance/ecritures";
@@ -19,7 +19,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "elpis-skins-json-"));
   const config = join(dir, "config.json");
   writeFileSync(config, "{}");
-  restore = surchargerConfig({ CONFIG_JSON_PATH: config, SKINS_DIR: join(dir, "user_skins") });
+  restore = overrideConfig({ CONFIG_JSON_PATH: config, SKINS_DIR: join(dir, "user_skins") });
   viderCachesSkins();
 });
 afterEach(() => {

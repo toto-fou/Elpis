@@ -10,13 +10,13 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
-  classerErreur,
-  clientHttps,
-  connexionTls,
-  ErreurSortant,
-  jugeSortant,
-} from "../src/identity/sortant";
-import type { OptionsSortant } from "../src/identity/sortant";
+  classifyError,
+  httpsClient,
+  openTlsConnection,
+  OutboundError,
+  outboundHostJudge,
+} from "../src/identity/outbound";
+import type { OutboundOptions } from "../src/identity/outbound";
 import {
   creerAutoSigne,
   creerAutorite,
@@ -65,17 +65,17 @@ async function https(
   return e;
 }
 
-const connecte = (o: OptionsSortant): OptionsSortant => ({ juger: VERS_BOUCLE, ...o });
+const connecte = (o: OutboundOptions): OutboundOptions => ({ juger: VERS_BOUCLE, ...o });
 const echec = async (p: Promise<unknown>): Promise<string> => {
   try {
     await p;
     return "aucun";
   } catch (e) {
-    return e instanceof ErreurSortant ? e.code : `autre:${String(e)}`;
+    return e instanceof OutboundError ? e.code : `autre:${String(e)}`;
   }
 };
-async function lire(url: string, o: OptionsSortant): Promise<{ statut: number; texte: string }> {
-  const c = clientHttps(o);
+async function lire(url: string, o: OutboundOptions): Promise<{ statut: number; texte: string }> {
+  const c = httpsClient(o);
   try {
     const r = await c.fetch(url);
     return { statut: r.status, texte: await r.text() };
@@ -135,7 +135,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("client sortant : confiance, adresses, born
         "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n",
       ])
         expect(await echec(lire(url, connecte({ caPem, magasin: [ca.cert] }))), caPem).toBe("ca_illisible");
-      expect(await echec(connexionTls(NOM, e.port, connecte({ caPem: "x", magasin: [ca.cert] })))).toBe(
+      expect(await echec(openTlsConnection(NOM, e.port, connecte({ caPem: "x", magasin: [ca.cert] })))).toBe(
         "ca_illisible",
       );
     });
@@ -178,7 +178,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("client sortant : confiance, adresses, born
       expect(await echec(lire(`https://${NOM}:${e.port}/`, connecte({ caPem: ca.cert })))).toBe(
         "version_tls",
       );
-      expect(await echec(connexionTls(NOM, e.port, connecte({ caPem: ca.cert })))).toBe("version_tls");
+      expect(await echec(openTlsConnection(NOM, e.port, connecte({ caPem: ca.cert })))).toBe("version_tls");
     });
 
     it("aucune variable d'environnement n'éteint la vérification", async () => {
@@ -187,7 +187,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("client sortant : confiance, adresses, born
       process.env["NODE_TLS_REJECT_UNAUTHORIZED"] = "0";
       try {
         expect(await echec(lire(`https://${NOM}:${e.port}/`, connecte({ magasin: [] })))).toBe("ca_inconnue");
-        expect(await echec(connexionTls(NOM, e.port, connecte({ magasin: [] })))).toBe("ca_inconnue");
+        expect(await echec(openTlsConnection(NOM, e.port, connecte({ magasin: [] })))).toBe("ca_inconnue");
       } finally {
         if (avant === undefined) delete process.env["NODE_TLS_REJECT_UNAUTHORIZED"];
         else process.env["NODE_TLS_REJECT_UNAUTHORIZED"] = avant;
@@ -204,12 +204,12 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("client sortant : confiance, adresses, born
           .split("\n")
           .map((l) => l.trim())
           .filter((l) => l.includes(mot));
-      expect(fichiers).toContain("sortant.ts");
+      expect(fichiers).toContain("outbound.ts");
       const verification = [
         'import { checkServerIdentity, connect as tlsConnect } from "node:tls";',
         "return checkServerIdentity(host, {",
-        "checkServerIdentity: typeof verifierNomServeur;",
-        "checkServerIdentity: verifierNomServeur,",
+        "checkServerIdentity: typeof checkServerName;",
+        "checkServerIdentity: checkServerName,",
         "checkServerIdentity: options.checkServerIdentity,",
       ];
       const permisRejet = [
@@ -219,7 +219,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("client sortant : confiance, adresses, born
       ];
       for (const nom of fichiers) {
         expect(lignes(nom, "NODE_TLS_REJECT_UNAUTHORIZED"), nom).toEqual([]);
-        expect(lignes(nom, "checkServerIdentity"), nom).toEqual(nom === "sortant.ts" ? verification : []);
+        expect(lignes(nom, "checkServerIdentity"), nom).toEqual(nom === "outbound.ts" ? verification : []);
         const rejet = lignes(nom, "rejectUnauthorized");
         for (const l of rejet) expect(permisRejet, `${nom} : ${l}`).toContain(l);
       }
@@ -227,7 +227,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("client sortant : confiance, adresses, born
 
     it("connexion TLS brute : socket authentifiée, certificat décrit", async () => {
       const e = await https(bonne, (_q, r) => void r.end("x"));
-      const { socket, certificat } = await connexionTls(NOM, e.port, connecte({ caPem: ca.cert }));
+      const { socket, certificat } = await openTlsConnection(NOM, e.port, connecte({ caPem: ca.cert }));
       socket.destroy();
       expect(socket.authorized).toBe(true);
       expect(certificat.sujet).toBe(NOM);
@@ -252,7 +252,8 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("client sortant : confiance, adresses, born
     });
 
     it("résolution injectée : le juge réel refuse boucle, lien local, non spécifiée, multidiffusion ; le réseau local passe", async () => {
-      const juge = (adresses: string[]): ReturnType<typeof jugeSortant> => jugeSortant(async () => adresses);
+      const juge = (adresses: string[]): ReturnType<typeof outboundHostJudge> =>
+        outboundHostJudge(async () => adresses);
       for (const a of ["127.0.0.1", "::1", "169.254.169.254", "0.0.0.0", "224.0.0.1", "fe80::1"]) {
         const v = await juge([a])("idp.exemple.lan", 443);
         expect(v.motif, a).not.toBeNull();
@@ -266,7 +267,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("client sortant : confiance, adresses, born
     });
 
     it("adresses littérales : jugées aussi", async () => {
-      const juge = jugeSortant(async () => {
+      const juge = outboundHostJudge(async () => {
         throw new Error("pas de résolution pour une adresse");
       });
       for (const h of ["127.0.0.1", "169.254.1.1", "0.0.0.0", "::1"])
@@ -275,7 +276,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("client sortant : confiance, adresses, born
     });
 
     it("nom qui ne se résout pas : refusé", async () => {
-      const v = await jugeSortant(async () => {
+      const v = await outboundHostJudge(async () => {
         throw new Error("ENOTFOUND");
       })("introuvable.exemple.lan", 636);
       expect(v.motif).toMatch(/^unresolvable_host/u);
@@ -286,10 +287,10 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("client sortant : confiance, adresses, born
       const piege = await ecouter(serveurTcp(() => void (connexions += 1)));
       ouvertes.push(piege);
       const resoudre = async (): Promise<string[]> => ["127.0.0.1"];
-      expect(await echec(lire(`https://${NOM}:${piege.port}/`, { caPem: ca.cert, resoudre }))).toBe(
+      expect(await echec(lire(`https://${NOM}:${piege.port}/`, { caPem: ca.cert, resolve: resoudre }))).toBe(
         "adresse_refusee",
       );
-      expect(await echec(connexionTls(NOM, piege.port, { caPem: ca.cert, resoudre }))).toBe(
+      expect(await echec(openTlsConnection(NOM, piege.port, { caPem: ca.cert, resolve: resoudre }))).toBe(
         "adresse_refusee",
       );
       for (const h of ["127.0.0.1", "169.254.169.254", "0.0.0.0"])
@@ -358,7 +359,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("client sortant : confiance, adresses, born
         ),
       ).toBe("delai");
       expect(
-        await echec(connexionTls(NOM, muet.port, connecte({ caPem: ca.cert, delaiConnexionMs: 300 }))),
+        await echec(openTlsConnection(NOM, muet.port, connecte({ caPem: ca.cert, delaiConnexionMs: 300 }))),
       ).toBe("delai");
     });
 
@@ -407,8 +408,8 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("client sortant : confiance, adresses, born
     const piege = Object.assign(new Error("message hostile du pair : secret-xyz"), {
       code: "CERT_HAS_EXPIRED",
     });
-    expect(classerErreur(new TypeError("fetch failed", { cause: piege }))).toBe("cert_expire");
-    expect(classerErreur(new Error("quelque chose"))).toBe("reseau");
-    expect(new ErreurSortant("delai").message).toBe("delai");
+    expect(classifyError(new TypeError("fetch failed", { cause: piege }))).toBe("cert_expire");
+    expect(classifyError(new Error("quelque chose"))).toBe("reseau");
+    expect(new OutboundError("delai").message).toBe("delai");
   });
 });

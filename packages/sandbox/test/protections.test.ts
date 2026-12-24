@@ -6,13 +6,13 @@ import path from "node:path";
 
 import { adresseIpOuNul, brancherJournal, journalStderr, parseNetwork } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import type { HoteMachine } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   adressesEpinglables,
-  agentEmpreinte,
+  agentFingerprint,
   definirFabriqueAgent,
   domainesEpingles,
   domainesPerimes,
@@ -24,16 +24,16 @@ import {
   PLAGES_METADONNEES,
   plagesRefusees,
   protectionsDe,
-  reglagesBac,
-  reglagesMontages,
+  sandboxSettings,
+  mountSettings,
   browserMountSources,
   RUN_SPEC,
-  sandboxAdminConfigDepuis,
+  sandboxAdminConfigFrom,
   UserSandbox,
 } from "../src/index";
 import type { ProfilReseau } from "../src/index";
-import { profilFiltre } from "../src/durcissement";
-import { empreinteDemarrage } from "../src/montages";
+import { filteredProfile } from "../src/hardening";
+import { startScriptFingerprint } from "../src/montages";
 import { dossierTemporaire, FauxCli } from "./aides";
 import type { Regle } from "./aides";
 import { executorsSection, profilReseauDepuis } from "../src/test";
@@ -103,13 +103,13 @@ describe("lecture et protections appliquées", () => {
   });
 
   it("profilFiltre : un profil ouvert protégé est filtré, un profil fermé coché ne l'est pas", () => {
-    expect(profilFiltre(ouvert())).toBe(false);
-    expect(profilFiltre(ouvert({ block_lan: true }))).toBe(true);
-    expect(profilFiltre({ mode: "none", block_metadata: true, block_lan: true, block_host: true })).toBe(
+    expect(filteredProfile(ouvert())).toBe(false);
+    expect(filteredProfile(ouvert({ block_lan: true }))).toBe(true);
+    expect(filteredProfile({ mode: "none", block_metadata: true, block_lan: true, block_host: true })).toBe(
       false,
     );
     expect(
-      profilFiltre({ mode: "allowlist_ip", block_metadata: false, block_lan: false, block_host: false }),
+      filteredProfile({ mode: "allowlist_ip", block_metadata: false, block_lan: false, block_host: false }),
     ).toBe(true);
   });
 });
@@ -354,11 +354,11 @@ describe("docker run et conteneur d'un profil protégé", () => {
     mkdirSync(travail, { recursive: true });
     mkdirSync(path.join(tmp, "agent"));
     writeFileSync(path.join(tmp, "agent", "demarrage.sh"), "#!/bin/sh\n");
-    reglagesMontages.agentDir = path.join(tmp, "agent");
-    restaurer = surchargerConfig({ SANDBOX_DIR: path.join(tmp, "sb") });
+    mountSettings.agentDir = path.join(tmp, "agent");
+    restaurer = overrideConfig({ SANDBOX_DIR: path.join(tmp, "sb") });
     vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
-    attente = reglagesBac.attenteCreationMs;
-    reglagesBac.attenteCreationMs = 0;
+    attente = sandboxSettings.creationWaitMs;
+    sandboxSettings.creationWaitMs = 0;
     definirFabriqueAgent(() => ({
       hello: async () => ({}),
       archive: () => Promise.reject(new Error("inutile")),
@@ -368,8 +368,8 @@ describe("docker run et conteneur d'un profil protégé", () => {
 
   afterEach(() => {
     definirFabriqueAgent(null);
-    reglagesBac.attenteCreationMs = attente;
-    reglagesMontages.agentDir = null;
+    sandboxSettings.creationWaitMs = attente;
+    mountSettings.agentDir = null;
     restaurer();
     vi.unstubAllEnvs();
     nettoyer();
@@ -382,14 +382,14 @@ describe("docker run et conteneur d'un profil protégé", () => {
     executors: Record<string, unknown> = {},
   ) {
     const cli = new FauxCli(regles);
-    const cfg = sandboxAdminConfigDepuis(
+    const cfg = sandboxAdminConfigFrom(
       executorsSection({ network_profiles: PROFILS, ...executors }),
       () => undefined,
     );
     const sb = new UserSandbox(1, "alice", travail, cfg, profil, {
       cli,
-      resoudreDomaines: async () => ({ "a.example": ["198.51.100.1"] }),
-      machine: mach,
+      resolveDomains: async () => ({ "a.example": ["198.51.100.1"] }),
+      readHost: mach,
     });
     return { sb, cli };
   }
@@ -398,7 +398,7 @@ describe("docker run et conteneur d'un profil protégé", () => {
 
   /** Règles d'un conteneur en marche créé avec ces plages (`elpis.netcfg` = empreinte et plages). */
   function reglesPour(sb: UserSandbox, plages: string[]): Regle[] {
-    const netcfg = `${etiquetteNetcfg(sb.networkProfile, plages)}|${RUN_SPEC}|${sb.cfg.image}|${agentEmpreinte()}|${empreinteDemarrage()}|${sb.durci(sb.networkProfile) ? "1" : "0"}|${sb.utilisateurExec()}\n`;
+    const netcfg = `${etiquetteNetcfg(sb.networkProfile, plages)}|${RUN_SPEC}|${sb.cfg.image}|${agentFingerprint()}|${startScriptFingerprint()}|${sb.hardened(sb.networkProfile) ? "1" : "0"}|${sb.accountUser()}\n`;
     return [
       {
         motif: ["container", "inspect"],
@@ -477,14 +477,14 @@ describe("docker run et conteneur d'un profil protégé", () => {
 
   it("création en liste blanche : adresses locales, de la machine ou de métadonnées d'un domaine non épinglées, sauf couvertes par la liste", async () => {
     const cli = new FauxCli();
-    const cfg = sandboxAdminConfigDepuis(executorsSection({ network_profiles: PROFILS }), () => undefined);
+    const cfg = sandboxAdminConfigFrom(executorsSection({ network_profiles: PROFILS }), () => undefined);
     const sb = new UserSandbox(1, "alice", travail, cfg, "liste", {
       cli,
-      resoudreDomaines: async () => ({
+      resolveDomains: async () => ({
         "a.example": ["169.254.169.254", "198.51.100.1", "10.0.0.9"],
         "b.example": ["127.0.0.1", "192.0.2.7"],
       }),
-      machine: async () => MACHINE_A,
+      readHost: async () => MACHINE_A,
     });
     await sb.ensureRunning();
     const run = cli.appels.find((a) => a[0] === "run") as string[];

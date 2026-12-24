@@ -14,7 +14,7 @@ import {
   McpFileSaturee,
   ROLE_TOOLHOST,
 } from "@elpis/mcp";
-import type { ConfigMcp, PoolMcp, ToolCallResult } from "@elpis/mcp";
+import type { McpConfig, PoolMcp, ToolCallResult } from "@elpis/mcp";
 
 import { journal } from "../journal";
 import { extractCategory } from "./categories";
@@ -25,7 +25,7 @@ import {
   flattenExceptionMessage,
   pickToolPayload,
   poolMcp,
-  resoudreClientMcp,
+  resolveMcpClient,
   TOOL_QUEUE_WAIT_S,
   toolTimeoutJson,
 } from "./mcp/clients";
@@ -64,7 +64,7 @@ const log = journal("openapi");
 const cache = new Map<string, [number, ToolDescriptor[]]>();
 
 /** Config de pool de l'entrée intégrée `role: toolhost` qui sert la famille ; jamais une entrée `role: app`. */
-export function familyCfg(family: string): ConfigMcp | null {
+export function familyCfg(family: string): McpConfig | null {
   let entree: ReturnType<ReturnType<typeof load>["entryForFamily"]>;
   try {
     entree = load().entryForFamily(family);
@@ -77,7 +77,7 @@ export function familyCfg(family: string): ConfigMcp | null {
 }
 
 /** Outils de la famille ; une entrée qui en sert plusieurs (manifeste hérité) est filtrée par catégorie, `skill_run` par préfixe. */
-function filtrerFamille(family: string, outils: ToolDescriptor[], cfg: ConfigMcp): ToolDescriptor[] {
+function filtrerFamille(family: string, outils: ToolDescriptor[], cfg: McpConfig): ToolDescriptor[] {
   const fams = cfg.families ?? [];
   if (fams.length === 1 && fams[0] === family) return outils;
   const voulue = FAMILY_CATEGORY[family] ?? family;
@@ -95,7 +95,7 @@ export async function familyTools(family: string, pool: PoolOutils = poolMcp): P
   if (cfg === null) throw new FamilyUnavailable(family);
   let brut: unknown[];
   try {
-    [, brut] = await pool.getOrConnect(cfg, resoudreClientMcp);
+    [, brut] = await pool.getOrConnect(cfg, resolveMcpClient);
   } catch (e) {
     log.warn({ err: e }, `service d'outils injoignable pour ${family}`);
     throw new FamilyUnavailable(family);
@@ -332,7 +332,7 @@ export async function callTool(
   let res: ToolCallResult;
   try {
     res = await pool.callTool(cfg, nom, args, {
-      resolveClient: resoudreClientMcp,
+      resolveClient: resolveMcpClient,
       meta,
       execTimeoutS: delai,
       queueTimeoutS: TOOL_QUEUE_WAIT_S,

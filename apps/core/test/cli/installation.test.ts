@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { verifyUser } from "@elpis/auth";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { ouvrirBase } from "@elpis/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -35,7 +35,7 @@ async function avecBase<T>(f: (b: ReturnType<typeof ouvrirBase>) => Promise<T>):
 
 beforeAll(() => {
   racine = mkdtempSync(join(tmpdir(), "elpis-installation-"));
-  restaurer = surchargerConfig({
+  restaurer = overrideConfig({
     CONFIG_JSON_PATH: join(racine, "config.json"),
     DB_PATH: join(racine, "user_db", "app.db"),
     DB_BACKEND: "sqlite",

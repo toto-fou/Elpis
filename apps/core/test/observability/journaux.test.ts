@@ -10,18 +10,18 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { lireEvenementsRecents } from "../../src/admin/journaux";
-import { ecrivainJournalCommun, ligneJournal } from "../../src/events/journal-commun";
+import { sharedLogWriter, logLine } from "../../src/events/shared-log";
 import type { LigneJournal } from "../../src/events/systeme";
 import { journal } from "../../src/journal";
 import {
-  brancherHistoriqueJournal,
-  configurerJournalProcess,
-  ecrivainDuProcess,
-  journalAcces,
+  setLogHistory,
+  configureProcessLog,
+  processWriter,
+  accessLog,
   logEvent,
-  oublierJournalProcess,
-  reprErreur,
-} from "../../src/observability/journal-acces";
+  forgetProcessLog,
+  errorRepr,
+} from "../../src/observability/access-log";
 import type { DefinitionRoute } from "../../src/routes";
 import { appTest } from "../aides";
 import { poserIdentite } from "../aides-session";
@@ -67,7 +67,7 @@ function normaliser(ligne: string): string {
 
 afterEach(() => {
   vi.useRealTimers();
-  oublierJournalProcess();
+  forgetProcessLog();
 });
 
 afterAll(() => {
@@ -79,8 +79,8 @@ describe("journal commun rejoué", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const chemin = path.join(dossier(), "user_db", "logs", "app.log.jsonl");
     horloge(1_799_999_999);
-    const ecrire = configurerJournalProcess("main", chemin);
-    expect(configurerJournalProcess("main", chemin)).toBe(ecrire);
+    const ecrire = configureProcessLog("main", chemin);
+    expect(configureProcessLog("main", chemin)).toBe(ecrire);
     let t = 1_800_000_000;
     for (const [niveau, categorie, message, logger, extras, live] of E.evenements) {
       horloge(t);
@@ -164,12 +164,12 @@ async function appJournalisee(
   lignes: string[],
   mandataires = "127.0.0.0/8,::1",
 ): Promise<FastifyInstance> {
-  const ecrire = (entree: LigneJournal): void => void lignes.push(ligneJournal(entree, service));
+  const ecrire = (entree: LigneJournal): void => void lignes.push(logLine(entree, service));
   return appTest({
     mode: service,
     familles: [{ nom: "essai", routes: routes(service) }],
     extensions: [
-      journalAcces({ service, mandataires: analyserMandataires(mandataires), ecrire: () => ecrire }),
+      accessLog({ service, trustedProxies: analyserMandataires(mandataires), write: () => ecrire }),
       (app) => {
         app.decorateRequest("session", null as unknown as Session);
         app.addHook("onRequest", async (requete) => {
@@ -240,7 +240,7 @@ describe("descripteur gardé et copie des journaux du process", () => {
 
   it("rotation par un autre process : les lignes suivantes vont au nouveau fichier après la revalidation", () => {
     const chemin = path.join(dossier(), "logs", "app.log.jsonl");
-    const ecrire = ecrivainJournalCommun(chemin, "main");
+    const ecrire = sharedLogWriter(chemin, "main");
     const ligne = (message: string): LigneJournal => ({
       level: "INFO",
       category: "app",
@@ -254,21 +254,21 @@ describe("descripteur gardé et copie des journaux du process", () => {
     ecrire(ligne("après"));
     expect(readFileSync(`${chemin}.1`, "utf8").split("\n")).toHaveLength(257);
     expect(readFileSync(chemin, "utf8")).toContain('"message": "après"');
-    ecrire.fermer();
+    ecrire.close();
   });
 
   it("dossier supprimé en vie : recréé à la réouverture ; fermer() rend le descripteur", () => {
     const racine = dossier();
     const chemin = path.join(racine, "logs", "app.log.jsonl");
     const avant = fdsOuverts();
-    const ecrire = ecrivainJournalCommun(chemin, "admin");
+    const ecrire = sharedLogWriter(chemin, "admin");
     ecrire({ level: "INFO", category: "app", message: "un", logger: "l" });
     expect(fdsOuverts()).toBe(avant + 1);
     rmSync(path.join(racine, "logs"), { recursive: true, force: true });
     for (let i = 0; i < 256; i++) ecrire({ level: "INFO", category: "app", message: `n${i}`, logger: "l" });
     ecrire({ level: "INFO", category: "app", message: "revenu", logger: "l" });
     expect(readFileSync(chemin, "utf8")).toContain('"message": "revenu"');
-    ecrire.fermer();
+    ecrire.close();
     expect(fdsOuverts()).toBe(avant);
     ecrire({ level: "INFO", category: "app", message: "après la fermeture", logger: "l" });
     expect(fdsOuverts()).toBe(avant);
@@ -277,9 +277,9 @@ describe("descripteur gardé et copie des journaux du process", () => {
 
   it("FileEventHandler : chaque ligne du journal du process, ERROR/CRITICAL en `system`, l'historique du bus aussi", () => {
     const chemin = path.join(dossier(), "app.log.jsonl");
-    configurerJournalProcess("admin", chemin);
+    configureProcessLog("admin", chemin);
     const historique: string[] = [];
-    brancherHistoriqueJournal((niveau, message) => void historique.push(`${niveau} ${message}`));
+    setLogHistory((niveau, message) => void historique.push(`${niveau} ${message}`));
     journal("metrics").warn("avertissement");
     journal("metrics").error("panne");
     journal("metrics").debug("détail");
@@ -293,15 +293,15 @@ describe("descripteur gardé et copie des journaux du process", () => {
       ["ERROR", "system", "[metrics] panne", "uvicorn.error", "admin"],
     ]);
     expect(historique).toEqual(["WARNING [metrics] avertissement", "ERROR [metrics] panne"]);
-    expect(ecrivainDuProcess(chemin)).not.toBeNull();
-    expect(ecrivainDuProcess(path.join(chemin, "autre"))).toBeNull();
+    expect(processWriter(chemin)).not.toBeNull();
+    expect(processWriter(path.join(chemin, "autre"))).toBeNull();
   });
 
   it("jeton d'aperçu masqué au fichier commun comme à l'historique du bus, reste du chemin gardé", () => {
     const chemin = path.join(dossier(), "app.log.jsonl");
-    configurerJournalProcess("main", chemin);
+    configureProcessLog("main", chemin);
     const historique: string[] = [];
-    brancherHistoriqueJournal((niveau, message) => void historique.push(`${niveau} ${message}`));
+    setLogHistory((niveau, message) => void historique.push(`${niveau} ${message}`));
     journal("relais").warn(
       "hôte h1 injoignable (http://h1:8090/api/sandbox/pvs/2-1792783291-abcdef/8080/a.js)",
     );
@@ -330,10 +330,10 @@ describe("descripteur gardé et copie des journaux du process", () => {
   });
 
   it("repr(exc) et extras non sérialisables", () => {
-    expect(reprErreur(new ErreurNommee("ValueError", "x'y"))).toBe(`ValueError("x'y")`);
-    expect(reprErreur(new TypeError(""))).toBe("TypeError()");
-    expect(reprErreur("texte")).toBe('"texte"');
-    const ligne = ligneJournal(
+    expect(errorRepr(new ErreurNommee("ValueError", "x'y"))).toBe(`ValueError("x'y")`);
+    expect(errorRepr(new TypeError(""))).toBe("TypeError()");
+    expect(errorRepr("texte")).toBe('"texte"');
+    const ligne = logLine(
       { level: "INFO", category: "app", message: "m", logger: "l", extras: { f: () => 1, ok: 1 } },
       "main",
     );

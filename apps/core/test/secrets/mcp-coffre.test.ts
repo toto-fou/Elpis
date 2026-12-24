@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { parseStoredSettings } from "@elpis/auth";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -30,14 +30,14 @@ import {
   personalToConfig,
   secretsPerso,
 } from "@elpis/mcp/test";
-import type { ConfigMcp, EtatSecrets } from "@elpis/mcp";
+import type { McpConfig, EtatSecrets } from "@elpis/mcp";
 import type { Dict } from "@elpis/common";
 import {
   configurerChiffrement,
   configurerCoffre,
   configureAudit,
   Fernet,
-  oublierConfigurationAudit,
+  forgetAuditConfiguration,
 } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -82,7 +82,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(dossier, { recursive: true, force: true });
   rmSync(journal, { recursive: true, force: true });
 });
@@ -124,7 +124,7 @@ describe.each(MOTEURS)("secrets MCP au coffre (%s)", (moteur) => {
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const ajouter = (nom: string): Promise<number> =>
       t.base.insertId("INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES (?, '', '', 0)", [
         nom,
@@ -211,7 +211,7 @@ describe.each(MOTEURS)("secrets MCP au coffre (%s)", (moteur) => {
 
   const vue = async (srv: Dict, uid = alice): Promise<Dict> =>
     personalPublic(srv, await secretsPerso(t.base, uid, srv));
-  const config = async (srv: Dict, uid = alice): Promise<ConfigMcp> =>
+  const config = async (srv: Dict, uid = alice): Promise<McpConfig> =>
     personalToConfig(srv, { confiance: true, secrets: (await secretsPerso(t.base, uid, srv)).valeur });
 
   it("perso : un secret par serveur, réglages sans valeur, « vide = inchangé », retrait explicite, serveur retiré", async () => {
@@ -475,7 +475,7 @@ describe.each(MOTEURS)("secrets MCP au coffre (%s)", (moteur) => {
       SYSTEME,
     );
     expect(await nombre()).toBe(2);
-    const restaurer = surchargerConfig({
+    const restaurer = overrideConfig({
       DB_PATH: join(dossier, "user_db", "app.db"),
       SANDBOX_DIR: join(dossier, "sandboxes"),
       MEMORY_DIR: join(dossier, "sandboxes"),
@@ -500,7 +500,7 @@ describe.each(MOTEURS)("secrets MCP au coffre (%s)", (moteur) => {
 
     beforeEach(() => {
       writeFileSync(join(dossier, "config.json"), "{}");
-      restaurer = surchargerConfig({
+      restaurer = overrideConfig({
         CONFIG_JSON_PATH: join(dossier, "config.json"),
         SANDBOX_DIR: join(dossier, "sb"),
       });

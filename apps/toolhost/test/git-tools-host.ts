@@ -7,10 +7,10 @@ import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, vi } from "vitest";
 
-import { AgentClient, arreterRelais } from "../src/files";
-import { brancherRappelProfil, Espace, installerFabriqueEspace } from "../src/mcp/espace";
-import { familleGit } from "../src/mcp/git/famille";
-import type { RappelGit } from "../src/mcp/git/famille";
+import { AgentClient, stopRelays } from "../src/files";
+import { setProfileCallback, Space, installSpaceFactory } from "../src/mcp/space";
+import { gitFamily } from "../src/mcp/git/family";
+import type { GitCallback } from "../src/mcp/git/family";
 import { BacTest, dossierTemporaire } from "./files/aides";
 import type { Amont } from "./files/amont-git";
 
@@ -32,25 +32,27 @@ export function toolsHost(): ToolsHost {
     h.sandbox = new BacTest(h.root, "alice");
     vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(h.root, "fh"));
     vi.stubEnv("FSTOOLS_FLOCK", "0");
-    installerFabriqueEspace(async () => new Espace(h.sandbox.sandboxPath, 7, new AgentClient(h.sandbox)));
+    installSpaceFactory(async () => new Space(h.sandbox.sandboxPath, 7, new AgentClient(h.sandbox)));
   });
   afterEach(async () => {
-    installerFabriqueEspace(null);
-    brancherRappelProfil(null);
+    installSpaceFactory(null);
+    setProfileCallback(null);
     vi.unstubAllEnvs();
     await h.upstream?.fermer();
     h.upstream = null;
     await h.sandbox.arreter();
-    await arreterRelais();
+    await stopRelays();
     cleanup();
   });
   return h;
 }
 
 /** Client of the family, whose core answers by `callback`. */
-export async function client(callback: RappelGit | null): Promise<{ c: Client; close: () => Promise<void> }> {
+export async function client(
+  callback: GitCallback | null,
+): Promise<{ c: Client; close: () => Promise<void> }> {
   const server = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
-  const family = familleGit({ rappel: callback });
+  const family = gitFamily({ rappel: callback });
   server.enregistrerFamille(family.famille, family.outils);
   const conn = await ouvrirEnMemoire(server, { famille: "git" });
   const c = new Client({ name: "test", version: "1" });

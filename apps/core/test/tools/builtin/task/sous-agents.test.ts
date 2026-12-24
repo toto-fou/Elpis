@@ -6,9 +6,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { schemaBilanTache } from "@elpis/contracts";
-import type { ConfigMcp } from "@elpis/mcp";
+import type { McpConfig } from "@elpis/mcp";
 import type { SousAgent } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Dict } from "@elpis/common";
@@ -50,7 +50,7 @@ function ecrireConfig(cfg: Dict): void {
 beforeEach(() => {
   dossier = mkdtempSync(path.join(tmpdir(), "elpis-sous-agents-"));
   process.env["ELPIS_TASK_RESUME_DIR"] = path.join(dossier, "reprise");
-  restaurer = surchargerConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
+  restaurer = overrideConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
   ecrireConfig({});
   installerManifesteMcp({ defaultOnCategories: () => [] });
   let i = 0;
@@ -185,8 +185,8 @@ describe("manifeste d'un sous-agent : profil du type et lecture seule (SA-12, SA
   const pool = {
     getOrConnect: async (): Promise<[unknown, Dict[]]> => [{}, OUTILS.map((t) => ({ ...t }))],
   };
-  const INTEGRE = { type: "sse", name: "x", url: "http://x.invalid", identity: "meta" } as ConfigMcp;
-  const noms = async (sousAgent: SousAgent | null, cfg: ConfigMcp = INTEGRE): Promise<string[]> => {
+  const INTEGRE = { type: "sse", name: "x", url: "http://x.invalid", identity: "meta" } as McpConfig;
+  const noms = async (sousAgent: SousAgent | null, cfg: McpConfig = INTEGRE): Promise<string[]> => {
     const c = await collectMcpTools([cfg], null, null, { pool: pool as never, sousAgent });
     return c.toolsPayload.map((d) => String((d["function"] as Dict)["name"]));
   };
@@ -241,7 +241,7 @@ describe("manifeste d'un sous-agent : profil du type et lecture seule (SA-12, SA
   });
 
   it("pw_* d'un serveur tiers : retiré en lecture seule comme tout outil d'écriture ; task intégré jamais offert", async () => {
-    const tiers = { type: "sse", name: "tickets", url: "http://t.invalid" } as ConfigMcp;
+    const tiers = { type: "sse", name: "tickets", url: "http://t.invalid" } as McpConfig;
     expect(await noms({ type: "custom", read_only: true }, tiers)).toEqual(["read_file"]);
     expect(await noms({ type: "custom", read_only: false }, tiers)).toContain("pw_act");
     const tache = {

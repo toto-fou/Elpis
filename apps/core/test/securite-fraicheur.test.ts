@@ -23,7 +23,7 @@ import {
   verifyAccessToken,
 } from "@elpis/auth";
 import type { ClientOAuth, DependancesOAuth } from "@elpis/auth";
-import { configureAudit, configurerCoffre, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, configurerCoffre, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -154,7 +154,7 @@ describe.each(MOTEURS)("fraîcheur des accès non interactifs (%s)", (moteur) =>
     configureAudit({ service: "main", auditDir: audit, hmacKeyPath: join(audit, "sans-cle") });
   });
   afterEach(async () => {
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     rmSync(audit, { recursive: true, force: true });
     await b.fermer();
   });

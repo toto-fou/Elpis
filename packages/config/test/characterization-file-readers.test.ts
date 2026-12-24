@@ -10,20 +10,20 @@ import { parseConfigFile } from "../src/config-file-schema";
 import {
   config,
   readConfigJson,
-  reinitialiserCaches,
+  resetCaches,
   reloadCompressionConfigFromDisk,
   reloadDesktopConfigFromDisk,
   reloadMemoryConfigFromDisk,
-  surchargerConfig,
+  overrideConfig,
 } from "../src/index";
 import {
-  calculerReglages,
+  computeSettings,
   compressionHotSettings,
   desktopHotSettings,
-  lireJetonLocal,
+  readLocalToken,
   memoryHotSettings,
   retiredBackendMessage,
-} from "../src/reglages";
+} from "../src/settings";
 
 let folder = "";
 let file = "";
@@ -33,13 +33,13 @@ beforeEach(() => {
   folder = realpathSync(mkdtempSync(path.join(DOSSIER_TEST, "readers-")));
   file = path.join(folder, "config.json");
   writeFileSync(file, "{}");
-  restore = surchargerConfig({ CONFIG_JSON_PATH: file });
-  reinitialiserCaches();
+  restore = overrideConfig({ CONFIG_JSON_PATH: file });
+  resetCaches();
 });
 
 afterEach(() => {
   restore();
-  reinitialiserCaches();
+  resetCaches();
   vi.restoreAllMocks();
 });
 
@@ -64,7 +64,7 @@ describe("local token file: its first line, trimmed", () => {
     const read = ROWS.map(([text], i) => {
       const tokenFile = path.join(folder, `token-${i}`);
       writeFileSync(tokenFile, text);
-      return lireJetonLocal(tokenFile);
+      return readLocalToken(tokenFile);
     });
     expect(read).toEqual(ROWS.map(([, token]) => token));
   });
@@ -87,7 +87,7 @@ describe("database backend messages", () => {
       APP_DB_BACKEND: "Oracle",
       APP_SESSION_SECRET: "a-session-secret-long-enough-for-the-check-0123456789",
     };
-    const { reglages: settings } = calculerReglages(env, {}, folder, file);
+    const { reglages: settings } = computeSettings(env, {}, folder, file);
     expect(settings.DB_BACKEND).toBe("sqlite");
     expect(lines.filter((l) => l.includes("inconnu"))).toEqual([
       '[config] database.backend="oracle" inconnu — SQLite utilisé.\n',
@@ -98,7 +98,7 @@ describe("database backend messages", () => {
 describe("readConfigJson: a writable copy of the file as read", () => {
   it("own keys in file order (integer keys first), a key named __proto__ kept as an own key, non-finite numbers kept", () => {
     writeFileSync(file, '{"b": 1, "2": {"k": [1, {"x": 2}]}, "__proto__": {"p": 1}, "n": NaN}');
-    reinitialiserCaches();
+    resetCaches();
     const copy = readConfigJson();
     expect(Object.keys(copy)).toEqual(["2", "b", "__proto__", "n"]);
     expect(Object.hasOwn(copy, "__proto__")).toBe(true);
@@ -139,7 +139,7 @@ describe("hot reloads assign every key of their group, and only those", () => {
   ];
   it.each(GROUPS)("%s", (_name, reload, group) => {
     writeFileSync(file, JSON.stringify(FILE));
-    reinitialiserCaches();
+    resetCaches();
     const before: Record<string, unknown> = { ...config };
     expect(reload()).toBe(true);
     const after: Record<string, unknown> = { ...config };

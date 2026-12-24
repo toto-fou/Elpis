@@ -5,7 +5,7 @@ import path from "node:path";
 
 import {
   definirFabriqueAgent,
-  reglagesBac,
+  sandboxSettings,
   resetImageLoadState,
   resetUserSandboxCache,
 } from "@elpis/sandbox";
@@ -13,8 +13,8 @@ import type { AgentBac, ArchiveAgent, ArchiveCounts, ArchiveFrame } from "@elpis
 import { creerFauxDocker } from "@elpis/sandbox/test";
 import type { FauxDocker } from "@elpis/sandbox/test";
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { creerIdentite, IDENTITY_HEADER, oublierConfigurationAudit, sign } from "@elpis/security";
+import { overrideConfig } from "@elpis/config";
+import { creerIdentite, IDENTITY_HEADER, forgetAuditConfiguration, sign } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { oublierCachesMe } from "../../src/sandbox/routes-me";
@@ -79,16 +79,16 @@ describe("contrats REST : cycle de vie du bac et instantanés (hôte d'outils r�
     vi.stubEnv("FAUX_DOCKER", docker.etat);
     vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
     vi.stubEnv("ELPIS_AUDIT_DIR", path.join(tmp, "audit"));
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     writeFileSync(
       path.join(tmp, "config.json"),
       JSON.stringify({ executors: { network_profiles: PROFILS } }),
     );
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       SANDBOX_DIR: path.join(tmp, "sb"),
       CONFIG_JSON_PATH: path.join(tmp, "config.json"),
     });
-    reglagesBac.attenteCreationMs = 0;
+    sandboxSettings.creationWaitMs = 0;
     h = await hoteTest();
     definirFabriqueAgent((): AgentBac => ({
       hello: async () => ({}),
@@ -103,11 +103,11 @@ describe("contrats REST : cycle de vie du bac et instantanés (hôte d'outils r�
   afterEach(async () => {
     await h.fermer();
     definirFabriqueAgent(null);
-    reglagesBac.attenteCreationMs = 800;
+    sandboxSettings.creationWaitMs = 800;
     resetUserSandboxCache();
     resetImageLoadState();
     oublierCachesMe();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     restaurer();
     vi.unstubAllEnvs();
     nettoyer();

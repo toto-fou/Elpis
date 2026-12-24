@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { readUserSettings } from "@elpis/auth";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -28,7 +28,7 @@ let uid: number;
 
 beforeAll(() => {
   folder = mkdtempSync(join(tmpdir(), "elpis-protections-"));
-  restore = surchargerConfig({ CONFIG_JSON_PATH: join(folder, "config.json") });
+  restore = overrideConfig({ CONFIG_JSON_PATH: join(folder, "config.json") });
 });
 afterAll(() => {
   restore();
@@ -38,7 +38,7 @@ beforeEach(async () => {
   writeFileSync(join(folder, "config.json"), JSON.stringify({ image: { enabled: true, url: "http://h" } }));
   invalidateConfigCache();
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   uid = await t.base.insertId(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at, settings_json) VALUES ('alice', 's', 'h', 0, '{}')",
     [],

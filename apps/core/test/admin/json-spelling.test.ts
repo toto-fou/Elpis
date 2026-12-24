@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -35,7 +35,7 @@ let restore: () => void;
 beforeAll(() => {
   folder = mkdtempSync(join(tmpdir(), "elpis-admin-json-"));
   file = join(folder, "config.json");
-  restore = surchargerConfig({ CONFIG_JSON_PATH: file });
+  restore = overrideConfig({ CONFIG_JSON_PATH: file });
 });
 
 afterAll(() => {

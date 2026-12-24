@@ -2,7 +2,7 @@
 /** apps/core/test/turn/acces-moteur-illisible.test.ts — préparation d'un tour de chat quand les politiques d'accès aux moteurs sont illisibles : 503 `access_check_failed`, jamais un accès ouvert ; politique lisible qui refuse : 409 `forbidden`. */
 import "../moteur-environnement";
 
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -18,7 +18,7 @@ const DONNEES = { messages: [{ role: "user", content: "Bonjour" }] };
 
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   await t.base.run(
     "INSERT INTO users(id, username, pass_salt, pass_hash, created_at, is_admin) VALUES (?, ?, 's', 'h', 0, 0)",
     [ALICE, "alice"],

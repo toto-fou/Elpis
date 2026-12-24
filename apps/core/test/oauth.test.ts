@@ -9,8 +9,8 @@ import { join } from "node:path";
 import { createUser, dependancesParDefaut } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import { quotePy } from "@elpis/common/legacy";
-import { configView, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { configView, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -78,10 +78,10 @@ describe.each(MOTEURS)("routes OAuth (%s)", (moteur) => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [nom, admin] of V.comptes) await createUser(t.base, nom, `mdp-${nom}`, { isAdmin: admin });
     dossier = mkdtempSync(join(tmpdir(), "elpis-oauth-"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     invalidateConfigCache();
     const auth = { ...dependancesParDefaut(t.base), secret: () => V.secret, maintenant: () => horloge };
     app = await appTest({
@@ -226,9 +226,9 @@ describe("corps des routes OAuth borné avant lecture", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     dossier = mkdtempSync(join(tmpdir(), "elpis-oauth-borne-"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     invalidateConfigCache();
     app = await appTest({
       familles: [

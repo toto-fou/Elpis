@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { aadWebhookRoutine, initialiserBase } from "@elpis/db";
+import { aadWebhookRoutine, initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { cleCoffre, configurerCoffre, dechiffrerSecret } from "@elpis/security";
@@ -47,7 +47,7 @@ describe.each(ENGINES)("secret de webhook des routines dans le coffre (%s)", (en
     dir = mkdtempSync(join(tmpdir(), "elpis-webhook-coffre-"));
     vault();
     t = ouvrirBaseDeTest(engine);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     uid = await t.base.insertId(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('alice', '', '', 0)",
     );

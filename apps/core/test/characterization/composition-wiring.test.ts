@@ -5,14 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetAuditConfiguration } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Composition } from "../../src/composition";
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import type { CoreContext, CoreModule } from "../../src/core-module";
 import { BRIDGE } from "../../src/relay/routes";
 import { metricsEngine } from "../../src/observability/routes";
@@ -50,14 +50,14 @@ beforeAll(() => {
 afterAll(() => {
   if (auditAvant === undefined) delete process.env["ELPIS_AUDIT_DIR"];
   else process.env["ELPIS_AUDIT_DIR"] = auditAvant;
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(auditIsole, { recursive: true, force: true });
 });
 
 beforeEach(async () => {
   installed.length = 0;
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
 });
 
 afterEach(async () => {
@@ -82,7 +82,7 @@ const dep = (): DependancesAuth & DependancesJetons => ({
 });
 
 const compose = (mode: "main" | "admin", modules: readonly CoreModule[]): Promise<Composition> =>
-  composer(mode, t.base, journalMuet, dep(), { modules });
+  composeCore(mode, t.base, journalMuet, dep(), { modules });
 
 /** A module that hands the context of the composition to the test. */
 function spy(): { module: CoreModule; ctx: () => CoreContext } {

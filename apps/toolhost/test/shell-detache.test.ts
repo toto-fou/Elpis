@@ -15,7 +15,7 @@ import type { AppuisJobs } from "../src/mcp/shell/jobs/outil";
 import { reglagesVeille, VeilleurJobs } from "../src/mcp/shell/jobs/veilleur";
 import { outilsShell } from "../src/mcp/shell/outil";
 import type { AppuisShell } from "../src/mcp/shell/outil";
-import { ClientRappel } from "../src/rappel";
+import { CallbackClient } from "../src/callback";
 import { journalMuet, SVC } from "./aides";
 import { FauxCore } from "./faux-core-jobs";
 
@@ -30,7 +30,7 @@ let nettoyer: () => void = () => undefined;
 let test: BacTest;
 let agent: AgentClient;
 let core: FauxCore;
-let rappel: ClientRappel;
+let rappel: CallbackClient;
 let veilleur: VeilleurJobs;
 const audits: Dict[] = [];
 const groupes: number[] = [];
@@ -42,7 +42,7 @@ beforeEach(async () => {
   agent = new AgentClient(test);
   core = new FauxCore();
   await core.demarrer();
-  rappel = new ClientRappel({ appUrl: core.url, jeton: SVC, journal: journalMuet });
+  rappel = new CallbackClient({ appUrl: core.url, jeton: SVC, journal: journalMuet });
   Object.assign(reglagesVeille, {
     repriseMinMs: 50,
     repriseMaxMs: 200,

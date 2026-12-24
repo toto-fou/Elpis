@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/observability/usage-cache.test.ts — widgets du cache sur des tours connus (SQLite, PostgreSQL si configuré) : entrée en trois parts (lu, écrit, hors cache) et requêtes servies par le cache. */
 import type { Dict } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { ContexteMetriques, Fournisseur } from "../../src/observability/providers/base";
-import { fournisseursMoteur } from "../../src/observability/providers/moteur";
+import { engineProviders } from "../../src/observability/providers/engine";
 import { fournisseursUsage } from "../../src/observability/providers/usage";
 import { recordUsage } from "../../src/observability/usage-registre";
 
@@ -23,7 +23,7 @@ const TOURS: readonly [number, string, number, number, number, number, number, n
 ];
 
 function widget(id: string): Fournisseur {
-  const f = [...fournisseursUsage(), ...fournisseursMoteur()].find((p) => p.id === id);
+  const f = [...fournisseursUsage(), ...engineProviders()].find((p) => p.id === id);
   if (f === undefined) throw new Error(id);
   return f;
 }
@@ -39,7 +39,7 @@ describe.each(MOTEURS)("widgets du cache (%s)", (moteur) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(MAINTENANT * 1000);
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [age, model, entree, lu, ecrit, sortie, reflexion, mesurees, servies] of TOURS)
       await recordUsage(t.base, {
         ts: MAINTENANT - age,

@@ -5,14 +5,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { dependancesParDefaut } from "@elpis/auth";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerFamilleAdminSecurite } from "../../src/admin/routes-securite";
+import { createAdminSecurityFamily } from "../../src/admin/routes-security";
 import { faitsParDefaut } from "../../src/admin/vue";
 import { journalMuet } from "../aides";
 
@@ -25,9 +25,9 @@ let n = 0;
 
 beforeAll(async () => {
   dir = mkdtempSync(path.join(tmpdir(), "elpis-security-view-"));
-  restore = surchargerConfig({ CONFIG_JSON_PATH: path.join(dir, "config.json"), DATA_DIR: dir });
+  restore = overrideConfig({ CONFIG_JSON_PATH: path.join(dir, "config.json"), DATA_DIR: dir });
   db = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(db.base);
+  await initDb(db.base);
 });
 afterAll(async () => {
   restore();
@@ -43,7 +43,7 @@ function store(file: unknown): void {
 /** The reply of a GET route of the security family for the stored `file`; a failure gives its name. */
 async function get(chemin: string, file: unknown): Promise<unknown> {
   store(file);
-  const family = creerFamilleAdminSecurite({
+  const family = createAdminSecurityFamily({
     base: db.base,
     auth: dependancesParDefaut(db.base),
     journal: journalMuet,

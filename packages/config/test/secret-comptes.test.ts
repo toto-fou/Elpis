@@ -15,7 +15,7 @@ import {
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { calculerReglages } from "../src/reglages";
+import { computeSettings } from "../src/settings";
 
 const RACINE = realpathSync(path.resolve(import.meta.dirname, "..", "..", ".."));
 const FORT = `fort-${"a".repeat(64)}`;
@@ -38,7 +38,7 @@ function demarrer(base: string, env: Record<string, string> = {}) {
   }) as typeof process.stderr.write);
   try {
     const env2 = { APP_DB_PATH: path.join(base, "app.db"), ...env };
-    const { reglages } = calculerReglages(env2, {}, RACINE, path.join(base, "config.json"));
+    const { reglages } = computeSettings(env2, {}, RACINE, path.join(base, "config.json"));
     return { secret: reglages.SESSION_SECRET, erreurs };
   } finally {
     espion.mockRestore();
@@ -144,7 +144,7 @@ describe("APP_SESSION_SECRET_FILE (fichier explicite, lu seulement)", () => {
         APP_DB_PATH: path.join(base, "app.db"),
         APP_SESSION_SECRET_FILE: explicite,
       };
-      expect(() => calculerReglages(env, {}, RACINE, path.join(base, "config.json"))).toThrow(
+      expect(() => computeSettings(env, {}, RACINE, path.join(base, "config.json"))).toThrow(
         "APP_SESSION_SECRET_FILE",
       );
     } finally {
@@ -179,7 +179,7 @@ describe("APP_SESSION_SECRET_FILE (fichier explicite, lu seulement)", () => {
     }) as typeof process.stderr.write);
     try {
       for (let i = 0; i < 2; i++) {
-        const { reglages } = calculerReglages(
+        const { reglages } = computeSettings(
           { ...env, APP_SESSION_SECRET_FILE: explicite },
           { app: { session_secret: FORT } },
           RACINE,
@@ -187,7 +187,7 @@ describe("APP_SESSION_SECRET_FILE (fichier explicite, lu seulement)", () => {
         );
         expect(reglages.SESSION_SECRET).toBe(SECRET_FICHIER);
       }
-      const { reglages } = calculerReglages(
+      const { reglages } = computeSettings(
         env,
         { app: { session_secret: FORT } },
         RACINE,

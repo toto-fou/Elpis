@@ -9,8 +9,8 @@ import { join } from "node:path";
 import { mergeUserSettings } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -74,9 +74,9 @@ describe("the request body of a turn", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 29, 12));
     dir = mkdtempSync(join(tmpdir(), "elpis-turn-body-char-"));
-    restore = surchargerConfig({ DB_PATH: join(dir, "user_db", "app.db") });
+    restore = overrideConfig({ DB_PATH: join(dir, "user_db", "app.db") });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     brancherLlm(t.base);
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES('alice','s','h',0,0)",

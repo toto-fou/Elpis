@@ -7,24 +7,24 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { createUser, getUserSettings, mergeUserSettings } from "@elpis/auth";
-import { reglagesBac, resetImageLoadState, resetUserSandboxCache } from "@elpis/sandbox";
+import { sandboxSettings, resetImageLoadState, resetUserSandboxCache } from "@elpis/sandbox";
 import { creerFauxDocker } from "@elpis/sandbox/test";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { composer as composerCore, creerApp, Journal } from "@elpis/core";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { composeCore as composerCore, creerApp, Journal } from "@elpis/core";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 import { configurerCoffre } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { AgentClient, arreterRelais, runNetwork } from "../../src/files";
+import { AgentClient, stopRelays, runNetwork } from "../../src/files";
 
 import { createConnector, remplacerBase } from "@elpis/core/test";
 import { BacTest, PYTHON } from "../files/aides";
 import { BASIC, demarrerAmont, git, JETON } from "../files/amont-git";
-import { ClientRappel } from "../../src/rappel";
+import { CallbackClient } from "../../src/callback";
 import { configTest, hoteTest, journalMuet, SVC } from "../aides";
 import type { HoteTest } from "../aides";
 
@@ -74,19 +74,19 @@ describe("core TS → hôte TS", () => {
     );
     vi.stubEnv("APP_MCP_MANIFEST", path.join(dossier, "mcp.json"));
     vi.stubEnv("ELPIS_AUDIT_DIR", path.join(dossier, "audit"));
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       CONFIG_JSON_PATH: path.join(dossier, "config.json"),
       SANDBOX_DIR: path.join(dossier, "sb"),
     });
     invalidateConfigCache();
-    oublierManifeste();
+    forgetManifest();
     configurerCoffre({
       cleEnv: randomBytes(32).toString("base64"),
       systeme: path.join(dossier, "absente.key"),
       repli: path.join(dossier, ".vault.key"),
     });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     uid = await createUser(t.base, "alice", "mdp-alice-hote-ts", { isAdmin: 0 });
     remplacerBase(t.base);
     const composition = await composerCore("main", t.base, journalCore);
@@ -99,14 +99,14 @@ describe("core TS → hôte TS", () => {
     try {
       resetUserSandboxCache();
       resetImageLoadState();
-      reglagesBac.attenteCreationMs = 800;
+      sandboxSettings.creationWaitMs = 800;
       app?.server.closeAllConnections();
       await app?.close();
       await h?.fermer();
     } finally {
       vi.unstubAllEnvs();
       remplacerBase(undefined);
-      oublierManifeste();
+      forgetManifest();
       restaurer?.();
       invalidateConfigCache();
       await t?.fermer();
@@ -142,7 +142,7 @@ describe("core TS → hôte TS", () => {
   }, 30_000);
 
   it("rappels de l'hôte vers l'API interne du core TS : identité du compte, jeton de service exigé", async () => {
-    const rappel = new ClientRappel({ appUrl: core, jeton: SVC, journal: journalMuet });
+    const rappel = new CallbackClient({ appUrl: core, jeton: SVC, journal: journalMuet });
     expect(await rappel.identityForUsername("alice")).toEqual({
       user_id: uid,
       username: "alice",
@@ -150,7 +150,7 @@ describe("core TS → hôte TS", () => {
       is_admin: false,
     });
     expect(await rappel.identityForUsername("inconnu")).toBeNull();
-    const faux = new ClientRappel({ appUrl: core, jeton: "faux", journal: journalMuet });
+    const faux = new CallbackClient({ appUrl: core, jeton: "faux", journal: journalMuet });
     expect(await faux.identityForUsername("alice")).toBeNull();
   }, 30_000);
   it("bac : /api/sandbox/me relayé par main vers l'hôte TS ; choix du profil enregistré par main ; imposition de l'admin appliquée par l'hôte", async () => {
@@ -158,7 +158,7 @@ describe("core TS → hôte TS", () => {
     vi.stubEnv("PATH", `${docker.bin}${path.delimiter}${process.env["PATH"] ?? ""}`);
     vi.stubEnv("FAUX_DOCKER", docker.etat);
     vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
-    reglagesBac.attenteCreationMs = 0;
+    sandboxSettings.creationWaitMs = 0;
     const r = await fetch(`${core}/api/login-lite`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -235,7 +235,7 @@ describe("core TS → hôte TS", () => {
       const url = amont.url.replace("/depot.git", "/org/depot.git");
       const bac = new BacTest(dossier, "alice");
       const agent = new AgentClient(bac);
-      const rappel = new ClientRappel({ appUrl: core, jeton: SVC, journal: journalMuet });
+      const rappel = new CallbackClient({ appUrl: core, jeton: SVC, journal: journalMuet });
       const hote = url.slice("http://".length, url.indexOf("/", "http://".length));
       const libre = async (): Promise<{ motif: null; adresses: null }> => ({ motif: null, adresses: null });
       try {
@@ -258,7 +258,7 @@ describe("core TS → hôte TS", () => {
         expect(r.ok).toBe(false);
         expect(amont.vus.every(([, , a]) => a === undefined)).toBe(true);
         await createConnector(t.base, uid, "gitea", hote, { token: JETON, username: "u" }, acteur);
-        rappel.viderCache();
+        rappel.clearCache();
         expect(await rappel.gitCredential({ user_id: uid, username: "mallory" }, url)).toBeNull();
         amont.vus.length = 0;
         r = await runNetwork(agent, "", ["clone", "-q", "--", url, "avec"], {
@@ -273,29 +273,29 @@ describe("core TS → hôte TS", () => {
       } finally {
         await amont.fermer();
         await bac.arreter();
-        await arreterRelais();
+        await stopRelays();
       }
     },
     60_000,
   );
 
   it("desktop call-backs: anchors in the name of the account of the envelope the host signs", async () => {
-    const rappel = new ClientRappel({ appUrl: core, jeton: SVC, journal: journalMuet });
+    const rappel = new CallbackClient({ appUrl: core, jeton: SVC, journal: journalMuet });
     const alice = { user_id: uid, username: "alice" };
     const anchor = { auto_id: "saveBtn", role: "button", center: [8, 5] };
-    expect(await rappel.noterAncre(alice, "vm1", "enregistrer", anchor)).toBe(true);
-    expect(await rappel.ancre(alice, "vm1", "enregistrer")).toEqual(anchor);
-    expect(await rappel.ancre(alice, "vm2", "enregistrer")).toBeNull();
-    expect(await rappel.noterAncre({ user_id: uid, username: "mallory" }, "vm1", "x", anchor)).toBe(false);
-    const wrong = new ClientRappel({ appUrl: core, jeton: "faux", journal: journalMuet });
-    expect(await wrong.noterAncre(alice, "vm1", "x", anchor)).toBe(false);
+    expect(await rappel.saveAnchor(alice, "vm1", "enregistrer", anchor)).toBe(true);
+    expect(await rappel.anchor(alice, "vm1", "enregistrer")).toEqual(anchor);
+    expect(await rappel.anchor(alice, "vm2", "enregistrer")).toBeNull();
+    expect(await rappel.saveAnchor({ user_id: uid, username: "mallory" }, "vm1", "x", anchor)).toBe(false);
+    const wrong = new CallbackClient({ appUrl: core, jeton: "faux", journal: journalMuet });
+    expect(await wrong.saveAnchor(alice, "vm1", "x", anchor)).toBe(false);
   }, 30_000);
 
   it("rappels git de l'hôte : identifiant saisi au clone de l'éditeur écrit dans le coffre par le core, PR demandée au core au nom du compte signé", async () => {
-    const rappel = new ClientRappel({ appUrl: core, jeton: SVC, journal: journalMuet });
+    const rappel = new CallbackClient({ appUrl: core, jeton: SVC, journal: journalMuet });
     const alice = { user_id: uid, username: "alice" };
     expect(
-      await rappel.enregistrerIdentifiantGit(alice, "https://GitLab.Example:3000/o/r.git", "moi", "pat-e2e"),
+      await rappel.saveGitCredential(alice, "https://GitLab.Example:3000/o/r.git", "moi", "pat-e2e"),
     ).toBe(true);
     const ligne = await t.base.get<Record<string, unknown>>(
       "SELECT id, provider_type, host, token_enc, token_scheme, secret_id FROM git_connectors WHERE host=?",
@@ -309,13 +309,13 @@ describe("core TS → hôte TS", () => {
     });
     // Serveur déjà pris, chemin sans portée possible : rien d'office ; tout le serveur demandé, son compte est rafraîchi.
     const illisible = "https://gitlab.example:3000/o//r.git";
-    expect(await rappel.enregistrerIdentifiantGit(alice, illisible, "moi", "pat-neuf")).toBe(false);
-    expect(await rappel.enregistrerIdentifiantGit(alice, illisible, "moi", "pat-neuf", "")).toBe(true);
+    expect(await rappel.saveGitCredential(alice, illisible, "moi", "pat-neuf")).toBe(false);
+    expect(await rappel.saveGitCredential(alice, illisible, "moi", "pat-neuf", "")).toBe(true);
     expect(
       await t.base.get("SELECT COUNT(*) AS n FROM git_connectors WHERE host=?", ["gitlab.example:3000"]),
     ).toEqual({ n: 1 });
     expect(
-      await rappel.enregistrerIdentifiantGit(
+      await rappel.saveGitCredential(
         { user_id: uid, username: "mallory" },
         "https://autre.example/o/r.git",
         "moi",
@@ -331,18 +331,18 @@ describe("core TS → hôte TS", () => {
       body: "",
       draft: true,
     };
-    expect(await rappel.ouvrirPr({ user_id: uid, username: "alice" }, demande)).toEqual({
+    expect(await rappel.openPr({ user_id: uid, username: "alice" }, demande)).toEqual({
       outcome: "fallback",
       provider: "github",
       host: "github.com",
       fallback_url: "https://github.com/o/r/compare/main...agent/x-0123abcd?expand=1",
     });
-    expect(await rappel.ouvrirPr({ user_id: uid, username: "mallory" }, demande)).toEqual({
+    expect(await rappel.openPr({ user_id: uid, username: "mallory" }, demande)).toEqual({
       outcome: "rejected",
       status: 403,
     });
-    const faux = new ClientRappel({ appUrl: core, jeton: "faux", journal: journalMuet });
-    expect(await faux.ouvrirPr({ user_id: uid, username: "alice" }, demande)).toEqual({
+    const faux = new CallbackClient({ appUrl: core, jeton: "faux", journal: journalMuet });
+    expect(await faux.openPr({ user_id: uid, username: "alice" }, demande)).toEqual({
       outcome: "rejected",
       status: 401,
     });

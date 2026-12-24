@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/composition.ts — composition de l'hôte : configuration, familles natives, client de rappel, familles de routes et tâches du cycle de vie. */
+/** apps/toolhost/src/composition.ts — composition of the host: configuration, native families, callback client, route families and lifecycle tasks. */
 import { setTimeout as attendre } from "node:timers/promises";
 
 import {
@@ -21,16 +21,16 @@ import type { BacDuCompte } from "./apercu-fichiers";
 import { creerFamilleBac } from "./sandbox/famille";
 import { baseHote } from "./base-hote";
 import { installerInvalidationUsage } from "./sandbox/instantanes";
-import { creerFamilleCaptures } from "./captures";
+import { createScreenshotFamily } from "./captures";
 import { creerFamilleTrames } from "./trames";
 import type { ToolhostConfig } from "./config";
 import type { CycleDeVie } from "./cycle";
 import { arreterFilsCalcul } from "./files/calcul-execution";
-import { BAC_REGISTRE } from "./files/commun";
-import type { BacFichiers } from "./files/commun";
+import { REGISTRY_SANDBOX } from "./files/common";
+import type { FilesSandbox } from "./files/common";
 import { arreterPerimesAuDemarrage, boucleBalayage } from "./files/entretien";
-import { installerMetrique } from "./files/ecriture";
-import { creerFamilleFichiers } from "./files/famille";
+import { installMetric } from "./files/write";
+import { createFilesFamily } from "./files/family";
 import { metriqueHote } from "./files/metrique";
 import { boucleRepriseAx } from "./import-ax";
 import type { Journal } from "./journal";
@@ -44,9 +44,9 @@ import type { FabriqueNative, ServiceNatif } from "./mcp/natives";
 import { FABRIQUES_NATIVES } from "./mcp/registre";
 import { closeBrowserRelays, instanceAuthority } from "./mcp/browser/sandbox-service";
 import { arreterWorkerOffice } from "./mcp/office/famille";
-import { arreterOffice } from "./office/apercu";
-import { ClientRappel } from "./rappel";
-import { creerFamilleSocle } from "./socle";
+import { stopOffice } from "./office/preview";
+import { CallbackClient } from "./callback";
+import { createBaseFamily } from "./base";
 import { Terminaux } from "./terminal/pty";
 import { baseDuTerminal, installerUsageTerminal, usageBranchee } from "./terminal/quota";
 import type { LanceurPty } from "./terminal/pty";
@@ -54,98 +54,98 @@ import { creerFamilleTerminal } from "./terminal/routes";
 import { SessionsTerminal } from "./terminal/sessions";
 import { estErreurAnnulation } from "@elpis/common";
 
-/** `_local_cleanup_loop` : PTY inactifs et sessions abandonnées balayés toutes les 5 min. */
-const NETTOYAGE_TERMINAUX_MS = 5 * 60_000;
+/** `_local_cleanup_loop`: idle PTYs and abandoned sessions are swept every 5 min. */
+const TERMINAL_SWEEP_MS = 5 * 60_000;
 
-export interface OptionsComposition {
+export interface CompositionOptions {
   readonly journal: Journal;
   readonly cycle?: CycleDeVie;
-  readonly delaiConnexionMs?: number;
-  readonly demarreA?: number;
-  /** IP du conteneur pour l'aperçu ; défaut : `ipConteneurApercu` de @elpis/sandbox (tests : doublure). */
-  readonly ipConteneurApercu?: IpConteneurApercu;
-  /** Dossier de travail et agent du conteneur du compte ; défaut : `BAC_DU_COMPTE` (@elpis/sandbox). */
-  readonly bacDuCompte?: BacDuCompte;
-  /** Base des sessions du terminal (tests) ; sinon `baseHote()`, ouverte au démarrage. */
-  readonly base?: Base;
-  readonly lanceurPty?: LanceurPty;
-  readonly maxPtyParCompte?: number;
-  /** Remise à jour du conteneur avant d'ouvrir un terminal, qui rend le durcissement attendu (tests) ; défaut : celle du bac du compte. */
-  readonly reconcilierPty?: (uid: number, username: string) => Promise<boolean>;
-  /** Familles natives connues ; défaut : celles portées en TS (registre). */
+  readonly connectTimeoutMs?: number;
+  readonly startedAt?: number;
+  /** Container IP for the preview; default: `ipConteneurApercu` of @elpis/sandbox (tests: a double). */
+  readonly previewContainerIp?: IpConteneurApercu;
+  /** Work folder and agent of the account's container; default: `BAC_DU_COMPTE` (@elpis/sandbox). */
+  readonly accountSandbox?: BacDuCompte;
+  /** Database of the terminal sessions (tests); else `baseHote()`, opened at startup. */
+  readonly db?: Base;
+  readonly ptySpawner?: LanceurPty;
+  readonly maxPtyPerAccount?: number;
+  /** Brings the container up to date before a terminal opens, and returns the expected hardening (tests); default: that of the account's sandbox. */
+  readonly reconcilePty?: (uid: number, username: string) => Promise<boolean>;
+  /** Known native families; default: those ported to TS (registry). */
   readonly natives?: Readonly<Record<string, FabriqueNative>>;
-  /** Bac et agent du compte des routes de fichiers ; défaut : registre de @elpis/sandbox (tests : bac sans conteneur). */
-  readonly bacFichiers?: BacFichiers;
+  /** Sandbox and agent of the account for the file routes; default: the @elpis/sandbox registry (tests: a sandbox without container). */
+  readonly filesSandbox?: FilesSandbox;
 }
 
 export interface Composition {
   readonly tc: ToolhostConfig;
-  readonly familles: Famille[];
-  readonly natif: ServiceNatif | null;
-  readonly rappel: ClientRappel;
-  readonly terminaux: Terminaux;
+  readonly families: Famille[];
+  readonly native: ServiceNatif | null;
+  readonly callback: CallbackClient;
+  readonly terminals: Terminaux;
   readonly sessions: SessionsTerminal;
-  /** Un passage du balayage des terminaux (PTY inactifs, lignes abandonnées). */
-  nettoyerTerminaux(): Promise<void>;
-  fermer(): Promise<void>;
+  /** One pass of the terminal sweep (idle PTYs, abandoned rows). */
+  sweepTerminals(): Promise<void>;
+  close(): Promise<void>;
 }
 
-function familleFacade(ctx: ContexteFacade): Famille {
-  const traiter = traiterFacade();
+function facadeFamily(ctx: ContexteFacade): Famille {
+  const handle = traiterFacade();
   return {
     nom: "mcp",
     contexte: contexteFacade(ctx),
-    routes: CHEMINS_FACADE.map((chemin) => ({
+    routes: CHEMINS_FACADE.map((route) => ({
       methode: METHODES,
-      chemin,
+      chemin: route,
       processus: ["toolhost"],
       acces: "mcp",
-      traiter,
+      traiter: handle,
     })),
   };
 }
 
-export function composer(tc: ToolhostConfig, o: OptionsComposition): Composition {
+export function compose(tc: ToolhostConfig, o: CompositionOptions): Composition {
   const agent = new Agent({
-    connect: { timeout: o.delaiConnexionMs ?? 5_000 },
+    connect: { timeout: o.connectTimeoutMs ?? 5_000 },
     headersTimeout: 0,
     bodyTimeout: 0,
     keepAliveTimeout: 4_000,
   });
-  const rappel = new ClientRappel({ appUrl: tc.app_url, jeton: tc.token, journal: o.journal, agent });
-  const veilleur = new VeilleurJobs({
+  const callback = new CallbackClient({ appUrl: tc.app_url, jeton: tc.token, journal: o.journal, agent });
+  const watcher = new VeilleurJobs({
     agent: agentVeilleDuCompte,
-    relais: rappel,
+    relais: callback,
     journal: o.journal,
     ...(o.cycle ? { arret: o.cycle.signalArret } : {}),
   });
-  installerVeilleurJobs(veilleur);
-  const natif = creerServiceNatif({
+  installerVeilleurJobs(watcher);
+  const native = creerServiceNatif({
     tc,
     fabriques: o.natives ?? FABRIQUES_NATIVES,
-    rappel,
+    rappel: callback,
     journal: o.journal,
   });
-  avertirFamillesIgnorees(tc, natif?.familles.map((f) => f.famille) ?? [], o.journal);
-  const facade: ContexteFacade = { natif, journal: o.journal };
+  avertirFamillesIgnorees(tc, native?.familles.map((f) => f.famille) ?? [], o.journal);
+  const facade: ContexteFacade = { natif: native, journal: o.journal };
   definirFabriqueAgent((bac) => new AgentClient(bac));
-  const fixe = o.base;
-  const base = (): Promise<Base> => (fixe === undefined ? baseDuTerminal() : Promise.resolve(fixe));
-  const terminaux = new Terminaux({
+  const fixed = o.db;
+  const db = (): Promise<Base> => (fixed === undefined ? baseDuTerminal() : Promise.resolve(fixed));
+  const terminals = new Terminaux({
     journal: o.journal,
-    ...(o.lanceurPty ? { lanceur: o.lanceurPty } : {}),
-    ...(o.maxPtyParCompte !== undefined ? { maxParCompte: o.maxPtyParCompte } : {}),
-    ...(o.reconcilierPty ? { reconcilier: o.reconcilierPty } : {}),
+    ...(o.ptySpawner ? { lanceur: o.ptySpawner } : {}),
+    ...(o.maxPtyPerAccount !== undefined ? { maxParCompte: o.maxPtyPerAccount } : {}),
+    ...(o.reconcilePty ? { reconcilier: o.reconcilePty } : {}),
   });
-  const sessions = new SessionsTerminal(base);
-  const nettoyerTerminaux = async (): Promise<void> => {
-    terminaux.nettoyerInactifs();
-    const purgees = await sessions.purger();
-    if (purgees) o.journal.info(`[PTY] purged ${purgees} abandoned session row(s) (>7d).`);
+  const sessions = new SessionsTerminal(db);
+  const sweepTerminals = async (): Promise<void> => {
+    terminals.nettoyerInactifs();
+    const purged = await sessions.purger();
+    if (purged) o.journal.info(`[PTY] purged ${purged} abandoned session row(s) (>7d).`);
   };
   installerInvalidationUsage(invalidateSandboxUsage);
-  installerMetrique((nom, valeur, etiquettes) => metriqueHote(o.journal, nom, valeur, etiquettes));
-  installerUsageTerminal((uid, racine, quota) => sandboxUsageBytes(uid, racine, { quotaBytes: quota }));
+  installMetric((metric, value, labels) => metriqueHote(o.journal, metric, value, labels));
+  installerUsageTerminal((uid, root, quota) => sandboxUsageBytes(uid, root, { quotaBytes: quota }));
   const cycle = o.cycle;
   if (cycle !== undefined) {
     cycle.auDemarrage("arrêt des bacs à relancer", () => arreterPerimesAuDemarrage(o.journal), {
@@ -156,11 +156,11 @@ export function composer(tc: ToolhostConfig, o: OptionsComposition): Composition
     });
     cycle.auDemarrage(
       "reprise des anciens identifiants AX dans le coffre",
-      () => boucleRepriseAx(baseHote, rappel, o.journal, cycle.signalArret),
+      () => boucleRepriseAx(baseHote, callback, o.journal, cycle.signalArret),
       { arrierePlan: true },
     );
     cycle.alArret("threads de calcul (remplacements, .docx)", arreterFilsCalcul);
-    cycle.alArret("conversions Office", arreterOffice);
+    cycle.alArret("conversions Office", stopOffice);
     cycle.alArret("worker Office", arreterWorkerOffice);
     cycle.alArret("abonnement docker events", arreterReadinessCache);
     cycle.auDemarrage("autorité du relais du navigateur des bacs", () => {
@@ -174,10 +174,10 @@ export function composer(tc: ToolhostConfig, o: OptionsComposition): Composition
     cycle.alArret("relais des navigateurs des bacs", closeBrowserRelays);
     cycle.auDemarrage(
       "nettoyage des terminaux",
-      () => balayer(nettoyerTerminaux, cycle.signalArret, o.journal),
+      () => sweepLoop(sweepTerminals, cycle.signalArret, o.journal),
       { arrierePlan: true },
     );
-    cycle.alArret("terminaux", () => terminaux.tuerTout());
+    cycle.alArret("terminaux", () => terminals.tuerTout());
     cycle.auDemarrage("port de la jauge du terminal", () => {
       if (!usageBranchee())
         o.journal.warn(
@@ -187,41 +187,47 @@ export function composer(tc: ToolhostConfig, o: OptionsComposition): Composition
   }
   return {
     tc,
-    natif,
-    rappel,
-    familles: [
-      creerFamilleSocle({ tc, natif, ...(o.demarreA !== undefined ? { demarreA: o.demarreA } : {}) }),
+    native,
+    callback,
+    families: [
+      createBaseFamily({ tc, native, ...(o.startedAt !== undefined ? { startedAt: o.startedAt } : {}) }),
       creerFamilleBac({ journal: o.journal, ...(cycle ? { arret: cycle.signalArret } : {}) }),
-      creerFamilleCaptures({ journal: o.journal }),
+      createScreenshotFamily({ journal: o.journal }),
       creerFamilleTrames({ journal: o.journal }),
-      creerFamilleApercuFichiers(o.bacDuCompte ?? o.bacFichiers ?? BAC_DU_COMPTE),
+      creerFamilleApercuFichiers(o.accountSandbox ?? o.filesSandbox ?? BAC_DU_COMPTE),
       creerFamilleMandataireApercu({
         journal: o.journal,
-        ipConteneur: o.ipConteneurApercu ?? ipConteneurApercu,
+        ipConteneur: o.previewContainerIp ?? ipConteneurApercu,
       }),
-      creerFamilleTerminal({ terminaux, sessions, base, journal: o.journal, arret: cycle?.signalArret }),
-      creerFamilleFichiers({
-        bac: o.bacFichiers ?? BAC_REGISTRE,
-        rappel,
+      creerFamilleTerminal({
+        terminaux: terminals,
+        sessions,
+        base: db,
+        journal: o.journal,
+        arret: cycle?.signalArret,
+      }),
+      createFilesFamily({
+        bac: o.filesSandbox ?? REGISTRY_SANDBOX,
+        rappel: callback,
         journal: o.journal,
         ...(cycle ? { arret: cycle.signalArret } : {}),
       }),
-      creerFamilleJobs({ veilleur: () => veilleur }),
-      familleFacade(facade),
+      creerFamilleJobs({ veilleur: () => watcher }),
+      facadeFamily(facade),
     ],
-    terminaux,
+    terminals,
     sessions,
-    nettoyerTerminaux,
-    async fermer() {
-      veilleur.arreter();
+    sweepTerminals,
+    async close() {
+      watcher.arreter();
       installerVeilleurJobs(null);
-      await natif?.fermer();
+      await native?.fermer();
       await arreterWorkerOffice();
       arreterReadinessCache();
       definirFabriqueAgent(null);
-      terminaux.tuerTout();
+      terminals.tuerTout();
       installerInvalidationUsage(null);
-      installerMetrique(null);
+      installMetric(null);
       installerUsageTerminal(null);
       await arreterFilsCalcul();
       await agent.destroy();
@@ -229,18 +235,18 @@ export function composer(tc: ToolhostConfig, o: OptionsComposition): Composition
   };
 }
 
-/** Boucle de fond : un balayage toutes les 5 min jusqu'à l'arrêt ; une erreur est journalisée sans arrêter la boucle. */
-async function balayer(passage: () => Promise<void>, arret: AbortSignal, journal: Journal): Promise<void> {
-  while (!arret.aborted) {
+/** Background loop: one sweep every 5 min until shutdown; an error is logged without stopping the loop. */
+async function sweepLoop(pass: () => Promise<void>, stop: AbortSignal, journal: Journal): Promise<void> {
+  while (!stop.aborted) {
     try {
-      await attendre(NETTOYAGE_TERMINAUX_MS, undefined, { signal: arret, ref: false });
+      await attendre(TERMINAL_SWEEP_MS, undefined, { signal: stop, ref: false });
     } catch (e) {
-      if (!arret.aborted && !estErreurAnnulation(e))
+      if (!stop.aborted && !estErreurAnnulation(e))
         journal.warn(`[CLEANUP] idle terminal sweep stopped: ${e instanceof Error ? e.name : "error"}`);
       return;
     }
     try {
-      await passage();
+      await pass();
     } catch (e) {
       journal.warn(`[CLEANUP] _cleanup_idle_terminals: ${e instanceof Error ? e.message : String(e)}`);
     }

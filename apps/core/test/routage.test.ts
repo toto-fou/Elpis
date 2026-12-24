@@ -8,13 +8,13 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { composer } from "../src/composition";
+import { composeCore } from "../src/composition";
 import type { ModeApp } from "../src/mode";
 import { appTest, journalMuet } from "./aides";
 
@@ -81,7 +81,7 @@ beforeAll(async () => {
   dossier = mkdtempSync(join(tmpdir(), "elpis-routage-"));
   process.env["APP_MCP_MANIFEST"] = join(dossier, "absent.json");
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   const dep: DependancesAuth & DependancesJetons = {
     base: t.base,
     config: () => ({}),
@@ -97,7 +97,7 @@ beforeAll(async () => {
     maintenant: () => 1_791_331_200,
   };
   for (const mode of ["main", "admin"] as const) {
-    const c = await composer(mode, t.base, journalMuet, dep);
+    const c = await composeCore(mode, t.base, journalMuet, dep);
     const app = await appTest({ ...c, mode });
     await app.listen({ port: 0, host: "127.0.0.1" });
     apps[mode] = { app, port: (app.server.address() as AddressInfo).port };

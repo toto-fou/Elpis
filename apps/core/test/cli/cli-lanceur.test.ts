@@ -4,11 +4,11 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { cheminsDeDonnees, fsLocal, reglage } from "../../src/cli/diagnostic";
-import { chemins, ecritures, QUESTIONS, repondre } from "../../src/cli/lanceur";
+import { dataPaths, fsLocal, printSetting } from "../../src/cli/diagnostic";
+import { configPaths, writeFolders, QUESTIONS, answerQuestion } from "../../src/cli/launcher";
 
 /** Questions enregistrées (`ecritures` et `chemins` ont leurs propres tests plus bas). */
 const FIGEES = QUESTIONS.filter((q) => q !== "ecritures" && q !== "chemins");
@@ -47,13 +47,13 @@ describe("réglages du lanceur", () => {
       const contenu = V.configs[c.config];
       const sources = {
         env: { APP_CONFIG_PATH: chemin, ...c.env },
-        existe: (p: string) => (p.endsWith(".service") ? c.unites.includes(p) : existsSync(p)),
+        exists: (p: string) => (p.endsWith(".service") ? c.unites.includes(p) : existsSync(p)),
       };
       if (contenu === null || contenu === undefined) {
         if (existsSync(chemin)) unlinkSync(chemin);
       } else writeFileSync(chemin, contenu, "utf-8");
       for (const q of FIGEES) {
-        const obtenue = repondre(q, sources);
+        const obtenue = answerQuestion(q, sources);
         const voulue = c.reponses[q];
         if (obtenue !== voulue)
           ecarts.push({ config: contenu, env: c.env, unites: c.unites, q, obtenue, voulue });
@@ -67,7 +67,7 @@ describe("dossiers d'écriture hors du dépôt", () => {
   const avec = (conf: unknown, env: Record<string, string> = {}): string => {
     const chemin = join(dossier, "ecritures.json");
     writeFileSync(chemin, JSON.stringify(conf), "utf-8");
-    return ecritures({ env: { APP_CONFIG_PATH: chemin, ...env } });
+    return writeFolders({ env: { APP_CONFIG_PATH: chemin, ...env } });
   };
 
   it("cache Office, historique des fichiers et destination montée, chemins absolus seulement", () => {
@@ -94,14 +94,14 @@ describe("dossiers d'écriture hors du dépôt", () => {
       '{"llm": {"temperature": NaN}, "office_preview": {"cache_dir": "/srv/o"}}',
       "utf-8",
     );
-    expect(ecritures({ env: { APP_CONFIG_PATH: chemin } })).toBe("toolhost\t/srv/o");
+    expect(writeFolders({ env: { APP_CONFIG_PATH: chemin } })).toBe("toolhost\t/srv/o");
   });
 
   it("chemins de config.json pour les avertissements d'un compte par service : valeur à caractère de contrôle écartée", () => {
     const chemin = join(dossier, "chemins.json");
     const lire = (conf: unknown): string => {
       writeFileSync(chemin, JSON.stringify(conf), "utf-8");
-      return chemins({ env: { APP_CONFIG_PATH: chemin } });
+      return configPaths({ env: { APP_CONFIG_PATH: chemin } });
     };
     expect(lire({})).toBe("");
     expect(
@@ -116,7 +116,7 @@ describe("dossiers d'écriture hors du dépôt", () => {
       "app.db_path\tdonnees/app.db",
       "backup.remote.dest_path\t/mnt/s",
     ]);
-    expect(repondre("chemins", { env: { APP_CONFIG_PATH: join(dossier, "absent.json") } })).toBe("");
+    expect(answerQuestion("chemins", { env: { APP_CONFIG_PATH: join(dossier, "absent.json") } })).toBe("");
   });
 });
 
@@ -130,7 +130,7 @@ describe("contrôles du doctor", () => {
   });
 
   it("dossiers de données : base, bacs, mémoire, skills, historique, exécution", () => {
-    const r = surchargerConfig({
+    const r = overrideConfig({
       DB_PATH: "/i/user_db/app.db",
       SANDBOX_DIR: "/i/sb",
       MEMORY_DIR: "/i/sb",
@@ -139,7 +139,7 @@ describe("contrôles du doctor", () => {
       DATA_DIR: "/i",
     });
     try {
-      expect(cheminsDeDonnees({})).toEqual([
+      expect(dataPaths({})).toEqual([
         "/i/user_db",
         "/i/sb",
         "/i/sb",
@@ -147,9 +147,10 @@ describe("contrôles du doctor", () => {
         "/i/user_skills",
         "/i/user_db/file_history",
       ]);
-      expect(
-        cheminsDeDonnees({ APP_FILE_HISTORY_DIR: "/h//", ELPIS_RUNTIME_DIR: " /run/e/ " }).slice(5),
-      ).toEqual(["/h//", "/run/e/"]);
+      expect(dataPaths({ APP_FILE_HISTORY_DIR: "/h//", ELPIS_RUNTIME_DIR: " /run/e/ " }).slice(5)).toEqual([
+        "/h//",
+        "/run/e/",
+      ]);
     } finally {
       r();
     }
@@ -161,12 +162,12 @@ describe("contrôles du doctor", () => {
       sortie: (t: string) => void sorties.push(t),
       erreur: (t: string) => void sorties.push(`!${t}`),
     };
-    const r = surchargerConfig({ SANDBOX_DIR: "/i/sb", DB_BACKEND: "mariadb" });
+    const r = overrideConfig({ SANDBOX_DIR: "/i/sb", DB_BACKEND: "mariadb" });
     try {
-      expect(reglage("SANDBOX_DIR", s)).toBe(0);
-      expect(reglage("base-retiree", s)).toBe(0);
-      expect(reglage("DB_PORT", s)).toBe(2);
-      expect(reglage("inconnu", s)).toBe(2);
+      expect(printSetting("SANDBOX_DIR", s)).toBe(0);
+      expect(printSetting("base-retiree", s)).toBe(0);
+      expect(printSetting("DB_PORT", s)).toBe(2);
+      expect(printSetting("inconnu", s)).toBe(2);
     } finally {
       r();
     }

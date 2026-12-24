@@ -4,24 +4,24 @@ import { readFileSync } from "node:fs";
 
 import { base64Strict, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { ErreurCheminBac, feuilleCourte, lexicalRel, stripWorkPrefix, toContainer } from "@elpis/security";
+import { SandboxPathError, shortLeaf, lexicalRel, stripWorkPrefix, toContainer } from "@elpis/security";
 import { parseRepoUrl, RelayRefused } from "@elpis/sandbox/shared";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
   AgentError,
-  bilanArchive,
-  decalagesEntre,
-  entreeValide,
-  lignesNdjson,
+  archiveReport,
+  offsetsBetween,
+  checkEntry,
+  ndjsonLines,
   parseFrame,
-  relSous,
-  tramesArchive,
+  isUnder,
+  archiveFrames,
 } from "../../src/files/agent";
 import { archiveDoneSchema, archiveItemSchema } from "../../src/files/agent-frames-schema";
 import { agentHttp, validateRelPath } from "../../src/files/ecritures";
-import { MAX_FILE, MAX_VERSIONS, normRel, shaOf, SOURCES } from "../../src/files/historique";
-import { basicAuth, commandesPush, longueurPktLine, montrer } from "../../src/files/relais-git";
+import { MAX_FILE, MAX_VERSIONS, normRel, shaOf, SOURCES } from "../../src/files/history";
+import { basicAuth, readPushCommands, pktLineLength, displayUrl } from "../../src/files/git-relay";
 import { lockName } from "../../src/files/verrou-ecriture";
 
 interface Vecteurs {
@@ -78,7 +78,7 @@ describe("chemins du bac (paths.py)", () => {
       try {
         sortie = { rel: lexicalRel(c.base, c.chemin, { allowRoot: c.allow_root, tilde: c.tilde }) };
       } catch (e) {
-        if (!(e instanceof ErreurCheminBac)) throw e;
+        if (!(e instanceof SandboxPathError)) throw e;
         sortie = { erreur: e.name, message: e.message };
       }
       expect(sortie, JSON.stringify(c)).toEqual(c.sortie);
@@ -86,7 +86,7 @@ describe("chemins du bac (paths.py)", () => {
   });
 
   it("_short_leaf", () => {
-    for (const c of V.chemins.short_leaf) expect(feuilleCourte(c.nom, c.max)).toBe(c.sortie);
+    for (const c of V.chemins.short_leaf) expect(shortLeaf(c.nom, c.max)).toBe(c.sortie);
   });
 });
 
@@ -120,12 +120,12 @@ describe("client de l'agent (agent_client.py)", () => {
   }
 
   it("_rel_sous, _entree_valide, _bilan", () => {
-    for (const [p, b, s] of V.agent.rel_sous) expect(relSous(p, b), String(p)).toBe(s);
+    for (const [p, b, s] of V.agent.rel_sous) expect(isUnder(p, b), String(p)).toBe(s);
     for (const c of V.agent.entree_valide) {
       const actual = essayer(() => {
         const f = parseFrame(archiveItemSchema, c.entree, "trame JSON invalide");
         if (!("entry" in f)) throw new Error("not an entry");
-        return entreeValide(f, c.max);
+        return checkEntry(f, c.max);
       });
       // A refusal is compared by code: its text is the one of the frame schema or of the bounds check.
       if ("code" in c.sortie) expect(actual["code"], JSON.stringify(c)).toBe(c.sortie["code"]);
@@ -134,7 +134,7 @@ describe("client de l'agent (agent_client.py)", () => {
     // The agent always sends the counters; a count out of range, a boolean, a text instead of a list or a malformed skipped item is refused by the schema (the bounds on skipped items are pinned in characterization-frames.test.ts).
     V.agent.bilan.forEach((c, i) =>
       expect(
-        essayer(() => bilanArchive(parseFrame(archiveDoneSchema, c.entree, "x"))),
+        essayer(() => archiveReport(parseFrame(archiveDoneSchema, c.entree, "x"))),
         String(i),
       ).toEqual(c.sortie),
     );
@@ -146,7 +146,7 @@ describe("client de l'agent (agent_client.py)", () => {
       let sortie: Dict;
       try {
         const objets: Dict[] = [];
-        for await (const o of lignesNdjson(blocs(c.blocs), c.maxi, c.ligne_max)) objets.push(o);
+        for await (const o of ndjsonLines(blocs(c.blocs), c.maxi, c.ligne_max)) objets.push(o);
         sortie = { ok: objets };
       } catch (e) {
         if (!(e instanceof AgentError)) throw e;
@@ -161,7 +161,7 @@ describe("client de l'agent (agent_client.py)", () => {
       let sortie: Dict;
       try {
         const vues: [string, string][] = [];
-        for await (const [g, corps] of tramesArchive(blocs(c.blocs), c.maxi))
+        for await (const [g, corps] of archiveFrames(blocs(c.blocs), c.maxi))
           vues.push([g, corps.toString("hex")]);
         sortie = { ok: vues };
       } catch (e) {
@@ -181,7 +181,7 @@ describe("client de l'agent (agent_client.py)", () => {
       process.env["TZ"] = c.tz;
       // JSON has no negative zero: the offset is compared as written.
       expect(
-        JSON.parse(JSON.stringify(decalagesEntre(315532800, c.maintenant + 2 * 365 * 86400))),
+        JSON.parse(JSON.stringify(offsetsBetween(315532800, c.maintenant + 2 * 365 * 86400))),
         c.tz,
       ).toEqual(c.sortie);
     }
@@ -204,8 +204,8 @@ describe("relais Git (git_relay.py)", () => {
 
   it("basic_auth, _montrer, int(pkt-len, 16)", () => {
     for (const [u, t, s] of V.relais.basic_auth) expect(basicAuth(u, t)).toBe(s);
-    for (const [url, base, s] of V.relais.montrer) expect(montrer(url, base), url).toBe(s);
-    for (const [h, n] of V.relais.hex4) expect(longueurPktLine(hex(h)), h).toBe(n);
+    for (const [url, base, s] of V.relais.montrer) expect(displayUrl(url, base), url).toBe(s);
+    for (const [h, n] of V.relais.hex4) expect(pktLineLength(hex(h)), h).toBe(n);
   });
 
   it("_commandes_push : refs permises seules, jamais de suppression, corps rendu tel quel", async () => {
@@ -213,12 +213,12 @@ describe("relais Git (git_relay.py)", () => {
       let sortie: Dict;
       try {
         const morceaux: Buffer[] = [];
-        for await (const b of await commandesPush(blocs(c.blocs), new Set(c.permises))) morceaux.push(b);
+        for await (const b of await readPushCommands(blocs(c.blocs), new Set(c.permises))) morceaux.push(b);
         sortie = { ok: Buffer.concat(morceaux).toString("hex") };
       } catch (e) {
-        const r = e as { statut?: number; message: string };
-        if (r.statut === undefined) throw e;
-        sortie = { statut: r.statut, message: r.message };
+        const r = e as { status?: number; message: string };
+        if (r.status === undefined) throw e;
+        sortie = { statut: r.status, message: r.message };
       }
       expect(sortie, JSON.stringify(c.blocs)).toEqual(c.sortie);
     }

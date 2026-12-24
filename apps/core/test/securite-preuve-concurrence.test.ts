@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, verifyUser } from "@elpis/auth";
-import { initialiserBase, ouvrirBase } from "@elpis/db";
+import { initDb, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, reglagesPgDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { LightMyRequestResponse } from "fastify";
 
@@ -43,7 +43,7 @@ describe.each(MOTEURS)("preuve : deux connexions réelles à la base (%s)", (mot
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     seconde = ouvrirBase(
       moteur === "sqlite"
         ? { backend: "sqlite", path: t.emplacement, lockTimeoutMs: 20_000 }
@@ -63,7 +63,7 @@ describe.each(MOTEURS)("preuve : deux connexions réelles à la base (%s)", (mot
   afterEach(async () => {
     await seconde.fermer();
     await t.fermer();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     rmSync(dossier, { recursive: true, force: true });
   });
 

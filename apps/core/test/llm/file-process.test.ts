@@ -7,8 +7,8 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { configurerChiffrement } from "@elpis/security";
@@ -59,7 +59,7 @@ afterAll(() => {
 
 /** Engine pointed at a fake llama-server, caches reset. */
 function moteurSur(llama: FauxServeur): () => Promise<void> {
-  const restaurer = surchargerConfig({
+  const restaurer = overrideConfig({
     LLAMA_URL: `${llama.url}/v1/chat/completions`,
     LLAMA_PROVIDER_TYPE: "llamacpp",
     LLAMA_MODEL: "golden-model",
@@ -84,7 +84,7 @@ describe("model-loading state of the chat", () => {
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES ('bob', 's', 'h', 0, 0)",
     );

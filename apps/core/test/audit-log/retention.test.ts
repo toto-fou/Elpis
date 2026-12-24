@@ -12,13 +12,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import {
-  arreterAudit,
+  stopAudit,
   auditEvent,
   configureAudit,
-  demarrerAudit,
-  oublierConfigurationAudit,
+  startAudit,
+  forgetAuditConfiguration,
   verifierJournalAudit,
 } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -49,13 +49,13 @@ beforeEach(() => {
   audit = join(dossier, "audit");
   mkdirSync(audit);
   for (const n of [...ANCIENS, ...RECENTS, "notes.txt"]) writeFileSync(join(audit, n), "{}\n");
-  restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+  restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
   writeFileSync(
     join(dossier, "config.json"),
     JSON.stringify({ security: { audit: { retention_days: 365 } } }),
   );
   invalidateConfigCache();
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   configureAudit({
     service: "main",
     auditDir: audit,
@@ -65,7 +65,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   restaurer();
   invalidateConfigCache();
   rmSync(dossier, { recursive: true, force: true });
@@ -148,7 +148,7 @@ describe("purgerJournalSecurite", () => {
     const cle = Buffer.from("k".repeat(40));
     writeFileSync(join(dossier, "cle"), cle);
     const ecrivain = (t: number): void => {
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       configureAudit({
         service: "main",
         auditDir: j,
@@ -156,12 +156,12 @@ describe("purgerJournalSecurite", () => {
         maintenant: () => t,
         hote: "h",
       });
-      demarrerAudit();
+      startAudit();
     };
     for (let k = 0; k < 10; k++) {
       ecrivain(Date.UTC(2026, 9, 28 + k, 12) / 1000);
       auditEvent({ userId: 1, username: "a", action: "auth.login" });
-      arreterAudit();
+      stopAudit();
     }
     // Process élu du jour : démarrage puis purge.
     ecrivain(T);
@@ -333,7 +333,7 @@ describe("purgerJournalSecurite", () => {
 
   it("événement impossible à écrire : aucune suppression", async () => {
     const ecrits = join(dossier, "ecrits");
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     configureAudit({
       service: "main",
       auditDir: ecrits,

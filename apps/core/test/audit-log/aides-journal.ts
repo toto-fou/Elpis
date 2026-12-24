@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { configureAudit, oublierConfigurationAudit, viderRafalesAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration, viderRafalesAudit } from "@elpis/security";
 
 export interface LigneJournal {
   action: string;
@@ -30,7 +30,7 @@ export interface JournalDeTest {
 /** Configure l'audit sur un dossier neuf (sans clé HMAC) ; `fermer` oublie la configuration et efface le dossier. */
 export function journalDeTest(service = "test"): JournalDeTest {
   const dossier = mkdtempSync(join(tmpdir(), "elpis-catalogue-"));
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   configureAudit({ service, auditDir: dossier, hmacKeyPath: join(dossier, "sans-cle") });
   const brut = (): string =>
     readdirSync(dossier)
@@ -61,7 +61,7 @@ export function journalDeTest(service = "test"): JournalDeTest {
     },
     brut,
     fermer() {
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       rmSync(dossier, { recursive: true, force: true });
     },
   };

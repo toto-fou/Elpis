@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/separation-processus.test.ts — invariant 1 : aucune route de la console d'administration (`/api/admin/*`) montée dans main, hors routes internes ; les routes communes aux deux process ne viennent que des familles partagées. */
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { composer } from "../src/composition";
+import { composeCore } from "../src/composition";
 import { installerCrochetJournal } from "../src/journal";
 import { installerRelaisModeles } from "../src/llm/cache-modeles";
 import { installerDiffusion } from "../src/llm/ports";
@@ -28,7 +28,7 @@ let t: BaseDeTest;
 
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
 });
 
 afterEach(async () => {
@@ -43,7 +43,7 @@ async function routesDu(
   mode: "main" | "admin",
   interroger?: (app: Awaited<ReturnType<typeof appTest>>) => Promise<void>,
 ): Promise<Map<string, string>> {
-  const c = await composer(mode, t.base, journalMuet, dependancesAuth(t.base));
+  const c = await composeCore(mode, t.base, journalMuet, dependancesAuth(t.base));
   const app = await appTest({ ...c, mode });
   try {
     await interroger?.(app);

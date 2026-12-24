@@ -45,8 +45,8 @@ import type { FastifyRequest } from "fastify";
 import type { z } from "zod";
 
 import type { DefinitionRoute } from "../app";
-import { arbre, reponseJson, TREE_MAX_ENTRIES, uidDe, une } from "../files/commun";
-import type { ContexteFichiers } from "../files/commun";
+import { buildTree, jsonReply, TREE_MAX_ENTRIES, uidDe, firstEntry } from "../files/common";
+import type { FilesContext } from "../files/common";
 import { redactedCause } from "../redacted-cause";
 import { textLines } from "../mcp/fs/lines";
 import { branchName, defaultBranch, isBranchName, refField, SWITCH, tracking } from "./branches";
@@ -339,7 +339,7 @@ async function currentBranches(agent: AgentClient, repos: readonly string[]): Pr
   return result;
 }
 
-async function repoStatus(ctx: ContexteFichiers, uid: number, repo: string): Promise<Dict> {
+async function repoStatus(ctx: FilesContext, uid: number, repo: string): Promise<Dict> {
   let d: Repo;
   try {
     d = await openRepo(ctx, uid, repo, true);
@@ -432,7 +432,7 @@ function shortMessage(r: GitResult): string {
 
 /** Folder of a project as its agent sees it, a stopped sandbox left as it is: there or not (`null`: cannot tell), and its short commit. */
 async function projectFolder(
-  ctx: ContexteFichiers,
+  ctx: FilesContext,
   uid: number,
   repo: string,
   withCommit: boolean,
@@ -440,7 +440,7 @@ async function projectFolder(
   const rel = await relativePath(ctx, uid, repo);
   try {
     const agent = await ctx.bac.agent(uid);
-    const { kind } = une(await agent.stat([rel], { passive: true }));
+    const { kind } = firstEntry(await agent.stat([rel], { passive: true }));
     const present = kind === "dir" ? true : kind === "missing" ? false : null;
     if (!present || !withCommit) return { present, commit: null };
     const args = ["rev-parse", "--short", "--verify", "HEAD"];
@@ -452,7 +452,7 @@ async function projectFolder(
   }
 }
 
-export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
+export function gitRoutes(ctx: FilesContext): DefinitionRoute[] {
   const route = (
     method: "GET" | "POST",
     name: string,
@@ -462,7 +462,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
     chemin: `/api/sandbox/git/${name}`,
     processus: ["toolhost"],
     acces: "enveloppe",
-    traiter: async (q, r) => reponseJson(r, await relayed(() => handle(q, uidDe(q)))),
+    traiter: async (q, r) => jsonReply(r, await relayed(() => handle(q, uidDe(q)))),
   });
   const withRepo = <S extends z.ZodType<{ readonly repo?: string | undefined }>>(
     name: string,
@@ -484,7 +484,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
         findRepos(agent, { depth: 2, limit: 500, passive: true }),
       ]);
       const repos = found.filter((p) => !/(?:^|\/)\./u.test(p));
-      if (["dir", "file"].includes(une(root).kind)) repos.unshift("");
+      if (["dir", "file"].includes(firstEntry(root).kind)) repos.unshift("");
       const branches = await currentBranches(agent, repos);
       const work = posix.basename(await ctx.bac.racine(uid));
       return {
@@ -568,7 +568,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       const root: Repo = { ctx, uid, agent: await ctx.bac.agent(uid), rel: "", ownGitFolder: true };
       const rel = await relativePath(ctx, uid, dir);
       if (!rel) throw new HttpError(400, "Invalid folder name");
-      const target = une(await root.agent.stat([rel]));
+      const target = firstEntry(await root.agent.stat([rel]));
       const existed = target.kind !== "missing";
       if (
         existed &&
@@ -596,7 +596,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
         const account = { user_id: uid, username: q.identite?.username ?? "" };
         const scope = data.cred_scope?.trim() ?? null;
         try {
-          saved = await ctx.rappel.enregistrerIdentifiantGit(account, url, auth.user, auth.token, scope);
+          saved = await ctx.rappel.saveGitCredential(account, url, auth.user, auth.token, scope);
         } catch (e) {
           warnThrottled("git: saving the pushed credentials", redactedCause(e));
         }
@@ -785,7 +785,7 @@ export function gitRoutes(ctx: ContexteFichiers): DefinitionRoute[] {
       });
       const n = d.rel ? d.rel.length + 1 : 0;
       return {
-        items: arbre(list.entries.map((e) => ({ ...e, path: e.path.slice(n) }))),
+        items: buildTree(list.entries.map((e) => ({ ...e, path: e.path.slice(n) }))),
         truncated: list.truncated,
       };
     }),

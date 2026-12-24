@@ -27,8 +27,8 @@ import {
 } from "@elpis/auth";
 import type { ClientOAuth, DependancesOAuth } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import {
@@ -36,7 +36,7 @@ import {
   configurerCoffre,
   creerIdentite,
   IDENTITY_HEADER,
-  oublierConfigurationAudit,
+  forgetAuditConfiguration,
   sign,
 } from "@elpis/security";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
@@ -46,7 +46,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { PortBac } from "../src/admin/bac";
 import { reactiver, suspendre } from "../src/accounts/etat";
 import { creerFamilleAdminComptes } from "../src/admin/routes-comptes";
-import { creerFamilleInterneToolhost } from "../src/relay/http-routes";
+import { createInternalToolhostRoutes } from "../src/relay/http-routes";
 import { createWebhooksFamily } from "../src/routines/routes-webhooks";
 import { createRoutine, setRoutineWebhook } from "../src/routines/store";
 import { Scheduler } from "../src/routines/scheduler";
@@ -84,7 +84,7 @@ describe.each(MOTEURS)("compte suspendu : chemins d'accès (%s)", (moteur) => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     alice = await createUser(t.base, "alice", "mdp-alice", { maintenant: T0 });
     bob = await createUser(t.base, "bob", "mdp-bob", { maintenant: T0 });
     dep = { ...dependancesParDefaut(t.base), maintenant: () => horloge, config: () => ({}) };
@@ -408,11 +408,11 @@ describe("compte suspendu : routes et hôtes (SQLite)", () => {
     audit = mkdtempSync(join(tmpdir(), "elpis-audit-susp-"));
     racine = mkdtempSync(join(tmpdir(), "elpis-racine-susp-"));
     process.env["ELPIS_AUDIT_DIR"] = audit;
-    oublierConfigurationAudit();
-    restaurer = surchargerConfig({ LOCAL_MCP_TOKEN: SVC });
+    forgetAuditConfiguration();
+    restaurer = overrideConfig({ LOCAL_MCP_TOKEN: SVC });
     vi.stubEnv("APP_MCP_MANIFEST", join(racine, "absent.json"));
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     alice = await createUser(t.base, "alice", "mdp-alice");
     bob = await createUser(t.base, "bob", "mdp-bob");
   });
@@ -422,7 +422,7 @@ describe("compte suspendu : routes et hôtes (SQLite)", () => {
     vi.unstubAllEnvs();
     if (auditAvant === undefined) delete process.env["ELPIS_AUDIT_DIR"];
     else process.env["ELPIS_AUDIT_DIR"] = auditAvant;
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     await t.fermer();
     rmSync(audit, { recursive: true, force: true });
     rmSync(racine, { recursive: true, force: true });
@@ -439,7 +439,7 @@ describe("compte suspendu : routes et hôtes (SQLite)", () => {
     beforeAll(async () => {
       const auth = { ...dependancesParDefaut(t.base, () => SVC), config: () => ({}) };
       app = await appTest({
-        familles: [creerFamilleInterneToolhost({ auth, journal: journalMuet })],
+        familles: [createInternalToolhostRoutes({ auth, journal: journalMuet })],
         gardes: creerGardes(auth),
         extensions: [(a) => installerAuth(a, auth)],
       });
@@ -506,7 +506,7 @@ describe("compte suspendu : routes et hôtes (SQLite)", () => {
     let app: FastifyInstance;
 
     beforeAll(async () => {
-      const { composer } = await import("../src/composition");
+      const { composeCore } = await import("../src/composition");
       const dep = {
         ...dependancesParDefaut(t.base),
         config: () => ({}),
@@ -520,7 +520,7 @@ describe("compte suspendu : routes et hôtes (SQLite)", () => {
         jetonService: () => "",
         maintenant: () => T0,
       };
-      app = await appTest({ ...(await composer("main", t.base, journalMuet, dep)) });
+      app = await appTest({ ...(await composeCore("main", t.base, journalMuet, dep)) });
     });
 
     afterAll(async () => app.close());
@@ -688,7 +688,7 @@ describe("compte suspendu : routes et hôtes (SQLite)", () => {
 
     afterAll(async () => {
       await app.close();
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
     });
 
     beforeEach(async () => {

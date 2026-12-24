@@ -21,10 +21,10 @@ import goldenFs from "../src/mcp/fs/fs.golden.json" with { type: "json" };
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ClientMcpHttp, pickToolPayload } from "@elpis/core/test";
+import { McpHttpClient, pickToolPayload } from "@elpis/core/test";
 import { demarrerTs } from "@elpis/mcp-tools/test";
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
-import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
+import { Space, installSpaceFactory } from "../src/mcp/space";
 import { errAgent, ERREURS_AGENT, INJOIGNABLE, typeAffiche } from "../src/mcp/fs/acces";
 import { CODES_MESSAGE, enrichirErreur, errFs, PHRASES } from "../src/mcp/fs/edition";
 import { familleFs, outilsFs } from "../src/mcp/fs/famille";
@@ -41,11 +41,11 @@ beforeEach(() => {
   bac = new BacTest(racine, "alice");
   vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(racine, "fh"));
   vi.stubEnv("FSTOOLS_FLOCK", "0");
-  installerFabriqueEspace(async () => new Espace(bac.sandboxPath, 7, new AgentClient(bac)));
+  installSpaceFactory(async () => new Space(bac.sandboxPath, 7, new AgentClient(bac)));
 });
 
 afterEach(async () => {
-  installerFabriqueEspace(null);
+  installSpaceFactory(null);
   vi.unstubAllEnvs();
   await bac.arreter();
   nettoyer();
@@ -601,7 +601,7 @@ describe.skipIf(!PYTHON)("outils fs : vrai agent, sans conteneur", () => {
       verificateur: new VerificateurJetons({ table: construireTable(svc, {}, {}) }),
       transport: "http",
     });
-    const cl = new ClientMcpHttp(`${cible.base}/mcp/fs`, { Authorization: `Bearer ${svc}` });
+    const cl = new McpHttpClient(`${cible.base}/mcp/fs`, { Authorization: `Bearer ${svc}` });
     const signal = AbortSignal.timeout(30_000);
     try {
       await cl.connecter(signal);
@@ -1334,7 +1334,7 @@ describe("famille fs : aucun message d'erreur ne répète son code (B-34)", () =
   it("codes émis par l'agent du bac (Refus, errno) et pannes du transport : message anglais, jamais le code", () => {
     const agent = source("services/sandbox-agent/server.py");
     const codes = new Set([
-      ...tous(agent, /Refus\(\d+, "([a-z_]+)"/gu),
+      ...tous(agent, /Refusal\(\d+, "([a-z_]+)"/gu),
       ...tous(agent, /\(\d+, "([a-z_]+)"\)/gu),
       ...Object.keys(ERREURS_AGENT),
       ...INJOIGNABLE,

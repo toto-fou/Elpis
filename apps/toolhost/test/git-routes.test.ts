@@ -7,7 +7,7 @@ import path from "node:path";
 import type { Dict } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { RappelFichiers } from "../src/files/commun";
+import type { FilesCallback } from "../src/files/common";
 import type { GitCredential } from "../src/files/git-credential-schema";
 import { gitSettings } from "../src/git/repo";
 import { BacTest, PYTHON } from "./files/aides";
@@ -22,9 +22,9 @@ let work: string;
 /** Credentials saved by the core, and the one it holds for the server. */
 const recorded: unknown[][] = [];
 let held: GitCredential | null = null;
-const callback: Partial<RappelFichiers> = {
+const callback: Partial<FilesCallback> = {
   gitCredential: async () => held,
-  enregistrerIdentifiantGit: async (account, ...a) => {
+  saveGitCredential: async (account, ...a) => {
     recorded.push([account.user_id, ...a]);
     return account.username !== "";
   },

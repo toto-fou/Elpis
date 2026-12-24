@@ -8,9 +8,9 @@ import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, ligneUtilisateur } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -261,7 +261,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)(
     beforeEach(async () => {
       idp = await OidcFactice.demarrer();
       t = ouvrirBaseDeTest(moteur);
-      await initialiserBase(t.base);
+      await initDb(t.base);
       cleCoffreDeTest();
       cfg = configDeTest({ https: true });
       dossier = mkdtempSync(join(tmpdir(), "elpis-essai-oidc-"));
@@ -314,7 +314,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)(
     });
     afterEach(async () => {
       await admin.close();
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       cfg.fermer();
       await t.fermer();
       await idp.fermer();

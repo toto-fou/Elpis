@@ -2,7 +2,7 @@
 /** apps/core/test/context/compression.test.ts — sérialiseur du résumeur, registre des fichiers et état de compression, rejoués sur les vecteurs enregistrés. */
 import { readFileSync } from "node:fs";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
 
@@ -213,7 +213,7 @@ describe("état de compression", () => {
     for (const a of V.etat.applications) {
       const c = V.etat.conversations[a.conversation]!;
       const entree = a.porteur ? [c[0], porteur, ...c.slice(1)] : c;
-      const restaurer = surchargerConfig(a.reglage as Parameters<typeof surchargerConfig>[0]);
+      const restaurer = overrideConfig(a.reglage as Parameters<typeof overrideConfig>[0]);
       try {
         const [msgs, sortie] = applyPersistedState(entree, a.etat);
         expect(msgs).toStrictEqual(a.messages);

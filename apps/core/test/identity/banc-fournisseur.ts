@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/identity/banc-fournisseur.ts — base, config.json et coffre prêts : un ou plusieurs fournisseurs OIDC actifs (test réussi, secret rangé) sur l'un des deux moteurs. */
 import { createUser } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 
@@ -29,7 +29,7 @@ export async function ouvrirBancFournisseur(
   extras: Record<string, unknown>[] = [{}],
 ): Promise<BancFournisseur> {
   const t = ouvrirBaseDeTest(moteur);
-  await initialiserBase(t.base);
+  await initDb(t.base);
   await createUser(t.base, "chef", "mdp-chef-1", { isAdmin: 1 });
   cleCoffreDeTest();
   const cfg = configDeTest({ https: true });

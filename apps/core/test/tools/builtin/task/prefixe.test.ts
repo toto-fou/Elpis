@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { HttpError } from "@elpis/common";
-import { parseConfigFile, surchargerConfig } from "@elpis/config";
+import { parseConfigFile, overrideConfig } from "@elpis/config";
 import { describe, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
 
@@ -364,7 +364,7 @@ describe("héritage d'un enfant `inherit` : valeurs choisies du parent, données
 
 describe("réflexion d'un sous-agent : réglages de réflexion du chat gardés", () => {
   it("SGLang avec parseur de réflexion : l'enfant qui réfléchit garde l'échantillonnage du chat", async () => {
-    const remettre = surchargerConfig({ LLAMA_PROVIDER_TYPE: "sglang" });
+    const remettre = overrideConfig({ LLAMA_PROVIDER_TYPE: "sglang" });
     process.env["ELPIS_TASK_RESUME_DIR"] = mkdtempSync(path.join(tmpdir(), "elpis-reprise-"));
     installerManifesteMcp({ defaultOnCategories: () => [] });
     try {

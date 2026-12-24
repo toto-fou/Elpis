@@ -3,7 +3,7 @@
 import type { DependancesAuth } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -210,7 +210,7 @@ describe("route /api/admin/metrics/purge", () => {
     const ctx = contexte(true);
     await registre.getWidgetsData(ctx, ["w"], 24);
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const casse = new Proxy(t.base, {
       get: (cible, cle) =>
         cle === "get"

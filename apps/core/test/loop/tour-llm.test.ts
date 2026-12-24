@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 import { installerDormir, installerTokenHex } from "../../src/loop/ports";
@@ -125,7 +125,7 @@ describe("issues d'un tour", () => {
   beforeEach(() => {
     evenements = [];
     installerDormir(async () => undefined);
-    restaurer = surchargerConfig({ PRUNE_EVERY_ITERS: 0 });
+    restaurer = overrideConfig({ PRUNE_EVERY_ITERS: 0 });
   });
   afterEach(() => {
     installerDormir(null);

@@ -10,10 +10,10 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
-import { arreterRelais } from "../src/files";
-import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
+import { stopRelays } from "../src/files";
+import { Space, installSpaceFactory } from "../src/mcp/space";
 import { outilsFs } from "../src/mcp/fs/famille";
-import { outilsGit } from "../src/mcp/git/famille";
+import { gitTools } from "../src/mcp/git/family";
 import { appuisParDefaut, executeShell, outilsShell } from "../src/mcp/shell/outil";
 import { PontExec } from "../src/mcp/shell/pont";
 
@@ -26,21 +26,21 @@ beforeEach(() => {
   bac = new BacTest(racine, "alice");
   vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(racine, "fh"));
   vi.stubEnv("FSTOOLS_FLOCK", "0");
-  installerFabriqueEspace(async () => new Espace(bac.sandboxPath, 7, new AgentClient(bac)));
+  installSpaceFactory(async () => new Space(bac.sandboxPath, 7, new AgentClient(bac)));
 });
 
 afterEach(async () => {
-  installerFabriqueEspace(null);
+  installSpaceFactory(null);
   vi.unstubAllEnvs();
   await bac.arreter();
-  await arreterRelais();
+  await stopRelays();
   nettoyer();
 });
 
 async function client(): Promise<{ c: Client; fermer: () => Promise<void> }> {
   const serveur = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
   serveur.enregistrerFamille("fs", outilsFs());
-  serveur.enregistrerFamille("git", outilsGit(null));
+  serveur.enregistrerFamille("git", gitTools(null));
   serveur.enregistrerFamille("shell", outilsShell(appuisParDefaut(new PontExec())));
   const cnx = await ouvrirEnMemoire(serveur, { famille: null });
   const c = new Client({ name: "test", version: "1" });

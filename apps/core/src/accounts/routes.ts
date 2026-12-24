@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/accounts/routes.ts — connexion, session, mot de passe, liste des comptes, réglages, avatars et aide (accounts/routes_auth.py, routes_settings.py). */
+/** apps/core/src/accounts/routes.ts — login, session, password, account list, settings, avatars and help. */
 import { closeSync, fstatSync, mkdirSync, readSync, unlinkSync } from "node:fs";
-import { open as ouvrirFichier, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { open as openFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { setTimeout as attendre } from "node:timers/promises";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import {
   createUser,
@@ -39,13 +39,13 @@ import type { Base } from "@elpis/db";
 import {
   auditEvent,
   auditLogin,
-  cleAuditCourante,
+  currentAuditKey,
   compareDigest,
   completerCoutRefus,
-  empreinteIdentifiant,
-  ouvrirDossierSous,
-  ouvrirFeuille,
-  texteBorne,
+  identifierFingerprint,
+  openFolderUnder,
+  openLeaf,
+  boundedText,
   tokenUrlsafe,
   viaFd,
 } from "@elpis/security";
@@ -60,7 +60,7 @@ import {
 } from "./aides";
 import { reportRevocationFailure, revokeAccountAccess } from "./access-revocation";
 import { DebitConnexion } from "./debit-connexion";
-import { uidDeSession } from "./http-routes";
+import { sessionAccountId } from "./http-routes";
 import { ConnexionRefusee, etablirConnexion } from "./ouverture";
 import { ecrireReglages, lireReglages } from "./reglages";
 import { lireReglagesAuth } from "../identity/reglages";
@@ -90,177 +90,177 @@ import { getCategories } from "../tools/categories";
 import { ouvrirSessionHistorique } from "../relay/services";
 import { adresseDeFinDeSession } from "../identity/oidc/deconnexion";
 
-export interface DependancesComptes {
+export interface AccountsDeps {
   readonly auth: DependancesAuth & DependancesJetons;
   readonly mandataires: readonly Reseau[];
   readonly journal: Journal;
-  readonly logMetric?: (nom: string, valeur: number, etiquettes: Record<string, unknown>) => void;
+  readonly logMetric?: (name: string, valeur: number, etiquettes: Record<string, unknown>) => void;
   readonly demarrerHistoriqueFichiers?: (uid: number) => Promise<void>;
   readonly libellesCategories?: () => Readonly<Record<string, string>>;
-  /** Process servi (`APP_MODE`) : la console n'écrit que l'apparence. */
+  /** Process served (`APP_MODE`): the console only writes the appearance. */
   readonly mode: ModeApp;
-  /** Fin de session chez le fournisseur OIDC qui a ouvert ce `_sid` : adresse de déconnexion, ou `null` ; sans appel sortant. */
+  /** End of session at the OIDC provider that opened this `_sid`: logout address or `null`, without an outgoing call. */
   readonly finDeSessionSso?: (sid: string) => Promise<string | null>;
 }
 
-const SANS_CACHE = { "cache-control": "no-cache" };
+const NO_CACHE = { "cache-control": "no-cache" };
 const ROLES: Readonly<Record<number, string>> = { 0: "user", 1: "admin", 2: "moderator" };
 /** Body of `login-lite`: identifier and password, read before any session (no size limit). */
-const CORPS_CONNEXION_MAX = 64 * 1024;
-const REFUS_DEBIT_CONNEXION = "Trop de tentatives de connexion : réessayez dans quelques minutes.";
-const REFUS_AVATAR_ASSISTANT =
+const MAX_LOGIN_BODY = 64 * 1024;
+const LOGIN_RATE_REFUSAL = "Trop de tentatives de connexion : réessayez dans quelques minutes.";
+const ASSISTANT_AVATAR_REFUSAL =
   "L'avatar de l'assistant est le logo de l'application, réglé par l'administrateur dans la console.";
 /** Own password changed while some access of the account could not be cut. */
 const PASSWORD_CHANGED_ACCESS_KEPT =
   "Votre mot de passe est changé, mais certains accès n'ont pas pu être coupés : demandez à votre administrateur.";
 
-function maintenant(dep: DependancesComptes): number {
-  return dep.auth.maintenant ? dep.auth.maintenant() : Date.now() / 1000;
+function now(deps: AccountsDeps): number {
+  return deps.auth.maintenant ? deps.auth.maintenant() : Date.now() / 1000;
 }
 
-/** Guide servi à la fenêtre d'aide ; s'il manque, la cause va au journal et la fenêtre dit seulement que l'aide est indisponible. */
-const GUIDE_UTILISATEUR = "docs/fr/user-guide.md";
+/** Guide served to the help window; if it is missing, the cause goes to the log and the window only says help is unavailable. */
+const USER_GUIDE = "docs/fr/user-guide.md";
 /** The user guide is strict UTF-8; a leading BOM is kept as a character of the text. */
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-/** Clips du guide : le nom seul vient de la requête, sans séparateur ni point hors de l'extension. */
-const DOSSIER_CLIPS_AIDE = "docs/media/aide";
-const CLIP_AIDE = /^[a-z0-9-]{1,64}\.webm$/;
+/** Guide clips: only the name comes from the request, without separator or dot outside the extension. */
+const HELP_CLIPS_DIR = "docs/media/aide";
+const HELP_CLIP = /^[a-z0-9-]{1,64}\.webm$/;
 
-/** Adresse du client, la même que celle du journal de sécurité (`ipDuClient`). */
-function adresseClient(requete: FastifyRequest, dep: DependancesComptes): string {
-  return ipDuClient(requete, dep.mandataires);
+/** Client address, the same as in the security log (`ipDuClient`). */
+function clientAddress(request: FastifyRequest, deps: AccountsDeps): string {
+  return ipDuClient(request, deps.mandataires);
 }
 
-export function utilisateur(requete: FastifyRequest): number {
-  const u = requete.utilisateur;
+export function requestAccountId(request: FastifyRequest): number {
+  const u = request.utilisateur;
   if (!u) throw new HttpError(401, "not logged in");
   return u.id;
 }
 
-let fileAmorcage: Promise<unknown> = Promise.resolve();
+let bootstrapQueue: Promise<unknown> = Promise.resolve();
 
-/** `_bootstrap_admin_lock` : les créations du premier compte passent une à une. */
-function sousVerrouAmorcage<T>(fn: () => Promise<T>): Promise<T> {
-  const r = fileAmorcage.then(fn);
-  fileAmorcage = r.then(
+/** Creations of the first account go one at a time. */
+function underBootstrapLock<T>(fn: () => Promise<T>): Promise<T> {
+  const r = bootstrapQueue.then(fn);
+  bootstrapQueue = r.then(
     () => undefined,
     (e: unknown) => warnThrottled("[bootstrap] creation failed (reported to its caller)", e),
   );
   return r;
 }
 
-/** `_bootstrap_secret` : mot de passe initial lu, ou créé une seule fois (0600, exclusif) et signalé dans le journal. */
-async function secretAmorcage(fichier: string, journal: Journal): Promise<string> {
-  const lu = await readFile(fichier, "utf8").catch((e: unknown) => {
+/** Initial password read, or created only once (0600, exclusive) and reported in the log. */
+async function bootstrapSecret(file: string, log: Journal): Promise<string> {
+  const stored = await readFile(file, "utf8").catch((e: unknown) => {
     if (isErrno(e, "ENOENT")) return null;
     throw e;
   });
-  if (lu !== null) return lu.trim();
-  const jeton = tokenUrlsafe(18);
+  if (stored !== null) return stored.trim();
+  const token = tokenUrlsafe(18);
   try {
-    await mkdir(dirname(fichier), { recursive: true });
-    await writeFile(fichier, `${jeton}\n`, { flag: "wx", mode: 0o600 });
-    journal.warn(
-      `[bootstrap] Instance sans compte : premier login « admin » avec le mot de passe initial de ${fichier} (ou n'importe quel mot de passe depuis la machine elle-même).`,
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, `${token}\n`, { flag: "wx", mode: 0o600 });
+    log.warn(
+      `[bootstrap] Instance sans compte : premier login « admin » avec le mot de passe initial de ${file} (ou n'importe quel mot de passe depuis la machine elle-même).`,
     );
   } catch (e) {
-    if ((e as { code?: unknown }).code === "EEXIST") return (await readFile(fichier, "utf8")).trim();
+    if ((e as { code?: unknown }).code === "EEXIST") return (await readFile(file, "utf8")).trim();
     warnThrottled("[bootstrap] initial password file not written, refusing", e);
     return "";
   }
-  return jeton;
+  return token;
 }
 
-/** `_bootstrap_mode` : « local » depuis la machine elle-même, « file » avec le mot de passe initial, sinon refus. */
-async function modeAmorcage(
-  requete: FastifyRequest,
-  motDePasse: string,
-  dep: DependancesComptes,
+/** "local" from the machine itself, "file" with the initial password, refusal otherwise. */
+async function bootstrapMode(
+  request: FastifyRequest,
+  password: string,
+  deps: AccountsDeps,
 ): Promise<"local" | "file" | null> {
-  if (estLocalDirect(requete.socket.remoteAddress, requete.headers)) return "local";
-  const attendu = await secretAmorcage(inUserDb(".bootstrap_admin"), dep.journal);
-  return attendu && compareDigest(Buffer.from(motDePasse, "utf8"), Buffer.from(attendu, "utf8"))
+  if (estLocalDirect(request.socket.remoteAddress, request.headers)) return "local";
+  const expected = await bootstrapSecret(inUserDb(".bootstrap_admin"), deps.journal);
+  return expected && compareDigest(Buffer.from(password, "utf8"), Buffer.from(expected, "utf8"))
     ? "file"
     : null;
 }
 
-/** Dossier des avatars ouvert sans suivre de lien (`creer` : le crée) ; à refermer par l'appelant. */
-function ouvrirDossierAvatars(creer = false): number {
+/** Avatar folder opened without following a link (`create`: creates it); the caller closes it. */
+function openAvatarDir(create = false): number {
   const base = inUserDb();
-  if (creer) mkdirSync(base, { recursive: true });
-  return ouvrirDossierSous(base, "avatars", { creer });
+  if (create) mkdirSync(base, { recursive: true });
+  return openFolderUnder(base, "avatars", { creer: create });
 }
 
-/** Entrée du dossier des avatars retirée par son descripteur (un lien l'est lui-même, jamais sa cible) ; un échec est ignoré. */
-function delier(dfd: number, nom: string): void {
+/** Removes an entry of the avatar folder through its descriptor (a link itself, never its target); a failure is ignored. */
+function unlinkEntry(dfd: number, name: string): void {
   bestEffort(
     "[accounts] avatar unlink",
-    () => unlinkSync(viaFd(dfd, nom)),
+    () => unlinkSync(viaFd(dfd, name)),
     (e) => isErrno(e, "ENOENT"),
   );
 }
 
-/** `_safe_unlink_in_avatar_dir` : supprime un avatar du dossier des avatars, jamais au-dehors ; un échec est ignoré. */
-function supprimerAvatar(nom: unknown): void {
-  if (!nom || typeof nom !== "string" || nom !== basename(nom)) return;
+/** Removes an avatar of the avatar folder, never outside it; a failure is ignored. */
+function removeAvatar(name: unknown): void {
+  if (!name || typeof name !== "string" || name !== basename(name)) return;
   const dfd = bestEffort(
     "[accounts] avatar folder open",
-    () => ouvrirDossierAvatars(),
+    () => openAvatarDir(),
     (e) => isErrno(e, "ENOENT"),
   );
   if (dfd === undefined) return;
-  delier(dfd, nom);
+  unlinkEntry(dfd, name);
   closeSync(dfd);
 }
 
-async function sansEchec(action: () => Promise<unknown> | undefined): Promise<void> {
+async function ignoreFailure(action: () => Promise<unknown> | undefined): Promise<void> {
   await bestEffort("[auth] password rehash after login", async () => action());
 }
 
-/** Refus de connexion au journal : compte existant (même casse que `verifyUser`) gardé, inconnu (amorçage refusé compris) réduit à une empreinte salée par la clé d'audit, rien sans clé ; la recherche n'a lieu que sur ce chemin d'échec. */
-async function auditerRefusConnexion(
+/** Login refusal in the log: an existing account (case as `verifyUser`) is kept, an unknown one is reduced to a fingerprint salted with the audit key, nothing without a key; looked up on this failure path only. */
+async function auditLoginRefusal(
   base: Base,
   e: { username: string; ip: string; userAgent: string | null; raison: string },
 ): Promise<void> {
-  const amorcage = e.raison.startsWith("bootstrap_");
-  let ligne: { id: number } | undefined;
-  if (!amorcage) {
+  const bootstrap = e.raison.startsWith("bootstrap_");
+  let row: { id: number } | undefined;
+  if (!bootstrap) {
     try {
-      ligne = await base.get<{ id: number }>("SELECT id FROM users WHERE username=?", [e.username]);
+      row = await base.get<{ id: number }>("SELECT id FROM users WHERE username=?", [e.username]);
     } catch {
-      ligne = undefined;
+      row = undefined;
     }
   }
-  const inconnu = e.raison === "bootstrap_denied" || (!amorcage && !ligne);
+  const unknown = e.raison === "bootstrap_denied" || (!bootstrap && !row);
   auditLogin({
-    userId: ligne ? Number(ligne.id) : null,
-    username: inconnu ? null : e.username,
+    userId: row ? Number(row.id) : null,
+    username: unknown ? null : e.username,
     ip: e.ip,
     userAgent: e.userAgent,
     success: false,
-    reason: inconnu && e.raison === "bad_password" ? "unknown_user" : e.raison,
-    ...(inconnu && cleAuditCourante() !== null ? { identifierHash: empreinteIdentifiant(e.username) } : {}),
+    reason: unknown && e.raison === "bad_password" ? "unknown_user" : e.raison,
+    ...(unknown && currentAuditKey() !== null ? { identifierHash: identifierFingerprint(e.username) } : {}),
   });
 }
 
-/** Extension d'image tirée des 64 premiers octets du fichier, `null` si la signature n'est pas reconnue. */
-async function signatureImage(chemin: string): Promise<string | null> {
-  const tete = Buffer.alloc(64);
-  const fd = await ouvrirFichier(chemin, "r");
-  let lus: number;
+/** Image extension taken from the first 64 bytes of the file, `null` if the signature is not recognized. */
+async function imageSignature(filePath: string): Promise<string | null> {
+  const head = Buffer.alloc(64);
+  const fd = await openFile(filePath, "r");
+  let bytes: number;
   try {
-    ({ bytesRead: lus } = await fd.read(tete, 0, 64, 0));
+    ({ bytesRead: bytes } = await fd.read(head, 0, 64, 0));
   } finally {
     await fd.close();
   }
-  return extensionImage(tete.subarray(0, lus));
+  return extensionImage(head.subarray(0, bytes));
 }
 
-/** `_read_and_validate_image` : extension tirée des 64 premiers octets ; l'en-tête Content-Type doit être image/*. */
-async function imageValide(f: FichierRecu): Promise<string> {
+/** Extension taken from the first 64 bytes; the Content-Type header must be image/*. */
+async function validImage(f: FichierRecu): Promise<string> {
   if (!f.contentType || !f.contentType.startsWith("image/"))
     throw new HttpError(400, "Le fichier doit être une image");
-  const ext = await signatureImage(f.chemin);
+  const ext = await imageSignature(f.chemin);
   if (!ext) throw new HttpError(400, "Fichier image invalide (signature non reconnue).");
   return ext;
 }
@@ -268,27 +268,23 @@ async function imageValide(f: FichierRecu): Promise<string> {
 /** The avatar form: one image file part. */
 const avatarForm = z.object({ file: receivedFile });
 
-async function enregistrerAvatar(
-  requete: FastifyRequest,
-  dep: DependancesComptes,
-  prefixe: string,
-): Promise<string> {
-  const { file } = parseInput("body", avatarForm, { file: (await lireFormulaire(requete)).get("file") });
-  const ext = await imageValide(file);
-  const nom = `${prefixe}${Math.floor(maintenant(dep))}${ext}`;
-  const dfd = ouvrirDossierAvatars(true);
+async function saveAvatar(request: FastifyRequest, deps: AccountsDeps, prefix: string): Promise<string> {
+  const { file } = parseInput("body", avatarForm, { file: (await lireFormulaire(request)).get("file") });
+  const ext = await validImage(file);
+  const name = `${prefix}${Math.floor(now(deps))}${ext}`;
+  const dfd = openAvatarDir(true);
   try {
-    delier(dfd, nom);
-    await enregistrerBorne(file, viaFd(dfd, nom), config.MAX_AVATAR_BYTES);
+    unlinkEntry(dfd, name);
+    await enregistrerBorne(file, viaFd(dfd, name), config.MAX_AVATAR_BYTES);
   } finally {
     closeSync(dfd);
   }
-  return nom;
+  return name;
 }
 
-export function creerFamilleComptes(dep: DependancesComptes): Famille {
-  const base = dep.auth.base;
-  const debitConnexion = new DebitConnexion();
+export function createAccountFamily(deps: AccountsDeps): Famille {
+  const base = deps.auth.base;
+  const loginRate = new DebitConnexion();
   return {
     nom: "comptes",
     routes: [
@@ -298,29 +294,29 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         processus: ["main", "admin"],
         acces: "public",
         traiter: async (req, rep) => {
-          void rep.headers(SANS_CACHE);
-          const uid = uidDeSession((key) => req.session.get(key));
+          void rep.headers(NO_CACHE);
+          const uid = sessionAccountId((key) => req.session.get(key));
           if (uid === undefined || uid === null) return { logged_in: false };
           try {
-            if (!(await validerSession(req.session, uid, dependancesSession(dep.auth))).valide)
+            if (!(await validerSession(req.session, uid, dependancesSession(deps.auth))).valide)
               return { logged_in: false };
           } catch (e) {
             warnThrottled("[auth] session status check failed, logged out", e);
             return { logged_in: false };
           }
-          const ligne = await ligneUtilisateur(base, uid);
-          if (!ligne) return { logged_in: false };
-          if (mustChangePassword(ligne.must_change_pwd))
-            return { logged_in: false, must_change_password: true, id: ligne.id, username: ligne.username };
+          const row = await ligneUtilisateur(base, uid);
+          if (!row) return { logged_in: false };
+          if (mustChangePassword(row.must_change_pwd))
+            return { logged_in: false, must_change_password: true, id: row.id, username: row.username };
           return {
             logged_in: true,
-            id: ligne.id,
-            username: ligne.username,
-            is_admin: [1, 2].includes(Number(ligne.is_admin)),
-            role: ROLES[Number(ligne.is_admin)] ?? "user",
-            avatar: ligne.avatar ?? null,
-            // Champ présent seulement pour un compte sans mot de passe local : la réponse d'un compte local ne change pas.
-            ...(aMotDePasseLocal(ligne) ? {} : { password_managed: true }),
+            id: row.id,
+            username: row.username,
+            is_admin: [1, 2].includes(Number(row.is_admin)),
+            role: ROLES[Number(row.is_admin)] ?? "user",
+            avatar: row.avatar ?? null,
+            // Field present only for an account without a local password: the reply of a local account does not change.
+            ...(aMotDePasseLocal(row) ? {} : { password_managed: true }),
           };
         },
       },
@@ -331,7 +327,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         acces: "public",
         traiter: async (req, rep) => {
           try {
-            await exigerUtilisateur(req, dep.auth);
+            await exigerUtilisateur(req, deps.auth);
           } catch (e) {
             if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 403))
               throw new HttpError(401, "not authenticated");
@@ -345,96 +341,96 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         chemin: "/api/login-lite",
         processus: ["main", "admin"],
         acces: "public",
-        corps: { limite: CORPS_CONNEXION_MAX },
+        corps: { limite: MAX_LOGIN_BODY },
         traiter: async (req) => {
           const body = parseBody(req, schemaCorpsConnexion);
           const username = body.username.trim();
           const secret = body.password;
           if (!username || secret === "") throw new HttpError(400, "username/password required");
-          const ip = adresseClient(req, dep);
+          const ip = clientAddress(req, deps);
           const ua = entete(req, "user-agent") ?? null;
-          const arrivee = maintenant(dep);
-          const attente = debitConnexion.attenteS(username, ip, arrivee);
-          if (attente > 0)
-            throw new HttpError(429, REFUS_DEBIT_CONNEXION, { "Retry-After": String(Math.ceil(attente)) });
-          const essai = debitConnexion.prendre(username, ip, arrivee);
-          const plancher = async (): Promise<void> => {
-            if (essai.delaiMs > 0) await attendre(essai.delaiMs);
+          const arrival = now(deps);
+          const wait = loginRate.attenteS(username, ip, arrival);
+          if (wait > 0)
+            throw new HttpError(429, LOGIN_RATE_REFUSAL, { "Retry-After": String(Math.ceil(wait)) });
+          const attempt = loginRate.prendre(username, ip, arrival);
+          const floor = async (): Promise<void> => {
+            if (attempt.delaiMs > 0) await sleep(attempt.delaiMs);
           };
           let uid: number | null;
-          let verifieParMotDePasse: number | null;
+          let verifiedByPassword: number | null;
           try {
-            const compte =
+            const account =
               lireReglagesAuth().local.mode === "admins" ? await getUser(base, username) : undefined;
-            const refuseParMode = compte !== undefined && Number(compte.is_admin) !== 1;
-            if (refuseParMode) {
+            const refusedByMode = account !== undefined && Number(account.is_admin) !== 1;
+            if (refusedByMode) {
               await completerCoutRefus(secret, null);
-              await auditerRefusConnexion(base, { username, ip, userAgent: ua, raison: "local_disabled" });
+              await auditLoginRefusal(base, { username, ip, userAgent: ua, raison: "local_disabled" });
             }
-            uid = refuseParMode ? null : await verifyUser(base, username, secret);
-            verifieParMotDePasse = uid;
-            if (uid === null && !refuseParMode) {
-              uid = await sousVerrouAmorcage(async () => {
-                const comptes = await getAllUsers(base);
-                const amorcage = comptes.length === 0 && username.toLowerCase() === "admin";
-                const mode = amorcage ? await modeAmorcage(req, secret, dep) : null;
-                if (amorcage && mode) {
-                  const cree = await createUser(base, username, secret, {
+            uid = refusedByMode ? null : await verifyUser(base, username, secret);
+            verifiedByPassword = uid;
+            if (uid === null && !refusedByMode) {
+              uid = await underBootstrapLock(async () => {
+                const accounts = await getAllUsers(base);
+                const bootstrap = accounts.length === 0 && username.toLowerCase() === "admin";
+                const mode = bootstrap ? await bootstrapMode(req, secret, deps) : null;
+                if (bootstrap && mode) {
+                  const created = await createUser(base, username, secret, {
                     isAdmin: 1,
                     mustChangePwd: mode === "file" ? 1 : 0,
                   });
                   await rm(inUserDb(".bootstrap_admin"), { force: true });
                   auditEvent({
-                    userId: cree,
+                    userId: created,
                     username,
                     action: "auth.bootstrap",
                     ip,
-                    details: { mode, target_user_id: cree, must_change: mode === "file" },
+                    details: { mode, target_user_id: created, must_change: mode === "file" },
                   });
-                  return cree;
+                  return created;
                 }
-                const raison = amorcage
+                const reason = bootstrap
                   ? "bootstrap_locked"
-                  : comptes.length === 0 && username.toLowerCase() !== "admin"
+                  : accounts.length === 0 && username.toLowerCase() !== "admin"
                     ? "bootstrap_denied"
                     : "bad_password";
-                await auditerRefusConnexion(base, { username, ip, userAgent: ua, raison });
+                await auditLoginRefusal(base, { username, ip, userAgent: ua, raison: reason });
                 return null;
               });
             }
           } catch (e) {
-            debitConnexion.annulation(essai, maintenant(dep));
+            loginRate.annulation(attempt, now(deps));
             throw e;
           }
           if (uid !== null && lireReglagesAuth().local.mode === "admins") {
-            const verifie = await ligneUtilisateur(base, uid);
-            if (Number(verifie?.is_admin) !== 1) {
-              await auditerRefusConnexion(base, { username, ip, userAgent: ua, raison: "local_disabled" });
+            const verified = await ligneUtilisateur(base, uid);
+            if (Number(verified?.is_admin) !== 1) {
+              await auditLoginRefusal(base, { username, ip, userAgent: ua, raison: "local_disabled" });
               uid = null;
             }
           }
           if (uid === null) {
-            if (essai.epuise)
-              await auditerRefusConnexion(base, { username, ip, userAgent: ua, raison: "rate_limited" });
-            await plancher();
+            if (attempt.epuise)
+              await auditLoginRefusal(base, { username, ip, userAgent: ua, raison: "rate_limited" });
+            await floor();
             throw new HttpError(401, "invalid credentials");
           }
-          const ligne = await ligneUtilisateur(base, uid);
+          const row = await ligneUtilisateur(base, uid);
           try {
             await etablirConnexion(
               {
                 base,
-                maintenant: () => maintenant(dep),
-                dureeMax: () => dureeMaxSession(dep.auth.config()),
-                demarrerHistoriqueFichiers: dep.demarrerHistoriqueFichiers,
-                logMetric: dep.logMetric,
+                maintenant: () => now(deps),
+                dureeMax: () => dureeMaxSession(deps.auth.config()),
+                demarrerHistoriqueFichiers: deps.demarrerHistoriqueFichiers,
+                logMetric: deps.logMetric,
               },
               { session: req.session, uid, username, methode: "password", ip, userAgent: ua },
             );
           } catch (e) {
-            if (e instanceof ConnexionRefusee) await plancher();
+            if (e instanceof ConnexionRefusee) await floor();
             else {
-              dep.journal.error(
+              deps.journal.error(
                 { err: e },
                 "[auth] ouverture de session échouée après une vérification réussie",
               );
@@ -447,20 +443,20 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
                 reason: "session_open_failed",
                 loginMethod: "password",
               });
-              await plancher();
+              await floor();
               throw new HttpError(401, "invalid credentials");
             }
             throw e;
           }
-          if (verifieParMotDePasse !== null) {
-            const verifie = verifieParMotDePasse;
-            await sansEchec(() => rehacherSiAncien(base, verifie, secret));
+          if (verifiedByPassword !== null) {
+            const verified = verifiedByPassword;
+            await ignoreFailure(() => rehacherSiAncien(base, verified, secret));
           }
-          debitConnexion.reussite(essai, maintenant(dep));
+          loginRate.reussite(attempt, now(deps));
           return {
             ok: true,
-            is_admin: ligne ? [1, 2].includes(Number(ligne.is_admin)) : false,
-            must_change_password: mustChangePassword(ligne?.must_change_pwd),
+            is_admin: row ? [1, 2].includes(Number(row.is_admin)) : false,
+            must_change_password: mustChangePassword(row?.must_change_pwd),
           };
         },
       },
@@ -471,38 +467,38 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         acces: "public",
         corps: { limite: 0, avant: () => false },
         traiter: async (req, rep) => {
-          const uid = uidDeSession((key) => req.session.get(key)) ?? null;
+          const uid = sessionAccountId((key) => req.session.get(key)) ?? null;
           const ua = entete(req, "user-agent") ?? null;
           try {
             const sid = req.session.get("_sid");
             if (typeof sid === "string" && sid !== "") {
               const exp = req.session.get("_exp");
-              await revoquerSid(base, sid, uid, maintenant(dep), typeof exp === "number" ? exp : 0);
+              await revoquerSid(base, sid, uid, now(deps), typeof exp === "number" ? exp : 0);
             }
           } catch (e) {
-            dep.journal.warn({ err: e }, "[auth] révocation de session au logout échouée");
+            deps.journal.warn({ err: e }, "[auth] révocation de session au logout échouée");
           }
           let logoutUrl: string | null = null;
           try {
             const sid = req.session.get("_sid");
-            if (typeof sid === "string" && sid !== "" && dep.finDeSessionSso !== undefined)
-              logoutUrl = await dep.finDeSessionSso(sid);
+            if (typeof sid === "string" && sid !== "" && deps.finDeSessionSso !== undefined)
+              logoutUrl = await deps.finDeSessionSso(sid);
           } catch (e) {
-            dep.journal.warn({ err: e }, "[auth] fin de session SSO au logout échouée");
+            deps.journal.warn({ err: e }, "[auth] fin de session SSO au logout échouée");
           }
           req.session.vider();
           if (uid !== null) {
-            const nom =
+            const name =
               (await bestEffort("[auth] logout audit username lookup", () => getUsernameById(base, uid))) ??
               null;
             auditerRequete(
               req,
               "auth.logout",
-              { user_agent: texteBorne(ua ?? "", 200) },
-              { userId: uid, username: nom },
+              { user_agent: boundedText(ua ?? "", 200) },
+              { userId: uid, username: name },
             );
           }
-          void rep.header("set-cookie", enteteSuppressionCookie(dep.auth.attributsCookie(), maintenant(dep)));
+          void rep.header("set-cookie", enteteSuppressionCookie(deps.auth.attributsCookie(), now(deps)));
           if (logoutUrl === null) return { ok: true };
           void rep.header("cache-control", "no-store");
           return { ok: true, logout_url: logoutUrl };
@@ -514,50 +510,50 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         processus: ["main", "admin"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
-          rejeterInterSite((nom) => entete(req, nom), netlocServeur(req));
+          const uid = requestAccountId(req);
+          rejeterInterSite((name) => entete(req, name), netlocServeur(req));
           const body = parseBody(req, schemaCorpsChangementMotDePasse);
-          const motDePasse = body.new_password;
-          const ancien = body.old_password ?? "";
-          if (motDePasse === "") throw new HttpError(400, "Mot de passe requis");
-          const moi = await ligneUtilisateur(base, uid);
-          if (!moi) throw new HttpError(404, "Utilisateur non trouvé");
-          const refuser = (reason: string, e: HttpError): never => {
+          const password = body.new_password;
+          const previous = body.old_password ?? "";
+          if (password === "") throw new HttpError(400, "Mot de passe requis");
+          const me = await ligneUtilisateur(base, uid);
+          if (!me) throw new HttpError(404, "Utilisateur non trouvé");
+          const refuse = (reason: string, e: HttpError): never => {
             auditerRefus(req, "auth.password.change.denied", { reason });
             throw e;
           };
-          const refusGere = (): never =>
-            refuser(
+          const refuseManaged = (): never =>
+            refuse(
               "no_local_password",
               new HttpError(403, "Votre mot de passe est géré par votre organisation."),
             );
-          if (!aMotDePasseLocal(moi)) refusGere();
-          if (ancien === "") {
-            if (!mustChangePassword(moi.must_change_pwd))
-              refuser("missing_old_password", new HttpError(400, "Ancien mot de passe requis"));
-          } else if ((await verifyUser(base, String(moi.username), ancien)) === null) {
-            refuser("bad_old_password", new HttpError(400, "Ancien mot de passe incorrect"));
+          if (!aMotDePasseLocal(me)) refuseManaged();
+          if (previous === "") {
+            if (!mustChangePassword(me.must_change_pwd))
+              refuse("missing_old_password", new HttpError(400, "Ancien mot de passe requis"));
+          } else if ((await verifyUser(base, String(me.username), previous)) === null) {
+            refuse("bad_old_password", new HttpError(400, "Ancien mot de passe incorrect"));
           }
           try {
-            validerMotDePasse(motDePasse, dep.auth.config());
+            validerMotDePasse(password, deps.auth.config());
           } catch (e) {
-            if (e instanceof HttpError) refuser("policy", e);
+            if (e instanceof HttpError) refuse("policy", e);
             throw e;
           }
           try {
-            await resetUserPassword(base, uid, motDePasse);
+            await resetUserPassword(base, uid, password);
           } catch (e) {
-            if (e instanceof ErreurSansMotDePasseLocal) refusGere();
+            if (e instanceof ErreurSansMotDePasseLocal) refuseManaged();
             throw e;
           }
-          const t = maintenant(dep);
+          const t = now(deps);
           await leverMinSession(base, uid, t);
           renouvelerSession(req.session, t);
-          const cut = await revokeAccountAccess(dep.auth, uid);
+          const cut = await revokeAccountAccess(deps.auth, uid);
           await base.run("UPDATE users SET must_change_pwd=0 WHERE id=?", [uid]);
           auditerRequete(req, "auth.password.change", {});
           if (!cut.revoked) {
-            reportRevocationFailure(req, dep.journal, "password_change", cut.failure);
+            reportRevocationFailure(req, deps.journal, "password_change", cut.failure);
             throw new HttpError(503, PASSWORD_CHANGED_ACCESS_KEPT);
           }
           return { ok: true };
@@ -569,12 +565,12 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         processus: ["main", "admin"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
-          const moi = await ligneUtilisateur(base, uid);
-          const admin = Number(moi?.is_admin) === 1;
-          const libelles = new Map(lireReglagesAuth().providers.map((f) => [f.id, f.label]));
+          const uid = requestAccountId(req);
+          const me = await ligneUtilisateur(base, uid);
+          const admin = Number(me?.is_admin) === 1;
+          const labels = new Map(lireReglagesAuth().providers.map((f) => [f.id, f.label]));
           return {
-            users: await getUsersLite(base, uid, !admin, (id) => libelles.get(id) ?? null),
+            users: await getUsersLite(base, uid, !admin, (id) => labels.get(id) ?? null),
             my_groups: await getUserGroups(base, uid),
           };
         },
@@ -585,19 +581,19 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         processus: ["main", "admin"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
-          const nom = await enregistrerAvatar(req, dep, `${uid}_`);
+          const uid = requestAccountId(req);
+          const name = await saveAvatar(req, deps, `${uid}_`);
           try {
-            const precedent = (await ligneUtilisateur(base, uid))?.avatar;
-            if (precedent && precedent !== nom) supprimerAvatar(precedent);
+            const former = (await ligneUtilisateur(base, uid))?.avatar;
+            if (former && former !== name) removeAvatar(former);
           } catch (e) {
-            dep.journal.warn(
+            deps.journal.warn(
               { err: e },
               `[avatar] suppression de l'ancien avatar échouée (uid=${uid}) — fichier orphelin dans AVATAR_DIR`,
             );
           }
-          await updateUserAvatar(base, uid, nom);
-          return { ok: true, avatar: nom };
+          await updateUserAvatar(base, uid, name);
+          return { ok: true, avatar: name };
         },
       },
       {
@@ -606,12 +602,12 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         processus: ["main", "admin"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           try {
-            const actuel = (await ligneUtilisateur(base, uid))?.avatar;
-            if (actuel) supprimerAvatar(actuel);
+            const current = (await ligneUtilisateur(base, uid))?.avatar;
+            if (current) removeAvatar(current);
           } catch (e) {
-            dep.journal.warn(
+            deps.journal.warn(
               { err: e },
               `[avatar] suppression du fichier avatar échouée (uid=${uid}) — fichier orphelin dans AVATAR_DIR`,
             );
@@ -627,7 +623,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         acces: "session",
         // Deliberate: route kept (inventory, contracts) but refused for everyone; already uploaded files are kept.
         traiter: () => {
-          throw new HttpError(403, REFUS_AVATAR_ASSISTANT);
+          throw new HttpError(403, ASSISTANT_AVATAR_REFUSAL);
         },
       },
       {
@@ -636,7 +632,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          utilisateur(req);
+          requestAccountId(req);
           const r = reglagesAgents();
           return {
             templates: await agentTemplates(r),
@@ -652,9 +648,9 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         processus: ["main", "admin"],
         acces: "session",
         traiter: async (req, rep) => {
-          const document = await lireReglages(base, utilisateur(req), dep.journal, dep.mode);
-          void rep.headers(SANS_CACHE);
-          return document;
+          const settings = await lireReglages(base, requestAccountId(req), deps.journal, deps.mode);
+          void rep.headers(NO_CACHE);
+          return settings;
         },
       },
       {
@@ -665,14 +661,14 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         traiter: async (req) => {
           await ecrireReglages(
             base,
-            utilisateur(req),
+            requestAccountId(req),
             parseBody(req, schemaCorpsReglages),
-            dep.mode,
-            dep.journal,
+            deps.mode,
+            deps.journal,
             {
               userId: req.utilisateur?.id ?? null,
               username: req.utilisateur?.username ?? null,
-              ip: adresseClient(req, dep),
+              ip: clientAddress(req, deps),
             },
           );
           return { ok: true };
@@ -684,20 +680,21 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         processus: ["main", "admin"],
         acces: "public",
         traiter: async (req, rep: FastifyReply) => {
-          const nom = (req.params as { filename: string }).filename;
-          if (!nom || nom.includes("/")) throw new HttpError(404, "Not Found");
-          if (["..", "\\", "\x00"].some((c) => nom.includes(c))) throw new HttpError(400, "Invalid filename");
+          const name = (req.params as { filename: string }).filename;
+          if (!name || name.includes("/")) throw new HttpError(404, "Not Found");
+          if (["..", "\\", "\x00"].some((c) => name.includes(c)))
+            throw new HttpError(400, "Invalid filename");
           let dfd = -1;
           let fd = -1;
           let ext: string | null;
           try {
-            dfd = ouvrirDossierAvatars();
-            fd = ouvrirFeuille(dfd, nom);
-            const tete = Buffer.alloc(64);
+            dfd = openAvatarDir();
+            fd = openLeaf(dfd, name);
+            const head = Buffer.alloc(64);
             ext =
               fstatSync(fd).size > config.MAX_AVATAR_BYTES
                 ? null
-                : extensionImage(tete.subarray(0, readSync(fd, tete, 0, 64, 0)));
+                : extensionImage(head.subarray(0, readSync(fd, head, 0, 64, 0)));
           } catch {
             ext = null;
           } finally {
@@ -708,7 +705,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
             throw new HttpError(404, "Avatar not found");
           }
           try {
-            // Seule une image reconnue à sa signature est servie, sous son type à elle et en bac à sable ; le même inode, rouvert par le descripteur.
+            // Only an image recognized by its signature is served, under its own type and sandboxed; the same inode, reopened through the descriptor.
             return await reponseFichier(req, rep, `/proc/self/fd/${fd}`, {
               mediaType: typeStatique(`avatar${ext}`),
               headers: {
@@ -728,10 +725,10 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         traiter: async () => {
           try {
             return {
-              content: STRICT_UTF8.decode(await readFile(join(config.PROJECT_ROOT, GUIDE_UTILISATEUR))),
+              content: STRICT_UTF8.decode(await readFile(join(config.PROJECT_ROOT, USER_GUIDE))),
             };
           } catch (e) {
-            dep.journal.warn({ err: e }, `[aide] ${GUIDE_UTILISATEUR} illisible`);
+            deps.journal.warn({ err: e }, `[aide] ${USER_GUIDE} illisible`);
             throw new HttpError(503, "Aide indisponible");
           }
         },
@@ -742,31 +739,31 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req, rep: FastifyReply) => {
-          const nom = (req.params as { nom: string }).nom;
-          if (!CLIP_AIDE.test(nom)) throw new HttpError(404, "Not Found");
-          const cible = join(config.PROJECT_ROOT, DOSSIER_CLIPS_AIDE, nom);
-          const infos = await stat(cible, { bigint: true }).catch((e: unknown) => {
+          const name = (req.params as { nom: string }).nom;
+          if (!HELP_CLIP.test(name)) throw new HttpError(404, "Not Found");
+          const target = join(config.PROJECT_ROOT, HELP_CLIPS_DIR, name);
+          const info = await stat(target, { bigint: true }).catch((e: unknown) => {
             if (isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR")) return null;
             throw e;
           });
-          if (!infos?.isFile()) throw new HttpError(404, "Not Found");
-          // Revalidé à chaque lecture (un 304 sans corps) : un clip remplacé par une mise à jour se voit tout de suite.
-          const entetes = {
+          if (!info?.isFile()) throw new HttpError(404, "Not Found");
+          // Revalidated at each read (a 304 without body): a clip replaced by an update shows at once.
+          const headers = {
             "cache-control": "private, no-cache",
-            etag: entetesStat(infos.mtimeNs, infos.size).etag,
+            etag: entetesStat(info.mtimeNs, info.size).etag,
           };
-          if (req.headers["if-none-match"] === entetes.etag) return rep.code(304).headers(entetes).send();
-          return reponseFichier(req, rep, cible, { mediaType: "video/webm", headers: entetes });
+          if (req.headers["if-none-match"] === headers.etag) return rep.code(304).headers(headers).send();
+          return reponseFichier(req, rep, target, { mediaType: "video/webm", headers });
         },
       },
     ],
   };
 }
 
-const ACCOUNTS = memoKey<DependancesComptes>("accounts-dependencies");
+const ACCOUNTS = memoKey<AccountsDeps>("accounts-dependencies");
 
 /** Dependencies shared by the account, token, identity and SSO families (one instance per composition). */
-export function accountsDeps(ctx: CoreContext): DependancesComptes {
+export function accountsDeps(ctx: CoreContext): AccountsDeps {
   return ctx.memo(ACCOUNTS, () => {
     const relayJournal = ctx.journal.child({ domaine: "sandbox-relay" });
     return {
@@ -785,7 +782,7 @@ export function accountsDeps(ctx: CoreContext): DependancesComptes {
 export const module: CoreModule = {
   name: "accounts",
   routes: (ctx) =>
-    creerFamilleComptes({
+    createAccountFamily({
       ...accountsDeps(ctx),
       finDeSessionSso: (sid) =>
         adresseDeFinDeSession(

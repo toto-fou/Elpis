@@ -18,7 +18,7 @@ import path from "node:path";
 
 import { racineTravail } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { invalidateSkillsScanCache } from "@elpis/skills";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -89,7 +89,7 @@ describe("enregistrement skill_run : outil skill_run_script", () => {
       try {
         vi.stubEnv("APP_SKILLS_DIR", path.join(base, "skills"));
         vi.stubEnv("APP_USER_SKILLS_DIR", path.join(base, "user_skills"));
-        restaurer = surchargerConfig({ SANDBOX_DIR: path.join(base, "sb") });
+        restaurer = overrideConfig({ SANDBOX_DIR: path.join(base, "sb") });
         planter(base, sc["arbre"] === "base" ? V.base : (sc["arbre"] as Entree[]));
         invalidateSkillsScanCache();
         const releve: unknown[] = [];

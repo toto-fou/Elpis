@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 
 import type { Dict } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -69,7 +69,7 @@ describe.each(MOTEURS)("recorded vectors of the written AX memory (%s)", (moteur
   let t: BaseDeTest;
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     vi.useFakeTimers({ toFake: ["Date"] });
   });
   afterEach(async () => {
@@ -94,7 +94,7 @@ describe.each(MOTEURS)("find_path propre au TS (%s)", (moteur) => {
   let t: BaseDeTest;
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
   });
   afterEach(async () => {
     await t.fermer();

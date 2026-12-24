@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 import {
@@ -81,7 +81,7 @@ let remettre: (() => void) | null = null;
 beforeEach(() => {
   evenements = [];
   oublierSondes();
-  remettre = surchargerConfig({ LLAMA_PROVIDER_TYPE: "vllm" });
+  remettre = overrideConfig({ LLAMA_PROVIDER_TYPE: "vllm" });
   let i = 0;
   installerTokenHex((n) =>
     (++i)

@@ -5,9 +5,9 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { cheminCopieConfigJson, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase, NOM_CLE_IMAGES, walCheckpoint } from "@elpis/db";
-import type { OptionsInit } from "@elpis/db";
+import { cheminCopieConfigJson, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb, NOM_CLE_IMAGES, walCheckpoint } from "@elpis/db";
+import type { InitDbOptions } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import {
@@ -16,7 +16,7 @@ import {
   configurerCoffre,
   configureAudit,
   Fernet,
-  oublierConfigurationAudit,
+  forgetAuditConfiguration,
 } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -36,7 +36,7 @@ import {
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 const MIGRATION = "0028_vault_llm_images";
 /** Options de main : implémentations du core et leurs ports. */
-const MAIN: OptionsInit = { migrations: MIGRATIONS_DU_CORE, ports: portsMigrationsDuCore() };
+const MAIN: InitDbOptions = { migrations: MIGRATIONS_DU_CORE, ports: portsMigrationsDuCore() };
 const CLE_FERNET = "cle-maitre-de-la-reprise";
 const AUTRE_FERNET = "ancienne-cle-maitre-perdue";
 /** Fernet token of `text` under the master key that the environment value `key` gives. */
@@ -110,7 +110,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
 
   beforeEach(async () => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-reprise-"));
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       DB_PATH: join(dossier, "user_db", "app.db"),
       CONFIG_JSON_PATH: join(dossier, "config.json"),
     });
@@ -122,7 +122,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       repli: join(dossier, ".vault.key"),
     });
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base, MAIN);
+    await initDb(t.base, MAIN);
     const ajouter = (nom: string): Promise<number> =>
       t.base.insertId("INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES (?, '', '', 0)", [
         nom,
@@ -132,7 +132,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
   });
 
   afterEach(async () => {
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     restaurer();
     invalidateConfigCache();
     await t.fermer();
@@ -142,7 +142,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
   it("base neuve : migration tamponnée avec le registre, même sans son implémentation", async () => {
     const neuve = ouvrirBaseDeTest(moteur);
     try {
-      const r = await initialiserBase(neuve.base);
+      const r = await initDb(neuve.base);
       expect(r.appliquees).toEqual([]);
       expect([r.echec, r.differees]).toEqual([null, []]);
       expect(await neuve.base.get("SELECT name FROM schema_migrations WHERE name = ?", [MIGRATION])).toEqual({
@@ -210,7 +210,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
     });
 
     const deja = crees().length;
-    const r = await initialiserBase(t.base, MAIN);
+    const r = await initDb(t.base, MAIN);
     expect(r.appliquees).toEqual([MIGRATION]);
     expect(r.echec).toBeNull();
     expect(r.aCompacter).toEqual(["llm_connectors"]);
@@ -297,7 +297,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
     });
     const enc = (await ligne(id))["api_key_enc"];
     configurerCoffre({ fichier: join(dossier, "absente", "vault.key"), repli: join(dossier, ".vault.key") });
-    const r = await initialiserBase(t.base, MAIN);
+    const r = await initDb(t.base, MAIN);
     expect(r.echec?.name).toBe(MIGRATION);
     expect(r.echec?.message).toMatch(/clé du coffre indisponible.*\.\/elpis doctor/u);
     expect(await ligne(id)).toEqual({ secret_id: null, api_key_enc: enc, key_scheme: "fernet" });
@@ -320,7 +320,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
     });
     const repli = join(dossier, "repli", ".vault.key");
     configurerCoffre({ systeme: join(dossier, "absente.key"), repli });
-    const r = await initialiserBase(t.base, MAIN);
+    const r = await initDb(t.base, MAIN);
     expect([r.echec, r.appliquees]).toEqual([null, [MIGRATION]]);
     expect(existsSync(repli)).toBe(true);
     expect((await getSecretForUser(t.base, alice, id))?.["api_key"]).toBe("sk-r");
@@ -335,7 +335,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
     });
     const absent = join(dossier, "repli-2", ".vault.key");
     configurerCoffre({ systeme: join(dossier, "absente.key"), repli: absent });
-    const r2 = await initialiserBase(t.base, MAIN);
+    const r2 = await initDb(t.base, MAIN);
     expect(r2.echec?.message).toMatch(/clé du coffre indisponible.*des secrets existent/u);
     expect(existsSync(absent)).toBe(false);
     expect(await ligne(autre)).toMatchObject({ secret_id: null, key_scheme: "fernet" });
@@ -350,10 +350,10 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       enc: masterToken("sk-s"),
       schema: "fernet",
     });
-    const r = await initialiserBase(t.base);
+    const r = await initDb(t.base);
     expect([r.echec, r.appliquees, r.differees.map((d) => d.name)]).toEqual([null, [], [MIGRATION]]);
     expect((await ligne(id))["key_scheme"]).toBe("fernet");
-    const r2 = await initialiserBase(t.base, MAIN);
+    const r2 = await initDb(t.base, MAIN);
     expect(r2.appliquees).toEqual([MIGRATION]);
     expect((await getSecretForUser(t.base, alice, id))?.["api_key"]).toBe("sk-s");
   });
@@ -368,7 +368,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       enc: ancienne,
       schema: "fernet",
     });
-    const r = await initialiserBase(t.base, MAIN);
+    const r = await initDb(t.base, MAIN);
     expect((await ligne(id))["key_scheme"]).toBe("unreadable");
     await reprendreAuDemarrage(t.base, r, journal("test"));
     expect((await ligne(id))["key_scheme"]).toBe("unreadable");
@@ -385,7 +385,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       url: "http://[::1]:7860",
       api_key_enc: jetonEtranger('{"k":"x","o":"y"}'),
     });
-    const r = await initialiserBase(t.base, MAIN);
+    const r = await initDb(t.base, MAIN);
     expect(r.avertissements.join("\n")).toContain("clé du moteur d'images");
     expect(await lireLigneParNom(t.base, null, NOM_CLE_IMAGES)).toBeNull();
     expect(await etatCleImages(getImageConfig(), t.base)).toEqual({ has_key: false, stale: true });
@@ -426,7 +426,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
     });
     writeFileSync(join(dossier, ".encryption_key"), "");
     configurerChiffrement({ fichierCle: join(dossier, ".encryption_key") });
-    const r = await initialiserBase(t.base, MAIN);
+    const r = await initDb(t.base, MAIN);
     expect([r.echec, r.appliquees]).toEqual([null, [MIGRATION]]);
     expect(await ligne(clair)).toMatchObject({ api_key_enc: "", key_scheme: "vault" });
     expect(await ligne(fernet)).toMatchObject({ secret_id: null, key_scheme: "fernet" });
@@ -454,7 +454,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
     });
     const fichier = join(dossier, "sans-cle", ".encryption_key");
     configurerChiffrement({ fichierCle: fichier });
-    const r = await initialiserBase(t.base, MAIN);
+    const r = await initDb(t.base, MAIN);
     expect([r.echec, r.appliquees]).toEqual([null, [MIGRATION]]);
     expect(existsSync(fichier)).toBe(false);
     expect(await ligne(id)).toMatchObject({ secret_id: null, key_scheme: "fernet" });
@@ -473,7 +473,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       url: "http://127.0.0.1:7860",
       api_key_enc: masterToken(JSON.stringify({ k: "sk-images", o: "http://127.0.0.1:7860" })),
     });
-    const r = await initialiserBase(t.base, { migrations: MIGRATIONS_DU_CORE });
+    const r = await initDb(t.base, { migrations: MIGRATIONS_DU_CORE });
     expect([r.echec, r.appliquees, r.differees]).toEqual([null, [MIGRATION], []]);
     expect(r.infos.join("\n")).toContain("prochain démarrage de main");
     expect(await lireLigneParNom(t.base, null, NOM_CLE_IMAGES)).toBeNull();
@@ -496,7 +496,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
         }),
       );
     const [meme, autre, perdu] = ids as [number, number, number];
-    const r = await initialiserBase(t.base, MAIN);
+    const r = await initDb(t.base, MAIN);
     expect(r.appliquees).toEqual([MIGRATION]);
     const lie = async (id: number): Promise<number> => Number((await ligne(id))["secret_id"]);
     const avantPerdu = await lie(perdu);
@@ -597,7 +597,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       });
       await walCheckpoint(t.base);
       const avant = await t.base.get("PRAGMA secure_delete");
-      const r = await initialiserBase(t.base, MAIN);
+      const r = await initDb(t.base, MAIN);
       expect(r.appliquees).toEqual([MIGRATION]);
       expect((await ligne(id))["api_key_enc"]).toBe("");
       expect(await t.base.get("PRAGMA secure_delete")).toEqual(avant);

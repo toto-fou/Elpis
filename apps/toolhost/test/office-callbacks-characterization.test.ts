@@ -8,7 +8,7 @@ import type { Dict } from "@elpis/common";
 import { Journal } from "@elpis/http";
 import { afterAll, describe, expect, it } from "vitest";
 
-import type { Espace } from "../src/mcp/espace";
+import type { Space } from "../src/mcp/space";
 import { creerRappels } from "../src/mcp/office/rappels";
 import type { DepsRappels } from "../src/mcp/office/rappels";
 import { RefusRappel } from "../src/mcp/office/worker";
@@ -34,9 +34,9 @@ function callbacks(size: unknown = 5) {
             ? { kind: "dir" }
             : { kind: "missing" },
       ),
-    lire: (_rel: string, o: { maxBytes: number }) =>
+    read: (_rel: string, o: { maxBytes: number }) =>
       Promise.resolve({ data: Buffer.from("hello").subarray(0, o.maxBytes) }),
-  } as unknown as Espace;
+  } as unknown as Space;
   const deps = {
     espace: () => Promise.resolve(espace),
     userId: () => Promise.resolve(3),

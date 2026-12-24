@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:net";
 import type { AddressInfo, Socket } from "node:net";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 
@@ -177,7 +177,7 @@ describe("relais WebSocket : messages et identité", () => {
   });
 
   it("aperçu : identité du jeton du chemin, sans session", async () => {
-    const restaurer = surchargerConfig({ SESSION_SECRET: "secret-apercu" });
+    const restaurer = overrideConfig({ SESSION_SECRET: "secret-apercu" });
     try {
       const [jeton] = makePreviewToken(2);
       const c = await ouvrirWs(banc, `/api/sandbox/pvs/${jeton}/3000/hmr`);
@@ -445,7 +445,7 @@ describe("relais WebSocket : session revalidée par main", () => {
   });
 
   it("aperçu (pvs) : jamais revalidé, son identité est celle du jeton", async () => {
-    const restaurer = surchargerConfig({ SESSION_SECRET: "secret-apercu" });
+    const restaurer = overrideConfig({ SESSION_SECRET: "secret-apercu" });
     try {
       const [jeton] = makePreviewToken(2);
       const c = await ouvrirWs(banc, `/api/sandbox/pvs/${jeton}/5173/hmr`);

@@ -42,7 +42,7 @@ import {
   storeRsyncPassword,
   storeSshKey,
   validateRemoteConfig,
-} from "../ops/sauvegarde-distante";
+} from "../ops/remote-backup";
 import { exigerLectureConsole } from "./garde-console";
 
 const MO = 1024 * 1024;

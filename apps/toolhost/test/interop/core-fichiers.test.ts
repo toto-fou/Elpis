@@ -8,13 +8,13 @@ import path from "node:path";
 
 import { createUser, mergeUserSettings } from "@elpis/auth";
 import { oublierOccupations } from "@elpis/sandbox";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { composer as composerCore, creerApp, Journal } from "@elpis/core";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { composeCore as composerCore, creerApp, Journal } from "@elpis/core";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { AgentClient, importLegacyCredentials, forgetLegacySeen } from "../../src/files";
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 import { configurerCoffre } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -22,7 +22,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createConnector, listConnectors, remplacerBase } from "@elpis/core/test";
 import { BacTest, PYTHON } from "../files/aides";
 import { arreterFilsCalcul } from "../../src/files/calcul-execution";
-import { ClientRappel } from "../../src/rappel";
+import { CallbackClient } from "../../src/callback";
 import { configTest, hoteTest, journalMuet, SVC } from "../aides";
 import type { HoteTest } from "../aides";
 import { portLibre } from "./aides-python";
@@ -41,7 +41,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : routes de fichiers", () => {
   let core = "";
   let cookie = "";
   let uid = 0;
-  let rappel: ClientRappel;
+  let rappel: CallbackClient;
 
   beforeAll(async () => {
     dossier = realpathSync(mkdtempSync(path.join(tmpdir(), "elpis-core-fichiers-")));
@@ -67,31 +67,31 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : routes de fichiers", () => {
     );
     writeFileSync(path.join(dossier, "config.json"), JSON.stringify({ app: { sandbox_quota_mb: 5120 } }));
     vi.stubEnv("APP_MCP_MANIFEST", path.join(dossier, "mcp.json"));
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       CONFIG_JSON_PATH: path.join(dossier, "config.json"),
       SANDBOX_DIR: path.join(dossier, "sb"),
     });
     invalidateConfigCache();
-    oublierManifeste();
+    forgetManifest();
     configurerCoffre({
       cleEnv: randomBytes(32).toString("base64"),
       systeme: path.join(dossier, "absente.key"),
       repli: path.join(dossier, ".vault.key"),
     });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     uid = await createUser(t.base, "alice", "mdp-alice-fichiers", { isAdmin: 0 });
     remplacerBase(t.base);
     const composition = await composerCore("main", t.base, journalCore);
     app = await creerApp({ mode: "main", journal: journalCore, ...composition });
     await app.listen({ port: 0, host: "127.0.0.1" });
     core = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
-    rappel = new ClientRappel({ appUrl: core, jeton: SVC, journal: journalMuet });
+    rappel = new CallbackClient({ appUrl: core, jeton: SVC, journal: journalMuet });
     bac = new BacTest(dossier, "alice");
     await bac.startAgent(false);
     agent = new AgentClient(bac);
     h = await hoteTest(configTest({ port: portHote, app_url: core }), {
-      bacFichiers: { racine: async () => bac.sandboxPath, agent: async () => agent },
+      filesSandbox: { racine: async () => bac.sandboxPath, agent: async () => agent },
     });
     await h.app.listen({ port: portHote, host: "127.0.0.1" });
     const r = await fetch(`${core}/api/login-lite`, {
@@ -117,7 +117,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : routes de fichiers", () => {
     } finally {
       vi.unstubAllEnvs();
       remplacerBase(undefined);
-      oublierManifeste();
+      forgetManifest();
       restaurer();
       invalidateConfigCache();
       await t?.fermer();
@@ -149,7 +149,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : routes de fichiers", () => {
     await mergeUserSettings(t.base, uid, (s) => {
       s["sandbox_quota_mb"] = 1;
     });
-    h.composition.rappel.viderCache();
+    h.composition.callback.clearCache();
     oublierOccupations();
     const trop = await fetch(`${core}/api/sandbox/save`, {
       method: "POST",

@@ -10,7 +10,11 @@ import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CTX } from "../../src/context/config-contexte";
-import { assembleSystemMessages, loadAgentPersona, reglerSystemePourTests } from "../../src/prompts/systeme";
+import {
+  assembleSystemMessages,
+  loadAgentPersona,
+  setPromptSettingsForTests,
+} from "../../src/prompts/system";
 
 const warn = vi.fn();
 let dossier = "";
@@ -20,7 +24,7 @@ beforeEach(() => {
   warn.mockClear();
   brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));
   dossier = mkdtempSync(join(tmpdir(), "elpis-prompts-"));
-  restaurer = reglerSystemePourTests({ dossierPrompts: () => dossier });
+  restaurer = setPromptSettingsForTests({ shippedFolder: () => dossier });
 });
 
 afterEach(() => {

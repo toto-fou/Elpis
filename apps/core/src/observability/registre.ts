@@ -6,7 +6,7 @@ import { config } from "@elpis/config";
 import { getLlmHealthSync } from "../llm/sante";
 import { dbSizeBytes, dirSizeBytes } from "./providers/base";
 import type { ContexteMetriques, Fournisseur, SystemeMetriques } from "./providers/base";
-import { fournisseursMoteur } from "./providers/moteur";
+import { engineProviders } from "./providers/engine";
 import { fournisseursOutils } from "./providers/outils";
 import { fournisseursUsage } from "./providers/usage";
 import type { MoniteurFond } from "./moniteur";
@@ -188,7 +188,7 @@ export class MetricsRegistry {
 /** Registre complet : widgets historiques, puis ceux du registre d'usage, puis ceux des outils. */
 export function creerRegistre(): MetricsRegistry {
   const r = new MetricsRegistry();
-  for (const p of [...fournisseursMoteur(), ...fournisseursUsage(), ...fournisseursOutils()]) r.register(p);
+  for (const p of [...engineProviders(), ...fournisseursUsage(), ...fournisseursOutils()]) r.register(p);
   return r;
 }
 

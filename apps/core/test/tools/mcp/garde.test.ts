@@ -4,7 +4,7 @@ import { DOSSIER_MOTEUR } from "../../moteur-environnement";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import {
   brancherGardeUrl,
@@ -16,13 +16,9 @@ import {
   resolveConfig,
 } from "@elpis/mcp";
 import { personalToConfig } from "@elpis/mcp/test";
-import type { ClientMcp, ConfigMcp, PoolMcp } from "@elpis/mcp";
+import type { ClientMcp, McpConfig, PoolMcp } from "@elpis/mcp";
 
-import {
-  brancherResolutionGardee,
-  friendlyMcpError,
-  resoudreClientMcp,
-} from "../../../src/tools/mcp/clients";
+import { setGuardedResolver, friendlyMcpError, resolveMcpClient } from "../../../src/tools/mcp/clients";
 import { demarrerFauxServeur } from "./faux-serveur";
 import type { FauxServeur } from "./faux-serveur";
 
@@ -39,7 +35,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   for (const c of ouverts.splice(0)) await c.fermer();
-  brancherResolutionGardee(null);
+  setGuardedResolver(null);
   oublierVerdictsUrl();
   srv.requetes = [];
 });
@@ -58,8 +54,8 @@ function causes(e: unknown): string {
   return vus.join(" | ");
 }
 
-async function connecter(cfg: ConfigMcp): Promise<unknown> {
-  const c = resoudreClientMcp(cfg);
+async function connecter(cfg: McpConfig): Promise<unknown> {
+  const c = resolveMcpClient(cfg);
   if (c === null) throw new Error("config inexploitable");
   ouverts.push(c);
   try {
@@ -95,7 +91,7 @@ describe("client MCP réseau : gardé par défaut", () => {
   }
 
   it("adresse NAT64 traduite vers une IPv4 interne : refusée, par nom comme littérale", async () => {
-    brancherResolutionGardee(async () => ["64:ff9b::a00:5"]);
+    setGuardedResolver(async () => ["64:ff9b::a00:5"]);
     const e = await connecter(await personalToConfig(perso(`http://nat64.exemple.invalid:${srv.port}/mcp`)));
     expect(causes(e)).toContain("resolves_to_blocked (64:ff9b::a00:5)");
     const lit = await connecter(await personalToConfig(perso(`http://[64:ff9b::7f00:1]:${srv.port}/mcp`)));
@@ -104,7 +100,7 @@ describe("client MCP réseau : gardé par défaut", () => {
   });
 
   it("nom qui résout autrement à la connexion (boucle locale) : refusé, aucune requête reçue", async () => {
-    brancherResolutionGardee(async () => ["127.0.0.1"]);
+    setGuardedResolver(async () => ["127.0.0.1"]);
     const e = await connecter(await personalToConfig(perso(`http://mcp.exemple.invalid:${srv.port}/mcp`)));
     expect(e).toBeInstanceOf(Error);
     expect(srv.requetes).toEqual([]);
@@ -132,7 +128,7 @@ describe("client MCP réseau : gardé par défaut", () => {
   it("bibliothèque partagée : config de confiance, connexion directe", async () => {
     const t = ouvrirBaseDeTest("sqlite");
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       const id = await createShared(
         t.base,
         { name: "Intranet", type: "http", url: `${srv.base}/mcp`, enabled: true },
@@ -140,7 +136,7 @@ describe("client MCP réseau : gardé par défaut", () => {
       );
       const cfg = await resolveConfig(t.base, id);
       expect(deConfiance(cfg)).toBe(true);
-      expect(await connecter(cfg as ConfigMcp)).toBeNull();
+      expect(await connecter(cfg as McpConfig)).toBeNull();
     } finally {
       await t.fermer();
     }
@@ -149,7 +145,7 @@ describe("client MCP réseau : gardé par défaut", () => {
   it("invalidation d'un serveur perso modifié : clés de confiance et gardée fermées", async () => {
     const fermees: string[] = [];
     const pool = {
-      invalidate: async (cfg: ConfigMcp) => {
+      invalidate: async (cfg: McpConfig) => {
         fermees.push(makeKey(cfg));
       },
       reset: async () => undefined,

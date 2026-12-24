@@ -6,13 +6,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import {
-  arreterAudit,
-  auditEvent,
-  configureAudit,
-  demarrerAudit,
-  oublierConfigurationAudit,
-} from "../src/audit";
+import { stopAudit, auditEvent, configureAudit, startAudit, forgetAuditConfiguration } from "../src/audit";
 import { verifierJournalAudit } from "../src/audit-verification";
 
 const V = JSON.parse(readFileSync(new URL("./vecteurs/audit.json", import.meta.url), "utf-8")) as {
@@ -27,11 +21,11 @@ beforeEach(() => {
   dossier = mkdtempSync(join(tmpdir(), "elpis-verif-"));
   audit = join(dossier, "audit");
   writeFileSync(join(dossier, "k"), CLE);
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
 });
 
 afterEach(() => {
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(dossier, { recursive: true, force: true });
 });
 
@@ -46,12 +40,12 @@ function journalSain(): void {
       maintenant: () => t,
       hote: "h",
     });
-    demarrerAudit();
+    startAudit();
     auditEvent({ userId: 1, username: "a", action: "auth.login" });
     t += 3;
     auditEvent({ userId: 1, username: "a", action: "admin.config.patch", details: { path: "x" } });
-    arreterAudit();
-    oublierConfigurationAudit();
+    stopAudit();
+    forgetAuditConfiguration();
   }
 }
 
@@ -139,7 +133,7 @@ describe("verifierJournalAudit", () => {
         .filter((e) => e.service !== "main" || e.premier > 1)
         .every((e) => e.debutAvantPeriode),
     ).toBe(true);
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     rmSync(audit, { recursive: true, force: true });
     journalSain();
     const p = await verifierJournalAudit({ dossier: audit, cles: [CLE], du: "2026-11-07", au: "2026-11-07" });
@@ -176,10 +170,10 @@ describe("verifierJournalAudit", () => {
         maintenant: () => t,
         hote: "h",
       });
-      demarrerAudit();
+      startAudit();
       auditEvent({ userId: 1, username: "a", action: "auth.login" });
-      arreterAudit();
-      oublierConfigurationAudit();
+      stopAudit();
+      forgetAuditConfiguration();
       t += 60;
     }
     const [nom] = fichiers();
@@ -216,7 +210,7 @@ describe("verifierJournalAudit", () => {
       hmacKeyPath: join(dossier, "k"),
       maintenant: () => 1,
     });
-    demarrerAudit();
+    startAudit();
     auditEvent({ userId: 1, username: "a", action: "x" });
     const r = await verifierJournalAudit({ dossier: audit, cles: [CLE], maintenant: () => 600 });
     expect(r.integre).toBe(true);
@@ -268,7 +262,7 @@ describe("verifierJournalAudit : début et fin du journal, rejeux", () => {
     o: { n?: number; service?: string; stop?: boolean; cle?: string } = {},
   ): number {
     let t = debut;
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     configureAudit({
       service: o.service ?? "main",
       auditDir: audit,
@@ -276,18 +270,18 @@ describe("verifierJournalAudit : début et fin du journal, rejeux", () => {
       maintenant: () => t,
       hote: "h",
     });
-    demarrerAudit();
+    startAudit();
     for (let k = 0; k < (o.n ?? 2); k++) {
       t += 600;
       auditEvent({ userId: 1, username: "a", action: "x.y", details: { k } });
     }
-    if (o.stop ?? true) arreterAudit();
-    oublierConfigurationAudit();
+    if (o.stop ?? true) stopAudit();
+    forgetAuditConfiguration();
     derniere = Math.max(derniere, t);
     return t;
   }
   function purge(t: number, details: Record<string, unknown>, cle = "k"): void {
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     configureAudit({
       service: "main",
       auditDir: audit,
@@ -296,7 +290,7 @@ describe("verifierJournalAudit : début et fin du journal, rejeux", () => {
       hote: "h",
     });
     auditEvent({ userId: null, username: null, action: "audit.purge", details: { count: 1, ...details } });
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     derniere = Math.max(derniere, t);
   }
   /** Dix jours, un process par jour, et la purge qui a retiré le 31/12 (premier fichier gardé : 01/01). */
@@ -411,7 +405,7 @@ describe("verifierJournalAudit : début et fin du journal, rejeux", () => {
       t += pas;
       auditEvent({ userId: 1, username: "a", action: "x" });
     }
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     const r = await verifierJournalAudit({ dossier: audit, cles: [CLE], maintenant: () => t + 60 });
     expect([r.statut, r.ecrivains[0]?.premier, r.ecrivains[0]?.dernier]).toEqual(["intact", 1, 6]);
     const [premier] = fichiers();

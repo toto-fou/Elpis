@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, dependancesParDefaut } from "@elpis/auth";
-import { configView, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { configView, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { signClaims } from "@elpis/security";
@@ -31,10 +31,10 @@ describe("journal de sécurité : OAuth", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "alice", "mdp-alice", { isAdmin: 0 });
     dossier = mkdtempSync(join(tmpdir(), "elpis-cat-oauth-"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     invalidateConfigCache();
     j = journalDeTest();
     const auth = { ...dependancesParDefaut(t.base), secret: () => SECRET };

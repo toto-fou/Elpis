@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/observability/figures-characterization.test.ts — how the usage and metrics code reads a figure (a count, an amount, a label) and what a scrape prints for real rows: form → outcome tables and one Prometheus text. */
 import { createUser } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -112,7 +112,7 @@ describe("totals, groups and the scrape text for rows the real writers produce",
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW * 1000);
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "alice", "pw-alice", { isAdmin: 0 });
     await createUser(t.base, "bob", "pw-bob", { isAdmin: 1 });
     const turns: readonly [number, number, string, string, number, number, number, number, string][] = [

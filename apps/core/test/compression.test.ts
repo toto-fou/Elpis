@@ -9,7 +9,7 @@ import { Readable } from "node:stream";
 import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 
 import { SEUIL_JSON, VariantesEnMemoire, encodageAccepte } from "../src/web/compression";
 import type { DefinitionRoute } from "../src/routes";
@@ -230,7 +230,7 @@ describe("HTTP direct, sans Fetch Metadata (installation par défaut sur le rés
   it("frontal configuré (security.https) ou mandataire de confiance : Sec-Fetch-Site seul", async () => {
     const chemin = join(dossier, "config-https.json");
     writeFileSync(chemin, JSON.stringify({ security: { https: { enabled: true } } }));
-    const restaurer = surchargerConfig({ CONFIG_JSON_PATH: chemin });
+    const restaurer = overrideConfig({ CONFIG_JSON_PATH: chemin });
     try {
       expect((await depuis(LAN)).headers["content-encoding"]).toBeUndefined();
       expect((await depuis({ ...LAN, "sec-fetch-site": "same-origin" })).headers["content-encoding"]).toBe(

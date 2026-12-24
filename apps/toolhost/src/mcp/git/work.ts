@@ -7,7 +7,7 @@ import { overwriting, remoteUrl, untrackedInPlaceOf } from "../../files";
 import type { CallbackAccount } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
-import { enAnglais } from "../anglais";
+import { toEnglish } from "../english";
 import { textLines } from "../fs/lines";
 import {
   agentBranch,
@@ -305,7 +305,7 @@ export interface PrOutcome {
 
 /** What the host asks the core to open the PR (signed account and caller): the PR API token never leaves main. */
 export interface PrPort {
-  ouvrirPr(
+  openPr(
     account: CallbackAccount,
     request: { remote_url: string; head: string; base: string; title: string; body: string; draft: boolean },
   ): Promise<PrOutcome | null>;
@@ -352,7 +352,7 @@ export function gitSubmit(
       if (!(e instanceof RelayRefused)) throw e;
       const none =
         "No 'origin' remote configured. Add one via `git remote add origin <url>` (currently not exposed as a tool — ask the user to do it).";
-      return gitError(e.code, e.code === "no_remote" ? none : enAnglais(e.message));
+      return gitError(e.code, e.code === "no_remote" ? none : toEnglish(e.message));
     }
     const base = askedBase(a.base) ?? pol.default_branch;
     if (base === null) return noBase(c, rp, base);
@@ -417,7 +417,7 @@ export function gitSubmit(
     const outcome =
       pr === null
         ? null
-        : await pr.ouvrirPr(c.callbackAccount(uid), request).catch((e: unknown) => {
+        : await pr.openPr(c.callbackAccount(uid), request).catch((e: unknown) => {
             warnThrottled("git: opening the pull request", redactedCause(e));
             return null;
           });

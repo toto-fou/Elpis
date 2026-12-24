@@ -3,23 +3,23 @@
 import type { Response } from "express";
 import type { BrowserContext, Page } from "playwright";
 
-import { messageRefus } from "./url_guard.ts";
+import { refusalMessage } from "./url_guard.ts";
 import { noteFailure, tolerated } from "./best-effort.ts";
 
 /** The 403 of a direct navigation that is refused. */
-export function repondreRefus(res: Response, url: unknown, motif: string): Response {
-  return res.status(403).json({ error: messageRefus(url, motif), code: "url_blocked" });
+export function replyRefusal(res: Response, url: unknown, reason: string): Response {
+  return res.status(403).json({ error: refusalMessage(url, reason), code: "url_blocked" });
 }
 
 // Schemes a page must never show, even reached by its own script: it is brought back to a blank page.
-const _SCHEMAS_INTERDITS =
+const _FORBIDDEN_SCHEMES =
   /^(file|view-source|chrome|chrome-extension|devtools|filesystem|resource|moz-extension):/i;
 
-function gardePage(page: Page): void {
+function pageGuard(page: Page): void {
   page.on("framenavigated", (frame) => {
     try {
       if (frame !== page.mainFrame()) return;
-      if (_SCHEMAS_INTERDITS.test(frame.url()))
+      if (_FORBIDDEN_SCHEMES.test(frame.url()))
         page.goto("about:blank").catch(tolerated("destinations.goto"));
     } catch (e) {
       noteFailure("destinations.gardePage", e);
@@ -29,8 +29,8 @@ function gardePage(page: Page): void {
 }
 
 /** Guard of a new context: forbidden schemes brought back to a blank page (the network goes through the relay). */
-export async function installerGarde(context: BrowserContext): Promise<void> {
-  context.on("page", gardePage);
+export async function installGuard(context: BrowserContext): Promise<void> {
+  context.on("page", pageGuard);
 }
 
 // A desktop Chrome: the headless shell would announce itself as "HeadlessChrome".

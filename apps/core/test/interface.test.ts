@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { configFileOf, invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { configFileOf, invalidateConfigCache, overrideConfig } from "@elpis/config";
 
 import { creerApp } from "../src/app";
 import { SCRIPT_HABILLAGE } from "@elpis/contracts";
@@ -31,7 +31,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 async function withConfig(content: unknown, f: () => Promise<void>): Promise<void> {
   const path = join(dir, `config-${Math.random().toString(16).slice(2)}.json`);
   writeFileSync(path, JSON.stringify(content));
-  const restore = surchargerConfig({ CONFIG_JSON_PATH: path });
+  const restore = overrideConfig({ CONFIG_JSON_PATH: path });
   invalidateConfigCache();
   try {
     await f();

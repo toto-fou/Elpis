@@ -5,14 +5,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase, NOM_CLE_IMAGES } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb, NOM_CLE_IMAGES } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configurerCoffre, configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { normaliserPortee } from "../../src/secrets/portee";
+import { normalizeScope } from "../../src/secrets/scope";
 import { creerSecret, modifierSecret } from "../../src/secrets/stockage";
 
 const ORIGINES = { origins: ["HTTP://Moteur.LAN:7860/"] };
@@ -27,7 +27,7 @@ describe("portée d'un jeton", () => {
 
   beforeEach(async () => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-portee-jeton-"));
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       DB_PATH: join(dossier, "app.db"),
       CONFIG_JSON_PATH: join(dossier, "config.json"),
     });
@@ -38,18 +38,18 @@ describe("portée d'un jeton", () => {
       repli: join(dossier, ".vault.key"),
     });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
   });
 
   afterEach(async () => {
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     restaurer();
     await t.fermer();
     rmSync(dossier, { recursive: true, force: true });
   });
 
   it("origines : seulement pour le secret d'instance image-engine", () => {
-    expect(normaliserPortee("token", ORIGINES, { proprietaire: null, nom: NOM_CLE_IMAGES })).toEqual(
+    expect(normalizeScope("token", ORIGINES, { proprietaire: null, nom: NOM_CLE_IMAGES })).toEqual(
       NORMALISEE,
     );
     for (const titulaire of [
@@ -57,8 +57,8 @@ describe("portée d'un jeton", () => {
       { proprietaire: 1, nom: NOM_CLE_IMAGES },
       { proprietaire: null, nom: "autre" },
     ])
-      expect(() => normaliserPortee("token", ORIGINES, titulaire)).toThrow(/a token has no scope/u);
-    expect(normaliserPortee("token", {}, { proprietaire: 1, nom: "x" })).toEqual({});
+      expect(() => normalizeScope("token", ORIGINES, titulaire)).toThrow(/a token has no scope/u);
+    expect(normalizeScope("token", {}, { proprietaire: 1, nom: "x" })).toEqual({});
   });
 
   it("autre jeton (d'un compte, ou d'instance sous un autre nom) : origines refusées à la création et à la modification", async () => {

@@ -5,7 +5,7 @@ import { setImmediate as prochainTour, setTimeout as attendre } from "node:timer
 import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 
 import {
   cibleDuContexte,
@@ -68,7 +68,7 @@ const v = JSON.parse(
 const restaurations: (() => void)[] = [];
 
 function surcharger(partiel: Dict): void {
-  restaurations.push(surchargerConfig(partiel as Parameters<typeof surchargerConfig>[0]));
+  restaurations.push(overrideConfig(partiel as Parameters<typeof overrideConfig>[0]));
 }
 
 beforeEach(() => surcharger(v.integre_fixe));

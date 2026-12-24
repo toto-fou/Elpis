@@ -17,7 +17,7 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-import { dossierPromptsSysteme, listKnownCategories, promptOverridesDir } from "../prompts/systeme";
+import { systemPromptsDir, listKnownCategories, promptOverridesDir } from "../prompts/system";
 
 const CATEGORY_RE = /^[a-zA-Z0-9_-]+$/u;
 export const MAX_FILE_BYTES = 50_000;
@@ -48,7 +48,7 @@ function estSousRacine(chemin: string, racine: string): boolean {
 export function resoudreCategorie(categorie: string, avecGabarit = false): string {
   if (!categorie || !CATEGORY_RE.test(categorie)) throw new HttpError(400, "invalid category name");
   if (categorie.startsWith("_") && !avecGabarit) throw new HttpError(404, "reserved name");
-  const dossier = dossierPromptsSysteme();
+  const dossier = systemPromptsDir();
   if (!estDossier(dossier)) throw new HttpError(500, `SYSTEM_P directory missing: ${dossier}`);
   const p = realpathLenient(path.posix.join(dossier, `${categorie}.md`));
   if (!estSousRacine(p, realpathLenient(dossier))) throw new HttpError(400, "path escapes systems/");
@@ -91,7 +91,7 @@ function overrideFolder(): string {
 
 /** `GET /api/admin/system-prompts` : catégories connues avec taille (octets) et date, présence du gabarit. */
 export async function listerPromptsSysteme(): Promise<Dict> {
-  const dossier = dossierPromptsSysteme();
+  const dossier = systemPromptsDir();
   const items: Dict[] = [];
   for (const cat of await listKnownCategories()) {
     const shipped = path.posix.join(dossier, `${cat}.md`);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/images/http-forms-characterization.test.ts — how the image gallery routes read their query and path parameters: each form and its status and reply. */
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -14,7 +14,7 @@ let app: FastifyInstance;
 
 beforeAll(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   app = await appTest({
     familles: [creerFamilleImages({ base: t.base })],
     gardes: {

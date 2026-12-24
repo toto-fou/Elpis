@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/docker.ts — CLI Docker locale (`shutil.which("docker")`, appels bornés, tués au dépassement) et noms/étiquettes des conteneurs (shared_infra/sandbox/naming.py). */
+/** packages/sandbox/src/docker.ts — local Docker CLI (`shutil.which("docker")`, bounded calls, killed on overrun) and container names/labels (shared_infra/sandbox/naming.py). */
 import { spawn } from "node:child_process";
 
 import { which } from "./outils-hote";
@@ -8,107 +8,107 @@ export { decoderRemplace, which } from "./outils-hote";
 
 export const CONTAINER_PREFIX = "elpis-sb-";
 export const LABEL_NS = "elpis";
-const DOCKER_PAR_DEFAUT = "/usr/bin/docker";
+const DEFAULT_DOCKER = "/usr/bin/docker";
 
-export interface ResultatDocker {
-  /** Code de sortie ; `null` si le processus a été tué (dépassement du délai) ou terminé par un signal. */
+export interface DockerResult {
+  /** Exit code; `null` if the process was killed (timeout) or ended by a signal. */
   readonly code: number | null;
-  /** Signal qui a terminé le processus, sinon `null`. */
+  /** Signal that ended the process, else `null`. */
   readonly signal: NodeJS.Signals | null;
-  readonly sortie: Buffer;
-  readonly erreur: Buffer;
-  readonly delaiDepasse: boolean;
+  readonly output: Buffer;
+  readonly error: Buffer;
+  readonly timedOut: boolean;
 }
 
-/** `container_name(username)` : nom du conteneur d'un compte (nom déjà assaini). */
+/** `container_name(username)`: container name of an account (name already sanitized). */
 export function containerName(username: string): string {
   return `${CONTAINER_PREFIX}${username}`;
 }
 
-/** `label(key, value)` : `elpis.<key>` ou `elpis.<key>=<value>`. */
+/** `label(key, value)`: `elpis.<key>` or `elpis.<key>=<value>`. */
 export function label(key: string, value: string | null = null): string {
   return value === null ? `${LABEL_NS}.${key}` : `${LABEL_NS}.${key}=${value}`;
 }
 
-/** `label_filter` : arguments `--filter label=elpis.<key>[=<value>]` d'un `docker ps`. */
+/** `label_filter`: `--filter label=elpis.<key>[=<value>]` arguments of a `docker ps`. */
 export function labelFilter(key: string, value: string | null = null): string[] {
   return ["--filter", `label=${label(key, value)}`];
 }
 
-/** `label_tpl` : gabarit Go de lecture de l'étiquette (`docker ps` si `ps`, sinon `docker inspect`). */
+/** `label_tpl`: Go template reading the label (`docker ps` if `ps`, else `docker inspect`). */
 export function labelTpl(key: string, ps = false): string {
   return ps ? `{{.Label "${LABEL_NS}.${key}"}}` : `{{index .Config.Labels "${LABEL_NS}.${key}"}}`;
 }
 
-/** `shutil.which("docker") or "/usr/bin/docker"`, relu à chaque appel. */
-export function binaireDocker(): string {
-  return which("docker") ?? DOCKER_PAR_DEFAUT;
+/** `shutil.which("docker") or "/usr/bin/docker"`, read again on each call. */
+export function dockerBinary(): string {
+  return which("docker") ?? DEFAULT_DOCKER;
 }
 
-export interface OptionsAppelDocker {
-  /** Octets écrits sur l'entrée standard, fermée ensuite ; sans eux, l'entrée est fermée d'emblée. */
-  readonly entree?: Buffer;
+export interface DockerCallOptions {
+  /** Bytes written to standard input, then closed; without them, the input is closed at once. */
+  readonly input?: Buffer;
   /** Cancellation: the process is killed, its end awaited, then the reason thrown. */
   readonly signal?: AbortSignal;
-  readonly binaire?: string;
+  readonly binary?: string;
 }
 
-/** `create_subprocess_exec` + `communicate()` borné : au délai, le processus est tué (SIGKILL) et rendu dès sa fin, sans attendre un descendant qui tiendrait ses tubes ; une erreur de lancement (ENOENT…) est levée. */
-export function appelDocker(
+/** Bounded `create_subprocess_exec` + `communicate()`: on timeout the process is killed (SIGKILL) and returned once it ends, without waiting for a descendant holding its pipes; a spawn error (ENOENT…) is thrown. */
+export function callDocker(
   args: readonly string[],
-  delaiMs: number | null,
-  options: OptionsAppelDocker = {},
-): Promise<ResultatDocker> {
-  const { entree, signal } = options;
+  timeoutMs: number | null,
+  options: DockerCallOptions = {},
+): Promise<DockerResult> {
+  const { input, signal } = options;
   if (signal?.aborted) return Promise.reject(signal.reason as Error);
-  return new Promise((resoudre, rejeter) => {
-    const proc = spawn(options.binaire ?? binaireDocker(), [...args], {
-      stdio: [entree ? "pipe" : "ignore", "pipe", "pipe"],
+  return new Promise((resolve, reject) => {
+    const proc = spawn(options.binary ?? dockerBinary(), [...args], {
+      stdio: [input ? "pipe" : "ignore", "pipe", "pipe"],
     });
-    const sortie: Buffer[] = [];
-    const erreur: Buffer[] = [];
-    let delaiDepasse = false;
-    let minuterie: NodeJS.Timeout | undefined;
-    const annuler = (): void => {
-      clearTimeout(minuterie);
-      proc.removeListener("close", fin);
-      const lever = (): void => rejeter(signal?.reason as Error);
-      if (proc.exitCode !== null || proc.signalCode !== null) return lever();
-      proc.once("exit", lever);
+    const stdoutChunks: Buffer[] = [];
+    const stderrChunks: Buffer[] = [];
+    let timedOut = false;
+    let timer: NodeJS.Timeout | undefined;
+    const abort = (): void => {
+      clearTimeout(timer);
+      proc.removeListener("close", settle);
+      const raise = (): void => reject(signal?.reason as Error);
+      if (proc.exitCode !== null || proc.signalCode !== null) return raise();
+      proc.once("exit", raise);
       proc.kill("SIGKILL");
     };
-    proc.stdout?.on("data", (b: Buffer) => sortie.push(b));
-    proc.stderr?.on("data", (b: Buffer) => erreur.push(b));
+    proc.stdout?.on("data", (b: Buffer) => stdoutChunks.push(b));
+    proc.stderr?.on("data", (b: Buffer) => stderrChunks.push(b));
     proc.once("error", (e) => {
-      clearTimeout(minuterie);
-      signal?.removeEventListener("abort", annuler);
-      rejeter(e);
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+      reject(e);
     });
-    function fin(code: number | null): void {
-      clearTimeout(minuterie);
-      signal?.removeEventListener("abort", annuler);
-      resoudre({
+    function settle(code: number | null): void {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+      resolve({
         code,
         signal: proc.signalCode,
-        sortie: Buffer.concat(sortie),
-        erreur: Buffer.concat(erreur),
-        delaiDepasse,
+        output: Buffer.concat(stdoutChunks),
+        error: Buffer.concat(stderrChunks),
+        timedOut: timedOut,
       });
     }
-    proc.once("close", fin);
-    signal?.addEventListener("abort", annuler, { once: true });
-    if (entree && proc.stdin) {
+    proc.once("close", settle);
+    signal?.addEventListener("abort", abort, { once: true });
+    if (input && proc.stdin) {
       proc.stdin.on("error", () => undefined);
-      proc.stdin.end(entree);
+      proc.stdin.end(input);
     }
-    if (delaiMs !== null) {
-      minuterie = setTimeout(() => {
-        delaiDepasse = true;
-        proc.removeListener("close", fin);
-        if (proc.exitCode !== null || proc.signalCode !== null) return fin(null);
-        proc.once("exit", () => fin(null));
+    if (timeoutMs !== null) {
+      timer = setTimeout(() => {
+        timedOut = true;
+        proc.removeListener("close", settle);
+        if (proc.exitCode !== null || proc.signalCode !== null) return settle(null);
+        proc.once("exit", () => settle(null));
         proc.kill("SIGKILL");
-      }, delaiMs);
+      }, timeoutMs);
     }
   });
 }

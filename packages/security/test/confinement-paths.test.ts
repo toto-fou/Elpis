@@ -7,7 +7,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { lexicalRel } from "../src/confinement";
-import type { OptionsLexical } from "../src/confinement";
+import type { LexicalOptions } from "../src/confinement";
 
 /** Temporary root: `sb/u/work` (the sandbox root) with `out` linking outside, `link` to the root, `ulink` to `sb/u`. */
 let T = "";
@@ -39,10 +39,10 @@ function outcome(f: () => string): string {
 }
 
 const W = "{T}/sb/u/work";
-const STRICT: OptionsLexical = { allowRoot: false, tilde: false };
+const STRICT: LexicalOptions = { allowRoot: false, tilde: false };
 
 describe("lexicalRel: base, target, options → outcome", () => {
-  const rows: [string, string, OptionsLexical, string][] = [
+  const rows: [string, string, LexicalOptions, string][] = [
     [W, "a/../b", {}, "rel:b"],
     [W, "../x", {}, 'SandboxPathError: path outside the sandbox root: "../x"'],
     [W, "a/../../x", {}, 'SandboxPathError: path outside the sandbox root: "a/../../x"'],

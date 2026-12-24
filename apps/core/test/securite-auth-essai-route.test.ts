@@ -8,11 +8,11 @@ import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, ligneUtilisateur } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { JugeHote } from "@elpis/http";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -41,7 +41,7 @@ describe("test d'un fournisseur : route (SQLite)", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     cleCoffreDeTest();
     cfg = configDeTest({ https: true });
     cfg.ecrire({ auth: { public_url: "https://elpis.exemple.lan", providers: [] } });
@@ -97,7 +97,7 @@ describe("test d'un fournisseur : route (SQLite)", () => {
     await admin.close();
     for (const x of sockets) x.destroy();
     await new Promise<void>((r) => muet.close(() => r()));
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     cfg.fermer();
     await t.fermer();
     rmSync(dossier, { recursive: true, force: true });

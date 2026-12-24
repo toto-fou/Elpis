@@ -5,26 +5,26 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { aadWebhookRoutine, infoBase, initialiserBase, MIGRATIONS_TS, nomDeriveCoffre } from "@elpis/db";
-import type { OptionsInit } from "@elpis/db";
+import { aadWebhookRoutine, dbInfo, initDb, MIGRATIONS_TS, nomDeriveCoffre } from "@elpis/db";
+import type { InitDbOptions } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import {
   configurerCoffre,
   configureAudit,
   dechiffrerSecret,
-  oublierConfigurationAudit,
+  forgetAuditConfiguration,
 } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { MIGRATIONS_DU_CORE } from "../../src/base";
-import { aadSecret } from "../../src/secrets/portee";
+import { secretAad } from "../../src/secrets/scope";
 import { portsMigrationsDuCore } from "../../src/secrets/reprise";
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 const NOM = "0027_vault_git";
 /** Options de main : implémentations du core et leurs ports. */
-const MAIN: OptionsInit = { migrations: MIGRATIONS_DU_CORE, ports: portsMigrationsDuCore() };
+const MAIN: InitDbOptions = { migrations: MIGRATIONS_DU_CORE, ports: portsMigrationsDuCore() };
 
 type Dict = Record<string, unknown>;
 
@@ -50,7 +50,7 @@ function evenements(action: string): Dict[] {
 
 /** Base à jour, puis données d'avant le coffre (jetons et secret de webhook en clair) et migration 0027 détamponnée. */
 async function baseAncienne(t: BaseDeTest): Promise<{ alice: number; bob: number; routine: number }> {
-  await initialiserBase(t.base);
+  await initDb(t.base);
   const compte = (nom: string): Promise<number> =>
     t.base.insertId("INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES (?, '', '', 0)", [
       nom,
@@ -134,18 +134,18 @@ describe.each(MOTEURS)("migration 0027_vault_git (%s)", (moteur) => {
   });
 
   afterEach(async () => {
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     await t.fermer();
     rmSync(dossier, { recursive: true, force: true });
   });
 
   it("base neuve : tamponnée sans implémentation ; données à migrer sans implémentation ni coffre : laissée à main, rien de changé", async () => {
-    const neuve = await initialiserBase(t.base);
+    const neuve = await initDb(t.base);
     expect(neuve).toMatchObject({ neuve: true, appliquees: [], echec: null });
     expect(await tamponnee(t)).toBe(true);
     await baseAncienne(t);
     for (const options of [{}, { migrations: MIGRATIONS_DU_CORE }]) {
-      const r = await initialiserBase(t.base, options);
+      const r = await initDb(t.base, options);
       expect(r).toMatchObject({ appliquees: [], echec: null });
       expect(r.differees.map((d) => d.name)).toEqual([NOM]);
     }
@@ -167,7 +167,7 @@ describe.each(MOTEURS)("migration 0027_vault_git (%s)", (moteur) => {
         "VALUES (?, 'token', 'git-github.com', '{}', 'x', 'k', 0, 0)",
       [alice],
     );
-    const r = await initialiserBase(t.base, MAIN);
+    const r = await initDb(t.base, MAIN);
     expect(r).toMatchObject({
       appliquees: [NOM],
       echec: null,
@@ -222,11 +222,11 @@ describe.each(MOTEURS)("migration 0027_vault_git (%s)", (moteur) => {
         version: Number(s["version"]),
         username: (s["username"] as string | null) ?? null,
       };
-      const aad = aadSecret(Number(s["user_id"]), "git", String(s["name"]), liees);
+      const aad = secretAad(Number(s["user_id"]), "git", String(s["name"]), liees);
       expect(dechiffrerSecret(String(s["secret_enc"]), aad)).toBe(clairs[i]);
       for (const autre of [
-        aadSecret(999, "git", String(s["name"]), liees),
-        aadSecret(Number(s["user_id"]), "git", String(s["name"]), { ...liees, scope_json: '{"host":"x"}' }),
+        secretAad(999, "git", String(s["name"]), liees),
+        secretAad(Number(s["user_id"]), "git", String(s["name"]), { ...liees, scope_json: '{"host":"x"}' }),
       ])
         expect(() => dechiffrerSecret(String(s["secret_enc"]), autre)).toThrow();
     });
@@ -249,14 +249,14 @@ describe.each(MOTEURS)("migration 0027_vault_git (%s)", (moteur) => {
     expect(() =>
       dechiffrerSecret(String(w[0]?.webhook_secret_enc), aadWebhookRoutine(routine + 1)),
     ).toThrow();
-    const info = await infoBase(t.base, {
+    const info = await dbInfo(t.base, {
       location: "test",
       generation: 1,
       ...(moteur === "sqlite" ? { cheminSqlite: t.emplacement } : {}),
     });
     expect(info).toMatchObject({ last_migration: MIGRATIONS_TS.at(-1), pending_migrations: [] });
     const avant = JSON.stringify(await t.base.all("SELECT * FROM vault_secrets ORDER BY id"));
-    expect(await initialiserBase(t.base, MAIN)).toMatchObject({ appliquees: [], echec: null });
+    expect(await initDb(t.base, MAIN)).toMatchObject({ appliquees: [], echec: null });
     expect(JSON.stringify(await t.base.all("SELECT * FROM vault_secrets ORDER BY id"))).toBe(avant);
   });
 
@@ -267,7 +267,7 @@ describe.each(MOTEURS)("migration 0027_vault_git (%s)", (moteur) => {
         "token_scheme, created_at, updated_at) VALUES (?, 'gitea', 'mauvais hote/x', '', '', '', 'ghp_R', 'plain', 1, 1)",
       [alice],
     );
-    const r = await initialiserBase(t.base, MAIN);
+    const r = await initDb(t.base, MAIN);
     expect(r).toMatchObject({ appliquees: [NOM], echec: null });
     expect(r.avertissements.join("\n")).toContain(`compte(s) git ${refuse} : jeton refusé par le coffre`);
     expect(r.avertissements.join("\n")).not.toContain("ghp_R");
@@ -286,13 +286,13 @@ describe.each(MOTEURS)("migration 0027_vault_git (%s)", (moteur) => {
         "VALUES (NULL, 'token', 'ancien', '{}', 'v1.0badc0de.x.y', '0badc0de', 0, 0)",
     );
     configurerCoffre({ systeme: join(dossier, "absente.key"), repli: join(dossier, ".vault.key") });
-    const refus = await initialiserBase(t.base, MAIN);
+    const refus = await initDb(t.base, MAIN);
     expect(refus.echec?.name).toBe(NOM);
     expect(refus.echec?.message).toMatch(/clé du coffre indisponible.*secrets existent/u);
     expect(existsSync(join(dossier, ".vault.key"))).toBe(false);
     expect((await connecteurs(t)).map((c) => c.token_enc)).toEqual(["ghp_A", "ghp_B", "tea", "ghp_C", ""]);
     await t.base.run("DELETE FROM vault_secrets");
-    expect(await initialiserBase(t.base, MAIN)).toMatchObject({ appliquees: [NOM], echec: null });
+    expect(await initDb(t.base, MAIN)).toMatchObject({ appliquees: [NOM], echec: null });
     expect(existsSync(join(dossier, ".vault.key"))).toBe(true);
     expect(await t.base.get("SELECT COUNT(*) AS n FROM vault_secrets WHERE kind = 'git'")).toEqual({ n: 4 });
   });
@@ -300,7 +300,7 @@ describe.each(MOTEURS)("migration 0027_vault_git (%s)", (moteur) => {
   it("clé du coffre illisible : échec bruyant, rien de perdu, réessayée au démarrage suivant", async () => {
     await baseAncienne(t);
     configurerCoffre({ fichier: join(dossier, "absente.key"), repli: join(dossier, ".vault.key") });
-    const r = await initialiserBase(t.base, MAIN);
+    const r = await initDb(t.base, MAIN);
     expect(r.appliquees).toEqual([]);
     expect(r.echec?.name).toBe(NOM);
     expect(r.echec?.message).toMatch(/clé du coffre indisponible/u);
@@ -318,7 +318,7 @@ describe.each(MOTEURS)("migration 0027_vault_git (%s)", (moteur) => {
       systeme: join(dossier, "absente.key"),
       repli: join(dossier, ".vault.key"),
     });
-    expect(await initialiserBase(t.base, MAIN)).toMatchObject({ appliquees: [NOM], echec: null });
+    expect(await initDb(t.base, MAIN)).toMatchObject({ appliquees: [NOM], echec: null });
     expect(await t.base.get("SELECT COUNT(*) AS n FROM vault_secrets WHERE kind = 'git'")).toEqual({ n: 4 });
   });
 });

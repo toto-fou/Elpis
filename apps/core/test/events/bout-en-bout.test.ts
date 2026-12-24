@@ -10,15 +10,15 @@ import path from "node:path";
 
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { composer, serviceDuProcess } from "../../src/composition";
+import { composeCore, processService } from "../../src/composition";
 import type { Composition } from "../../src/composition";
 import { CycleDeVie } from "../../src/cycle";
 import { installerCrochetJournal } from "../../src/journal";
@@ -112,9 +112,9 @@ describe("bus d'événements composé (main et admin)", () => {
     for (const nom of ENV) if (process.env[nom] !== undefined) envAvant[nom] = process.env[nom];
     process.env["ELPIS_AUDIT_DIR"] = path.join(dossier, "audit");
     process.env["ELPIS_ENGINE_ACCESS_DIR"] = path.join(dossier, "acces");
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES ('admin', 's', 'h', 0, 1)",
     );
@@ -126,7 +126,7 @@ describe("bus d'événements composé (main et admin)", () => {
     });
     const configJson = path.join(dossier, "config.json");
     writeFileSync(configJson, JSON.stringify({}));
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       LLAMA_URL: `${llama.url}/v1/chat/completions`,
       LLAMA_PROVIDER_TYPE: "llamacpp",
       LLAMA_MODEL: "golden-model",
@@ -150,7 +150,7 @@ describe("bus d'événements composé (main et admin)", () => {
       if (envAvant[nom] === undefined) delete process.env[nom];
       else process.env[nom] = envAvant[nom];
     }
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     rmSync(dossier, { recursive: true, force: true });
   });
 
@@ -172,17 +172,17 @@ describe("bus d'événements composé (main et admin)", () => {
     process.env["MAIN_INTERNAL_URL"] = `http://127.0.0.1:${portMain}`;
     const cycleAdmin = new CycleDeVie(journalMuet);
     const cycleMain = new CycleDeVie(journalMuet);
-    const admin: Composition = await composer("admin", t.base, journalMuet, dep, {
+    const admin: Composition = await composeCore("admin", t.base, journalMuet, dep, {
       cycle: cycleAdmin,
     });
-    const main: Composition = await composer("main", t.base, journalMuet, dep, { cycle: cycleMain });
+    const main: Composition = await composeCore("main", t.base, journalMuet, dep, { cycle: cycleMain });
     const appAdmin = await appTest({ ...admin, mode: "admin" });
     const appMain = await appTest(main);
     const flux: FluxBrut[] = [];
-    const canal = main.evenements.canal;
+    const canal = main.events.canal;
     const toutRelaye = (): Promise<void> =>
       attendreQue(
-        () => canal !== undefined && admin.evenements.abonnement?.dernierId === canal.id(canal.dernierSeq),
+        () => canal !== undefined && admin.events.abonnement?.dernierId === canal.id(canal.dernierSeq),
         5_000,
         "canal relu par l'admin",
       );
@@ -191,7 +191,7 @@ describe("bus d'événements composé (main et admin)", () => {
       await appAdmin.listen({ host: "127.0.0.1", port: 0 });
       await cycleMain.demarrer("main");
       await cycleAdmin.demarrer("admin");
-      await attendreQue(() => admin.evenements.abonnement?.connecte === true, 5_000, "canal interne");
+      await attendreQue(() => admin.events.abonnement?.connecte === true, 5_000, "canal interne");
       await attendreQue(() => Array.isArray(modelCache["models"]), 5_000, "sonde de main");
       await toutRelaye();
 
@@ -204,9 +204,7 @@ describe("bus d'événements composé (main et admin)", () => {
       flux.push(fluxMain, fluxAdmin);
       expect([fluxMain.statut, fluxAdmin.statut]).toEqual([200, 200]);
       await attendreQue(
-        () =>
-          main.evenements.suiviJournal?.positionne === true &&
-          admin.evenements.suiviJournal?.positionne === true,
+        () => main.events.suiviJournal?.positionne === true && admin.events.suiviJournal?.positionne === true,
         5_000,
         "suivi du journal commun",
       );
@@ -219,10 +217,10 @@ describe("bus d'événements composé (main et admin)", () => {
       });
       expect(charge.json()).toMatchObject({ ok: true });
       const attendus = [
-        `[${serviceDuProcess("main")}/app] [LLM] Chargement modèle: m (par admin)`,
-        `[${serviceDuProcess("main")}/app] [LLM] Modèle chargé: m`,
+        `[${processService("main")}/app] [LLM] Chargement modèle: m (par admin)`,
+        `[${processService("main")}/app] [LLM] Modèle chargé: m`,
       ];
-      main.evenements.systemEvents.broadcast({ type: "model_changed", data: { sentinelle: 1 } });
+      main.events.systemEvents.broadcast({ type: "model_changed", data: { sentinelle: 1 } });
       for (const f of [fluxMain, fluxAdmin]) {
         await attendreQue(
           () => trames(f).some((x) => x["type"] === "model_changed"),
@@ -249,7 +247,7 @@ describe("bus d'événements composé (main et admin)", () => {
         expect(journaux(f).filter((m) => m.includes("[LLM]"))).toEqual(attendus);
       }
       expect(trames(fluxAdmin).find((x) => x["type"] === "log")).toMatchObject({
-        service: serviceDuProcess("main"),
+        service: processService("main"),
         category: "app",
       });
     } finally {
@@ -287,8 +285,8 @@ describe("bus d'événements composé (main et admin)", () => {
     process.env["MAIN_INTERNAL_URL"] = `http://127.0.0.1:${portMain}`;
     const cycleAdmin = new CycleDeVie(journalMuet);
     const cycleMain = new CycleDeVie(journalMuet);
-    const main: Composition = await composer("main", t.base, journalMuet, dep, { cycle: cycleMain });
-    const admin: Composition = await composer("admin", t.base, journalMuet, dep, {
+    const main: Composition = await composeCore("main", t.base, journalMuet, dep, { cycle: cycleMain });
+    const admin: Composition = await composeCore("admin", t.base, journalMuet, dep, {
       cycle: cycleAdmin,
     });
     const appAdmin = await appTest({ ...admin, mode: "admin" });
@@ -299,7 +297,7 @@ describe("bus d'événements composé (main et admin)", () => {
       await appAdmin.listen({ host: "127.0.0.1", port: 0 });
       await cycleMain.demarrer("main");
       await cycleAdmin.demarrer("admin");
-      await attendreQue(() => admin.evenements.abonnement?.connecte === true, 5_000, "canal interne");
+      await attendreQue(() => admin.events.abonnement?.connecte === true, 5_000, "canal interne");
       const maintenant = Math.floor(Date.now() / 1000);
       const cookie = (uid: number): Record<string, string> => ({
         cookie: `mcpwebui_session=${signerSession({ user_id: uid, _login_ts: maintenant - 10 }, SECRET, maintenant)}`,
@@ -311,8 +309,8 @@ describe("bus d'événements composé (main et admin)", () => {
         await ouvrirFlux(`${adresse(appAdmin)}/api/system-events?logs=1`, cookie(alice)),
       ] as const;
       flux.push(fAlice, fBob, fAdmin, fAliceAdmin);
-      await attendreQue(() => main.evenements.systemEvents.nombreClients === 3, 5_000, "flux de main");
-      installerPublicationNotifications((m) => void admin.evenements.diffuserPartout(m));
+      await attendreQue(() => main.events.systemEvents.nombreClients === 3, 5_000, "flux de main");
+      installerPublicationNotifications((m) => void admin.events.diffuserPartout(m));
       const nid = await pousserNotification(t.base, alice, "routine_ok", "Routine terminée", {
         body: "Résumé",
       });
@@ -335,7 +333,7 @@ describe("bus d'événements composé (main et admin)", () => {
           },
         },
       ]);
-      main.evenements.systemEvents.broadcast({ type: "model_changed", data: { sentinelle: 1 } });
+      main.events.systemEvents.broadcast({ type: "model_changed", data: { sentinelle: 1 } });
       for (const f of [fBob, fAdmin])
         await attendreQue(() => trames(f).some((x) => x["type"] === "model_changed"), 5_000, "sentinelle");
       expect([notifications(fBob), notifications(fAdmin), notifications(fAliceAdmin).length]).toEqual([

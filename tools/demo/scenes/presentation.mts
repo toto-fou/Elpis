@@ -3,7 +3,7 @@
 import type { Page } from "playwright-core";
 
 import type { Conversation } from "../instance.mts";
-import type { Scenario } from "../moteur.mts";
+import type { Scenario } from "../engine.mts";
 import { cliquer, defiler, deplacer, glisser, pause, taper } from "../curseur.mts";
 import {
   CORRECTIF_INIT,
@@ -12,7 +12,7 @@ import {
   INDEX_JEUDI_AVANT,
 } from "./projet.mts";
 
-export { semer } from "./projet.mts";
+export { seed } from "./projet.mts";
 
 // Accueil avec le logo de l'application plutôt que la mascotte animée (réglage d'administration).
 export const config = { welcome: { scene: { mascottes_on: false } } };
@@ -20,58 +20,58 @@ export const config = { welcome: { scene: { mascottes_on: false } } };
 /** Historique de la barre latérale : une équipe qui travaille déjà avec Elpis. */
 export const conversations: Conversation[] = [
   {
-    titre: "Postgres connection pool sizing",
-    ilYaH: 2,
+    title: "Postgres connection pool sizing",
+    hoursAgo: 2,
     question: "How big should the connection pool be for 4 API replicas on a 16-core Postgres?",
-    reponse:
+    answer:
       "Start around 20 connections per replica and watch wait time; past ~2x the core count, Postgres gets slower, not faster.",
   },
   {
-    titre: "Review: rate limiter middleware",
-    ilYaH: 5,
+    title: "Review: rate limiter middleware",
+    hoursAgo: 5,
     question: "Review the token bucket in middleware/ratelimit.ts.",
-    reponse:
+    answer:
       "Two issues: the refill uses wall-clock time (use a monotonic clock) and the bucket map never evicts idle clients.",
   },
   {
-    titre: "Flaky test in payments suite",
-    ilYaH: 27,
+    title: "Flaky test in payments suite",
+    hoursAgo: 27,
     question: "test_refund_webhook fails about one run in ten on CI. Why?",
-    reponse:
+    answer:
       "It asserts on a timestamp rounded to the second; when the webhook lands across a second boundary the comparison fails.",
   },
   {
-    titre: "Release notes for v2.3",
-    ilYaH: 30,
+    title: "Release notes for v2.3",
+    hoursAgo: 30,
     question: "Draft the release notes for v2.3 from the merged PRs.",
-    reponse:
+    answer:
       "Highlights: streaming exports, SSO group mapping, 30% faster cold start. Breaking: the v1 export endpoint is removed.",
   },
   {
-    titre: "Shrink the API Docker image",
-    ilYaH: 52,
+    title: "Shrink the API Docker image",
+    hoursAgo: 52,
     question: "Our API image is 1.4 GB. How do we shrink it?",
-    reponse:
+    answer:
       "Multi-stage build, a slim runtime base and no dev dependencies in the final stage: about 210 MB.",
   },
   {
-    titre: "On-call summary, week 42",
-    ilYaH: 76,
+    title: "On-call summary, week 42",
+    hoursAgo: 76,
     question: "Summarize last week's pages from the on-call log.",
-    reponse: "Seven pages, five from the queue backlog alert, two disk-space warnings on the build runners.",
+    answer: "Seven pages, five from the queue backlog alert, two disk-space warnings on the build runners.",
   },
   {
-    titre: "Migrate cron jobs to routines",
-    ilYaH: 98,
+    title: "Migrate cron jobs to routines",
+    hoursAgo: 98,
     question: "Which of our cron jobs can move to Elpis routines?",
-    reponse:
+    answer:
       "The nightly report, the cache warmup and the stale-branch cleanup; the backup job should stay on the host.",
   },
   {
-    titre: "Grafana alert for queue backlog",
-    ilYaH: 260,
+    title: "Grafana alert for queue backlog",
+    hoursAgo: 260,
     question: "Write a Grafana alert for the job queue backlog.",
-    reponse:
+    answer:
       "Alert when the oldest message is older than 5 minutes for 10 minutes, rather than on the queue length.",
   },
 ];

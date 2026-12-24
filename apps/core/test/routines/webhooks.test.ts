@@ -6,7 +6,7 @@ import { Readable } from "node:stream";
 
 import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -84,7 +84,7 @@ interface Bench {
 /** Bench routines, secrets drawn here, launches traced; runs ended at once except for guarded routines. */
 async function setUpBench(engine: "sqlite" | "postgres"): Promise<Bench> {
   const t = ouvrirBaseDeTest(engine);
-  await initialiserBase(t.base);
+  await initDb(t.base);
   const ids: Record<string, number> = {};
   for (const name of ["alice", "bob"])
     ids[name] = await t.base.insertId(

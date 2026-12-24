@@ -5,10 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, verifyUser } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ancreIdentite } from "../src/identity/ancre";
@@ -148,7 +148,7 @@ describe.each(MOTEURS)("rattachements préparés : résolution et preuve (%s)", 
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     chef = await createUser(t.base, "chef", "mdp-chef-1", { isAdmin: 1 });
     dossier = mkdtempSync(join(tmpdir(), "elpis-prelink-"));
     configureAudit({ service: "admin", auditDir: dossier, hmacKeyPath: join(dossier, "sans-cle") });
@@ -167,7 +167,7 @@ describe.each(MOTEURS)("rattachements préparés : résolution et preuve (%s)", 
     };
   });
   afterEach(async () => {
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     rmSync(dossier, { recursive: true, force: true });
     await t.fermer();
   });

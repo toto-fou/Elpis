@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { config, invalidateConfigCache } from "@elpis/config";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -68,7 +68,7 @@ describe("connexion locale et mot de passe (core réel, process console)", () =>
   });
 
   afterAll(async () => {
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     rmSync(audit, { recursive: true, force: true });
     await core.fermer();
   });

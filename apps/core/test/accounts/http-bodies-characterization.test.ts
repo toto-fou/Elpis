@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { cheminConfigCompte } from "../../src/accounts/http-routes";
+import { accountConfigPath } from "../../src/accounts/http-routes";
 import { BODY_FORMS, call, openHarness, summary } from "./http-harness";
 import type { Call, Harness } from "./http-harness";
 
@@ -338,7 +338,7 @@ describe("account routes: the answer to each body, field and path form", () => {
   });
 
   it("account config: the file text written", () => {
-    expect(readFileSync(cheminConfigCompte(h.ids.carol), "utf8")).toBe(
+    expect(readFileSync(accountConfigPath(h.ids.carol), "utf8")).toBe(
       '{\n  "welcome": {\n    "size": 1,\n    "n": 100000000000000000000\n  }\n}',
     );
   });

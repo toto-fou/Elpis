@@ -16,9 +16,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
-import { durcirDroits } from "@elpis/db";
-import { arreterAudit, auditEvent, configureAudit, ouvrirDossierSous } from "@elpis/security";
+import { overrideConfig } from "@elpis/config";
+import { hardenPermissions } from "@elpis/db";
+import { stopAudit, auditEvent, configureAudit, openFolderUnder } from "@elpis/security";
 import { VerrouFichier } from "@elpis/locks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -49,11 +49,11 @@ describe("sous le groupe des données", () => {
     mkdirSync(userDb, { mode: 0o771 });
     chmodSync(userDb, 0o771);
     const base = join(userDb, "app.db");
-    expect(durcirDroits(base, dossier)).toEqual([]);
+    expect(hardenPermissions(base, dossier)).toEqual([]);
     expect(mode(base)).toBe(0o660);
     writeFileSync(`${base}-wal`, "");
     chmodSync(`${base}-wal`, 0o664);
-    expect(durcirDroits(base, dossier)).toEqual([`${base}-wal`]);
+    expect(hardenPermissions(base, dossier)).toEqual([`${base}-wal`]);
     expect([mode(`${base}-wal`), mode(userDb)]).toEqual([0o660, 0o771]);
   });
 
@@ -76,14 +76,14 @@ describe("sous le groupe des données", () => {
       auditEvent({ userId: null, username: null, action: "a" });
     } finally {
       process.umask(avant);
-      arreterAudit();
+      stopAudit();
     }
     const [nom] = readdirSync(audit);
     expect([mode(audit), mode(join(audit, nom as string))]).toEqual([0o770, 0o660]);
   });
 
   it("a folder opened under a root with a mode gets that mode", () => {
-    const fd = ouvrirDossierSous(dossier, "a/b", { creer: true, modeDossier: 0o750 });
+    const fd = openFolderUnder(dossier, "a/b", { creer: true, modeDossier: 0o750 });
     closeSync(fd);
     expect(mode(join(dossier, "a", "b"))).toBe(0o750);
   });
@@ -95,7 +95,7 @@ describe("sous le groupe des données", () => {
     expect([mode(join(dossier, "graphiques")), mode(d), mode(join(d, `${id}.json`))]).toEqual([
       0o750, 0o750, 0o640,
     ]);
-    const restaurer = surchargerConfig({ DB_PATH: join(dossier, "app.db") });
+    const restaurer = overrideConfig({ DB_PATH: join(dossier, "app.db") });
     try {
       savePassword("x");
       expect(mode(join(dossier, ".db_password"))).toBe(0o640);
@@ -108,7 +108,7 @@ describe("sous le groupe des données", () => {
 describe("compte unique : modes d'aujourd'hui", () => {
   it("base 0600, verrou 0600, graphiques 0700/0600", async () => {
     const base = join(dossier, "user_db", "app.db");
-    durcirDroits(base, dossier);
+    hardenPermissions(base, dossier);
     expect([mode(base), mode(join(dossier, "user_db"))]).toEqual([0o600, 0o700]);
     const p = join(dossier, "seul.lock");
     const v = new VerrouFichier(p);
@@ -127,7 +127,7 @@ describe("mot de passe de base écrit sans suivre de lien", () => {
     writeFileSync(ailleurs, "intact");
     symlinkSync(ailleurs, join(dossier, ".db_password"));
     symlinkSync(ailleurs, join(dossier, ".db_password.pending"));
-    const restaurer = surchargerConfig({ DB_PATH: join(dossier, "app.db") });
+    const restaurer = overrideConfig({ DB_PATH: join(dossier, "app.db") });
     try {
       savePassword("mdp");
       vi.stubEnv("ELPIS_GROUPE_DONNEES", String(GID));

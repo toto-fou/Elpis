@@ -11,7 +11,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { creerServeurNatif } from "../src/mcp/natives";
 import { emitCapMinTokens, oublierPlancherDebord, plancherDebord } from "../src/mcp/shell/budget";
-import { ClientRappel } from "../src/rappel";
+import { CallbackClient } from "../src/callback";
 import { configTest, journalMuet } from "./aides";
 
 const DIR = mkdtempSync(path.join(tmpdir(), "toolhost-context-config-"));
@@ -31,7 +31,7 @@ const TOOLS: ToolDefinition[] = NAMES.map((nom) => ({
   signature: {},
   traiter: () => ({ ok: true }),
 }));
-const rappel = new ClientRappel({ appUrl: "http://127.0.0.1:1", jeton: "t", journal: journalMuet });
+const rappel = new CallbackClient({ appUrl: "http://127.0.0.1:1", jeton: "t", journal: journalMuet });
 
 let fileNo = 0;
 

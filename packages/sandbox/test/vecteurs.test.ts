@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { config, surchargerConfig } from "@elpis/config";
+import { config, overrideConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
@@ -15,14 +15,14 @@ import {
   definirFabriqueAgent,
   ExecError,
   netcfgHash,
-  reglagesBac,
-  reglagesMontages,
+  sandboxSettings,
+  mountSettings,
   browserMountSources,
-  resolveNetworkProfileIdReglages,
+  resolveNetworkProfileIdFromSettings,
   RUN_SPEC,
-  sandboxAdminConfigDepuis,
+  sandboxAdminConfigFrom,
   UserSandbox,
-  agentEmpreinte,
+  agentFingerprint,
 } from "../src/index";
 import type { EtatBac, ImageLoadState, ImageLoadStatus } from "../src/index";
 import { racineDepot } from "@elpis/config";
@@ -112,14 +112,14 @@ function asSettings(r: unknown): { forced_network_profile_id: string; network_pr
 }
 
 beforeAll(() => {
-  reglagesMontages.agentDir = V.agent;
+  mountSettings.agentDir = V.agent;
   // Recorded vectors, no browser : aucun montage du navigateur de la machine qui lance les essais.
   browserMountSources.playwright = "/nonexistent/ms-playwright";
   vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
 });
 
 afterAll(() => {
-  reglagesMontages.agentDir = null;
+  mountSettings.agentDir = null;
   browserMountSources.playwright = null;
   vi.unstubAllEnvs();
 });
@@ -130,7 +130,7 @@ describe("constantes", () => {
   });
 
   it("capacités, version des options, image livrée, empreinte de l'agent", () => {
-    expect([CAPABILITIES, RUN_SPEC, DEFAULT_IMAGE, agentEmpreinte()]).toEqual([
+    expect([CAPABILITIES, RUN_SPEC, DEFAULT_IMAGE, agentFingerprint()]).toEqual([
       V.capabilities,
       V.run_spec,
       V.default_image,
@@ -143,7 +143,7 @@ describe("_build_run_args", () => {
   it.each(V.run_args.map((c) => [`${c.nom || "(vide)"} ${c.profil ?? "-"}`, c] as const))(
     "%s",
     (_name, c) => {
-      const cfg = sandboxAdminConfigDepuis(executorsSection(c.executors), muet);
+      const cfg = sandboxAdminConfigFrom(executorsSection(c.executors), muet);
       const sb = new UserSandbox(c.uid, c.nom, c.chemin, cfg, c.profil, { cli: new FauxCli() });
       expect([sb.containerName, sb.networkProfile.id, cfg.image]).toEqual([
         c.conteneur,
@@ -180,7 +180,7 @@ describe("empreintes, images, archives, profil des réglages", () => {
   it("resolve_network_profile_id", () => {
     for (const c of V.profil_reglages) {
       const key = JSON.stringify(c.reglages);
-      expect(resolveNetworkProfileIdReglages(asSettings(c.reglages)), key).toBe(c.profil);
+      expect(resolveNetworkProfileIdFromSettings(asSettings(c.reglages)), key).toBe(c.profil);
     }
   });
 });
@@ -256,9 +256,9 @@ describe("scénarios de cycle de vie (faux docker)", () => {
     mkdirSync(travail, { recursive: true });
     if (sc.marqueur_avant)
       writeFileSync(path.join(racine, "alice", ".work-modes-v1"), sc.marqueur_avant, "utf-8");
-    const restaurer = surchargerConfig({ SANDBOX_DIR: racine });
-    const attente = reglagesBac.attenteCreationMs;
-    reglagesBac.attenteCreationMs = 0;
+    const restaurer = overrideConfig({ SANDBOX_DIR: racine });
+    const attente = sandboxSettings.creationWaitMs;
+    sandboxSettings.creationWaitMs = 0;
     const agent: string[] = [];
     definirFabriqueAgent(() => ({
       hello: async () => {
@@ -275,12 +275,12 @@ describe("scénarios de cycle de vie (faux docker)", () => {
         1,
         "alice",
         travail,
-        sandboxAdminConfigDepuis(executorsSection(sc.executors), muet),
+        sandboxAdminConfigFrom(executorsSection(sc.executors), muet),
         sc.profil,
         {
           cli,
-          resoudreDomaines: async () => ({ ...sc.resolus }),
-          chargerImage: async (image: string, o: { blocking?: boolean }): Promise<ImageLoadState> => {
+          resolveDomains: async () => ({ ...sc.resolus }),
+          loadImage: async (image: string, o: { blocking?: boolean }): Promise<ImageLoadState> => {
             cli.appels.push(["<charger>", image, o.blocking ?? false]);
             const status = sc.chargement ?? "loaded";
             return {
@@ -318,7 +318,7 @@ describe("scénarios de cycle de vie (faux docker)", () => {
         montage: sb.mountVerified,
         config: sb.configVerified,
         droits: sb.modesVerified,
-        reportee: sb.recreationReportee,
+        reportee: sb.deferredRecreation,
         reessai: sb.configRetryAt > 0,
         marqueur: existsSync(marqueur) ? readFileSync(marqueur, "utf-8") : null,
         dossier_agent: existsSync(dossierAgent) ? oct(statSync(dossierAgent).mode) : null,
@@ -327,7 +327,7 @@ describe("scénarios de cycle de vie (faux docker)", () => {
       }).toEqual(sc.etat);
     } finally {
       definirFabriqueAgent(null);
-      reglagesBac.attenteCreationMs = attente;
+      sandboxSettings.creationWaitMs = attente;
       restaurer();
       nettoyer();
     }

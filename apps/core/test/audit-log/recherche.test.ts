@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { HttpError } from "@elpis/common";
-import { auditEvent, configureAudit, oublierConfigurationAudit, verifierJournalAudit } from "@elpis/security";
+import { auditEvent, configureAudit, forgetAuditConfiguration, verifierJournalAudit } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { exporterJournal } from "../../src/audit-log/export";
@@ -39,7 +39,7 @@ beforeEach(() => {
   dossier = mkdtempSync(join(tmpdir(), "elpis-recherche-"));
   audit = join(dossier, "audit");
   writeFileSync(join(dossier, "k"), CLE);
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   configureAudit({
     service: "admin",
     auditDir: audit,
@@ -51,7 +51,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(dossier, { recursive: true, force: true });
 });
 

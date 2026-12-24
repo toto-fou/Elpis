@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { outilsSkill } from "../../../src/tools/mcp/famille-skill";
 import { SKILL_FILE_READ_CAP } from "../../../src/skills/outils";
 import { invalidateSkillsScanCache } from "../../../src/skills/bibliotheque";
-import { ingestTools, reinitialiserRegistre, toolsDeniedFor } from "../../../src/tools/categories";
+import { ingestTools, resetRegistry, toolsDeniedFor } from "../../../src/tools/categories";
 import { ecrireArbre, empreinteArbre, poserEnv, relatif } from "../../skills/arbre";
 import { compacter, developper } from "../../skills/vecteurs-skill";
 import type { ContenuArbre } from "../../skills/arbre";
@@ -150,7 +150,7 @@ describe("write policy", () => {
           "skill_save",
         ]);
     } finally {
-      reinitialiserRegistre();
+      resetRegistry();
     }
   });
 });

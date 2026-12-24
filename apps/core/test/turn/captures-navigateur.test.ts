@@ -2,7 +2,7 @@
 /** apps/core/test/turn/captures-navigateur.test.ts — captures d'étape du navigateur : éteintes pour tout compte qui ne les a pas allumées, l'ancienne clé `hide_web_screenshots` sans effet. */
 import "../moteur-environnement";
 
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -20,7 +20,7 @@ describe("prepareTurn : captures d'étape du navigateur", () => {
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await t.base.run(
       "INSERT INTO users(id, username, pass_salt, pass_hash, created_at, is_admin) VALUES (?, ?, 's', 'h', 0, 0)",
       [ALICE, "alice"],

@@ -231,7 +231,7 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   or tiles, the others as an ECharts image rendered server-side
   (`services/office/elpis_office/echarts_ssr.mts`, Node, which loads `apps/frontend/dist/echarts-ssr.cjs`,
   a bundle built by `apps/frontend/build-ssr.mts` with the chat's theme and formatters)
-  then converted to PNG by an isolated LibreOffice (`convertBytes`, `apps/toolhost/src/office/apercu.ts`); without Node or
+  then converted to PNG by an isolated LibreOffice (`convertBytes`, `apps/toolhost/src/office/preview.ts`); without Node or
   LibreOffice, a data table. Images and templates: sandbox paths
   only; archive checked before opening (zip bomb), macros removed.
   Charts are read from the `chart` family cache (`<tmp>/elpis_charts`,

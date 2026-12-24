@@ -10,12 +10,12 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
-import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
+import { Space, installSpaceFactory } from "../src/mcp/space";
 import { outilsFs } from "../src/mcp/fs/famille";
 import { repoFile, repoPolicy, runGit, safePath, safeRef, safeRepo } from "../src/mcp/git/common";
 import type { GitAccount } from "../src/mcp/git/common";
 import { ToolRefusal } from "../src/tool-refusal";
-import { familleGit } from "../src/mcp/git/famille";
+import { gitFamily } from "../src/mcp/git/family";
 import { bytesUnder } from "../src/mcp/git/query";
 
 const META = { username: "alice", user_id: "7" };
@@ -29,11 +29,11 @@ beforeEach(() => {
   sandbox = new BacTest(root, "alice");
   vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(root, "fh"));
   vi.stubEnv("FSTOOLS_FLOCK", "0");
-  installerFabriqueEspace(async () => new Espace(sandbox.sandboxPath, 7, new AgentClient(sandbox)));
+  installSpaceFactory(async () => new Space(sandbox.sandboxPath, 7, new AgentClient(sandbox)));
 });
 
 afterEach(async () => {
-  installerFabriqueEspace(null);
+  installSpaceFactory(null);
   vi.unstubAllEnvs();
   await sandbox.arreter();
   cleanup();
@@ -51,7 +51,7 @@ async function session(famille: "fs" | "git"): Promise<{
   const server = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
   if (famille === "fs") server.enregistrerFamille("fs", outilsFs());
   else {
-    const family = familleGit({});
+    const family = gitFamily({});
     server.enregistrerFamille(family.famille, family.outils);
   }
   const connection = await ouvrirEnMemoire(server, { famille });
@@ -697,9 +697,9 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
   });
 
   it("an agent failure while reading the branch policy is a ToolRefusal policy_unreadable; a missing policy file gives the defaults", async () => {
-    const space = new Espace(sandbox.sandboxPath, 7, new AgentClient(sandbox));
+    const space = new Space(sandbox.sandboxPath, 7, new AgentClient(sandbox));
     const account = { space } as unknown as GitAccount;
-    const read = vi.spyOn(space, "lire").mockRejectedValue(new AgentError("agent_down", "x"));
+    const read = vi.spyOn(space, "read").mockRejectedValue(new AgentError("agent_down", "x"));
     const e = await repoPolicy(account, "proj").then(
       () => null,
       (x: unknown) => x,
@@ -713,7 +713,7 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
   });
 
   it("safeRepo refuses a repo that starts with ~ with the not-relative refusal", async () => {
-    const space = new Espace(sandbox.sandboxPath, 7, new AgentClient(sandbox));
+    const space = new Space(sandbox.sandboxPath, 7, new AgentClient(sandbox));
     const stats = vi.spyOn(space, "stats");
     const e = await safeRepo(space, "~no_such_account_x/p").then(
       () => null,
@@ -727,7 +727,7 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
   });
 
   it("an unreachable agent while locating the repo is repo_unavailable with its code", async () => {
-    const space = new Espace(sandbox.sandboxPath, 7, new AgentClient(sandbox));
+    const space = new Space(sandbox.sandboxPath, 7, new AgentClient(sandbox));
     vi.spyOn(space, "stats").mockRejectedValue(new AgentError("agent_down", "x"));
     const e = await safeRepo(space, "proj").then(
       () => null,
@@ -742,7 +742,7 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
   it("reading a file of the sandbox: missing, folder and oversized are refusals with the code as text", async () => {
     mkdirSync(work("proj/sub"), { recursive: true });
     writeFileSync(work("proj/a.txt"), "12345");
-    const space = new Espace(sandbox.sandboxPath, 7, new AgentClient(sandbox));
+    const space = new Space(sandbox.sandboxPath, 7, new AgentClient(sandbox));
     const readBack = (rel: string, max: number): Promise<{ name: string; message: string } | Buffer> =>
       bytesUnder(space, rel, max).catch((x: unknown) => ({
         name: (x as Error).name,

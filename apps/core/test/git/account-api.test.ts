@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 
 import { createUser } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { configurerCoffre } from "@elpis/security";
@@ -62,7 +62,7 @@ describe("API of a git account", () => {
       repli: "/nonexistent/.vault.key",
     });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     uid = await createUser(t.base, "bob", "mdp-bob");
     other = await createUser(t.base, "alice", "mdp-alice");
     app = await appTest({
@@ -70,7 +70,7 @@ describe("API of a git account", () => {
         createGitFamily({
           base: t.base,
           http,
-          resoudre: () => Promise.resolve(addresses),
+          resolve: () => Promise.resolve(addresses),
           audit: (e) => audits.push([e.userId, e.username, e.action, e.details]),
         }),
       ],
@@ -188,7 +188,7 @@ describe("API of a git account", () => {
     // Outside the public network, the client goes to the server of the account alone.
     expect(options).toEqual({
       ...{ headers: { "PRIVATE-TOKEN": "tok" }, ssrfAllowHosts: ["corp.lan"], ssrfAllowSchemes: ["https"] },
-      resoudre: expect.any(Function),
+      resolve: expect.any(Function),
     });
     expect((r.body["repos"] as Dict[]).map((d) => [d["full_name"], d["clone_url"]])).toEqual([
       ["team/app", "https://corp.lan/gitlab/team/app.git"],

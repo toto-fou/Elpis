@@ -55,7 +55,7 @@ describe.skipIf(!PYTHON)("the editor's tree read by folder (real Python agent)",
     for (const d of ["src/lib", "Docs", ".git"]) mkdirSync(path.join(W, d), { recursive: true });
     for (const f of ["b.txt", "A.txt", "src/main.ts", "src/lib/x.ts", ".env"])
       writeFileSync(path.join(W, f), "x");
-    h = await hoteTest(configTest(), { bacFichiers: { racine: async () => W, agent: async () => agent } });
+    h = await hoteTest(configTest(), { filesSandbox: { racine: async () => W, agent: async () => agent } });
   });
 
   afterEach(async () => {

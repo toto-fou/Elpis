@@ -37,7 +37,7 @@ import {
   UrlNotAllowed,
   StdioRefused,
 } from "@elpis/mcp";
-import type { ActeurMcp, ConfigMcp, EtatSecrets, FusionPerso, StoredServer } from "@elpis/mcp";
+import type { ActeurMcp, McpConfig, EtatSecrets, FusionPerso, StoredServer } from "@elpis/mcp";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
@@ -274,8 +274,8 @@ async function secretsDesEntrees(
 async function configsPerso(
   liste: readonly (StoredServer | null)[],
   valeur: (e: StoredServer, i: number) => EtatSecrets["valeur"] | null,
-): Promise<ConfigMcp[]> {
-  const out: ConfigMcp[] = [];
+): Promise<McpConfig[]> {
+  const out: McpConfig[] = [];
   for (const [i, e] of liste.entries())
     out.push(e === null ? {} : await personalToConfig(e, { confiance: true, secrets: valeur(e, i) }));
   return out;

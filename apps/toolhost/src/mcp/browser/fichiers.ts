@@ -6,7 +6,7 @@ import type { Dict } from "@elpis/common";
 import { errPw } from "@elpis/browser";
 import { toContainer } from "@elpis/security";
 
-import { Espace } from "../espace";
+import { Space } from "../space";
 import { relDe } from "../fs/acces";
 
 /** Taille totale admise des fichiers d'un upload (octets), envoyés en base64 au service. */
@@ -31,7 +31,7 @@ function typeDe(nom: string): string {
 }
 
 /** Un chemin du modèle lu dans le bac : refus hors de /work, absent, dossier, trop gros ou illisible. */
-async function lireDuBac(esp: Espace, chemin: string, reste: number): Promise<FichierEnvoye | Dict> {
+async function lireDuBac(esp: Space, chemin: string, reste: number): Promise<FichierEnvoye | Dict> {
   let rel: string;
   try {
     rel = relDe(esp.racine, chemin, false);
@@ -59,7 +59,7 @@ async function lireDuBac(esp: Espace, chemin: string, reste: number): Promise<Fi
         message: `'${p}' (${taille} bytes) exceeds the upload limit of ${UPLOAD_MAX_OCTETS} bytes in total.`,
         path: p,
       });
-    const data = (await esp.lire(rel, { maxBytes: reste })).data;
+    const data = (await esp.read(rel, { maxBytes: reste })).data;
     const nom = rel.split("/").pop() as string;
     return { name: nom, mime_type: typeDe(nom), content_base64: data.toString("base64") };
   } catch (e) {
@@ -95,7 +95,7 @@ function contenuFourni(d: Dict, i: number, reste: number): FichierEnvoye | Dict 
 }
 
 /** Fichiers à poser dans un `<input type=file>` : liste de chemins du bac ou de `{name, content_base64}`, ou l'enveloppe du refus. */
-export async function fichiersUpload(brut: unknown, username: string): Promise<Resultat> {
+export async function uploadFiles(brut: unknown, username: string): Promise<Resultat> {
   if (!Array.isArray(brut) || brut.length === 0)
     return {
       refus: errPw("files_required", "", {
@@ -109,7 +109,7 @@ export async function fichiersUpload(brut: unknown, username: string): Promise<R
         message: `upload takes at most ${UPLOAD_MAX_FICHIERS} files at once.`,
       }),
     };
-  let esp: Espace | null = null;
+  let esp: Space | null = null;
   const fichiers: FichierEnvoye[] = [];
   let reste = UPLOAD_MAX_OCTETS;
   for (const [i, f] of brut.entries()) {
@@ -117,7 +117,7 @@ export async function fichiersUpload(brut: unknown, username: string): Promise<R
     if (typeof f === "string" && f.trim()) {
       if (esp === null)
         try {
-          esp = await Espace.pour(username);
+          esp = await Space.forUser(username);
         } catch (e) {
           return {
             refus: errPw("sandbox_unavailable", "", {

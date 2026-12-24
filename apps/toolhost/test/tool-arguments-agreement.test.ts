@@ -6,22 +6,22 @@ import { parseToolArguments } from "@elpis/mcp-tools";
 import { argumentsDisagreements } from "@elpis/mcp-tools/test";
 import { describe, expect, it } from "vitest";
 
-import { familleBrowser } from "../src/mcp/browser";
+import { browserFamily } from "../src/mcp/browser";
 import { outilsFs } from "../src/mcp/fs/famille";
-import { outilsGit } from "../src/mcp/git/famille";
+import { gitTools } from "../src/mcp/git/family";
 import { familleOffice } from "../src/mcp/office/famille";
 import { familleShell } from "../src/mcp/shell/outil";
-import { ClientRappel } from "../src/rappel";
+import { CallbackClient } from "../src/callback";
 import { familleSkillRun } from "../src/mcp/skill-run/outil";
 import { skillRunScriptArgumentsSchema } from "../src/mcp/skill-run/skill-run-arguments-schema";
 import { configTest, journalMuet } from "./aides";
 
-const rappel = new ClientRappel({ appUrl: "", jeton: "", journal: journalMuet });
+const rappel = new CallbackClient({ appUrl: "", jeton: "", journal: journalMuet });
 const FAMILIES: readonly (readonly [string, readonly ToolDefinition[], number])[] = [
   ["fs", outilsFs(), 6],
   ["shell", familleShell({}).outils, 2],
-  ["git", outilsGit(null), 10],
-  ["browser", familleBrowser({ journal: journalMuet }).outils, 15],
+  ["git", gitTools(null), 10],
+  ["browser", browserFamily({ journal: journalMuet }).outils, 15],
   ["office", familleOffice({ tc: configTest(), rappel, journal: journalMuet }).outils, 7],
   ["skill_run", familleSkillRun({}).outils, 1],
 ];

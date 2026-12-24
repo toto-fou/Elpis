@@ -35,7 +35,7 @@ function askAgent(
       },
       (reply) => {
         const parts: Buffer[] = [];
-        reply.on("data", (part: Buffer) => parts.push(part));
+        reply.on("data", (chunk: Buffer) => parts.push(chunk));
         reply.on("end", () => resolve({ status: reply.statusCode ?? 0, body: Buffer.concat(parts) }));
         reply.on("error", reject);
       },

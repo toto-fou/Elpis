@@ -2,12 +2,12 @@
 /** packages/mcp/test/aides.ts — reading of the recorded vectors, replay of value/error, journal silencieux et coffre simulé des tests. */
 import { readFileSync } from "node:fs";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { expect } from "vitest";
 
 import {
   brancherJournal,
-  reglerEnvironnementManifeste,
+  setManifestEnvironment,
   SecretMcpIndisponible,
   secretsDeJson,
   secretsEnJson,
@@ -21,8 +21,8 @@ export function lireVecteurs<T>(nom: string): T {
 /** The manifest as an instance installed in `root` reads it, interpreters fixed; returns the function that puts everything back. */
 export function instanceIn(root: string, python: string, node: string): () => void {
   const undo = [
-    reglerEnvironnementManifeste({ python, node }),
-    surchargerConfig({ PROJECT_ROOT: root, DATA_DIR: root }),
+    setManifestEnvironment({ python, node }),
+    overrideConfig({ PROJECT_ROOT: root, DATA_DIR: root }),
   ];
   return () => undo.forEach((f) => f());
 }

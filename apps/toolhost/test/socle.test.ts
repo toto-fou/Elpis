@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import type { Famille } from "../src/app";
 import { creerAppToolhost } from "../src/app";
-import { composer } from "../src/composition";
+import { compose } from "../src/composition";
 import { AgentClient, currentSession } from "../src/files";
 import {
   configTest,
@@ -30,7 +30,7 @@ let nettoyer: () => void;
 
 beforeAll(async () => {
   [dossier, nettoyer] = dossierTemporaire("elpis-toolhost-socle-");
-  h = await hoteTest(configTest({ transports: ["http", "sse"] }), { demarreA: Date.now() / 1000 - 12 });
+  h = await hoteTest(configTest({ transports: ["http", "sse"] }), { startedAt: Date.now() / 1000 - 12 });
 });
 
 afterAll(async () => {
@@ -141,7 +141,7 @@ describe("porte de l'API", () => {
   });
 
   it("la composition pose la fabrique d'agent du bac (AgentClient) et la retire à la fermeture", async () => {
-    const c = composer(configTest(), { journal: journalMuet });
+    const c = compose(configTest(), { journal: journalMuet });
     const fabrique = fabriqueAgent();
     expect(fabrique).not.toBeNull();
     const bac = {
@@ -154,13 +154,13 @@ describe("porte de l'API", () => {
     const client = fabrique?.(bac);
     expect(client).toBeInstanceOf(AgentClient);
     expect((client as AgentClient).socketPath).toBe("/srv/sb/.elpis-agent/agent.sock");
-    await c.fermer();
+    await c.close();
     expect(fabriqueAgent()).toBeNull();
   });
 
   it("l'identité de l'enveloppe est le contexte de la requête, corps lu compris", async () => {
     const tc = configTest();
-    const c = composer(tc, { journal: journalMuet });
+    const c = compose(tc, { journal: journalMuet });
     const essai: Famille = {
       nom: "essai",
       routes: [
@@ -180,7 +180,7 @@ describe("porte de l'API", () => {
         },
       ],
     };
-    const app = await creerAppToolhost({ tc, familles: [...c.familles, essai], journal: journalMuet });
+    const app = await creerAppToolhost({ tc, familles: [...c.families, essai], journal: journalMuet });
     try {
       const r = await app.inject({
         method: "POST",
@@ -193,7 +193,7 @@ describe("porte de l'API", () => {
       expect(current()).toBeNull();
     } finally {
       await app.close();
-      await c.fermer();
+      await c.close();
     }
   });
 });

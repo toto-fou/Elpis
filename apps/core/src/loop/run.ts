@@ -18,7 +18,7 @@ import { avecPartDuCompte } from "../llm/part-compte";
 import { journal } from "../journal";
 import { resultIsToolFailure } from "./contrat-resultat";
 import type { SurEvenement } from "./evenements";
-import type { ConfigMcp } from "@elpis/mcp";
+import type { McpConfig } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -195,7 +195,7 @@ export interface ChampsRun {
   chatKeySuffix: string;
   runLogTok: string;
   toolsPayload: Dict[];
-  toolCfgMap: ReadonlyMap<string, ConfigMcp>;
+  toolCfgMap: ReadonlyMap<string, McpConfig>;
   builtinHandlers: ReadonlyMap<string, OutilIntegre["handler"]>;
   toolsPayloadChars: number;
   maxIter: number;

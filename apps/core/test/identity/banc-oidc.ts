@@ -5,20 +5,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, revoquerOauthDuCompte } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import { enregistrerSecret, enregistrerTestReussi } from "../../src/identity/fournisseurs";
 import { validerFournisseur } from "../../src/identity/reglages";
 import type { Fournisseur } from "../../src/identity/reglages";
 import { appTest, journalMuet } from "../aides";
 import { cleCoffreDeTest, configDeTest, oidcValide } from "./aides";
 import type { ConfigDeTest } from "./aides";
-import type { OptionsSortant } from "../../src/identity/sortant";
+import type { OutboundOptions } from "../../src/identity/outbound";
 import { OidcFactice, VERS_BOUCLE } from "./oidc-factice";
 import type { OptionsFactice, Utilisateur } from "./oidc-factice";
 
@@ -113,11 +113,11 @@ export async function ouvrirBancOidc(
     extra?: Record<string, unknown>;
     idp?: OptionsFactice;
     actif?: boolean;
-    sortant?: OptionsSortant;
+    sortant?: OutboundOptions;
   } = {},
 ): Promise<BancOidc> {
   const t = ouvrirBaseDeTest(moteur);
-  await initialiserBase(t.base);
+  await initDb(t.base);
   const chef = await createUser(t.base, "chef", "mdp-chef-1", { isAdmin: 1 });
   cleCoffreDeTest();
   const cfg = configDeTest({ https: true });
@@ -163,8 +163,8 @@ export async function ouvrirBancOidc(
   };
   const monter = async (mode: "main" | "admin"): Promise<FastifyInstance> =>
     appTest({
-      ...(await composer(mode, t.base, journalMuet, dep, {
-        sortantOidc: { juger: VERS_BOUCLE, ...o.sortant },
+      ...(await composeCore(mode, t.base, journalMuet, dep, {
+        oidcOutbound: { juger: VERS_BOUCLE, ...o.sortant },
       })),
       mode,
     });
@@ -246,7 +246,7 @@ export async function ouvrirBancOidc(
       await main.close();
       await console.close();
       await idp.fermer();
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       cfg.fermer();
       await t.fermer();
       rmSync(dossier, { recursive: true, force: true });

@@ -15,14 +15,14 @@ import { join } from "node:path";
 import { createUser, dependancesParDefaut, installerAuth, Session, signerSession } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
 import { parseJsonLongInts, stringifyExactInts } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerFamilleConfig, sessionUidAny, uidDeSession } from "../src/accounts/http-routes";
+import { createConfigFamily, sessionUidAny, sessionAccountId } from "../src/accounts/http-routes";
 import { appTest } from "./aides";
 
 /** Read with `parseJsonLongInts`: the config of step 25 holds an integer beyond 2^53, sent with its digits. */
@@ -43,7 +43,7 @@ const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as 
 describe("uid de session (vecteurs)", () => {
   it("clé `user_id` seule, entier strictement positif ; `uid` et `user` hérités refusés", () => {
     for (const [i, s] of V.sessions.entries()) {
-      const uid = uidDeSession((cle) => s[cle]) ?? null;
+      const uid = sessionAccountId((cle) => s[cle]) ?? null;
       expect(uid, `session ${i}`).toBe(V.uids[i]);
     }
   });
@@ -57,16 +57,16 @@ describe.each(MOTEURS)("/api/config (%s)", (moteur) => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [nom, admin] of V.comptes) await createUser(t.base, nom, `mdp-${nom}`, { isAdmin: admin });
     dossier = mkdtempSync(join(tmpdir(), "elpis-config-compte-"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json"), DATA_DIR: dossier });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json"), DATA_DIR: dossier });
     const auth = dependancesParDefaut(t.base);
     app = await appTest({
       familles: [
-        creerFamilleConfig({
+        createConfigFamily({
           auth,
-          uidSession: async (req) =>
+          sessionUid: async (req) =>
             req.headers["x-uid"] === undefined ? null : Number(req.headers["x-uid"]),
         }),
       ],
@@ -152,11 +152,11 @@ describe("`_session_uid_any` sur une vraie session", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     uid = await createUser(t.base, "dora", "mdp-dora", { isAdmin: 0 });
     auth = { ...dependancesParDefaut(t.base), secret: () => "secret-de-test" };
     dossier = mkdtempSync(join(tmpdir(), "elpis-config-session-"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json"), DATA_DIR: dossier });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json"), DATA_DIR: dossier });
   });
 
   afterAll(async () => {
@@ -167,7 +167,7 @@ describe("`_session_uid_any` sur une vraie session", () => {
 
   it("GET /api/config avec un vrai cookie : clés de la session dans l'ordre du cookie", async () => {
     const app = await appTest({
-      familles: [creerFamilleConfig({ auth })],
+      familles: [createConfigFamily({ auth })],
       extensions: [(a) => installerAuth(a, auth)],
     });
     try {

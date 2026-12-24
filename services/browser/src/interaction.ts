@@ -2,22 +2,16 @@
 /** services/browser/src/interaction.ts — gestures on a resolved element: interactive ancestor, overlays removed, form field of a label, ancestors for the AX memory, smart click. */
 import type { Frame, Locator, Page } from "playwright";
 
-import {
-  decrireNoeud,
-  erreurInterception,
-  erreurIntrouvable,
-  etatClic,
-  resoudreRepli,
-} from "./localisateur.ts";
-import { erreurCodee } from "./requete.ts";
-import { codeErreur } from "./result_util.ts";
-import type { ParamsCible } from "./result_util.ts";
+import { describeNode, interceptionError, notFoundError, clickState, resolveFallback } from "./locator.ts";
+import { codedError } from "./request.ts";
+import { errorCode } from "./result_util.ts";
+import type { TargetParams } from "./result_util.ts";
 import { noteFailure, tolerated } from "./best-effort.ts";
 
-type ChampFormulaire = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+type FormField = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
 /** Field found in the page for a label or a nearby text: method, and selector to locate it again. */
-interface ChampResolu {
+interface ResolvedField {
   method: string;
   id?: string;
   selector?: string | null;
@@ -25,31 +19,31 @@ interface ChampResolu {
 }
 
 /** Real form field of a label, and the method that found it. */
-interface ChampFormulaireResolu {
+interface ResolvedFormField {
   locator: Locator;
   method: string;
 }
 
 /** Semantic ancestor of an element for the AX memory (closest first). */
-interface AncetreAx {
+interface AxAncestor {
   tag: string;
   role: string;
   name: string;
   expandable: boolean;
 }
 
-type OptionsClicPw = NonNullable<Parameters<Locator["click"]>[0]>;
+type PwClickOptions = NonNullable<Parameters<Locator["click"]>[0]>;
 
 interface OptionsSmartClick {
   timeout?: number;
-  button?: OptionsClicPw["button"];
+  button?: PwClickOptions["button"];
   /** Click point in the element, in pixels from its top left corner. */
   position?: { x: number; y: number } | null;
-  params?: ParamsCible | null;
+  params?: TargetParams | null;
 }
 
-/** Clicked element: checked click point (`pointDeClic`) or described node (`decrireNoeud`). */
-export interface ElementClique {
+/** Clicked element: checked click point (`clickPoint`) or described node (`describeNode`). */
+export interface ClickedElement {
   css: string;
   role?: string;
   name?: string;
@@ -57,18 +51,18 @@ export interface ElementClique {
   disabled?: true;
 }
 
-/** Click of smartClick that worked; a click by coordinates has neither `locator` nor `cadre`. */
-interface ClicReussi {
+/** Click of smartClick that worked; a click by coordinates has neither `locator` nor `frame`. */
+interface SuccessfulClick {
   success: true;
   strategy: string;
   resolved: string;
-  element?: ElementClique;
+  element?: ClickedElement;
   locator?: Locator | null;
-  cadre?: Page | Frame | null;
+  frame?: Page | Frame | null;
 }
 
 // First visible element of a list (the first `max` are looked at), else null.
-export async function premierVisible(loc: Locator, max = 10): Promise<Locator | null> {
+export async function firstVisible(loc: Locator, max = 10): Promise<Locator | null> {
   const n = Math.min(await loc.count().catch(tolerated("interaction.count", 0)), max);
   for (let i = 0; i < n; i++)
     if (await loc.nth(i).isVisible({ timeout: 150 }).catch(tolerated("interaction.isVisible", false)))
@@ -77,13 +71,13 @@ export async function premierVisible(loc: Locator, max = 10): Promise<Locator | 
 }
 
 // Innermost visible element of a list (none of the others below it): the button, not the page that holds it.
-export async function plusInterieurVisible(loc: Locator): Promise<Locator | null> {
+export async function innermostVisible(loc: Locator): Promise<Locator | null> {
   const k = await loc
     .evaluateAll((els) => {
-      const liste = els.slice(0, 400);
-      for (let i = 0; i < liste.length; i++) {
-        const e = liste[i]!;
-        if (liste.some((o) => o !== e && e.contains(o))) continue;
+      const list = els.slice(0, 400);
+      for (let i = 0; i < list.length; i++) {
+        const e = list[i]!;
+        if (list.some((o) => o !== e && e.contains(o))) continue;
         const r = e.getBoundingClientRect(),
           cs = getComputedStyle(e);
         if (r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none") return i;
@@ -348,10 +342,10 @@ export async function resolveFormInput(
   page: Page,
   locator: Locator,
   originalSelector: string,
-): Promise<ChampFormulaireResolu | null> {
+): Promise<ResolvedFormField | null> {
   try {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the selector is passed to the page, unused here
-    const resolved = await locator.evaluate((el, sel): ChampResolu | null => {
+    const resolved = await locator.evaluate((el, sel): ResolvedField | null => {
       const tag = el.tagName.toLowerCase();
 
       // Already an input? Return as-is
@@ -366,7 +360,7 @@ export async function resolveFormInput(
           if (target) return { method: "label-for", id: forAttr };
         }
         // Method 2: <label><input> nested inside
-        const nested = el.querySelector<ChampFormulaire>("input, textarea, select");
+        const nested = el.querySelector<FormField>("input, textarea, select");
         if (nested) {
           const nid = nested.id || nested.name || nested.getAttribute("data-testid");
           return { method: "label-nested", selector: nid ? `#${nid}` : null, index: true };
@@ -382,7 +376,7 @@ export async function resolveFormInput(
       }
 
       for (const container of searchContainers) {
-        const inputs = container.querySelectorAll<ChampFormulaire>(
+        const inputs = container.querySelectorAll<FormField>(
           'input:not([type="hidden"]):not([type="submit"]):not([type="button"]), textarea, select',
         );
         if (inputs.length === 1) {
@@ -398,7 +392,7 @@ export async function resolveFormInput(
         if (inputs.length > 1) {
           // Multiple inputs — find the one closest to our text
           const elRect = el.getBoundingClientRect();
-          let closest: ChampFormulaire | null = null,
+          let closest: FormField | null = null,
             minDist = Infinity;
           for (const inp of inputs) {
             const inpRect = inp.getBoundingClientRect();
@@ -423,7 +417,7 @@ export async function resolveFormInput(
 
       // Also try: aria-labelledby reverse lookup
       const elText = el.textContent.trim().toLowerCase();
-      const allInputs = document.querySelectorAll<ChampFormulaire>("input, textarea, select");
+      const allInputs = document.querySelectorAll<FormField>("input, textarea, select");
       for (const inp of allInputs) {
         const ariaLabel = (inp.getAttribute("aria-label") || "").toLowerCase();
         const placeholder = (inp.getAttribute("placeholder") || "").toLowerCase();
@@ -465,7 +459,7 @@ export async function resolveFormInput(
 }
 
 // Semantic ancestors (3 at most, closest first) of the element of a successful gesture, for the AX memory of the host; empty when there is none or on a failure.
-export async function captureAncestors(locator: Locator | null | undefined): Promise<AncetreAx[]> {
+export async function captureAncestors(locator: Locator | null | undefined): Promise<AxAncestor[]> {
   if (!locator) return [];
   try {
     const handle = await locator
@@ -502,7 +496,7 @@ export async function captureAncestors(locator: Locator | null | undefined): Pro
         "tabpanel",
         "region",
       ]);
-      const out: AncetreAx[] = [];
+      const out: AxAncestor[] = [];
       let cur = el.parentElement;
       let depth = 0;
       const MAX_DEPTH = 3;
@@ -546,7 +540,7 @@ export async function captureAncestors(locator: Locator | null | undefined): Pro
             effRole = TAG_TO_ROLE[tag] || tag;
           }
           out.push({
-            tag: tag,
+            tag,
             role: effRole,
             name: (name || "").slice(0, 80),
             expandable: isExpandable,
@@ -569,24 +563,24 @@ export async function smartClick(
   page: Page,
   selector: string,
   opts: OptionsSmartClick = {},
-): Promise<ClicReussi> {
+): Promise<SuccessfulClick> {
   const { timeout = 8000, button = "left", position = null, params = null } = opts;
   const FAST = 2000;
-  const resolved = await resoudreRepli(page, selector, { params, coords: true });
-  const fin = (strategy: string): ClicReussi => ({
+  const resolved = await resolveFallback(page, selector, { params, coords: true });
+  const fin = (strategy: string): SuccessfulClick => ({
     success: true,
     strategy,
     resolved: resolved.strategy,
     locator: resolved.locator || null,
-    cadre: resolved.frame || null,
-    ...(decrit ? { element: decrit } : {}),
+    frame: resolved.frame || null,
+    ...(described ? { element: described } : {}),
   });
 
   // Shadow DOM or text walk: click by coordinates, point checked in the page.
   if (resolved.coords) {
-    if (!resolved.hit) throw erreurInterception(resolved.element, resolved.cover);
+    if (!resolved.hit) throw interceptionError(resolved.element, resolved.cover);
     if (resolved.element && resolved.element.disabled)
-      throw erreurCodee("element_disabled", `<${resolved.element.css}> is disabled: nothing was clicked.`);
+      throw codedError("element_disabled", `<${resolved.element.css}> is disabled: nothing was clicked.`);
     await page.mouse.click(resolved.coords.x, resolved.coords.y, { button });
     return {
       success: true,
@@ -598,12 +592,12 @@ export async function smartClick(
 
   const loc: Locator = resolved.locator!;
   const errors: string[] = [];
-  let premiere: Error;
-  const vu = await loc
-    .evaluate(decrireNoeud, {}, { timeout: 1000 })
+  let first: Error;
+  const seen = await loc
+    .evaluate(describeNode, {}, { timeout: 1000 })
     .catch(tolerated("interaction.evaluate", null));
-  const decrit = vu
-    ? { css: vu.tag, ...(vu.role ? { role: vu.role } : {}), ...(vu.name ? { name: vu.name } : {}) }
+  const described = seen
+    ? { css: seen.tag, ...(seen.role ? { role: seen.role } : {}), ...(seen.name ? { name: seen.name } : {}) }
     : null;
 
   // 1. Playwright's click (waits until the element is actionable and not covered).
@@ -612,7 +606,7 @@ export async function smartClick(
     await loc.click({ timeout, button, ...(position ? { position } : {}) });
     return fin("1-playwright");
   } catch (e) {
-    premiere = e as Error;
+    first = e as Error;
     errors.push(`S1: ${(e as Error).message.substring(0, 80)}`);
   }
 
@@ -628,14 +622,14 @@ export async function smartClick(
     })
     .catch(tolerated("interaction.evaluate"));
   await page.waitForTimeout(100);
-  const etat = await etatClic(loc, position);
-  if (!etat) throw await erreurIntrouvable(page, params, selector, " (it left the page)");
-  if (!etat.visible)
-    throw Object.assign(premiere, {
-      code: codeErreur(premiere.message) === "timeout" ? "timeout" : "element_not_visible",
+  const state = await clickState(loc, position);
+  if (!state) throw await notFoundError(page, params, selector, " (it left the page)");
+  if (!state.visible)
+    throw Object.assign(first, {
+      code: errorCode(first.message) === "timeout" ? "timeout" : "element_not_visible",
     });
-  if (!etat.hit) throw erreurInterception(etat.element, etat.cover);
-  if (etat.disabled) throw Object.assign(premiere, { code: "element_disabled" });
+  if (!state.hit) throw interceptionError(state.element, state.cover);
+  if (state.disabled) throw Object.assign(first, { code: "element_disabled" });
   try {
     await loc.click({ timeout: FAST, button, ...(position ? { position } : {}) });
     return fin("2-overlay+pointer-fix");

@@ -578,7 +578,7 @@ const ENGINE_PLACEHOLDER = "llama.cpp";
                   </div>
                   <div class="grid grid-cols-2 gap-1">
                     <div
-                      v-for="m in adm.MASCOTTES_ADMIN"
+                      v-for="m in adm.ADMIN_MASCOTS"
                       :key="m.id"
                       class="flex items-center gap-2 px-1.5 py-1 rounded-lg"
                       :class="

@@ -11,8 +11,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Bilan } from "../../src/tools/builtin/task/bilan";
 import { rendreTache } from "../../src/tools/builtin/task/bilan";
 import { cheminEnregistrement, get, put } from "../../src/tools/builtin/task/magasin-reprise";
-import { executerOutilMcp, pickToolPayload, toolTimeoutJson } from "../../src/tools/mcp/clients";
-import type { ConfigMcp, PoolMcp } from "@elpis/mcp";
+import { runMcpTool, pickToolPayload, toolTimeoutJson } from "../../src/tools/mcp/clients";
+import type { McpConfig, PoolMcp } from "@elpis/mcp";
 
 const texte = (text: string): Parameters<typeof pickToolPayload>[0] => ({
   content: [{ type: "text", text }],
@@ -24,7 +24,7 @@ describe("envelopes the model reads", () => {
       '{"ok":false,"error":"timeout","message":"Tool \'t\' did not answer within 5 s: the wait was abandoned and it may still be running on the server.",' +
         '"fix":"Check the state (files, repository, processes) before retrying, then retry a narrower or faster action, or split the work into smaller steps."}',
     );
-    expect(await executerOutilMcp(new Map(), "zz", {}, { timeoutS: 1 })).toMatch(
+    expect(await runMcpTool(new Map(), "zz", {}, { timeoutS: 1 })).toMatch(
       /^\{"ok":false,"error":"tool_not_available","message":"zz is not available/u,
     );
   });
@@ -43,10 +43,10 @@ describe("MCP text result read as JSON", () => {
 });
 
 describe("MCP result handed to the model", () => {
-  const map = new Map<string, ConfigMcp>([["t", { type: "http", name: "s", url: "http://127.0.0.1:1/mcp" }]]);
+  const map = new Map<string, McpConfig>([["t", { type: "http", name: "s", url: "http://127.0.0.1:1/mcp" }]]);
   /** The text the model reads for a call whose result is `res`. */
   const run = (res: unknown): Promise<string> =>
-    executerOutilMcp(
+    runMcpTool(
       map,
       "t",
       {},

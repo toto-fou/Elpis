@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { brancherJournal } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { networkStatusLine } from "../../src/context/assemblage";
@@ -45,13 +45,13 @@ describe("prompt assembly fallbacks", () => {
 
 describe("legitimate values are not replaced by a fallback", () => {
   it("a zero buffer setting stays zero (automatic margin) and an explicit one is kept, without a trace", () => {
-    const restaurer = surchargerConfig({ COMPACTION_BUFFER_TOKENS: 0 } as never);
+    const restaurer = overrideConfig({ COMPACTION_BUFFER_TOKENS: 0 } as never);
     try {
       expect(bufferTokens(100_000)).toBe(10_000);
     } finally {
       restaurer();
     }
-    const restaurer2 = surchargerConfig({ COMPACTION_BUFFER_TOKENS: 5000 } as never);
+    const restaurer2 = overrideConfig({ COMPACTION_BUFFER_TOKENS: 5000 } as never);
     try {
       expect(bufferTokens(100_000)).toBe(5000);
     } finally {

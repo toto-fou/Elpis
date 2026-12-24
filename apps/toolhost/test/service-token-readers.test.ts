@@ -3,11 +3,11 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { calculerReglages, config } from "@elpis/config";
+import { computeSettings, config } from "@elpis/config";
 import { substitute } from "@elpis/mcp";
 import { describe, expect, it } from "vitest";
 
-import { lireFichierJeton } from "../src/config";
+import { readTokenFile } from "../src/config";
 
 const LS = String.fromCharCode(0x2028);
 
@@ -31,7 +31,7 @@ describe("local token file", () => {
     const file = path.join(folder, ".local_mcp_token");
     const read = ROWS.map(([text]) => {
       writeFileSync(file, text);
-      const { reglages } = calculerReglages(
+      const { reglages } = computeSettings(
         { APP_DB_PATH: path.join(folder, "app.db") },
         {},
         folder,
@@ -41,7 +41,7 @@ describe("local token file", () => {
       return [
         reglages.LOCAL_MCP_TOKEN,
         substitute("${file:.local_mcp_token}", warnings),
-        lireFichierJeton(file),
+        readTokenFile(file),
         warnings,
       ];
     });

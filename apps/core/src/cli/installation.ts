@@ -10,7 +10,7 @@ import {
   validerNomUtilisateur,
 } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { demarrerBase } from "@elpis/db";
+import { startDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { CleCoffreIndisponible } from "@elpis/security";
 
@@ -39,7 +39,7 @@ function texte(d: Dict, cle: string): string {
 
 /** Base créée ou mise à jour comme au démarrage du core (droits, schéma, migrations), fermée après `f`. */
 async function avecBase(f: (b: Base) => Promise<Dict>): Promise<Dict> {
-  const { base } = await demarrerBase();
+  const { base } = await startDb();
   try {
     return await f(base);
   } finally {

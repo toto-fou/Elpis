@@ -2,7 +2,7 @@
 /** apps/core/test/chat/json-spelling-characterization.test.ts — JSON the chat store and routes read (turn body, stored messages and meta) and write (meta column, chat answers): floats, long integers, non-finite numbers, invalid text. */
 import { createUser } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -58,7 +58,7 @@ describe("chat rows (sqlite)", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     uid = await createUser(t.base, "alice", "pw-alice");
     app = await appTest({
       familles: [creerFamilleChats({ base: t.base })],

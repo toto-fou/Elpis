@@ -3,7 +3,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import type { AgentClient } from "../src/files";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -75,7 +75,7 @@ beforeEach(async () => {
   vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(tmp, "fh"));
   writeFileSync(path.join(tmp, "config.json"), JSON.stringify({ app: { sandbox_quota_mb: 0 } }));
   invalidateConfigCache();
-  restaurer = surchargerConfig({
+  restaurer = overrideConfig({
     SANDBOX_DIR: path.join(tmp, "sb"),
     CONFIG_JSON_PATH: path.join(tmp, "config.json"),
   });
@@ -89,7 +89,7 @@ beforeEach(async () => {
     duReply: { ok: true, bytes: "5", entries: 1, complete: true },
   };
   h = await hoteTest(configTest(), {
-    bacFichiers: { racine: async () => path.join(tmp, "work"), agent: async () => scriptedAgent(script) },
+    filesSandbox: { racine: async () => path.join(tmp, "work"), agent: async () => scriptedAgent(script) },
   });
 });
 

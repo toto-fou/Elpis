@@ -6,10 +6,10 @@ import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, ligneUtilisateur } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest, LightMyRequestResponse } from "fastify";
 
 import { creerFamilleAdminIdentite } from "../../src/admin/routes-identite";
@@ -39,7 +39,7 @@ export interface Banc {
 /** Console d'entreprise sur un moteur, avec un administrateur `chef` et un compte `alice`. */
 export async function ouvrirBanc(moteur: "sqlite" | "postgres"): Promise<Banc> {
   const t = ouvrirBaseDeTest(moteur);
-  await initialiserBase(t.base);
+  await initDb(t.base);
   cleCoffreDeTest();
   const cfg = configDeTest({ https: true });
   const dossier = mkdtempSync(join(tmpdir(), "elpis-banc-auth-"));
@@ -97,7 +97,7 @@ export async function ouvrirBanc(moteur: "sqlite" | "postgres"): Promise<Banc> {
       existsSync(cfg.chemin) ? (JSON.parse(readFileSync(cfg.chemin, "utf8")) as Record<string, unknown>) : {},
     async fermer() {
       await admin.close();
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       cfg.fermer();
       await t.fermer();
       rmSync(dossier, { recursive: true, force: true });

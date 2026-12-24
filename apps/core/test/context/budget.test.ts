@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 
 import { parseStoredSettings } from "@elpis/auth";
-import { parseContextConfig, surchargerConfig, windowBudget } from "@elpis/config";
+import { parseContextConfig, overrideConfig, windowBudget } from "@elpis/config";
 import type { ValeursBudget } from "@elpis/config";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -66,7 +66,7 @@ afterEach(() => {
 });
 
 function instance(valeurs: Instance): void {
-  restaurations.push(surchargerConfig(valeurs as Parameters<typeof surchargerConfig>[0]));
+  restaurations.push(overrideConfig(valeurs as Parameters<typeof overrideConfig>[0]));
 }
 
 describe("budget de la fenêtre", () => {
@@ -123,7 +123,7 @@ describe("porte de compaction", () => {
 
   it("résolution compte > instance > auto", () => {
     for (const r of V.resolution) {
-      const restaurer = surchargerConfig(r.instance as Parameters<typeof surchargerConfig>[0]);
+      const restaurer = overrideConfig(r.instance as Parameters<typeof overrideConfig>[0]);
       try {
         const settings = r.reglages === null ? null : settingsOf(r.reglages);
         const t = resolveThreshold(settings);
@@ -168,15 +168,15 @@ describe("porte de compaction", () => {
 });
 
 describe("compaction active pour un compte", () => {
-  afterEach(() => surchargerConfig({}));
+  afterEach(() => overrideConfig({}));
 
   it("interrupteur d'instance ET réglage du compte (éteint par défaut)", () => {
-    surchargerConfig({ COMPRESSION_ENABLED: true });
+    overrideConfig({ COMPRESSION_ENABLED: true });
     expect(compactionActive(settingsOf({ compression_enabled: true }))).toBe(true);
     expect(compactionActive(settingsOf({ compression_enabled: false }))).toBe(false);
     expect(compactionActive(settingsOf({}))).toBe(false);
     expect(compactionActive(null)).toBe(false);
-    surchargerConfig({ COMPRESSION_ENABLED: false });
+    overrideConfig({ COMPRESSION_ENABLED: false });
     expect(compactionActive(settingsOf({ compression_enabled: true }))).toBe(false);
   });
 });

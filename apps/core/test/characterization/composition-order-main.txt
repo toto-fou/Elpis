@@ -31,7 +31,7 @@ installerPublicationNotifications
 brancherJobs
 startup: réveilleur des tâches de fond modes=main
 stop: réveilleur des tâches de fond
-brancherHistoriqueJournal
+setLogHistory
 brancherLlm
 brancherDiffusionLlm
 brancherBoucle
@@ -39,8 +39,8 @@ brancherContexte
 brancherExecutions
 brancherTour
 brancherObservabilite
-brancherOutilsMcp
-brancherInvalidationOutils
+wireMcpTools
+wireToolInvalidation
 installerClientVoix
 creerServeurEnProcessus
 enregistrerFamillesEnProcessus

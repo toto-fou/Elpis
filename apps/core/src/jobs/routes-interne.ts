@@ -10,7 +10,7 @@ import { reglagesJobs } from "./reglages";
 import type { ServiceJobs } from "./service";
 import { sandboxHostFor } from "../relay/hotes";
 import type { Famille } from "../routes";
-import { compteSigne } from "../relay/http-routes";
+import { signedAccount } from "../relay/http-routes";
 import type { CoreModule } from "../core-module";
 import { jobsOf } from "../core-module";
 
@@ -55,7 +55,7 @@ export function creerFamilleInterneJobs(dep: DependancesInterneJobs): Famille {
         processus: ["main"],
         acces: "service",
         traiter: async (req) => {
-          const { uid } = await compteSigne(dep, req);
+          const { uid } = await signedAccount(dep, req);
           const c = parseBody(req, registrationSchema);
           const hote =
             (await bestEffort("[jobs] resolve sandbox host", () => sandboxHostFor(uid, false)))?.id ?? "";
@@ -68,7 +68,7 @@ export function creerFamilleInterneJobs(dep: DependancesInterneJobs): Famille {
         processus: ["main"],
         acces: "service",
         traiter: async (req) => {
-          const { uid } = await compteSigne(dep, req);
+          const { uid } = await signedAccount(dep, req);
           const c = parseBody(req, launchSchema);
           return s.poserEtat(uid, c.job_id, c.state, c.pid, c.error);
         },
@@ -79,7 +79,7 @@ export function creerFamilleInterneJobs(dep: DependancesInterneJobs): Famille {
         processus: ["main"],
         acces: "service",
         traiter: async (req) => {
-          const { uid } = await compteSigne(dep, req);
+          const { uid } = await signedAccount(dep, req);
           const c = parseBody(req, deliverySchema);
           return s.marquerLivre(uid, c.job_id);
         },
@@ -90,7 +90,7 @@ export function creerFamilleInterneJobs(dep: DependancesInterneJobs): Famille {
         processus: ["main"],
         acces: "service",
         traiter: async (req) => {
-          const { uid } = await compteSigne(dep, req);
+          const { uid } = await signedAccount(dep, req);
           const c = parseBody(req, eventsSchema);
           return s.recevoir(uid, c.events, c.last_seq);
         },
@@ -101,7 +101,7 @@ export function creerFamilleInterneJobs(dep: DependancesInterneJobs): Famille {
         processus: ["main"],
         acces: "service",
         traiter: async (req) => {
-          const { uid } = await compteSigne(dep, req);
+          const { uid } = await signedAccount(dep, req);
           const q = parseParams(req, { query: { chat_id: textParam({ max: 200 }).default("") } }).query;
           const chatId = q.chat_id || null;
           const r = reglagesJobs();

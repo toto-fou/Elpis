@@ -10,8 +10,8 @@ import {
   buildCapabilityBlock,
   buildSkillsBlock,
   capabilityWantsRuntimeContext,
-  reglerSystemePourTests,
-} from "../../src/prompts/systeme";
+  setPromptSettingsForTests,
+} from "../../src/prompts/system";
 
 let dossier = "";
 let remettre: () => void = () => undefined;
@@ -23,9 +23,9 @@ beforeAll(() => {
   writeFileSync(join(dossier, "system_prompts", "FRAGMENT_FIVE.md"), "FIVE-FRAGMENT\n");
   writeFileSync(join(dossier, "system_prompts", "FRAGMENT_TRUE.md"), "TRUE-FRAGMENT\n");
   writeFileSync(join(dossier, "system_prompts", "FRAGMENT_FS.md"), "FS-FRAGMENT\n");
-  remettre = reglerSystemePourTests({
-    dossierPrompts: () => join(dossier, "system_prompts"),
-    fragmentsManifeste: () =>
+  remettre = setPromptSettingsForTests({
+    shippedFolder: () => join(dossier, "system_prompts"),
+    manifestFragments: () =>
       new Map([
         ["none", "FRAGMENT_NONE"],
         ["5", "FRAGMENT_FIVE"],

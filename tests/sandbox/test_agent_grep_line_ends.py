@@ -16,8 +16,8 @@ def _hits(tmp_path, needle: str, regex: bool) -> list[tuple[int, str]]:
     work.mkdir()
     (work / "f.txt").write_bytes(TEXT.encode("utf-8"))
     agent = S.Agent(str(work))
-    searcher = S._Chercheur(needle, False) if regex else None
-    found = agent.grep(["f.txt"], needle, True, 1 << 20, 100, chercheur=searcher)
+    searcher = S._Searcher(needle, False) if regex else None
+    found = agent.grep(["f.txt"], needle, True, 1 << 20, 100, searcher=searcher)
     return [(h["line"], h["text"]) for h in found if "line" in h]
 
 

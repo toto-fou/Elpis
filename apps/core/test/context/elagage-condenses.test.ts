@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { createHash } from "node:crypto";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { contientContenuElide } from "@elpis/mcp-tools";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
@@ -47,7 +47,7 @@ beforeEach(() => {
 afterEach(() => restaurer());
 
 function regler(protect: number, minGain: number): void {
-  restaurer = surchargerConfig({
+  restaurer = overrideConfig({
     PRUNE_ENABLED: true,
     PRUNE_PROTECT_TOKENS: protect,
     PRUNE_MIN_TOKENS: minGain,

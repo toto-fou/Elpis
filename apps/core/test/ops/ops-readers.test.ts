@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import { readLastSend } from "../../src/ops/last-send-schema";
-import { normalizeRemoteConfig, validateRemoteConfig } from "../../src/ops/sauvegarde-distante";
+import { normalizeRemoteConfig, validateRemoteConfig } from "../../src/ops/remote-backup";
 import { readUploadReply, readWorkEntry, readWorkSummary } from "../../src/ops/work-reply-schema";
 
 describe("/work entries and summaries", () => {

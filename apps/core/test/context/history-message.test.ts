@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/context/history-message.test.ts — the history readers over 10,000 seeded values decoded by the stored-chat reader: no throw, no mutation, originals returned, the documented reading. */
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -31,7 +31,7 @@ let chatNo = 0;
 
 beforeAll(async () => {
   db = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(db.base);
+  await initDb(db.base);
   await db.base.run(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('u', 's', 'h', 0)",
   );

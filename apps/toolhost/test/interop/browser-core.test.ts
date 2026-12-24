@@ -5,19 +5,19 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { oublierManifeste, PoolMcp } from "@elpis/mcp";
-import type { ConfigMcp } from "@elpis/mcp";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { forgetManifest, PoolMcp } from "@elpis/mcp";
+import type { McpConfig } from "@elpis/mcp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { resoudreClientMcp } from "@elpis/core/test";
+import { resolveMcpClient } from "@elpis/core/test";
 import { lireGolden } from "@elpis/mcp-tools/test";
 import { fermerBaseHote, ouvrirBaseHote } from "../../src/base-hote";
 import { configTest, hoteTest, journalMuet, SVC } from "../aides";
 import type { HoteTest } from "../aides";
 import { FauxNavigateur, SESSION, SITE } from "../faux-navigateur";
 
-const SENTINELLE: ConfigMcp = {
+const SENTINELLE: McpConfig = {
   type: "stdio",
   name: "Outils Locaux",
   command: "DEFAULT_LOCAL_PYTHON",
@@ -31,7 +31,7 @@ describe("core TS → hôte TS : famille browser native, mémoire AX dans la bas
   const restaurer: (() => void)[] = [];
   const pool = new PoolMcp({ rejouable: () => false, parallelisme: () => 4, ttlOutilsS: () => 360 });
   const appeler = (outil: string, args: Record<string, unknown>, username: string): Promise<unknown> =>
-    pool.callTool(SENTINELLE, outil, args, { resolveClient: resoudreClientMcp, meta: { username } });
+    pool.callTool(SENTINELLE, outil, args, { resolveClient: resolveMcpClient, meta: { username } });
   const resultat = (r: unknown): Record<string, unknown> =>
     ((r as { structuredContent: { result: Record<string, unknown> } }).structuredContent ?? {}).result;
 
@@ -40,7 +40,7 @@ describe("core TS → hôte TS : famille browser native, mémoire AX dans la bas
     faux = await FauxNavigateur.demarrer();
     faux.brancher();
     vi.stubEnv("PW_OWNERS_DIR", path.join(dossier, "owners"));
-    restaurer.push(surchargerConfig({ DB_BACKEND: "sqlite", DB_PATH: path.join(dossier, "toolhost.db") }));
+    restaurer.push(overrideConfig({ DB_BACKEND: "sqlite", DB_PATH: path.join(dossier, "toolhost.db") }));
     invalidateConfigCache();
     expect(await ouvrirBaseHote(() => journalMuet)).not.toBeNull();
     h = await hoteTest(configTest({ families: ["browser"], familles_natives: ["browser"] }));
@@ -62,7 +62,7 @@ describe("core TS → hôte TS : famille browser native, mémoire AX dans la bas
       }),
     );
     vi.stubEnv("APP_MCP_MANIFEST", path.join(dossier, "mcp.json"));
-    oublierManifeste();
+    forgetManifest();
   }, 60_000);
 
   afterAll(async () => {
@@ -80,7 +80,7 @@ describe("core TS → hôte TS : famille browser native, mémoire AX dans la bas
       (r) => r.status === "rejected",
     );
     vi.unstubAllEnvs();
-    oublierManifeste();
+    forgetManifest();
     for (const r of restaurer.reverse()) r();
     invalidateConfigCache();
     if (dossier) rmSync(dossier, { recursive: true, force: true });
@@ -88,7 +88,7 @@ describe("core TS → hôte TS : famille browser native, mémoire AX dans la bas
   }, 30_000);
 
   it("outils du core = golden browser ; session ouverte et pilotée pour alice, refusée à bob ; mémoire AX relue par pw_memory", async () => {
-    const [, outils] = await pool.getOrConnect(SENTINELLE, resoudreClientMcp);
+    const [, outils] = await pool.getOrConnect(SENTINELLE, resolveMcpClient);
     expect(outils).toEqual(lireGolden("browser").outils);
 
     expect(

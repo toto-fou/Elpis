@@ -11,7 +11,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
-import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
+import { Space, installSpaceFactory } from "../src/mcp/space";
 import { outilsFs } from "../src/mcp/fs/famille";
 
 /** An expected outcome: its text, the text pinned for another value of the same field, or the argument refusal naming the field (`at`: the index inside a list field). */
@@ -57,7 +57,7 @@ beforeAll(async () => {
   sandbox = new BacTest(root, "alice");
   vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(root, "fh"));
   vi.stubEnv("FSTOOLS_FLOCK", "0");
-  installerFabriqueEspace(async () => new Espace(sandbox.sandboxPath, 7, new AgentClient(sandbox)));
+  installSpaceFactory(async () => new Space(sandbox.sandboxPath, 7, new AgentClient(sandbox)));
   for (const [name, text] of Object.entries(FILES)) writeFileSync(path.join(sandbox.sandboxPath, name), text);
   const server = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
   server.enregistrerFamille("fs", outilsFs());
@@ -70,7 +70,7 @@ beforeAll(async () => {
 afterAll(async () => {
   if (!PYTHON) return;
   await close();
-  installerFabriqueEspace(null);
+  installSpaceFactory(null);
   vi.unstubAllEnvs();
   await sandbox.arreter();
   cleanup();

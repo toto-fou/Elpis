@@ -8,8 +8,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { createUser } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { configFileOf, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { configFileOf, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 
@@ -554,12 +554,12 @@ describe("accounts, groups and stored rows", () => {
 
   beforeEach(async () => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-images-carac-"));
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       CONFIG_JSON_PATH: join(dossier, "config.json"),
       DB_PATH: join(dossier, "app.db"),
     });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     comptes["admin"] = await createUser(t.base, "admin", "pw-admin-12", { isAdmin: 1 });
     comptes["alice"] = await createUser(t.base, "alice", "pw-alice-12");
     comptes["design"] = await t.base.insertId(

@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { createUser, dependancesParDefaut } from "@elpis/auth";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { validerMotDePasse } from "../../src/accounts/aides";
 
-import { creerFamilleAdminSecurite } from "../../src/admin/routes-securite";
+import { createAdminSecurityFamily } from "../../src/admin/routes-security";
 import { appTest, journalMuet } from "../aides";
 
 let dir: string;
@@ -29,14 +29,14 @@ const saved = (): Record<string, unknown> =>
 
 beforeAll(async () => {
   dir = mkdtempSync(path.join(tmpdir(), "elpis-security-save-"));
-  restore = surchargerConfig({ CONFIG_JSON_PATH: file() });
+  restore = overrideConfig({ CONFIG_JSON_PATH: file() });
   db = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(db.base);
+  await initDb(db.base);
   admin = await createUser(db.base, "alice", "mdp-alice-1", { isAdmin: 1 });
   app = await appTest({
     mode: "admin",
     familles: [
-      creerFamilleAdminSecurite({
+      createAdminSecurityFamily({
         base: db.base,
         auth: dependancesParDefaut(db.base),
         journal: journalMuet,

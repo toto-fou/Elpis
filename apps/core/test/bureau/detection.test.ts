@@ -3,7 +3,7 @@
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 
 import { describe, expect, it, onTestFinished } from "vitest";
 
@@ -17,7 +17,7 @@ describe("prompts éditables", () => {
     const d = mkdtempSync(join(tmpdir(), "elpis-prompts-"));
     onTestFinished(() => rmSync(d, { recursive: true, force: true }));
     mkdirSync(join(d, "apps/core/systems"), { recursive: true });
-    onTestFinished(surchargerConfig({ PROJECT_ROOT: d }));
+    onTestFinished(overrideConfig({ PROJECT_ROOT: d }));
     const fichier = join(d, "apps/core/systems", "VISION_READ.md");
     writeFileSync(fichier, "  Ligne 1\r\nLigne 2\rLigne 3\n\n");
     expect(promptText("VISION_READ")).toBe("Ligne 1\nLigne 2\nLigne 3");
@@ -38,7 +38,7 @@ describe("console versions of the vision prompts", () => {
     mkdirSync(join(root, "apps/core/systems"), { recursive: true });
     const overrides = join(root, "data/user_db/systems");
     mkdirSync(overrides, { recursive: true });
-    onTestFinished(surchargerConfig({ PROJECT_ROOT: root, DATA_DIR: join(root, "data") }));
+    onTestFinished(overrideConfig({ PROJECT_ROOT: root, DATA_DIR: join(root, "data") }));
     writeFileSync(join(root, "apps/core/systems", "VISION_READ.md"), "Shipped");
     expect(promptText("VISION_READ")).toBe("Shipped");
     writeFileSync(join(overrides, "VISION_READ.md"), "Edited");

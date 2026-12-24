@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/sandbox/routes-me.ts — `/api/sandbox/me` (sandbox/routes_lifecycle.py) : état du bac du compte, choix du profil réseau (imposition lue dans l'enveloppe), redémarrage, destruction. */
 import {
-  appelDocker,
+  callDocker,
   bacDuCompte,
   containerName,
   decoderRemplace,
@@ -14,10 +14,10 @@ import {
   labelFilter,
   loadAdminConfig,
   resetUserSandboxCache,
-  resolveNetworkProfileIdReglages,
+  resolveNetworkProfileIdFromSettings,
   retenirChoixProfil,
 } from "@elpis/sandbox";
-import type { ConfigSandbox, EtatBac, UserSandbox } from "@elpis/sandbox";
+import type { SandboxConfig, EtatBac, UserSandbox } from "@elpis/sandbox";
 import { decoderUtf8, HttpError, journalDe, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
@@ -126,7 +126,7 @@ async function meGet(requete: FastifyRequest, log: Journal): Promise<Dict> {
   const cfg = loadAdminConfig();
   const sb = await bacDuCompte(uid, username);
   let impose = reglages.forced_network_profile_id.trim();
-  let profilId = resolveNetworkProfileIdReglages(reglages);
+  let profilId = resolveNetworkProfileIdFromSettings(reglages);
   const profils = cfg.network_profiles.map((p) => ({ ...p }));
   if (!profils.some((p) => p.id === profilId)) {
     profilId = profils.some((p) => p.id === "isolated") ? "isolated" : (profils[0]?.id ?? "isolated");
@@ -204,7 +204,7 @@ async function meGet(requete: FastifyRequest, log: Journal): Promise<Dict> {
 
 /** `_force_cleanup_user_containers` : conteneurs ARRÊTÉS du compte (jamais un conteneur en marche) supprimés. */
 async function nettoyerConteneursArretes(uid: number, log: Journal): Promise<number> {
-  const r = await appelDocker(
+  const r = await callDocker(
     [
       "ps",
       "-a",
@@ -219,17 +219,17 @@ async function nettoyerConteneursArretes(uid: number, log: Journal): Promise<num
       "{{.ID}}",
     ],
     5_000,
-    { binaire: "docker" },
+    { binary: "docker" },
   );
-  if (r.delaiDepasse) throw Object.assign(new Error(""), { name: "TimeoutError" });
-  const ids = decoderUtf8(r.sortie)
+  if (r.timedOut) throw Object.assign(new Error(""), { name: "TimeoutError" });
+  const ids = decoderUtf8(r.output)
     .trim()
     .split("\n")
     .filter((x) => x !== "");
   if (ids.length === 0) return 0;
   log.info(`[sandbox] cleanup forcé user_id=${uid} : ${ids.length} container(s) à détruire`);
-  const rm = await appelDocker(["rm", "-fv", ...ids], 15_000, { binaire: "docker" });
-  if (rm.delaiDepasse) throw Object.assign(new Error(""), { name: "TimeoutError" });
+  const rm = await callDocker(["rm", "-fv", ...ids], 15_000, { binary: "docker" });
+  if (rm.timedOut) throw Object.assign(new Error(""), { name: "TimeoutError" });
   resetUserSandboxCache(uid);
   return ids.length;
 }
@@ -237,11 +237,11 @@ async function nettoyerConteneursArretes(uid: number, log: Journal): Promise<num
 /** Journaux du conteneur après un démarrage raté : `docker logs --tail 30` (sorties jointes), sans le bruit « No such container ». */
 async function journauxConteneur(username: string, log: Journal): Promise<string | null> {
   try {
-    const r = await appelDocker(["logs", "--tail", "30", containerName(safeSandboxName(username))], 5_000, {
-      binaire: "docker",
+    const r = await callDocker(["logs", "--tail", "30", containerName(safeSandboxName(username))], 5_000, {
+      binary: "docker",
     });
-    if (r.delaiDepasse) throw new Error("");
-    const texte = decoderRemplace(Buffer.concat([r.sortie, r.erreur])).trim();
+    if (r.timedOut) throw new Error("");
+    const texte = decoderRemplace(Buffer.concat([r.output, r.error])).trim();
     if (texte && !texte.includes("No such container")) return safeSlice(texte, -2000);
   } catch (e) {
     log.warn(`[sandbox] impossible de récupérer logs : ${(e as Error).message}`);
@@ -262,7 +262,7 @@ async function mePost(requete: FastifyRequest, log: Journal): Promise<Dict> {
     log.info("[sandbox] mode 'folder' demandé par client legacy → forcé à 'docker'");
     mode = "docker";
   }
-  const cfg: ConfigSandbox = loadAdminConfig();
+  const cfg: SandboxConfig = loadAdminConfig();
   const ancienMode = "docker";
   const ancienProfil = profilRetenu(uid, resolveNetworkProfileId(uid) || "isolated");
   let impose = reglagesDuProfil(uid).forced_network_profile_id.trim();

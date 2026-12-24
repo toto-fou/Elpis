@@ -7,7 +7,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { ClientMcpHttp } from "../../../src/tools/mcp/clients";
+import { McpHttpClient } from "../../../src/tools/mcp/clients";
 import { installerCrochetJournal } from "../../../src/journal";
 
 type Dict = Record<string, unknown>;
@@ -121,7 +121,7 @@ function repondre(m: Dict, chemin: string | undefined): string {
 
 let srv: Server;
 let url: string;
-let c: ClientMcpHttp;
+let c: McpHttpClient;
 let alertes: string[];
 const signal = new AbortController().signal;
 
@@ -150,7 +150,7 @@ beforeEach(async () => {
   installerCrochetJournal((niveau, message) => {
     if (niveau === "WARNING") alertes.push(message);
   });
-  c = new ClientMcpHttp(url);
+  c = new McpHttpClient(url);
   await c.connecter(signal);
   await c.listerOutils(signal);
 });
@@ -197,7 +197,7 @@ describe("schéma hostile : borné, l'outil continue sans validation", () => {
     });
 
   it("schéma trop profond pour JSON.stringify : la liste du serveur tient, l'outil répond", async () => {
-    const profond = new ClientMcpHttp(url.replace("/mcp", "/profond"));
+    const profond = new McpHttpClient(url.replace("/mcp", "/profond"));
     await profond.connecter(signal);
     try {
       expect((await profond.listerOutils(signal)).map((t) => t["name"])).toEqual([TROP_PROFOND]);

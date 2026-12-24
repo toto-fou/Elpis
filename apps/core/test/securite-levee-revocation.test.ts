@@ -8,13 +8,13 @@ import {
   Session,
   validerSession,
 } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { creerFamilleAdminSecurite } from "../src/admin/routes-securite";
+import { createAdminSecurityFamily } from "../src/admin/routes-security";
 import { journalDeTest } from "./audit-log/aides-journal";
 import type { JournalDeTest } from "./audit-log/aides-journal";
 import { appTest, journalMuet } from "./aides";
@@ -38,14 +38,14 @@ describe.each(MOTEURS)("coupure d'un compte (%s)", (moteur) => {
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "root", "mdp-root", { isAdmin: 1 });
     uid = await createUser(t.base, "bob", "mdp-bob", { isAdmin: 0 });
     j = journalDeTest("admin");
     app = await appTest({
       mode: "admin",
       familles: [
-        creerFamilleAdminSecurite({
+        createAdminSecurityFamily({
           base: t.base,
           auth: auth(t.base),
           journal: journalMuet,

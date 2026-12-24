@@ -8,8 +8,8 @@ import { join } from "node:path";
 
 import { mergeUserSettings } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -29,10 +29,10 @@ let n = 0;
 
 beforeAll(async () => {
   dossier = mkdtempSync(join(tmpdir(), "elpis-tour-integres-"));
-  restaurer = surchargerConfig({ DB_PATH: join(dossier, "user_db", "app.db") });
+  restaurer = overrideConfig({ DB_PATH: join(dossier, "user_db", "app.db") });
   reglerJournalPourTests({ dossier: join(dossier, "runs"), balayage: false });
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   brancherLlm(t.base);
   installerBaseExecutions(t.base);
   await t.base.run(
@@ -144,7 +144,7 @@ describe("agent_save intégré au tour", () => {
     const plan = await tour({}, { plan: true });
     expect(plan.proposes).not.toContain("agent_save");
     expect(plan.deny).toContain("agent_save");
-    const remettre = surchargerConfig({ AGENTS_ENABLED: false });
+    const remettre = overrideConfig({ AGENTS_ENABLED: false });
     try {
       expect((await tour({})).proposes).not.toContain("agent_save");
     } finally {

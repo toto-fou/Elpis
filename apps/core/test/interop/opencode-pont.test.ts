@@ -9,16 +9,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, creerJeton, dependancesParDefaut } from "@elpis/auth";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { oublierManifeste } from "@elpis/mcp";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetManifest } from "@elpis/mcp";
+import { forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import type { Composition } from "../../src/composition";
 import { installerCrochetJournal } from "../../src/journal";
 import { arreterSondeModeles, installerRelaisModeles } from "../../src/llm/cache-modeles";
@@ -119,7 +119,7 @@ describe.skipIf(!OPENCODE)("vrai opencode contre le core : pont MCP", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "alice", MDP);
     [jeton] = await creerJeton(dependancesParDefaut(t.base), 1, "tools", "opencode", ["git"], 30);
     hote = hoteFactice();
@@ -142,15 +142,15 @@ describe.skipIf(!OPENCODE)("vrai opencode contre le core : pont MCP", () => {
         },
       }),
     );
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       CONFIG_JSON_PATH: join(dossier, "config.json"),
       LLAMA_URL: "http://127.0.0.1:1/v1/chat/completions",
     });
     invalidateConfigCache();
     vi.stubEnv("APP_MCP_MANIFEST", join(dossier, "mcp.json"));
     vi.stubEnv("ELPIS_AUDIT_DIR", join(dossier, "audit"));
-    oublierManifeste();
-    composition = await composer("main", t.base, journalMuet, dependancesParDefaut(t.base));
+    forgetManifest();
+    composition = await composeCore("main", t.base, journalMuet, dependancesParDefaut(t.base));
     app = await appTest({ ...composition, mode: "main" });
     await app.listen({ port: 0, host: "127.0.0.1" });
     base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
@@ -163,16 +163,16 @@ describe.skipIf(!OPENCODE)("vrai opencode contre le core : pont MCP", () => {
       app?.server.closeAllConnections();
       await app?.close();
       await new Promise<void>((fin) => (hote ? hote.close(() => fin()) : fin()));
-      composition?.evenements.systemEvents.fermer({ type: "fin" });
+      composition?.events.systemEvents.fermer({ type: "fin" });
     } finally {
       oublierServeurEnProcessus();
       installerCrochetJournal(null);
       installerDiffusion(null);
       installerRelaisModeles(null);
       vi.unstubAllEnvs();
-      oublierManifeste();
+      forgetManifest();
       restaurer?.();
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       invalidateConfigCache();
       await t?.fermer();
       if (dossier) rmSync(dossier, { recursive: true, force: true });

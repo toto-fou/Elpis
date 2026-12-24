@@ -20,9 +20,9 @@ import goldenOffice from "./office.golden.json" with { type: "json" };
 import { userIdFor } from "@elpis/security";
 
 import type { Journal } from "../../journal";
-import { convertBytes } from "../../office/apercu";
+import { convertBytes } from "../../office/preview";
 import { sofficeBin } from "../../office/conversion";
-import { Espace } from "../espace";
+import { Space } from "../space";
 import type { FabriqueNative } from "../natives";
 import { dossierGraphiquesParDefaut, creerRappels, rendreEchartsParNode } from "./rappels";
 import type { DepsRappels } from "./rappels";
@@ -49,7 +49,7 @@ function traiterOffice(nom: string, journal: Journal) {
     const args = Object.fromEntries(Object.entries(brut).filter(([, v]) => v !== null && v !== undefined));
     const soffice = sofficeBin() !== "";
     const deps: DepsRappels = {
-      espace: (u) => Espace.pour(u),
+      espace: (u) => Space.forUser(u),
       userId: userIdFor,
       convertir: convertBytes,
       rendreEcharts: rendreEchartsParNode(scriptRendu()),

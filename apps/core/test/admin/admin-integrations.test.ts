@@ -24,21 +24,21 @@ import path from "node:path";
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { config, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { config, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { oublierManifeste, reglerEnvironnementManifeste, surInvalidationMcp } from "@elpis/mcp";
+import { forgetManifest, setManifestEnvironment, surInvalidationMcp } from "@elpis/mcp";
 import type { EvenementMcp } from "@elpis/mcp";
-import { IDENTITY_HEADER, oublierConfigurationAudit } from "@elpis/security";
+import { IDENTITY_HEADER, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ecrirePrompt } from "../../src/admin/prompts-systeme";
 import { remplacerBase } from "../../src/base";
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import { closeAdminClient } from "../../src/llm/llama-http";
-import { reglerSystemePourTests } from "../../src/prompts/systeme";
+import { setPromptSettingsForTests } from "../../src/prompts/system";
 import { VoiceInjoignable, VoiceRefus } from "../../src/voice/erreurs";
 import { installerClientVoix } from "../../src/voice/ports";
 import type { ClientVoix } from "../../src/voice/ports";
@@ -86,7 +86,7 @@ afterAll(() => {
     if (valeur === undefined) delete process.env[nom];
     else process.env[nom] = valeur;
   }
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
 });
 
 /** `/manifest` de l'hôte factice : `shell` vivante sans SSE (famille relayée sans `mcp_upstream_sse`). */
@@ -161,7 +161,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
       revoquerOauth: async () => 0,
       maintenant: () => T,
     };
-    const c = await composer(mode, t.base, journalMuet, dep);
+    const c = await composeCore(mode, t.base, journalMuet, dep);
     return appTest({ ...c, mode });
   }
 
@@ -246,23 +246,23 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     process.env["ELPIS_AUDIT_DIR"] = path.join(d, "audit");
     // Bibliothèque figée telle que les vecteurs l'ont enregistrée (indépendante des skills livrés).
     process.env["APP_SKILLS_DIR"] = path.join(DEPOT, "apps/core/test/vecteurs/skills-integres");
-    oublierConfigurationAudit();
-    oublierManifeste();
+    forgetAuditConfiguration();
+    forgetManifest();
     restaurations.push(
-      surchargerConfig({
+      overrideConfig({
         CONFIG_JSON_PATH: path.join(d, "config.json"),
         LLAMA_URL: `${faux.url}/v1/chat/completions`,
         LLAMA_PROVIDER_TYPE: "llamacpp",
       }),
-      reglerSystemePourTests({
-        dossierPrompts: () => path.join(d, "systems"),
+      setPromptSettingsForTests({
+        shippedFolder: () => path.join(d, "systems"),
         overridesFolder: () => path.join(d, "user_db/systems"),
       }),
-      reglerEnvironnementManifeste({ python: PY_FACTICE, node: NODE_FACTICE }),
+      setManifestEnvironment({ python: PY_FACTICE, node: NODE_FACTICE }),
     );
     invalidateConfigCache();
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [nom, admin] of V.comptes)
       await t.base.run(
         "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES (?, 's', 'h', 0, ?)",
@@ -278,7 +278,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     await app.close();
     installerClientVoix(null);
     while (restaurations.length > 0) restaurations.pop()?.();
-    oublierManifeste();
+    forgetManifest();
     invalidateConfigCache();
     await closeAdminClient();
     remplacerBase(undefined);
@@ -390,7 +390,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     manifesteHote = null;
     try {
       preparer("MCP", V.etapes.find((e) => e[1] === "MCP")?.[3]);
-      oublierManifeste();
+      forgetManifest();
       const r = await appel(V.ids["admin"] ?? 0, "GET", "/api/admin/mcp/manifest/export?transport=sse");
       expect(r.statusCode).toBe(200);
       const d = r.json() as Dict;

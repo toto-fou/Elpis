@@ -17,7 +17,7 @@ import pytest
 
 from tests.agent_bac import S
 
-Agent, _ecrire_config_git = S.Agent, S._ecrire_config_git
+Agent, _ecrire_config_git = S.Agent, S._write_git_config
 
 pytestmark = pytest.mark.skipif(
     shutil.which("git") is None, reason="requires git"

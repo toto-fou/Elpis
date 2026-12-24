@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/relay/securite-compte-suspendu-relais.test.ts — un compte suspendu ne reçoit plus d'enveloppe d'identité (sauf opérations d'administration), n'ouvre plus d'aperçu ni de route relayée ; un autre compte est servi. */
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { appelerHote } from "../../src/admin/pilote-bac";
@@ -72,7 +72,7 @@ describe("relais HTTP et aperçu (7)", () => {
   });
 
   it("aperçu : jeton signé d'un compte suspendu ou supprimé refusé (403), sans appel à l'hôte ; réactivé, il passe", async () => {
-    const restaurer = surchargerConfig({ SESSION_SECRET: "secret-apercu" });
+    const restaurer = overrideConfig({ SESSION_SECRET: "secret-apercu" });
     try {
       const statut = async (uid: number): Promise<number> => {
         const [jeton] = makePreviewToken(uid);
@@ -93,7 +93,7 @@ describe("relais HTTP et aperçu (7)", () => {
   });
 
   it("aperçu : un jeton émis avant le plancher de session du compte (rattachement, détachement, révocation) est refusé, un jeton émis après passe", async () => {
-    const restaurer = surchargerConfig({ SESSION_SECRET: "secret-apercu" });
+    const restaurer = overrideConfig({ SESSION_SECRET: "secret-apercu" });
     try {
       const statut = async (jeton: string): Promise<number> =>
         (await fetch(`${banc.url}/api/sandbox/pv/${jeton}/site/index.html`)).status;

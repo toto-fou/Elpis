@@ -20,7 +20,7 @@ import { enteteLiaison, HOTE_NON_CANONIQUE, hoteNonCanonique } from "../identity
 import { RefusOidc } from "../identity/oidc/refus";
 import { lireReglagesAuth } from "../identity/reglages";
 import type { Fournisseur } from "../identity/reglages";
-import type { OptionsSortant } from "../identity/sortant";
+import type { OutboundOptions } from "../identity/outbound";
 import type { Journal } from "../journal";
 import type { DefinitionRoute, Famille } from "../routes";
 import type { CoreModule } from "../core-module";
@@ -35,7 +35,7 @@ interface DependancesAdminIdentiteOidc {
   readonly journal: Journal;
   readonly configurations: FabriqueConfigurations;
   /** Résolution, juge et autorités du client sortant (tests seulement). */
-  readonly sortant?: OptionsSortant;
+  readonly sortant?: OutboundOptions;
   /** Bornes du test préalable (tests seulement). */
   readonly essai?: OptionsEssai;
 }

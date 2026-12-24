@@ -30,7 +30,7 @@ import {
   sharePromptToUsers,
 } from "../chat/prompts";
 import type { Famille } from "../routes";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 
 interface DependancesPrompts {
@@ -65,10 +65,10 @@ export function creerFamillePrompts(dep: DependancesPrompts): Famille {
     nom: "prompts",
     routes: [
       route("GET", "/api/prompts", async (req) => ({
-        items: await listSavedPrompts(base, utilisateur(req)),
+        items: await listSavedPrompts(base, requestAccountId(req)),
       })),
       route("POST", "/api/prompts", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const data = parseBody(req, schemaCorpsPrompt);
         const content = data.content.trim();
         let title = (data.title ?? "").trim();
@@ -77,15 +77,15 @@ export function creerFamillePrompts(dep: DependancesPrompts): Famille {
         return { id: await savePrompt(base, uid, title, content), ok: true };
       }),
       route("DELETE", "/api/prompts/:prompt_id", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         if (await deletePrompt(base, uid, pathPromptId(req))) return { ok: true };
         throw new HttpError(404, "Prompt not found");
       }),
       route("GET", "/api/prompts/shared", async (req) => ({
-        items: await listSharedPrompts(base, utilisateur(req)),
+        items: await listSharedPrompts(base, requestAccountId(req)),
       })),
       route("POST", "/api/prompts/share", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const { prompt_id: promptId, user_ids: ids } = parseBody(req, schemaCorpsPartagePrompt);
         if (promptId === 0 || ids.length === 0) throw new HttpError(400, "Données manquantes");
         if (ids.length > 500) throw new HttpError(400, "Trop de destinataires (max 500)");
@@ -111,31 +111,31 @@ export function creerFamillePrompts(dep: DependancesPrompts): Famille {
         return { ok: true, shared_count: ids.length };
       }),
       route("DELETE", "/api/prompts/shared/all", async (req) => {
-        await clearAllSharedPrompts(base, utilisateur(req));
+        await clearAllSharedPrompts(base, requestAccountId(req));
         return { ok: true };
       }),
       route("DELETE", "/api/prompts/shared/:prompt_id", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         if (await deleteSharedPrompt(base, uid, pathPromptId(req))) return { ok: true };
         throw new HttpError(404, "Prompt partagé introuvable");
       }),
       route("POST", "/api/prompts/shared/delete-batch", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         let n = 0;
         for (const pid of parseBody(req, schemaCorpsIdsPrompts).ids ?? [])
           if (await deleteSharedPrompt(base, uid, pid)) n++;
         return { ok: true, deleted: n };
       }),
       route("GET", "/api/prompt-templates", async (req) => ({
-        items: await listTemplates(base, utilisateur(req)),
+        items: await listTemplates(base, requestAccountId(req)),
       })),
       route("POST", "/api/prompt-templates", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const data = parseBody(req, schemaCorpsModelePrompt);
         return { ok: true, item: await gabaritOuErreur(() => createTemplate(base, uid, data)) };
       }),
       route("PUT", "/api/prompt-templates/:template_id", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const id = pathTemplateId(req);
         const data = parseBody(req, schemaCorpsModelePrompt);
         const item = await gabaritOuErreur(() => updateTemplate(base, uid, id, data));
@@ -143,7 +143,7 @@ export function creerFamillePrompts(dep: DependancesPrompts): Famille {
         return { ok: true, item };
       }),
       route("DELETE", "/api/prompt-templates/:template_id", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         if (!(await deleteTemplate(base, uid, pathTemplateId(req))))
           throw new HttpError(404, "Template introuvable.");
         return { ok: true };

@@ -12,8 +12,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { ClientBrut } from "@elpis/mcp-tools/test";
-import { familleBrowser } from "../src/mcp/browser";
-import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
+import { browserFamily } from "../src/mcp/browser";
+import { Space, installSpaceFactory } from "../src/mcp/space";
 import { journalMuet } from "./aides";
 import { FauxNavigateur, SESSION, SITE } from "./faux-navigateur";
 
@@ -42,7 +42,7 @@ async function client(): Promise<ClientBrut> {
   faux.brancher();
   vi.stubEnv("PW_OWNERS_DIR", path.join(dossier, "owners"));
   const serveur = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
-  serveur.enregistrerFamille("browser", familleBrowser({ journal: journalMuet }).outils);
+  serveur.enregistrerFamille("browser", browserFamily({ journal: journalMuet }).outils);
   const c = await ouvrirEnMemoire(serveur);
   ouvertes.push(c);
   const b = new ClientBrut(c.transport);
@@ -162,11 +162,11 @@ describe.skipIf(!PYTHON)("pw_act upload : chemins lus par l'agent du bac", () =>
   beforeEach(() => {
     [racine, nettoyer] = dossierTemporaire("elpis-pw-upload-");
     bac = new BacTest(racine, "bob");
-    installerFabriqueEspace(async () => new Espace(bac.sandboxPath, 7, new AgentClient(bac)));
+    installSpaceFactory(async () => new Space(bac.sandboxPath, 7, new AgentClient(bac)));
   });
 
   afterEach(async () => {
-    installerFabriqueEspace(null);
+    installSpaceFactory(null);
     await bac.arreter();
     nettoyer();
   });

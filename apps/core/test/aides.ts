@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { HttpError, isErrno } from "@elpis/common";
 
-import { etatEcritureAudit, IDENTITY_HEADER } from "@elpis/security";
+import { auditWriteState, IDENTITY_HEADER } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
 import { creerApp } from "../src/app";
@@ -81,7 +81,7 @@ export function enTetesSeules(
 export function lignesAuditRecentes(
   f: { limit?: number; actionPrefix?: string } = {},
 ): Record<string, unknown>[] {
-  const dossier = etatEcritureAudit().dossier;
+  const dossier = auditWriteState().dossier;
   const sortie: Record<string, unknown>[] = [];
   let noms: string[];
   try {

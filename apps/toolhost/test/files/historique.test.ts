@@ -12,20 +12,20 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { tenirParAutreProcessus } from "@elpis/locks/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   currentSession,
-  dossierCompte,
-  elaguer,
+  accountDir,
+  prune,
   fileEntry,
   getBlob,
   MAX_FILE,
   normRel,
-  nouvelIdSession,
-  racineHistorique,
+  newSessionId,
+  historyRoot,
   recordMove,
   recordWrite,
   sessionInfo,
@@ -34,8 +34,8 @@ import {
   startSession,
   TOO_BIG,
   UNKNOWN,
-} from "../../src/files/historique";
-import type { ContenuHistorique } from "../../src/files/historique";
+} from "../../src/files/history";
+import type { HistoryContent } from "../../src/files/history";
 import { dossierTemporaire } from "./aides";
 
 let racine: string;
@@ -56,16 +56,16 @@ describe("racine de l'historique", () => {
   it("à ce compte : créée ou ramenée en 0700 ; à un autre compte ou lien à sa place : refus sobre (503)", async () => {
     const d = path.join(racine, "h");
     vi.stubEnv("APP_FILE_HISTORY_DIR", d);
-    expect([racineHistorique(), statSync(d).mode & 0o7777]).toEqual([d, 0o700]);
+    expect([historyRoot(), statSync(d).mode & 0o7777]).toEqual([d, 0o700]);
     chmodSync(d, 0o2770);
-    expect([racineHistorique(), statSync(d).mode & 0o7777]).toEqual([d, 0o700]);
+    expect([historyRoot(), statSync(d).mode & 0o7777]).toEqual([d, 0o700]);
     vi.spyOn(process, "geteuid").mockReturnValue((process.geteuid?.() ?? 0) + 1);
-    expect(() => racineHistorique()).toThrow("Demandez à votre administrateur");
+    expect(() => historyRoot()).toThrow("Demandez à votre administrateur");
     await expect(sessionInfo(1)).rejects.toMatchObject({ statusCode: 503 });
     vi.restoreAllMocks();
     symlinkSync(d, path.join(racine, "lien"));
     vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(racine, "lien"));
-    expect(() => racineHistorique()).toThrow("Demandez à votre administrateur");
+    expect(() => historyRoot()).toThrow("Demandez à votre administrateur");
     expect(readdirSync(d)).toEqual([]);
   });
 });
@@ -73,8 +73,8 @@ describe("racine de l'historique", () => {
 describe("sessions", () => {
   it("id horodaté à l'heure locale, suffixe aléatoire", () => {
     const d = new Date(2026, 9, 9, 7, 5, 3);
-    expect(nouvelIdSession(d)).toMatch(/^20261009-070503-[0-9a-f]{6}$/u);
-    expect(nouvelIdSession(d)).not.toBe(nouvelIdSession(d));
+    expect(newSessionId(d)).toMatch(/^20261009-070503-[0-9a-f]{6}$/u);
+    expect(newSessionId(d)).not.toBe(newSessionId(d));
   });
 
   it("start_session writes session.json as compact JSON; current_session reads it back", async () => {
@@ -96,7 +96,7 @@ describe("sessions", () => {
   });
 
   it("élagage au-delà du plafond disque (taille apparente, fichiers creux) : les plus anciennes partent, jamais la courante", async () => {
-    const d = dossierCompte(6);
+    const d = accountDir(6);
     for (const [s, taille] of [
       ["20260101-000000-aaaaaa", 200],
       ["20260102-000000-bbbbbb", 150],
@@ -106,12 +106,12 @@ describe("sessions", () => {
       writeFileSync(path.join(d, s, "blobs", "x"), "");
       truncateSync(path.join(d, s, "blobs", "x"), taille * 1024 * 1024);
     }
-    await elaguer(6, "20260103-000000-cccccc");
+    await prune(6, "20260103-000000-cccccc");
     expect(await sessions(6)).toEqual(["20260102-000000-bbbbbb", "20260103-000000-cccccc"]);
   });
 
   it("élagage : les plus anciennes au-delà de trois (la courante comprise) ; un lien compte mais n'est jamais supprimé", async () => {
-    const d = dossierCompte(5);
+    const d = accountDir(5);
     for (const s of [
       "20260101-000000-aaaaaa",
       "20260102-000000-bbbbbb",
@@ -121,7 +121,7 @@ describe("sessions", () => {
       mkdirSync(path.join(d, s), { recursive: true });
     mkdirSync(path.join(racine, "ailleurs"));
     symlinkSync(path.join(racine, "ailleurs"), path.join(d, "20250101-000000-lienlien"));
-    await elaguer(5, "20260104-000000-dddddd");
+    await prune(5, "20260104-000000-dddddd");
     expect(await sessions(5)).toEqual([
       "20250101-000000-lienlien",
       "20260102-000000-bbbbbb",
@@ -131,11 +131,11 @@ describe("sessions", () => {
   });
 
   it("chemin du compte : uid entier, racine relue à chaque appel", () => {
-    expect(dossierCompte(12)).toBe(path.join(racine, "12"));
+    expect(accountDir(12)).toBe(path.join(racine, "12"));
     vi.stubEnv("APP_FILE_HISTORY_DIR", "");
-    const restore = surchargerConfig({ DATA_DIR: racine });
+    const restore = overrideConfig({ DATA_DIR: racine });
     try {
-      expect(dossierCompte(12)).toBe(path.join(racine, "user_db", "file_history", "12"));
+      expect(accountDir(12)).toBe(path.join(racine, "user_db", "file_history", "12"));
     } finally {
       restore();
     }
@@ -144,9 +144,9 @@ describe("sessions", () => {
 
 describe("verrou du compte tenu par un autre processus (flock, hors de l'hôte)", () => {
   it("verrou du compte tenu par un autre processus : l'hôte attend 5 s au plus puis continue", async () => {
-    mkdirSync(dossierCompte(9), { recursive: true });
+    mkdirSync(accountDir(9), { recursive: true });
     const detenteur = await tenirParAutreProcessus(
-      path.join(dossierCompte(9), ".lock"),
+      path.join(accountDir(9), ".lock"),
       path.join(racine, "compteur"),
       30,
     );
@@ -255,7 +255,7 @@ describe("versions (tests de file_history.py)", () => {
       "a/b",
     ]);
     expect(shaOf(gros)).toBeNull();
-    expect(shaOf(TOO_BIG as ContenuHistorique)).toBeNull();
+    expect(shaOf(TOO_BIG as HistoryContent)).toBeNull();
     expect(await getBlob(1, "../../etc/passwd")).toBeNull();
   });
 
@@ -278,15 +278,15 @@ describe("versions (tests de file_history.py)", () => {
     await recordWrite(3, "z", b("0"), b("1"));
     await recordWrite(3, "__proto__", b("0"), b("1"));
     await recordWrite(3, "12", b("0"), b("1"));
-    const idx = readFileSync(path.join(dossierCompte(3), await currentSession(3), "index.json"), "utf-8");
+    const idx = readFileSync(path.join(accountDir(3), await currentSession(3), "index.json"), "utf-8");
     expect([...idx.matchAll(/"([^"]+)":\{"original"/gu)].map((m) => m[1])).toEqual(["12", "z", "__proto__"]);
     expect((await fichiers(3)).map((f) => String(f["path"])).sort()).toEqual(["12", "__proto__", "z"]);
   });
 
   it("index illisible : l'écriture est journalisée, jamais levée", async () => {
     const sid = await currentSession(4);
-    mkdirSync(path.join(dossierCompte(4), sid), { recursive: true });
-    writeFileSync(path.join(dossierCompte(4), sid, "index.json"), "[1, 2]");
+    mkdirSync(path.join(accountDir(4), sid), { recursive: true });
+    writeFileSync(path.join(accountDir(4), sid, "index.json"), "[1, 2]");
     await expect(recordWrite(4, "a", b("0"), b("1"))).resolves.toBeUndefined();
     await expect(recordMove(4, "a", "b")).resolves.toBeUndefined();
   });

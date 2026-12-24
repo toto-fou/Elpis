@@ -10,28 +10,28 @@ import type { Dict } from "@elpis/common";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 
 import {
-  avecProprietaire,
+  withOwner,
   axExtractNodesFromInspect,
-  classerErreur,
-  budgetResultat,
+  classifyError,
+  resultBudget,
   buildLocatorPayload,
   clampItems,
-  ClientNavigateur,
+  BrowserClient,
   clipResult,
   dslToByKw,
   dslToSelector,
-  echapperDsl,
+  escapeDsl,
   encoderParams,
   errPw,
   first,
   mergeTarget,
   mergeValue,
   parseTargetDsl,
-  refusSessionDAutrui,
+  foreignSessionRefusal,
   screenshotResult,
   waitPayload,
 } from "../src/client";
-import type { Locateur } from "../src/client";
+import type { TargetLocator } from "../src/client";
 import { registerPwSessionOwner, unregisterPwSessionOwner } from "../src/session";
 import "./index";
 
@@ -61,7 +61,7 @@ const v = JSON.parse(VECTOR_TEXT) as {
   firsts: { v: unknown[]; valeur: string }[];
   merges: { v: unknown[]; valeur: string }[];
   targets: { target: string; selector: string; valeur: string }[];
-  locateurs: { kw: Locateur; valeur: [Dict, Dict] }[];
+  locateurs: { kw: TargetLocator; valeur: [Dict, Dict] }[];
   captures: { r: unknown; kw: { full_page?: unknown; target?: string }; valeur: unknown }[];
   inspections: { r: unknown; valeur: Dict[] | null }[];
   clips: { obj: unknown; valeur: unknown }[];
@@ -124,9 +124,9 @@ describe("recorded vectors of the browser client", () => {
     expect(parseTargetDsl("css=[lang|=fr]")).toEqual({ css: "[lang|=fr]" });
     expect(parseTargetDsl("text=a\\|name=b")).toEqual({ text: "a|name=b" });
     const nom = "Trier | name=prix";
-    expect(echapperDsl(nom)).toBe("Trier \\| name=prix");
-    expect(parseTargetDsl(`role=button|name=${echapperDsl(nom)}`)).toEqual({ role: "button", name: nom });
-    expect(echapperDsl("Docs | Produit")).toBe("Docs | Produit");
+    expect(escapeDsl(nom)).toBe("Trier \\| name=prix");
+    expect(parseTargetDsl(`role=button|name=${escapeDsl(nom)}`)).toEqual({ role: "button", name: nom });
+    expect(escapeDsl("Docs | Produit")).toBe("Docs | Produit");
     expect(dslToSelector('css=a:has-text("Docs | Produit")')).toBe('a:has-text("Docs | Produit")');
     expect(mergeTarget("", "[lang|=fr]")).toBe("css=[lang|=fr]");
   });
@@ -159,23 +159,23 @@ describe("recorded vectors of the browser client", () => {
   });
 
   it("clipResult measures the result as JSON text: non-ASCII text counts one character, the partial text is that JSON", () => {
-    const fits = { ok: true, text: "é".repeat(budgetResultat() - 30) };
+    const fits = { ok: true, text: "é".repeat(resultBudget() - 30) };
     expect(clipResult(fits)).toBe(fits);
     const items = Array.from({ length: 60 }, (_, i) => ({ id: 2 ** 53 + i, text: "é".repeat(1900) }));
     const r = clipResult({ ok: true, items }) as { _truncated?: boolean; partial?: string };
     expect(r._truncated).toBe(true);
     expect(r.partial?.startsWith('{"ok":true,"items":[{"id":9007199254740992,"text":"é')).toBe(true);
-    expect(r.partial).toHaveLength(budgetResultat());
+    expect(r.partial).toHaveLength(resultBudget());
   });
 
   it("clipResult measures a long field in UTF-16 units and cuts it outside a surrogate pair", () => {
     const champ = "😀".repeat(1500); // 3000 units: over the 2000 cap although only 1500 code points
-    const r = clipResult({ texte: champ, bourrage: "x".repeat(budgetResultat()) }, 2000) as { texte: string };
+    const r = clipResult({ texte: champ, bourrage: "x".repeat(resultBudget()) }, 2000) as { texte: string };
     expect(r.texte).toBe(
       "😀".repeat(1000) +
         "\n…[field truncated: 1000 characters omitted out of 3000 — narrow the query (range, filter) to see the rest]",
     );
-    const impair = clipResult({ texte: "a" + champ, bourrage: "x".repeat(budgetResultat()) }, 2000) as {
+    const impair = clipResult({ texte: "a" + champ, bourrage: "x".repeat(resultBudget()) }, 2000) as {
       texte: string;
     };
     expect(impair.texte).toContain(
@@ -189,7 +189,7 @@ describe("recorded vectors of the browser client", () => {
 
   it("propriétaire : ajouté au corps (POST) ou aux paramètres (GET) ; IMPOSÉ quand l'appelant en donne un autre", () => {
     for (const c of v.proprietaires) {
-      expect(avecProprietaire(c.owner, c.json, c.params, c.methode), JSON.stringify(c)).toEqual(c.valeur);
+      expect(withOwner(c.owner, c.json, c.params, c.methode), JSON.stringify(c)).toEqual(c.valeur);
     }
   });
 });
@@ -270,12 +270,12 @@ describe("transport contre un faux service navigateur", () => {
     rmSync(dossier, { recursive: true, force: true });
   });
 
-  const service = (absent = false): { socket: string; jeton: string } => ({
+  const service = (absent = false): { socket: string; token: string } => ({
     socket: absent ? ferme : socket,
-    jeton: "",
+    token: "",
   });
-  const client = (a: Appel): ClientNavigateur =>
-    new ClientNavigateur({ owner: "alice", service: service(a.ferme), delaiS: v.timeout });
+  const client = (a: Appel): BrowserClient =>
+    new BrowserClient({ owner: "alice", service: service(a.ferme), delaiS: v.timeout });
 
   it("req: an integer beyond 2^53 held as a bigint (a raw step of pw_chain) is sent with its digits", async () => {
     bodies = [];
@@ -313,7 +313,7 @@ describe("transport contre un faux service navigateur", () => {
   }, 30_000);
 
   it("finishAct joint l'instantané léger ; axGetCurrentUrl lit l'URL ; un service absent ne casse rien", async () => {
-    const c = new ClientNavigateur({ owner: "alice", service: service() });
+    const c = new BrowserClient({ owner: "alice", service: service() });
     recu = [];
     expect(await c.finishAct({ ok: true }, "s1", true, 500)).toEqual({
       ok: true,
@@ -328,13 +328,13 @@ describe("transport contre un faux service navigateur", () => {
     ]);
     expect(await c.finishAct({ error: "x" }, "s1", true)).toEqual({ error: "x" });
     expect(await c.axGetCurrentUrl("s1")).toBe("http://a/");
-    const absent = new ClientNavigateur({ owner: "alice", service: service(true) });
+    const absent = new BrowserClient({ owner: "alice", service: service(true) });
     expect(await absent.finishAct({ ok: true }, "s1", true)).toEqual({ ok: true });
     expect(await absent.axGetCurrentUrl("s1")).toBe("");
   });
 
   it("captures : en-tête sur chaque requête de l'outil sauf les annexes (page jointe, URL courante) ; vision sur la seule requête qui la réclame", async () => {
-    const c = new ClientNavigateur({ owner: "alice", service: service(), captures: true, vision: true });
+    const c = new BrowserClient({ owner: "alice", service: service(), captures: true, vision: true });
     captures = [];
     await c.req("POST", "/ok", { json: { session_id: "s1" } });
     await c.req("GET", "/smart_inspect", { params: { session_id: "s1" }, vision: true });
@@ -346,7 +346,7 @@ describe("transport contre un faux service navigateur", () => {
       ["/smart_inspect", null, null],
       ["/url", null, null],
     ]);
-    const sans = new ClientNavigateur({ owner: "alice", service: service() });
+    const sans = new BrowserClient({ owner: "alice", service: service() });
     captures = [];
     await sans.req("GET", "/smart_inspect", { params: { session_id: "s1" }, vision: true });
     await sans.req("POST", "/ok", { json: { session_id: "s1" } });
@@ -357,7 +357,7 @@ describe("transport contre un faux service navigateur", () => {
   });
 
   it("relecture : paramètre illisible et délai nul rendent une enveloppe ; erreurs DNS et TLS rangées « service absent »", async () => {
-    const c = new ClientNavigateur({ owner: "alice", service: service() });
+    const c = new BrowserClient({ owner: "alice", service: service() });
     const illisible = (await c.req("GET", "/ok", { params: { filter: { a: 1 } } })) as Dict;
     expect(illisible["ok"]).toBe(false);
     expect((await c.reqStatus("GET", "/ok", { params: { filter: { a: 1 } } }))[0]).toBe(-1);
@@ -377,14 +377,14 @@ describe("transport contre un faux service navigateur", () => {
       "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
       "ERR_SOCKET_CONNECTION_TIMEOUT",
     ])
-      expect(classerErreur(avecCode(code)).genre, code).toBe("connexion");
+      expect(classifyError(avecCode(code)).genre, code).toBe("connexion");
     for (const code of ["ERR_INVALID_URL", "UND_ERR_INVALID_ARG"])
-      expect(classerErreur(avecCode(code)).genre, code).toBe("autre");
-    expect(classerErreur(avecCode("UND_ERR_HEADERS_TIMEOUT")).genre).toBe("delai");
+      expect(classifyError(avecCode(code)).genre, code).toBe("autre");
+    expect(classifyError(avecCode("UND_ERR_HEADERS_TIMEOUT")).genre).toBe("delai");
   });
 
   it("code stable du service rendu à tout statut ; sans code, code fixe sans donnée ; onglet actif rappelé (tab_hint)", async () => {
-    const c = new ClientNavigateur({ owner: "alice", service: service() });
+    const c = new BrowserClient({ owner: "alice", service: service() });
     expect(await c.req("POST", "/nav-code", { json: { session_id: "s1" } })).toEqual({
       ok: false,
       error: "navigation_failed",
@@ -407,7 +407,7 @@ describe("transport contre un faux service navigateur", () => {
   });
 
   it("aucun client sans propriétaire", () => {
-    expect(() => new ClientNavigateur({ owner: "", service: service() })).toThrow("sans propriétaire");
+    expect(() => new BrowserClient({ owner: "", service: service() })).toThrow("sans propriétaire");
   });
 });
 
@@ -422,17 +422,17 @@ describe("refus anticipés", () => {
       rmSync(dossier, { recursive: true, force: true });
     });
     await registerPwSessionOwner("sessAAAA1111", "alice");
-    expect(await refusSessionDAutrui("sessAAAA1111", "alice")).toBeNull();
-    expect((await refusSessionDAutrui("sessAAAA1111", "bob"))?.["message"]).toBe(
+    expect(await foreignSessionRefusal("sessAAAA1111", "alice")).toBeNull();
+    expect((await foreignSessionRefusal("sessAAAA1111", "bob"))?.["message"]).toBe(
       "this browser session belongs to another user",
     );
-    expect(await refusSessionDAutrui("sessZZZZ9999", "alice")).toEqual({
+    expect(await foreignSessionRefusal("sessZZZZ9999", "alice")).toEqual({
       ok: false,
       error: "not_your_session",
       message: "unknown browser session for this account",
       fix: "pw_session(action='start', url=…) opens (or finds) your own",
     });
-    expect(await refusSessionDAutrui("", "alice")).toBeNull();
+    expect(await foreignSessionRefusal("", "alice")).toBeNull();
     await unregisterPwSessionOwner("sessAAAA1111");
   });
 });

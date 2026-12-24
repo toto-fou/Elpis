@@ -3,7 +3,7 @@
 import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import { UPLOAD_MAX_BYTES } from "@elpis/images";
-import { ErreurCheminBac, lexicalRel } from "@elpis/security";
+import { SandboxPathError, lexicalRel } from "@elpis/security";
 
 import { contentParts, hasFlag, isImageUrlPart, roleOf } from "../context/history-message";
 import { fetchRelayedBytes } from "../relay/services";
@@ -61,7 +61,7 @@ function relayedPath(name: string): string {
       FILES + lexicalRel("/work", name, { allowRoot: false }).split("/").map(encodeURIComponent).join("/")
     );
   } catch (e) {
-    if (e instanceof ErreurCheminBac) throw invalid(`Not a file of the sandbox: ${name}`);
+    if (e instanceof SandboxPathError) throw invalid(`Not a file of the sandbox: ${name}`);
     throw e;
   }
 }

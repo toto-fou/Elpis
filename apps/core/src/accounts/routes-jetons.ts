@@ -12,8 +12,8 @@ import { ListToolsResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { urlDeBase } from "./aides";
 import { auditerRequete } from "../audit-log/auditer";
 import type { Famille } from "../routes";
-import { utilisateur } from "./routes";
-import type { DependancesComptes } from "./routes";
+import { requestAccountId } from "./routes";
+import type { AccountsDeps } from "./routes";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { accountsDeps } from "./routes";
@@ -89,7 +89,7 @@ async function outilsDeFamille(family: string): Promise<Dict[]> {
 
 const TOKEN_PATH = { path: { token_id: intParam() } } as const;
 
-export function creerFamilleJetons(dep: DependancesComptes): Famille {
+export function creerFamilleJetons(dep: AccountsDeps): Famille {
   const base = dep.auth.base;
   return {
     nom: "jetons",
@@ -100,7 +100,7 @@ export function creerFamilleJetons(dep: DependancesComptes): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const tokens = await listerJetons(base, uid);
           const pol = politique(dep.auth.config());
           const url = urlDeBase(req);
@@ -130,7 +130,7 @@ export function creerFamilleJetons(dep: DependancesComptes): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const corps = parseBody(req, schemaCorpsCreationJeton);
           const type = corps.kind ?? "tools";
           const jours = corps.days;
@@ -162,7 +162,7 @@ export function creerFamilleJetons(dep: DependancesComptes): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const { token_id } = parseParams(req, TOKEN_PATH).path;
           let sortie: Awaited<ReturnType<typeof regenererJeton>>;
           try {
@@ -182,7 +182,7 @@ export function creerFamilleJetons(dep: DependancesComptes): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          utilisateur(req);
+          requestAccountId(req);
           const { family } = parseParams(req, { path: { family: textParam() } }).path;
           if (!politique(dep.auth.config()).tools_families.includes(family))
             throw new HttpError(404, "Famille d'outils inconnue.");
@@ -195,7 +195,7 @@ export function creerFamilleJetons(dep: DependancesComptes): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const { token_id } = parseParams(req, TOKEN_PATH).path;
           if (!(await revoquerJeton(base, uid, token_id))) throw new HttpError(404, "Jeton introuvable.");
           auditerRequete(req, "token.delete", { token_id });

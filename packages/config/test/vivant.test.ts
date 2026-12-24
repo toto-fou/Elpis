@@ -25,15 +25,15 @@ import {
   featureEnabled,
   getDesktopTarget,
   getDesktopTargets,
-  marquerCompressionAJour,
+  markCompressionCurrent,
   maxRecentChats,
   readConfigJson,
-  reinitialiserCaches,
+  resetCaches,
   reloadCompressionConfigFromDisk,
   reloadDesktopConfigFromDisk,
   reloadEngineConfigFromDisk,
   reloadMemoryConfigFromDisk,
-  surchargerConfig,
+  overrideConfig,
   writeConfigJson,
   writeTextAtomic,
 } from "../src/index";
@@ -46,13 +46,13 @@ beforeEach(() => {
   dossier = realpathSync(mkdtempSync(path.join(DOSSIER_TEST, "vivant-")));
   fichier = path.join(dossier, "config.json");
   writeFileSync(fichier, JSON.stringify({ security: { session: { max_age_sec: 111 } } }));
-  restaurer = surchargerConfig({ CONFIG_JSON_PATH: fichier, DB_PATH: path.join(dossier, "app.db") });
-  reinitialiserCaches();
+  restaurer = overrideConfig({ CONFIG_JSON_PATH: fichier, DB_PATH: path.join(dossier, "app.db") });
+  resetCaches();
 });
 
 afterEach(() => {
   restaurer();
-  reinitialiserCaches();
+  resetCaches();
   vi.restoreAllMocks();
 });
 
@@ -152,7 +152,7 @@ describe("writeConfigJson et writeTextAtomic", () => {
     const avant =
       '{\n  "llm": {\n    "slots": {\n      "b": 1,\n      "10": 2,\n      "2": 3\n    }\n  },\n  "0": "zero",\n  "app": {\n    "nom": "Élpis"\n  }\n}';
     writeFileSync(fichier, avant);
-    reinitialiserCaches();
+    resetCaches();
     writeConfigJson(readConfigJson());
     expect(readFileSync(fichier, "utf-8")).toBe(
       '{\n  "0": "zero",\n  "llm": {\n    "slots": {\n      "2": 3,\n      "10": 2,\n      "b": 1\n    }\n  },\n  "app": {\n    "nom": "Élpis"\n  }\n}\n',
@@ -195,7 +195,7 @@ describe("rechargements à chaud", () => {
   });
 
   it("a reload recomputes the hot settings as at boot: env first, then config.json, then the default", () => {
-    const remettre = surchargerConfig({ VISION_MODEL: "courant", VISION_PROMPT: "courant" });
+    const remettre = overrideConfig({ VISION_MODEL: "courant", VISION_PROMPT: "courant" });
     const avant = process.env["APP_VISION_PROMPT"];
     process.env["APP_VISION_PROMPT"] = "prompt-env";
     try {
@@ -231,7 +231,7 @@ describe("rechargements à chaud", () => {
       "LLAMA_PROVIDER_TYPE",
       "LLAMA_ENGINE",
     ] as const;
-    const remettre = surchargerConfig(Object.fromEntries(cles.map((k) => [k, config[k]])));
+    const remettre = overrideConfig(Object.fromEntries(cles.map((k) => [k, config[k]])));
     const avant = process.env["LLAMA_API_KEY"];
     process.env["LLAMA_API_KEY"] = "cle-env";
     try {
@@ -260,7 +260,7 @@ describe("rechargements à chaud", () => {
   });
 
   it("compression : seulement le sous-ensemble de Python", () => {
-    const remettre = surchargerConfig({ COMPACTIONS_PER_RUN_MAX: 8, PRUNE_EVERY_ITERS: 10 });
+    const remettre = overrideConfig({ COMPACTIONS_PER_RUN_MAX: 8, PRUNE_EVERY_ITERS: 10 });
     try {
       ecrireAilleurs({
         llm: { compaction: { per_run_max: 2, threshold_pct: 10 }, prune: { every_iters: 1 } },
@@ -276,7 +276,7 @@ describe("rechargements à chaud", () => {
 
   it("marquerCompressionAJour : pas de relecture de sa propre écriture", () => {
     ecrireAilleurs({ llm: { compression: { keep_recent_turns: 9 } } });
-    marquerCompressionAJour();
+    markCompressionCurrent();
     expect(reloadCompressionConfigFromDisk()).toBe(false);
   });
 
@@ -326,7 +326,7 @@ describe("fonctions relues à l'appel", () => {
   };
 
   it("maxRecentChats: an integer APP_MAX_RECENT_CHATS wins, else config.json (default 100), floor 1", () => {
-    const remettre = surchargerConfig({ MAX_RECENT_CHATS: 40 });
+    const remettre = overrideConfig({ MAX_RECENT_CHATS: 40 });
     try {
       ecrireAilleurs({ app: { max_recent_chats: 0 } });
       expect(avecEnv("APP_MAX_RECENT_CHATS", undefined, maxRecentChats)).toBe(1);

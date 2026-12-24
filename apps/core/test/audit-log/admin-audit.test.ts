@@ -7,12 +7,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { HttpError } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import {
   auditEvent,
   auditRafale,
   configureAudit,
-  oublierConfigurationAudit,
+  forgetAuditConfiguration,
   viderRafalesAudit,
 } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -40,8 +40,8 @@ beforeAll(async () => {
   dossier = mkdtempSync(join(tmpdir(), "elpis-admin-audit-"));
   audit = join(dossier, "audit");
   configJson = join(dossier, "config.json");
-  restaurer = surchargerConfig({ CONFIG_JSON_PATH: configJson });
-  oublierConfigurationAudit();
+  restaurer = overrideConfig({ CONFIG_JSON_PATH: configJson });
+  forgetAuditConfiguration();
   configureAudit({ service: "admin", auditDir: audit, hmacKeyPath: join(dossier, "absente") });
   app = await appTest({
     mode: "admin",
@@ -60,7 +60,7 @@ afterAll(async () => {
   await app?.close();
   restaurer?.();
   invalidateConfigCache();
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(dossier, { recursive: true, force: true });
 });
 

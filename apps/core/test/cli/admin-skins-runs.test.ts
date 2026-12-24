@@ -19,8 +19,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { ArchiveZip, parseJsonLongInts } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -180,10 +180,10 @@ describe("routes /api/admin/skins (vecteurs)", () => {
     racine = join(dossier, "user_skins");
     config = join(dossier, "config.json");
     writeFileSync(config, "{}");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: config, SKINS_DIR: racine });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: config, SKINS_DIR: racine });
     viderCachesSkins();
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     expect(await comptesDeTest(t.base)).toEqual(V.ids);
     app = await appTest({
       mode: "admin",
@@ -260,7 +260,7 @@ for (const moteur of ["sqlite", "postgres"] as const) {
 
     beforeAll(async () => {
       t = ouvrirBaseDeTest(moteur);
-      await initialiserBase(t.base);
+      await initDb(t.base);
       expect(await comptesDeTest(t.base)).toEqual(V.ids);
       for (const [rid, kind, uid, parent, age, statut, i, o, pf, dc, cpu, mem] of V.graines_runs) {
         await t.base.run(

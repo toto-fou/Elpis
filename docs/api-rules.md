@@ -52,7 +52,7 @@ only a display cap: `enforceRecentChatsCap` (`apps/core/src/chat/stockage.ts`)
 creation / (un)archive / end of turn. Lowering this setting therefore destroys
 conversations — archiving is the only way to take a chat out of the count
 without losing it. The value is re-read live (`maxRecentChats()`,
-`packages/config/src/vivant.ts`, same pattern as `featureEnabled`): an admin
+`packages/config/src/live.ts`, same pattern as `featureEnabled`): an admin
 change applies without a restart.
 
 ## Chat stream
@@ -235,7 +235,7 @@ data: {"type": "code.event", ...}
   otherwise `builtin` / `conn:<id>`; account > union of groups > all, admin = everything.
 - `GET /api/admin/executors/status` also reports the tool hosts declared on other machines
   (`remote_toolhosts`) and the machine addresses refused by the host protection.
-- Remote backup scheduling lives in main (`apps/core/src/ops/sauvegarde-distante.ts`).
+- Remote backup scheduling lives in main (`apps/core/src/ops/remote-backup.ts`).
 
 ## Help
 

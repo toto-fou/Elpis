@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { HttpError } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { createUser } from "@elpis/auth";
@@ -42,13 +42,13 @@ describe("images d'un habillage", () => {
     writeFileSync(join(images, "grosse.png"), Buffer.concat([PNG, Buffer.alloc(MAX_ASSET_BYTES)]));
     symlinkSync(join(images, "bonne.png"), join(images, "lien.png"));
     execFileSync("mkfifo", [join(images, "tube.png")]);
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       CONFIG_JSON_PATH: join(dossier, "config.json"),
       SKINS_DIR: join(dossier, "user_skins"),
     });
     viderCachesSkins();
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "admin", "mdp-admin", { isAdmin: 1 });
     app = await appTest({ familles: [creerFamilleApparence({ base: t.base, mode: "admin" })], gardes });
   });

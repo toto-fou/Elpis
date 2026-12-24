@@ -9,14 +9,14 @@ import { oublierOccupations } from "@elpis/sandbox";
 import { creerFauxDocker } from "@elpis/sandbox/test";
 import type { FauxDocker } from "@elpis/sandbox/test";
 import { ecrireZip } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { AgentClient } from "../../src/files";
 import { pythonInterpreter } from "@elpis/mcp";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { vi } from "vitest";
 
 import { schemaDetailRefusEnregistrement } from "@elpis/contracts";
-import { attendreTachesOffice } from "../../src/office/apercu";
+import { drainOfficeTasks } from "../../src/office/preview";
 import { arreterFilsCalcul } from "../../src/files/calcul-execution";
 import { configTest, dossierTemporaire } from "../aides";
 import { BacTest, PYTHON } from "../files/aides";
@@ -113,17 +113,17 @@ describe.skipIf(!PYTHON)("contrats REST : fichiers du bac (hôte d'outils réel,
     );
     vi.stubEnv("APP_OFFICE_CACHE_DIR", path.join(tmp, "cache-office"));
     invalidateConfigCache();
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       SANDBOX_DIR: path.join(tmp, "sb"),
       CONFIG_JSON_PATH: path.join(tmp, "config.json"),
     });
     oublierOccupations();
     execFileSync("sh", ["-c", `rm -rf "${W}"/* "${W}"/.[!.]* 2>/dev/null; true`]);
-    h = await hoteTest(configTest(), { bacFichiers: { racine: async () => W, agent: async () => agent } });
+    h = await hoteTest(configTest(), { filesSandbox: { racine: async () => W, agent: async () => agent } });
   });
 
   afterEach(async () => {
-    await attendreTachesOffice();
+    await drainOfficeTasks();
     await h.fermer();
     restaurer();
     vi.unstubAllEnvs();

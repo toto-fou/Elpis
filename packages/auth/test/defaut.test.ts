@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -23,7 +23,7 @@ function ecrire(session: Record<string, unknown>, mtime: number): void {
 beforeEach(() => {
   dossier = mkdtempSync(join(tmpdir(), "elpis-auth-"));
   fichier = join(dossier, "config.json");
-  restaurer = surchargerConfig({ CONFIG_JSON_PATH: fichier, LOCAL_MCP_TOKEN: "jeton-local" });
+  restaurer = overrideConfig({ CONFIG_JSON_PATH: fichier, LOCAL_MCP_TOKEN: "jeton-local" });
 });
 
 afterEach(() => {

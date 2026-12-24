@@ -14,10 +14,10 @@ import {
 import path from "node:path";
 
 import {
-  BAC_A_RELANCER,
+  RESTART_SANDBOX,
   definirFabriqueAgent,
   erreurAgent,
-  reglagesBac,
+  sandboxSettings,
   resetImageLoadState,
   resetUserSandboxCache,
 } from "@elpis/sandbox";
@@ -32,8 +32,8 @@ import type {
 import { creerFauxDocker } from "@elpis/sandbox/test";
 import type { FauxDocker } from "@elpis/sandbox/test";
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { creerIdentite, IDENTITY_HEADER, oublierConfigurationAudit, sign } from "@elpis/security";
+import { overrideConfig } from "@elpis/config";
+import { creerIdentite, IDENTITY_HEADER, forgetAuditConfiguration, sign } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { nomDossierInstantanes } from "../src/sandbox/instantanes";
@@ -100,13 +100,13 @@ beforeEach(async () => {
   vi.stubEnv("FAUX_DOCKER", docker.etat);
   vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
   vi.stubEnv("ELPIS_AUDIT_DIR", path.join(tmp, "audit"));
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   writeFileSync(path.join(tmp, "config.json"), JSON.stringify({ executors: { network_profiles: PROFILS } }));
-  restaurer = surchargerConfig({
+  restaurer = overrideConfig({
     SANDBOX_DIR: path.join(tmp, "sb"),
     CONFIG_JSON_PATH: path.join(tmp, "config.json"),
   });
-  reglagesBac.attenteCreationMs = 0;
+  sandboxSettings.creationWaitMs = 0;
   agentAppels = [];
   extraction = async () => ({ files: 2, bytes: 10, conflicts: 1, conflict_paths: ["x".repeat(600)] });
   h = await hoteTest();
@@ -133,11 +133,11 @@ beforeEach(async () => {
 afterEach(async () => {
   await h.fermer();
   definirFabriqueAgent(null);
-  reglagesBac.attenteCreationMs = 800;
+  sandboxSettings.creationWaitMs = 800;
   resetUserSandboxCache();
   resetImageLoadState();
   oublierCachesMe();
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   restaurer();
   vi.unstubAllEnvs();
   nettoyer();
@@ -482,7 +482,7 @@ describe("/api/internal/account/purge (identifiants de sites d'un compte supprim
 
   it("base de l'hôte : identifiants du nom de l'enveloppe retirés, ceux d'un autre compte gardés ; 401 sans enveloppe, 503 sans base", async () => {
     expect((await requete("POST", "/api/internal/account/purge", undefined, FAUX)).statusCode).toBe(503);
-    const avant = surchargerConfig({ DB_BACKEND: "sqlite", DB_PATH: path.join(tmp, "toolhost.db") });
+    const avant = overrideConfig({ DB_BACKEND: "sqlite", DB_PATH: path.join(tmp, "toolhost.db") });
     try {
       const base = await ouvrirBaseHote(() => journalMuet);
       if (base === null) throw new Error("base de l'hôte non ouverte");
@@ -650,7 +650,7 @@ describe("/api/sandbox/snapshots", () => {
       throw erreurAgent("agent_outdated", "stat");
     };
     const perime = lignes((await requete("POST", `/api/sandbox/snapshots/${id}/restore`)).body);
-    expect(perime.at(-1)).toEqual({ event: "error", message: BAC_A_RELANCER });
+    expect(perime.at(-1)).toEqual({ event: "error", message: RESTART_SANDBOX });
     definirFabriqueAgent(null);
     resetUserSandboxCache();
     const sans = lignes((await requete("POST", "/api/sandbox/snapshots/create")).body);

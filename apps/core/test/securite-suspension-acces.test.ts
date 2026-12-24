@@ -15,7 +15,7 @@ import {
 } from "@elpis/auth";
 import type { ClientOAuth, DependancesOAuth } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { configurerCoffre } from "@elpis/security";
@@ -77,7 +77,7 @@ describe.each(MOTEURS)("suspension : accès non interactifs révoqués (%s)", (m
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     alice = await createUser(t.base, "alice", "mdp-alice", { maintenant: T0 });
     bob = await createUser(t.base, "bob", "mdp-bob", { maintenant: T0 });
     chef = await createUser(t.base, "chef", "mdp-chef", { isAdmin: 1, maintenant: T0 });
@@ -160,7 +160,7 @@ describe.each(MOTEURS)(
     it("une seule réussit, l'autre est refusée en 409 et un administrateur reste actif", async () => {
       const t = ouvrirBaseDeTest(moteur);
       try {
-        await initialiserBase(t.base);
+        await initDb(t.base);
         const a = await createUser(t.base, "adm-a", "mdp-a", { isAdmin: 1, maintenant: T0 });
         const b = await createUser(t.base, "adm-b", "mdp-b", { isAdmin: 1, maintenant: T0 });
         const dep = (): Parameters<typeof suspendre>[0] => ({

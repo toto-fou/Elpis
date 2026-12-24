@@ -4,13 +4,13 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { uidDeSession } from "../../src/accounts/http-routes";
+import { sessionAccountId } from "../../src/accounts/http-routes";
 import { lireReglages, reglageMascottes } from "../../src/accounts/reglages";
 import { journalMuet } from "../aides";
 
@@ -30,7 +30,7 @@ describe("user id of a session", () => {
     ["a list", [], null],
   ];
   it.each(FORMS)("%s", (_name, value, expected) => {
-    expect(uidDeSession(() => value)).toBe(expected);
+    expect(sessionAccountId(() => value)).toBe(expected);
   });
 });
 
@@ -43,7 +43,7 @@ describe("config.json keys behind GET /api/settings", () => {
   beforeAll(async () => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-accounts-char-"));
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
   });
   afterAll(async () => {
     restaurer();
@@ -57,7 +57,7 @@ describe("config.json keys behind GET /api/settings", () => {
     n += 1;
     const chemin = join(dossier, `config-${n}.json`);
     writeFileSync(chemin, JSON.stringify(content), "utf-8");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: chemin });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: chemin });
     invalidateConfigCache();
   }
 

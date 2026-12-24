@@ -23,7 +23,7 @@ def bac():
     work = dossier / "w"
     work.mkdir()
     sock = str(dossier / "a.sock")
-    srv = S.servir(str(work), sock)
+    srv = S.serve(str(work), sock)
     threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
     c = httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://agent", timeout=30)
     yield work, c, dossier
@@ -175,5 +175,5 @@ def test_releve_liens_bornes_entrees_fichiers_et_texte_de_cible(bac):
     (work / "long").unlink()
     (work / "long").symlink_to(longue + "e")
     (vu,) = _fin(c, ident)[0]
-    assert vu["change"] == "modified" and len(vu["after"]["target"]) <= S._CIBLE_RELEVEE + 32
+    assert vu["change"] == "modified" and len(vu["after"]["target"]) <= S._SNAPSHOT_TARGET + 32
     assert vu["before"]["target"] != vu["after"]["target"]

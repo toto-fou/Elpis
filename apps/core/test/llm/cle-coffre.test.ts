@@ -5,15 +5,15 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import {
   configurerChiffrement,
   configurerCoffre,
   configureAudit,
-  oublierConfigurationAudit,
+  forgetAuditConfiguration,
 } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -93,7 +93,7 @@ describe.each(MOTEURS)("clés des connecteurs LLM dans le coffre (%s)", (moteur)
   beforeEach(async () => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-cles-llm-"));
     mkdirSync(join(dossier, "audit"));
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       DB_PATH: join(dossier, "user_db", "app.db"),
       CONFIG_JSON_PATH: join(dossier, "config.json"),
       SANDBOX_DIR: join(dossier, "sandboxes"),
@@ -104,7 +104,7 @@ describe.each(MOTEURS)("clés des connecteurs LLM dans le coffre (%s)", (moteur)
     configurerChiffrement({ cleEnv: "cle-maitre-des-essais", fichierCle: join(dossier, ".encryption_key") });
     cleCoffre();
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const ajouter = (nom: string): Promise<number> =>
       t.base.insertId("INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES (?, '', '', 0)", [
         nom,
@@ -115,7 +115,7 @@ describe.each(MOTEURS)("clés des connecteurs LLM dans le coffre (%s)", (moteur)
 
   afterEach(async () => {
     installerConnecteurs(null);
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     restaurer();
     await t.fermer();
     rmSync(dossier, { recursive: true, force: true });

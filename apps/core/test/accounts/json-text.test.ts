@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { lireConfigInstance, lireJsonFichier } from "../../src/accounts/http-routes";
+import { readInstanceConfig, readJsonValue } from "../../src/accounts/http-routes";
 
 let dir: string;
 beforeEach(() => {
@@ -56,7 +56,7 @@ describe("JSON files read by the account config routes", () => {
   it.each(FORMS)("%s", async (_name, text, instance, account) => {
     const path = join(dir, "f.json");
     if (text !== null) writeFileSync(path, text, "utf-8");
-    expect([plain(await lireConfigInstance(path)), plain(await lireJsonFichier(path))]).toEqual([
+    expect([plain(await readInstanceConfig(path)), plain(await readJsonValue(path))]).toEqual([
       instance,
       account,
     ]);

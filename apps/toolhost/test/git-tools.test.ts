@@ -16,15 +16,15 @@ import { BASIC, demarrerAmont, git, JETON } from "./files/amont-git";
 import { LAN_ADDRESS } from "./git-real-host";
 import { callTool, client, META, toolsHost } from "./git-tools-host";
 import { gitError, validIntent, intentSlug } from "../src/mcp/git/common";
-import { familleGit } from "../src/mcp/git/famille";
+import { gitFamily } from "../src/mcp/git/family";
 import { DIFF_PREVIEW } from "../src/mcp/git/query";
-import type { RappelGit } from "../src/mcp/git/famille";
+import type { GitCallback } from "../src/mcp/git/family";
 import type { PrOutcome } from "../src/mcp/git/work";
 
 const h = toolsHost();
 
 interface Fake {
-  readonly callback: RappelGit;
+  readonly callback: GitCallback;
   readonly prs: unknown[];
   readonly recorded: unknown[];
   issue: PrOutcome | null | undefined;
@@ -41,8 +41,8 @@ function fake(
   const recorded: unknown[] = [];
   const f = { prs, recorded, issue: o.issue } as Fake;
   const host = (url: string): string => url.replace(/^https?:\/\//u, "").split("/")[0] ?? "";
-  const callback: RappelGit = {
-    actif: true,
+  const callback: GitCallback = {
+    enabled: true,
     identityForUsername: (u) =>
       Promise.resolve(u === "alice" ? { user_id: 7, network_profile_id: "isolated" } : null),
     gitCredential: (account, url) => {
@@ -54,7 +54,7 @@ function fake(
       );
     },
     connectorScopes: () => Promise.resolve([]),
-    ouvrirPr: (account, d) => {
+    openPr: (account, d) => {
       prs.push([account, d]);
       return Promise.resolve(
         f.issue === undefined
@@ -78,7 +78,7 @@ const workPath = (rel: string): string => path.join(h.sandbox.sandboxPath, rel);
 describe("git family: definition", () => {
   it("tools/list returns the golden definitions, identical and in order", () => {
     const server = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
-    const family = familleGit({});
+    const family = gitFamily({});
     server.enregistrerFamille(family.famille, family.outils);
     expect(family.famille).toBe("git");
     expect(server.lister({ jeton: null, famille: "git" }).tools).toEqual((goldenGit as Golden).outils);

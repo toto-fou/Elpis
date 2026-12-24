@@ -7,7 +7,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { promptFolders, promptSource } from "../src/index";
-import { calculerReglages } from "../src/reglages";
+import { computeSettings } from "../src/settings";
 
 let root = "";
 
@@ -48,13 +48,13 @@ describe("promptSource", () => {
 describe("prompts of config.json", () => {
   it("the default prompts are the shipped files, replaced by their console versions", () => {
     const configPath = path.join(root, "config.json");
-    const before = calculerReglages({ APP_CONFIG_PATH: configPath }, {}, root, configPath).reglages;
+    const before = computeSettings({ APP_CONFIG_PATH: configPath }, {}, root, configPath).reglages;
     expect([before.SYSTEM_PROMPT_DEFAULT, before.SYSTEM_PROMPT_COMPRESSOR]).toEqual([
       "Shipped\n",
       "Shipped compressor\n",
     ]);
     writeFileSync(path.join(root, "user_db/systems/CHATBOT_SYSTEM.md"), "Edited\n");
-    const after = calculerReglages({ APP_CONFIG_PATH: configPath }, {}, root, configPath).reglages;
+    const after = computeSettings({ APP_CONFIG_PATH: configPath }, {}, root, configPath).reglages;
     expect(after.SYSTEM_PROMPT_DEFAULT_PATH).toBe(path.join(root, "user_db/systems/CHATBOT_SYSTEM.md"));
     expect([after.SYSTEM_PROMPT_DEFAULT, after.SYSTEM_PROMPT_COMPRESSOR]).toEqual([
       "Edited\n",

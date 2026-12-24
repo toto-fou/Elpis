@@ -3,7 +3,7 @@
 import "../moteur-environnement";
 
 import { dependancesParDefaut } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -37,7 +37,7 @@ let app: FastifyInstance;
 
 beforeAll(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   brancherLlm(t.base);
   for (const name of ["alice", "bob"])
     await t.base.run(

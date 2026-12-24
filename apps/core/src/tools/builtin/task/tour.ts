@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/tour.ts — état de `task` pour un tour : options, compteurs et plafonds du tour, slots des enfants, légende du bloc déjà donnée. */
-import type { ConfigMcp } from "@elpis/mcp";
+import type { McpConfig } from "@elpis/mcp";
 import { estErreurAnnulation, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -34,7 +34,7 @@ export interface OptionsTache {
   onEvent: SurEvenement;
   usageSink?: Dict | null;
   customAgents?: readonly unknown[] | null;
-  userMcpConfigs?: readonly ConfigMcp[] | null;
+  userMcpConfigs?: readonly McpConfig[] | null;
   userId?: number | null;
   priority?: Priorite;
   /** Réflexion du tour de l'agent principal, suivie par les agents réglés sur `inherit`. */

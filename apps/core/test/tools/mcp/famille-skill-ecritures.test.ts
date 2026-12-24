@@ -4,14 +4,14 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import os from "node:os";
 import path from "node:path";
 
-import { load, oublierManifeste } from "@elpis/mcp";
+import { load, forgetManifest } from "@elpis/mcp";
 import { tenirParAutreProcessus } from "@elpis/locks/test";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { resoudreClientMcp } from "../../../src/tools/mcp/clients";
+import { resolveMcpClient } from "../../../src/tools/mcp/clients";
 import {
-  avecVerrouEcriture,
+  withWriteLock,
   deleteUserSkill,
   discoverSkillsBySource,
   invalidateSkillsScanCache,
@@ -58,7 +58,7 @@ afterEach(() => {
   invalidateSkillsScanCache();
   for (const d of dossiers.splice(0)) rmSync(d, { recursive: true, force: true });
   vi.unstubAllEnvs();
-  oublierManifeste();
+  forgetManifest();
 });
 
 const attendre = (ms: number): Promise<void> => new Promise((fin) => setTimeout(fin, ms));
@@ -100,7 +100,7 @@ describe("écriture sous le verrou des routes", () => {
     const tenu = new Promise<void>((fin) => {
       libere = fin;
     });
-    const route = avecVerrouEcriture(() => tenu);
+    const route = withWriteLock(() => tenu);
     await attendre(50);
     let sauve = false;
     const a = appel("alice");
@@ -114,7 +114,7 @@ describe("écriture sous le verrou des routes", () => {
     await route;
     expect((await save)["ok"]).toBe(true);
     let supprime = false;
-    const route2 = avecVerrouEcriture(() => attendre(200));
+    const route2 = withWriteLock(() => attendre(200));
     await attendre(30);
     const del = skillDelete({ name: "attendu" }, a).then((r) => {
       supprime = true;
@@ -568,7 +568,7 @@ describe("entrée du manifeste : bascule en processus et retour arrière", () =>
       JSON.stringify({ version: 1, mcpServers: { "elpis-skill": entree } }),
     );
     vi.stubEnv("APP_MCP_MANIFEST", path.join(dossier, "mcp.json"));
-    oublierManifeste();
+    forgetManifest();
   }
   const X = { "x-elpis": { role: "app", families: ["skill"] } };
   const RESEAU = {
@@ -590,6 +590,6 @@ describe("entrée du manifeste : bascule en processus et retour arrière", () =>
     manifeste({ ...X, ...RESEAU });
     const e = load().get("elpis-skill");
     expect([e?.type, e?.isNetwork]).toEqual(["http", true]);
-    expect(resoudreClientMcp(e?.clientCfg() ?? {})?.constructor.name).toBe("ClientMcpHttp");
+    expect(resolveMcpClient(e?.clientCfg() ?? {})?.constructor.name).toBe("McpHttpClient");
   });
 });

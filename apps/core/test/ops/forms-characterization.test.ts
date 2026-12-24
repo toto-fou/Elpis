@@ -7,8 +7,8 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { closeAllSessions } from "../../src/ops/restore";
-import type { RemoteConfig } from "../../src/ops/sauvegarde-distante";
-import { nextRunAt, normalizeRemoteConfig } from "../../src/ops/sauvegarde-distante";
+import type { RemoteConfig } from "../../src/ops/remote-backup";
+import { nextRunAt, normalizeRemoteConfig } from "../../src/ops/remote-backup";
 import { coerce, ErreurCoercition } from "../../src/ops/transfert";
 
 const FORMS: readonly (readonly [string, unknown])[] = [

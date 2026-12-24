@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { bindingLifetimeMs } from "../src/mcp/browser/sandbox-service";
@@ -37,7 +37,7 @@ const ROWS: [unknown, number][] = [
 describe("browser relay lifetime without a call", () => {
   it("per form of `browser.sandbox_idle_minutes`", () => {
     const file = path.join(folder, "config.json");
-    const restore = surchargerConfig({ CONFIG_JSON_PATH: file });
+    const restore = overrideConfig({ CONFIG_JSON_PATH: file });
     try {
       const seconds = ROWS.map(([v]) => {
         writeFileSync(file, JSON.stringify(v === undefined ? {} : { browser: { sandbox_idle_minutes: v } }));

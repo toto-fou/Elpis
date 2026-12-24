@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -11,9 +11,9 @@ import {
   ExecError,
   PONT_BACS,
   RESEAU_BACS,
-  reglagesBac,
-  reglagesMontages,
-  sandboxAdminConfigDepuis,
+  sandboxSettings,
+  mountSettings,
+  sandboxAdminConfigFrom,
   UserSandbox,
 } from "../src/index";
 import { argvCreationReseau, DNS_DE_GARDE, FORMAT_RESEAU, RESEAU_CONFORME } from "../src/reseau";
@@ -42,11 +42,11 @@ beforeEach(() => {
   mkdirSync(travail, { recursive: true });
   mkdirSync(path.join(tmp, "agent"));
   writeFileSync(path.join(tmp, "agent", "demarrage.sh"), "#!/bin/sh\n");
-  reglagesMontages.agentDir = path.join(tmp, "agent");
-  restaurer = surchargerConfig({ SANDBOX_DIR: path.join(tmp, "sb") });
+  mountSettings.agentDir = path.join(tmp, "agent");
+  restaurer = overrideConfig({ SANDBOX_DIR: path.join(tmp, "sb") });
   vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
-  attente = reglagesBac.attenteCreationMs;
-  reglagesBac.attenteCreationMs = 0;
+  attente = sandboxSettings.creationWaitMs;
+  sandboxSettings.creationWaitMs = 0;
   definirFabriqueAgent(() => ({
     hello: async () => ({}),
     archive: () => Promise.reject(new Error("inutile")),
@@ -56,8 +56,8 @@ beforeEach(() => {
 
 afterEach(() => {
   definirFabriqueAgent(null);
-  reglagesBac.attenteCreationMs = attente;
-  reglagesMontages.agentDir = null;
+  sandboxSettings.creationWaitMs = attente;
+  mountSettings.agentDir = null;
   restaurer();
   vi.unstubAllEnvs();
   nettoyer();
@@ -65,8 +65,8 @@ afterEach(() => {
 
 function bac(profil: string, regles: Regle[] = []) {
   const cli = new FauxCli(regles);
-  const cfg = sandboxAdminConfigDepuis(executorsSection({ network_profiles: PROFILS }), () => undefined);
-  const sb = new UserSandbox(1, "alice", travail, cfg, profil, { cli, resoudreDomaines: async () => ({}) });
+  const cfg = sandboxAdminConfigFrom(executorsSection({ network_profiles: PROFILS }), () => undefined);
+  const sb = new UserSandbox(1, "alice", travail, cfg, profil, { cli, resolveDomains: async () => ({}) });
   return { sb, cli };
 }
 

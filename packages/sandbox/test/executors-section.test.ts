@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { brancherJournal } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -13,15 +13,15 @@ import {
   DEFAUTS_DISQUE,
   domainesEpingles,
   ExecError,
-  reglagesBac,
-  reglagesMontages,
+  sandboxSettings,
+  mountSettings,
   browserMountSources,
-  sandboxAdminConfigDepuis,
+  sandboxAdminConfigFrom,
   UserSandbox,
 } from "../src/index";
 import { gitRuleFrom, networkProfileFrom } from "../src/profils";
 import type { EtatBac } from "../src/index";
-import { lireEntree } from "../src/durcissement";
+import { readEntry } from "../src/hardening";
 import { configuredImage, executorsSection, profilReseauDepuis } from "../src/test";
 import { regleGitDepuis, seuilsDisqueDepuis } from "./raw-readers";
 import { dossierTemporaire, FauxCli } from "./aides";
@@ -40,12 +40,12 @@ describe("an isolation setting that cannot be read creates no container", () => 
     mkdirSync(path.join(dir, "sb", "alice", "work"), { recursive: true });
     mkdirSync(path.join(dir, "agent"));
     writeFileSync(path.join(dir, "agent", "demarrage.sh"), "#!/bin/sh\n");
-    reglagesMontages.agentDir = path.join(dir, "agent");
+    mountSettings.agentDir = path.join(dir, "agent");
     browserMountSources.playwright = "/nonexistent/ms-playwright";
-    restore = surchargerConfig({ SANDBOX_DIR: path.join(dir, "sb") });
+    restore = overrideConfig({ SANDBOX_DIR: path.join(dir, "sb") });
     vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
-    wait = reglagesBac.attenteCreationMs;
-    reglagesBac.attenteCreationMs = 0;
+    wait = sandboxSettings.creationWaitMs;
+    sandboxSettings.creationWaitMs = 0;
     warnings.length = 0;
     brancherJournal(() => ({
       debug: mute,
@@ -63,8 +63,8 @@ describe("an isolation setting that cannot be read creates no container", () => 
   afterEach(() => {
     definirFabriqueAgent(null);
     brancherJournal(null);
-    reglagesBac.attenteCreationMs = wait;
-    reglagesMontages.agentDir = null;
+    sandboxSettings.creationWaitMs = wait;
+    mountSettings.agentDir = null;
     browserMountSources.playwright = null;
     restore();
     vi.unstubAllEnvs();
@@ -87,7 +87,7 @@ describe("an isolation setting that cannot be read creates no container", () => 
     ["extra_run_args", { extra_run_args: "--shm-size=1g" }, "executors.extra_run_args"],
     ["extra_run_args", { extra_run_args: ["--dns", null, "192.0.2.1"] }, "executors.extra_run_args"],
   ])("%s %j: start refused, the key named in the log and never the value", async (_key, executors, key) => {
-    const cfg = sandboxAdminConfigDepuis(executorsSection(executors), mute);
+    const cfg = sandboxAdminConfigFrom(executorsSection(executors), mute);
     expect(cfg.unreadableKeys).toEqual([key]);
     const cli = new FauxCli();
     const sb = new UserSandbox(1, "alice", path.join(dir, "sb", "alice", "work"), cfg, "isolated", { cli });
@@ -104,7 +104,7 @@ describe("an isolation setting that cannot be read creates no container", () => 
       { runtime: null, extra_run_args: null },
       { runtime: " runc ", extra_run_args: [] },
     ]) {
-      const cfg = sandboxAdminConfigDepuis(executorsSection(executors), mute);
+      const cfg = sandboxAdminConfigFrom(executorsSection(executors), mute);
       expect(cfg.unreadableKeys).toEqual([]);
       const cli = new FauxCli();
       const sb = new UserSandbox(1, "alice", path.join(dir, "sb", "alice", "work"), cfg, "isolated", { cli });
@@ -248,9 +248,12 @@ describe("10,000 arbitrary Docker inspections", () => {
     const pick = (): string => JSON_PIECES[Math.floor(next() * JSON_PIECES.length)] ?? "";
     for (let i = 0; i < 10_000; i++) {
       const lines = Array.from({ length: 1 + Math.floor(next() * 4) }, pick).join("\n");
-      const entry = lireEntree(lines);
+      const entry = readEntry(lines);
       if (entry !== null)
-        expect([typeof entry.reseau, typeof entry.sansGain], `case ${i}`).toEqual(["boolean", "boolean"]);
+        expect([typeof entry.network, typeof entry.noNewPrivileges], `case ${i}`).toEqual([
+          "boolean",
+          "boolean",
+        ]);
       const pinned = domainesEpingles(pick());
       if (pinned !== null)
         for (const ips of Object.values(pinned))

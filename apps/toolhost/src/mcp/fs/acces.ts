@@ -17,13 +17,13 @@ import {
   shaOf,
   TOO_BIG,
 } from "../../files";
-import type { ContenuHistorique, GrepFound, ListEntry, StatEntry } from "../../files";
+import type { HistoryContent, GrepFound, ListEntry, StatEntry } from "../../files";
 import { unquote } from "@elpis/mcp-tools";
 import { lexicalRel, toContainer } from "@elpis/security";
 
 import { ToolRefusal } from "../../tool-refusal";
-import { AGENT_PERIME, agentEnAnglais } from "../anglais";
-import type { Espace, FoundEntry } from "../espace";
+import { AGENT_OUTDATED, agentErrorText } from "../english";
+import type { Space, FoundEntry } from "../space";
 import { errFs, HASH_PERIME } from "./edition";
 import { redactedCause } from "../../redacted-cause";
 
@@ -36,7 +36,7 @@ export const FC_MAX = 50;
 /** Contenu relu avant un remplacement : octets, absent (`null`) ou trop gros (`TOO_BIG`). */
 export type Contenu = Buffer | null | typeof TOO_BIG;
 /** `(entrée stat, contenu, sha256)` de `_actuel`. */
-type Etat = [Awaited<ReturnType<Espace["stat"]>>, Contenu, string];
+type Etat = [Awaited<ReturnType<Space["stat"]>>, Contenu, string];
 /** An entry of the agent that the tools show: from `stat`, or from a listing. */
 type ShownEntry = FoundEntry | ListEntry;
 
@@ -88,7 +88,7 @@ export function linkTarget(e: ShownEntry): string | null {
 }
 
 /** `p.name` de `sb / rel`. */
-export function nomDe(esp: Espace, rel: string): string {
+export function nomDe(esp: Space, rel: string): string {
   return rel ? (rel.split("/").pop() as string) : path.basename(esp.racine);
 }
 
@@ -111,7 +111,7 @@ export function typeAffiche(genre: unknown, special?: unknown): string {
 }
 
 /** `_stat_entree` : name, path, type, size, mtime, mode, rel d'une entrée `stat` de l'agent. */
-export function statEntree(esp: Espace, rel: string, e: ShownEntry): Dict {
+export function statEntree(esp: Space, rel: string, e: ShownEntry): Dict {
   return {
     name: nomDe(esp, rel),
     path: toContainer(rel),
@@ -124,7 +124,7 @@ export function statEntree(esp: Espace, rel: string, e: ShownEntry): Dict {
 }
 
 /** Content type by the name of the entry, or of a link's target; `application/octet-stream` when unknown. */
-export function mime(esp: Espace, rel: string, ent?: ShownEntry): string {
+export function mime(esp: Space, rel: string, ent?: ShownEntry): string {
   const cible = ent === undefined ? null : linkTarget(ent);
   const parCible = cible ? contentTypeOf(cible) : null;
   return (
@@ -161,7 +161,7 @@ function parents(rel: string): string[] {
 const sous = (d: string, nom: string): string => (d ? `${d}/${nom}` : nom);
 
 /** Chemin réel de `rel` comme l'agent le résout (liens suivis, 40 sauts au plus), `null` s'il sort de /work. */
-async function cheminReel(esp: Espace, rel: string): Promise<string | null> {
+async function cheminReel(esp: Space, rel: string): Promise<string | null> {
   let reste = rel.split("/");
   let fait: string[] = [];
   let sauts = 0;
@@ -191,7 +191,7 @@ async function cheminReel(esp: Espace, rel: string): Promise<string | null> {
 }
 
 /** Vrai si écrire `rel` toucherait un dossier git : composant `.git` (toute casse) ou parent en forme de dossier git (HEAD, objects, refs), liens suivis. */
-export async function dansDossierGit(esp: Espace, rel: string): Promise<boolean> {
+export async function dansDossierGit(esp: Space, rel: string): Promise<boolean> {
   const temoins = (r: string): string[] =>
     parents(r).flatMap((d) => [sous(d, "HEAD"), sous(d, "objects"), sous(d, "refs")]);
   const forme = (r: string, st: readonly StatEntry[]): boolean =>
@@ -207,7 +207,7 @@ export async function dansDossierGit(esp: Espace, rel: string): Promise<boolean>
 }
 
 /** `refusDansGit`, puis sur le chemin réel (liens suivis) : dossier git ou en forme de dossier git (dépôt nu) ; `.git/info/exclude` passe quand `exclude` est vrai et que le chemin réel y mène. */
-export async function refusDansGitReel(esp: Espace, rel: string, exclude = false): Promise<Dict | null> {
+export async function refusDansGitReel(esp: Space, rel: string, exclude = false): Promise<Dict | null> {
   const lexical = refusDansGit(rel, exclude);
   if (lexical !== null) return lexical;
   if (exclude && /(?:^|\/)info\/exclude$/iu.test(rel)) {
@@ -241,7 +241,7 @@ export const ERREURS_AGENT: Readonly<Record<string, readonly [string, string]>> 
   too_large: ["too_large", "Read a range (offset/length, head, tail) instead."],
   timeout: ["timeout", "The sandbox took too long to answer: narrow the request (path, pattern) and retry."],
   inside: ["dest_inside_source", "Cannot copy or move a directory into itself."],
-  agent_outdated: ["sandbox_outdated", AGENT_PERIME],
+  agent_outdated: ["sandbox_outdated", AGENT_OUTDATED],
 };
 export const INJOIGNABLE = new Set(["agent_unavailable", "container_down", "transport", "bad_response"]);
 
@@ -255,7 +255,7 @@ export function errAgent(e: ErreurAgent, rel: string): Dict {
         detail: safeSlice(e.message, 0, 200),
       });
     const r = errFs(e.code, "", { path: p });
-    const texte = agentEnAnglais(e.code, e.message) || e.code.replaceAll("_", " ");
+    const texte = agentErrorText(e.code, e.message) || e.code.replaceAll("_", " ");
     r["message"] = `${texte.charAt(0).toUpperCase()}${texte.slice(1)}: '${p}'.`;
     return r;
   }
@@ -265,7 +265,7 @@ export function errAgent(e: ErreurAgent, rel: string): Dict {
 }
 
 /** `errAgent` dont le refus `outside_root` nomme le lien qui sort du bac et sa cible (lue par l'agent, jamais suivie). */
-export async function errAgentLien(esp: Espace, e: ErreurAgent, rel: string): Promise<Dict> {
+export async function errAgentLien(esp: Space, e: ErreurAgent, rel: string): Promise<Dict> {
   const r = errAgent(e, rel);
   if (e.code !== "outside_root" || !rel) return r;
   const parties = rel.split("/");
@@ -290,7 +290,7 @@ export function strErreur(e: unknown): string {
 }
 
 /** `_actuel` : le fichier `rel` avant de le remplacer ; absent ou lien pendant sous /work : `(e, null, "")`. */
-export async function actuel(esp: Espace, rel: string, e?: Etat[0], maxContenu = CONTENU_MAX): Promise<Etat> {
+export async function actuel(esp: Space, rel: string, e?: Etat[0], maxContenu = CONTENU_MAX): Promise<Etat> {
   const ent = e ?? (await esp.stat(rel));
   if (ent.kind === "missing" || (ent.kind === "link" && !isOutsideLink(ent))) return [ent, null, ""];
   if (ent.kind !== "file") {
@@ -301,7 +301,7 @@ export async function actuel(esp: Espace, rel: string, e?: Etat[0], maxContenu =
     const h = await esp.stat(rel, { hash: true, hashMax: HASH_MAX });
     return [h, TOO_BIG, h.kind === "file" ? (h.sha256 ?? "") : ""];
   }
-  const data = (await esp.lire(rel, { maxBytes: maxContenu })).data;
+  const data = (await esp.read(rel, { maxBytes: maxContenu })).data;
   return [ent, data, sha256(data)];
 }
 
@@ -311,7 +311,7 @@ export function modeEcrit(e: FoundEntry): string | undefined {
 }
 
 /** Clé du verrou d'écriture partagé avec l'éditeur : `racine/rel` après résolution des liens PAR L'AGENT (jamais de realpath sur l'hôte, invariant 9). */
-async function cleVerrou(esp: Espace, rel: string): Promise<string> {
+async function cleVerrou(esp: Space, rel: string): Promise<string> {
   let reel: string | null = rel;
   try {
     const prefixes = rel ? rel.split("/").map((_, i, p) => p.slice(0, i + 1).join("/")) : [];
@@ -324,12 +324,12 @@ async function cleVerrou(esp: Espace, rel: string): Promise<string> {
 }
 
 /** `_optimistic_write_lock` : verrou de fichier partagé avec `/api/sandbox/save`. */
-export async function avecVerrou<T>(esp: Espace, rel: string, f: () => Promise<T>): Promise<T> {
+export async function avecVerrou<T>(esp: Space, rel: string, f: () => Promise<T>): Promise<T> {
   return avecVerrouEcriture(await cleVerrou(esp, rel), () => f());
 }
 
 /** `_locks_for` : verrous de plusieurs chemins, dans l'ordre des clés. */
-export async function avecVerrous<T>(esp: Espace, rels: readonly string[], f: () => Promise<T>): Promise<T> {
+export async function avecVerrous<T>(esp: Space, rels: readonly string[], f: () => Promise<T>): Promise<T> {
   const cles = [...new Set(await Promise.all(rels.map((r) => cleVerrou(esp, r))))].sort();
   const prendre = (i: number): Promise<T> =>
     i >= cles.length ? f() : avecVerrouEcriture(cles[i] as string, () => prendre(i + 1));
@@ -338,10 +338,10 @@ export async function avecVerrous<T>(esp: Espace, rels: readonly string[], f: ()
 
 /** `_history_record` : écriture notée dans l'historique de session (compte connu) ; un historique indisponible ne bloque jamais. */
 export async function noterEcriture(
-  esp: Espace,
+  esp: Space,
   rel: string,
-  avant: ContenuHistorique,
-  apres: ContenuHistorique,
+  avant: HistoryContent,
+  apres: HistoryContent,
 ): Promise<void> {
   if (esp.uid <= 0) return;
   await currentSession(esp.uid)
@@ -350,7 +350,7 @@ export async function noterEcriture(
 }
 
 /** `_history_move`. */
-export async function noterDeplacement(esp: Espace, a: string, b: string): Promise<void> {
+export async function noterDeplacement(esp: Space, a: string, b: string): Promise<void> {
   if (esp.uid <= 0) return;
   await currentSession(esp.uid)
     .then(() => recordMove(esp.uid, a || ".", b || "."))
@@ -361,8 +361,8 @@ export async function noterDeplacement(esp: Espace, a: string, b: string): Promi
 export function entreeChangee(
   rel: string,
   change: string,
-  avant: ContenuHistorique,
-  apres: ContenuHistorique,
+  avant: HistoryContent,
+  apres: HistoryContent,
   extra: Dict = {},
 ): Dict {
   return { path: toContainer(rel), change, old_sha256: shaOf(avant), new_sha256: shaOf(apres), ...extra };
@@ -405,7 +405,7 @@ export function resumerChangements(fc: readonly Dict[], changeGit = "deleted"): 
 
 /** `_ecrire_garde` : remplace `rel` par l'agent sous précondition (`strict` : `concurrent_modification`, sinon relu et réessayé) ; `[réponse, null]` ou `[null, erreur]`. */
 export async function ecrireGarde(
-  esp: Espace,
+  esp: Space,
   rel: string,
   data: Buffer,
   o: { etat: Etat; expectedSha256?: string; strict?: boolean },
@@ -431,7 +431,7 @@ export async function ecrireGarde(
       let r: Dict;
       try {
         const mode = modeEcrit(eActuel);
-        r = await esp.ecrire(rel, data, {
+        r = await esp.write(rel, data, {
           parents: true,
           ...(mode === undefined ? {} : { mode }),
           ...condition,
@@ -450,7 +450,7 @@ export async function ecrireGarde(
         [eActuel, base, baseSha] = await actuel(esp, rel);
         continue;
       }
-      const avant: ContenuHistorique =
+      const avant: HistoryContent =
         base === null || base === TOO_BIG || base.length <= MAX_FILE ? base : TOO_BIG;
       await noterEcriture(esp, rel, avant, data);
       return [r, null];
@@ -468,7 +468,7 @@ interface GrepTotals {
 
 /** `_grep_lots` : `esp.grep` par lots de chemins, même résultat et même bilan qu'un seul appel. */
 export async function grepLots(
-  esp: Espace,
+  esp: Space,
   chemins: readonly string[],
   aiguille: string,
   o: { maxHits: number; ignoreCase?: boolean; maxFileBytes?: number; filesOnly?: boolean },
@@ -495,7 +495,7 @@ export async function grepLots(
 
 /** `_lire_lots` : (chemin, octets ou `null`) de chaque fichier, dans l'ordre, par requêtes d'au plus `budget` octets. */
 export async function* lireLots(
-  esp: Espace,
+  esp: Space,
   chemins: readonly string[],
   maxFichier: number,
   budget = 32 * 1024 * 1024,
@@ -504,7 +504,7 @@ export async function* lireLots(
   let i = 0;
   while (i < chemins.length) {
     const lot = chemins.slice(i, i + 1000);
-    const lus = await esp.lirePlusieurs(lot, { maxFile: maxi, maxTotal: budget });
+    const lus = await esp.readMany(lot, { maxFile: maxi, maxTotal: budget });
     let n = 0;
     for (const c of lot) {
       if (!lus.has(c)) break;
@@ -518,7 +518,7 @@ export async function* lireLots(
 
 /** `_instantane_agent` : [(fichier, octets ou `TOO_BIG`)] sous `rel` (ou `rel` lui-même) pour l'historique, bornés en nombre et en volume. */
 export async function instantane(
-  esp: Espace,
+  esp: Space,
   rel: string,
   e: { readonly kind: string; readonly size?: string },
   maxFiles = 200,
@@ -529,14 +529,14 @@ export async function instantane(
     let fichiers: [string, number][];
     if (e.kind === "file") fichiers = [[rel, Number(e.size ?? 0)]];
     else if (e.kind === "dir") {
-      const liste = await esp.lister(rel, { depth: PROFONDEUR, maxEntries: maxFiles * 4, hidden: true });
+      const liste = await esp.list(rel, { depth: PROFONDEUR, maxEntries: maxFiles * 4, hidden: true });
       fichiers = liste.entries
         .filter((x) => x.kind === "file")
         .map((x): [string, number] => [x.path, Number(x.size)])
         .slice(0, maxFiles);
     } else return sortie;
     const petits = fichiers.filter(([, t]) => t <= MAX_FILE).map(([f]) => f);
-    const lus = petits.length ? await esp.lirePlusieurs(petits, { maxFile: MAX_FILE, maxTotal }) : new Map();
+    const lus = petits.length ? await esp.readMany(petits, { maxFile: MAX_FILE, maxTotal }) : new Map();
     for (const [f, taille] of fichiers) {
       if (taille > MAX_FILE) sortie.push([f, TOO_BIG]);
       else {
@@ -551,7 +551,7 @@ export async function instantane(
 }
 
 /** `_sauvegarde` : `<rel>.bak` (copie du contenu actuel, droits compris) ; erreur si un dossier porte ce nom. */
-export async function sauvegarde(esp: Espace, rel: string): Promise<Dict | null> {
+export async function sauvegarde(esp: Space, rel: string): Promise<Dict | null> {
   try {
     await esp.fsop("copy", { src: rel, dst: `${rel}.bak`, overwrite: true, follow: true });
   } catch (e) {

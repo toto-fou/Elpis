@@ -6,8 +6,8 @@ import { join } from "node:path";
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
-import { configFileOf, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { configFileOf, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -210,9 +210,9 @@ describe("génération rangée par compte (magasin)", () => {
   beforeEach(async () => {
     t = ouvrirBaseDeTest("sqlite");
     base = t.base;
-    await initialiserBase(base);
+    await initDb(base);
     dossier = mkdtempSync(join(tmpdir(), "elpis-images-"));
-    restaurer = surchargerConfig({ DB_PATH: join(dossier, "app.db") });
+    restaurer = overrideConfig({ DB_PATH: join(dossier, "app.db") });
     for (const [id, nom] of [
       [1, "alice"],
       [2, "bob"],
@@ -414,7 +414,7 @@ describe("enrichissement de la description", () => {
     onTestFinished(() => rmSync(root, { recursive: true, force: true }));
     mkdirSync(join(root, "apps/core/systems"), { recursive: true });
     mkdirSync(join(root, "data/user_db/systems"), { recursive: true });
-    onTestFinished(surchargerConfig({ PROJECT_ROOT: root, DATA_DIR: join(root, "data") }));
+    onTestFinished(overrideConfig({ PROJECT_ROOT: root, DATA_DIR: join(root, "data") }));
     writeFileSync(join(root, "apps/core/systems", "IMAGE_PROMPT_ENHANCE.md"), "Shipped");
     writeFileSync(join(root, "data/user_db/systems", "IMAGE_PROMPT_ENHANCE.md"), "Edited");
     expect(systemPrompt()).toBe("Edited");
@@ -425,7 +425,7 @@ describe("enrichissement de la description", () => {
     onTestFinished(() => rmSync(d, { recursive: true, force: true }));
     mkdirSync(join(d, "apps/core/systems"), { recursive: true });
     writeFileSync(join(d, "apps/core/systems", "IMAGE_PROMPT_ENHANCE.md"), "Réécris\r\nen anglais\r");
-    onTestFinished(surchargerConfig({ PROJECT_ROOT: d }));
+    onTestFinished(overrideConfig({ PROJECT_ROOT: d }));
     expect(systemPrompt()).toBe("Réécris\nen anglais");
   });
 });

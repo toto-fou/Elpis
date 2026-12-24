@@ -65,7 +65,7 @@ async function marquerLivre(
   compte: { user_id: number; username: string },
   jobId: string,
 ): Promise<void> {
-  const livrer = a.rappel.jobLivre;
+  const livrer = a.rappel.markJobDelivered;
   if (livrer === undefined) return;
   for (let essai = 0; essai < 3; essai++) {
     if (

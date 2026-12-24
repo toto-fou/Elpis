@@ -16,25 +16,23 @@ export const RELAY_DIR = ".elpis-relay";
 export const RELAY_MOUNT = "/run/elpis-relay";
 
 /** Test override of the agent's folder (`null`: the one of the repository). */
-export const reglagesMontages: { agentDir: string | null } = { agentDir: null };
+export const mountSettings: { agentDir: string | null } = { agentDir: null };
 
 /** Resolved folder of `services/sandbox-agent/` (label `elpis.agent`). */
 export function agentDir(): string {
-  return (
-    reglagesMontages.agentDir ?? realpathLenient(path.posix.join(racineDepot(), "services/sandbox-agent"))
-  );
+  return mountSettings.agentDir ?? realpathLenient(path.posix.join(racineDepot(), "services/sandbox-agent"));
 }
 
 /** 12 hex of the SHA-256 of the agent's path; a change recreates the containers. */
-export function agentEmpreinte(): string {
+export function agentFingerprint(): string {
   return createHash("sha256").update(agentDir(), "utf8").digest("hex").slice(0, 12);
 }
 
 /** Start script of the container, in the agent's folder (mounted read-only). */
-export const SCRIPT_DEMARRAGE = `${AGENT_MOUNT}/demarrage.sh`;
+export const START_SCRIPT = `${AGENT_MOUNT}/demarrage.sh`;
 
 /** Label `elpis.entry`: 12 hex of the SHA-256 of the start script; a change recreates the containers, its absence throws. */
-export function empreinteDemarrage(): string {
+export function startScriptFingerprint(): string {
   return createHash("sha256")
     .update(readFileSync(path.posix.join(agentDir(), "demarrage.sh")))
     .digest("hex")

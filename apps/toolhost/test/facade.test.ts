@@ -52,7 +52,7 @@ describe("façade MCP sans amont", () => {
   it("aucune famille native : /mcp et /mcp/<famille> refusés en 503 (detail), /sse et /messages/ introuvables, corps jamais validé", async () => {
     const h = await hoteTest(configTest({ families: ["fs", "git"], familles_natives: [] }));
     ouverts.push(h);
-    expect(h.composition.natif).toBeNull();
+    expect(h.composition.native).toBeNull();
     expect(h.composition).not.toHaveProperty("service");
     for (const url of ["/mcp", "/mcp/", "/mcp/fs", "/mcp/office"]) {
       const r = await h.app.inject({

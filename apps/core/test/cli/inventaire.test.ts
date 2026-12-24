@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/cli/inventaire.test.ts — routes de B1-34 montées par `composer` dans les process de `routes-inventory.json`, sous la bonne garde. */
+/** apps/core/test/cli/inventaire.test.ts — routes de B1-34 montées par `composeCore` dans les process de `routes-inventory.json`, sous la bonne garde. */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetAuditConfiguration } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import { installerCrochetJournal } from "../../src/journal";
 import { installerDiffusion } from "../../src/llm/ports";
 import { installerRelaisModeles } from "../../src/llm/cache-modeles";
@@ -80,7 +80,7 @@ describe("inventaire des routes de B1-34", () => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-inventaire-b134-"));
     writeFileSync(join(dossier, "config.json"), "{}");
     process.env["ELPIS_AUDIT_DIR"] = join(dossier, "audit");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     invalidateConfigCache();
   });
 
@@ -88,7 +88,7 @@ describe("inventaire des routes de B1-34", () => {
     restaurer();
     if (auditAvant === undefined) delete process.env["ELPIS_AUDIT_DIR"];
     else process.env["ELPIS_AUDIT_DIR"] = auditAvant;
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     installerCrochetJournal(null);
     installerDiffusion(null);
     installerRelaisModeles(null);
@@ -104,10 +104,10 @@ describe("inventaire des routes de B1-34", () => {
     );
     expect(attendues).toHaveLength(Object.keys(MODULES).length);
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     try {
       for (const mode of ["main", "admin"] as const) {
-        const c = await composer(mode, t.base, journalMuet, dependancesAuth(t.base));
+        const c = await composeCore(mode, t.base, journalMuet, dependancesAuth(t.base));
         const app = await appTest({ ...c, mode });
         const montees = new Map<string, (typeof app.elpis.routes)[number]>(
           app.elpis.routes.flatMap((r) => r.methodes.map((m) => [`${m} ${r.chemin}`, r] as const)),
@@ -129,7 +129,7 @@ describe("inventaire des routes de B1-34", () => {
           expect(montees.get(cle)?.acces, `${mode} ${cle}`).toBe(process.includes(mode) ? acces : undefined);
         }
         await app.close();
-        c.evenements.systemEvents.fermer({ type: "fin" });
+        c.events.systemEvents.fermer({ type: "fin" });
       }
     } finally {
       await t.fermer();

@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 import { runChatMultiMcp } from "../../src/loop/orchestrateur";
@@ -282,12 +282,12 @@ export async function rejouer(entrees: Dict, etat: EtatHarnais, flux: FluxFn): P
   });
   if (options["compression"])
     restaurations.push(
-      surchargerConfig({ ...COMPRESSION_DEFAUT, ...(options["compression"] as Dict) } as Parameters<
-        typeof surchargerConfig
+      overrideConfig({ ...COMPRESSION_DEFAUT, ...(options["compression"] as Dict) } as Parameters<
+        typeof overrideConfig
       >[0]),
     );
   if (options["reglages"])
-    restaurations.push(surchargerConfig(options["reglages"] as Parameters<typeof surchargerConfig>[0]));
+    restaurations.push(overrideConfig(options["reglages"] as Parameters<typeof overrideConfig>[0]));
   const evenements: Dict[] = [];
   const interceptes: unknown[] = [];
   const pannes = (entrees["pannes"] as Dict[] | undefined) ?? [];

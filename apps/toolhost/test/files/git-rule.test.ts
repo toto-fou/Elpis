@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentClient } from "../../src/files/agent";
 import { repoGuard, profileProtections, runNetwork } from "../../src/files/git";
 import type { GitSource } from "../../src/files/git";
-import { arreterRelais } from "../../src/files/relais-git";
+import { stopRelays } from "../../src/files/git-relay";
 import { ruleCovers, profileGitRule, RelayRefused } from "@elpis/sandbox/shared";
 import type { GitScope, GitRule } from "@elpis/sandbox/shared";
 import { BacTest, dossierTemporaire, PYTHON } from "./aides";
@@ -376,7 +376,7 @@ describe.skipIf(!PYTHON)("runNetwork: profile Git rule", () => {
   afterEach(async () => {
     await upstream.fermer();
     await sandbox.arreter();
-    await arreterRelais();
+    await stopRelays();
     cleanup();
   });
 

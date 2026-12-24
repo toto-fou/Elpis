@@ -6,7 +6,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import { createUser } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { configurerCoffre } from "@elpis/security";
@@ -182,7 +182,7 @@ describe("pull request block: the forge's reply as the tool host receives it", (
       repli: "/nonexistent/.vault.key",
     });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     uid = await createUser(t.base, "bob", "mdp-bob");
     acteur.userId = uid;
     setForbiddenAddresses(() => false);

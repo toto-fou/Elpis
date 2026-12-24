@@ -22,10 +22,10 @@ import { execFileSync } from "node:child_process";
 import Database from "better-sqlite3";
 
 import { ecrireZip } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase, ouvrirBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -41,10 +41,10 @@ import {
   buildTestArgv,
   nextRunAt,
   normalizeRemoteConfig,
-  reglerSauvegardeDistantePourTests,
+  configureRemoteBackupForTests,
   sshError,
   validateRemoteConfig,
-} from "../../src/ops/sauvegarde-distante";
+} from "../../src/ops/remote-backup";
 import { LecteurZip } from "../../src/ops/zip-disque";
 import { appTest, journalMuet } from "../aides";
 import { journalDeTest } from "../audit-log/aides-journal";
@@ -286,7 +286,7 @@ beforeAll(async () => {
   }
   process.env["PATH"] = `${bin}:${avant.path ?? ""}`;
   process.env["FAUX_JOURNAL"] = join(R, "faux.log");
-  restaurerConfig = surchargerConfig({
+  restaurerConfig = overrideConfig({
     CONFIG_JSON_PATH: join(racine, "config.json"),
     DB_PATH: join(R, "user_db", "app.db"),
     DB_BACKEND: "sqlite",
@@ -297,19 +297,19 @@ beforeAll(async () => {
   });
   invalidateConfigCache();
   base = ouvrirBase({ backend: "sqlite", path: join(R, "user_db", "app.db") });
-  await initialiserBase(base);
+  await initDb(base);
   await base.exec(
     "INSERT INTO users(id, username, pass_salt, pass_hash, created_at, is_admin) VALUES (1,'alice','s','h',0,0)," +
       "(2,'root','s','h',0,1)",
   );
   semer(V.entree.arbre);
   installerMetriquesBoucle((type, valeur, tags) => void metriques.push([type, valeur, tags]));
-  reglerSauvegardeDistantePourTests({ horloge: () => V.entree.now });
+  configureRemoteBackupForTests({ clock: () => V.entree.now });
 });
 
 afterAll(async () => {
   installerMetriquesBoucle(null);
-  reglerSauvegardeDistantePourTests({ horloge: null });
+  configureRemoteBackupForTests({ clock: null });
   await base.fermer();
   restaurerConfig();
   invalidateConfigCache();
@@ -431,7 +431,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs)", () => {
         const undo =
           SANDBOX_DIR === undefined
             ? undefined
-            : surchargerConfig({ SANDBOX_DIR: SANDBOX_DIR.replace("<R>", R) });
+            : overrideConfig({ SANDBOX_DIR: SANDBOX_DIR.replace("<R>", R) });
         const headers: Record<string, string> = { "x-uid": "2" };
         // The console's traced reads need its header.
         if (methode === "GET" && /^\/api\/admin\/backup(\?|$)/u.test(chemin))
@@ -576,7 +576,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs)", () => {
 
   it("sauvegarde complète : journal de sécurité archivé sous audit/, sauf backup.include_audit à faux", async () => {
     const audit = join(racine, "audit-sauvegarde");
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     configureAudit({ service: "admin", auditDir: audit, hmacKeyPath: join(racine, "sans-cle") });
     try {
       writeFileSync(join(audit, "audit-2026-11-07.jsonl"), "{}\n");
@@ -595,7 +595,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs)", () => {
     } finally {
       writeFileSync(join(racine, "config.json"), "{}");
       invalidateConfigCache();
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
     }
   });
 

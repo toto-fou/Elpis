@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { ouvrirBase } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,7 +32,7 @@ async function connecteur(
 beforeEach(() => {
   dossier = mkdtempSync(join(tmpdir(), "elpis-installation-coffre-"));
   mkdirSync(join(dossier, "user_db"));
-  restaurer = surchargerConfig({
+  restaurer = overrideConfig({
     DB_BACKEND: "sqlite",
     DB_PATH: join(dossier, "user_db", "app.db"),
     CONFIG_JSON_PATH: join(dossier, "config.json"),

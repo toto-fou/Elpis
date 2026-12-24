@@ -2,7 +2,7 @@
 /** apps/core/test/executions/registre.test.ts — exécutions : mesures tolérantes, familles d'outils, échantillonnage de la sandbox, écriture finale relancée, ports de la boucle, des fournisseurs et des sous-agents. */
 import "../moteur-environnement";
 
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -31,7 +31,7 @@ let t: BaseDeTest;
 
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
 });
 
 afterEach(async () => {

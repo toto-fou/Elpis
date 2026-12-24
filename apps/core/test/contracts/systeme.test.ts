@@ -89,7 +89,7 @@ describe("contrat du SSE système (core réel)", () => {
     await redemarrerApp(
       {
         journal: journalMuet,
-        diffuser: (m) => core.composition.evenements.diffuserPartout(m),
+        diffuser: (m) => core.composition.events.diffuserPartout(m),
         maintenant: () => 1_800_000_000.5,
         cycleVie: { redemarrerMain: () => Promise.resolve(true), programmerRechargement: () => undefined },
       },
@@ -110,7 +110,7 @@ describe("contrat du SSE système (core réel)", () => {
 
   it("révocation du compte : `session_expired` puis fermeture", async () => {
     const flux = await ouvrirFlux();
-    await core.composition.evenements.revoquer(uid);
+    await core.composition.events.revoquer(uid);
     await flux.fin;
     expect(flux.recus.filter((e) => e.type !== "model_status")).toEqual([{ type: "session_expired" }]);
   });
@@ -118,7 +118,7 @@ describe("contrat du SSE système (core réel)", () => {
   it("recyclage du worker : `worker_recycling` puis fermeture", async () => {
     cookie = await core.connecter("zoe", "mdp-de-zoe-1");
     const flux = await ouvrirFlux();
-    core.composition.evenements.systemEvents.fermer(RECYCLAGE);
+    core.composition.events.systemEvents.fermer(RECYCLAGE);
     await flux.fin;
     expect(flux.recus.filter((e) => e.type !== "model_status")).toEqual([{ type: "worker_recycling" }]);
   });

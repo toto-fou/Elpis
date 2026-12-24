@@ -9,15 +9,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase, MIGRATIONS_TS } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb, MIGRATIONS_TS } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import {
   configurerCoffre,
   configureAudit,
   creerIdentite,
-  oublierConfigurationAudit,
+  forgetAuditConfiguration,
   sign,
 } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
@@ -25,7 +25,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { deleteUserFull } from "../../src/accounts/suppression";
 import { createGitFamily } from "../../src/git/routes";
-import { creerFamilleInterneToolhost } from "../../src/relay/http-routes";
+import { createInternalToolhostRoutes } from "../../src/relay/http-routes";
 import { creerFamilleSecrets } from "../../src/secrets/routes";
 import {
   userContext,
@@ -113,7 +113,7 @@ describe.each(ENGINES)("git accounts on the vault (%s)", (engine) => {
     key = randomBytes(32).toString("base64");
     setVaultKey(key);
     configureAudit({ service: "main", auditDir: logDir, hmacKeyPath: "/nonexistent" });
-    restore = surchargerConfig({
+    restore = overrideConfig({
       LOCAL_MCP_TOKEN: SVC,
       DB_PATH: join(folder, "user_db", "app.db"),
       SANDBOX_DIR: join(folder, "sandboxes"),
@@ -124,7 +124,7 @@ describe.each(ENGINES)("git accounts on the vault (%s)", (engine) => {
     cacheBefore = process.env["CHART_CACHE_DIR"];
     process.env["CHART_CACHE_DIR"] = join(folder, "charts");
     t = ouvrirBaseDeTest(engine);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     bob = await createUser(t.base, "bob", "mdp-bob");
     alice = await createUser(t.base, "alice", "mdp-alice");
     admin = await createUser(t.base, "root", "mdp-root", { isAdmin: 1 });
@@ -140,7 +140,7 @@ describe.each(ENGINES)("git accounts on the vault (%s)", (engine) => {
     app = await appTest({
       familles: [
         createGitFamily({ base: t.base, audit: () => undefined }),
-        creerFamilleInterneToolhost({ auth, journal: journalMuet }),
+        createInternalToolhostRoutes({ auth, journal: journalMuet }),
         creerFamilleSecrets({ base: t.base, auth }),
       ],
       gardes: {
@@ -156,7 +156,7 @@ describe.each(ENGINES)("git accounts on the vault (%s)", (engine) => {
     restore();
     if (cacheBefore === undefined) delete process.env["CHART_CACHE_DIR"];
     else process.env["CHART_CACHE_DIR"] = cacheBefore;
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     await app.close();
     await new Promise((ok) => srv.close(ok));
     await t.fermer();

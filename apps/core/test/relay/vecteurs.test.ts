@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { parseJsonNonFinite, percentDecode } from "@elpis/common";
 import type { HostDescriptor } from "@elpis/mcp";
 import { identityToDict } from "@elpis/security";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { parseStoredSettings } from "@elpis/auth";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -38,7 +38,7 @@ import { leastLoaded } from "../../src/relay/placement";
 import { decouperCible } from "@elpis/http";
 import { configBacDepuis, DOMAIN_RE, PROFILE_ID_RE, profilParId } from "@elpis/sandbox";
 import { executorsSection } from "@elpis/sandbox/test";
-import { oublierManifeste, stripMcpPath } from "@elpis/mcp";
+import { forgetManifest, stripMcpPath } from "@elpis/mcp";
 
 type Paires = [string, string][];
 type Resultat<T> = { valeur: T } | { erreur: string };
@@ -304,7 +304,7 @@ describe("hôtes d'outils", () => {
 
     afterAll(() => {
       restaurer();
-      oublierManifeste();
+      forgetManifest();
       rmSync(dossier, { recursive: true, force: true });
     });
 
@@ -315,7 +315,7 @@ describe("hôtes d'outils", () => {
         writeFileSync(chemin, m.texte.replaceAll("<dossier>", dossier), "utf-8");
         for (const v of variables) delete process.env[v];
         Object.assign(process.env, m.env, { APP_MCP_MANIFEST: chemin });
-        oublierManifeste();
+        forgetManifest();
         const declares = lireHotes();
         const remplacer = (v: unknown): unknown =>
           JSON.parse(JSON.stringify(v).replaceAll(dossier, "<dossier>"));
@@ -344,7 +344,7 @@ describe("hôtes d'outils", () => {
       for (const cas of V.moins_charges) {
         const t = ouvrirBaseDeTest("sqlite");
         try {
-          await initialiserBase(t.base);
+          await initDb(t.base);
           let uid = 1;
           for (const [hote, n] of Object.entries(cas.comptes)) {
             for (let i = 0; i < n; i++) {
@@ -409,7 +409,7 @@ describe("identité du relais (_identity_for) : profil effectif et imposition tr
   it("enveloppe de main pour chaque réglage du compte", async () => {
     const t = ouvrirBaseDeTest("sqlite");
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       remplacerBase(t.base);
       const vus: unknown[] = [];
       for (const [i, cas] of V.identites_relais.entries()) {

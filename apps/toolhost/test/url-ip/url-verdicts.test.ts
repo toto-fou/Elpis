@@ -5,7 +5,7 @@ import { differences, GOLDEN, MACHINE, resolve } from "@elpis/security/test";
 import { describe, expect, it } from "vitest";
 
 import { repoGuard } from "../../src/files/git";
-import { montrer } from "../../src/files/relais-git";
+import { displayUrl } from "../../src/files/git-relay";
 
 const PROTECTED = { local: true, machine: true, metadata: true, allowed: new Set(["git.corp.lan"]) };
 
@@ -22,7 +22,7 @@ const COLUMNS: Readonly<Record<string, (u: string) => unknown>> = {
   "fichiers.amont": relayRefusal,
   "fichiers.gardeDepot": (u) => repoGuard(u, resolve, () => Promise.resolve(MACHINE)),
   "fichiers.gardeDepot.protected": (u) => repoGuard(u, resolve, () => Promise.resolve(MACHINE), PROTECTED),
-  "fichiers.montrer": (u) => montrer(u, "https://git.example.com/"),
+  "fichiers.montrer": (u) => displayUrl(u, "https://git.example.com/"),
 };
 
 describe("host-side Git URL callers over the corpus", () => {

@@ -11,7 +11,7 @@ import type { Dict } from "@elpis/common";
 import { readRoutine } from "../../src/routines/rows-schema";
 import type { Routine, RoutineRun } from "../../src/routines/rows-schema";
 import { config } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { brancherGardeUrl, oublierVerdictsUrl } from "@elpis/mcp";
 import { configurerCoffre } from "@elpis/security";
 import type { Base } from "@elpis/db";
@@ -54,7 +54,7 @@ import { brancherCoffreMcpDuCore, ecrireSecretMcp } from "../../src/secrets/mcp"
 import type { RoutineScope } from "../../src/routines/ports";
 import type { readUserSettings as readUserSettingsReal } from "@elpis/auth";
 import type { toolsDeniedFor as toolsDeniedForReal } from "../../src/tools/categories";
-import type { buildSkillsBlock as buildSkillsBlockReal } from "../../src/prompts/systeme";
+import type { buildSkillsBlock as buildSkillsBlockReal } from "../../src/prompts/system";
 
 const state = vi.hoisted(() => ({
   settingsFail: false,
@@ -86,7 +86,7 @@ vi.mock("../../src/tools/categories", async (orig) => {
   };
 });
 
-vi.mock("../../src/prompts/systeme", async (orig) => {
+vi.mock("../../src/prompts/system", async (orig) => {
   const real = await orig<{ buildSkillsBlock: typeof buildSkillsBlockReal }>();
   return {
     ...real,
@@ -176,7 +176,7 @@ async function runsDone(p: Scheduler): Promise<void> {
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
   b = t.base;
-  await initialiserBase(b);
+  await initDb(b);
   for (const [name, admin] of [
     ["alice", 0],
     ["bob", 0],

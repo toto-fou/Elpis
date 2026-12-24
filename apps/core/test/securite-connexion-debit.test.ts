@@ -8,15 +8,15 @@ import type * as Minuteurs from "node:timers/promises";
 
 import { createUser, dependancesParDefaut, revoquerOauthDuCompte } from "@elpis/auth";
 import { config } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DebitConnexion, PAR_ADRESSE, PAR_NOM_ET_ADRESSE, SEAUX_MAX } from "../src/accounts/debit-connexion";
-import { composer } from "../src/composition";
+import { composeCore } from "../src/composition";
 import { appTest, journalMuet, lignesAuditRecentes } from "./aides";
 
 const suivi = vi.hoisted(() => ({ pbkdf2: 0, delais: [] as number[] }));
@@ -52,13 +52,13 @@ const auditAvant = process.env["ELPIS_AUDIT_DIR"];
 beforeAll(() => {
   audit = mkdtempSync(join(tmpdir(), "elpis-audit-"));
   process.env["ELPIS_AUDIT_DIR"] = audit;
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
 });
 
 afterAll(() => {
   if (auditAvant === undefined) delete process.env["ELPIS_AUDIT_DIR"];
   else process.env["ELPIS_AUDIT_DIR"] = auditAvant;
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(audit, { recursive: true, force: true });
 });
 
@@ -91,7 +91,7 @@ describe("POST /api/login-lite : débit", () => {
       revoquerOauth: (uid: number) => revoquerOauthDuCompte(t.base, uid, T0),
       maintenant: () => horloge,
     };
-    app = await appTest({ ...(await composer("main", t.base, journalMuet, dep)) });
+    app = await appTest({ ...(await composeCore("main", t.base, journalMuet, dep)) });
   };
 
   beforeEach(async () => {
@@ -99,7 +99,7 @@ describe("POST /api/login-lite : débit", () => {
     suivi.pbkdf2 = 0;
     suivi.delais.length = 0;
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await monter();
   });
 

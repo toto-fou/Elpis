@@ -12,7 +12,7 @@ import { afterAll, afterEach, expect, it, vi } from "vitest";
 
 import { creerServeurNatif } from "../src/mcp/natives";
 import { emitCapMinTokens } from "../src/mcp/shell/budget";
-import { ClientRappel } from "../src/rappel";
+import { CallbackClient } from "../src/callback";
 import { configTest, journalMuet } from "./aides";
 
 const DIR = mkdtempSync(path.join(tmpdir(), "toolhost-context-config-agreement-"));
@@ -29,7 +29,7 @@ const TOOLS: ToolDefinition[] = AGREEMENT_TOOLS.map((nom) => ({
   signature: {},
   traiter: () => ({ ok: true }),
 }));
-const rappel = new ClientRappel({ appUrl: "http://127.0.0.1:1", jeton: "t", journal: journalMuet });
+const rappel = new CallbackClient({ appUrl: "http://127.0.0.1:1", jeton: "t", journal: journalMuet });
 
 it("the tool host's switch set and floor of each agreed file", () => {
   const read = AGREEMENT_FILES.map(([label, text], i) => {

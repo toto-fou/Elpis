@@ -15,7 +15,7 @@ import {
 } from "@elpis/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { cheminConfigCompte } from "../../src/accounts/http-routes";
+import { accountConfigPath } from "../../src/accounts/http-routes";
 import { call, openHarness } from "./http-harness";
 import type { Call, Harness } from "./http-harness";
 
@@ -117,7 +117,7 @@ describe("what the interface sends reaches the handler; an unknown key is droppe
     const config = { welcome: { type: "icon", size: 1.0 }, app_info: { name: "Elpis" }, llama: { ip: "x" } };
     const o = await call(h, h.main, json("PUT", "/api/config", { config, extra: 1 }, "carol"));
     expect(o.status).toBe(200);
-    expect(readFileSync(cheminConfigCompte(h.ids.carol), "utf8")).toBe(
+    expect(readFileSync(accountConfigPath(h.ids.carol), "utf8")).toBe(
       '{\n  "welcome": {\n    "type": "icon",\n    "size": 1\n  },\n  "app_info": {\n    "name": "Elpis"\n  }\n}',
     );
   });

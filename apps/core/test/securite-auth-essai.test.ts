@@ -112,13 +112,13 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("test d'un fournisseur : étapes", () => {
   });
 
   it("adresse refusée par le juge réel : étape adresse en échec, aucune connexion", async () => {
-    const r = await testerFournisseur(oidc(), BON, { sortant: { resoudre: async () => ["127.0.0.1"] } });
+    const r = await testerFournisseur(oidc(), BON, { sortant: { resolve: async () => ["127.0.0.1"] } });
     expect(etape(r, "address")).toMatchObject({ level: "fail" });
     expect(etape(r, "address")?.detail).toContain("127.0.0.1");
     expect(etape(r, "tls")).toBeUndefined();
     const nu = await testerFournisseur(oidc(), BON, {
       sortant: {
-        resoudre: async () => {
+        resolve: async () => {
           throw new Error("ENOTFOUND");
         },
       },

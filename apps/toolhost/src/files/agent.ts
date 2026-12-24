@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/agent.ts — client de l'agent d'UN bac à sable (sandbox/agent_client.py) : HTTP sur `<P>/.elpis-agent/agent.sock` saisi sans suivre de lien, démarrage à la demande, version vérifiée, réponses bornées et tenues pour non fiables. */
+/** apps/toolhost/src/files/agent.ts — client of the agent of ONE sandbox (sandbox/agent_client.py): HTTP over `<P>/.elpis-agent/agent.sock` taken without following a link, started on demand, version checked, replies bounded and untrusted. */
 import { createHash } from "node:crypto";
 import { closeSync, createReadStream, readFileSync, statSync } from "node:fs";
 import { mkdtemp, open, rm } from "node:fs/promises";
@@ -33,7 +33,7 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { nestedDeeperThan } from "@elpis/contracts";
-import { saisirSocket } from "@elpis/security";
+import { grabSocket } from "@elpis/security";
 import { Client } from "undici";
 import type { Dispatcher } from "undici";
 import type { z } from "zod";
@@ -100,33 +100,33 @@ import type {
   WriteResult,
 } from "./agent-frames-schema";
 
-/** Délais (secondes) ; réglables par les tests. */
-export const reglagesAgent = {
-  demarrageS: 10.0,
-  /** Démarrage raté : mémorisé. */
-  echecS: 30.0,
-  /** `hello`, lecture comprise. */
-  sondeS: 2.0,
+/** Delays (seconds); the tests can set them. */
+export const agentSettings = {
+  startupS: 10.0,
+  /** A failed startup is remembered. */
+  failureMemoryS: 30.0,
+  /** `hello`, read included. */
+  probeS: 2.0,
   /** Wait for the old agent to go away after a version relaunch request. */
-  relanceS: 5.0,
-  /** Une opération, flux compris. */
-  delaiTotalS: 600.0,
-  /** Silence toléré en lisant une réponse. */
-  attenteS: 60.0,
-  /** Extraction d'un /work entier. */
-  delaiArchiveS: 3600.0,
-  /** Archive relayée en flux (téléchargement, export). */
-  delaiFluxS: 6 * 3600.0,
+  relaunchS: 5.0,
+  /** One operation, streams included. */
+  totalTimeoutS: 600.0,
+  /** Silence tolerated while reading a reply. */
+  idleTimeoutS: 60.0,
+  /** Extraction of a whole /work. */
+  archiveTimeoutS: 3600.0,
+  /** Archive relayed as a stream (download, export). */
+  streamTimeoutS: 6 * 3600.0,
 };
 
-export const PETIT = 1 << 16;
-export const TRAME_D = 1 << 22;
-export const TRAME_J = 1 << 18;
-export const LIGNE_MAX = 1 << 15;
-const EN_TETES: Readonly<Record<string, string>> = { "accept-encoding": "identity" };
-const PASSIF: Readonly<Record<string, string>> = { "x-elpis-passive": "1" };
+export const SMALL = 1 << 16;
+export const FRAME_D = 1 << 22;
+export const FRAME_J = 1 << 18;
+export const LINE_MAX = 1 << 15;
+const HEADERS: Readonly<Record<string, string>> = { "accept-encoding": "identity" };
+const PASSIVE: Readonly<Record<string, string>> = { "x-elpis-passive": "1" };
 
-/** Refus ou panne de l'agent : `code` stable, `status` HTTP (0 = transport), données du refus. */
+/** Refusal or failure of the agent: stable `code`, HTTP `status` (0 = transport), data of the refusal. */
 export class AgentError extends Error implements ErreurAgent {
   override readonly name = "AgentError" as const;
   readonly code: string;
@@ -204,7 +204,7 @@ function readLine<D, E>(
 
 class Absent extends Error {}
 
-class DelaiDepasse extends Error {}
+class DeadlineExceeded extends Error {}
 
 export interface AgentRead {
   readonly data: Buffer;
@@ -220,7 +220,7 @@ export interface AgentListing {
   readonly errors: number;
 }
 
-/** Résultat de `git` par l'agent (`returncode`, `stdout`, `stderr`, `truncated`, `timed_out`, `duration_ms`). */
+/** Result of `git` through the agent (`returncode`, `stdout`, `stderr`, `truncated`, `timed_out`, `duration_ms`). */
 export type ResultatGitAgent = z.infer<typeof gitResultSchema>;
 
 /** End of a watch: the cursor (`last_seq`), the jobs still alive, whether the event counter was reset. A type alias, so it still fits the `Dict` its consumers declare. */
@@ -230,48 +230,48 @@ type WatchEnd = {
   readonly reset: boolean;
 };
 
-let versionSurchargee: string | null = null;
-let versionLue: { dossier: string; version: string } | null = null;
+let versionOverride: string | null = null;
+let versionRead: { dir: string; version: string } | null = null;
 
-/** `_VERSION_ATTENDUE` : empreinte (16 hex) de `server.py`, lue une fois ; `""` si illisible. */
-export function versionAttendue(): string {
-  if (versionSurchargee !== null) return versionSurchargee;
-  const dossier = agentDir();
-  if (versionLue?.dossier !== dossier) {
+/** `_VERSION_ATTENDUE`: fingerprint (16 hex) of `server.py`, read once; `""` when unreadable. */
+export function expectedVersion(): string {
+  if (versionOverride !== null) return versionOverride;
+  const dir = agentDir();
+  if (versionRead?.dir !== dir) {
     let version = "";
     try {
       version = createHash("sha256")
-        .update(readFileSync(path.join(dossier, "server.py")))
+        .update(readFileSync(path.join(dir, "server.py")))
         .digest("hex")
         .slice(0, 16);
     } catch (e) {
-      journalDe("sandbox").error(`[agent] ${dossier}/server.py illisible : ${String(e)}`);
+      journalDe("sandbox").error(`[agent] ${dir}/server.py illisible : ${String(e)}`);
     }
-    versionLue = { dossier, version };
+    versionRead = { dir, version };
   }
-  return versionLue.version;
+  return versionRead.version;
 }
 
-/** Tests : version attendue imposée ; `null` revient à l'empreinte de `server.py`. */
-export function surchargerVersionAttendue(v: string | null): void {
-  versionSurchargee = v;
+/** Tests: forced expected version; `null` goes back to the fingerprint of `server.py`. */
+export function overrideExpectedVersion(v: string | null): void {
+  versionOverride = v;
 }
 
-/** `_rel_sous` : chemin rendu par l'agent relatif, normalisé, sous `base`. */
-export function relSous(p: unknown, base: string): boolean {
+/** `_rel_sous`: a path returned by the agent is relative, normalized, under `base`. */
+export function isUnder(p: unknown, base: string): boolean {
   if (typeof p !== "string" || !p || p.includes("\0") || p.startsWith("/")) return false;
   if (p.split("/").some((c) => c === "" || c === "." || c === "..")) return false;
   return !base || p.startsWith(trimEndChars(base, "/") + "/");
 }
 
-const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true });
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });
 /** Nesting no frame of the agent reaches (it writes a few levels); deeper, `JSON.stringify` could not write the value back. */
 const FRAME_MAX_DEPTH = 1000;
 
 /** `_objet`: a JSON object of UTF-8 bytes, nested at most `FRAME_MAX_DEPTH` levels, else `null`. */
-export function objetJson(brut: Uint8Array): Dict | null {
+export function jsonObject(raw: Uint8Array): Dict | null {
   try {
-    const text = UTF8_STRICT.decode(brut);
+    const text = STRICT_UTF8.decode(raw);
     const d: unknown = JSON.parse(text);
     if (text.length > 2 * FRAME_MAX_DEPTH && nestedDeeperThan(d, FRAME_MAX_DEPTH))
       throw new RangeError("nesting too deep");
@@ -282,30 +282,30 @@ export function objetJson(brut: Uint8Array): Dict | null {
   }
 }
 
-/** `_chemin` : un chemin passé à l'agent est de l'UTF-8 (l'agent refuse le reste). */
-function chemin(p: string): string {
+/** `_chemin`: a path handed to the agent is UTF-8 (the agent refuses the rest). */
+function utf8Path(p: string): string {
   if (!p.isWellFormed()) throw new AgentError("bad_path", "chemin non UTF-8");
   return p;
 }
 
-/** `_entier_borne` : entier dans `[mini, maxi]`. */
-function entierBorne(v: string | number, mini: bigint, maxi: bigint): void {
+/** `_entier_borne`: integer within `[min, max]`. */
+function checkBoundedInt(v: string | number, min: bigint, max: bigint): void {
   const b = BigInt(v);
-  if (b < mini || b > maxi) throw new AgentError("bad_response", "valeur d'entrée invalide");
+  if (b < min || b > max) throw new AgentError("bad_response", "valeur d'entrée invalide");
 }
 
-/** `_entree_valide` : entrée `raw` de l'agent, nom relatif sous PATH_MAX, taille, date et droits bornés. */
-export function entreeValide(d: ArchiveEntry, maxOctets: number): ArchiveEntry {
-  if (!relSous(d.entry, "") || Buffer.byteLength(d.entry, "utf8") > 4096)
+/** `_entree_valide`: `raw` entry of the agent, relative name under PATH_MAX, bounded size, date and mode. */
+export function checkEntry(d: ArchiveEntry, maxBytes: number): ArchiveEntry {
+  if (!isUnder(d.entry, "") || Buffer.byteLength(d.entry, "utf8") > 4096)
     throw new AgentError("bad_response", "nom d'entrée invalide");
-  entierBorne(d.size, 0n, BigInt(maxOctets || 2 ** 50));
-  entierBorne(d.mtime_ns, -(1n << 100n), 1n << 100n);
-  entierBorne(d.mode, 0n, 0o7777n);
+  checkBoundedInt(d.size, 0n, BigInt(maxBytes || 2 ** 50));
+  checkBoundedInt(d.mtime_ns, -(1n << 100n), 1n << 100n);
+  checkBoundedInt(d.mode, 0n, 0o7777n);
   return d;
 }
 
-/** `_bilan` : bilan de fin d'archive, détail des omis borné (1000 au plus, chemins et codes tronqués). */
-export function bilanArchive(d: ArchiveDone): ArchiveDone {
+/** `_bilan`: end report of an archive, bounded detail of the skipped entries (1000 at most, paths and codes cut). */
+export function archiveReport(d: ArchiveDone): ArchiveDone {
   return {
     done: true,
     skipped: d.skipped
@@ -319,203 +319,203 @@ export function bilanArchive(d: ArchiveDone): ArchiveDone {
   };
 }
 
-const decalagesParJour = new Map<number, [number | null, number][]>();
+const offsetsByDay = new Map<number, [number | null, number][]>();
 
-/** `tm_gmtoff` de l'heure locale à l'instant `t` (secondes). */
-function decalage(t: number): number {
+/** `tm_gmtoff` of local time at instant `t` (seconds). */
+function offsetAt(t: number): number {
   return Math.round(-new Date(t * 1000).getTimezoneOffset() * 60);
 }
 
-/** Décalages de l'heure locale entre `debut` et `fin` : `[[borne, secondes], …]`, le dernier sans borne, 256 au plus. */
-export function decalagesEntre(debut: number, fin: number): [number | null, number][] {
-  let t = debut;
-  let cur = decalage(t);
-  const rendu: [number | null, number][] = [];
-  while (t < fin) {
-    const suivant = Math.min(t + 86400, fin);
-    if (decalage(suivant) !== cur) {
-      let bas = t;
-      let haut = suivant;
-      while (haut - bas > 1) {
-        const milieu = Math.floor((bas + haut) / 2);
-        if (decalage(milieu) === cur) bas = milieu;
-        else haut = milieu;
+/** Local time offsets between `start` and `end`: `[[bound, seconds], …]`, the last one unbounded, 256 at most. */
+export function offsetsBetween(start: number, end: number): [number | null, number][] {
+  let t = start;
+  let cur = offsetAt(t);
+  const result: [number | null, number][] = [];
+  while (t < end) {
+    const next = Math.min(t + 86400, end);
+    if (offsetAt(next) !== cur) {
+      let low = t;
+      let high = next;
+      while (high - low > 1) {
+        const middle = Math.floor((low + high) / 2);
+        if (offsetAt(middle) === cur) low = middle;
+        else high = middle;
       }
-      rendu.push([Math.trunc(haut), cur]);
-      cur = decalage(suivant);
+      result.push([Math.trunc(high), cur]);
+      cur = offsetAt(next);
     }
-    t = suivant;
+    t = next;
   }
-  rendu.push([null, cur]);
-  return rendu.slice(-256);
+  result.push([null, cur]);
+  return result.slice(-256);
 }
 
-/** `_decalages_hote` : de 1980 (début des dates zip) à deux ans d'ici, recalculé une fois par jour. */
-export function decalagesHote(): [number | null, number][] {
-  const maintenant = Date.now() / 1000;
-  const jour = Math.floor(maintenant / 86400);
-  const connu = decalagesParJour.get(jour);
-  if (connu !== undefined) return connu;
-  const rendu = decalagesEntre(315532800, maintenant + 2 * 365 * 86400);
-  decalagesParJour.clear();
-  decalagesParJour.set(jour, rendu);
-  return rendu;
+/** `_decalages_hote`: from 1980 (start of zip dates) to two years from now, computed once a day. */
+export function hostOffsets(): [number | null, number][] {
+  const now = Date.now() / 1000;
+  const day = Math.floor(now / 86400);
+  const cached = offsetsByDay.get(day);
+  if (cached !== undefined) return cached;
+  const result = offsetsBetween(315532800, now + 2 * 365 * 86400);
+  offsetsByDay.clear();
+  offsetsByDay.set(day, result);
+  return result;
 }
 
-/** `_lignes` : objets d'un flux NDJSON, lignes et total bornés, signes de vie (`{"tick"}`) ignorés. */
-export async function* lignesNdjson(
-  blocs: AsyncIterable<Uint8Array>,
-  maxi: number,
-  ligneMax = LIGNE_MAX,
+/** `_lignes`: objects of an NDJSON stream, bounded lines and total, keep-alives (`{"tick"}`) ignored. */
+export async function* ndjsonLines(
+  chunks: AsyncIterable<Uint8Array>,
+  max: number,
+  lineMax = LINE_MAX,
 ): AsyncGenerator<Dict> {
-  let tampon = Buffer.alloc(0);
+  let buffer = Buffer.alloc(0);
   let total = 0;
-  for await (const b of blocs) {
+  for await (const b of chunks) {
     total += b.length;
-    if (total > maxi) throw new AgentError("too_large", `réponse de plus de ${maxi} octets`);
-    const depuis = tampon.length;
-    tampon = tampon.length ? Buffer.concat([tampon, b]) : Buffer.from(b);
-    let debut = 0;
-    let i = tampon.indexOf(0x0a, depuis);
+    if (total > max) throw new AgentError("too_large", `réponse de plus de ${max} octets`);
+    const from = buffer.length;
+    buffer = buffer.length ? Buffer.concat([buffer, b]) : Buffer.from(b);
+    let start = 0;
+    let i = buffer.indexOf(0x0a, from);
     while (i >= 0) {
-      if (i - debut > ligneMax) throw new AgentError("bad_response", "ligne NDJSON trop longue");
-      const ligne = tampon.subarray(debut, i);
-      debut = i + 1;
-      if (ligne.toString("latin1").trim()) {
-        const obj = objetJson(ligne);
+      if (i - start > lineMax) throw new AgentError("bad_response", "ligne NDJSON trop longue");
+      const line = buffer.subarray(start, i);
+      start = i + 1;
+      if (line.toString("latin1").trim()) {
+        const obj = jsonObject(line);
         if (obj === null) throw new AgentError("bad_response", "ligne NDJSON invalide");
         if (!Object.hasOwn(obj, "tick")) yield obj;
       }
-      i = tampon.indexOf(0x0a, debut);
+      i = buffer.indexOf(0x0a, start);
     }
-    if (debut) tampon = tampon.subarray(debut);
-    if (tampon.length > ligneMax) throw new AgentError("bad_response", "ligne NDJSON trop longue");
+    if (start) buffer = buffer.subarray(start);
+    if (buffer.length > lineMax) throw new AgentError("bad_response", "ligne NDJSON trop longue");
   }
 }
 
-/** Les `n` premiers octets reçus, retirés des blocs : une vue s'ils tiennent dans un bloc, sinon une seule copie, hors du pool partagé de Node (qu'elle retiendrait). */
-function prendreOctets(blocs: Buffer[], n: number): Buffer {
+/** The first `n` received bytes, removed from the chunks: a view when one chunk holds them, else a single copy outside the shared Node pool (which it would retain). */
+function takeBytes(chunks: Buffer[], n: number): Buffer {
   if (n === 0) return Buffer.alloc(0);
-  const premier = blocs[0];
-  if (premier !== undefined && premier.length >= n) {
-    if (premier.length === n) blocs.shift();
-    else blocs[0] = premier.subarray(n);
-    return premier.subarray(0, n);
+  const first = chunks[0];
+  if (first !== undefined && first.length >= n) {
+    if (first.length === n) chunks.shift();
+    else chunks[0] = first.subarray(n);
+    return first.subarray(0, n);
   }
-  const sortie = Buffer.allocUnsafeSlow(n);
-  let ecrit = 0;
-  while (ecrit < n) {
-    const b = blocs.shift();
+  const out = Buffer.allocUnsafeSlow(n);
+  let written = 0;
+  while (written < n) {
+    const b = chunks.shift();
     if (b === undefined) throw new AgentError("bad_response", "trame tronquée");
-    const k = Math.min(b.length, n - ecrit);
-    b.copy(sortie, ecrit, 0, k);
-    ecrit += k;
-    if (k < b.length) blocs.unshift(b.subarray(k));
+    const k = Math.min(b.length, n - written);
+    b.copy(out, written, 0, k);
+    written += k;
+    if (k < b.length) chunks.unshift(b.subarray(k));
   }
-  return sortie;
+  return out;
 }
 
-/** `_trames` : trames `[genre, corps]` d'une archive : `D` (octets, `maxi` en tout) ou `J` (objet JSON), chacune bornée ; les blocs reçus sont gardés en liste, jamais recollés à chaque arrivée. */
-export async function* tramesArchive(
-  blocs: AsyncIterable<Uint8Array>,
-  maxi: number,
+/** `_trames`: `[kind, body]` frames of an archive: `D` (bytes, `max` in total) or `J` (JSON object), each bounded; received chunks are kept in a list, never re-concatenated on each arrival. */
+export async function* archiveFrames(
+  chunks: AsyncIterable<Uint8Array>,
+  max: number,
 ): AsyncGenerator<[string, Buffer]> {
-  const recus: Buffer[] = [];
-  let dispo = 0;
-  let donnees = 0;
-  let genre = "";
-  let n = -1; // longueur du corps attendu ; -1 : en-tête à lire
-  for await (const b of blocs) {
-    recus.push(Buffer.from(b.buffer, b.byteOffset, b.byteLength));
-    dispo += b.byteLength;
+  const received: Buffer[] = [];
+  let available = 0;
+  let dataBytes = 0;
+  let kind = "";
+  let n = -1; // expected body length; -1: header to read
+  for await (const b of chunks) {
+    received.push(Buffer.from(b.buffer, b.byteOffset, b.byteLength));
+    available += b.byteLength;
     for (;;) {
       if (n < 0) {
-        if (dispo < 5) break;
-        const t = prendreOctets(recus, 5);
-        dispo -= 5;
-        genre = t.toString("latin1", 0, 1);
+        if (available < 5) break;
+        const t = takeBytes(received, 5);
+        available -= 5;
+        kind = t.toString("latin1", 0, 1);
         n = t.readUInt32BE(1);
-        if (n > (genre === "D" ? TRAME_D : genre === "J" ? TRAME_J : -1))
+        if (n > (kind === "D" ? FRAME_D : kind === "J" ? FRAME_J : -1))
           throw new AgentError("bad_response", "trame invalide");
       }
-      if (dispo < n) break;
-      const corps = prendreOctets(recus, n);
-      dispo -= n;
-      if (genre === "D") {
-        donnees += n;
-        if (donnees > maxi) throw new AgentError("too_large", `archive de plus de ${maxi} octets`);
+      if (available < n) break;
+      const body = takeBytes(received, n);
+      available -= n;
+      if (kind === "D") {
+        dataBytes += n;
+        if (dataBytes > max) throw new AgentError("too_large", `archive de plus de ${max} octets`);
       }
       n = -1;
-      yield [genre, corps];
+      yield [kind, body];
     }
   }
-  if (n >= 0 || dispo) throw new AgentError("bad_response", "trame tronquée");
+  if (n >= 0 || available) throw new AgentError("bad_response", "trame tronquée");
 }
 
-/** `AgentArchive` : `debut` (plan), puis octets de l'archive ou objets (`progress`, `entry` en `raw`) ; `fin` (bilan) une fois tout lu. */
+/** `AgentArchive`: `debut` (plan), then archive bytes or objects (`progress`, `entry` as `raw`); `fin` (report) once all is read. */
 /** An archive as the agent client reads it: the plan and the end report are the frames the agent sent, read by their schemas (the sandbox port types only the counts it needs). */
-class ArchiveEnFlux implements ArchiveAgent {
+class ArchiveStream implements ArchiveAgent {
   debut: ArchiveStart = { start: true, files: 0, dirs: 0, bytes: 0, truncated: false };
   fin: ArchiveDone | null = null;
-  private readonly iterateur: AsyncIterator<[string, Buffer]>;
-  private readonly maxEntrees: number;
-  private readonly maxOctets: number;
-  private readonly fermeture: () => Promise<void>;
+  private readonly iterator: AsyncIterator<[string, Buffer]>;
+  private readonly maxEntries: number;
+  private readonly maxBytes: number;
+  private readonly closer: () => Promise<void>;
 
   constructor(
-    trames: AsyncIterable<[string, Buffer]>,
-    maxEntrees: number,
-    maxOctets: number,
-    fermeture: () => Promise<void>,
+    frames: AsyncIterable<[string, Buffer]>,
+    maxEntries: number,
+    maxBytes: number,
+    closer: () => Promise<void>,
   ) {
-    this.iterateur = trames[Symbol.asyncIterator]();
-    this.maxEntrees = maxEntrees;
-    this.maxOctets = maxOctets;
-    this.fermeture = fermeture;
+    this.iterator = frames[Symbol.asyncIterator]();
+    this.maxEntries = maxEntries;
+    this.maxBytes = maxBytes;
+    this.closer = closer;
   }
 
-  async ouvrir(): Promise<void> {
-    const r = await this.iterateur.next();
-    const [genre, corps] = r.done ? ["", Buffer.alloc(0)] : r.value;
-    const d = genre === "J" ? objetJson(corps) : null;
+  async open(): Promise<void> {
+    const r = await this.iterator.next();
+    const [kind, body] = r.done ? ["", Buffer.alloc(0)] : r.value;
+    const d = kind === "J" ? jsonObject(body) : null;
     this.debut = parseFrame(archiveStartSchema, d, "début d'archive attendu");
   }
 
   fermer(): Promise<void> {
-    return this.fermeture();
+    return this.closer();
   }
 
   async *[Symbol.asyncIterator](): AsyncGenerator<Buffer | ArchiveEntry | ArchiveNote> {
-    let entrees = 0;
+    let entries = 0;
     let jsonTotal = 0;
-    let reste: number | null = null;
-    const maxJson = (this.maxEntrees || 20000) * 1024 + (64 << 20);
-    for (let r = await this.iterateur.next(); !r.done; r = await this.iterateur.next()) {
-      const [genre, corps] = r.value;
-      if (genre === "D") {
-        if (reste !== null) {
-          reste -= corps.length;
-          if (reste < 0) throw new AgentError("bad_response", "plus d'octets que la taille annoncée");
+    let remaining: number | null = null;
+    const maxJson = (this.maxEntries || 20000) * 1024 + (64 << 20);
+    for (let r = await this.iterator.next(); !r.done; r = await this.iterator.next()) {
+      const [kind, body] = r.value;
+      if (kind === "D") {
+        if (remaining !== null) {
+          remaining -= body.length;
+          if (remaining < 0) throw new AgentError("bad_response", "plus d'octets que la taille annoncée");
         }
-        yield corps;
+        yield body;
         continue;
       }
-      jsonTotal += corps.length;
+      jsonTotal += body.length;
       if (jsonTotal > maxJson) throw new AgentError("bad_response", "trop de trames JSON");
-      const raw = objetJson(corps);
+      const raw = jsonObject(body);
       if (raw === null) throw new AgentError("bad_response", "trame JSON invalide");
       const d = readLine(raw, archiveDoneSchema, archiveItemSchema, "trame JSON invalide");
       if ("error" in d) throw new AgentError(safeSlice(d.error, 0, 64), safeSlice(d.message, 0, 500));
       if ("done" in d) {
-        this.fin = bilanArchive(d);
+        this.fin = archiveReport(d);
         return;
       }
       if ("entry" in d) {
-        entrees++;
-        if (this.maxEntrees && entrees > this.maxEntrees)
+        entries++;
+        if (this.maxEntries && entries > this.maxEntries)
           throw new AgentError("bad_response", "plus d'entrées que demandé");
-        entreeValide(d, this.maxOctets);
-        reste = d.kind === "file" ? Number(d.size) : null;
+        checkEntry(d, this.maxBytes);
+        remaining = d.kind === "file" ? Number(d.size) : null;
       }
       yield d;
     }
@@ -523,32 +523,32 @@ class ArchiveEnFlux implements ArchiveAgent {
   }
 }
 
-interface Connexion {
+interface Connection {
   readonly client: Client;
-  fermer(): Promise<void>;
+  close(): Promise<void>;
 }
 
-/** Socket saisi sans suivre de lien (`O_PATH|O_NOFOLLOW`), vérifié (`S_ISSOCK`) et joint par /proc/self/fd/N. */
-function connexion(socket: string, attenteS: number): Connexion {
+/** Socket taken without following a link (`O_PATH|O_NOFOLLOW`), checked (`S_ISSOCK`) and reached through /proc/self/fd/N. */
+function connect(socket: string, idleTimeoutS: number): Connection {
   let fd: number;
   try {
-    fd = saisirSocket(socket);
+    fd = grabSocket(socket);
   } catch {
     throw new Absent();
   }
   const client = new Client("http://agent", {
     socketPath: `/proc/self/fd/${fd}`,
     connect: { timeout: 5_000 },
-    headersTimeout: attenteS * 1000,
-    bodyTimeout: attenteS * 1000,
+    headersTimeout: idleTimeoutS * 1000,
+    bodyTimeout: idleTimeoutS * 1000,
     keepAliveTimeout: 1_000,
   });
-  let ouvert = true;
+  let isOpen = true;
   return {
     client,
-    async fermer() {
-      if (!ouvert) return;
-      ouvert = false;
+    async close() {
+      if (!isOpen) return;
+      isOpen = false;
       try {
         await client.destroy();
       } finally {
@@ -559,21 +559,21 @@ function connexion(socket: string, attenteS: number): Connexion {
 }
 
 /** Connection error (request not sent). */
-function estErreurConnexion(e: unknown): boolean {
+function isConnectError(e: unknown): boolean {
   const x = e as { syscall?: unknown; code?: unknown } | null;
   return x?.syscall === "connect" || x?.code === "ECONNREFUSED" || x?.code === "ENOENT";
 }
 
 /** Name of a timeout (`ConnectTimeout`, `ReadTimeout`), `null` if it is not one. */
-function nomDelai(e: unknown): string | null {
+function timeoutName(e: unknown): string | null {
   const code = (e as { code?: unknown } | null)?.code;
   if (code === "UND_ERR_CONNECT_TIMEOUT") return "ConnectTimeout";
   if (code === "UND_ERR_HEADERS_TIMEOUT" || code === "UND_ERR_BODY_TIMEOUT") return "ReadTimeout";
   return null;
 }
 
-function nomTransport(e: unknown): string {
-  if (estErreurConnexion(e)) return "ConnectError";
+function transportName(e: unknown): string {
+  if (isConnectError(e)) return "ConnectError";
   const code = (e as { code?: unknown } | null)?.code;
   if (code === "UND_ERR_SOCKET" || code === "ECONNRESET" || code === "EPIPE") return "ReadError";
   return "RemoteProtocolError";
@@ -583,96 +583,96 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** Abandonne un corps de réponse sans lever d'erreur non captée. */
-export function jeterCorps(corps: { on(e: "error", f: () => void): unknown; destroy(): unknown }): void {
-  corps.on("error", () => undefined);
-  corps.destroy();
+/** Drops a response body without raising an uncaught error. */
+export function discardBody(body: { on(e: "error", f: () => void): unknown; destroy(): unknown }): void {
+  body.on("error", () => undefined);
+  body.destroy();
 }
 
-/** `_borne` : corps entier, jamais plus de `maxi` octets. */
-export async function lireBorne(blocs: AsyncIterable<Uint8Array>, maxi: number): Promise<Buffer> {
-  const morceaux: Buffer[] = [];
+/** `_borne`: whole body, never more than `max` bytes. */
+export async function readBounded(chunks: AsyncIterable<Uint8Array>, max: number): Promise<Buffer> {
+  const parts: Buffer[] = [];
   let n = 0;
-  for await (const b of blocs) {
+  for await (const b of chunks) {
     n += b.length;
-    if (n > maxi) throw new AgentError("too_large", `réponse de plus de ${maxi} octets`);
-    morceaux.push(Buffer.from(b));
+    if (n > max) throw new AgentError("too_large", `réponse de plus de ${max} octets`);
+    parts.push(Buffer.from(b));
   }
-  return Buffer.concat(morceaux);
+  return Buffer.concat(parts);
 }
 
-/** Corps prêt à envoyer : taille annoncée (Content-Length) et source rejouable une fois. */
-interface CorpsPret {
-  readonly taille: number;
-  corps(): Buffer | Readable;
-  nettoyer(): Promise<void>;
+/** Body ready to send: announced size (Content-Length) and a source that can be replayed once. */
+interface PreparedBody {
+  readonly size: number;
+  body(): Buffer | Readable;
+  cleanup(): Promise<void>;
 }
 
-async function* parBlocs(
+async function* inChunks(
   source: AsyncIterable<Uint8Array>,
-  taille: number,
-  rapport?: (n: number) => void,
+  size: number,
+  report?: (n: number) => void,
 ): AsyncGenerator<Buffer> {
-  let reste = taille;
-  for await (const brut of source) {
-    if (reste <= 0) return;
-    const b = Buffer.from(brut.subarray(0, reste));
-    reste -= b.length;
-    rapport?.(b.length);
+  let remaining = size;
+  for await (const raw of source) {
+    if (remaining <= 0) return;
+    const b = Buffer.from(raw.subarray(0, remaining));
+    remaining -= b.length;
+    report?.(b.length);
     yield b;
   }
 }
 
-function estFichierEnvoi(d: DonneesEnvoi): d is { readonly chemin: string; readonly debut?: number } {
+function isFileUpload(d: DonneesEnvoi): d is { readonly chemin: string; readonly debut?: number } {
   return typeof d === "object" && "chemin" in d && typeof d.chemin === "string";
 }
 
-function estFluxEnvoi(
+function isStreamUpload(
   d: DonneesEnvoi,
 ): d is { readonly flux: AsyncIterable<Uint8Array>; readonly taille: number } {
   return typeof d === "object" && "flux" in d && "taille" in d;
 }
 
-/** `_corps_envoi` : octets tels quels, fichier lu par blocs de 1 Mio depuis `debut`, flux de taille connue, ou flux nu recopié dans un temporaire 0600. */
-async function corpsEnvoi(d: DonneesEnvoi, rapport?: (n: number) => void): Promise<CorpsPret> {
+/** `_corps_envoi`: bytes as they are, a file read by 1 MiB blocks from `debut`, a stream of known size, or a bare stream copied to a 0600 temporary file. */
+async function prepareBody(d: DonneesEnvoi, report?: (n: number) => void): Promise<PreparedBody> {
   if (d instanceof Uint8Array) {
     const b = Buffer.from(d.buffer, d.byteOffset, d.byteLength);
-    rapport?.(b.length);
-    return { taille: b.length, corps: () => b, nettoyer: async () => undefined };
+    report?.(b.length);
+    return { size: b.length, body: () => b, cleanup: async () => undefined };
   }
-  if (estFichierEnvoi(d)) {
-    const debut = d.debut ?? 0;
-    const taille = Math.max(0, statSync(d.chemin).size - debut);
+  if (isFileUpload(d)) {
+    const start = d.debut ?? 0;
+    const size = Math.max(0, statSync(d.chemin).size - start);
     return {
-      taille,
-      corps: () =>
-        taille === 0
+      size,
+      body: () =>
+        size === 0
           ? Buffer.alloc(0)
           : Readable.from(
-              parBlocs(createReadStream(d.chemin, { start: debut, highWaterMark: 1 << 20 }), taille, rapport),
+              inChunks(createReadStream(d.chemin, { start: start, highWaterMark: 1 << 20 }), size, report),
             ),
-      nettoyer: async () => undefined,
+      cleanup: async () => undefined,
     };
   }
-  if (estFluxEnvoi(d)) {
-    const flux = Readable.from(parBlocs(d.flux, d.taille, rapport));
-    return { taille: d.taille, corps: () => flux, nettoyer: async () => undefined };
+  if (isStreamUpload(d)) {
+    const stream = Readable.from(inChunks(d.flux, d.taille, report));
+    return { size: d.taille, body: () => stream, cleanup: async () => undefined };
   }
-  const dossier = await mkdtemp(path.join(tmpdir(), "elpis-envoi-"));
-  const fichier = path.join(dossier, "corps");
+  const dir = await mkdtemp(path.join(tmpdir(), "elpis-envoi-"));
+  const file = path.join(dir, "corps");
   try {
-    const h = await open(fichier, "wx", 0o600);
+    const h = await open(file, "wx", 0o600);
     try {
       for await (const b of d) await h.write(b);
     } finally {
       await h.close();
     }
   } catch (e) {
-    await rm(dossier, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true });
     throw e;
   }
-  const pret = await corpsEnvoi({ chemin: fichier }, rapport);
-  return { ...pret, nettoyer: () => rm(dossier, { recursive: true, force: true }) };
+  const prepared = await prepareBody({ chemin: file }, report);
+  return { ...prepared, cleanup: () => rm(dir, { recursive: true, force: true }) };
 }
 
 /** The fields of a refusal body that fit their schema; one that does not is dropped and named in a warning, so the code of the refusal never gets lost. */
@@ -684,111 +684,111 @@ function parseRefusal(d: Dict): z.infer<typeof refusalSchema> {
   return refusalSchema.parse(Object.fromEntries(Object.entries(d).filter(([k]) => !bad.has(k))));
 }
 
-/** `_refus` : réponse ≥ 400 traduite en `AgentError` (code, message et données bornés). */
-async function refus(statut: number, corps: AsyncIterable<Uint8Array>): Promise<never> {
-  let brut: Buffer = Buffer.alloc(0);
+/** `_refus`: a reply ≥ 400 turned into an `AgentError` (bounded code, message and data). */
+async function throwRefusal(status: number, body: AsyncIterable<Uint8Array>): Promise<never> {
+  let raw: Buffer = Buffer.alloc(0);
   try {
-    brut = await lireBorne(corps, PETIT);
+    raw = await readBounded(body, SMALL);
   } catch (e) {
     if (!(e instanceof AgentError)) throw e;
   }
-  const d = objetJson(brut);
+  const d = jsonObject(raw);
   const { error, message, ...extras } = d === null ? {} : parseRefusal(d);
   throw new AgentError(
-    safeSlice(error || `http_${statut}`, 0, 64),
+    safeSlice(error || `http_${status}`, 0, 64),
     safeSlice(message ?? "", 0, 500),
-    statut,
+    status,
     extras,
   );
 }
 
-/** Verrou asynchrone (un démarrage d'agent à la fois). */
-class Verrou {
+/** Asynchronous lock (one agent startup at a time). */
+class Mutex {
   private queue: Promise<void> = Promise.resolve();
 
-  async avec<T>(f: () => Promise<T>): Promise<T> {
-    const avant = this.queue;
-    let liberer = (): void => undefined;
+  async run<T>(f: () => Promise<T>): Promise<T> {
+    const previous = this.queue;
+    let release = (): void => undefined;
     this.queue = new Promise<void>((ok) => {
-      liberer = ok;
+      release = ok;
     });
-    await avant;
+    await previous;
     try {
       return await f();
     } finally {
-      liberer();
+      release();
     }
   }
 }
 
-interface OptionsFlux {
-  readonly passif?: boolean;
-  readonly delaiS?: number;
-  readonly sansActivite?: boolean;
-  readonly attenteS?: number;
+interface StreamOptions {
+  readonly passive?: boolean;
+  readonly timeoutS?: number;
+  readonly noActivity?: boolean;
+  readonly idleTimeoutS?: number;
   readonly params?: Record<string, string | number>;
   readonly json?: unknown;
-  readonly corps?: CorpsPret;
+  readonly body?: PreparedBody;
 }
 
-/** Réponse ouverte : en-têtes lus, corps à lire dans la borne totale de l'opération, `fermer()` en `finally`. */
-interface FluxOuvert {
-  readonly entetes: Dispatcher.ResponseData["headers"];
-  corps(): AsyncGenerator<Buffer>;
-  fermer(): Promise<void>;
+/** Open reply: headers read, body to read within the total bound of the operation, `close()` in `finally`. */
+interface OpenStream {
+  readonly headers: Dispatcher.ResponseData["headers"];
+  body(): AsyncGenerator<Buffer>;
+  close(): Promise<void>;
 }
 
-function versBuffer(b: unknown): Buffer {
+function toBuffer(b: unknown): Buffer {
   return Buffer.isBuffer(b) ? b : Buffer.from(b as Uint8Array);
 }
 
-/** Lecture du corps, ses erreurs traduites comme celles de l'envoi. */
-async function* lectureTraduite(
-  corps: AsyncIterable<unknown>,
-  traduire: (e: unknown) => AgentError,
+/** Reading of the body, its errors translated like those of the request. */
+async function* translatedRead(
+  body: AsyncIterable<unknown>,
+  translate: (e: unknown) => AgentError,
 ): AsyncGenerator<Buffer> {
   try {
-    for await (const b of corps) yield versBuffer(b);
+    for await (const b of body) yield toBuffer(b);
   } catch (e) {
     if (e instanceof AgentError) throw e;
-    throw traduire(e);
+    throw translate(e);
   }
 }
 
-/** Échec de `promesse` quand `signal` s'abaisse (l'attente seule est abandonnée, comme une annulation asyncio). */
-function course<T>(promesse: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(new DelaiDepasse());
+/** Fails `promise` when `signal` aborts (only the wait is dropped, like an asyncio cancellation). */
+function raceAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(new DeadlineExceeded());
   return new Promise<T>((ok, ko) => {
-    const surArret = (): void => ko(new DelaiDepasse());
-    signal.addEventListener("abort", surArret, { once: true });
-    promesse.then(
+    const onAbort = (): void => ko(new DeadlineExceeded());
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
       (v) => {
-        signal.removeEventListener("abort", surArret);
+        signal.removeEventListener("abort", onAbort);
         ok(v);
       },
       (e: unknown) => {
-        signal.removeEventListener("abort", surArret);
+        signal.removeEventListener("abort", onAbort);
         ko(e instanceof Error ? e : new Error(String(e)));
       },
     );
   });
 }
 
-function requete(route: string, params?: Record<string, string | number>): string {
+function withQuery(route: string, params?: Record<string, string | number>): string {
   if (!params) return route;
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) q.set(k, String(v));
   return `${route}?${q.toString()}`;
 }
 
-/** L'agent d'UN bac à sable ; `bac` : `sandboxPath` (`P/work`), `status`, `ensureRunning`, `startAgent` (UserSandbox). */
+/** The agent of ONE sandbox; `sandbox`: `sandboxPath` (`P/work`), `status`, `ensureRunning`, `startAgent` (UserSandbox). */
 export class AgentClient implements AgentBac {
   readonly socketPath: string;
   private versionOk = false;
-  private relance = false;
-  private echecJusqua = 0;
-  private echecCause = "";
-  private readonly verrou = new Verrou();
+  private relaunched = false;
+  private failedUntil = 0;
+  private failureCause = "";
+  private readonly mutex = new Mutex();
   private readonly bac: BacPourAgent;
 
   constructor(bac: BacPourAgent) {
@@ -800,29 +800,29 @@ export class AgentClient implements AgentBac {
     return this.bac;
   }
 
-  /** Dossier du relais Git de l'hôte (`RELAY_DIR`, frère des comptes), monté sur `RELAY_MOUNT`. */
+  /** Folder of the host's Git relay (`RELAY_DIR`, next to the accounts), mounted on `RELAY_MOUNT`. */
   get relayDir(): string {
     return path.posix.join(path.posix.dirname(path.posix.dirname(this.bac.sandboxPath)), RELAY_DIR);
   }
 
   hello(): Promise<Hello> {
-    return this.json("GET", "/v1/hello", PETIT, helloSchema, "réponse de hello invalide");
+    return this.json("GET", "/v1/hello", SMALL, helloSchema, "réponse de hello invalide");
   }
 
   async stat(
     paths: Iterable<string>,
     o: { hash?: boolean; hashMax?: number; passive?: boolean } = {},
   ): Promise<StatEntry[]> {
-    const chemins = [...paths];
-    const maxi = PETIT + chemins.reduce((n, c) => n + 6 * Array.from(c).length + 512, 0);
-    const d = await this.json("POST", "/v1/stat", maxi, statReplySchema, "réponse de stat invalide", {
-      passif: o.passive ?? false,
-      json: { paths: chemins, hash: o.hash ?? false, hash_max: o.hashMax ?? 64 << 20 },
+    const relPaths = [...paths];
+    const max = SMALL + relPaths.reduce((n, c) => n + 6 * Array.from(c).length + 512, 0);
+    const d = await this.json("POST", "/v1/stat", max, statReplySchema, "réponse de stat invalide", {
+      passive: o.passive ?? false,
+      json: { paths: relPaths, hash: o.hash ?? false, hash_max: o.hashMax ?? 64 << 20 },
     });
     return d.entries;
   }
 
-  /** `expect*` : la version lue (taille, mtime, inode) doit être celle-là, sinon `changed`. */
+  /** `expect*`: the version read (size, mtime, inode) must be that one, else `changed`. */
   async read(
     p: string,
     o: {
@@ -836,33 +836,33 @@ export class AgentClient implements AgentBac {
   ): Promise<AgentRead> {
     const maxBytes = o.maxBytes ?? 64 << 20;
     const params: Record<string, string | number> = {
-      path: chemin(p),
+      path: utf8Path(p),
       offset: o.offset ?? 0,
       max: maxBytes,
     };
-    for (const [cle, val] of [
+    for (const [key, val] of [
       ["length", o.length],
       ["expect_size", o.expectSize],
       ["expect_mtime_ns", o.expectMtimeNs],
       ["expect_ino", o.expectIno],
     ] as const)
-      if (val !== undefined) params[cle] = val;
-    const flux = await this.ouvrir("GET", "/v1/read", { params });
+      if (val !== undefined) params[key] = val;
+    const stream = await this.open("GET", "/v1/read", { params });
     try {
-      const data = await lireBorne(flux.corps(), maxBytes);
-      const brut = flux.entetes["x-elpis-stat"];
+      const data = await readBounded(stream.body(), maxBytes);
+      const raw = stream.headers["x-elpis-stat"];
       const stat = parseFrame(
         readStatSchema,
-        typeof brut === "string" ? objetJson(Buffer.from(brut, "latin1")) : null,
+        typeof raw === "string" ? jsonObject(Buffer.from(raw, "latin1")) : null,
         "état de lecture invalide",
       );
       return { data, stat };
     } finally {
-      await flux.fermer();
+      await stream.close();
     }
   }
 
-  /** `kinds`, `nameGlob`, `nameContains` : seules ces entrées sont rendues (et comptées) ; tout est parcouru. */
+  /** `kinds`, `nameGlob`, `nameContains`: only those entries are returned (and counted); everything is walked. */
   async list(
     p = "",
     o: {
@@ -880,8 +880,8 @@ export class AgentClient implements AgentBac {
   ): Promise<AgentListing> {
     const maxEntries = o.maxEntries ?? 20000;
     const entries: ListEntry[] = [];
-    const flux = await this.ouvrir("POST", "/v1/list", {
-      passif: o.passive ?? false,
+    const stream = await this.open("POST", "/v1/list", {
+      passive: o.passive ?? false,
       json: {
         path: p,
         depth: o.depth ?? 1,
@@ -896,16 +896,16 @@ export class AgentClient implements AgentBac {
       },
     });
     try {
-      for await (const obj of lignesNdjson(flux.corps(), (1 << 20) + maxEntries * 1024)) {
+      for await (const obj of ndjsonLines(stream.body(), (1 << 20) + maxEntries * 1024)) {
         const f = readLine(obj, listDoneSchema, listEntrySchema, "ligne de liste invalide");
         if ("error" in f) throw new AgentError(f.error, f.message);
         if ("done" in f) return { entries, truncated: f.truncated, errors: f.errors };
         if (entries.length >= maxEntries) throw new AgentError("bad_response", "plus d'entrées que demandé");
-        if (!relSous(f.path, p)) throw new AgentError("bad_response", "chemin hors de la liste demandée");
+        if (!isUnder(f.path, p)) throw new AgentError("bad_response", "chemin hors de la liste demandée");
         entries.push(f);
       }
     } finally {
-      await flux.fermer();
+      await stream.close();
     }
     throw new AgentError("bad_response", "liste interrompue");
   }
@@ -915,9 +915,9 @@ export class AgentClient implements AgentBac {
     paths: readonly string[],
     o: { known?: Readonly<Record<string, string>>; hidden?: boolean; budget?: number; maxDir?: number } = {},
   ): Promise<TreeFolder[]> {
-    const flux = await this.ouvrir("POST", "/v1/tree", {
+    const stream = await this.open("POST", "/v1/tree", {
       json: {
-        paths: paths.map(chemin),
+        paths: paths.map(utf8Path),
         known: o.known ?? {},
         hidden: o.hidden ?? false,
         budget: o.budget ?? 0,
@@ -927,21 +927,21 @@ export class AgentClient implements AgentBac {
     });
     const folders: TreeFolder[] = [];
     try {
-      for await (const obj of lignesNdjson(flux.corps(), 64 << 20, 16 << 20)) {
+      for await (const obj of ndjsonLines(stream.body(), 64 << 20, 16 << 20)) {
         const f = readLine(obj, treeDoneSchema, treeFolderSchema, "ligne d'arbre invalide");
         if ("error" in f) throw new AgentError(f.error, f.message);
         if ("done" in f) return folders;
         const p = "dir" in f ? f.dir : f.gone;
-        if (p !== "" && !relSous(p, "")) throw new AgentError("bad_response", "dossier hors de /work");
+        if (p !== "" && !isUnder(p, "")) throw new AgentError("bad_response", "dossier hors de /work");
         folders.push(f);
       }
     } finally {
-      await flux.fermer();
+      await stream.close();
     }
     throw new AgentError("bad_response", "arbre interrompu");
   }
 
-  /** (lignes trouvées, bilan) dans les fichiers `paths` ; `filesOnly` : un `{"file"}` par fichier trouvé. */
+  /** (matched lines, report) in the files `paths`; `filesOnly`: one `{"file"}` per matching file. */
   async grep(
     paths: Iterable<string>,
     needle: string,
@@ -957,16 +957,16 @@ export class AgentClient implements AgentBac {
       maxLine?: number;
     } = {},
   ): Promise<[GrepFound[], GrepSummary]> {
-    const chemins = [...paths];
-    const demandes = new Set(chemins);
+    const relPaths = [...paths];
+    const requested = new Set(relPaths);
     const maxHits = o.maxHits ?? 2000;
     const width = o.width ?? 260;
     const context = o.context ?? 0;
     const maxLine = o.maxLine ?? 20000;
-    const trouves: GrepFound[] = [];
-    const flux = await this.ouvrir("POST", "/v1/grep", {
+    const found: GrepFound[] = [];
+    const stream = await this.open("POST", "/v1/grep", {
       json: {
-        paths: chemins,
+        paths: relPaths,
         needle,
         ignore_case: o.ignoreCase ?? true,
         max_file_bytes: o.maxFileBytes ?? 20 << 20,
@@ -979,12 +979,12 @@ export class AgentClient implements AgentBac {
         max_line: maxLine,
       },
     });
-    const ligne = (context ? Math.max(width, maxLine + 2 * context) : width) * 6 + 1024;
+    const line = (context ? Math.max(width, maxLine + 2 * context) : width) * 6 + 1024;
     try {
-      for await (const obj of lignesNdjson(
-        flux.corps(),
-        (1 << 20) + maxHits * ligne,
-        Math.max(LIGNE_MAX, ligne),
+      for await (const obj of ndjsonLines(
+        stream.body(),
+        (1 << 20) + maxHits * line,
+        Math.max(LINE_MAX, line),
       )) {
         const f = readLine(
           obj,
@@ -993,57 +993,57 @@ export class AgentClient implements AgentBac {
           "ligne de recherche invalide",
         );
         if ("error" in f) throw new AgentError(f.error, f.message);
-        if ("done" in f) return [trouves, f];
+        if ("done" in f) return [found, f];
         if ("started" in f) continue;
-        if (trouves.length >= maxHits) throw new AgentError("bad_response", "plus de lignes que demandé");
-        if (!demandes.has(f.file)) throw new AgentError("bad_response", "fichier non demandé");
-        trouves.push(f);
+        if (found.length >= maxHits) throw new AgentError("bad_response", "plus de lignes que demandé");
+        if (!requested.has(f.file)) throw new AgentError("bad_response", "fichier non demandé");
+        found.push(f);
       }
     } finally {
-      await flux.fermer();
+      await stream.close();
     }
     throw new AgentError("bad_response", "recherche interrompue");
   }
 
-  /** {chemin: octets, ou `null` : absent, spécial, trop gros} des premiers fichiers, en un appel ; l'agent s'arrête avant `maxTotal`. */
+  /** {path: bytes, or `null`: absent, special, too large} of the first files, in one call; the agent stops before `maxTotal`. */
   async readMany(
     paths: Iterable<string>,
     o: { maxFile?: number; maxTotal?: number; passive?: boolean } = {},
   ): Promise<Map<string, Buffer | null>> {
-    const chemins = [...paths].map(chemin);
-    const demandes = new Set(chemins);
+    const relPaths = [...paths].map(utf8Path);
+    const requested = new Set(relPaths);
     const maxFile = o.maxFile ?? 1 << 20;
     const maxTotal = o.maxTotal ?? 32 << 20;
-    const rendu = new Map<string, Buffer | null>();
-    const maxi = (1 << 20) + chemins.length * 1024 + Math.floor((maxTotal * 4) / 3);
-    const flux = await this.ouvrir("POST", "/v1/readmany", {
-      passif: o.passive ?? false,
-      json: { paths: chemins, max_file: maxFile, max_total: maxTotal },
+    const result = new Map<string, Buffer | null>();
+    const max = (1 << 20) + relPaths.length * 1024 + Math.floor((maxTotal * 4) / 3);
+    const stream = await this.open("POST", "/v1/readmany", {
+      passive: o.passive ?? false,
+      json: { paths: relPaths, max_file: maxFile, max_total: maxTotal },
     });
     try {
-      for await (const obj of lignesNdjson(flux.corps(), maxi, LIGNE_MAX + Math.floor((maxFile * 4) / 3))) {
+      for await (const obj of ndjsonLines(stream.body(), max, LINE_MAX + Math.floor((maxFile * 4) / 3))) {
         const f = readLine(obj, readManyDoneSchema, readManyItemSchema, "ligne de lecture invalide");
         if ("error" in f) throw new AgentError(f.error, f.message);
-        if ("done" in f) return rendu;
+        if ("done" in f) return result;
         if ("started" in f) continue;
-        if (!demandes.has(f.path) || rendu.has(f.path))
+        if (!requested.has(f.path) || result.has(f.path))
           throw new AgentError("bad_response", "fichier non demandé");
         if (!("b64" in f)) {
-          rendu.set(f.path, null);
+          result.set(f.path, null);
           continue;
         }
         const data = base64Strict(f.b64);
         if (data === null) throw new AgentError("bad_response", "base64 invalide");
         if (data.length > maxFile) throw new AgentError("bad_response", "fichier plus gros que demandé");
-        rendu.set(f.path, data);
+        result.set(f.path, data);
       }
     } finally {
-      await flux.fermer();
+      await stream.close();
     }
     throw new AgentError("bad_response", "lecture interrompue");
   }
 
-  /** Écriture atomique ; préconditions vérifiées par l'agent au remplacement : `changed` / `exists` (412). */
+  /** Atomic write; preconditions checked by the agent at replacement: `changed` / `exists` (412). */
   async write(
     p: string,
     data: DonneesEnvoi,
@@ -1055,29 +1055,29 @@ export class AgentClient implements AgentBac {
       ifMtimeNs?: string;
     } = {},
   ): Promise<WriteResult> {
-    const corps = await corpsEnvoi(data);
+    const body = await prepareBody(data);
     try {
-      const params: Record<string, string | number> = { path: chemin(p), max: corps.taille };
+      const params: Record<string, string | number> = { path: utf8Path(p), max: body.size };
       if (o.mode !== undefined) params["mode"] = o.mode;
       if (o.parents) params["parents"] = 1;
       if (o.ifAbsent) params["if_absent"] = 1;
       if (o.ifSha256) params["if_sha256"] = o.ifSha256;
       if (o.ifMtimeNs !== undefined) params["if_mtime_ns"] = o.ifMtimeNs;
-      return await this.json("PUT", "/v1/write", PETIT, writeResultSchema, "réponse d'écriture invalide", {
+      return await this.json("PUT", "/v1/write", SMALL, writeResultSchema, "réponse d'écriture invalide", {
         params,
-        corps,
+        body,
       });
     } finally {
-      await corps.nettoyer();
+      await body.cleanup();
     }
   }
 
-  /** Relevé avant une commande : `{"id", "complete", "files"}` ; `allKinds` : liens et fichiers spéciaux aussi. */
+  /** Snapshot before a command: `{"id", "complete", "files"}`; `allKinds`: links and special files too. */
   changesBegin(
     skip: Iterable<string>,
     o: { maxEntries?: number; deadlineS?: number; allKinds?: boolean } = {},
   ): Promise<ChangesBegin> {
-    return this.json("POST", "/v1/changes/begin", PETIT, changesBeginSchema, "réponse de relevé invalide", {
+    return this.json("POST", "/v1/changes/begin", SMALL, changesBeginSchema, "réponse de relevé invalide", {
       json: {
         skip: [...skip],
         max_entries: o.maxEntries ?? 20000,
@@ -1087,7 +1087,7 @@ export class AgentClient implements AgentBac {
     });
   }
 
-  /** (fichiers changés depuis `changesBegin`, bilan `total` / `complete`) ; contenus `{"b64"}`, sinon `{"state"}`. */
+  /** (files changed since `changesBegin`, `total` / `complete` report); contents `{"b64"}`, else `{"state"}`. */
   async changesEnd(
     ident: string,
     o: { maxFiles?: number; maxBytes?: number; maxFile?: number } = {},
@@ -1095,71 +1095,71 @@ export class AgentClient implements AgentBac {
     const maxFiles = o.maxFiles ?? 200;
     const maxBytes = o.maxBytes ?? 32 << 20;
     const maxFile = o.maxFile ?? 5 << 20;
-    const vus: ChangedFile[] = [];
-    const maxi = (1 << 20) + maxFiles * 2048 + Math.floor((maxBytes * 4) / 3);
-    const ligne = LIGNE_MAX + 2 * (Math.floor((maxFile * 4) / 3) + 4);
-    const flux = await this.ouvrir("POST", "/v1/changes/end", {
+    const seen: ChangedFile[] = [];
+    const max = (1 << 20) + maxFiles * 2048 + Math.floor((maxBytes * 4) / 3);
+    const line = LINE_MAX + 2 * (Math.floor((maxFile * 4) / 3) + 4);
+    const stream = await this.open("POST", "/v1/changes/end", {
       json: { id: ident, max_files: maxFiles, max_bytes: maxBytes, max_file: maxFile },
     });
     try {
-      for await (const obj of lignesNdjson(flux.corps(), maxi, ligne)) {
+      for await (const obj of ndjsonLines(stream.body(), max, line)) {
         const f = readLine(obj, changesDoneSchema, changedFileSchema, "ligne de relevé invalide");
         if ("error" in f) throw new AgentError(f.error, f.message);
-        if ("done" in f) return [vus, f];
-        if (vus.length >= maxFiles) throw new AgentError("bad_response", "plus de fichiers que demandé");
-        if (!relSous(f.path, "")) throw new AgentError("bad_response", "chemin de relevé invalide");
-        vus.push(f);
+        if ("done" in f) return [seen, f];
+        if (seen.length >= maxFiles) throw new AgentError("bad_response", "plus de fichiers que demandé");
+        if (!isUnder(f.path, "")) throw new AgentError("bad_response", "chemin de relevé invalide");
+        seen.push(f);
       }
     } finally {
-      await flux.fermer();
+      await stream.close();
     }
     throw new AgentError("bad_response", "relevé interrompu");
   }
 
-  /** Ajoute `data` à la fin du fichier (`truncate` : le crée ou le vide d'abord) ; jamais rejoué une fois envoyé. */
+  /** Appends `data` to the file (`truncate`: creates or empties it first); never replayed once sent. */
   async append(
     p: string,
     data: DonneesEnvoi,
     o: { parents?: boolean; truncate?: boolean } = {},
   ): Promise<AppendResult> {
-    const corps = await corpsEnvoi(data);
+    const body = await prepareBody(data);
     try {
-      const params: Record<string, string | number> = { path: chemin(p), max: corps.taille };
+      const params: Record<string, string | number> = { path: utf8Path(p), max: body.size };
       if (o.parents) params["parents"] = 1;
       if (o.truncate) params["truncate"] = 1;
-      return await this.json("PUT", "/v1/append", PETIT, appendResultSchema, "réponse d'ajout invalide", {
+      return await this.json("PUT", "/v1/append", SMALL, appendResultSchema, "réponse d'ajout invalide", {
         params,
-        corps,
+        body,
       });
     } finally {
-      await corps.nettoyer();
+      await body.cleanup();
     }
   }
 
-  /** `mkdir`, `remove`, `rename`, `copy`, `chmod`, `du` ; suppression et copie attendues jusqu'à la borne d'une opération. */
+  /** `mkdir`, `remove`, `rename`, `copy`, `chmod`, `du`; removal and copy are awaited up to the bound of an operation. */
   fsop(op: string, args: Dict = {}): Promise<FsopResult> {
-    return this.json("POST", "/v1/fsop", PETIT, fsopResultSchema, "réponse d'opération invalide", {
+    return this.json("POST", "/v1/fsop", SMALL, fsopResultSchema, "réponse d'opération invalide", {
       json: { op, ...args },
       ...this.fsopWait(op, args),
     });
   }
 
-  /** `fsop clear` : vide /work, rend les entrées retirées et celles qui ont résisté. */
+  /** `fsop clear`: empties /work, returns the removed entries and those that resisted. */
   clear(): Promise<ClearResult> {
-    return this.json("POST", "/v1/fsop", PETIT, clearResultSchema, "réponse de vidage invalide", {
+    return this.json("POST", "/v1/fsop", SMALL, clearResultSchema, "réponse de vidage invalide", {
       json: { op: "clear" },
-      attenteS: reglagesAgent.delaiTotalS,
+      idleTimeoutS: agentSettings.totalTimeoutS,
     });
   }
 
-  private fsopWait(op: string, args: Dict): { attenteS?: number } {
-    if (op === "remove" || op === "copy") return { attenteS: reglagesAgent.delaiTotalS };
+  private fsopWait(op: string, args: Dict): { idleTimeoutS?: number } {
+    if (op === "remove" || op === "copy") return { idleTimeoutS: agentSettings.totalTimeoutS };
     if (op !== "du") return {};
     const d = args["deadline_s"];
-    return { attenteS: (typeof d === "number" && d !== 0 ? d : 10) + 10 };
+    return { idleTimeoutS: (typeof d === "number" && d !== 0 ? d : 10) + 10 };
   }
 
-  /** `git <args>` dans `cwd` (relatif à /work), sous l'UID du conteneur ; `relay` : réseau par le relais Git de l'hôte. */
+  /** `git <args>` in `cwd` (relative to /work), under the container UID; `relay`: network through the host's Git relay. */
   async git(
     cwd: string,
     args: Iterable<string>,
@@ -1173,32 +1173,32 @@ export class AgentClient implements AgentBac {
   ): Promise<ResultatGitAgent> {
     const timeoutS = o.timeoutS ?? 60;
     const maxOut = o.maxOut ?? 1 << 20;
-    const corps: Dict = { cwd: chemin(cwd), args: [...args], timeout_s: timeoutS, max_out: maxOut };
-    if (o.env && Object.keys(o.env).length) corps["env"] = o.env;
-    if (o.relay && Object.keys(o.relay).length) corps["relay"] = o.relay;
+    const body: Dict = { cwd: utf8Path(cwd), args: [...args], timeout_s: timeoutS, max_out: maxOut };
+    if (o.env && Object.keys(o.env).length) body["env"] = o.env;
+    if (o.relay && Object.keys(o.relay).length) body["relay"] = o.relay;
     const d = await this.json(
       "POST",
       "/v1/git",
-      12 * maxOut + PETIT,
+      12 * maxOut + SMALL,
       gitResultSchema,
       "résultat git mal formé",
       {
-        json: corps,
-        passif: o.passive ?? false,
-        attenteS: timeoutS + 30,
+        json: body,
+        passive: o.passive ?? false,
+        idleTimeoutS: timeoutS + 30,
       },
     );
     return { ...d, stdout: safeSlice(d.stdout, 0, maxOut), stderr: safeSlice(d.stderr, 0, maxOut) };
   }
 
-  /** Archive `zip`, `tgz` ou `raw` de `paths`, produite par l'agent ; `fermer()` à appeler en `finally`. Un zip porte l'heure locale de l'hôte. */
-  async archive(paths: readonly string[] = [""], o: OptionsArchive): Promise<ArchiveEnFlux> {
-    const chemins = paths.map(chemin);
+  /** `zip`, `tgz` or `raw` archive of `paths`, produced by the agent; call `fermer()` in `finally`. A zip carries the local time of the host. */
+  async archive(paths: readonly string[] = [""], o: OptionsArchive): Promise<ArchiveStream> {
+    const relPaths = paths.map(utf8Path);
     const format = o.format ?? "zip";
-    const maxi = o.maxBytes + Math.floor(o.maxBytes / 64) + o.maxFiles * 10240 + (1 << 20);
+    const max = o.maxBytes + Math.floor(o.maxBytes / 64) + o.maxFiles * 10240 + (1 << 20);
     const deadlineS = o.deadlineS ?? 30.0;
-    const corps: Dict = {
-      paths: chemins,
+    const body: Dict = {
+      paths: relPaths,
       base: o.base ?? "",
       prefix: o.prefix ?? "",
       format,
@@ -1209,32 +1209,32 @@ export class AgentClient implements AgentBac {
       max_files: o.maxFiles,
       deadline_s: deadlineS,
     };
-    if (format === "zip") corps["utc_offsets"] = decalagesHote();
-    const flux = await this.ouvrir("POST", "/v1/archive", {
-      delaiS: reglagesAgent.delaiFluxS,
-      attenteS: Math.max(reglagesAgent.attenteS, deadlineS + 30),
-      sansActivite: !(o.activity ?? true),
-      json: corps,
+    if (format === "zip") body["utc_offsets"] = hostOffsets();
+    const stream = await this.open("POST", "/v1/archive", {
+      timeoutS: agentSettings.streamTimeoutS,
+      idleTimeoutS: Math.max(agentSettings.idleTimeoutS, deadlineS + 30),
+      noActivity: !(o.activity ?? true),
+      json: body,
     });
     try {
-      const a = new ArchiveEnFlux(tramesArchive(flux.corps(), maxi), o.maxFiles, o.maxBytes, () =>
-        flux.fermer(),
+      const a = new ArchiveStream(archiveFrames(stream.body(), max), o.maxFiles, o.maxBytes, () =>
+        stream.close(),
       );
-      await a.ouvrir();
+      await a.open();
       return a;
     } catch (e) {
-      await flux.fermer();
+      await stream.close();
       throw e;
     }
   }
 
-  /** Remplace le contenu du dossier `path` par l'archive tar (gzip ou non) : bornes vérifiées par l'agent avant de toucher au contenu. */
+  /** Replaces the content of folder `path` with the tar archive (gzip or not): bounds checked by the agent before the content is touched. */
   async extract(p: string, data: DonneesEnvoi, o: OptionsExtraction): Promise<ExtractResult> {
-    const corps = await corpsEnvoi(data, o.onSent);
+    const body = await prepareBody(data, o.onSent);
     try {
       const params: Record<string, string | number> = {
-        path: chemin(p),
-        max: corps.taille,
+        path: utf8Path(p),
+        max: body.size,
         max_bytes: o.maxBytes,
         max_file: o.maxFile,
         max_members: o.maxMembers,
@@ -1244,24 +1244,24 @@ export class AgentClient implements AgentBac {
       return await this.json(
         "PUT",
         "/v1/extract",
-        PETIT,
+        SMALL,
         extractResultSchema,
         "réponse d'extraction invalide",
         {
           params,
-          corps,
-          delaiS: reglagesAgent.delaiArchiveS,
-          attenteS: reglagesAgent.delaiArchiveS,
+          body,
+          timeoutS: agentSettings.archiveTimeoutS,
+          idleTimeoutS: agentSettings.archiveTimeoutS,
         },
       );
     } finally {
-      await corps.nettoyer();
+      await body.cleanup();
     }
   }
 
-  // ── jobs de fond (shell_job) ───────────────────────────────────────────
+  // ── background jobs (shell_job) ───────────────────────────────────────
 
-  /** `POST /v1/jobs/start` : job de fond de l'agent (`bash -c` en nouvelle session, journal `.bg/job-<id>.log`) ; `chainDepth` écrit dans chacun de ses événements. */
+  /** `POST /v1/jobs/start`: background job of the agent (`bash -c` in a new session, log `.bg/job-<id>.log`); `chainDepth` is written in each of its events. */
   jobsStart(o: {
     id: string;
     command: string;
@@ -1271,11 +1271,11 @@ export class AgentClient implements AgentBac {
     wakeOn?: readonly string[];
     chainDepth?: number;
   }): Promise<JobStarted> {
-    return this.json("POST", "/v1/jobs/start", PETIT, jobStartedSchema, "réponse de lancement invalide", {
+    return this.json("POST", "/v1/jobs/start", SMALL, jobStartedSchema, "réponse de lancement invalide", {
       json: {
         id: o.id,
         command: o.command,
-        cwd: chemin(o.cwd ?? ""),
+        cwd: utf8Path(o.cwd ?? ""),
         env: { ...(o.env ?? {}) },
         label: o.label ?? "",
         wake_on: [...(o.wakeOn ?? [])],
@@ -1284,7 +1284,7 @@ export class AgentClient implements AgentBac {
     });
   }
 
-  /** `POST /v1/jobs/kill` : groupe et processus marqués arrêtés (KILL après la grâce), purge au besoin ; attendu au-delà de la grâce. */
+  /** `POST /v1/jobs/kill`: marked group and processes stopped (KILL after the grace), purged if asked; awaited past the grace. */
   jobsKill(o: {
     id: string;
     signal?: "TERM" | "KILL" | "INT";
@@ -1294,9 +1294,9 @@ export class AgentClient implements AgentBac {
     passive?: boolean;
   }): Promise<JobKilled> {
     const grace = o.graceS ?? 5;
-    return this.json("POST", "/v1/jobs/kill", PETIT, jobKilledSchema, "réponse d'arrêt invalide", {
-      passif: o.passive ?? false,
-      attenteS: grace + 30,
+    return this.json("POST", "/v1/jobs/kill", SMALL, jobKilledSchema, "réponse d'arrêt invalide", {
+      passive: o.passive ?? false,
+      idleTimeoutS: grace + 30,
       json: {
         id: o.id,
         signal: o.signal ?? "TERM",
@@ -1307,44 +1307,44 @@ export class AgentClient implements AgentBac {
     });
   }
 
-  /** `GET /v1/jobs/status` : un job (`id`), ou tous ceux que l'agent suit. */
+  /** `GET /v1/jobs/status`: one job (`id`), or all those the agent tracks. */
   async jobsStatus(id = "", o: { passive?: boolean } = {}): Promise<JobCard[]> {
     const d = await this.json("GET", "/v1/jobs/status", 1 << 20, jobsReplySchema, "liste de jobs attendue", {
-      passif: o.passive ?? false,
+      passive: o.passive ?? false,
       ...(id ? { params: { id } } : {}),
     });
     return readCards(d.jobs);
   }
 
-  /** `GET /v1/jobs/list` : jobs suivis et fiches de `.bg/` inconnues de l'agent. */
+  /** `GET /v1/jobs/list`: tracked jobs and the `.bg/` cards unknown to the agent. */
   async jobsList(o: { passive?: boolean } = {}): Promise<JobCard[]> {
     const d = await this.json("GET", "/v1/jobs/list", 4 << 20, jobsReplySchema, "liste de jobs attendue", {
-      passif: o.passive ?? false,
+      passive: o.passive ?? false,
     });
     return readCards(d.jobs);
   }
 
-  /** `POST /v1/jobs/watch` (toujours passif) : événements de seq > `sinceSeq` et bilan `{last_seq, running, reset}` ; signes de vie ignorés ; `arret` coupe l'attente. */
+  /** `POST /v1/jobs/watch` (always passive): events with seq > `sinceSeq` and report `{last_seq, running, reset}`; keep-alives ignored; `stop` cuts the wait. */
   async jobsWatch(
     sinceSeq: number,
-    o: { waitS?: number; arret?: AbortSignal } = {},
+    o: { waitS?: number; stop?: AbortSignal } = {},
   ): Promise<{ events: JobEvent[]; done: WatchEnd }> {
-    const attente = Math.max(0, Math.min(o.waitS ?? 25, 25));
-    if (o.arret?.aborted) throw new AgentError("cancelled", "veille arrêtée");
-    const flux = await this.ouvrir("POST", "/v1/jobs/watch", {
-      passif: true,
-      delaiS: attente + 30,
-      attenteS: 30,
-      json: { since_seq: sinceSeq, wait_s: attente },
+    const wait = Math.max(0, Math.min(o.waitS ?? 25, 25));
+    if (o.stop?.aborted) throw new AgentError("cancelled", "veille arrêtée");
+    const stream = await this.open("POST", "/v1/jobs/watch", {
+      passive: true,
+      timeoutS: wait + 30,
+      idleTimeoutS: 30,
+      json: { since_seq: sinceSeq, wait_s: wait },
     });
-    const couper = (): void => void flux.fermer();
-    o.arret?.addEventListener("abort", couper, { once: true });
+    const cut = (): void => void stream.close();
+    o.stop?.addEventListener("abort", cut, { once: true });
     const events: JobEvent[] = [];
     const filesLog = journalDe("files");
     let seen = 0;
     try {
-      if (o.arret?.aborted) throw new AgentError("cancelled", "veille arrêtée");
-      for await (const obj of lignesNdjson(flux.corps(), (1 << 20) + JOBS_LOT * 8192)) {
+      if (o.stop?.aborted) throw new AgentError("cancelled", "veille arrêtée");
+      for await (const obj of ndjsonLines(stream.body(), (1 << 20) + JOBS_BATCH * 8192)) {
         if (Object.hasOwn(obj, "error")) {
           const f = parseFrame(errorFrameSchema, obj, "ligne de veille invalide");
           throw new AgentError(f.error, f.message);
@@ -1353,17 +1353,17 @@ export class AgentClient implements AgentBac {
           const f = parseFrame(watchDoneSchema, obj, "ligne de veille invalide");
           return { events, done: { last_seq: f.last_seq, running: f.running, reset: f.reset } };
         }
-        if (++seen > JOBS_LOT) throw new AgentError("bad_response", "plus d'événements que permis");
+        if (++seen > JOBS_BATCH) throw new AgentError("bad_response", "plus d'événements que permis");
         // The events are read back from a file of the sandbox: one that does not parse is skipped, the cursor moves on with the end frame.
         const e = readOne(jobEventSchema, obj, "[files] agent job event skipped", filesLog);
         if (e !== null) events.push(e);
       }
     } catch (e) {
-      if (o.arret?.aborted) throw new AgentError("cancelled", "veille arrêtée");
+      if (o.stop?.aborted) throw new AgentError("cancelled", "veille arrêtée");
       throw e;
     } finally {
-      o.arret?.removeEventListener("abort", couper);
-      await flux.fermer();
+      o.stop?.removeEventListener("abort", cut);
+      await stream.close();
     }
     throw new AgentError("bad_response", "veille interrompue");
   }
@@ -1371,226 +1371,226 @@ export class AgentClient implements AgentBac {
   // ── transport ──────────────────────────────────────────────────────────
 
   private async json<T>(
-    methode: string,
+    method: string,
     route: string,
-    maxi: number,
+    max: number,
     schema: z.ZodType<T>,
     message: string,
-    o: OptionsFlux = {},
+    o: StreamOptions = {},
   ): Promise<T> {
-    const flux = await this.ouvrir(methode, route, o);
-    let brut: Buffer;
+    const stream = await this.open(method, route, o);
+    let raw: Buffer;
     try {
-      brut = await lireBorne(flux.corps(), maxi);
+      raw = await readBounded(stream.body(), max);
     } finally {
-      await flux.fermer();
+      await stream.close();
     }
-    const d = objetJson(brut);
+    const d = jsonObject(raw);
     if (d === null) throw new AgentError("bad_response", "objet JSON attendu");
     return parseFrame(schema, d, message);
   }
 
-  /** `_flux` : réponse (≥ 400 : `AgentError`) d'un agent démarré au besoin et de la bonne version ; un échec de CONNEXION est réessayé après démarrage, rien d'autre. */
-  private async ouvrir(methode: string, route: string, o: OptionsFlux): Promise<FluxOuvert> {
-    const passif = o.passif ?? false;
-    const delai = o.delaiS || reglagesAgent.delaiTotalS;
-    // Requête active : conteneur remis à jour des réglages d'abord (recréé s'ils ont changé ; rapide sinon).
-    if (!passif)
+  /** `_flux`: reply (≥ 400: `AgentError`) of an agent started if needed and of the right version; a CONNECTION failure is retried after a startup, nothing else. */
+  private async open(method: string, route: string, o: StreamOptions): Promise<OpenStream> {
+    const passive = o.passive ?? false;
+    const limitS = o.timeoutS || agentSettings.totalTimeoutS;
+    // Active request: the container is first brought up to the settings (recreated if they changed; fast otherwise).
+    if (!passive)
       try {
         await this.bac.ensureRunning();
       } catch (e) {
         throw new AgentError("container_down", safeSlice(message(e), 0, 300));
       }
-    if (!this.versionOk && route !== "/v1/hello") await this.verifierVersion(passif);
-    const entetes: Record<string, string> = { ...EN_TETES };
-    if (passif || o.sansActivite) Object.assign(entetes, PASSIF);
-    let corpsJson: Buffer | null = null;
+    if (!this.versionOk && route !== "/v1/hello") await this.checkVersion(passive);
+    const headers: Record<string, string> = { ...HEADERS };
+    if (passive || o.noActivity) Object.assign(headers, PASSIVE);
+    let jsonBody: Buffer | null = null;
     if (o.json !== undefined) {
-      corpsJson = Buffer.from(JSON.stringify(o.json), "utf-8");
-      entetes["content-type"] = "application/json";
+      jsonBody = Buffer.from(JSON.stringify(o.json), "utf-8");
+      headers["content-type"] = "application/json";
     }
-    if (o.corps) entetes["content-length"] = String(o.corps.taille);
-    const arret = new AbortController();
-    const minuterie = setTimeout(() => arret.abort(new DelaiDepasse()), delai * 1000);
-    minuterie.unref();
-    const delaiDepasse = (): AgentError => {
+    if (o.body) headers["content-length"] = String(o.body.size);
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(new DeadlineExceeded()), limitS * 1000);
+    timer.unref();
+    const timedOut = (): AgentError => {
       this.versionOk = false;
-      return new AgentError("timeout", `opération de plus de ${fixedText(delai, 0)} s`);
+      return new AgentError("timeout", `opération de plus de ${fixedText(limitS, 0)} s`);
     };
-    const traduire = (e: unknown, rendu: boolean): AgentError | "connexion" => {
-      if (arret.signal.aborted || e instanceof DelaiDepasse) return delaiDepasse();
-      const nom = nomDelai(e);
-      if (nom !== null) {
+    const translate = (e: unknown, result: boolean): AgentError | "connexion" => {
+      if (stop.signal.aborted || e instanceof DeadlineExceeded) return timedOut();
+      const name = timeoutName(e);
+      if (name !== null) {
         this.versionOk = false;
-        return new AgentError("timeout", `agent muet : ${nom}`);
+        return new AgentError("timeout", `agent muet : ${name}`);
       }
-      if (estErreurConnexion(e) && !rendu) return "connexion";
-      return new AgentError("transport", `${nomTransport(e)}: ${message(e)}`);
+      if (isConnectError(e) && !result) return "connexion";
+      return new AgentError("transport", `${transportName(e)}: ${message(e)}`);
     };
     try {
-      for (const essai of [1, 2]) {
-        let cx: Connexion;
+      for (const attempt of [1, 2]) {
+        let cx: Connection;
         try {
-          cx = connexion(this.socketPath, o.attenteS ?? reglagesAgent.attenteS);
+          cx = connect(this.socketPath, o.idleTimeoutS ?? agentSettings.idleTimeoutS);
         } catch {
-          if (essai === 2) throw new AgentError("agent_unavailable", "aucun agent à joindre");
-          await course(this.demarrer(passif), arret.signal);
+          if (attempt === 2) throw new AgentError("agent_unavailable", "aucun agent à joindre");
+          await raceAbort(this.startAgentProcess(passive), stop.signal);
           continue;
         }
         let r: Dispatcher.ResponseData;
         try {
           r = await cx.client.request({
-            path: requete(route, o.params),
-            method: methode as Dispatcher.HttpMethod,
-            headers: entetes,
-            body: corpsJson ?? o.corps?.corps() ?? null,
-            signal: arret.signal,
+            path: withQuery(route, o.params),
+            method: method as Dispatcher.HttpMethod,
+            headers: headers,
+            body: jsonBody ?? o.body?.body() ?? null,
+            signal: stop.signal,
           });
         } catch (e) {
-          await cx.fermer();
-          const t = traduire(e, false);
+          await cx.close();
+          const t = translate(e, false);
           if (t !== "connexion") throw t;
-          if (essai === 2) throw new AgentError("transport", `ConnectError: ${message(e)}`);
-          await course(this.demarrer(passif), arret.signal);
+          if (attempt === 2) throw new AgentError("transport", `ConnectError: ${message(e)}`);
+          await raceAbort(this.startAgentProcess(passive), stop.signal);
           continue;
         }
         if (r.statusCode >= 400) {
           try {
-            await refus(
+            await throwRefusal(
               r.statusCode,
-              lectureTraduite(r.body, (e) => traduire(e, true) as AgentError),
+              translatedRead(r.body, (e) => translate(e, true) as AgentError),
             );
           } finally {
-            await cx.fermer();
+            await cx.close();
           }
         }
-        const fermer = async (): Promise<void> => {
-          clearTimeout(minuterie);
-          jeterCorps(r.body);
-          await cx.fermer();
+        const close = async (): Promise<void> => {
+          clearTimeout(timer);
+          discardBody(r.body);
+          await cx.close();
         };
-        // Échéance atteinte sans fermer() de l'appelant : connexion et descripteur rendus quand même.
-        arret.signal.addEventListener("abort", () => void cx.fermer(), { once: true });
+        // Deadline reached without a close() from the caller: connection and descriptor are still released.
+        stop.signal.addEventListener("abort", () => void cx.close(), { once: true });
         return {
-          entetes: r.headers,
-          corps: () =>
-            lectureTraduite(r.body, (e) => {
-              const t = traduire(e, true);
+          headers: r.headers,
+          body: () =>
+            translatedRead(r.body, (e) => {
+              const t = translate(e, true);
               return t === "connexion" ? new AgentError("transport", `ConnectError: ${message(e)}`) : t;
             }),
-          fermer,
+          close,
         };
       }
       throw new AgentError("agent_unavailable", "aucun agent à joindre");
     } catch (e) {
-      clearTimeout(minuterie);
-      if (e instanceof DelaiDepasse) throw delaiDepasse();
+      clearTimeout(timer);
+      if (e instanceof DeadlineExceeded) throw timedOut();
       throw e;
     }
   }
 
-  /** `_sonder` : (`hello`, figé) sans démarrage ; `[null, false]` si personne n'écoute, `[null, true]` si un processus écoute sans répondre. */
-  private async sonder(): Promise<[Hello | null, boolean]> {
-    let cx: Connexion;
+  /** `_sonder`: (`hello`, stuck) without startup; `[null, false]` when nobody listens, `[null, true]` when a process listens without answering. */
+  private async probe(): Promise<[Hello | null, boolean]> {
+    let cx: Connection;
     try {
-      cx = connexion(this.socketPath, reglagesAgent.sondeS);
+      cx = connect(this.socketPath, agentSettings.probeS);
     } catch (e) {
       if (!(e instanceof Absent)) throw e;
       return [null, false];
     }
-    const signal = AbortSignal.timeout(reglagesAgent.sondeS * 1000);
+    const signal = AbortSignal.timeout(agentSettings.probeS * 1000);
     try {
       const r = await cx.client.request({
         path: "/v1/hello",
         method: "GET",
-        headers: { ...EN_TETES, ...PASSIF },
+        headers: { ...HEADERS, ...PASSIVE },
         signal,
       });
       if (r.statusCode !== 200) {
-        jeterCorps(r.body);
+        discardBody(r.body);
         return [null, false];
       }
-      return [readHello(objetJson(await lireBorne(r.body, PETIT))), false];
+      return [readHello(jsonObject(await readBounded(r.body, SMALL))), false];
     } catch (e) {
-      if (estErreurConnexion(e) && !signal.aborted) return [null, false];
+      if (isConnectError(e) && !signal.aborted) return [null, false];
       return [null, true];
     } finally {
-      await cx.fermer();
+      await cx.close();
     }
   }
 
-  /** `_demarrer` : agent lancé, conteneur démarré au besoin (sauf `passif`) ; un démarrage raté est mémorisé. */
-  private demarrer(passif = false): Promise<Hello> {
-    return this.verrou.avec(async () => {
-      const [d, fige] = await this.sonder();
+  /** `_demarrer`: agent launched, container started if needed (unless `passive`); a failed startup is remembered. */
+  private startAgentProcess(passive = false): Promise<Hello> {
+    return this.mutex.run(async () => {
+      const [d, stuck] = await this.probe();
       if (d !== null) return d;
-      if (performance.now() / 1000 < this.echecJusqua)
-        throw new AgentError("agent_unavailable", this.echecCause || "démarrage échoué il y a peu");
+      if (performance.now() / 1000 < this.failedUntil)
+        throw new AgentError("agent_unavailable", this.failureCause || "démarrage échoué il y a peu");
       let st: EtatBac;
       try {
-        st = await (passif ? this.bac.status() : this.bac.ensureRunning());
+        st = await (passive ? this.bac.status() : this.bac.ensureRunning());
       } catch (e) {
         throw new AgentError("container_down", safeSlice(message(e), 0, 300));
       }
       if (!st.running) throw new AgentError("container_down", "le conteneur de la sandbox ne tourne pas");
       try {
-        await this.bac.startAgent(fige);
+        await this.bac.startAgent(stuck);
       } catch (e) {
-        this.echecJusqua = performance.now() / 1000 + reglagesAgent.echecS;
-        this.echecCause = safeSlice(message(e), 0, 400) || "agent non démarré";
-        throw new AgentError("agent_unavailable", this.echecCause);
+        this.failedUntil = performance.now() / 1000 + agentSettings.failureMemoryS;
+        this.failureCause = safeSlice(message(e), 0, 400) || "agent non démarré";
+        throw new AgentError("agent_unavailable", this.failureCause);
       }
-      const echeance = performance.now() / 1000 + reglagesAgent.demarrageS;
+      const deadline = performance.now() / 1000 + agentSettings.startupS;
       for (;;) {
-        const [pret] = await this.sonder();
-        if (pret !== null) return pret;
-        if (performance.now() / 1000 > echeance) {
-          this.echecJusqua = performance.now() / 1000 + reglagesAgent.echecS;
-          this.echecCause =
+        const [prepared] = await this.probe();
+        if (prepared !== null) return prepared;
+        if (performance.now() / 1000 > deadline) {
+          this.failedUntil = performance.now() / 1000 + agentSettings.failureMemoryS;
+          this.failureCause =
             "l'agent n'a pas démarré à temps (image de la sandbox sans agent ou sans python3 ?)";
-          throw new AgentError("agent_unavailable", this.echecCause);
+          throw new AgentError("agent_unavailable", this.failureCause);
         }
         await dormir(50);
       }
     });
   }
 
-  /** `_verifier_version` : un agent d'une autre version est arrêté puis relancé, une fois par client. */
-  private async verifierVersion(passif = false): Promise<void> {
-    let d = (await this.sonder())[0] ?? (await this.demarrer(passif));
-    const attendue = versionAttendue();
-    await this.verrou.avec(async () => {
+  /** `_verifier_version`: an agent of another version is stopped then relaunched, once per client. */
+  private async checkVersion(passive = false): Promise<void> {
+    let d = (await this.probe())[0] ?? (await this.startAgentProcess(passive));
+    const expected = expectedVersion();
+    await this.mutex.run(async () => {
       if (this.versionOk) return;
       const version = d.version;
-      if (version !== attendue && !this.relance) {
-        this.relance = true;
+      if (version !== expected && !this.relaunched) {
+        this.relaunched = true;
         journalDe("sandbox").info(
-          `[agent] ${this.socketPath} : version ${safeSlice(version ?? "inconnue", 0, 32)}, attendue ${attendue} → relance`,
+          `[agent] ${this.socketPath} : version ${safeSlice(version ?? "inconnue", 0, 32)}, attendue ${expected} → relance`,
         );
-        await this.arreterAgent(version);
-        const echeance = performance.now() / 1000 + reglagesAgent.relanceS;
-        while (performance.now() / 1000 < echeance) {
-          if ((await this.sonder())[0] === null) break;
+        await this.shutdownAgent(version);
+        const deadline = performance.now() / 1000 + agentSettings.relaunchS;
+        while (performance.now() / 1000 < deadline) {
+          if ((await this.probe())[0] === null) break;
           await dormir(50);
         }
       }
     });
     if (!this.versionOk) {
-      d = (await this.sonder())[0] ?? (await this.demarrer(passif));
+      d = (await this.probe())[0] ?? (await this.startAgentProcess(passive));
       const version = d.version;
-      if (version !== attendue)
+      if (version !== expected)
         journalDe("sandbox").warn(
-          `[agent] ${this.socketPath} : agent du bac périmé (version ${safeSlice(version ?? "inconnue", 0, 32)}, attendue ${attendue}), toujours là après sa relance : la sandbox doit être relancée pour lancer l'agent de cette version, ses réponses d'ici là peuvent être refusées (code mis à jour sans redémarrage de l'app ?)`,
+          `[agent] ${this.socketPath} : agent du bac périmé (version ${safeSlice(version ?? "inconnue", 0, 32)}, attendue ${expected}), toujours là après sa relance : la sandbox doit être relancée pour lancer l'agent de cette version, ses réponses d'ici là peuvent être refusées (code mis à jour sans redémarrage de l'app ?)`,
         );
       this.versionOk = true;
     }
   }
 
-  /** `POST /v1/shutdown` (refusé si un autre processus l'a déjà remplacé) ; toute panne ignorée. */
-  private async arreterAgent(version: string | null): Promise<void> {
-    let cx: Connexion;
+  /** `POST /v1/shutdown` (refused if another process already replaced it); any failure ignored. */
+  private async shutdownAgent(version: string | null): Promise<void> {
+    let cx: Connection;
     try {
-      cx = connexion(this.socketPath, reglagesAgent.sondeS);
+      cx = connect(this.socketPath, agentSettings.probeS);
     } catch (e) {
       if (!(e instanceof Absent)) throw e;
       return;
@@ -1599,23 +1599,23 @@ export class AgentClient implements AgentBac {
       const r = await cx.client.request({
         path: "/v1/shutdown",
         method: "POST",
-        headers: { ...EN_TETES, "content-type": "application/json" },
+        headers: { ...HEADERS, "content-type": "application/json" },
         body: JSON.stringify({ if_version: version }),
-        signal: AbortSignal.timeout(reglagesAgent.sondeS * 1000),
+        signal: AbortSignal.timeout(agentSettings.probeS * 1000),
       });
-      jeterCorps(r.body);
+      discardBody(r.body);
     } catch (e) {
       journalDe("files").debug(
         `[files] agent shutdown request failed: ${e instanceof Error ? e.name : "error"}`,
       );
     } finally {
-      await cx.fermer();
+      await cx.close();
     }
   }
 }
 
-/** Événements au plus dans une réponse de `/v1/jobs/watch` (`_JOBS_VEILLE_LOT` de l'agent). */
-export const JOBS_LOT = 256;
+/** Most events in one reply of `/v1/jobs/watch` (`_JOBS_VEILLE_LOT` of the agent). */
+export const JOBS_BATCH = 256;
 
 /** Hello of an agent of any version: a version handshake must read the hello of an older agent, whose shape may differ; `version: null` is an unknown version, hence a relaunch. */
 type Hello = { readonly version: string | null };

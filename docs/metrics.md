@@ -47,7 +47,7 @@ computes all widgets **in parallel**, with a bounded count.
 `scopeHours()` / `scopeLabel()`. Instant gauges (RAM, disk,
 database size, engine state, live load) ignore it, rightly so.
 
-Three families in `apps/core/src/observability/providers/`: `moteur.ts`
+Three families in `apps/core/src/observability/providers/`: `engine.ts`
 (adoption, performance, system), `usage.ts` (consumption, attribution, operations — reads
 `usage_events` and `editor_routine_runs`), `outils.ts` (tools). Each `layout`
 entry carries `default` (membership in the **curated set** shown by default, see

@@ -7,12 +7,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, getUser } from "@elpis/auth";
-import { config, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { config, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { load, oublierManifeste } from "@elpis/mcp";
-import type { ConfigMcp } from "@elpis/mcp";
+import { load, forgetManifest } from "@elpis/mcp";
+import type { McpConfig } from "@elpis/mcp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { getChatTodos, upsertChat } from "../../src/chat/stockage";
@@ -21,7 +21,7 @@ import { familyCfg } from "../../src/tools/openapi";
 import { installerComptesMemoire } from "../../src/memory";
 import { MAX_MOTS_REQUETE, sessionSearch } from "../../src/memory/outil";
 import { sessionIndexMessages } from "../../src/memory/sessions";
-import { executerOutilMcp, poolMcp, resoudreClientMcp } from "../../src/tools/mcp/clients";
+import { runMcpTool, poolMcp, resolveMcpClient } from "../../src/tools/mcp/clients";
 import { toolTraits } from "../../src/tools/traits";
 import {
   creerServeurEnProcessus,
@@ -46,7 +46,7 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "alice", "mdp-alice", { isAdmin: 0 });
     await createUser(t.base, "bob", "mdp-bob", { isAdmin: 0 });
     uid = (await getUser(t.base, "alice"))?.id ?? 0;
@@ -93,7 +93,7 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
         },
       }),
     );
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       CONFIG_JSON_PATH: join(dossier, "config.json"),
       MEMORY_DIR: join(dossier, "mem"),
       MEMORY_MD_CHAR_LIMIT: config.MEMORY_MD_CHAR_LIMIT,
@@ -101,7 +101,7 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
     });
     invalidateConfigCache();
     vi.stubEnv("APP_MCP_MANIFEST", join(dossier, "mcp.json"));
-    oublierManifeste();
+    forgetManifest();
     installerComptesMemoire({ idUtilisateur: async (nom) => (await getUser(t.base, nom))?.id ?? null });
     creerServeurEnProcessus({ limiteDebit: null, limiteConcurrence: null });
     brancherFamillesDuCompte(t.base);
@@ -115,7 +115,7 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
       oublierServeurEnProcessus();
       installerComptesMemoire(null);
       vi.unstubAllEnvs();
-      oublierManifeste();
+      forgetManifest();
       restaurer?.();
       invalidateConfigCache();
       await t?.fermer();
@@ -130,7 +130,7 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
     args: Dict,
     meta: Dict | null = { username: "alice", chat_id: "c1" },
   ): Promise<Dict> {
-    const client = resoudreClientMcp(load().get(entree)?.clientCfg() ?? {});
+    const client = resolveMcpClient(load().get(entree)?.clientCfg() ?? {});
     if (client === null) throw new Error(`entrée ${entree} sans client`);
     const signal = new AbortController().signal;
     await client.connecter(signal);
@@ -148,7 +148,7 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
       ["elpis-todo", ["todowrite"]],
       ["elpis-memory", ["memory", "session_search"]],
     ] as const) {
-      const client = resoudreClientMcp(load().get(entree)?.clientCfg() ?? {});
+      const client = resolveMcpClient(load().get(entree)?.clientCfg() ?? {});
       await client?.connecter(signal);
       try {
         const outils = (await client?.listerOutils(signal)) ?? [];
@@ -318,14 +318,14 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
   });
 
   it("boucle : executerOutilMcp rend la charge utile JSON de chaque outil par le pool du process (todos gardés pour l'événement UI)", async () => {
-    const cfg = (entree: string): ConfigMcp => load().get(entree)?.clientCfg() ?? {};
+    const cfg = (entree: string): McpConfig => load().get(entree)?.clientCfg() ?? {};
     const outils = new Map([
       ["todowrite", cfg("elpis-todo")],
       ["memory", cfg("elpis-memory")],
     ]);
     const meta = { username: "alice", chat_id: "c1" };
     const todo = JSON.parse(
-      await executerOutilMcp(
+      await runMcpTool(
         outils,
         "todowrite",
         { todos: [{ content: "Boucle", status: "in_progress" }] },
@@ -335,7 +335,7 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
     expect(todo).toMatchObject({ ok: true, total: 1, persisted: true, in_progress: "Boucle" });
     expect(todo["todos"]).toEqual([{ content: "Boucle", status: "in_progress", priority: "medium" }]);
     const memoire = JSON.parse(
-      await executerOutilMcp(
+      await runMcpTool(
         outils,
         "memory",
         { action: "add", store: "memory", content: "Vu par la boucle" },
@@ -344,7 +344,7 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
     ) as Dict;
     expect(memoire).toMatchObject({ ok: true, action: "add", store: "memory" });
     const refus = JSON.parse(
-      await executerOutilMcp(outils, "memory", { action: "add" }, { meta, timeoutS: 30 }),
+      await runMcpTool(outils, "memory", { action: "add" }, { meta, timeoutS: 30 }),
     ) as Dict;
     expect(refus["ok"]).toBe(false);
     expect(String(refus["error"])).toBe("invalid_argument");

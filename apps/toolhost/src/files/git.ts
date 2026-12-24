@@ -18,21 +18,21 @@ import { readRepoUrl, serverKey } from "@elpis/common/repo-url";
 import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/sandbox/shared";
 import type { ProfilReseau } from "@elpis/sandbox/shared";
 import {
-  adresseCritique,
+  criticalAddress,
   blockRemoteUrlReason,
   hostAddressesRecent,
-  resoudreSysteme,
+  resolveSystem,
   surLaMachine,
 } from "@elpis/security";
-import type { HoteMachine, Resolveur, SousAgentHote } from "@elpis/security";
+import type { HoteMachine, Resolver, SousAgentHote } from "@elpis/security";
 
 import { firstNames, nulFields } from "../git/outputs";
 import { textLines } from "../mcp/fs/lines";
 import { AgentError } from "./agent";
 import type { AgentClient, ResultatGitAgent } from "./agent";
 import type { GitCredential } from "./git-credential-schema";
-import { avecTicket, basicAuth, montrer, RECEIVE, UPLOAD } from "./relais-git";
-import type { VerdictDepot } from "./relais-git";
+import { withTicket, basicAuth, displayUrl, RECEIVE, UPLOAD } from "./git-relay";
+import type { RepoVerdict } from "./git-relay";
 import { parseRepoUrl, ruleCovers, profileGitRule, RelayRefused } from "@elpis/sandbox/shared";
 import type { GitScope, GitRule } from "@elpis/sandbox/shared";
 
@@ -85,12 +85,12 @@ export interface CallbackAccount {
   readonly subagent?: SousAgentHote | null;
 }
 
-/** What the host asks the core (`ClientRappel`: /api/internal/git/*): it never opens the database; git credential and scopes of the git accounts, for the account of the signed envelope only. */
+/** What the host asks the core (`CallbackClient`: /api/internal/git/*): it never opens the database; git credential and scopes of the git accounts, for the account of the signed envelope only. */
 export interface GitSource {
   gitCredential(account: CallbackAccount, remoteUrl: string): Promise<GitCredential | null>;
   connectorScopes(account: CallbackAccount): Promise<GitScope[]>;
   /** Connectors created from a legacy credentials file, `-1` when the import failed, `IMPORT_KEPT` when hosts were refused; absent: file kept. */
-  importAncien?(account: CallbackAccount, data: Buffer): Promise<number>;
+  importLegacy?(account: CallbackAccount, data: Buffer): Promise<number>;
 }
 
 /** Protections of the network profile applied by the Git relay: local network, host machine, cloud metadata; `allowed`: `host[:port]` that escape the first two (servers chosen by the administrator). */
@@ -127,7 +127,7 @@ export function profileProtections(
 }
 
 /** Guard of a remote repo: reason for a refusal, or validated addresses to reach. */
-export type RepoGuard = (url: string) => Promise<VerdictDepot>;
+export type RepoGuard = (url: string) => Promise<RepoVerdict>;
 
 /** `git <args>` in `cwd` (relative to /work); `passive`: probe (a stopped container is left as it is, `container_down`). */
 export async function run(
@@ -251,10 +251,10 @@ export const overwriting = (files: readonly string[]): string =>
 /** Anti-SSRF guard of a repo (`critical_only`: LAN allowed, loopback and metadata not), then loopback, link-local and the container networks of the machine (the sandboxes) refused for ANY host, encapsulated IPv4 included; addresses kept for the connection. */
 export async function repoGuard(
   url: string,
-  resolve: Resolveur = resoudreSysteme,
+  resolve: Resolver = resolveSystem,
   machine: () => Promise<HoteMachine> = () => hostAddressesRecent(),
   protections: GitProtections = NO_PROTECTION,
-): Promise<VerdictDepot> {
+): Promise<RepoVerdict> {
   const h = await machine();
   let seen: string[] | null = null;
   const reason = await blockRemoteUrlReason(url, {
@@ -270,7 +270,7 @@ export async function repoGuard(
   const exempt = r !== null && [...protections.allowed].some((x) => serverKey(x, r.scheme) === r.host);
   const refused = (ip: AdresseIp): boolean => {
     const m = surLaMachine(ip, h);
-    if (adresseCritique(ip) || m.conteneurs) return true;
+    if (criticalAddress(ip) || m.conteneurs) return true;
     const v4 = ipv4Mappee(ip) ?? ip;
     const inside = (r: Reseau): boolean => r.version === v4.version && dansReseau(v4, r);
     // Shielded profile: no IPv6, as in the sandbox and for the browser relay.
@@ -326,7 +326,7 @@ export async function credential(
         : null;
   } catch (e) {
     journalDe("git").warn(
-      `[git] connector not resolved for ${montrer(url)}: ${e instanceof Error ? e.name : "error"}`,
+      `[git] connector not resolved for ${displayUrl(url)}: ${e instanceof Error ? e.name : "error"}`,
     );
     cred = null;
   }
@@ -376,7 +376,7 @@ export async function importLegacyCredentials(
   }
   let n: number;
   try {
-    n = (await source.importAncien?.({ user_id: uid, username }, data)) ?? -1;
+    n = (await source.importLegacy?.({ user_id: uid, username }, data)) ?? -1;
   } catch {
     n = -1;
   }
@@ -496,16 +496,16 @@ export async function runNetwork(
   const [user, token] = entered ? [entered.user, entered.token] : await credential(o.source, account, url);
   o.onCredential?.(token !== "");
   const service = o.pushRefs === undefined ? UPLOAD : RECEIVE;
-  return avecTicket(
+  return withTicket(
     agent.relayDir,
     {
       url: o.url,
       service,
       refs: o.pushRefs ?? [],
-      dureeS: timeoutS + 60,
+      durationS: timeoutS + 60,
       auth: token ? basicAuth(user, token) : "",
       authOnChallenge: entered !== null,
-      garde: () => guard(url),
+      guard: () => guard(url),
     },
     async (relay, relayRefusals, challenged) => {
       const d = await agent.git(cwd, [...args], {

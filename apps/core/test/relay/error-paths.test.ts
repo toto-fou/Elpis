@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { brancherJournal } from "@elpis/common";
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 import type { Base } from "@elpis/db";
 
 import { remplacerBase } from "../../src/base";
@@ -24,10 +24,10 @@ function manifeste(contenu: string): void {
   const chemin = join(dossier, `mcp-${Math.random().toString(16).slice(2)}.json`);
   writeFileSync(chemin, contenu, "utf-8");
   process.env["APP_MCP_MANIFEST"] = chemin;
-  oublierManifeste();
+  forgetManifest();
 }
 
-beforeEach(() => oublierManifeste());
+beforeEach(() => forgetManifest());
 afterEach(() => {
   warn.mockClear();
   error.mockClear();
@@ -36,7 +36,7 @@ afterEach(() => {
 afterAll(() => {
   if (precedent === undefined) delete process.env["APP_MCP_MANIFEST"];
   else process.env["APP_MCP_MANIFEST"] = precedent;
-  oublierManifeste();
+  forgetManifest();
   rmSync(dossier, { recursive: true, force: true });
 });
 

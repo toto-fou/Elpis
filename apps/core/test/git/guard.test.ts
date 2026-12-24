@@ -5,7 +5,7 @@ import type { AdresseIp, Reseau } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { gitGuard, gitGuardSettings } from "../../src/git/guard";
-import { adresseCritique } from "@elpis/security";
+import { criticalAddress } from "@elpis/security";
 
 const resolver =
   (addresses: string[], calls: string[] = []) =>
@@ -30,7 +30,7 @@ describe("gitGuard", () => {
       ["http://[fd00::5]:3000/x", "[fd00::5]:3000", null],
     ];
     for (const [url, host, reason] of cases)
-      expect((await gitGuard(url, { allowSchemes: ["https"], allowHosts: [host] })).motif, url).toBe(reason);
+      expect((await gitGuard(url, { allowSchemes: ["https"], allowHosts: [host] })).reason, url).toBe(reason);
   });
 
   it("host registered by name: resolved once, addresses kept, loopback or link-local refused", async () => {
@@ -38,16 +38,16 @@ describe("gitGuard", () => {
     const ok = await gitGuard("http://gitea.lan:3000/api", {
       allowSchemes: ["https"],
       allowHosts: ["gitea.lan:3000"],
-      resoudre: resolver(["10.0.0.7"], calls),
+      resolve: resolver(["10.0.0.7"], calls),
     });
-    expect(ok).toEqual({ motif: null, adresses: ["10.0.0.7"] });
+    expect(ok).toEqual({ reason: null, addresses: ["10.0.0.7"] });
     expect(calls).toEqual(["gitea.lan"]);
     const refusal = await gitGuard("http://gitea.lan/api", {
       allowSchemes: ["https"],
       allowHosts: ["gitea.lan"],
-      resoudre: resolver(["10.0.0.7", "127.0.0.1"]),
+      resolve: resolver(["10.0.0.7", "127.0.0.1"]),
     });
-    expect(refusal).toEqual({ motif: "resolves_to_blocked (127.0.0.1)", adresses: null });
+    expect(refusal).toEqual({ reason: "resolves_to_blocked (127.0.0.1)", addresses: null });
   });
 
   it("host that does not resolve (registered or not), or with no readable address: unresolvable_host, as check_remote_url", async () => {
@@ -65,18 +65,18 @@ describe("gitGuard", () => {
         await gitGuard("https://git.exemple.org/api", {
           allowSchemes: ["https"],
           allowHosts: hosts,
-          resoudre: resolve,
+          resolve,
         }),
         JSON.stringify(hosts),
-      ).toEqual({ motif: "unresolvable_host", adresses: null });
+      ).toEqual({ reason: "unresolvable_host", addresses: null });
     for (const hosts of [["git.exemple.org"], []])
       expect(
         await gitGuard("https://git.exemple.org/api", {
           allowSchemes: ["https"],
           allowHosts: hosts,
-          resoudre: resolver(["pas-une-ip", "93.184.216.34", "93.184.216.34", "93.184.216.35"]),
+          resolve: resolver(["pas-une-ip", "93.184.216.34", "93.184.216.34", "93.184.216.35"]),
         }),
-      ).toEqual({ motif: null, adresses: ["93.184.216.34", "93.184.216.35"] });
+      ).toEqual({ reason: null, addresses: ["93.184.216.34", "93.184.216.35"] });
   });
 
   it("unregistered host: the rules of git/ssrf.py, the guard's resolution is the one kept", async () => {
@@ -85,43 +85,43 @@ describe("gitGuard", () => {
       await gitGuard("https://api.example/x", {
         allowSchemes: ["https"],
         allowHosts: [],
-        resoudre: resolver(["93.184.216.34"], calls),
+        resolve: resolver(["93.184.216.34"], calls),
       }),
-    ).toEqual({ motif: null, adresses: ["93.184.216.34"] });
+    ).toEqual({ reason: null, addresses: ["93.184.216.34"] });
     expect(calls).toEqual(["api.example"]);
     expect(
       (
         await gitGuard("https://api.example/x", {
           allowSchemes: ["https"],
           allowHosts: [],
-          resoudre: resolver(["10.0.0.1"]),
+          resolve: resolver(["10.0.0.1"]),
         })
-      ).motif,
+      ).reason,
     ).toBe("resolves_to_blocked (10.0.0.1)");
-    expect((await gitGuard("http://api.example/x", { allowSchemes: ["https"], allowHosts: [] })).motif).toBe(
+    expect((await gitGuard("http://api.example/x", { allowSchemes: ["https"], allowHosts: [] })).reason).toBe(
       "scheme_not_allowed (http)",
     );
   });
 
   it("`critical_only` (a connector's api_base): unregistered LAN allowed, loopback and link-local always refused", async () => {
-    const lan = { allowSchemes: ["https", "http"], allowHosts: [], resoudre: resolver(["10.0.0.5"]) };
-    expect((await gitGuard("http://forge.lan.example/api/v1", lan)).motif).toBe(
+    const lan = { allowSchemes: ["https", "http"], allowHosts: [], resolve: resolver(["10.0.0.5"]) };
+    expect((await gitGuard("http://forge.lan.example/api/v1", lan)).reason).toBe(
       "resolves_to_blocked (10.0.0.5)",
     );
     expect(await gitGuard("http://forge.lan.example/api/v1", { ...lan, criticalOnly: true })).toEqual({
-      motif: null,
-      adresses: ["10.0.0.5"],
+      reason: null,
+      addresses: ["10.0.0.5"],
     });
     expect(
       (
         await gitGuard("http://forge.lan.example/api/v1", {
           ...lan,
           criticalOnly: true,
-          resoudre: resolver(["169.254.169.254"]),
+          resolve: resolver(["169.254.169.254"]),
         })
-      ).motif,
+      ).reason,
     ).toBe("resolves_to_blocked (169.254.169.254)");
-    expect((await gitGuard("http://127.0.0.1:3000/api/v1", { ...lan, criticalOnly: true })).motif).toBe(
+    expect((await gitGuard("http://127.0.0.1:3000/api/v1", { ...lan, criticalOnly: true })).reason).toBe(
       "blocked_ip (127.0.0.1)",
     );
   });
@@ -138,18 +138,18 @@ describe("gitGuard", () => {
           allowSchemes: ["https"],
           allowHosts: [host],
           criticalOnly: true,
-          resoudre: resolver(addresses),
+          resolve: resolver(addresses),
         });
-      expect((await guard("http://172.18.0.3:3000/api/v1", "172.18.0.3:3000")).motif).toBe(
+      expect((await guard("http://172.18.0.3:3000/api/v1", "172.18.0.3:3000")).reason).toBe(
         "blocked_ip (172.18.0.3)",
       );
-      expect((await guard("http://[::ffff:172.18.0.3]/api/v1", "[::ffff:172.18.0.3]")).motif).toMatch(
+      expect((await guard("http://[::ffff:172.18.0.3]/api/v1", "[::ffff:172.18.0.3]")).reason).toMatch(
         /^blocked_ip /,
       );
-      expect((await guard("http://forge.lan/api/v1", "forge.lan", ["172.18.0.9"])).motif).toBe(
+      expect((await guard("http://forge.lan/api/v1", "forge.lan", ["172.18.0.9"])).reason).toBe(
         "resolves_to_blocked (172.18.0.9)",
       );
-      expect((await guard("http://10.20.0.5:3000/api/v1", "10.20.0.5:3000")).motif).toBeNull();
+      expect((await guard("http://10.20.0.5:3000/api/v1", "10.20.0.5:3000")).reason).toBeNull();
     } finally {
       gitGuardSettings.machine = previous;
     }
@@ -159,7 +159,7 @@ describe("gitGuard", () => {
     const critical = (t: string): boolean => {
       const ip = adresseIpOuNul(t);
       if (ip === null) throw new Error(t);
-      return adresseCritique(ip);
+      return criticalAddress(ip);
     };
     for (const t of [
       "127.0.0.1",
@@ -182,9 +182,8 @@ describe("gitGuard: resolution failure", () => {
     const verdict = await gitGuard("http://gitea.lan:3000/api", {
       allowSchemes: ["https"],
       allowHosts: ["gitea.lan:3000"],
-      resoudre: () =>
-        Promise.reject(Object.assign(new Error("getaddrinfo ENOTFOUND"), { code: "ENOTFOUND" })),
+      resolve: () => Promise.reject(Object.assign(new Error("getaddrinfo ENOTFOUND"), { code: "ENOTFOUND" })),
     });
-    expect(verdict).toEqual({ motif: "unresolvable_host", adresses: null });
+    expect(verdict).toEqual({ reason: "unresolvable_host", addresses: null });
   });
 });

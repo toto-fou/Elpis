@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { avecIdentite, creerIdentite, forgetAll, remember } from "@elpis/security";
 
 import { saveUserSkill, syncUserMirror, userSandboxRoot, userSkillsDir } from "../../src/skills/bibliotheque";
@@ -25,7 +25,7 @@ beforeEach(async () => {
   racine = await mkdtemp(path.join(os.tmpdir(), "elpis-skills-miroir-"));
   dossiers.push(racine);
   remises.push(
-    surchargerConfig({ USER_SKILLS_DIR: path.join(racine, "user_skills") }),
+    overrideConfig({ USER_SKILLS_DIR: path.join(racine, "user_skills") }),
     poserEnv({
       APP_SKILLS_DIR: path.join(racine, "global"),
       SKILLS_LOCK_PATH: `${racine}.skills_write.lock`,

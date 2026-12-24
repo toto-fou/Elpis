@@ -7,7 +7,7 @@ import path from "node:path";
 import { brancherJournal } from "@elpis/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { serviceJoignable, urlSansSecret } from "../../src/tools/mcp/clients";
+import { isServiceReachable, urlWithoutSecrets } from "../../src/tools/mcp/clients";
 import { peekTs } from "../../src/tools/builtin/task/magasin-reprise";
 import { chargerPrecedente } from "../../src/tools/todo/ecriture";
 import type { DependancesTodo } from "../../src/tools/todo/ecriture";
@@ -48,8 +48,8 @@ describe("task resume store", () => {
 
 describe("malformed inputs", () => {
   it("a malformed or non-string MCP server URL does not throw", async () => {
-    expect(urlSansSecret("http://[bad")).toBe("(url illisible)");
-    expect(urlSansSecret(undefined as never)).toBe("(url illisible)");
-    await expect(serviceJoignable("http://[::1")).resolves.toBe(false);
+    expect(urlWithoutSecrets("http://[bad")).toBe("(url illisible)");
+    expect(urlWithoutSecrets(undefined as never)).toBe("(url illisible)");
+    await expect(isServiceReachable("http://[::1")).resolves.toBe(false);
   });
 });

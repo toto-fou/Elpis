@@ -4,21 +4,15 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { config } from "@elpis/config";
-import { FAMILY_NAMES, oublierManifeste } from "@elpis/mcp";
+import { FAMILY_NAMES, forgetManifest } from "@elpis/mcp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  appliquerEnvironnement,
-  bindAutorise,
-  chargerConfig,
-  configParDefaut,
-  erreursDuSchema,
-} from "../src/config";
+import { applyEnvironment, isBindAllowed, loadConfig, defaultConfig, schemaErrors } from "../src/config";
 import { dossierTemporaire } from "./aides";
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  oublierManifeste();
+  forgetManifest();
 });
 
 describe("configuration", () => {
@@ -26,12 +20,12 @@ describe("configuration", () => {
     const exemple = JSON.parse(
       readFileSync(path.join(config.PROJECT_ROOT, "deploy", "toolhost", "toolhost.example.json"), "utf-8"),
     ) as Record<string, unknown>;
-    expect(erreursDuSchema(exemple)).toEqual([]);
+    expect(schemaErrors(exemple)).toEqual([]);
     const [d, nettoyer] = dossierTemporaire("elpis-toolhost-config-");
     try {
       const p = path.join(d, "toolhost.json");
       writeFileSync(p, JSON.stringify({ bind: { port: 0, inconnu: 1 }, families: ["fs", "pirate"] }));
-      const tc = chargerConfig(p, {});
+      const tc = loadConfig(p, {});
       expect(tc.source).toBe("file");
       expect(tc.warnings.filter((w) => w.startsWith("schéma : "))).toHaveLength(3);
       expect(tc.warnings).toContain('famille inconnue ignorée : "pirate"');
@@ -47,22 +41,20 @@ describe("configuration", () => {
       const obsoletes = (tc: { warnings: string[] }): string[] =>
         tc.warnings.filter((w) => w.includes("elpis-tools n'existe plus"));
       writeFileSync(p, JSON.stringify({ mcp_upstream: " http://127.0.0.1:8766/ ", mcp_upstream_sse: "" }));
-      const tc = chargerConfig(p, {});
+      const tc = loadConfig(p, {});
       expect(obsoletes(tc)).toEqual([
         "mcp_upstream ignoré : elpis-tools n'existe plus, les familles sont servies par l'hôte",
       ]);
       expect(tc).not.toHaveProperty("mcp_upstream");
       expect(tc).not.toHaveProperty("mcp_upstream_sse");
       expect(
-        obsoletes(
-          chargerConfig(p, { TOOLHOST_MCP_UPSTREAM: "", TOOLHOST_MCP_UPSTREAM_SSE: "http://b:1/sse" }),
-        ),
+        obsoletes(loadConfig(p, { TOOLHOST_MCP_UPSTREAM: "", TOOLHOST_MCP_UPSTREAM_SSE: "http://b:1/sse" })),
       ).toEqual([
         "mcp_upstream ignoré : elpis-tools n'existe plus, les familles sont servies par l'hôte",
         "mcp_upstream_sse ignoré : elpis-tools n'existe plus, les familles sont servies par l'hôte",
       ]);
       writeFileSync(p, JSON.stringify({ mcp_upstream: "", mcp_upstream_sse: null }));
-      expect(obsoletes(chargerConfig(p, {}))).toEqual([]);
+      expect(obsoletes(loadConfig(p, {}))).toEqual([]);
     } finally {
       nettoyer();
     }
@@ -80,9 +72,9 @@ describe("configuration", () => {
         [2, 2],
       ] as const) {
         writeFileSync(p, JSON.stringify({ identity_max_skew_s: skew }));
-        expect(chargerConfig(p, {}).identity_max_skew_s, String(skew)).toBe(attendu);
+        expect(loadConfig(p, {}).identity_max_skew_s, String(skew)).toBe(attendu);
       }
-      expect(chargerConfig(p, { LOCAL_MCP_TOKEN: "jéton" }).warnings).toContain(
+      expect(loadConfig(p, { LOCAL_MCP_TOKEN: "jéton" }).warnings).toContain(
         "jeton de service non ASCII : aucune requête ne peut le présenter, API fermée",
       );
     } finally {
@@ -92,9 +84,9 @@ describe("configuration", () => {
 
   it("apply_environment : clés que lisent les modules partagés (plus de LOCAL_MCP_TOOL_FAMILIES, MCP_SANDBOX_ROOT ni ELPIS_TOOLHOST pour elpis-tools)", () => {
     const env: NodeJS.ProcessEnv = {};
-    appliquerEnvironnement(
+    applyEnvironment(
       {
-        ...configParDefaut(),
+        ...defaultConfig(),
         sandbox_dir: "/sb",
         db_path: "/th.db",
         token: "t",
@@ -128,8 +120,8 @@ describe("configuration", () => {
         if (manifeste === undefined) writeFileSync(p, "{ illisible");
         else writeFileSync(p, JSON.stringify(manifeste));
         vi.stubEnv("APP_MCP_MANIFEST", p);
-        oublierManifeste();
-        const tc = chargerConfig(path.join(d, "absent", "toolhost.json"), {});
+        forgetManifest();
+        const tc = loadConfig(path.join(d, "absent", "toolhost.json"), {});
         return { servies: tc.families, natives: tc.familles_natives };
       };
       const hote = ["fs", "shell", "git", "office", "skill_run", "browser", "desktop"].sort(
@@ -173,10 +165,10 @@ describe("configuration", () => {
   });
 
   it("bind_allowed : hors boucle locale, un jeton est exigé", () => {
-    expect(bindAutorise("127.0.0.1", false)).toBe(true);
-    expect(bindAutorise(" LOCALHOST ", false)).toBe(true);
-    expect(bindAutorise("::1", false)).toBe(true);
-    expect(bindAutorise("0.0.0.0", false)).toBe(false);
-    expect(bindAutorise("0.0.0.0", true)).toBe(true);
+    expect(isBindAllowed("127.0.0.1", false)).toBe(true);
+    expect(isBindAllowed(" LOCALHOST ", false)).toBe(true);
+    expect(isBindAllowed("::1", false)).toBe(true);
+    expect(isBindAllowed("0.0.0.0", false)).toBe(false);
+    expect(isBindAllowed("0.0.0.0", true)).toBe(true);
   });
 });

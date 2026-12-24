@@ -19,8 +19,8 @@ import { createUser, ligneUtilisateur, signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { HttpError, isErrno } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase, NOM_CLE_IMAGES } from "@elpis/db";
+import { config, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb, NOM_CLE_IMAGES } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -28,8 +28,8 @@ import { configurerChiffrement, configurerCoffre, decryptStrict, InvalidToken } 
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
 import { remplacerBase } from "../../src/base";
-import { composer } from "../../src/composition";
-import { origines } from "../../src/secrets/portee";
+import { composeCore } from "../../src/composition";
+import { listOrigins } from "../../src/secrets/scope";
 import { creerSecret, dechiffrerLigne, lireLigneParNom, porteeDe } from "../../src/secrets/stockage";
 import { creerFamilleAdminImages } from "../../src/admin/routes-images";
 import { creerFamilleImages, downloadName } from "../../src/images/routes";
@@ -216,7 +216,7 @@ async function disque(b: Base): Promise<unknown> {
     Object.entries(urls).reduce((s, [cle, url]) => s.replaceAll(url, cle), texte);
   const image: Dict = { ...((lireConfig()["image"] as Dict | undefined) ?? {}) };
   const l = await lireLigneParNom(b, null, NOM_CLE_IMAGES);
-  if (l !== null) image["api_key_enc"] = { k: dechiffrerLigne(l), o: origines(porteeDe(l))[0] };
+  if (l !== null) image["api_key_enc"] = { k: dechiffrerLigne(l), o: listOrigins(porteeDe(l))[0] };
   else if (image["api_key_enc"])
     image["api_key_enc"] = JSON.parse(inverse(legacyText(image["api_key_enc"] as string)) || "null");
   else image["api_key_enc"] = "";
@@ -254,7 +254,7 @@ function withStudioFields(method: string, url: string, reply: unknown): unknown 
 /** Prépare base, dossier, comptes, réglages, images et fichiers. */
 async function preparer(t: BaseDeTest, dossier: string): Promise<Record<string, number>> {
   const b = t.base;
-  await initialiserBase(b);
+  await initDb(b);
   const ids: Record<string, number> = {};
   for (const [nom, admin] of V.comptes) ids[nom] = await createUser(b, nom, `mdp-${nom}`, { isAdmin: admin });
   const design = await b.insertId(
@@ -303,7 +303,7 @@ describe.each(MOTEURS_BASE)("routes rejouées (%s)", (moteurBase) => {
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteurBase);
     dossier = mkdtempSync(join(tmpdir(), "elpis-images-routes-"));
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       DB_PATH: join(dossier, "user_db", "app.db"),
       CONFIG_JSON_PATH: join(dossier, "config.json"),
     });
@@ -423,7 +423,7 @@ describe("sonde du modèle et montage", () => {
   beforeEach(async () => {
     t = ouvrirBaseDeTest("sqlite");
     dossier = mkdtempSync(join(tmpdir(), "elpis-images-routes-"));
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       DB_PATH: join(dossier, "user_db", "app.db"),
       CONFIG_JSON_PATH: join(dossier, "config.json"),
     });
@@ -673,7 +673,7 @@ describe("sonde du modèle et montage", () => {
   });
 
   it("composition : routes utilisateur dans main (session), console dans admin (administrateur)", async () => {
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const dep: DependancesAuth & DependancesJetons = {
       base: t.base,
       config: () => ({}),
@@ -712,7 +712,7 @@ describe("sonde du modèle et montage", () => {
       "PUT /api/admin/image/key admin",
     ];
     for (const mode of ["main", "admin"] as const) {
-      const c = await composer(mode, t.base, journalMuet, dep);
+      const c = await composeCore(mode, t.base, journalMuet, dep);
       const app = await appTest({ ...c, mode });
       const montees = app.elpis.routes
         .filter((r) => r.famille === "images" || r.famille === "admin-images")

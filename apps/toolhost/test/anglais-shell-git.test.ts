@@ -8,7 +8,7 @@ import { RelayRefused } from "@elpis/sandbox/shared";
 import { AgentError } from "../src/files";
 import { describe, expect, it } from "vitest";
 
-import { agentEnAnglais, enAnglais, strErreurAnglais } from "../src/mcp/anglais";
+import { agentErrorText, toEnglish, errorTextInEnglish } from "../src/mcp/english";
 import { truncate } from "../src/mcp/git/common";
 
 describe("sandbox, agent and relay texts in English (harness B-13)", () => {
@@ -43,23 +43,23 @@ describe("sandbox, agent and relay texts in English (harness B-13)", () => {
       ],
       ["fatal: repository not found", "fatal: repository not found"],
     ] as const)
-      expect(enAnglais(fr)).toBe(en);
+      expect(toEnglish(fr)).toBe(en);
   });
 
   it("agent refusal: text of the code, system strerror kept, French message dropped", () => {
-    expect(agentEnAnglais("not_found", "dossier de travail absent")).toBe("not found");
-    expect(agentEnAnglais("outside_root", "un lien sort de /work")).toBe("a link leads outside /work");
-    expect(agentEnAnglais("io_error", "No space left on device")).toBe("No space left on device");
-    expect(agentEnAnglais("bad_request", "JSON invalide")).toBe("invalid request to the sandbox agent");
-    expect(agentEnAnglais("inconnu", "boum")).toBe("");
-    expect(strErreurAnglais(new AgentError("denied", "accès refusé"))).toBe("denied: permission denied");
-    expect(strErreurAnglais(erreurAgent("agent_unavailable", "client de l'agent non installé"))).toBe(
+    expect(agentErrorText("not_found", "dossier de travail absent")).toBe("not found");
+    expect(agentErrorText("outside_root", "un lien sort de /work")).toBe("a link leads outside /work");
+    expect(agentErrorText("io_error", "No space left on device")).toBe("No space left on device");
+    expect(agentErrorText("bad_request", "JSON invalide")).toBe("invalid request to the sandbox agent");
+    expect(agentErrorText("inconnu", "boum")).toBe("");
+    expect(errorTextInEnglish(new AgentError("denied", "accès refusé"))).toBe("denied: permission denied");
+    expect(errorTextInEnglish(erreurAgent("agent_unavailable", "client de l'agent non installé"))).toBe(
       "agent_unavailable: sandbox agent unavailable",
     );
-    expect(strErreurAnglais(new RelayRefused("no_remote", "remote 'up' not found"))).toBe(
+    expect(errorTextInEnglish(new RelayRefused("no_remote", "remote 'up' not found"))).toBe(
       "no_remote: remote 'up' not found",
     );
-    expect(strErreurAnglais(new Error("Container elpis-sb-b n'a pas pu démarrer"))).toBe(
+    expect(errorTextInEnglish(new Error("Container elpis-sb-b n'a pas pu démarrer"))).toBe(
       "container elpis-sb-b could not start",
     );
   });

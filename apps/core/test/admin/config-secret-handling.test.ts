@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -85,7 +85,7 @@ describe("secrets of config.json through the configuration routes", () => {
   beforeAll(async () => {
     folder = mkdtempSync(join(tmpdir(), "elpis-config-secrets-"));
     file = join(folder, "config.json");
-    restore = surchargerConfig({ CONFIG_JSON_PATH: file });
+    restore = overrideConfig({ CONFIG_JSON_PATH: file });
     app = await appTest({
       mode: "admin",
       familles: [creerFamilleAdminConfig({ journal: journalMuet, fermerClientCompression: async () => {} })],

@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const failing = vi.hoisted(() => ({ on: false }));
@@ -32,7 +32,7 @@ function allowed(config: unknown): string[] {
   const dir = mkdtempSync(path.join(tmpdir(), "elpis-allowed-"));
   const file = path.join(dir, "config.json");
   writeFileSync(file, JSON.stringify(config));
-  const restore = surchargerConfig({ CONFIG_JSON_PATH: file });
+  const restore = overrideConfig({ CONFIG_JSON_PATH: file });
   invalidateConfigCache();
   try {
     return allowedProviderTypes();

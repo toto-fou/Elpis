@@ -4,14 +4,14 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { AgentClient } from "../src/files";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { creerAppToolhost } from "../src/app";
-import { RAPPEL_ABSENT } from "../src/files/commun";
-import { attendreTachesOffice } from "../src/office/apercu";
+import { NO_CALLBACK } from "../src/files/common";
+import { drainOfficeTasks } from "../src/office/preview";
 import { countPdfPages, sofficeBin, surchargerDossierVerrous } from "../src/office/conversion";
 import { routesOffice } from "../src/office/routes";
 import { configTest, entetes, journalMuet } from "./aides";
@@ -37,13 +37,13 @@ describe.skipIf(!ACTIF)("vrai LibreOffice sous bwrap", () => {
     );
     await bac.startAgent(false);
     process.env["APP_OFFICE_CACHE_DIR"] = path.join(dossier, "cache");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
     invalidateConfigCache();
     surchargerDossierVerrous(path.join(dossier, "locks"));
   });
 
   afterAll(async () => {
-    await attendreTachesOffice();
+    await drainOfficeTasks();
     surchargerDossierVerrous(null);
     restaurer();
     delete process.env["APP_OFFICE_CACHE_DIR"];
@@ -60,7 +60,7 @@ describe.skipIf(!ACTIF)("vrai LibreOffice sous bwrap", () => {
           nom: "office",
           routes: routesOffice({
             bac: { racine: async () => bac.sandboxPath, agent: async () => agent },
-            rappel: RAPPEL_ABSENT,
+            rappel: NO_CALLBACK,
             journal: journalMuet,
           }),
         },

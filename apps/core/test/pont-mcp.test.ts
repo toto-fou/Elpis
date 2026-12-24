@@ -16,11 +16,11 @@ import {
   registerClient,
 } from "@elpis/auth";
 import type { ClientOAuth, DependancesOAuth } from "@elpis/auth";
-import { configView, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { configView, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { oublierManifeste, verifyDelegation } from "@elpis/mcp";
+import { forgetManifest, verifyDelegation } from "@elpis/mcp";
 import { tokenDigest } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -191,12 +191,12 @@ describe("relais MCP sous l'origine de l'app", () => {
       .replaceAll("127.0.0.1:9/", `127.0.0.1:${port}/`)
       .replaceAll('127.0.0.1:9"', `127.0.0.1:${port}"`);
     writeFileSync(join(dossier, "mcp.json"), texte);
-    oublierManifeste();
+    forgetManifest();
   };
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [nom, admin] of [
       ["alice", 1],
       ["bob", 0],
@@ -217,7 +217,7 @@ describe("relais MCP sous l'origine de l'app", () => {
         ],
       );
     dossier = mkdtempSync(join(tmpdir(), "elpis-pont-"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     invalidateConfigCache();
     vi.stubEnv("APP_MCP_MANIFEST", join(dossier, "mcp.json"));
     echo = serveurEcho(() => horloge);
@@ -251,7 +251,7 @@ describe("relais MCP sous l'origine de l'app", () => {
       await new Promise<void>((fin) => (echo ? echo.close(() => fin()) : fin()));
     } finally {
       vi.unstubAllEnvs();
-      oublierManifeste();
+      forgetManifest();
       restaurer?.();
       invalidateConfigCache();
       await t?.fermer();
@@ -323,7 +323,7 @@ describe("relais MCP sous l'origine de l'app", () => {
       join(dossier, "mcp.json"),
       JSON.stringify(V.manifestes["ecoute"]).replaceAll("127.0.0.1:9", `127.0.0.1:${port}`),
     );
-    oublierManifeste();
+    forgetManifest();
     const jeton = "ept_" + "r".repeat(40);
     await t.base.run(
       "INSERT INTO tool_tokens(user_id, kind, name, token_hash, hint, families, created_at) VALUES(?,?,?,?,?,?,?)",

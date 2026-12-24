@@ -6,15 +6,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { configurerCoffre, creerIdentite, sign } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerFamilleInterneToolhost } from "../src/relay/http-routes";
+import { createInternalToolhostRoutes } from "../src/relay/http-routes";
 import { createConnector } from "../src/git/connectors";
 import type { Http } from "../src/git/providers";
 import { COLONNES_SECRET, dechiffrerLigne } from "../src/secrets/stockage";
@@ -59,12 +59,12 @@ describe.each(ENGINES)("internal routes of the sandbox (%s)", (engine) => {
       repli: join(vaultFolder, ".vault.key"),
     });
     t = ouvrirBaseDeTest(engine);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     ids = [];
     for (const name of ["alice", "bob", "carol"]) ids.push(await createUser(t.base, name, `mdp-${name}`));
     const auth = { ...dependancesParDefaut(t.base, () => SVC) };
     app = await appTest({
-      familles: [creerFamilleInterneToolhost({ auth, journal: journalMuet, http: forges })],
+      familles: [createInternalToolhostRoutes({ auth, journal: journalMuet, http: forges })],
       gardes: creerGardes(auth),
       extensions: [(a) => installerAuth(a, auth)],
     });
@@ -125,7 +125,7 @@ describe.each(ENGINES)("internal routes of the sandbox (%s)", (engine) => {
   });
 
   it("credential typed at the editor's clone: saved for the whole server when it is free, else for the organization of the repository, and for the server only on request; old credentials imported; refusals", async () => {
-    const restore = surchargerConfig({ LOCAL_MCP_TOKEN: SVC });
+    const restore = overrideConfig({ LOCAL_MCP_TOKEN: SVC });
     try {
       let r = await send({
         origine: "editeur",
@@ -261,7 +261,7 @@ describe.each(ENGINES)("internal routes of the sandbox (%s)", (engine) => {
   });
 
   it("outside the editor's clone (origin absent or another): never anything saved, even for a server already registered or an `auto` account", async () => {
-    const restore = surchargerConfig({ LOCAL_MCP_TOKEN: SVC });
+    const restore = overrideConfig({ LOCAL_MCP_TOKEN: SVC });
     try {
       const admin = await createUser(t.base, "dora", "mdp-dora", { isAdmin: 1 });
       const bob = ids[1] ?? 0;

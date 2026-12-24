@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 import { createUser } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -58,7 +58,7 @@ describe.each(MOTEURS)("the chart route replayed from the recording (%s)", (mote
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const nom of V.comptes) await createUser(t.base, nom, `mdp-${nom}`);
     for (const [nom, id, messages, brut] of V.chats) {
       await upsertChat(t.base, V.ids[nom] ?? 0, id, "Titre", messages, 1_800_000_000);
@@ -97,7 +97,7 @@ describe("route : cache lu sans suivre les liens", () => {
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "bob", "mdp-bob");
     await createUser(t.base, "onetime", "mdp-onetime");
     cache = mkdtempSync(join(tmpdir(), "elpis-graphiques-route-durci-"));

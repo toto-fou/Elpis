@@ -5,14 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, signerSession } from "@elpis/auth";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 
 import { remplacerBase } from "../../src/base";
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import { installerCrochetJournal } from "../../src/journal";
 import { installerRelaisModeles } from "../../src/llm/cache-modeles";
 import { installerDiffusion } from "../../src/llm/ports";
@@ -47,7 +47,7 @@ export async function ouvrirConsole(
   moteur: (typeof MOTEURS)[number] = "sqlite",
 ): Promise<ConsoleDeTest> {
   const t = ouvrirBaseDeTest(moteur);
-  await initialiserBase(t.base);
+  await initDb(t.base);
   remplacerBase(t.base);
   const id = async (nom: string): Promise<number> =>
     Number((await t.base.get<{ id: number }>("SELECT id FROM users WHERE username=?", [nom]))?.id);
@@ -57,7 +57,7 @@ export async function ouvrirConsole(
     await createUser(t.base, nom, `mdp-${nom}`, { isAdmin: 0, maintenant: T });
     ids.set(nom, await id(nom));
   }
-  const c = await composer("admin", t.base, journalMuet, {
+  const c = await composeCore("admin", t.base, journalMuet, {
     base: t.base,
     config: () => ({}),
     attributsCookie: () => ({
@@ -97,7 +97,7 @@ export interface HoteReel {
 /** Vrai hôte d'outils du process (routes du bac, faux docker du PATH, base jetable) en écoute locale, au jeton de service des essais. */
 export async function demarrerHoteReel(): Promise<HoteReel> {
   const dossier = mkdtempSync(join(tmpdir(), "elpis-hote-reel-"));
-  const restaurer = surchargerConfig({ DB_BACKEND: "sqlite", DB_PATH: join(dossier, "hote.db") });
+  const restaurer = overrideConfig({ DB_BACKEND: "sqlite", DB_PATH: join(dossier, "hote.db") });
   await ouvrirBaseHote(() => journalHote);
   const h = await hoteTest(configTest({ token: JETON }));
   const url = await h.app.listen({ port: 0, host: "127.0.0.1" });

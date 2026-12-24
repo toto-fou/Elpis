@@ -23,9 +23,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   AgentClient,
   AgentError,
-  reglagesAgent,
-  surchargerVersionAttendue,
-  versionAttendue,
+  agentSettings,
+  overrideExpectedVersion,
+  expectedVersion,
 } from "../../src/files/agent";
 import { BacTest, dossierTemporaire, PYTHON, SERVEUR_AGENT } from "./aides";
 
@@ -45,7 +45,7 @@ let racine: string;
 let nettoyer: () => void;
 let bac: BacTest;
 const serveurs: Server[] = [];
-const reglages = { ...reglagesAgent };
+const reglages = { ...agentSettings };
 
 beforeEach(() => {
   [racine, nettoyer] = dossierTemporaire("elpis-agent-");
@@ -53,8 +53,8 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  Object.assign(reglagesAgent, reglages);
-  surchargerVersionAttendue(null);
+  Object.assign(agentSettings, reglages);
+  overrideExpectedVersion(null);
   await bac.arreter();
   await Promise.all(serveurs.splice(0).map((s) => new Promise((fin) => s.close(fin))));
   nettoyer();
@@ -89,13 +89,13 @@ function ecoute(
 
 describe.skipIf(!PYTHON)("agent réel", () => {
   it("version attendue : empreinte de server.py", () => {
-    expect(versionAttendue()).toBe(sha(readFileSync(SERVEUR_AGENT)).slice(0, 16));
+    expect(expectedVersion()).toBe(sha(readFileSync(SERVEUR_AGENT)).slice(0, 16));
   });
 
   it("opérations de bout en bout ; un seul agent pour tout", async () => {
     const c = new AgentClient(bac);
     const h = await c.hello();
-    expect(h["version"]).toBe(versionAttendue());
+    expect(h["version"]).toBe(expectedVersion());
     expect(bac.demarrages).toBe(1);
     const r = await c.write("dir/a.txt", Buffer.from("bonjour"), { parents: true });
     expect(r["created"]).toBe(true);
@@ -296,13 +296,13 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
   it("un lien posé à la place du socket n'est jamais suivi", async () => {
     const leurre = await ecoute(path.join(racine, "hote.sock"));
     symlinkSync(path.join(racine, "hote.sock"), bac.socket);
-    expect((await new AgentClient(bac).hello())["version"]).toBe(versionAttendue());
+    expect((await new AgentClient(bac).hello())["version"]).toBe(expectedVersion());
     expect(leurre.connexions).toBe(0);
   });
 
   it("un fichier ordinaire à la place du socket : agent démarré", async () => {
     writeFileSync(bac.socket, "pas un socket");
-    expect((await new AgentClient(bac).hello()).version).toBe(versionAttendue());
+    expect((await new AgentClient(bac).hello()).version).toBe(expectedVersion());
     expect(bac.demarrages).toBe(1);
   });
 
@@ -318,11 +318,11 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
   }, 30_000);
 
   it("autre version : relancée une seule fois, appels concurrents compris", async () => {
-    reglagesAgent.relanceS = 30;
-    reglagesAgent.sondeS = 30;
+    agentSettings.relaunchS = 30;
+    agentSettings.probeS = 30;
     await new AgentClient(bac).hello();
     const premier = bac.agents[0];
-    surchargerVersionAttendue("autre");
+    overrideExpectedVersion("autre");
     const c = new AgentClient(bac);
     expect(await Promise.all(Array.from({ length: 6 }, (_, i) => c.stat([`x${i}`])))).toHaveLength(6);
     expect(bac.demarrages).toBe(2);
@@ -338,7 +338,7 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
   }, 60_000);
 
   it("autre version, ancien agent qui ignore l'arrêt : après relanceS on continue avec lui, sans second démarrage", async () => {
-    reglagesAgent.relanceS = 0.3;
+    agentSettings.relaunchS = 0.3;
     const requetes: string[] = [];
     const faux = createHttpServer((req, rep) => {
       requetes.push(`${req.method} ${req.url}`);
@@ -348,7 +348,7 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
     });
     await new Promise<void>((fin) => faux.listen(bac.socket, fin));
     serveurs.push(faux);
-    surchargerVersionAttendue("autre");
+    overrideExpectedVersion("autre");
     // The fake old agent answers every request with a bare `{ ok: true }`: only the side effects of the call matter.
     await new AgentClient(bac).stat(["x"]).then(
       () => undefined,
@@ -359,7 +359,7 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
   }, 30_000);
 
   it("an old agent still there after its relaunch, writing its stat integers as JSON numbers: agent_outdated, the log names the cause", async () => {
-    reglagesAgent.relanceS = 0.3;
+    agentSettings.relaunchS = 0.3;
     const old = {
       path: "x",
       link: false,
@@ -377,7 +377,7 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
     });
     await new Promise<void>((fin) => faux.listen(bac.socket, fin));
     serveurs.push(faux);
-    surchargerVersionAttendue("autre");
+    overrideExpectedVersion("autre");
     const lines: string[] = [];
     brancherJournal((domaine) => ({
       debug: () => undefined,
@@ -457,7 +457,7 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
   });
 
   it("agent qui ne démarre pas : échec mémorisé, pas de second essai de 10 s", async () => {
-    reglagesAgent.demarrageS = 0.3;
+    agentSettings.startupS = 0.3;
     bac.startAgent = async () => {
       bac.demarrages++;
     };
@@ -482,7 +482,7 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
     const c = new AgentClient(bac);
     await c.hello();
     await c.stat(["x"]);
-    reglagesAgent.delaiTotalS = 0.5;
+    agentSettings.totalTimeoutS = 0.5;
     const e = await refus(c.git("", ["-c", "alias.dort=!sleep 3", "dort"], { timeoutS: 10 }));
     expect([e.code, e.message]).toEqual(["timeout", "opération de plus de 0 s"]);
   });

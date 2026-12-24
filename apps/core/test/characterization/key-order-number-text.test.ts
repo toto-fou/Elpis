@@ -4,14 +4,14 @@ import "../moteur-environnement";
 import { createUser } from "@elpis/auth";
 import { stringifyExactInts } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { embedChartConfigs } from "../../src/charts/incrustation";
 import { finalizeTurnMeta } from "../../src/chat/stockage";
-import { ligneJournal } from "../../src/events/journal-commun";
+import { logLine } from "../../src/events/shared-log";
 import { restartPaths } from "../../src/events/redemarrage";
 import { callArgumentsText, extractToolCalls, parseGlmToolBlock } from "../../src/loop/analyse-appels";
 import { openTextRound } from "../../src/loop/dispatch-outils";
@@ -133,7 +133,7 @@ describe("stores the core writes", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "alice", "pw-alice");
   });
 
@@ -193,7 +193,7 @@ describe("shared log line", () => {
   const line = (extras: Record<string, unknown> | null, message = "GET /x — été"): string => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(1_700_000_000_250);
-    return ligneJournal({ level: "INFO", category: "http", message, logger: "http", extras }, "main");
+    return logLine({ level: "INFO", category: "http", message, logger: "http", extras }, "main");
   };
 
   it("fields in a fixed order, `, ` and `: ` at every level, non-ASCII as written, a long integer as its digits", () => {

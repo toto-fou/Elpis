@@ -17,14 +17,14 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import {
-  ErreurLancement,
+  LaunchError,
   browserMountSources as montagesDuNavigateur,
-  sandboxAdminConfigDepuis,
+  sandboxAdminConfigFrom,
   UserSandbox,
 } from "@elpis/sandbox";
 import { executorsSection, FauxCli } from "@elpis/sandbox/test";
 import type { Regle } from "@elpis/sandbox/test";
-import { chargerAutorite, RelaisNavigateur, reglagesAutorite } from "@elpis/browser";
+import { loadAuthority, BrowserRelay, authoritySettings } from "@elpis/browser";
 
 import {
   closeBrowserRelays,
@@ -65,22 +65,22 @@ describe("certificat de l'autorité dans /run/elpis du bac", () => {
 
 describe("relais d'un compte inactif et autorité", () => {
   it("relais rendu (liaisons oubliées, socket fermé) une fois le service arrêté pour inactivité, pas avant", async () => {
-    const ac = chargerAutorite(path.join(dossier, "ca"));
-    const relais = new RelaisNavigateur({
+    const ac = loadAuthority(path.join(dossier, "ca"));
+    const relais = new BrowserRelay({
       socket: path.join(dossier, "relais.sock"),
-      jeton: "j",
-      juger: async () => ({ ok: false, motif: "non" }),
-      autorite: ac,
+      token: "j",
+      judge: async () => ({ ok: false, motif: "non" }),
+      authority: ac,
     });
-    await relais.ouvrir();
+    await relais.open();
     try {
-      relais.lier({
+      relais.bind({
         id: "l",
         nom: "s",
         kind: "http-auth",
-        origines: ["https://a.example"],
+        origins: ["https://a.example"],
         tls: "strict",
-        substitut: null,
+        placeholder: null,
         resoudre: async () => null,
       });
       const t = Date.now();
@@ -91,7 +91,7 @@ describe("relais d'un compte inactif et autorité", () => {
       expect(await sweepIdleRelays(terme + 1)).toEqual(["inactif"]);
       expect(relayOf("inactif")).toBeNull();
       expect(relais.ids()).toEqual([]);
-      expect(relais.ecoute()).toBe(false);
+      expect(relais.listening()).toBe(false);
     } finally {
       await closeBrowserRelays();
     }
@@ -99,10 +99,10 @@ describe("relais d'un compte inactif et autorité", () => {
 
   it("autorité d'un an au plus, renouvelée quand il lui reste moins de 30 jours", () => {
     const d = path.join(dossier, "ca-terme");
-    const a = chargerAutorite(d);
-    expect(a.echeance - Date.now()).toBeLessThanOrEqual(reglagesAutorite.jours * 86400_000);
-    expect(chargerAutorite(d).empreinte).toBe(a.empreinte);
-    const b = chargerAutorite(d, a.echeance - 29 * 86400_000);
+    const a = loadAuthority(d);
+    expect(a.echeance - Date.now()).toBeLessThanOrEqual(authoritySettings.days * 86400_000);
+    expect(loadAuthority(d).empreinte).toBe(a.empreinte);
+    const b = loadAuthority(d, a.echeance - 29 * 86400_000);
     expect(b.empreinte).not.toBe(a.empreinte);
     expect(statSync(path.join(d, "ca.key")).mode & 0o777).toBe(0o600);
     expect(readdirSync(d).sort()).toEqual(["ca.crt", "ca.key"]);
@@ -115,7 +115,7 @@ describe("bac qui ne peut pas servir le navigateur : l'outil renvoie vers l'admi
       1,
       "alice",
       path.join(dossier, "a", "work"),
-      sandboxAdminConfigDepuis(executorsSection({})),
+      sandboxAdminConfigFrom(executorsSection({})),
       null,
       {
         cli: new FauxCli(regles),
@@ -128,7 +128,7 @@ describe("bac qui ne peut pas servir le navigateur : l'outil renvoie vers l'admi
   };
 
   it("Docker absent ou arrêté, image absente (sondés) : demander à l'administrateur ; sinon un nouvel essai, sans le détail de la panne", async () => {
-    const absent = new ErreurLancement(
+    const absent = new LaunchError(
       Object.assign(new Error("spawn docker ENOENT"), { syscall: "spawn docker", code: "ENOENT" }),
       "docker",
     );

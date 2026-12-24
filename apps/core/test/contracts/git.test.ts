@@ -2,7 +2,7 @@
 /** apps/core/test/contracts/git.test.ts — contracts of the account's git connectors (list, URL parsing, create, update, delete, test, repos) replayed against the real TS core; outgoing calls are refused by the SSRF guard (loopback host). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaReponseConnecteursGit } from "@elpis/contracts";
+import { CONTRATS_REST, gitConnectorsResponseSchema } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 
@@ -24,7 +24,7 @@ afterAll(async () => {
 
 describe("REST contracts: git connectors (real core)", () => {
   it("empty list, validated creation, update, deletion", async () => {
-    const empty = schemaReponseConnecteursGit.parse(
+    const empty = gitConnectorsResponseSchema.parse(
       await core.appeler("GET", "/api/git/connectors", { cookie }),
     );
     expect(empty.connectors).toEqual([]);
@@ -51,7 +51,7 @@ describe("REST contracts: git connectors (real core)", () => {
         username: "zoe",
       },
     })) as { id: number };
-    const list = schemaReponseConnecteursGit.parse(
+    const list = gitConnectorsResponseSchema.parse(
       await core.appeler("GET", "/api/git/connectors", { cookie }),
     );
     expect(list.connectors).toHaveLength(1);

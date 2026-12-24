@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { officeDoctorCommand } from "../../src/cli/office-doctor";
@@ -25,7 +25,7 @@ function run(): { code: number; lines: string[] } {
 
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), "elpis-doctor-"));
-  restore = surchargerConfig({
+  restore = overrideConfig({
     CONFIG_JSON_PATH: join(dir, "config.json"),
     DB_PATH: join(dir, "user_db", "app.db"),
   });

@@ -6,13 +6,13 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { DelaiDepasse, McpFileSaturee, oublierManifeste, PoolMcp } from "@elpis/mcp";
-import type { ConfigMcp, OptionsAppel } from "@elpis/mcp";
+import { DelaiDepasse, McpFileSaturee, forgetManifest, PoolMcp } from "@elpis/mcp";
+import type { McpConfig, OptionsAppel } from "@elpis/mcp";
 
 import { applyMemoryGate, collectMcpTools, expandBuiltinConfigs } from "../../src/tools/catalogue";
 import type { OutilIntegre } from "../../src/tools/catalogue";
-import { ingestTools, reinitialiserRegistre } from "../../src/tools/categories";
-import { executerOutilMcp, masquerAdresse, TOOL_QUEUE_WAIT_S } from "../../src/tools/mcp/clients";
+import { ingestTools, resetRegistry } from "../../src/tools/categories";
+import { runMcpTool, maskAddress, TOOL_QUEUE_WAIT_S } from "../../src/tools/mcp/clients";
 
 type Dict = Record<string, unknown>;
 
@@ -29,8 +29,8 @@ const avantManifeste = process.env["APP_MCP_MANIFEST"];
 afterAll(() => {
   if (avantManifeste === undefined) delete process.env["APP_MCP_MANIFEST"];
   else process.env["APP_MCP_MANIFEST"] = avantManifeste;
-  oublierManifeste();
-  reinitialiserRegistre();
+  forgetManifest();
+  resetRegistry();
 });
 
 let mondes = 0;
@@ -40,8 +40,8 @@ function monde(manifeste: Dict, registre: unknown[]): void {
   const fichier = path.join(DOSSIER, "mcp.json");
   writeFileSync(fichier, JSON.stringify(manifeste));
   process.env["APP_MCP_MANIFEST"] = fichier;
-  oublierManifeste();
-  reinitialiserRegistre({ cheminCache: path.join(DOSSIER, `cache-${++mondes}.json`) });
+  forgetManifest();
+  resetRegistry({ cachePath: path.join(DOSSIER, `cache-${++mondes}.json`) });
   if (registre.length > 0) ingestTools(registre, "vecteurs");
 }
 
@@ -62,7 +62,7 @@ class FauxPool {
     this.leve = leve;
   }
 
-  async getOrConnect(cfg: ConfigMcp): Promise<[unknown, Dict[]]> {
+  async getOrConnect(cfg: McpConfig): Promise<[unknown, Dict[]]> {
     const r = REPONSES[String(cfg["name"])];
     if (r === undefined) throw erreurDeServeur(`pas de réponse pour ${String(cfg["name"])}`);
     if ("erreur" in r) throw erreurDeServeur(r["erreur"] as string);
@@ -70,7 +70,7 @@ class FauxPool {
     return [{}, (r["outils"] as Dict[]).map((t) => ({ ...t }))];
   }
 
-  async callTool(cfg: ConfigMcp, nom: string, args: Dict, o: OptionsAppel): Promise<unknown> {
+  async callTool(cfg: McpConfig, nom: string, args: Dict, o: OptionsAppel): Promise<unknown> {
     this.appels.push({
       cfg,
       outil: nom,
@@ -106,7 +106,7 @@ describe("développement de la sentinelle et porte de la mémoire", () => {
   it("_expand_builtin_configs : une config par entrée intégrée, dédoublonnées, nom conservé pour une entrée seule", () => {
     for (const c of V["developpes"] as Dict[]) {
       monde(MANIFESTES[c["manifeste"] as string] as Dict, []);
-      expect(expandBuiltinConfigs(c["configs"] as ConfigMcp[] | null), JSON.stringify(c)).toEqual(c["out"]);
+      expect(expandBuiltinConfigs(c["configs"] as McpConfig[] | null), JSON.stringify(c)).toEqual(c["out"]);
     }
   });
 });
@@ -129,7 +129,7 @@ describe("collecte des outils d'un tour", () => {
         : null;
       let obtenu: Dict;
       try {
-        const cat = await collectMcpTools(sc["configs"] as ConfigMcp[], integres, (e) => evenements.push(e), {
+        const cat = await collectMcpTools(sc["configs"] as McpConfig[], integres, (e) => evenements.push(e), {
           memoryEnabled: (sc["memory_enabled"] as boolean | undefined) ?? true,
           denyToolNames: sc["deny"] ? (sc["deny"] as string[]) : null,
           allowedToolNames: sc["allowed"] ? new Set(sc["allowed"] as string[]) : null,
@@ -183,7 +183,7 @@ describe("collecte des outils d'un tour", () => {
   it("serveur partagé injoignable : son adresse masquée dans l'avertissement (le journal la garde) ; un serveur perso la montre", async () => {
     monde(MANIFESTES["plusieurs"] as Dict, V["registre"] as unknown[]);
     const pool = {
-      getOrConnect: (cfg: ConfigMcp) =>
+      getOrConnect: (cfg: McpConfig) =>
         Promise.reject(
           erreurDeServeur(
             `Échec connexion MCP '${String(cfg["name"])}': MCP HTTP ${String(cfg["url"])} (intra.lan:9000, intra.lan)`,
@@ -221,29 +221,29 @@ describe("collecte des outils d'un tour", () => {
   it("masquerAdresse : URL (avec ou sans identifiants), hôte:port, hôte borné ; rien sans URL", () => {
     const url = "https://u:mdp@Intra.LAN:8443/mcp?token=abc";
     expect(
-      masquerAdresse(
+      maskAddress(
         `a ${url} b https://intra.lan:8443/mcp?… c Intra.LAN:8443 d intra.lan. e intra.lanx f sous.intra.lan g`,
         url,
       ),
     ).toBe(
       "a (adresse masquée) b (adresse masquée) c (adresse masquée) d (adresse masquée). e intra.lanx f sous.intra.lan g",
     );
-    expect(masquerAdresse("connect ECONNREFUSED 10.1.2.3:9000 ; 10.1.2.34", "http://10.1.2.3:9000/mcp")).toBe(
+    expect(maskAddress("connect ECONNREFUSED 10.1.2.3:9000 ; 10.1.2.34", "http://10.1.2.3:9000/mcp")).toBe(
       "connect ECONNREFUSED (adresse masquée) ; 10.1.2.34",
     );
-    expect(masquerAdresse("connect ECONNREFUSED ::1:9000", "http://[::1]:9000/mcp")).toBe(
+    expect(maskAddress("connect ECONNREFUSED ::1:9000", "http://[::1]:9000/mcp")).toBe(
       "connect ECONNREFUSED (adresse masquée):9000",
     );
-    expect(masquerAdresse("rien à voir", "")).toBe("rien à voir");
-    expect(masquerAdresse("rien à voir", null)).toBe("rien à voir");
-    expect(masquerAdresse("", "http://x/mcp")).toBe("");
+    expect(maskAddress("rien à voir", "")).toBe("rien à voir");
+    expect(maskAddress("rien à voir", null)).toBe("rien à voir");
+    expect(maskAddress("", "http://x/mcp")).toBe("");
   });
 
   it("Stop du tour pendant les connexions : l'annulation traverse", async () => {
     monde(MANIFESTES["plusieurs"] as Dict, V["registre"] as unknown[]);
     const ctl = new AbortController();
     const pool = {
-      getOrConnect: (_c: ConfigMcp, _r: unknown, o: { signal?: AbortSignal }) =>
+      getOrConnect: (_c: McpConfig, _r: unknown, o: { signal?: AbortSignal }) =>
         new Promise((_, rej) => o.signal?.addEventListener("abort", () => rej(o.signal?.reason))),
     } as unknown as PoolMcp;
     const p = collectMcpTools([{ name: "ext", type: "http", url: "u" }], null, null, {
@@ -257,7 +257,7 @@ describe("collecte des outils d'un tour", () => {
 
 describe("exécution d'un appel MCP rendue en JSON", () => {
   const cfg = { type: "stdio", name: "elpis-fs", command: "DEFAULT_LOCAL_PYTHON", manifest: "elpis-fs" };
-  const carte = new Map<string, ConfigMcp>([
+  const carte = new Map<string, McpConfig>([
     ["read_file", cfg],
     ["write_file", cfg],
     ["execute_shell", cfg],
@@ -272,7 +272,7 @@ describe("exécution d'un appel MCP rendue en JSON", () => {
   for (const sc of V["executions"] as Dict[]) {
     it(sc["nom"] as string, async () => {
       const pool = new FauxPool(sc["resultat"] ?? null, (sc["leve"] as string | undefined) ?? null);
-      const json = await executerOutilMcp(
+      const json = await runMcpTool(
         carte,
         sc["outil"] as string,
         { p: "é" },
@@ -296,19 +296,19 @@ describe("exécution d'un appel MCP rendue en JSON", () => {
         return Promise.reject(raison);
       },
     } as unknown as PoolMcp;
-    await expect(
-      executerOutilMcp(carte, "read_file", {}, { timeoutS: 1, pool, signal: ctl.signal }),
-    ).rejects.toBe(raison);
+    await expect(runMcpTool(carte, "read_file", {}, { timeoutS: 1, pool, signal: ctl.signal })).rejects.toBe(
+      raison,
+    );
     const interne = {
       callTool: () => Promise.reject(new DOMException("interne", "AbortError")),
     } as unknown as PoolMcp;
-    expect(await executerOutilMcp(carte, "read_file", {}, { timeoutS: 1, pool: interne })).toBe(
+    expect(await runMcpTool(carte, "read_file", {}, { timeoutS: 1, pool: interne })).toBe(
       '{"error":"interne"}',
     );
   });
 
   it("outil absent du manifeste (inconnu, désactivé ou jamais offert à un sous-agent) : refus anglais avec la marche à suivre", async () => {
-    const r = JSON.parse(await executerOutilMcp(new Map(), "git_submit", {}, { timeoutS: 1 })) as Dict;
+    const r = JSON.parse(await runMcpTool(new Map(), "git_submit", {}, { timeoutS: 1 })) as Dict;
     expect(r).toMatchObject({ ok: false, error: "tool_not_available" });
     expect(String(r["message"])).toContain("git_submit is not available in this run");
     expect(String(r["fix"])).toContain("'Left open'");

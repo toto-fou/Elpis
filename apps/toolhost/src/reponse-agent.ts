@@ -8,7 +8,7 @@ import { floatLiteral, HttpError } from "@elpis/common";
 import { AgentError, agentHttp, parAgent } from "./files";
 import type { AgentClient, StatEntry } from "./files";
 import { premierEntete } from "@elpis/http";
-import { ErreurCheminBac, lexicalRel } from "@elpis/security";
+import { SandboxPathError, lexicalRel } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 const MILLIARD = 1_000_000_000n;
@@ -99,7 +99,7 @@ export function relEditeur(racine: string, chemin: string): string {
   try {
     return lexicalRel(racine, chemin, { tilde: false });
   } catch (e) {
-    if (e instanceof ErreurCheminBac) throw new HttpError(403, "Access denied");
+    if (e instanceof SandboxPathError) throw new HttpError(403, "Access denied");
     throw e;
   }
 }

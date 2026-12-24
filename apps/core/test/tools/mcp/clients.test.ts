@@ -8,19 +8,19 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { DelaiDepasse, marquerConfiance, oublierManifeste, PoolMcp } from "@elpis/mcp";
-import type { ConfigMcp, OutilMcp } from "@elpis/mcp";
+import { DelaiDepasse, marquerConfiance, forgetManifest, PoolMcp } from "@elpis/mcp";
+import type { McpConfig, OutilMcp } from "@elpis/mcp";
 
 import {
-  ClientMcpHttp,
-  ClientMcpSse,
-  executerOutilMcp,
+  McpHttpClient,
+  McpSseClient,
+  runMcpTool,
   friendlyMcpError,
   mcpToolToOpenai,
-  resoudreClientMcp,
-  serviceJoignable,
-  TransportNonPrisEnCharge,
-  urlSansSecret,
+  resolveMcpClient,
+  isServiceReachable,
+  UnsupportedTransport,
+  urlWithoutSecrets,
 } from "../../../src/tools/mcp/clients";
 import { readToolDescriptors } from "../../../src/tools/tool-descriptor-schema";
 import { installerCrochetJournal } from "../../../src/journal";
@@ -43,8 +43,8 @@ function pool(): PoolMcp {
   return p;
 }
 
-function http(url: string, headers: Record<string, string> | null = null): ClientMcpHttp {
-  const c = new ClientMcpHttp(url, headers);
+function http(url: string, headers: Record<string, string> | null = null): McpHttpClient {
+  const c = new McpHttpClient(url, headers);
   ouverts.push(c);
   return c;
 }
@@ -184,7 +184,7 @@ describe("HTTP streamable", () => {
   });
 
   it("fermeture : la session est terminée côté serveur (DELETE)", async () => {
-    const c = new ClientMcpHttp(`${srv.base}/mcp`);
+    const c = new McpHttpClient(`${srv.base}/mcp`);
     await c.connecter(signalLibre());
     await c.fermer();
     expect(srv.requetes.some((r) => r.methode === "DELETE" && r.chemin === "/mcp")).toBe(true);
@@ -192,7 +192,7 @@ describe("HTTP streamable", () => {
 });
 
 describe("pool et exécution sur un vrai transport", () => {
-  const cfg = (): ConfigMcp => marquerConfiance({ type: "http", name: "faux", url: `${srv.base}/mcp` });
+  const cfg = (): McpConfig => marquerConfiance({ type: "http", name: "faux", url: `${srv.base}/mcp` });
 
   it("succès, erreur de protocole (connexion gardée), erreur d'outil : rendus en JSON", async () => {
     const p = pool();
@@ -201,13 +201,13 @@ describe("pool et exécution sur un vrai transport", () => {
       ["erreur", cfg()],
       ["en_erreur", cfg()],
     ]);
-    expect(await executerOutilMcp(carte, "echo", { x: "é" }, { timeoutS: 5, pool: p })).toBe(
+    expect(await runMcpTool(carte, "echo", { x: "é" }, { timeoutS: 5, pool: p })).toBe(
       '{"args":{"x":"é"},"meta":null}',
     );
-    expect(await executerOutilMcp(carte, "erreur", {}, { timeoutS: 5, pool: p })).toBe(
+    expect(await runMcpTool(carte, "erreur", {}, { timeoutS: 5, pool: p })).toBe(
       '{"error":"Invalid params: x manquant"}',
     );
-    expect(await executerOutilMcp(carte, "en_erreur", {}, { timeoutS: 5, pool: p })).toBe(
+    expect(await runMcpTool(carte, "en_erreur", {}, { timeoutS: 5, pool: p })).toBe(
       '{"ok":false,"error":"refus"}',
     );
     expect(srv.initialisations).toBeGreaterThan(0);
@@ -219,9 +219,9 @@ describe("pool et exécution sur un vrai transport", () => {
 
   it("session perdue (redémarrage du serveur) : reconnexion et rejeu, même d'un outil mutant", async () => {
     const p = pool();
-    await p.callTool(cfg(), "echo", {}, { resolveClient: resoudreClientMcp });
+    await p.callTool(cfg(), "echo", {}, { resolveClient: resolveMcpClient });
     srv.oublierSessions();
-    const res = await p.callTool(cfg(), "ecrire", { v: 1 }, { resolveClient: resoudreClientMcp });
+    const res = await p.callTool(cfg(), "ecrire", { v: 1 }, { resolveClient: resolveMcpClient });
     expect(JSON.parse(texte(res))).toEqual({ args: { v: 1 }, meta: null });
     expect(
       srv.requetes.filter((r) => (r.corps as Dict | undefined)?.["method"] === "initialize"),
@@ -233,14 +233,14 @@ describe("pool et exécution sur un vrai transport", () => {
     const autre = await demarrerFauxServeur();
     const c = marquerConfiance({ type: "http", name: "autre", url: `${autre.base}/mcp` });
     const p = pool();
-    await p.callTool(c, "echo", {}, { resolveClient: resoudreClientMcp });
+    await p.callTool(c, "echo", {}, { resolveClient: resolveMcpClient });
     await autre.fermer();
-    await expect(p.callTool(c, "ecrire", {}, { resolveClient: resoudreClientMcp })).rejects.toThrow(
+    await expect(p.callTool(c, "ecrire", {}, { resolveClient: resolveMcpClient })).rejects.toThrow(
       /Échec connexion MCP 'autre'/,
     );
     const relance = await demarrerFauxServeur({ port: autre.port });
     try {
-      const res = await p.callTool(c, "echo", { y: 2 }, { resolveClient: resoudreClientMcp });
+      const res = await p.callTool(c, "echo", { y: 2 }, { resolveClient: resolveMcpClient });
       expect(JSON.parse(texte(res))["args"]).toEqual({ y: 2 });
     } finally {
       await p.closeAll();
@@ -255,7 +255,7 @@ describe("pool et exécution sur un vrai transport", () => {
       cfg(),
       "lent",
       { ms: 400 },
-      { resolveClient: resoudreClientMcp, signal: ctl.signal },
+      { resolveClient: resolveMcpClient, signal: ctl.signal },
     );
     await attendre(80);
     const t0 = performance.now();
@@ -274,8 +274,8 @@ describe("pool et exécution sur un vrai transport", () => {
     installerCrochetJournal((niveau, message) => void lignes.push(`${niveau} ${message}`));
     try {
       const p = pool();
-      const appel = async (c: ConfigMcp): Promise<unknown> =>
-        JSON.parse(await executerOutilMcp(new Map([["echo", c]]), "echo", {}, { timeoutS: 5, pool: p }));
+      const appel = async (c: McpConfig): Promise<unknown> =>
+        JSON.parse(await runMcpTool(new Map([["echo", c]]), "echo", {}, { timeoutS: 5, pool: p }));
       const complet = `Échec connexion MCP 'Intranet': MCP HTTP ${url} — ConnectError: connect ECONNREFUSED 127.0.0.1:${port}`;
       expect(await appel(marquerConfiance({ id: "shared:7", type: "http", name: "Intranet", url }))).toEqual({
         error:
@@ -296,21 +296,21 @@ describe("pool et exécution sur un vrai transport", () => {
   it("délai d'exécution : enveloppe timeout, l'outil continue côté serveur, connexion gardée", async () => {
     const p = pool();
     const carte = new Map([["lent", cfg()]]);
-    const json = await executerOutilMcp(carte, "lent", { ms: 300 }, { timeoutS: 0.1, pool: p });
+    const json = await runMcpTool(carte, "lent", { ms: 300 }, { timeoutS: 0.1, pool: p });
     expect(JSON.parse(json)).toMatchObject({ ok: false, error: "timeout" });
     expect(JSON.parse(json)["message"]).toContain("it may still be running on the server");
     await attendre(30);
     expect(srv.annulations).toBe(0);
     expect(p.entree(cfg())?.healthy).toBe(true);
     await expect(
-      p.callTool(cfg(), "lent", { ms: 300 }, { resolveClient: resoudreClientMcp, execTimeoutS: 0.05 }),
+      p.callTool(cfg(), "lent", { ms: 300 }, { resolveClient: resolveMcpClient, execTimeoutS: 0.05 }),
     ).rejects.toBeInstanceOf(DelaiDepasse);
   });
 });
 
 describe("SSE historique", () => {
   it("connexion, outils, appel avec _meta", async () => {
-    const c = new ClientMcpSse(`${srv.base}/sse`);
+    const c = new McpSseClient(`${srv.base}/sse`);
     ouverts.push(c);
     await c.connecter(signalLibre());
     expect((await c.listerOutils(signalLibre())).length).toBe(10);
@@ -321,14 +321,14 @@ describe("SSE historique", () => {
   it("flux SSE coupé (redémarrage) : l'appel en vol échoue aussitôt en panne de transport, reconnexion et rejeu", async () => {
     const p = pool();
     const c = marquerConfiance({ type: "sse", name: "sse-redemarre", url: `${srv.base}/sse` });
-    await p.callTool(c, "echo", {}, { resolveClient: resoudreClientMcp });
+    await p.callTool(c, "echo", {}, { resolveClient: resolveMcpClient });
     const t0 = performance.now();
-    const enVol = p.callTool(c, "lent", { ms: 300 }, { resolveClient: resoudreClientMcp, execTimeoutS: 8 });
+    const enVol = p.callTool(c, "lent", { ms: 300 }, { resolveClient: resolveMcpClient, execTimeoutS: 8 });
     await attendre(60);
     srv.fermerFluxSse();
     expect(texte(await enVol)).toBe("fini");
     expect(performance.now() - t0).toBeLessThan(3000);
-    const res = await p.callTool(c, "ecrire", { v: 2 }, { resolveClient: resoudreClientMcp });
+    const res = await p.callTool(c, "ecrire", { v: 2 }, { resolveClient: resolveMcpClient });
     expect(JSON.parse(texte(res))).toEqual({ args: { v: 2 }, meta: null });
     expect(srv.appels.filter((a) => a.nom === "ecrire")).toHaveLength(1);
   });
@@ -336,10 +336,10 @@ describe("SSE historique", () => {
   it("POST SSE sur une session inconnue (HTTP 404) : session perdue, rejeu même d'un outil mutant", async () => {
     const p = pool();
     const c = marquerConfiance({ type: "sse", name: "sse-404", url: `${srv.base}/sse` });
-    await p.callTool(c, "echo", {}, { resolveClient: resoudreClientMcp });
+    await p.callTool(c, "echo", {}, { resolveClient: resolveMcpClient });
     const entree = p.entree(c);
     srv.oublierSessionsSse();
-    const res = await p.callTool(c, "ecrire", { v: 3 }, { resolveClient: resoudreClientMcp });
+    const res = await p.callTool(c, "ecrire", { v: 3 }, { resolveClient: resolveMcpClient });
     expect(JSON.parse(texte(res))).toEqual({ args: { v: 3 }, meta: null });
     expect(p.entree(c)).not.toBe(entree);
     expect(srv.appels.filter((a) => a.nom === "ecrire")).toHaveLength(1);
@@ -352,7 +352,7 @@ describe("SSE historique", () => {
       marquerConfiance({ type: "sse", name: "faux-sse", url: `${srv.base}/sse` }),
       "echo",
       {},
-      { resolveClient: resoudreClientMcp },
+      { resolveClient: resolveMcpClient },
     );
     expect(JSON.parse(texte(res))).toEqual({ args: {}, meta: null });
   });
@@ -381,7 +381,7 @@ describe("authentification et messages", () => {
         url: `${protege.base}/mcp`,
         headers: { Authorization: "Bearer s3cr3t-jeton" },
       });
-      expect(texte(await p.callTool(bon, "echo", {}, { resolveClient: resoudreClientMcp }))).toContain(
+      expect(texte(await p.callTool(bon, "echo", {}, { resolveClient: resolveMcpClient }))).toContain(
         '"args":{}',
       );
       expect(protege.requetes.every((r) => r.autorisation === "Bearer s3cr3t-jeton")).toBe(true);
@@ -391,7 +391,7 @@ describe("authentification et messages", () => {
         url: `${protege.base}/mcp`,
         authorization: "Bearer faux-jeton-xyz",
       });
-      const e = await p.getOrConnect(mauvais, resoudreClientMcp).catch((x: unknown) => x);
+      const e = await p.getOrConnect(mauvais, resolveMcpClient).catch((x: unknown) => x);
       expect(String((e as Error).message)).toBe(
         `Échec connexion MCP 'refuse': MCP HTTP ${protege.base}/mcp — HTTP 401 : jeton d'authentification refusé ou absent`,
       );
@@ -413,16 +413,16 @@ describe("authentification et messages", () => {
     const libre = await demarrerFauxServeur();
     const url = `${libre.base}/mcp`;
     await libre.fermer();
-    const c = new ClientMcpHttp(url);
+    const c = new McpHttpClient(url);
     const e = await c.connecter(signalLibre()).catch((x: unknown) => x);
     expect(String((e as Error).message)).toMatch(
       new RegExp(`^MCP HTTP ${url.replaceAll(".", "\\.")} — ConnectError: `),
     );
     expect(friendlyMcpError(e)).toBe("Connexion impossible : serveur injoignable à cette adresse.");
-    expect(await serviceJoignable(url, 200)).toBe(false);
-    expect(await serviceJoignable(`${srv.base}/mcp`, 200)).toBe(true);
-    expect(urlSansSecret("https://u:motdepasse@h:8443/mcp?token=abc#f")).toBe("https://h:8443/mcp?…");
-    const avecSecret = new ClientMcpHttp(`http://u:motdepasse@127.0.0.1:${libre.port}/mcp?token=abc`);
+    expect(await isServiceReachable(url, 200)).toBe(false);
+    expect(await isServiceReachable(`${srv.base}/mcp`, 200)).toBe(true);
+    expect(urlWithoutSecrets("https://u:motdepasse@h:8443/mcp?token=abc#f")).toBe("https://h:8443/mcp?…");
+    const avecSecret = new McpHttpClient(`http://u:motdepasse@127.0.0.1:${libre.port}/mcp?token=abc`);
     const e2 = await avecSecret.connecter(signalLibre()).catch((x: unknown) => x);
     expect(String((e2 as Error).message)).not.toContain("motdepasse");
     expect(String((e2 as Error).message)).not.toContain("token=abc");
@@ -451,7 +451,7 @@ describe("identifiants dans l'URL et en-têtes invalides", () => {
         url: `http://bob:p%40ss%20%C3%A9@${hote}${chemin}`,
         authorization: "Bearer autre",
       });
-      const res = await p.callTool(c, "echo", { t: type }, { resolveClient: resoudreClientMcp });
+      const res = await p.callTool(c, "echo", { t: type }, { resolveClient: resolveMcpClient });
       expect(JSON.parse(texte(res))["args"]).toEqual({ t: type });
     }
     const attendu = `Basic ${Buffer.from("bob:p@ss é", "utf8").toString("base64")}`;
@@ -470,7 +470,7 @@ describe("identifiants dans l'URL et en-têtes invalides", () => {
         name: `ferme-${type}`,
         url: `http://bob:secret-xyz@${hote}/${type === "sse" ? "sse" : "mcp"}?token=jeton-abc`,
       });
-      const e = await p.getOrConnect(c, resoudreClientMcp).catch((x: unknown) => x);
+      const e = await p.getOrConnect(c, resolveMcpClient).catch((x: unknown) => x);
       const msg = `${String((e as Error).message)} ${friendlyMcpError(e)}`;
       expect(msg).not.toContain("secret-xyz");
       expect(msg).not.toContain("jeton-abc");
@@ -483,7 +483,7 @@ describe("identifiants dans l'URL et en-têtes invalides", () => {
 
   it("valeur d'en-tête non transmissible (retour à la ligne) : refus explicite qui ne cite jamais la valeur", () => {
     const essai = (): unknown =>
-      resoudreClientMcp({
+      resolveMcpClient({
         type: "sse",
         name: "casse",
         url: `${srv.base}/sse`,
@@ -493,7 +493,7 @@ describe("identifiants dans l'URL et en-têtes invalides", () => {
       "En-tête « X-K » du serveur MCP « casse » invalide (nom ou valeur non transmissible).",
     );
     expect(() =>
-      resoudreClientMcp({
+      resolveMcpClient({
         type: "http",
         name: "casse",
         url: `${srv.base}/mcp`,
@@ -517,7 +517,7 @@ describe("tolérance du protocole (comme pydantic)", () => {
   async function rawServer(
     tools: unknown[],
     nextCursor: string | null,
-  ): Promise<{ client: ClientMcpHttp; close: () => Promise<void> }> {
+  ): Promise<{ client: McpHttpClient; close: () => Promise<void> }> {
     const http = createServer((req, res) => {
       void (async () => {
         const morceaux: Buffer[] = [];
@@ -549,7 +549,7 @@ describe("tolérance du protocole (comme pydantic)", () => {
     });
     await new Promise<void>((r) => http.listen(0, "127.0.0.1", () => r()));
     const c = http.address() as AddressInfo;
-    const client = new ClientMcpHttp(`http://127.0.0.1:${c.port}/mcp`);
+    const client = new McpHttpClient(`http://127.0.0.1:${c.port}/mcp`);
     await client.connecter(signalLibre());
     return {
       client,
@@ -609,24 +609,24 @@ describe("résolution d'une config en client", () => {
       return true;
     });
     try {
-      expect(() => resoudreClientMcp({ type: "stdio", name: "perso", command: "npx srv" })).toThrow(
-        TransportNonPrisEnCharge,
+      expect(() => resolveMcpClient({ type: "stdio", name: "perso", command: "npx srv" })).toThrow(
+        UnsupportedTransport,
       );
-      expect(() => resoudreClientMcp({ type: "stdio", name: "perso", command: "npx srv" })).toThrow(
+      expect(() => resolveMcpClient({ type: "stdio", name: "perso", command: "npx srv" })).toThrow(
         "Serveur MCP « perso » de type commande locale : non pris en charge.",
       );
-      expect(() => resoudreClientMcp({ type: "inprocess", name: "elpis-memory" })).toThrow(
+      expect(() => resolveMcpClient({ type: "inprocess", name: "elpis-memory" })).toThrow(
         "Entrée MCP « elpis-memory » servie en processus : aucun serveur MCP dans ce process",
       );
     } finally {
       espion.mockRestore();
     }
     expect(ecrits.filter((l) => l.includes("WARNING [mcp]"))).toHaveLength(3);
-    expect(resoudreClientMcp({ type: "http", name: "x" })).toBeNull();
-    expect(resoudreClientMcp({ type: "ws", url: "ws://x" })).toBeNull();
-    expect(resoudreClientMcp({ url: `${srv.base}/sse` })).toBeInstanceOf(ClientMcpSse);
-    expect(resoudreClientMcp({ type: "streamable-http", url: `${srv.base}/mcp` })).toBeInstanceOf(
-      ClientMcpHttp,
+    expect(resolveMcpClient({ type: "http", name: "x" })).toBeNull();
+    expect(resolveMcpClient({ type: "ws", url: "ws://x" })).toBeNull();
+    expect(resolveMcpClient({ url: `${srv.base}/sse` })).toBeInstanceOf(McpSseClient);
+    expect(resolveMcpClient({ type: "streamable-http", url: `${srv.base}/mcp` })).toBeInstanceOf(
+      McpHttpClient,
     );
   });
 
@@ -648,7 +648,7 @@ describe("résolution d'une config en client", () => {
     );
     const avant = process.env["APP_MCP_MANIFEST"];
     process.env["APP_MCP_MANIFEST"] = fichier;
-    oublierManifeste();
+    forgetManifest();
     try {
       const p = pool();
       const sentinelle = {
@@ -661,7 +661,7 @@ describe("résolution d'une config en client", () => {
         sentinelle,
         "echo",
         {},
-        { resolveClient: resoudreClientMcp, meta: { username: "alice" } },
+        { resolveClient: resolveMcpClient, meta: { username: "alice" } },
       );
       expect(JSON.parse(texte(res))["meta"]).toEqual({ username: "alice" });
       expect(p.entree(sentinelle)?.persistent).toBe(true);
@@ -670,7 +670,7 @@ describe("résolution d'une config en client", () => {
         sentinelle,
         "lent",
         { ms: 400 },
-        { resolveClient: resoudreClientMcp, signal: ctl.signal },
+        { resolveClient: resolveMcpClient, signal: ctl.signal },
       );
       await attendre(80);
       ctl.abort(new DOMException("Stop", "AbortError"));
@@ -681,7 +681,7 @@ describe("résolution d'une config en client", () => {
     } finally {
       if (avant === undefined) delete process.env["APP_MCP_MANIFEST"];
       else process.env["APP_MCP_MANIFEST"] = avant;
-      oublierManifeste();
+      forgetManifest();
       await protege.fermer();
     }
   });

@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 
 import { createUser } from "@elpis/auth";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { Dirent } from "node:fs";
@@ -104,7 +104,7 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [nom, admin] of V.comptes) await createUser(t.base, nom, `mdp-${nom}`, { isAdmin: admin });
     for (const [g, membres] of V.groupes) {
       const gid = await t.base.insertId('INSERT INTO "groups"(name, description, created_at) VALUES(?,?,?)', [
@@ -123,7 +123,7 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
     }
     vi.stubEnv("CHART_CACHE_DIR", graphiques);
     vi.stubEnv("APP_MAX_RECENT_CHATS", "4");
-    restaurer = surchargerConfig({ DB_PATH: join(graphiques, "user_db", "app.db") });
+    restaurer = overrideConfig({ DB_PATH: join(graphiques, "user_db", "app.db") });
     app = await appTest({
       familles: [creerFamilleChats({ base: t.base }), creerFamillePrompts({ base: t.base })],
       gardes: {

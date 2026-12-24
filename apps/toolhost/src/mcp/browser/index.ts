@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/browser/index.ts — famille `browser` servie par l'hôte : 15 outils pw_* de @elpis/browser sur les définitions du golden, propriétaire imposé, mémoire AX dans la base de l'hôte, secrets du coffre par le core. */
+/** apps/toolhost/src/mcp/browser/index.ts — `browser` family served by the host: 15 pw_* tools of @elpis/browser on the golden definitions, owner imposed, AX memory in the host's database, vault secrets through the core. */
 import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { getUsername, typedToolFromGolden } from "@elpis/mcp-tools";
@@ -26,9 +26,9 @@ import goldenBrowser from "./browser.golden.json" with { type: "json" };
 
 import { baseHote } from "../../base-hote";
 import type { Journal } from "../../journal";
-import { proprietaireDe, sousAgentDe } from "./appel";
-import type { ServicesBrowser } from "./appel";
-import { liaison, oublier } from "./liaisons";
+import { ownerOf, subAgentOf } from "./call";
+import type { ServicesBrowser } from "./call";
+import { binding, forget } from "./bindings";
 import { declencheurSecret } from "./secrets";
 import type { PortSecrets } from "./secrets";
 import { pwAct, pwChain, pwFind } from "./elements";
@@ -38,32 +38,33 @@ import { pwMemory } from "./memoire";
 import { pwDialog, pwExpect, pwPage, pwWait } from "./page";
 import { pwSession, SESSION_GONE } from "./session";
 
-export type { ServicesBrowser } from "./appel";
+export type { ServicesBrowser } from "./call";
 
 const GOLDEN = goldenBrowser as unknown as Golden;
 
-/** Résultat d'un outil pw_* : liaison oubliée pour une session disparue ; session fermée sur un déclencheur : secret détaché par le core, erreur en clair. */
-async function apresOutil(
+/** Result of a pw_* tool: binding forgotten for a gone session; session closed on a trigger: secret detached by the core, plain error. */
+async function afterTool(
   s: ServicesBrowser,
   sessionId: string,
   ctx: ContexteAppel,
   r: unknown,
 ): Promise<unknown> {
   if (sessionId && estDict(r) && r["ok"] === false) {
-    const owner = proprietaireDe(getUsername(ctx), sousAgentDe(ctx)).owner;
+    const owner = ownerOf(getUsername(ctx), subAgentOf(ctx)).owner;
     const code = typeof r["error"] === "string" ? r["error"] : "";
-    if (SESSION_GONE.has(code)) oublier(owner, sessionId);
+    if (SESSION_GONE.has(code)) forget(owner, sessionId);
     if (code === "secret_session_closed") {
-      const nom = liaison(owner, sessionId)?.secret ?? (typeof r["secret"] === "string" ? r["secret"] : null);
-      oublier(owner, sessionId);
-      return declencheurSecret(s.secrets ?? null, nom);
+      const name =
+        binding(owner, sessionId)?.secret ?? (typeof r["secret"] === "string" ? r["secret"] : null);
+      forget(owner, sessionId);
+      return declencheurSecret(s.secrets ?? null, name);
     }
   }
   return r;
 }
 
-/** Les 15 outils dans l'ordre d'enregistrement (`firefox_tools.register`, puis `pw_login` après `pw_chain`) ; résultats revus par `apresOutil`. */
-export function outilsBrowser(s: ServicesBrowser): ToolDefinition[] {
+/** The 15 tools in registration order (`firefox_tools.register`, then `pw_login` after `pw_chain`); results reviewed by `afterTool`. */
+export function browserTools(s: ServicesBrowser): ToolDefinition[] {
   const tool = <S extends ToolArgumentsSchema>(
     name: string,
     schema: S,
@@ -72,7 +73,7 @@ export function outilsBrowser(s: ServicesBrowser): ToolDefinition[] {
   ) =>
     typedToolFromGolden(GOLDEN, name, {
       arguments: schema,
-      traiter: async (args, ctx, raw) => apresOutil(s, sessionOf(args), ctx, await run(args, ctx, raw)),
+      traiter: async (args, ctx, raw) => afterTool(s, sessionOf(args), ctx, await run(args, ctx, raw)),
     });
   const sessionId = (a: { readonly session_id: string }): string => a.session_id;
   return [
@@ -94,11 +95,11 @@ export function outilsBrowser(s: ServicesBrowser): ToolDefinition[] {
   ];
 }
 
-/** Famille `browser` de l'hôte (forme de `FabriqueNative`) : mémoire AX dans la base ouverte au démarrage (`baseHote`), coffre par les rappels du core (`rappel`). */
-export const familleBrowser = (o: {
+/** `browser` family of the host (shape of `FabriqueNative`): AX memory in the database opened at startup (`hostBase`), vault through the core's callbacks (`callback`). */
+export const browserFamily = (o: {
   journal: Journal;
   rappel?: PortSecrets | null;
 }): { famille: string; outils: ToolDefinition[] } => ({
   famille: "browser",
-  outils: outilsBrowser({ ax: baseHote, journal: o.journal, secrets: o.rappel ?? null }),
+  outils: browserTools({ ax: baseHote, journal: o.journal, secrets: o.rappel ?? null }),
 });

@@ -6,8 +6,8 @@ import { join } from "node:path";
 
 import { getUsernameById, ligneUtilisateur } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { reinitialiserCaches, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { resetCaches, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -27,7 +27,7 @@ let release: () => void = () => undefined;
 
 beforeAll(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   await t.base.run(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES('bob','s','h',0,0)",
   );
@@ -46,11 +46,11 @@ beforeAll(async () => {
     APP_SKILLS_DIR: join(root, "global"),
     SKILLS_LOCK_PATH: join(root, ".skills_write.lock"),
   });
-  const restoreConfig = surchargerConfig({
+  const restoreConfig = overrideConfig({
     USER_SKILLS_DIR: join(root, "user_skills"),
     SANDBOX_DIR: join(root, "sb"),
   });
-  reinitialiserCaches();
+  resetCaches();
   invalidateSkillsScanCache();
   installerPortsSkills(t.base);
   const identify = async (req: FastifyRequest): Promise<number> => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/routines/store.test.ts — routine store (tests/db/test_routines_db.py and the store parts of the route tests): owner scoping, atomic admission across connections, per-minute guard, guarded transitions, retention, recap, dedup. */
 import { randomBytes } from "node:crypto";
-import { initialiserBase, ouvrirBase } from "@elpis/db";
+import { initDb, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -83,7 +83,7 @@ describe.each(ENGINES)("magasin des routines (%s)", (engine) => {
     vi.setSystemTime(1_800_000_000_000);
     t = ouvrirBaseDeTest(engine);
     b = t.base;
-    await initialiserBase(b);
+    await initDb(b);
     for (const name of ["alice", "bob"])
       await b.run("INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES (?, 's', 'h', 0)", [
         name,
@@ -490,7 +490,7 @@ describe("admission entre deux process (deux connexions SQLite sur le même fich
     const t = ouvrirBaseDeTest("sqlite");
     const other = ouvrirBase({ backend: "sqlite", path: t.emplacement, lockTimeoutMs: 5000 });
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       await t.base.run(
         "INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('alice', 's', 'h', 0)",
       );

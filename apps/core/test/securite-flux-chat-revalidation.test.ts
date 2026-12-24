@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/securite-flux-chat-revalidation.test.ts — le flux NDJSON du chat est revalidé toutes les 60 s : session révoquée = envoi coupé, session valide ou panne transitoire = flux gardé, aucune minuterie laissée. */
 import { createUser, dependancesParDefaut, leverMinSession, revoquerSid } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyRequest } from "fastify";
@@ -27,7 +27,7 @@ describe("revalidation du flux de chat", () => {
   beforeEach(async () => {
     vi.useFakeTimers();
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     uid = await createUser(t.base, "alice", "mdp-alice", { isAdmin: 0 });
     perte = vi.fn(async () => undefined);
   });

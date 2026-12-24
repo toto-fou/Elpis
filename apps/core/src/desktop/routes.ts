@@ -10,7 +10,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
 import { urlDeBase } from "../accounts/aides";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import {
   agentArchive,
   allowedTargets,
@@ -41,7 +41,7 @@ interface DesktopRoutesDeps {
 
 /** The session's account name, else the stored one, else `user_<id>`. */
 async function accountName(base: Base, req: FastifyRequest): Promise<string> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   return req.utilisateur?.username || (await getUsernameById(base, uid)) || `user_${uid}`;
 }
 

@@ -11,7 +11,7 @@ import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { readReportedTimings, readReportedUsage } from "../../src/llm/usage";
-import { recordLlmCall, report, watchLlmCall, watchToolCall } from "../../src/loop/surveillance";
+import { recordLlmCall, report, watchLlmCall, watchToolCall } from "../../src/loop/watch";
 
 interface Appel {
   chat_id: string | null;

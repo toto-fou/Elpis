@@ -4,15 +4,15 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { AgentClient } from "../src/files";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { creerAppToolhost } from "../src/app";
-import { RAPPEL_ABSENT } from "../src/files/commun";
+import { NO_CALLBACK } from "../src/files/common";
 import { trouverRuff } from "../src/files/outils";
-import { creerFamilleFichiers } from "../src/files/famille";
+import { createFilesFamily } from "../src/files/family";
 import { schemaCorpsTailleTerminal } from "@elpis/contracts";
 import { lireTaille } from "../src/terminal/control-frame-schema";
 import { configTest, entetes, journalMuet } from "./aides";
@@ -30,14 +30,14 @@ beforeEach(async () => {
   agent = new AgentClient(sandbox);
   vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(root, "fh"));
   writeFileSync(path.join(root, "config.json"), "{}");
-  restore = surchargerConfig({
+  restore = overrideConfig({
     SANDBOX_DIR: path.join(root, "sb"),
     CONFIG_JSON_PATH: path.join(root, "config.json"),
   });
   const access = { racine: async () => sandbox.sandboxPath, agent: async () => agent };
   app = await creerAppToolhost({
     tc: configTest(),
-    familles: [creerFamilleFichiers({ bac: access, rappel: RAPPEL_ABSENT, journal: journalMuet })],
+    familles: [createFilesFamily({ bac: access, rappel: NO_CALLBACK, journal: journalMuet })],
     journal: journalMuet,
   });
 });

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 
 import { mergeUserSettings } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -52,7 +52,7 @@ describe.each(MOTEURS)("compression manuelle (%s)", (moteur) => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     brancherLlm(t.base);
     for (const nom of ["alice", "bob"])
       await t.base.run(

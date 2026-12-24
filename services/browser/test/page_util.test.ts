@@ -2,7 +2,7 @@
 // services/browser/test/page_util.test.ts — zones modifiées d'un diff visuel (fonction exécutée dans la page, rejouée ici sans navigateur).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { regionsModifiees, sourceDe } from "../src/page_util.ts";
+import { modifiedRegions, sourceOf } from "../src/page_util.ts";
 
 // Grille de cellules : `marques` = [[col, ligne, pixels]], chaque cellule marquée couvrant ses 16 × 16 px.
 function grille(cols: number, rows: number, marques: [number, number, number][]) {
@@ -32,7 +32,7 @@ test("regionsModifiees : zones séparées, voisinage diagonal fusionné, plus gr
     [8, 8, 40],
     [5, 0, 1],
   ]);
-  const r = regionsModifiees(10, 10, g.compte, g.x0, g.y0, g.x1, g.y1, 10);
+  const r = modifiedRegions(10, 10, g.compte, g.x0, g.y0, g.x1, g.y1, 10);
   assert.equal(r.total, 3);
   assert.deepEqual(r.regions, [
     { x: 128, y: 128, w: 16, h: 16, pixels: 40 },
@@ -40,12 +40,12 @@ test("regionsModifiees : zones séparées, voisinage diagonal fusionné, plus gr
     { x: 80, y: 0, w: 16, h: 16, pixels: 1 },
   ]);
   assert.deepEqual(r.bbox, { x: 0, y: 0, w: 144, h: 144 });
-  const borne = regionsModifiees(10, 10, g.compte, g.x0, g.y0, g.x1, g.y1, 1);
+  const borne = modifiedRegions(10, 10, g.compte, g.x0, g.y0, g.x1, g.y1, 1);
   assert.equal(borne.regions.length, 1);
   assert.equal(borne.total, 3);
   assert.deepEqual(borne.bbox, r.bbox);
   const vide = grille(3, 3, []);
-  assert.deepEqual(regionsModifiees(3, 3, vide.compte, vide.x0, vide.y0, vide.x1, vide.y1, 10), {
+  assert.deepEqual(modifiedRegions(3, 3, vide.compte, vide.x0, vide.y0, vide.x1, vide.y1, 10), {
     regions: [],
     total: 0,
     bbox: null,
@@ -57,9 +57,9 @@ test("regionsModifiees reconstruite depuis sa source (comme dans la page) donne 
     [0, 0, 2],
     [3, 3, 7],
   ]);
-  const refaite = new Function(`return (${sourceDe(regionsModifiees)})`)() as typeof regionsModifiees;
+  const refaite = new Function(`return (${sourceOf(modifiedRegions)})`)() as typeof modifiedRegions;
   assert.deepEqual(
     refaite(4, 4, g.compte, g.x0, g.y0, g.x1, g.y1, 10),
-    regionsModifiees(4, 4, g.compte, g.x0, g.y0, g.x1, g.y1, 10),
+    modifiedRegions(4, 4, g.compte, g.x0, g.y0, g.x1, g.y1, 10),
   );
 });

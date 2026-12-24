@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { createUser } from "@elpis/auth";
 import { ArchiveZip, ecrireZip, HttpError } from "@elpis/common";
 import type { EntreeZipEcrite } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -43,7 +43,7 @@ describe("feuille d'éditeur d'un skin", () => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-skins-editeur-"));
     const config = join(dossier, "config.json");
     writeFileSync(config, "{}");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: config, SKINS_DIR: join(dossier, "user_skins") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: config, SKINS_DIR: join(dossier, "user_skins") });
     viderCachesSkins();
   });
 
@@ -159,10 +159,10 @@ describe("route de la feuille d'éditeur", () => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-skins-route-"));
     const config = join(dossier, "config.json");
     writeFileSync(config, "{}");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: config, SKINS_DIR: join(dossier, "user_skins") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: config, SKINS_DIR: join(dossier, "user_skins") });
     viderCachesSkins();
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "admin", "mdp-admin", { isAdmin: 1 });
     await createUser(t.base, "alice", "mdp-alice", { isAdmin: 0 });
     app = await appTest({ familles: [creerFamilleApparence({ base: t.base, mode: "admin" })], gardes });

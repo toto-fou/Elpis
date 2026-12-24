@@ -70,7 +70,7 @@ import {
 } from "../llm/acces-moteurs";
 import { profilReseauDesReglages } from "../relay/identite";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import { boolParam, intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { piloteBac } from "./pilote-bac";
@@ -119,7 +119,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   const maintenant = (): number => (auth.maintenant ? auth.maintenant() : Date.now() / 1000);
 
   async function supprimerCompte(req: FastifyRequest): Promise<Dict> {
-    const uid = utilisateur(req);
+    const uid = requestAccountId(req);
     const { path, query } = parseParams(req, {
       path: { target_id: intParam() },
       query: { delete_sandbox: boolParam().default(false) },
@@ -184,7 +184,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
 
   /** Compte visé par une suspension : jamais l'opérateur. */
   async function cibleDeSuspension(req: FastifyRequest): Promise<number> {
-    const operateur = utilisateur(req);
+    const operateur = requestAccountId(req);
     const cible = targetIdOf(req);
     if (cible === operateur) throw new HttpError(400, "Vous ne pouvez pas suspendre votre propre compte.");
     if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Utilisateur introuvable");
@@ -209,7 +209,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     if (bilan.change)
       auditer(req, "admin.user.suspend", {
         target_user_id: cible,
-        by: utilisateur(req),
+        by: requestAccountId(req),
         propagated: bilan.propage,
         sandbox_stopped: bilan.bacArrete,
         tokens_revoked: access.revoked ? access.tokens : access.failure.tokens,
@@ -231,7 +231,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   async function reactiverCompte(req: FastifyRequest): Promise<Dict> {
     const cible = await cibleDeSuspension(req);
     await reactiver({ base, maintenant }, cible);
-    auditer(req, "admin.user.unsuspend", { target_user_id: cible, by: utilisateur(req) });
+    auditer(req, "admin.user.unsuspend", { target_user_id: cible, by: requestAccountId(req) });
     return { ok: true };
   }
 
@@ -263,7 +263,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function changerRole(req: FastifyRequest): Promise<Dict> {
-    const uid = utilisateur(req);
+    const uid = requestAccountId(req);
     const cible = targetIdOf(req);
     const { role } = parseBody(req, schemaCorpsRoleCompte);
     const niveau = LEVELS[role];

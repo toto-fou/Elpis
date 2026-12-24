@@ -17,12 +17,12 @@ import { dirname, join, relative } from "node:path";
 
 import { createUser, dependancesParDefaut, ligneUtilisateur } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import type { Valeur } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -112,14 +112,14 @@ describe.each(MOTEURS)("console : comptes, groupes, clients OAuth (%s)", (moteur
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [nom, admin] of V.comptes)
       await createUser(t.base, nom, `mdp-${nom}`, { isAdmin: admin, maintenant: horloge });
     dossier = mkdtempSync(join(tmpdir(), "elpis-admin-comptes-"));
     bac = join(dossier, "sb");
     audit = join(dossier, "audit");
     configJson = join(dossier, "config.json");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: configJson, SANDBOX_DIR: bac });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: configJson, SANDBOX_DIR: bac });
     invalidateConfigCache();
     oublierOccupations();
     configureAudit({
@@ -161,7 +161,7 @@ describe.each(MOTEURS)("console : comptes, groupes, clients OAuth (%s)", (moteur
     } finally {
       restaurer?.();
       invalidateConfigCache();
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       await t?.fermer();
       if (dossier) {
         rendreDroits(dossier);

@@ -6,8 +6,8 @@ import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, ligneUtilisateur } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -35,10 +35,10 @@ describe("journal de sécurité : comptes et groupes de la console", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "root", "mdp-root", { isAdmin: 1 });
     dossier = mkdtempSync(join(tmpdir(), "elpis-cat-comptes-"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json"), SANDBOX_DIR: dossier });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json"), SANDBOX_DIR: dossier });
     invalidateConfigCache();
     oublierOccupations();
     j = journalDeTest("admin");

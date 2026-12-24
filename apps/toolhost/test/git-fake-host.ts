@@ -5,7 +5,7 @@ import type { AgentClient } from "../src/files";
 import type { FastifyInstance } from "fastify";
 
 import { creerAppToolhost } from "../src/app";
-import { RAPPEL_ABSENT } from "../src/files/commun";
+import { NO_CALLBACK } from "../src/files/common";
 import { LOCK_FREE } from "../src/git/repo";
 import { gitNetwork, gitRoutes } from "../src/git/routes";
 import { configTest, entetes, journalMuet } from "./aides";
@@ -124,7 +124,7 @@ export async function fakeHost(): Promise<FakeHost> {
   gitNetwork.remoteBlockReason = async () => null;
   const routes = gitRoutes({
     bac: { racine: () => Promise.resolve("/srv/sb/alice/work"), agent: () => Promise.resolve(agent) },
-    rappel: RAPPEL_ABSENT,
+    rappel: NO_CALLBACK,
     journal: journalMuet,
   });
   const app: FastifyInstance = await creerAppToolhost({

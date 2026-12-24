@@ -2,14 +2,14 @@
 /** apps/toolhost/test/shell-vecteurs.test.ts — famille shell : enregistrement de la sortie : codes d'erreur, coupes, résultat formaté, lignes, relevé, base64, flux live, pont et outil. */
 import { readFileSync } from "node:fs";
 
-import type { ExecResult, OptionsExec } from "@elpis/sandbox";
+import type { ExecResult, ExecOptions } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
 import { AgentError, TOO_BIG, UNKNOWN } from "../src/files";
 import type { ContexteAppel, OptionsJournal } from "@elpis/mcp-tools";
 import { describe, expect, it } from "vitest";
 
-import { contenuRendu, statsLignes } from "../src/mcp/changements";
+import { decodeContent, lineStats } from "../src/mcp/changes";
 import { b64Valide, clipMarked, errShell, executeShell } from "../src/mcp/shell/outil";
 import type { AppuisShell } from "../src/mcp/shell/outil";
 import type { ExecuteShellArguments } from "../src/mcp/shell/shell-arguments-schema";
@@ -88,20 +88,20 @@ describe("enregistrement shell : fonctions pures", () => {
 
   it("lignes ajoutées et retirées (_line_stats, statsLignes de changements.ts)", () => {
     for (const c of V["lignes"] as { avant: string; apres: string; sortie: [number, number] | null }[])
-      expect(statsLignes(b(c.avant), b(c.apres)), c.avant).toEqual(c.sortie);
+      expect(lineStats(b(c.avant), b(c.apres)), c.avant).toEqual(c.sortie);
   });
 
   it("pas de +/- au-delà de 4 000 lignes d'un côté (diff synchrone qui gelait l'hôte d'outils)", () => {
     const lignes = (n: number): Buffer =>
       Buffer.from(Array.from({ length: n }, (_, i) => `l${i}\n`).join(""));
-    expect(statsLignes(lignes(4000), lignes(3999))).toEqual([0, 1]);
-    expect(statsLignes(lignes(4001), lignes(4000))).toBeNull();
-    expect(statsLignes(lignes(10), lignes(4001))).toBeNull();
+    expect(lineStats(lignes(4000), lignes(3999))).toEqual([0, 1]);
+    expect(lineStats(lignes(4001), lignes(4000))).toBeNull();
+    expect(lineStats(lignes(10), lignes(4001))).toBeNull();
   });
 
   it("contenus du relevé (_contenu, contenuRendu de changements.ts)", () => {
     for (const c of V["contenus"] as { entree: unknown; sortie: unknown }[]) {
-      const v = contenuRendu(c.entree);
+      const v = decodeContent(c.entree);
       const r = v === null ? null : v === TOO_BIG ? "TOO_BIG" : v === UNKNOWN ? "UNKNOWN" : { b64: b64(v) };
       expect([c.entree, r]).toEqual([c.entree, c.sortie]);
     }
@@ -156,7 +156,7 @@ function bacDuScenario(sc: Brut, journal: unknown[]): BacShell {
     sandboxPath: "/sb/alice/work",
     networkProfileId: (sc["profil"] as string | undefined) ?? null,
     agent,
-    async exec(cmd: readonly string[], o: OptionsExec = {}): Promise<ExecResult> {
+    async exec(cmd: readonly string[], o: ExecOptions = {}): Promise<ExecResult> {
       journal.push([
         "exec",
         [...cmd],

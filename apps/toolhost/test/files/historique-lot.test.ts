@@ -7,7 +7,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { currentSession, dossierCompte, getBlob, recordWrites, shaOf } from "../../src/files/historique";
+import { currentSession, accountDir, getBlob, recordWrites, shaOf } from "../../src/files/history";
 import { dossierTemporaire } from "./aides";
 
 const ecritures = vi.hoisted(() => ({ index: 0, blobs: 0, panneAuBlob: 0 }));
@@ -49,7 +49,7 @@ const texte = (s: string): Buffer => Buffer.from(s.repeat(50));
 
 async function index(uid: number): Promise<Record<string, { versions: { sha: string | null }[] } | number>> {
   return JSON.parse(
-    readFileSync(path.join(dossierCompte(uid), await currentSession(uid), "index.json"), "utf-8"),
+    readFileSync(path.join(accountDir(uid), await currentSession(uid), "index.json"), "utf-8"),
   );
 }
 
@@ -57,8 +57,8 @@ describe("history of an upload", () => {
   it("40 files noted with one index rewrite, each with its version", async () => {
     const lot = Array.from({ length: 40 }, (_, i) => ({
       rel: `src/f${i}.ts`,
-      avant: null,
-      apres: texte(`f${i} `),
+      before: null,
+      after: texte(`f${i} `),
     }));
     await recordWrites(5, lot, "upload");
     expect(ecritures.index).toBe(1);
@@ -73,9 +73,9 @@ describe("history of an upload", () => {
     await recordWrites(
       5,
       [
-        { rel: "a.txt", avant: null, apres: texte("un ") },
-        { rel: "b.txt", avant: null, apres: texte("b ") },
-        { rel: "a.txt", avant: texte("un "), apres: texte("deux ") },
+        { rel: "a.txt", before: null, after: texte("un ") },
+        { rel: "b.txt", before: null, after: texte("b ") },
+        { rel: "a.txt", before: texte("un "), after: texte("deux ") },
       ],
       "upload",
     );
@@ -84,14 +84,14 @@ describe("history of an upload", () => {
   });
 
   it("an unreadable entry is left as it is; the rest of the batch is noted", async () => {
-    await recordWrites(6, [{ rel: "x.txt", avant: null, apres: texte("x ") }], "upload");
-    const p = path.join(dossierCompte(6), await currentSession(6), "index.json");
+    await recordWrites(6, [{ rel: "x.txt", before: null, after: texte("x ") }], "upload");
+    const p = path.join(accountDir(6), await currentSession(6), "index.json");
     writeFileSync(p, JSON.stringify({ ...JSON.parse(readFileSync(p, "utf-8")), "casse.txt": 5 }));
     await recordWrites(
       6,
       [
-        { rel: "casse.txt", avant: null, apres: texte("c ") },
-        { rel: "y.txt", avant: null, apres: texte("y ") },
+        { rel: "casse.txt", before: null, after: texte("c ") },
+        { rel: "y.txt", before: null, after: texte("y ") },
       ],
       "upload",
     );
@@ -104,9 +104,9 @@ describe("history of an upload", () => {
     await recordWrites(
       7,
       [
-        { rel: "a.txt", avant: null, apres: texte("a "), ts: 1000 },
-        { rel: "b.txt", avant: null, apres: texte("b "), ts: 1001 },
-        { rel: "c.txt", avant: null, apres: texte("c "), ts: 1002 },
+        { rel: "a.txt", before: null, after: texte("a "), ts: 1000 },
+        { rel: "b.txt", before: null, after: texte("b "), ts: 1001 },
+        { rel: "c.txt", before: null, after: texte("c "), ts: 1002 },
       ],
       "upload",
     );
@@ -120,12 +120,12 @@ describe("history of an upload", () => {
     await recordWrites(
       8,
       [
-        { rel: "photo.jpg", avant: null, apres: photo },
-        { rel: "notes.md", avant: null, apres: notes },
+        { rel: "photo.jpg", before: null, after: photo },
+        { rel: "notes.md", before: null, after: notes },
       ],
       "upload",
     );
-    const blobs = path.join(dossierCompte(8), await currentSession(8), "blobs");
+    const blobs = path.join(accountDir(8), await currentSession(8), "blobs");
     const entete = (b: Buffer): string =>
       readFileSync(path.join(blobs, shaOf(b) as string))
         .subarray(0, 2)

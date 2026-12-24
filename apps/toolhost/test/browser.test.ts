@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { compilerSchema, meilleureErreur } from "@elpis/mcp";
 import { getPwSessionOwner, jugeRelaisBac, pwOwner } from "@elpis/browser";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
@@ -14,7 +14,7 @@ import goldenBrowser from "../src/mcp/browser/browser.golden.json" with { type: 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ClientBrut } from "@elpis/mcp-tools/test";
-import { familleBrowser } from "../src/mcp/browser";
+import { browserFamily } from "../src/mcp/browser";
 import { browserOverrides } from "../src/mcp/browser/sandbox-service";
 import { journalMuet } from "./aides";
 import { FauxNavigateur, SESSION, SITE } from "./faux-navigateur";
@@ -44,7 +44,7 @@ async function client(): Promise<ClientBrut> {
   faux.brancher();
   vi.stubEnv("PW_OWNERS_DIR", path.join(dossier, "owners"));
   const serveur = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
-  serveur.enregistrerFamille("browser", familleBrowser({ journal: journalMuet }).outils);
+  serveur.enregistrerFamille("browser", browserFamily({ journal: journalMuet }).outils);
   const c = await ouvrirEnMemoire(serveur);
   ouvertes.push(c);
   const b = new ClientBrut(c.transport);
@@ -346,7 +346,7 @@ describe("famille browser servie par l'hôte", () => {
   });
 
   it("pw_session save_state: a state of any size is kept whole by the host, loaded back, and none of it reaches the model", async () => {
-    const restore = surchargerConfig({ SANDBOX_DIR: path.join(dossier, "sb") });
+    const restore = overrideConfig({ SANDBOX_DIR: path.join(dossier, "sb") });
     try {
       const b = await client();
       const call = async (args: Dict): Promise<string> =>

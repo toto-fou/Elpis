@@ -12,10 +12,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetAuditConfiguration } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { avecAuditCli } from "../../src/cli/journal-cli";
+import { withCliAudit } from "../../src/cli/log-cli";
 
 describe("avecAuditCli", () => {
   let dossier: string;
@@ -31,22 +31,22 @@ describe("avecAuditCli", () => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-cat-cli-"));
     env = { ELPIS_AUDIT_DIR: join(dossier, "audit"), ELPIS_AUDIT_KEY_PATH: join(dossier, "sans-cle") };
     mkdirSync(join(dossier, "audit"));
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
   });
 
   afterEach(() => {
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     rmSync(dossier, { recursive: true, force: true });
   });
 
   it("écrit service cli, os_user et outcome success pour un code 0, entre marqueurs de l'écrivain", async () => {
-    const code = await avecAuditCli(
+    const code = await withCliAudit(
       "cli.backup",
       async (retenir) => {
         retenir({ scope: "db" });
         return 0;
       },
-      { env, utilisateurOs: "exploitant" },
+      { env, osUser: "exploitant" },
     );
     expect(code).toBe(0);
     const l = lignes();
@@ -62,13 +62,13 @@ describe("avecAuditCli", () => {
   });
 
   it("outcome failure pour un code non nul, code rendu tel quel", async () => {
-    const code = await avecAuditCli(
+    const code = await withCliAudit(
       "cli.audit.verify",
       async (retenir) => {
         retenir({ from: null, to: "2026-01-02", intact: false });
         return 1;
       },
-      { env, utilisateurOs: "x" },
+      { env, osUser: "x" },
     );
     expect(code).toBe(1);
     expect(lignes().find((x) => x["action"] === "cli.audit.verify")).toMatchObject({
@@ -78,23 +78,23 @@ describe("avecAuditCli", () => {
   });
 
   it("sans détails retenus (aide, erreur d'arguments, sous-commande sans effet), rien n'est écrit", async () => {
-    expect(await avecAuditCli("cli.db.use", async () => 2, { env })).toBe(2);
+    expect(await withCliAudit("cli.db.use", async () => 2, { env })).toBe(2);
     expect(lignes()).toEqual([]);
   });
 
   it("action donnée par la commande après analyse de ses arguments ; sans action, rien", async () => {
-    const code = await avecAuditCli(
+    const code = await withCliAudit(
       null,
       async (retenir) => {
         retenir({ backend: "sqlite" }, "cli.db.use");
         return 2;
       },
-      { env, utilisateurOs: "x" },
+      { env, osUser: "x" },
     );
     expect(code).toBe(2);
     expect(lignes().find((x) => x["action"] === "cli.db.use")).toMatchObject({ outcome: "failure" });
     const avant = lignes().length;
-    await avecAuditCli(null, async (retenir) => (retenir({ x: 1 }), 0), { env });
+    await withCliAudit(null, async (retenir) => (retenir({ x: 1 }), 0), { env });
     expect(lignes()).toHaveLength(avant);
   });
 
@@ -102,7 +102,7 @@ describe("avecAuditCli", () => {
     const absent = { ...env, ELPIS_AUDIT_DIR: join(dossier, "logs", "audit") };
     const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     try {
-      const code = await avecAuditCli(
+      const code = await withCliAudit(
         "cli.backup",
         async (retenir) => {
           retenir({ scope: "db" });
@@ -122,13 +122,13 @@ describe("avecAuditCli", () => {
 
   it("une erreur de la commande remonte et laisse quand même la ligne, en échec", async () => {
     await expect(
-      avecAuditCli(
+      withCliAudit(
         "cli.db.transfer",
         async (retenir) => {
           retenir({ to_backend: "postgres", dry_run: true });
           throw new Error("boum");
         },
-        { env, utilisateurOs: "x" },
+        { env, osUser: "x" },
       ),
     ).rejects.toThrow("boum");
     expect(lignes().find((x) => x["action"] === "cli.db.transfer")).toMatchObject({ outcome: "failure" });
@@ -137,7 +137,7 @@ describe("avecAuditCli", () => {
   it("un audit qui échoue ne change pas le code de sortie", async () => {
     writeFileSync(join(dossier, "fichier"), "x");
     const impossible = { ...env, ELPIS_AUDIT_DIR: join(dossier, "fichier", "audit") };
-    const code = await avecAuditCli(
+    const code = await withCliAudit(
       "cli.backup",
       async (retenir) => {
         retenir({ scope: "full" });

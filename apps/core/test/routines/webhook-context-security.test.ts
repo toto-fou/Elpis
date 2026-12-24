@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -129,7 +129,7 @@ function prEvent(title: string): string {
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
   b = t.base;
-  await initialiserBase(b);
+  await initDb(b);
   await b.run(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES ('alice', 's', 'h', 0, 0)",
   );

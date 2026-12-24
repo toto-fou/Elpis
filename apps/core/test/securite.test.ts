@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { brancherJournal as brancherJournalMcp } from "@elpis/mcp";
 import { brancherJournal, cleFernetPresente, decryptStrict, deriveFernetKey, Fernet } from "@elpis/security";
 
@@ -18,7 +18,7 @@ const tokenOf = (key: string, text: string): string => new Fernet(key).encrypt(B
 
 describe("legacy encryption of the core", () => {
   it("reads the key file next to the database, and creates none when it is missing", () => {
-    const restaurer = surchargerConfig({ DB_PATH: join(dossier, "user_db", "app.db") });
+    const restaurer = overrideConfig({ DB_PATH: join(dossier, "user_db", "app.db") });
     try {
       configurerSecuriteDuCore({});
       expect(cleFernetPresente()).toBe(false);
@@ -34,7 +34,7 @@ describe("legacy encryption of the core", () => {
   });
 
   it("the environment key wins over the file", () => {
-    const restaurer = surchargerConfig({ DB_PATH: join(dossier, "autre", "app.db") });
+    const restaurer = overrideConfig({ DB_PATH: join(dossier, "autre", "app.db") });
     try {
       mkdirSync(join(dossier, "autre"));
       writeFileSync(join(dossier, "autre", ".encryption_key"), Fernet.generateKey());

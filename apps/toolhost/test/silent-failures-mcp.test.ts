@@ -19,7 +19,7 @@ vi.mock("../src/files", async (orig) => ({
 
 import { writeCertificate } from "../src/mcp/browser/sandbox-service";
 import { bestEffortQuiet } from "../src/best-effort";
-import { statsLignes, uidFor, WorkChanges } from "../src/mcp/changements";
+import { lineStats, uidFor, WorkChanges } from "../src/mcp/changes";
 import { noterDeplacement, noterEcriture } from "../src/mcp/fs/acces";
 import { oublierPurges, purgerAuBesoin } from "../src/mcp/shell/outil";
 import { redactedCause } from "../src/redacted-cause";
@@ -70,11 +70,11 @@ describe("writeCertificate", () => {
 
 describe("statsLignes", () => {
   it("returns null for binary content", () => {
-    expect(statsLignes(new Uint8Array([0xff, 0xfe, 0xfd]), new TextEncoder().encode("a\n"))).toBeNull();
+    expect(lineStats(new Uint8Array([0xff, 0xfe, 0xfd]), new TextEncoder().encode("a\n"))).toBeNull();
   });
   it("counts lines of text", () => {
     const t = (s: string): Uint8Array => new TextEncoder().encode(s);
-    expect(statsLignes(t("a\n"), t("a\nb\n"))).toEqual([1, 0]);
+    expect(lineStats(t("a\n"), t("a\nb\n"))).toEqual([1, 0]);
   });
 });
 

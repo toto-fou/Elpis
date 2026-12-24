@@ -5,15 +5,15 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { httpsPorts, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { httpsPorts, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { configParDefaut } from "@elpis/toolhost";
-import { composer } from "../../src/composition";
+import { defaultConfig } from "@elpis/toolhost";
+import { composeCore } from "../../src/composition";
 import { adresseEcoute } from "../../src/ecoute";
 import { installerCrochetJournal } from "../../src/journal";
 import { installerRelaisModeles } from "../../src/llm/cache-modeles";
@@ -73,15 +73,15 @@ describe("@bootstrap du site :80 ↔ routes et scripts servis par main", () => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-caddy-"));
     writeFileSync(join(dossier, "config.json"), JSON.stringify({ security: { https: { enabled: true } } }));
     process.env["ELPIS_AUDIT_DIR"] = join(dossier, "audit");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     invalidateConfigCache();
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
-    const c = await composer("main", t.base, journalMuet, dependancesAuth(t.base));
+    await initDb(t.base);
+    const c = await composeCore("main", t.base, journalMuet, dependancesAuth(t.base));
     app = await appTest({ ...c, mode: "main" });
     fermer = async () => {
       await app.close();
-      c.evenements.systemEvents.fermer({ type: "fin" });
+      c.events.systemEvents.fermer({ type: "fin" });
       await t.fermer();
     };
   });
@@ -91,7 +91,7 @@ describe("@bootstrap du site :80 ↔ routes et scripts servis par main", () => {
     restaurer();
     if (auditAvant === undefined) delete process.env["ELPIS_AUDIT_DIR"];
     else process.env["ELPIS_AUDIT_DIR"] = auditAvant;
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     installerCrochetJournal(null);
     installerDiffusion(null);
     installerRelaisModeles(null);
@@ -390,7 +390,7 @@ describe.skipIf(!AVEC_CADDY)("gabarits adaptés par caddy, comparés en entier",
       sites: {
         ":443": {
           routes: [
-            { host: ["toolhost.example.lan"], terminal: true, actions: [proxy(configParDefaut().port)] },
+            { host: ["toolhost.example.lan"], terminal: true, actions: [proxy(defaultConfig().port)] },
           ],
         },
       },

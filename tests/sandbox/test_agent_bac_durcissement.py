@@ -17,12 +17,12 @@ from tests.agent_bac import S
 
 @pytest.fixture
 def bac(monkeypatch):
-    monkeypatch.setattr(S, "_MAX_CONNEXIONS", 3)
+    monkeypatch.setattr(S, "_MAX_CONNECTIONS", 3)
     dossier = Path(tempfile.mkdtemp(prefix="bd-"))
     work = dossier / "w"
     work.mkdir()
     chemin = str(dossier / "a.sock")
-    srv = S.servir(str(work), chemin)
+    srv = S.serve(str(work), chemin)
     threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
     try:
         yield chemin
@@ -100,17 +100,17 @@ def test_confinement_liens_inchange(tmp_path):
     os.symlink(hors, work / "l")
     os.symlink(hors / "s", work / "d" / "f")
     a = S.Agent(str(work))
-    assert a.reel("") == a.racine and a.entree("") == a.racine
-    assert a.entree("l") == os.path.join(a.racine, "l")
-    assert a.entree("d/f") == os.path.join(a.racine, "d", "f")
+    assert a.resolve("") == a.root and a.entry("") == a.root
+    assert a.entry("l") == os.path.join(a.root, "l")
+    assert a.entry("d/f") == os.path.join(a.root, "d", "f")
     for rel in ("l", "l/s", "d/f"):
-        with pytest.raises(S.Refus) as e:
-            a.reel(rel)
+        with pytest.raises(S.Refusal) as e:
+            a.resolve(rel)
         assert e.value.code == "outside_root"
-    with pytest.raises(S.Refus) as e:
-        a.entree("l/s")
+    with pytest.raises(S.Refusal) as e:
+        a.entry("l/s")
     assert e.value.code == "outside_root"
-    with pytest.raises(S.Refus) as e:
-        a.entree("..")
+    with pytest.raises(S.Refusal) as e:
+        a.entry("..")
     assert e.value.code == "bad_path"
     assert a.fsop({"op": "remove", "path": "d/f"})["removed"] == 1 and (hors / "s").exists()

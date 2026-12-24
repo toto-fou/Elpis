@@ -6,7 +6,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import express from "express";
 
-import type { ServiceContext, Session } from "../src/contexte.ts";
+import type { ServiceContext, Session } from "../src/context.ts";
 import { startRefusal } from "../src/routes/start.ts";
 import { registerMiscRoutes } from "../src/routes/misc.ts";
 import { makeLock } from "../src/session_lock.ts";

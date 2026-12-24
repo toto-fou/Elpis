@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { httpsEnabled, invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { httpsEnabled, invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { hotePourConfig } from "../../src/ecoute";
@@ -16,7 +16,7 @@ let restore: () => void = () => undefined;
 
 beforeEach(() => {
   writeFileSync(file, "{}");
-  restore = surchargerConfig({ CONFIG_JSON_PATH: file });
+  restore = overrideConfig({ CONFIG_JSON_PATH: file });
   invalidateConfigCache();
 });
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/observability/figures.test.ts — figures read from stored cells and usage reports: absent when unreadable, never NaN, never a failed scrape. */
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { describe, expect, it, vi } from "vitest";
 
@@ -89,7 +89,7 @@ describe("a figure that does not read never fails a report", () => {
   it("usage totals and the scrape text carry no NaN when every cell is unreadable", async () => {
     const t = ouvrirBaseDeTest("sqlite");
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       const bad = vi.spyOn(t.base, "valeurs").mockResolvedValue([[Number.NaN, "abc", { x: 1 }, "abc"]]);
       const texte = await textePrometheus({
         base: t.base,
@@ -148,7 +148,7 @@ describe("a null cell keeps its base reading in the scrape", () => {
   it("counts 0, ages -1", async () => {
     const t = ouvrirBaseDeTest("sqlite");
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       vi.spyOn(t.base, "valeurs").mockResolvedValue([[null]]);
       const texte = await textePrometheus({
         base: t.base,

@@ -2,8 +2,8 @@
 /** apps/core/test/context/history-characterization.test.ts — how the context code reads a stored history: prompt bytes, suffix signatures, prune keys, kept and dropped messages, one form → outcome table per field. */
 import { createHash } from "node:crypto";
 
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -59,7 +59,7 @@ let chatNo = 0;
 
 beforeAll(async () => {
   db = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(db.base);
+  await initDb(db.base);
   await db.base.run(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('u', 's', 'h', 0)",
   );
@@ -254,7 +254,7 @@ describe("tool_calls and its members", () => {
         `{"role": "user", "content": "q2"}, {"role": "assistant", "content": "a2"}, {"role": "user", "content": "q3"}, ` +
         `{"role": "assistant", "content": "a3"}]`,
     );
-    const restore = surchargerConfig({ PRUNE_PROTECT_TOKENS: 1, PRUNE_MIN_TOKENS: 1 });
+    const restore = overrideConfig({ PRUNE_PROTECT_TOKENS: 1, PRUNE_MIN_TOKENS: 1 });
     try {
       for (const [label, v] of rows) {
         const h = list(v);
@@ -403,7 +403,7 @@ describe("content", () => {
 
 describe("flags of the harness", () => {
   it("_ephemeral, _task_anchor, _pinned", async () => {
-    const restore = surchargerConfig({ PRUNE_PROTECT_TOKENS: 1, PRUNE_MIN_TOKENS: 1 });
+    const restore = overrideConfig({ PRUNE_PROTECT_TOKENS: 1, PRUNE_MIN_TOKENS: 1 });
     try {
       const out: [string, string][] = [];
       const rows = await perForm(
@@ -519,7 +519,7 @@ describe("prune marker of a tool output", () => {
 
 describe("numbers given by the callers", () => {
   it("context sizes, limits and counters", async () => {
-    const restore = surchargerConfig({ PRUNE_PROTECT_TOKENS: 0, PRUNE_MIN_TOKENS: 0 });
+    const restore = overrideConfig({ PRUNE_PROTECT_TOKENS: 0, PRUNE_MIN_TOKENS: 0 });
     try {
       const h = await decoded([
         '{"role": "user", "content": "q"}',
@@ -719,7 +719,7 @@ function longHistory(seed: number, turns: number): string[] {
 
 describe("invariants on a long history", () => {
   it("selection, marks, budget and assembly on 600 messages", async () => {
-    const restore = surchargerConfig({ PRUNE_PROTECT_TOKENS: 0, PRUNE_MIN_TOKENS: 0 });
+    const restore = overrideConfig({ PRUNE_PROTECT_TOKENS: 0, PRUNE_MIN_TOKENS: 0 });
     try {
       installerPromptsCapacites({
         capabilityWantsRuntimeContext: () => false,

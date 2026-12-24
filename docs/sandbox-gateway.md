@@ -20,14 +20,14 @@ umask 0022). At startup, the container root resets `/work` to that UID with
 mode 0755. Once per account, it also fixes the whole tree inherited from the
 old permission widening (0666 / 0777, files owned by the app UID):
 `chown -R`, `chmod -R go-w` (`reconcileWorkModes`,
-`packages/sandbox/src/conteneur.ts`).
+`packages/sandbox/src/container.ts`).
 
 Host exceptions, none of which reads file contents:
 
 - `du` for the quota: metadata only, links not followed;
 - account deletion: `/work` first, by the container root started for the
   occasion (account processes stopped, `find -delete`, then container
-  removed: `purge`, `packages/sandbox/src/conteneur.ts`) — so Docker and the
+  removed: `purge`, `packages/sandbox/src/container.ts`) — so Docker and the
   image are required; otherwise the account is deleted, the folder stays and
   the console says so; then the rest of `P`, by `rmtree` with descriptors;
 - idle clock (GC): `lstat` of `/work` and `/work/.bg/*`, without following
@@ -35,7 +35,7 @@ Host exceptions, none of which reads file contents:
 - cleanup of abandoned uploads: by the root of each running container
   (`find -mmin`), no longer by the host;
 - creation of `P/work` and migration of an old tree (`ensureWorkSubdir`,
-  `packages/sandbox/src/travail.ts`), before any use of the container.
+  `packages/sandbox/src/work.ts`), before any use of the container.
 
 The parts of `P` that belong to the host (skills mirror, memory, snapshot
 store — outside the mount) are walked with descriptors, without following
@@ -69,7 +69,7 @@ links (`packages/security/src/confinement.ts`).
   agent): sandbox UID, `HOME=/work`; for Elpis commands, no hooks, no
   monitor, no signing, no credential prompt; the default identity is
   "Elpis", which the user's configuration overrides.
-- Network (`apps/toolhost/src/files/relais-git.ts`):
+- Network (`apps/toolhost/src/files/git-relay.ts`):
   - each app process listens on `user_sandboxes/.elpis-relay/<pid>.sock`, a
     folder mounted read-only at `/run/elpis-relay`;
   - an Elpis network operation receives a ticket (a random token kept in

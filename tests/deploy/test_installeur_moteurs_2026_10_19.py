@@ -97,7 +97,7 @@ def _exemple():
 # ── Types de moteur : les mêmes que le core ──────────────────────────────────
 
 def test_alias_et_types_identiques_au_core(conf):
-    src = (REPO / "packages/config/src/reglages.ts").read_text(encoding="utf-8")
+    src = (REPO / "packages/config/src/settings.ts").read_text(encoding="utf-8")
     bloc = re.search(r"const ALIAS_MOTEUR_LLAMA[^=]*= new Map\(\[(.*?)\]\);", src, re.S)[1]
     assert dict(re.findall(r'\["([^"]*)", "([^"]*)"\]', bloc)) == conf.ENGINE_ALIASES
     assert list(conf.ENGINES) == ["llamacpp", "vllm", "sglang", "generic"]

@@ -2,7 +2,7 @@
 /** apps/core/test/context/assemblage.test.ts — assemblage du message système de tête, rejoué sur les vecteurs enregistrés (doublures identiques). */
 import { readFileSync } from "node:fs";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
 
@@ -207,10 +207,10 @@ describe("assemblage du contexte opérationnel", () => {
   it.each(ASSEMBLIES)("assemblage n° %i", async (i, a, outils) => {
     installerDoublures(a.capacites);
     prefixe("");
-    const restaurer = surchargerConfig({
+    const restaurer = overrideConfig({
       SYSTEM_PROMPT_AX_MEMORY_HEADER: a.entete_ax,
       SYSTEM_PROMPT_DEFAULT: a.socle,
-    } as Parameters<typeof surchargerConfig>[0]);
+    } as Parameters<typeof overrideConfig>[0]);
     try {
       const vu = await assembleOperationalContext(a.messages, {
         allowedToolNames: outils,
@@ -231,10 +231,10 @@ describe("assemblage du contexte opérationnel", () => {
         buildCapabilityBlock: (cats) => Promise.resolve().then(() => p.buildCapabilityBlock(cats)),
       });
       prefixe("");
-      const restaurer = surchargerConfig({
+      const restaurer = overrideConfig({
         SYSTEM_PROMPT_AX_MEMORY_HEADER: a.entete_ax,
         SYSTEM_PROMPT_DEFAULT: a.socle,
-      } as Parameters<typeof surchargerConfig>[0]);
+      } as Parameters<typeof overrideConfig>[0]);
       try {
         const vu = await assembleOperationalContext(a.messages, {
           allowedToolNames: outils,
@@ -267,10 +267,10 @@ describe("mémoire AX hors de la tête system", () => {
   it("deux blocs AX différents (page changée) : tête identique à l'octet, bloc rendu à part, liste intacte", async () => {
     expect(ATTENDUS.filter(([, ax]) => ax).length).toBeGreaterThan(0);
     prefixe("");
-    const restaurer = surchargerConfig({
+    const restaurer = overrideConfig({
       SYSTEM_PROMPT_AX_MEMORY_HEADER: "## AX",
       SYSTEM_PROMPT_DEFAULT: "Tu es Elpis.",
-    } as Parameters<typeof surchargerConfig>[0]);
+    } as Parameters<typeof overrideConfig>[0]);
     const assembler = async (page: string): Promise<[unknown[], string]> => {
       installerMemoireAx({
         detectSitesFromText: () => ["github.com"],

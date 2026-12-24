@@ -7,10 +7,10 @@ import { dirname, join } from "node:path";
 import Database from "better-sqlite3";
 
 import { floatLiteral } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { createUser } from "@elpis/auth";
 import { schemaCorpsCibleBase } from "@elpis/contracts";
-import { initialiserBase, ouvrirBase, TABLES } from "@elpis/db";
+import { initDb, ouvrirBase, TABLES } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -223,7 +223,7 @@ describe("transfert, bascule et routes (base semée, vecteurs)", () => {
   beforeAll(async () => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-admin-base-"));
     writeFileSync(join(dossier, "config.json"), "{}");
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       CONFIG_JSON_PATH: join(dossier, "config.json"),
       DB_PATH: join(dossier, "user_db", "app.db"),
       DB_BACKEND: "sqlite",
@@ -231,7 +231,7 @@ describe("transfert, bascule et routes (base semée, vecteurs)", () => {
     });
     invalidateConfigCache();
     base = ouvrirBase({ backend: "sqlite", path: join(dossier, "user_db", "app.db") });
-    await initialiserBase(base);
+    await initDb(base);
     await base.exec("PRAGMA foreign_keys=OFF");
     for (const sql of V.entree.seed) await base.exec(sql.replace("'٧'", "7").replace("'7_0'", "70"));
     await base.exec("PRAGMA foreign_keys=ON");

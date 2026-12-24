@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -30,7 +30,7 @@ describe.each(MOTEURS)("identifiants de sites liés à l'origine exacte (%s)", (
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     dossier = mkdtempSync(join(tmpdir(), "elpis-origine-"));
   });
 
@@ -113,7 +113,7 @@ describe.each(MOTEURS)("identifiants de sites liés à l'origine exacte (%s)", (
       fichier,
       JSON.stringify({ app: { ax_site_aliases: { "8443": "portail" }, ax_dedup_any_ip: true } }),
     );
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: fichier });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: fichier });
     expect(normalizeUrl("https://a.lan:8443/x")[0]).toBe("portail");
     expect(normalizeUrl("https://b.lan:8443/x")[0]).toBe("portail");
     expect(normalizeUrl("http://93.184.216.34:9000/")[0]).toBe(":9000");

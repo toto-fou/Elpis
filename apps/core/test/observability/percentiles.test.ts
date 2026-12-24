@@ -2,7 +2,7 @@
 /** apps/core/test/observability/percentiles.test.ts — percentiles calculés dans la base : mêmes valeurs que le tri complet d'origine, ex aequo, fenêtre, valeurs nulles ou négatives. */
 import "../moteur-environnement";
 
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -26,7 +26,7 @@ describe.each(MOTEURS)("percentiles (%s)", (moteur) => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const t0 = maintenant();
     let graine = 7;
     const hasard = (): number => ((graine = (graine * 1103515245 + 12345) % 2 ** 31) / 2 ** 31) * 40 - 5;

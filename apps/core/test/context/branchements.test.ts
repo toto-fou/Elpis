@@ -9,8 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser } from "@elpis/auth";
-import { invalidateConfigCache, reinitialiserCaches, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, resetCaches, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import type { Base, Valeur } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -35,9 +35,9 @@ import {
   detectSitesFromText,
   renderFocusedDomForPrompt,
   renderSiteContextual,
-  serviceNavigateur,
+  browserService,
   siteSignal,
-  urlCouranteDeSession,
+  currentSessionUrl,
 } from "@elpis/browser";
 import { sessionIndexMessages } from "../../src/memory/sessions";
 import type { MessageAIndexer } from "../../src/memory/sessions";
@@ -92,11 +92,11 @@ describe.each(MOTEURS)("ports du contexte branchés (%s)", (moteur) => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await peupler(t.base);
     dossier = mkdtempSync(join(tmpdir(), "elpis-contexte-ports-"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
-    reinitialiserCaches();
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    resetCaches();
     brancherContexte(t.base);
   });
 
@@ -105,7 +105,7 @@ describe.each(MOTEURS)("ports du contexte branchés (%s)", (moteur) => {
     installerMemoireAx(null);
     installerPortCompresseur(null);
     restaurer();
-    reinitialiserCaches();
+    resetCaches();
     await t.fermer();
     rmSync(dossier, { recursive: true, force: true });
   });
@@ -328,7 +328,7 @@ describe("URL de la session Playwright (service simulé du bac du compte, vecteu
     };
     // Service du bac de chaque compte des vecteurs (nom sûr : « rené » → « ren »), sur son socket.
     const sb = mkdtempSync(join(tmpdir(), "elpis-sb-ax-"));
-    const restaurer = surchargerConfig({ SANDBOX_DIR: sb });
+    const restaurer = overrideConfig({ SANDBOX_DIR: sb });
     const serveurs: Server[] = [];
     for (const compte of ["bob", "ren"]) {
       mkdirSync(join(sb, compte, ".elpis-agent"), { recursive: true });
@@ -344,7 +344,7 @@ describe("URL de la session Playwright (service simulé du bac du compte, vecteu
           demandes.length = 0;
           const attendu = V.sessions_obtenues[k++]!;
           const obtenu = await detectSessionUrl(messages, owner, (id) =>
-            urlCouranteDeSession(serviceNavigateur(owner), owner, id),
+            currentSessionUrl(browserService(owner), owner, id),
           );
           const ctx = `${JSON.stringify(messages).slice(0, 80)} ${owner} ${reponse}`;
           expect(obtenu, ctx).toBe(attendu.resultat);

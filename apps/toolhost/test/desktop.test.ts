@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, describe, expect, it } from "vitest";
@@ -26,12 +26,12 @@ afterEach(async () => {
 
 async function desktop(reglages: Record<string, boolean> = {}): Promise<Client> {
   ouverts.push(
-    surchargerConfig({ DESKTOP_DISABLE_SHELL: false, DESKTOP_EXPOSE_RAW_TOOLS: false, ...reglages }),
+    overrideConfig({ DESKTOP_DISABLE_SHELL: false, DESKTOP_EXPOSE_RAW_TOOLS: false, ...reglages }),
   );
   const h = await hoteTest(configTest({ families: ["fs", "desktop"], familles_natives: ["desktop"] }));
   await h.app.listen({ port: 0, host: "127.0.0.1" });
   ouverts.push(() => h.fermer());
-  expect(h.composition.natif?.familles.map((f) => f.famille)).toEqual(["desktop"]);
+  expect(h.composition.native?.familles.map((f) => f.famille)).toEqual(["desktop"]);
   const base = `http://127.0.0.1:${(h.app.server.address() as AddressInfo).port}`;
   const c = new Client({ name: "essai", version: "1" });
   await c.connect(
@@ -67,7 +67,7 @@ describe("famille desktop servie par l'hôte", () => {
   it("outil listé au démarrage puis masqué (DESKTOP_DISABLE_SHELL) : refusé à l'appel", async () => {
     const c = await desktop();
     expect((await c.listTools()).tools.map((t) => t.name)).toContain("desktop_shell");
-    ouverts.push(surchargerConfig({ DESKTOP_DISABLE_SHELL: true }));
+    ouverts.push(overrideConfig({ DESKTOP_DISABLE_SHELL: true }));
     const r = await c.callTool({ name: "desktop_shell", arguments: { command: "id" } });
     expect(r.isError).toBe(true);
     expect((r.content as { text: string }[])[0]?.text).toContain("desktop tool not exposed: desktop_shell");
@@ -75,7 +75,7 @@ describe("famille desktop servie par l'hôte", () => {
 
   it("appel réel pour le compte du `_meta` : sans cible configurée, l'erreur rendue", async () => {
     const c = await desktop();
-    ouverts.push(surchargerConfig({ DESKTOP_TARGETS: [] }));
+    ouverts.push(overrideConfig({ DESKTOP_TARGETS: [] }));
     const r = await c.callTool({ name: "desktop_session", arguments: {}, _meta: { username: "hugo" } });
     expect(r.isError).toBe(true);
     expect(JSON.parse((r.content as { text: string }[])[0]?.text ?? "")).toEqual({

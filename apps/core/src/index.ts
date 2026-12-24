@@ -2,7 +2,7 @@
 /** apps/core/src/index.ts — API du core pour les tests et les autres paquets. */
 export { creerApp } from "./app";
 export type { Extension, OptionsApp } from "./app";
-export { composer, configurerAuditDuCore } from "./composition";
+export { composeCore, configureCoreAudit } from "./composition";
 export type { Composition } from "./composition";
 export { CycleDeVie } from "./cycle";
 export { Journal, journal } from "./journal";

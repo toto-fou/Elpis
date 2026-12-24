@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { config, invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { config, invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { persoActif, persoMax } from "../src/appearance/comptes-perso";
@@ -32,7 +32,7 @@ beforeEach(() => {
   workDir = mkdtempSync(join(tmpdir(), "elpis-formes-skins-"));
   mkdirSync(join(workDir, "user_skins"));
   writeFileSync(join(workDir, "config.json"), "{}");
-  restore = surchargerConfig({
+  restore = overrideConfig({
     CONFIG_JSON_PATH: join(workDir, "config.json"),
     SKINS_DIR: join(workDir, "user_skins"),
   });
@@ -197,7 +197,7 @@ function projectWith(skins: unknown, mascottes?: unknown): () => void {
   if (mascottes !== undefined)
     writeFileSync(join(root, "apps/frontend/assets/mascotte/mascottes.json"), JSON.stringify(mascottes));
   viderCachesSkins();
-  return surchargerConfig({ PROJECT_ROOT: root });
+  return overrideConfig({ PROJECT_ROOT: root });
 }
 
 describe("built-in skin registry", () => {

@@ -25,25 +25,25 @@ import {
   resetUserSandboxCache,
   retenirChoixProfil,
 } from "@elpis/sandbox";
-import { surchargerConfig } from "@elpis/config";
-import type { ExecResult, OptionsExec, PortProfilRappel } from "@elpis/sandbox";
+import { overrideConfig } from "@elpis/config";
+import type { ExecResult, ExecOptions, PortProfilRappel } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { AgentClient, AgentError, fileEntry, startSession } from "../src/files";
 import { construireTable, ouvrirEnMemoire, ServeurOutils, VerificateurJetons } from "@elpis/mcp-tools";
 import type { ContexteAppel, Golden } from "@elpis/mcp-tools";
 import goldenShell from "../src/mcp/shell/shell.golden.json" with { type: "json" };
-import { avecIdentite, creerIdentite, oublierConfigurationAudit, userIdFor } from "@elpis/security";
+import { avecIdentite, creerIdentite, forgetAuditConfiguration, userIdFor } from "@elpis/security";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { LoggingMessageNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ClientMcpHttp, pickToolPayload } from "@elpis/core/test";
+import { McpHttpClient, pickToolPayload } from "@elpis/core/test";
 import { demarrerTs } from "@elpis/mcp-tools/test";
-import { RAPPEL_ABSENT } from "../src/files/commun";
-import { NOTE_CONCURRENTE } from "../src/mcp/changements";
+import { NO_CALLBACK } from "../src/files/common";
+import { CONCURRENT_NOTE } from "../src/mcp/changes";
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { emitCapMinTokens, oublierPlancherDebord, plancherDebord } from "../src/mcp/shell/budget";
-import { brancherRappelProfil, Espace, installerFabriqueEspace } from "../src/mcp/espace";
+import { setProfileCallback, Space, installSpaceFactory } from "../src/mcp/space";
 import {
   appuisParDefaut,
   ATTENTE_ALERTE_MS,
@@ -89,7 +89,7 @@ class BacLocal implements BacShell {
     this.agent = new AgentClient(test);
   }
 
-  exec(cmd: readonly string[], o: OptionsExec = {}): Promise<ExecResult> {
+  exec(cmd: readonly string[], o: ExecOptions = {}): Promise<ExecResult> {
     if (cmd[2] === SCRIPT_PURGE) this.purges.push([...cmd]);
     else this.execs.push({ cmd: [...cmd], env: o.env ? { ...o.env } : undefined });
     const cwd = (o.workdirInContainer ?? "/work").replace(/^\/work/u, this.test.sandboxPath);
@@ -145,7 +145,7 @@ beforeEach(() => {
   [racine, nettoyer] = dossierTemporaire("elpis-test-shell-");
   vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(racine, "fh"));
   vi.stubEnv("ELPIS_AUDIT_DIR", path.join(racine, "audit"));
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   test = new BacTest(racine, "alice");
   bac = new BacLocal(test, null);
   profils.length = 0;
@@ -155,8 +155,8 @@ afterEach(async () => {
   Object.assign(reglagesPont, ARGS_REGLAGES);
   vi.unstubAllEnvs();
   oublierPlancherDebord();
-  oublierConfigurationAudit();
-  installerFabriqueEspace(null);
+  forgetAuditConfiguration();
+  installSpaceFactory(null);
   await test.arreter();
   nettoyer();
 });
@@ -176,7 +176,7 @@ function serveurLocal(o: OptionsLocal = {}): ServeurOutils {
     },
     journal: { info: () => undefined, warn: () => undefined },
   });
-  installerFabriqueEspace(async (u) => new Espace(bac.sandboxPath, await userIdFor(u), bac.agent));
+  installSpaceFactory(async (u) => new Space(bac.sandboxPath, await userIdFor(u), bac.agent));
   const defaut = appuisParDefaut(pont, async () => test.sandboxPath);
   const appuis: AppuisShell = {
     ...defaut,
@@ -456,7 +456,7 @@ describe.skipIf(!PYTHON)("famille shell : bac local et vrai agent", () => {
       verificateur: new VerificateurJetons({ table: construireTable(svc, {}, {}) }),
       transport: "http",
     });
-    const cl = new ClientMcpHttp(`${cible.base}/mcp/shell`, { Authorization: `Bearer ${svc}` });
+    const cl = new McpHttpClient(`${cible.base}/mcp/shell`, { Authorization: `Bearer ${svc}` });
     const signal = AbortSignal.timeout(30_000);
     try {
       await cl.connecter(signal);
@@ -678,7 +678,7 @@ describe.skipIf(!PYTHON)("profil réseau sur le chemin réel (_meta sans profil,
   it("le bac de l'appel suit le profil effectif rendu par main ; un choix retenu après POST /me ne passe pas outre", async () => {
     const vus: string[] = [];
     const rappel: PortProfilRappel = {
-      actif: true,
+      enabled: true,
       identityForUsername: async (u) => {
         vus.push(u);
         return { network_profile_id: "web" };
@@ -739,23 +739,23 @@ describe("erreurs et refus", () => {
 describe("profil réseau commun aux familles de l'hôte (@elpis/sandbox › bacDeLOutil)", () => {
   it("familleShell branche le rappel : l'espace (relevé, cwd) et le pont prennent le même bac, sous le profil de main", async () => {
     const [sb, fin] = dossierTemporaire("elpis-test-shell-sb-");
-    const restaurer = surchargerConfig({ SANDBOX_DIR: sb });
+    const restaurer = overrideConfig({ SANDBOX_DIR: sb });
     definirFabriqueAgent((b) => new AgentClient(b));
     const rappel: PortProfilRappel = {
-      actif: true,
+      enabled: true,
       identityForUsername: async () => ({ network_profile_id: "web" }),
     };
     try {
       familleShell({ rappel, journal: { info: () => undefined, warn: () => undefined } });
       const ident = creerIdentite({ user_id: 5, username: "eve" });
-      const espace = await avecIdentite(ident, () => Espace.pour("eve"));
+      const espace = await avecIdentite(ident, () => Space.forUser("eve"));
       const duPont = await avecIdentite(ident, () => new PontExec({ rappel }).bac(5, "eve"));
       const uneAutre = await avecIdentite(ident, () => bacDeLOutil(5, "eve", rappel));
       expect(duPont).toBe(uneAutre);
       expect([espace.uid, espace.racine, espace.agent]).toEqual([5, uneAutre.sandboxPath, uneAutre.agent]);
       expect([uneAutre.networkProfileId, uneAutre.configVerified]).toEqual(["web", false]);
     } finally {
-      brancherRappelProfil(null);
+      setProfileCallback(null);
       definirFabriqueAgent(null);
       resetUserSandboxCache();
       restaurer();
@@ -1099,7 +1099,7 @@ describe.skipIf(!PYTHON)("files_changed d'appels parallèles (harnais N-10)", ()
         Object.fromEntries((r["files_changed"] as Dict[]).map((e) => [e["path"], e["change"]]));
       for (const x of [a, b, m])
         expect([x.r["files_changed_note"], x.r["files_changed_attribution"]]).toEqual([
-          NOTE_CONCURRENTE,
+          CONCURRENT_NOTE,
           "uncertain",
         ]);
       expect(chemins(a.r)).toMatchObject({ "/work/s1.txt": "created" });
@@ -1161,7 +1161,7 @@ describe.skipIf(!PYTHON)("alerte de remplissage dans execute_shell (harnais N-08
 
   it("chemin réel : le quota du compte vient du rappel au core, l'usage du bac est mesuré en pourcentage", async () => {
     writeFileSync(path.join(test.sandboxPath, "gros.bin"), Buffer.alloc(980 * 1024));
-    const rappel = { ...RAPPEL_ABSENT, quotaCompte: async () => 1 };
+    const rappel = { ...NO_CALLBACK, accountQuota: async () => 1 };
     const pont = new PontExec({
       bac: async () => bac,
       journal: { info: () => undefined, warn: () => undefined },

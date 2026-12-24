@@ -15,7 +15,7 @@ import {
   kindOf,
   payload,
   xlsxSkeleton,
-} from "../src/office/apercu";
+} from "../src/office/preview";
 import { ArchiveOffice } from "../src/office/archive";
 import { parseManifest } from "../src/office/manifest-schema";
 import { countPdfPages } from "../src/office/conversion";

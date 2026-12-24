@@ -10,7 +10,7 @@ import type { IdentiteJeton } from "../src/jetons";
 import { delegatedGrantSchema, parseTokenClaims } from "../src/token-claims-schema";
 import type { TokenClaims } from "../src/token-claims-schema";
 import { famillesCachees } from "../src/portee";
-import { ClientBrut, outilsGit, outilsMemoire, outilsTodo } from "./aides";
+import { ClientBrut, gitTools, outilsMemoire, outilsTodo } from "./aides";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -87,7 +87,7 @@ describe("environment variables", () => {
     const s = new Server({ version: "9.9.9", limiteDebit: null, limiteConcurrence: null });
     s.enregistrerFamille("todo", outilsTodo([]));
     s.enregistrerFamille("memory", outilsMemoire());
-    s.enregistrerFamille("git", outilsGit());
+    s.enregistrerFamille("git", gitTools());
     const c = await open(s);
     try {
       const b = new ClientBrut(c.transport);
@@ -246,7 +246,7 @@ describe("introspection reply of a remote host", () => {
   const verify = async (reply: IdentiteJeton | null): Promise<JetonAcces | null> => {
     const v = new VerificateurJetons({
       table: new Map(),
-      introspection: { actif: true, introspectToken: () => Promise.resolve(reply) },
+      introspection: { enabled: true, introspectToken: () => Promise.resolve(reply) },
     });
     return v.verifier("ept_remote");
   };

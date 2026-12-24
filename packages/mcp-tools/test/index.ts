@@ -6,7 +6,7 @@ export {
   CATEGORIE_MEMOIRE,
   outilsTodo,
   outilsMemoire,
-  outilsGit,
+  gitTools,
 } from "./aides";
 export { evenements, rejouer, demarrerTs, ecarts } from "./differentiel";
 export type { Etape, Cible } from "./differentiel";

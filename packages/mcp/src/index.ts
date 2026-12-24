@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/index.ts — point d'entrée de @elpis/mcp : pool unique, manifeste, familles, serveurs des comptes, origines, délégation. */
 export * from "./familles";
-export * from "./manifeste";
+export * from "./manifest";
 export type { HostDescriptor, Placement } from "./manifest-schema";
 export {
   appliquerSecretsPerso,

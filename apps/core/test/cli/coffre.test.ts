@@ -5,16 +5,16 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { chiffrerSecret, configurerCoffre, lireCleCoffre, oublierConfigurationAudit } from "@elpis/security";
+import { chiffrerSecret, configurerCoffre, lireCleCoffre, forgetAuditConfiguration } from "@elpis/security";
 import type { ReglagesCoffre } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { commandeSecret, commandeVault } from "../../src/cli/coffre";
 import type { Sorties } from "../../src/cli/commun";
-import { avecAuditCli } from "../../src/cli/journal-cli";
+import { withCliAudit } from "../../src/cli/log-cli";
 import { creerSecret } from "../../src/secrets/stockage";
 
 let t: BaseDeTest;
@@ -26,7 +26,7 @@ beforeEach(async () => {
   dossier = mkdtempSync(join(tmpdir(), "elpis-coffre-cli-"));
   r = { systeme: join(dossier, "vault.key"), repli: join(dossier, "user_db", ".vault.key") };
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   alice = await t.base.insertId(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('alice', '', '', 0)",
   );
@@ -150,11 +150,11 @@ describe("./elpis vault", () => {
       const base = new Proxy(t.base, {
         get: (c, k) => (k === "fermer" ? async () => {} : Reflect.get(c, k, c)),
       });
-      const code = await avecAuditCli(
+      const code = await withCliAudit(
         null,
         (retenir) =>
           commandeVault(["rekey", "--from", r.repli], sorties, { reglages: r, ouvrir: () => base, retenir }),
-        { env: { ELPIS_AUDIT_DIR: journal, ELPIS_AUDIT_KEY_PATH: "/nonexistent" }, utilisateurOs: "admin" },
+        { env: { ELPIS_AUDIT_DIR: journal, ELPIS_AUDIT_KEY_PATH: "/nonexistent" }, osUser: "admin" },
       );
       const ancien = lireCleCoffre(r.repli).kid;
       const nouveau = lireCleCoffre(r.systeme as string).kid;
@@ -178,7 +178,7 @@ describe("./elpis vault", () => {
         ?.kid;
       expect(enc).toBe(nouveau);
     } finally {
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       rmSync(journal, { recursive: true, force: true });
     }
   });

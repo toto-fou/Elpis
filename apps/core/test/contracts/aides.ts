@@ -7,8 +7,8 @@ import { join } from "node:path";
 
 import { createUser } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { reinitialiserCaches, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { resetCaches, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { configurerCoffre } from "@elpis/security";
@@ -16,7 +16,7 @@ import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { expect } from "vitest";
 
 import { remplacerBase } from "../../src/base";
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import type { Composition } from "../../src/composition";
 import { installerCrochetJournal } from "../../src/journal";
 import { invalidateSkillsScanCache } from "../../src/skills/bibliotheque";
@@ -98,7 +98,7 @@ configurerCoffre({
 export async function demarrerCore(mode: "main" | "admin" = "main"): Promise<CoreDeTest> {
   const racine = mkdtempSync(join(tmpdir(), "elpis-contrats-"));
   mkdirSync(join(racine, "sandboxes"));
-  const restaurerConfig = surchargerConfig({
+  const restaurerConfig = overrideConfig({
     SANDBOX_DIR: join(racine, "sandboxes"),
     MEMORY_DIR: join(racine, "sandboxes"),
     USER_SKILLS_DIR: join(racine, "user_skills"),
@@ -113,10 +113,10 @@ export async function demarrerCore(mode: "main" | "admin" = "main"): Promise<Cor
   const avant = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
   Object.assign(process.env, env);
   mkdirSync(env.APP_SKILLS_DIR);
-  reinitialiserCaches();
+  resetCaches();
   invalidateSkillsScanCache();
   const t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   remplacerBase(t.base);
   const dep: DependancesAuth & DependancesJetons = {
     base: t.base,
@@ -126,7 +126,7 @@ export async function demarrerCore(mode: "main" | "admin" = "main"): Promise<Cor
     jetonService: () => "",
     revoquerOauth: async () => 0,
   };
-  const composition = await composer(mode, t.base, journalMuet, dep);
+  const composition = await composeCore(mode, t.base, journalMuet, dep);
   const app = await appTest({ ...composition, mode });
   const couvertes = new Set<string>();
   const appeler = async (

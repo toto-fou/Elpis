@@ -16,7 +16,7 @@ import {
   reload,
   resolveText,
 } from "../../src/context/config-contexte";
-import { ingestTools, reinitialiserRegistre } from "../../src/tools/categories";
+import { ingestTools, resetRegistry } from "../../src/tools/categories";
 /** What a call gives: its value, or the name and message of the error it throws. */
 type Attendu = { valeur: unknown } | { erreur: string; message: string };
 type Paire<T> = [T, Attendu];
@@ -102,7 +102,7 @@ function journal(f: () => void): [string, string][] {
 function preparerRegistre(categories: string[], nom: string): void {
   const fichier = path.join(DOSSIER_MOTEUR, "registres", `${nom}-${categories.length}`, "cache.json");
   rmSync(fichier, { force: true });
-  reinitialiserRegistre({ cheminCache: fichier });
+  resetRegistry({ cachePath: fichier });
   if (categories.length > 0)
     ingestTools(categories.map((c) => ({ name: `outil_${c}`, _meta: { category: c } })));
 }

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { ecrireZip } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { dossierCompte, listerPerso, supprimerPerso } from "../../src/appearance/comptes-perso";
@@ -43,7 +43,7 @@ function pack(files: Record<string, string | Buffer>): Buffer {
 beforeEach(async () => {
   T = realpathSync.native(mkdtempSync(path.join(tmpdir(), "elpis-skin-paths-")));
   writeFileSync(path.join(T, "config.json"), "{}");
-  undo = surchargerConfig({ CONFIG_JSON_PATH: path.join(T, "config.json"), SKINS_DIR: skinsRoot() });
+  undo = overrideConfig({ CONFIG_JSON_PATH: path.join(T, "config.json"), SKINS_DIR: skinsRoot() });
   viderCachesSkins();
   await importZip(pack({ "skin.json": MANIFEST, "assets/ok.png": PNG }));
 });

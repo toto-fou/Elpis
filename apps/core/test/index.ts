@@ -6,15 +6,15 @@ export { createConnector, getConnector, listConnectors } from "../src/git/connec
 export { buildCallMeta } from "../src/loop/dispatch-outils";
 export { toolHostWorkPort } from "../src/ops/tool-host-work";
 export { EcrivainZip, LecteurZip } from "../src/ops/zip-disque";
-export { creerFamilleInterneToolhost } from "../src/relay/http-routes";
+export { createInternalToolhostRoutes } from "../src/relay/http-routes";
 export { runChatKey } from "../src/routines/scheduler";
 export { creerFamilleSecrets } from "../src/secrets/routes";
 export { creerSecret, modifierSecret } from "../src/secrets/stockage";
 export {
-  ClientMcpHttp,
-  ClientMcpParFamille,
+  McpHttpClient,
+  McpPerFamilyClient,
   pickToolPayload,
-  resoudreClientMcp,
+  resolveMcpClient,
 } from "../src/tools/mcp/clients";
 export { Pages } from "../src/web/pages";
 export { appTest, journalMuet } from "./aides";

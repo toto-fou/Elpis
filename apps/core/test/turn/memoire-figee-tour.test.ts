@@ -8,8 +8,8 @@ import { join } from "node:path";
 
 import { mergeUserSettings } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { config, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { config, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -35,14 +35,14 @@ let restore: () => void;
 
 beforeAll(async () => {
   tmpDir = mkdtempSync(join(tmpdir(), "elpis-memoire-figee-"));
-  restore = surchargerConfig({
+  restore = overrideConfig({
     DB_PATH: join(tmpDir, "user_db", "app.db"),
     MEMORY_ENABLED: true,
     MEMORY_DIR: join(tmpDir, "memoire"),
   });
   reglerJournalPourTests({ dossier: join(tmpDir, "runs"), balayage: false });
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   brancherLlm(t.base);
   installerBaseExecutions(t.base);
   await t.base.run(

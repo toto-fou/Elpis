@@ -7,7 +7,7 @@ import { config } from "@elpis/config";
 import { routeIntrouvable } from "@elpis/http";
 import { egauxEnTempsConstant } from "@elpis/security";
 
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import type { Famille } from "../routes";
 import { CHEMIN_JETON_APERCU, PREVIEW_PREFIXES } from "./chemins";
 
@@ -101,7 +101,7 @@ export const familleJetonApercu: Famille = {
       processus: ["main"],
       acces: "session",
       traiter: (requete, reponse) => {
-        const [token, expires] = makePreviewToken(utilisateur(requete));
+        const [token, expires] = makePreviewToken(requestAccountId(requete));
         void reponse.headers(SANS_CACHE);
         return { token, expires };
       },

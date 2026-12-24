@@ -7,7 +7,7 @@ import { chmodSync, mkdtempSync, readFileSync, realpathSync, statSync, writeFile
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { calculerReglages, WEAK_SESSION_SECRETS } from "../src/reglages";
+import { computeSettings, WEAK_SESSION_SECRETS } from "../src/settings";
 
 const RACINE = realpathSync(path.resolve(import.meta.dirname, "..", "..", ".."));
 const FORT = `fort-${"a".repeat(64)}`;
@@ -25,7 +25,7 @@ function demarrer(base: string, env: Record<string, string> = {}, brut: Record<s
   }) as typeof process.stderr.write);
   try {
     const env2 = { APP_DB_PATH: path.join(base, "app.db"), ...env };
-    const { reglages } = calculerReglages(env2, brut, RACINE, path.join(base, "config.json"));
+    const { reglages } = computeSettings(env2, brut, RACINE, path.join(base, "config.json"));
     return { secret: reglages.SESSION_SECRET, erreurs };
   } finally {
     espion.mockRestore();
@@ -107,11 +107,11 @@ describe("fichier .session_secret", () => {
   it("plusieurs process qui démarrent ensemble partagent le même secret", async () => {
     const base = dossier();
     const script = path.join(base, "demarrer.mts");
-    const module = path.join(RACINE, "packages", "config", "src", "reglages.ts");
+    const module = path.join(RACINE, "packages", "config", "src", "settings.ts");
     writeFileSync(
       script,
-      `import { calculerReglages } from ${JSON.stringify(module)};\n` +
-        `const { reglages } = calculerReglages({ APP_DB_PATH: process.argv[2] }, {}, ${JSON.stringify(RACINE)}, "/absent/config.json");\n` +
+      `import { computeSettings } from ${JSON.stringify(module)};\n` +
+        `const { reglages } = computeSettings({ APP_DB_PATH: process.argv[2] }, {}, ${JSON.stringify(RACINE)}, "/absent/config.json");\n` +
         "process.stdout.write(reglages.SESSION_SECRET);\n",
     );
     const lancer = (): Promise<string> =>

@@ -21,7 +21,7 @@ startup: échantillonneur du process
 abort listener: abort
 stop: moteur des métriques
 installerPublicationNotifications
-brancherHistoriqueJournal
+setLogHistory
 brancherLlm
 brancherDiffusionLlm
 brancherBoucle
@@ -29,8 +29,8 @@ brancherContexte
 brancherExecutions
 brancherTour
 brancherObservabilite
-brancherOutilsMcp
-brancherInvalidationOutils
+wireMcpTools
+wireToolInvalidation
 installerClientVoix
 abort listener: abort
 stop: accès au /work des comptes

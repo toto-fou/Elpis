@@ -8,7 +8,7 @@ import { getChat } from "../chat/stockage";
 import { chartConfigFromCache, idGraphiqueSur, lireCacheGraphique } from "./incrustation";
 import { journal } from "../journal";
 import type { Famille } from "../routes";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import { parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
@@ -33,7 +33,7 @@ export function creerFamilleGraphiques(dep: DependancesGraphiques): Famille {
             path: { chart_id: textParam() },
             query: { chat_id: textParam().default("") },
           });
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const nom = await getUsernameById(base, uid);
           if (!nom) throw new HttpError(500, "user record missing for authenticated session");
           const id = idGraphiqueSur(path.chart_id);

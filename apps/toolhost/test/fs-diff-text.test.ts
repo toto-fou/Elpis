@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import { statsLignes } from "../src/mcp/changements";
+import { lineStats } from "../src/mcp/changes";
 import { faireDiff, statsDiff } from "../src/mcp/fs/texte";
 
 /** `n` lines `l<i>\n`, the lines listed in `changed` written `L<i>\n`. */
@@ -80,11 +80,11 @@ describe("diff text of an edit", () => {
 
 describe("line counts of files_changed", () => {
   it("counts added and removed lines, header-like lines excluded, null past the caps or off UTF-8", () => {
-    expect(statsLignes(Buffer.from("a\nb\n"), Buffer.from("a\nc\nd\n"))).toEqual([2, 1]);
-    expect(statsLignes(Buffer.from("++x\n"), Buffer.from("+++y\n--z\n"))).toEqual([1, 1]);
-    expect(statsLignes(Buffer.from([0xff]), Buffer.from("x"))).toBeNull();
-    expect(statsLignes(Buffer.from("a\r\nb"), Buffer.from("a\nb\nc"))).toEqual([1, 0]);
-    expect(statsLignes(Buffer.from(repeated(250, 0)), Buffer.from(repeated(250, 50)))).toEqual([250, 250]);
-    expect(statsLignes(Buffer.from(repeated(5000, 0)), Buffer.from(repeated(5000, 97)))).toBeNull();
+    expect(lineStats(Buffer.from("a\nb\n"), Buffer.from("a\nc\nd\n"))).toEqual([2, 1]);
+    expect(lineStats(Buffer.from("++x\n"), Buffer.from("+++y\n--z\n"))).toEqual([1, 1]);
+    expect(lineStats(Buffer.from([0xff]), Buffer.from("x"))).toBeNull();
+    expect(lineStats(Buffer.from("a\r\nb"), Buffer.from("a\nb\nc"))).toEqual([1, 0]);
+    expect(lineStats(Buffer.from(repeated(250, 0)), Buffer.from(repeated(250, 50)))).toEqual([250, 250]);
+    expect(lineStats(Buffer.from(repeated(5000, 0)), Buffer.from(repeated(5000, 97)))).toBeNull();
   });
 });

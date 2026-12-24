@@ -6,8 +6,8 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -39,7 +39,7 @@ describe("démarrage des process", () => {
   it("la sonde des capacités du serveur llama part au démarrage de main comme de l'admin ; main sonde aussi le moteur déclaré", async () => {
     const dossier = mkdtempSync(join(tmpdir(), "elpis-demarrage-"));
     writeFileSync(join(dossier, "config.json"), "{}");
-    const restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    const restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     invalidateConfigCache();
     const t = ouvrirBaseDeTest("sqlite");
     const base = t.base;
@@ -57,7 +57,7 @@ describe("démarrage des process", () => {
         });
         await new Promise<void>((ok) => serveur.listen(0, "127.0.0.1", ok));
         const port = (serveur.address() as AddressInfo).port;
-        const urlAvant = surchargerConfig({ LLAMA_URL: `http://127.0.0.1:${port}/v1/chat/completions` });
+        const urlAvant = overrideConfig({ LLAMA_URL: `http://127.0.0.1:${port}/v1/chat/completions` });
         const cycle = new CycleDeVie(journalMuet);
         creerFamillesExploitation({ base, cycle, journal: journalMuet, evenements });
         await cycle.demarrer(mode);
@@ -94,14 +94,14 @@ describe("démarrage des process", () => {
       vi.stubEnv(nom, join(dossier, sous));
     vi.stubEnv("PATH", join(dossier, "sans-docker"));
     writeFileSync(join(dossier, "config.json"), "{}");
-    const restaurer = surchargerConfig({
+    const restaurer = overrideConfig({
       CONFIG_JSON_PATH: join(dossier, "config.json"),
       DB_PATH: join(dossier, "app.db"),
     });
     invalidateConfigCache();
     reglerJournalPourTests({ dossier: join(dossier, "runs"), maintenant: () => 1_800_000_000 });
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const vieux = 1_000_000;
     await t.base.exec("PRAGMA foreign_keys=OFF");
     await t.base.exec(

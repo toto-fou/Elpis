@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { createUser } from "@elpis/auth";
 import { sessionCookieAttrs } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -40,7 +40,7 @@ describe.each(MOTEURS)("fournisseurs d'identité (%s)", (moteur) => {
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "chef-local", "mdp-chef-1", { isAdmin: 1 });
     cleCoffreDeTest();
     cfg = configDeTest({ https: true });

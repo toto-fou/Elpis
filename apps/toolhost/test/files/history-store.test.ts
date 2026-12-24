@@ -9,12 +9,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseHistoryIndex, parseSessionMeta } from "../../src/files/history-schema";
 import {
   currentSession,
-  dossierCompte,
+  accountDir,
   fileEntry,
   recordMove,
   recordWrite,
   sessionInfo,
-} from "../../src/files/historique";
+} from "../../src/files/history";
 import { dossierTemporaire } from "./aides";
 
 const SID = "20260101-000000-aaaaaa";
@@ -44,13 +44,13 @@ afterEach(() => {
   nettoyer();
 });
 
-const sdir = (): string => path.join(dossierCompte(1), SID);
+const sdir = (): string => path.join(accountDir(1), SID);
 const indexFile = (): string => path.join(sdir(), "index.json");
 const readIndex = (): string => readFileSync(indexFile(), "utf-8");
 
 function seed(index: string | null, session = `{"id": "${SID}", "started": 100.0}`): void {
   mkdirSync(sdir(), { recursive: true });
-  writeFileSync(path.join(dossierCompte(1), "session.json"), session);
+  writeFileSync(path.join(accountDir(1), "session.json"), session);
   if (index !== null) writeFileSync(indexFile(), index);
 }
 

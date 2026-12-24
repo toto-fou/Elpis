@@ -12,7 +12,7 @@ import type { TypedToolDefinition } from "@elpis/mcp-tools";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { ClientMcpEnProcessus, ClientMcpHttp } from "../../../src/tools/mcp/clients";
+import { McpInProcessClient, McpHttpClient } from "../../../src/tools/mcp/clients";
 import {
   creerServeurEnProcessus,
   enregistrerFamilleEnProcessus,
@@ -50,16 +50,16 @@ const serveur = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null }
 serveur.enregistrerFamille("todo", [tool]);
 const service = new ServiceMcpHttp({ serveur, verificateur: null, http: "/mcp", pingMs: 0 });
 const target = createServer((req, res) => void service.traiter(req, res));
-let http: ClientMcpHttp;
-let inProcess: ClientMcpEnProcessus;
+let http: McpHttpClient;
+let inProcess: McpInProcessClient;
 
 beforeAll(async () => {
   await new Promise<void>((fin) => target.listen(0, "127.0.0.1", () => fin()));
-  http = new ClientMcpHttp(`http://127.0.0.1:${(target.address() as AddressInfo).port}/mcp`);
+  http = new McpHttpClient(`http://127.0.0.1:${(target.address() as AddressInfo).port}/mcp`);
   await http.connecter(new AbortController().signal);
   creerServeurEnProcessus({ limiteDebit: null, limiteConcurrence: null });
   enregistrerFamilleEnProcessus("todo", [tool]);
-  inProcess = new ClientMcpEnProcessus({ name: "t", families: ["todo"] });
+  inProcess = new McpInProcessClient({ name: "t", families: ["todo"] });
   await inProcess.connecter(new AbortController().signal);
 });
 

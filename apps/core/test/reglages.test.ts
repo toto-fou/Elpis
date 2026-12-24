@@ -17,8 +17,8 @@ import { createUser, dependancesParDefaut, signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { estDict, parseJsonLongInts, stringifyExactInts } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { configView, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { configView, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { Valeur } from "@elpis/db";
@@ -28,13 +28,13 @@ import {
   configurerChiffrement,
   configurerCoffre,
   decryptStrict,
-  oublierConfigurationAudit,
+  forgetAuditConfiguration,
 } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 
-import { composer } from "../src/composition";
-import { cheminCacheCategories, reinitialiserRegistre } from "../src/tools/categories";
+import { composeCore } from "../src/composition";
+import { categoriesCachePath, resetRegistry } from "../src/tools/categories";
 import { installerCrochetJournal } from "../src/journal";
 import { appTest, journalMuet } from "./aides";
 
@@ -89,13 +89,13 @@ const auditAvant = process.env["ELPIS_AUDIT_DIR"];
 beforeAll(() => {
   dossier = mkdtempSync(join(tmpdir(), "elpis-reglages-"));
   process.env["ELPIS_AUDIT_DIR"] = join(dossier, "audit");
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
 });
 
 afterAll(() => {
   if (auditAvant === undefined) delete process.env["ELPIS_AUDIT_DIR"];
   else process.env["ELPIS_AUDIT_DIR"] = auditAvant;
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(dossier, { recursive: true, force: true });
 });
 
@@ -147,7 +147,7 @@ describe.each(MOTEURS)("les routes de réglages, de bout en bout (%s)", (moteur)
     config = join(ici, "config.json");
     mkdirSync(racine);
     writeFileSync(config, "{}");
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       CONFIG_JSON_PATH: config,
       DATA_DIR: racine,
       SANDBOX_DIR: sb,
@@ -161,7 +161,7 @@ describe.each(MOTEURS)("les routes de réglages, de bout en bout (%s)", (moteur)
       repli: join(ici, ".vault.key"),
     });
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [nom, mdp, admin, changer] of V.comptes)
       await createUser(t.base, nom, mdp, { isAdmin: admin, mustChangePwd: changer, maintenant: T0 });
     for (const [requete, params] of V.sql) await t.base.run(requete, params);
@@ -178,9 +178,9 @@ describe.each(MOTEURS)("les routes de réglages, de bout en bout (%s)", (moteur)
       jetonService: () => "",
       maintenant: () => horloge.t,
     };
-    principal = await appTest({ ...(await composer("main", t.base, journalMuet, dep)) });
+    principal = await appTest({ ...(await composeCore("main", t.base, journalMuet, dep)) });
     console_ = await appTest({
-      ...(await composer("admin", t.base, journalMuet, dep)),
+      ...(await composeCore("admin", t.base, journalMuet, dep)),
       mode: "admin",
     });
   });
@@ -212,7 +212,7 @@ describe.each(MOTEURS)("les routes de réglages, de bout en bout (%s)", (moteur)
         continue;
       }
       // The help reads the documents of the application: here, those the steps wrote.
-      if (e.p?.startsWith("/api/help/")) onTestFinished(surchargerConfig({ PROJECT_ROOT: racine }));
+      if (e.p?.startsWith("/api/help/")) onTestFinished(overrideConfig({ PROJECT_ROOT: racine }));
       horloge.t = T0 + Number(e.t ?? 0);
       const entetes: Record<string, string> = { host: "lan.test:8000", ...(e.h ?? {}) };
       if (e.u) {
@@ -310,13 +310,13 @@ describe("réglages : chiffrement absent, nom hérité, invalidation, document i
   beforeAll(async () => {
     ici = mkdtempSync(join(dossier, "unitaire-"));
     writeFileSync(join(ici, "config.json"), "{}");
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       CONFIG_JSON_PATH: join(ici, "config.json"),
       SANDBOX_DIR: join(ici, "sb"),
     });
     invalidateConfigCache();
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "admin", "x", { isAdmin: 1 });
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin, settings_json) VALUES (?, 's', 'h', 0, 0, ?)",
@@ -329,7 +329,7 @@ describe("réglages : chiffrement absent, nom hérité, invalidation, document i
       jetonService: () => "",
       maintenant: () => T,
     };
-    app = await appTest({ ...(await composer("main", t.base, journalMuet, dep)) });
+    app = await appTest({ ...(await composeCore("main", t.base, journalMuet, dep)) });
   });
 
   afterAll(async () => {
@@ -391,8 +391,8 @@ describe("réglages : chiffrement absent, nom hérité, invalidation, document i
         source: "live",
       }),
     );
-    const avant = cheminCacheCategories();
-    reinitialiserRegistre({ cheminCache: cache });
+    const avant = categoriesCachePath();
+    resetRegistry({ cachePath: cache });
     try {
       const r = await app.inject({
         method: "GET",
@@ -408,7 +408,7 @@ describe("réglages : chiffrement absent, nom hérité, invalidation, document i
         { name: "git", label: "git" },
       ]);
     } finally {
-      reinitialiserRegistre({ cheminCache: avant });
+      resetRegistry({ cachePath: avant });
     }
   });
 

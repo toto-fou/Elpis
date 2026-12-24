@@ -5,8 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { initialiserBase } from "@elpis/db";
-import type { OptionsInit } from "@elpis/db";
+import { initDb } from "@elpis/db";
+import type { InitDbOptions } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { resolveConfig, resolvePersonal } from "@elpis/mcp";
@@ -17,7 +17,7 @@ import {
   configurerCoffre,
   configureAudit,
   Fernet,
-  oublierConfigurationAudit,
+  forgetAuditConfiguration,
 } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -29,7 +29,7 @@ import { portsMigrationsDuCore } from "../../src/secrets/reprise";
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 /** Options de main : implémentations du core et leurs ports. */
-const MAIN: OptionsInit = { migrations: MIGRATIONS_DU_CORE, ports: portsMigrationsDuCore() };
+const MAIN: InitDbOptions = { migrations: MIGRATIONS_DU_CORE, ports: portsMigrationsDuCore() };
 /** Journal capté d'une reprise au démarrage. */
 const capte = (): never =>
   ({
@@ -74,7 +74,7 @@ beforeEach(() => {
 
 afterEach(() => {
   installerCrochetJournal(null);
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(dossier, { recursive: true, force: true });
   rmSync(journal, { recursive: true, force: true });
 });
@@ -91,7 +91,7 @@ describe.each(MOTEURS)("0029_vault_mcp (%s)", (moteur) => {
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const compte = (nom: string, reglages: string): Promise<number> =>
       t.base.insertId(
         "INSERT INTO users(username, pass_salt, pass_hash, created_at, settings_json) VALUES (?, '', '', 0, ?)",
@@ -218,7 +218,7 @@ describe.each(MOTEURS)("0029_vault_mcp (%s)", (moteur) => {
     Number((await t.base.get<{ n: number }>("SELECT COUNT(*) AS n FROM vault_secrets"))?.n ?? 0);
 
   it("perso : Fernet et clair repris au coffre, champs hérités retirés, illisible gardé et signalé", async () => {
-    const r = await initialiserBase(t.base, MAIN);
+    const r = await initDb(t.base, MAIN);
     expect([r.appliquees, r.echec]).toEqual([["0029_vault_mcp"], null]);
     expect(await tampon()).toBe(true);
     const d = await reglages(alice);
@@ -332,7 +332,7 @@ describe.each(MOTEURS)("0029_vault_mcp (%s)", (moteur) => {
   });
 
   it("bibliothèque partagée : secret d'instance repris, illisible gardé et signalé, ligne sans secret intacte ; rejouable", async () => {
-    await initialiserBase(t.base, MAIN);
+    await initDb(t.base, MAIN);
     const ligne = (id: number) =>
       t.base.get<Dict>(
         "SELECT auth_enc, key_scheme, headers_enc, extra_scheme, secret_id, secret_error FROM mcp_shared_servers WHERE id=?",
@@ -367,7 +367,7 @@ describe.each(MOTEURS)("0029_vault_mcp (%s)", (moteur) => {
     const avant = await nombre();
     const reglagesAvant = await reglages(alice);
     await t.base.run("DELETE FROM schema_migrations WHERE name = ?", ["0029_vault_mcp"]);
-    expect((await initialiserBase(t.base, MAIN)).echec).toBeNull();
+    expect((await initDb(t.base, MAIN)).echec).toBeNull();
     expect(await nombre()).toBe(avant);
     expect(await reglages(alice)).toEqual(reglagesAvant);
   });
@@ -375,7 +375,7 @@ describe.each(MOTEURS)("0029_vault_mcp (%s)", (moteur) => {
   it("clé du coffre indisponible : échec bruyant, rien n'est écrit, migration en attente puis appliquée", async () => {
     configurerCoffre({ fichier: join(dossier, "absente"), repli: join(dossier, ".vault.key") });
     const avant = await reglages(alice);
-    const r = await initialiserBase(t.base, MAIN);
+    const r = await initDb(t.base, MAIN);
     expect(r.appliquees).toEqual([]);
     expect(r.echec?.name).toBe("0029_vault_mcp");
     expect(r.echec?.message).toContain("clé du coffre indisponible");
@@ -383,7 +383,7 @@ describe.each(MOTEURS)("0029_vault_mcp (%s)", (moteur) => {
     expect(await nombre()).toBe(0);
     expect(await reglages(alice)).toEqual(avant);
     configurerCoffre({ cleEnv: randomBytes(32).toString("base64"), repli: join(dossier, ".vault.key") });
-    expect((await initialiserBase(t.base, MAIN)).appliquees).toEqual(["0029_vault_mcp"]);
+    expect((await initDb(t.base, MAIN)).appliquees).toEqual(["0029_vault_mcp"]);
     expect(await nombre()).toBe(7);
   });
 
@@ -409,7 +409,7 @@ describe.each(MOTEURS)("0029_vault_mcp (%s)", (moteur) => {
       carol,
     ]);
     configurerChiffrement({ cleEnv: "", fichierCle: fichier });
-    const r = await initialiserBase(t.base, MAIN);
+    const r = await initDb(t.base, MAIN);
     expect([r.appliquees, r.echec]).toEqual([["0029_vault_mcp"], null]);
     expect(existsSync(fichier)).toBe(false);
     const [k1] = (await reglages(carol))["mcp_servers"] as Dict[];

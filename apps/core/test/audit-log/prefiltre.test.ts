@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { bestEffort } from "@elpis/common";
 
-import { auditEvent, configureAudit, FICHIER_AUDIT, oublierConfigurationAudit } from "@elpis/security";
+import { auditEvent, configureAudit, AUDIT_FILE, forgetAuditConfiguration } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { exporterJournal } from "../../src/audit-log/export";
@@ -82,7 +82,7 @@ function remplir(): void {
       },
     });
   }
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   for (const [i, nom] of readdirSync(audit).sort().entries())
     for (const [k, l] of FORGEES.entries())
       appendFileSync(join(audit, nom), `${l.replaceAll("T", String(J1 + i * 86_400 + 500 + k))}\n`);
@@ -111,7 +111,7 @@ function lignes(): Ligne[] {
   return readdirSync(audit)
     .sort()
     .flatMap((nom) => {
-      const jour = FICHIER_AUDIT.exec(nom)?.[1] ?? "";
+      const jour = AUDIT_FILE.exec(nom)?.[1] ?? "";
       const tout = readFileSync(join(audit, nom));
       const sortie: Ligne[] = [];
       for (let d = 0, i = tout.indexOf(0x0a); i !== -1; d = i + 1, i = tout.indexOf(0x0a, d))

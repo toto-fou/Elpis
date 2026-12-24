@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 import { capRunToolHistory, clipThinkingHistory, RunContext, RunRecord } from "../../src/loop/run";
@@ -33,7 +33,7 @@ describe("état d'un run", () => {
 
   it("raisonnement cumulé borné en place (suffixe, marqueur)", () => {
     for (const p of V.pensees) {
-      const r = surchargerConfig({ THINKING_HISTORY_MAX_CHARS: p.max });
+      const r = overrideConfig({ THINKING_HISTORY_MAX_CHARS: p.max });
       try {
         const parts = [...p.parts];
         clipThinkingHistory(parts);

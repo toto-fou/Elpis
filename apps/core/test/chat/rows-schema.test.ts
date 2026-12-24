@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/chat/rows-schema.test.ts — the typed readers of `chats` rows and `meta_json`: defaults and traces, the closed plan mode, a proof over arbitrary values, and writers that keep the stored meta. */
 import { createUser } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -176,7 +176,7 @@ describe("writers keep the stored meta", () => {
   let t: BaseDeTest;
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "alice", "pw");
   });
   afterAll(async () => {

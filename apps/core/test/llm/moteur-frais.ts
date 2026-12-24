@@ -2,13 +2,13 @@
 /** apps/core/test/llm/moteur-frais.ts — modules du moteur rechargés à neuf (caches du process vides), réglages posés, clients fermés après. */
 import { vi } from "vitest";
 
-import type { Reglages } from "@elpis/config";
+import type { Settings } from "@elpis/config";
 
 /** Graphe du moteur importé à neuf, `config` surchargée avant tout usage. */
-export async function moteurFrais(reglages: Partial<Reglages> = {}) {
+export async function moteurFrais(reglages: Partial<Settings> = {}) {
   vi.resetModules();
   const config = await import("@elpis/config");
-  config.surchargerConfig(reglages);
+  config.overrideConfig(reglages);
   const client = await import("../../src/llm/client-http");
   const http = await import("../../src/llm/llama-http");
   const ports = await import("../../src/llm/ports");
@@ -73,6 +73,6 @@ export async function moteurFrais(reglages: Partial<Reglages> = {}) {
 export type Moteur = Awaited<ReturnType<typeof moteurFrais>>;
 
 /** `LLAMA_URL` d'un faux llama-server. */
-export function urlLlama(base: string): Partial<Reglages> {
+export function urlLlama(base: string): Partial<Settings> {
   return { LLAMA_URL: `${base}/v1/chat/completions` };
 }

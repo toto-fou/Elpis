@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { routinesSettingsResponseSchema } from "@elpis/contracts";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -15,7 +15,7 @@ import { createAdminRoutinesFamily } from "../../src/admin/routes-routines";
 import { routinesPolicy } from "../../src/routines/policy";
 import { Scheduler } from "../../src/routines/scheduler";
 import { createRoutine } from "../../src/routines/store";
-import { ingestTools, reinitialiserRegistre } from "../../src/tools/categories";
+import { ingestTools, resetRegistry } from "../../src/tools/categories";
 import { appTest, journalMuet } from "../aides";
 import { useRoutinesPolicy } from "../routines/policy-config";
 
@@ -27,9 +27,9 @@ let restore: () => void = () => undefined;
 
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   dir = mkdtempSync(join(tmpdir(), "elpis-routines-settings-"));
-  reinitialiserRegistre({ cheminCache: join(dir, "categories.json") });
+  resetRegistry({ cachePath: join(dir, "categories.json") });
   ingestTools([
     { name: "read_file", _meta: { category: { name: "fs" } } },
     { name: "web_search", _meta: { category: { name: "browser" } } },
@@ -49,7 +49,7 @@ afterEach(async () => {
   await app.close();
   restore();
   restore = () => undefined;
-  reinitialiserRegistre();
+  resetRegistry();
   await t.fermer();
   rmSync(dir, { recursive: true, force: true });
 });

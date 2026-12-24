@@ -2,7 +2,7 @@
 /** apps/core/test/projects.test.ts — projects: routes, account isolation, version check, moves, cap on active chats, deletion, block shown to the model. */
 import "./moteur-environnement";
 
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -21,7 +21,7 @@ let uid = 1;
 beforeEach(async () => {
   uid = 1;
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   for (const name of ["alice", "bob"])
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES(?,'s','h',0,0)",

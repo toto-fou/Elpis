@@ -16,8 +16,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { ecrireZip } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase, ouvrirBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb, ouvrirBase } from "@elpis/db";
 import { configurerCoffre } from "@elpis/security";
 import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -69,7 +69,7 @@ beforeEach(async () => {
   mkdirSync(join(root, "user_db"));
   write("config.json", "{}");
   restores = [
-    surchargerConfig({
+    overrideConfig({
       CONFIG_JSON_PATH: join(root, "config.json"),
       DB_PATH: join(root, "user_db", "app.db"),
       DB_BACKEND: "sqlite",
@@ -83,7 +83,7 @@ beforeEach(async () => {
   ];
   invalidateConfigCache();
   base = ouvrirBase({ backend: "sqlite", path: join(root, "user_db", "app.db") });
-  await initialiserBase(base);
+  await initDb(base);
 });
 
 afterEach(async () => {
@@ -109,14 +109,14 @@ describe("accounts' memory and instance skills", () => {
     ["outside user_db", "elsewhere/memory", "elsewhere/library"],
     ["under another name in user_db", "user_db/mem", "user_db/lib"],
   ])("moved %s: archived under the same names", async (_case, memory, skills) => {
-    restores.push(surchargerConfig({ MEMORY_DIR: join(root, memory), SKILLS_DIR: join(root, skills) }));
+    restores.push(overrideConfig({ MEMORY_DIR: join(root, memory), SKILLS_DIR: join(root, skills) }));
     write(`${memory}/alice/memory/MEMORY.md`, "likes tea");
     write(`${skills}/report/SKILL.md`, "skill");
     expect(await archive()).toEqual({ name: expect.not.stringContaining("_incomplet"), texts: CONTENT });
   });
 
   it("a former folder left in user_db never mixes with the one in use: left out, and listed", async () => {
-    restores.push(surchargerConfig({ MEMORY_DIR: join(root, "elsewhere", "memory") }));
+    restores.push(overrideConfig({ MEMORY_DIR: join(root, "elsewhere", "memory") }));
     write("elsewhere/memory/alice/memory/MEMORY.md", "likes tea");
     const former = dirname(dirname(dirname(write("user_db/memoire/alice/memory/MEMORY.md", "old"))));
     const { texts } = await archive();
@@ -132,7 +132,7 @@ describe("accounts' memory and instance skills", () => {
     async (_case, dir) => {
       write("victim/alice/memory/secret.txt", "secret");
       symlinkSync(join(root, "victim"), join(root, "user_db", "memoire"));
-      restores.push(surchargerConfig({ MEMORY_DIR: join(root, dir) }));
+      restores.push(overrideConfig({ MEMORY_DIR: join(root, dir) }));
       const { name, texts } = await archive();
       expect(name).toContain("_incomplet");
       expect(Object.keys(texts)).toEqual(["backup-warnings.txt"]);
@@ -141,7 +141,7 @@ describe("accounts' memory and instance skills", () => {
   );
 
   it("a memory folder shared with the sandboxes: the accounts' memory alone", async () => {
-    restores.push(surchargerConfig({ MEMORY_DIR: join(root, "sb") }));
+    restores.push(overrideConfig({ MEMORY_DIR: join(root, "sb") }));
     write("sb/alice/memory/MEMORY.md", "likes tea");
     write("sb/alice/work/project/big.bin", "data");
     write("sb/alice/.work-modes-v1", "marker");
@@ -150,7 +150,7 @@ describe("accounts' memory and instance skills", () => {
   });
 
   it.skipIf(process.getuid?.() === 0)("unreadable outside user_db: the archive is incomplete", async () => {
-    restores.push(surchargerConfig({ MEMORY_DIR: join(root, "elsewhere") }));
+    restores.push(overrideConfig({ MEMORY_DIR: join(root, "elsewhere") }));
     const file = write("elsewhere/alice/memory/MEMORY.md", "likes tea");
     chmodSync(file, 0o000);
     const { name, texts } = await archive();
@@ -160,7 +160,7 @@ describe("accounts' memory and instance skills", () => {
 
   it("restored where the instance keeps them", async () => {
     restores.push(
-      surchargerConfig({ MEMORY_DIR: join(root, "new", "memory"), SKILLS_DIR: join(root, "new", "library") }),
+      overrideConfig({ MEMORY_DIR: join(root, "new", "memory"), SKILLS_DIR: join(root, "new", "library") }),
     );
     expect((await restoreFromZip(incoming(CONTENT), "db", instanceFolders(), base)).errors).toEqual([]);
     expect(readFileSync(join(root, "new/memory/alice/memory/MEMORY.md"), "utf8")).toBe("likes tea");
@@ -288,7 +288,7 @@ describe("keys beside the database", () => {
     mkdirSync(join(root, "x", "db"), { recursive: true });
     mkdirSync(join(root, "y", "a"), { recursive: true });
     symlinkSync(join(root, "y", "a"), join(root, "x", "link"));
-    restores.push(surchargerConfig({ DB_PATH: `${root}/x/link/../db/app.db` }));
+    restores.push(overrideConfig({ DB_PATH: `${root}/x/link/../db/app.db` }));
     write("x/db/.vault.key", "vault");
     write("y/db/.encryption_key", "encryption");
     const { texts } = await archive();
@@ -297,11 +297,11 @@ describe("keys beside the database", () => {
 
   describe("database outside user_db/", () => {
     beforeEach(async () => {
-      restores.push(surchargerConfig({ DB_PATH: join(root, "db", "app.db") }));
+      restores.push(overrideConfig({ DB_PATH: join(root, "db", "app.db") }));
       invalidateConfigCache();
       mkdirSync(join(root, "db"));
       const outside = ouvrirBase({ backend: "sqlite", path: join(root, "db", "app.db") });
-      await initialiserBase(outside);
+      await initDb(outside);
       await outside.fermer();
     });
 

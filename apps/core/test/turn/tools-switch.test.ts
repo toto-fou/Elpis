@@ -8,8 +8,8 @@ import { join } from "node:path";
 
 import { mergeUserSettings } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -27,10 +27,10 @@ let n = 0;
 
 beforeAll(async () => {
   tmpDir = mkdtempSync(join(tmpdir(), "elpis-tour-switch-"));
-  restore = surchargerConfig({ DB_PATH: join(tmpDir, "user_db", "app.db") });
+  restore = overrideConfig({ DB_PATH: join(tmpDir, "user_db", "app.db") });
   reglerJournalPourTests({ dossier: join(tmpDir, "runs"), balayage: false });
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   brancherLlm(t.base);
   installerBaseExecutions(t.base);
   await t.base.run(

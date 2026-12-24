@@ -36,17 +36,17 @@ import {
   verifierSecret,
 } from "./stockage";
 import type { Acteur, Proprietaire } from "./stockage";
-import { nomReserveAuth } from "./portee";
-import { lireSecretPourUsage, secretsApplicables } from "./usage";
-import type { ContexteUsage } from "./usage";
-import { utilisateur } from "../accounts/routes";
-import { compteSigne } from "../relay/http-routes";
-import type { DependancesInterne } from "../relay/http-routes";
+import { isReservedAuthName } from "./scope";
+import { readSecretForUse, applicableSecrets } from "./usage";
+import type { UsageContext } from "./usage";
+import { requestAccountId } from "../accounts/routes";
+import { signedAccount } from "../relay/http-routes";
+import type { InternalDeps } from "../relay/http-routes";
 import type { CoreModule } from "../core-module";
 
 interface DependancesSecrets {
   readonly base: Base;
-  readonly auth: DependancesInterne["auth"];
+  readonly auth: InternalDeps["auth"];
 }
 
 /** Body parsed by the contract; an absent or unreadable body is "Invalid JSON body.", a refusal names the field and never a received value. */
@@ -125,7 +125,7 @@ function routesProprietaire(
   return [
     route("GET", prefixe, acces, async (req) => ({
       secrets: (await listerSecrets(base, proprietaire(req))).filter(
-        (s) => !(s.owner === "instance" && nomReserveAuth(s.name)),
+        (s) => !(s.owner === "instance" && isReservedAuthName(s.name)),
       ),
     })),
     route("POST", `${prefixe}/:secret_id/rotate`, acces, async (req) => {
@@ -156,7 +156,7 @@ function contexteHote(
   identite: Identity,
   chatCorps?: string | null,
   run?: string | null,
-): ContexteUsage {
+): UsageContext {
   return {
     proprietaire: uid,
     acteur: { userId: uid, username, ip: null },
@@ -179,14 +179,14 @@ export function creerFamilleSecrets(dep: DependancesSecrets): Famille {
   return {
     nom: "secrets",
     routes: [
-      ...routesProprietaire(base, "/api/secrets", "session", utilisateur),
+      ...routesProprietaire(base, "/api/secrets", "session", requestAccountId),
       route("POST", "/api/secrets", "session", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const corps = corpsValide(req, schemaCorpsCreationSecret);
         return { secret: await creerSecret(base, uid, corps, acteurDe(req)) };
       }),
       route("PUT", "/api/secrets/:secret_id", "session", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const corps = corpsValide(req, schemaCorpsMajSecret);
         return {
           secret: await modifierSecret(base, uid, idSecret(req), corps, acteurDe(req), {
@@ -195,16 +195,16 @@ export function creerFamilleSecrets(dep: DependancesSecrets): Famille {
         };
       }),
       route("POST", "/api/secrets/:secret_id/verify", "session", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         return { secret: await verifierSecret(base, uid, idSecret(req), acteurDe(req)) };
       }),
       route("GET", "/api/chats/:chat_id/secrets", "session", async (req) => {
-        const secrets = await secretsAttaches(base, utilisateur(req), chatDuChemin(req));
+        const secrets = await secretsAttaches(base, requestAccountId(req), chatDuChemin(req));
         if (secrets === null) throw new HttpError(404, "chat not found");
         return { secrets };
       }),
       route("PUT", "/api/chats/:chat_id/secrets", "session", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const chatId = chatDuChemin(req);
         const { ids } = corpsValide(req, schemaCorpsSecretsChat);
         const secrets = await remplacerSecretsAttaches(base, uid, chatId, ids, acteurDe(req), {
@@ -215,28 +215,28 @@ export function creerFamilleSecrets(dep: DependancesSecrets): Famille {
       }),
       ...routesProprietaire(base, "/api/admin/secrets", "admin", () => null),
       route("POST", "/api/internal/secrets/resolve", "service", async (req, rep) => {
-        const { uid, username, identite } = await compteSigne(dep, req);
+        const { uid, username, identity } = await signedAccount(dep, req);
         const corps = corpsValide(req, schemaCorpsResolutionSecret);
-        const r = await lireSecretPourUsage(
+        const r = await readSecretForUse(
           base,
           { usage: corps.usage, cible: corps.origin, nom: corps.name ?? null },
-          contexteHote(uid, username, identite, corps.chat_id, corps.run),
+          contexteHote(uid, username, identity, corps.chat_id, corps.run),
         );
         rep.header("cache-control", "no-store");
         return { name: r.name, username: r.username, secret: r.secret, tls: r.tls, version: r.version };
       }),
       route("POST", "/api/internal/secrets/match", "service", async (req) => {
-        const { uid, username, identite } = await compteSigne(dep, req);
+        const { uid, username, identity } = await signedAccount(dep, req);
         const corps = corpsValide(req, schemaCorpsSecretsApplicables);
         const nom = corps.name?.trim() || null;
         return {
-          secrets: await secretsApplicables(base, corps.origin, nom, contexteHote(uid, username, identite)),
+          secrets: await applicableSecrets(base, corps.origin, nom, contexteHote(uid, username, identity)),
         };
       }),
       route("POST", "/api/internal/secrets/tripwire", "service", async (req) => {
-        const { uid, username, identite } = await compteSigne(dep, req);
+        const { uid, username, identity } = await signedAccount(dep, req);
         const { name } = corpsValide(req, schemaCorpsDeclencheurSecret);
-        const detached = await detacherSurDeclencheur(base, uid, identite, name.trim(), {
+        const detached = await detacherSurDeclencheur(base, uid, identity, name.trim(), {
           userId: uid,
           username,
           ip: null,
@@ -244,7 +244,7 @@ export function creerFamilleSecrets(dep: DependancesSecrets): Famille {
         return { ok: true, detached };
       }),
       route("POST", "/api/internal/secrets/import-ax", "service", async (req) => {
-        const { uid, username } = await compteSigne(dep, req);
+        const { uid, username } = await signedAccount(dep, req);
         const { rows } = corpsValide(req, schemaCorpsImportAx);
         const results = await importerLignesAx(
           base,

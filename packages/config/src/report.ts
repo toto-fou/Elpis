@@ -37,7 +37,7 @@ export function retiredPath<T extends string | null>(variable: string, written: 
   return written;
 }
 
-/** Forgets what was reported, with the other caches (`reinitialiserCaches`). */
+/** Forgets what was reported, with the other caches (`resetCaches`). */
 export function forgetReportedFallbacks(): void {
   failing = new Set();
   warnedEnv.clear();

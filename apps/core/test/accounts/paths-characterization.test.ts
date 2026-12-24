@@ -12,13 +12,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { lireConfigInstance, lireJsonFichier } from "../../src/accounts/http-routes";
+import { readInstanceConfig, readJsonValue } from "../../src/accounts/http-routes";
 import { deleteUserFull } from "../../src/accounts/suppression";
 
 let t: BaseDeTest;
@@ -56,9 +56,9 @@ const left = (safe: string): string[] =>
 
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   R = realpathSync.native(mkdtempSync(join(tmpdir(), "elpis-accounts-paths-")));
-  restoreConfig = surchargerConfig({
+  restoreConfig = overrideConfig({
     DB_PATH: join(R, "user_db", "app.db"),
     SANDBOX_DIR: sandbox(),
     MEMORY_DIR: sandbox(),
@@ -119,7 +119,7 @@ describe("JSON files of the account routes: form → value", () => {
     for (const [name, make] of forms) {
       const p = join(R, `${name.replaceAll(" ", "-")}.json`);
       make(p);
-      rows.push([name, await lireConfigInstance(p), await lireJsonFichier(p)]);
+      rows.push([name, await readInstanceConfig(p), await readJsonValue(p)]);
     }
     expect(rows).toEqual([
       [

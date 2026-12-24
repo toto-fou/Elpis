@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { resetWarnThrottle } from "@elpis/common";
-import { invalidateConfigCache, rechargerConfig, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, reloadConfig, overrideConfig } from "@elpis/config";
 import { brancherJournal, cleFernetPresente, decryptStrict, Fernet } from "@elpis/security";
 
 import { creerApp } from "../../src/app";
@@ -27,7 +27,7 @@ afterAll(() => {
     if (v === undefined) delete process.env[n];
     else process.env[n] = v;
   }
-  rechargerConfig();
+  reloadConfig();
   brancherJournal(null);
   rmSync(root, { recursive: true, force: true });
 });
@@ -143,7 +143,7 @@ function run(
   }
   if (context === "environment") env["APP_ENCRYPTION_KEY"] = "env-pass";
   const configLines = captureLines(row);
-  rechargerConfig();
+  reloadConfig();
   const configLogs = configLines.filter((l) => l.includes("encryption_key"));
   resetWarnThrottle();
   configurerSecuriteDuCore(env);
@@ -214,7 +214,7 @@ describe("logo stored as a data-URI whose base64 does not decode: no stored logo
         path,
         JSON.stringify({ welcome: { image_b64: uri }, app_info: { name: "Elpis", logo_b64: uri } }),
       );
-      const restore = surchargerConfig({ CONFIG_JSON_PATH: path });
+      const restore = overrideConfig({ CONFIG_JSON_PATH: path });
       invalidateConfigCache();
       const app = await creerApp({ mode: "main", journal: journalMuet });
       try {

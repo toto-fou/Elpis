@@ -8,8 +8,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { brancherJournal } from "@elpis/common";
 
-import { isExpectedReadError, readJsonFile, withFallback } from "../src/brut";
-import { lireJetonLocal } from "../src/reglages";
+import { isExpectedReadError, readJsonFile, withFallback } from "../src/raw";
+import { readLocalToken } from "../src/settings";
 
 const levels: string[] = [];
 const log =
@@ -46,7 +46,7 @@ describe("config fallbacks", () => {
     writeFileSync(file, "secret");
     chmodSync(file, 0o000);
     if (process.getuid?.() === 0) return;
-    expect(lireJetonLocal(file)).toBe("");
+    expect(readLocalToken(file)).toBe("");
     expect(levels[0]).toMatch(/^warn \[config\] read local token file.*EACCES/u);
   });
 
@@ -57,7 +57,7 @@ describe("config fallbacks", () => {
 
   it("a missing token file reads as empty and is traced at debug", () => {
     capture();
-    expect(lireJetonLocal(path.join(DOSSIER_TEST, "absent-token"))).toBe("");
+    expect(readLocalToken(path.join(DOSSIER_TEST, "absent-token"))).toBe("");
     expect(levels[0]).toMatch(/^debug \[config\] read local token file.*ENOENT/u);
   });
 

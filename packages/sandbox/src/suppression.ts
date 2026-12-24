@@ -4,10 +4,10 @@ import { lstat, readdir, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { bestEffort, isErrno, journalDe, messageErreurOs } from "@elpis/common";
-import { supprimerArbreSous } from "@elpis/security";
+import { deleteTreeUnder } from "@elpis/security";
 
 import { warnUnlessAbsent } from "./absence";
-import { WORK_SUBDIR } from "./travail";
+import { WORK_SUBDIR } from "./work";
 
 /** Message rendu à l'appelant : le détail (chemins de l'hôte) reste au journal du serveur. */
 const ERREUR_SUPPRESSION = "Le dossier du bac n'a pas pu être supprimé. Demandez à votre administrateur.";
@@ -16,7 +16,7 @@ const ERREUR_SUPPRESSION = "Le dossier du bac n'a pas pu être supprimé. Demand
 async function rmtree(chemin: string): Promise<void> {
   if ((await lstat(chemin)).isSymbolicLink())
     throw new Error(`refusing to remove a symbolic link: ${JSON.stringify(chemin)}`);
-  await supprimerArbreSous(chemin);
+  await deleteTreeUnder(chemin);
 }
 
 function estRefus(e: unknown): boolean {

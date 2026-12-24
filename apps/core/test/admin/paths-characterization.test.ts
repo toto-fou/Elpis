@@ -14,13 +14,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { HttpError } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { travailBac } from "../../src/admin/bac";
 import { lireConfigJson, modifierConfigJson } from "../../src/admin/config-sous-verrou";
 import { lirePrompt, resoudreCategorie } from "../../src/admin/prompts-systeme";
-import { reglerSystemePourTests } from "../../src/prompts/systeme";
+import { setPromptSettingsForTests } from "../../src/prompts/system";
 
 let R = "";
 let undo: (() => void)[] = [];
@@ -70,7 +70,7 @@ describe("system prompt category → resolved file or refusal", () => {
     symlinkSync(join(R, "outside", "x.md"), join(systems, "outside-link.md"));
     symlinkSync(join(R, "outside", "absent.md"), join(systems, "dead-outside.md"));
     symlinkSync("../outside", join(systems, "up"));
-    undo.push(reglerSystemePourTests({ dossierPrompts: () => systems }));
+    undo.push(setPromptSettingsForTests({ shippedFolder: () => systems }));
     const rows = [
       ["a"],
       ["inside-link"],
@@ -111,7 +111,7 @@ describe("system prompt category → resolved file or refusal", () => {
     symlinkSync(join(R, "real"), join(R, "linked"));
     const rows: unknown[] = [];
     for (const folder of [join(R, "linked"), join(R, "absent")]) {
-      const u = reglerSystemePourTests({ dossierPrompts: () => folder });
+      const u = setPromptSettingsForTests({ shippedFolder: () => folder });
       try {
         rows.push(outcome(() => resoudreCategorie("a")));
       } finally {
@@ -163,7 +163,7 @@ describe("account name → sandbox /work folder", () => {
     mkdirSync(join(R, "sb"));
     mkdirSync(join(R, "outside"));
     symlinkSync(join(R, "outside"), join(R, "sb", "linked"));
-    undo.push(surchargerConfig({ SANDBOX_DIR: join(R, "sb") }));
+    undo.push(overrideConfig({ SANDBOX_DIR: join(R, "sb") }));
     const rows = [
       ["alice", 1],
       ["", 7],
@@ -204,7 +204,7 @@ describe("config.json read and rewritten by the console", () => {
     for (const [name, make] of forms) {
       const p = join(R, `${name.replaceAll(" ", "-")}.json`);
       make(p);
-      const u = surchargerConfig({ CONFIG_JSON_PATH: p });
+      const u = overrideConfig({ CONFIG_JSON_PATH: p });
       try {
         rows.push([name, outcome(() => lireConfigJson())]);
       } finally {
@@ -238,7 +238,7 @@ describe("config.json read and rewritten by the console", () => {
     for (const [name, make] of forms) {
       const p = join(R, `${name.replaceAll(" ", "-")}.json`);
       make(p);
-      const u = surchargerConfig({ CONFIG_JSON_PATH: p });
+      const u = overrideConfig({ CONFIG_JSON_PATH: p });
       try {
         const r = await outcomeAsync(() =>
           modifierConfigJson((cfg) => {

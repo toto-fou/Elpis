@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/test/securite-memoire-ax.test.ts — rendu de la mémoire AX pour le modèle : lignes écrites par un autre compte ou une page réduites à une donnée courte et inerte, sélecteurs toujours recopiables. */
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { configurerChiffrement } from "@elpis/security";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -38,7 +38,7 @@ describe("rendu de la mémoire AX pour le modèle", () => {
   let t: BaseDeTest;
   beforeEach(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
   });
   afterEach(async () => {
     await t.fermer();
@@ -228,7 +228,7 @@ describe("identifiants de sites dans le bloc", () => {
   beforeEach(async () => {
     configurerChiffrement({ cleEnv: "cle-de-test", fichierCle: "/inexistant/.encryption_key" });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await ligneAncienne(t, { name: "OK" });
   });
   afterEach(async () => {

@@ -430,7 +430,7 @@ describe("capabilities of the built-in server", () => {
       expect(caps["slots_endpoint"]).toBe(false);
     } finally {
       await mort.fermer();
-      m.config.surchargerConfig(urlLlama(s.url));
+      m.config.overrideConfig(urlLlama(s.url));
     }
   });
 });

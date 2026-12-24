@@ -7,22 +7,22 @@ import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import {
-  calculerReglages,
+  computeSettings,
   config,
   featureEnabled,
   httpsEnabled,
   httpsPorts,
   maxRecentChats,
   mettreAJourConfigJson,
-  reinitialiserCaches,
+  resetCaches,
   reloadCompressionConfigFromDisk,
   reloadDesktopConfigFromDisk,
   reloadMemoryConfigFromDisk,
   sandboxImportMaxPct,
   sessionCookieAttrs,
-  surchargerConfig,
+  overrideConfig,
 } from "../src/index";
-import type { Reglages } from "../src/index";
+import type { Settings } from "../src/index";
 
 const RACINE = realpathSync(path.resolve(import.meta.dirname, "..", "..", ".."));
 const NINES = "9".repeat(400);
@@ -53,7 +53,7 @@ const ENV_VALUES: readonly (string | undefined)[] = [
 type Rows = readonly (readonly [file: string, cells: readonly unknown[]])[];
 
 interface BootTable {
-  key: keyof Reglages;
+  key: keyof Settings;
   path: string;
   /** Env variable read for the key; `null`: the file alone (one cell, env unset). */
   env: string | null;
@@ -61,7 +61,7 @@ interface BootTable {
 }
 
 /**
- * Settings computed by `calculerReglages` with the file value at `path` and the env value in `env`.
+ * Settings computed by `computeSettings` with the file value at `path` and the env value in `env`.
  * env columns: unset, "", "1", "true", "on", "0", "false", "off", "12", "abc".
  */
 // prettier-ignore
@@ -437,7 +437,7 @@ const LIVE: Rows = [
   ['{}', [true, 443, true, 86400, "mcpwebui_session", true, 100, 60, 30, 0.6, true, "", 2200]],
 ];
 
-/** config.json paths read by `calculerReglages`, sorted (`BOOT_READ_PATHS`, the restart detector's input). */
+/** config.json paths read by `computeSettings`, sorted (`BOOT_READ_PATHS`, the restart detector's input). */
 // prettier-ignore
 const BOOT_READ_PATHS_TODAY: readonly string[] = [
   "app.db_path", "app.max_recent_chats", "app.max_upload_mb", "app.memory_dir", "app.sandbox_dir",
@@ -575,17 +575,17 @@ function nested(dotted: string, value: unknown, into: Record<string, unknown> = 
 }
 
 /** Boot settings with every table's key set to `fileValue` and every table's variable to `envValue`. */
-function boot(fileValue: unknown, envValue: string | undefined): Reglages {
+function boot(fileValue: unknown, envValue: string | undefined): Settings {
   const brut: Record<string, unknown> = {};
   for (const table of BOOT) nested(table.path, structuredClone(fileValue), brut);
   const env: Record<string, string> = { ...baseEnv };
   if (envValue !== undefined) for (const table of BOOT) if (table.env !== null) env[table.env] = envValue;
-  return calculerReglages(env, brut, RACINE, configPath).reglages;
+  return computeSettings(env, brut, RACINE, configPath).reglages;
 }
 
 /** Settings after `reload(true)` from the `current` values. */
-function reloaded(current: Partial<Reglages>, reload: (force: boolean) => boolean): Reglages {
-  const restore = surchargerConfig(current);
+function reloaded(current: Partial<Settings>, reload: (force: boolean) => boolean): Settings {
+  const restore = overrideConfig(current);
   try {
     reload(true);
     return { ...config };
@@ -595,7 +595,7 @@ function reloaded(current: Partial<Reglages>, reload: (force: boolean) => boolea
 }
 
 describe("calculerReglages: one key per family, file value × env value", () => {
-  let grid: Reglages[][] = [];
+  let grid: Settings[][] = [];
   beforeAll(() => {
     grid = FILE_VALUES.map(([, value]) => ENV_VALUES.map((env) => boot(value, env)));
   });
@@ -624,18 +624,18 @@ describe("live readers and hot reloads of config.json", () => {
 
   afterEach(() => {
     restore();
-    reinitialiserCaches();
+    resetCaches();
     if (envBefore === undefined) delete process.env["APP_MAX_RECENT_CHATS"];
     else process.env["APP_MAX_RECENT_CHATS"] = envBefore;
   });
 
   function useFile(content: unknown): void {
     writeFileSync(file, JSON.stringify(content));
-    reinitialiserCaches();
+    resetCaches();
   }
 
   it("each reader over every file value", () => {
-    restore = surchargerConfig({
+    restore = overrideConfig({
       CONFIG_JSON_PATH: file,
       DB_PATH: path.join(tmp, "app.db"),
       MAX_RECENT_CHATS: 40,
@@ -653,7 +653,7 @@ describe("live readers and hot reloads of config.json", () => {
   });
 
   it("maxRecentChats: an integer APP_MAX_RECENT_CHATS wins; blank or not an integer, the file is read", () => {
-    restore = surchargerConfig({ CONFIG_JSON_PATH: file, MAX_RECENT_CHATS: 40 });
+    restore = overrideConfig({ CONFIG_JSON_PATH: file, MAX_RECENT_CHATS: 40 });
     useFile({ app: { max_recent_chats: 12 } });
     const values = ENV_VALUES.map((env) => {
       if (env === undefined) delete process.env["APP_MAX_RECENT_CHATS"];
@@ -675,18 +675,13 @@ describe("BOOT_READ_PATHS", () => {
       skills: { dir: baseEnv["APP_SKILLS_DIR"], user_dir: baseEnv["APP_USER_SKILLS_DIR"] },
       skins: { dir: baseEnv["APP_SKINS_DIR"] },
     };
-    const { reglages, lectures } = calculerReglages(
-      { APP_SERVICE: "toolhost" },
-      fileOnly,
-      RACINE,
-      configPath,
-    );
+    const { reglages, lectures } = computeSettings({ APP_SERVICE: "toolhost" }, fileOnly, RACINE, configPath);
     expect([...lectures].sort()).toEqual(BOOT_READ_PATHS_TODAY);
     expect(reglages.BOOT_READ_PATHS).toBe(lectures);
   });
 
   it("a key the environment decides is not a boot read", () => {
-    const { lectures } = calculerReglages(baseEnv, {}, RACINE, configPath);
+    const { lectures } = computeSettings(baseEnv, {}, RACINE, configPath);
     expect(BOOT_READ_PATHS_TODAY.filter((p) => !lectures.has(p))).toEqual([
       "app.db_path",
       "app.memory_dir",
@@ -699,7 +694,7 @@ describe("BOOT_READ_PATHS", () => {
 
   it("an env on-word skips both desktop switches' file reads; an off-word skips only expose_raw_tools (the shell switch is never relaxed by env)", () => {
     const read = (env: string): string[] => [
-      ...calculerReglages(
+      ...computeSettings(
         { ...baseEnv, APP_DESKTOP_EXPOSE_RAW_TOOLS: env, APP_DESKTOP_DISABLE_SHELL: env },
         {},
         RACINE,
@@ -723,17 +718,17 @@ describe("mettreAJourConfigJson: an unchanged save", () => {
 
   beforeAll(() => {
     file = path.join(realpathSync(mkdtempSync(path.join(tmp, "save-"))), "config.json");
-    restore = surchargerConfig({ CONFIG_JSON_PATH: file });
+    restore = overrideConfig({ CONFIG_JSON_PATH: file });
   });
 
   afterAll(() => {
     restore();
-    reinitialiserCaches();
+    resetCaches();
   });
 
   async function saveUnchanged(text: string): Promise<string> {
     writeFileSync(file, text);
-    reinitialiserCaches();
+    resetCaches();
     await mettreAJourConfigJson(
       () => undefined,
       (message) => new Error(message),

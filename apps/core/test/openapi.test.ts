@@ -11,12 +11,12 @@ import { join } from "node:path";
 import { createUser, dependancesParDefaut } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { DelaiDepasse, McpFileSaturee, oublierManifeste, toolCallResultSchema } from "@elpis/mcp";
-import type { ConfigMcp, ToolCallResult } from "@elpis/mcp";
+import { DelaiDepasse, McpFileSaturee, forgetManifest, toolCallResultSchema } from "@elpis/mcp";
+import type { McpConfig, ToolCallResult } from "@elpis/mcp";
 import { tokenDigest } from "@elpis/security";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -71,13 +71,13 @@ function poolSimule(retenir?: Promise<void>): PoolOutils & { appels: { nom: stri
   const texte = (t: string): ToolCallResult => ({ content: [{ type: "text", text: t }] });
   return {
     appels,
-    getOrConnect: async (cfg: ConfigMcp) => {
+    getOrConnect: async (cfg: McpConfig) => {
       if ((cfg["families"] as string[] | undefined)?.includes("git"))
         throw Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
       return [null as never, V.outils_fs];
     },
     callTool: async (
-      _cfg: ConfigMcp,
+      _cfg: McpConfig,
       nom: string,
       args: Dict,
       options: Dict = {},
@@ -161,7 +161,7 @@ describe("façade OpenAPI : routes", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [nom, admin] of [
       ["alice", 1],
       ["bob", 0],
@@ -188,8 +188,8 @@ describe("façade OpenAPI : routes", () => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-openapi-"));
     writeFileSync(join(dossier, "mcp.json"), JSON.stringify(V.manifeste));
     vi.stubEnv("APP_MCP_MANIFEST", join(dossier, "mcp.json"));
-    oublierManifeste();
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    forgetManifest();
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     invalidateConfigCache();
     const retenue = new Promise<void>((fin) => {
       liberer = fin;
@@ -207,7 +207,7 @@ describe("façade OpenAPI : routes", () => {
       await app?.close();
     } finally {
       vi.unstubAllEnvs();
-      oublierManifeste();
+      forgetManifest();
       restaurer?.();
       invalidateConfigCache();
       await t?.fermer();
@@ -295,7 +295,7 @@ describe("/api/tokens/schema/:family", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "alice", "mdp-alice", { isAdmin: 1 });
     const sessions = new Map<string, StreamableHTTPServerTransport>();
     serveur = createServer((req, res) => {
@@ -337,7 +337,7 @@ describe("/api/tokens/schema/:family", () => {
     await new Promise<void>((fin) => serveur.listen(0, "127.0.0.1", () => fin()));
     port = (serveur.address() as AddressInfo).port;
     dossier = mkdtempSync(join(tmpdir(), "elpis-schema-"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     invalidateConfigCache();
     vi.stubEnv("APP_MCP_MANIFEST", join(dossier, "mcp.json"));
     const auth = dependancesParDefaut(t.base);
@@ -359,7 +359,7 @@ describe("/api/tokens/schema/:family", () => {
       await new Promise<void>((fin) => (serveur ? serveur.close(() => fin()) : fin()));
     } finally {
       vi.unstubAllEnvs();
-      oublierManifeste();
+      forgetManifest();
       restaurer?.();
       invalidateConfigCache();
       await t?.fermer();
@@ -374,7 +374,7 @@ describe("/api/tokens/schema/:family", () => {
     expect((await app.inject({ method: "GET", url: "/api/tokens/schema/git" })).statusCode).toBe(401);
     expect((await lire("chart")).json()).toEqual({ detail: "Famille d'outils inconnue." });
     writeFileSync(join(dossier, "mcp.json"), JSON.stringify({ version: 1, mcpServers: {} }));
-    oublierManifeste();
+    forgetManifest();
     expect([(await lire("git")).statusCode, (await lire("git")).json()]).toEqual([
       503,
       { detail: "Service d'outils partagé non configuré." },
@@ -394,7 +394,7 @@ describe("/api/tokens/schema/:family", () => {
         },
       }),
     );
-    oublierManifeste();
+    forgetManifest();
     const r = await lire("git");
     expect(r.json()).toEqual({
       family: "git",

@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
 
@@ -25,7 +25,7 @@ let dossier = "";
 let restaurer: () => void = () => undefined;
 
 beforeEach(() => {
-  restaurer = surchargerConfig({ TASK_SUBAGENT_DEPTH: 3 });
+  restaurer = overrideConfig({ TASK_SUBAGENT_DEPTH: 3 });
   installerManifesteMcp({ defaultOnCategories: () => [] });
   dossier = mkdtempSync(path.join(tmpdir(), "elpis-reprise-"));
   process.env["ELPIS_TASK_RESUME_DIR"] = dossier;

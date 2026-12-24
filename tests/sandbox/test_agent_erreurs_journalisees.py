@@ -17,12 +17,12 @@ from tests.agent_bac import S
 def test_unexpected_handler_error_is_logged_and_answered_500(monkeypatch, caplog):
     def boom(self, agent, route, q):
         raise ZeroDivisionError("kaput")
-    monkeypatch.setattr(S._Gestionnaire, "_router", boom)
+    monkeypatch.setattr(S._Handler, "_route", boom)
     dossier = Path(tempfile.mkdtemp(prefix="er-"))
     try:
         (dossier / "w").mkdir()
         sock = str(dossier / "a.sock")
-        srv = S.servir(str(dossier / "w"), sock)
+        srv = S.serve(str(dossier / "w"), sock)
         threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
         try:
             with caplog.at_level(logging.ERROR, logger="elpis.agent"):
@@ -43,22 +43,22 @@ def _superviseur(monkeypatch, evaluer, avancer):
         j = S._Job(ident)
         j.state = "running"
         jobs._jobs[ident] = j
-    monkeypatch.setattr(jobs, "_evaluer", evaluer)
-    monkeypatch.setattr(jobs, "_avancer", avancer)
-    monkeypatch.setattr(S, "_JOBS_TOUR_S", 0.01)
-    monkeypatch.setattr(S, "_ports_en_ecoute", lambda: frozenset())
+    monkeypatch.setattr(jobs, "_evaluate", evaluer)
+    monkeypatch.setattr(jobs, "_advance", avancer)
+    monkeypatch.setattr(S, "_JOBS_TICK_S", 0.01)
+    monkeypatch.setattr(S, "_listening_ports", lambda: frozenset())
     return jobs
 
 
 def _tourner(jobs, duree=0.15):
-    t = threading.Thread(target=jobs._superviser, daemon=True)
+    t = threading.Thread(target=jobs._supervise, daemon=True)
     t.start()
     time.sleep(duree)
     return t
 
 
 def _arreter(jobs, t):
-    jobs._arret.set()
+    jobs._stopping.set()
     t.join(2)
 
 

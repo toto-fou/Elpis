@@ -126,7 +126,7 @@ describe.skipIf(!PYTHON)("/work pour la sauvegarde et la restauration", () => {
     cycle = new CycleDeVie(journalMuet);
     h = await hoteTest(configTest(), {
       cycle,
-      bacFichiers: {
+      filesSandbox: {
         racine: async () => bac.sandboxPath,
         agent: async () => agent,
         arreter: async () => {

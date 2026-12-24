@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -20,7 +20,7 @@ let app: FastifyInstance;
 let restaurer: () => void;
 
 beforeEach(async () => {
-  restaurer = surchargerConfig({ LOCAL_MCP_TOKEN: SVC });
+  restaurer = overrideConfig({ LOCAL_MCP_TOKEN: SVC });
   b = await creerBanc();
   await creerChat(b, 1, "c1");
   const auth = { ...dependancesParDefaut(b.t.base, () => SVC) };

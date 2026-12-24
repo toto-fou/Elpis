@@ -4,8 +4,8 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -60,7 +60,7 @@ let reply = "{}";
 
 beforeAll(async () => {
   db = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(db.base);
+  await initDb(db.base);
   await db.base.run(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('u', 's', 'h', 0)",
   );
@@ -310,7 +310,7 @@ describe("stored compression state", () => {
           '{"role": "assistant", "content": "a2"}',
         ]),
       );
-      const restore = surchargerConfig({ COMPRESSION_KEEP_RECENT: 1, COMPRESSION_KEEP_BRIDGE: 0 });
+      const restore = overrideConfig({ COMPRESSION_KEEP_RECENT: 1, COMPRESSION_KEEP_BRIDGE: 0 });
       try {
         FORMS.forEach(([label], i) => {
           const state = values[i];
@@ -354,7 +354,7 @@ async function compressWith(prevState: Dict | null, manual = true): Promise<stri
   };
   const events: string[] = [];
   const clock = vi.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
-  const restore = surchargerConfig({
+  const restore = overrideConfig({
     COMPRESSION_KEEP_RECENT: 2,
     COMPRESSION_KEEP_BRIDGE: 1,
     COMPRESSION_MAX_PER_CHAT: 3,
@@ -436,7 +436,7 @@ describe("the summariser's reply", () => {
       ["choice not an object", '{"choices": ["x"]}'],
     ];
     const rows: [string, string][] = [];
-    const restore = surchargerConfig({ COMPRESSION_ENDPOINT_URL: endpoint, COMPRESSION_ENDPOINT_MODEL: "m" });
+    const restore = overrideConfig({ COMPRESSION_ENDPOINT_URL: endpoint, COMPRESSION_ENDPOINT_MODEL: "m" });
     try {
       for (const [label, body] of forms) {
         reply = body;

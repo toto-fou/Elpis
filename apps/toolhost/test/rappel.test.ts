@@ -8,7 +8,7 @@ import { IMPORT_KEPT } from "../src/files";
 import { IDENTITY_HEADER, verify } from "@elpis/security";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ClientRappel } from "../src/rappel";
+import { CallbackClient } from "../src/callback";
 import { journalMuet, lignesJournal, SVC } from "./aides";
 
 interface RecordedCall {
@@ -60,8 +60,8 @@ describe("callback client", () => {
       ["", SVC],
       ["http://127.0.0.1:1", ""],
     ] as const) {
-      const c = new ClientRappel({ appUrl, jeton: token, journal: journalMuet });
-      expect(c.actif).toBe(false);
+      const c = new CallbackClient({ appUrl, jeton: token, journal: journalMuet });
+      expect(c.enabled).toBe(false);
       expect(await c.introspectToken("ept_x")).toBeNull();
       expect(await c.identityForUsername("a")).toBeNull();
       expect(await c.gitCredential({ user_id: 1, username: "u" }, "https://h/r.git")).toBeNull();
@@ -72,16 +72,16 @@ describe("callback client", () => {
     const c0 = await core({
       "/api/internal/identity": [200, '{"ok":false}'],
     });
-    const refusing = new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
-    expect(await refusing.compteRefuse("sam")).toBe(true);
+    const refusing = new CallbackClient({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
+    expect(await refusing.isAccountRefused("sam")).toBe(true);
     expect(await refusing.identityForUsername("sam")).toBeNull();
     const failing = await core({ "/api/internal/identity": [500, "{}"] });
-    const c = new ClientRappel({ appUrl: failing.url, jeton: SVC, journal: journalMuet });
-    expect(await c.compteRefuse("sam")).toBe(false);
-    const mute = new ClientRappel({ appUrl: "http://127.0.0.1:1", jeton: SVC, journal: journalMuet });
-    expect(await mute.compteRefuse("sam")).toBe(false);
-    const inactive = new ClientRappel({ appUrl: "", jeton: SVC, journal: journalMuet });
-    expect(await inactive.compteRefuse("sam")).toBe(false);
+    const c = new CallbackClient({ appUrl: failing.url, jeton: SVC, journal: journalMuet });
+    expect(await c.isAccountRefused("sam")).toBe(false);
+    const mute = new CallbackClient({ appUrl: "http://127.0.0.1:1", jeton: SVC, journal: journalMuet });
+    expect(await mute.isAccountRefused("sam")).toBe(false);
+    const inactive = new CallbackClient({ appUrl: "", jeton: SVC, journal: journalMuet });
+    expect(await inactive.isAccountRefused("sam")).toBe(false);
   });
 
   it("origin forms, service token as Bearer, parameters in the query, short cache", async () => {
@@ -100,7 +100,7 @@ describe("callback client", () => {
       ],
       "/api/internal/git/connector-hosts": [200, '{"ok":true,"scopes":[{"host":"github.com"}]}'],
     });
-    const c = new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
+    const c = new CallbackClient({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
     expect(await c.introspectToken("ept_abc")).toEqual({
       user_id: 7,
       username: "bob",
@@ -140,7 +140,7 @@ describe("callback client", () => {
     expect(verify(c0.calls[5]?.identity, SVC)).toMatchObject({ user_id: 8, username: "bob" });
     expect(await c.gitCredential({ user_id: 7, username: "" }, "https://github.com/o/r.git")).toBeNull();
     expect(c0.calls).toHaveLength(6);
-    c.viderCache();
+    c.clearCache();
     await c.connectorScopes(bob);
     expect(c0.calls).toHaveLength(7);
   });
@@ -164,7 +164,7 @@ describe("callback client", () => {
         }),
       ],
     });
-    const c = new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
+    const c = new CallbackClient({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
     const bob = { user_id: 7, username: "bob" };
     const expected = [
       { host: "github.com", path: "acme", exact: true },
@@ -179,7 +179,7 @@ describe("callback client", () => {
     expect(await c.connectorScopes({ user_id: 7, username: "" })).toEqual([]);
     expect(await c.connectorScopes({ user_id: 0, username: "bob" })).toEqual([]);
     expect(c0.calls).toHaveLength(2);
-    c.viderCache();
+    c.clearCache();
     await c.connectorScopes(bob);
     expect(c0.calls).toHaveLength(3);
   });
@@ -201,7 +201,7 @@ describe("callback client", () => {
       clients.push({ appUrl: (await core({ "/api/internal/git/connector-hosts": reply })).url, jeton: SVC });
     for (const o of clients)
       await expect(
-        new ClientRappel({ ...o, journal: journalMuet, delaiMs: 500 }).connectorScopes(bob),
+        new CallbackClient({ ...o, journal: journalMuet, timeoutMs: 500 }).connectorScopes(bob),
         JSON.stringify(o),
       ).rejects.toThrow("git accounts unavailable");
   });
@@ -213,7 +213,7 @@ describe("callback client", () => {
         '{"ok":true,"credential":{"username":"ci","token":"ghp_secret","host":"github.com"}}',
       ],
     });
-    const c = new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
+    const c = new CallbackClient({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
     const url = "https://github.com/o/r.git";
     const parent = { user_id: 7, username: "bob", chat_id: "c-1" };
     const child = { ...parent, chat_id: "c-1#task-a1", subagent: { type: "explore", id: "a1" } };
@@ -245,7 +245,7 @@ describe("callback client", () => {
     };
     const openPr = async (status: number, text: string): Promise<unknown> => {
       const c0 = await core({ "/api/internal/git/pr": [status, text] });
-      return new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet }).ouvrirPr(
+      return new CallbackClient({ appUrl: c0.url, jeton: SVC, journal: journalMuet }).openPr(
         account,
         request,
       );
@@ -268,15 +268,15 @@ describe("callback client", () => {
       "/api/internal/git/credential": [200, '{"ok":false}'],
       "/api/internal/git/connector-hosts": [200, "pas du json"],
     });
-    const c = new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
+    const c = new CallbackClient({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
     expect(await c.introspectToken("ept_secret_du_client")).toBeNull();
     expect(await c.identityForUsername("x")).toBeNull();
     expect(await c.gitCredential({ user_id: 3, username: "x" }, "https://h/r.git?jeton=secret")).toBeNull();
-    const dead = new ClientRappel({
+    const dead = new CallbackClient({
       appUrl: "http://127.0.0.1:1",
       jeton: SVC,
       journal: journalMuet,
-      delaiMs: 500,
+      timeoutMs: 500,
     });
     expect(await dead.identityForUsername("x")).toBeNull();
     const journal = lignesJournal.join("\n");
@@ -292,23 +292,21 @@ describe("callback client", () => {
       "/api/internal/git/credential": [200, '{"ok":true,"saved":true,"connector_id":4,"host":"h"}'],
       "/api/internal/git/legacy-credentials": [200, '{"ok":true,"created":2}'],
     });
-    const c = new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
-    expect(await c.quotaCompte(7)).toBe(250);
-    expect(await c.quotaCompte(7)).toBe(250);
-    expect(await c.quotaCompte(0)).toBeNull();
+    const c = new CallbackClient({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
+    expect(await c.accountQuota(7)).toBe(250);
+    expect(await c.accountQuota(7)).toBe(250);
+    expect(await c.accountQuota(0)).toBeNull();
     const bob = { user_id: 7, username: "bob" };
-    expect(await c.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "jeton-secret")).toBe(true);
-    expect(await c.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "")).toBe(false);
-    expect(await c.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "jeton-secret")).toBe(true);
+    expect(await c.saveGitCredential(bob, "https://h/r.git", "u", "jeton-secret")).toBe(true);
+    expect(await c.saveGitCredential(bob, "https://h/r.git", "u", "")).toBe(false);
+    expect(await c.saveGitCredential(bob, "https://h/r.git", "u", "jeton-secret")).toBe(true);
     for (const incomplete of [
       { user_id: 0, username: "bob" },
       { user_id: 7, username: "" },
     ])
-      expect(await c.enregistrerIdentifiantGit(incomplete, "https://h/r.git", "u", "jeton-secret")).toBe(
-        false,
-      );
-    expect(await c.importAncien(bob, Buffer.from('{"github":{"token":"t"}}'))).toBe(2);
-    expect(await c.importAncien({ user_id: 7, username: "" }, Buffer.from("{}"))).toBe(-1);
+      expect(await c.saveGitCredential(incomplete, "https://h/r.git", "u", "jeton-secret")).toBe(false);
+    expect(await c.importLegacy(bob, Buffer.from('{"github":{"token":"t"}}'))).toBe(2);
+    expect(await c.importLegacy({ user_id: 7, username: "" }, Buffer.from("{}"))).toBe(-1);
     expect(c0.calls.map((a) => `${a.method} ${a.url}`)).toEqual([
       "GET /api/internal/sandbox/quota?user_id=7",
       "POST /api/internal/git/credential",
@@ -330,9 +328,9 @@ describe("callback client", () => {
       ],
       "/api/internal/git/legacy-credentials": [200, '{"ok":true,"created":1,"refused":1}'],
     });
-    const r = new ClientRappel({ appUrl: refusingCore.url, jeton: SVC, journal: journalMuet });
-    expect(await r.enregistrerIdentifiantGit(bob, "https://h/r.git", "u", "jeton-secret")).toBe(false);
-    expect(await r.importAncien(bob, Buffer.from('{"gitea":{"token":"t","url":"https://h"}}'))).toBe(
+    const r = new CallbackClient({ appUrl: refusingCore.url, jeton: SVC, journal: journalMuet });
+    expect(await r.saveGitCredential(bob, "https://h/r.git", "u", "jeton-secret")).toBe(false);
+    expect(await r.importLegacy(bob, Buffer.from('{"gitea":{"token":"t","url":"https://h"}}'))).toBe(
       IMPORT_KEPT,
     );
     expect(verify(c0.calls[3]?.identity, SVC)).toMatchObject(bob);
@@ -344,28 +342,23 @@ describe("callback client", () => {
       "/api/internal/git/credential": [500, "{}"],
       "/api/internal/git/legacy-credentials": [200, '{"ok":false}'],
     });
-    const d = new ClientRappel({ appUrl: empty.url, jeton: SVC, journal: journalMuet });
-    expect(await d.quotaCompte(7)).toBeNull();
+    const d = new CallbackClient({ appUrl: empty.url, jeton: SVC, journal: journalMuet });
+    expect(await d.accountQuota(7)).toBeNull();
     const replies: Record<string, [number, string]> = { "/api/internal/sandbox/quota": [500, "{}"] };
-    const mute = new ClientRappel({ appUrl: (await core(replies)).url, jeton: SVC, journal: journalMuet });
-    expect(await mute.quotaCompte(7)).toBeUndefined();
+    const mute = new CallbackClient({ appUrl: (await core(replies)).url, jeton: SVC, journal: journalMuet });
+    expect(await mute.accountQuota(7)).toBeUndefined();
     replies["/api/internal/sandbox/quota"] = [200, '{"ok":true,"quota_mb":40}'];
-    mute.viderCache();
-    expect(await mute.quotaCompte(7)).toBe(40);
+    mute.clearCache();
+    expect(await mute.accountQuota(7)).toBe(40);
     replies["/api/internal/sandbox/quota"] = [200, '{"ok":true,"quota_mb":"x"}'];
-    mute.viderCache();
-    expect(await mute.quotaCompte(7)).toBe(40);
+    mute.clearCache();
+    expect(await mute.accountQuota(7)).toBe(40);
     expect(
-      await d.enregistrerIdentifiantGit(
-        { user_id: 7, username: "bob" },
-        "https://h/r.git",
-        "u",
-        "jeton-secret",
-      ),
+      await d.saveGitCredential({ user_id: 7, username: "bob" }, "https://h/r.git", "u", "jeton-secret"),
     ).toBe(false);
-    expect(await d.importAncien({ user_id: 7, username: "bob" }, Buffer.from("{}"))).toBe(-1);
+    expect(await d.importLegacy({ user_id: 7, username: "bob" }, Buffer.from("{}"))).toBe(-1);
     expect(
-      await new ClientRappel({ appUrl: "", jeton: SVC, journal: journalMuet }).importAncien(
+      await new CallbackClient({ appUrl: "", jeton: SVC, journal: journalMuet }).importLegacy(
         { user_id: 7, username: "bob" },
         Buffer.alloc(0),
       ),
@@ -383,33 +376,33 @@ describe("callback client", () => {
       "/api/internal/jobs/state": [200, '{"ok":false,"error":"job_not_found"}'],
       "/api/internal/jobs/events": [200, '{"ok":true,"acked_seq":4,"accepted":1,"rejected":0}'],
     });
-    const c = new ClientRappel({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
-    expect(await c.enregistrerJob(account, { chat_id: "c", command: "x" })).toEqual({
+    const c = new CallbackClient({ appUrl: c0.url, jeton: SVC, journal: journalMuet });
+    expect(await c.registerJob(account, { chat_id: "c", command: "x" })).toEqual({
       ok: false,
       error: "limit_exceeded",
       message: "m",
       active: [{ job_id: "j-00000001" }],
       max_jobs: 3,
     });
-    expect(await c.etatJob(account, { job_id: "j-00000001", state: "running", pid: 5 })).toEqual({
+    expect(await c.reportJobState(account, { job_id: "j-00000001", state: "running", pid: 5 })).toEqual({
       ok: false,
       error: "job_not_found",
     });
     // A bigint is sent with its digits.
-    expect(await c.evenementsJobs(account, [{ seq: 4, n: 12345678901234567890n }], 4)).toMatchObject({
+    expect(await c.relayJobEvents(account, [{ seq: 4, n: 12345678901234567890n }], 4)).toMatchObject({
       acked_seq: 4,
     });
     expect(c0.calls[2]?.body).toBe('{"events":[{"seq":4,"n":12345678901234567890}],"last_seq":4}');
     expect(verify(c0.calls[0]?.identity, SVC)).toMatchObject({ user_id: 7, username: "bob" });
-    expect(await c.jobsDuCompte(account, "c")).toBeNull();
+    expect(await c.accountJobs(account, "c")).toBeNull();
     const c1 = await core({ "/api/internal/jobs": [200, '{"jobs":[],"active_jobs":0,"max_jobs":3}'] });
-    const d = new ClientRappel({ appUrl: c1.url, jeton: SVC, journal: journalMuet });
-    expect(await d.jobsDuCompte(account, "c")).toEqual({ jobs: [], active_jobs: 0, max_jobs: 3 });
+    const d = new CallbackClient({ appUrl: c1.url, jeton: SVC, journal: journalMuet });
+    expect(await d.accountJobs(account, "c")).toEqual({ jobs: [], active_jobs: 0, max_jobs: 3 });
     expect(c1.calls[0]?.url).toBe("/api/internal/jobs?chat_id=c");
     const c2 = await core({ "/api/internal/jobs": [422, '{"detail":[]}'] });
     const status = { code: 0 };
     expect(
-      await new ClientRappel({ appUrl: c2.url, jeton: SVC, journal: journalMuet }).enregistrerJob(
+      await new CallbackClient({ appUrl: c2.url, jeton: SVC, journal: journalMuet }).registerJob(
         account,
         {},
         status,

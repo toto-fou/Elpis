@@ -392,7 +392,7 @@ describe.skipIf(!PYTHON)("POST /api/sandbox/replace preview (sandbox agent witho
 
   beforeEach(async () => {
     h = await hoteTest(configTest(), {
-      bacFichiers: { racine: async () => bac.sandboxPath, agent: async () => agent },
+      filesSandbox: { racine: async () => bac.sandboxPath, agent: async () => agent },
     });
   });
 

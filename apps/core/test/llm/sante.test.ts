@@ -315,7 +315,7 @@ describe("santé du serveur", () => {
       expect(await mort.sante.getLlmHealthSync()).toMatchObject({ server_reachable: false });
     } finally {
       await mort.fermer();
-      m.config.surchargerConfig(urlLlama(s.url));
+      m.config.overrideConfig(urlLlama(s.url));
     }
   });
 

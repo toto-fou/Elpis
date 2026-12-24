@@ -6,11 +6,11 @@ import { join } from "node:path";
 
 import { adresseIpOuNul } from "@elpis/common";
 import type { AdresseIp } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { normalizeUrl } from "../src/ax";
-import { budgetResultat, ClientNavigateur } from "../src/client";
+import { resultBudget, BrowserClient } from "../src/client";
 import { jugeRelaisBac } from "../src/url";
 
 let folder = "";
@@ -32,7 +32,7 @@ function useConfig(text: string): void {
   const file = join(folder, "config.json");
   writeFileSync(file, text);
   restore?.();
-  restore = surchargerConfig({ CONFIG_JSON_PATH: file });
+  restore = overrideConfig({ CONFIG_JSON_PATH: file });
   invalidateConfigCache();
 }
 
@@ -175,7 +175,7 @@ describe("environment variables", () => {
   it.each(BUDGET)("PLAYWRIGHT_RESULT_BUDGET %j", (value, expected) => {
     if (value === undefined) vi.stubEnv("PLAYWRIGHT_RESULT_BUDGET", undefined);
     else vi.stubEnv("PLAYWRIGHT_RESULT_BUDGET", value);
-    expect(budgetResultat()).toBe(expected);
+    expect(resultBudget()).toBe(expected);
   });
 
   const TIMEOUT: [string | undefined, number][] = [
@@ -192,7 +192,7 @@ describe("environment variables", () => {
     if (value === undefined) vi.stubEnv("PLAYWRIGHT_TIMEOUT", undefined);
     else vi.stubEnv("PLAYWRIGHT_TIMEOUT", value);
     const make = (): number =>
-      new ClientNavigateur({ owner: "alice", service: { socket: "/x", jeton: "" } }).delaiS;
+      new BrowserClient({ owner: "alice", service: { socket: "/x", token: "" } }).delaiS;
     expect(make()).toBe(expected);
   });
 

@@ -8,7 +8,7 @@ import { analyserMandataires, creerGardes, installerAuth, ipDuClient, signerSess
 import type { DependancesAuth } from "@elpis/auth";
 import { HttpError, isErrno } from "@elpis/common";
 import { MANDATAIRES_DE_CONFIANCE } from "@elpis/http";
-import { configureAudit, oublierConfigurationAudit, texteBorne, viderRafalesAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration, boundedText, viderRafalesAudit } from "@elpis/security";
 import Fastify from "fastify";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -29,7 +29,7 @@ const T = 1_800_000_000;
 beforeAll(async () => {
   dossier = mkdtempSync(join(tmpdir(), "elpis-socle-refus-"));
   audit = join(dossier, "audit");
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   configureAudit({ service: "main", auditDir: audit, hmacKeyPath: join(dossier, "absente") });
   const dep = {
     base: { get: async () => undefined } as unknown as DependancesAuth["base"],
@@ -60,7 +60,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app.close();
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(dossier, { recursive: true, force: true });
 });
 
@@ -194,8 +194,8 @@ describe("refus", () => {
 
 describe("texteBorne", () => {
   it("points de code entiers, demi-paire remplacée", () => {
-    expect(texteBorne("a😀b", 2)).toBe("a😀");
-    expect(texteBorne("x\ud800y", 10)).toBe("x�y");
-    expect(texteBorne("😀".repeat(300), 200)).toHaveLength(400);
+    expect(boundedText("a😀b", 2)).toBe("a😀");
+    expect(boundedText("x\ud800y", 10)).toBe("x�y");
+    expect(boundedText("😀".repeat(300), 200)).toHaveLength(400);
   });
 });

@@ -37,15 +37,15 @@ import {
   StdioRefused,
   updateShared,
 } from "@elpis/mcp";
-import type { ActeurMcp, ChampsPartage, ClientMcp, ConfigMcp, EtatSecrets } from "@elpis/mcp";
+import type { ActeurMcp, ChampsPartage, ClientMcp, McpConfig, EtatSecrets } from "@elpis/mcp";
 import type { FastifyRequest } from "fastify";
 
 import { ipDeRequete } from "../../audit-log/auditer";
 import { getCategories, toolInfo } from "../categories";
-import { friendlyMcpError, masquerAdresse, resoudreClientMcp } from "./clients";
+import { friendlyMcpError, maskAddress, resolveMcpClient } from "./clients";
 import type { Famille } from "../../routes";
 import { refusMcpEnHttp } from "../../secrets/mcp";
-import { utilisateur } from "../../accounts/routes";
+import { requestAccountId } from "../../accounts/routes";
 import { parseBody, parseInput, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../../core-module";
 import { brancherGardeUrl } from "@elpis/mcp";
@@ -53,7 +53,7 @@ import { blockRemoteUrlReason } from "@elpis/security";
 import { brancherCoffreMcpDuCore } from "../../secrets/mcp";
 import type { CycleDeVie } from "../../cycle";
 import type { ModeApp } from "../../mode";
-import { prechaufferOutilsMcp } from "./clients";
+import { prewarmMcpTools } from "./clients";
 import { comptesMemoire } from "../../memory";
 import { outilsMemoire } from "../../memory/mcp";
 import {
@@ -80,7 +80,7 @@ export { STDIO_REFUSE };
 // ── Catalogue : catégories et serveurs du manifeste ─────────────────────────
 
 function categories(req: FastifyRequest): Dict {
-  utilisateur(req);
+  requestAccountId(req);
   const out = getCategories().map((c) => {
     const d: Dict = {};
     for (const [k, v] of Object.entries(c)) if (k !== "tools") d[k] = v;
@@ -91,7 +91,7 @@ function categories(req: FastifyRequest): Dict {
 }
 
 function serveursDuManifeste(req: FastifyRequest): Dict {
-  utilisateur(req);
+  requestAccountId(req);
   const servers = chargerManifeste()
     .externals()
     .map((e) => ({
@@ -153,7 +153,7 @@ export function champsPartage(data: CorpsServeurPartage): ChampsPartage {
 }
 
 async function listerPartages(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
-  const admin = await estAdmin(dep, utilisateur(req));
+  const admin = await estAdmin(dep, requestAccountId(req));
   return { ok: true, servers: await listShared(dep.base, { admin }), can_publish: admin };
 }
 
@@ -229,10 +229,10 @@ function causeDeConnexion(e: unknown): unknown {
 }
 
 /** `_probe_mcp` : connexion jetable hors pool, liste des outils, 20 s au plus ; jamais d'exception. */
-async function sonderMcp(cfg: ConfigMcp): Promise<Dict> {
+async function sonderMcp(cfg: McpConfig): Promise<Dict> {
   let client: ClientMcp | null;
   try {
-    client = resoudreClientMcp(cfg);
+    client = resolveMcpClient(cfg);
   } catch (e) {
     return { ok: false, error: friendlyMcpError(e) };
   }
@@ -281,7 +281,7 @@ function cibleServeur(s: Dict): string {
 }
 
 async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const data = parseBody(req, schemaCorpsTestMcp);
   const rid = sharedId(data.id);
   const partage = rid !== null || data.shared === true;
@@ -350,7 +350,7 @@ async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
     stored === null ? {} : await personalToConfig(stored, { confiance: admin, secrets: premier.valeur }),
   );
   if (partage && typeof resultat["error"] === "string")
-    resultat["error"] = masquerAdresse(resultat["error"], url);
+    resultat["error"] = maskAddress(resultat["error"], url);
   return resultat;
 }
 
@@ -387,7 +387,7 @@ function brancherPrechauffageMcp(
     "pré-chauffage des outils MCP",
     async () => {
       try {
-        await prechaufferOutilsMcp({ signal: cycle.signalArret });
+        await prewarmMcpTools({ signal: cycle.signalArret });
       } catch (e) {
         if (!cycle.signalArret.aborted) throw e;
       }

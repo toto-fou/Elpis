@@ -4,13 +4,13 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
-import { oublierManifeste } from "@elpis/mcp";
+import { overrideConfig } from "@elpis/config";
+import { forgetManifest } from "@elpis/mcp";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { chargerConfig, publicDict } from "../src/config";
+import { loadConfig, publicDict } from "../src/config";
 import { parseFamiliesArgv } from "../src/lanceur";
-import { endpointsView, exportMcpServers } from "../src/manifeste";
+import { endpointsView, exportMcpServers } from "../src/manifest";
 import { bearerMatches } from "../src/porte";
 
 interface CasConfig {
@@ -97,7 +97,7 @@ afterEach(() => {
   }
   sauvegarde.clear();
   for (const r of restaurations.splice(0)) r();
-  oublierManifeste();
+  forgetManifest();
 });
 
 function rejouer(cas: CasConfig): Record<string, unknown> {
@@ -115,7 +115,7 @@ function rejouer(cas: CasConfig): Record<string, unknown> {
     const cfg = Object.fromEntries(
       Object.entries({ ...CFG, ...(cas.entree.cfg ?? {}) }).map(([k, v]) => [k, remplacer(v)]),
     );
-    restaurations.push(surchargerConfig({ ...cfg, PROJECT_ROOT: racine, DATA_DIR: racine }));
+    restaurations.push(overrideConfig({ ...cfg, PROJECT_ROOT: racine, DATA_DIR: racine }));
     for (const [k, v] of Object.entries(cas.entree.env ?? {})) process.env[k] = remplacer(v) as string;
     if (cas.entree.mcp !== undefined) ecrire(path.join(tmp, "mcp.json"), cas.entree.mcp);
     if (cas.entree.fichier !== undefined)
@@ -124,10 +124,10 @@ function rejouer(cas: CasConfig): Record<string, unknown> {
       ecrire(path.join(racine, "user_db", ".local_mcp_token"), `<<${cas.entree.jeton}>>`);
     if (cas.entree.jeton_maison !== undefined)
       ecrire(path.join(tmp, "maison", "jeton"), `<<${cas.entree.jeton_maison}>>`);
-    oublierManifeste();
+    forgetManifest();
     let tc;
     try {
-      tc = chargerConfig();
+      tc = loadConfig();
     } catch (e) {
       return { erreur: (e as { type?: string }).type ?? (e as Error).name };
     }
@@ -171,7 +171,7 @@ describe("endpoints_view et export_mcp_servers (enregistrement)", () => {
         host: m.entree.host,
         port: m.entree.port,
         transports: m.entree.transports,
-        familles: m.entree.familles,
+        families: m.entree.familles,
         stdio: (f: string) => ({
           type: "stdio" as const,
           command: "/usr/bin/python-elpis",

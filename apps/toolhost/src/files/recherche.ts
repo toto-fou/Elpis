@@ -15,8 +15,8 @@ import { verifierRegexSure } from "../mcp/fs/edition";
 import { PatternError } from "../mcp/fs/pattern";
 import { cheminHote, histEcrire, sousVerrouFichier } from "./aides";
 import { refusalMessage } from "./pattern-refusals";
-import { contextHit, mtimeS, parAgent, reponseJson, uidDe, une } from "./commun";
-import type { ContexteFichiers } from "./commun";
+import { contextHit, mtimeS, viaAgent, jsonReply, uidDe, firstEntry } from "./common";
+import type { FilesContext } from "./common";
 import { quotaMb, sousVerrouQuota } from "./quota";
 import {
   dansLeChamp,
@@ -54,7 +54,7 @@ function motifNom(glob: string | undefined): string {
   return g;
 }
 
-async function rechercher(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> {
+async function rechercher(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
   const d = parseBody(q, schemaCorpsRechercheContenu);
   const query = d.query;
@@ -65,7 +65,7 @@ async function rechercher(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dic
   const motif = motifNom(d.glob);
   const caches = d.include_hidden === true;
   const debut = performance.now();
-  const [fichiers, tronque, trouves, bilan] = await parAgent("Recherche", async () => {
+  const [fichiers, tronque, trouves, bilan] = await viaAgent("Recherche", async () => {
     const agent = await ctx.bac.agent(uid);
     const liste = await agent.list("", {
       depth: 4096,
@@ -93,7 +93,7 @@ async function rechercher(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dic
       : [[], null];
     return [f, t, tr, bi] as const;
   });
-  const matches = await parAgent("Recherche", async () =>
+  const matches = await viaAgent("Recherche", async () =>
     trouves.map(contextHit).map((h) => ({
       path: h.file,
       line: h.line,
@@ -209,7 +209,7 @@ async function apercu(
 /** Application : fichier par fichier sous le verrou du compte, chacun relu sous son verrou puis écrit si son contenu n'a pas bougé. */
 async function appliquer(
   fil: SessionCalcul,
-  ctx: ContexteFichiers,
+  ctx: FilesContext,
   uid: number,
   agent: AgentClient,
   spec: SpecRemplacement,
@@ -242,7 +242,7 @@ async function appliquer(
         let e: StatEntry;
         let lu: Buffer | null = null;
         try {
-          e = une(await agent.stat([rel]));
+          e = firstEntry(await agent.stat([rel]));
           if (e.kind === "file" && !e.link && Number(e.size) <= GREP_MAX_FILE_BYTES)
             lu = (await agent.read(rel, { maxBytes: GREP_MAX_FILE_BYTES + 1 })).data;
         } catch (ex) {
@@ -325,7 +325,7 @@ function guardPattern(query: string): void {
   }
 }
 
-async function remplacer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> {
+async function remplacer(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
   const d = parseBody(q, schemaCorpsRemplacement);
   const query = d.query;
@@ -349,7 +349,7 @@ async function remplacer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict
   const spec: SpecRemplacement = { query, replacement: remplacement, regex, caseSensitive: sensible };
   const prepare = preparerRemplaceur(spec);
   if ("erreur" in prepare) throw new HttpError(400, prepare.erreur);
-  const agent = await parAgent("Remplacement", () => ctx.bac.agent(uid));
+  const agent = await viaAgent("Remplacement", () => ctx.bac.agent(uid));
   return avecFilCalcul((fil) =>
     aperçuSeul
       ? apercu(fil, agent, spec, caches, motif)
@@ -357,9 +357,9 @@ async function remplacer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict
   );
 }
 
-export function routesRecherche(ctx: ContexteFichiers): DefinitionRoute[] {
+export function routesRecherche(ctx: FilesContext): DefinitionRoute[] {
   return [
-    route("/api/sandbox/grep", async (q, r) => reponseJson(r, await rechercher(ctx, q))),
-    route("/api/sandbox/replace", async (q, r) => reponseJson(r, await remplacer(ctx, q))),
+    route("/api/sandbox/grep", async (q, r) => jsonReply(r, await rechercher(ctx, q))),
+    route("/api/sandbox/replace", async (q, r) => jsonReply(r, await remplacer(ctx, q))),
   ];
 }

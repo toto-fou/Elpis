@@ -16,7 +16,7 @@ import { estDict, HttpError, isErrno, modePartage, warnThrottled } from "@elpis/
 import type { Dict } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import type { ReglagesJournal as ReglagesJournalContrat } from "@elpis/contracts";
-import { texteBorne } from "@elpis/security";
+import { boundedText } from "@elpis/security";
 
 export const RETENTION_DEFAUT = 365;
 export const RETENTION_MIN = 180;
@@ -86,7 +86,7 @@ export function reglagesDepuis(section: unknown): ReglagesJournalLus {
   return {
     retention_days: Math.max(RETENTION_MIN, n),
     hold: hold.actif,
-    hold_reason: typeof motif === "string" ? texteBorne(motif, MOTIF_GEL_MAX) : "",
+    hold_reason: typeof motif === "string" ? boundedText(motif, MOTIF_GEL_MAX) : "",
     forwarding_expected: forwarding.actif,
     hors_bornes: lu !== null && (n < RETENTION_MIN || n > RETENTION_MAX),
     invalide: lu === null || hold.illisible || forwarding.illisible,
@@ -184,7 +184,7 @@ export function lireTemoinGel(dossier: string): string | null {
     warnThrottled("[audit] hold witness unreadable, hold assumed", e);
     return "";
   }
-  return typeof brut === "string" ? texteBorne(brut.trim(), MOTIF_GEL_MAX) : null;
+  return typeof brut === "string" ? boundedText(brut.trim(), MOTIF_GEL_MAX) : null;
 }
 
 /** Témoin posé (motif) ou retiré (`null`) avec le réglage ; ne lève jamais. */
@@ -248,7 +248,7 @@ export function validerReglagesJournal(corps: unknown, actuels: ReglagesJournal)
     const v = corps["hold_reason"];
     if (typeof v !== "string") throw new HttpError(400, "hold_reason : texte attendu.");
     if (!v.isWellFormed()) throw new HttpError(400, "hold_reason : texte mal formé.");
-    r.hold_reason = texteBorne(v.trim(), MOTIF_GEL_MAX);
+    r.hold_reason = boundedText(v.trim(), MOTIF_GEL_MAX);
   }
   if (!r.hold) r.hold_reason = "";
   else if (!r.hold_reason)

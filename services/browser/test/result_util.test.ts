@@ -10,21 +10,21 @@ import {
   summarizeNetwork,
   describeLocator,
   selectOptionArg,
-  sansAnsi,
-  codeErreur,
-  nettoyerSortie,
-  normaliserErreur,
-  noeudsAria,
-  ressemblance,
-  classerSuggestions,
+  withoutAnsi,
+  errorCode,
+  cleanOutput,
+  normalizeError,
+  ariaNodes,
+  similarity,
+  rankSuggestions,
   echapperDsl,
-  echapperCss,
-  litteralXPath,
+  escapeCss,
+  xpathLiteral,
   jsonLength,
-  couperTexte,
-  bornerValeur,
+  cutText,
+  boundValue,
 } from "../src/result_util.ts";
-import type { EntreeReseau } from "../src/result_util.ts";
+import type { NetworkEntry } from "../src/result_util.ts";
 
 test("compactConsole regroupe les répétitions en (×N) et garde les distincts", () => {
   const lines = ["[error] A", "[error] B", "[error] A", "[error] A", "[warning] C"];
@@ -35,7 +35,7 @@ test("compactConsole regroupe les répétitions en (×N) et garde les distincts"
 });
 
 test("summarizeNetwork : by_host sur tout, priorité document/same-origin sous le plafond", () => {
-  const logs: EntreeReseau[] = [];
+  const logs: NetworkEntry[] = [];
   for (let i = 0; i < 30; i++)
     logs.push({
       ts: i,
@@ -134,31 +134,31 @@ test("selectOptionArg : jamais selectOption('') quand une option a été choisie
 
 test("codeErreur : codes fixes sans donnée, code propre gardé, browser_error sinon", () => {
   assert.equal(
-    codeErreur(
+    errorCode(
       "Navigation échouée vers https://domaine-inexistant.invalid/ : net::ERR_TUNNEL_CONNECTION_FAILED",
     ),
     "navigation_failed",
   );
-  assert.equal(codeErreur('No <option> matching "Option 99". Available: "Option 1"(1)'), "option_not_found");
-  assert.equal(codeErreur("Cannot read properties of undefined (reading 'buffer')"), "internal_error");
+  assert.equal(errorCode('No <option> matching "Option 99". Available: "Option 1"(1)'), "option_not_found");
+  assert.equal(errorCode("Cannot read properties of undefined (reading 'buffer')"), "internal_error");
   assert.equal(
-    codeErreur("locator.click: Timeout 2500ms exceeded.\nCall log:\n\x1b[2m  - waiting\x1b[22m"),
+    errorCode("locator.click: Timeout 2500ms exceeded.\nCall log:\n\x1b[2m  - waiting\x1b[22m"),
     "timeout",
   );
-  assert.equal(codeErreur("element_not_found"), "element_not_found");
-  assert.equal(codeErreur("Quelque chose de neuf : /home/x"), "browser_error");
+  assert.equal(errorCode("element_not_found"), "element_not_found");
+  assert.equal(errorCode("Quelque chose de neuf : /home/x"), "browser_error");
   for (const m of [
     "Navigation échouée vers x",
     'No <option> matching "a"',
     "Cannot read properties of null",
     "zzz",
   ])
-    assert.match(codeErreur(m), /^[a-z][a-z0-9_]{0,24}$/);
+    assert.match(errorCode(m), /^[a-z][a-z0-9_]{0,24}$/);
 });
 
 test("sansAnsi et nettoyerSortie : séquences ANSI retirées des messages et des chemins à toute profondeur, chemins rendus tels quels", () => {
-  assert.equal(sansAnsi("\x1b[2m- waiting for getByRole\x1b[22m"), "- waiting for getByRole");
-  const r = nettoyerSortie({
+  assert.equal(withoutAnsi("\x1b[2m- waiting for getByRole\x1b[22m"), "- waiting for getByRole");
+  const r = cleanOutput({
     error: "boom \x1b[31mrouge\x1b[39m",
     path: "/work/downloads/alice/page_1.pdf",
     results: [{ path: "/work/downloads/x", note: "cwd \x1b[1m/work\x1b[22m" }],
@@ -178,23 +178,23 @@ test("sansAnsi et nettoyerSortie : séquences ANSI retirées des messages et des
 
 test("normaliserErreur : code ajouté aux erreurs qui n'en ont pas, sauf enveloppes de session 404/410", () => {
   assert.deepEqual(
-    normaliserErreur({ status: "nav_error", error: "Navigation échouée vers x : net::ERR_X" }, 502),
+    normalizeError({ status: "nav_error", error: "Navigation échouée vers x : net::ERR_X" }, 502),
     { status: "nav_error", error: "Navigation échouée vers x : net::ERR_X", code: "navigation_failed" },
   );
-  assert.deepEqual(normaliserErreur({ error: "x", code: "ref_expired" }, 404), {
+  assert.deepEqual(normalizeError({ error: "x", code: "ref_expired" }, 404), {
     error: "x",
     code: "ref_expired",
   });
-  assert.deepEqual(normaliserErreur({ error: "Session introuvable." }, 404), {
+  assert.deepEqual(normalizeError({ error: "Session introuvable." }, 404), {
     error: "Session introuvable.",
   });
-  assert.deepEqual(normaliserErreur({ error: "Session expired (page crash)." }, 410), {
+  assert.deepEqual(normalizeError({ error: "Session expired (page crash)." }, 410), {
     error: "Session expired (page crash).",
   });
-  assert.deepEqual(normaliserErreur({ status: "success" }, 200), { status: "success" });
+  assert.deepEqual(normalizeError({ status: "success" }, 200), { status: "success" });
   assert.equal(
     (
-      normaliserErreur({ error: "Cannot read properties of undefined (reading 'buffer')" }, 500) as {
+      normalizeError({ error: "Cannot read properties of undefined (reading 'buffer')" }, 500) as {
         code?: string;
       }
     ).code,
@@ -217,7 +217,7 @@ test("noeudsAria : rôles et noms actionnables d'un instantané ARIA, guillemets
     "- 'button \"Menu: l''ouvrir\"'",
     '- link "delete":',
   ].join("\n");
-  assert.deepEqual(noeudsAria(yaml), [
+  assert.deepEqual(ariaNodes(yaml), [
     { role: "checkbox", name: "" },
     { role: "button", name: 'Say "hi"' },
     { role: "link", name: "delete" },
@@ -235,32 +235,32 @@ test("classerSuggestions : noms proches d'abord, sinon les éléments du rôle d
     { role: "link", name: "Valider le panier" },
     { role: "link", name: "Accueil" },
   ];
-  assert.ok(ressemblance("Validr", "Valider") > 0.8);
-  assert.ok(ressemblance("Fantome", "Valider") < 0.5);
-  assert.equal(ressemblance("Étoile", "etoile"), 1);
+  assert.ok(similarity("Validr", "Valider") > 0.8);
+  assert.ok(similarity("Fantome", "Valider") < 0.5);
+  assert.equal(similarity("Étoile", "etoile"), 1);
   // Un nom d'une ou deux lettres est contenu dans presque tous les autres : il n'est pas « proche » pour autant.
-  assert.ok(ressemblance("Bouton fermé", "B") < 0.5);
-  assert.ok(ressemblance("Bouton fermé", "on") < 0.5);
+  assert.ok(similarity("Bouton fermé", "B") < 0.5);
+  assert.ok(similarity("Bouton fermé", "on") < 0.5);
   // Deux signes d'une écriture non latine disent quelque chose.
-  assert.equal(ressemblance("登录", "使用手机号登录"), 0.8);
-  assert.equal(ressemblance("Bouton fermé", "Bouton"), 0.8);
+  assert.equal(similarity("登录", "使用手机号登录"), 0.8);
+  assert.equal(similarity("Bouton fermé", "Bouton"), 0.8);
   assert.deepEqual(
-    classerSuggestions(noeuds, { name: "Validr", role: "button" }).map((s) => s.target),
+    rankSuggestions(noeuds, { name: "Validr", role: "button" }).map((s) => s.target),
     ["role=button|name=Valider"],
   );
   assert.deepEqual(
-    classerSuggestions(noeuds, { name: "valider", role: "link" }).map((s) => s.target),
+    rankSuggestions(noeuds, { name: "valider", role: "link" }).map((s) => s.target),
     ["role=button|name=Valider", "role=link|name=Valider le panier"],
   );
   assert.deepEqual(
-    classerSuggestions(noeuds, { name: "Fantome", role: "button" }).map((s) => s.name),
+    rankSuggestions(noeuds, { name: "Fantome", role: "button" }).map((s) => s.name),
     ["Restart", "Valider"],
   );
   assert.deepEqual(
-    classerSuggestions(noeuds, { name: "Zzz" }, 2).map((s) => s.name),
+    rankSuggestions(noeuds, { name: "Zzz" }, 2).map((s) => s.name),
     ["Restart", "Valider"],
   );
-  assert.deepEqual(classerSuggestions([], { name: "x" }), []);
+  assert.deepEqual(rankSuggestions([], { name: "x" }), []);
 });
 
 test("nettoyerSortie : seuls les messages et les chemins du service changent ; contenu de la page, Date et URL rendus tels quels", () => {
@@ -275,16 +275,13 @@ test("nettoyerSortie : seuls les messages et les chemins du service changent ; c
     error: "Navigation \x1b[31mfailed\x1b[39m",
     fix: "voir /work/.elpis-browser/screenshots/a.png",
   };
-  assert.deepEqual(JSON.parse(JSON.stringify(nettoyerSortie(corps))), {
+  assert.deepEqual(JSON.parse(JSON.stringify(cleanOutput(corps))), {
     ...JSON.parse(JSON.stringify(corps)),
     error: "Navigation failed",
   });
+  assert.equal(JSON.stringify(cleanOutput({ result: new Date(0) })), '{"result":"1970-01-01T00:00:00.000Z"}');
   assert.equal(
-    JSON.stringify(nettoyerSortie({ result: new Date(0) })),
-    '{"result":"1970-01-01T00:00:00.000Z"}',
-  );
-  assert.equal(
-    JSON.stringify(nettoyerSortie({ quand: new Date(0), ou: new URL("http://a.lan/") })),
+    JSON.stringify(cleanOutput({ quand: new Date(0), ou: new URL("http://a.lan/") })),
     '{"quand":"1970-01-01T00:00:00.000Z","ou":"http://a.lan/"}',
   );
 });
@@ -295,7 +292,7 @@ test("cibles DSL générées : un « | » qui annoncerait une clé est échappé
     { role: "button", name: "Trier | name=prix" },
   ];
   assert.deepEqual(
-    classerSuggestions(noeuds, {}).map((s) => s.target),
+    rankSuggestions(noeuds, {}).map((s) => s.target),
     ["role=link|name=Docs | Produit", "role=button|name=Trier \\| name=prix"],
   );
   assert.equal(echapperDsl('a:has-text("x |NTH=1")'), 'a:has-text("x \\|NTH=1")');
@@ -304,32 +301,32 @@ test("cibles DSL générées : un « | » qui annoncerait une clé est échappé
 });
 
 test("sélecteurs du modèle : antislash et guillemet échappés en CSS, littéral XPath sans antislash", () => {
-  assert.equal(echapperCss('C:\\d "x"'), 'C:\\\\d \\"x\\"');
-  assert.equal(echapperCss(undefined), "");
-  assert.equal(litteralXPath("Valider"), "'Valider'");
-  assert.equal(litteralXPath("J'accepte"), `"J'accepte"`);
-  assert.equal(litteralXPath('dit "oui"'), `'dit "oui"'`);
-  assert.equal(litteralXPath(`l'a dit "oui"`), `concat('l', "'", 'a dit "oui"')`);
+  assert.equal(escapeCss('C:\\d "x"'), 'C:\\\\d \\"x\\"');
+  assert.equal(escapeCss(undefined), "");
+  assert.equal(xpathLiteral("Valider"), "'Valider'");
+  assert.equal(xpathLiteral("J'accepte"), `"J'accepte"`);
+  assert.equal(xpathLiteral('dit "oui"'), `'dit "oui"'`);
+  assert.equal(xpathLiteral(`l'a dit "oui"`), `concat('l', "'", 'a dit "oui"')`);
 });
 
 test("plafond des sorties : longueur comptée comme le client, chaîne coupée, liste ou objet réduit à ses premiers éléments", () => {
   assert.equal(jsonLength({ a: [1, 2], b: "é" }), '{"a":[1,2],"b":"é"}'.length);
   assert.equal(jsonLength("a,b:c"), 7);
   assert.equal(jsonLength({ n: 1n }), Infinity);
-  assert.equal(couperTexte("ééé", 4), "éé");
-  assert.equal(couperTexte("a😀b", 4), "a");
-  assert.equal(couperTexte("a😀b", 5), "a😀");
-  assert.equal(couperTexte("a\ud800b", 8), "a");
-  assert.equal(couperTexte("a\ud800b", 9), "a\ud800");
-  assert.equal(couperTexte('a"\u0001', 10), 'a"');
+  assert.equal(cutText("ééé", 4), "éé");
+  assert.equal(cutText("a😀b", 4), "a");
+  assert.equal(cutText("a😀b", 5), "a😀");
+  assert.equal(cutText("a\ud800b", 8), "a");
+  assert.equal(cutText("a\ud800b", 9), "a\ud800");
+  assert.equal(cutText('a"\u0001', 10), 'a"');
   // A non-ASCII character counts once, as in the client's JSON text: 19,998 "é" fit in 20,000 characters.
-  const accented = bornerValeur("é".repeat(30000), 20000);
+  const accented = boundValue("é".repeat(30000), 20000);
   assert.deepEqual([accented.value!.length, accented.omitted], [19998, "10002 of 30000 characters"]);
-  assert.deepEqual(bornerValeur([1, 2], 100), { value: [1, 2], truncated: false });
-  const chaine = bornerValeur("x".repeat(60000), 20000);
+  assert.deepEqual(boundValue([1, 2], 100), { value: [1, 2], truncated: false });
+  const chaine = boundValue("x".repeat(60000), 20000);
   assert.equal(chaine.value!.length, 19998);
   assert.equal(chaine.omitted, "40002 of 60000 characters");
-  const liste = bornerValeur(
+  const liste = boundValue(
     Array.from({ length: 3000 }, (_, i) => ({ id: i, nom: `ligne ${i}` })),
     20000,
   );
@@ -338,13 +335,13 @@ test("plafond des sorties : longueur comptée comme le client, chaîne coupée, 
   );
   assert.match(liste.omitted!, /^\d+ of 3000 items$/);
   assert.equal(Number(liste.omitted!.split(" ")[0]) + liste.value!.length, 3000);
-  const objet = bornerValeur(Object.fromEntries(Array.from({ length: 2000 }, (_, i) => [`k${i}`, i])), 1000);
+  const objet = boundValue(Object.fromEntries(Array.from({ length: 2000 }, (_, i) => [`k${i}`, i])), 1000);
   assert.match(objet.omitted!, /^\d+ of 2000 keys$/);
-  const seul = bornerValeur([{ texte: "y".repeat(5000) }], 1000);
+  const seul = boundValue([{ texte: "y".repeat(5000) }], 1000);
   assert.equal(seul.omitted, "0 of 1 items, and part of the first one");
   assert.ok(jsonLength(seul.value) <= 1000);
   // A non-ASCII character counts once, as in the client's JSON text: 48 rows of 100 "é" fit in 5,000 characters.
-  const accents = bornerValeur(
+  const accents = boundValue(
     Array.from({ length: 100 }, () => "é".repeat(100)),
     5000,
   );
@@ -374,7 +371,7 @@ test("couperTexte keeps the longest start whose JSON text, as jsonLength measure
   for (let k = 0; k < 3000; k++) {
     const text = Array.from({ length: random(12) }, () => alphabet[random(alphabet.length)] ?? "").join("");
     const max = random(40);
-    const kept = couperTexte(text, max);
+    const kept = cutText(text, max);
     const label = JSON.stringify([text, max, kept]);
     assert.ok(text.startsWith(kept) && (kept === "" || jsonLength(kept) <= max), label);
     if (kept.length < text.length) {

@@ -10,14 +10,14 @@ import { join } from "node:path";
 
 import { creerGardes, installerAuth } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { IDENTITY_HEADER, verify } from "@elpis/security";
 import type { Identity } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import WebSocket, { WebSocketServer } from "ws";
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 
 import { creerApp } from "../../src/app";
 import { remplacerBase } from "../../src/base";
@@ -219,7 +219,7 @@ export async function monterBanc(
   app: { limiteCorps?: number; corsOrigines?: readonly string[] } = {},
 ): Promise<Banc> {
   const base = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(base.base);
+  await initDb(base.base);
   for (const [nom, role, changer, reglages] of [
     ["alice", 0, 0, '{"network_profile_id": "bridge"}'],
     ["bob", 0, 0, null],
@@ -296,7 +296,7 @@ export async function monterBanc(
       const chemin = join(dossier, `mcp-${Math.random().toString(16).slice(2)}.json`);
       writeFileSync(chemin, JSON.stringify({ mcpServers: {}, sandboxHosts: hotes, placement }), "utf-8");
       process.env["APP_MCP_MANIFEST"] = chemin;
-      oublierManifeste();
+      forgetManifest();
     },
     async connecter(uid, sid) {
       const r = await fetch(`${url}/test/connexion/${uid}${sid === undefined ? "" : `?sid=${sid}`}`, {
@@ -311,7 +311,7 @@ export async function monterBanc(
       await base.fermer();
       if (precedent === undefined) delete process.env["APP_MCP_MANIFEST"];
       else process.env["APP_MCP_MANIFEST"] = precedent;
-      oublierManifeste();
+      forgetManifest();
       rmSync(dossier, { recursive: true, force: true });
     },
   };

@@ -8,18 +8,18 @@ import path from "node:path";
 import type { Dict } from "@elpis/common";
 import { getUsername } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { appliquerEnvironnement, chargerConfig, FAMILLES_NATIVES_PORTEES, publicDict } from "../src/config";
+import { applyEnvironment, loadConfig, PORTED_NATIVE_FAMILIES, publicDict } from "../src/config";
 import type { ToolhostConfig } from "../src/config";
 import { MESSAGE_NON_SERVIE } from "../src/mcp/facade";
 import type { FabriqueNative } from "../src/mcp/natives";
 import { FABRIQUES_NATIVES } from "../src/mcp/registre";
-import { manifeste, sante } from "../src/socle";
+import { buildManifest, health } from "../src/base";
 import { configTest, entetes, hoteTest, lignesJournal, SVC } from "./aides";
 import type { HoteTest } from "./aides";
 
@@ -82,8 +82,8 @@ async function client(base: string, chemin: string, sse = false, jeton = SVC): P
 
 describe("configuration des familles natives", () => {
   it("toutes les familles portées en TS de families sont natives (office compris) ; toolhost.json › familles_natives signalé et ignoré ; registre = familles portées", () => {
-    expect(Object.keys(FABRIQUES_NATIVES)).toEqual([...FAMILLES_NATIVES_PORTEES]);
-    expect(FAMILLES_NATIVES_PORTEES).toContain("office");
+    expect(Object.keys(FABRIQUES_NATIVES)).toEqual([...PORTED_NATIVE_FAMILIES]);
+    expect(PORTED_NATIVE_FAMILIES).toContain("office");
     const schema = JSON.parse(
       readFileSync(new URL("../../../docs/schemas/toolhost.schema.json", import.meta.url), "utf-8"),
     ) as { properties: { familles_natives: { description: string } } };
@@ -98,21 +98,21 @@ describe("configuration des familles natives", () => {
           fichier,
           JSON.stringify({ families: ["fs", "office", "git", "todo"], familles_natives: valeur }),
         );
-        const tc = chargerConfig(fichier, {});
+        const tc = loadConfig(fichier, {});
         expect(tc.familles_natives, JSON.stringify(valeur)).toEqual(["fs", "git", "office"]);
         expect(tc.warnings, JSON.stringify(valeur)).toContain(ignore);
         expect(publicDict(tc)["familles_natives"]).toEqual(["fs", "git", "office"]);
       }
       for (const valeur of [undefined, null]) {
         writeFileSync(fichier, JSON.stringify({ families: ["fs", "git"], familles_natives: valeur }));
-        const tc = chargerConfig(fichier, {});
+        const tc = loadConfig(fichier, {});
         expect([tc.familles_natives, tc.warnings.includes(ignore)]).toEqual([["fs", "git"], false]);
       }
       writeFileSync(fichier, JSON.stringify({ families: ["todo", "chart"] }));
-      const compte = chargerConfig(fichier, {});
+      const compte = loadConfig(fichier, {});
       expect(compte.familles_natives).toEqual([]);
       expect(publicDict(compte)).not.toHaveProperty("familles_natives");
-      const absent = chargerConfig(path.join(dossier, "absent.json"), {
+      const absent = loadConfig(path.join(dossier, "absent.json"), {
         LOCAL_MCP_TOOL_FAMILIES: "fs,shell,office,todo",
       });
       expect([absent.source, absent.familles_natives]).toEqual(["defaults", ["fs", "shell", "office"]]);
@@ -130,7 +130,7 @@ describe("configuration des familles natives", () => {
       },
     );
     ouverts.push(h);
-    expect(h.composition.natif).toBeNull();
+    expect(h.composition.native).toBeNull();
     const journal = lignesJournal.join("\n");
     expect(journal).toContain("famille native fs sans implémentation TS : ignorée");
     expect(journal).toContain("famille native git hors de families : ignorée");
@@ -147,7 +147,7 @@ describe("configuration des familles natives", () => {
 describe("familles natives servies par l'hôte", () => {
   it("HTTP : /mcp/<native> servi par l'hôte (jeton exigé, identité du jeton avant `_meta`) ; /mcp/<non servie> refusé (503)", async () => {
     appels.length = 0;
-    const retour = surchargerConfig({ LOCAL_MCP_CLIENT_TOKENS: { "cli-alice": "alice" } });
+    const retour = overrideConfig({ LOCAL_MCP_CLIENT_TOKENS: { "cli-alice": "alice" } });
     ouverts.push({ fermer: async () => retour() });
     const { base } = await hote();
     const todo = await client(base, "/mcp/todo");
@@ -221,14 +221,14 @@ describe("familles natives servies par l'hôte", () => {
 
   it("/health et /manifest ne comptent que les familles natives ; SSE annoncé par famille native ; retirer une famille de families la retire du service", async () => {
     const { h } = await hote();
-    const ctx = { tc: h.composition.tc, natif: h.composition.natif };
-    expect(sante(ctx)).toMatchObject({
+    const ctx = { tc: h.composition.tc, native: h.composition.native };
+    expect(health(ctx)).toMatchObject({
       families: ["todo"],
       tools: 2,
       transports: ["http", "sse"],
       sse_path: "/sse",
     });
-    const m = manifeste(ctx, "http", "https://th.lan");
+    const m = buildManifest(ctx, "http", "https://th.lan");
     expect(m["families"]).toEqual({ todo: 2 });
     expect(m["endpoints"]).toMatchObject({
       todo: { http: "https://th.lan/mcp/todo", sse: "https://th.lan/sse/todo" },
@@ -239,11 +239,11 @@ describe("familles natives servies par l'hôte", () => {
     const mi = await h.app.inject({ method: "GET", url: "/manifest", headers: entetes() });
     expect((mi.json() as { config: Dict }).config["familles_natives"]).toEqual(["todo"]);
     const env: NodeJS.ProcessEnv = {};
-    appliquerEnvironnement(h.composition.tc, env);
+    applyEnvironment(h.composition.tc, env);
     expect(env).not.toHaveProperty("LOCAL_MCP_TOOL_FAMILIES");
 
     const retiree = await hote({ families: ["fs"] });
-    expect(retiree.h.composition.natif).toBeNull();
+    expect(retiree.h.composition.native).toBeNull();
     const todo = await fetch(`${retiree.base}/mcp/todo`, {
       method: "POST",
       headers: { authorization: `Bearer ${SVC}`, "content-type": "application/json" },

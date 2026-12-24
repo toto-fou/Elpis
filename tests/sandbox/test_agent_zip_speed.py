@@ -31,7 +31,7 @@ class _Agent:
         (self.work / "d" / "small-random.bin").write_bytes(os.urandom(10_000))
         (self.work / "d" / "empty.txt").write_bytes(b"")
         self.socket = str(self.folder / "a.sock")
-        self.srv = S.servir(str(self.work), self.socket)
+        self.srv = S.serve(str(self.work), self.socket)
         threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
 
     def client(self) -> httpx.Client:
@@ -87,8 +87,8 @@ def test_incompressible_head_stored_rest_deflated_level_1(agent):
 def test_frames_stay_bounded_and_whole_blocks_pass_as_is(agent):
     _, frames = _zip_of(agent)
     sizes = [len(body) for kind, body in frames if kind == "D"]
-    assert max(sizes) <= 2 * S._BLOC
-    assert sizes.count(S._BLOC) >= 2                     # stored 1 MiB blocks sent on their own
+    assert max(sizes) <= 2 * S._BLOCK
+    assert sizes.count(S._BLOCK) >= 2                     # stored 1 MiB blocks sent on their own
     assert frames[0][0] == "J" and frames[-1][0] == "J"
 
 
@@ -119,10 +119,10 @@ def _member(tmp_path: Path, content: bytes, announced: int) -> tuple:
     w = S._Zip(sink)
     fd = os.open(p, os.O_RDONLY)
     try:
-        result = w.fichier("f.bin", fake, fd)
+        result = w.file("f.bin", fake, fd)
     finally:
         os.close(fd)
-    w.fermer()
+    w.close()
     return result, zipfile.ZipFile(io.BytesIO(bytes(sink.data)))
 
 
@@ -146,7 +146,7 @@ def test_unreadable_head_is_reported_and_the_zip_stays_valid(tmp_path, monkeypat
     monkeypatch.setattr(S.os, "read", failing_read)
     (n, error), z = _member(tmp_path, b"x" * 100, 100)
     monkeypatch.setattr(S.os, "read", real_read)
-    assert n == 0 and error == S._refus_os(OSError(errno.EIO, "I/O error")).code
+    assert n == 0 and error == S._os_refusal(OSError(errno.EIO, "I/O error")).code
     assert z.testzip() is None and z.read("f.bin") == b""
 
 
@@ -174,12 +174,12 @@ def _dechunk(raw: bytes) -> bytes:
 
 def test_small_frame_in_one_write_large_body_written_without_copy():
     wfile = _Wfile()
-    out = S._Sortie(wfile)
+    out = S._Output(wfile)
     out.json({"start": True})
-    big = os.urandom(S._BLOC)
+    big = os.urandom(S._BLOCK)
     out.write(big)
     out.write(b"tail")
-    out.fermer()
+    out.finish()
     assert len(wfile.writes[0]) < 64                    # the JSON frame: one write
     assert big in wfile.writes                          # the whole block: written as is
     frames = _frames(_dechunk(b"".join(wfile.writes)))

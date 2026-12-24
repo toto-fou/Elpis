@@ -10,7 +10,7 @@ import { LLAMA_TOOL_SERIAL_PREFIXES } from "../../src/llm/constantes";
 import {
   allToolNames,
   categorize,
-  cheminCacheCategories,
+  categoriesCachePath,
   extractAnnotations,
   extractCategory,
   extractPolicy,
@@ -22,7 +22,7 @@ import {
   isHidden,
   normalizeDescriptor,
   registrySource,
-  reinitialiserRegistre,
+  resetRegistry,
   toolInfo,
   toolPolicy,
   toolsDeniedFor,
@@ -146,7 +146,7 @@ describe("registre des catégories et traits des outils (enregistrements)", () =
   });
 
   it("traits d'un objet de list_tools()", () => {
-    reinitialiserRegistre({ cheminCache: path.join(DOSSIER_MOTEUR, "traits", "cache.json") });
+    resetRegistry({ cachePath: path.join(DOSSIER_MOTEUR, "traits", "cache.json") });
     for (const t of v.traits_objets)
       expect(traits(t.nom, t.outil), JSON.stringify(t.outil)).toEqual(t.valeur);
   });
@@ -154,7 +154,7 @@ describe("registre des catégories et traits des outils (enregistrements)", () =
   for (const scenario of v.scenarios) {
     it(`scénario ${scenario.nom}`, () => {
       const fichier = path.join(DOSSIER_MOTEUR, scenario.nom, "user_db", ".tool_categories_cache.json");
-      reinitialiserRegistre({ cheminCache: fichier });
+      resetRegistry({ cachePath: fichier });
       installerManifesteMcp({ defaultOnCategories: () => [] });
       for (const etat of scenario.etapes) {
         const etape = etat.etape;
@@ -164,7 +164,7 @@ describe("registre des catégories et traits des outils (enregistrements)", () =
         } else if (etape !== "initial" && etape[0] === "cache") {
           mkdirSync(path.dirname(fichier), { recursive: true });
           writeFileSync(fichier, etape[1], "utf-8");
-          reinitialiserRegistre();
+          resetRegistry();
         } else if (etape !== "initial") {
           const actives = etape[1];
           installerManifesteMcp({
@@ -185,18 +185,18 @@ describe("cache disque partagé avec l'admin", () => {
 
   it("écrit un JSON complet par renommage, sans temporaire laissé", () => {
     const dossier = path.join(DOSSIER_MOTEUR, "ecriture");
-    reinitialiserRegistre({ cheminCache: path.join(dossier, "sous", "cache.json") });
+    resetRegistry({ cachePath: path.join(dossier, "sous", "cache.json") });
     for (let i = 0; i < 20; i++) ingestTools([outil(`a${i}`, "fs"), outil(`b${i}`, "git")], `s${i % 3}`);
-    expect(cheminCacheCategories()).toBe(path.join(dossier, "sous", "cache.json"));
+    expect(categoriesCachePath()).toBe(path.join(dossier, "sous", "cache.json"));
     expect(readdirSync(path.join(dossier, "sous"))).toEqual(["cache.json"]);
-    expect(JSON.parse(readFileSync(cheminCacheCategories(), "utf-8")).source).toBe("live");
+    expect(JSON.parse(readFileSync(categoriesCachePath(), "utf-8")).source).toBe("live");
   });
 
   it("un process sans pool lit le cache d'un autre, mémorisé 5 s", () => {
     const fichier = path.join(DOSSIER_MOTEUR, "ttl", "cache.json");
-    reinitialiserRegistre({ cheminCache: fichier });
+    resetRegistry({ cachePath: fichier });
     ingestTools([outil("x", "fs")]);
-    reinitialiserRegistre();
+    resetRegistry();
     let maintenant = 1_000_000;
     vi.spyOn(Date, "now").mockImplementation(() => maintenant);
     expect(categorize("x")).toBe("fs");
@@ -211,7 +211,7 @@ describe("cache disque partagé avec l'admin", () => {
     const fichier = path.join(DOSSIER_MOTEUR, "illisible", "cache.json");
     mkdirSync(path.dirname(fichier), { recursive: true });
     writeFileSync(fichier, "{tronqué");
-    reinitialiserRegistre({ cheminCache: fichier });
+    resetRegistry({ cachePath: fichier });
     expect(registrySource()).toBe("empty");
     expect(getToolCategoriesDict()).toEqual({});
     expect(toolsDeniedFor("subagent", ["ask_user"])).toEqual(new Set(["ask_user"]));
@@ -226,7 +226,7 @@ describe("catégorie servie par deux services intégrés", () => {
       ["elpis-skill", "elpis-skill-run"],
       ["elpis-skill-run", "elpis-skill"],
     ]) {
-      reinitialiserRegistre({ cheminCache: path.join(DOSSIER_MOTEUR, "deux-sources", "cache.json") });
+      resetRegistry({ cachePath: path.join(DOSSIER_MOTEUR, "deux-sources", "cache.json") });
       const lots: Record<string, Dict[]> = {
         "elpis-skill": [outil("skill_save", "skill"), outil("ask_user", "skill")],
         "elpis-skill-run": [outil("skill_run_script", "skill"), outil("read_file", "fs")],
@@ -239,7 +239,7 @@ describe("catégorie servie par deux services intégrés", () => {
   });
 
   it("un service qui se relit remplace sa seule part de la catégorie", () => {
-    reinitialiserRegistre({ cheminCache: path.join(DOSSIER_MOTEUR, "deux-sources-relu", "cache.json") });
+    resetRegistry({ cachePath: path.join(DOSSIER_MOTEUR, "deux-sources-relu", "cache.json") });
     ingestTools([outil("skill_save", "skill"), outil("ask_user", "skill")], "elpis-skill");
     ingestTools([outil("skill_run_script", "skill")], "elpis-skill-run");
     ingestTools([outil("skill_save", "skill")], "elpis-skill");
@@ -262,7 +262,7 @@ describe("cache file with values nothing writes", () => {
     const fichier = path.join(DOSSIER_MOTEUR, `illisible-${++counter}`, "cache.json");
     mkdirSync(path.dirname(fichier), { recursive: true });
     writeFileSync(fichier, typeof content === "string" ? content : JSON.stringify(content));
-    reinitialiserRegistre({ cheminCache: fichier });
+    resetRegistry({ cachePath: fichier });
     return getRegistry();
   }
   let counter = 0;

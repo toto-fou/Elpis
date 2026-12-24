@@ -3,7 +3,7 @@
 import { config } from "@elpis/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { dossierAutorite, pwOwnerPath, pwOwnersDir } from "../src";
+import { authorityDir, pwOwnerPath, pwOwnersDir } from "../src";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -31,6 +31,6 @@ describe("relay certificate authority: ELPIS_BROWSER_CA_DIR (trimmed), else <dat
     [undefined, `${config.DATA_DIR}/user_db/browser-relay-ca`],
   ])("%j → %j", (value, expected) => {
     vi.stubEnv("ELPIS_BROWSER_CA_DIR", value);
-    expect(dossierAutorite()).toBe(expected);
+    expect(authorityDir()).toBe(expected);
   });
 });

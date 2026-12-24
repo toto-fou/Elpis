@@ -16,15 +16,15 @@ import path from "node:path";
 
 import { ecrireZip } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { AgentClient } from "../src/files";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { creerAppToolhost } from "../src/app";
-import { RAPPEL_ABSENT } from "../src/files/commun";
-import { attendreTachesOffice, cacheRoot, oublierElagages } from "../src/office/apercu";
+import { NO_CALLBACK } from "../src/files/common";
+import { drainOfficeTasks, cacheRoot, resetPruneTimes } from "../src/office/preview";
 import {
   acquireFirst,
   buildArgv,
@@ -142,11 +142,11 @@ beforeEach(async () => {
   chmodSync(soffice, 0o755);
   process.env["APP_OFFICE_CACHE_DIR"] = path.join(dossier, "cache");
   process.env["APP_SOFFICE_BIN"] = soffice;
-  restaurer = surchargerConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
+  restaurer = overrideConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
   config({ office_preview: { isolation: "none" } });
   surchargerDossierVerrous(path.join(dossier, "locks"));
   surchargerLanceur(lanceurFactice);
-  oublierElagages();
+  resetPruneTimes();
   Object.assign(etat, { appels: [], mode: "ok", delai: 0, pages: null });
   racineCompte = work;
   const agent = new AgentClient(bac);
@@ -157,7 +157,7 @@ beforeEach(async () => {
         nom: "office",
         routes: routesOffice({
           bac: { racine: async () => racineCompte, agent: async () => agent },
-          rappel: RAPPEL_ABSENT,
+          rappel: NO_CALLBACK,
           journal: journalMuet,
         }),
       },
@@ -167,7 +167,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await attendreTachesOffice();
+  await drainOfficeTasks();
   await app.close();
   surchargerLanceur(null);
   surchargerDossierVerrous(null);
@@ -232,7 +232,7 @@ describe.skipIf(!PYTHON)("routes des aperçus Office (agent Python sans conteneu
 
   it("a relative cache folder of config.json starts from the data folder", () => {
     delete process.env["APP_OFFICE_CACHE_DIR"];
-    onTestFinished(surchargerConfig({ DATA_DIR: dossier }));
+    onTestFinished(overrideConfig({ DATA_DIR: dossier }));
     config({ office_preview: { cache_dir: "previews" } });
     expect(cacheRoot()).toBe(path.join(dossier, "previews"));
   });
@@ -373,7 +373,7 @@ describe.skipIf(!PYTHON)("routes des aperçus Office (agent Python sans conteneu
     const r = await preparer("docs/Rapport final.docx");
     const pages = r.corps["pages"] as Dict;
     expect([pages["count"], pages["partial"]]).toEqual([2, true]);
-    await attendreTachesOffice();
+    await drainOfficeTasks();
     const encore = (await preparer("docs/Rapport final.docx")).corps["pages"] as Dict;
     expect([encore["count"], encore["partial"], encore["truncated"]]).toEqual([5, false, false]);
     expect(String(encore["url"]).endsWith("?r=1")).toBe(true);

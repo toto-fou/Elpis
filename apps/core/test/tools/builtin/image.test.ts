@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -53,13 +53,13 @@ function configure(image: Dict = {}): void {
 
 beforeAll(async () => {
   folder = mkdtempSync(join(tmpdir(), "elpis-image-tool-"));
-  restore = surchargerConfig({
+  restore = overrideConfig({
     DB_PATH: join(folder, "user_db", "app.db"),
     CONFIG_JSON_PATH: join(folder, "config.json"),
   });
   reglerJournalPourTests({ dossier: join(folder, "runs"), balayage: false });
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   brancherLlm(t.base);
   await t.base.run(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES('alice','s','h',0,0)",

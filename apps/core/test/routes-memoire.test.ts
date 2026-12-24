@@ -7,17 +7,17 @@ import { dirname, join } from "node:path";
 
 import { getUsernameById } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { invalidateConfigCache, reinitialiserCaches, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, resetCaches, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import type { Base, Valeur } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { upsertChat } from "../src/chat/stockage";
-import { composer } from "../src/composition";
+import { composeCore } from "../src/composition";
 import { creerFamilleAx } from "../src/memory/http-routes";
 import { creerFamilleMemoire } from "../src/memory/routes";
 import {
@@ -137,7 +137,7 @@ describe("mémoire AX : fonctions pures", () => {
 
   it("URL normalisées selon la config (alias de port, IP privées, toute IPv4, config invalide)", () => {
     const d = mkdtempSync(join(tmpdir(), "elpis-ax-url-"));
-    const restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(d, "config.json") });
+    const restaurer = overrideConfig({ CONFIG_JSON_PATH: join(d, "config.json") });
     try {
       V.configs.forEach((cfg, i) => {
         writeFileSync(join(d, "config.json"), JSON.stringify(cfg));
@@ -162,18 +162,18 @@ describe.each(MOTEURS)("routes de la mémoire et de la mémoire AX (%s)", (moteu
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await peupler(t.base);
     racine = mkdtempSync(join(tmpdir(), "elpis-memoire-routes-"));
     ecrireFichiers(join(racine, "memoire"), V.fichiers);
     writeFileSync(join(racine, "config.json"), JSON.stringify(V.config));
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       MEMORY_DIR: join(racine, "memoire"),
       CONFIG_JSON_PATH: join(racine, "config.json"),
       MEMORY_MD_CHAR_LIMIT: 2200,
       USER_MD_CHAR_LIMIT: 1375,
     });
-    reinitialiserCaches();
+    resetCaches();
     let n = 0xa1;
     remettreJournal = memoryJournal.reglerJournalPourTests({
       jeton: () => (n++).toString(16).padStart(8, "0"),
@@ -185,7 +185,7 @@ describe.each(MOTEURS)("routes de la mémoire et de la mémoire AX (%s)", (moteu
     vi.useRealTimers();
     remettreJournal();
     restaurer();
-    reinitialiserCaches();
+    resetCaches();
     await app.close();
     await t.fermer();
     rmSync(racine, { recursive: true, force: true });
@@ -247,20 +247,20 @@ describe("gardes, index des sessions et écarts assumés", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await peupler(t.base);
     racine = mkdtempSync(join(tmpdir(), "elpis-memoire-gardes-"));
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       MEMORY_DIR: join(racine, "m"),
       CONFIG_JSON_PATH: join(racine, "absent.json"),
     });
-    reinitialiserCaches();
+    resetCaches();
     app = await appMemoire(t.base);
   });
 
   afterAll(async () => {
     restaurer();
-    reinitialiserCaches();
+    resetCaches();
     await app.close();
     await t.fermer();
     rmSync(racine, { recursive: true, force: true });
@@ -315,7 +315,7 @@ describe("gardes, index des sessions et écarts assumés", () => {
         jetonService: () => "",
         revoquerOauth: async () => 0,
       };
-      await composer("main", t.base, journalMuet, dep);
+      await composeCore("main", t.base, journalMuet, dep);
       expect(await comptesMemoire().idUtilisateur("bob")).toBe(V.ids["bob"]);
       expect(await comptesMemoire().idUtilisateur("inconnu")).toBeNull();
       await indexSessions().indexerMessage({
@@ -333,7 +333,7 @@ describe("gardes, index des sessions et écarts assumés", () => {
     } finally {
       if (remettre === undefined) delete process.env["ELPIS_AUDIT_DIR"];
       else process.env["ELPIS_AUDIT_DIR"] = remettre;
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       rmSync(audit, { recursive: true, force: true });
     }
   });

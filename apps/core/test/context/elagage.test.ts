@@ -2,7 +2,7 @@
 /** apps/core/test/context/elagage.test.ts — élagage, hygiène et budget dur rejoués sur les vecteurs enregistrés (historiques générés). */
 import { readFileSync } from "node:fs";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { describe, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
 
@@ -297,7 +297,7 @@ describe("budget dur, sélection des marques, pipeline par itération", () => {
   it("sélection des sorties à marquer", async () => {
     for (const [n, s] of V.async.selections.entries()) {
       const b = V.async.budgets[s.messages_de]!;
-      const restaurer = surchargerConfig(s.reglages as Parameters<typeof surchargerConfig>[0]);
+      const restaurer = overrideConfig(s.reglages as Parameters<typeof overrideConfig>[0]);
       try {
         const cles = await selectPruneKeys(b.messages, { ctxSize: b.ctx, alreadyMarked: s.deja });
         expect([n, s.reglages, cles]).toStrictEqual([n, s.reglages, s.cles]);

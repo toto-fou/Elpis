@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 
 import { vi } from "vitest";
 
-import { ClientRappel } from "../src/rappel";
+import { CallbackClient } from "../src/callback";
 import { journalMuet, SVC } from "./aides";
 
 export interface RappelRow {
@@ -21,25 +21,25 @@ const ACCOUNT = { user_id: 1, username: "u" };
 const SIGNED = { ...ACCOUNT, chat_id: "c" };
 const URL_GIT = "https://h/r.git";
 
-const CALLS: Record<string, (c: ClientRappel) => Promise<unknown>> = {
+const CALLS: Record<string, (c: CallbackClient) => Promise<unknown>> = {
   introspect: (c) => c.introspectToken("ept_x"),
-  identity: async (c) => [await c.identityForUsername("u"), await c.compteRefuse("u")],
-  compteParNom: (c) => c.compteParNom("u"),
+  identity: async (c) => [await c.identityForUsername("u"), await c.isAccountRefused("u")],
+  compteParNom: (c) => c.accountByName("u"),
   scopes: (c) => c.connectorScopes(ACCOUNT),
-  saveCredential: (c) => c.enregistrerIdentifiantGit(ACCOUNT, URL_GIT, "u", "tok"),
-  importAncien: (c) => c.importAncien(ACCOUNT, Buffer.from("x")),
+  saveCredential: (c) => c.saveGitCredential(ACCOUNT, URL_GIT, "u", "tok"),
+  importAncien: (c) => c.importLegacy(ACCOUNT, Buffer.from("x")),
   ouvrirPr: (c) =>
-    c.ouvrirPr(ACCOUNT, { remote_url: URL_GIT, head: "h", base: "b", title: "t", body: "b", draft: false }),
-  jobs: (c) => c.jobsDuCompte(ACCOUNT, null),
-  resolveSecret: (c) => c.resoudreSecret(SIGNED, { usage: "web-login", origin: "https://o" }),
-  matchSecrets: (c) => c.secretsApplicables(SIGNED, { origin: "https://o" }),
-  tripwire: (c) => c.declencheur(SIGNED, "n"),
+    c.openPr(ACCOUNT, { remote_url: URL_GIT, head: "h", base: "b", title: "t", body: "b", draft: false }),
+  jobs: (c) => c.accountJobs(ACCOUNT, null),
+  resolveSecret: (c) => c.resolveSecret(SIGNED, { usage: "web-login", origin: "https://o" }),
+  matchSecrets: (c) => c.matchingSecrets(SIGNED, { origin: "https://o" }),
+  tripwire: (c) => c.tripwire(SIGNED, "n"),
   importAx: (c) =>
-    c.importerAx(ACCOUNT, [
+    c.importAx(ACCOUNT, [
       { site: "a", username: "u", password: "p" },
       { site: "b", username: "u", password: "p" },
     ]),
-  anchor: (c) => c.ancre(ACCOUNT, "t", "q"),
+  anchor: (c) => c.anchor(ACCOUNT, "t", "q"),
 };
 
 /** One core on a free port answering `path` with the row's reply; the client calls twice, 6 s apart (the short cache keeps a found value, not an empty one). */
@@ -56,7 +56,7 @@ export async function playRow(row: RappelRow): Promise<{ result: unknown; hits: 
     });
   });
   await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
-  const client = new ClientRappel({
+  const client = new CallbackClient({
     appUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`,
     jeton: SVC,
     journal: journalMuet,

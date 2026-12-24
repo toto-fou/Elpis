@@ -10,7 +10,7 @@ import {
   getDesktopTargets,
   invalidateConfigCache,
   reloadDesktopConfigFromDisk,
-  surchargerConfig,
+  overrideConfig,
 } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -26,7 +26,7 @@ let n = 0;
 
 beforeAll(() => {
   dir = mkdtempSync(path.join(tmpdir(), "elpis-rest-readers-"));
-  restore = surchargerConfig({
+  restore = overrideConfig({
     CONFIG_JSON_PATH: path.join(dir, "config.json"),
     DB_PATH: path.join(dir, "app.db"),
   });

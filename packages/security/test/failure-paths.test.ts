@@ -8,11 +8,11 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
-  arreterAudit,
-  avantArretAudit,
+  stopAudit,
+  beforeAuditStop,
   configureAudit,
-  jsonDetailsRapide,
-  oublierConfigurationAudit,
+  fastJsonDetails,
+  forgetAuditConfiguration,
 } from "../src/audit";
 import { fsyncDirectory } from "../src/fsync-directory";
 import { userIdFor, usernameFor, userNetworkProfileId, verify } from "../src/identite";
@@ -187,13 +187,13 @@ describe("filesystem fallbacks are traced", () => {
 describe("audit writer stop", () => {
   it("a failing before-stop callback is warned about and the end line is still written", () => {
     const lines = capturerJournal();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     const audit = join(dir, "audit");
     configureAudit({ auditDir: audit, hmacKeyPath: join(dir, "absent"), maintenant: () => 1 });
-    const off = avantArretAudit(() => {
+    const off = beforeAuditStop(() => {
       throw new Error("callback failed");
     });
-    arreterAudit();
+    stopAudit();
     off();
     const file = readdirSync(audit)[0] ?? "";
     expect(readFileSync(join(audit, file), "utf-8")).toContain('"audit.writer.stop"');
@@ -202,13 +202,13 @@ describe("audit writer stop", () => {
 
   it("a cancelled before-stop callback still lets the end line be written and the file closed", () => {
     capturerJournal();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     const audit = join(dir, "audit");
     configureAudit({ auditDir: audit, hmacKeyPath: join(dir, "absent"), maintenant: () => 1 });
-    const off = avantArretAudit(() => {
+    const off = beforeAuditStop(() => {
       throw new DOMException("cancelled", "AbortError");
     });
-    expect(() => arreterAudit()).toThrow();
+    expect(() => stopAudit()).toThrow();
     off();
     const file = readdirSync(audit)[0] ?? "";
     expect(readFileSync(join(audit, file), "utf-8")).toContain('"audit.writer.stop"');
@@ -216,7 +216,7 @@ describe("audit writer stop", () => {
 
   it("details outside the simple domain take the slow path with no failure log", () => {
     const lines = capturerJournal();
-    expect(jsonDetailsRapide({ when: new Date(0) })).toBeNull();
+    expect(fastJsonDetails({ when: new Date(0) })).toBeNull();
     expect(lines).toEqual([]);
   });
 });

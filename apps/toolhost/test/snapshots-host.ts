@@ -16,8 +16,8 @@ import { definirFabriqueAgent, resetUserSandboxCache } from "@elpis/sandbox";
 import type { AgentBac, ArchiveAgent, ArchiveCounts, ExtractReport } from "@elpis/sandbox";
 import { creerFauxDocker } from "@elpis/sandbox/test";
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { creerIdentite, IDENTITY_HEADER, oublierConfigurationAudit, sign } from "@elpis/security";
+import { overrideConfig } from "@elpis/config";
+import { creerIdentite, IDENTITY_HEADER, forgetAuditConfiguration, sign } from "@elpis/security";
 import { vi } from "vitest";
 
 import { hoteTest, SVC } from "./aides";
@@ -82,12 +82,12 @@ export async function play(host: HoteTest, spec: Spec): Promise<Played> {
   vi.stubEnv("FAUX_DOCKER", docker.etat);
   vi.stubEnv("ELPIS_AUDIT_DIR", path.join(tmp, "audit"));
   for (const [k, v] of Object.entries(spec.env ?? {})) vi.stubEnv(k, v);
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   writeFileSync(
     path.join(tmp, "config.json"),
     JSON.stringify(spec.max === undefined ? {} : { app: { sandbox_max_snapshots: spec.max } }),
   );
-  const restore = surchargerConfig({
+  const restore = overrideConfig({
     SANDBOX_DIR: path.join(tmp, "sb"),
     CONFIG_JSON_PATH: path.join(tmp, "config.json"),
   });
@@ -178,7 +178,7 @@ export async function play(host: HoteTest, spec: Spec): Promise<Played> {
   } finally {
     definirFabriqueAgent(null);
     resetUserSandboxCache();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     restore();
     vi.unstubAllEnvs();
     rmSync(tmp, { recursive: true, force: true });

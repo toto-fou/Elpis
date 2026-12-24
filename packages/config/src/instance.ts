@@ -4,27 +4,27 @@ import path from "node:path";
 
 import { realpathLenient } from "@elpis/common";
 
-import { readJsonFile, resolveConfigJsonPath } from "./brut";
+import { readJsonFile, resolveConfigJsonPath } from "./raw";
 import type { ConfigFile } from "./config-file-schema";
-import { calculerReglages, propagerEnv } from "./reglages";
-import type { Reglages } from "./reglages";
+import { computeSettings, propagateEnv } from "./settings";
+import type { Settings } from "./settings";
 
 /** Racine du dépôt : `ELPIS_RACINE`, sinon trois niveaux au-dessus de ce fichier (`packages/config/src`). */
 export function racineDepot(): string {
   return realpathLenient(process.env["ELPIS_RACINE"] || path.resolve(import.meta.dirname, "..", "..", ".."));
 }
 
-function calculerDepuisProcessus(): { reglages: Reglages; file: ConfigFile } {
+function calculerDepuisProcessus(): { reglages: Settings; file: ConfigFile } {
   const racine = racineDepot();
   const cheminConfig = resolveConfigJsonPath(process.env, racine);
-  const { reglages, file } = calculerReglages(process.env, readJsonFile(cheminConfig), racine, cheminConfig);
-  propagerEnv(process.env, reglages);
+  const { reglages, file } = computeSettings(process.env, readJsonFile(cheminConfig), racine, cheminConfig);
+  propagateEnv(process.env, reglages);
   return { reglages, file };
 }
 
 const initial = calculerDepuisProcessus();
 
-export const config: Reglages = initial.reglages;
+export const config: Settings = initial.reglages;
 
 let bootView: ConfigFile = initial.file;
 

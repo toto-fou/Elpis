@@ -6,8 +6,8 @@ import { chmodSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { brancherGardeUrl } from "@elpis/mcp";
@@ -33,10 +33,10 @@ afterAll(() => brancherGardeUrl(null));
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "elpis-collision-"));
   chmodSync(dir, 0o700);
-  restoreConfig = surchargerConfig({});
+  restoreConfig = overrideConfig({});
   reglerJournalPourTests({ dossier: join(dir, "runs"), balayage: false });
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   for (const nom of ["alice", "bob"])
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES(?, 's', 'h', 0, 0)",

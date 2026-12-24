@@ -15,10 +15,10 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { appelDocker, PATH_COMPTE, resetUserSandboxCache } from "@elpis/sandbox";
+import { callDocker, ACCOUNT_PATH, resetUserSandboxCache } from "@elpis/sandbox";
 import { HttpError } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -119,13 +119,13 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
     // Bacs des autres groupes oubliés : leur client docker vise un faux binaire déjà retiré.
     resetUserSandboxCache();
     writeFileSync(path.join(dossier, "config.json"), "{}");
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       SANDBOX_DIR: path.join(dossier, "sb"),
       CONFIG_JSON_PATH: path.join(dossier, "config.json"),
     });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
-    h = await hoteTest(configTest(), { base: t.base });
+    await initDb(t.base);
+    h = await hoteTest(configTest(), { db: t.base });
     await h.app.listen({ port: 0, host: "127.0.0.1" });
     port = (h.app.server.address() as AddressInfo).port;
   });
@@ -133,7 +133,7 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
   afterEach(() => {
     docker.poser("arrete", false);
     installerUsageTerminal(null);
-    h.composition.terminaux.tuerTout();
+    h.composition.terminals.tuerTout();
   });
 
   afterAll(async () => {
@@ -184,7 +184,7 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
     const c = await connecter(port, "/ws/terminal");
     expect(await c.fin).toBe(1011);
     expect(c.textes).toEqual([]);
-    expect(h.composition.terminaux.taille).toBe(0);
+    expect(h.composition.terminals.taille).toBe(0);
   });
 
   it("WebSocket : accueil, argv du PTY (sous l'UID du compte, jamais root ni setpriv), écho, taille, ping ; reconnexion et fin du shell", async () => {
@@ -193,7 +193,7 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
     expect(await accueil(a)).toEqual({ type: "hello", fresh_shell: true });
     expect(docker.argvPty()[0]).toEqual(construireCommandePty("elpis-sb-hugo").slice(1));
     expect(docker.argvPty()[0]?.slice(2, 4)).toEqual(["--user", PTY_EXEC_USER]);
-    expect(docker.argvPty()[0]).toContain(`PATH=${PATH_COMPTE}`);
+    expect(docker.argvPty()[0]).toContain(`PATH=${ACCOUNT_PATH}`);
     expect(docker.argvPty()[0]).not.toContain("setpriv");
     expect(docker.argvPty()[0]).not.toContain("0:0");
     a.ws.send(JSON.stringify({ op: "resize", rows: 33, cols: 101 }));
@@ -261,7 +261,7 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
       docker.poserGarde(reponse);
       const r = await frapper();
       expect([r.status, await r.json()]).toEqual([503, A_RELANCER]);
-      expect(h.composition.terminaux.taille).toBe(0);
+      expect(h.composition.terminals.taille).toBe(0);
     });
 
     describe("sudo refusé (executors.allow_sudo faux)", () => {
@@ -279,7 +279,7 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
           docker.poserGarde('false\nnull\n["no-new-privileges:false"]');
           const refus = await frapper();
           expect([refus.status, await refus.json()]).toEqual([503, A_RELANCER]);
-          expect(h.composition.terminaux.taille).toBe(0);
+          expect(h.composition.terminals.taille).toBe(0);
           docker.poserGarde('false\nnull\n["no-new-privileges:true"]');
           const ok = await frapper();
           expect([ok.status, await ok.json()]).toEqual([200, { ok: true }]);
@@ -301,7 +301,7 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
       docker.poser("garde-ko");
       const r = await frapper();
       expect([r.status, await r.json()]).toEqual([503, SANS_REPONSE]);
-      expect(h.composition.terminaux.taille).toBe(0);
+      expect(h.composition.terminals.taille).toBe(0);
     });
   });
 
@@ -323,7 +323,7 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
     expect(await kill.json()).toEqual({ ok: true });
     await s.fin;
     expect(s.texte().endsWith("data: [EOF]\n\n")).toBe(true);
-    const resultats = await Promise.all(Array.from({ length: 12 }, () => appelDocker(["version"], 5_000)));
+    const resultats = await Promise.all(Array.from({ length: 12 }, () => callDocker(["version"], 5_000)));
     expect(resultats.every((r) => r.code === 0)).toBe(true);
     expect((await fetch(`http://127.0.0.1:${port}/health`)).status).toBe(200);
     const c = await connecter(port, "/ws/terminal");
@@ -387,7 +387,7 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
     );
     const nomme = await connecter(port, `/ws/terminal/${ids[0] ?? ""}`, entetes(8, "lea"));
     expect(await accueil(nomme)).toEqual({ type: "hello", fresh_shell: true });
-    expect(h.composition.terminaux.duCompte(8).map((x) => x.sid)).toEqual([ids[0]]);
+    expect(h.composition.terminals.duCompte(8).map((x) => x.sid)).toEqual([ids[0]]);
     expect(await appel("DELETE", `/api/terminal/sessions/${ids[0] ?? ""}`)).toEqual({
       statut: 200,
       corps: { ok: true },
@@ -425,14 +425,14 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
     const b = await connecter(port, `/ws/terminal/${sid}`, entetes(10, "ana"));
     const autre = await connecter(port, "/ws/terminal", entetes(11, "bob"));
     await Promise.all([accueil(a), accueil(b), accueil(autre)]);
-    expect(h.composition.terminaux.duCompte(10)).toHaveLength(2);
+    expect(h.composition.terminals.duCompte(10)).toHaveLength(2);
     a.ws.close(4001, "session expired");
-    await attendre(() => h.composition.terminaux.duCompte(10).length === 0);
+    await attendre(() => h.composition.terminals.duCompte(10).length === 0);
     expect(await b.fin).toBe(1000);
-    expect(h.composition.terminaux.duCompte(11)).toHaveLength(1);
+    expect(h.composition.terminals.duCompte(11)).toHaveLength(1);
     autre.ws.close(1000);
     await autre.fin;
-    expect(h.composition.terminaux.duCompte(11)).toHaveLength(1);
+    expect(h.composition.terminals.duCompte(11)).toHaveLength(1);
   });
 
   it("4001 reçu pendant la création du PTY : les PTY du compte sont tués dès qu'il existe", async () => {
@@ -454,9 +454,9 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
       const c = await connecter(port, "/ws/terminal", entetes(13, "ida"));
       c.ws.close(4001, "session expired");
       expect(await vivant.fin).toBe(1000);
-      await attendre(() => h.composition.terminaux.duCompte(13).length === 0, 5_000);
+      await attendre(() => h.composition.terminals.duCompte(13).length === 0, 5_000);
       await new Promise((ok) => setTimeout(ok, 1_500));
-      expect(h.composition.terminaux.duCompte(13)).toEqual([]);
+      expect(h.composition.terminals.duCompte(13)).toEqual([]);
     } finally {
       docker.poser("lent", false);
     }
@@ -464,7 +464,7 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
 
   it("arrêt du process : WebSocket fermées en 1012, flux SSE terminé par [EOF], PTY tués", async () => {
     const cycle = new CycleDeVie(journalMuet);
-    const h2 = await hoteTest(configTest(), { base: t.base, cycle });
+    const h2 = await hoteTest(configTest(), { db: t.base, cycle });
     await h2.app.listen({ port: 0, host: "127.0.0.1" });
     const p2 = (h2.app.server.address() as AddressInfo).port;
     try {
@@ -477,7 +477,7 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
       await s.fin;
       expect(s.texte().endsWith("data: [EOF]\n\n")).toBe(true);
       await cycle.executerArrets(100, 2_000);
-      expect(h2.composition.terminaux.taille).toBe(0);
+      expect(h2.composition.terminals.taille).toBe(0);
     } finally {
       await h2.fermer();
     }
@@ -498,12 +498,12 @@ describe("terminal : registre, éviction, nettoyage, quota (PTY factices)", () =
     // Bacs des autres groupes oubliés : leur client docker vise un faux binaire déjà retiré.
     resetUserSandboxCache();
     writeFileSync(path.join(dossier, "config.json"), "{}");
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       SANDBOX_DIR: path.join(dossier, "sb"),
       CONFIG_JSON_PATH: path.join(dossier, "config.json"),
     });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
   });
 
   afterEach(() => {
@@ -520,9 +520,9 @@ describe("terminal : registre, éviction, nettoyage, quota (PTY factices)", () =
 
   it("plafond par compte : le PTY le plus inactif est évincé avant d'en créer un autre", async () => {
     const faux = lanceurFactice();
-    const h = await hoteTest(configTest(), { base: t.base, lanceurPty: faux.lanceur, maxPtyParCompte: 2 });
+    const h = await hoteTest(configTest(), { db: t.base, ptySpawner: faux.lanceur, maxPtyPerAccount: 2 });
     try {
-      const r = h.composition.terminaux;
+      const r = h.composition.terminals;
       const a = await r.obtenir(20, "a");
       const b = await r.obtenir(20, "b");
       await r.obtenir(21, "x");
@@ -639,9 +639,9 @@ describe("terminal : registre, éviction, nettoyage, quota (PTY factices)", () =
 
   it("créations : deux demandes simultanées, un seul PTY ; arrêt (session, compte, tout) pendant la création : rien de lancé", async () => {
     const faux = lanceurFactice();
-    const h = await hoteTest(configTest(), { base: t.base, lanceurPty: faux.lanceur });
+    const h = await hoteTest(configTest(), { db: t.base, ptySpawner: faux.lanceur });
     try {
-      const r = h.composition.terminaux;
+      const r = h.composition.terminals;
       const [a, b] = await Promise.all([r.obtenir(60, "x"), r.obtenir(60, "x")]);
       expect(a).toBe(b);
       expect(faux.crees).toHaveLength(1);
@@ -671,9 +671,9 @@ describe("terminal : registre, éviction, nettoyage, quota (PTY factices)", () =
 
   it("nettoyage : PTY inactif depuis plus de 30 min tué, lignes sans reconnexion depuis 7 jours purgées", async () => {
     const faux = lanceurFactice();
-    const h = await hoteTest(configTest(), { base: t.base, lanceurPty: faux.lanceur });
+    const h = await hoteTest(configTest(), { db: t.base, ptySpawner: faux.lanceur });
     try {
-      const r = h.composition.terminaux;
+      const r = h.composition.terminals;
       const vieux = await r.obtenir(30, "v");
       await r.obtenir(30, "n");
       vieux.lastIo = Date.now() / 1000 - 1801;
@@ -683,7 +683,7 @@ describe("terminal : registre, éviction, nettoyage, quota (PTY factices)", () =
         "INSERT INTO terminal_sessions (id, uid, tid, name, created_at, last_connected_at) VALUES (?, 30, NULL, 'x', ?, ?), (?, 30, NULL, 'y', ?, ?)",
         ["t_vieille", maintenant - 8 * 86400, maintenant - 8 * 86400, "t_recente", maintenant, maintenant],
       );
-      await h.composition.nettoyerTerminaux();
+      await h.composition.sweepTerminals();
       expect(r.duCompte(30).map((x) => x.sid)).toEqual(["n"]);
       expect((await t.base.all("SELECT id FROM terminal_sessions")).map((l) => l["id"])).toEqual([
         "t_recente",
@@ -697,7 +697,7 @@ describe("terminal : registre, éviction, nettoyage, quota (PTY factices)", () =
     Object.assign(reglagesWs, { ticMs: 20, intervalleQuotaS: 0 });
     const occupation = { octets: 0 };
     const faux = lanceurFactice();
-    const h = await hoteTest(configTest(), { base: t.base, lanceurPty: faux.lanceur });
+    const h = await hoteTest(configTest(), { db: t.base, ptySpawner: faux.lanceur });
     installerUsageTerminal(async () => occupation.octets);
     await h.app.listen({ port: 0, host: "127.0.0.1" });
     const p = (h.app.server.address() as AddressInfo).port;
@@ -723,16 +723,16 @@ describe("terminal : registre, éviction, nettoyage, quota (PTY factices)", () =
     let durci = true;
     let panne = false;
     const h = await hoteTest(configTest(), {
-      base: t.base,
-      lanceurPty: faux.lanceur,
-      reconcilierPty: async (uid, nom) => {
+      db: t.base,
+      ptySpawner: faux.lanceur,
+      reconcilePty: async (uid, nom) => {
         vus.push([uid, nom]);
         if (panne) throw new Error("recréation impossible");
         return durci;
       },
     });
     try {
-      const r = h.composition.terminaux;
+      const r = h.composition.terminals;
       docker.poserGarde('false\nnull\n["no-new-privileges:false"]');
       await expect(r.obtenir(60, "a")).rejects.toMatchObject({ statusCode: 503 });
       expect(faux.crees).toHaveLength(0);
@@ -757,7 +757,7 @@ describe("terminal : registre, éviction, nettoyage, quota (PTY factices)", () =
   it("quota (SSE) : sondé toutes les 33 trames, dépassement → avis, PTY tué, [EOF] ; plafond lu dans les réglages du compte", async () => {
     let mesure = 0;
     const faux = lanceurFactice();
-    const h = await hoteTest(configTest(), { base: t.base, lanceurPty: faux.lanceur });
+    const h = await hoteTest(configTest(), { db: t.base, ptySpawner: faux.lanceur });
     installerUsageTerminal(async (_u, _r, quota) => {
       mesure += 1;
       return quota + 1;
@@ -792,7 +792,7 @@ describe("base de l'hôte (baseHote) pour les sessions", () => {
     vi.stubEnv("PATH", `${docker.bin}${path.delimiter}${process.env["PATH"] ?? ""}`);
     resetUserSandboxCache();
     writeFileSync(path.join(dossier, "config.json"), "{}");
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       SANDBOX_DIR: path.join(dossier, "sb"),
       CONFIG_JSON_PATH: path.join(dossier, "config.json"),
       DB_BACKEND: "sqlite",
@@ -809,7 +809,7 @@ describe("base de l'hôte (baseHote) pour les sessions", () => {
 
   it("base non ouverte : sessions nommées en 500, WebSocket nommée en 1011, terminal par défaut utilisable ; ouverte au démarrage : sessions servies", async () => {
     const faux = lanceurFactice();
-    const h = await hoteTest(configTest(), { lanceurPty: faux.lanceur });
+    const h = await hoteTest(configTest(), { ptySpawner: faux.lanceur });
     await h.app.listen({ port: 0, host: "127.0.0.1" });
     const p = (h.app.server.address() as AddressInfo).port;
     try {

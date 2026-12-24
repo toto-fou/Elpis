@@ -14,7 +14,7 @@ import {
   splitStoredServers,
   prechaufferGardeUrl as prechauffer,
 } from "../src";
-import type { ConfigMcp, StoredServer } from "../src";
+import type { McpConfig, StoredServer } from "../src";
 import type { ContexteSecretMcp, EtatSecrets, FusionPerso, SecretsServeur } from "../src";
 import type { ActeurMcp } from "../src";
 
@@ -39,7 +39,7 @@ export function secretsPerso(
 export async function personalToConfig(
   raw: unknown,
   options: { confiance?: boolean; secrets?: SecretsServeur | null } = {},
-): Promise<ConfigMcp> {
+): Promise<McpConfig> {
   const e = readStoredServer(raw);
   return e === null ? {} : configDe(e, options);
 }

@@ -2,7 +2,7 @@
 /** apps/core/test/audit-log/catalogue-divers.test.ts — journal de sécurité des jetons personnels, du trafic LLM de la console et des refus de rôle de l'AX. */
 import { createUser, dependancesParDefaut, ligneUtilisateur } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -23,7 +23,7 @@ describe("journal de sécurité : jetons, trafic LLM, AX", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "root", "mdp-root", { isAdmin: 1 });
     await createUser(t.base, "bob", "mdp-bob", { isAdmin: 0 });
     j = journalDeTest();

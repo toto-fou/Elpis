@@ -20,7 +20,7 @@ afterAll(async () => {
 describe("registre des contrats de l'hôte d'outils", () => {
   it("chaque route sous contrat est montée par l'hôte avec la même méthode et le même chemin", () => {
     const montees = new Set(
-      h.composition.familles.flatMap((f) =>
+      h.composition.families.flatMap((f) =>
         f.routes.flatMap((r) =>
           (Array.isArray(r.methode) ? r.methode : [r.methode]).map((m) => `${m} ${r.chemin}`),
         ),

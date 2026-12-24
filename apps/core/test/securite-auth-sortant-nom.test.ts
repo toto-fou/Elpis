@@ -7,12 +7,12 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
-  clientHttps,
-  connexionTls,
-  ErreurSortant,
-  sansNomAlternatif,
-  verifierNomServeur,
-} from "../src/identity/sortant";
+  httpsClient,
+  openTlsConnection,
+  OutboundError,
+  lacksAlternativeName,
+  checkServerName,
+} from "../src/identity/outbound";
 import { creerFeuilleSpeciale } from "./conformite/pki-conformite";
 import { creerAutorite, creerFeuille, effacer, OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
 import type { Autorite, Feuille } from "./identity/pki-openssl";
@@ -43,22 +43,22 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("nom du serveur sortant : RFC 9525", () => 
     return (s.address() as AddressInfo).port;
   };
   const options = { juger: VERS_BOUCLE, caPem: "", magasin: [] as string[] };
-  const tls = async (port: number, hote: string): Promise<ErreurSortant | null> => {
+  const tls = async (port: number, hote: string): Promise<OutboundError | null> => {
     try {
-      const { socket } = await connexionTls(hote, port, { ...options, caPem: ca.cert });
+      const { socket } = await openTlsConnection(hote, port, { ...options, caPem: ca.cert });
       socket.destroy();
       return null;
     } catch (e) {
-      return e as ErreurSortant;
+      return e as OutboundError;
     }
   };
   const https = async (port: number, hote: string): Promise<string> => {
-    const c = clientHttps({ ...options, caPem: ca.cert });
+    const c = httpsClient({ ...options, caPem: ca.cert });
     try {
       await c.fetch(`https://${hote.includes(":") ? `[${hote}]` : hote}:${port}/`);
       return "accepte";
     } catch (e) {
-      return e instanceof ErreurSortant ? e.code : `autre:${String(e)}`;
+      return e instanceof OutboundError ? e.code : `autre:${String(e)}`;
     } finally {
       await c.fermer();
     }
@@ -74,7 +74,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("nom du serveur sortant : RFC 9525", () => 
     const port = await servir(f);
     const l = await tls(port, "idp.exemple.lan");
     expect(l?.code).toBe("nom_certificat");
-    expect(sansNomAlternatif(l)).toBe(true);
+    expect(lacksAlternativeName(l)).toBe(true);
     expect(await https(port, "idp.exemple.lan")).toBe("nom_certificat");
   });
 
@@ -116,7 +116,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("nom du serveur sortant : RFC 9525", () => 
 
 describe("nom du serveur sortant : subjectAltName tel que la plateforme l'écrit", () => {
   const juger = (hote: string, san: string | undefined): string => {
-    const e = verifierNomServeur(hote, { subject: { CN: hote }, subjectaltname: san } as never);
+    const e = checkServerName(hote, { subject: { CN: hote }, subjectaltname: san } as never);
     return e === undefined ? "accepte" : String((e as { code?: unknown }).code);
   };
 

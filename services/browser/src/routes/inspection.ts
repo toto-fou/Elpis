@@ -4,12 +4,12 @@
 import type { Application, Request, Response } from "express";
 
 import { VISION_WIDTH, writeScreenshot, callStep, visionRequested } from "../captures.ts";
-import type { ServiceContext } from "../contexte.ts";
-import { documentSansFragment } from "../evenements.ts";
-import { getAllFrames } from "../localisateur.ts";
-import { selecteurUnique, sourceDe } from "../page_util.ts";
-import type { Boite } from "../page_util.ts";
-import { BUDGET_GESTE_MS, intercepteurs } from "../requete.ts";
+import type { ServiceContext } from "../context.ts";
+import { documentWithoutFragment } from "../events.ts";
+import { getAllFrames } from "../locator.ts";
+import { uniqueSelector, sourceOf } from "../page_util.ts";
+import type { Box } from "../page_util.ts";
+import { GESTURE_BUDGET_MS, interceptors } from "../request.ts";
 import { compactConsole } from "../result_util.ts";
 
 /** Query of /smart_inspect. */
@@ -24,7 +24,7 @@ interface QueryInspect {
 }
 
 /** Arguments of the collection run in the page (and in each frame). */
-interface ArgsCollecte {
+interface CollectArgs {
   level: string;
   viewportOnly: boolean;
   maxItems: number;
@@ -33,7 +33,7 @@ interface ArgsCollecte {
 }
 
 /** Element read in the page: the form control fields are undefined on the other elements. */
-type Champ = Element &
+type Field = Element &
   Partial<Pick<HTMLInputElement, "type" | "value" | "disabled" | "checked" | "required">> &
   Partial<Pick<HTMLSelectElement, "options" | "multiple">> & { onclick?: unknown };
 
@@ -63,7 +63,7 @@ interface ItemInspect {
   value?: string;
   placeholder?: string | null;
   href?: string | null;
-  rect?: Boite;
+  rect?: Box;
   color?: string | null;
   bg?: string | null;
   selector_quality?: string;
@@ -72,12 +72,12 @@ interface ItemInspect {
 }
 
 // Vision image: 3 s at most, in what remains of the client's time minus a margin for the reply; below 300 ms, no image.
-const DELAI_VISION_MAX_MS = 3000;
-const DELAI_VISION_MIN_MS = 300;
-const MARGE_VISION_MS = 1000;
+const VISION_MAX_DELAY_MS = 3000;
+const VISION_MIN_DELAY_MS = 300;
+const VISION_MARGIN_MS = 1000;
 
 export function registerInspectRoutes(app: Application, ctx: ServiceContext): void {
-  const { getSession, autoSnapshot } = intercepteurs(ctx);
+  const { getSession, autoSnapshot } = interceptors(ctx);
   app.get(
     "/smart_inspect",
     getSession,
@@ -93,8 +93,8 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
         const includeFrames = req.query.include_frames === "true";
         const pierceShadow = req.query.pierce_shadow !== "false"; // default true
 
-        const collectFn = ({ level, viewportOnly, maxItems, pierceShadow, srcUnique }: ArgsCollecte) => {
-          const unique: typeof selecteurUnique = new Function(`return (${srcUnique})`)();
+        const collectFn = ({ level, viewportOnly, maxItems, pierceShadow, srcUnique }: CollectArgs) => {
+          const unique: typeof uniqueSelector = new Function(`return (${srcUnique})`)();
           function toHex(rgb: string) {
             const m = rgb?.match(/[\d.]+/g);
             if (!m || m.length < 3) return null;
@@ -287,12 +287,12 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             return "";
           }
           // A name of more than 80 characters is cut with "…" (never emptied): name=<start>… stays a target (prefix).
-          const borneNom = (t: string) => (t.length > 80 ? `${t.slice(0, 79)}…` : t);
-          function axName(el: Champ) {
+          const boundName = (t: string) => (t.length > 80 ? `${t.slice(0, 79)}…` : t);
+          function axName(el: Field) {
             // Accessible name, by priority: aria-label, aria-labelledby, associated <label>, text of the control, placeholder/title/alt.
             try {
               const al = el.getAttribute("aria-label");
-              if (al && al.trim()) return borneNom(al.trim().replace(/\s+/g, " "));
+              if (al && al.trim()) return boundName(al.trim().replace(/\s+/g, " "));
               const lb = el.getAttribute("aria-labelledby");
               if (lb) {
                 const txt = lb
@@ -303,23 +303,23 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
                   })
                   .filter(Boolean)
                   .join(" ");
-                if (txt) return borneNom(txt.replace(/\s+/g, " "));
+                if (txt) return boundName(txt.replace(/\s+/g, " "));
               }
               if (el.id) {
                 const lf = document.querySelector('label[for="' + el.id.replace(/[\\"]/g, "\\$&") + '"]');
-                if (lf && lf.textContent.trim()) return borneNom(lf.textContent.replace(/\s+/g, " ").trim());
+                if (lf && lf.textContent.trim()) return boundName(lf.textContent.replace(/\s+/g, " ").trim());
               }
               const wrap = el.closest("label");
               if (wrap && wrap.textContent.trim())
-                return borneNom(wrap.textContent.replace(/\s+/g, " ").trim());
+                return boundName(wrap.textContent.replace(/\s+/g, " ").trim());
               // The own text is the name of ANY control without a typed value, a <div role="combobox"> included.
               const tag = el.tagName.toLowerCase();
               const NO_OWN_TEXT = new Set(["input", "textarea", "select"]);
               if (!NO_OWN_TEXT.has(tag)) {
                 const t = (el.textContent || "").replace(/\s+/g, " ").trim();
-                if (t) return borneNom(t);
+                if (t) return boundName(t);
               }
-              return borneNom(
+              return boundName(
                 (
                   (el.getAttribute("placeholder") ||
                     el.getAttribute("title") ||
@@ -369,7 +369,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           const WIDGET_CLASS =
             /(^|\s)(gwt-|x-btn|x-grid|x-tool|x-tab|v-button|v-select|dijit|z-button|ui-button|ui-menu-item|mdc-button|mat-button|ant-btn|el-button|btn|button|clickable|link|menu-item|list-item|option|tab)/i;
 
-          function heuristicallyInteractive(el: Champ, cs: CSSStyleDeclaration) {
+          function heuristicallyInteractive(el: Field, cs: CSSStyleDeclaration) {
             if (cs.cursor === "pointer") return "cursor";
             if (typeof el.onclick === "function") return "onclick-prop";
             const cls = typeof el.className === "string" ? el.className : "";
@@ -379,9 +379,9 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
 
           const seen = new WeakSet<Element>();
           const interactives: ItemInspect[] = [];
-          const heuristicPool: { el: Champ; why: string }[] = [];
+          const heuristicPool: { el: Field; why: string }[] = [];
           let idx = 0;
-          const _semantic = Array.from(document.querySelectorAll<Champ>(interactiveQuery));
+          const _semantic = Array.from(document.querySelectorAll<Field>(interactiveQuery));
           // Open shadow roots, which querySelectorAll never crosses; Playwright does, so their targets stay usable.
           const _shadowHosts: Element[] = [];
           const _inShadow = new WeakMap<Element, string>(); // el → selector of the host
@@ -412,7 +412,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
                 if (!sr) continue;
                 _shadowHosts.push(host);
                 const hostSel = selUnique(host);
-                const inter = sr.querySelectorAll<Champ>(interactiveQuery);
+                const inter = sr.querySelectorAll<Field>(interactiveQuery);
                 for (const el of inter) {
                   if (!_inShadow.has(el)) {
                     _inShadow.set(el, hostSel);
@@ -472,7 +472,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             noteScrollable(el, cs);
           }
           // Only plausible containers are swept, and what already holds a semantic candidate is left out: a <div> around a <button> would be listed in its place.
-          for (const el of document.querySelectorAll<Champ>(
+          for (const el of document.querySelectorAll<Field>(
             "div, span, td, li, i, img, p, label, section, a",
           )) {
             let cs: CSSStyleDeclaration;
@@ -655,7 +655,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             level === "lite"
               ? []
               : Array.from(document.querySelectorAll("form")).map((form, i) => {
-                  const fields = Array.from(form.querySelectorAll<Champ>("input, select, textarea")).map(
+                  const fields = Array.from(form.querySelectorAll<Field>("input, select, textarea")).map(
                     (f) => ({
                       tag: f.tagName.toLowerCase(),
                       name: f.getAttribute("name"),
@@ -695,19 +695,19 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           const _tables = Array.from(document.querySelectorAll('table, [role="grid"], [role="table"]'));
           const tables = _tables.slice(0, 10).map((t, i) => {
             const net = (c: Element) => (c.textContent || "").replace(/\s+/g, " ").trim().substring(0, 60);
-            const lignes = Array.from(t.querySelectorAll('tr, [role="row"]'));
+            const lines = Array.from(t.querySelectorAll('tr, [role="row"]'));
             const th = Array.from(t.querySelectorAll('th, [role="columnheader"]'));
-            const premiere = lignes[0]
-              ? Array.from(lignes[0].querySelectorAll('td, th, [role="cell"], [role="gridcell"]'))
+            const first = lines[0]
+              ? Array.from(lines[0].querySelectorAll('td, th, [role="cell"], [role="gridcell"]'))
               : [];
-            const source = th.length ? "th" : premiere.some((c) => net(c)) ? "first_row" : "none";
-            const headers = source === "th" ? th.map(net) : source === "first_row" ? premiere.map(net) : [];
+            const source = th.length ? "th" : first.some((c) => net(c)) ? "first_row" : "none";
+            const headers = source === "th" ? th.map(net) : source === "first_row" ? first.map(net) : [];
             return {
               index: i,
               tag: t.tagName.toLowerCase(),
               role: t.getAttribute("role"),
-              rows: lignes.length,
-              cols: Math.max(headers.length, premiere.length),
+              rows: lines.length,
+              cols: Math.max(headers.length, first.length),
               headers: headers.slice(0, 15),
               header_source: source,
               selector: selUnique(t),
@@ -715,7 +715,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           });
 
           // Semantic structure (nav + full).
-          const regions: Record<string, { found: boolean; text_preview?: string; rect?: Boite }> = {};
+          const regions: Record<string, { found: boolean; text_preview?: string; rect?: Box }> = {};
           if (level !== "lite") {
             const regionMap = {
               header: 'header, [role="banner"]',
@@ -805,9 +805,9 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           };
         };
 
-        type Collecte = ReturnType<typeof collectFn> & { frames_read?: number; frames_total?: number };
-        const srcUnique = sourceDe(selecteurUnique);
-        const data: Collecte = await page.evaluate(collectFn, {
+        type Collection = ReturnType<typeof collectFn> & { frames_read?: number; frames_total?: number };
+        const srcUnique = sourceOf(uniqueSelector);
+        const data: Collection = await page.evaluate(collectFn, {
           level,
           viewportOnly,
           maxItems,
@@ -822,7 +822,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           for (const f of kids) {
             if (data.interactives.length >= maxItems) break;
             const budget = maxItems - data.interactives.length;
-            let sub: Collecte | null = null;
+            let sub: Collection | null = null;
             try {
               sub = await Promise.race([
                 f.evaluate(collectFn, {
@@ -879,12 +879,13 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           };
         }
         // Vision of the model asked for by the tool host: one image reduced to 1024 px, taken before the reply in what remains of the client's time (no margin: no image, rather than a late inspection); the core reads it back by its name.
-        const resteMs = (req.recuA || Date.now()) + BUDGET_GESTE_MS - MARGE_VISION_MS - Date.now();
+        const remainingMs =
+          (req.receivedAt || Date.now()) + GESTURE_BUDGET_MS - VISION_MARGIN_MS - Date.now();
         const vision =
-          visionRequested(req) && resteMs >= DELAI_VISION_MIN_MS
+          visionRequested(req) && remainingMs >= VISION_MIN_DELAY_MS
             ? await writeScreenshot(ctx, page, req.sessionId, `vision_${req.sessionId}_${upcomingStep}.jpg`, {
                 width: VISION_WIDTH,
-                timeoutMs: Math.min(DELAI_VISION_MAX_MS, resteMs),
+                timeoutMs: Math.min(VISION_MAX_DELAY_MS, remainingMs),
               })
             : null;
 
@@ -900,7 +901,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           ...(vision ? { vision_screenshot: vision } : {}),
           console_errors: compactConsole(
             (req.session!.consoleLogs || [])
-              .filter((e) => e.doc === documentSansFragment(page.url()))
+              .filter((e) => e.doc === documentWithoutFragment(page.url()))
               .map((e) => e.line),
             5,
           ),

@@ -4,20 +4,14 @@ import path from "path";
 import type { Application, Request, Response } from "express";
 import type { Page } from "playwright";
 import { keepImage, explicitScreenshotName } from "../captures.ts";
-import type { ServiceContext } from "../contexte.ts";
+import type { ServiceContext } from "../context.ts";
 import { accountFile, giveFile } from "../handover.ts";
-import {
-  INDICE_PLAFOND,
-  PLAFOND_SORTIE,
-  attendrePresence,
-  getAllFrames,
-  resoudreRepli,
-} from "../localisateur.ts";
-import { regionsModifiees, selecteurUnique, sourceDe } from "../page_util.ts";
-import type { Boite, RegionsModifiees } from "../page_util.ts";
+import { CEILING_HINT, OUTPUT_CEILING, waitForPresence, getAllFrames, resolveFallback } from "../locator.ts";
+import { modifiedRegions, uniqueSelector, sourceOf } from "../page_util.ts";
+import type { Box, ModifiedRegions } from "../page_util.ts";
 import { SCREENSHOT_DIR } from "../settings.ts";
-import { intercepteurs, repondreErreur } from "../requete.ts";
-import { bornerValeur, couperTexte, jsonLength, summarizeNetwork } from "../result_util.ts";
+import { interceptors, replyError } from "../request.ts";
+import { boundValue, cutText, jsonLength, summarizeNetwork } from "../result_util.ts";
 import { bestEffort, handleExpected, tolerated } from "../best-effort.ts";
 
 // Changed regions returned by /visual (busiest first; diff_bbox covers every region).
@@ -67,7 +61,7 @@ type VisualComparison =
       dims: VisualDims;
       size_drift: number;
       diff_png: string;
-      zones: RegionsModifiees;
+      zones: ModifiedRegions;
     };
 
 /** Body of /screenshot. */
@@ -125,7 +119,7 @@ interface TextBody {
 
 // Rectangles of the masked zones in screenshot pixels (whole page, or relative to the `selector` element), and the masks with no element.
 async function maskedZones(page: Page, selector: string | null, masks: string[]) {
-  const rects: Boite[] = [],
+  const rects: Box[] = [],
     missing: string[] = [];
   const origin = selector
     ? await page
@@ -167,7 +161,7 @@ async function maskedZones(page: Page, selector: string | null, masks: string[])
 
 // Part of a text from `offset`, under the shared cap: total length, and the continuation to ask for when some remains.
 function textChunk(full: string, offset: number) {
-  const chunk = couperTexte(full.slice(offset), PLAFOND_SORTIE);
+  const chunk = cutText(full.slice(offset), OUTPUT_CEILING);
   const end = offset + chunk.length;
   return {
     text: chunk,
@@ -178,14 +172,14 @@ function textChunk(full: string, offset: number) {
           truncated: true,
           next_offset: end,
           omitted: `${full.length - end} of ${full.length} characters after this part`,
-          hint: `${INDICE_PLAFOND} Call again with offset=${end} for the rest, or narrow with target=.`,
+          hint: `${CEILING_HINT} Call again with offset=${end} for the rest, or narrow with target=.`,
         }
       : {}),
   };
 }
 
 export function registerPageRoutes(app: Application, ctx: ServiceContext) {
-  const { getSession, autoSnapshot } = intercepteurs(ctx);
+  const { getSession, autoSnapshot } = interceptors(ctx);
   app.post("/screenshot", getSession, autoSnapshot, async (req: Request<ScreenshotBody>, res: Response) => {
     try {
       const screenshot = explicitScreenshotName(req);
@@ -195,7 +189,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
       });
       res.json({ status: "success", screenshot });
     } catch (e) {
-      repondreErreur(res, e);
+      replyError(res, e);
     }
   });
 
@@ -208,7 +202,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
         ({ scopeSel, srcUnique }) => {
           const root = document.querySelector(scopeSel) || document.body;
           const V: Violation[] = [];
-          const unique: typeof selecteurUnique = new Function(`return (${srcUnique})`)();
+          const unique: typeof uniqueSelector = new Function(`return (${srcUnique})`)();
           // Readable selector (id, classes) when it designates this element alone, otherwise a path checked unique.
           const candidate = (el: Element) => {
             let s = el.tagName.toLowerCase();
@@ -452,7 +446,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
             passed: V.length === 0,
           };
         },
-        { scopeSel: scope, srcUnique: sourceDe(selecteurUnique) },
+        { scopeSel: scope, srcUnique: sourceOf(uniqueSelector) },
       );
       res.json(report);
     } catch (e) {
@@ -478,7 +472,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
         const baseline = update ? null : await accountFile(`${baselines}/${name}.png`);
 
         // Missing element: clear error after a short wait, not the 30 s of the screenshot.
-        if (selector && !(await attendrePresence(page.locator(selector), VISUAL_WAIT_MS))) {
+        if (selector && !(await waitForPresence(page.locator(selector), VISUAL_WAIT_MS))) {
           return res.status(404).json({
             error: `No element matches selector ${JSON.stringify(selector)} (waited ${VISUAL_WAIT_MS / 1000} s).`,
             code: "element_not_found",
@@ -609,7 +603,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
               } // faded background
             }
             x.putImageData(out, 0, 0);
-            const zones: RegionsModifiees = new Function(`return (${srcRegions})`)()(
+            const zones: ModifiedRegions = new Function(`return (${srcRegions})`)()(
               cols,
               rows,
               nc,
@@ -635,7 +629,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
             baseB64,
             curB64,
             tol: PIXEL_TOLERANCE,
-            srcRegions: sourceDe(regionsModifiees),
+            srcRegions: sourceOf(modifiedRegions),
             maxRegions: VISUAL_MAX_REGIONS,
             rects: maskZones.rects,
             color: MASK_COLOR,
@@ -699,7 +693,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
   app.post("/element_info", getSession, autoSnapshot, async (req: Request<ElementBody>, res: Response) => {
     try {
       const { page } = req.session!;
-      const { locator } = await resoudreRepli(page, req.body.selector);
+      const { locator } = await resolveFallback(page, req.body.selector);
       const info = await locator.evaluate((el: PageElement) => {
         const rect = el.getBoundingClientRect();
         const style = window.getComputedStyle(el);
@@ -759,7 +753,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
       });
       res.json(info);
     } catch (e) {
-      repondreErreur(res, e);
+      replyError(res, e);
     }
   });
 
@@ -912,7 +906,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           });
         if (!Array.isArray(data.rows)) return res.json(data);
         const { rows, ...header } = data;
-        const b = bornerValeur(rows, PLAFOND_SORTIE - jsonLength(header) - 400);
+        const b = boundValue(rows, OUTPUT_CEILING - jsonLength(header) - 400);
         const rendered = b.value!.length;
         const nextOffset = offset + rendered < data.total_rows! ? offset + rendered : null;
         res.json({
@@ -925,7 +919,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
                 truncated: true,
                 next_offset: nextOffset,
                 omitted: `${data.total_rows! - offset - rendered} of ${data.total_rows} rows after this page`,
-                hint: `${b.truncated ? `${INDICE_PLAFOND} ` : ""}Call again with offset=${nextOffset} for the next rows (max= rows per call, up to 500).`,
+                hint: `${b.truncated ? `${CEILING_HINT} ` : ""}Call again with offset=${nextOffset} for the next rows (max= rows per call, up to 500).`,
               }
             : {}),
         });
@@ -948,7 +942,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           pierce_shadow = true,
         } = req.body;
         const offset = Math.max(0, parseInt(String(req.body.offset), 10) || 0);
-        const { locator } = await resoudreRepli(page, selector);
+        const { locator } = await resolveFallback(page, selector);
         const text = include_hidden
           ? await locator.evaluate((el) => el.textContent)
           : await locator.innerText();
@@ -1023,7 +1017,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           ...(shadowText ? { shadow_text_included: true } : {}),
         });
       } catch (e) {
-        repondreErreur(res, e);
+        replyError(res, e);
       }
     },
   );

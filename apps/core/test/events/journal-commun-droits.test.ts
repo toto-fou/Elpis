@@ -7,7 +7,7 @@ import path from "node:path";
 import { config } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { cheminJournalCommun, ecrivainJournalCommun } from "../../src/events/journal-commun";
+import { sharedLogPath, sharedLogWriter } from "../../src/events/shared-log";
 
 let dossier = "";
 
@@ -23,21 +23,21 @@ const ligne = { level: "INFO", category: "app", message: "m", logger: "t" };
 
 describe("journal technique commun", () => {
   it("ELPIS_APP_LOG_DIR choisit le dossier ; sans lui, user_db/logs du dossier des données", () => {
-    expect(cheminJournalCommun({ ELPIS_APP_LOG_DIR: "/var/log/elpis" })).toBe("/var/log/elpis/app.log.jsonl");
-    expect(cheminJournalCommun({})).toBe(path.join(config.DATA_DIR, "user_db/logs/app.log.jsonl"));
+    expect(sharedLogPath({ ELPIS_APP_LOG_DIR: "/var/log/elpis" })).toBe("/var/log/elpis/app.log.jsonl");
+    expect(sharedLogPath({})).toBe(path.join(config.DATA_DIR, "user_db/logs/app.log.jsonl"));
   });
 
   it("fichier créé en 0640 ; un ancien fichier en 0644 est resserré", () => {
     const neuf = path.join(dossier, "neuf", "app.log.jsonl");
-    const e1 = ecrivainJournalCommun(neuf, "main");
+    const e1 = sharedLogWriter(neuf, "main");
     e1(ligne);
-    e1.fermer();
+    e1.close();
     expect(statSync(neuf).mode & 0o777).toBe(0o640);
     const ancien = path.join(dossier, "app.log.jsonl");
     writeFileSync(ancien, "", { mode: 0o644 });
-    const e2 = ecrivainJournalCommun(ancien, "admin");
+    const e2 = sharedLogWriter(ancien, "admin");
     e2(ligne);
-    e2.fermer();
+    e2.close();
     expect(statSync(ancien).mode & 0o777).toBe(0o640);
   });
 });

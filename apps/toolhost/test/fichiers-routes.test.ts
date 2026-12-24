@@ -6,7 +6,7 @@ import path from "node:path";
 import { gzipSync } from "node:zlib";
 
 import { oublierOccupations } from "@elpis/sandbox";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { AgentClient } from "../src/files";
 import { pythonInterpreter } from "@elpis/mcp";
 import { discoverSkillsBySource } from "@elpis/skills";
@@ -128,13 +128,13 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     vi.stubEnv("ELPIS_PYTHON", PYTHON_DEPOT);
     writeFileSync(path.join(tmp, "config.json"), JSON.stringify({ app: { sandbox_quota_mb: 5120 } }));
     invalidateConfigCache();
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       SANDBOX_DIR: path.join(tmp, "sb"),
       CONFIG_JSON_PATH: path.join(tmp, "config.json"),
     });
     oublierOccupations();
     execFileSync("sh", ["-c", `rm -rf "${W}"/* "${W}"/.[!.]* 2>/dev/null; true`]);
-    h = await hoteTest(configTest(), { bacFichiers: { racine: async () => W, agent: async () => agent } });
+    h = await hoteTest(configTest(), { filesSandbox: { racine: async () => W, agent: async () => agent } });
   });
 
   afterEach(async () => {
@@ -196,7 +196,7 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
   });
 
   it("sauvegarde : mesures notées dans la base de l'hôte (log_metric)", async () => {
-    const fin = surchargerConfig({ DB_BACKEND: "sqlite", DB_PATH: path.join(tmp, "hote.db") });
+    const fin = overrideConfig({ DB_BACKEND: "sqlite", DB_PATH: path.join(tmp, "hote.db") });
     invalidateConfigCache();
     try {
       const base = await ouvrirBaseHote(() => journalMuet);

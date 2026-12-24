@@ -37,8 +37,8 @@ Relative paths are resolved from `PROJECT_ROOT`.
 
 | Class | Mechanism | Examples |
 |---|---|---|
-| **Frozen at boot** | Constant computed by `packages/config/src/reglages.ts` | Subagent budgets, LLM timeouts, skill limits |
-| **Re-read on every call** | Helper that reads the file (`packages/config/src/vivant.ts`) | `featureEnabled()`, `httpsEnabled()`, `httpsPorts()`, `sessionCookieAttrs()`, `maxRecentChats()`, `configFile()` |
+| **Frozen at boot** | Constant computed by `packages/config/src/settings.ts` | Subagent budgets, LLM timeouts, skill limits |
+| **Re-read on every call** | Helper that reads the file (`packages/config/src/live.ts`) | `featureEnabled()`, `httpsEnabled()`, `httpsPorts()`, `sessionCookieAttrs()`, `maxRecentChats()`, `configFile()` |
 | **Hot reload with mtime cache** | `reload*ConfigFromDisk()` | `COMPRESSION_*`/`PRUNE_*`, `VISION_*`/`DESKTOP_*`, `MEMORY_*` |
 
 > ⚠️ **Several processes.** main and admin are two processes: a constant

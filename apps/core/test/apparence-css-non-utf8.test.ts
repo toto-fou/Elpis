@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { ecrireZip } from "@elpis/common";
 import type { EntreeZipEcrite } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { importZip } from "../src/appearance/ecritures";
@@ -34,7 +34,7 @@ beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), "elpis-skins-utf8-"));
   const config = join(dir, "config.json");
   writeFileSync(config, "{}");
-  undo = surchargerConfig({ CONFIG_JSON_PATH: config, SKINS_DIR: join(dir, "user_skins") });
+  undo = overrideConfig({ CONFIG_JSON_PATH: config, SKINS_DIR: join(dir, "user_skins") });
   viderCachesSkins();
   await importZip(paquet({ "skin.json": JSON_SKIN, "skin.css": CSS, "editeur.css": FEUILLE }));
 });

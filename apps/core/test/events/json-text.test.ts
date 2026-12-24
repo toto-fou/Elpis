@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { publierVersMain } from "../../src/events/canal";
-import { ligneJournal } from "../../src/events/journal-commun";
+import { logLine } from "../../src/events/shared-log";
 import { SystemEvents } from "../../src/events/systeme";
 import type { Message } from "../../src/events/systeme";
 
@@ -63,7 +63,7 @@ describe("event bus text", () => {
 
 describe("shared log line", () => {
   it('keeps `"logger": "http"` and `"category": "http"`, the byte patterns the rsyslog example forwards', () => {
-    const line = ligneJournal(
+    const line = logLine(
       { level: "INFO", category: "http", message: "GET /api/x 200 — été", logger: "http" },
       "main",
     );

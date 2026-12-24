@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/relay/readers-characterization.test.ts — what the relay reads from preview tokens, placement rows, tool host replies and the registered sandbox choice, form by form. */
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -96,7 +96,7 @@ describe("placement rows", () => {
 
   beforeEach(async () => {
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     remplacerBase(t.base);
     fermer = () => t.fermer();
     run = (sql, params) => t.base.run(sql, params);
@@ -160,7 +160,7 @@ describe("registered sandbox choice (reply of POST /api/sandbox/me)", () => {
 
   beforeEach(async () => {
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await t.base.run(
       "INSERT INTO users(id, username, pass_salt, pass_hash, created_at, is_admin, settings_json) VALUES (5, 'u5', 's', 'h', 0, 0, ?)",
       ['{"theme": "x"}'],

@@ -6,15 +6,15 @@ import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, ligneUtilisateur } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerFamilleAdminSecurite } from "../src/admin/routes-securite";
+import { createAdminSecurityFamily } from "../src/admin/routes-security";
 import { appTest, journalMuet } from "./aides";
 import { oidcValide } from "./identity/aides";
 
@@ -29,11 +29,11 @@ describe("retour à HTTP et fournisseurs allumés", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     chef = await createUser(t.base, "chef", "mdp-chef-1", { isAdmin: 1 });
     dossier = mkdtempSync(join(tmpdir(), "elpis-auth-https-"));
     configJson = join(dossier, "config.json");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: configJson });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: configJson });
     configureAudit({
       service: "admin",
       auditDir: join(dossier, "audit"),
@@ -42,7 +42,7 @@ describe("retour à HTTP et fournisseurs allumés", () => {
     app = await appTest({
       mode: "admin",
       familles: [
-        creerFamilleAdminSecurite({
+        createAdminSecurityFamily({
           base: t.base,
           auth: dependancesParDefaut(t.base),
           journal: journalMuet,
@@ -64,7 +64,7 @@ describe("retour à HTTP et fournisseurs allumés", () => {
   });
   afterAll(async () => {
     await app.close();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     restaurer();
     invalidateConfigCache();
     await t.fermer();

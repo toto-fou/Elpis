@@ -9,15 +9,15 @@ import path from "node:path";
 
 import type { Dict } from "@elpis/common";
 import { UNREADABLE } from "@elpis/config";
-import { initialiserBase, ouvrirBase } from "@elpis/db";
+import { initDb, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { coerceToFernetKey, configurerChiffrement, Fernet, IDENTITY_HEADER, verify } from "@elpis/security";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { boucleRepriseAx, reprendreIdentifiantsAx } from "../src/import-ax";
 import type { PrendreVerrou } from "../src/import-ax";
-import { ClientRappel } from "../src/rappel";
-import type { CompteSigne, IssueAx, LigneAxRemise } from "../src/rappel";
+import { CallbackClient } from "../src/callback";
+import type { SignedAccount, IssueAx, HandedAxRow } from "../src/callback";
 import { journalMuet, SVC } from "./aides";
 
 const dossier = mkdtempSync(path.join(tmpdir(), "elpis-import-ax-"));
@@ -31,7 +31,7 @@ const masterToken = (text: string, key = "cle-de-l-hote"): string =>
 beforeEach(async () => {
   chemin = path.join(dossier, `hote-${++n}.db`);
   base = ouvrirBase({ backend: "sqlite", path: chemin });
-  await initialiserBase(base);
+  await initDb(base);
   configurerChiffrement({ cleEnv: "cle-de-l-hote", fichierCle: path.join(dossier, "inutilise.key") });
 });
 
@@ -64,11 +64,11 @@ const verrou: PrendreVerrou = async () => {
 
 /** Faux rappels : comptes connus (dont un par sa seule forme canonique), inconnus ou injoignables ; lignes reçues relevées ; issues rendues par site. */
 function fauxRappel(issues: Record<string, Partial<IssueAx>> = {}) {
-  const recues: { compte: CompteSigne; lignes: LigneAxRemise[] }[] = [];
+  const recues: { compte: SignedAccount; lignes: HandedAxRow[] }[] = [];
   return {
     recues,
-    actif: true,
-    compteParNom: async (nom: string, canonique = false) =>
+    enabled: true,
+    accountByName: async (nom: string, canonique = false) =>
       nom === "alice"
         ? { etat: "connu" as const, compte: { user_id: 7, username: "alice" } }
         : nom === "jeandupont" && canonique
@@ -76,7 +76,7 @@ function fauxRappel(issues: Record<string, Partial<IssueAx>> = {}) {
           : nom === "carol"
             ? { etat: "injoignable" as const }
             : { etat: "inconnu" as const },
-    importerAx: async (compte: CompteSigne, lignes: readonly LigneAxRemise[]) => {
+    importAx: async (compte: SignedAccount, lignes: readonly HandedAxRow[]) => {
       recues.push({ compte, lignes: [...lignes] });
       return lignes.map((l) => ({ status: "imported", reason: "", name: "x", ...(issues[l.site] ?? {}) }));
     },
@@ -131,7 +131,7 @@ describe("reprise des identifiants AX de la base de l'hôte", () => {
 
   it("core muet pour le lot : rien n'est retiré ; base vide ou rappels éteints : rien n'est demandé", async () => {
     await inserer("alice", "https://intranet.lan:8443", "admin", "mdp-clair-1");
-    const muet = { ...fauxRappel(), importerAx: async () => null };
+    const muet = { ...fauxRappel(), importAx: async () => null };
     verrous.pris = 0;
     expect(await reprendreIdentifiantsAx(base, muet, journalMuet, verrou)).toEqual({
       retirees: 0,
@@ -139,7 +139,7 @@ describe("reprise des identifiants AX de la base de l'hôte", () => {
     });
     expect(verrous.pris).toBe(0);
     expect(
-      await reprendreIdentifiantsAx(base, { ...fauxRappel(), actif: false }, journalMuet, verrou),
+      await reprendreIdentifiantsAx(base, { ...fauxRappel(), enabled: false }, journalMuet, verrou),
     ).toEqual({
       retirees: 0,
       gardees: 1,
@@ -203,8 +203,8 @@ describe("rappels de reprise (client du core)", () => {
     await new Promise<void>((ok) => serveur.close(() => ok()));
   });
 
-  const client = (): ClientRappel =>
-    new ClientRappel({
+  const client = (): CallbackClient =>
+    new CallbackClient({
       appUrl: `http://127.0.0.1:${(serveur.address() as AddressInfo).port}`,
       jeton: SVC,
       journal: journalMuet,
@@ -216,7 +216,7 @@ describe("rappels de reprise (client du core)", () => {
       { ok: true, results: [{ site: "https://a.lan", status: "imported", name: "a.lan" }] },
     ]);
     const lignes = [{ site: "https://a.lan", username: "u", password: "mdp-a" }];
-    expect(await client().importerAx({ user_id: 7, username: "alice" }, lignes)).toEqual([
+    expect(await client().importAx({ user_id: 7, username: "alice" }, lignes)).toEqual([
       { status: "imported", reason: "", name: "a.lan" },
     ]);
     expect(vues[0]).toMatchObject({
@@ -224,9 +224,9 @@ describe("rappels de reprise (client du core)", () => {
       corps: { rows: lignes },
       identite: { user_id: 7, username: "alice", chat_id: "" },
     });
-    expect(await client().importerAx({ user_id: 7, username: "alice" }, [...lignes, ...lignes])).toBeNull();
+    expect(await client().importAx({ user_id: 7, username: "alice" }, [...lignes, ...lignes])).toBeNull();
     reponses.set("/api/internal/secrets/import-ax", [503, { detail: "x", code: "secret_key_unavailable" }]);
-    expect(await client().importerAx({ user_id: 7, username: "alice" }, lignes)).toBeNull();
+    expect(await client().importAx({ user_id: 7, username: "alice" }, lignes)).toBeNull();
   });
 
   it("compte par nom : connu, inconnu (réponse du core), injoignable", async () => {
@@ -234,22 +234,22 @@ describe("rappels de reprise (client du core)", () => {
       200,
       { ok: true, user_id: 7, username: "alice", is_admin: false },
     ]);
-    expect(await client().compteParNom("alice")).toEqual({
+    expect(await client().accountByName("alice")).toEqual({
       etat: "connu",
       compte: { user_id: 7, username: "alice" },
     });
     reponses.set("/api/internal/identity", [200, { ok: false }]);
-    expect(await client().compteParNom("bob")).toEqual({ etat: "inconnu" });
-    await client().compteParNom("jeandupont", true);
+    expect(await client().accountByName("bob")).toEqual({ etat: "inconnu" });
+    await client().accountByName("jeandupont", true);
     expect(vues.at(-1)?.chemin).toBe("/api/internal/identity?username=jeandupont&canonical=1");
     reponses.set("/api/internal/identity", [500, {}]);
-    expect(await client().compteParNom("carol")).toEqual({ etat: "injoignable" });
-    const absent = new ClientRappel({
+    expect(await client().accountByName("carol")).toEqual({ etat: "injoignable" });
+    const absent = new CallbackClient({
       appUrl: "http://127.0.0.1:1",
       jeton: SVC,
       journal: journalMuet,
-      delaiMs: 500,
+      timeoutMs: 500,
     });
-    expect(await absent.compteParNom("carol")).toEqual({ etat: "injoignable" });
+    expect(await absent.accountByName("carol")).toEqual({ etat: "injoignable" });
   });
 });

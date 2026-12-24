@@ -3,8 +3,8 @@
 import { realpathLenient, warnThrottled, trimEndChars } from "@elpis/common";
 import { config } from "@elpis/config";
 
-import { appelDocker, decoderRemplace, labelFilter, labelTpl, which } from "./docker";
-import { ENTREE_ROOT, RUN_SPEC } from "./durcissement";
+import { callDocker, decoderRemplace, labelFilter, labelTpl, which } from "./docker";
+import { ROOT_ENTRY, RUN_SPEC } from "./hardening";
 import { chargerConfigBac } from "./profils";
 import { warnClass } from "./absence";
 
@@ -25,7 +25,7 @@ async function conteneursDeLInstance(noms: readonly string[], racine: string): P
   const bases = new Set([racine, realpathLenient(racine)].map((b) => trimEndChars(b, "/")));
   const sous = (source: string): boolean => [...bases].some((b) => b && source.startsWith(`${b}/`));
   try {
-    const r = await appelDocker(
+    const r = await callDocker(
       [
         "inspect",
         "--format",
@@ -34,9 +34,9 @@ async function conteneursDeLInstance(noms: readonly string[], racine: string): P
       ],
       15_000,
     );
-    if (r.delaiDepasse) return [];
+    if (r.timedOut) return [];
     const retenus = new Set<string>();
-    for (const ligne of decoderRemplace(r.sortie).split("\n")) {
+    for (const ligne of decoderRemplace(r.output).split("\n")) {
       const i = ligne.indexOf("|");
       if (i > 0 && sous(ligne.slice(i + 1).trim())) retenus.add(ligne.slice(0, i).replace(/^\//u, ""));
     }
@@ -56,9 +56,9 @@ export async function balayerPartsOrphelines(
   let noms: string[];
   try {
     const filtres = [...labelFilter("user_id"), ...labelFilter("spec", RUN_SPEC)];
-    const ps = await appelDocker(["ps", ...filtres, "--format", "{{.Names}}"], 15_000);
-    if (ps.delaiDepasse) return 0;
-    noms = decoderRemplace(ps.sortie).split(/\s+/u).filter(Boolean);
+    const ps = await callDocker(["ps", ...filtres, "--format", "{{.Names}}"], 15_000);
+    if (ps.timedOut) return 0;
+    noms = decoderRemplace(ps.output).split(/\s+/u).filter(Boolean);
   } catch (e) {
     warnThrottled("[sandbox] running containers not listed, sweep skipped", e);
     return 0;
@@ -68,15 +68,15 @@ export async function balayerPartsOrphelines(
   let retires = 0;
   for (const nom of noms) {
     try {
-      const r = await appelDocker(
+      const r = await callDocker(
         [
-          ...["exec", ...ENTREE_ROOT, nom, "find", "/work", "-xdev", "-type", "f"],
+          ...["exec", ...ROOT_ENTRY, nom, "find", "/work", "-xdev", "-type", "f"],
           ...["-name", `*${UPLOAD_TMP_SUFFIX}`, "-mmin", `+${minutes}`, "-print", "-delete"],
         ],
         120_000,
       );
-      if (r.delaiDepasse) continue;
-      retires += decoderRemplace(r.sortie)
+      if (r.timedOut) continue;
+      retires += decoderRemplace(r.output)
         .split("\n")
         .filter((ligne) => ligne.trim() !== "").length;
     } catch (e) {
@@ -94,9 +94,9 @@ export async function arreterBacsPerimes(
 ): Promise<string[]> {
   if (which("docker") === null) return [];
   const gabarit = `{{.Names}}\t${labelTpl("spec", true)}\t${labelTpl("durci", true)}`;
-  const ps = await appelDocker(["ps", ...labelFilter("user_id"), "--format", gabarit], 15_000);
-  if (ps.delaiDepasse || ps.code !== 0) return [];
-  const anciens = decoderRemplace(ps.sortie)
+  const ps = await callDocker(["ps", ...labelFilter("user_id"), "--format", gabarit], 15_000);
+  if (ps.timedOut || ps.code !== 0) return [];
+  const anciens = decoderRemplace(ps.output)
     .split("\n")
     .map((ligne) => ligne.split("\t"))
     .filter(
@@ -106,7 +106,7 @@ export async function arreterBacsPerimes(
     .map(([nom = ""]) => nom);
   const arretes: string[] = [];
   for (const nom of await conteneursDeLInstance(anciens, racineBacs)) {
-    const arret = await appelDocker(["stop", "-t", "5", nom], 30_000);
+    const arret = await callDocker(["stop", "-t", "5", nom], 30_000);
     if (arret.code === 0) arretes.push(nom);
   }
   return arretes;

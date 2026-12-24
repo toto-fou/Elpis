@@ -18,7 +18,7 @@ import {
   getHiddenCategories,
   ingestTools,
   normalizeDescriptor,
-  reinitialiserRegistre,
+  resetRegistry,
   toolInfo,
   toolsDeniedFor,
 } from "../../src/tools/categories";
@@ -34,7 +34,7 @@ type Row = [string, unknown, unknown];
 const DIR = path.join(DOSSIER_MOTEUR, "descriptors");
 mkdirSync(DIR, { recursive: true });
 let n = 0;
-const freshRegistry = (): void => reinitialiserRegistre({ cheminCache: path.join(DIR, `cache-${++n}.json`) });
+const freshRegistry = (): void => resetRegistry({ cachePath: path.join(DIR, `cache-${++n}.json`) });
 
 function outcome(f: () => unknown): unknown {
   try {

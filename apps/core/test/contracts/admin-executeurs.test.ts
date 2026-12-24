@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 
 import {
   CONTRATS_REST,
@@ -17,8 +17,8 @@ import {
   schemaReponseSanteDocker,
 } from "@elpis/contracts";
 import { journalMuet } from "../aides";
-import { configParDefaut, creerAppToolhost } from "@elpis/toolhost";
-import { routesConsole } from "@elpis/toolhost/test";
+import { defaultConfig, creerAppToolhost } from "@elpis/toolhost";
+import { consoleRoutes } from "@elpis/toolhost/test";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 
@@ -34,8 +34,8 @@ const manifesteAvant = process.env["APP_MCP_MANIFEST"];
 beforeAll(async () => {
   process.env["DOCKER_HOST"] = "unix:///nonexistent/elpis-test-docker.sock";
   hoteOutils = await creerAppToolhost({
-    tc: { ...configParDefaut(), token: "jeton-de-service-de-test" },
-    familles: [{ nom: "bac", routes: routesConsole() }],
+    tc: { ...defaultConfig(), token: "jeton-de-service-de-test" },
+    familles: [{ nom: "bac", routes: consoleRoutes() }],
     journal: journalMuet,
   });
   await hoteOutils.listen({ host: "127.0.0.1", port: 0 });
@@ -61,7 +61,7 @@ afterAll(async () => {
   rmSync(dossierHote, { recursive: true, force: true });
   if (manifesteAvant === undefined) delete process.env["APP_MCP_MANIFEST"];
   else process.env["APP_MCP_MANIFEST"] = manifesteAvant;
-  oublierManifeste();
+  forgetManifest();
   if (dockerHostAvant === undefined) delete process.env["DOCKER_HOST"];
   else process.env["DOCKER_HOST"] = dockerHostAvant;
 });
@@ -124,13 +124,13 @@ describe("contrats REST : exécuteurs de la console (core réel)", () => {
 
   it("Docker absent : santé en échec, conteneurs en 502 ; arrêt, destruction et nettoyage répondent ok", async () => {
     process.env["APP_MCP_MANIFEST"] = manifesteHote;
-    oublierManifeste();
+    forgetManifest();
     try {
       await dockerAbsent();
     } finally {
       if (manifesteAvant === undefined) delete process.env["APP_MCP_MANIFEST"];
       else process.env["APP_MCP_MANIFEST"] = manifesteAvant;
-      oublierManifeste();
+      forgetManifest();
     }
   });
 

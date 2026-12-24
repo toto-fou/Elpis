@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/accounts/stored-settings-characterization.test.ts — pins how `users.settings_json` is read and written today: the decode of the column, the boolean readings of each gate, GET and PUT of /api/settings. */
 import { getUserSettings, mergeUserSettings, readUserSettings, reglagesEnJson } from "@elpis/auth";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { schemaCorpsReglages } from "@elpis/contracts";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -22,8 +22,8 @@ let n = 0;
 
 beforeAll(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
-  restaurer = surchargerConfig({ COMPRESSION_ENABLED: true });
+  await initDb(t.base);
+  restaurer = overrideConfig({ COMPRESSION_ENABLED: true });
 });
 afterAll(async () => {
   restaurer();

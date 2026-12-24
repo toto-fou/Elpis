@@ -4,13 +4,13 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, syml
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { racinePrivee } from "@elpis/sandbox";
+import { privateRoot } from "@elpis/sandbox";
 import { prendreVerrouEcriture } from "../src/files";
 import { getPwSessionOwner, pwOwnerPath, registerPwSessionOwner } from "@elpis/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { writeCertificate } from "../src/mcp/browser/sandbox-service";
-import { cacheRoot } from "../src/office/apercu";
+import { cacheRoot } from "../src/office/preview";
 import { dossierVerrous, releaseLock, surchargerDossierVerrous, tryLock } from "../src/office/conversion";
 
 const GID = String(process.getgid?.() ?? 0);
@@ -96,10 +96,10 @@ describe("sous le groupe des données", () => {
     v.rendre();
     expect(mode(path.join(bacs, ".write_locks"))).toBe(0o700);
     chmodSync(bacs, 0o775);
-    racinePrivee(bacs);
+    privateRoot(bacs);
     expect(mode(bacs)).toBe(0o750);
     chmodSync(bacs, 0o2770);
-    racinePrivee(bacs);
+    privateRoot(bacs);
     expect(mode(bacs)).toBe(0o2750);
   });
 });
@@ -115,7 +115,7 @@ describe("compte unique : modes d'aujourd'hui", () => {
     const bacs = path.join(dossier, "bacs");
     mkdirSync(bacs, { mode: 0o775 });
     chmodSync(bacs, 0o775);
-    racinePrivee(bacs);
+    privateRoot(bacs);
     expect(mode(bacs)).toBe(0o700);
     const d = path.join(dossier, "pw");
     mkdirSync(d);

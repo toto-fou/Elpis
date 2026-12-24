@@ -4,11 +4,11 @@ import { DecimalJson } from "@elpis/common";
 import Fastify from "fastify";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { reponseJson } from "../src/socle";
+import { jsonReply } from "../src/base";
 
 const app = Fastify();
 app.get("/reply", (_requete, reponse) =>
-  reponseJson(reponse, {
+  jsonReply(reponse, {
     text: "été\u{1f600}",
     big: 2n ** 70n,
     small: 0.00001,

@@ -2,7 +2,7 @@
 /** apps/core/test/flux-session.test.ts — réponse en flux détournée : cookie de session, Vary et Set-Cookie multiples posés par entetesFlux. */
 import { creerGardes, installerAuth } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import Fastify from "fastify";
@@ -17,7 +17,7 @@ let horloge = 1_791_331_200;
 
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   await t.base.run(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('alice', 's', 'h', 0)",
   );

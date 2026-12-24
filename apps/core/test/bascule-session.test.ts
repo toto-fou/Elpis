@@ -6,21 +6,21 @@ import { join } from "node:path";
 
 import { analyserMandataires, createUser, dependancesParDefaut, lireSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { composer } from "../src/composition";
+import { composeCore } from "../src/composition";
 import { installerCrochetJournal } from "../src/journal";
 import { installerRelaisModeles } from "../src/llm/cache-modeles";
 import { installerDiffusion } from "../src/llm/ports";
-import { ligneJournal } from "../src/events/journal-commun";
+import { logLine } from "../src/events/shared-log";
 import type { LigneJournal } from "../src/events/systeme";
-import { journalAcces } from "../src/observability/journal-acces";
+import { accessLog } from "../src/observability/access-log";
 import { appTest, journalMuet, lignesJournal } from "./aides";
 
 const V = JSON.parse(
@@ -57,10 +57,10 @@ describe("cutover des sessions : cookie de l'ancien format présenté au core TS
     dossier = mkdtempSync(join(tmpdir(), "elpis-bascule-session-"));
     writeFileSync(join(dossier, "config.json"), "{}");
     process.env["ELPIS_AUDIT_DIR"] = join(dossier, "audit");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     invalidateConfigCache();
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     expect(await createUser(t.base, "alice", MOT_DE_PASSE, { maintenant: V.t })).toBe(1);
     const dep: DependancesAuth & DependancesJetons = {
       ...dependancesParDefaut(t.base),
@@ -71,23 +71,23 @@ describe("cutover des sessions : cookie de l'ancien format présenté au core TS
       maintenant: () => V.t,
     };
     for (const mode of ["main", "admin"] as const) {
-      const c = await composer(mode, t.base, journalMuet, dep);
-      const ecrire = (e: LigneJournal): void => void acces.push(ligneJournal(e, mode));
+      const c = await composeCore(mode, t.base, journalMuet, dep);
+      const ecrire = (e: LigneJournal): void => void acces.push(logLine(e, mode));
       apps[mode] = await appTest({
         ...c,
         mode,
         extensions: [
-          journalAcces({
+          accessLog({
             service: mode,
-            mandataires: analyserMandataires("127.0.0.0/8"),
-            ecrire: () => ecrire,
+            trustedProxies: analyserMandataires("127.0.0.0/8"),
+            write: () => ecrire,
           }),
           ...(c.extensions ?? []),
         ],
       });
       fermetures.push(async () => {
         await apps[mode]?.close();
-        c.evenements.systemEvents.fermer({ type: "fin" });
+        c.events.systemEvents.fermer({ type: "fin" });
       });
     }
   });
@@ -98,7 +98,7 @@ describe("cutover des sessions : cookie de l'ancien format présenté au core TS
     restaurer();
     if (auditAvant === undefined) delete process.env["ELPIS_AUDIT_DIR"];
     else process.env["ELPIS_AUDIT_DIR"] = auditAvant;
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     installerCrochetJournal(null);
     installerDiffusion(null);
     installerRelaisModeles(null);

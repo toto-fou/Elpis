@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { rewriteCss } from "../src/apercu-reecriture";
 import { AgentClient } from "../src/files";
 import type { AgentListing } from "../src/files";
-import { Espace } from "../src/mcp/espace";
+import { Space } from "../src/mcp/space";
 import { trouverAvecContexte } from "../src/mcp/fs/edition";
 import { parseSince } from "../src/mcp/fs/since";
 import { GitAccount } from "../src/mcp/git/common";
@@ -83,7 +83,7 @@ describe("cells of a Robot Framework file (git_rf scan)", () => {
   const bac = new BacTest(racine, "alice");
 
   /** A repository `p` holding one file `kw.robot`, answered from memory. */
-  class RobotSpace extends Espace {
+  class RobotSpace extends Space {
     private readonly data: Buffer;
 
     constructor(text: string) {
@@ -107,7 +107,7 @@ describe("cells of a Robot Framework file (git_rf scan)", () => {
       );
     }
 
-    override async lister(): Promise<AgentListing> {
+    override async list(): Promise<AgentListing> {
       const file = {
         path: "p/kw.robot",
         kind: "file",
@@ -118,7 +118,7 @@ describe("cells of a Robot Framework file (git_rf scan)", () => {
       return { entries: [file], truncated: false, errors: 0 };
     }
 
-    override async lirePlusieurs(rels: Iterable<string>) {
+    override async readMany(rels: Iterable<string>) {
       return new Map([...rels].map((r) => [r, this.data] as const));
     }
   }

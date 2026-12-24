@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { calculerReglages, typeMoteurLlama, urlChatLlama } from "@elpis/config";
+import { computeSettings, llamaEngineType, llamaChatUrl } from "@elpis/config";
 
 import { demarrerFauxMoteur } from "../../../../tests/frontend/lib/faux-moteurs.mjs";
 import type { FauxMoteur, OptionsFauxMoteur } from "../../../../tests/frontend/lib/faux-moteurs.mjs";
@@ -162,7 +162,7 @@ describe("configuration (config.json fait foi)", () => {
   afterAll(() => rmSync(dossier, { recursive: true, force: true }));
 
   const regler = (llama: Record<string, unknown>, env: Record<string, string> = {}) =>
-    calculerReglages(
+    computeSettings(
       { APP_SESSION_SECRET: "secret-de-test-0123456789abcdef", ...env },
       { llama, app: { db_path: path.join(dossier, "app.db") } },
       dossier,
@@ -177,9 +177,9 @@ describe("configuration (config.json fait foi)", () => {
       "http://10.0.0.5:8000/v1/",
       "http://10.0.0.5:8000/v1/chat/completions",
     ])
-      expect(urlChatLlama(url), url).toBe("http://10.0.0.5:8000/v1/chat/completions");
-    expect(urlChatLlama("")).toBe("");
-    expect(urlChatLlama("http://h/proxy/chat/completions")).toBe("http://h/proxy/chat/completions");
+      expect(llamaChatUrl(url), url).toBe("http://10.0.0.5:8000/v1/chat/completions");
+    expect(llamaChatUrl("")).toBe("");
+    expect(llamaChatUrl("http://h/proxy/chat/completions")).toBe("http://h/proxy/chat/completions");
     expect(regler({ url: "http://10.0.0.5:8000", engine: "vllm" }).LLAMA_URL).toBe(
       "http://10.0.0.5:8000/v1/chat/completions",
     );
@@ -189,7 +189,7 @@ describe("configuration (config.json fait foi)", () => {
   });
 
   it("llama.engine (alias compris) et clé d'API : variable d'environnement prioritaire, absente = aucune", () => {
-    expect(typeMoteurLlama("SGLang")).toBe("sglang");
+    expect(llamaEngineType("SGLang")).toBe("sglang");
     const r = regler({ url: "http://h:8000", engine: "SGLang", api_key: "  depuis-config  " });
     expect([r.LLAMA_PROVIDER_TYPE, r.LLAMA_ENGINE, r.LLAMA_API_KEY]).toEqual([
       "sglang",
@@ -615,7 +615,7 @@ describe("conseils de la sonde (options manquantes, adresses muettes)", () => {
       expect(codes["reflexion"]?.message).toContain("--reasoning-parser");
       expect(codes["outils"]?.message).toContain("--tool-call-parser");
       expect(codes["outils"]?.niveau).toBe("avertissement");
-      m.config.surchargerConfig({ LLAMA_API_KEY: "mauvaise" });
+      m.config.overrideConfig({ LLAMA_API_KEY: "mauvaise" });
       const refus = await sonde.sonderMoteur(m.moteurs.builtinEngine());
       expect(refus.conseils.find((c) => c.code === "cle")?.message).toContain("llama.api_key");
     } finally {

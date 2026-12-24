@@ -10,7 +10,7 @@ import {
   validerSession,
 } from "@elpis/auth";
 import { CycleDeVie } from "../src/cycle";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -51,7 +51,7 @@ describe.each(MOTEURS)("suspension et réactivation : écriture unique, sessions
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     alice = await createUser(t.base, "alice", "mdp-alice", { maintenant: T0 });
   });
 
@@ -144,11 +144,11 @@ describe.each(MOTEURS)("colonnes d'état ajoutées à une base existante et peup
   it("les comptes d'avant restent actifs, sans connexion connue, et se suspendent puis se réactivent", async () => {
     const t = ouvrirBaseDeTest(moteur);
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       const ancien = await createUser(t.base, "ancien", "mdp", { maintenant: T0 });
       for (const c of ["suspended_at", "suspended_by", "last_login_at"])
         await t.base.run(`ALTER TABLE users DROP COLUMN ${c}`);
-      await initialiserBase(t.base);
+      await initDb(t.base);
       const ligne = await ligneUtilisateur(t.base, ancien);
       expect([compteSuspendu(ligne), Number(ligne?.last_login_at ?? 0)]).toEqual([false, 0]);
       const dep = {

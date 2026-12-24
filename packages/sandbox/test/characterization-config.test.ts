@@ -4,26 +4,26 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { brancherJournal } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  agentEmpreinte,
+  agentFingerprint,
   chargerConfigBac,
   definirFabriqueAgent,
   execCaptureMaxBytes,
   loadAdminConfig,
   netcfgHash,
-  reglagesBac,
-  reglagesMontages,
+  sandboxSettings,
+  mountSettings,
   browserMountSources,
   RUN_SPEC,
   seuilsDisque,
   UserSandbox,
 } from "../src/index";
 import type { ConfigBac, EtatBac, ProfilReseau } from "../src/index";
-import { entreePermise } from "../src/durcissement";
-import { empreinteDemarrage } from "../src/montages";
+import { isEntryAllowed } from "../src/hardening";
+import { startScriptFingerprint } from "../src/montages";
 import { dossierTemporaire, FauxCli } from "./aides";
 
 /** JSON text written as is (NaN, Infinity, 443.0, an own `__proto__` key). */
@@ -57,7 +57,7 @@ let restore: () => void = () => undefined;
 
 beforeEach(() => {
   [dir, cleanup] = dossierTemporaire("elpis-sandbox-char-");
-  restore = surchargerConfig({ CONFIG_JSON_PATH: path.join(dir, "config.json") });
+  restore = overrideConfig({ CONFIG_JSON_PATH: path.join(dir, "config.json") });
   brancherJournal(() => ({ debug: mute, info: mute, warn: mute, error: mute }));
 });
 
@@ -507,9 +507,9 @@ describe("environment and Docker output", () => {
       ["no-new-privileges then :false", 'false\nnull\n["no-new-privileges","no-new-privileges:false"]'],
     ];
     check("entry", inputs, (text) => [
-      entreePermise(text, "10001:10001"),
-      entreePermise(text, "10001:10001", true),
-      entreePermise(text, null),
+      isEntryAllowed(text, "10001:10001"),
+      isEntryAllowed(text, "10001:10001", true),
+      isEntryAllowed(text, null),
     ]);
   });
 });
@@ -524,12 +524,12 @@ describe("stopped container: exit code read from docker inspect", () => {
     mkdirSync(travail, { recursive: true });
     mkdirSync(path.join(dir, "agent"));
     writeFileSync(path.join(dir, "agent", "demarrage.sh"), "#!/bin/sh\n");
-    reglagesMontages.agentDir = path.join(dir, "agent");
+    mountSettings.agentDir = path.join(dir, "agent");
     browserMountSources.playwright = "/nonexistent/ms-playwright";
-    restoreDirs = surchargerConfig({ SANDBOX_DIR: path.join(dir, "sb") });
+    restoreDirs = overrideConfig({ SANDBOX_DIR: path.join(dir, "sb") });
     vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
-    wait = reglagesBac.attenteCreationMs;
-    reglagesBac.attenteCreationMs = 0;
+    wait = sandboxSettings.creationWaitMs;
+    sandboxSettings.creationWaitMs = 0;
     definirFabriqueAgent(() => ({
       hello: async () => ({}),
       archive: () => Promise.reject(new Error("unused")),
@@ -539,8 +539,8 @@ describe("stopped container: exit code read from docker inspect", () => {
 
   afterEach(() => {
     definirFabriqueAgent(null);
-    reglagesBac.attenteCreationMs = wait;
-    reglagesMontages.agentDir = null;
+    sandboxSettings.creationWaitMs = wait;
+    mountSettings.agentDir = null;
     browserMountSources.playwright = null;
     restoreDirs();
     vi.unstubAllEnvs();
@@ -562,10 +562,10 @@ describe("stopped container: exit code read from docker inspect", () => {
         netcfgHash(probe.networkProfile),
         RUN_SPEC,
         probe.cfg.image,
-        agentEmpreinte(),
-        empreinteDemarrage(),
+        agentFingerprint(),
+        startScriptFingerprint(),
         "0",
-        probe.utilisateurExec(),
+        probe.accountUser(),
       ].join("|");
       const cli = new FauxCli([
         { motif: ["~ExitCode"], rc, out: text },
@@ -574,7 +574,7 @@ describe("stopped container: exit code read from docker inspect", () => {
       ]);
       const sb = new UserSandbox(1, "alice", travail, null, "isolated", {
         cli,
-        resoudreDomaines: async () => ({}),
+        resolveDomains: async () => ({}),
       });
       const stopped: EtatBac = {
         exists: true,

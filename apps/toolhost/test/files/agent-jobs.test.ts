@@ -126,7 +126,7 @@ describe.skipIf(!PYTHON)("jobs de fond par l'agent réel", () => {
     const arret = new AbortController();
     const t0 = Date.now();
     setTimeout(() => arret.abort(), 300);
-    expect((await refus(c.jobsWatch(0, { waitS: 20, arret: arret.signal }))).code).toBe("cancelled");
+    expect((await refus(c.jobsWatch(0, { waitS: 20, stop: arret.signal }))).code).toBe("cancelled");
     expect(Date.now() - t0).toBeLessThan(5_000);
   });
 });

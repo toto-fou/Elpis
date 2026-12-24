@@ -10,15 +10,15 @@ import path from "node:path";
 
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configurerChiffrement, configurerCoffre, oublierConfigurationAudit } from "@elpis/security";
+import { configurerChiffrement, configurerCoffre, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import { creerFamilleLlm, reglagesLlm } from "../../src/llm/routes";
 import { Journal } from "../../src/journal";
 import { invalidateCache as oublierAcces, setPolicy } from "../../src/llm/acces-moteurs";
@@ -111,7 +111,7 @@ beforeAll(() => {
   dossier = mkdtempSync(path.join(tmpdir(), "elpis-routes-llm-"));
   process.env["ELPIS_AUDIT_DIR"] = path.join(dossier, "audit");
   process.env["ELPIS_ENGINE_ACCESS_DIR"] = path.join(dossier, "acces");
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   configurerChiffrement({ cleEnv: "unit-test-master-key", fichierCle: path.join(dossier, ".k") });
   configurerCoffre({
     cleEnv: randomBytes(32).toString("base64"),
@@ -125,7 +125,7 @@ afterAll(() => {
     if (valeur === undefined) delete process.env[nom];
     else process.env[nom] = valeur;
   }
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(dossier, { recursive: true, force: true });
 });
 
@@ -178,7 +178,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       revoquerOauth: async () => 0,
       maintenant: () => T,
     };
-    const c = await composer(mode, t.base, journalMuet, dep);
+    const c = await composeCore(mode, t.base, journalMuet, dep);
     installerDiffusion({ diffuser: (m) => void diffuses.push(m) });
     const journal = new Journal({ niveau: "debug", sortie: (l) => lignes.push(l) });
     const familles = c.familles.map((f) =>
@@ -216,7 +216,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [nom, admin] of [
       ["admin", 1],
       ["bob", 0],
@@ -228,7 +228,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       );
     llama = await fauxLlama({ props: PROPS_ROUTEUR, modeles: INVENTAIRE });
     configJson = path.join(dossier, `config-${moteur}.json`);
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       LLAMA_URL: `${llama.url}/v1/chat/completions`,
       LLAMA_PROVIDER_TYPE: "llamacpp",
       LLAMA_MODEL: "golden-model",
@@ -939,7 +939,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
 
     expect(llama.sur("/infill")).toHaveLength(1);
 
-    surchargerConfig({ LLAMA_URL: `http://127.0.0.1:${await portFerme()}/v1/chat/completions` });
+    overrideConfig({ LLAMA_URL: `http://127.0.0.1:${await portFerme()}/v1/chat/completions` });
     expect((await completer(BOB, { input_prefix: "a", model: "golden-model" })).json()).toEqual({
       ok: false,
       error: "All connection attempts failed",

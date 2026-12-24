@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: MIT
 /** services/browser/src/secret_util.ts — login with a secret of the vault: encoded forms of the password (network guard, purge of the outputs of /login), check and detection of the fields, typing. */
 
-import type { ElementHandle, Locator, Page, Request as RequetePw } from "playwright";
+import type { ElementHandle, Locator, Page, Request as PwRequest } from "playwright";
 import { noteFailure, tolerated } from "./best-effort.ts";
 
 /** Handle of a field or of a button of the page (released by who receives it). */
-export type Poignee = ElementHandle<HTMLElement | SVGElement>;
+export type Handle = ElementHandle<HTMLElement | SVGElement>;
 
 /** Error of a login by secret: stable code, HTTP status, fields joined to the reply. */
-export interface ErreurSecret extends Error {
+export interface SecretError extends Error {
   code: string;
-  statut: number;
+  status: number;
   details?: Record<string, unknown>;
 }
 
 /** Description of a field without its value. */
-export interface DescriptionChamp {
+export interface FieldDescription {
   tag?: string;
   type?: string;
   name?: string;
@@ -25,52 +25,52 @@ export interface DescriptionChamp {
 }
 
 /** Login fields found without a target. */
-interface ChampsDetectes {
-  username: Poignee | null;
-  password: Poignee | null;
+interface DetectedFields {
+  username: Handle | null;
+  password: Handle | null;
 }
 
-const LONGUEUR_MIN_PURGE = 3;
-const MASQUE = "[secret]";
-const TYPES_IDENTIFIANT = new Set<string | null>(["text", "email", "tel", "url", "search", "number"]);
+const MIN_PURGE_LENGTH = 3;
+const MASK = "[secret]";
+const USERNAME_TYPES = new Set<string | null>(["text", "email", "tel", "url", "search", "number"]);
 
 /** `scheme://host[:port]` of an http(s) address (WHATWG), else `null` (about:, data:, srcdoc, opaque origin). */
-export function origineDe(adresse: unknown): string | null {
-  if (typeof adresse !== "string" || !adresse.trim() || !URL.canParse(adresse.trim())) return null;
-  const u = new URL(adresse.trim());
+export function originOf(address: unknown): string | null {
+  if (typeof address !== "string" || !address.trim() || !URL.canParse(address.trim())) return null;
+  const u = new URL(address.trim());
   if (u.protocol !== "http:" && u.protocol !== "https:") return null;
   return u.origin === "null" ? null : u.origin;
 }
 
-export function erreurSecret(
+export function secretError(
   code: string,
   message: string,
-  statut = 403,
+  status = 403,
   details: Record<string, unknown> | null = null,
-): ErreurSecret {
-  const e = new Error(message) as ErreurSecret;
+): SecretError {
+  const e = new Error(message) as SecretError;
   e.code = code;
-  e.statut = statut;
+  e.status = status;
   if (details) e.details = details;
   return e;
 }
 
-/** Forms under which a value can come back: raw, URL and form (%xx in upper and lower case, every byte encoded), HTML (named, decimal and hexadecimal entities, serialized text and attribute), JSON (`\/`, `\uXXXX` of the non-ASCII, of the HTML characters, of both or of all), base64 (three variants), hexadecimal; same list as formesValeur of the relay (packages/browser/src/relais.ts). */
-export function formesSecret(v: unknown): string[] {
-  if (typeof v !== "string" || v.length < LONGUEUR_MIN_PURGE) return [];
-  const octets = Buffer.from(v, "utf8");
-  const b64 = octets.toString("base64");
+/** Forms under which a value can come back: raw, URL and form (%xx in upper and lower case, every byte encoded), HTML (named, decimal and hexadecimal entities, serialized text and attribute), JSON (`\/`, `\uXXXX` of the non-ASCII, of the HTML characters, of both or of all), base64 (three variants), hexadecimal; same list as valueForms of the relay (packages/browser/src/relay.ts). */
+export function secretForms(v: unknown): string[] {
+  if (typeof v !== "string" || v.length < MIN_PURGE_LENGTH) return [];
+  const bytes = Buffer.from(v, "utf8");
+  const b64 = bytes.toString("base64");
   const out = new Set([
     v,
     b64,
     b64.replace(/={1,2}$/, ""),
-    octets.toString("base64url"),
-    octets.toString("hex"),
+    bytes.toString("base64url"),
+    bytes.toString("hex"),
   ]);
-  const pourcents = [[...octets].map((o) => `%${o.toString(16).padStart(2, "0").toUpperCase()}`).join("")];
+  const percents = [[...bytes].map((o) => `%${o.toString(16).padStart(2, "0").toUpperCase()}`).join("")];
   try {
     const url = encodeURIComponent(v);
-    pourcents.push(
+    percents.push(
       url,
       url.replaceAll("%20", "+"),
       new URLSearchParams({ x: v }).toString().slice(2),
@@ -80,7 +80,7 @@ export function formesSecret(v: unknown): string[] {
     if (!(e instanceof URIError)) throw e;
     /* half of a surrogate pair: no URL form */
   }
-  for (const p of pourcents) {
+  for (const p of percents) {
     out.add(p);
     out.add(p.replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase()));
   }
@@ -106,34 +106,33 @@ export function formesSecret(v: unknown): string[] {
   out.add(car.map(hex).join(""));
   out.add(car.map((c) => hex(c).toUpperCase().replace("&#X", "&#x")).join(""));
   const u4 = (c: string) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`;
-  const majuscules = (j: string) =>
-    j.replace(/\\u([0-9a-f]{4})/g, (_m, h: string) => `\\u${h.toUpperCase()}`);
+  const uppercase = (j: string) => j.replace(/\\u([0-9a-f]{4})/g, (_m, h: string) => `\\u${h.toUpperCase()}`);
   const json = JSON.stringify(v).slice(1, -1);
   const ascii = json.replace(/[\u0080-\uffff]/g, u4);
-  const sur = (j: string) => j.replace(/[<>&']/g, u4);
-  for (const j of [json, ascii, sur(json), sur(ascii), v.split("").map(u4).join("")]) {
+  const safe = (j: string) => j.replace(/[<>&']/g, u4);
+  for (const j of [json, ascii, safe(json), safe(ascii), v.split("").map(u4).join("")]) {
     out.add(j);
     out.add(j.replaceAll("/", "\\/"));
-    out.add(majuscules(j));
+    out.add(uppercase(j));
   }
-  return [...out].filter((x) => x.length >= LONGUEUR_MIN_PURGE).sort((a, b) => b.length - a.length);
+  return [...out].filter((x) => x.length >= MIN_PURGE_LENGTH).sort((a, b) => b.length - a.length);
 }
 
 // Only the WHOLE occurrences of a form are purged: a piece is never masked (a partial mask would be an oracle on a given text).
-function purgerChaine(s: string, formes: readonly string[]): string {
+function purgeString(s: string, forms: readonly string[]): string {
   let t = s;
-  for (const f of formes) if (t.includes(f)) t = t.split(f).join(MASQUE);
+  for (const f of forms) if (t.includes(f)) t = t.split(f).join(MASK);
   return t;
 }
 
-/** Text purged of the `formes` (address, title, message, log line), to call BEFORE any cut; as it is without forms. */
-export function purgerTexte(texte: unknown, formes: readonly string[] | null | undefined): string {
-  const s = typeof texte === "string" ? texte : String(texte ?? "");
-  return formes && formes.length ? purgerChaine(s, formes) : s;
+/** Text purged of the `forms` (address, title, message, log line), to call BEFORE any cut; as it is without forms. */
+export function purgeText(text: unknown, forms: readonly string[] | null | undefined): string {
+  const s = typeof text === "string" ? text : String(text ?? "");
+  return forms && forms.length ? purgeString(s, forms) : s;
 }
 
 /** Body and headers of a Playwright request as one text; empty when they cannot be read. */
-export function chargeRequete(rq: Pick<RequetePw, "postData" | "headers">): string {
+export function requestBody(rq: Pick<PwRequest, "postData" | "headers">): string {
   try {
     return [rq.postData() || "", ...Object.values(rq.headers())].join("\n");
   } catch (e) {
@@ -143,128 +142,128 @@ export function chargeRequete(rq: Pick<RequetePw, "postData" | "headers">): stri
 }
 
 /** Does an outgoing request carry one of the forms (address, body or headers)? */
-export function requetePorteSecret(
+export function requestCarriesSecret(
   url: string | null | undefined,
-  corps: string | null | undefined,
-  formes: readonly string[],
+  body: string | null | undefined,
+  forms: readonly string[],
 ): boolean {
-  for (const f of formes) if ((url && url.includes(f)) || (corps && corps.includes(f))) return true;
+  for (const f of forms) if ((url && url.includes(f)) || (body && body.includes(f))) return true;
   return false;
 }
 
 /** The one element among the VISIBLE ones (`nth` counts among them); the caller releases its handle. */
-export async function choisirVisible(
-  candidats: Locator,
-  { timeout, nth = null, quoi = "target" }: { timeout: number; nth?: number | null; quoi?: string },
-): Promise<Poignee> {
-  const visibles = candidats.filter({ visible: true });
-  let n = await visibles.count().catch(tolerated("secret_util.count", 0));
+export async function pickVisible(
+  candidates: Locator,
+  { timeout, nth = null, what = "target" }: { timeout: number; nth?: number | null; what?: string },
+): Promise<Handle> {
+  const visible = candidates.filter({ visible: true });
+  let n = await visible.count().catch(tolerated("secret_util.count", 0));
   for (const fin = Date.now() + Math.min(timeout, 1500); n === 0 && Date.now() < fin;) {
     await new Promise((r) => setTimeout(r, 150));
-    n = await visibles.count().catch(tolerated("secret_util.count", 0));
+    n = await visible.count().catch(tolerated("secret_util.count", 0));
   }
   if (n === 0)
-    throw erreurSecret(
+    throw secretError(
       "secret_target_required",
-      `No visible element matches the ${quoi}: a field hidden by CSS is not a valid target.`,
+      `No visible element matches the ${what}: a field hidden by CSS is not a valid target.`,
       400,
       {
         fix: "Target the element displayed on screen (label, placeholder, role and name, or a ref from pw_find).",
       },
     );
   if (n > 1 && nth === null)
-    throw erreurSecret("secret_target_required", `${n} visible elements match the ${quoi}: refused.`, 400, {
+    throw secretError("secret_target_required", `${n} visible elements match the ${what}: refused.`, 400, {
       fix: "Narrow the target (label, placeholder, nth=K or a ref from pw_find).",
     });
   if (nth !== null && nth >= n)
-    throw erreurSecret(
+    throw secretError(
       "secret_target_required",
-      `nth=${nth} but only ${n} visible element(s) match the ${quoi}.`,
+      `nth=${nth} but only ${n} visible element(s) match the ${what}.`,
       400,
     );
-  const h = await (nth === null ? visibles.first() : visibles.nth(nth)).elementHandle({ timeout });
+  const h = await (nth === null ? visible.first() : visible.nth(nth)).elementHandle({ timeout });
   if (!h)
-    throw erreurSecret("secret_target_required", `The ${quoi} disappeared before it could be checked.`, 400);
+    throw secretError("secret_target_required", `The ${what} disappeared before it could be checked.`, 400);
   return h;
 }
 
 /** Check of a field before any secret, without a value: http(s) origin of its frame, shared by each parent frame up to the page, real type, editable, not transparent. Returns the origin. */
-export async function controlerPoignee(h: Poignee, champ: string): Promise<string> {
+export async function checkHandle(h: Handle, field: string): Promise<string> {
   const frame = await h.ownerFrame();
-  const origine = frame ? origineDe(frame.url()) : null;
-  if (!origine)
-    throw erreurSecret(
+  const origin = frame ? originOf(frame.url()) : null;
+  if (!origin)
+    throw secretError(
       "secret_scope_mismatch",
       "The field's frame has no http(s) origin (about:blank, srcdoc, data:…): input refused.",
       403,
     );
   for (let f = frame!.parentFrame(); f; f = f.parentFrame())
-    if (origineDe(f.url()) !== origine)
-      throw erreurSecret(
+    if (originOf(f.url()) !== origin)
+      throw secretError(
         "secret_scope_mismatch",
-        `The field's frame is embedded in a page of another origin (${origineDe(f.url()) || "not http(s)"}): input refused.`,
+        `The field's frame is embedded in a page of another origin (${originOf(f.url()) || "not http(s)"}): input refused.`,
         403,
       );
   const info = await h.evaluate((el) => {
-    let opacite = 1;
+    let opacity = 1;
     for (
       let n: Element | null = el;
       n && n.nodeType === 1;
       n = n.parentElement || (n.getRootNode() && (n.getRootNode() as ShadowRoot).host) || null
     )
-      opacite *= parseFloat(getComputedStyle(n).opacity) || 0;
+      opacity *= parseFloat(getComputedStyle(n).opacity) || 0;
     return {
       input: el instanceof HTMLInputElement,
       area: el instanceof HTMLTextAreaElement,
       type: el instanceof HTMLInputElement ? el.type : null,
-      ecriture:
+      writable:
         (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && !el.disabled && !el.readOnly,
-      opacite,
+      opacity,
     };
   });
-  if (info.opacite < 0.05)
-    throw erreurSecret(
+  if (info.opacity < 0.05)
+    throw secretError(
       "secret_target_required",
       "The field is transparent: an invisible field is not a valid target for a secret.",
       400,
     );
-  if (!info.ecriture)
-    throw erreurSecret(
+  if (!info.writable)
+    throw secretError(
       "secret_target_required",
       "The field is not an editable input (disabled, read-only or not a form field).",
       400,
     );
-  if (champ === "password" && !(info.input && info.type === "password"))
-    throw erreurSecret(
+  if (field === "password" && !(info.input && info.type === "password"))
+    throw secretError(
       "secret_target_required",
       'A password can only be typed into an <input type="password"> field.',
       400,
     );
-  if (champ === "username" && !(info.area || (info.input && TYPES_IDENTIFIANT.has(info.type))))
-    throw erreurSecret(
+  if (field === "username" && !(info.area || (info.input && USERNAME_TYPES.has(info.type))))
+    throw secretError(
       "secret_target_required",
       "A username is typed into a text field (text, email, tel, url, search, number) or a text area.",
       400,
     );
-  return origine;
+  return origin;
 }
 
-/** Explicit target checked: one visible element, then `controlerPoignee`. Returns `{ h, origine }`; the handle is to be released. */
-export async function controlerChamp(
-  candidats: Locator,
-  { champ, timeout, nth = null }: { champ: string; timeout: number; nth?: number | null },
-): Promise<{ h: Poignee; origine: string }> {
-  const h = await choisirVisible(candidats, { timeout, nth, quoi: `${champ} target` });
+/** Explicit target checked: one visible element, then `checkHandle`. Returns `{ h, origin }`; the handle is to be released. */
+export async function checkField(
+  candidates: Locator,
+  { field, timeout, nth = null }: { field: string; timeout: number; nth?: number | null },
+): Promise<{ h: Handle; origin: string }> {
+  const h = await pickVisible(candidates, { timeout, nth, what: `${field} target` });
   try {
-    return { h, origine: await controlerPoignee(h, champ) };
+    return { h, origin: await checkHandle(h, field) };
   } catch (e) {
     await h.dispose().catch(tolerated("secret_util.dispose"));
     throw e;
   }
 }
 
-/** Enclosing form (or formaction of the button): neither an explicit GET nor another origin than `origine`; read without a property that a named field could override. */
-export async function verifierFormulaire(h: Poignee, origine: string): Promise<void> {
+/** Enclosing form (or formaction of the button): neither an explicit GET nor another origin than `origin`; read without a property that a named field could override. */
+export async function checkForm(h: Handle, origin: string): Promise<void> {
   const f = await h.evaluate((el) => {
     const attr = (n: Element, a: string) => Element.prototype.getAttribute.call(n, a);
     const form =
@@ -289,46 +288,46 @@ export async function verifierFormulaire(h: Poignee, origine: string): Promise<v
   });
   if (!f.form && !f.methode) return;
   if (f.methode && f.methode !== "post")
-    throw erreurSecret(
+    throw secretError(
       "secret_scope_mismatch",
       "Submitting this form would not be a POST: the secret would end up in an address.",
       403,
       { fix: "This page does not log in through a POST form: ask the user for another way to log in." },
     );
-  if (f.action !== origine)
-    throw erreurSecret(
+  if (f.action !== origin)
+    throw secretError(
       "secret_scope_mismatch",
-      `The form posts to another origin (${f.action || "unreadable"}) than the field's (${origine}): refused.`,
+      `The form posts to another origin (${f.action || "unreadable"}) than the field's (${origin}): refused.`,
       403,
     );
 }
 
 /** Types the value (`fill`) then, for the password, checks again in the page without returning any of it: type, active field, typed length; else field emptied and refusal. */
-export async function remplirChamp(
-  h: Poignee,
-  valeur: string,
-  { champ, timeout, delaiAvant = Infinity }: { champ: string; timeout: number; delaiAvant?: number },
+export async function fillField(
+  h: Handle,
+  value: string,
+  { field, timeout, deadline = Infinity }: { field: string; timeout: number; deadline?: number },
 ): Promise<void> {
-  const reste = delaiAvant - Date.now();
-  if (reste < 300)
-    throw erreurSecret("secret_login_failed", "Login deadline reached before input: nothing was typed.", 408);
-  await h.fill(valeur, { timeout: Math.min(timeout, reste) });
-  if (champ !== "password") return;
-  const etat: { type: string; actif?: boolean; longueur?: boolean } = await h
+  const rest = deadline - Date.now();
+  if (rest < 300)
+    throw secretError("secret_login_failed", "Login deadline reached before input: nothing was typed.", 408);
+  await h.fill(value, { timeout: Math.min(timeout, rest) });
+  if (field !== "password") return;
+  const state: { type: string; actif?: boolean; length?: boolean } = await h
     .evaluate(
       (el: HTMLElement & { value?: unknown }, n: number) => ({
         type: el instanceof HTMLInputElement ? el.type : "other",
         actif: (el.getRootNode() as Document | ShadowRoot).activeElement === el,
-        longueur: typeof el.value === "string" && el.value.length === n,
+        length: typeof el.value === "string" && el.value.length === n,
       }),
-      valeur.length,
+      value.length,
     )
     .catch(() => ({ type: "other" }));
-  if (etat.type === "password" && etat.actif && etat.longueur) return;
-  await viderChamp(h);
-  throw erreurSecret(
+  if (state.type === "password" && state.actif && state.length) return;
+  await clearField(h);
+  throw secretError(
     "secret_target_required",
-    etat.type !== "password"
+    state.type !== "password"
       ? "The field changed type during input: value cleared, login refused."
       : "The password field lost focus or did not keep the typed value (length limit, script): value cleared, login refused.",
     400,
@@ -336,7 +335,7 @@ export async function remplirChamp(
 }
 
 /** Default button of the field's form (the one Enter triggers without submit_target): neither a formmethod other than POST nor a formaction of another origin. */
-export async function verifierBoutonParDefaut(h: Poignee, origine: string): Promise<void> {
+export async function checkDefaultButton(h: Handle, origin: string): Promise<void> {
   const b = await h.evaluate((el) => {
     const attr = (n: Element, a: string) => Element.prototype.getAttribute.call(n, a);
     const form = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.form : null;
@@ -344,38 +343,38 @@ export async function verifierBoutonParDefaut(h: Poignee, origine: string): Prom
     const els: Element[] = Array.from(
       Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "elements")!.get!.call(form),
     );
-    const bouton = els.find(
+    const button = els.find(
       (e) =>
         (e instanceof HTMLButtonElement && e.type === "submit") ||
         (e instanceof HTMLInputElement && ["submit", "image"].includes(e.type)),
     );
-    if (!bouton) return null;
-    const fa = attr(bouton, "formaction");
+    if (!button) return null;
+    const fa = attr(button, "formaction");
     let action: string | null;
     try {
       action = fa ? new URL(fa, document.baseURI).origin : null;
     } catch {
       action = "unreadable";
     }
-    return { methode: String(attr(bouton, "formmethod") || "").toLowerCase(), action };
+    return { methode: String(attr(button, "formmethod") || "").toLowerCase(), action };
   });
   if (!b) return;
   if (b.methode && b.methode !== "post")
-    throw erreurSecret(
+    throw secretError(
       "secret_scope_mismatch",
       "The form's default button would not submit with POST: the secret would end up in an address.",
       403,
     );
-  if (b.action && b.action !== origine)
-    throw erreurSecret(
+  if (b.action && b.action !== origin)
+    throw secretError(
       "secret_scope_mismatch",
-      `The form's default button posts to another origin (${b.action}) than the field's (${origine}): refused.`,
+      `The form's default button posts to another origin (${b.action}) than the field's (${origin}): refused.`,
       403,
     );
 }
 
 /** Empties a field (failed login); no error when it is gone. */
-export async function viderChamp(h: Poignee): Promise<void> {
+export async function clearField(h: Handle): Promise<void> {
   await h
     .evaluate((el) => {
       if ("value" in el) el.value = "";
@@ -384,7 +383,7 @@ export async function viderChamp(h: Poignee): Promise<void> {
 }
 
 /** Description of a field without its value: tag, type, name, id, autocomplete, label. */
-export async function decrireChamp(h: Poignee): Promise<DescriptionChamp> {
+export async function describeField(h: Handle): Promise<FieldDescription> {
   return h
     .evaluate((el: HTMLElement & { labels?: NodeListOf<HTMLLabelElement> | null }) => {
       const net = (s: string | null | undefined) =>
@@ -410,11 +409,11 @@ export async function decrireChamp(h: Poignee): Promise<DescriptionChamp> {
 }
 
 // Handles of the visible elements of a selector, over every frame of the page.
-async function visiblesPartout(page: Page, selecteur: string): Promise<Poignee[]> {
-  const out: Poignee[] = [];
+async function visibleEverywhere(page: Page, selector: string): Promise<Handle[]> {
+  const out: Handle[] = [];
   for (const f of page.frames()) {
     if (f.isDetached()) continue;
-    const loc = f.locator(selecteur).filter({ visible: true });
+    const loc = f.locator(selector).filter({ visible: true });
     const n = Math.min(await loc.count().catch(tolerated("secret_util.count", 0)), 10);
     for (let i = 0; i < n; i++) {
       const h = await loc
@@ -428,12 +427,12 @@ async function visiblesPartout(page: Page, selecteur: string): Promise<Poignee[]
 }
 
 // Number of visible elements of a selector over every frame, without a handle.
-async function compteVisibles(page: Page, selecteur: string): Promise<number> {
+async function visibleCount(page: Page, selector: string): Promise<number> {
   let n = 0;
   for (const f of page.frames())
     if (!f.isDetached())
       n += await f
-        .locator(selecteur)
+        .locator(selector)
         .filter({ visible: true })
         .count()
         .catch(tolerated("secret_util.count", 0));
@@ -441,37 +440,37 @@ async function compteVisibles(page: Page, selecteur: string): Promise<number> {
 }
 
 // Candidates of the same form as `ref` when it has one; else the list as it is.
-async function memeFormulaire(liste: Poignee[], ref: Poignee | null): Promise<Poignee[]> {
-  if (!ref) return liste;
+async function sameForm(list: Handle[], ref: Handle | null): Promise<Handle[]> {
+  if (!ref) return list;
   const formRef = await ref
     .evaluateHandle((el: HTMLElement & { form?: HTMLFormElement | null }) => el.form || null)
     .catch(tolerated("secret_util.evaluateHandle", null));
   if (!formRef || !formRef.asElement()) {
     if (formRef) await formRef.dispose().catch(tolerated("secret_util.dispose"));
-    return liste;
+    return list;
   }
-  const gardes: Poignee[] = [];
-  for (const h of liste)
+  const guards: Handle[] = [];
+  for (const h of list)
     if (
       await h
         .evaluate((el: HTMLElement & { form?: HTMLFormElement | null }, f) => el.form === f, formRef)
         .catch(tolerated("secret_util.evaluate", false))
     )
-      gardes.push(h);
+      guards.push(h);
   await formRef.dispose().catch(tolerated("secret_util.dispose"));
-  return gardes;
+  return guards;
 }
 
 // Visible and editable text, e-mail or phone field that precedes the password in its form; null without a form.
-async function precedentDansFormulaire(mdp: Poignee): Promise<Poignee | null> {
-  const r = await mdp
+async function previousInForm(passwordHandle: Handle): Promise<Handle | null> {
+  const r = await passwordHandle
     .evaluateHandle((pw: HTMLInputElement) => {
       const form = pw.form;
       if (!form) return null;
       const els: Element[] = Array.from(
         Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "elements")!.get!.call(form),
       );
-      const vu = (el: Element) => {
+      const seen = (el: Element) => {
         const b = el.getBoundingClientRect();
         const st = getComputedStyle(el);
         return b.width > 0 && b.height > 0 && st.visibility !== "hidden" && st.display !== "none";
@@ -483,7 +482,7 @@ async function precedentDansFormulaire(mdp: Poignee): Promise<Poignee | null> {
           ["text", "email", "tel"].includes(el.type) &&
           !el.disabled &&
           !el.readOnly &&
-          vu(el)
+          seen(el)
         )
           return el;
       }
@@ -496,74 +495,74 @@ async function precedentDansFormulaire(mdp: Poignee): Promise<Poignee | null> {
 }
 
 // Choice among candidates: one → it, none → null, several → secret_target_required with their description.
-async function unSeul(champ: string, liste: Poignee[], autres: Poignee[]): Promise<Poignee | null> {
-  if (liste.length <= 1) {
-    for (const h of autres) await h.dispose().catch(tolerated("secret_util.dispose"));
-    return liste[0] || null;
+async function onlyOne(field: string, list: Handle[], others: Handle[]): Promise<Handle | null> {
+  if (list.length <= 1) {
+    for (const h of others) await h.dispose().catch(tolerated("secret_util.dispose"));
+    return list[0] || null;
   }
-  const candidates: DescriptionChamp[] = [];
-  for (const h of liste.slice(0, 5)) candidates.push(await decrireChamp(h));
-  for (const h of [...liste, ...autres]) await h.dispose().catch(tolerated("secret_util.dispose"));
-  throw erreurSecret(
+  const candidates: FieldDescription[] = [];
+  for (const h of list.slice(0, 5)) candidates.push(await describeField(h));
+  for (const h of [...list, ...others]) await h.dispose().catch(tolerated("secret_util.dispose"));
+  throw secretError(
     "secret_target_required",
-    `${liste.length} visible ${champ} fields could be the login field: pass ${champ}_target.`,
+    `${list.length} visible ${field} fields could be the login field: pass ${field}_target.`,
     400,
-    { field: champ, candidates },
+    { field, candidates },
   );
 }
 
 /** Fields found without a target (every frame): current-password or only visible password; username, e-mail or text identifier that precedes it in its form; ambiguity → secret_target_required. */
-export async function detecterChamps(
+export async function detectFields(
   page: Page,
   {
-    champs = ["username", "password"],
+    fields = ["username", "password"],
     timeout = 1500,
-  }: { champs?: readonly string[]; timeout?: number } = {},
-): Promise<ChampsDetectes> {
-  const veut = new Set(champs);
-  const NON_MDP = ":not([type=password i]):not([type=hidden i])";
-  const MOTIFS_IDENTIFIANT = [
-    `input[autocomplete~=username i]${NON_MDP}`,
-    `input[autocomplete~=email i]${NON_MDP}`,
+  }: { fields?: readonly string[]; timeout?: number } = {},
+): Promise<DetectedFields> {
+  const wanted = new Set(fields);
+  const NOT_PASSWORD = ":not([type=password i]):not([type=hidden i])";
+  const USERNAME_PATTERNS = [
+    `input[autocomplete~=username i]${NOT_PASSWORD}`,
+    `input[autocomplete~=email i]${NOT_PASSWORD}`,
   ];
-  const UN_CHAMP = ["input[type=password i]", ...MOTIFS_IDENTIFIANT].join(", ");
+  const ONE_FIELD = ["input[type=password i]", ...USERNAME_PATTERNS].join(", ");
   for (
     const fin = Date.now() + Math.min(timeout, 2000);
-    Date.now() < fin && !(await compteVisibles(page, UN_CHAMP));
+    Date.now() < fin && !(await visibleCount(page, ONE_FIELD));
   )
     await new Promise((r) => setTimeout(r, 200));
-  let p = await visiblesPartout(page, "input[type=password i][autocomplete~=current-password i]");
+  let p = await visibleEverywhere(page, "input[type=password i][autocomplete~=current-password i]");
   if (!p.length)
-    p = await visiblesPartout(page, "input[type=password i]:not([autocomplete~=new-password i])");
-  if (!veut.has("password") && p.length > 1) {
+    p = await visibleEverywhere(page, "input[type=password i]:not([autocomplete~=new-password i])");
+  if (!wanted.has("password") && p.length > 1) {
     for (const h of p) await h.dispose().catch(tolerated("secret_util.dispose"));
     p = [];
   }
-  const password = await unSeul("password", p, []);
-  let username: Poignee | null = null;
+  const password = await onlyOne("password", p, []);
+  let username: Handle | null = null;
   try {
-    if (veut.has("username")) {
-      for (const motif of MOTIFS_IDENTIFIANT) {
-        const tous = await visiblesPartout(page, motif);
-        const gardes = await memeFormulaire(tous, password);
-        if (!gardes.length) {
-          for (const h of tous) await h.dispose().catch(tolerated("secret_util.dispose"));
+    if (wanted.has("username")) {
+      for (const pattern of USERNAME_PATTERNS) {
+        const all = await visibleEverywhere(page, pattern);
+        const guards = await sameForm(all, password);
+        if (!guards.length) {
+          for (const h of all) await h.dispose().catch(tolerated("secret_util.dispose"));
           continue;
         }
-        username = await unSeul(
+        username = await onlyOne(
           "username",
-          gardes,
-          tous.filter((h) => !gardes.includes(h)),
+          guards,
+          all.filter((h) => !guards.includes(h)),
         );
         break;
       }
-      if (!username && password) username = await precedentDansFormulaire(password);
+      if (!username && password) username = await previousInForm(password);
     }
   } catch (e) {
     if (password) await password.dispose().catch(tolerated("secret_util.dispose"));
     throw e;
   }
-  if (password && !veut.has("password")) {
+  if (password && !wanted.has("password")) {
     await password.dispose().catch(tolerated("secret_util.dispose"));
     return { username, password: null };
   }

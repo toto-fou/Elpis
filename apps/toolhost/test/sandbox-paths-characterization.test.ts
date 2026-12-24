@@ -15,13 +15,13 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { resetUserSandboxCache } from "@elpis/sandbox";
 import { creerFauxDocker } from "@elpis/sandbox/test";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetAuditConfiguration } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { arreterInactifs } from "../src/sandbox/console";
+import { stopIdleContainers } from "../src/sandbox/console";
 import { entetes, hoteTest } from "./aides";
 import type { HoteTest } from "./aides";
 
@@ -67,8 +67,8 @@ describe("GET /api/sandbox/snapshots: SANDBOX_DIR → where the account's snapsh
     vi.stubEnv("PATH", `${docker.bin}${path.delimiter}${process.env["PATH"] ?? ""}`);
     vi.stubEnv("FAUX_DOCKER", docker.etat);
     vi.stubEnv("ELPIS_AUDIT_DIR", path.join(T, "snap", "audit"));
-    oublierConfigurationAudit();
-    const restore = surchargerConfig({
+    forgetAuditConfiguration();
+    const restore = overrideConfig({
       SANDBOX_DIR: at(sandboxDir),
       CONFIG_JSON_PATH: path.join(T, "snap", "config.json"),
     });
@@ -82,7 +82,7 @@ describe("GET /api/sandbox/snapshots: SANDBOX_DIR → where the account's snapsh
     } finally {
       restore();
       resetUserSandboxCache();
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
     }
   });
 });
@@ -115,9 +115,9 @@ esac
 
   it("a label that is not one folder name (absolute, `..`) counts as idle, like a missing /work", async () => {
     vi.stubEnv("PATH", path.join(T, "gc", "bin"));
-    const restore = surchargerConfig({ SANDBOX_DIR: path.join(T, "gc", "sblink") });
+    const restore = overrideConfig({ SANDBOX_DIR: path.join(T, "gc", "sblink") });
     try {
-      expect(await arreterInactifs(1)).toEqual([
+      expect(await stopIdleContainers(1)).toEqual([
         "elpis-sb-alice",
         "elpis-sb-abs",
         "elpis-sb-up",

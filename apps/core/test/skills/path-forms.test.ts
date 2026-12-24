@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { ecrireZip } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -56,7 +56,7 @@ beforeAll(() => {
     APP_USER_SKILLS_DIR: undefined,
     APP_SANDBOX_DIR: undefined,
   });
-  restoreConfig = surchargerConfig({
+  restoreConfig = overrideConfig({
     USER_SKILLS_DIR: path.join(T, "cfg-us"),
     SANDBOX_DIR: path.join(T, "cfg-sb"),
   });

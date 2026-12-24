@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, dependancesParDefaut } from "@elpis/auth";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { creerFamilleAdminAgents } from "../../src/admin/routes-agents";
 import { creerFamilleAdminConfig } from "../../src/admin/routes-config";
 import { creerFamilleAdminExecuteurs } from "../../src/admin/routes-executeurs";
-import { creerFamilleAdminSecurite } from "../../src/admin/routes-securite";
+import { createAdminSecurityFamily } from "../../src/admin/routes-security";
 import { creerFamilleMetriques } from "../../src/observability/routes";
 import type { ContexteMetriques } from "../../src/observability/providers/base";
 import { appTest, journalMuet } from "../aides";
@@ -32,20 +32,20 @@ describe("journal de sécurité : réglages et sécurité de la console", () => 
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "root", "mdp-root", { isAdmin: 1 });
     await createUser(t.base, "bob", "mdp-bob", { isAdmin: 0 });
     dossier = mkdtempSync(join(tmpdir(), "elpis-cat-reglages-"));
     fichier = join(dossier, "config.json");
     writeFileSync(fichier, JSON.stringify({ app: { nom: "x" }, security: { listen: "lan" } }));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: fichier });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: fichier });
     invalidateConfigCache();
     j = journalDeTest("admin");
     app = await appTest({
       mode: "admin",
       familles: [
         creerFamilleAdminConfig({ journal: journalMuet, fermerClientCompression: async () => {} }),
-        creerFamilleAdminSecurite({
+        createAdminSecurityFamily({
           base: t.base,
           auth: dependancesParDefaut(t.base),
           journal: journalMuet,

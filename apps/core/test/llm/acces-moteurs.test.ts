@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -202,7 +202,7 @@ describe.each(MOTEURS)("politiques en base (%s)", (moteur) => {
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
     base = t.base;
-    await initialiserBase(base);
+    await initDb(base);
     invalidateCache(base);
     reglagesAcces.ttlS = 3.0;
     await compte(1, "root", 1);

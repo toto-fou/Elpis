@@ -18,21 +18,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
-  arreterAudit,
+  stopAudit,
   auditCodeExec,
   auditEvent,
   auditLogin,
   configureAudit,
   defaultAuditDir,
   defaultAuditKeyPath,
-  demarrerAudit,
-  empreinteIdentifiant,
-  etatEcritureAudit,
-  oublierConfigurationAudit,
+  startAudit,
+  identifierFingerprint,
+  auditWriteState,
+  forgetAuditConfiguration,
 } from "../src/audit";
 import { brancherJournal } from "../src/ports";
 import { capturerJournal } from "./aides";
@@ -57,7 +57,7 @@ let dossier: string;
 beforeEach(() => {
   dossier = mkdtempSync(join(tmpdir(), "elpis-audit-"));
   // Chaque test part d'un écrivain neuf : numéros à partir de 1.
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
 });
 
 afterEach(() => {
@@ -225,7 +225,7 @@ describe("v1 writing (recorded calls: same events, new format)", () => {
       ip: "10.0.0.7",
       success: false,
       reason: "unknown_user",
-      identifierHash: empreinteIdentifiant("fantome"),
+      identifierHash: identifierFingerprint("fantome"),
     });
     auditLogin({ userId: 1, username: "a", success: false, reason: "bad_password" });
     const [inconnu, connu] = lignesEcrites(audit).recs;
@@ -259,7 +259,7 @@ describe("v1 writing (recorded calls: same events, new format)", () => {
     rmSync(audit, { recursive: true });
     writeFileSync(audit, "");
     auditEvent({ userId: 1, username: "a", action: "perdu" });
-    expect(etatEcritureAudit()).toMatchObject({ seq: 1, echecs: 1 });
+    expect(auditWriteState()).toMatchObject({ seq: 1, echecs: 1 });
     rmSync(audit);
     auditEvent({ userId: 1, username: "a", action: "deux" });
     expect(lignesEcrites(audit).recs.map((r) => [r["action"], r["seq"]])).toEqual([["deux", 2]]);
@@ -280,25 +280,25 @@ describe("v1 writing (recorded calls: same events, new format)", () => {
     const cle = join(dossier, "k");
     writeFileSync(cle, "a".repeat(40));
     configureAudit({ auditDir: join(dossier, "audit"), hmacKeyPath: cle });
-    const a = empreinteIdentifiant("motdepasse-tapé-par-erreur");
+    const a = identifierFingerprint("motdepasse-tapé-par-erreur");
     expect(a).toMatch(/^[0-9a-f]{16}$/u);
-    expect(empreinteIdentifiant("motdepasse-tapé-par-erreur")).toBe(a);
+    expect(identifierFingerprint("motdepasse-tapé-par-erreur")).toBe(a);
     writeFileSync(cle, "b".repeat(40));
     configureAudit({ auditDir: join(dossier, "audit"), hmacKeyPath: cle });
-    expect(empreinteIdentifiant("motdepasse-tapé-par-erreur")).not.toBe(a);
+    expect(identifierFingerprint("motdepasse-tapé-par-erreur")).not.toBe(a);
   });
 
   it("début et fin d'écriture : le début cite la dernière ligne connue du même hôte et du même service", () => {
     const audit = join(dossier, "audit");
     configureAudit({ service: "main", auditDir: audit, hmacKeyPath: join(dossier, "absente"), hote: "h1" });
-    demarrerAudit();
+    startAudit();
     auditEvent({ userId: 1, username: "a", action: "x" });
-    arreterAudit();
+    stopAudit();
     const premier = lignesEcrites(audit).recs;
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     configureAudit({ service: "main", auditDir: audit, hmacKeyPath: join(dossier, "absente"), hote: "h1" });
-    demarrerAudit();
-    arreterAudit();
+    startAudit();
+    stopAudit();
     const recs = lignesEcrites(audit).recs;
     expect(recs.map((r) => r["action"])).toEqual([
       "audit.writer.start",
@@ -374,7 +374,7 @@ describe("robustesse et réglages", () => {
         ELPIS_AUDIT_DIR: join(dossier, "auto"),
         ELPIS_AUDIT_KEY_PATH: join(dossier, "cle"),
       });
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       auditEvent({ userId: 1, username: "a", action: "auto" });
       const lignes = lignesEcrites(join(dossier, "auto")).recs;
       expect(lignes).toHaveLength(1);
@@ -383,7 +383,7 @@ describe("robustesse et réglages", () => {
     } finally {
       for (const k of ["APP_SERVICE", "ELPIS_AUDIT_DIR", "ELPIS_AUDIT_KEY_PATH"]) delete process.env[k];
       Object.assign(process.env, avant);
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
     }
   });
 
@@ -403,7 +403,7 @@ describe("robustesse et réglages", () => {
     () => {
       vi.stubEnv("ELPIS_AUDIT_DIR", undefined);
       onTestFinished(() => void vi.unstubAllEnvs());
-      onTestFinished(surchargerConfig({ DATA_DIR: dossier }));
+      onTestFinished(overrideConfig({ DATA_DIR: dossier }));
       auditEvent({ userId: 1, username: "a", action: "x" });
       expect(readdirSync(join(dossier, "logs", "audit"))).toHaveLength(1);
     },
@@ -421,11 +421,11 @@ describe("écriture robuste", () => {
   let d: string;
   beforeEach(() => {
     d = mkdtempSync(join(tmpdir(), "elpis-audit-robuste-"));
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     configureAudit({ service: "main", auditDir: join(d, "audit"), hmacKeyPath: join(d, "absente") });
   });
   afterEach(() => {
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     rmSync(d, { recursive: true, force: true });
   });
   const lues = (): Record<string, unknown>[] =>
@@ -490,7 +490,7 @@ describe("écriture robuste", () => {
     symlinkSync(join(d, "cible"), chemin);
     auditEvent({ userId: null, username: null, action: "c" });
     expect(readFileSync(join(d, "cible"), "utf8")).toBe("");
-    expect(etatEcritureAudit().echecs).toBe(1);
+    expect(auditWriteState().echecs).toBe(1);
   });
 
   it("FIFO à la place du fichier du jour : écriture, reprise de la dernière ligne et vérification n'attendent pas de lecteur", () => {
@@ -506,10 +506,10 @@ describe("écriture robuste", () => {
       const A = await import(${JSON.stringify(audit)});
       const V = await import(${JSON.stringify(verif)});
       A.configureAudit({ service: "main", auditDir: ${JSON.stringify(dossierFifo)}, hmacKeyPath: "/absente", maintenant: () => ${t} });
-      A.demarrerAudit();
+      A.startAudit();
       A.auditEvent({ userId: null, username: null, action: "a" });
       const r = await V.verifierJournalAudit({ dossier: ${JSON.stringify(dossierFifo)}, maintenant: () => ${t} });
-      process.stdout.write(JSON.stringify({ echecs: A.etatEcritureAudit().echecs, illisibles: r.totaux.illisibles }));
+      process.stdout.write(JSON.stringify({ echecs: A.auditWriteState().echecs, illisibles: r.totaux.illisibles }));
       process.exit(0);`;
     const enfant = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", code], {
       cwd: fileURLToPath(new URL("../../..", import.meta.url)),
@@ -572,7 +572,7 @@ describe("signal critique quand la clé exigée est inutilisable", () => {
         ["1:2", false],
       ] as const) {
         process.env["JOURNAL_STREAM"] = flux;
-        oublierConfigurationAudit();
+        forgetAuditConfiguration();
         configureAudit({
           auditDir: join(dossier, `p${String(attendu)}`),
           hmacKeyPath: join(dossier, "absente"),
@@ -616,7 +616,7 @@ describe("signal critique quand la clé exigée est inutilisable", () => {
         ELPIS_AUDIT_KEY_PATH: join(dossier, "cle"),
         ELPIS_AUDIT_KEY_REQUIRED: "1",
       });
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       auditEvent({ userId: 1, username: "a", action: "auto" });
       expect(ecrit.filter((t) => t.includes("[CRITICAL]"))).toHaveLength(1);
       expect(lignesEcrites(join(dossier, "auto")).recs.map((r) => r["action"])).toEqual([
@@ -628,7 +628,7 @@ describe("signal critique quand la clé exigée est inutilisable", () => {
       for (const k of ["ELPIS_AUDIT_DIR", "ELPIS_AUDIT_KEY_PATH", "ELPIS_AUDIT_KEY_REQUIRED"])
         delete process.env[k];
       Object.assign(process.env, avant);
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
     }
   });
 
@@ -639,20 +639,20 @@ describe("signal critique quand la clé exigée est inutilisable", () => {
       maintenant: () => 1,
     };
     configureAudit(reglages);
-    demarrerAudit();
+    startAudit();
     auditEvent({ userId: null, username: null, action: "x" });
-    arreterAudit();
+    stopAudit();
     const w1 = lignesEcrites(join(dossier, "a")).recs;
     const derniere = w1[w1.length - 1] as Dict;
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     const espion = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     try {
       configureAudit({ ...reglages, cleRequise: true });
-      demarrerAudit();
+      startAudit();
     } finally {
       espion.mockRestore();
     }
-    arreterAudit();
+    stopAudit();
     const w2 = lignesEcrites(join(dossier, "a")).recs.filter((r) => r["boot"] !== derniere["boot"]);
     expect(w2[0]?.["action"]).toBe("audit.key.unavailable");
     const debut = w2.find((r) => r["action"] === "audit.writer.start");

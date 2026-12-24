@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/relay/error-outcomes.test.ts — the preview-token check on a signature that is not ASCII, and the URL readers whose catch also names the Python-shaped class. */
 import { hostname, port, urlsplit, urlunsplit } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { checkPreviewToken, makePreviewToken, previewPathUid } from "../../src/relay/apercu";
@@ -34,7 +34,7 @@ beforeEach(async () => {
     { main: { url: host.url, token: JETON, relay: true } },
     { strategy: "single", host: "main" },
   );
-  restore = surchargerConfig({ SESSION_SECRET: "secret-error-outcomes" });
+  restore = overrideConfig({ SESSION_SECRET: "secret-error-outcomes" });
 });
 
 afterEach(async () => {

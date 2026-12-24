@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { brancherJournal, journalStderr } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { chargerConfigBac, oublierSignalements, profilParId } from "../src/index";
@@ -20,7 +20,7 @@ function ecrireConfig(executors: unknown): void {
 
 beforeEach(() => {
   dossier = mkdtempSync(join(tmpdir(), "elpis-profils-"));
-  restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+  restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
   oublierSignalements();
   avertis = [];
   brancherJournal((domaine) => ({

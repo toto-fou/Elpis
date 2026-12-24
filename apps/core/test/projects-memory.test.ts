@@ -6,8 +6,8 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -35,9 +35,9 @@ let uid = 1;
 beforeEach(async () => {
   uid = 1;
   root = mkdtempSync(join(tmpdir(), "elpis-projects-memory-"));
-  restore = surchargerConfig({ MEMORY_DIR: root });
+  restore = overrideConfig({ MEMORY_DIR: root });
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   for (const name of ["alice", "bob"])
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES(?,'s','h',0,0)",

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/admin/last-admin.test.ts — the console refuses to delete, or to demote, the last local administrator. */
 import { createUser, dependancesParDefaut } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -19,7 +19,7 @@ const revoked: number[] = [];
 
 beforeAll(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   actor = await createUser(t.base, "actor", "mdp-actor-12", {});
   sole = await createUser(t.base, "sole", "mdp-sole-123", { isAdmin: 1 });
   second = await createUser(t.base, "second", "mdp-second-1", {});

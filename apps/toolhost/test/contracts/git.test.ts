@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { AgentClient, arreterRelais, forgetLegacySeen } from "../../src/files";
+import { AgentClient, stopRelays, forgetLegacySeen } from "../../src/files";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { dossierTemporaire } from "../aides";
@@ -37,13 +37,13 @@ beforeEach(async () => {
   work = sandbox.sandboxPath;
   forgetLegacySeen();
   const agent = new AgentClient(sandbox);
-  h = await hoteTest(undefined, { bacFichiers: { racine: async () => work, agent: async () => agent } });
+  h = await hoteTest(undefined, { filesSandbox: { racine: async () => work, agent: async () => agent } });
 });
 
 afterEach(async () => {
   await h.fermer();
   await sandbox.arreter();
-  await arreterRelais();
+  await stopRelays();
   cleanup();
 });
 

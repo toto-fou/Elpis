@@ -9,7 +9,7 @@ import {
   verifyUser,
 } from "@elpis/auth";
 import type { Executeur } from "@elpis/db";
-import { auditEvent, empreinteIdentifiant, tokenHex } from "@elpis/security";
+import { auditEvent, identifierFingerprint, tokenHex } from "@elpis/security";
 
 import type { Journal } from "../journal";
 import { ancreIdentite } from "./ancre";
@@ -168,7 +168,7 @@ export function auditerRattachement(
       subject: e.subject,
       ...(e.identifiantRecu === undefined
         ? {}
-        : { identifier_hash: empreinteIdentifiant(e.identifiantRecu) }),
+        : { identifier_hash: identifierFingerprint(e.identifiantRecu) }),
       ...(e.jetons === undefined ? {} : { revoked_tokens: e.jetons.tokens, revoked_oauth: e.jetons.grants }),
     },
   });
@@ -338,7 +338,7 @@ export function auditerRefusPreuve(
       provider_id: e.fournisseur.id,
       reason: c.raison,
       subject: e.profil.subject,
-      identifier_hash: empreinteIdentifiant(e.profil.extUsername),
+      identifier_hash: identifierFingerprint(e.profil.extUsername),
       user_agent: (e.userAgent ?? "").slice(0, 200),
       login_method: `oidc:${e.fournisseur.id}`,
     },

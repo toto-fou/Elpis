@@ -6,7 +6,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { readdirSync, readFileSync } from "node:fs";
 
 import { CancelledError } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import { afterEach, describe, expect, it } from "vitest";
@@ -150,7 +150,7 @@ describe.each(MOTEURS)("goldens runs_execution_* (%s)", (moteur) => {
     const g = JSON.parse(readFileSync(new URL(nom, DOSSIER), "utf-8")) as { entrees: Dict; etapes: Dict[] };
     const t = ouvrirBaseDeTest(moteur);
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       await t.base.run(
         "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES('alice','s','h',0,0)",
       );

@@ -18,10 +18,10 @@ export {
   serveurGitCanonique,
 } from "./profils";
 export { DEFAULT_IMAGE, effectiveImage } from "./image";
-export { profilFiltre, RUN_SPEC } from "./durcissement";
-export { AGENT_RUN_DIR, BROWSER_STATES_DIR, WORK_SUBDIR } from "./travail";
+export { filteredProfile, RUN_SPEC } from "./hardening";
+export { AGENT_RUN_DIR, BROWSER_STATES_DIR, WORK_SUBDIR } from "./work";
 export { adressesEpinglables, PLAGES_LOCALES, PLAGES_METADONNEES, releveHote, resoudreIpv4 } from "./reseau";
-export { argsRunPermis, verifierMontages } from "./options-run";
+export { allowedRunArgs, checkMounts } from "./run-options";
 export { assainirSeuilsDisque, diskThresholdsFrom } from "./seuils-disque";
 export {
   messageSuppression,

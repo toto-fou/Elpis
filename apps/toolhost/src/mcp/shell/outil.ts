@@ -10,7 +10,7 @@ import type { ContexteAppel, Golden, ToolDefinition } from "@elpis/mcp-tools";
 import goldenShell from "./shell.golden.json" with { type: "json" };
 import {
   envShellSousAgent,
-  ErreurCheminBac,
+  SandboxPathError,
   FIX_SOUS_AGENT,
   lexicalRel,
   lireSousAgent,
@@ -30,7 +30,7 @@ import {
   spillFile,
   spillOptions,
 } from "./budget";
-import { strErreurAnglais } from "../anglais";
+import { errorTextInEnglish } from "../english";
 import { executerDetache } from "./jobs/detache";
 import { MAX_COMMANDE, shellJob } from "./jobs/outil";
 import type { AppuisJobs, PortRappelJobs } from "./jobs/outil";
@@ -41,8 +41,8 @@ import { enveloppeAnnulee, PontExec, reglagesPont } from "./pont";
 import type { OptionsShell } from "./pont";
 import { ATTENTE_DISQUE_MS, auPlus, rappelQuota, refusDisque, sousGardeDisque } from "../disque";
 import type { GardeDisque } from "../disque";
-import { brancherRappelProfil, Espace } from "../espace";
-import { WorkChanges } from "../changements";
+import { setProfileCallback, Space } from "../space";
+import { WorkChanges } from "../changes";
 import { redactedCause } from "../../redacted-cause";
 
 const DEFAULT_TIMEOUT_S = 120;
@@ -156,7 +156,7 @@ function relBac(chemin: string, racine: string, quoi = "path"): string {
   try {
     return lexicalRel(racine, chemin);
   } catch (e) {
-    if (e instanceof ErreurCheminBac) throw new ValeurRefusee(`${quoi} outside sandbox`);
+    if (e instanceof SandboxPathError) throw new ValeurRefusee(`${quoi} outside sandbox`);
     throw e;
   }
 }
@@ -313,7 +313,7 @@ export async function executeShell(
                 },
                 ctx,
                 a.jobs,
-              ).catch((e: unknown) => ({ repli: `sandbox_unavailable: ${strErreurAnglais(e)}` }))
+              ).catch((e: unknown) => ({ repli: `sandbox_unavailable: ${errorTextInEnglish(e)}` }))
             : { repli: "not_available_here: shell_job is not available on this server (no job registry)." };
       if ("repli" in issue) repli = issue.repli;
       else {
@@ -344,7 +344,7 @@ export async function executeShell(
     } catch (e) {
       await wc?.fin();
       if (ctx.signal?.aborted) return { ...enveloppeAnnulee("execute_shell"), cmd: cmdEcho };
-      return errShell(`executor unavailable: ${strErreurAnglais(e)}`, REDEMARRER, { cmd: cmdEcho });
+      return errShell(`executor unavailable: ${errorTextInEnglish(e)}`, REDEMARRER, { cmd: cmdEcho });
     }
     if (args.background) {
       const lignes = textOf(result["stdout"])
@@ -399,31 +399,31 @@ export async function executeShell(
     if (alerte) result["disk_warning"] = alerte;
     return result;
   } catch (e) {
-    return errShell(strErreurAnglais(e));
+    return errShell(errorTextInEnglish(e));
   }
 }
 
-/** Rappel au core qui porte les routes des jobs (`ClientRappel`), sinon `null`. */
+/** Rappel au core qui porte les routes des jobs (`CallbackClient`), sinon `null`. */
 function rappelJobs(rappel: unknown): PortRappelJobs | null {
   const r = rappel as Partial<PortRappelJobs> | null | undefined;
-  const actif = (rappel as { actif?: unknown } | null | undefined)?.actif !== false;
-  return actif &&
+  const enabled = (rappel as { enabled?: unknown } | null | undefined)?.enabled !== false;
+  return enabled &&
     r &&
-    typeof r.enregistrerJob === "function" &&
-    typeof r.etatJob === "function" &&
-    typeof r.jobsDuCompte === "function"
+    typeof r.registerJob === "function" &&
+    typeof r.reportJobState === "function" &&
+    typeof r.accountJobs === "function"
     ? (r as PortRappelJobs)
     : null;
 }
 
-/** Points d'appui réels : `/work` du compte, espace et relevé par l'agent (`Espace.pour`, `WorkChanges`), identité de l'enveloppe, pont d'exécution, alerte de remplissage ; `shell_job` si `rappel` joint le core. */
+/** Points d'appui réels : `/work` du compte, espace et relevé par l'agent (`Space.forUser`, `WorkChanges`), identité de l'enveloppe, pont d'exécution, alerte de remplissage ; `shell_job` si `rappel` joint le core. */
 export function appuisParDefaut(
   pont: PontExec,
   racine: (username: string) => Promise<string> = racineTravail,
   rappel: unknown = null,
 ): AppuisShell {
   const stats = async (username: string, _racine: string, rels: readonly string[]): Promise<Dict[]> =>
-    (await Espace.pour(username)).stats(rels);
+    (await Space.forUser(username)).stats(rels);
   const core = rappelJobs(rappel);
   return {
     racine,
@@ -453,8 +453,8 @@ export function appuisParDefaut(
     releve: (uid, username) => {
       const wc = new WorkChanges(uid, username, "shell");
       return {
-        debut: async () => void (await wc.entrer()),
-        fin: () => wc.sortir(),
+        debut: async () => void (await wc.enter()),
+        fin: () => wc.leave(),
         attacher: (r) => wc.attach(r),
       };
     },
@@ -507,7 +507,7 @@ export function familleShell(o: {
   readonly rappel?: PortProfilRappel | null;
   readonly journal?: Pick<Journal, "info" | "warn"> | null;
 }): { famille: string; outils: readonly ToolDefinition[] } {
-  if (o.rappel) brancherRappelProfil(o.rappel);
+  if (o.rappel) setProfileCallback(o.rappel);
   const pont = new PontExec({ rappel: o.rappel ?? null, journal: o.journal ?? null });
   return { famille: "shell", outils: outilsShell(appuisParDefaut(pont, racineTravail, o.rappel ?? null)) };
 }

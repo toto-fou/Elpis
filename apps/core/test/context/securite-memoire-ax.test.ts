@@ -2,8 +2,8 @@
 /** apps/core/test/context/securite-memoire-ax.test.ts — bloc de mémoire AX dans le suffixe de la question : cadre de donnée non fiable, impossible à fermer ou imiter depuis une valeur stockée, en-tête qui ne demande plus de faire confiance ni de cacher. */
 import { readFileSync } from "node:fs";
 
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { recordAction, renderSiteContextual } from "@elpis/browser";
@@ -37,8 +37,8 @@ function compter(texte: string, motif: RegExp): number {
 describe("cadre du bloc de mémoire AX", () => {
   let restaurer: () => void;
   beforeEach(() => {
-    restaurer = surchargerConfig({ SYSTEM_PROMPT_AX_MEMORY_HEADER: ENTETE } as Parameters<
-      typeof surchargerConfig
+    restaurer = overrideConfig({ SYSTEM_PROMPT_AX_MEMORY_HEADER: ENTETE } as Parameters<
+      typeof overrideConfig
     >[0]);
   });
   afterEach(() => {
@@ -73,7 +73,7 @@ describe("cadre du bloc de mémoire AX", () => {
     let t: BaseDeTest;
     beforeEach(async () => {
       t = ouvrirBaseDeTest("sqlite");
-      await initialiserBase(t.base);
+      await initDb(t.base);
       for (const nom of ["un", "deux", "trois"])
         await recordAction(t.base, {
           url: `https://${SITE}/${FUITE}`,

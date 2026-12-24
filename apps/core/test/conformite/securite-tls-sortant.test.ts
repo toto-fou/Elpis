@@ -11,8 +11,8 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { clientHttps, connexionTls, ErreurSortant } from "../../src/identity/sortant";
-import type { OptionsSortant } from "../../src/identity/sortant";
+import { httpsClient, openTlsConnection, OutboundError } from "../../src/identity/outbound";
+import type { OutboundOptions } from "../../src/identity/outbound";
 import { creerAutorite, creerFeuille, effacer, OPENSSL_DISPONIBLE } from "../identity/pki-openssl";
 import type { Autorite, Feuille } from "../identity/pki-openssl";
 
@@ -21,7 +21,7 @@ const VERS_BOUCLE = async (): Promise<{ motif: null; adresses: string[] }> => ({
   motif: null,
   adresses: ["127.0.0.1"],
 });
-const connecte = (o: OptionsSortant): OptionsSortant => ({ juger: VERS_BOUCLE, ...o });
+const connecte = (o: OutboundOptions): OutboundOptions => ({ juger: VERS_BOUCLE, ...o });
 
 describe.skipIf(!OPENSSL_DISPONIBLE)("TLS sortant : guide TLS de l'ANSSI et ASVS V12", () => {
   let ca: Autorite;
@@ -47,7 +47,11 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("TLS sortant : guide TLS de l'ANSSI et ASVS
     return (s.address() as AddressInfo).port;
   }
   const tls = async (port: number): Promise<string> => {
-    const { socket, certificat } = await connexionTls(NOM, port, connecte({ caPem: ca.cert, magasin: [] }));
+    const { socket, certificat } = await openTlsConnection(
+      NOM,
+      port,
+      connecte({ caPem: ca.cert, magasin: [] }),
+    );
     socket.destroy();
     return certificat.version_tls;
   };
@@ -56,7 +60,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("TLS sortant : guide TLS de l'ANSSI et ASVS
       await p;
       return "aucun";
     } catch (e) {
-      return e instanceof ErreurSortant ? e.code : `autre:${String(e)}`;
+      return e instanceof OutboundError ? e.code : `autre:${String(e)}`;
     }
   };
 
@@ -71,7 +75,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("TLS sortant : guide TLS de l'ANSSI et ASVS
   it("ANSSI TLS R4 et ASVS 5.0 V12.1.1 : SSLv3, TLS 1.0 et TLS 1.1 sont refusés, par le client https comme par la connexion brute", async () => {
     const port = await serveur({ minVersion: "TLSv1", maxVersion: "TLSv1.1", ciphers: "ALL:@SECLEVEL=0" });
     expect(await code(tls(port))).toBe("version_tls");
-    const c = clientHttps(connecte({ caPem: ca.cert, magasin: [] }));
+    const c = httpsClient(connecte({ caPem: ca.cert, magasin: [] }));
     try {
       expect(await code(c.fetch(`https://${NOM}:${port}/`))).toBe("version_tls");
     } finally {
@@ -81,13 +85,13 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("TLS sortant : guide TLS de l'ANSSI et ASVS
 
   it("ANSSI TLS R8 et ASVS 5.0 V12.3.2 : le certificat du serveur doit être signé par l'autorité de confiance, sinon refus", async () => {
     const port = await serveur();
-    expect(await code(connexionTls(NOM, port, connecte({ magasin: [] })))).toBe("ca_inconnue");
+    expect(await code(openTlsConnection(NOM, port, connecte({ magasin: [] })))).toBe("ca_inconnue");
   });
 
   it("ANSSI-PA-080 R6 : le nom demandé doit figurer dans le certificat présenté", async () => {
     const port = await serveur();
     const autre = "autre-nom.invalid";
-    expect(await code(connexionTls(autre, port, connecte({ caPem: ca.cert, magasin: [] })))).toBe(
+    expect(await code(openTlsConnection(autre, port, connecte({ caPem: ca.cert, magasin: [] })))).toBe(
       "nom_certificat",
     );
   });
@@ -101,7 +105,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("TLS sortant : guide TLS de l'ANSSI et ASVS
     await new Promise<void>((r) => s.listen(0, "127.0.0.1", () => r()));
     try {
       const port = (s.address() as AddressInfo).port;
-      expect(await code(connexionTls(NOM, port, connecte({ caPem: ca.cert, magasin: [] })))).not.toBe(
+      expect(await code(openTlsConnection(NOM, port, connecte({ caPem: ca.cert, magasin: [] })))).not.toBe(
         "aucun",
       );
     } finally {
@@ -166,8 +170,8 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("TLS sortant : guide TLS de l'ANSSI et ASVS
     };
     const essai = async (port: number): Promise<string> => {
       const o = connecte({ caPem: rsa.cert, magasin: [] });
-      const brut = await code(connexionTls(NOM, port, o).then(({ socket }) => socket.destroy()));
-      const c = clientHttps(o);
+      const brut = await code(openTlsConnection(NOM, port, o).then(({ socket }) => socket.destroy()));
+      const c = httpsClient(o);
       try {
         const https = await code(c.fetch(`https://${NOM}:${port}/`));
         return brut === https ? brut : `${brut}/${https}`;

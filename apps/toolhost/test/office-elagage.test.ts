@@ -15,7 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { inodesVerrouilles } from "@elpis/locks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -86,7 +86,7 @@ describe.skipIf(!AVEC_FLOCK)("elaguerCacheOffice", () => {
     mkdirSync(verrous);
     vi.stubEnv("APP_OFFICE_CACHE_DIR", racine);
     vi.stubEnv("ELPIS_OFFICE_LOCK_DIR", verrous);
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     reglages({});
   });
 

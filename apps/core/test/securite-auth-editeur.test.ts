@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -63,7 +63,7 @@ describe("config.json : l'éditeur générique et la section `auth`", () => {
 
   afterAll(async () => {
     await app.close();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     cfg.fermer();
     rmSync(dossier, { recursive: true, force: true });
   });

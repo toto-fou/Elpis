@@ -8,7 +8,7 @@ import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 
 import type { Dict } from "@elpis/common";
-import type { ServiceNavigateur } from "@elpis/browser";
+import type { BrowserService } from "@elpis/browser";
 
 import { browserOverrides } from "../src/mcp/browser/sandbox-service";
 import "@elpis/browser/test";
@@ -72,13 +72,13 @@ export class FauxNavigateur {
   }
 
   /** Service du bac tel que le résolveur le rend (sans jeton). */
-  get service(): ServiceNavigateur {
-    return { socket: path.join(this.dossier, "browser.sock"), jeton: "" };
+  get service(): BrowserService {
+    return { socket: path.join(this.dossier, "browser.sock"), token: "" };
   }
 
   /** Service d'un bac dont le socket n'existe pas (service arrêté). */
-  get absent(): ServiceNavigateur {
-    return { socket: path.join(this.dossier, "absent.sock"), jeton: "" };
+  get absent(): BrowserService {
+    return { socket: path.join(this.dossier, "absent.sock"), token: "" };
   }
 
   /** Hôte d'outils branché sur ce service comme sur celui du bac de chaque compte (ni bac ni relais démarrés), toute destination admise. */

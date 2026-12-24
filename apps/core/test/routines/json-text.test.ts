@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/routines/json-text.test.ts — JSON text the routines write (skills and run files columns, the webhook summary the model reads), compared on parsed values. */
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -24,7 +24,7 @@ describe.each(ENGINES)("stored JSON columns (%s)", (engine) => {
   beforeEach(async () => {
     t = ouvrirBaseDeTest(engine);
     b = t.base;
-    await initialiserBase(b);
+    await initDb(b);
     await b.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('alice', 's', 'h', 0)",
     );

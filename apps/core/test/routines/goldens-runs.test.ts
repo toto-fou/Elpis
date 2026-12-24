@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 
 import { createUser } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -150,7 +150,7 @@ describe.each(ENGINES)("goldens runs_routine_* (%s)", (engine) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const t = ouvrirBaseDeTest(engine);
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       expect([
         await createUser(t.base, "alice", "pw-alice-12"),
         await createUser(t.base, "bob", "pw-bob-123"),

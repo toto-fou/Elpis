@@ -9,22 +9,22 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import {
   configurerCoffre,
   configureAudit,
   creerIdentite,
-  oublierConfigurationAudit,
+  forgetAuditConfiguration,
   sign,
 } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createGitFamily } from "../../src/git/routes";
-import { creerFamilleInterneToolhost } from "../../src/relay/http-routes";
+import { createInternalToolhostRoutes } from "../../src/relay/http-routes";
 import { createConnector, listConnectorScopes } from "../../src/git/connectors";
 import { setForbiddenAddresses } from "../../src/git/guard";
 import { accountGitRule, serverAllowed, profileServers } from "../../src/git/rule";
@@ -83,7 +83,7 @@ describe.each(ENGINES)("Git rule of the network profile (%s)", (engine) => {
       repli: join(folder, ".vault.key"),
     });
     configureAudit({ service: "main", auditDir: join(folder, "journal"), hmacKeyPath: "/nonexistent" });
-    restore = surchargerConfig({
+    restore = overrideConfig({
       LOCAL_MCP_TOKEN: SVC,
       DB_PATH: join(folder, "user_db", "app.db"),
       CONFIG_JSON_PATH: join(folder, "config.json"),
@@ -93,7 +93,7 @@ describe.each(ENGINES)("Git rule of the network profile (%s)", (engine) => {
       SKINS_DIR: join(folder, "skins"),
     });
     t = ouvrirBaseDeTest(engine);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     bob = await createUser(t.base, "bob", "mdp-bob");
     alice = await createUser(t.base, "alice", "mdp-alice");
     carol = await createUser(t.base, "carol", "mdp-carol");
@@ -118,7 +118,7 @@ describe.each(ENGINES)("Git rule of the network profile (%s)", (engine) => {
     app = await appTest({
       familles: [
         createGitFamily({ base: t.base, audit: () => undefined }),
-        creerFamilleInterneToolhost({ auth, journal: journalMuet }),
+        createInternalToolhostRoutes({ auth, journal: journalMuet }),
       ],
       gardes: {
         ...creerGardes(auth),
@@ -131,7 +131,7 @@ describe.each(ENGINES)("Git rule of the network profile (%s)", (engine) => {
   afterAll(async () => {
     setForbiddenAddresses(null);
     restore();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     await app.close();
     await new Promise((ok) => srv.close(ok));
     await t.fermer();

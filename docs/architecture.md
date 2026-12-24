@@ -330,7 +330,7 @@ module variable:
 | **Database** | `packages/db` | Any state that must outlive the process (chats, routines, revoked sessions, subagent resume) |
 | **Internal main → admin channel** | `apps/core/src/events/canal.ts` (`/api/internal/events`) | Live metrics, staff logs, "Restart required": SSE with a ring buffer, resume through `Last-Event-ID` |
 | **`elpis.verrou.v1.1` lock** | `@elpis/locks` (`packages/locks/src/verrou.ts`) | A single active scheduler (`apps/core/src/routines/leader.ts`), startup cleanup of the database, creation of the schema and the encryption key |
-| **Runtime files** | `ELPIS_RUNTIME_DIR`: run journal (`turn/journal-run.ts`), shared JSONL journal (`events/journal-commun.ts`), tool category cache (`tools/categories.ts`) | Reattach to a run after a restart; journal read by the console; tools discovered by another process |
+| **Runtime files** | `ELPIS_RUNTIME_DIR`: run journal (`turn/journal-run.ts`), shared JSONL journal (`events/shared-log.ts`), tool category cache (`tools/categories.ts`) | Reattach to a run after a restart; journal read by the console; tools discovered by another process |
 
 A cancellation never goes through system events: a Stop ends the
 turn through its AbortSignal; the ✕ of a subagent targets the child, never the
@@ -504,7 +504,7 @@ sequenceDiagram
 - **Revocation**: `revoked_sessions` + `security.session.global_min_ts`
   make it possible to cut all of a user's sessions, or all sessions.
 - The cookie attributes come from a **single source**
-  (`sessionCookieAttrs()`, `packages/config/src/vivant.ts`): setting and
+  (`sessionCookieAttrs()`, `packages/config/src/live.ts`): setting and
   clearing the cookie always use the same ones, otherwise Chrome and Safari
   refuse the deletion.
 
@@ -567,7 +567,7 @@ independent of the state of the Routines feature.
 |---|---|---|
 | **CSRF** | `packages/auth/src/csrf.ts` | On mutating requests; `Sec-Fetch-Site` primary, `Origin` as fallback; no cookie ⇒ tolerated; exemptions `/api/sandbox/preview/`, `/api/webhooks/`; WebSocket handshakes are checked separately |
 | **Swallowed errors** | `apps/core/src/observability/traces.ts` | Deliberately swallowed error: counted and logged with its stack, without changing the flow; never a cancellation |
-| **Sessions** | `packages/config/src/vivant.ts` › `sessionCookieAttrs()`; signed cookie `packages/auth/src/cookie.ts` | **Single** source of cookie attributes; `max_age` aligned with the logical expiry |
+| **Sessions** | `packages/config/src/live.ts` › `sessionCookieAttrs()`; signed cookie `packages/auth/src/cookie.ts` | **Single** source of cookie attributes; `max_age` aligned with the logical expiry |
 | **Revocation** | `revoked_sessions` + `security.session.global_min_ts` | Logout really revokes server-side |
 | **Anti-fixation** | `apps/core/src/accounts/routes.ts` | Session cleared before the account is associated |
 | **Audit** | `packages/security/src/audit.ts` | Every login attempt (success/failure, real IP behind trusted proxies, reason) |

@@ -4,13 +4,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { oublierConfigurationAudit } from "@elpis/security";
-import { initialiserBase } from "@elpis/db";
+import { forgetAuditConfiguration } from "@elpis/security";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import {
   oublierServeurEnProcessus,
   serveurEnProcessus,
@@ -30,13 +30,13 @@ beforeAll(() => {
 afterAll(() => {
   if (auditAvant === undefined) delete process.env["ELPIS_AUDIT_DIR"];
   else process.env["ELPIS_AUDIT_DIR"] = auditAvant;
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(audit, { recursive: true, force: true });
 });
 
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   oublierServeurEnProcessus();
 });
 
@@ -46,7 +46,7 @@ afterEach(async () => {
   await t.fermer();
 });
 
-const dep = (): Parameters<typeof composer>[3] => ({
+const dep = (): Parameters<typeof composeCore>[3] => ({
   base: t.base,
   config: () => ({}),
   attributsCookie: () => ({ cookie_name: "s", same_site: "lax", https_only: false, max_age: 86400 }),
@@ -58,7 +58,7 @@ const dep = (): Parameters<typeof composer>[3] => ({
 
 describe("composition : familles du compte portées", () => {
   it("main : chart, memory et todo enregistrées sur le serveur MCP en processus, sous leurs outils figés", async () => {
-    await composer("main", t.base, journalMuet, dep());
+    await composeCore("main", t.base, journalMuet, dep());
     expect(serveurEnProcessus()?.famillesActives).toEqual(["chart", "memory", "skill", "todo"]);
     expect(serveurEnProcessus()?.familleDe("todowrite")).toBe("todo");
     expect(serveurEnProcessus()?.familleDe("memory")).toBe("memory");
@@ -69,7 +69,7 @@ describe("composition : familles du compte portées", () => {
   });
 
   it("admin : aucun serveur MCP en processus, donc aucune famille", async () => {
-    await composer("admin", t.base, journalMuet, dep());
+    await composeCore("admin", t.base, journalMuet, dep());
     expect(serveurEnProcessus()).toBeNull();
   });
 });

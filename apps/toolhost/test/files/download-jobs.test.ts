@@ -62,7 +62,7 @@ describe.skipIf(!PYTHON)("sandbox downloads in place (real Python agent)", () =>
 
   beforeEach(async () => {
     execFileSync("sh", ["-c", `rm -rf "${W}"/* "${W}"/.[!.]* 2>/dev/null; true`]);
-    h = await hoteTest(configTest(), { bacFichiers: { racine: async () => W, agent: async () => agent } });
+    h = await hoteTest(configTest(), { filesSandbox: { racine: async () => W, agent: async () => agent } });
   });
 
   afterEach(async () => {

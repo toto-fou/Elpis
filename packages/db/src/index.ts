@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/index.ts — point d'entrée : ouverture d'une base SQLite ou PostgreSQL, dialectes, erreurs. */
 export * from "./ouvrir";
-export * from "./demarrage";
+export * from "./startup";
 export { parseMaintenanceFlag } from "./maintenance-flag-schema";
 export type { MaintenanceFlag } from "./maintenance-flag-schema";
 

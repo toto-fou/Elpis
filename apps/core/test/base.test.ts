@@ -7,23 +7,23 @@ import { join } from "node:path";
 import { bestEffort } from "@elpis/common";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
-import { invalidateConfigCache, retiredBackendMessage, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, retiredBackendMessage, overrideConfig } from "@elpis/config";
 import { ErreurOperation, MIGRATIONS_TS } from "@elpis/db";
 
 import {
   base,
-  creerGardeGeneration,
+  createGenerationGuard,
   demarrerBase,
   MIGRATIONS_DU_CORE,
-  reglagesBase,
+  dbSettings,
   remplacerBase,
 } from "../src/base";
 
 const dossier = mkdtempSync(join(tmpdir(), "elpis-base-"));
 const restaurations: (() => void)[] = [];
 
-function surcharger(partiel: Parameters<typeof surchargerConfig>[0]): void {
-  restaurations.push(surchargerConfig(partiel));
+function surcharger(partiel: Parameters<typeof overrideConfig>[0]): void {
+  restaurations.push(overrideConfig(partiel));
   invalidateConfigCache();
 }
 
@@ -38,7 +38,7 @@ afterAll(() => rmSync(dossier, { recursive: true, force: true }));
 describe("réglages de connexion", () => {
   it("SQLite par défaut, PostgreSQL depuis la config, moteur retiré refusé", () => {
     surcharger({ DB_BACKEND: "sqlite", DB_PATH: join(dossier, "a.db") });
-    expect(reglagesBase()).toEqual({ backend: "sqlite", path: join(dossier, "a.db") });
+    expect(dbSettings()).toEqual({ backend: "sqlite", path: join(dossier, "a.db") });
     surcharger({
       DB_BACKEND: "postgres",
       DB_HOST: "db.lan",
@@ -47,7 +47,7 @@ describe("réglages de connexion", () => {
       DB_USER: "u",
       DB_TLS: "require",
     });
-    expect(reglagesBase()).toMatchObject({
+    expect(dbSettings()).toMatchObject({
       backend: "postgres",
       host: "db.lan",
       port: 5433,
@@ -57,13 +57,13 @@ describe("réglages de connexion", () => {
     });
     for (const retire of ["mysql", "mariadb"]) {
       surcharger({ DB_BACKEND: retire });
-      expect(() => reglagesBase()).toThrow(retiredBackendMessage(retire));
+      expect(() => dbSettings()).toThrow(retiredBackendMessage(retire));
     }
     expect(retiredBackendMessage("mariadb")).toContain(
       'moteur de base "mariadb" (config.json › database.backend',
     );
     surcharger({ DB_BACKEND: "oracle" });
-    expect(() => reglagesBase()).toThrow('moteur serveur inconnu : "oracle"');
+    expect(() => dbSettings()).toThrow('moteur serveur inconnu : "oracle"');
   });
 });
 
@@ -73,7 +73,7 @@ describe("garde de génération", () => {
     writeFileSync(configJson, JSON.stringify({ database: { generation: 0 } }));
     surcharger({ CONFIG_JSON_PATH: configJson, DB_GENERATION: 0, DB_PATH: join(dossier, "g.db") });
     let t = 0;
-    const garde = creerGardeGeneration({ maintenant: () => t });
+    const garde = createGenerationGuard({ maintenant: () => t });
     garde();
     writeFileSync(configJson, JSON.stringify({ database: { generation: 1 } }));
     invalidateConfigCache();
@@ -95,7 +95,7 @@ describe("garde de génération", () => {
       DB_GENERATION: 2,
       DB_PATH: join(dossier, "d.db"),
     });
-    expect(() => creerGardeGeneration({ maintenant: () => 0 })()).toThrow(ErreurOperation);
+    expect(() => createGenerationGuard({ maintenant: () => 0 })()).toThrow(ErreurOperation);
     rmSync(join(dossier, ".db_maintenance"));
   });
 });

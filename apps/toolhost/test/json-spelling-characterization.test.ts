@@ -16,8 +16,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { AgentClient } from "../src/files";
@@ -27,8 +27,8 @@ import { rewriteHtml } from "../src/apercu-reecriture";
 import { baseHote, fermerBaseHote, ouvrirBaseHote } from "../src/base-hote";
 import { metriqueHote } from "../src/files/metrique";
 import { archiverDossier } from "../src/mcp/skill-run/archive";
-import { readManifest, writeManifest } from "../src/office/apercu";
-import { ClientRappel } from "../src/rappel";
+import { readManifest, writeManifest } from "../src/office/preview";
+import { CallbackClient } from "../src/callback";
 import { etagAgent } from "../src/reponse-agent";
 import { configTest, dossierTemporaire, entetes, hoteTest, journalMuet, SVC } from "./aides";
 import type { HoteTest } from "./aides";
@@ -92,14 +92,14 @@ describe("file routes of the editor", () => {
     vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(tmp, "fh"));
     writeFileSync(path.join(tmp, "config.json"), JSON.stringify({ app: { sandbox_quota_mb: 100 } }));
     invalidateConfigCache();
-    restore = surchargerConfig({
+    restore = overrideConfig({
       SANDBOX_DIR: path.join(tmp, "sb"),
       CONFIG_JSON_PATH: path.join(tmp, "config.json"),
     });
     mtimeNs = WHOLE;
     seen = { writes: [], stats: [] };
     h = await hoteTest(configTest(), {
-      bacFichiers: {
+      filesSandbox: {
         racine: async () => path.join(tmp, "work"),
         agent: async () => scriptedAgent(mtimeNs, seen),
       },
@@ -292,7 +292,7 @@ describe("host gate and MCP facade", () => {
 
   it("the health reply: a whole uptime", async () => {
     const now = 1_800_000_000_000;
-    const s = await hoteTest(configTest(), { demarreA: now / 1000 - 12 });
+    const s = await hoteTest(configTest(), { startedAt: now / 1000 - 12 });
     try {
       vi.spyOn(Date, "now").mockReturnValue(now);
       const r = await s.app.inject({ method: "GET", url: "/health" });
@@ -336,7 +336,7 @@ describe("replies of the core to the host's callbacks", () => {
     ];
     const got: Record<string, unknown> = {};
     for (const [label, text] of forms) {
-      const c = new ClientRappel({ appUrl: await core(text), jeton: SVC, journal: journalMuet });
+      const c = new CallbackClient({ appUrl: await core(text), jeton: SVC, journal: journalMuet });
       got[label] = await c.identityForUsername("bob");
     }
     const bob = { user_id: 7, username: "bob", network_profile_id: "", is_admin: false };
@@ -493,10 +493,10 @@ describe("terminal sessions", () => {
   let restore: () => void = () => undefined;
   beforeAll(async () => {
     dir = realpathSync(mkdtempSync(path.join(tmpdir(), "elpis-th-json-term-")));
-    restore = surchargerConfig({ SANDBOX_DIR: path.join(dir, "sb") });
+    restore = overrideConfig({ SANDBOX_DIR: path.join(dir, "sb") });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
-    h = await hoteTest(configTest(), { base: t.base, lanceurPty: lanceurFactice().lanceur });
+    await initDb(t.base);
+    h = await hoteTest(configTest(), { db: t.base, ptySpawner: lanceurFactice().lanceur });
   });
   afterAll(async () => {
     await h?.fermer();
@@ -594,7 +594,7 @@ describe("skill_run archive", () => {
 describe("metric rows of the editor's writes", () => {
   it("the tags of a row", async () => {
     const [dir, clean] = dossierTemporaire("elpis-th-json-metric-");
-    const restore = surchargerConfig({ DB_BACKEND: "sqlite", DB_PATH: path.join(dir, "toolhost.db") });
+    const restore = overrideConfig({ DB_BACKEND: "sqlite", DB_PATH: path.join(dir, "toolhost.db") });
     invalidateConfigCache();
     try {
       await ouvrirBaseHote(() => journalMuet);

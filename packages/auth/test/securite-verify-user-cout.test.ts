@@ -2,7 +2,7 @@
 /** packages/auth/test/securite-verify-user-cout.test.ts — `verifyUser` : un refus coûte le même PBKDF2 pour un nom inconnu, un compte à jour et un compte au format ancien. */
 import * as crypto from "node:crypto";
 
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,7 +35,7 @@ describe("verifyUser : coût d'un refus", () => {
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "alice", "bon");
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES (?, ?, ?, 0, 0)",

@@ -6,7 +6,7 @@ import path from "node:path";
 import { PassThrough, Readable } from "node:stream";
 
 import { RESEAU_CONFORME } from "../src/reseau";
-import type { CliDocker, OptionsAppel, ProcessusDocker, ReponseDocker } from "../src/index";
+import type { DockerClient, CallOptions, DockerProcess, DockerReply } from "../src/index";
 
 export interface Regle {
   motif: string[];
@@ -23,7 +23,7 @@ export interface ProcessusScripte {
 }
 
 /** Faux docker : première règle dont chaque élément du motif est dans l'argv (`~x` : sous-chaîne de l'argv joint). */
-export class FauxCli implements CliDocker {
+export class FauxCli implements DockerClient {
   readonly bin = "/usr/bin/docker";
   readonly appels: unknown[][] = [];
   /** Standard input of each `call`, `null` without one. */
@@ -33,16 +33,16 @@ export class FauxCli implements CliDocker {
   private readonly regles: Regle[];
   processus: ProcessusScripte = { rc: 0, out: "", err: "" };
   /** Appel suspendu (délai, annulation) : promesse rendue telle quelle. */
-  suspendre: ((args: readonly string[]) => Promise<ReponseDocker> | null) | null = null;
+  suspendre: ((args: readonly string[]) => Promise<DockerReply> | null) | null = null;
 
   constructor(regles: Regle[] = []) {
     this.regles = regles.map((r) => ({ ...r }));
   }
 
   /** Réponse de l'inspection de l'entrée (`FORMAT_ENTREE`) quand aucune règle ne la donne : conteneur ordinaire. */
-  entree: ReponseDocker = [0, Buffer.from('false\nnull\n["no-new-privileges:false"]\n'), Buffer.alloc(0)];
+  entree: DockerReply = [0, Buffer.from('false\nnull\n["no-new-privileges:false"]\n'), Buffer.alloc(0)];
 
-  repondre(args: readonly string[]): ReponseDocker {
+  repondre(args: readonly string[]): DockerReply {
     const joint = args.join(" ");
     if (
       args[0] === "network" &&
@@ -65,20 +65,20 @@ export class FauxCli implements CliDocker {
     return [0, Buffer.alloc(0), Buffer.alloc(0)];
   }
 
-  async call(args: readonly string[], options: OptionsAppel = {}): Promise<ReponseDocker> {
+  async call(args: readonly string[], options: CallOptions = {}): Promise<DockerReply> {
     this.appels.push([...args, options.timeoutS ?? 30]);
-    this.stdins.push(options.entree ?? null);
+    this.stdins.push(options.input ?? null);
     const suspendu = this.suspendre?.(args) ?? null;
     if (suspendu !== null) return suspendu;
     return this.repondre(args);
   }
 
-  lancer(args: readonly string[], options: { entree: boolean }): ProcessusDocker {
+  start(args: readonly string[], options: { input: boolean }): DockerProcess {
     this.lances.push([this.bin, ...args]);
     const { rc, out, err } = this.processus;
     const entree = { recu: Buffer.alloc(0), ferme: false };
     let stdin: PassThrough | null = null;
-    if (options.entree) {
+    if (options.input) {
       stdin = new PassThrough();
       stdin.on("data", (b: Buffer) => {
         entree.recu = Buffer.concat([entree.recu, b]);
@@ -92,8 +92,8 @@ export class FauxCli implements CliDocker {
       stdin,
       stdout: Readable.from(out ? [Buffer.from(out)] : []),
       stderr: Readable.from(err ? [Buffer.from(err)] : []),
-      fin: Promise.resolve(rc),
-      tuer: () => undefined,
+      done: Promise.resolve(rc),
+      kill: () => undefined,
     };
   }
 }

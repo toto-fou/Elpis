@@ -15,7 +15,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { calculerReglages } from "../src/reglages";
+import { computeSettings } from "../src/settings";
 
 let tmp: string;
 let racine: string;
@@ -33,7 +33,7 @@ afterEach(() => {
 function calculer(env: Record<string, string>, config?: Record<string, unknown>) {
   const cheminConfig = path.join(tmp, "config.json");
   if (config !== undefined) writeFileSync(cheminConfig, JSON.stringify(config));
-  const { reglages } = calculerReglages(
+  const { reglages } = computeSettings(
     { APP_CONFIG_PATH: cheminConfig, ...env },
     config ?? {},
     racine,

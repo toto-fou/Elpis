@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { readFileSync } from "node:fs";
 
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import type { Base, Valeur } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -70,7 +70,7 @@ describe.each(MOTEURS)("routes /api/runs (%s)", (moteur) => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await peupler(t.base);
     app = await appTest({
       familles: [creerFamilleExecutions({ base: t.base })],

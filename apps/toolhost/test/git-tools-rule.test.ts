@@ -12,7 +12,7 @@ import { PYTHON } from "./files/aides";
 import { demarrerAmont, git, JETON } from "./files/amont-git";
 import { LAN_ADDRESS } from "./git-real-host";
 import { callTool, client, toolsHost } from "./git-tools-host";
-import type { RappelGit } from "../src/mcp/git/famille";
+import type { GitCallback } from "../src/mcp/git/family";
 
 const h = toolsHost();
 
@@ -27,7 +27,7 @@ const profile = (git_access: string, git_servers: string[] = []): ProfilReseau =
   );
 
 interface Fake {
-  readonly callback: RappelGit;
+  readonly callback: GitCallback;
   readonly prs: [Dict, Dict][];
   readonly scopeLists: { host: string; path: string; exact?: boolean }[];
   scopes: { host: string; path: string; exact?: boolean }[];
@@ -38,8 +38,8 @@ interface Fake {
 function fake(): Fake {
   const f = { prs: [], scopeLists: [], scopes: [], scopeCalls: 0 } as unknown as Fake;
   const host = (url: string): string => url.replace(/^https?:\/\//u, "").split("/")[0] ?? "";
-  const callback: RappelGit = {
-    actif: true,
+  const callback: GitCallback = {
+    enabled: true,
     identityForUsername: (u) =>
       Promise.resolve(u === "alice" ? { user_id: 7, network_profile_id: "isolated" } : null),
     gitCredential: (_account, url) =>
@@ -52,7 +52,7 @@ function fake(): Fake {
       f.scopeCalls += 1;
       return Promise.resolve(f.scopes);
     },
-    ouvrirPr: (account, d) => {
+    openPr: (account, d) => {
       f.prs.push([account as unknown as Dict, d as unknown as Dict]);
       return Promise.resolve({
         outcome: "opened",

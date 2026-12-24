@@ -7,13 +7,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, revoquerOauthDuCompte } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import { enregistrerSecret, enregistrerTestReussi } from "../../src/identity/fournisseurs";
 import { validerFournisseur } from "../../src/identity/reglages";
 import type { Fournisseur } from "../../src/identity/reglages";
@@ -179,7 +179,7 @@ export interface BancRecette {
 /** Elpis composé (main) sur une base jetable, avec `public_url` pour adresse publique et `ca` pour seule autorité. */
 export async function ouvrirBancRecette(publicUrl: string, ca: string): Promise<BancRecette> {
   const t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   await createUser(t.base, "chef", "mdp-chef-1", { isAdmin: 1 });
   cleCoffreDeTest();
   const cfg: ConfigDeTest = configDeTest({ https: true });
@@ -205,7 +205,7 @@ export async function ouvrirBancRecette(publicUrl: string, ca: string): Promise<
     revoquerOauth: (uid: number) => revoquerOauthDuCompte(t.base, uid, 1),
   };
   const main = await appTest({
-    ...(await composer("main", t.base, journalMuet, dep)),
+    ...(await composeCore("main", t.base, journalMuet, dep)),
     mode: "main",
   });
   audit();
@@ -288,7 +288,7 @@ export async function ouvrirBancRecette(publicUrl: string, ca: string): Promise<
       const serveur = ecoute;
       if (serveur !== undefined) await new Promise<void>((fin) => serveur.close(() => fin()));
       await main.close();
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       cfg.fermer();
       await t.fermer();
       rmSync(dossier, { recursive: true, force: true });

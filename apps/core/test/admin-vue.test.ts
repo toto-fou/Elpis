@@ -9,8 +9,8 @@ import { dirname, join } from "node:path";
 import { createUser, ligneUtilisateur } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import type { Valeur } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -28,7 +28,7 @@ import {
   svc,
 } from "../src/admin/vue";
 import type { Faits, Sondes } from "../src/admin/vue";
-import { creerFamilleAdminVue } from "../src/admin/routes-vue";
+import { createAdminOverviewFamily } from "../src/admin/routes-view";
 import { appTest, journalMuet } from "./aides";
 
 type Valeurs = Dict | Dict[];
@@ -170,11 +170,11 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [nom, admin] of V.comptes)
       await createUser(t.base, nom, `mdp-${nom}`, { isAdmin: admin, maintenant: V.t0 });
     dossier = mkdtempSync(join(tmpdir(), "elpis-admin-vue-"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json"), DATA_DIR: dossier });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json"), DATA_DIR: dossier });
     invalidateConfigCache();
     const sc = V.scenarios[1] as Scenario;
     const role = async (req: FastifyRequest, roles: number[], message: string): Promise<void> => {
@@ -187,7 +187,7 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
     app = await appTest({
       mode: "admin",
       familles: [
-        creerFamilleAdminVue({
+        createAdminOverviewFamily({
           base: t.base,
           journal: journalMuet,
           sondes: sondesDe(sc, compteur),

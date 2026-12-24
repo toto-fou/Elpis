@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/affichage-chat.test.ts — préférences d'affichage du chat (déroulé, contexte, réflexions, métriques, densité) et `web_step_screenshots` : liste blanche, valeurs fermées, absentes par défaut, hors console. */
 import { createUser, getUserSettings } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -38,7 +38,7 @@ let bob: number;
 
 beforeAll(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   alice = await createUser(t.base, "alice", "motdepasse-alice");
   bob = await createUser(t.base, "bob", "motdepasse-bob");
 });

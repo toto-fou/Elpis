@@ -13,13 +13,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { EtatBac } from "@elpis/sandbox";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { AgentClient } from "../../src/files";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 
 import { EcrivainZip, LecteurZip, toolHostWorkPort, remplacerBase } from "@elpis/core/test";
 import { BacTest, PYTHON } from "../files/aides";
@@ -58,16 +58,16 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : /work des comptes", () => {
         placement: { strategy: "single", host: "main" },
       }),
     );
-    oublierManifeste();
+    forgetManifest();
   }
 
   beforeAll(async () => {
     dossier = realpathSync(mkdtempSync(path.join(tmpdir(), "elpis-core-travail-")));
     vi.stubEnv("APP_MCP_MANIFEST", path.join(dossier, "mcp.json"));
-    restaurer = surchargerConfig({ SANDBOX_DIR: path.join(dossier, "sb") });
+    restaurer = overrideConfig({ SANDBOX_DIR: path.join(dossier, "sb") });
     invalidateConfigCache();
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await t.base.exec(
       "INSERT INTO users(id, username, pass_salt, pass_hash, created_at, is_admin) VALUES (1,'alice','s','h',0,0)",
     );
@@ -80,7 +80,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : /work des comptes", () => {
     await bac?.arreter();
     vi.unstubAllEnvs();
     remplacerBase(undefined);
-    oublierManifeste();
+    forgetManifest();
     restaurer();
     invalidateConfigCache();
     await t?.fermer();
@@ -97,7 +97,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : /work des comptes", () => {
     const port = await portLibre();
     url = `http://127.0.0.1:${port}`;
     h = await hoteTest(configTest({ port }), {
-      bacFichiers: {
+      filesSandbox: {
         racine: async () => bac.sandboxPath,
         agent: async () => new AgentClient(bac),
         arreter: async () => {
@@ -186,7 +186,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : /work des comptes", () => {
 
   it("aucun hôte déclaré : /work non sauvegardé", async () => {
     writeFileSync(path.join(dossier, "mcp.json"), JSON.stringify({ version: 1, mcpServers: {} }));
-    oublierManifeste();
+    forgetManifest();
     const r = await zipDe();
     expect(r.ok).toBe(false);
     expect(r.skipped).toEqual(["sandboxes/alice/work — hôte d'outils non déclaré : /work non sauvegardé"]);

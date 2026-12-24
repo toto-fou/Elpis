@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/admin-securite.ts — console : sessions (révocations), HTTPS et mode d'écoute. */
+/** packages/contracts/src/rest/admin-securite.ts — console: sessions (revocations), HTTPS and listen mode. */
 import { z } from "zod";
 
 import { entier, horodatage } from "./commun";
 
-export const schemaReponseSessionsConsole = z.object({
+export const schemaConsoleSessionsResponse = z.object({
   session_cfg: z.object({
     max_age_sec: entier,
     idle_timeout_sec: entier,
@@ -16,38 +16,38 @@ export const schemaReponseSessionsConsole = z.object({
   revoked_user_count: entier,
   revoked_users: z.array(z.object({ user_id: entier, username: z.string(), session_min_ts: horodatage })),
 });
-export const schemaReponseRevocationGlobale = z.object({ ok: z.literal(true), global_min_ts: horodatage });
-export const schemaReponseRevocationCompte = z.object({
+export const schemaGlobalRevocationResponse = z.object({ ok: z.literal(true), global_min_ts: horodatage });
+export const schemaAccountRevocationResponse = z.object({
   ok: z.literal(true),
   user_id: entier,
   session_min_ts: horodatage,
   username: z.string(),
 });
 
-const schemaPortsHttps = z.record(z.string(), z.unknown());
-/** Comptes des services sous les unités systemd : séparés, compte unique choisi, compte unique de repli (racine non atteignable) ; absent : sans unités. */
-export const MODES_COMPTES_SERVICES = ["separes", "unique", "repli"] as const;
-export const schemaReponseEtatHttps = z.object({
+const schemaHttpsPorts = z.record(z.string(), z.unknown());
+/** Service accounts under the systemd units: separate, chosen single account, fallback single account (root not reachable); absent: no units. */
+export const SERVICE_ACCOUNT_MODES = ["separes", "unique", "repli"] as const;
+export const schemaHttpsStatusResponse = z.object({
   enabled: z.boolean(),
-  ports: schemaPortsHttps,
+  ports: schemaHttpsPorts,
   caddy: z.object({ main: z.boolean(), admin: z.boolean() }),
   current_scheme: z.enum(["http", "https"]),
   urls: z.record(z.string(), z.unknown()),
   listen: z.string(),
   client_local: z.boolean(),
-  service_accounts: z.enum(MODES_COMPTES_SERVICES).optional(),
+  service_accounts: z.enum(SERVICE_ACCOUNT_MODES).optional(),
 });
-export type ReponseEtatHttps = z.infer<typeof schemaReponseEtatHttps>;
-export const schemaCorpsHttps = z.object({ enabled: z.boolean() });
-/** `main_restarted` faux : le redémarrage n'a pas pu être lancé depuis ce process. */
-export const schemaReponseBasculeHttps = z.object({
+export type HttpsStatusResponse = z.infer<typeof schemaHttpsStatusResponse>;
+export const schemaHttpsBody = z.object({ enabled: z.boolean() });
+/** `main_restarted` false: the restart could not be started from this process. */
+export const schemaHttpsToggleResponse = z.object({
   ok: z.boolean(),
   enabled: z.boolean(),
   urls: z.record(z.string(), z.unknown()),
   main_restarted: z.boolean(),
 });
-export const schemaCorpsEcoute = z.object({ listen: z.enum(["local", "lan"]) });
-export const schemaReponseEcoute = z.object({
+export const schemaListenBody = z.object({ listen: z.enum(["local", "lan"]) });
+export const schemaListenResponse = z.object({
   ok: z.boolean(),
   listen: z.enum(["local", "lan"]),
   main_restarted: z.boolean(),

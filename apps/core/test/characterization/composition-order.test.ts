@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/characterization/composition-order.test.ts — freezes the order of the boot side effects of composer() per APP_MODE: port installers, hooks, lifecycle registrations, mounted family order, and the startup failure behaviour. */
+/** apps/core/test/characterization/composition-order.test.ts — freezes the order of the boot side effects of composeCore() per APP_MODE: port installers, hooks, lifecycle registrations, mounted family order, and the startup failure behaviour. */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetAuditConfiguration } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import { CycleDeVie } from "../../src/cycle";
 import { installerCrochetJournal } from "../../src/journal";
 import type { Journal } from "../../src/journal";
@@ -73,8 +73,8 @@ vi.mock("../../src/notifications/envoi", async (orig) =>
 vi.mock("../../src/jobs/branchements", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherJobs"]),
 );
-vi.mock("../../src/observability/journal-acces", async (orig) =>
-  recording(await orig<Record<string, unknown>>(), ["brancherHistoriqueJournal"]),
+vi.mock("../../src/observability/access-log", async (orig) =>
+  recording(await orig<Record<string, unknown>>(), ["setLogHistory"]),
 );
 vi.mock("../../src/llm/branchement", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherLlm", "brancherDiffusionLlm"]),
@@ -95,7 +95,7 @@ vi.mock("../../src/observability/branchements", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherObservabilite"]),
 );
 vi.mock("../../src/tools/mcp/clients", async (orig) =>
-  recording(await orig<Record<string, unknown>>(), ["brancherOutilsMcp", "brancherInvalidationOutils"]),
+  recording(await orig<Record<string, unknown>>(), ["wireMcpTools", "wireToolInvalidation"]),
 );
 vi.mock("../../src/voice/ports", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["installerClientVoix"]),
@@ -155,7 +155,7 @@ afterAll(() => {
   });
   if (auditAvant === undefined) delete process.env["ELPIS_AUDIT_DIR"];
   else process.env["ELPIS_AUDIT_DIR"] = auditAvant;
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(auditIsole, { recursive: true, force: true });
 });
 
@@ -163,7 +163,7 @@ beforeEach(async () => {
   calls.order.length = 0;
   calls.failOn = null;
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
 });
 
 afterEach(async () => {
@@ -188,7 +188,7 @@ const dep = (): DependancesAuth & DependancesJetons => ({
 });
 
 const composerAvecCycle = (mode: "main" | "admin") =>
-  composer(mode, t.base, journalMuet, dep(), { cycle: new CycleEnregistreur(journalMuet) });
+  composeCore(mode, t.base, journalMuet, dep(), { cycle: new CycleEnregistreur(journalMuet) });
 
 describe("composer(): boot side effects", () => {
   it.each(["main", "admin"] as const)(

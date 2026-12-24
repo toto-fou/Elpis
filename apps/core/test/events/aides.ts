@@ -8,7 +8,7 @@ import type { AddressInfo, Server } from "node:net";
 
 import { creerGardes, installerAuth, MANDATAIRES_DE_CONFIANCE } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ErreurOperation } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -56,7 +56,7 @@ export interface EnvAuth {
 /** Base SQLite initialisée (alice, bob, admin) et dépendances d'authentification partagées par main et admin. */
 export async function environnementAuth(secret = SECRET): Promise<EnvAuth> {
   const t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   for (const [nom, role] of [
     ["alice", 0],
     ["bob", 0],

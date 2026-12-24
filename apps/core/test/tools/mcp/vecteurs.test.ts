@@ -17,7 +17,7 @@ import {
   logCallToken,
   mcpToolToOpenai,
   pickToolPayload,
-  RouteurJournal,
+  LogRouter,
   sanitizeSchemaForGrammar,
   toolTimeoutJson,
 } from "../../../src/tools/mcp/clients";
@@ -105,17 +105,17 @@ describe("en-têtes et routage", () => {
   it("RouteurJournal : identifiant porté, appel unique, nom d'outil, sinon jetée ; collision → jeton anonyme", () => {
     const cas = V["routeur"] as Dict[];
     for (const sc of cas.slice(0, -1)) {
-      const r = new RouteurJournal();
+      const r = new LogRouter();
       for (const [jeton, outil] of sc["appels"] as [string, string][])
         r.register(jeton, outil, jeton as unknown as SurJournal);
       const resolus = (sc["params"] as Dict[]).map((p) => ({
-        call_id: RouteurJournal.callIdOf(p),
+        call_id: LogRouter.callIdOf(p),
         cb: r.resolve(p),
       }));
       expect(resolus, JSON.stringify(sc["appels"])).toEqual(sc["resolus"]);
     }
     const collision = (cas.at(-1) as Dict)["collision"] as Dict;
-    const r = new RouteurJournal();
+    const r = new LogRouter();
     const premier = r.register("t", "a", "cb-a" as unknown as SurJournal);
     const second = r.register("t", "b", "cb-b" as unknown as SurJournal);
     expect(premier).toBe(collision["premier"]);

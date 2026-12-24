@@ -4,12 +4,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import type { Autorite } from "@elpis/browser";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import type { Authority } from "@elpis/browser";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { Journal } from "@elpis/http";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { composer } from "../src/composition";
+import { compose } from "../src/composition";
 import type { CycleDeVie } from "../src/cycle";
 import { browserOverrides } from "../src/mcp/browser/sandbox-service";
 import { configTest } from "./aides";
@@ -41,7 +41,7 @@ const ROWS: [unknown, boolean][] = [
 describe("retired browser placement keys", () => {
   it("reported at start-up for any value but null", async () => {
     const file = path.join(folder, "config.json");
-    const restore = surchargerConfig({ CONFIG_JSON_PATH: file });
+    const restore = overrideConfig({ CONFIG_JSON_PATH: file });
     const lines: string[] = [];
     const journal = new Journal({ niveau: "trace", sortie: (l) => lines.push(l) });
     const steps = new Map<string, () => unknown>();
@@ -50,8 +50,8 @@ describe("retired browser placement keys", () => {
       alArret: () => undefined,
       signalArret: new AbortController().signal,
     } as unknown as CycleDeVie;
-    const c = composer(configTest(), { journal, cycle });
-    browserOverrides.authority = {} as Autorite;
+    const c = compose(configTest(), { journal, cycle });
+    browserOverrides.authority = {} as Authority;
     try {
       const reported = ROWS.map(([content]) => {
         writeFileSync(file, JSON.stringify(content));
@@ -63,7 +63,7 @@ describe("retired browser placement keys", () => {
       expect(reported).toEqual(ROWS.map(([, r]) => r));
     } finally {
       browserOverrides.authority = null;
-      await c.fermer();
+      await c.close();
       restore();
       invalidateConfigCache();
     }

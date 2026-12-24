@@ -4,12 +4,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { hostname, port, urlsplit, urlunsplit } from "../src/url";
-import type { UrlDecoupee } from "../src/url";
+import type { SplitUrl } from "../src/url";
 
 interface Cas {
   url?: string;
   erreur?: boolean;
-  decoupe?: UrlDecoupee;
+  decoupe?: SplitUrl;
   hostname?: string | null;
   port?: { ok: number | null } | { erreur: true };
   recompose: string;

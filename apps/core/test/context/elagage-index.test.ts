@@ -3,8 +3,8 @@
 import "../moteur-environnement";
 
 import { createUser } from "@elpis/auth";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -76,10 +76,10 @@ describe("H-02 : index de session avant l'effacement d'une sortie", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "alice", "mdp-alice", { isAdmin: 0 });
     installerPortCompresseur(compresseurDuProcess(t.base));
-    restaurer = surchargerConfig({ PRUNE_ENABLED: true, PRUNE_PROTECT_TOKENS: 100, PRUNE_MIN_TOKENS: 100 });
+    restaurer = overrideConfig({ PRUNE_ENABLED: true, PRUNE_PROTECT_TOKENS: 100, PRUNE_MIN_TOKENS: 100 });
   });
 
   afterAll(async () => {

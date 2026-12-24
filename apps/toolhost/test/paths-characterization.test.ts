@@ -5,10 +5,10 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
 import { ecrireZip } from "@elpis/common";
-import { config, surchargerConfig } from "@elpis/config";
+import { config, overrideConfig } from "@elpis/config";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { chargerConfig, configPath } from "../src/config";
+import { loadConfig, configPath } from "../src/config";
 import { AgentClient } from "../src/files/agent";
 import { locksBase } from "../src/files/verrou-ecriture";
 import { dossierPersoDuCompte } from "../src/mcp/skill-run/outil";
@@ -59,7 +59,7 @@ describe("toolhost.json path keys: absolute kept as written (empty and `.` parts
       file,
       JSON.stringify({ token_file: withT(value), sandbox_dir: withT(value), db_path: withT(value) }),
     );
-    const c = chargerConfig(file, {});
+    const c = loadConfig(file, {});
     expect([shown(c.token_file), shown(c.sandbox_dir), shown(c.db_path)]).toEqual([
       expected,
       expected,
@@ -94,7 +94,7 @@ describe("dossierPersoDuCompte: the protected store when it exists, else the mir
     rmSync(path.join(T, "U", "dave"), { force: true });
     symlinkSync("dave", path.join(T, "U", "dave"));
     vi.stubEnv("APP_USER_SKILLS_DIR", path.join(T, "linkU"));
-    const restore = surchargerConfig({ SANDBOX_DIR: path.join(T, "SB") });
+    const restore = overrideConfig({ SANDBOX_DIR: path.join(T, "SB") });
     try {
       expect(shown(dossierPersoDuCompte(username))).toBe(expected);
     } finally {
@@ -108,7 +108,7 @@ describe("write locks, agent socket and relay folder", () => {
     vi.stubEnv("APP_SANDBOX_DIR", path.join(T, "link"));
     expect(shown(locksBase() ?? "")).toBe("{T}/real/.write_locks");
     vi.stubEnv("APP_SANDBOX_DIR", "");
-    const restore = surchargerConfig({ SANDBOX_DIR: `${T}/deep/..` });
+    const restore = overrideConfig({ SANDBOX_DIR: `${T}/deep/..` });
     try {
       expect(shown(locksBase() ?? "")).toBe("{T}/real/.write_locks");
     } finally {

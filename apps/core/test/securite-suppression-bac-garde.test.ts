@@ -14,12 +14,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser } from "@elpis/auth";
-import { reglagesBac, resetUserSandboxCache } from "@elpis/sandbox";
+import { sandboxSettings, resetUserSandboxCache } from "@elpis/sandbox";
 import { creerFauxDocker } from "@elpis/sandbox/test";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { forgetAuditConfiguration } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 
 import { MOTEURS, ouvrirConsole } from "./admin/aides-bac";
 import type { ConsoleDeTest } from "./admin/aides-bac";
@@ -57,7 +57,7 @@ async function hoteDistant(): Promise<FauxToolhost> {
     }),
   );
   process.env["APP_MCP_MANIFEST"] = manifeste;
-  oublierManifeste();
+  forgetManifest();
   return distant;
 }
 
@@ -68,17 +68,17 @@ describe.each(MOTEURS)("compte supprimé : espace de travail jamais hérité (%s
     vi.stubEnv("PATH", `${docker.bin}:${process.env["PATH"] ?? ""}`);
     vi.stubEnv("FAUX_DOCKER", docker.etat);
     vi.stubEnv("ELPIS_AUDIT_DIR", join(tmp, "audit"));
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     writeFileSync(join(tmp, "config.json"), "{}");
     mkdirSync(join(tmp, "sb"));
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       SANDBOX_DIR: join(tmp, "sb"),
       CONFIG_JSON_PATH: join(tmp, "config.json"),
     });
     invalidateConfigCache();
-    reglagesBac.attenteCreationMs = 0;
+    sandboxSettings.creationWaitMs = 0;
     process.env["APP_MCP_MANIFEST"] = join(tmp, "absent.json");
-    oublierManifeste();
+    forgetManifest();
     c = await ouvrirConsole(["pgarde"], moteur);
     compte = c.ids.get("pgarde") ?? 0;
   });
@@ -89,14 +89,14 @@ describe.each(MOTEURS)("compte supprimé : espace de travail jamais hérité (%s
     await c.fermer();
     await distant?.arreter();
     distant = null;
-    reglagesBac.attenteCreationMs = 800;
+    sandboxSettings.creationWaitMs = 800;
     resetUserSandboxCache();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     restaurer();
     vi.unstubAllEnvs();
     if (manifesteAvant === undefined) delete process.env["APP_MCP_MANIFEST"];
     else process.env["APP_MCP_MANIFEST"] = manifesteAvant;
-    oublierManifeste();
+    forgetManifest();
     rmSync(tmp, { recursive: true, force: true });
   });
 

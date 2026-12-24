@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { FluxSse, ServiceMcpHttp, TAMPON_SSE_MAX } from "../src/http";
 import { construireTable, VerificateurJetons } from "../src/jetons";
 import { ServeurOutils } from "../src/serveur";
-import { outilsGit, outilsMemoire, outilsTodo } from "./aides";
+import { gitTools, outilsMemoire, outilsTodo } from "./aides";
 
 const SERVICE = "svc-0123456789abcdef";
 const A = { authorization: `Bearer ${SERVICE}` };
@@ -38,7 +38,7 @@ beforeAll(async () => {
   });
   serveur.enregistrerFamille("todo", outilsTodo());
   serveur.enregistrerFamille("memory", outilsMemoire());
-  serveur.enregistrerFamille("git", outilsGit());
+  serveur.enregistrerFamille("git", gitTools());
   service = new ServiceMcpHttp({
     serveur,
     verificateur: new VerificateurJetons({

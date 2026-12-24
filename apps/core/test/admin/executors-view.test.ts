@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -22,7 +22,7 @@ let n = 0;
 
 beforeAll(() => {
   dir = mkdtempSync(path.join(tmpdir(), "elpis-executors-view-"));
-  restore = surchargerConfig({ CONFIG_JSON_PATH: path.join(dir, "config.json") });
+  restore = overrideConfig({ CONFIG_JSON_PATH: path.join(dir, "config.json") });
   db = ouvrirBaseDeTest("sqlite");
 });
 afterAll(async () => {

@@ -8,8 +8,8 @@ import { join } from "node:path";
 
 import { dependancesParDefaut } from "@elpis/auth";
 import { CancelledError } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -60,7 +60,7 @@ let restaurer: () => void = () => undefined;
 beforeAll(async () => {
   llama = await fauxLlama();
   llama.json("DELETE /v1/stream", { ok: true });
-  restaurer = surchargerConfig({
+  restaurer = overrideConfig({
     LLAMA_URL: `${llama.url}/v1/chat/completions`,
     LLAMA_PROVIDER_TYPE: "llamacpp",
   });
@@ -118,7 +118,7 @@ describe.each(MOTEURS)("routes chat_control (%s)", (moteur) => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const nom of ["alice", "bob"])
       await t.base.run(
         "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES(?,?,?,?,?)",
@@ -285,7 +285,7 @@ describe.each(MOTEURS)("routes chat_control (%s)", (moteur) => {
     });
     succes = false;
     expect(await appel()).toEqual({ ok: false, reason: "engine_refused" });
-    const coupe = surchargerConfig({ LLAMA_REASONING_CONTROL: false });
+    const coupe = overrideConfig({ LLAMA_REASONING_CONTROL: false });
     expect(await appel()).toEqual({ ok: false, reason: "disabled" });
     coupe();
     controleRaisonnementDuProcess.noteCompletion("c1", "cmpl-9", "m", "conn:999");
@@ -294,7 +294,7 @@ describe.each(MOTEURS)("routes chat_control (%s)", (moteur) => {
 
   it("moteur d'une version trop ancienne (lue) : ni arrêt de session, ni « Répondre maintenant »", async () => {
     const ancien = await fauxLlama({ build: "b9000-abc" });
-    const remettre = surchargerConfig({ LLAMA_URL: `${ancien.url}/v1/chat/completions` });
+    const remettre = overrideConfig({ LLAMA_URL: `${ancien.url}/v1/chat/completions` });
     try {
       await engineCaps();
       await app.inject({

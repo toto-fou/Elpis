@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { realpathLenient, UnresolvablePathError } from "@elpis/common";
 
-import { isDecodeError, readJsonFile, resolveConfigJsonPath, STRICT_UTF8 } from "../src/brut";
+import { isDecodeError, readJsonFile, resolveConfigJsonPath, STRICT_UTF8 } from "../src/raw";
 
 afterEach(() => {
   vi.restoreAllMocks();

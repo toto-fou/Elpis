@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/purge-revocations.test.ts — purge périodique de `revoked_sessions` et des rattachements préparés périmés dans main : ligne récente gardée, périmée retirée, erreur de base sans arrêt du process. */
 import { createUser, dependancesParDefaut, estRevoquee, revoquerSid } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,7 +29,7 @@ describe.each(MOTEURS)("purge des révocations (%s)", (moteur) => {
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
   });
 
   afterEach(async () => {

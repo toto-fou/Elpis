@@ -3,7 +3,7 @@
 import { enteteEffacement, netlocUrl } from "@elpis/auth";
 import { HttpError, trimEndChars } from "@elpis/common";
 import { configFileOf } from "@elpis/config";
-import type { AttributsCookie, ConfigFile } from "@elpis/config";
+import type { CookieAttributes, ConfigFile } from "@elpis/config";
 import type { FastifyRequest } from "fastify";
 import { entete } from "@elpis/http";
 
@@ -83,7 +83,7 @@ export function extensionImage(tete: Buffer): string | null {
 }
 
 /** En-tête d'effacement du cookie de session (source unique : `@elpis/auth`). */
-export function enteteSuppressionCookie(a: AttributsCookie, maintenant: number): string {
+export function enteteSuppressionCookie(a: CookieAttributes, maintenant: number): string {
   return enteteEffacement(a, maintenant);
 }
 

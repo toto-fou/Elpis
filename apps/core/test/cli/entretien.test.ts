@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, w
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -42,7 +42,7 @@ let metriques: [string, number, Record<string, unknown>][];
 
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   dossier = mkdtempSync(join(tmpdir(), "elpis-entretien-"));
   metriques = [];
   installerMetriquesBoucle((type, valeur, tags) => metriques.push([type, valeur, tags]));
@@ -93,7 +93,7 @@ describe("purges inscrites et balayages", () => {
       ["session_messages", 180],
       ["action_cache", 0],
     ]);
-    const restaurer = surchargerConfig({ METRICS_RETENTION_DAYS: 0 });
+    const restaurer = overrideConfig({ METRICS_RETENTION_DAYS: 0 });
     appels.length = 0;
     await runMaintenanceOnce(t.base, { balayagesFs: false });
     restaurer();

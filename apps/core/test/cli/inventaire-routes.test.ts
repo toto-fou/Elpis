@@ -4,16 +4,16 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
-import { creerIdentite, IDENTITY_HEADER, oublierConfigurationAudit, sign } from "@elpis/security";
+import { creerIdentite, IDENTITY_HEADER, forgetAuditConfiguration, sign } from "@elpis/security";
 import FindMyWay from "find-my-way";
 import type { HTTPMethod } from "find-my-way";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { composer as composerHote, configParDefaut, creerAppToolhost } from "@elpis/toolhost";
-import { composer } from "../../src/composition";
+import { compose as composerHote, defaultConfig, creerAppToolhost } from "@elpis/toolhost";
+import { composeCore } from "../../src/composition";
 import { installerCrochetJournal } from "../../src/journal";
 import { installerRelaisModeles } from "../../src/llm/cache-modeles";
 import { installerDiffusion } from "../../src/llm/ports";
@@ -274,7 +274,7 @@ describe("inventaire des routes du Python sur l'app composée", () => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-inventaire-routes-"));
     writeFileSync(join(dossier, "config.json"), "{}");
     process.env["ELPIS_AUDIT_DIR"] = join(dossier, "audit");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     invalidateConfigCache();
   });
 
@@ -282,7 +282,7 @@ describe("inventaire des routes du Python sur l'app composée", () => {
     restaurer();
     if (auditAvant === undefined) delete process.env["ELPIS_AUDIT_DIR"];
     else process.env["ELPIS_AUDIT_DIR"] = auditAvant;
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     installerCrochetJournal(null);
     installerDiffusion(null);
     installerRelaisModeles(null);
@@ -297,10 +297,10 @@ describe("inventaire des routes du Python sur l'app composée", () => {
     const routeurs = new Map<string, FindMyWay.Instance<FindMyWay.HTTPVersion.V1>>();
     const montesHote: string[] = [];
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     try {
       for (const mode of ["main", "admin"] as const) {
-        const c = await composer(mode, t.base, journalMuet, dependancesAuth(t.base));
+        const c = await composeCore(mode, t.base, journalMuet, dependancesAuth(t.base));
         const app = await appTest({ ...c, mode });
         const routeur = FindMyWay();
         const declarees = new Map<string, Montee>();
@@ -315,10 +315,10 @@ describe("inventaire des routes du Python sur l'app composée", () => {
         }
         routeurs.set(mode, routeur);
         await app.close();
-        c.evenements.systemEvents.fermer({ type: "fin" });
+        c.events.systemEvents.fermer({ type: "fin" });
       }
-      const hote = composerHote({ ...configParDefaut(), token: "inventaire" }, { journal: journalMuet });
-      const appHote = await creerAppToolhost({ tc: hote.tc, familles: hote.familles, journal: journalMuet });
+      const hote = composerHote({ ...defaultConfig(), token: "inventaire" }, { journal: journalMuet });
+      const appHote = await creerAppToolhost({ tc: hote.tc, familles: hote.families, journal: journalMuet });
       const routeurHote = FindMyWay();
       for (const r of appHote.elpis.routes) {
         if (r.famille === "mcp") continue;
@@ -330,7 +330,7 @@ describe("inventaire des routes du Python sur l'app composée", () => {
       }
       routeurs.set("toolhost", routeurHote);
       await appHote.close();
-      await hote.fermer();
+      await hote.close();
     } finally {
       await t.fermer();
     }
@@ -450,10 +450,10 @@ describe("inventaire des routes du Python sur l'app composée", () => {
     const chemins = ["/docs", "/docs/", "/docs/oauth2-redirect", "/redoc", "/openapi.json"];
     const vus: string[] = [];
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     try {
       for (const mode of ["main", "admin"] as const) {
-        const c = await composer(mode, t.base, journalMuet, dependancesAuth(t.base));
+        const c = await composeCore(mode, t.base, journalMuet, dependancesAuth(t.base));
         const app = await appTest({ ...c, mode });
         try {
           for (const chemin of chemins)
@@ -463,14 +463,14 @@ describe("inventaire des routes du Python sur l'app composée", () => {
             }
         } finally {
           await app.close();
-          c.evenements.systemEvents.fermer({ type: "fin" });
+          c.events.systemEvents.fermer({ type: "fin" });
         }
       }
     } finally {
       await t.fermer();
     }
-    const hote = composerHote({ ...configParDefaut(), token: "inventaire" }, { journal: journalMuet });
-    const appHote = await creerAppToolhost({ tc: hote.tc, familles: hote.familles, journal: journalMuet });
+    const hote = composerHote({ ...defaultConfig(), token: "inventaire" }, { journal: journalMuet });
+    const appHote = await creerAppToolhost({ tc: hote.tc, familles: hote.families, journal: journalMuet });
     try {
       for (const chemin of chemins) {
         const rep = await appHote.inject({
@@ -485,7 +485,7 @@ describe("inventaire des routes du Python sur l'app composée", () => {
       }
     } finally {
       await appHote.close();
-      await hote.fermer();
+      await hote.close();
     }
     const corps = (method: string) => (method === "HEAD" ? "" : '{"detail":"Not Found"}');
     expect(vus).toEqual([

@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { adresseIpOuNul, brancherJournal, journalStderr } from "@elpis/common";
 import type { AdresseIp } from "@elpis/common";
 import { parseConfigFile } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -25,8 +25,8 @@ import {
 } from "../src";
 import {
   axExtractNodesFromInspect,
-  ClientNavigateur,
-  refusSessionDAutrui,
+  BrowserClient,
+  foreignSessionRefusal,
   screenshotResult,
 } from "../src/client";
 import {
@@ -41,7 +41,7 @@ import {
 } from "../src/session";
 import { jugeRelaisBac } from "../src/url";
 import type { HoteNavigateur } from "../src/url";
-import { urlCouranteDeSession } from "../src/url-session";
+import { currentSessionUrl } from "../src/url-session";
 import "./index";
 
 // ── Harness: PROBE_OUT=<file> records the outcomes; otherwise they are compared with EXPECTED (grouped by outcome) ──
@@ -139,8 +139,8 @@ afterAll(async () => {
   rmSync(dir, { recursive: true, force: true });
   delete process.env["PW_OWNERS_DIR"];
 });
-const svc = (): { socket: string; jeton: string } => ({ socket, jeton: "" });
-const client = (): ClientNavigateur => new ClientNavigateur({ owner: "alice", service: svc(), delaiS: 5 });
+const svc = (): { socket: string; token: string } => ({ socket, token: "" });
+const client = (): BrowserClient => new BrowserClient({ owner: "alice", service: svc(), delaiS: 5 });
 const reply = (status: number, body: unknown): void => {
   rep = { status, text: typeof body === "string" ? body : show(body) };
 };
@@ -248,14 +248,14 @@ describe("snapshot and result read by finishAct, axGetCurrentUrl, urlCouranteDeS
         `urlCouranteDeSession-url/${label}`,
         async () => (
           reply(200, withField({ current_url: "http://c.example/" }, "url", value)),
-          urlCouranteDeSession(svc(), "alice", "abcdefgh1")
+          currentSessionUrl(svc(), "alice", "abcdefgh1")
         ),
       );
       await pin(
         `urlCouranteDeSession-current_url/${label}`,
         async () => (
           reply(200, withField({ url: "" }, "current_url", value)),
-          urlCouranteDeSession(svc(), "alice", "abcdefgh1")
+          currentSessionUrl(svc(), "alice", "abcdefgh1")
         ),
       );
     }
@@ -270,7 +270,7 @@ describe("snapshot and result read by finishAct, axGetCurrentUrl, urlCouranteDeS
     ] as const) {
       await pin(
         `urlCouranteDeSession-body/${label}`,
-        async () => (reply(status, text), urlCouranteDeSession(svc(), "alice", "abcdefgh1")),
+        async () => (reply(status, text), currentSessionUrl(svc(), "alice", "abcdefgh1")),
       );
       await pin(
         `axGetCurrentUrl-body/${label}`,
@@ -350,10 +350,12 @@ describe("session ownership readers", () => {
         await pin(`pwOwnerPath/${label}`, () => pwOwnerPath(v)?.split("/").at(-1) ?? null);
         await pin(`getPwSessionOwner/${label}`, () => getPwSessionOwner(v));
       }
-      await pin(`refusSessionDAutrui/${label}`, () => refusSessionDAutrui(v, "alice"));
+      await pin(`refusSessionDAutrui/${label}`, () => foreignSessionRefusal(v, "alice"));
     }
     await registerPwSessionOwner("12345678", "alice");
-    await pin("refusSessionDAutrui-registered-text-id/number8", () => refusSessionDAutrui(12345678, "alice"));
+    await pin("refusSessionDAutrui-registered-text-id/number8", () =>
+      foreignSessionRefusal(12345678, "alice"),
+    );
     await unregisterPwSessionOwner("12345678");
   });
   it("trackPwSessionOwnership", async () => {
@@ -493,7 +495,7 @@ describe("detectSessionUrl and AX rows", () => {
   let t: BaseDeTest;
   beforeEach(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
   });
   afterEach(async () => {
     await t.fermer();

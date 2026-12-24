@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeLock, acquireLock, isLockRejection } from "../src/session_lock.ts";
-import type { ErreurVerrou } from "../src/session_lock.ts";
+import type { LockError } from "../src/session_lock.ts";
 
 const tick = () => new Promise((r) => setImmediate(r));
 
@@ -41,7 +41,7 @@ test("timeout d’attente → 423, et la chaîne ne deadlocke pas", async () => 
   const r1 = await acquireLock(lock);
 
   // 2e acquéreur avec timeout court : doit rejeter 423
-  await assert.rejects(acquireLock(lock, { waitMs: 30 }), (e) => (e as ErreurVerrou).code === 423);
+  await assert.rejects(acquireLock(lock, { waitMs: 30 }), (e) => (e as LockError).code === 423);
 
   // 3e acquéreur (timeout confortable) : doit passer quand r1 release,
   // PAR-DESSUS le tour abandonné du 2e.
@@ -57,7 +57,7 @@ test("file pleine → 429 immédiat", async () => {
   const r1 = await acquireLock(lock);
   const pending = [];
   for (let i = 0; i < 3; i++) pending.push(acquireLock(lock, { maxWaiters: 3, waitMs: 5000 }));
-  await assert.rejects(acquireLock(lock, { maxWaiters: 3 }), (e) => (e as ErreurVerrou).code === 429);
+  await assert.rejects(acquireLock(lock, { maxWaiters: 3 }), (e) => (e as LockError).code === 429);
   // drain propre
   r1();
   for (const p of pending) (await p)();
@@ -100,7 +100,7 @@ test("scénario closeSession : maxWaiters contournable (Infinity)", async () => 
   const r1 = await acquireLock(lock);
   for (let i = 0; i < 8; i++) void acquireLock(lock, { waitMs: 5000 }).then((rel) => rel());
   // la file est pleine pour un client normal…
-  await assert.rejects(acquireLock(lock, { maxWaiters: 8 }), (e) => (e as ErreurVerrou).code === 429);
+  await assert.rejects(acquireLock(lock, { maxWaiters: 8 }), (e) => (e as LockError).code === 429);
   // …mais closeSession passe outre pour fermer proprement
   const pClose = acquireLock(lock, { waitMs: 5000, maxWaiters: Infinity });
   r1();

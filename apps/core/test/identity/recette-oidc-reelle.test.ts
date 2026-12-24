@@ -7,14 +7,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, resetUserPassword, revoquerOauthDuCompte } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import { testerFournisseur } from "../../src/identity/essai";
 import { enregistrerSecret, enregistrerTestReussi, secretFournisseur } from "../../src/identity/fournisseurs";
 import { ancreIdentite } from "../../src/identity/ancre";
@@ -152,7 +152,7 @@ describe.skipIf(RECETTE === null)("recette sur un fournisseur OpenID Connect ré
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "chef", "mdp-chef-1", { isAdmin: 1 });
     cleCoffreDeTest();
     cfg = configDeTest({ https: true });
@@ -176,7 +176,7 @@ describe.skipIf(RECETTE === null)("recette sur un fournisseur OpenID Connect ré
       jetonService: () => "",
       revoquerOauth: (uid: number) => revoquerOauthDuCompte(t.base, uid, 1),
     };
-    main = await appTest({ ...(await composer("main", t.base, journalMuet, dep)), mode: "main" });
+    main = await appTest({ ...(await composeCore("main", t.base, journalMuet, dep)), mode: "main" });
     configureAudit({
       service: "main",
       auditDir: join(dossier, "audit"),
@@ -186,7 +186,7 @@ describe.skipIf(RECETTE === null)("recette sur un fournisseur OpenID Connect ré
 
   afterAll(async () => {
     await main?.close();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     cfg?.fermer();
     await t?.fermer();
     if (dossier) rmSync(dossier, { recursive: true, force: true });

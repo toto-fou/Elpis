@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/admin/security.ts — console › Sessions and HTTPS access: global or per-account revocation, HTTPS switch (Caddy) and listen mode. */
-import { schemaReponseEtatHttps, schemaReponseSessionsConsole } from "@elpis/contracts";
-import type { ReponseEtatHttps } from "@elpis/contracts";
+import { schemaHttpsStatusResponse, schemaConsoleSessionsResponse } from "@elpis/contracts";
+import type { HttpsStatusResponse } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import { confirmByWord } from "./confirmation";
@@ -14,7 +14,7 @@ import { writePath } from "./state";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 
-type SessionsResponse = typeof schemaReponseSessionsConsole._output;
+type SessionsResponse = typeof schemaConsoleSessionsResponse._output;
 export const MANUAL_RESTART = "admin:security.restart_manual" as const satisfies TextKey;
 
 export function createSecurity(b: BaseAdmin) {
@@ -23,7 +23,7 @@ export function createSecurity(b: BaseAdmin) {
   const { showToast, openConfirm } = ctx;
   const securityOverview: Ref<SessionsResponse | null> = ref(null);
   const securityBusy = ref(false);
-  const httpsStatus: Ref<ReponseEtatHttps | null> = ref(null);
+  const httpsStatus: Ref<HttpsStatusResponse | null> = ref(null);
   const httpsBusy = ref(false);
   const httpsRedirectUrl = ref("");
 
@@ -31,7 +31,7 @@ export function createSecurity(b: BaseAdmin) {
     const r = await http.request(
       "/api/admin/security/sessions",
       {},
-      { schema: schemaReponseSessionsConsole },
+      { schema: schemaConsoleSessionsResponse },
     );
     if (r.type === "ok") securityOverview.value = r.value;
     else reportReadFailure(ctx, r, t("admin:security.sessions.unavailable"));
@@ -63,7 +63,7 @@ export function createSecurity(b: BaseAdmin) {
   }
 
   async function loadHttpsStatus(): Promise<void> {
-    const r = await http.request("/api/admin/security/https", {}, { schema: schemaReponseEtatHttps });
+    const r = await http.request("/api/admin/security/https", {}, { schema: schemaHttpsStatusResponse });
     if (r.type === "ok") httpsStatus.value = r.value;
     else reportReadFailure(ctx, r, t("admin:security.https.status_unavailable"));
   }

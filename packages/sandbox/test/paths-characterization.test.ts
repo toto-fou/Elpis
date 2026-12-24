@@ -13,12 +13,12 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { agentDir, balayerPartsOrphelines, candidateTarPaths, racineTravail } from "../src/index";
 import { browserMountSources, browserSources } from "../src/browser";
-import { motifMontages } from "../src/conteneur";
+import { mountRefusal } from "../src/container";
 
 /** Temporary root, written `{T}` in the rows. */
 let T = "";
@@ -106,7 +106,7 @@ describe("motifMontages: sandbox path, root, missing entries allowed → verdict
   ];
   it.each(rows)("%j under %j (missing allowed: %j) → %s", (sandboxPath, root, missing, expected) => {
     vi.stubEnv("ELPIS_GROUPE_DONNEES", String(process.getgid?.() ?? 0));
-    expect(outcome(() => motifMontages(at(sandboxPath), at(root), undefined, missing))).toBe(expected);
+    expect(outcome(() => mountRefusal(at(sandboxPath), at(root), undefined, missing))).toBe(expected);
   });
 });
 
@@ -122,7 +122,7 @@ describe("racineTravail: SANDBOX_DIR and account name → work root", () => {
     ["{T}/real", "", "{T}/real/guest/work"],
   ];
   it.each(rows)("%j, %j → %j", async (sandboxDir, username, expected) => {
-    const restore = surchargerConfig({ SANDBOX_DIR: at(sandboxDir) });
+    const restore = overrideConfig({ SANDBOX_DIR: at(sandboxDir) });
     try {
       expect(shown(await racineTravail(username))).toBe(expected);
     } finally {

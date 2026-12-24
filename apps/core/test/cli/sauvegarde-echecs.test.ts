@@ -23,8 +23,8 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 
 import type { Dict } from "@elpis/common";
-import { CONFIG_ILLISIBLE, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase, ouvrirBase } from "@elpis/db";
+import { CONFIG_ILLISIBLE, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { PG_DE_TEST } from "@elpis/db/test";
 import { VerrouFichier } from "@elpis/locks";
@@ -37,19 +37,19 @@ import { restoreFromZip } from "../../src/ops/restore";
 import type { RestoreFolders } from "../../src/ops/restore";
 import { setWorkPort, makeBackupZip } from "../../src/ops/backup";
 import {
-  boucleSauvegarde,
+  backupLoop,
   dueNow,
   getRemoteConfig,
   recordLastSend,
-  reglerSauvegardeDistantePourTests,
+  configureRemoteBackupForTests,
   runSend,
   runTest,
   saveRemoteConfig,
   sendLockPath,
   storeRsyncPassword,
   storeSshKey,
-} from "../../src/ops/sauvegarde-distante";
-import { ecrireSous, ErreurCheminBac, parcourirSous } from "@elpis/security";
+} from "../../src/ops/remote-backup";
+import { writeUnder, SandboxPathError, walkUnder } from "@elpis/security";
 import { EcrivainZip, LecteurZip } from "../../src/ops/zip-disque";
 import { journalMuet } from "../aides";
 import { creerBasePg, supprimerBasePg } from "./pg";
@@ -87,7 +87,7 @@ function baseSqlite(lignes: [number, string][], index = false): Buffer {
 async function baseElpis(lignes: [number, string][]): Promise<Buffer> {
   const p = join(R, `elpis-${Math.random().toString(36).slice(2)}.db`);
   const b = ouvrirBase({ backend: "sqlite", path: p });
-  await initialiserBase(b);
+  await initDb(b);
   for (const [id, u] of lignes)
     await b.exec(
       `INSERT INTO users(id, username, pass_salt, pass_hash, created_at, is_admin) VALUES (${id},'${u}','s','h',0,0)`,
@@ -117,7 +117,7 @@ beforeEach(async () => {
   R = mkdtempSync(join(tmpdir(), "elpis-sauvegarde-echecs-"));
   mkdirSync(join(R, "user_db"));
   writeFileSync(join(R, "config.json"), "{}");
-  restaurer = surchargerConfig({
+  restaurer = overrideConfig({
     CONFIG_JSON_PATH: join(R, "config.json"),
     DB_PATH: join(R, "user_db", "app.db"),
     DB_BACKEND: "sqlite",
@@ -128,14 +128,14 @@ beforeEach(async () => {
   });
   invalidateConfigCache();
   base = ouvrirBase({ backend: "sqlite", path: join(R, "user_db", "app.db") });
-  await initialiserBase(base);
+  await initDb(base);
   await base.exec(
     "INSERT INTO users(id, username, pass_salt, pass_hash, created_at, is_admin) VALUES (1,'alice','s','h',0,1)",
   );
 });
 
 afterEach(async () => {
-  reglerSauvegardeDistantePourTests({ horloge: null });
+  configureRemoteBackupForTests({ clock: null });
   await base.fermer();
   restaurer();
   invalidateConfigCache();
@@ -212,7 +212,7 @@ describe("restauration : base vivante et cas limites", () => {
   it("une sauvegarde d'avant la connexion d'entreprise est remise à niveau : la ligne de session se lit, le schéma est complet", async () => {
     const p = join(R, "ancienne.db");
     const b = ouvrirBase({ backend: "sqlite", path: p });
-    await initialiserBase(b);
+    await initDb(b);
     await b.exec(
       "INSERT INTO users(id, username, pass_salt, pass_hash, created_at, is_admin) VALUES (5,'zoé','s','h',0,0)",
     );
@@ -266,7 +266,7 @@ describe("restauration : base vivante et cas limites", () => {
     expect(r.errors[0]).toMatch(/^db\/app\.db: base de la sauvegarde corrompue : /u);
     expect(r.restored).toEqual(["user_db/a.txt"]);
     expect(await base.valeurs("SELECT id, username FROM users")).toEqual([[1, "alice"]]);
-    const retour = surchargerConfig({ DB_BACKEND: "postgres" });
+    const retour = overrideConfig({ DB_BACKEND: "postgres" });
     try {
       writeFileSync(z, zipDe([["db/app.db", baseSqlite([[9, "x"]])]]));
       const r2 = await restoreFromZip(z, "full", dossiers(), base);
@@ -469,12 +469,12 @@ describe("sous la racine sans suivre de lien", () => {
     mkdirSync(join(R, "sb", "a"), { recursive: true });
     mkdirSync(join(R, "ailleurs"));
     symlinkSync(join(R, "ailleurs"), join(R, "sb", "a", "lien"));
-    expect(() => ecrireSous(join(R, "sb"), "a/lien/x", Buffer.from("x"))).toThrow(ErreurCheminBac);
+    expect(() => writeUnder(join(R, "sb"), "a/lien/x", Buffer.from("x"))).toThrow(SandboxPathError);
     expect(readdirSync(join(R, "ailleurs"))).toEqual([]);
-    expect(() => ecrireSous(join(R, "sb"), "../x", Buffer.from("x"))).toThrow("'..' component refused");
-    ecrireSous(join(R, "sb"), "a/neuf/f.txt", Buffer.from("f"), { modeFichier: 0o640 });
+    expect(() => writeUnder(join(R, "sb"), "../x", Buffer.from("x"))).toThrow("'..' component refused");
+    writeUnder(join(R, "sb"), "a/neuf/f.txt", Buffer.from("f"), { modeFichier: 0o640 });
     expect(readdirSync(join(R, "sb", "a", "neuf"))).toEqual(["f.txt"]);
-    const vus = [...parcourirSous(join(R, "sb"))].map((d) => [d.relDir, d.dossiers, d.fichiers]);
+    const vus = [...walkUnder(join(R, "sb"))].map((d) => [d.relDir, d.dossiers, d.fichiers]);
     expect(vus).toEqual([
       ["", ["a"], []],
       ["a", ["neuf"], []],
@@ -655,7 +655,7 @@ describe("envoi distant : verrou et planificateur", () => {
 
   it("planificateur : rien sans la main, un envoi dû puis plus rien avant l'échéance suivante", async () => {
     let maintenant = 1_800_000_000;
-    reglerSauvegardeDistantePourTests({ horloge: () => maintenant });
+    configureRemoteBackupForTests({ clock: () => maintenant });
     const dest = join(R, "dest");
     mkdirSync(dest);
     await saveRemoteConfig({
@@ -670,10 +670,10 @@ describe("envoi distant : verrou et planificateur", () => {
     const attendre = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
     let meneur = false;
     const arret = new AbortController();
-    const fin = boucleSauvegarde({
+    const fin = backupLoop({
       base,
       journal: journalMuet,
-      arret: arret.signal,
+      stop: arret.signal,
       tickMs: 5,
       leader: () => meneur,
     });
@@ -693,7 +693,7 @@ describe("envoi distant : verrou et planificateur", () => {
   });
   it("archive impossible : échec enregistré, pas de nouvel essai avant le délai de reprise", async () => {
     const maintenant = 1_800_000_000;
-    reglerSauvegardeDistantePourTests({ horloge: () => maintenant });
+    configureRemoteBackupForTests({ clock: () => maintenant });
     const dest = join(R, "dest");
     mkdirSync(dest);
     writeFileSync(join(R, "user_db", "ancien.txt"), "x");
@@ -719,7 +719,7 @@ describe("envoi distant : verrou et planificateur", () => {
 
   it("dernier envoi hors de config.json : l'ancienne valeur sert de repli jusqu'au premier envoi ; config.json n'est plus réécrit", async () => {
     const maintenant = 1_800_000_000;
-    reglerSauvegardeDistantePourTests({ horloge: () => maintenant });
+    configureRemoteBackupForTests({ clock: () => maintenant });
     await saveRemoteConfig({ enabled: true, connector: "mounted", dest_path: join(R, "dest"), scope: "db" });
     const cfg = JSON.parse(readFileSync(join(R, "config.json"), "utf8")) as { backup: { remote: Dict } };
     cfg.backup.remote["last_send"] = {
@@ -755,13 +755,13 @@ describe.skipIf(!PG_DE_TEST)("PostgreSQL : instantané de la base active", () =>
     const pg = await creerBasePg();
     try {
       const b = ouvrirBase({ ...pg, backend: "postgres" });
-      await initialiserBase(b);
+      await initDb(b);
       await b.run(
         "INSERT INTO users(id, username, pass_salt, pass_hash, created_at, is_admin) VALUES (3,'pg','s','h',0,1)",
       );
       await b.fermer();
       savePassword(pg.password);
-      const retour = surchargerConfig({
+      const retour = overrideConfig({
         DB_BACKEND: "postgres",
         DB_HOST: pg.host,
         DB_PORT: pg.port,

@@ -16,7 +16,7 @@ misleading there.
 
 **2. Capability fragments — `FRAGMENT_*.md` (CONDITIONAL).**
 Injected automatically, and only when the matching capability is active, by
-`buildCapabilityBlock()` (`apps/core/src/prompts/systeme.ts`), from the turn's tool categories. Two tiers:
+`buildCapabilityBlock()` (`apps/core/src/prompts/system.ts`), from the turn's tool categories. Two tiers:
 
 - **Action** — sandbox / agentic framing. `FRAGMENT_TOOLS` as soon as an action category is present,
   + a specialized fragment depending on the category. Also drives `<runtime_context>` (fs/shell/git).

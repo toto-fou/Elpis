@@ -5,24 +5,24 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { invalidateConfigCache, reloadDesktopConfigFromDisk, surchargerConfig } from "@elpis/config";
-import { FAMILY_NAMES, oublierManifeste, PoolMcp } from "@elpis/mcp";
-import type { ConfigMcp } from "@elpis/mcp";
+import { invalidateConfigCache, reloadDesktopConfigFromDisk, overrideConfig } from "@elpis/config";
+import { FAMILY_NAMES, forgetManifest, PoolMcp } from "@elpis/mcp";
+import type { McpConfig } from "@elpis/mcp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ClientMcpHttp, ClientMcpParFamille, FauxLan, resoudreClientMcp } from "@elpis/core/test";
+import { McpHttpClient, McpPerFamilyClient, FauxLan, resolveMcpClient } from "@elpis/core/test";
 import { lireGolden } from "@elpis/mcp-tools/test";
-import { FAMILLES_NATIVES_PORTEES } from "../../src/config";
+import { PORTED_NATIVE_FAMILIES } from "../../src/config";
 import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";
 
-const SENTINELLE: ConfigMcp = {
+const SENTINELLE: McpConfig = {
   type: "stdio",
   name: "Outils Locaux",
   command: "DEFAULT_LOCAL_PYTHON",
   manifest: "elpis-tools",
 };
-const NATIVES = FAMILY_NAMES.filter((f) => FAMILLES_NATIVES_PORTEES.includes(f));
+const NATIVES = FAMILY_NAMES.filter((f) => PORTED_NATIVE_FAMILIES.includes(f));
 const AGREGE = NATIVES.flatMap((f) => lireGolden(f).outils);
 
 describe("core TS → hôte TS : familles natives, une connexion par famille", () => {
@@ -45,7 +45,7 @@ describe("core TS → hôte TS : familles natives, une connexion par famille", (
     vi.stubEnv("DESKTOP_SCREENS_DIR", path.join(dossier, "ecrans"));
     vi.stubEnv("DESKTOP_ACTIVE_PATH", path.join(dossier, "actif.json"));
     restaurer.push(
-      surchargerConfig({
+      overrideConfig({
         CONFIG_JSON_PATH: path.join(dossier, "config.json"),
         DESKTOP_DISABLE_SHELL: false,
         DESKTOP_EXPOSE_RAW_TOOLS: false,
@@ -72,7 +72,7 @@ describe("core TS → hôte TS : familles natives, une connexion par famille", (
       }),
     );
     vi.stubEnv("APP_MCP_MANIFEST", path.join(dossier, "mcp.json"));
-    oublierManifeste();
+    forgetManifest();
   }, 60_000);
 
   afterAll(async () => {
@@ -83,7 +83,7 @@ describe("core TS → hôte TS : familles natives, une connexion par famille", (
       await lan?.arreter();
     } finally {
       vi.unstubAllEnvs();
-      oublierManifeste();
+      forgetManifest();
       for (const r of restaurer.reverse()) r();
       invalidateConfigCache();
       if (dossier) rmSync(dossier, { recursive: true, force: true });
@@ -91,8 +91,8 @@ describe("core TS → hôte TS : familles natives, une connexion par famille", (
   }, 30_000);
 
   it("outils du core = goldens agrégés des familles natives ; desktop servi par l'hôte pour le compte du `_meta` ; racine /mcp = toutes les natives ; familles du compte (servies par main) refusées", async () => {
-    const [client, outils] = await pool.getOrConnect(SENTINELLE, resoudreClientMcp);
-    expect(client).toBeInstanceOf(ClientMcpParFamille);
+    const [client, outils] = await pool.getOrConnect(SENTINELLE, resolveMcpClient);
+    expect(client).toBeInstanceOf(McpPerFamilyClient);
     expect(outils).toEqual(AGREGE);
 
     lan.reponses = [{ statut: 200, json: { ok: true, version: "9" } }];
@@ -102,7 +102,7 @@ describe("core TS → hôte TS : familles natives, une connexion par famille", (
       "desktop_session",
       {},
       {
-        resolveClient: resoudreClientMcp,
+        resolveClient: resolveMcpClient,
         meta: { username: "alice" },
       },
     );
@@ -114,7 +114,7 @@ describe("core TS → hôte TS : familles natives, une connexion par famille", (
     });
     expect(lan.vues.map((v) => v.p)).toEqual(["/a/health"]);
 
-    const racine = new ClientMcpHttp(`${hote}/mcp`, { Authorization: `Bearer ${SVC}` });
+    const racine = new McpHttpClient(`${hote}/mcp`, { Authorization: `Bearer ${SVC}` });
     try {
       await racine.connecter(new AbortController().signal);
       expect(await racine.listerOutils(new AbortController().signal)).toEqual(AGREGE);

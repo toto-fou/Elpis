@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/observability/liste-paginee.test.ts — listes Exécutions et Erreurs d'outils de la console : total, décalage, recherche, tri en liste blanche, bornes (SQLite et PostgreSQL). */
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -51,7 +51,7 @@ for (const moteur of ["sqlite", "postgres"] as const) {
 
     beforeAll(async () => {
       t = ouvrirBaseDeTest(moteur);
-      await initialiserBase(t.base);
+      await initDb(t.base);
       const comptes = await comptesDeTest(t.base);
       admin = comptes["admin"] as number;
       alice = comptes["alice"] as number;

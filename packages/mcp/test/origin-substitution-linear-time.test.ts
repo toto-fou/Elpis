@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 
 import { allowedOrigins, originAllowed, substitute } from "../src";
 import { DOSSIER_TEST } from "./environnement";
@@ -14,7 +14,7 @@ import { DOSSIER_TEST } from "./environnement";
 const SLASHES = "/".repeat(50_000);
 const ROOT = mkdtempSync(path.join(DOSSIER_TEST, "substitute-"));
 writeFileSync(path.join(ROOT, "first.txt"), "  first line \nsecond\n");
-afterAll(surchargerConfig({ PROJECT_ROOT: ROOT, DATA_DIR: ROOT }));
+afterAll(overrideConfig({ PROJECT_ROOT: ROOT, DATA_DIR: ROOT }));
 
 afterEach(() => {
   delete process.env["LOCAL_MCP_ALLOWED_ORIGINS"];

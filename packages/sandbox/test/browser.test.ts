@@ -15,9 +15,9 @@ import {
   browserMounts,
   browserMountSources,
 } from "../src/browser";
-import { agentDir, sandboxAdminConfigDepuis, UserSandbox } from "../src/index";
-import { ENTREE_ROOT, PATH_SYSTEME, RUN_SPEC, UTILISATEUR_IMAGE } from "../src/durcissement";
-import { empreinteDemarrage } from "../src/montages";
+import { agentDir, sandboxAdminConfigFrom, UserSandbox } from "../src/index";
+import { ROOT_ENTRY, SYSTEM_PATH, RUN_SPEC, IMAGE_USER } from "../src/hardening";
+import { startScriptFingerprint } from "../src/montages";
 import { dossierTemporaire, FauxCli } from "./aides";
 import { executorsSection } from "../src/test";
 
@@ -29,7 +29,7 @@ const sandbox = (cli = new FauxCli()): UserSandbox =>
     1,
     "alice",
     path.join(tmp, "a", "work"),
-    sandboxAdminConfigDepuis(executorsSection({})),
+    sandboxAdminConfigFrom(executorsSection({})),
     null,
     { cli },
   );
@@ -124,11 +124,11 @@ describe("sandbox container", () => {
       new FauxCli([
         {
           motif: ["inspect", "~elpis.browser"],
-          out: `|${RUN_SPEC}|elpis/sandbox:1.8.0||${empreinteDemarrage()}|0|${UTILISATEUR_IMAGE}|${browserLabel}\n`,
+          out: `|${RUN_SPEC}|elpis/sandbox:1.8.0||${startScriptFingerprint()}|0|${IMAGE_USER}|${browserLabel}\n`,
         },
         {
           motif: ["inspect"],
-          out: `|${RUN_SPEC}|elpis/sandbox:1.8.0||${empreinteDemarrage()}|0|${UTILISATEUR_IMAGE}\n`,
+          out: `|${RUN_SPEC}|elpis/sandbox:1.8.0||${startScriptFingerprint()}|0|${IMAGE_USER}\n`,
         },
       ]);
     const sb = (browserLabel: string): UserSandbox => sandbox(cli(browserLabel));
@@ -158,7 +158,7 @@ describe("sandbox container", () => {
     expect(await sb.startBrowser(900, ["tok-123", "tok-456"])).toBe(process.getuid?.());
     const args = cli.appels.at(-1) as string[];
     expect(args.slice(0, 12)).toEqual([
-      ...["exec", "-i", "--user", "10002:10002", "-e", `PATH=${PATH_SYSTEME}`],
+      ...["exec", "-i", "--user", "10002:10002", "-e", `PATH=${SYSTEM_PATH}`],
       ...["-e", `PLAYWRIGHT_BROWSERS_PATH=${BROWSER_MOUNTS.playwright}`],
       ...["-e", `NODE_EXTRA_CA_CERTS=${BROWSER_CA_CERT}`, "-e", "BROWSER_IDLE_EXIT_S=900"],
     ]);
@@ -167,7 +167,7 @@ describe("sandbox container", () => {
     expect(cli.stdins.at(-1)?.toString()).toBe("tok-123 tok-456\n");
     expect(readdirSync(agent)).toEqual([]);
     await sb.stopBrowser();
-    expect((cli.appels.at(-1) as string[]).slice(0, 8)).toEqual(["exec", ...ENTREE_ROOT, sb.containerName]);
+    expect((cli.appels.at(-1) as string[]).slice(0, 8)).toEqual(["exec", ...ROOT_ENTRY, sb.containerName]);
     expect((cli.appels.at(-1) as string[]).join(" ")).toContain(`pkill -TERM -f ${BROWSER_MOUNTS.bundle}`);
   });
 

@@ -8,13 +8,13 @@ import { bestEffort, estDict, HttpError } from "@elpis/common";
 import { schemaCorpsReglagesJournal, schemaCorpsVerificationJournal } from "@elpis/contracts";
 import { sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
-import { cleAuditCourante, etatEcritureAudit, JOUR_AUDIT, verifierJournalAudit } from "@elpis/security";
+import { currentAuditKey, auditWriteState, AUDIT_DAY, verifierJournalAudit } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { lireConfigPourEcrire } from "./aides";
 import { sectionDict } from "./securite";
 import { auditerLecture, auditerRequete } from "../audit-log/auditer";
-import { etatJournalSecurite, oublierEtatJournal } from "../audit-log/etat";
+import { securityLogState, forgetSecurityLogState } from "../audit-log/state";
 import { exporterJournal } from "../audit-log/export";
 import type { BilanExport, FormatExport } from "../audit-log/export";
 import { chercherJournal } from "../audit-log/recherche";
@@ -62,7 +62,7 @@ let dernierTest = 0;
 const jourUtc = (t: number): string => new Date(t).toISOString().slice(0, 10);
 /** Jour AAAA-MM-JJ réel (aller-retour par Date : ni 2026-13-01 ni 2026-02-31). */
 const jourValide = (j: string): boolean =>
-  JOUR_AUDIT.test(j) &&
+  AUDIT_DAY.test(j) &&
   !Number.isNaN(Date.parse(j)) &&
   new Date(Date.parse(j)).toISOString().slice(0, 10) === j;
 const lignesEnCause = (l: readonly { fichier: string; ligne: number }[]): { file: string; line: number }[] =>
@@ -155,7 +155,7 @@ async function rechercher(req: FastifyRequest, rep: FastifyReply): Promise<unkno
   if (query.exclude_markers === "1") filtres.sansMarqueurs = true;
   const page = await rechercheSousPlafond(() =>
     chercherJournal({
-      dossier: etatEcritureAudit().dossier,
+      dossier: auditWriteState().dossier,
       filtres,
       limite: query.limit,
       curseur: query.cursor || null,
@@ -183,14 +183,14 @@ async function exporter(req: FastifyRequest, rep: FastifyReply, journal: Journal
     throw new HttpError(429, "Deux exports sont déjà en cours, réessayez dans un instant.", {
       "Retry-After": "5",
     });
-  const echecsAvant = etatEcritureAudit().echecs;
+  const echecsAvant = auditWriteState().echecs;
   auditerRequete(req, "admin.audit.export", {
     from: filtres.du,
     to: filtres.au,
     format,
     filters: filtresActifs(filtres),
   });
-  if (etatEcritureAudit().echecs > echecsAvant)
+  if (auditWriteState().echecs > echecsAvant)
     throw new HttpError(503, "Trace de l'export non écrite dans le journal de sécurité : export refusé.");
   exportsEnCours += 1;
   let libre = false;
@@ -209,7 +209,7 @@ async function exporter(req: FastifyRequest, rep: FastifyReply, journal: Journal
   bestEffort("[admin] audit export inactivity timeout", () =>
     rep.raw.setTimeout(EXPORT_INACTIF_MS, () => rep.raw.destroy()),
   );
-  const dossier = etatEcritureAudit().dossier;
+  const dossier = auditWriteState().dossier;
   const bilan: BilanExport = { lignes: 0, sautes: [] };
   async function* flux(): AsyncGenerator<Buffer> {
     try {
@@ -250,9 +250,9 @@ async function verifier(req: FastifyRequest, rep: FastifyReply): Promise<unknown
     if (!rep.raw.writableEnded) arret.abort();
   });
   try {
-    const cle = cleAuditCourante();
+    const cle = currentAuditKey();
     const r = await verifierJournalAudit({
-      dossier: etatEcritureAudit().dossier,
+      dossier: auditWriteState().dossier,
       du,
       au,
       cles: cle ? [cle] : [],
@@ -356,7 +356,7 @@ export function creerFamilleAdminAudit(dep: DependancesAdminAudit): Famille {
   /** Réglages relus et réécrits sous le verrou de config.json ; chaque changement est audité (avant, après). */
   async function ecrire(req: FastifyRequest): Promise<Record<string, unknown>> {
     const corps = parseBody(req, schemaCorpsReglagesJournal);
-    const dossier = etatEcritureAudit().dossier;
+    const dossier = auditWriteState().dossier;
     const [avant, apres, brut] = await sousVerrouConfigJson(
       (): [ReglagesJournal, ReglagesJournal, unknown] => {
         const cfg = lireConfigPourEcrire();
@@ -395,7 +395,7 @@ export function creerFamilleAdminAudit(dep: DependancesAdminAudit): Famille {
         `[audit] réglages du journal de sécurité modifiés par uid=${String(req.utilisateur?.id)} : ${changes.map((c) => c.field).join(", ")}`,
       );
     }
-    oublierEtatJournal();
+    forgetSecurityLogState();
     return vue(lireReglagesJournal(dossier));
   }
 
@@ -405,22 +405,22 @@ export function creerFamilleAdminAudit(dep: DependancesAdminAudit): Famille {
       route("GET", "/api/admin/audit/status", async (_req, rep) => {
         void rep.headers(SANS_CACHE);
         // Réglages relus à chaque appel : s'ils ont changé sur disque (édition de config.json), l'état gardé est recalculé.
-        const gardes = await etatJournalSecurite();
-        const r = lireReglagesJournal(etatEcritureAudit().dossier);
+        const gardes = await securityLogState();
+        const r = lireReglagesJournal(auditWriteState().dossier);
         const vu: Record<string, unknown> = vueReglages(r);
         const perime = Object.entries(vu).some(
           ([k, v]) => (gardes.retention as Record<string, unknown>)[k] !== v,
         );
         if (!perime) return gardes;
-        oublierEtatJournal();
-        return etatJournalSecurite();
+        forgetSecurityLogState();
+        return securityLogState();
       }),
       route("POST", "/api/admin/audit/test", ecrireTest),
       route("GET", "/api/admin/audit/events", rechercher),
       route("POST", "/api/admin/audit/export", (req, rep) => exporter(req, rep, dep.journal)),
       route("POST", "/api/admin/audit/verify", verifier),
       route("GET", "/api/admin/audit/settings", async () =>
-        vue(lireReglagesJournal(etatEcritureAudit().dossier)),
+        vue(lireReglagesJournal(auditWriteState().dossier)),
       ),
       route("PUT", "/api/admin/audit/settings", ecrire),
     ],

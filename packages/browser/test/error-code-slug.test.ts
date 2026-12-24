@@ -2,7 +2,7 @@
 /** packages/browser/test/error-code-slug.test.ts — `codeNavigateur`: a clean code kept, a known message mapped, otherwise the message slug, 40 at most. */
 import { describe, expect, it } from "vitest";
 
-import { codeNavigateur } from "../src/client";
+import { browserCode } from "../src/client";
 
 describe("codeNavigateur", () => {
   it.each<[string, string]>([
@@ -19,6 +19,6 @@ describe("codeNavigateur", () => {
     ["X" + "_".repeat(50_000) + "!", "x"],
     ["_".repeat(50_000) + "Y", "y"],
   ])("%j gives %j", (message, code) => {
-    expect(codeNavigateur(message)).toBe(code);
+    expect(browserCode(message)).toBe(code);
   });
 });

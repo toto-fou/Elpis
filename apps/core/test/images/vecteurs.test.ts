@@ -10,7 +10,7 @@ import pngjs from "pngjs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { configFileOf } from "@elpis/config";
-import { initialiserBase, semerCleImages } from "@elpis/db";
+import { initDb, semerCleImages } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { configurerChiffrement, configurerCoffre } from "@elpis/security";
 
@@ -177,7 +177,7 @@ describe("configuration (shared_infra/image/config.py)", () => {
     });
     const t = ouvrirBaseDeTest("sqlite");
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       for (const c of sous<V[]>("cles")) {
         await t.base.run("DELETE FROM vault_secrets");
         await semerCleImages(

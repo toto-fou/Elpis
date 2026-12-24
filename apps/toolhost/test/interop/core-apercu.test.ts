@@ -8,13 +8,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { createUser } from "@elpis/auth";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { composer as composerCore, creerApp, Journal } from "@elpis/core";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { composeCore as composerCore, creerApp, Journal } from "@elpis/core";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { AgentClient } from "../../src/files";
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -60,7 +60,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : aperçus, captures et trames", 
       rep.writeHead(404).end();
     });
     await new Promise<void>((fin) => navigateur.listen(path.join(dossier, "browser.sock"), fin));
-    browserOverrides.service = () => ({ socket: path.join(dossier, "browser.sock"), jeton: "" });
+    browserOverrides.service = () => ({ socket: path.join(dossier, "browser.sock"), token: "" });
     const proprietaires = path.join(dossier, "pw-owners");
     const trames = path.join(dossier, "trames");
     mkdirSync(proprietaires, { mode: 0o700 });
@@ -81,11 +81,11 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : aperçus, captures et trames", 
     await bac.startAgent(false);
     const agent = new AgentClient(bac);
     h = await hoteTest(configTest(), {
-      bacDuCompte: {
+      accountSandbox: {
         racine: async (u) => (uidsVus.push(u), bac.sandboxPath),
         agent: async () => agent,
       },
-      ipConteneurApercu: { ip: () => Promise.resolve("127.0.0.1"), oublier: () => undefined },
+      previewContainerIp: { ip: () => Promise.resolve("127.0.0.1"), oublier: () => undefined },
     });
     await h.app.listen({ port: 0, host: "127.0.0.1" });
     const hote = `http://127.0.0.1:${(h.app.server.address() as AddressInfo).port}`;
@@ -107,11 +107,11 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : aperçus, captures et trames", 
     writeFileSync(path.join(dossier, "config.json"), "{}");
     vi.stubEnv("APP_MCP_MANIFEST", path.join(dossier, "mcp.json"));
     vi.stubEnv("ELPIS_AUDIT_DIR", path.join(dossier, "audit"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
     invalidateConfigCache();
-    oublierManifeste();
+    forgetManifest();
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     uid = await createUser(t.base, "alice", "mdp-alice-apercu", { isAdmin: 0 });
     remplacerBase(t.base);
     const composition = await composerCore("main", t.base, journalCore);
@@ -143,7 +143,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : aperçus, captures et trames", 
       browserOverrides.service = null;
       vi.unstubAllEnvs();
       remplacerBase(undefined);
-      oublierManifeste();
+      forgetManifest();
       restaurer?.();
       invalidateConfigCache();
       await t?.fermer();

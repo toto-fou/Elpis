@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import type { BetaFeature, BetaRegistry, BetaStatus } from "@elpis/contracts";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -23,7 +23,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 function withConfig<T>(content: unknown, f: () => T): T {
   const path = join(dir, `config-${Math.random().toString(16).slice(2)}.json`);
   writeFileSync(path, JSON.stringify(content));
-  const restore = surchargerConfig({ CONFIG_JSON_PATH: path });
+  const restore = overrideConfig({ CONFIG_JSON_PATH: path });
   invalidateConfigCache();
   try {
     return f();

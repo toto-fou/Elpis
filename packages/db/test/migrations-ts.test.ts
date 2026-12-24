@@ -6,12 +6,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   apresValidation,
-  compacterApresMigrations,
-  initialiserBase,
-  infoBase,
+  compactAfterMigrations,
+  initDb,
+  dbInfo,
   MigrationDifferee,
   MIGRATIONS_TS,
-  registreMigrations,
+  migrationRegistry,
   walCheckpoint,
 } from "../src";
 import type { Migration, PortCoffre, SecretARanger } from "../src";
@@ -25,7 +25,7 @@ describe.each(MOTEURS)("migrations TS (%s)", (moteur) => {
   let t: BaseDeTest;
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
   });
   afterEach(async () => t.fermer());
 
@@ -35,17 +35,17 @@ describe.each(MOTEURS)("migrations TS (%s)", (moteur) => {
   const tamponnee = async (): Promise<boolean> =>
     (await t.base.get("SELECT 1 AS un FROM schema_migrations WHERE name = ?", [NOM])) !== undefined;
   const info = () =>
-    infoBase(t.base, { location: "test", ...(moteur === "sqlite" ? { cheminSqlite: t.emplacement } : {}) });
+    dbInfo(t.base, { location: "test", ...(moteur === "sqlite" ? { cheminSqlite: t.emplacement } : {}) });
 
   it("base neuve : tout le registre tamponné sans implémentation ; infoBase le suit", async () => {
     const neuve = ouvrirBaseDeTest(moteur);
     try {
-      const r = await initialiserBase(neuve.base);
+      const r = await initDb(neuve.base);
       expect([r.neuve, r.appliquees, r.differees]).toEqual([true, [], []]);
       const faites = (await neuve.base.all<{ name: string }>("SELECT name FROM schema_migrations")).map(
         (l) => l.name,
       );
-      expect(faites.sort()).toEqual(registreMigrations().sort());
+      expect(faites.sort()).toEqual(migrationRegistry().sort());
     } finally {
       await neuve.fermer();
     }
@@ -54,7 +54,7 @@ describe.each(MOTEURS)("migrations TS (%s)", (moteur) => {
 
   it("implémentation absente de ce process : différée, rien de tamponné, en attente pour infoBase", async () => {
     await avantMiseAJour();
-    const r = await initialiserBase(t.base);
+    const r = await initDb(t.base);
     expect([r.echec, r.appliquees, r.differees.map((d) => d.name)]).toEqual([null, [], [NOM]]);
     expect(r.differees[0]?.message).toMatch(/main/u);
     expect(await tamponnee()).toBe(false);
@@ -63,7 +63,7 @@ describe.each(MOTEURS)("migrations TS (%s)", (moteur) => {
 
   it("implémentation hors du registre : refusée avant toute écriture", async () => {
     const m: Migration = { name: "9999_hors_registre", tables: [], migrer: async () => undefined };
-    await expect(initialiserBase(t.base, { migrations: [m] })).rejects.toThrow(/hors du registre/u);
+    await expect(initDb(t.base, { migrations: [m] })).rejects.toThrow(/hors du registre/u);
   });
 
   it("MigrationDifferee : annulée, ni tamponnée ni en échec, son journal abandonné", async () => {
@@ -78,7 +78,7 @@ describe.each(MOTEURS)("migrations TS (%s)", (moteur) => {
         throw new MigrationDifferee("pas les moyens ici");
       },
     };
-    const r = await initialiserBase(t.base, { migrations: [m] });
+    const r = await initDb(t.base, { migrations: [m] });
     expect([r.echec, r.differees, journal, r.aCompacter]).toEqual([
       null,
       [{ name: NOM, message: "pas les moyens ici" }],
@@ -105,10 +105,10 @@ describe.each(MOTEURS)("migrations TS (%s)", (moteur) => {
         return { infos: ["fait"], avertissements: ["attention"] };
       },
     };
-    const r = await initialiserBase(t.base, { migrations: [m] });
+    const r = await initDb(t.base, { migrations: [m] });
     expect([r.echec, journal, r.appliquees]).toEqual([{ name: NOM, message: "panne" }, [], []]);
     expect(await tamponnee()).toBe(false);
-    const r2 = await initialiserBase(t.base, { migrations: [m] });
+    const r2 = await initDb(t.base, { migrations: [m] });
     expect([r2.echec, r2.appliquees, r2.aCompacter]).toEqual([null, [NOM], ["llm_connectors"]]);
     expect(journal).toEqual([2]);
     expect(r2.infos).toEqual([`migration ${NOM} : fait`]);
@@ -142,11 +142,11 @@ describe.each(MOTEURS)("migrations TS (%s)", (moteur) => {
         vus.push([...journal]);
       },
     };
-    const sans = await initialiserBase(t.base, { migrations: [m] });
+    const sans = await initDb(t.base, { migrations: [m] });
     expect([sans.appliquees, vus, journal]).toEqual([[NOM], [undefined, undefined, undefined, []], []]);
     await avantMiseAJour();
     vus.length = 0;
-    await initialiserBase(t.base, {
+    await initDb(t.base, {
       migrations: [m],
       ports: { coffre, fernet: { ouvrir: () => ({ erreur: "cle_absente" }) } },
     });
@@ -176,10 +176,10 @@ describe.each(MOTEURS)("migrations TS (%s)", (moteur) => {
           await x.run("UPDATE llm_connectors SET api_key_enc = ''");
         },
       };
-      const r = await initialiserBase(t.base, { migrations: [m] });
+      const r = await initDb(t.base, { migrations: [m] });
       expect([r.appliquees, Number(pendant)]).toEqual([[NOM], 1]);
       expect(await t.base.get("PRAGMA secure_delete")).toEqual(avant);
-      expect(await compacterApresMigrations(t.base, r.aCompacter)).toBe(true);
+      expect(await compactAfterMigrations(t.base, r.aCompacter)).toBe(true);
       const octets = Buffer.concat(
         [t.emplacement, `${t.emplacement}-wal`].filter((f) => existsSync(f)).map((f) => readFileSync(f)),
       );
@@ -188,7 +188,7 @@ describe.each(MOTEURS)("migrations TS (%s)", (moteur) => {
   );
 
   it.runIf(moteur === "postgres")("PostgreSQL : compactage par VACUUM FULL des tables touchées", async () => {
-    await expect(compacterApresMigrations(t.base, ["llm_connectors"])).resolves.toBe(true);
-    await expect(compacterApresMigrations(t.base, ["x; DROP TABLE users"])).rejects.toThrow(/invalide/u);
+    await expect(compactAfterMigrations(t.base, ["llm_connectors"])).resolves.toBe(true);
+    await expect(compactAfterMigrations(t.base, ["x; DROP TABLE users"])).rejects.toThrow(/invalide/u);
   });
 });

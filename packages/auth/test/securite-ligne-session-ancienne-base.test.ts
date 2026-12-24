@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/test/securite-ligne-session-ancienne-base.test.ts — une base sans la table des identités externes sert encore la ligne de session (compte local intact). */
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -12,7 +12,7 @@ describe("ligneSession sur une base d'avant la connexion d'entreprise (sqlite)",
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await t.base.exec(
       "INSERT INTO users(id, username, pass_salt, pass_hash, created_at, is_admin) VALUES (7,'alice','s','h',0,0)",
     );

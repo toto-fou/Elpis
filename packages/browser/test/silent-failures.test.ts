@@ -7,8 +7,8 @@ import path from "node:path";
 import { brancherJournal, journalStderr } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { origineExacte } from "../src/ax";
-import { jetonDuBac } from "../src/mode";
+import { exactOrigin } from "../src/ax";
+import { sandboxToken } from "../src/mode";
 import {
   extractPwScreenshotUrl,
   extractPwVisionCapture,
@@ -46,18 +46,18 @@ describe("warnNameOnly", () => {
 
 describe("relay token file", () => {
   it("a missing token is empty without noise; an unreadable one warns without the path content", () => {
-    expect(jetonDuBac(path.join(tmp, "absent.token"))).toEqual(["", ""]);
+    expect(sandboxToken(path.join(tmp, "absent.token"))).toEqual(["", ""]);
     expect(warnings).toEqual([]);
     mkdirSync(path.join(tmp, "dir.token"));
-    expect(jetonDuBac(path.join(tmp, "dir.token"))).toEqual(["", ""]);
+    expect(sandboxToken(path.join(tmp, "dir.token"))).toEqual(["", ""]);
     expect(warnings).toHaveLength(1);
   });
 });
 
 describe("response and url parsing", () => {
   it("an invalid url has no origin; a valid one keeps it", () => {
-    expect(origineExacte("not a url")).toBe("");
-    expect(origineExacte("https://example.com/a?b=1")).toBe("https://example.com");
+    expect(exactOrigin("not a url")).toBe("");
+    expect(exactOrigin("https://example.com/a?b=1")).toBe("https://example.com");
   });
 
   it("a tool result that is not JSON yields no capture and a warning without its content", () => {

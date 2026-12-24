@@ -252,7 +252,7 @@ const CLES_ANCIENNE_SURFACE = [
   "homePreview",
   "customPreview",
   "MASCOT_PREVIEWS",
-  "MASCOTTES_ADMIN",
+  "ADMIN_MASCOTS",
   "activeMascot",
   "toggleMascot",
   "exportMetrics",

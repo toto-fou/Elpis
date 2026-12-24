@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/identity/nom.test.ts — le nom Elpis dérivé d'un identifiant externe : forme stricte, noms réservés refusés, jamais de suffixe ; un nom pris seulement par des comptes rattachés est repéré (SQLite, PostgreSQL si ELPIS_TEST_PG). */
 import { createUser } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { describe, expect, it } from "vitest";
 
@@ -54,7 +54,7 @@ describe.each(MOTEURS)("nom pris par des comptes rattachés (%s)", (moteur) => {
   it("vrai seulement si tout compte qui porte le nom est rattaché : un homonyme local peut encore être préparé", async () => {
     const t = ouvrirBaseDeTest(moteur);
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       const lier = (uid: number, sub: string): Promise<unknown> =>
         t.base.run(
           "INSERT INTO user_identities(user_id, provider_id, subject, issuer, linked_by, linked_at) VALUES(?, 'autre', ?, 'oidc:https://autre.exemple.lan', 'auto', 1)",

@@ -7,13 +7,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { brancherJournal } from "@elpis/common";
 
-import { calculerReglages, reinitialiserCaches } from "../src/index";
+import { computeSettings, resetCaches } from "../src/index";
 
 let racine: string;
 const warnings: string[] = [];
 
 beforeEach(() => {
-  reinitialiserCaches();
+  resetCaches();
   warnings.length = 0;
   racine = realpathSync(mkdtempSync(path.join(tmpdir(), "elpis-retired-")));
   const none = (): void => {};
@@ -27,12 +27,12 @@ beforeEach(() => {
 
 afterEach(() => {
   brancherJournal(null);
-  reinitialiserCaches();
+  resetCaches();
   rmSync(racine, { recursive: true, force: true });
 });
 
 const reglages = (env: Record<string, string>, file: unknown) =>
-  calculerReglages(env, file, racine, path.join(racine, "config.json")).reglages;
+  computeSettings(env, file, racine, path.join(racine, "config.json")).reglages;
 const retired = (): string[] => warnings.filter((w) => w.includes("read until 0.5.0"));
 
 describe("data folder paths of config.json", () => {

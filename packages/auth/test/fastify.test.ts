@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/test/fastify.test.ts — installerAuth et gardes dans Fastify, sur une vraie base initialisée (SQLite et PostgreSQL). */
 import { HttpError } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
-import type { AttributsCookie } from "@elpis/config";
+import type { CookieAttributes } from "@elpis/config";
 import type { BaseDeTest } from "@elpis/db/test";
 import Fastify from "fastify";
 import type { FastifyInstance } from "fastify";
@@ -19,12 +19,12 @@ let app: FastifyInstance;
 let dep: DependancesAuth;
 let horloge = 1_791_331_200;
 let config: Record<string, unknown> = {};
-let attributs: AttributsCookie;
+let attributs: CookieAttributes;
 const refus: unknown[][] = [];
 
 async function creer(moteur: "sqlite" | "postgres"): Promise<void> {
   t = ouvrirBaseDeTest(moteur);
-  await initialiserBase(t.base);
+  await initDb(t.base);
   for (const [nom, role, changer] of [
     ["alice", 0, 0],
     ["admin", 1, 0],

@@ -5,18 +5,18 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { brancherJournal, journalStderr } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { avecIdentite, brancherComptes, creerIdentite } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { warnUnlessAbsent } from "../src/absence";
-import { entreePermise, lireEntree } from "../src/durcissement";
-import { verifierMontages } from "../src/options-run";
+import { isEntryAllowed, readEntry } from "../src/hardening";
+import { checkMounts } from "../src/run-options";
 import { domainesEpingles } from "../src/profils";
 import { profilReseauEffectif } from "../src/registre";
 import { seuilsDisque, DEFAUTS_DISQUE } from "../src/seuils-disque";
 import { mettreBacDeCote, supprimerDossierBac } from "../src/suppression";
-import { lireMarqueur } from "../src/travail";
+import { readMarker } from "../src/work";
 
 let tmp = "";
 let warnings: string[] = [];
@@ -50,12 +50,12 @@ describe("hardening inspection", () => {
   it("an unreadable inspection is traced at debug without its content and never counts as hardened", () => {
     const debug: string[] = [];
     brancherJournal((d) => ({ ...journalStderr(d), debug: (...a: unknown[]) => debug.push(a.join(" ")) }));
-    expect(lireEntree("secret-looking\nnot json\n{")).toBeNull();
-    expect(lireEntree("one line")).toBeNull();
-    expect(lireEntree("1\n2\n3")).toBeNull();
+    expect(readEntry("secret-looking\nnot json\n{")).toBeNull();
+    expect(readEntry("one line")).toBeNull();
+    expect(readEntry("1\n2\n3")).toBeNull();
     expect(debug).toHaveLength(3);
     expect(debug.join("\n")).not.toContain("secret-looking");
-    expect(entreePermise("secret-looking\nnot json\n{", "10001:10001")).toBe(false);
+    expect(isEntryAllowed("secret-looking\nnot json\n{", "10001:10001")).toBe(false);
   });
 });
 
@@ -70,7 +70,7 @@ describe("pinned addresses label", () => {
 
 describe("disk thresholds", () => {
   it("an unreadable config falls back to the defaults and says so", () => {
-    const restore = surchargerConfig({ CONFIG_JSON_PATH: path.join(tmp, "config.json") });
+    const restore = overrideConfig({ CONFIG_JSON_PATH: path.join(tmp, "config.json") });
     try {
       writeFileSync(
         path.join(tmp, "config.json"),
@@ -86,10 +86,10 @@ describe("disk thresholds", () => {
 
 describe("marker reading", () => {
   it("a missing marker or a symlink is a quiet null; the path cannot be followed", () => {
-    expect(lireMarqueur(path.join(tmp, "absent"))).toBeNull();
+    expect(readMarker(path.join(tmp, "absent"))).toBeNull();
     writeFileSync(path.join(tmp, "real"), "x");
     symlinkSync(path.join(tmp, "real"), path.join(tmp, "link"));
-    expect(lireMarqueur(path.join(tmp, "link"))).toBeNull();
+    expect(readMarker(path.join(tmp, "link"))).toBeNull();
     expect(warnings).toEqual([]);
   });
 });
@@ -144,11 +144,11 @@ describe.skipIf(process.getuid?.() === 0)("mount source verification", () => {
     mkdirSync(path.join(tmp, "locked", "src"), { recursive: true });
     chmodSync(path.join(tmp, "locked"), 0o000);
     try {
-      const r = await verifierMontages([
+      const r = await checkMounts([
         `--mount=type=bind,source=${path.join(tmp, "locked", "src")},target=/mnt/x,readonly`,
       ]);
       expect(r.args).toEqual([]);
-      expect(r.refus).toHaveLength(1);
+      expect(r.refused).toHaveLength(1);
       expect(warnings.some((w) => w.includes("mount source refused"))).toBe(true);
     } finally {
       chmodSync(path.join(tmp, "locked"), 0o700);
@@ -157,7 +157,7 @@ describe.skipIf(process.getuid?.() === 0)("mount source verification", () => {
 });
 
 describe("effective network profile", () => {
-  const echec = { actif: true, identityForUsername: () => Promise.reject(new Error("core unreachable")) };
+  const echec = { enabled: true, identityForUsername: () => Promise.reject(new Error("core unreachable")) };
   afterEach(() => brancherComptes(null));
 
   it("a failed identity lookup never widens the network: isolated, and logged", async () => {

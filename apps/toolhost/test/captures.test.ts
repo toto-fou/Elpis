@@ -7,7 +7,7 @@ import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { creerFamilleCaptures, sessionDeLaCapture } from "../src/captures";
+import { createScreenshotFamily, sessionOfScreenshot } from "../src/captures";
 import { creerAppToolhost } from "../src/app";
 import { browserOverrides } from "../src/mcp/browser/sandbox-service";
 import { configTest, dossierTemporaire, entetes, journalMuet } from "./aides";
@@ -17,11 +17,11 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
 
 describe("noms de capture", () => {
   it("motifs : étape JPEG (PNG de l'historique), vision JPEG, capture, vue ; 400 pour le reste", () => {
-    expect(sessionDeLaCapture("shot_sessAAAA1111_12.png")).toBe("sessAAAA1111");
-    expect(sessionDeLaCapture("step_sess-BBB-2222_0.png")).toBe("sess-BBB-2222");
-    expect(sessionDeLaCapture("step_sess-BBB-2222_7.jpg")).toBe("sess-BBB-2222");
-    expect(sessionDeLaCapture("vision_sessAAAA1111_3.jpg")).toBe("sessAAAA1111");
-    expect(sessionDeLaCapture("shot_sessCCCC3333_1.png")).toBe("sessCCCC3333");
+    expect(sessionOfScreenshot("shot_sessAAAA1111_12.png")).toBe("sessAAAA1111");
+    expect(sessionOfScreenshot("step_sess-BBB-2222_0.png")).toBe("sess-BBB-2222");
+    expect(sessionOfScreenshot("step_sess-BBB-2222_7.jpg")).toBe("sess-BBB-2222");
+    expect(sessionOfScreenshot("vision_sessAAAA1111_3.jpg")).toBe("sessAAAA1111");
+    expect(sessionOfScreenshot("shot_sessCCCC3333_1.png")).toBe("sessCCCC3333");
     for (const [nom, detail] of [
       ["shot_sessAAAA1111_1.gif", "Invalid filename"],
       ["shot_sessAAAA1111_1.jpg", "Invalid screenshot filename pattern"],
@@ -35,7 +35,7 @@ describe("noms de capture", () => {
       ["shot_sessAAAA1111_1.PNG", "Invalid screenshot filename pattern"],
       ["autre_sessAAAA1111.png", "Invalid screenshot filename pattern"],
     ] as const)
-      expect(() => sessionDeLaCapture(nom), nom).toThrow(detail);
+      expect(() => sessionOfScreenshot(nom), nom).toThrow(detail);
   });
 });
 
@@ -86,12 +86,12 @@ describe("GET /api/playwright/screenshot/{filename}", () => {
   async function app(absent = false): ReturnType<typeof creerAppToolhost> {
     browserOverrides.service = (compte) => {
       comptes.push(compte);
-      return { socket: absent ? `${socket}.absent` : socket, jeton: "" };
+      return { socket: absent ? `${socket}.absent` : socket, token: "" };
     };
     return creerAppToolhost({
       tc: configTest(),
       familles: [
-        creerFamilleCaptures({ journal: journalMuet, attendre: async (ms) => void attentes.push(ms) }),
+        createScreenshotFamily({ journal: journalMuet, wait: async (ms) => void attentes.push(ms) }),
       ],
       journal: journalMuet,
     });

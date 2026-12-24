@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { brancherJournal, journalStderr } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { credential, repoGuard } from "../../src/files/git";
-import { serveurRelais } from "../../src/files/relais-git";
+import { relayServer } from "../../src/files/git-relay";
 import { ruleCovers } from "@elpis/sandbox/shared";
 import { warnNameOnly, warnUnlessMissing } from "@elpis/common";
 import { locksBase } from "../../src/files/verrou-ecriture";
@@ -59,7 +59,7 @@ describe("failures that fail closed", () => {
 
 describe("write locks base", () => {
   it("an unresolvable sandbox folder gives no base and a warning", () => {
-    const restore = surchargerConfig({ SANDBOX_DIR: "bad\0path" });
+    const restore = overrideConfig({ SANDBOX_DIR: "bad\0path" });
     vi.stubEnv("APP_SANDBOX_DIR", "");
     try {
       expect(locksBase()).toBeNull();
@@ -101,7 +101,7 @@ describe("git relay start", () => {
   it("a failed start is reported to every caller and does not stay cached", async () => {
     writeFileSync(path.join(tmp, "file"), "x");
     const dossier = path.join(tmp, "file", "relay");
-    await expect(serveurRelais(dossier)).rejects.toMatchObject({ code: "ENOTDIR" });
-    await expect(serveurRelais(dossier)).rejects.toMatchObject({ code: "ENOTDIR" });
+    await expect(relayServer(dossier)).rejects.toMatchObject({ code: "ENOTDIR" });
+    await expect(relayServer(dossier)).rejects.toMatchObject({ code: "ENOTDIR" });
   });
 });

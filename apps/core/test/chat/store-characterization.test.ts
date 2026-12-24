@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/chat/store-characterization.test.ts — how the chat store reads its rows and `meta_json`, what it answers the interface and whose chat each operation reaches, form by form. */
 import { createUser } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -74,7 +74,7 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(engine);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const name of ["alice", "bob"]) await createUser(t.base, name, `pw-${name}`);
     vi.stubEnv("APP_MAX_RECENT_CHATS", "50");
     app = await appTest({
@@ -285,7 +285,7 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
 describe("context usage report", () => {
   it("each figure of a report, as finalizeTurnMeta stores it", async () => {
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "alice", "pw");
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(1_800_000_000_500);

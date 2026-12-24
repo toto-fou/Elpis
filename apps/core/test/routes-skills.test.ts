@@ -8,20 +8,20 @@ import { join } from "node:path";
 import { getUsernameById, ligneUtilisateur } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { ArchiveZip, HttpError, isErrno } from "@elpis/common";
-import { reinitialiserCaches, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { resetCaches, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { composer } from "../src/composition";
+import { composeCore } from "../src/composition";
 import { installerPortsSkills } from "../src/skills/routes";
 import { creerFamilleSkills } from "../src/skills/routes";
 import type { DependancesSkills } from "../src/skills/routes";
-import { avecVerrouEcriture, invalidateSkillsScanCache, verrouEcriture } from "../src/skills/bibliotheque";
+import { withWriteLock, invalidateSkillsScanCache, writeLock } from "../src/skills/bibliotheque";
 import { comptesSkills, installerComptesSkills } from "../src/skills/ports";
 import { appTest, journalMuet } from "./aides";
 import { ecrireArbre, empreinteArbre, poserEnv } from "./skills/arbre";
@@ -55,13 +55,13 @@ interface Banc {
   fermer: () => Promise<void>;
 }
 
-/** Bibliothèque, magasins et sandbox sous un dossier neuf ; ports du démarrage posés comme dans `composer`. */
+/** Bibliothèque, magasins et sandbox sous un dossier neuf ; ports du démarrage posés comme dans `composeCore`. */
 async function monterBanc(
   moteur: "sqlite" | "postgres",
   dep: Partial<DependancesSkills> = {},
 ): Promise<Banc> {
   const t = ouvrirBaseDeTest(moteur);
-  await initialiserBase(t.base);
+  await initDb(t.base);
   for (const [nom, admin] of V.comptes)
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES(?,?,?,?,?)",
@@ -74,11 +74,11 @@ async function monterBanc(
     APP_SKILLS_DIR: join(racine, "global"),
     SKILLS_LOCK_PATH: join(racine, ".skills_write.lock"),
   });
-  const remettreConfig = surchargerConfig({
+  const remettreConfig = overrideConfig({
     USER_SKILLS_DIR: join(racine, "user_skills"),
     SANDBOX_DIR: join(racine, "sb"),
   });
-  reinitialiserCaches();
+  resetCaches();
   invalidateSkillsScanCache();
   installerPortsSkills(t.base);
   const app = await appSkills(t.base, dep);
@@ -179,10 +179,10 @@ describe("miroir sandbox et réponses", () => {
     const banc = await monterBanc("sqlite", {
       synchroniserMiroir: async () => {
         const libre = await Promise.race([
-          avecVerrouEcriture(async () => true),
+          withWriteLock(async () => true),
           new Promise<boolean>((r) => setTimeout(() => r(false), 2_000)),
         ]);
-        appels.push({ tenu: verrouEcriture.tenuIci(), libre });
+        appels.push({ tenu: writeLock.tenuIci(), libre });
       },
     });
     try {
@@ -238,7 +238,7 @@ describe("miroir sandbox et réponses", () => {
         jetonService: () => "",
         revoquerOauth: async () => 0,
       };
-      await composer("main", banc.t.base, journalMuet, dep);
+      await composeCore("main", banc.t.base, journalMuet, dep);
       expect(await comptesSkills().nomUtilisateur(V.ids["bob"] ?? 0)).toBe("bob");
       const racine = await comptesSkills().racineSandbox(V.ids["bob"] ?? 0);
       expect(racine).toBe(join(banc.racine, "sb", "bob"));
@@ -252,7 +252,7 @@ describe("miroir sandbox et réponses", () => {
     } finally {
       if (remettre === undefined) delete process.env["ELPIS_AUDIT_DIR"];
       else process.env["ELPIS_AUDIT_DIR"] = remettre;
-      oublierConfigurationAudit();
+      forgetAuditConfiguration();
       await banc.fermer();
     }
   });

@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 
 import { createUser } from "@elpis/auth";
 import { brancherJournal } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { configurerCoffre } from "@elpis/security";
@@ -123,7 +123,7 @@ describe("stored git accounts: rows, verdicts and scopes", () => {
       repli: "/nonexistent/.vault.key",
     });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     uid = await createUser(t.base, "alice", "mdp-alice", { isAdmin: 0 });
     actor.userId = uid;
     for (const s of SEEDS) {
@@ -316,7 +316,7 @@ describe("legacy credentials file: forms → import result", () => {
       repli: "/nonexistent/.vault.key",
     });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
   });
   afterAll(async () => t.fermer());
 
@@ -361,7 +361,7 @@ describe("an account row that cannot be read", () => {
       repli: "/nonexistent/.vault.key",
     });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     uid = await createUser(t.base, "carol", "mdp-carol", { isAdmin: 0 });
     actor.userId = uid;
   });

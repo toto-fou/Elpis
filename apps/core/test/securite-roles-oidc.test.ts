@@ -13,7 +13,7 @@ import {
 } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import { schemaReponseComptesConsole, schemaReponseDernierEssai } from "@elpis/contracts";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -109,7 +109,7 @@ describe.each(MOTEURS)("rôles et groupes du fournisseur : décisions communes (
     configureAudit({ service: "main", auditDir: dossierAudit, hmacKeyPath: join(dossierAudit, "sans-cle") });
   });
   afterEach(async () => {
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     rmSync(dossierAudit, { recursive: true, force: true });
     await b.fermer();
   });

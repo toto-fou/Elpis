@@ -8,7 +8,7 @@ import { brancherJournal, journalStderr } from "@elpis/common";
 import { credential } from "../src/files";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ClientRappel } from "../src/rappel";
+import { CallbackClient } from "../src/callback";
 import { journalMuet, SVC } from "./aides";
 
 const BOB = { user_id: 1, username: "bob" };
@@ -61,7 +61,7 @@ async function outcome(raw: unknown, url = URL_): Promise<string> {
   logs = [];
   everything = [];
   reply = raw;
-  const rappel = new ClientRappel({ appUrl: await coreAppUrl(), jeton: SVC, journal: journalMuet });
+  const rappel = new CallbackClient({ appUrl: await coreAppUrl(), jeton: SVC, journal: journalMuet });
   let out: string;
   try {
     const [user, token] = await credential(rappel, BOB, url);

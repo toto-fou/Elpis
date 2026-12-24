@@ -13,13 +13,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { getUserSandbox, reglagesBac, resetUserSandboxCache, WORK_SUBDIR } from "@elpis/sandbox";
+import { getUserSandbox, sandboxSettings, resetUserSandboxCache, WORK_SUBDIR } from "@elpis/sandbox";
 import { creerFauxDocker } from "@elpis/sandbox/test";
 import type { FauxDocker } from "@elpis/sandbox/test";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { forgetAuditConfiguration } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 
 import { FauxToolhost, JETON } from "../relay/aides";
 import { demarrerHoteReel, MOTEURS, ouvrirConsole } from "./aides-bac";
@@ -64,7 +64,7 @@ function declarerHote(url: string): void {
     }),
   );
   process.env["APP_MCP_MANIFEST"] = manifeste;
-  oublierManifeste();
+  forgetManifest();
 }
 
 /** Faux hôte d'outils déclaré dans mcp.json : distant (127.0.0.2) ou en boucle locale. */
@@ -96,16 +96,16 @@ describe.each(MOTEURS)("suppression d'un compte avec son bac (%s)", (moteur) => 
     vi.stubEnv("FAUX_DOCKER", docker.etat);
     vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
     vi.stubEnv("ELPIS_AUDIT_DIR", join(tmp, "audit"));
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     writeFileSync(join(tmp, "config.json"), JSON.stringify({ executors: { network_profiles: PROFILS } }));
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       SANDBOX_DIR: join(tmp, "sb"),
       CONFIG_JSON_PATH: join(tmp, "config.json"),
     });
     invalidateConfigCache();
-    reglagesBac.attenteCreationMs = 0;
+    sandboxSettings.creationWaitMs = 0;
     process.env["APP_MCP_MANIFEST"] = join(tmp, "absent.json");
-    oublierManifeste();
+    forgetManifest();
     c = await ouvrirConsole(["pbacfaux"], moteur);
     compte = c.ids.get("pbacfaux") ?? 0;
   });
@@ -116,14 +116,14 @@ describe.each(MOTEURS)("suppression d'un compte avec son bac (%s)", (moteur) => 
     distant = null;
     await reel?.arreter();
     reel = null;
-    reglagesBac.attenteCreationMs = 800;
+    sandboxSettings.creationWaitMs = 800;
     resetUserSandboxCache();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     restaurer();
     vi.unstubAllEnvs();
     if (manifesteAvant === undefined) delete process.env["APP_MCP_MANIFEST"];
     else process.env["APP_MCP_MANIFEST"] = manifesteAvant;
-    oublierManifeste();
+    forgetManifest();
     const refuse = join(tmp, "sb", "pbacfaux", WORK_SUBDIR, "d");
     if (existsSync(refuse)) chmodSync(refuse, 0o700);
     rmSync(tmp, { recursive: true, force: true });
@@ -218,7 +218,7 @@ describe.each(MOTEURS)("suppression d'un compte avec son bac (%s)", (moteur) => 
           placement: { strategy: "by_user" },
         }),
       );
-      oublierManifeste();
+      forgetManifest();
       await c.t.base.run(
         "INSERT INTO sandbox_placements(user_id, host_id, created_at, updated_at) VALUES (?, 'loin', 1, 1)",
         [compte],
@@ -298,7 +298,7 @@ describe.each(MOTEURS)("suppression d'un compte avec son bac (%s)", (moteur) => 
           sandboxHosts: { loin: { url: hote.url, token: JETON }, nu: { url: "http://127.0.0.1:9" } },
         }),
       );
-      oublierManifeste();
+      forgetManifest();
       mkdirSync(join(tmp, "sb", "pbacfaux", "work"), { recursive: true });
       writeFileSync(join(tmp, "sb", "pbacfaux", "work", "secret.txt"), "ancien");
       const r = await supprimer();
@@ -317,7 +317,7 @@ describe.each(MOTEURS)("suppression d'un compte avec son bac (%s)", (moteur) => 
           sandboxHosts: { nu: { url: "http://127.0.0.1:9" }, vide: {} },
         }),
       );
-      oublierManifeste();
+      forgetManifest();
       const r = await c.app.inject({
         method: "DELETE",
         url: `/api/admin/users/${compte}`,

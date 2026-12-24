@@ -14,12 +14,12 @@ import path from "node:path";
 import type { Readable } from "node:stream";
 
 import { brancherJournal, journalStderr } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { VerrouFichier } from "@elpis/locks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  appelDocker,
+  callDocker,
   DockerCli,
   ensureContainerRunning,
   ensureImageLoaded,
@@ -31,18 +31,18 @@ import {
   previewContainerIp,
   profilRetenu,
   ReadinessCache,
-  reglagesChargement,
+  loadSettings,
   reglagesCycle,
   resetImageLoadState,
   resetUserSandboxCache,
   retenirChoixProfil,
-  sandboxAdminConfigDepuis,
+  sandboxAdminConfigFrom,
   sousVerrouDeCycle,
   UserSandbox,
   WORK_MARKER,
   WORK_RESERVED,
 } from "../src/index";
-import type { CliDocker, ProcessusDocker } from "../src/index";
+import type { DockerClient, DockerProcess } from "../src/index";
 import { dossierTemporaire, FauxCli } from "./aides";
 import { executorsSection } from "../src/test";
 
@@ -53,7 +53,7 @@ let avertis: string[] = [];
 
 beforeEach(() => {
   [tmp, nettoyer] = dossierTemporaire("elpis-bac-");
-  restaurer = surchargerConfig({
+  restaurer = overrideConfig({
     SANDBOX_DIR: path.join(tmp, "sb"),
     CONFIG_JSON_PATH: path.join(tmp, "config.json"),
   });
@@ -349,23 +349,23 @@ describe("ensureWorkSubdir (test_work_subdir_migration.py)", () => {
 });
 
 /** CLI qui exécute LOCALEMENT la commande enveloppée d'un `docker exec` (après `sh -c ENVELOPPE -- délai`). */
-class CliLocale extends FauxCli implements CliDocker {
+class CliLocale extends FauxCli implements DockerClient {
   tues = 0;
 
-  override lancer(args: readonly string[], options: { entree: boolean }): ProcessusDocker {
+  override start(args: readonly string[], options: { input: boolean }): DockerProcess {
     this.lances.push([this.bin, ...args]);
     const i = args.findIndex((a) => a.startsWith("umask 0022"));
     const cmd = args.slice(i + 3);
     const p = spawn(cmd[0] ?? "true", cmd.slice(1), {
-      stdio: [options.entree ? "pipe" : "ignore", "pipe", "pipe"],
+      stdio: [options.input ? "pipe" : "ignore", "pipe", "pipe"],
     });
     const fin = new Promise<number>((ok) => p.once("exit", (code, sig) => ok(code ?? (sig ? -9 : -1))));
     return {
       stdin: p.stdin,
       stdout: p.stdout as Readable,
       stderr: p.stderr as Readable,
-      fin,
-      tuer: () => {
+      done: fin,
+      kill: () => {
         this.tues += 1;
         p.kill("SIGKILL");
       },
@@ -374,13 +374,13 @@ class CliLocale extends FauxCli implements CliDocker {
 }
 
 function bacLocal(
-  cli: CliDocker = new CliLocale([{ motif: ["container", "inspect"], out: "cid|/elpis-sb-t|true|i|d" }]),
+  cli: DockerClient = new CliLocale([{ motif: ["container", "inspect"], out: "cid|/elpis-sb-t|true|i|d" }]),
 ) {
   const sb = new UserSandbox(
     1,
     "t",
     path.join(tmp, "t", "work"),
-    sandboxAdminConfigDepuis(executorsSection({})),
+    sandboxAdminConfigFrom(executorsSection({})),
     null,
     {
       cli,
@@ -549,8 +549,8 @@ describe("chargeur d'image (_image_loader.py)", () => {
     vi.stubEnv("ELPIS_SANDBOX_IMAGE_TAR", archive);
     const s = await ensureImageLoaded("img:2", { blocking: true });
     expect([s.status, s.error]).toEqual(["error", "docker load échec : erreur de chargement"]);
-    const perime = reglagesChargement.perimeS;
-    reglagesChargement.perimeS = -1;
+    const perime = loadSettings.staleS;
+    loadSettings.staleS = -1;
     try {
       fauxDocker({ load: "lent" });
       const t = await ensureImageLoaded("img:2");
@@ -558,7 +558,7 @@ describe("chargeur d'image (_image_loader.py)", () => {
       const u = await ensureImageLoaded("img:2");
       expect(u.status).toBe("loading");
     } finally {
-      reglagesChargement.perimeS = perime;
+      loadSettings.staleS = perime;
       await ensureImageLoaded("img:2", { blocking: true });
     }
   });
@@ -578,14 +578,14 @@ describe("CLI Docker", () => {
     expect(cli.bin).toBe(path.join(bin, "docker"));
     const [rc, out, err] = await cli.call(["dort"], { timeoutS: 0.2 });
     expect([rc, out.toString(), err.toString()]).toEqual([124, "", "docker call timeout"]);
-    const [rc2, out2] = await cli.call(["chat"], { entree: Buffer.from("bonjour") });
+    const [rc2, out2] = await cli.call(["chat"], { input: Buffer.from("bonjour") });
     expect([rc2, out2.toString()]).toEqual([0, "bonjour"]);
     const ac = new AbortController();
     const appel = cli.call(["dort"], { signal: ac.signal });
     ac.abort(new Error("annulé"));
     await expect(appel).rejects.toThrow("annulé");
-    const r = await appelDocker(["dort"], 100, { binaire: path.join(bin, "docker") });
-    expect([r.delaiDepasse, r.code]).toEqual([true, null]);
+    const r = await callDocker(["dort"], 100, { binary: path.join(bin, "docker") });
+    expect([r.timedOut, r.code]).toEqual([true, null]);
   });
 
   it("binaire absent : erreur de lancement au texte d'OSError", async () => {

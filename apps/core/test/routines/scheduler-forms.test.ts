@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 
 import { parseStoredSettings } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { brancherGardeUrl, oublierVerdictsUrl } from "@elpis/mcp";
@@ -80,7 +80,7 @@ describe("MCP servers of the snapshot against the entries of the account", () =>
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     brancherGardeUrl(async () => null);
     oublierVerdictsUrl();
   });
@@ -136,7 +136,7 @@ describe("MCP servers of the snapshot against the entries of the account", () =>
 describe("stored webhook filter against a delivery", () => {
   it("filter form → answer of the delivery", async () => {
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const uid = await t.base.insertId(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES('a','s','h',0,0)",
     );
@@ -208,7 +208,7 @@ describe("stored webhook filter against a delivery", () => {
 describe("stored webhook filter column that is not a JSON object", () => {
   it.each(["{", "[]", "null", '"push"', 5])("%s lets no delivery through", async (raw) => {
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const uid = await t.base.insertId(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES('a','s','h',0,0)",
     );
@@ -252,7 +252,7 @@ describe("figures of the loop written to the run", () => {
   let t: BaseDeTest;
   beforeEach(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES ('alice', 's', 'h', 0, 0)",
     );
@@ -370,7 +370,7 @@ describe("unreadable forms are traced without their value", () => {
 
   it("an MCP entry of the snapshot whose field is not text is skipped, naming no value", async () => {
     const t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     try {
       const settings = parseStoredSettings({
         mcp_servers: [{ id: "h1", name: "Wiki", type: "http", url: "http://w.example.com/m" }],

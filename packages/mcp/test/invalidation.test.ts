@@ -13,7 +13,7 @@ import {
   surInvalidationMcp,
 } from "../src";
 import { personalToConfig } from "./personal-aides";
-import type { ConfigMcp, PoolMcp } from "../src";
+import type { McpConfig, PoolMcp } from "../src";
 import { capturerJournal } from "./aides";
 
 const journal = capturerJournal();
@@ -22,7 +22,7 @@ function fauxPool(): { pool: PoolMcp; invalides: string[]; resets: unknown[] } {
   const invalides: string[] = [];
   const resets: unknown[] = [];
   const pool = {
-    invalidate: vi.fn(async (cfg: ConfigMcp) => {
+    invalidate: vi.fn(async (cfg: McpConfig) => {
       invalides.push(makeKey(cfg));
     }),
     reset: vi.fn(async (o?: unknown) => {
@@ -32,9 +32,9 @@ function fauxPool(): { pool: PoolMcp; invalides: string[]; resets: unknown[] } {
   return { pool, invalides, resets };
 }
 
-const cfgAdmin = (srv: unknown, auth = ""): Promise<ConfigMcp> =>
+const cfgAdmin = (srv: unknown, auth = ""): Promise<McpConfig> =>
   personalToConfig(srv, { confiance: true, secrets: { auth, headers: [], env: [] } });
-const cfgs = (liste: unknown[]): Promise<ConfigMcp[]> => Promise.all(liste.map((s) => cfgAdmin(s)));
+const cfgs = (liste: unknown[]): Promise<McpConfig[]> => Promise.all(liste.map((s) => cfgAdmin(s)));
 
 /** Clés d'un serveur perso : de confiance (admin) et gardée (non-admin). */
 async function cles(srv: unknown): Promise<string[]> {
@@ -119,9 +119,9 @@ describe("serveurs perso modifiés", () => {
   });
 
   it("comparison rows: nested key order and `1`/`1.0` are equal; array order, text/number and null/absent differ", async () => {
-    const base = { id: "a", name: "A", type: "http", url: "https://a/mcp" } as unknown as ConfigMcp;
-    const avec = (extra: Record<string, unknown>): ConfigMcp => ({ ...base, ...extra }) as ConfigMcp;
-    const cas: [string, ConfigMcp, ConfigMcp, boolean][] = [
+    const base = { id: "a", name: "A", type: "http", url: "https://a/mcp" } as unknown as McpConfig;
+    const avec = (extra: Record<string, unknown>): McpConfig => ({ ...base, ...extra }) as McpConfig;
+    const cas: [string, McpConfig, McpConfig, boolean][] = [
       ["nested key order", avec({ env: { x: 1, y: 2 } }), avec({ env: { y: 2, x: 1 } }), false],
       ["array order", avec({ args: ["a", "b"] }), avec({ args: ["b", "a"] }), true],
       ["number to text", avec({ n: 1 }), avec({ n: "1" }), true],

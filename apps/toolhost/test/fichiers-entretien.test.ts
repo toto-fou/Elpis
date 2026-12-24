@@ -7,7 +7,7 @@ import path from "node:path";
 import { Journal } from "@elpis/http";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-import { RAPPEL_ABSENT } from "../src/files/commun";
+import { NO_CALLBACK } from "../src/files/common";
 import { arreterPerimesAuDemarrage, BALAYAGES, boucleBalayage } from "../src/files/entretien";
 import { quotaMb } from "../src/files/quota";
 import { arreterFilsCalcul, avecFilCalcul, DelaiCalcul, SessionCalcul } from "../src/files/calcul-execution";
@@ -79,12 +79,12 @@ describe("texte d'un .docx dans le thread", () => {
 describe("quota du compte", () => {
   it("surcharge inconnue (core injoignable) : 503 plutôt que le quota global", async () => {
     await expect(
-      quotaMb({ ...RAPPEL_ABSENT, quotaCompte: () => Promise.resolve(undefined) }, 7),
+      quotaMb({ ...NO_CALLBACK, accountQuota: () => Promise.resolve(undefined) }, 7),
     ).rejects.toMatchObject({
       statusCode: 503,
       detail: "Quota du compte indisponible (core injoignable)",
     });
-    expect(await quotaMb({ ...RAPPEL_ABSENT, quotaCompte: () => Promise.resolve(250) }, 7)).toBe(250);
+    expect(await quotaMb({ ...NO_CALLBACK, accountQuota: () => Promise.resolve(250) }, 7)).toBe(250);
   });
 });
 

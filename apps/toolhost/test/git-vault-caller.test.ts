@@ -8,8 +8,8 @@ import { join } from "node:path";
 
 import { createUser, creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { CallbackAccount } from "../src/files";
@@ -18,7 +18,7 @@ import {
   configurerCoffre,
   configureAudit,
   fromMeta,
-  oublierConfigurationAudit,
+  forgetAuditConfiguration,
 } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -27,15 +27,15 @@ import {
   appTest,
   buildCallMeta,
   createConnector,
-  creerFamilleInterneToolhost,
+  createInternalToolhostRoutes,
   getConnector,
   journalMuet as journalCore,
   modifierSecret,
   runChatKey,
 } from "@elpis/core/test";
-import type { Espace } from "../src/mcp/espace";
+import type { Space } from "../src/mcp/space";
 import { callerOf, GitAccount } from "../src/mcp/git/common";
-import { ClientRappel } from "../src/rappel";
+import { CallbackClient } from "../src/callback";
 import { journalMuet } from "./aides";
 
 const ENGINES = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
@@ -45,7 +45,7 @@ const REPO_URL = "https://forge.example/o/r.git";
 describe.each(ENGINES)("caller of a git tool signed as the host signs it (%s)", (engine) => {
   let t: BaseDeTest;
   let app: FastifyInstance;
-  let callback: ClientRappel;
+  let callback: CallbackClient;
   let folder = "";
   let journal = "";
   let bob = 0;
@@ -83,7 +83,7 @@ describe.each(ENGINES)("caller of a git tool signed as the host signs it (%s)", 
   /** Callback account as the host builds it: call identity set from the `_meta`, caller read by the git family. */
   const account = (m: Dict): CallbackAccount =>
     avecIdentite(fromMeta(m), () =>
-      new GitAccount("bob", {} as Espace, callback, callerOf({ meta: m })).callbackAccount(bob),
+      new GitAccount("bob", {} as Space, callback, callerOf({ meta: m })).callbackAccount(bob),
     );
 
   const setPolicy = (p: { subagents: boolean; routines: boolean }): Promise<unknown> =>
@@ -99,9 +99,9 @@ describe.each(ENGINES)("caller of a git tool signed as the host signs it (%s)", 
       repli: join(folder, ".vault.key"),
     });
     configureAudit({ service: "main", auditDir: journal, hmacKeyPath: "/nonexistent" });
-    restore = surchargerConfig({ LOCAL_MCP_TOKEN: SVC });
+    restore = overrideConfig({ LOCAL_MCP_TOKEN: SVC });
     t = ouvrirBaseDeTest(engine);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     bob = await createUser(t.base, "bob", "mdp-bob");
     const cid = await createConnector(
       t.base,
@@ -114,12 +114,12 @@ describe.each(ENGINES)("caller of a git tool signed as the host signs it (%s)", 
     sid = Number((await getConnector(t.base, bob, cid))?.secret_id);
     const auth = { ...dependancesParDefaut(t.base, () => SVC) };
     app = await appTest({
-      familles: [creerFamilleInterneToolhost({ auth, journal: journalCore })],
+      familles: [createInternalToolhostRoutes({ auth, journal: journalCore })],
       gardes: creerGardes(auth),
       extensions: [(a) => installerAuth(a, auth)],
     });
     await app.listen({ port: 0, host: "127.0.0.1" });
-    callback = new ClientRappel({
+    callback = new CallbackClient({
       appUrl: `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`,
       jeton: SVC,
       journal: journalMuet,
@@ -128,7 +128,7 @@ describe.each(ENGINES)("caller of a git tool signed as the host signs it (%s)", 
 
   afterAll(async () => {
     restore();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     app.server.closeAllConnections();
     await app.close();
     await t.fermer();
@@ -183,17 +183,17 @@ describe.each(ENGINES)("caller of a git tool signed as the host signs it (%s)", 
       draft: true,
     };
     const before = await useCount();
-    expect(await callback.ouvrirPr(account(meta("chat-2#task-c3", "c3")), request)).toMatchObject({
+    expect(await callback.openPr(account(meta("chat-2#task-c3", "c3")), request)).toMatchObject({
       outcome: "fallback",
     });
     expect(await useCount()).toBe(before);
-    expect(await callback.ouvrirPr(account(meta("chat-2")), request)).toMatchObject({ outcome: "no_api" });
+    expect(await callback.openPr(account(meta("chat-2")), request)).toMatchObject({ outcome: "no_api" });
     expect(await useCount()).toBe(before + 1);
   });
 
   it("policy that allows them: sub-agent and routine read the token, journal with the sub-agent and the run", async () => {
     await setPolicy({ subagents: true, routines: true });
-    callback.viderCache();
+    callback.clearCache();
     expect((await callback.gitCredential(account(meta("chat-3#task-d4", "d4")), REPO_URL))?.["token"]).toBe(
       "tok-appelant",
     );

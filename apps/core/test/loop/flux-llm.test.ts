@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -108,7 +108,7 @@ beforeEach(() => {
   etat.arrets = [];
   etat.finsRaisonnement = [];
   continueFinalCache.clear();
-  restaurer = surchargerConfig({ LLAMA_RETRIES: 2, LLAMA_REASONING_SOFT_BUDGET_TOKENS: 0 });
+  restaurer = overrideConfig({ LLAMA_RETRIES: 2, LLAMA_REASONING_SOFT_BUDGET_TOKENS: 0 });
 });
 afterEach(() => {
   restaurer();
@@ -657,7 +657,7 @@ describe("borne du raisonnement et racine du serveur", () => {
   it("seuil : jamais sans plafond ni budget ; 80 % du plafond ; le budget souple gagne s'il est plus bas", () => {
     expect(reasoningCapChars({})).toBe(0);
     expect(reasoningCapChars({ max_tokens: 1000 })).toBe(Math.trunc(800 * 3.3));
-    const r = surchargerConfig({ LLAMA_REASONING_SOFT_BUDGET_TOKENS: 100 });
+    const r = overrideConfig({ LLAMA_REASONING_SOFT_BUDGET_TOKENS: 100 });
     try {
       expect(reasoningCapChars({ max_tokens: 1000 })).toBe(Math.trunc(100 * 3.3));
       expect(reasoningCapChars({})).toBe(Math.trunc(100 * 3.3));
@@ -768,7 +768,7 @@ describe("borne du raisonnement et racine du serveur", () => {
         ],
       ]),
     );
-    const r = surchargerConfig({ LLAMA_REASONING_SOFT_BUDGET_TOKENS: 10 });
+    const r = overrideConfig({ LLAMA_REASONING_SOFT_BUDGET_TOKENS: 10 });
     try {
       await llamaChatWithToolsStream(Q, [outil("a")], { thinkingMode: true, chatId: "c1" });
     } finally {

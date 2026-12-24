@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { brancherJournal } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { chargerConfigBac, netcfgHash, oublierSignalements, profilParId } from "../src/index";
@@ -58,7 +58,7 @@ const warnings: string[] = [];
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "elpis-isolated-"));
-  restore = surchargerConfig({ CONFIG_JSON_PATH: join(dir, "config.json") });
+  restore = overrideConfig({ CONFIG_JSON_PATH: join(dir, "config.json") });
   oublierSignalements();
   warnings.length = 0;
   const mute = (): void => undefined;

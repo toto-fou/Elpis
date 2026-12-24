@@ -8,16 +8,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, creerGardes, creerJeton, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { configurerCoffre, creerIdentite, IDENTITY_HEADER, sign, tokenDigest } from "@elpis/security";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { composer } from "../src/composition";
-import { creerFamilleInterneToolhost } from "../src/relay/http-routes";
+import { composeCore } from "../src/composition";
+import { createInternalToolhostRoutes } from "../src/relay/http-routes";
 import { jetonServiceDuManifeste } from "../src/identity/service-token";
 import { userContext, createConnector } from "../src/git/connectors";
 import { setForbiddenAddresses } from "../src/git/guard";
@@ -51,7 +51,7 @@ describe.each(ENGINES)("tool host internal API (%s)", (engine) => {
       repli: join(vaultFolder, ".vault.key"),
     });
     t = ouvrirBaseDeTest(engine);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [name, admin, settings] of V.comptes) {
       const uid = await createUser(t.base, name, `mdp-${name}`, { isAdmin: admin === 1 ? 1 : 0 });
       await t.base.run("UPDATE users SET is_admin=?, settings_json=? WHERE id=?", [
@@ -85,7 +85,7 @@ describe.each(ENGINES)("tool host internal API (%s)", (engine) => {
       ]);
     }
     app = await appTest({
-      familles: [creerFamilleInterneToolhost({ auth, journal: journalMuet })],
+      familles: [createInternalToolhostRoutes({ auth, journal: journalMuet })],
       gardes: creerGardes(auth),
       extensions: [(a) => installerAuth(a, auth)],
     });
@@ -120,7 +120,7 @@ describe.each(ENGINES)("tool host internal API (%s)", (engine) => {
   });
 
   it("desktop anchors: the signed envelope's account only, bounded sizes", async () => {
-    const restore = surchargerConfig({ LOCAL_MCP_TOKEN: V.svc });
+    const restore = overrideConfig({ LOCAL_MCP_TOKEN: V.svc });
     token = V.svc;
     try {
       const env = (uid: number, name: string, key = V.svc): string =>
@@ -197,7 +197,7 @@ describe.each(ENGINES)("tool host internal API (%s)", (engine) => {
   });
 
   it("PR: the signed envelope's account, exact host identifier, guarded api_base, token never returned", async () => {
-    const restore = surchargerConfig({ LOCAL_MCP_TOKEN: V.svc });
+    const restore = overrideConfig({ LOCAL_MCP_TOKEN: V.svc });
     token = V.svc;
     const received: { method: string; url: string; auth: string; type: string; body: string }[] = [];
     let disabled = false;
@@ -442,7 +442,7 @@ describe.each(ENGINES)("tool host internal API (%s)", (engine) => {
 describe("service token", () => {
   it("the manifest's toolhost entry first, then LOCAL_MCP_TOKEN", () => {
     const folder = mkdtempSync(join(tmpdir(), "elpis-manifeste-"));
-    const restore = surchargerConfig({ LOCAL_MCP_TOKEN: "  local  " });
+    const restore = overrideConfig({ LOCAL_MCP_TOKEN: "  local  " });
     try {
       vi.stubEnv("APP_MCP_MANIFEST", join(folder, "absent.json"));
       expect(jetonServiceDuManifeste()).toBe("local");
@@ -475,9 +475,9 @@ describe("composer without `dep`", () => {
   it("the `service` guard takes the token of the manifest's toolhost entry, otherwise LOCAL_MCP_TOKEN", async () => {
     const t = ouvrirBaseDeTest("sqlite");
     const folder = mkdtempSync(join(tmpdir(), "elpis-composer-jeton-"));
-    const restore = surchargerConfig({ LOCAL_MCP_TOKEN: "jeton-local" });
+    const restore = overrideConfig({ LOCAL_MCP_TOKEN: "jeton-local" });
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       const manifest = join(folder, "mcp.json");
       writeFileSync(
         manifest,
@@ -494,7 +494,7 @@ describe("composer without `dep`", () => {
         }),
       );
       vi.stubEnv("APP_MCP_MANIFEST", manifest);
-      const c = await composer("main", t.base, journalMuet);
+      const c = await composeCore("main", t.base, journalMuet);
       const guard = c.gardes.service;
       if (guard === undefined) throw new Error("garde service absente");
       const withToken = (j: string): Promise<void> | void =>

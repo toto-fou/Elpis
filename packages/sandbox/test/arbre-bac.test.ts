@@ -17,24 +17,24 @@ import {
 import path from "node:path";
 
 import { brancherJournal, journalStderr } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { dossierAgentPret, exigerMontagesSurs, ExecError, viderDossierAgent } from "../src/conteneur";
+import { prepareAgentFolder, requireSafeMounts, ExecError, clearAgentFolder } from "../src/container";
 import {
-  agentEmpreinte,
+  agentFingerprint,
   definirFabriqueAgent,
   netcfgHash,
-  reglagesBac,
-  reglagesMontages,
+  sandboxSettings,
+  mountSettings,
   browserMountSources,
   RUN_SPEC,
-  sandboxAdminConfigDepuis,
+  sandboxAdminConfigFrom,
   UserSandbox,
 } from "../src/index";
 import type { EtatBac } from "../src/index";
-import { empreinteDemarrage } from "../src/montages";
-import { ecrireMarqueur, lireMarqueur } from "../src/travail";
+import { startScriptFingerprint } from "../src/montages";
+import { writeMarker, readMarker } from "../src/work";
 import { dossierTemporaire, FauxCli } from "./aides";
 import type { Regle } from "./aides";
 import { executorsSection } from "../src/test";
@@ -102,7 +102,7 @@ afterEach(() => {
 describe("dossierAgentPret", () => {
   it("absent : créé en 01707 (fermé au groupe, ouvert au compte des bacs)", () => {
     const d = path.join(tmp, ".elpis-agent");
-    dossierAgentPret(d);
+    prepareAgentFolder(d);
     expect(mode(d)).toBe(0o1707);
   });
 
@@ -112,7 +112,7 @@ describe("dossierAgentPret", () => {
     chmodSync(d, 0o1707);
     espions.chmod.mockClear();
     autreCompte();
-    dossierAgentPret(d);
+    prepareAgentFolder(d);
     expect(espions.chmod).not.toHaveBeenCalled();
     expect([mode(d), avertis]).toEqual([0o1707, []]);
   });
@@ -123,7 +123,7 @@ describe("dossierAgentPret", () => {
     for (const m of [0o700, 0o777, 0o1777]) {
       chmodSync(d, m);
       espions.chmod.mockClear();
-      dossierAgentPret(d);
+      prepareAgentFolder(d);
       expect([mode(d), espions.chmod.mock.calls]).toEqual([0o1707, [["fchmodSync", 0o1707]]]);
     }
   });
@@ -134,7 +134,7 @@ describe("dossierAgentPret", () => {
     chmodSync(d, 0o777);
     espions.chmod.mockClear();
     autreCompte();
-    expect(() => dossierAgentPret(d)).toThrow(new ExecError(DEMARRAGE_IMPOSSIBLE));
+    expect(() => prepareAgentFolder(d)).toThrow(new ExecError(DEMARRAGE_IMPOSSIBLE));
     expect(espions.chmod).not.toHaveBeenCalled();
     expect(mode(d)).toBe(0o777);
     expect(avertis).toHaveLength(1);
@@ -149,7 +149,7 @@ describe("dossierAgentPret", () => {
     const d = path.join(tmp, ".elpis-agent");
     symlinkSync(cible, d);
     espions.chmod.mockClear();
-    expect(() => dossierAgentPret(d)).toThrow(new ExecError(DEMARRAGE_IMPOSSIBLE));
+    expect(() => prepareAgentFolder(d)).toThrow(new ExecError(DEMARRAGE_IMPOSSIBLE));
     expect(espions.chmod).not.toHaveBeenCalled();
     expect(mode(cible)).toBe(0o700);
     expect(avertis.at(-1)).toContain("relancez sudo ./elpis service install");
@@ -166,12 +166,12 @@ describe("dossierAgentPret", () => {
     symlinkSync(cible, path.join(d, "y.sock"));
     espions.chmod.mockClear();
     const moi = process.geteuid?.() ?? 0;
-    viderDossierAgent(d, 10001);
+    clearAgentFolder(d, 10001);
     expect(readdirSync(d).sort()).toHaveLength(7);
     vi.spyOn(process, "geteuid").mockReturnValue(moi + 1);
-    viderDossierAgent(d, moi);
+    clearAgentFolder(d, moi);
     expect(readdirSync(d).sort()).toHaveLength(7);
-    viderDossierAgent(d, 10001);
+    clearAgentFolder(d, 10001);
     expect(readdirSync(d).sort()).toEqual(["browser-ca.crt", "notes", "x.sock"]);
     expect([readFileSync(cible, "utf8"), mode(d), espions.chmod.mock.calls.length]).toEqual([
       "intact",
@@ -196,13 +196,13 @@ describe("exigerMontagesSurs", () => {
   });
 
   const refuse = (): string => {
-    expect(() => exigerMontagesSurs(path.join(P, "work"), S)).toThrow(new ExecError(DEMARRAGE_IMPOSSIBLE));
+    expect(() => requireSafeMounts(path.join(P, "work"), S)).toThrow(new ExecError(DEMARRAGE_IMPOSSIBLE));
     expect(avertis.at(-1)).toContain("relancez sudo ./elpis service install");
     return avertis.at(-1) ?? "";
   };
 
   it("arbre de ce compte, sans lien : montages permis", () => {
-    exigerMontagesSurs(path.join(P, "work"), S);
+    requireSafeMounts(path.join(P, "work"), S);
     expect(avertis).toEqual([]);
   });
 
@@ -234,7 +234,7 @@ describe("exigerMontagesSurs", () => {
       unlinkSync(d);
       renameSync(garde, d);
     }
-    exigerMontagesSurs(path.join(P, "work"), S);
+    requireSafeMounts(path.join(P, "work"), S);
   });
 
   it("dossier d'un compte en lien vers celui d'un autre : refusé, le dossier monté doit être l'entrée au nom du compte", () => {
@@ -243,24 +243,24 @@ describe("exigerMontagesSurs", () => {
     chmodSync(path.join(S, "bob"), 0o2750);
     symlinkSync(path.join(S, "bob"), path.join(S, "carol"));
     const resolu = path.join(S, "bob", "work");
-    exigerMontagesSurs(resolu, S, "bob");
-    expect(() => exigerMontagesSurs(resolu, S, "carol")).toThrow(new ExecError(DEMARRAGE_IMPOSSIBLE));
+    requireSafeMounts(resolu, S, "bob");
+    expect(() => requireSafeMounts(resolu, S, "carol")).toThrow(new ExecError(DEMARRAGE_IMPOSSIBLE));
     expect(avertis.at(-1)).toContain("lien ou entrée inattendue");
     unlinkSync(path.join(S, "carol"));
     mkdirSync(path.join(S, "carol"));
-    expect(() => exigerMontagesSurs(resolu, S, "carol")).toThrow(new ExecError(DEMARRAGE_IMPOSSIBLE));
+    expect(() => requireSafeMounts(resolu, S, "carol")).toThrow(new ExecError(DEMARRAGE_IMPOSSIBLE));
     expect(avertis.at(-1)).toContain(`${S}/carol n'est pas ${S}/bob`);
   });
 
   it("/work hors de `<S>/<compte>/work` : refusé ; compte unique : aucun contrôle", () => {
     mkdirSync(path.join(tmp, "autre", "work"), { recursive: true });
-    expect(() => exigerMontagesSurs(path.join(tmp, "autre", "work"), S)).toThrow(
+    expect(() => requireSafeMounts(path.join(tmp, "autre", "work"), S)).toThrow(
       new ExecError(DEMARRAGE_IMPOSSIBLE),
     );
     expect(avertis.at(-1)).toContain("hors de");
     vi.unstubAllEnvs();
     symlinkSync(path.join(tmp, "ailleurs-absent"), path.join(S, "lien"));
-    exigerMontagesSurs(path.join(S, "lien", "work"), S);
+    requireSafeMounts(path.join(S, "lien", "work"), S);
   });
 });
 
@@ -282,12 +282,12 @@ describe("conteneur d'un compte, un compte par service", () => {
     for (const d of ["alice/.elpis-agent", "bob/.elpis-agent"]) chmodSync(path.join(S, d), 0o1707);
     mkdirSync(path.join(tmp, "agent"));
     writeFileSync(path.join(tmp, "agent", "demarrage.sh"), "#!/bin/sh\n");
-    reglagesMontages.agentDir = path.join(tmp, "agent");
+    mountSettings.agentDir = path.join(tmp, "agent");
     browserMountSources.playwright = "/nonexistent/ms-playwright";
-    restaurer = surchargerConfig({ SANDBOX_DIR: S });
+    restaurer = overrideConfig({ SANDBOX_DIR: S });
     vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
     vi.stubEnv("ELPIS_GROUPE_DONNEES", String(process.getgid?.() ?? 0));
-    reglagesBac.attenteCreationMs = 0;
+    sandboxSettings.creationWaitMs = 0;
     definirFabriqueAgent(() => ({
       hello: async () => ({}),
       archive: () => Promise.reject(new Error("inutile")),
@@ -297,9 +297,9 @@ describe("conteneur d'un compte, un compte par service", () => {
 
   afterEach(() => {
     definirFabriqueAgent(null);
-    reglagesMontages.agentDir = null;
+    mountSettings.agentDir = null;
     browserMountSources.playwright = null;
-    reglagesBac.attenteCreationMs = 800;
+    sandboxSettings.creationWaitMs = 800;
     restaurer();
   });
 
@@ -312,9 +312,9 @@ describe("conteneur d'un compte, un compte par service", () => {
     autres: Regle[] = [],
     exec?: string,
   ) {
-    const cfg = sandboxAdminConfigDepuis(executorsSection({ network_profiles: PROFILS }), () => undefined);
+    const cfg = sandboxAdminConfigFrom(executorsSection({ network_profiles: PROFILS }), () => undefined);
     const temoin = new UserSandbox(uid, nom, chemin, cfg, "isolated", { cli: new FauxCli() });
-    const netcfg = `${netcfgHash(temoin.networkProfile)}|${RUN_SPEC}|${cfg.image}|${agentEmpreinte()}|${empreinteDemarrage()}|0|${exec ?? temoin.utilisateurExec()}\n`;
+    const netcfg = `${netcfgHash(temoin.networkProfile)}|${RUN_SPEC}|${cfg.image}|${agentFingerprint()}|${startScriptFingerprint()}|0|${exec ?? temoin.accountUser()}\n`;
     const cli = new FauxCli([
       ...autres,
       { motif: ["~ExitCode"], out: "143|false" },
@@ -322,7 +322,7 @@ describe("conteneur d'un compte, un compte par service", () => {
       { motif: ["~.Mounts"], out: `${source}\n` },
     ]);
     return {
-      sb: new UserSandbox(uid, nom, chemin, cfg, "isolated", { cli, resoudreDomaines: async () => ({}) }),
+      sb: new UserSandbox(uid, nom, chemin, cfg, "isolated", { cli, resolveDomains: async () => ({}) }),
       cli,
     };
   }
@@ -377,20 +377,20 @@ describe("conteneur d'un compte, un compte par service", () => {
   });
 
   it("options périmées (étiquette d'utilisateur absente), recréation reportée faute d'image : aucune étape root dans le conteneur", async () => {
-    const cfg = sandboxAdminConfigDepuis(executorsSection({ network_profiles: PROFILS }), () => undefined);
+    const cfg = sandboxAdminConfigFrom(executorsSection({ network_profiles: PROFILS }), () => undefined);
     const temoin = new UserSandbox(1, "alice", travail, cfg, "isolated", { cli: new FauxCli() });
     const cli = new FauxCli([
       { motif: ["container", "inspect"], out: "abc|/elpis-sb-alice|true|elpis/sandbox:1.8.0|x\n" },
       { motif: ["~.Mounts"], out: `${travail}\n` },
       {
         motif: ["~elpis.netcfg"],
-        out: `${netcfgHash(temoin.networkProfile)}|${RUN_SPEC}|${cfg.image}|${agentEmpreinte()}|${empreinteDemarrage()}|0|\n`,
+        out: `${netcfgHash(temoin.networkProfile)}|${RUN_SPEC}|${cfg.image}|${agentFingerprint()}|${startScriptFingerprint()}|0|\n`,
       },
       { motif: ["image", "inspect"], rc: 1 },
     ]);
     const sb = new UserSandbox(1, "alice", travail, cfg, "isolated", {
       cli,
-      chargerImage: async (image: string) => ({
+      loadImage: async (image: string) => ({
         status: "not_found",
         image,
         started_at: null,
@@ -401,7 +401,7 @@ describe("conteneur d'un compte, un compte par service", () => {
       }),
     });
     await sb.ensureRunning();
-    expect(sb.recreationReportee).not.toBe("");
+    expect(sb.deferredRecreation).not.toBe("");
     expect(cli.appels.filter((a) => a[0] === "exec" && a.includes("0:0"))).toEqual([]);
     expect(avertis.join("\n")).toContain("étape root écartée");
   });
@@ -426,7 +426,7 @@ describe("conteneur d'un compte, un compte par service", () => {
 
   it("utilisateur des entrées en étiquette : changé (ou étiquette absente), le conteneur arrêté est recréé, jamais redémarré", async () => {
     const { sb } = bac(travail);
-    expect(sb.buildRunArgs(sb.networkProfile, {})).toContain(`elpis.exec=${sb.utilisateurExec()}`);
+    expect(sb.buildRunArgs(sb.networkProfile, {})).toContain(`elpis.exec=${sb.accountUser()}`);
     expect(await sb.configMatches()).toBe(true);
     for (const exec of ["0:0", ""]) {
       const autre = bac(travail, "alice", travail, 1, [], exec);
@@ -552,21 +552,21 @@ describe("conteneur d'un compte, un compte par service", () => {
 describe("marqueurs de P", () => {
   it("lus et écrits sans suivre de lien ; fichier spécial ou lien : absent pour la lecture, refusé pour l'écriture", () => {
     const m = path.join(tmp, ".work-modes-v1");
-    expect(lireMarqueur(m)).toBeNull();
-    ecrireMarqueur(m, "10001:10001");
-    expect(lireMarqueur(m)?.toString("utf8")).toBe("10001:10001");
-    ecrireMarqueur(m, "1");
+    expect(readMarker(m)).toBeNull();
+    writeMarker(m, "10001:10001");
+    expect(readMarker(m)?.toString("utf8")).toBe("10001:10001");
+    writeMarker(m, "1");
     expect(readFileSync(m, "utf8")).toBe("1");
     const cible = path.join(tmp, "cible");
     writeFileSync(cible, "intact");
     const lien = path.join(tmp, ".work-migrated");
     symlinkSync(cible, lien);
-    expect(lireMarqueur(lien)).toBeNull();
-    expect(() => ecrireMarqueur(lien, "1")).toThrow();
+    expect(readMarker(lien)).toBeNull();
+    expect(() => writeMarker(lien, "1")).toThrow();
     const fifo = path.join(tmp, "fifo");
     execFileSync("mkfifo", [fifo]);
-    expect(lireMarqueur(fifo)).toBeNull();
-    expect(() => ecrireMarqueur(fifo, "1")).toThrow();
+    expect(readMarker(fifo)).toBeNull();
+    expect(() => writeMarker(fifo, "1")).toThrow();
     expect(readFileSync(cible, "utf8")).toBe("intact");
   });
 });

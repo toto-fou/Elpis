@@ -5,13 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, getUser } from "@elpis/auth";
-import { surchargerConfig, invalidateConfigCache } from "@elpis/config";
-import { initialiserBase, ouvrirBase } from "@elpis/db";
+import { overrideConfig, invalidateConfigCache } from "@elpis/config";
+import { initDb, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { commandeAuth } from "../../src/cli/identite";
-import { avecAuditCli } from "../../src/cli/journal-cli";
+import { withCliAudit } from "../../src/cli/log-cli";
 import { oidcValide } from "../identity/aides";
 
 let racine: string;
@@ -40,14 +40,14 @@ const ecrire = (c: unknown): void => {
 beforeEach(async () => {
   racine = mkdtempSync(join(tmpdir(), "elpis-auth-cli-"));
   mkdirSync(join(racine, "audit"));
-  restaurer = surchargerConfig({
+  restaurer = overrideConfig({
     CONFIG_JSON_PATH: chemin(),
     DB_PATH: join(racine, "app.db"),
     DB_BACKEND: "sqlite",
   });
   invalidateConfigCache();
   base = ouvrirBase({ backend: "sqlite", path: join(racine, "app.db") });
-  await initialiserBase(base);
+  await initDb(base);
 });
 afterEach(async () => {
   await base.fermer();
@@ -146,10 +146,10 @@ describe("auth off", () => {
       },
     });
     const s = sorties();
-    const code = await avecAuditCli(
+    const code = await withCliAudit(
       "auth.cli.off",
       (retenir) => commandeAuth(["off"], s, { env: env(), ouvrir, retenir, maintenant: () => 1_900_000_000 }),
-      { env: env(), utilisateurOs: "operateur" },
+      { env: env(), osUser: "operateur" },
     );
     expect(code).toBe(0);
     const apres = lire();
@@ -262,7 +262,7 @@ describe("auth reactivate", () => {
     const id = await suspendu("chef");
     const autre = await suspendu("autre");
     const s = sorties();
-    const code = await avecAuditCli(
+    const code = await withCliAudit(
       "auth.cli.off",
       (retenir) =>
         commandeAuth(["reactivate", "chef"], s, {
@@ -271,7 +271,7 @@ describe("auth reactivate", () => {
           retenir,
           maintenant: () => 1_900_000_000,
         }),
-      { env: env(), utilisateurOs: "operateur" },
+      { env: env(), osUser: "operateur" },
     );
     expect(code).toBe(0);
     expect(await etat(id)).toEqual([0, null, 1_900_000_000]);
@@ -293,10 +293,10 @@ describe("auth reactivate", () => {
     await createUser(base, "actif", "mdp-actif-1");
     for (const nom of ["inconnu", "actif"]) {
       const s = sorties();
-      const code = await avecAuditCli(
+      const code = await withCliAudit(
         "auth.cli.off",
         (retenir) => commandeAuth(["reactivate", nom], s, { env: env(), ouvrir, retenir }),
-        { env: env(), utilisateurOs: "operateur" },
+        { env: env(), osUser: "operateur" },
       );
       expect(code, nom).toBe(1);
     }

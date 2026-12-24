@@ -7,14 +7,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { brancherJournal, journalStderr, readEach, resetWarnThrottle } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { recordAction, recordInspection } from "../src/ax-actions";
 import { axNodeRowSchema } from "../src/ax-rows-schema";
 import { detectSessionUrl } from "../src/ax";
-import { axExtractNodesFromInspect, ClientNavigateur, screenshotResult } from "../src/client";
+import { axExtractNodesFromInspect, BrowserClient, screenshotResult } from "../src/client";
 import {
   parseAncestors,
   parseInspection,
@@ -34,7 +34,7 @@ import {
 } from "../src/session";
 import { parseChatMessageText, parsePwToolResult, parseSessionId, parseVerb } from "../src/tool-call-schema";
 import { jugeRelaisBac } from "../src/url";
-import { urlCouranteDeSession } from "../src/url-session";
+import { currentSessionUrl } from "../src/url-session";
 import "./index";
 
 // ── Seeded generator ──
@@ -530,11 +530,11 @@ describe("what the readers do with odd input", () => {
     rmSync(dir, { recursive: true, force: true });
     delete process.env["PW_OWNERS_DIR"];
   });
-  const service = (): { socket: string; jeton: string } => ({ socket, jeton: "" });
+  const service = (): { socket: string; token: string } => ({ socket, token: "" });
 
   it("an error body that is not JSON gives the generic envelope and one warning that omits the body", async () => {
     reply = { status: 500, text: "{secret-body" };
-    const r = await new ClientNavigateur({ owner: "alice", service: service(), delaiS: 5 }).req("GET", "/x");
+    const r = await new BrowserClient({ owner: "alice", service: service(), delaiS: 5 }).req("GET", "/x");
     expect(r).toMatchObject({ ok: false, error: "service_error", message: "Playwright error (500)" });
     expect(warnings).toHaveLength(1);
     expect(warnings.join("\n")).not.toContain("secret-body");
@@ -542,7 +542,7 @@ describe("what the readers do with odd input", () => {
 
   it("an error body whose fields have another type is malformed: generic envelope, issue path traced, no value", async () => {
     reply = { status: 500, text: '{"error": "boom", "code": 7, "fix": "SECRET-TEXT"}' };
-    const r = await new ClientNavigateur({ owner: "alice", service: service(), delaiS: 5 }).req("GET", "/x");
+    const r = await new BrowserClient({ owner: "alice", service: service(), delaiS: 5 }).req("GET", "/x");
     expect(r).toMatchObject({ error: "service_error", message: "Playwright error (500)" });
     expect(warnings.join("\n")).toContain("code");
     expect(warnings.join("\n")).not.toContain("boom");
@@ -550,11 +550,11 @@ describe("what the readers do with odd input", () => {
 
   it("the session URL is the url of the snapshot; a current_url alone is not read", async () => {
     reply = { status: 200, text: '{"url": "http://a.example/"}' };
-    expect(await urlCouranteDeSession(service(), "alice", "abcdefgh1")).toBe("http://a.example/");
+    expect(await currentSessionUrl(service(), "alice", "abcdefgh1")).toBe("http://a.example/");
     reply = { status: 200, text: '{"current_url": "http://c.example/"}' };
-    expect(await urlCouranteDeSession(service(), "alice", "abcdefgh1")).toBeNull();
+    expect(await currentSessionUrl(service(), "alice", "abcdefgh1")).toBeNull();
     reply = { status: 200, text: '{"url": ""}' };
-    expect(await urlCouranteDeSession(service(), "alice", "abcdefgh1")).toBeNull();
+    expect(await currentSessionUrl(service(), "alice", "abcdefgh1")).toBeNull();
   });
 
   it("a start result names its session by session_id only", async () => {
@@ -577,7 +577,7 @@ describe("what the readers do with odd input", () => {
     expect(axExtractNodesFromInspect({ interactives: [] })).toEqual({ nodes: [], complete: true });
     const t = ouvrirBaseDeTest("sqlite");
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       await t.base.run(
         "INSERT INTO ax_nodes (site, path, parent_id, node_type, region_tag, role, name, node_key, verified_count, last_ok, stale) VALUES ('s.example', '/p', NULL, 'element', 'body', 'button', 'OK', 'button:ok', 5, 1, 1)",
       );
@@ -611,7 +611,7 @@ describe("what the readers do with odd input", () => {
     expect(warnings.length).toBeGreaterThan(0);
     const t = ouvrirBaseDeTest("sqlite");
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       const a = {
         url: "https://s.example/p",
         role: "link",

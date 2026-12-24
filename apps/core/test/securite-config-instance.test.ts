@@ -5,14 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import { getDesktopTargets, reloadDesktopConfigFromDisk, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { getDesktopTargets, reloadDesktopConfigFromDisk, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { creerFamilleConfig } from "../src/accounts/http-routes";
+import { createConfigFamily } from "../src/accounts/http-routes";
 import { appTest } from "./aides";
 
 const JETON = "jeton-agent-tres-secret";
@@ -64,17 +64,17 @@ describe("GET /api/config : sections d'instance rendues à un compte", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     bob = await createUser(t.base, "bob", "mdp-de-bob", { isAdmin: 0 });
     admin = await createUser(t.base, "alice", "mdp-d-alice", { isAdmin: 1 });
     dossier = mkdtempSync(join(tmpdir(), "elpis-config-instance-"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: instance(), DATA_DIR: dossier });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: instance(), DATA_DIR: dossier });
     const auth = dependancesParDefaut(t.base);
     app = await appTest({
       familles: [
-        creerFamilleConfig({
+        createConfigFamily({
           auth,
-          uidSession: async (req) => Number(req.headers["x-uid"]),
+          sessionUid: async (req) => Number(req.headers["x-uid"]),
         }),
       ],
       extensions: [(a) => installerAuth(a, auth)],

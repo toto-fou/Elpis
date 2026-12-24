@@ -13,7 +13,7 @@ import {
   TASK_MAX_ITERS_VERIFY,
   TASK_MAX_ITERS_WEB,
 } from "../../../llm/constantes";
-import { loadAgentPersona } from "../../../prompts/systeme";
+import { loadAgentPersona } from "../../../prompts/system";
 import { toolsDeniedFor } from "../../categories";
 import { readCustomAgents } from "./custom-agent-schema";
 import type { StoredCustomAgent } from "./custom-agent-schema";

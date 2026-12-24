@@ -13,8 +13,14 @@ import type { ContexteEtapesOidc } from "./oidc/essai";
 import { adresseDecouverte, lireMetadonnees } from "./oidc/metadonnees";
 import { etape, PHRASES_SORTANT as PHRASES } from "./etapes";
 import type { EtapeEssai } from "./etapes";
-import { classerErreur, clientHttps, connexionTls, jugeSortant, sansNomAlternatif } from "./sortant";
-import type { OptionsSortant } from "./sortant";
+import {
+  classifyError,
+  httpsClient,
+  openTlsConnection,
+  outboundHostJudge,
+  lacksAlternativeName,
+} from "./outbound";
+import type { OutboundOptions } from "./outbound";
 
 const DELAI_GLOBAL_MS = 20_000;
 const JOURS_ALERTE = 30;
@@ -25,7 +31,7 @@ const PHRASE_SANS_SAN =
 
 /** Phrase de l'étape en échec : celle du code, ou celle du certificat sans nom alternatif. */
 function phrase(e: unknown): string {
-  return sansNomAlternatif(e) ? PHRASE_SANS_SAN : PHRASES[classerErreur(e)];
+  return lacksAlternativeName(e) ? PHRASE_SANS_SAN : PHRASES[classifyError(e)];
 }
 
 export interface ResultatEssai {
@@ -41,7 +47,7 @@ export interface ContexteEssai {
 }
 
 export interface OptionsEssai {
-  readonly sortant?: OptionsSortant;
+  readonly sortant?: OutboundOptions;
   readonly maintenant?: () => number;
   readonly delaiGlobalMs?: number;
   /** Adresses de cette machine ; celles de ses interfaces non bouclées par défaut. */
@@ -105,7 +111,7 @@ async function etapesAdresse(
   etapes: EtapeEssai[],
   cible: string,
   juge: JugeHote,
-  sortant: OptionsSortant,
+  sortant: OutboundOptions,
   maintenant: () => number,
   locales: ReadonlySet<string>,
 ): Promise<void> {
@@ -147,7 +153,7 @@ async function etapesAdresse(
     ),
   );
   try {
-    const { socket, certificat: c } = await connexionTls(hote, port, { ...sortant, juger: juge });
+    const { socket, certificat: c } = await openTlsConnection(hote, port, { ...sortant, juger: juge });
     socket.destroy();
     const jours = Math.floor((c.valide_au - maintenant() / 1000) / 86_400);
     const decrit = `${c.version_tls}, sujet ${c.sujet || "?"}, émis par ${c.emetteur || "?"}, valable du ${dateIso(c.valide_du)} au ${dateIso(c.valide_au)} (${jours} jours restants), adresse ${c.adresse}.`;
@@ -162,12 +168,12 @@ async function etapesDecouverte(
   etapes: EtapeEssai[],
   f: Fournisseur,
   juge: JugeHote,
-  sortant: OptionsSortant,
+  sortant: OutboundOptions,
   maintenant: () => number,
   oidc: OptionsEssai["oidc"],
   secretSaisi: boolean,
 ): Promise<void> {
-  const client = clientHttps({ ...sortant, juger: juge });
+  const client = httpsClient({ ...sortant, juger: juge });
   const cible = hotePortHttps(f.issuer);
   try {
     let lu: { statut: number; texte: string; date: string | null };
@@ -275,8 +281,8 @@ async function corps(
     return;
   }
   etapes.push(prerequis(contexte));
-  const sortant: OptionsSortant = { ...o.sortant, caPem: f.ca_pem, signal };
-  const juge = jugeUnique(o.sortant?.juger ?? jugeSortant(o.sortant?.resoudre), signal);
+  const sortant: OutboundOptions = { ...o.sortant, caPem: f.ca_pem, signal };
+  const juge = jugeUnique(o.sortant?.juger ?? outboundHostJudge(o.sortant?.resolve), signal);
   const locales = new Set((o.adressesLocales ?? adressesDeLaMachine)().map((a) => cleIp(a) ?? ""));
   const n = etapes.length;
   await etapesAdresse(etapes, hotePortHttps(f.issuer), juge, sortant, maintenant, locales);

@@ -7,11 +7,11 @@ import { join } from "node:path";
 
 import { createUser, dependancesParDefaut } from "@elpis/auth";
 import type { DependancesOAuth } from "@elpis/auth";
-import { configView, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { configView, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { load, oublierManifeste } from "@elpis/mcp";
+import { load, forgetManifest } from "@elpis/mcp";
 import { ok } from "@elpis/mcp-tools";
 import type { TypedToolDefinition } from "@elpis/mcp-tools";
 import { current, tokenDigest } from "@elpis/security";
@@ -21,7 +21,7 @@ import { z } from "zod";
 
 import { creerPontMcp } from "../../src/relay/routes";
 import type { PontMcp } from "../../src/relay/routes";
-import { resoudreClientMcp } from "../../src/tools/mcp/clients";
+import { resolveMcpClient } from "../../src/tools/mcp/clients";
 import {
   creerServeurEnProcessus,
   enregistrerFamilleEnProcessus,
@@ -71,7 +71,7 @@ describe("familles du compte servies en processus", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "alice", "mdp-alice", { isAdmin: 1 });
     await t.base.run(
       "INSERT INTO tool_tokens(user_id, kind, name, token_hash, hint, families, created_at) VALUES(?,?,?,?,?,?,?)",
@@ -92,10 +92,10 @@ describe("familles du compte servies en processus", () => {
         },
       }),
     );
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     invalidateConfigCache();
     vi.stubEnv("APP_MCP_MANIFEST", join(dossier, "mcp.json"));
-    oublierManifeste();
+    forgetManifest();
     creerServeurEnProcessus({ limiteDebit: null, limiteConcurrence: null });
     enregistrerFamilleEnProcessus("todo", [outil("todo_a", "todo"), outil("todo_b", "todo")]);
     enregistrerFamilleEnProcessus("memory", [outil("souvenir", "memory")]);
@@ -120,7 +120,7 @@ describe("familles du compte servies en processus", () => {
     } finally {
       oublierServeurEnProcessus();
       vi.unstubAllEnvs();
-      oublierManifeste();
+      forgetManifest();
       restaurer?.();
       invalidateConfigCache();
       await t?.fermer();
@@ -131,8 +131,8 @@ describe("familles du compte servies en processus", () => {
   it("entrée inprocess du manifeste → client du pool en mémoire, limité aux familles de l'entrée (aucune si vide), identité par _meta", async () => {
     const entree = load().get("elpis-todo");
     expect(entree?.type).toBe("inprocess");
-    const client = resoudreClientMcp(entree?.clientCfg() ?? {});
-    expect(client?.constructor.name).toBe("ClientMcpEnProcessus");
+    const client = resolveMcpClient(entree?.clientCfg() ?? {});
+    expect(client?.constructor.name).toBe("McpInProcessClient");
     if (client === null) return;
     const signal = new AbortController().signal;
     await client.connecter(signal);
@@ -150,7 +150,7 @@ describe("familles du compte servies en processus", () => {
     } finally {
       await client.fermer();
     }
-    const vide = resoudreClientMcp({ ...entree?.clientCfg(), name: "elpis-vide", families: [] });
+    const vide = resolveMcpClient({ ...entree?.clientCfg(), name: "elpis-vide", families: [] });
     if (vide === null) return;
     await vide.connecter(signal);
     try {

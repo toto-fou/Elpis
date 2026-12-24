@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { chemins, ecoute, ecritures, httpsActif } from "../../src/cli/lanceur";
+import { configPaths, listenAddress, writeFolders, httpsActive } from "../../src/cli/launcher";
 
 let R = "";
 
@@ -35,7 +35,7 @@ describe("launcher questions: config.json form → answers", () => {
       const p = join(R, `${name.replaceAll(" ", "-")}.json`);
       make(p);
       const s = { env: { APP_CONFIG_PATH: p } };
-      return [name, ecoute(s), httpsActif(s), ecritures(s), chemins(s).replaceAll(R, "<R>")];
+      return [name, listenAddress(s), httpsActive(s), writeFolders(s), configPaths(s).replaceAll(R, "<R>")];
     });
     expect(rows).toEqual([
       ["absent", "127.0.0.1", false, "", ""],

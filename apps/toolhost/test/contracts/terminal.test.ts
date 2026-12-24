@@ -4,8 +4,8 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -32,17 +32,17 @@ describe("contrats REST : terminal du bac (hôte d'outils réel, faux docker)", 
     const docker = creerFauxDockerTerminal(path.join(dossier, "docker"));
     vi.stubEnv("PATH", `${docker.bin}${path.delimiter}${process.env["PATH"] ?? ""}`);
     writeFileSync(path.join(dossier, "config.json"), "{}");
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       SANDBOX_DIR: path.join(dossier, "sb"),
       CONFIG_JSON_PATH: path.join(dossier, "config.json"),
     });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
-    h = await hoteTest(configTest(), { base: t.base });
+    await initDb(t.base);
+    h = await hoteTest(configTest(), { db: t.base });
   });
 
   afterEach(() => {
-    h.composition.terminaux.tuerTout();
+    h.composition.terminals.tuerTout();
   });
 
   afterAll(async () => {

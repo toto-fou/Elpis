@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AgentClient } from "../src/files";
@@ -30,7 +30,7 @@ beforeEach(() => {
   const [folder, cleanup] = dossierTemporaire("elpis-states-");
   root = folder;
   sandbox = new BacTest(root, "alice");
-  undo = [surchargerConfig({ SANDBOX_DIR: path.join(root, "sb") }), () => sandbox.arreter(), cleanup];
+  undo = [overrideConfig({ SANDBOX_DIR: path.join(root, "sb") }), () => sandbox.arreter(), cleanup];
 });
 afterEach(async () => {
   for (const step of undo) await step();

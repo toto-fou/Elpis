@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { HttpError } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { assainirSeuilsDisque, DEFAUTS_DISQUE, seuilsDisque } from "../src";
@@ -16,7 +16,7 @@ let restaurer: () => void = () => undefined;
 
 beforeEach(() => {
   dossier = mkdtempSync(path.join(tmpdir(), "elpis-seuils-disque-"));
-  restaurer = surchargerConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
+  restaurer = overrideConfig({ CONFIG_JSON_PATH: path.join(dossier, "config.json") });
 });
 
 afterEach(() => {

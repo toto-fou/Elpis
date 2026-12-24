@@ -21,7 +21,7 @@ import type { Revendications } from "./revendications";
 import type { Appartenance, ProfilIdentite } from "../provisionnement";
 import type { Fournisseur } from "../reglages";
 import { ancreIdentite } from "../ancre";
-import { ErreurSortant } from "../sortant";
+import { OutboundError } from "../outbound";
 
 const REQUETE_MAX = 4096;
 const ERREUR_FOURNISSEUR = /^[a-z_]{1,40}$/u;
@@ -57,9 +57,9 @@ interface VueRevendications {
   readonly sujetEstIdentifiant: boolean;
 }
 
-function chaineDansCause(e: unknown): ErreurSortant | null {
+function chaineDansCause(e: unknown): OutboundError | null {
   for (let c: unknown = e, i = 0; c instanceof Error && i < 6; c = c.cause, i++)
-    if (c instanceof ErreurSortant) return c;
+    if (c instanceof OutboundError) return c;
   return null;
 }
 

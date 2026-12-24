@@ -14,12 +14,12 @@ import path from "node:path";
 import { resetUserSandboxCache } from "@elpis/sandbox";
 import { creerFauxDocker } from "@elpis/sandbox/test";
 import type { FauxDocker } from "@elpis/sandbox/test";
-import { surchargerConfig } from "@elpis/config";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { overrideConfig } from "@elpis/config";
+import { forgetAuditConfiguration } from "@elpis/security";
 import { avecVerrou } from "@elpis/locks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { delaisDocker } from "../src/sandbox/console";
+import { dockerTimeouts } from "../src/sandbox/console";
 import { dossierTemporaire, enveloppe, entetes, hoteTest, SVC } from "./aides";
 import type { HoteTest } from "./aides";
 
@@ -45,7 +45,7 @@ let nettoyer: () => void = () => undefined;
 let restaurer: () => void = () => undefined;
 let h: HoteTest;
 let docker: FauxDocker;
-const DELAIS_AVANT = { ...delaisDocker };
+const DELAIS_AVANT = { ...dockerTimeouts };
 
 function etat(nom: string, contenu: string): void {
   writeFileSync(path.join(docker.etat, nom), contenu);
@@ -60,17 +60,17 @@ beforeEach(async () => {
   vi.stubEnv("PATH", `${docker.bin}${path.delimiter}${process.env["PATH"] ?? ""}`);
   vi.stubEnv("FAUX_DOCKER", docker.etat);
   vi.stubEnv("ELPIS_AUDIT_DIR", path.join(tmp, "audit"));
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   mkdirSync(path.join(tmp, "sb"), { recursive: true });
-  restaurer = surchargerConfig({ SANDBOX_DIR: path.join(tmp, "sb") });
+  restaurer = overrideConfig({ SANDBOX_DIR: path.join(tmp, "sb") });
   h = await hoteTest();
 });
 
 afterEach(async () => {
   await h.fermer();
-  Object.assign(delaisDocker, DELAIS_AVANT);
+  Object.assign(dockerTimeouts, DELAIS_AVANT);
   resetUserSandboxCache();
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   restaurer();
   vi.unstubAllEnvs();
   nettoyer();
@@ -172,7 +172,7 @@ describe("santé et relevés", () => {
     etat("ps-a.err", "  erreur docker  \n");
     const refus = await appeler("GET", "/api/internal/sandboxes/containers");
     expect([refus.statusCode, refus.json()]).toEqual([502, { detail: "erreur docker" }]);
-    delaisDocker.ps = 200;
+    dockerTimeouts.ps = 200;
     etat("ps-a.dort", "5");
     const lent = await appeler("GET", "/api/internal/sandboxes/containers");
     expect([lent.statusCode, lent.json()]).toEqual([502, { detail: "docker ps timeout" }]);
@@ -183,7 +183,7 @@ describe("santé et relevés", () => {
       "ps-a.out",
       '{"id":"a1","name":"elpis-sb-bob","image":"i","state":"running","status":"Up","created":"c"}\n',
     );
-    delaisDocker.inspect = 200;
+    dockerTimeouts.inspect = 200;
     etat("inspect-elpis-sb-bob.dort", "5");
     const r = await appeler("GET", "/api/internal/sandboxes/containers");
     expect(r.json()).toMatchObject({ count: 1, containers: [{ user_id: null, username: null }] });
@@ -256,7 +256,7 @@ describe("arrêt, destruction et GC", () => {
       mkdirSync(travail, { recursive: true });
       utimesSync(travail, 1_000_000_000, 1_000_000_000);
     }
-    delaisDocker.budgetGc = 0;
+    dockerTimeouts.budgetGc = 0;
     const r = await appeler("POST", "/api/internal/sandboxes/gc?idle_kill_hours=1");
     expect(r.json()).toEqual({ stopped: [] });
     expect(docker.appels().some((a) => a.startsWith("stop "))).toBe(false);

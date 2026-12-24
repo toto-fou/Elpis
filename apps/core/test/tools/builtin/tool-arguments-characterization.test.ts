@@ -8,8 +8,8 @@ import { join } from "node:path";
 
 import { getUserSettings, mergeUserSettings } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { reinitialiserCaches, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { resetCaches, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -35,7 +35,7 @@ import { FOND } from "../../../src/tools/builtin/task/fond";
 import type { EnFond } from "../../../src/tools/builtin/task/fond";
 import { cle } from "../../../src/tools/builtin/task/registre";
 import type { OutilIntegre } from "../../../src/tools/catalogue";
-import { ingestTools, reinitialiserRegistre } from "../../../src/tools/categories";
+import { ingestTools, resetRegistry } from "../../../src/tools/categories";
 import { installerManifesteMcp } from "../../../src/tools/ports";
 import { ecrireArbre, poserEnv } from "../../skills/arbre";
 
@@ -134,7 +134,7 @@ const restore: (() => void)[] = [];
 
 beforeAll(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   await t.base.run(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES(?,?,?,?,?)",
     ["bob", "s", "h", 0, 0],
@@ -146,14 +146,14 @@ beforeAll(async () => {
   });
   restore.push(
     poserEnv({ APP_SKILLS_DIR: join(root, "global"), SKILLS_LOCK_PATH: join(root, ".skills.lock") }),
-    surchargerConfig({ USER_SKILLS_DIR: join(root, "user_skills"), SANDBOX_DIR: join(root, "sb") }),
+    overrideConfig({ USER_SKILLS_DIR: join(root, "user_skills"), SANDBOX_DIR: join(root, "sb") }),
     poserEnv({ ELPIS_TASK_RESUME_DIR: join(root, "resume") }),
   );
-  reinitialiserCaches();
+  resetCaches();
   invalidateSkillsScanCache();
   installerPortsSkills(t.base);
   installerManifesteMcp({ defaultOnCategories: () => [] });
-  reinitialiserRegistre({ cheminCache: join(root, "cache.json") });
+  resetRegistry({ cachePath: join(root, "cache.json") });
   const category = (name: string): Dict => ({ category: { name } });
   ingestTools([
     { name: "read_file", _meta: category("fs") },

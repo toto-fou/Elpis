@@ -25,11 +25,11 @@ export const PRIMITIVES: ReadonlySet<string> = new Set(["packages/security/src/c
 export const EXCEPTIONS: Readonly<
   Record<string, { readonly ops: readonly string[]; readonly raison: string }>
 > = {
-  "packages/sandbox/src/travail.ts": {
+  "packages/sandbox/src/work.ts": {
     ops: ["mkdir", "rename"],
     raison: "création de P/work et migration de l'ancienne disposition à plat, avant tout usage du conteneur",
   },
-  "packages/sandbox/src/conteneur.ts": {
+  "packages/sandbox/src/container.ts": {
     ops: ["mkdir"],
     raison: "création de P/work avant le démarrage du conteneur",
   },

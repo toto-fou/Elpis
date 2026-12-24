@@ -10,13 +10,13 @@ import type { ErreurAgent } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { jsonText, parseRelayedJson } from "@elpis/mcp-tools";
 import { MAX_FILE } from "../../files";
-import { ErreurCheminBac, lexicalRel, toContainer } from "@elpis/security";
+import { SandboxPathError, lexicalRel, toContainer } from "@elpis/security";
 
 import type { Journal } from "../../journal";
-import type { convertBytes } from "../../office/apercu";
+import type { convertBytes } from "../../office/preview";
 import { ErreurOffice, PDF_EXPORT_FILTERS } from "../../office/conversion";
-import type { Espace } from "../espace";
-import { AGENT_PERIME } from "../anglais";
+import type { Space } from "../space";
+import { AGENT_OUTDATED } from "../english";
 import { actuel, ecrireGarde, INJOIGNABLE, sauvegarde, sha256 } from "../fs/acces";
 import { RefusRappel } from "./worker";
 import type { Rappels, ReponseRappel } from "./worker";
@@ -50,7 +50,7 @@ const KIND_EXPORT: Readonly<Record<string, string>> = {
 };
 
 export interface DepsRappels {
-  readonly espace: (username: string) => Promise<Espace>;
+  readonly espace: (username: string) => Promise<Space>;
   readonly userId: (username: string) => Promise<number>;
   readonly convertir: typeof convertBytes;
   readonly rendreEcharts: (options: readonly unknown[]) => Promise<Dict[]>;
@@ -77,7 +77,7 @@ function indisponible(e: ErreurAgent): RefusRappel {
   if (e.code === "agent_outdated")
     return new RefusRappel("office", "the sandbox agent is out of date", {
       code: "sandbox_outdated",
-      fix: AGENT_PERIME,
+      fix: AGENT_OUTDATED,
     });
   return new RefusRappel("office", `the sandbox did not answer (${e.code})`, {
     code: "sandbox_unavailable",
@@ -119,11 +119,11 @@ function erreurEcriture(e: ErreurAgent, rel: string): RefusRappel {
   });
 }
 
-function relatif(esp: Espace, chemin: string): string {
+function relatif(esp: Space, chemin: string): string {
   try {
     return lexicalRel(esp.racine, chemin);
   } catch (e) {
-    if (!(e instanceof ErreurCheminBac)) throw e;
+    if (!(e instanceof SandboxPathError)) throw e;
     throw new RefusRappel("office", `'${chemin}' is outside the sandbox`, {
       code: "bad_path",
       fix: "give a path inside /work, e.g. 'rapports/bilan.docx'",
@@ -183,7 +183,7 @@ export function rendreEchartsParNode(script: string): DepsRappels["rendreEcharts
 }
 
 export function creerRappels(c: ContexteRappels, d: DepsRappels): Rappels {
-  const espace = async (): Promise<Espace> => {
+  const espace = async (): Promise<Space> => {
     try {
       return await d.espace(c.username);
     } catch (e) {
@@ -206,7 +206,7 @@ export function creerRappels(c: ContexteRappels, d: DepsRappels): Rappels {
           "valeur",
           `'${toContainer(rel)}' is too large (${Math.floor(taille / (1024 * 1024))} MB, limit ${Math.floor(maxOctets / (1024 * 1024))} MB)`,
         );
-      return { corps: (await esp.lire(rel, { maxBytes: maxOctets })).data };
+      return { corps: (await esp.read(rel, { maxBytes: maxOctets })).data };
     } catch (e) {
       if (estErreurAgent(e)) throw erreurLecture(e, rel);
       throw e;
@@ -217,7 +217,7 @@ export function creerRappels(c: ContexteRappels, d: DepsRappels): Rappels {
     const esp = await espace();
     const rel = relatif(esp, args.chemin);
     try {
-      const liste = await esp.lister(rel, { depth: 1, maxEntries: MAX_LISTE, hidden: false });
+      const liste = await esp.list(rel, { depth: 1, maxEntries: MAX_LISTE, hidden: false });
       const prefixe = rel ? `${rel}/` : "";
       const entrees = liste.entries.map((x) => ({
         nom: String(x["path"]).slice(prefixe.length),

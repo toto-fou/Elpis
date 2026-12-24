@@ -7,9 +7,9 @@ import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { safeSlice } from "@elpis/common";
-import type { Reglages } from "@elpis/config";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import type { Settings } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -29,8 +29,8 @@ import { installerContexteUsage } from "../../src/loop/ports";
 
 interface Vecteurs {
   comptes: [number, string][];
-  reglages: Partial<Reglages>;
-  captures: { kwargs_json: string; ctx: number | null; reglages: Partial<Reglages>; lignes: Dict[] }[];
+  reglages: Partial<Settings>;
+  captures: { kwargs_json: string; ctx: number | null; reglages: Partial<Settings>; lignes: Dict[] }[];
   durees: { timings: unknown; valeur: number | null }[];
 }
 
@@ -208,7 +208,7 @@ describe("lignes llm_calls écrites par la capture : enregistrées (SQLite)", ()
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [id, nom] of V.comptes)
       await t.base.run(
         "INSERT INTO users(id, username, pass_salt, pass_hash, created_at) VALUES(?,?,?,?,?)",
@@ -216,7 +216,7 @@ describe("lignes llm_calls écrites par la capture : enregistrées (SQLite)", ()
       );
     remplacerBase(t.base);
     viderCacheUids();
-    restaurer = surchargerConfig(V.reglages);
+    restaurer = overrideConfig(V.reglages);
   });
 
   afterAll(async () => {
@@ -229,7 +229,7 @@ describe("lignes llm_calls écrites par la capture : enregistrées (SQLite)", ()
   it(`${V.captures.length} captures dans l'ordre : compte résolu, JSON borné en unités UTF-16, affinités SQLite, cas sautés`, async () => {
     expect(V.captures.length).toBeGreaterThanOrEqual(30);
     for (const c of V.captures) {
-      const remettre = surchargerConfig(c.reglages);
+      const remettre = overrideConfig(c.reglages);
       ctx = c.ctx;
       const avant = await dernierId(t.base);
       await captureLlmExchange(echange(JSON.parse(c.kwargs_json) as Dict));
@@ -244,7 +244,7 @@ describe.each(MOTEURS)("anneau llm_calls (%s)", (moteur) => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     remplacerBase(t.base);
   });
 
@@ -353,10 +353,10 @@ describe("capture best-effort (tests pytest)", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     remplacerBase(t.base);
     viderCacheUids();
-    restaurer = surchargerConfig({ LLM_DEBUG_ENABLED: true });
+    restaurer = overrideConfig({ LLM_DEBUG_ENABLED: true });
   });
 
   afterAll(async () => {
@@ -387,7 +387,7 @@ describe("capture best-effort (tests pytest)", () => {
   });
 
   it("désactivée : aucune écriture ; une base absente ou une valeur non liable n'interrompt jamais l'appelant", async () => {
-    const remettre = surchargerConfig({ LLM_DEBUG_ENABLED: false });
+    const remettre = overrideConfig({ LLM_DEBUG_ENABLED: false });
     await captureLlmExchange({ reqId: "y", requestPayload: { messages: [] }, content: "x" });
     remettre();
     expect(await t.base.get("SELECT 1 AS un FROM llm_calls WHERE req_id = 'y'")).toBeUndefined();

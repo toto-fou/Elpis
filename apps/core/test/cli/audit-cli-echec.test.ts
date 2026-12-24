@@ -13,7 +13,7 @@ vi.mock("@elpis/security", async (original) => ({
   },
 }));
 
-import { avecAuditCli } from "../../src/cli/journal-cli";
+import { withCliAudit } from "../../src/cli/log-cli";
 
 let dossier = "";
 
@@ -30,13 +30,13 @@ describe("avecAuditCli", () => {
       ecrit.push(String(t));
       return true;
     }) as typeof process.stderr.write);
-    const code = await avecAuditCli(
+    const code = await withCliAudit(
       "vault.key.rekeyed",
       async (retenir) => {
         retenir({ ok: true });
         return 0;
       },
-      { env: { ELPIS_AUDIT_DIR: dossier }, utilisateurOs: "tester" },
+      { env: { ELPIS_AUDIT_DIR: dossier }, osUser: "tester" },
     );
     expect(code).toBe(0);
     expect(ecrit.join("")).toContain("vault.key.rekeyed non écrite");

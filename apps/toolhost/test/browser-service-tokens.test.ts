@@ -8,8 +8,8 @@ import path from "node:path";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { surchargerConfig } from "@elpis/config";
-import { chargerAutorite, cheminsNavigateurBac, serviceNavigateur } from "@elpis/browser";
+import { overrideConfig } from "@elpis/config";
+import { loadAuthority, sandboxBrowserPaths, browserService } from "@elpis/browser";
 import "@elpis/browser/test";
 
 const tmpDir = mkdtempSync(path.join(tmpdir(), "nav-jetons-"));
@@ -39,11 +39,11 @@ async function closeService(): Promise<void> {
   if (s) await new Promise<void>((done) => (s.closeAllConnections(), s.close(() => done())));
 }
 
-vi.mock("../src/mcp/espace", () => ({
-  bacDuCompteOutil: async (): Promise<unknown> => ({
+vi.mock("../src/mcp/space", () => ({
+  toolAccountSandbox: async (): Promise<unknown> => ({
     networkProfile: { id: "isolated", mode: "none", ips: [], domains: [], ports: [] },
     ensureRunning: async () => ({ running: true }),
-    marquerActivite: async () => undefined,
+    markActivity: async () => undefined,
     agent: { stat: async () => [{ kind: "missing" }] },
     stopBrowser: async () => {
       stops++;
@@ -53,7 +53,7 @@ vi.mock("../src/mcp/espace", () => ({
     startBrowser: async (_idleSeconds: number, [service = "", relay = ""]: string[]) => {
       runningAtLaunch.push(server !== null);
       launches.push({ service, relay });
-      await startFakeService(cheminsNavigateurBac("alice").socket, service);
+      await startFakeService(sandboxBrowserPaths("alice").socket, service);
       return process.getuid?.();
     },
   }),
@@ -69,11 +69,11 @@ const { closeBrowserRelays, browserOverrides, browserTimings, accountService } =
 let restore: () => void = () => undefined;
 
 beforeAll(() => {
-  restore = surchargerConfig({ SANDBOX_DIR: path.join(tmpDir, "sb") });
+  restore = overrideConfig({ SANDBOX_DIR: path.join(tmpDir, "sb") });
   process.env["RUNTIME_DIRECTORY"] = path.join(tmpDir, "run");
-  browserOverrides.authority = chargerAutorite(path.join(tmpDir, "ca"));
+  browserOverrides.authority = loadAuthority(path.join(tmpDir, "ca"));
   browserTimings.probeMs = 10;
-  mkdirSync(path.dirname(cheminsNavigateurBac("alice").socket), { recursive: true });
+  mkdirSync(path.dirname(sandboxBrowserPaths("alice").socket), { recursive: true });
 });
 
 afterEach(async () => {
@@ -98,13 +98,13 @@ const firstLine = (f: string): string => readFileSync(f, "utf8").split("\n")[0] 
 describe("tokens of a sandbox browser", () => {
   it("written in the runtime folder (0700, files 0600), never in the account's folder; read by the resolver", async () => {
     const s = await accountService("alice");
-    const c = cheminsNavigateurBac("alice");
-    expect(path.dirname(c.jeton)).toBe(path.join(tmpDir, "run", "navigateur"));
-    expect(statSync(path.dirname(c.jeton)).mode & 0o777).toBe(0o700);
-    for (const f of [c.jeton, c.jetonRelais]) expect(statSync(f).mode & 0o777).toBe(0o600);
-    expect(s).toEqual({ socket: c.socket, jeton: firstLine(c.jeton), uid: process.getuid?.() });
-    expect(serviceNavigateur("alice")).toEqual(s);
-    expect(launches).toEqual([{ service: firstLine(c.jeton), relay: firstLine(c.jetonRelais) }]);
+    const c = sandboxBrowserPaths("alice");
+    expect(path.dirname(c.token)).toBe(path.join(tmpDir, "run", "navigateur"));
+    expect(statSync(path.dirname(c.token)).mode & 0o777).toBe(0o700);
+    for (const f of [c.token, c.relayToken]) expect(statSync(f).mode & 0o777).toBe(0o600);
+    expect(s).toEqual({ socket: c.socket, token: firstLine(c.token), uid: process.getuid?.() });
+    expect(browserService("alice")).toEqual(s);
+    expect(launches).toEqual([{ service: firstLine(c.token), relay: firstLine(c.relayToken) }]);
     expect(launches[0]?.service).toMatch(/^[0-9a-f]{64}$/);
     expect(readdirSync(path.join(tmpDir, "run", "navigateur")).sort()).toEqual([
       "alice.relay.token",
@@ -115,31 +115,31 @@ describe("tokens of a sandbox browser", () => {
 
   it("healthy service: tokens and service reused by the same process, no restart", async () => {
     await accountService("alice");
-    const c = cheminsNavigateurBac("alice");
-    const before = [firstLine(c.jeton), firstLine(c.jetonRelais)];
+    const c = sandboxBrowserPaths("alice");
+    const before = [firstLine(c.token), firstLine(c.relayToken)];
     await accountService("alice");
     await accountService("alice");
     expect(launches).toHaveLength(1);
     expect(stops).toBe(0);
-    expect([firstLine(c.jeton), firstLine(c.jetonRelais)]).toEqual(before);
+    expect([firstLine(c.token), firstLine(c.relayToken)]).toEqual(before);
   });
 
   it("tool host restarted: the service that accepts the tokens read back is reused, no restart nor fresh token", async () => {
     await accountService("alice");
-    const c = cheminsNavigateurBac("alice");
-    const before = [firstLine(c.jeton), firstLine(c.jetonRelais)];
+    const c = sandboxBrowserPaths("alice");
+    const before = [firstLine(c.token), firstLine(c.relayToken)];
     await closeBrowserRelays();
     const s = await accountService("alice");
     expect(stops).toBe(0);
     expect(launches).toHaveLength(1);
-    expect(s.jeton).toBe(before[0]);
-    expect([firstLine(c.jeton), firstLine(c.jetonRelais)]).toEqual(before);
+    expect(s.token).toBe(before[0]);
+    expect([firstLine(c.token), firstLine(c.relayToken)]).toEqual(before);
   });
 
   it("tool host restarted: the service that refuses the tokens read back is restarted once with fresh tokens", async () => {
     await accountService("alice");
-    const c = cheminsNavigateurBac("alice");
-    const first = { service: firstLine(c.jeton), relay: firstLine(c.jetonRelais) };
+    const c = sandboxBrowserPaths("alice");
+    const first = { service: firstLine(c.token), relay: firstLine(c.relayToken) };
     await closeBrowserRelays();
     servedToken = "autre";
     const s = await accountService("alice");
@@ -147,9 +147,9 @@ describe("tokens of a sandbox browser", () => {
     expect(launches).toHaveLength(2);
     expect(launches[1]?.service).not.toBe(first.service);
     expect(launches[1]?.relay).not.toBe(first.relay);
-    expect(s.jeton).toBe(launches[1]?.service);
-    expect(firstLine(c.jeton)).toBe(launches[1]?.service);
-    expect(firstLine(c.jetonRelais)).toBe(launches[1]?.relay);
+    expect(s.token).toBe(launches[1]?.service);
+    expect(firstLine(c.token)).toBe(launches[1]?.service);
+    expect(firstLine(c.relayToken)).toBe(launches[1]?.relay);
   });
 
   it("token refused: the new service starts only once the old one, which still answers, is gone", async () => {
@@ -164,10 +164,10 @@ describe("tokens of a sandbox browser", () => {
 
   it("service token: the in-memory one, even if the file is missing or changed", async () => {
     const first = await accountService("alice");
-    const c = cheminsNavigateurBac("alice");
-    rmSync(c.jeton);
-    expect((await accountService("alice")).jeton).toBe(first.jeton);
-    expect(first.jeton).toBe(launches[0]?.service);
+    const c = sandboxBrowserPaths("alice");
+    rmSync(c.token);
+    expect((await accountService("alice")).token).toBe(first.token);
+    expect(first.token).toBe(launches[0]?.service);
   });
 
   it("service restarted by this process (service stopped): tokens renewed at each launch", async () => {
@@ -177,6 +177,6 @@ describe("tokens of a sandbox browser", () => {
     expect(launches).toHaveLength(2);
     expect(launches[1]?.service).not.toBe(launches[0]?.service);
     expect(launches[1]?.relay).not.toBe(launches[0]?.relay);
-    expect(existsSync(cheminsNavigateurBac("alice").jeton)).toBe(true);
+    expect(existsSync(sandboxBrowserPaths("alice").token)).toBe(true);
   });
 });

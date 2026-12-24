@@ -20,7 +20,7 @@ import type { AppuisJobs } from "../src/mcp/shell/jobs/outil";
 import { creerFamilleJobs } from "../src/mcp/shell/jobs/routes";
 import { reglagesVeille, VeilleurJobs } from "../src/mcp/shell/jobs/veilleur";
 import { PontExec } from "../src/mcp/shell/pont";
-import { ClientRappel } from "../src/rappel";
+import { CallbackClient } from "../src/callback";
 import { configTest, entetes, journalMuet, SVC } from "./aides";
 import { FauxCore } from "./faux-core-jobs";
 
@@ -35,7 +35,7 @@ let nettoyer: () => void = () => undefined;
 let test: BacTest;
 let agent: AgentClient;
 let core: FauxCore;
-let rappel: ClientRappel;
+let rappel: CallbackClient;
 let veilleur: VeilleurJobs;
 const audits: Dict[] = [];
 const groupes: number[] = [];
@@ -47,7 +47,7 @@ beforeEach(async () => {
   agent = new AgentClient(test);
   core = new FauxCore();
   await core.demarrer();
-  rappel = new ClientRappel({ appUrl: core.url, jeton: SVC, journal: journalMuet });
+  rappel = new CallbackClient({ appUrl: core.url, jeton: SVC, journal: journalMuet });
   Object.assign(reglagesVeille, {
     repriseMinMs: 50,
     repriseMaxMs: 200,
@@ -223,7 +223,7 @@ describe("validation de shell_job (sans agent)", () => {
       appuisParDefaut(
         new PontExec(),
         async () => "/w",
-        new ClientRappel({ appUrl: "", jeton: "", journal: journalMuet }),
+        new CallbackClient({ appUrl: "", jeton: "", journal: journalMuet }),
       ).jobs,
     ).toBeUndefined();
     const audit: Dict[] = [];
@@ -272,7 +272,7 @@ describe("veilleur (agent simulé)", () => {
         },
       }),
       relais: {
-        evenementsJobs: async (_c, events) => {
+        relayJobEvents: async (_c, events) => {
           lots.push([...events]);
           return { ok: true };
         },
@@ -305,7 +305,7 @@ describe("veilleur (agent simulé)", () => {
         }),
       }),
       relais: {
-        evenementsJobs: async (_c, _e, _s, statut) => {
+        relayJobEvents: async (_c, _e, _s, statut) => {
           if (statut) statut.code = codes[essais] ?? 403;
           essais++;
           return null;
@@ -329,7 +329,7 @@ describe("veilleur (agent simulé)", () => {
           return { events: tours === 3 ? fin : [], done: { last_seq: tours, running: 0, reset: false } };
         },
       }),
-      relais: { evenementsJobs: async () => ({ ok: true }) },
+      relais: { relayJobEvents: async () => ({ ok: true }) },
     });
     v.veiller(COMPTE, []);
     await v.calme();

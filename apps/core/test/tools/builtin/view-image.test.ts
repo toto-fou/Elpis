@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { saveImages } from "../../../src/images/magasin";
@@ -51,7 +51,7 @@ let restore: () => void;
 
 beforeAll(async () => {
   folder = mkdtempSync(join(tmpdir(), "elpis-view-image-"));
-  restore = surchargerConfig({ DB_PATH: join(folder, "user_db", "app.db") });
+  restore = overrideConfig({ DB_PATH: join(folder, "user_db", "app.db") });
   host = await new FauxToolhost().demarrer();
   bench = await monterBanc();
   bench.manifeste({ main: { url: host.url, token: JETON } });

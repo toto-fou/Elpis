@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/mcp/en-processus.ts — familles du compte servies en processus (remplace appmcp :8766) : serveur MCP unique de main, client `inprocess` du pool, service HTTP du pont. */
-import type { ConfigMcp } from "@elpis/mcp";
+import type { McpConfig } from "@elpis/mcp";
 import {
   brancherSurchargesErreurs,
   ServeurOutils,
@@ -82,7 +82,7 @@ function jetonInterne(familles: readonly string[]): JetonAcces {
 }
 
 /** Paire en mémoire pour une entrée `inprocess` : le côté serveur est branché, le côté client rendu ; `null` sans serveur. */
-export function transportEnProcessus(cfg: ConfigMcp): InMemoryTransport | null {
+export function transportEnProcessus(cfg: McpConfig): InMemoryTransport | null {
   if (serveur === null) return null;
   const familles = Array.isArray(cfg["families"]) ? cfg["families"] : [];
   const [client, cote] = InMemoryTransport.createLinkedPair();

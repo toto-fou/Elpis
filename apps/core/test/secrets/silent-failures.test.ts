@@ -3,7 +3,7 @@
 import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { objetJson } from "../../src/secrets/portee";
+import { parseJsonObject } from "../../src/secrets/scope";
 import { porteeDe } from "../../src/secrets/stockage";
 import type { LigneSecret } from "../../src/secrets/stockage";
 
@@ -34,7 +34,7 @@ describe("vault stored scopes", () => {
   });
 
   it("stored JSON that does not parse reads as an empty object", () => {
-    expect(objetJson("{pas du json")).toEqual({});
-    expect(objetJson(null)).toEqual({});
+    expect(parseJsonObject("{pas du json")).toEqual({});
+    expect(parseJsonObject(null)).toEqual({});
   });
 });

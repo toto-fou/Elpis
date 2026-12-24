@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/secrets/resolution.test.ts — `POST /api/internal/secrets/resolve` (jeton de service, enveloppe signée avec la conversation, secrets attachés à elle) et `lireSecretPourUsage` : par nom ou par origine, refus codés `secret_*` (inconnu, genre, non vérifié, portée, ambigu, sous-agent, indéchiffrable), compteur d'usage, journal sans valeur ni chemin ; connecteurs du core sans attachement. */
+/** apps/core/test/secrets/resolution.test.ts — `POST /api/internal/secrets/resolve` (jeton de service, enveloppe signée avec la conversation, secrets attachés à elle) et `readSecretForUse` : par nom ou par origine, refus codés `secret_*` (inconnu, genre, non vérifié, portée, ambigu, sous-agent, indéchiffrable), compteur d'usage, journal sans valeur ni chemin ; connecteurs du core sans attachement. */
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import {
@@ -15,7 +15,7 @@ import {
   configureAudit,
   creerIdentite,
   IDENTITY_HEADER,
-  oublierConfigurationAudit,
+  forgetAuditConfiguration,
   sign,
 } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
@@ -25,7 +25,7 @@ import { creerFamilleSecrets } from "../../src/secrets/routes";
 import { ErreurSecret } from "../../src/secrets/erreurs";
 import { getChat, mergeMetaJson, upsertChat } from "../../src/chat/stockage";
 import { creerSecret, rotation } from "../../src/secrets/stockage";
-import { lireSecretPourUsage } from "../../src/secrets/usage";
+import { readSecretForUse } from "../../src/secrets/usage";
 import { appTest } from "../aides";
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
@@ -43,9 +43,9 @@ describe.each(MOTEURS)("résolution des secrets (%s)", (moteur) => {
   const cle = randomBytes(32).toString("base64");
 
   beforeAll(async () => {
-    restaurer = surchargerConfig({ LOCAL_MCP_TOKEN: SVC });
+    restaurer = overrideConfig({ LOCAL_MCP_TOKEN: SVC });
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     const ajouter = (nom: string): Promise<number> =>
       t.base.insertId("INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES (?, '', '', 0)", [
         nom,
@@ -81,7 +81,7 @@ describe.each(MOTEURS)("résolution des secrets (%s)", (moteur) => {
   });
 
   afterEach(() => {
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     rmSync(dossier, { recursive: true, force: true });
     rmSync(journal, { recursive: true, force: true });
   });
@@ -389,7 +389,7 @@ describe.each(MOTEURS)("résolution des secrets (%s)", (moteur) => {
     ) => {
       try {
         return (
-          await lireSecretPourUsage(
+          await readSecretForUse(
             t.base,
             { usage, cible, nom: nom ?? null },
             { proprietaire: p, acteur, exigeAttachement: false },

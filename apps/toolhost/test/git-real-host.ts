@@ -8,11 +8,11 @@ import type { Dict } from "@elpis/common";
 import { vi } from "vitest";
 
 import { creerAppToolhost } from "../src/app";
-import { AgentClient, arreterRelais, forgetLegacySeen } from "../src/files";
-import { RAPPEL_ABSENT } from "../src/files/commun";
-import type { RappelFichiers } from "../src/files/commun";
+import { AgentClient, stopRelays, forgetLegacySeen } from "../src/files";
+import { NO_CALLBACK } from "../src/files/common";
+import type { FilesCallback } from "../src/files/common";
 import { gitRoutes } from "../src/git/routes";
-import { Espace } from "../src/mcp/espace";
+import { Space } from "../src/mcp/space";
 import { gitAction } from "../src/mcp/git/action";
 import { GitAccount } from "../src/mcp/git/common";
 import { gitActionArgumentsSchema, gitQueryArgumentsSchema } from "../src/mcp/git/git-arguments-schema";
@@ -34,7 +34,7 @@ export interface RealHost {
 
 /** `callback`: what the core answers, nothing by default; `sandboxIn`: another sandbox than a running one. */
 export async function realHost(
-  callback: Partial<RappelFichiers> = {},
+  callback: Partial<FilesCallback> = {},
   sandboxIn = (root: string): BacTest => new BacTest(root, "alice"),
 ): Promise<RealHost> {
   const [root, cleanup] = dossierTemporaire("elpis-git-real-");
@@ -49,7 +49,7 @@ export async function realHost(
         nom: "git",
         routes: gitRoutes({
           bac: { racine: async () => work, agent: async () => agent },
-          rappel: { ...RAPPEL_ABSENT, ...callback },
+          rappel: { ...NO_CALLBACK, ...callback },
           journal: journalMuet,
         }),
       },
@@ -76,7 +76,7 @@ export async function realHost(
     async close() {
       await app.close();
       await sandbox.arreter();
-      await arreterRelais();
+      await stopRelays();
       cleanup();
     },
   };
@@ -86,7 +86,7 @@ export async function realHost(
 export function agentAccount(host: RealHost): GitAccount {
   vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(host.root, "history"));
   vi.stubEnv("FSTOOLS_FLOCK", "0");
-  return new GitAccount("alice", new Espace(host.work, 1, host.agent), RAPPEL_ABSENT);
+  return new GitAccount("alice", new Space(host.work, 1, host.agent), NO_CALLBACK);
 }
 
 /** `git_action` on the repository `p`, the other arguments at their defaults. */

@@ -5,11 +5,11 @@ import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { getUserSandbox, reglagesBac, resetUserSandboxCache, WORK_SUBDIR } from "@elpis/sandbox";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { getUserSandbox, sandboxSettings, resetUserSandboxCache, WORK_SUBDIR } from "@elpis/sandbox";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { forgetAuditConfiguration } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 
 import { JETON } from "../relay/aides";
 import { demarrerHoteReel, ouvrirConsole } from "./aides-bac";
@@ -67,8 +67,8 @@ describe.skipIf(!ACTIF)("pilote du bac de la console (docker réel)", () => {
     );
     vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
     vi.stubEnv("ELPIS_AUDIT_DIR", join(tmp, "audit"));
-    oublierConfigurationAudit();
-    restaurer = surchargerConfig({ SANDBOX_DIR: join(tmp, "sb"), CONFIG_JSON_PATH: config });
+    forgetAuditConfiguration();
+    restaurer = overrideConfig({ SANDBOX_DIR: join(tmp, "sb"), CONFIG_JSON_PATH: config });
     invalidateConfigCache();
     hote = await demarrerHoteReel();
     const manifeste = join(tmp, "mcp.json");
@@ -77,7 +77,7 @@ describe.skipIf(!ACTIF)("pilote du bac de la console (docker réel)", () => {
       JSON.stringify({ mcpServers: {}, sandboxHosts: { local: { url: hote.url, token: JETON } } }),
     );
     process.env["APP_MCP_MANIFEST"] = manifeste;
-    oublierManifeste();
+    forgetManifest();
     c = await ouvrirConsole(noms);
   });
 
@@ -90,12 +90,12 @@ describe.skipIf(!ACTIF)("pilote du bac de la console (docker réel)", () => {
     await c.fermer();
     await hote?.arreter();
     resetUserSandboxCache();
-    reglagesBac.attenteCreationMs = 800;
+    sandboxSettings.creationWaitMs = 800;
     restaurer();
     vi.unstubAllEnvs();
     if (manifesteAvant === undefined) delete process.env["APP_MCP_MANIFEST"];
     else process.env["APP_MCP_MANIFEST"] = manifesteAvant;
-    oublierManifeste();
+    forgetManifest();
     rmSync(tmp, { recursive: true, force: true });
   });
 

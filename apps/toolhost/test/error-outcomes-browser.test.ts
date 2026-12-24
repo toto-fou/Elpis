@@ -10,7 +10,7 @@ import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { familleBrowser } from "../src/mcp/browser";
+import { browserFamily } from "../src/mcp/browser";
 import { journalMuet } from "./aides";
 import { FauxNavigateur, SITE } from "./faux-navigateur";
 
@@ -42,7 +42,7 @@ async function makeClient(): Promise<Caller> {
   fake.brancher();
   vi.stubEnv("PW_OWNERS_DIR", path.join(folder, "owners"));
   const server = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
-  server.enregistrerFamille("browser", familleBrowser({ journal: journalMuet }).outils);
+  server.enregistrerFamille("browser", browserFamily({ journal: journalMuet }).outils);
   const connection = await ouvrirEnMemoire(server);
   opened.push(connection);
   const c = new Client({ name: "test", version: "1" });

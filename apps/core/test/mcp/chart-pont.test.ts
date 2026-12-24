@@ -7,11 +7,11 @@ import { join } from "node:path";
 
 import { createUser, dependancesParDefaut } from "@elpis/auth";
 import type { DependancesOAuth } from "@elpis/auth";
-import { configView, invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { configView, invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { load, oublierManifeste } from "@elpis/mcp";
+import { load, forgetManifest } from "@elpis/mcp";
 import { tokenDigest } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -20,7 +20,7 @@ import { reinitialiserRefus } from "../../src/charts/moteur/index";
 import { creerFamilleOpenapi } from "../../src/tools/routes-openapi";
 import { creerPontMcp } from "../../src/relay/routes";
 import { clearCache } from "../../src/tools/openapi";
-import { resoudreClientMcp } from "../../src/tools/mcp/clients";
+import { resolveMcpClient } from "../../src/tools/mcp/clients";
 import {
   creerServeurEnProcessus,
   enregistrerFamillesEnProcessus,
@@ -66,7 +66,7 @@ describe("famille chart servie en processus", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     await createUser(t.base, "alice", "mdp-alice", { isAdmin: 1 });
     await createUser(t.base, "bob", "mdp-bob");
     await t.base.run(
@@ -85,11 +85,11 @@ describe("famille chart servie en processus", () => {
         mcpServers: { "elpis-chart": { "x-elpis": { role: "app", families: ["chart"] } } },
       }),
     );
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
     invalidateConfigCache();
     vi.stubEnv("APP_MCP_MANIFEST", join(dossier, "mcp.json"));
     vi.stubEnv("CHART_CACHE_DIR", join(dossier, "cache"));
-    oublierManifeste();
+    forgetManifest();
     reinitialiserRefus();
     creerServeurEnProcessus({ limiteDebit: null, limiteConcurrence: null });
     expect(enregistrerFamillesEnProcessus([familleChart()])).toEqual(["chart"]);
@@ -117,7 +117,7 @@ describe("famille chart servie en processus", () => {
     } finally {
       oublierServeurEnProcessus();
       vi.unstubAllEnvs();
-      oublierManifeste();
+      forgetManifest();
       restaurer?.();
       invalidateConfigCache();
       await t?.fermer();
@@ -166,8 +166,8 @@ describe("famille chart servie en processus", () => {
   it("entrée role=app sans url → client du pool en mémoire : 30 outils chart_*, appel avec l'identité de _meta, fichier dans le dossier du compte", async () => {
     const entree = load().get("elpis-chart");
     expect(entree?.type).toBe("inprocess");
-    const client = resoudreClientMcp(entree?.clientCfg() ?? {});
-    expect(client?.constructor.name).toBe("ClientMcpEnProcessus");
+    const client = resolveMcpClient(entree?.clientCfg() ?? {});
+    expect(client?.constructor.name).toBe("McpInProcessClient");
     if (client === null) return;
     const signal = new AbortController().signal;
     await client.connecter(signal);
@@ -234,7 +234,7 @@ describe("famille chart servie en processus", () => {
       },
     };
     writeFileSync(join(dossier, "mcp.json"), JSON.stringify(reseau));
-    oublierManifeste();
+    forgetManifest();
     const entree = load().get("elpis-chart");
     expect([entree?.type, entree?.url, entree?.clientCfg()["type"]]).toEqual([
       "http",

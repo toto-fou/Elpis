@@ -5,9 +5,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import type { Dict } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { brancherGardeUrl } from "@elpis/mcp";
@@ -16,7 +16,7 @@ import {
   configurerChiffrement,
   configurerCoffre,
   Fernet,
-  oublierConfigurationAudit,
+  forgetAuditConfiguration,
 } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -36,7 +36,7 @@ describe("personal MCP entries through the settings route", () => {
   beforeEach(async () => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-mcp-entries-"));
     writeFileSync(join(dossier, "config.json"), "{}");
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       CONFIG_JSON_PATH: join(dossier, "config.json"),
       SANDBOX_DIR: join(dossier, "sb"),
     });
@@ -52,7 +52,7 @@ describe("personal MCP entries through the settings route", () => {
     configureAudit({ service: "main", auditDir: audit, hmacKeyPath: "/nonexistent" });
     brancherGardeUrl(async () => null);
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     uid = await t.base.insertId(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES ('alice', '', '', 0, 1)",
       [],
@@ -60,7 +60,7 @@ describe("personal MCP entries through the settings route", () => {
   });
   afterEach(async () => {
     brancherGardeUrl(null);
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     rmSync(audit, { recursive: true, force: true });
     restaurer();
     invalidateConfigCache();

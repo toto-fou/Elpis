@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cheminDrapeau, jobStatus, reinitialiserBascule, startJob } from "../../src/ops/bascule";
@@ -19,7 +19,7 @@ beforeEach(() => {
   dossier = mkdtempSync(join(tmpdir(), "silent-executer-"));
   mkdirSync(join(dossier, "user_db"));
   writeFileSync(join(dossier, "config.json"), "{}");
-  restaurer = surchargerConfig({
+  restaurer = overrideConfig({
     CONFIG_JSON_PATH: join(dossier, "config.json"),
     DB_PATH: join(dossier, "user_db", "app.db"),
     DB_BACKEND: "sqlite",

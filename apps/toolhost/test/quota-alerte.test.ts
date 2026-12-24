@@ -4,16 +4,16 @@ import { renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { invalidateSandboxUsage } from "@elpis/sandbox";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { RAPPEL_ABSENT } from "../src/files/commun";
+import { NO_CALLBACK } from "../src/files/common";
 import { alerteRemplissage, refusRemplissage, reglagesRemplissage } from "../src/files/quota";
 import { ATTENTE_DISQUE_MS, auPlus } from "../src/mcp/disque";
 import { dossierTemporaire } from "./files/aides";
 
 const MIO = 1024 * 1024;
-const quota = (q: number | null | undefined) => ({ ...RAPPEL_ABSENT, quotaCompte: () => Promise.resolve(q) });
+const quota = (q: number | null | undefined) => ({ ...NO_CALLBACK, accountQuota: () => Promise.resolve(q) });
 
 let racine = "";
 let nettoyer: () => void = () => undefined;
@@ -23,7 +23,7 @@ const ATTENTE = reglagesRemplissage.attenteQuotaMs;
 
 beforeEach(() => {
   [racine, nettoyer] = dossierTemporaire("elpis-quota-alerte-");
-  restaurer = surchargerConfig({ CONFIG_JSON_PATH: path.join(racine, "config.json") });
+  restaurer = overrideConfig({ CONFIG_JSON_PATH: path.join(racine, "config.json") });
 });
 
 afterEach(() => {
@@ -61,7 +61,7 @@ describe("alerte de remplissage (harnais N-08)", () => {
 
   it("quota inconnu (core injoignable), illimité (0), sans rappel ou sans compte : pas d'alerte de quota, aucune erreur", async () => {
     writeFileSync(path.join(racine, "gros.bin"), Buffer.alloc(MIO));
-    const panne = { ...RAPPEL_ABSENT, quotaCompte: () => Promise.reject(new Error("injoignable")) };
+    const panne = { ...NO_CALLBACK, accountQuota: () => Promise.reject(new Error("injoignable")) };
     const cas: [ReturnType<typeof quota> | null, number][] = [
       [quota(undefined), 9104],
       [quota(0), 9104],
@@ -106,7 +106,7 @@ describe("alerte de remplissage (harnais N-08)", () => {
     expect(refus).toContain("refused from 97%");
     expect(refus).toContain("deleting files still works");
     expect(String(await refusRemplissage(quota(2), 9108, racine))).not.toMatch(/quota/u);
-    const panne = { ...RAPPEL_ABSENT, quotaCompte: () => Promise.reject(new Error("injoignable")) };
+    const panne = { ...NO_CALLBACK, accountQuota: () => Promise.reject(new Error("injoignable")) };
     for (const r of [quota(undefined), quota(0), panne, null])
       expect(String(await refusRemplissage(r, 9107, racine, 0))).not.toMatch(/quota/u);
     expect(await refusRemplissage(null, 9107, path.join(racine, "absent"), 0)).toBeNull();
@@ -132,8 +132,8 @@ describe("alerte de remplissage (harnais N-08)", () => {
 
   it("quota lent (core ou du) : le volume plein est vu sans l'attendre, sous la borne de la garde", async () => {
     const lent = {
-      ...RAPPEL_ABSENT,
-      quotaCompte: () => new Promise<number>((ok) => setTimeout(() => ok(1), 3_000).unref()),
+      ...NO_CALLBACK,
+      accountQuota: () => new Promise<number>((ok) => setTimeout(() => ok(1), 3_000).unref()),
     };
     const st = statfsSync(racine);
     const pct = Math.floor(((st.blocks - st.bavail) * 100) / st.blocks) - 1;

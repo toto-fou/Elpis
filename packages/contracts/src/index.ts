@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/index.ts — contrats partagés : flux NDJSON, formes d'erreur, REST (session, chats, runs), SSE système, WebSocket du terminal. */
+/** packages/contracts/src/index.ts — shared contracts: NDJSON stream, error shapes, REST (session, chats, runs), system SSE, terminal WebSocket. */
 export * from "./acces-moteurs";
 export * from "./capacites-agent";
 export * from "./erreurs";
@@ -51,7 +51,7 @@ export * from "./rest/reglages";
 export { DECALAGE_MAX, nestedDeeperThan, schemaOk } from "./rest/commun";
 export type { ReponseOk } from "./rest/commun";
 export * from "./rest/registre";
-export * from "./rest/registre-toolhost";
+export * from "./rest/toolhost-registry";
 export * from "./rest/bac-fichiers";
 export * from "./rest/sandbox-git";
 export * from "./rest/bac-instantanes";

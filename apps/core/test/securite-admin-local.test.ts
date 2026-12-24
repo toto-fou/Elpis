@@ -10,7 +10,7 @@ import {
   verifyUser,
 } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance, FastifyRequest, LightMyRequestResponse } from "fastify";
@@ -45,7 +45,7 @@ describe.each(MOTEURS)("administrateur local (%s)", (moteur) => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     chef = await createUser(t.base, "chef", "mdp-chef-1", { isAdmin: 1 });
     chef2 = await createUser(t.base, "chef2", "mdp-chef2-1", { isAdmin: 1 });
     externe = await createUser(t.base, "externe", "mdp-externe-1", { isAdmin: 1 });

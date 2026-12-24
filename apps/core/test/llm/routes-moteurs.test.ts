@@ -9,17 +9,17 @@ import path from "node:path";
 
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configurerChiffrement, configurerCoffre, oublierConfigurationAudit } from "@elpis/security";
+import { configurerChiffrement, configurerCoffre, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { demarrerFauxMoteur } from "../../../../tests/frontend/lib/faux-moteurs.mjs";
 import type { FauxMoteur } from "../../../../tests/frontend/lib/faux-moteurs.mjs";
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import { invalidateCache as oublierAcces } from "../../src/llm/acces-moteurs";
 import { arreterSondeModeles, viderCacheModeles } from "../../src/llm/cache-modeles";
 import { closeLlmClient } from "../../src/llm/client-http";
@@ -54,7 +54,7 @@ beforeAll(() => {
   process.env["ELPIS_ENGINE_ACCESS_DIR"] = path.join(dossier, "acces");
   delete process.env["LLAMA_IP"];
   delete process.env["LLAMA_PORT"];
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   configurerChiffrement({ cleEnv: "unit-test-master-key", fichierCle: path.join(dossier, ".k") });
   configurerCoffre({
     cleEnv: randomBytes(32).toString("base64"),
@@ -68,7 +68,7 @@ afterAll(() => {
     if (valeur === undefined) delete process.env[nom];
     else process.env[nom] = valeur;
   }
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   rmSync(dossier, { recursive: true, force: true });
 });
 
@@ -109,7 +109,7 @@ describe("moteurs vLLM (intégré) et SGLang (connecteur) de bout en bout", () =
       revoquerOauth: async () => 0,
       maintenant: () => T,
     };
-    const c = await composer(mode, t.base, journalMuet, dep);
+    const c = await composeCore(mode, t.base, journalMuet, dep);
     const app = await appTest({ ...c, mode });
     apps.push(app);
     return app;
@@ -135,7 +135,7 @@ describe("moteurs vLLM (intégré) et SGLang (connecteur) de bout en bout", () =
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [nom, admin] of [
       ["admin", 1],
       ["bob", 0],
@@ -158,7 +158,7 @@ describe("moteurs vLLM (intégré) et SGLang (connecteur) de bout en bout", () =
       configJson,
       `{"llama": ${JSON.stringify(llama)}, "llm": {"temperature": 1.0, "graine": 9007199254740993}}`,
     );
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       LLAMA_URL: `${vllm.url}/v1/chat/completions`,
       LLAMA_PROVIDER_TYPE: "vllm",
       LLAMA_ENGINE: "vllm",

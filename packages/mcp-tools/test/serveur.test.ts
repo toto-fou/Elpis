@@ -19,7 +19,7 @@ import {
   ServeurOutils,
 } from "../src/serveur";
 import type { DefinitionOutil, OptionsServeur } from "../src/serveur";
-import { ClientBrut, outilsGit, outilsMemoire, outilsTodo } from "./aides";
+import { ClientBrut, gitTools, outilsMemoire, outilsTodo } from "./aides";
 
 const ouvertes: ConnexionEnMemoire[] = [];
 
@@ -36,7 +36,7 @@ function serveur(o: OptionsServeur = {}, journal: unknown[] = []): ServeurOutils
   });
   s.enregistrerFamille("todo", outilsTodo(journal));
   s.enregistrerFamille("memory", outilsMemoire());
-  s.enregistrerFamille("git", outilsGit());
+  s.enregistrerFamille("git", gitTools());
   return s;
 }
 
@@ -368,7 +368,7 @@ describe("identité et limites", () => {
     const appels: string[] = [];
     const { s, vus } = serveurIdentite({
       rappel: {
-        actif: true,
+        enabled: true,
         identityForUsername: (u) => {
           appels.push(u);
           return Promise.resolve({ user_id: 42, username: u, network_profile_id: "web", is_admin: true });
@@ -402,7 +402,7 @@ describe("identité et limites", () => {
     let refuse = true;
     const { s, vus } = serveurIdentite({
       rappel: {
-        actif: true,
+        enabled: true,
         identityForUsername: () => Promise.resolve(null),
         compteRefuse: () => Promise.resolve(refuse),
       },
@@ -425,7 +425,7 @@ describe("identité et limites", () => {
   it("rappel au core quand l'id manque : le champ du sous-agent est gardé ; l'hôte n'applique aucun périmètre d'outils", async () => {
     const { s } = serveurIdentite({
       rappel: {
-        actif: true,
+        enabled: true,
         identityForUsername: (u) =>
           Promise.resolve({ user_id: 42, username: u, network_profile_id: "", is_admin: false }),
       },

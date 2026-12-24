@@ -6,15 +6,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { configurerCoffre, creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerFamilleInterneToolhost } from "../../src/relay/http-routes";
+import { createInternalToolhostRoutes } from "../../src/relay/http-routes";
 import { appTest, journalMuet } from "../aides";
 
 const SERVICE = "jeton-de-service-de-test-relais";
@@ -31,14 +31,14 @@ beforeAll(async () => {
     systeme: join(vault, "absente.key"),
     repli: join(vault, ".vault.key"),
   });
-  restore = surchargerConfig({ LOCAL_MCP_TOKEN: SERVICE });
+  restore = overrideConfig({ LOCAL_MCP_TOKEN: SERVICE });
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   const uid = await createUser(t.base, "bob", "mdp-de-bob-1");
   envelope = sign(creerIdentite({ user_id: uid, username: "bob" }), SERVICE);
   const auth = { ...dependancesParDefaut(t.base, () => SERVICE) };
   app = await appTest({
-    familles: [creerFamilleInterneToolhost({ auth, journal: journalMuet, http: () => Promise.resolve({}) })],
+    familles: [createInternalToolhostRoutes({ auth, journal: journalMuet, http: () => Promise.resolve({}) })],
     gardes: creerGardes(auth),
     extensions: [(a) => installerAuth(a, auth)],
   });

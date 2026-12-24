@@ -6,12 +6,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { createUser, mergeUserSettings } from "@elpis/auth";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { composer as composerCore, creerApp, Journal } from "@elpis/core";
-import { initialiserBase } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { composeCore as composerCore, creerApp, Journal } from "@elpis/core";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { oublierManifeste } from "@elpis/mcp";
+import { forgetManifest } from "@elpis/mcp";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
@@ -42,8 +42,8 @@ describe("core TS → hôte TS : terminal", () => {
     vi.stubEnv("PATH", `${docker.bin}${path.delimiter}${process.env["PATH"] ?? ""}`);
     vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(dossier, "fh"));
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
-    h = await hoteTest(configTest(), { base: t.base });
+    await initDb(t.base);
+    h = await hoteTest(configTest(), { db: t.base });
     await h.app.listen({ port: 0, host: "127.0.0.1" });
     const hote = `http://127.0.0.1:${(h.app.server.address() as AddressInfo).port}`;
     writeFileSync(
@@ -64,12 +64,12 @@ describe("core TS → hôte TS : terminal", () => {
     writeFileSync(path.join(dossier, "config.json"), "{}");
     vi.stubEnv("APP_MCP_MANIFEST", path.join(dossier, "mcp.json"));
     vi.stubEnv("ELPIS_AUDIT_DIR", path.join(dossier, "audit"));
-    restaurer = surchargerConfig({
+    restaurer = overrideConfig({
       CONFIG_JSON_PATH: path.join(dossier, "config.json"),
       SANDBOX_DIR: path.join(dossier, "sb"),
     });
     invalidateConfigCache();
-    oublierManifeste();
+    forgetManifest();
     uid = await createUser(t.base, "alice", "mdp-alice-terminal", { isAdmin: 0 });
     await mergeUserSettings(t.base, uid, (r) => {
       r["sandbox_quota_mb"] = 1;
@@ -102,7 +102,7 @@ describe("core TS → hôte TS : terminal", () => {
     } finally {
       vi.unstubAllEnvs();
       remplacerBase(undefined);
-      oublierManifeste();
+      forgetManifest();
       restaurer();
       invalidateConfigCache();
       await t?.fermer();
@@ -144,7 +144,7 @@ describe("core TS → hôte TS : terminal", () => {
     c.ws.send(JSON.stringify({ op: "ping" }));
     await attendre(() => c.textes.length > 1);
     expect(c.textes[1]).toEqual({ type: "pong" });
-    expect(h.composition.terminaux.duCompte(uid).map((x) => x.sid)).toEqual([session.id]);
+    expect(h.composition.terminals.duCompte(uid).map((x) => x.sid)).toEqual([session.id]);
     const sup = await fetch(`${core}/api/terminal/sessions/${session.id}`, {
       method: "DELETE",
       headers: { cookie },

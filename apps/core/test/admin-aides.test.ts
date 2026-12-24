@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { lireConfigDisque, surchargerConfig, writeConfigJson } from "@elpis/config";
+import { lireConfigDisque, overrideConfig, writeConfigJson } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 describe("config.json relu sur disque", () => {
@@ -13,7 +13,7 @@ describe("config.json relu sur disque", () => {
 
   beforeEach(() => {
     dossier = mkdtempSync(join(tmpdir(), "elpis-admin-aides-"));
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
+    restaurer = overrideConfig({ CONFIG_JSON_PATH: join(dossier, "config.json") });
   });
 
   afterEach(() => {

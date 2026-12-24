@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -63,10 +63,10 @@ const TOUT = { skills: true, miroir: true, memoire: true, work: true, charts: tr
 
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   dossier = mkdtempSync(join(tmpdir(), "elpis-suppression-"));
   mkdirSync(charts(), { mode: 0o700 });
-  restaurer = surchargerConfig({
+  restaurer = overrideConfig({
     DB_PATH: join(dossier, "user_db", "app.db"),
     SANDBOX_DIR: sandbox(),
     MEMORY_DIR: sandbox(),

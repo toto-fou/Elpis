@@ -45,7 +45,7 @@ class _Agent:
         if evenements:
             (work / ".bg" / "jobs-events.ndjson").write_text("\n".join(evenements) + "\n")
         self.socket = str(self.dossier / "a.sock")
-        self.srv = S.servir(str(work), self.socket)
+        self.srv = S.serve(str(work), self.socket)
         threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
 
     def client(self) -> httpx.Client:
@@ -98,8 +98,8 @@ def test_event_with_non_finite_number_is_skipped_like_any_bad_line(agent):
 
 def test_no_reply_path_emits_a_non_json_literal(agent):
     inf = float("inf")
-    agent.srv.agent.jobs.liste = lambda: {"jobs": [{"x": inf}]}
-    agent.srv.agent.jobs.veiller = lambda depuis, attente: iter([{"v": float("nan")}])
+    agent.srv.agent.jobs.list_jobs = lambda: {"jobs": [{"x": inf}]}
+    agent.srv.agent.jobs.watch = lambda depuis, attente: iter([{"v": float("nan")}])
     with agent.client() as c:
         r = c.get("/v1/jobs/list")
         assert r.status_code == 500 and _strict(r.text)["error"] == "internal"
@@ -108,9 +108,9 @@ def test_no_reply_path_emits_a_non_json_literal(agent):
         assert lignes[-1]["error"] == "internal"
         assert c.get("/v1/hello").status_code == 200       # the agent is still alive
     tampon = io.BytesIO()
-    sortie = S._Sortie(tampon)
+    sortie = S._Output(tampon)
     sortie.json({"x": -inf})
-    sortie.fermer()
+    sortie.finish()
     assert b"Infinity" not in tampon.getvalue() and b"internal" in tampon.getvalue()
 
 
@@ -121,7 +121,7 @@ def test_event_seq_read_back_leaves_room_for_the_events_after_it_as_safe_integer
     try:
         jobs = a.srv.agent.jobs
         for _ in range(3):
-            jobs._evenement(jobs._jobs[_BON], "exit", "exit", False)
+            jobs._event(jobs._jobs[_BON], "exit", "exit", False)
         with a.client() as c:
             r = c.post("/v1/jobs/watch", json={"since_seq": 0, "wait_s": 0.1}, headers={"X-Elpis-Passive": "1"})
             lignes = [_strict(x) for x in r.text.splitlines() if x]

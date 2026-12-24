@@ -148,7 +148,7 @@ export interface IdentiteDistante {
 }
 
 export interface PortRappelIdentite {
-  readonly actif: boolean;
+  readonly enabled: boolean;
   identityForUsername(username: string): Promise<IdentiteDistante | null>;
   /** Le cœur refuse ce compte (inconnu ou suspendu) ; faux si le cœur est injoignable. */
   compteRefuse?(username: string): Promise<boolean>;
@@ -512,7 +512,7 @@ export class ServeurOutils {
       warnThrottled("[mcp] caller identity unreadable, call treated as anonymous", e);
       return null;
     }
-    if (ident !== null && !ident.user_id && this.rappel?.actif) {
+    if (ident !== null && !ident.user_id && this.rappel?.enabled) {
       try {
         const d = await this.rappel.identityForUsername(ident.username);
         if (!d && (await this.rappel.compteRefuse?.(ident.username)) === true) throw new CompteRefuse();

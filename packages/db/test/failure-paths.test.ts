@@ -24,7 +24,7 @@ vi.mock("@elpis/config", async (original) => {
 
 import { apresValidation, ouvrirBase, ouvrirSceauImages, tableColumns, walCheckpoint } from "../src/index";
 import type { Base, Executeur } from "../src/index";
-import { generationPubliee } from "../src/demarrage";
+import { publishedGeneration } from "../src/startup";
 import { schemaIncomplet } from "../src/schema";
 import type { config as configReel } from "@elpis/config";
 
@@ -169,18 +169,18 @@ describe("generationPubliee", () => {
   });
 
   it("no switchover flag: config generation, no log", () => {
-    expect(generationPubliee()).toBe(3);
+    expect(publishedGeneration()).toBe(3);
     expect(lines).toEqual([]);
   });
 
   it("published flag above the config generation wins", () => {
     writeFileSync(join(flagDir, ".db_maintenance"), JSON.stringify({ published: true, generation: 5 }));
-    expect(generationPubliee()).toBe(5);
+    expect(publishedGeneration()).toBe(5);
   });
 
   it("unreadable flag: config generation and a warning", () => {
     writeFileSync(join(flagDir, ".db_maintenance"), "{not json");
-    expect(generationPubliee()).toBe(3);
+    expect(publishedGeneration()).toBe(3);
     expect(lines.some((l) => l.startsWith("WARNING") && l.includes("switchover flag unreadable"))).toBe(true);
   });
 });
@@ -203,6 +203,6 @@ describe("generationPubliee with a flag that is not written as the switchover wr
     ["published and written", { generation: 5, published: true }, 5],
   ])("%s", (_label, flag, expected) => {
     writeFileSync(join(flagDir, ".db_maintenance"), JSON.stringify(flag));
-    expect(generationPubliee()).toBe(expected);
+    expect(publishedGeneration()).toBe(expected);
   });
 });

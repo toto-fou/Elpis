@@ -4,16 +4,12 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { cheminDrapeau, cheminJob, jobStatus, lireDrapeau } from "../../src/ops/bascule";
 import { closeAllSessions } from "../../src/ops/restore";
-import {
-  lastSendPath,
-  recordLastSend,
-  reglerSauvegardeDistantePourTests,
-} from "../../src/ops/sauvegarde-distante";
+import { lastSendPath, recordLastSend, configureRemoteBackupForTests } from "../../src/ops/remote-backup";
 
 let root: string;
 let restore: () => void;
@@ -22,7 +18,7 @@ beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), "elpis-ops-json-"));
   mkdirSync(join(root, "user_db"));
   writeFileSync(join(root, "config.json"), "{}");
-  restore = surchargerConfig({
+  restore = overrideConfig({
     DATA_DIR: root,
     CONFIG_JSON_PATH: join(root, "config.json"),
     DB_PATH: join(root, "user_db", "app.db"),
@@ -30,7 +26,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  reglerSauvegardeDistantePourTests({ horloge: null });
+  configureRemoteBackupForTests({ clock: null });
   restore();
   rmSync(root, { recursive: true, force: true });
 });
@@ -59,7 +55,7 @@ describe("config.json rewritten by the session cut of a restore", () => {
 
 describe("last remote backup send record", () => {
   it("writes compact JSON, non-ASCII as is, whole seconds as integers and a final newline", async () => {
-    reglerSauvegardeDistantePourTests({ horloge: () => 1_764_000_000 });
+    configureRemoteBackupForTests({ clock: () => 1_764_000_000 });
     await recordLastSend(false, "sauvegarde-é.zip", "échec réseau", "manual");
     expect(readFileSync(lastSendPath(), "utf-8")).toBe(
       '{"at":1764000000,"ok":false,"filename":"sauvegarde-é.zip","error":"échec réseau",' +

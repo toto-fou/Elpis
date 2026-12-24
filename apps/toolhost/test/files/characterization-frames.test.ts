@@ -8,11 +8,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AgentClient,
   AgentError,
-  bilanArchive,
-  entreeValide,
-  objetJson,
+  archiveReport,
+  checkEntry as checkArchiveEntry,
+  jsonObject,
   parseFrame,
-  surchargerVersionAttendue,
+  overrideExpectedVersion,
 } from "../../src/files/agent";
 import { archiveDoneSchema, archiveItemSchema } from "../../src/files/agent-frames-schema";
 import { sandboxAppendChunk, sandboxClear, sandboxStatMtime } from "../../src/files/ecritures";
@@ -339,7 +339,7 @@ let last = { route: "", query: "", body: "" };
 beforeAll(async () => {
   [root, cleanup] = dossierTemporaire("elpis-frames-");
   bac = new BacTest(root);
-  surchargerVersionAttendue("v-test");
+  overrideExpectedVersion("v-test");
   server = createServer((req: IncomingMessage, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (b: Buffer) => chunks.push(b));
@@ -361,7 +361,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  surchargerVersionAttendue(null);
+  overrideExpectedVersion(null);
   await new Promise((done) => server.close(done));
   cleanup();
 });
@@ -1085,15 +1085,15 @@ describe("frames of the sandbox agent", () => {
   });
 
   it("entry and summary checks of an archive, called directly", () => {
-    const read = (t: string): unknown => objetJson(Buffer.from(t));
+    const read = (t: string): unknown => jsonObject(Buffer.from(t));
     // BEGIN ADAPTER
     const checkEntry = (raw: unknown, max: number): unknown => {
       const f = parseFrame(archiveItemSchema, raw, "trame JSON invalide");
       if (!("entry" in f)) throw new Error("not an entry");
-      return entreeValide(f, max);
+      return checkArchiveEntry(f, max);
     };
     const checkEnd = (raw: unknown): unknown =>
-      bilanArchive(parseFrame(archiveDoneSchema, raw, "trame JSON invalide"));
+      archiveReport(parseFrame(archiveDoneSchema, raw, "trame JSON invalide"));
     // END ADAPTER
     const out: Record<string, string> = {};
     const note = (label: string, f: () => unknown): void => {
@@ -1197,7 +1197,7 @@ describe("frames of the sandbox agent", () => {
       '{"a":"\\ud800"}',
       "[]",
     ]) {
-      const d = objetJson(Buffer.from(t));
+      const d = jsonObject(Buffer.from(t));
       out[t] =
         d === null
           ? "null"

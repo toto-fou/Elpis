@@ -51,7 +51,7 @@ vi.mock("../../../../src/tools/catalogue", async (orig) => ({
 }));
 vi.mock("../../../../src/tools/mcp/clients", async (orig) => ({
   ...(await orig<object>()),
-  executerOutilMcp: async (carte: Map<string, Dict>, nom: string, args: unknown) => {
+  runMcpTool: async (carte: Map<string, Dict>, nom: string, args: unknown) => {
     etat.appels.push({ nom, args, categories: carte.get(nom)?.["categories"] });
     if (etat.reponse instanceof Error) throw etat.reponse;
     return etat.reponse;

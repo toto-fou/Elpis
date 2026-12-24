@@ -7,7 +7,7 @@ import path from "node:path";
 import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ecrivainJournalCommun, tournerSiPlein } from "../../src/events/journal-commun";
+import { sharedLogWriter, rotateIfFull } from "../../src/events/shared-log";
 
 const logs: string[] = [];
 let racine = "";
@@ -31,7 +31,7 @@ describe("shared log writer", () => {
   it("a log folder that cannot be created is reported once, never thrown", () => {
     const fichier = path.join(racine, "plain");
     writeFileSync(fichier, "x");
-    const ecrire = ecrivainJournalCommun(path.join(fichier, "sub", "app.log.jsonl"), "main");
+    const ecrire = sharedLogWriter(path.join(fichier, "sub", "app.log.jsonl"), "main");
     const ligne = { level: "INFO", category: "app", message: "m", logger: "t" };
     expect(() => ecrire(ligne)).not.toThrow();
     expect(() => ecrire(ligne)).not.toThrow();
@@ -44,7 +44,7 @@ describe("shared log writer", () => {
     writeFileSync(`${chemin}.2`, "older");
     mkdirSync(`${chemin}.3`);
     writeFileSync(path.join(`${chemin}.3`, "keep"), "x");
-    expect(tournerSiPlein(chemin, 5)).toBe(false);
+    expect(rotateIfFull(chemin, 5)).toBe(false);
     const sortie = logs.join("\n");
     expect(sortie).toContain("[events] remove oldest log rotation");
     expect(sortie).toContain("[events] rotate log file");
@@ -52,7 +52,7 @@ describe("shared log writer", () => {
   });
 
   it("a missing log file is expected: no rotation, no warning", () => {
-    expect(tournerSiPlein(path.join(racine, "absent.jsonl"), 5)).toBe(false);
+    expect(rotateIfFull(path.join(racine, "absent.jsonl"), 5)).toBe(false);
     expect(logs).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@
 import "../moteur-environnement";
 
 import { creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import { surchargerConfig } from "@elpis/config";
+import { overrideConfig } from "@elpis/config";
 import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -32,7 +32,7 @@ const METHODS = [
 let spies: { name: string; calls: () => unknown[][]; clear: () => void }[] = [];
 
 beforeAll(async () => {
-  restore = surchargerConfig({ LOCAL_MCP_TOKEN: SVC });
+  restore = overrideConfig({ LOCAL_MCP_TOKEN: SVC });
   b = await creerBanc();
   await creerChat(b, 1, "c1");
   spies = METHODS.map((name) => {

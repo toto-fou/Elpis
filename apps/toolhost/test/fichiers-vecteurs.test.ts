@@ -8,8 +8,8 @@ import { HttpError } from "@elpis/common";
 import type { GrepHit, ListEntry } from "../src/files";
 import { describe, expect, it } from "vitest";
 
-import { arbre } from "../src/files/commun";
-import { conflictDetail, fmtOctets, saveConflict, uploadTmpRel } from "../src/files/ecriture";
+import { buildTree } from "../src/files/common";
+import { conflictDetail, fmtBytes, saveConflict, uploadTmpRel } from "../src/files/write";
 import type { Etat } from "../src/files/aides";
 import { apercuRecherche, nomDe, suffixeDe } from "../src/files/lecture";
 import {
@@ -82,7 +82,7 @@ describe("chemins, champ et tailles", () => {
   });
 
   it("_fmt_octets", () => {
-    for (const c of V["octets"]!) expect(fmtOctets(c["n"] as number), String(c["n"])).toBe(c["texte"]);
+    for (const c of V["octets"]!) expect(fmtBytes(c["n"] as number), String(c["n"])).toBe(c["texte"]);
   });
 
   it("_upload_tmp_rel", () => {
@@ -109,7 +109,7 @@ describe("arbre, conflits, aperçus", () => {
         for (const k of ["size", "mtime_ns"]) if (typeof d[k] === "number") d[k] = String(d[k]);
         return d as ListEntry;
       });
-      expect(arbre(entrees)).toEqual(c["arbre"]);
+      expect(buildTree(entrees)).toEqual(c["arbre"]);
     }
   });
 

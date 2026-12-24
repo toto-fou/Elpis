@@ -31,7 +31,7 @@ import {
   protectionsDe,
   releveHote,
   RESEAU_BACS,
-  sandboxAdminConfigDepuis,
+  sandboxAdminConfigFrom,
   UserSandbox,
 } from "@elpis/sandbox";
 
@@ -135,7 +135,7 @@ function sentProfile(p: ProfileView & { name: string }): Record<string, unknown>
 async function createSandbox(p: ProfileView & { name: string }, sudo = true, saved = false) {
   const warned: string[] = [];
   const profiles = saved ? profilsAssainis({ network_profiles: [sentProfile(p)] }, warned) : [sentProfile(p)];
-  const cfg = sandboxAdminConfigDepuis(
+  const cfg = sandboxAdminConfigFrom(
     executorsSection({ network_profiles: profiles, allow_sudo: sudo }),
     () => undefined,
   );
@@ -226,7 +226,7 @@ describe("console network view: same constants and ranges as @elpis/sandbox", ()
     ];
     for (const p of profiles) {
       const { sb, profile } = await createSandbox(p, sudo);
-      expect(isHardenedProfile(p, sudo), p.id).toBe(sb.durci(profile));
+      expect(isHardenedProfile(p, sudo), p.id).toBe(sb.hardened(profile));
     }
   });
 });

@@ -14,7 +14,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTes
 import { createUser, dependancesParDefaut, installerAuth } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
 import {
   imageJobEventSchema,
   imageStatusResponseSchema,
@@ -22,7 +22,7 @@ import {
   videoJobResponseSchema,
 } from "@elpis/contracts";
 import type { ImageJobEvent, VideoJobResponse } from "@elpis/contracts";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -107,9 +107,9 @@ afterAll(async () => {
 
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   folder = mkdtempSync(join(tmpdir(), "elpis-studio-routes-"));
-  restore = surchargerConfig({
+  restore = overrideConfig({
     DB_PATH: join(folder, "user_db", "app.db"),
     CONFIG_JSON_PATH: join(folder, "config.json"),
   });

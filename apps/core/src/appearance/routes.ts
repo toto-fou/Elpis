@@ -7,7 +7,7 @@ import { ligneUtilisateur } from "@elpis/auth";
 import { encodeUtf8Strict, estDict, HttpError, isErrno, warnThrottled } from "@elpis/common";
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import { parseInput, parseParams, readJsonBody, textParam } from "@elpis/http";
-import { ouvrirDossierSous, ouvrirFeuille } from "@elpis/security";
+import { openFolderUnder, openLeaf } from "@elpis/security";
 import type { Executeur } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -40,7 +40,7 @@ import type { SkinPerso } from "./comptes-perso";
 import { evaluerSkinPerso } from "./perso";
 import type { ModeApp } from "../mode";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 
 interface DependancesApparence {
@@ -102,8 +102,8 @@ function servir(
 function lireImage(skinId: string, nom: string): Buffer | null {
   let dfd = -1;
   try {
-    dfd = ouvrirDossierSous(skinsDir(), `${skinId}/assets`);
-    const fd = ouvrirFeuille(dfd, nom);
+    dfd = openFolderUnder(skinsDir(), `${skinId}/assets`);
+    const fd = openLeaf(dfd, nom);
     try {
       return fstatSync(fd).size > MAX_ASSET_BYTES ? null : readFileSync(fd);
     } finally {
@@ -139,7 +139,7 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
   };
   /** `_may_read` : skin activé, ou aperçu réservé à un administrateur dans la console ; `main` ne sert jamais un skin désactivé. */
   const peutLire = async (req: FastifyRequest, skinId: string): Promise<void> => {
-    const uid = utilisateur(req);
+    const uid = requestAccountId(req);
     if (isEnabled(skinId)) return;
     if (dep.mode !== "admin" || !(await estAdmin(uid))) throw new HttpError(404, "Skin inconnu");
   };
@@ -147,7 +147,7 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
     nom: "apparence",
     routes: [
       route("/api/skins", (req, rep) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         return rep.header("cache-control", "no-cache").send({
           skins: [
             ...listSkins(),
@@ -176,7 +176,7 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
         return servirCss(req, rep, css);
       }),
       routeCompte("/api/skins/perso", (req, rep) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         exigerPerso();
         return rep
           .header("cache-control", "no-cache")
@@ -185,7 +185,7 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
       routeCompte(
         "/api/skins/perso/verifier",
         (req) => {
-          utilisateur(req);
+          requestAccountId(req);
           exigerPerso();
           return evaluerSkinPerso(separer(req).habillage).rapport;
         },
@@ -194,7 +194,7 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
       routeCompte(
         "/api/skins/perso",
         async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           exigerPerso();
           const { habillage, ecraser } = separer(req);
           const { rapport, manifeste } = evaluerSkinPerso(habillage);
@@ -218,7 +218,7 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
       routeCompte(
         "/api/skins/perso/:skin_id",
         async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           exigerPerso();
           if (!(await supprimerPerso(uid, pathSkinId(req)))) throw new HttpError(404, "Habillage inconnu");
           return { ok: true };
@@ -226,7 +226,7 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
         "DELETE",
       ),
       routeCompte("/api/skins/perso/:skin_id/skin.css", (req, rep) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         exigerPerso();
         const f = feuillePerso(uid, pathSkinId(req));
         if (f === null) throw new HttpError(404, "Habillage inconnu");

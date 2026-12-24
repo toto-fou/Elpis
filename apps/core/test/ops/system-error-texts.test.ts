@@ -21,10 +21,10 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { ErreurZip } from "@elpis/common";
-import { ErreurCheminBac } from "@elpis/security";
+import { SandboxPathError } from "@elpis/security";
 
 import { errorLine, errorText } from "../../src/ops/erreurs-os";
-import { executerCommande } from "../../src/ops/sauvegarde-distante";
+import { runCommand } from "../../src/ops/remote-backup";
 
 /** The text after a path in the backup report and after an entry in the restore errors. */
 const text = (e: unknown): string => errorText(e);
@@ -130,7 +130,7 @@ describe("system errors of Node", () => {
 
 describe("remote backup command", () => {
   it("a command that cannot be found", async () => {
-    expect(await executerCommande([path.join(d, "missing-command")], 5)).toEqual([
+    expect(await runCommand([path.join(d, "missing-command")], 5)).toEqual([
       false,
       `Commande introuvable : spawn ${d}/missing-command ENOENT`,
     ]);
@@ -154,7 +154,7 @@ describe("other errors", () => {
     ],
     [
       "sandbox path",
-      new ErreurCheminBac("symlink or non-directory on the path: 'a'"),
+      new SandboxPathError("symlink or non-directory on the path: 'a'"),
       "symlink or non-directory on the path: 'a'",
       "SandboxPathError: symlink or non-directory on the path: 'a'",
     ],

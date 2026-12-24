@@ -17,11 +17,11 @@ import path from "node:path";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { readJsonFile, resolveConfigJsonPath, resolveRel } from "../src/brut";
+import { readJsonFile, resolveConfigJsonPath, resolveRel } from "../src/raw";
 import { lireConfigDisque, mettreAJourConfigJson } from "../src/config-json";
-import { surchargerConfig } from "../src/index";
-import { calculerReglages, lireJetonLocal } from "../src/reglages";
-import { dbPassword, writeTextAtomic } from "../src/vivant";
+import { overrideConfig } from "../src/index";
+import { computeSettings, readLocalToken } from "../src/settings";
+import { dbPassword, writeTextAtomic } from "../src/live";
 
 /** Tree of each test, written `{T}` in the rows: `real/inner`, `real/db`, `root` (`{R}`) holding `deep` → ../real/inner and `link` → ../real; at the top `deep` → real/inner, `link` → real, `loop` → itself. */
 let T = "";
@@ -137,7 +137,7 @@ describe("files placed beside the base: APP_DB_PATH spelling → base, local tok
   ];
   it.each(rows)("%j", (db, expected) => {
     mkdirSync(path.join(R(), "user_db"));
-    const { reglages } = calculerReglages({ APP_DB_PATH: withT(db) }, {}, R(), path.join(T, "config.json"));
+    const { reglages } = computeSettings({ APP_DB_PATH: withT(db) }, {}, R(), path.join(T, "config.json"));
     const got: Record<string, string> = {
       DB_PATH: reglages.DB_PATH,
       LOCAL_MCP_TOKEN_FILE: reglages.LOCAL_MCP_TOKEN_FILE,
@@ -156,7 +156,7 @@ describe("files placed beside the base: APP_DB_PATH spelling → base, local tok
     writeFileSync(path.join(T, "p.md"), "a\r\nb\rc\n");
     writeFileSync(path.join(T, "bad.md"), INVALID_UTF8);
     const prompt = (file: string): string =>
-      calculerReglages(
+      computeSettings(
         { APP_DB_PATH: path.join(T, "real", "db", "app.db"), APP_SYSTEM_PROMPT_DEFAULT: path.join(T, file) },
         {},
         R(),
@@ -169,20 +169,20 @@ describe("files placed beside the base: APP_DB_PATH spelling → base, local tok
 });
 
 describe("readers of key and settings files", () => {
-  it("lireJetonLocal: first line, trimmed; undecodable, missing or a folder: empty", () => {
+  it("readLocalToken: first line, trimmed; undecodable, missing or a folder: empty", () => {
     writeFileSync(path.join(T, "tok"), " tok-1 \r\nsecond");
     writeFileSync(path.join(T, "bad"), INVALID_UTF8);
-    expect(lireJetonLocal(path.join(T, "tok"))).toBe("tok-1");
-    expect(lireJetonLocal(path.join(T, "bad"))).toBe("");
-    expect(lireJetonLocal(path.join(T, "absent"))).toBe("");
-    expect(lireJetonLocal(path.join(T, "real"))).toBe("");
+    expect(readLocalToken(path.join(T, "tok"))).toBe("tok-1");
+    expect(readLocalToken(path.join(T, "bad"))).toBe("");
+    expect(readLocalToken(path.join(T, "absent"))).toBe("");
+    expect(readLocalToken(path.join(T, "real"))).toBe("");
   });
 
   it("dbPassword: `.db_password` beside DB_PATH, `..` applied after the link", () => {
     writeFileSync(path.join(T, "real", "db", ".db_password"), " pw\r\n");
     mkdirSync(path.join(T, "db"));
     writeFileSync(path.join(T, "db", ".db_password"), "lexical");
-    const restore = surchargerConfig({ DB_PATH: `${T}/deep/../db/app.db` });
+    const restore = overrideConfig({ DB_PATH: `${T}/deep/../db/app.db` });
     const previous = process.env["APP_DB_PASSWORD"];
     delete process.env["APP_DB_PASSWORD"];
     try {
@@ -213,7 +213,7 @@ describe("readers of key and settings files", () => {
 
   it("config.json read from disk: missing, undecodable, blank, not an object (lax and strict); a link loop throws", () => {
     const file = path.join(T, "config.json");
-    const restore = surchargerConfig({ CONFIG_JSON_PATH: file });
+    const restore = overrideConfig({ CONFIG_JSON_PATH: file });
     try {
       const both = (): [unknown, unknown] => [lireConfigDisque(), lireConfigDisque(true)];
       expect(both()).toEqual([{}, null]);
@@ -236,7 +236,7 @@ describe("readers of key and settings files", () => {
 
   it("config.json updated: undecodable refused, missing created", async () => {
     const file = path.join(T, "config.json");
-    const restore = surchargerConfig({ CONFIG_JSON_PATH: file });
+    const restore = overrideConfig({ CONFIG_JSON_PATH: file });
     try {
       const unreadable = (m: string): Error => new Error(`unreadable: ${m}`);
       await mettreAJourConfigJson((c) => Object.assign(c, { a: 1 }), unreadable);

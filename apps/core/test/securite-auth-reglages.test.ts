@@ -6,10 +6,10 @@ import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, ligneUtilisateur } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
+import { configureAudit, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -47,7 +47,7 @@ describe("connexion d'entreprise : réglages, secrets, droits (SQLite)", () => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
+    await initDb(t.base);
     cleCoffreDeTest();
     cfg = configDeTest({ https: true });
     dossier = mkdtempSync(join(tmpdir(), "elpis-securite-auth-"));
@@ -100,7 +100,7 @@ describe("connexion d'entreprise : réglages, secrets, droits (SQLite)", () => {
   afterAll(async () => {
     await admin.close();
     await principal.close();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     cfg.fermer();
     await t.fermer();
     rmSync(dossier, { recursive: true, force: true });

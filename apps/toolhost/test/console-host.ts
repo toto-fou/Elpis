@@ -6,8 +6,8 @@ import path from "node:path";
 
 import { resetUserSandboxCache } from "@elpis/sandbox";
 import { creerFauxDocker } from "@elpis/sandbox/test";
-import { surchargerConfig } from "@elpis/config";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { overrideConfig } from "@elpis/config";
+import { forgetAuditConfiguration } from "@elpis/security";
 import { vi } from "vitest";
 
 import { entetes } from "./aides";
@@ -50,9 +50,9 @@ export async function playConsole(
   vi.stubEnv("PATH", `${docker.bin}${path.delimiter}${process.env["PATH"] ?? ""}`);
   vi.stubEnv("FAUX_DOCKER", docker.etat);
   vi.stubEnv("ELPIS_AUDIT_DIR", path.join(tmp, "audit"));
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
   mkdirSync(path.join(tmp, "sb"), { recursive: true });
-  const restore = surchargerConfig({ SANDBOX_DIR: path.join(tmp, "sb") });
+  const restore = overrideConfig({ SANDBOX_DIR: path.join(tmp, "sb") });
   writeFileSync(path.join(docker.etat, spec.route === "running" ? "ps-netcfg.out" : "ps-a.out"), spec.ps);
   for (const [name, text] of Object.entries(spec.labels ?? {}))
     writeFileSync(path.join(docker.etat, `inspect-${name}.out`), text);
@@ -65,7 +65,7 @@ export async function playConsole(
     return { status: r.statusCode, body: r.statusCode === 500 ? r.body : r.json() };
   } finally {
     resetUserSandboxCache();
-    oublierConfigurationAudit();
+    forgetAuditConfiguration();
     restore();
     vi.unstubAllEnvs();
     rmSync(tmp, { recursive: true, force: true });

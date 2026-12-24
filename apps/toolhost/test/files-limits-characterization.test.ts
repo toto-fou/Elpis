@@ -50,7 +50,7 @@ describe.skipIf(!PYTHON)("search and replace limits (sandbox agent without conta
 
   beforeEach(async () => {
     h = await hoteTest(configTest(), {
-      bacFichiers: { racine: async () => bac.sandboxPath, agent: async () => agent },
+      filesSandbox: { racine: async () => bac.sandboxPath, agent: async () => agent },
     });
   });
 

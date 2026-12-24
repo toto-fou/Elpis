@@ -11,7 +11,7 @@ import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
 import { SessionCalcul } from "../../files/calcul-execution";
-import { Espace } from "../espace";
+import { Space } from "../space";
 import {
   actuel,
   ecrireGarde,
@@ -154,7 +154,7 @@ export async function writeFile(a: WriteFileArguments, ctx: ContexteAppel): Prom
   const username = getUsername(ctx);
   let rel = "";
   try {
-    const esp = await Espace.pour(username);
+    const esp = await Space.forUser(username);
     rel = relDe(esp.racine, a.path);
     const p = toContainer(rel);
     const gitRefus = await refusDansGitReel(esp, rel, true);
@@ -164,7 +164,7 @@ export async function writeFile(a: WriteFileArguments, ctx: ContexteAppel): Prom
     const elide = refusContenuElide(p, a);
     if (elide !== null) return elide;
     const mode = (a.mode || "write").trim().toLowerCase();
-    const jumeau = await esp.jumeauUnicode(rel);
+    const jumeau = await esp.unicodeTwin(rel);
     const jumeauKw: Dict = jumeau ? { warning: jumeau } : {};
     if (mode === "mkdir")
       return errFs(
@@ -369,7 +369,7 @@ export async function editFile(a: EditFileArguments, ctx: ContexteAppel): Promis
   const fil = new SessionCalcul();
   let rel = "";
   try {
-    const esp = await Espace.pour(username);
+    const esp = await Space.forUser(username);
     rel = relDe(esp.racine, a.path);
     const p = toContainer(rel);
     const gitRefus = await refusDansGitReel(esp, rel, true);

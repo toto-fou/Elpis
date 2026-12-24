@@ -11,19 +11,19 @@ import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { HttpError, messageErreurOs } from "@elpis/common";
 import { schemaCorpsServeurPartage } from "@elpis/contracts";
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { appliquerSecretsPerso, mergePersonalMcp, oublierManifeste, surInvalidationMcp } from "@elpis/mcp";
+import { appliquerSecretsPerso, mergePersonalMcp, forgetManifest, surInvalidationMcp } from "@elpis/mcp";
 import type { EvenementMcp } from "@elpis/mcp";
-import { configurerChiffrement, configurerCoffre, oublierConfigurationAudit } from "@elpis/security";
+import { configurerChiffrement, configurerCoffre, forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import { champsPartage, reglagesMcp, STDIO_REFUSE } from "../../src/tools/mcp/routes";
-import { ingestTools, reinitialiserRegistre } from "../../src/tools/categories";
+import { ingestTools, resetRegistry } from "../../src/tools/categories";
 import { poolMcp } from "../../src/tools/mcp/clients";
 import { lireSecretMcp } from "../../src/secrets/mcp";
 import { appTest, journalMuet } from "../aides";
@@ -59,8 +59,8 @@ beforeAll(() => {
   dossier = mkdtempSync(path.join(tmpdir(), "elpis-routes-mcp-"));
   process.env["ELPIS_AUDIT_DIR"] = path.join(dossier, "audit");
   process.env["APP_MCP_MANIFEST"] = path.join(dossier, "mcp.json");
-  oublierConfigurationAudit();
-  oublierManifeste();
+  forgetAuditConfiguration();
+  forgetManifest();
   configurerChiffrement({ cleEnv: "unit-test-master-key", fichierCle: path.join(dossier, ".k") });
 });
 
@@ -69,9 +69,9 @@ afterAll(async () => {
     if (valeur === undefined) delete process.env[nom];
     else process.env[nom] = valeur;
   }
-  oublierConfigurationAudit();
-  oublierManifeste();
-  reinitialiserRegistre();
+  forgetAuditConfiguration();
+  forgetManifest();
+  resetRegistry();
   await poolMcp.reset({ keepPersistent: false });
   rmSync(dossier, { recursive: true, force: true });
 });
@@ -169,7 +169,7 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
       revoquerOauth: async () => 0,
       maintenant: () => T,
     };
-    const c = await composer("main", t.base, journalMuet, dep);
+    const c = await composeCore("main", t.base, journalMuet, dep);
     return appTest({ ...c });
   }
 
@@ -191,7 +191,7 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
 
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     for (const [nom, admin] of [
       ["admin", 1],
       ["bob", 0],
@@ -206,7 +206,7 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
       systeme: path.join(racine, "absente.key"),
       repli: path.join(racine, ".vault.key"),
     });
-    restaurer = surchargerConfig({ MAX_UPLOAD_BYTES: 64 });
+    restaurer = overrideConfig({ MAX_UPLOAD_BYTES: 64 });
     evenements = [];
     desabonner = surInvalidationMcp((e) => {
       evenements.push(e);
@@ -273,8 +273,8 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
         },
       }),
     );
-    oublierManifeste();
-    reinitialiserRegistre({ cheminCache: path.join(dossier, `categories-${moteur}.json`) });
+    forgetManifest();
+    resetRegistry({ cachePath: path.join(dossier, `categories-${moteur}.json`) });
     ingestTools(
       [
         {

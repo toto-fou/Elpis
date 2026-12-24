@@ -91,7 +91,7 @@ describe("log rotation variables", () => {
   ])("%j gives %s bytes and %s rotations", async (env, bytes, rotations) => {
     vi.resetModules();
     for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
-    const m = await import("../../src/events/journal-commun");
+    const m = await import("../../src/events/shared-log");
     expect([m.LOG_MAX_BYTES, m.KEPT_ROTATIONS]).toEqual([bytes, rotations]);
   });
 });

@@ -24,8 +24,8 @@ import {
   updateGroup,
 } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
-import { ErreurIntegrite, initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { ErreurIntegrite, initDb } from "@elpis/db";
 import type { Valeur } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -92,9 +92,9 @@ describe.each(MOTEURS)("groupes et suppression d'un compte (%s)", (moteur) => {
 
   beforeAll(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     dossier = mkdtempSync(join(tmpdir(), "elpis-groupes-"));
-    restaurer = surchargerConfig({ DB_PATH: join(dossier, "user_db", "app.db") });
+    restaurer = overrideConfig({ DB_PATH: join(dossier, "user_db", "app.db") });
     for (const [nom, admin] of V.comptes)
       await createUser(t.base, nom, `mdp-${nom}`, { isAdmin: admin, maintenant: V.t0 });
   });

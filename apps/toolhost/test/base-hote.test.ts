@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { demarrerBase, initialiserBase, MIGRATIONS_PYTHON, ouvrirBase, tableNames } from "@elpis/db";
+import { invalidateConfigCache, overrideConfig } from "@elpis/config";
+import { startDb, initDb, MIGRATIONS_PYTHON, ouvrirBase, tableNames } from "@elpis/db";
 import { VerrouFichier } from "@elpis/locks";
 import { tenirParAutreProcessus } from "@elpis/locks/test";
 import type { DetenteurExterne } from "@elpis/locks/test";
@@ -24,7 +24,7 @@ const journal = () => journalMuet;
 
 function baseDans(): string {
   const d = mkdtempSync(join(racine, `d${++numero}-`));
-  restaurations.push(surchargerConfig({ DB_BACKEND: "sqlite", DB_PATH: join(d, "toolhost.db") }));
+  restaurations.push(overrideConfig({ DB_BACKEND: "sqlite", DB_PATH: join(d, "toolhost.db") }));
   invalidateConfigCache();
   return d;
 }
@@ -69,7 +69,7 @@ describe("base de l'hôte", () => {
     expect(pris.map((c) => c.split("/").pop())).toEqual([".init_db.lock"]);
     vi.restoreAllMocks();
     await fermerBaseHote();
-    const [encore, main] = await Promise.all([ouvrirBaseHote(journal), demarrerBase({ journal })]);
+    const [encore, main] = await Promise.all([ouvrirBaseHote(journal), startDb({ journal })]);
     try {
       expect(hote).not.toBeNull();
       expect(main.rapport).toMatchObject({ echec: null, avertissements: [] });
@@ -92,7 +92,7 @@ describe("base de l'hôte", () => {
   it("base en retard sur le schéma : avertissement « init_db », hôte sans base qui démarre quand même", async () => {
     const d = baseDans();
     const b = ouvrirBase({ backend: "sqlite", path: join(d, "toolhost.db") });
-    await initialiserBase(b);
+    await initDb(b);
     // Dernière migration Python retirée (pas la plus récente : les migrations TS la suivent, l'hôte les laisse au core).
     await b.run("DELETE FROM schema_migrations WHERE name = ?", [MIGRATIONS_PYTHON.at(-1) ?? ""]);
     await b.fermer();

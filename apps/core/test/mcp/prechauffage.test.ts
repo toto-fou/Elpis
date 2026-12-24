@@ -6,19 +6,19 @@ import path from "node:path";
 
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { oublierManifeste } from "@elpis/mcp";
-import { oublierConfigurationAudit } from "@elpis/security";
+import { forgetManifest } from "@elpis/mcp";
+import { forgetAuditConfiguration } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { composer } from "../../src/composition";
+import { composeCore } from "../../src/composition";
 import { CycleDeVie } from "../../src/cycle";
 import { installerCrochetJournal } from "../../src/journal";
-import { cheminCacheCategories, reinitialiserRegistre } from "../../src/tools/categories";
-import { poolMcp, prechaufferOutilsMcp } from "../../src/tools/mcp/clients";
+import { categoriesCachePath, resetRegistry } from "../../src/tools/categories";
+import { poolMcp, prewarmMcpTools } from "../../src/tools/mcp/clients";
 import { oublierServeurEnProcessus, serviceEnProcessus } from "../../src/tools/mcp/en-processus";
 import { appTest, journalMuet } from "../aides";
 import { portFerme } from "../llm/faux-serveur";
@@ -66,7 +66,7 @@ function ecrireManifeste(urlHote: string, famillesDuCompte = true): void {
   };
   if (famillesDuCompte) for (const f of ["chart", "memory", "skill", "todo"]) serveurs[`elpis-${f}`] = app(f);
   writeFileSync(path.join(dossier, "mcp.json"), JSON.stringify({ version: 1, mcpServers: serveurs }));
-  oublierManifeste();
+  forgetManifest();
 }
 
 const dep = (): DependancesAuth & DependancesJetons => ({
@@ -97,7 +97,7 @@ beforeAll(() => {
   dossier = mkdtempSync(path.join(tmpdir(), "elpis-prechauffage-"));
   process.env["ELPIS_AUDIT_DIR"] = path.join(dossier, "audit");
   process.env["APP_MCP_MANIFEST"] = path.join(dossier, "mcp.json");
-  oublierConfigurationAudit();
+  forgetAuditConfiguration();
 });
 
 afterAll(() => {
@@ -105,20 +105,20 @@ afterAll(() => {
     if (valeur === undefined) delete process.env[nom];
     else process.env[nom] = valeur;
   }
-  oublierConfigurationAudit();
-  oublierManifeste();
-  reinitialiserRegistre();
+  forgetAuditConfiguration();
+  forgetManifest();
+  resetRegistry();
   rmSync(dossier, { recursive: true, force: true });
 });
 
 beforeEach(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   await t.base.run(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES ('admin', 's', 'h', 0, 1), ('bob', 's', 'h', 0, 0)",
   );
   oublierServeurEnProcessus();
-  reinitialiserRegistre({ cheminCache: path.join(dossier, "user_db", ".tool_categories_cache.json") });
+  resetRegistry({ cachePath: path.join(dossier, "user_db", ".tool_categories_cache.json") });
   rmSync(path.join(dossier, "user_db"), { recursive: true, force: true });
 });
 
@@ -139,7 +139,7 @@ describe("pré-chauffage des outils MCP", () => {
     ecrireManifeste(hote.base);
     vi.stubEnv("MCP_PREWARM", "1");
     const cycle = new CycleDeVie(journalMuet);
-    const app = await appTest(await composer("main", t.base, journalMuet, dep(), { cycle }));
+    const app = await appTest(await composeCore("main", t.base, journalMuet, dep(), { cycle }));
     try {
       expect(await categoriesVues(app, BOB)).toEqual([]);
       await cycle.demarrer("main");
@@ -151,7 +151,7 @@ describe("pré-chauffage des outils MCP", () => {
       expect(vues).toEqual(["chart", "fs"]);
       expect(hote.requetes.every((r) => r.autorisation === `Bearer ${JETON}`)).toBe(true);
       // Le process admin, qui ne se connecte pas, lit ce cache.
-      expect(existsSync(cheminCacheCategories())).toBe(true);
+      expect(existsSync(categoriesCachePath())).toBe(true);
     } finally {
       cycle.annoncerArret();
       await cycle.executerArrets(2_000, 2_000);
@@ -169,7 +169,7 @@ describe("pré-chauffage des outils MCP", () => {
     ] as const) {
       vi.stubEnv("MCP_PREWARM", prewarm);
       const cycle = new CycleDeVie(journalMuet);
-      await composer(mode, t.base, journalMuet, dep(), { cycle });
+      await composeCore(mode, t.base, journalMuet, dep(), { cycle });
       await cycle.demarrer(mode);
       await attendre(200);
       expect([poolMcp.taille, hote.initialisations], mode).toEqual([0, 0]);
@@ -185,10 +185,10 @@ describe("pré-chauffage des outils MCP", () => {
     ecrireManifeste(`http://127.0.0.1:${port}`, false);
     const lignes: string[] = [];
     installerCrochetJournal((niveau, message) => void lignes.push(`${niveau} ${message}`));
-    const enCours = prechaufferOutilsMcp({ relancesS: [0.3, 0.3, 0.3] });
+    const enCours = prewarmMcpTools({ retriesS: [0.3, 0.3, 0.3] });
     await attendre(100);
     ouverts.push(await demarrerFauxServeur({ jeton: JETON, outils: OUTILS_FS, port }));
-    expect(await enCours).toEqual({ connectees: 1, outils: 1, injoignables: [] });
+    expect(await enCours).toEqual({ connected: 1, tools: 1, unreachable: [] });
     expect(lignes.filter((l) => l.includes("pré-chauffés"))).toHaveLength(1);
     expect(lignes.some((l) => l.includes("injoignables"))).toBe(false);
   });
@@ -198,9 +198,9 @@ describe("pré-chauffage des outils MCP", () => {
     ecrireManifeste(`http://127.0.0.1:${port}`, false);
     const lignes: string[] = [];
     installerCrochetJournal((niveau, message) => void lignes.push(`${niveau} ${message}`));
-    const bilan = await prechaufferOutilsMcp({ relancesS: [0.05] });
-    expect([bilan.connectees, bilan.injoignables.length]).toEqual([0, 1]);
-    expect(bilan.injoignables[0]).toMatch(/^elpis-fs \(Échec connexion MCP 'elpis-fs': .*ECONNREFUSED/);
+    const bilan = await prewarmMcpTools({ retriesS: [0.05] });
+    expect([bilan.connected, bilan.unreachable.length]).toEqual([0, 1]);
+    expect(bilan.unreachable[0]).toMatch(/^elpis-fs \(Échec connexion MCP 'elpis-fs': .*ECONNREFUSED/);
     expect(lignes.filter((l) => l.includes("entrées d'outils injoignables : elpis-fs"))).toHaveLength(1);
   });
 });

@@ -9,8 +9,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   lireConfigDisque,
   mettreAJourConfigJson,
-  reinitialiserCaches,
-  surchargerConfig,
+  resetCaches,
+  overrideConfig,
   writeConfigJson,
 } from "../src/index";
 
@@ -19,13 +19,13 @@ let restore: () => void = () => undefined;
 
 beforeEach(() => {
   file = path.join(realpathSync(mkdtempSync(path.join(DOSSIER_TEST, "spelling-"))), "config.json");
-  restore = surchargerConfig({ CONFIG_JSON_PATH: file });
-  reinitialiserCaches();
+  restore = overrideConfig({ CONFIG_JSON_PATH: file });
+  resetCaches();
 });
 
 afterEach(() => {
   restore();
-  reinitialiserCaches();
+  resetCaches();
 });
 
 async function rewrite(text: string, change: (cfg: Record<string, unknown>) => void): Promise<string> {

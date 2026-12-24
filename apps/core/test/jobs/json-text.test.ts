@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/jobs/json-text.test.ts — the chat meta column the background jobs read (stored forms of the old core included) and the task envelopes they write for the model, compared on parsed values. */
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -17,7 +17,7 @@ describe.each(ENGINES)("chat meta read by the jobs (%s)", (engine) => {
   beforeEach(async () => {
     t = ouvrirBaseDeTest(engine);
     b = t.base;
-    await initialiserBase(b);
+    await initDb(b);
     await b.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('alice', 's', 'h', 0)",
     );

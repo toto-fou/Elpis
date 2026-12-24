@@ -2,7 +2,7 @@
 /** apps/core/test/tools/builtin/task/custom-agents-refusal.test.ts — a refused `custom_agents` list reaches the Settings page as a 400 with the French sentence, and the stored settings stay unchanged. */
 import { getUserSettings, mergeUserSettings } from "@elpis/auth";
 import { schemaCorpsReglages } from "@elpis/contracts";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -15,7 +15,7 @@ let uid = 0;
 
 beforeAll(async () => {
   t = ouvrirBaseDeTest("sqlite");
-  await initialiserBase(t.base);
+  await initDb(t.base);
   await t.base.run(
     "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES('alice', 's', 'h', 0, 0)",
   );

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/cli/auth-doctor.test.ts — `./elpis auth doctor` : lignes « niveau<TAB>texte » de la connexion d'entreprise (fournisseur actif ou activé mais inopérant avec sa raison, autorité de certification, accès de secours), en lecture seule et sans secret. */
 import { createUser } from "@elpis/auth";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { configurerCoffre } from "@elpis/security";
@@ -28,7 +28,7 @@ describe.each(MOTEURS)("auth doctor (%s)", (moteur) => {
   let cfg: ConfigDeTest;
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
-    await initialiserBase(t.base);
+    await initDb(t.base);
     configurerCoffre({
       cleEnv: env().ELPIS_VAULT_KEY,
       systeme: "/nonexistent/elpis-vault.key",

@@ -8,7 +8,7 @@ import { setTimeout as dormir } from "node:timers/promises";
 import { bestEffort } from "@elpis/common";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
-import { calculerReglages, invalidateConfigCache, racineDepot, surchargerConfig } from "@elpis/config";
+import { computeSettings, invalidateConfigCache, racineDepot, overrideConfig } from "@elpis/config";
 import { tenirParAutreProcessus } from "@elpis/locks/test";
 import type { DetenteurExterne } from "@elpis/locks/test";
 
@@ -25,7 +25,7 @@ function dossier(): string {
 }
 
 function baseDans(d: string): void {
-  restaurations.push(surchargerConfig({ DB_BACKEND: "sqlite", DB_PATH: join(d, "app.db") }));
+  restaurations.push(overrideConfig({ DB_BACKEND: "sqlite", DB_PATH: join(d, "app.db") }));
   invalidateConfigCache();
 }
 
@@ -98,7 +98,7 @@ describe("verrous du démarrage tenus par un autre processus", () => {
       const verrou = join(d, ".session_secret.lock");
       const autre = await tenir(verrou, 1.5);
       const t0 = performance.now();
-      const { reglages } = calculerReglages(
+      const { reglages } = computeSettings(
         { APP_DB_PATH: join(d, "app.db") },
         {},
         racineDepot(),

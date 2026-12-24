@@ -3,7 +3,7 @@
 import "../moteur-environnement";
 
 import { sansFormule } from "@elpis/common";
-import { initialiserBase } from "@elpis/db";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { Journal } from "@elpis/http";
 import { masquerArgv } from "@elpis/security";
@@ -89,7 +89,7 @@ describe("exposition Prometheus", () => {
   it("un nom de modèle avec retour à la ligne ne peut pas ajouter de métrique", async () => {
     const t = ouvrirBaseDeTest("sqlite");
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       await t.base.run(
         "INSERT INTO usage_events(ts, user_id, source, model, input_tokens, output_tokens, status) VALUES (?,?,?,?,?,?,?)",
         [Date.now() / 1000 - 60, 1, "chat", 'm"x\\\nelpis_faux{a="b"} 999\r', 10, 5, "ok"],
@@ -132,7 +132,7 @@ describe("export CSV", () => {
   it("export des métriques : une valeur négative reste un nombre", async () => {
     const t = ouvrirBaseDeTest("sqlite");
     try {
-      await initialiserBase(t.base);
+      await initDb(t.base);
       await t.base.run(
         "INSERT INTO metric_events(event_type, value, tags_json, created_at, user_id) VALUES (?,?,?,?,?)",
         ["solde", -5, "{}", Date.now() / 1000 - 60, 1],

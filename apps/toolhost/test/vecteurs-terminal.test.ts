@@ -4,8 +4,8 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { surchargerConfig } from "@elpis/config";
-import { initialiserBase } from "@elpis/db";
+import { overrideConfig } from "@elpis/config";
+import { initDb } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -128,10 +128,10 @@ describe("vecteurs du terminal : frappe par la route", () => {
     dossier = realpathSync(mkdtempSync(path.join(tmpdir(), "elpis-terminal-vecteurs-")));
     const docker = creerFauxDockerTerminal(path.join(dossier, "docker"));
     vi.stubEnv("PATH", `${docker.bin}${path.delimiter}${process.env["PATH"] ?? ""}`);
-    restaurer = surchargerConfig({ SANDBOX_DIR: path.join(dossier, "sb") });
+    restaurer = overrideConfig({ SANDBOX_DIR: path.join(dossier, "sb") });
     t = ouvrirBaseDeTest("sqlite");
-    await initialiserBase(t.base);
-    h = await hoteTest(configTest(), { base: t.base, lanceurPty: faux.lanceur });
+    await initDb(t.base);
+    h = await hoteTest(configTest(), { db: t.base, ptySpawner: faux.lanceur });
   });
 
   afterAll(async () => {
@@ -143,7 +143,7 @@ describe("vecteurs du terminal : frappe par la route", () => {
   });
 
   it.each(V.frappe.map((c, i) => [i, c] as const))("cas %i", async (_i, c) => {
-    const obtenir = vi.spyOn(h.composition.terminaux, "obtenir");
+    const obtenir = vi.spyOn(h.composition.terminals, "obtenir");
     const avant = faux.crees.reduce((n, p) => n + p.ecrits.length, 0);
     const corps = c.corps_brut ?? JSON.stringify(c.corps);
     const r = await h.app.inject({

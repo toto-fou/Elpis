@@ -17,20 +17,20 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { readJsonFile, resolveConfigJsonPath } from "../src/brut";
+import { readJsonFile, resolveConfigJsonPath } from "../src/raw";
 import { parseConfigFile } from "../src/config-file-schema";
 import type { ConfigFile } from "../src/config-file-schema";
-import { reinitialiserCaches, surchargerConfig } from "../src/index";
+import { resetCaches, overrideConfig } from "../src/index";
 import {
-  builtinLocalMcpDepuis,
-  builtinLocalMcpUrlDepuis,
-  calculerReglages,
+  builtinLocalMcpFrom,
+  builtinLocalMcpUrlFrom,
+  computeSettings,
   normalizeDesktopTargets,
   parseClientTokenFamilies,
   parseClientTokens,
   retiredBackendMessage,
-} from "../src/reglages";
-import type { Reglages } from "../src/reglages";
+} from "../src/settings";
+import type { Settings } from "../src/settings";
 import {
   builtinLocalMcp,
   builtinLocalMcpUrl,
@@ -46,7 +46,7 @@ import {
   safeSandboxName,
   sandboxImportMaxPct,
   sessionCookieAttrs,
-} from "../src/vivant";
+} from "../src/live";
 import { config } from "../src/instance";
 
 interface Fichier {
@@ -148,7 +148,7 @@ function normaliser(v: unknown, j: [string, string][]): unknown {
   return v;
 }
 
-function normaliserReglages(reglages: Reglages, j: [string, string][]): Record<string, unknown> {
+function normaliserReglages(reglages: Settings, j: [string, string][]): Record<string, unknown> {
   const n = normaliser(reglages, j) as Record<string, unknown>;
   if (/^\d+-[0-9a-f]{6}$/.test(String(n["BUILD_ID"]))) n["BUILD_ID"] = "<VOLATIL>";
   if (/^(?:ELPIS_[0-9a-f]{64}|EPHEMERAL_[0-9a-f]{32})$/.test(String(n["SESSION_SECRET"]))) {
@@ -199,7 +199,7 @@ function preparer(scenario: Scenario): Prepare {
 }
 
 interface Capture {
-  resultat?: ReturnType<typeof calculerReglages>;
+  resultat?: ReturnType<typeof computeSettings>;
   erreur?: unknown;
   sortie: string;
   erreurs: string;
@@ -218,7 +218,7 @@ function calculer(env: Record<string, string>): Capture {
   }) as typeof process.stderr.write);
   try {
     const cheminConfig = resolveConfigJsonPath(env, RACINE);
-    capture.resultat = calculerReglages(env, readJsonFile(cheminConfig), RACINE, cheminConfig);
+    capture.resultat = computeSettings(env, readJsonFile(cheminConfig), RACINE, cheminConfig);
   } catch (e) {
     capture.erreur = e;
   } finally {
@@ -290,7 +290,7 @@ function rejouerScenario(scenario: Scenario, tmp: string, env: Record<string, st
   const { attendu } = scenario;
   if (attendu.erreur !== undefined) return verifierErreur(capture, attendu.erreur, scenario.nom);
   expect(capture.erreur, `${scenario.nom} : ${String(capture.erreur)}`).toBeUndefined();
-  const { reglages, lectures } = capture.resultat as ReturnType<typeof calculerReglages>;
+  const { reglages, lectures } = capture.resultat as ReturnType<typeof computeSettings>;
   const obtenus = normaliserReglages(reglages, j);
   expect(Object.keys(obtenus).sort(), "the names of the settings").toEqual(vecteurs.cles);
   const attendus = { ...vecteurs.reference.reglages, ...attendu.reglages };
@@ -309,8 +309,8 @@ function rejouerScenario(scenario: Scenario, tmp: string, env: Record<string, st
     );
   }
   if (attendu.fonctions === undefined) return;
-  const restaurer = surchargerConfig(reglages);
-  reinitialiserCaches();
+  const restaurer = overrideConfig(reglages);
+  resetCaches();
   try {
     avecEnvDAppel(env, () => {
       expect(observerFonctions(attendu.fonctions as Fonctions, j), `${scenario.nom} › fonctions`).toEqual(
@@ -343,7 +343,7 @@ function rejouerScenario(scenario: Scenario, tmp: string, env: Record<string, st
     }
   } finally {
     restaurer();
-    reinitialiserCaches();
+    resetCaches();
   }
 }
 
@@ -390,7 +390,7 @@ describe("recorded variants (targeted keys)", () => {
           return verifierErreur(capture, variante.attendu.erreur, variante.nom);
         expect(capture.erreur, `${variante.nom} : ${String(capture.erreur)}`).toBeUndefined();
         const obtenus = normaliserReglages(
-          (capture.resultat as ReturnType<typeof calculerReglages>).reglages,
+          (capture.resultat as ReturnType<typeof computeSettings>).reglages,
           jetons(tmp),
         );
         for (const [cle, valeur] of Object.entries(variante.attendu.reglages ?? {})) {
@@ -423,8 +423,8 @@ const PURES: Readonly<Record<string, (...args: unknown[]) => unknown>> = {
   safe_sandbox_name: (nom) => safeSandboxName(nom as string | null),
   mcp_integre: (hote, port, brut) => {
     const surcharge = viaSchema({ mcp: { local_servers: brut } }).mcp.local_servers?.["local-tools"];
-    const d = builtinLocalMcpDepuis(hote as string, port as number, surcharge);
-    return [d, appel(() => builtinLocalMcpUrlDepuis(d), [])];
+    const d = builtinLocalMcpFrom(hote as string, port as number, surcharge);
+    return [d, appel(() => builtinLocalMcpUrlFrom(d), [])];
   },
   retired_backend_message: (moteur) => retiredBackendMessage(moteur as string),
 };

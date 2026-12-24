@@ -3,18 +3,18 @@
 import { estErreurAgent } from "@elpis/sandbox";
 import { HttpError, safeSlice } from "@elpis/common";
 import { RelayRefused } from "@elpis/sandbox/shared";
-import { ErreurCheminBac, lexicalRel, resolveUsername } from "@elpis/security";
+import { SandboxPathError, lexicalRel, resolveUsername } from "@elpis/security";
 
 import { AgentError, agentHttp, overwriting, run, untrackedAt } from "../files";
 import type { AgentClient, GitResult, StatEntry } from "../files";
-import type { ContexteFichiers } from "../files/commun";
+import type { FilesContext } from "../files/common";
 import { nulFields } from "./outputs";
 
 /** Output kept from one git command (diff, show…) and time left to a clone; tests can change them. */
 export const gitSettings = { maxOutput: 8 << 20, cloneTimeoutS: 300 };
 /** Repository of a request: the agent of the account's sandbox and its path relative to /work (`""`: the root). */
 export interface Repo {
-  readonly ctx: ContexteFichiers;
+  readonly ctx: FilesContext;
   readonly uid: number;
   readonly agent: AgentClient;
   readonly rel: string;
@@ -46,11 +46,11 @@ export async function relayed<T>(op: () => Promise<T>): Promise<T> {
 }
 
 /** Received path relative to /work, without reading the disk (`~` is a name); outside the sandbox: 403. */
-export async function relativePath(ctx: ContexteFichiers, uid: number, path: string): Promise<string> {
+export async function relativePath(ctx: FilesContext, uid: number, path: string): Promise<string> {
   try {
     return lexicalRel(await ctx.bac.racine(uid), path, { tilde: false });
   } catch (e) {
-    if (e instanceof ErreurCheminBac) throw new HttpError(403, "Path outside the sandbox");
+    if (e instanceof SandboxPathError) throw new HttpError(403, "Path outside the sandbox");
     throw e;
   }
 }
@@ -63,12 +63,7 @@ function pair(entries: readonly StatEntry[]): [StatEntry, StatEntry] {
 }
 
 /** Repository `repo` of the account, or the root when it is one; 400 (not a repository), 403 (outside the sandbox), 404. */
-export async function openRepo(
-  ctx: ContexteFichiers,
-  uid: number,
-  repo: string,
-  passive = false,
-): Promise<Repo> {
+export async function openRepo(ctx: FilesContext, uid: number, repo: string, passive = false): Promise<Repo> {
   const agent = await ctx.bac.agent(uid);
   const rel = repo ? await relativePath(ctx, uid, repo) : "";
   const [folder, marker] = pair(

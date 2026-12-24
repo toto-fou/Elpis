@@ -65,7 +65,6 @@ async function fermerTout(h) {
       "showSamplingPanel",
     ])
       if (r[k]) r[k] = false;
-    if (r.pagesMenuOpen) r.pagesMenuOpen = false;
   });
 }
 
@@ -343,15 +342,14 @@ export function gestesChat() {
       const r = window.__racine();
       return (
         !r.isSearchingChats &&
-        r.chatSearchResults &&
-        r.chatSearchResults.length > 0 &&
+        r.chatHistory.length > 0 &&
         (document.querySelector('input[placeholder="Rechercher un chat…"]') || {}).value === "Court 1"
       );
     },
     jalons: {
       resultats: () => {
         const r = window.__racine();
-        return !r.isSearchingChats && r.chatSearchResults && r.chatSearchResults.length > 0;
+        return !r.isSearchingChats && r.chatHistory.length > 0;
       },
     },
     apres: async (h) => {

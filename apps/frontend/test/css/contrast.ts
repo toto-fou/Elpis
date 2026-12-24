@@ -56,6 +56,7 @@ function jetons(theme: string, sombre: boolean): Map<string, string> {
       pose(sk, [`body.elpis-skin-${skin}.elpis-palette-${p.palette}`]);
       if (sombre) pose(sk, [`body.elpis-skin-${skin}.elpis-palette-${p.palette}.elpis-app-dark`]);
     }
+    if (!sombre) pose(sk, [`body.elpis-skin-${skin}:not(.elpis-app-dark)`]);
   }
   return tout;
 }

@@ -20,7 +20,7 @@ try {
     page.on('request', (r) => { if (r.url().includes('/api/saved/chats/search')) requetes.push(r.url()); });
     await page.goto(core.urlMain + '/');
     await attendreMontage(page);
-    const [recettes, voyage, notes] = core.chats;
+    const [, voyage, notes] = core.chats;
 
     // Historique : une frappe lettre à lettre ne part qu'une fois, après la pause.
     await page.locator('button[title="Rechercher un chat"]').first().click();
@@ -30,11 +30,8 @@ try {
     await champ.pressSequentially('Itali', { delay: 40 });
     const resultats = page.locator('[data-chat-row]', { hasText: voyage.titre });
     await resultats.first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
-    const blocResultats = await page.evaluate(() => {
-        const t = [...document.querySelectorAll('div')].find((d) => d.textContent.trim() === 'Résultats');
-        return t ? t.parentElement.innerText : '';
-    });
-    v.ok('résultats : la conversation cherchée, et elle seule', blocResultats.includes(voyage.titre) && !blocResultats.includes(recettes.titre) && !blocResultats.includes(notes.titre), blocResultats);
+    const lignes = (await page.locator('[data-chat-open]').allInnerTexts()).map((t) => t.trim());
+    v.ok('résultats : la conversation cherchée, et elle seule', lignes.join() === voyage.titre, lignes.join(' | '));
     // Les titres déjà connus s'affichent dès la première touche : la requête, différée, part après la pause de frappe.
     for (let i = 0; i < 50 && requetes.length === 0; i++) await page.waitForTimeout(100);
     await page.waitForTimeout(600);

@@ -81,10 +81,15 @@ try {
     // ════ Animations : le choix du compte l'emporte sur le poste (émulé en mouvement réduit) ════
     const animations = (nom) => modale.locator('[aria-labelledby="set-mouvement-lbl"] [role="radio"]', { hasText: nom });
     const coche = () => modale.locator('[aria-labelledby="set-mouvement-lbl"] [aria-checked="true"]').innerText();
-    // Le volet du chat ne fait glisser sa largeur que hors mouvement réduit : témoin de ce que lisent les feuilles.
+    // Le rail de la console ne fait glisser sa largeur que hors mouvement réduit : témoin de ce que lisent les feuilles.
     const mouvement = () => page.evaluate(() => ({
         poste: matchMedia('(prefers-reduced-motion: reduce)').matches,
-        glisse: /width/.test(getComputedStyle(document.querySelector('aside.elpis-slide-panel')).transitionProperty),
+        glisse: (() => {
+            const temoin = document.body.appendChild(Object.assign(document.createElement('aside'), { className: 'adm-rail', hidden: true }));
+            const largeur = /width/.test(getComputedStyle(temoin).transitionProperty);
+            temoin.remove();
+            return largeur;
+        })(),
         garde: localStorage.getItem('elpis-mouvement'),
     }));
     const choixAnimations = (await modale.locator('[aria-labelledby="set-mouvement-lbl"] [role="radio"]').allInnerTexts()).join('|');

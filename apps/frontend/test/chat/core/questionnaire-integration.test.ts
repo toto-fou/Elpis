@@ -89,12 +89,10 @@ function monterTout(brouillon = "") {
     showInfoModal: Vue.ref(false),
     imgZoom: Vue.ref(null),
     showNotifPanel: Vue.ref(false),
-    pagesMenuOpen: Vue.ref(false),
     currentView: Vue.ref("chat"),
     inputMessage: r.inputMessage,
     inputRef: Vue.ref(null),
     handleModalCancel: () => undefined,
-    closeContextMenu: () => undefined,
   } as unknown as KeyboardState;
   const clavier = createKeyboard(s);
   document.addEventListener("keydown", clavier.onGlobalKeydown, { capture: true });

@@ -7,6 +7,7 @@ import { SessionManager } from "../../../src/features/auth/session";
 import { setupChat } from "../../../src/features/chat/core/chat";
 import type { ChatModules } from "../../../src/features/chat/core/chat";
 import type { ChatContext, ChatMessageData, ChatRootRefs } from "../../../src/features/chat/core/types";
+import { WAITING_PHRASES } from "../../../src/features/chat/core/waiting-phrase";
 import { clientSurFetch } from "../../aides";
 
 type Event = Record<string, unknown>;
@@ -41,7 +42,7 @@ function mount(): { api: Api; bubble: () => ChatMessageData } {
         content: "",
         isStreaming: true,
         _statusKind: "think",
-        _waitPhrase: "chat:core.waiting.p01",
+        _waitPhrase: WAITING_PHRASES.draw(),
       },
     ]),
     currentChatId: Vue.ref("c1"),
@@ -82,11 +83,12 @@ const tool = async (api: Api, id: string): Promise<void> => {
 describe("waiting phrase per model call", () => {
   it("the first call keeps the bubble's phrase; each call after a tool draws another, held for its whole wait", async () => {
     const { api, bubble } = mount();
+    const first = bubble()._waitPhrase;
     await api.handleStreamEvent(prefill(30, 0));
     await api.handleStreamEvent(prefill(80, 0));
-    expect(bubble()._waitPhrase).toBe("chat:core.waiting.p01");
+    expect(bubble()._waitPhrase).toBe(first);
 
-    const seen = [bubble()._waitPhrase];
+    const seen = [first];
     for (const [i, id] of ["a", "b", "c"].entries()) {
       await tool(api, id);
       await api.handleStreamEvent(prefill(20, i + 1));

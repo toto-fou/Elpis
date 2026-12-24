@@ -22,7 +22,7 @@ const AUDIT = `(() => {
     const contraste = (el, bg) => { const base = bg || fond(el.parentElement || el); return ratio(sur(rgba(getComputedStyle(el).color), base), base); };
     const out = { classes: [...document.body.classList] };
     const rail = document.querySelector('aside.elpis-slide-panel');
-    if (rail) { const rb = jeton('--rail-bg', rail).slice(0, 3); const item = rail.querySelector('.text-slate-300'); const gear = rail.querySelector('button[title="Paramètres"]');
+    if (rail) { const rb = jeton('--rail-bg', rail).slice(0, 3); const item = rail.querySelector('nav .elpis-rail-row > span'); const gear = rail.querySelector('button[title="Paramètres"]');
         out.rail = { texte: item ? contraste(item, rb) : null, icones: gear ? contraste(gear, rb) : null }; }
     const hote = document.createElement('div'); hote.className = 'bg-white';
     hote.innerHTML = '<span class="text-gray-800">g</span><div class="elpis-toast"><span>toast</span></div><button class="bg-blue-600">CTA</button>';

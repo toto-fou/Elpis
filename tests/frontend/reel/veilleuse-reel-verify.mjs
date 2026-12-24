@@ -36,7 +36,7 @@ const COQUE = () => {
     const feuille = rail.nextElementSibling;
     const main = document.querySelector('main.flex-col');
     const zone = main.querySelector(':scope > div.z-30');
-    const rangee = document.querySelector('[data-chat-row]:has(> [aria-current="page"])');
+    const rangee = document.querySelector('[data-chat-open][aria-current="page"]');
     const question = document.querySelector('.elpis-msg-user > .flex-1');
     const carte = document.querySelector('.elpis-compose-card');
     const accent = getComputedStyle(document.body).getPropertyValue('--accent').trim();
@@ -47,13 +47,12 @@ const COQUE = () => {
     sonde.remove();
     return {
         champ: cs(document.body).backgroundColor,
-        rail: cs(rail).backgroundColor,
+        rail: cs(rail.firstElementChild).backgroundColor,
         railBord: cs(rail).borderRightWidth,
         feuille: cs(feuille).backgroundColor,
         feuilleRayon: cs(feuille).borderTopLeftRadius,
         rangeeFond: rangee ? cs(rangee).backgroundColor : null,
-        rangeeTexte: rangee ? cs(rangee.querySelector('[data-chat-open]')).color : null,
-        rangeePoint: rangee ? cs(rangee, '::before').content : null,
+        rangeeTexte: rangee ? cs(rangee).color : null,
         accentRgb,
         questionFond: question ? cs(question).backgroundColor : null,
         questionTaille: question ? parseFloat(cs(question.querySelector('.markdown-body')).fontSize) : 0,
@@ -135,7 +134,7 @@ try {
         }
         const c = await page.evaluate(COQUE);
         v.ok(`${mode} : un seul champ, rail et feuille de la couleur du fond, sans bord ni rayon`, c.rail === c.champ && c.feuille === c.champ && c.railBord === '0px' && c.feuilleRayon === '0px', JSON.stringify(c));
-        v.ok(`${mode} : conversation ouverte en ambre, sans fond, avec son point`, c.rangeeFond === 'rgba(0, 0, 0, 0)' && c.rangeeTexte === c.accentRgb && c.rangeePoint !== 'none', JSON.stringify(c));
+        v.ok(`${mode} : conversation ouverte en ambre, sans fond`, c.rangeeFond === 'rgba(0, 0, 0, 0)' && c.rangeeTexte === c.accentRgb, JSON.stringify(c));
         v.ok(`${mode} : texte de la conversation ouverte lisible (4,5:1)`, CONTRASTE(c.rangeeTexte, c.champ) >= 4.5, String(CONTRASTE(c.rangeeTexte, c.champ)));
         v.ok(`${mode} : question sans bulle, en grand`, c.questionFond === 'rgba(0, 0, 0, 0)' && c.questionTaille >= 20, JSON.stringify(c));
         v.ok(`${mode} : composeur arrondi au liseré visible, boutons dans la courbe`, c.carteRayon >= 24 && c.boutonsDedans && c.carteBord === '1px' && !/, 0\)$/.test(c.carteLisere), JSON.stringify(c));
@@ -181,7 +180,7 @@ try {
         await pm.goto(core.urlMain + '/');
         await attendreMontage(pm);
         await pm.waitForTimeout(400);
-        const m = await pm.evaluate(() => ({ largeur: document.documentElement.scrollWidth, fenetre: innerWidth, fondRail: getComputedStyle(document.querySelector('aside.elpis-slide-panel')).backgroundColor }));
+        const m = await pm.evaluate(() => ({ largeur: document.documentElement.scrollWidth, fenetre: innerWidth, fondRail: getComputedStyle(document.querySelector('.elpis-rail-body')).backgroundColor }));
         v.ok(`${nom} : sans défilement horizontal`, m.largeur <= m.fenetre, JSON.stringify(m));
         v.ok(`${nom} : rail opaque quand il s'ouvre par-dessus`, !/rgba\(.*, 0\)|transparent/.test(m.fondRail), m.fondRail);
         await ctxM.close();

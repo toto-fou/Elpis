@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/test/studio/studio-page.test.ts — Studio page on the real module: gallery states, side panel, tile menu in the root's shared menu, deletion, imports, editing seam, Escape from the root keyboard. */
-import { h, nextTick, proxyRefs, reactive, ref } from "vue";
-import type { InjectionKey } from "vue";
+import { effectScope, h, nextTick, proxyRefs, reactive, ref } from "vue";
+import type { EffectScope, InjectionKey } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createContextMenu } from "../../src/app/root/chrome";
@@ -24,11 +24,14 @@ vi.mock("../../src/features/common/crop-dom", async (original) => ({
 }));
 
 let canvas: ReturnType<typeof installCanvas>;
+let scope: EffectScope;
 beforeEach(() => {
   canvas = installCanvas();
+  scope = effectScope();
 });
 afterEach(() => {
   demonter();
+  scope.stop();
   canvas.restore();
 });
 
@@ -42,7 +45,7 @@ const VERSIONS = json({
 
 /** Mounts the page on the module of `s` and the root keys it reads, with the root's shared menu; the page is shown. */
 async function mount(s: ReturnType<typeof bench>, chatTitle = "Affiche du village") {
-  const menu = createContextMenu();
+  const menu = scope.run(createContextMenu)!;
   const handleContextAction = (): void => menu.closeContextMenu();
   const d = proxyRefs({
     ...s.studio,
@@ -344,12 +347,10 @@ function rootKeyboard(s: ReturnType<typeof bench>, menu: ReturnType<typeof creat
     showInfoModal: ref(false),
     imgZoom: ref(null),
     showNotifPanel: ref(false),
-    pagesMenuOpen: ref(false),
     currentView: s.currentView,
     inputMessage: ref(""),
     inputRef: ref(null),
     handleModalCancel: () => undefined,
-    closeContextMenu: menu.closeContextMenu,
   } as unknown as KeyboardState);
 }
 

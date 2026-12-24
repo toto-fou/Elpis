@@ -192,7 +192,7 @@ Référence (2026-11-12, code inchangé de `devs/main`, deux passes par colonne,
 | balisage brut (images, sur ~1 400) | 16 · 23 | 28 · 37 |
 | corps à la fin | 87 → 160 nœuds, 20 → 14 blocs, `pre` +31 px chacun, dernier bloc +64 px | idem |
 
-La seule animation en cours au milieu du flux est `elpis-run-dot` (`box-shadow`, sur le fil principal).
+La seule animation en cours au milieu du flux est `elpis-rail-feather` (`transform`, sur le compositeur).
 
 Pièges propres à ce scénario :
 

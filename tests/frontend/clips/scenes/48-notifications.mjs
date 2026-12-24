@@ -48,7 +48,7 @@ export default {
                 await cloche.hover();
                 await pause(300);
                 await cloche.click();
-                const recue = page.locator(`${PANNEAU} [role="button"]`).first();
+                const recue = page.locator('.elpis-rail-notif').first();
                 await recue.waitFor();
                 await pause(400);
                 await recue.hover();

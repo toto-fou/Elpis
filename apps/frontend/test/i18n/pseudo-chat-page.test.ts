@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { nextTick } from "vue";
 import type { InjectionKey } from "vue";
 
-import AccountMenu from "../../src/components/chat/page/AccountMenu.vue";
 import AboutModal from "../../src/components/chat/modals/AboutModal.vue";
 import AttachmentChips from "../../src/components/chat/composer/AttachmentChips.vue";
 import ChatMenu from "../../src/components/chat/page/ChatMenu.vue";
@@ -13,7 +12,6 @@ import ChatWelcome from "../../src/components/chat/page/ChatWelcome.vue";
 import ContextAlert from "../../src/components/chat/page/ContextAlert.vue";
 import MentionMenu from "../../src/components/chat/composer/MentionMenu.vue";
 import MessageSearch from "../../src/components/chat/page/MessageSearch.vue";
-import MorePagesMenu from "../../src/components/chat/page/MorePagesMenu.vue";
 import PlusCatalog from "../../src/components/chat/page/PlusCatalog.vue";
 import QuestionnaireChip from "../../src/components/chat/page/QuestionnaireChip.vue";
 import SendButtons from "../../src/components/chat/page/SendButtons.vue";
@@ -89,28 +87,22 @@ describe("pseudo-language, chat page and composer", () => {
     expect(unmarked(chip, [])).toEqual([]);
   });
 
-  it("chat menu, account menu and More menu", async () => {
+  it("chat menu", async () => {
     const menu = monter(ChatMenu, []);
     await nextTick();
     expect(unmarked(menu, ["F2", "JSON", "PDF", "Markdown"])).toEqual([]);
-    demonter();
-    const bar = barre({ pagesMenuOpen: true });
-    const account = monter(AccountMenu, [[cle(BAR_DOMAIN_KEY), bar]]);
-    (account.querySelector("[data-menu-compte]") as HTMLElement).click();
-    await nextTick();
-    expect(unmarked(account, ["alice", "AL"])).toEqual([]);
-    demonter();
-    const more = monter(MorePagesMenu, [[cle(BAR_DOMAIN_KEY), bar]], { props: { compact: false } });
-    await nextTick();
-    expect(unmarked(more, [])).toEqual([]);
   });
 
-  it("sidebar", async () => {
-    const hote = monter(ChatSidebar, [[cle(BAR_DOMAIN_KEY), barre()]]);
-    await nextTick();
-    expect(
-      unmarked(hote, ["alice", "AL", "Elpis", "Migration Postgres 16", "Revue PR", "Aujourd'hui"]),
-    ).toEqual([]);
+  it("sidebar, its account menu and its More menu", async () => {
+    const hote = monter(ChatSidebar, [
+      [cle(BAR_DOMAIN_KEY), barre({ imageAvailable: true, features: { agents: true } })],
+    ]);
+    for (const bouton of ["[data-menu-compte]", "[data-menu-plus]"]) {
+      (hote.querySelector(bouton) as HTMLElement).click();
+      await nextTick();
+      expect(hote.querySelector('[role="menu"]')).not.toBeNull();
+      expect(unmarked(hote, ["alice", "AL", "Elpis", "Migration Postgres 16", "Revue PR"])).toEqual([]);
+    }
   });
 
   it("plus catalog", async () => {

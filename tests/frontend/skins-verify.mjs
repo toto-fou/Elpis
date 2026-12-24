@@ -16,7 +16,7 @@
 //     fond bg-blue-600 == --accent (+ --accent-fg), ring-blue-500 ==
 //     --accent-ring, .elpis-toast == --toast-bg, .elpis-search-hl == --hl-bg,
 //     .elpis-role-admin-badge == --role-admin-text, accent-color du body ;
-//   • popover notifications : .elpis-notif-pop N'hérite PAS des remaps rail ;
+//   • fenêtre des notifications : couleurs du rail, texte discret ≥ 4.5 ;
 //   • habillages PERSONNELS (Paramètres › Apparence › Mes habillages) : menu groupé, modale d'aperçu
 //     (deux iframes isolées), import + application (classe elpis-skin-perso, feuille du compte) ;
 //     la carte du chat est couverte par vitest (skin-card.test.ts) ;
@@ -112,29 +112,22 @@ const AUDIT = `(() => {
 
     // ── Rail : texte courant, icônes discrètes, marque, bouton Admin ──
     if (aside && railBg) {
-        const item = aside.querySelector('.text-slate-300');
+        const item = aside.querySelector('nav .elpis-rail-row > span');
         const gear = aside.querySelector('button[title="Paramètres"]');
-        // Marque = le span truncate de l'en-tête — PAS le premier .text-white
-        // du DOM (ce serait le bouton « Nouveau chat », posé sur un fond
-        // ACCENT : son texte suit --accent-fg, pas le fond du rail).
-        const brand = aside.querySelector('span.text-white.truncate');
-        const admin = aside.querySelector('button[title="Admin"]');
+        const brand = aside.querySelector('.elpis-rail-head > b');
+        const admin = aside.querySelector('.elpis-rail-admin');
         out.rail = {
             textC:  item  ? cRatio(item,  railBg.slice(0, 3)) : null,
             mutedC: gear  ? cRatio(gear,  railBg.slice(0, 3)) : null,
             brandC: brand ? cRatio(brand, railBg.slice(0, 3)) : null,
             adminMatch: admin ? same(toRGBA(getComputedStyle(admin).color), vr('--rail-ok', aside)) : null,
         };
-        // Popover notifications : surface CLAIRE de l'app, PAS les remaps rail.
+        // Fenêtre des notifications : un morceau du rail, son texte le plus discret y reste lisible.
         const pop = document.createElement('div');
-        pop.className = 'elpis-notif-pop bg-white';
-        pop.innerHTML = '<span class="text-slate-500">notif</span>';
+        pop.className = 'elpis-bubble';
+        pop.innerHTML = '<span class="elpis-rail-notif"><small>notif</small></span>';
         aside.appendChild(pop);
-        const span = pop.querySelector('span');
-        out.pop = {
-            tokenMatch: same(toRGBA(getComputedStyle(span).color), vr('--text-500')),
-            contrast: cRatio(span),
-        };
+        out.popC = cRatio(pop.querySelector('small'), railBg.slice(0, 3));
         pop.remove();
     }
 
@@ -206,7 +199,7 @@ try {
             ok(`${tag} — rail : icônes ≥ 3`, a.rail && a.rail.mutedC >= 3, r1(a.rail && a.rail.mutedC));
             ok(`${tag} — rail : marque ≥ 4.5`, a.rail && a.rail.brandC >= 4.5, r1(a.rail && a.rail.brandC));
             ok(`${tag} — bouton Admin == --rail-ok (vert sémantique)`, a.rail && a.rail.adminMatch === true);
-            ok(`${tag} — popover notif : tokens surface (pas les remaps rail)`, a.pop && a.pop.tokenMatch && a.pop.contrast >= 4.5, r1(a.pop && a.pop.contrast));
+            ok(`${tag} — notifications : texte discret ≥ 4.5 sur le rail`, a.popC >= 4.5, r1(a.popC));
             ok(`${tag} — text-gray-800 sur surface ≥ 4.5 (RC1)`, a.grayC >= 4.5, r1(a.grayC));
             ok(`${tag} — text-black sur surface ≥ 4.5 (RC1)`, a.blackC >= 4.5, r1(a.blackC));
             ok(`${tag} — chip bg-blue-50/text-blue-700 ≥ 3`, a.chipC >= 3, r1(a.chipC));
@@ -252,7 +245,7 @@ try {
     const pl = await page.evaluate(() => {
         const link = document.getElementById('elpis-plugin-skin');
         const cs = getComputedStyle(document.body);
-        const brand = document.querySelector('aside.elpis-slide-panel span.text-white.truncate');
+        const brand = document.querySelector('.elpis-rail-head > b');
         return { href: link ? link.getAttribute('href') : '', classes: Array.from(document.body.classList),
                  accent: cs.getPropertyValue('--accent').trim(), radiusXl: cs.getPropertyValue('--radius-xl').trim(),
                  brand: brand ? brand.textContent.trim() : '' };

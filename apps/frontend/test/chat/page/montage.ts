@@ -61,18 +61,11 @@ export function barre(extra: Record<string, unknown> = {}) {
     brandName: "Elpis",
     appLogo: "/logo.png",
     user: { username: "alice", is_admin: false, role: "user" },
-    groupedHistory: [
-      {
-        key: "j",
-        label: "Aujourd'hui",
-        items: [
-          { id: "c1", title: "Migration Postgres 16" },
-          { id: "c2", title: "Revue PR" },
-        ],
-      },
+    chatHistory: [
+      { id: "c1", title: "Migration Postgres 16" },
+      { id: "c2", title: "Revue PR" },
     ],
     chatSearch: "",
-    chatSearchResults: [],
     chatSearchRef: null,
     chatSelectMode: false,
     chatSelected: [],
@@ -81,19 +74,19 @@ export function barre(extra: Record<string, unknown> = {}) {
     currentView: "chat",
     currentChatId: "c1",
     openingChat: null,
+    contextMenu: { isOpen: false, item: null },
     activeRunIds: [],
     notifUnread: 0,
     showNotifPanel: false,
     notifications: [],
-    groupedNotifications: [],
     notifLoading: false,
     notifError: false,
     notifHasMore: false,
     notifNowTick: 0,
     showMcpPanel: false,
     showEditor: false,
-    pagesMenuOpen: false,
     features: {},
+    imageAvailable: false,
     ...extra,
   });
 }

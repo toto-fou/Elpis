@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Scénario (d) — animations UI, une sous-fenêtre de mesure par interaction :
-//   sidebar   : réduire/ouvrir le panneau (elpis-slide-panel, anime width)
+//   sidebar   : réduire/ouvrir le panneau (elpis-slide-panel, glisse par translate)
 //   settings  : ouverture/fermeture de la modale Paramètres
 //   copyScroll: scroll d'un chat avec code (copy-btn sticky + backdrop-filter)
 // C'est LE scénario où reducedMotion reduce vs no-preference diverge.

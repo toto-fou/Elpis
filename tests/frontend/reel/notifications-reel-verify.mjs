@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** tests/frontend/reel/notifications-reel-verify.mjs — notifications contre le core TS réel : fin d'une routine lancée à la main, reçue en direct par la page (toast « Voir », badge), panneau groupé par date, lu / non lu, tout lu, effacer avec « Annuler », état relu du core, réglage « Notifications système » */
+/** tests/frontend/reel/notifications-reel-verify.mjs — notifications contre le core TS réel : fin d'une routine lancée à la main, reçue en direct par la page (toast « Voir », badge), panneau, lu / non lu, tout lu, effacer avec « Annuler », état relu du core, réglage « Notifications système » */
 // Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/notifications-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client } from '../lib/core-reel.mjs';
 
@@ -30,11 +30,11 @@ try {
     await page.waitForFunction(() => /notification\(s\) non lue/.test(document.getElementById('app').innerHTML), null, { timeout: 10000 }).catch(() => {});
     v.ok('badge des non-lues, compteur du core à 1', /1 notification\(s\) non lue/.test(await page.locator('#app').innerHTML()) && await nonLues() === 1);
 
-    // ── Panneau : groupement, lu / non lu ──
+    // ── Panneau : lu / non lu ──
     await page.locator('button[title*="otification"]:visible').first().click();
     await pause(600);
     const t = await texte();
-    v.ok('panneau : titre, groupe « Aujourd\'hui », la notification de la routine', /Notifications/.test(t) && /aujourd'hui/i.test(t) && /Routine « Veille réelle » terminée/.test(t), t.slice(0, 200));
+    v.ok('panneau : titre, la notification de la routine', /Notifications/.test(t) && /Routine « Veille réelle » terminée/.test(t), t.slice(0, 200));
     await pause(800);
     v.ok('ouverture du panneau : non-lues soldées dans le core, gardées « nouvelles » à l\'écran', await nonLues() === 0 && await page.locator('.sr-only:text("Non lue :")').count() === 1);
     await page.locator('button[title="Marquer comme non lu"]').first().click({ force: true });

@@ -44,7 +44,7 @@ const VOLETS = () => {
     const main = document.querySelector('main.flex-col');
     const entete = main.querySelector(':scope > header');
     const col = document.querySelector('.elpis-chat-col');
-    const rangee = document.querySelector('.chat-history-scroll [data-chat-row].bg-blue-600\\/20');
+    const rangee = document.querySelector('[data-chat-open][aria-current="page"]');
     const question = document.querySelector('.elpis-msg-user > .flex-1');
     const carte = document.querySelector('.elpis-compose-card');
     return {
@@ -55,7 +55,7 @@ const VOLETS = () => {
         colMarge: Math.round(col.getBoundingClientRect().left - main.getBoundingClientRect().left),
         colMax: cs(col).maxWidth,
         rangeeFond: rangee ? cs(rangee).backgroundColor : null,
-        rangeeTexte: rangee ? cs(rangee.querySelector('[data-chat-open]') ?? rangee).color : null,
+        rangeeTexte: rangee ? cs(rangee).color : null,
         accent: couleur('--accent'),
         surAccent: couleur('--accent-fg'),
         invite: question ? cs(question, '::before').content : '',
@@ -144,7 +144,7 @@ try {
         await attendreMontage(pm);
         await pm.locator('[data-chat-row]', { hasText: 'Rotation' }).first().click({ force: true }).catch(() => {});
         await pm.waitForTimeout(600);
-        const m = await pm.evaluate(() => ({ largeur: document.documentElement.scrollWidth, fenetre: innerWidth, fondRail: getComputedStyle(document.querySelector('aside.elpis-slide-panel')).backgroundColor }));
+        const m = await pm.evaluate(() => ({ largeur: document.documentElement.scrollWidth, fenetre: innerWidth, fondRail: getComputedStyle(document.querySelector('.elpis-rail-body')).backgroundColor }));
         v.ok(`${nom} : sans défilement horizontal`, m.largeur <= m.fenetre, JSON.stringify(m));
         v.ok(`${nom} : rail opaque quand il s'ouvre par-dessus`, !/rgba\(.*, 0\)|transparent/.test(m.fondRail), m.fondRail);
         await ctxM.close();

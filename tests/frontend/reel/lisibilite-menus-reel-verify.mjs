@@ -9,7 +9,9 @@ const SKINS = (process.env.SKINS ?? ',alize,veilleuse,terminal').split(',');
 
 // Textes visibles sous `racine` dont le contraste réel (fond composé, opacités comprises) est sous le seuil.
 const ILLISIBLES = (selecteur) => {
-    const rgba = (c) => { const m = c.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0]; return [m[0], m[1], m[2], m.length > 3 ? m[3] : 1]; };
+    // Lue par un canevas : `color-mix()` rend `color(srgb …)`, que des nombres seuls feraient prendre pour du noir.
+    const toile = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+    const rgba = (c) => { toile.clearRect(0, 0, 1, 1); toile.fillStyle = c; toile.fillRect(0, 0, 1, 1); const [r, g, b, a] = toile.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255]; };
     const sur = (haut, bas) => { const a = haut[3]; return [0, 1, 2].map((i) => haut[i] * a + bas[i] * (1 - a)).concat(1); };
     const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((x) => { const y = x / 255; return y <= 0.03928 ? y / 12.92 : ((y + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };

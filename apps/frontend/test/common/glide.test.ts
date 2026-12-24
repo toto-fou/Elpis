@@ -15,7 +15,13 @@ import {
 import type { App, EffectScope } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { followSlidePanels, openGesture, slideEnd, slidePanel } from "../../src/features/common/glide";
+import {
+  followSlidePanels,
+  openGesture,
+  slideEnd,
+  slidePanel,
+  slideRail,
+} from "../../src/features/common/glide";
 import { useSlidePanel } from "../../src/features/common/slide-panel";
 
 interface Played {
@@ -330,75 +336,80 @@ describe("panels and pages beside the one that opens or closes", () => {
 });
 
 describe("rail on the left", () => {
-  function railPage() {
-    const Rail = defineComponent({
-      setup() {
-        const folded = (): Element | null => document.querySelector("nav");
-        const { wide, expanded, hooks } = useSlidePanel(() => state.open, folded);
-        return () =>
-          h(
-            "aside",
-            {
-              class: "elpis-slide-panel",
-              "data-slide-rail": "",
-              style: { width: wide.value ? "260px" : "48px" },
-            },
-            [
-              withDirectives(h("nav"), [[vShow, !expanded.value]]),
-              h(Transition, { name: "volet", css: false, persisted: true, ...hooks }, () => [
-                withDirectives(h("section"), [[vShow, state.open]]),
-              ]),
-            ],
-          );
-      },
-    });
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    app = createApp({ render: () => [h(Rail), h("main")] });
-    app.mount(host);
-    const q = (s: string): HTMLElement => host.querySelector(s) as HTMLElement;
+  const WIDTHS = { away: 0, folded: 48, open: 314 };
+  function railPage(at: keyof typeof WIDTHS) {
+    document.body.innerHTML =
+      '<aside class="elpis-slide-panel" data-slide-rail><section></section></aside><main></main>';
+    const q = (s: string): HTMLElement => document.querySelector(s) as HTMLElement;
     const [rail, content, main] = [q("aside"), q("section"), q("main")];
+    rail.style.width = `${WIDTHS[at]}px`;
+    const held = (): boolean => rail.hasAttribute("data-slide-full");
     const width = (): number =>
-      parseFloat(
-        rail.hasAttribute("data-slide-full")
-          ? rail.style.getPropertyValue("--slide-width")
-          : rail.style.width,
-      );
+      parseFloat(held() ? rail.style.getPropertyValue("--slide-width") : rail.style.width);
     flat(main);
     box(rail, () => [0, width()]);
-    Object.defineProperty(content, "offsetWidth", { get: () => 260 });
-    return { rail, content, main };
+    Object.defineProperty(content, "offsetWidth", { get: () => WIDTHS.open });
+    const go = async (to: keyof typeof WIDTHS): Promise<void> => {
+      const before = played.length;
+      void slideRail(rail, WIDTHS[to] > parseFloat(rail.style.width));
+      rail.style.width = `${WIDTHS[to]}px`;
+      await vi.waitFor(() => expect(played.length).toBeGreaterThan(before));
+    };
+    /** Nothing is left behind on the rail nor on the page. */
+    const settled = (): unknown[] => [
+      held(),
+      rail.style.marginRight,
+      main.style.marginLeft,
+      main.style.paddingLeft,
+    ];
+    return { rail, content, main, width, go, settled };
   }
+  const STILL = [false, "", "0px", "0px"];
 
   it("unfolds at its full width, its content still, the page already in place under it", async () => {
-    const { rail, content, main } = railPage();
-    await press(true);
-    expect(way(rail)).toEqual(["-212px", "0px"]);
-    expect(way(content)).toEqual(["212px", "0px"]);
-    expect([main.style.marginLeft, main.style.paddingLeft]).toEqual(["-212px", "212px"]);
+    const { rail, content, main, width, go, settled } = railPage("folded");
+    await go("open");
+    expect(way(rail)).toEqual(["-266px", "0px"]);
+    expect(way(content)).toEqual(["266px", "0px"]);
+    expect([main.style.marginLeft, main.style.paddingLeft]).toEqual(["-266px", "266px"]);
     await of(rail)?.end();
-    expect([main.style.marginLeft, main.style.paddingLeft]).toEqual(["0px", "0px"]);
-    expect([...rail.attributes].map((a) => a.name)).not.toContain("data-slide-full");
+    expect([width(), ...settled()]).toEqual([314, ...STILL]);
   });
 
-  it("folds above the page, back to the width of its style; turned back halfway, it keeps the last one asked for", async () => {
-    const { rail } = railPage();
-    await press(true);
-    await of(rail)?.end();
-    await press(false);
-    await vi.waitFor(() => expect(way(rail)).toEqual(["0px", "-212px"]));
-    expect([rail.style.getPropertyValue("--slide-width"), rail.style.marginRight]).toEqual([
-      "260px",
-      "-212px",
-    ]);
+  it("folds above the page, its width given back once there; turned back halfway, it starts from where it is seen", async () => {
+    const { rail, main, width, go, settled } = railPage("open");
+    await go("folded");
+    expect(way(rail)).toEqual(["0px", "-266px"]);
+    expect([width(), rail.style.marginRight, main.style.marginLeft]).toEqual([314, "-266px", "0px"]);
     shown.set(rail, -100);
-    state.open = true;
-    await nextTick();
+    const back = go("open");
     shown.clear();
-    await vi.waitFor(() => expect(way(rail)).toEqual(["-100px", "0px"]));
+    await back;
+    expect(way(rail)).toEqual(["-100px", "0px"]);
+    await go("folded");
     await of(rail)?.end();
-    expect(rail.style.width).toBe("260px");
-    expect([rail.hasAttribute("data-slide-full"), rail.style.marginRight]).toEqual([false, ""]);
+    expect([width(), ...settled()]).toEqual([48, ...STILL]);
+  });
+
+  it("folded then unfolded in the same gesture: it stays in place, nothing is left behind", async () => {
+    const { rail, width, go, settled } = railPage("open");
+    void go("folded");
+    await go("open");
+    expect(way(rail)).toEqual(["0px", "0px"]);
+    for (const p of [...played]) await p.end();
+    expect([width(), ...settled()]).toEqual([314, ...STILL]);
+  });
+
+  it("leaves with its whole width when the editor fills the screen, and comes back", async () => {
+    const { rail, width, go, settled } = railPage("open");
+    await go("away");
+    expect(way(rail)).toEqual(["0px", "-314px"]);
+    await of(rail)?.end();
+    expect([width(), ...settled()]).toEqual([0, ...STILL]);
+    await go("folded");
+    expect(way(rail)).toEqual(["-314px", "-266px"]);
+    await of(rail)?.end();
+    expect([width(), ...settled()]).toEqual([48, ...STILL]);
   });
 });
 

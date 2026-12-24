@@ -438,7 +438,10 @@ describe("habillage personnel : spécificité contre style.css", () => {
     .current()
     .body.toString("utf8")
     .replace(/\/\*[\s\S]*?\*\//g, "");
-  const spec = (sel: string): [number, number, number] => {
+  const spec = (selector: string): [number, number, number] => {
+    const sel = selector
+      .replace(/:where\((?:[^()]|\([^()]*\))*\)/g, "")
+      .replace(/:is\(([^(),]*)[^()]*\)/g, "$1");
     const classes = (sel.match(/\.[\w-]+|:(?!:)[\w-]+/g) ?? []).length;
     const elems = (sel.replace(/\.[\w-]+|:[\w-]+/g, "").match(/\b[a-z][\w-]*/gi) ?? []).length;
     return [0, classes, elems];
@@ -452,7 +455,7 @@ describe("habillage personnel : spécificité contre style.css", () => {
         new RegExp(`${k}\\s*:`).test(m[2] ?? ""),
       );
       if (!pose) continue;
-      for (const sel of (m[1] ?? "").split(",").map((s) => s.trim())) {
+      for (const sel of (m[1] ?? "").split(/,(?![^()]*\))/).map((s) => s.trim())) {
         expect(cmp(sombre, spec(sel)), sel).toBeGreaterThanOrEqual(0);
         expect(cmp(clair, spec(sel)), sel).toBeGreaterThanOrEqual(0);
       }

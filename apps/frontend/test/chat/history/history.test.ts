@@ -28,8 +28,6 @@ import {
   createChatSearch,
   SEARCH_DELAY_MS,
   HIGHLIGHT_DELAY_MS,
-  mergeResults,
-  titleMatches,
 } from "../../../src/features/chat/history/search";
 import { clientSurFetch, COMPTE_A, COMPTE_B, sessionDeTest } from "../../aides";
 
@@ -1080,6 +1078,7 @@ describe("historique : suppression et actions groupées", () => {
     const b = monter(null, { courant: "c2", deps: { stopRunForChat: null } });
     await b.api.deleteChat("c2");
     expect(b.refs.chats.value.map((c) => c.id)).toEqual(["c1"]);
+    await b.toasts[0]?.options?.onExpire?.();
   });
 
   it("archiver : sans question, retrait aussitôt, « Annuler » désarchive et remet la conversation à sa place", async () => {
@@ -1104,8 +1103,11 @@ describe("historique : suppression et actions groupées", () => {
       fetch: (url) =>
         url.endsWith("/archive") ? new Promise<Response>((r) => (repondre = r)) : Promise.resolve(json({})),
     });
+    const list = refs.chats.value;
     const archivage = api.archiveChat("c2");
     expect(refs.chats.value.map((c) => c.id)).toEqual(["c1"]);
+    // A new list: the search under way drops its reply, where the chat still was.
+    expect(refs.chats.value).not.toBe(list);
     expect(toasts[0]?.message).toBe("« B » archivée");
     toasts[0]?.options?.onAction?.();
     await Promise.resolve();
@@ -1378,7 +1380,11 @@ describe("recherche", () => {
     fakeFetch: (url: string) => Promise<Response | null>,
     showToast: (message: string, type?: string) => void = () => undefined,
     session: SessionManager = sessionDeTest(),
-  ) => createChatSearch(Vue, null, { http: clientSurFetch(fakeFetch, session), showToast });
+    chats: Ref<SavedChat[]> = ref([]),
+  ) => ({
+    ...createChatSearch(Vue, { chats }, { http: clientSurFetch(fakeFetch, session), showToast }),
+    chats,
+  });
 
   it("search: a refused or failed request shows a message", async () => {
     vi.useFakeTimers();
@@ -1388,7 +1394,7 @@ describe("recherche", () => {
       () => Promise.resolve(json({}, 500)),
       (m) => messages.push(m),
     );
-    (r.chatSearch as Ref<string | null>).value = "abc";
+    r.chatSearch.value = "abc";
     await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + 1);
     expect(messages).toEqual([expect.stringContaining("La recherche n'a pas abouti")]);
     expect(r.isSearchingChats.value).toBe(false);
@@ -1404,15 +1410,15 @@ describe("recherche", () => {
       (m) => messages.push(m),
     );
     for (const saisie of ["a", "ab", "abc"]) {
-      (r.chatSearch as Ref<string | null>).value = saisie;
+      r.chatSearch.value = saisie;
       await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + 1);
     }
     expect(messages).toHaveLength(1);
     ok = true;
-    (r.chatSearch as Ref<string | null>).value = "abcd";
+    r.chatSearch.value = "abcd";
     await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + 1);
     ok = false;
-    (r.chatSearch as Ref<string | null>).value = "abcde";
+    r.chatSearch.value = "abcde";
     await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + 1);
     expect(messages).toHaveLength(2);
   });
@@ -1430,7 +1436,7 @@ describe("recherche", () => {
       (m) => messages.push(m),
       session,
     );
-    (r.chatSearch as Ref<string | null>).value = "abc";
+    r.chatSearch.value = "abc";
     await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + 1);
     expect(messages).toEqual([]);
   });
@@ -1443,7 +1449,7 @@ describe("recherche", () => {
       () => Promise.resolve(null),
       (m) => messages.push(m),
     );
-    (r.chatSearch as Ref<string | null>).value = "abc";
+    r.chatSearch.value = "abc";
     await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + 1);
     expect(messages).toEqual([expect.stringContaining("La recherche n'a pas abouti")]);
     expect(r.isSearchingChats.value).toBe(false);
@@ -1467,107 +1473,86 @@ describe("recherche", () => {
     expect(r.messageSearchQ.value).toBe("");
   });
 
-  it("historique : seule la dernière requête s'applique et éteint l'indicateur ; annuler invalide la requête en vol", async () => {
-    vi.useFakeTimers();
-    const reponses = new Map<string, (r: Response) => void>();
+  /** A search whose replies come when `reply` gives them. */
+  function slowSearch(chats?: Ref<SavedChat[]>) {
+    const waiting = new Map<string, (r: Response) => void>();
     const r = monterRecherche(
-      (url) =>
-        new Promise<Response>((resoudre) => {
-          reponses.set(decodeURIComponent(url.split("q=")[1] ?? ""), resoudre);
-        }),
+      (url) => new Promise((done) => waiting.set(decodeURIComponent(url.split("q=")[1] ?? ""), done)),
+      undefined,
+      undefined,
+      chats,
     );
-    const chercher = async (q: string): Promise<void> => {
-      (r.chatSearch as Ref<string | null>).value = q;
-      await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + 1);
+    const type = async (q: string, ms = SEARCH_DELAY_MS + 1): Promise<void> => {
+      r.chatSearch.value = q;
+      await vi.advanceTimersByTimeAsync(ms);
     };
-    const rapide = { id: "b", title: "Rapide" };
-    await chercher("lent");
-    await chercher("rapide");
-    reponses.get("rapide")?.(json({ items: [rapide] }));
-    await vi.advanceTimersByTimeAsync(0);
-    reponses.get("lent")?.(json({ items: [{ id: "a", title: "Lent" }] }));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(r.chatSearchResults.value).toEqual([rapide]);
+    const reply = async (q: string, items: object[]): Promise<void> => {
+      waiting.get(q)?.(json({ items }));
+      waiting.delete(q);
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    return { ...r, type, reply, asked: () => [...waiting.keys()] };
+  }
+
+  it("search: what the server finds joins the list once; only the last request counts, none once closed", async () => {
+    vi.useFakeTimers();
+    const r = slowSearch(ref([{ id: "a", title: "Contrat" }]));
+    await r.type("co");
+    // The reply to "co" comes while "con" waits for its turn.
+    await r.type("con", 50);
+    await r.reply("co", [{ id: "x", title: "Copie" }]);
+    expect([r.chats.value.length, r.isSearchingChats.value]).toEqual([1, true]);
+    await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS);
+    await r.reply("con", [
+      { id: "a", title: "Contrat" },
+      { id: "b", title: "Conseil" },
+    ]);
+    expect(r.chats.value.map((c) => c.id)).toEqual(["a", "b"]);
     expect(r.isSearchingChats.value).toBe(false);
-    await chercher("rapid");
-    r.cancelPendingSearch();
-    expect(r.isSearchingChats.value).toBe(false);
-    reponses.get("rapid")?.(json({ items: [{ id: "z", title: "Rapidité" }] }));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(r.chatSearchResults.value).toEqual([rapide]);
+    await r.type("cons");
     r.closeChatSearch();
     await vi.advanceTimersByTimeAsync(0);
-    expect(r.chatSearchResults.value).toEqual([]);
-    expect(r.searchOpen.value).toBe(false);
-  });
-
-  it("historique : entre deux frappes, la réponse précédente reste pour ce qui correspond encore, sans attendre le serveur", async () => {
-    vi.useFakeTimers();
-    const reponses = new Map<string, (r: Response) => void>();
-    const r = monterRecherche(
-      (url) =>
-        new Promise<Response>((resoudre) => {
-          reponses.set(decodeURIComponent(url.split("q=")[1] ?? ""), resoudre);
-        }),
-    );
-    const saisie = r.chatSearch as Ref<string | null>;
-    saisie.value = "con";
-    await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + 1);
-    const items = [
-      { id: "1", title: "Conversation 1" },
-      { id: "2", title: "Conversation 2" },
-      { id: "3", title: "Contrat" },
-    ];
-    reponses.get("con")?.(json({ items }));
-    await vi.advanceTimersByTimeAsync(0);
-    saisie.value = "CONVERSATION ";
-    await vi.advanceTimersByTimeAsync(0);
-    expect(r.chatSearchResults.value.map((x) => x.id)).toEqual(["1", "2"]);
-    expect(r.isSearchingChats.value).toBe(true);
-    saisie.value = "zut";
-    await vi.advanceTimersByTimeAsync(0);
-    expect(r.chatSearchResults.value).toEqual([]);
-  });
-
-  it("historique : la réponse d'une requête dépassée, arrivée pendant l'attente de la suivante, ne s'affiche pas", async () => {
-    vi.useFakeTimers();
-    const reponses = new Map<string, (r: Response) => void>();
-    const r = monterRecherche(
-      (url) =>
-        new Promise<Response>((resoudre) => {
-          reponses.set(decodeURIComponent(url.split("q=")[1] ?? ""), resoudre);
-        }),
-    );
-    const saisie = r.chatSearch as Ref<string | null>;
-    saisie.value = "co";
-    await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + 1);
-    saisie.value = "con";
-    await vi.advanceTimersByTimeAsync(50);
-    reponses.get("co")?.(json({ items: [{ id: "x", title: "Copie" }] }));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(r.chatSearchResults.value).toEqual([]);
-    expect(r.isSearchingChats.value).toBe(true);
-    await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS);
-    reponses.get("con")?.(json({ items: [{ id: "y", title: "Contrat" }] }));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(r.chatSearchResults.value.map((x) => x.title)).toEqual(["Contrat"]);
     expect(r.isSearchingChats.value).toBe(false);
+    await r.reply("cons", [{ id: "z", title: "Conserve" }]);
+    expect(r.chats.value).toHaveLength(2);
   });
 
-  it("fusion : titres du volet d'abord et dans leur ordre, puis ceux du serveur à la suite, sans doublon", () => {
-    const volet = [
-      { id: "1", title: "Court 10" },
-      { id: "2", title: "Long" },
-      { id: "3", title: "court 1" },
-    ];
-    expect(mergeResults("Court 1", volet, []).map((x) => x.id)).toEqual(["1", "3"]);
-    const serveur = [
-      { id: "3", title: "court 1" },
-      { id: "9", title: "Court 1 ancien" },
-      { id: "1", title: "Court 10" },
-    ];
-    expect(mergeResults(" court 1", volet, serveur).map((x) => x.id)).toEqual(["1", "3", "9"]);
-    expect(mergeResults("  ", volet, [])).toEqual([]);
-    expect(titleMatches(undefined, "a")).toBe(false);
+  it("search: asked again when the list is read again, no more once closed", async () => {
+    vi.useFakeTimers();
+    const r = slowSearch();
+    r.openChatSearch();
+    await r.type("con");
+    await r.reply("con", [{ id: "b", title: "Conseil" }]);
+    expect(r.asked()).toEqual([]);
+    r.chats.value = [];
+    await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + 1);
+    expect(r.asked()).toEqual(["con"]);
+    r.closeChatSearch();
+    // The rows come back while the search is still open: none of them animates.
+    expect([r.chatSearch.value, r.searchOpen.value]).toEqual(["", true]);
+    await vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS + 1);
+    expect(r.searchOpen.value).toBe(false);
+    await r.reply("con", [{ id: "b", title: "Conseil" }]);
+    expect(r.chats.value).toEqual([]);
+  });
+
+  it("a chat only the search lists: deleted, it leaves the list, stays out while its toast lasts, comes back when undone", async () => {
+    vi.useFakeTimers();
+    const old = { id: "old", title: "Ancienne" };
+    const { api, refs, toasts } = monter({ items: [{ id: "c1", title: "A" }, old] });
+    const r = slowSearch(refs.chats);
+    const ids = (): string[] => refs.chats.value.map((c) => c.id);
+    await r.type("anc");
+    await r.reply("anc", [old]);
+    expect(ids()).toEqual(["c1", "c2", "old"]);
+    await api.deleteChat("old");
+    expect(ids()).toEqual(["c1", "c2"]);
+    // The server still has it: neither the list nor a search brings it back.
+    await api.loadChatsList();
+    await r.type("anci");
+    await r.reply("anci", [old]);
+    expect(ids()).toEqual(["c1"]);
+    toasts.at(-1)?.options?.onAction?.();
+    expect(ids()).toEqual(["c1", "old"]);
   });
 });

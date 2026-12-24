@@ -144,38 +144,22 @@ try {
   await page.locator(`[data-chat-id="${other.id}"]`).click({ button: "right" });
   await page.locator('[data-conv-action="move"]:visible').click();
   const panel = page.locator("[data-conv-move-panel]");
-  const beside = async () => {
+  const inside = async () => {
     // Placed once its opening animation is over.
     await page.waitForTimeout(300);
     const [m, q] = await Promise.all(
       [page.locator("#custom-context-menu"), panel].map((l) => l.boundingBox()),
     );
-    const apart = q.x >= m.x + m.width || q.x + q.width <= m.x;
-    return apart && q.y >= 0 && q.y + q.height <= page.viewportSize().height;
+    return q.x >= m.x && q.x + q.width <= m.x + m.width && m.y >= 0 && m.y + m.height <= page.viewportSize().height;
   };
-  v.ok("move panel: beside the menu, inside the window", await beside());
-  await page.keyboard.press("ArrowLeft");
-  v.ok(
-    "left arrow: back to the menu, still open",
-    (await disparait(panel)) &&
-      (await page.locator('[data-conv-action="move"]:visible').evaluate((e) => e === document.activeElement)),
-  );
-  await page.keyboard.press("ArrowRight");
-  await apparait(panel);
+  v.ok("projects unfolded in the menu, inside the window", await inside());
   await page.locator("textarea:visible").first().click();
-  v.ok("click elsewhere: the panel leaves with the menu", await disparait(panel));
+  v.ok("click elsewhere: the projects leave with the menu", await disparait(panel));
   await page.setViewportSize({ width: 1440, height: 520 });
   await page.locator(`[data-chat-id="${other.id}"]`).click({ button: "right" });
   await page.locator('[data-conv-action="move"]:visible').click();
-  v.ok("low window: panel inside it", await beside());
+  v.ok("low window: the menu stays inside it", await inside());
   await page.setViewportSize({ width: 1440, height: 900 });
-  const level = async () => {
-    const [m, q] = await Promise.all(
-      [page.locator('[data-conv-action="move"]:visible'), panel].map((l) => l.boundingBox()),
-    );
-    return Math.abs(m.y - q.y) < 40;
-  };
-  v.ok("window resized: the panel follows its menu", (await beside()) && (await level()));
   await shot("move-menu");
   await page.locator(`[data-conv-move="${id}"]:visible`).click();
   v.ok(
@@ -237,6 +221,15 @@ try {
   await page.locator("[data-menu-projects]").click();
   await area.locator("[data-project]").first().click();
   v.ok("dialog lists its chat", (await area.locator("[data-project-chat-row]").count()) === 1);
+  await area.locator("[data-project-chat-row]").click({ button: "right" });
+  v.ok(
+    "right click on its chat: the menu opens over the dialog",
+    await page.locator('#custom-context-menu [data-conv-action="supprimer"]').evaluate((e) => {
+      const b = e.getBoundingClientRect();
+      return e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+    }),
+  );
+  await page.keyboard.press("Escape");
   await shot("project");
   await page.setViewportSize({ width: 1280, height: 800 });
   v.ok(

@@ -39,7 +39,7 @@ const COQUE = (selRangee) => {
         railDroite: rail.getBoundingClientRect().right,
         railBord: getComputedStyle(rail).borderRightWidth,
         railPosition: getComputedStyle(rail).position,
-        railFond: getComputedStyle(rail).backgroundColor,
+        railFond: getComputedStyle(rail.firstElementChild).backgroundColor,
         feuilleGauche: feuille.getBoundingClientRect().left,
         feuilleFond: cs.backgroundColor,
         feuilleRayon: cs.borderTopLeftRadius,
@@ -93,7 +93,7 @@ try {
     v.ok('polices servies en 200', polices.length >= 2 && polices.every(([, s]) => s === 200), JSON.stringify(polices));
 
     // ── Coque, clair ──
-    const RANGEE = '[data-chat-row].bg-blue-600\\/20';
+    const RANGEE = '[data-chat-open][aria-current="page"]';
     let c = await page.evaluate(COQUE, RANGEE);
     v.ok('feuille flottante : marge et grand rayon', c.feuilleMarge === '10px' && c.feuilleRayon === '18px', JSON.stringify(c));
     v.ok('rail à même le fond : aucun bord', c.railBord === '0px', c.railBord);
@@ -176,7 +176,7 @@ try {
         const m = await pm.evaluate(() => {
             const rail = document.querySelector('aside.elpis-slide-panel');
             const feuille = rail.nextElementSibling;
-            return { marge: getComputedStyle(feuille).marginTop, rayon: getComputedStyle(feuille).borderTopLeftRadius, largeur: document.documentElement.scrollWidth, fenetre: innerWidth, fondRail: getComputedStyle(rail).backgroundColor };
+            return { marge: getComputedStyle(feuille).marginTop, rayon: getComputedStyle(feuille).borderTopLeftRadius, largeur: document.documentElement.scrollWidth, fenetre: innerWidth, fondRail: getComputedStyle(rail.firstElementChild).backgroundColor };
         });
         v.ok(`${nom} : feuille pleine page, sans défilement horizontal`, m.marge === '0px' && m.rayon === '0px' && m.largeur <= m.fenetre, JSON.stringify(m));
         v.ok(`${nom} : rail opaque quand il s'ouvre par-dessus`, !/rgba\(.*, 0\)|transparent/.test(m.fondRail), m.fondRail);

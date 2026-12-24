@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/css/compositor-animations.test.ts — les animations infinies pendant un tour (pastille du volet, éclat des libellés vivants) n'animent que transform et opacity ; la copie du libellé reste immobile sous la fenêtre qui glisse. */
+/** apps/frontend/test/css/compositor-animations.test.ts — les animations infinies pendant un tour (plume du volet, éclat des libellés vivants) n'animent que transform et opacity ; la copie du libellé reste immobile sous la fenêtre qui glisse. */
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -42,7 +42,7 @@ function decalage(animation: string, image: "from" | "to"): number {
 }
 
 describe("animations jouées par le compositeur", () => {
-  it.each(["elpis-run-dot", "mem-wave-fenetre", "mem-wave-copie"])(
+  it.each(["elpis-rail-feather", "mem-wave-fenetre", "mem-wave-copie"])(
     "%s : transform et opacity seulement",
     (animation) => {
       const props = proprietes(animation);

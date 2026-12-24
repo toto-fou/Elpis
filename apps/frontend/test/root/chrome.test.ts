@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/test/root/chrome.test.ts — couche commune de la racine : toasts (fusion des doublons, pause au survol et au focus), fenêtre de confirmation, de saisie et de choix, menu contextuel au clavier. */
-import { nextTick } from "vue";
+import { effectScope, nextTick } from "vue";
 import type { InjectionKey } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAnnouncer, createModal, createContextMenu, createToasts } from "../../src/app/root/chrome";
 import { CHROME_KEY } from "../../src/app/root/domain";
 import ChromeApp from "../../src/components/root/AppChrome.vue";
+import { closeOpenLayer } from "../../src/utils/layers";
 import { appelsDe, demonter, etat, monter } from "../chat/page/montage";
 
 beforeEach(() => {
@@ -293,12 +294,12 @@ describe("fenêtre", () => {
 describe("menu contextuel", () => {
   it("borné à la fenêtre, focus sur la première entrée, flèches et Fin", async () => {
     document.body.innerHTML =
-      '<div id="custom-context-menu"><button role="menuitem">a</button><button role="menuitem">b</button><button role="menuitem">c</button></div>';
-    const m = createContextMenu();
+      '<div id="custom-context-menu" role="menu"><button role="menuitem">a</button><button role="menuitem">b</button><button role="menuitem">c</button></div>';
+    const m = effectScope().run(createContextMenu)!;
     m.openContextMenu(new MouseEvent("contextmenu", { clientX: 99999, clientY: 99999 }), "file", {
       path: "x",
     });
-    expect(m.contextMenu.value.x).toBe(window.innerWidth - 210);
+    expect(m.contextMenu.value.x).toBe(window.innerWidth - 234);
     expect(m.contextMenu.value.y).toBe(window.innerHeight - 360);
     await nextTick();
     const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
@@ -307,7 +308,30 @@ describe("menu contextuel", () => {
     expect(document.activeElement).toBe(items[1]);
     m.onContextMenuKeydown(new KeyboardEvent("keydown", { key: "End" }));
     expect(document.activeElement).toBe(items[2]);
-    m.closeContextMenu();
+    // Escape closes it like any other layer.
+    expect(closeOpenLayer()).toBe(true);
     expect(m.contextMenu.value.isOpen).toBe(false);
+  });
+
+  it("opened by a button in the lower half, it grows above the button, which stays in sight", () => {
+    const m = effectScope().run(createContextMenu)!;
+    const button = document.body.appendChild(document.createElement("button"));
+    button.getBoundingClientRect = () => ({ left: 250, top: 700, bottom: 732 }) as DOMRect;
+    button.addEventListener("click", (e) => m.openContextMenu(e, "chat", { id: "c1" }));
+    button.click();
+    expect(m.contextMenu.value).toMatchObject({ x: 250, bottom: window.innerHeight - 700 });
+  });
+
+  it("by right click on a conversation, just beside the pointer, upwards from the lower half", () => {
+    const m = effectScope().run(createContextMenu)!;
+    const row = document.body.appendChild(document.createElement("p"));
+    row.addEventListener("contextmenu", (e) => m.openContextMenu(e, "chat", { id: "c1" }));
+    for (const [clientY, place] of [
+      [116, { x: 124, y: 120, bottom: null }],
+      [716, { x: 124, bottom: window.innerHeight - 712 }],
+    ] as const) {
+      row.dispatchEvent(new MouseEvent("contextmenu", { clientX: 120, clientY }));
+      expect(m.contextMenu.value).toMatchObject(place);
+    }
   });
 });

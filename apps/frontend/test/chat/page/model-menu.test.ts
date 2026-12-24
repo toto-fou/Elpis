@@ -353,10 +353,8 @@ describe("menu du modèle", () => {
       showInfoModal: ref(false),
       imgZoom: ref(null),
       showNotifPanel: ref(false),
-      pagesMenuOpen: ref(false),
       currentView: ref("chat"),
       handleModalCancel: () => undefined,
-      closeContextMenu: () => undefined,
     } as unknown as KeyboardState;
     const { onGlobalKeydown } = createKeyboard(s);
     document.body.innerHTML =

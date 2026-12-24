@@ -1,23 +1,18 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/page/accessibility.test.ts — composeur et volet au clavier et au lecteur d'écran : saisie en combobox, menus « / » et « @ » en listbox, boutons icônes nommés, rangée de conversation sans bouton imbriqué, garde de focus de « Détails ». */
+/** apps/frontend/test/chat/page/accessibility.test.ts — composeur au clavier et au lecteur d'écran : saisie en combobox, menus « / » et « @ » en listbox, boutons icônes nommés, garde de focus de « Détails ». */
 import { nextTick, ref } from "vue";
 import type { InjectionKey } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createKeyboard } from "../../../src/app/root/keyboard";
 import type { KeyboardState } from "../../../src/app/root/keyboard";
-import ChatSidebar from "../../../src/components/chat/page/ChatSidebar.vue";
 import ScrollDownButton from "../../../src/components/chat/page/ScrollDownButton.vue";
 import ComposerPins from "../../../src/components/chat/page/ComposerPins.vue";
 import SlashMenu from "../../../src/components/chat/page/SlashMenu.vue";
 import MentionMenu from "../../../src/components/chat/composer/MentionMenu.vue";
 import InputArea from "../../../src/components/chat/composer/InputArea.vue";
-import {
-  BAR_DOMAIN_KEY,
-  COMPOSER_DOMAIN_KEY,
-  CHAT_DOMAIN_KEY,
-} from "../../../src/features/chat/page/domains";
-import { appelsDe, barre, demonter, etat, monter, noms } from "./montage";
+import { COMPOSER_DOMAIN_KEY, CHAT_DOMAIN_KEY } from "../../../src/features/chat/page/domains";
+import { demonter, etat, monter } from "./montage";
 
 afterEach(demonter);
 
@@ -115,76 +110,6 @@ describe("boutons icônes", () => {
   });
 });
 
-describe("rangée de conversation", () => {
-  it("titre seul dans la rangée, actions au clic droit ; la conversation ouverte porte aria-current", () => {
-    const b = barre();
-    const hote = monter(ChatSidebar, [[cle(BAR_DOMAIN_KEY), b]]);
-    expect(hote.querySelectorAll('[role="button"] button').length).toBe(0);
-    const rangees = [...hote.querySelectorAll("[data-chat-row]")];
-    expect(rangees).toHaveLength(2);
-    const titres = rangees.map((r) => r.querySelector("[data-chat-open]") as HTMLButtonElement);
-    expect(titres.map((t) => t.getAttribute("aria-current"))).toEqual(["page", null]);
-    expect(hote.querySelectorAll('[data-chat-row] [aria-haspopup="menu"]').length).toBe(0);
-    titres[1]?.click();
-    titres[1]?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
-    expect(noms()).toEqual(["loadChat", "openContextMenu"]);
-  });
-
-  it("conversation en cours d'ouverture : seule sa ligne est marquée, l'ancienne perd son marquage", () => {
-    const b = barre({ openingChat: "c2" });
-    const hote = monter(ChatSidebar, [[cle(BAR_DOMAIN_KEY), b]]);
-    const lignes = [...hote.querySelectorAll<HTMLElement>("[data-chat-row]")];
-    const titres = lignes.map((r) => r.querySelector("[data-chat-open]") as HTMLButtonElement);
-    expect(titres.map((t) => t.getAttribute("aria-current"))).toEqual([null, "page"]);
-    expect(lignes.map((l) => l.className.includes("bg-blue-600/20"))).toEqual([false, true]);
-    b.openingChat = null;
-    return nextTick().then(() => {
-      expect(titres.map((t) => t.getAttribute("aria-current"))).toEqual(["page", null]);
-    });
-  });
-
-  it("appui du bouton principal de la souris : la lecture part, le clic ouvre ensuite", () => {
-    const b = barre();
-    const hote = monter(ChatSidebar, [[cle(BAR_DOMAIN_KEY), b]]);
-    const titre = hote.querySelectorAll<HTMLElement>("[data-chat-open]")[1]!;
-    const appui = (init: PointerEventInit): void =>
-      void titre.dispatchEvent(
-        new PointerEvent("pointerdown", { bubbles: true, isPrimary: true, pointerType: "mouse", ...init }),
-      );
-    appui({ button: 2 });
-    appui({ button: 0, ctrlKey: true });
-    appui({ button: 0, pointerType: "touch" });
-    expect(appelsDe("preloadChat")).toEqual([]);
-    appui({ button: 0 });
-    expect(appelsDe("preloadChat")).toEqual([["c2"]]);
-    titre.click();
-    expect(appelsDe("loadChat")).toEqual([["c2"]]);
-  });
-
-  it("appui sur le chat affiché, ou en mode sélection : aucune lecture", () => {
-    for (const [extra, ligne] of [
-      [{}, 0],
-      [{ chatSelectMode: true }, 1],
-    ] as const) {
-      const hote = monter(ChatSidebar, [[cle(BAR_DOMAIN_KEY), barre(extra)]]);
-      const titre = hote.querySelectorAll<HTMLElement>("[data-chat-open]")[ligne]!;
-      titre.dispatchEvent(
-        new PointerEvent("pointerdown", { bubbles: true, isPrimary: true, pointerType: "mouse", button: 0 }),
-      );
-      expect(appelsDe("preloadChat")).toEqual([]);
-      demonter();
-    }
-  });
-
-  it("mode sélection : le titre coche (aria-pressed), sans bouton d'actions", () => {
-    const b = barre({ chatSelectMode: true, chatSelected: ["c2"] });
-    const hote = monter(ChatSidebar, [[cle(BAR_DOMAIN_KEY), b]]);
-    const titres = [...hote.querySelectorAll("[data-chat-open]")];
-    expect(titres.map((t) => t.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
-    expect(hote.querySelectorAll('[data-chat-row] [aria-haspopup="menu"]').length).toBe(0);
-  });
-});
-
 describe("garde de focus des grandes fenêtres", () => {
   it("« Détails de l'exécution » ouvert compte comme une grande fenêtre (Tab piégé)", () => {
     const runDetails = ref<unknown>(null);
@@ -203,10 +128,8 @@ describe("garde de focus des grandes fenêtres", () => {
       showInfoModal: ref(false),
       imgZoom: ref(null),
       showNotifPanel: ref(false),
-      pagesMenuOpen: ref(false),
       currentView: ref("chat"),
       handleModalCancel: () => undefined,
-      closeContextMenu: () => undefined,
     } as unknown as KeyboardState;
     const { largeModalOpen } = createKeyboard(s);
     expect(largeModalOpen.value).toBe(false);

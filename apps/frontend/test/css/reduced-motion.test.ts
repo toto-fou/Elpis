@@ -226,7 +226,9 @@ describe("transitions nommées : jetons et mise en page", () => {
   });
 
   it("volets coulissants : seule la largeur d'un rail glisse, hors mouvement réduit ; rien d'autre n'anime la mise en page, dans aucune feuille", () => {
-    const regles = REGLES.filter((r) => /elpis-slide-panel|\.volet-/.test(r.selecteur));
+    const regles = REGLES.filter((r) =>
+      /elpis-slide-panel|\.(adm|elpis)-rail(?![\w-])|\.volet-/.test(r.selecteur),
+    );
     expect(regles.length).toBeGreaterThan(20);
     const glisse = /prefers-reduced-motion:\s*no-preference/;
     const largeurs: string[] = [];
@@ -236,7 +238,11 @@ describe("transitions nommées : jetons et mise en page", () => {
           expect(["opacity", "transform"], `${r.f} ${r.selecteur}`).toContain(p.trim());
       for (const v of declarations(r.corps, /^transition$/))
         for (const p of v.split(",").map((x) => x.trim().split(/\s+/)[0] ?? "")) {
-          if (p !== "width") expect(["opacity", "transform"], `${r.f} ${r.selecteur} : ${v}`).toContain(p);
+          if (p !== "width")
+            expect(
+              ["opacity", "transform", "translate", "visibility"],
+              `${r.f} ${r.selecteur} : ${v}`,
+            ).toContain(p);
           else {
             expect(
               r.contexte.some((c) => glisse.test(c)),
@@ -246,7 +252,7 @@ describe("transitions nommées : jetons et mise en page", () => {
           }
         }
     }
-    expect(largeurs).toEqual(["aside.elpis-slide-panel { width var(--duree-longue) var(--courbe-volet) }"]);
+    expect(largeurs).toEqual(["aside.adm-rail { width var(--duree-longue) var(--courbe-volet) }"]);
   });
 
   it("volet : la racine s'estompe, ses enfants glissent hors mouvement réduit, la sortie plus courte que l'entrée", () => {
@@ -277,7 +283,7 @@ describe("transitions nommées : jetons et mise en page", () => {
       "transform var(--volet-duree) var(--courbe-volet)",
     ]);
     expect(declarations(corps(".volet-enter-from > .volet-contenu", glisse), /^transform$/)).toEqual([
-      "translateX(var(--volet-decalage, 1.5rem))",
+      "translateX(-1.5rem)",
     ]);
   });
 
@@ -287,7 +293,7 @@ describe("transitions nommées : jetons et mise en page", () => {
         (r) => r.f === "css/style.css" && r.selecteur.split(",").some((s) => s.trim() === selecteur),
       );
     const glisse = /prefers-reduced-motion:\s*no-preference/;
-    for (const selecteur of [".volet-leave-active", ".elpis-ligne-leave-active.elpis-ligne-leave-active"]) {
+    for (const selecteur of [".volet-leave-active", ".elpis-ligne-leave-active"]) {
       const opacites = de(selecteur)
         .filter((r) => r.contexte.length === 0)
         .flatMap((r) => declarations(r.corps, /^opacity$/));

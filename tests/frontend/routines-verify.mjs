@@ -197,7 +197,7 @@ try {
     await bell.click();
     await page.waitForTimeout(500);
     ok('notifications : le récap liste les routines', await page.locator('.elpis-notif-pop').innerText().then(t => /Veille quotidienne/.test(t) && /Ancienne/.test(t)));
-    await page.locator('.elpis-notif-pop [role="button"]', { hasText: 'Ancienne' }).first().click();
+    await page.locator('.elpis-rail-notif', { hasText: 'Ancienne' }).first().click();
     await page.waitForTimeout(700);
     ok('notifications : routine supprimée → message explicite', /Routine introuvable/.test(await page.locator('body').innerText()));
 

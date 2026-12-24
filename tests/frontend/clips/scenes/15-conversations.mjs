@@ -86,7 +86,7 @@ export default {
                 await page.locator('input[placeholder="Rechercher un chat…"]').waitFor();
                 await pause(300);
                 await page.locator('input[placeholder="Rechercher un chat…"]').pressSequentially('messagerie', { delay: 40 });
-                await page.getByText('Résultats', { exact: true }).waitFor();
+                await ligne(page, 'Budget formation 2027').waitFor({ state: 'detached' });
                 await pause(400);
                 await ligne(page, 'Migration de la messagerie').click();
                 await page.getByText('Qui faut-il prévenir avant ?').waitFor();
@@ -169,7 +169,7 @@ export default {
             async jouer({ page }, { pause }) {
                 await pause(300);
                 await page.locator('aside button[title="Sélectionner"]').click();
-                await page.getByText('0 sélectionné(s)').waitFor();
+                await page.getByText('0 sélectionné').waitFor();
                 await pause(400);
                 await ligne(page, 'Appel d\'offres photocopieurs').click();
                 await pause(200);
@@ -177,7 +177,7 @@ export default {
                 await pause(200);
                 await ligne(page, 'Accueil des nouveaux arrivants').click();
                 await pause(400);
-                await page.locator('aside button', { hasText: 'Archiver (3)' }).click();
+                await page.locator('.elpis-rail-bulk button', { hasText: 'Archiver' }).click();
                 await page.locator('.elpis-toast', { hasText: '3 conversation(s) archivée(s)' }).waitFor();
                 await ligne(page, 'Accueil des nouveaux arrivants').waitFor({ state: 'detached' });
                 await pause(400);

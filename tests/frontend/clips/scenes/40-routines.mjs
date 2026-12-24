@@ -11,8 +11,7 @@ import { ouvrirPlateau, revenirAuDepart } from '../lib/tournage.mjs';
 const PAGE = '.elpis-routines-page';
 const EN_COURS = 'button[title="Arrêter la génération"]';
 const RUN = '[data-run-row]';
-/** L'entrée « Routines » du volet déployé (le rail réduit porte le même titre). */
-const ENTREE_ROUTINES = 'button[title="Routines"].w-full:visible';
+const ENTREE_ROUTINES = 'button[title="Routines"]:visible';
 /** Volet réduit : la vue d'une routine seule, sous l'en-tête de la page. */
 const CADRE_VUE = [368, 64, 912, 570];
 

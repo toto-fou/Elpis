@@ -120,10 +120,8 @@ describe("quick open closed by Échap from anywhere", () => {
       showInfoModal: ref(false),
       imgZoom: ref(null),
       showNotifPanel: ref(false),
-      pagesMenuOpen: ref(false),
       currentView: ref("editor"),
       handleModalCancel: () => undefined,
-      closeContextMenu: () => undefined,
     } as unknown as KeyboardState;
     createKeyboard(s).onGlobalKeydown(new KeyboardEvent("keydown", { key: "Escape" }));
     expect(visible.value).toBe(false);

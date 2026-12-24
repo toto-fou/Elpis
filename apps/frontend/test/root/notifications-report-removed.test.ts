@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/root/notifications-report-removed.test.ts — une notification « daily_report » gardée d'une version antérieure : icône et couleur par défaut, un clic la marque lue, sans lien, sans toast ni erreur. */
+/** apps/frontend/test/root/notifications-report-removed.test.ts — une notification « daily_report » gardée d'une version antérieure : icône par défaut, un clic la marque lue, sans lien, sans toast ni erreur. */
 import { ref } from "vue";
 import { describe, expect, it } from "vitest";
 
-import { createNotifications, notifColor, notifIcon } from "../../src/app/root/notifications";
+import { createNotifications, notifIcon } from "../../src/app/root/notifications";
 import type { Notification } from "../../src/app/root/notifications";
 import { faireClient, json } from "../aides";
 
@@ -19,9 +19,8 @@ const ANCIENNE: Notification = {
 };
 
 describe("notification d'un rapport quotidien retiré", () => {
-  it("icône et couleur d'une notification ordinaire", () => {
+  it("icône d'une notification ordinaire", () => {
     expect(notifIcon(ANCIENNE.kind)).toBe(notifIcon("routine_ok"));
-    expect(notifColor(ANCIENNE.kind)).toBe(notifColor("routine_ok"));
   });
 
   it("un clic la marque lue, sans navigation ni toast", async () => {

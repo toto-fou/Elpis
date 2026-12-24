@@ -776,7 +776,6 @@ export function createGeneration(c: ChatCore, session: SessionManager) {
     l.stopThinkFlush();
     l.stopPreContentFlush();
     l.stopStreamFlush();
-    l.cancelPendingChatSearch();
     cancelCompression();
     l.cancelAllToolStreams();
     const rest = f.streamBuf;

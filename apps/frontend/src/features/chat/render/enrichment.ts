@@ -340,7 +340,7 @@ function fallbackCodeBlock(pre: HTMLElement, rawText: string, label: string): vo
   const header = document.createElement("div");
   header.className = "code-header flex justify-between items-center px-3 py-1.5";
   const hdrSpan = document.createElement("span");
-  hdrSpan.className = "text-xs font-bold text-gray-400 font-mono";
+  hdrSpan.className = "text-xs font-bold font-mono";
   hdrSpan.textContent = label;
   header.appendChild(hdrSpan);
   const btn = createCopyButton(rawText);

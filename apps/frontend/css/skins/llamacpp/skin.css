@@ -1,34 +1,28 @@
 /* SPDX-License-Identifier: MIT */
 /* ============================================================================
- *  Skin « llama.cpp WebUI »
+ *  "llama.cpp WebUI" skin
  * ----------------------------------------------------------------------------
- *  Reproduit l'apparence du WebUI officiel de llama-server : monochrome
- *  (gris purs, zéro couleur de marque), rayon 10px, colonne de lecture
- *  centrée ~768px, bulles côté UTILISATEUR seulement, assistant pleine
- *  largeur sans bulle, zone de saisie en carte arrondie, scrollbars fines.
- *  Spec : docs/llama-cpp-webui-skin.md.
+ *  The look of the official WebUI of llama-server: monochrome (pure greys, no
+ *  brand colour), 10px radius, reading column centred at about 768px, bubbles
+ *  on the USER side only, full-width assistant without a bubble, composer as a
+ *  rounded card, thin scrollbars. Spec: docs/llama-cpp-webui-skin.md.
  *
- *  Tout est scopé sous ``body.elpis-skin-llamacpp`` → fichier 100% inerte
- *  tant que la classe n'est pas posée (cf. _applyAppSkin, app-settings.js).
+ *  Everything is scoped under ``body.elpis-skin-llamacpp``. Two levers:
+ *    1. The BASE TOKENS (--surface, --text-*, --border, --app-bg, --prose-*,
+ *       --radius…) recolour the WHOLE application through the bridge.
+ *    2. LAYOUT overrides (rooted, never a bare utility).
  *
- *  Deux leviers :
- *    1. REDÉFINITION DES TOKENS de base (--surface, --text-*, --border,
- *       --app-bg, --prose-*, --radius…) → recolore TOUTE l'app via le
- *       bridge token de style.css, sans nouveau sélecteur.
- *    2. SURCHARGES DE LAYOUT (enracinées, jamais d'utilitaire nu) pour la
- *       refonte de mise en page propre au look llama.cpp.
- *
- *  Décisions :
- *    - On garde le ROUGE destructif et les couleurs d'état fonctionnelles
- *      (jauge KV, item actif bleu en sombre) — cf. spec §1/§5.
- *    - Les blocs de code restent sombres (thème highlight.js github-dark) ;
- *      on neutralise juste l'entourage. Déviation assumée vs §12.
- *    - La colonne fixe 768px neutralise le réglage chat_width (cf. §17).
+ *  Decisions:
+ *    - Destructive RED and functional state colours stay (KV gauge, active item
+ *      in blue in dark): spec §1/§5.
+ *    - Code blocks stay dark (github-dark theme of highlight.js), only their
+ *      surroundings turn neutral: a deliberate departure from §12.
+ *    - The fixed 768px column overrides the chat_width setting (§17).
  * ========================================================================== */
 
-/* ───────────────────────────── TOKENS — CLAIR ───────────────────────────── */
+/* ───────────────────────────── TOKENS — LIGHT ───────────────────────────── */
 body.elpis-skin-llamacpp {
-    /* Palette llama.cpp (référence, réutilisée par les règles de layout) */
+    /* llama.cpp palette (reference, used again by the layout rules) */
     --lc-background: oklch(1 0 0);
     --lc-foreground: oklch(0.145 0 0);
     --lc-card: oklch(1 0 0);
@@ -38,7 +32,6 @@ body.elpis-skin-llamacpp {
     --lc-muted: oklch(0.97 0 0);
     --lc-muted-foreground: oklch(0.556 0 0);
     --lc-accent: oklch(0.95 0 0);
-    --lc-destructive: oklch(0.577 0.245 27.325);
     --lc-border: oklch(0.875 0 0);
     --lc-input: oklch(0.92 0 0);
     --lc-ring: oklch(0.708 0 0);
@@ -48,19 +41,17 @@ body.elpis-skin-llamacpp {
     --lc-sidebar-primary: oklch(0.205 0 0);
     --lc-sidebar-primary-foreground: oklch(0.985 0 0);
     --lc-sidebar-accent: oklch(0.95 0 0);
-    --lc-sidebar-accent-foreground: oklch(0.205 0 0);
     --lc-sidebar-border: oklch(0.922 0 0);
 
-    /* Rayons (échelle dérivée REDÉFINIE ici : --radius-lg etc. sont calculés
-       au point de DÉCLARATION ; il faut donc les re-déclarer sous le skin
-       pour qu'ils suivent le nouveau --radius). */
+    /* Radii: the derived scale (--radius-lg…) is computed where it is DECLARED,
+       so it is declared again under the skin to follow the new --radius. */
     --radius:    0.625rem;                   /* 10px */
     --radius-sm: calc(var(--radius) - 4px);
     --radius-md: calc(var(--radius) - 2px);
     --radius-lg: var(--radius);
     --radius-xl: calc(var(--radius) + 4px);  /* 14px */
 
-    /* Remap des tokens de base de l'app → palette llama.cpp (clair) */
+    /* Base tokens of the application → llama.cpp palette (light) */
     --app-bg:       oklch(0.97 0 0);
     --surface:      var(--lc-card);
     --surface-2:    var(--lc-secondary);
@@ -75,7 +66,7 @@ body.elpis-skin-llamacpp {
     --text-700: oklch(0.27 0 0);
     --text-600: var(--lc-muted-foreground);
     --text-500: var(--lc-muted-foreground);
-    --text-400: oklch(0.556 0 0);     /* AA ~4.6:1 sur blanc (ex-0.65, ~3:1) */
+    --text-400: oklch(0.556 0 0);     /* about 4.6:1 on white */
     --text-max: var(--lc-foreground);
     --prose-body:       oklch(0.27 0 0);
     --prose-heading:    var(--lc-foreground);
@@ -86,12 +77,11 @@ body.elpis-skin-llamacpp {
     --code-inline-fg:     var(--lc-foreground);
     --code-inline-border: var(--lc-border);
 
-    /* ── Familles sémantiques (correctif skins) : accent/warn/rôle → GRIS
-       via le bridge de style.css. Le VERT (--ok-*) garde ses défauts :
-       llama.cpp conserve les couleurs PORTEUSES DE SENS (états). Les
-       nuances intermédiaires (300/400/500) restent énumérées plus bas :
-       texte → muted-foreground mais bordures → --lc-border, un token ne
-       peut pas porter les deux. */
+    /* ── Semantic families: accent/warn/role → GREY through the bridge. GREEN
+       (--ok-*) keeps its defaults: llama.cpp keeps the colours that CARRY A
+       MEANING (states). The middle shades (300/400/500) are listed below:
+       text → muted-foreground but borders → --lc-border, one token cannot
+       carry both. */
     --accent:             var(--lc-primary);
     --accent-strong:      var(--lc-primary);
     --accent-fg:          var(--lc-primary-foreground);
@@ -124,11 +114,11 @@ body.elpis-skin-llamacpp {
     --rail-active-bg:    var(--lc-sidebar-accent);
     --rail-input-bg:     var(--lc-card);
     --rail-input-border: var(--lc-border);
-    --rail-ok:           #059669;            /* vert état lisible sur clair */
+    --rail-ok:           #059669;            /* state green, readable on light */
     --rail-ok-strong:    #047857;
 }
 
-/* ───────────────────────────── TOKENS — SOMBRE ──────────────────────────── */
+/* ───────────────────────────── TOKENS — DARK ────────────────────────────── */
 body.elpis-skin-llamacpp.elpis-app-dark {
     --lc-background: oklch(0.16 0 0);
     --lc-foreground: oklch(0.985 0 0);
@@ -139,17 +129,15 @@ body.elpis-skin-llamacpp.elpis-app-dark {
     --lc-muted: oklch(0.269 0 0);
     --lc-muted-foreground: oklch(0.708 0 0);
     --lc-accent: oklch(0.269 0 0);
-    --lc-destructive: oklch(0.704 0.191 22.216);
     --lc-border: oklch(1 0 0 / 14%);
     --lc-input: oklch(1 0 0 / 16%);
     --lc-ring: oklch(0.556 0 0);
     --lc-sidebar: oklch(0.19 0 0);
     --lc-sidebar-foreground: oklch(0.985 0 0);
     --lc-sidebar-muted: oklch(0.708 0 0);
-    --lc-sidebar-primary: oklch(0.488 0.243 264.376);   /* ⚠️ bleu : item actif en sombre */
+    --lc-sidebar-primary: oklch(0.488 0.243 264.376);   /* ⚠️ blue: active item in dark */
     --lc-sidebar-primary-foreground: oklch(0.985 0 0);
     --lc-sidebar-accent: oklch(0.269 0 0);
-    --lc-sidebar-accent-foreground: oklch(0.985 0 0);
     --lc-sidebar-border: oklch(1 0 0 / 10%);
 
     --app-bg:       var(--lc-background);
@@ -166,7 +154,7 @@ body.elpis-skin-llamacpp.elpis-app-dark {
     --text-700: oklch(0.90 0 0);
     --text-600: var(--lc-muted-foreground);
     --text-500: oklch(0.708 0 0);
-    --text-400: oklch(0.655 0 0);   /* éclairci 2026-09-07 : 4,3:1 mesuré à 10px */
+    --text-400: oklch(0.655 0 0);   /* 4.3:1 measured at 10px */
     --text-max: oklch(1 0 0);
     --prose-body:       oklch(0.90 0 0);
     --prose-heading:    var(--lc-foreground);
@@ -177,13 +165,13 @@ body.elpis-skin-llamacpp.elpis-app-dark {
     --code-inline-fg:     oklch(0.875 0 0);
     --code-inline-border: oklch(1 0 0 / 10%);
 
-    /* Rail sombre : vert état éclairci. Le reste suit les --lc-* redéfinis. */
+    /* Dark rail: lighter state green. The rest follows the --lc-* set above. */
     --rail-ok:        #34d399;
     --rail-ok-strong: #6ee7b7;
 }
 
-/* ===== MONOCHROME — généré : neutralise tous les accents (sauf red/rose) ===== */
-  /* fonds accent clairs/translucides → muted */
+/* ===== MONOCHROME — generated: turns every accent neutral (except red/rose) ===== */
+  /* light or translucent accent backgrounds → muted */
 body.elpis-skin-llamacpp .bg-amber-500\/10,
 body.elpis-skin-llamacpp .bg-amber-500\/15,
 body.elpis-skin-llamacpp .bg-amber-500\/20,
@@ -194,7 +182,6 @@ body.elpis-skin-llamacpp .bg-blue-500\/10,
 body.elpis-skin-llamacpp .bg-blue-500\/20,
 body.elpis-skin-llamacpp .bg-blue-500\/40,
 body.elpis-skin-llamacpp .bg-blue-500\/5,
-body.elpis-skin-llamacpp .bg-blue-600\/20,
 body.elpis-skin-llamacpp .bg-indigo-100,
 body.elpis-skin-llamacpp .bg-indigo-50,
 body.elpis-skin-llamacpp .bg-orange-500\/10,
@@ -209,10 +196,10 @@ body.elpis-skin-llamacpp .bg-violet-100,
 body.elpis-skin-llamacpp .bg-violet-50,
 body.elpis-skin-llamacpp .bg-yellow-500\/10 { background-color: var(--lc-muted) !important; }
 
-  /* fonds accent moyens → accent */
+  /* medium accent backgrounds → accent */
 body.elpis-skin-llamacpp .bg-blue-300 { background-color: var(--lc-accent) !important; }
 
-  /* fonds pleins (boutons) → primary + texte lisible */
+  /* solid backgrounds (buttons) → primary + readable text */
 body.elpis-skin-llamacpp .bg-amber-400,
 body.elpis-skin-llamacpp .bg-amber-500,
 body.elpis-skin-llamacpp .bg-amber-600,
@@ -230,7 +217,7 @@ body.elpis-skin-llamacpp .bg-purple-700,
 body.elpis-skin-llamacpp .bg-teal-500,
 body.elpis-skin-llamacpp .bg-violet-600 { background-color: var(--lc-primary) !important; color: var(--lc-primary-foreground) !important; }
 
-  /* textes accent clairs → muted-foreground */
+  /* light accent texts → muted-foreground */
 body.elpis-skin-llamacpp .text-amber-300,
 body.elpis-skin-llamacpp .text-amber-400,
 body.elpis-skin-llamacpp .text-blue-300\/80,
@@ -253,7 +240,7 @@ body.elpis-skin-llamacpp .text-violet-500,
 body.elpis-skin-llamacpp .text-yellow-400,
 body.elpis-skin-llamacpp .text-yellow-500 { color: var(--lc-muted-foreground) !important; }
 
-  /* textes accent foncés → foreground */
+  /* dark accent texts → foreground */
 body.elpis-skin-llamacpp .text-amber-800,
 body.elpis-skin-llamacpp .text-amber-900,
 body.elpis-skin-llamacpp .text-blue-600\/70,
@@ -271,7 +258,7 @@ body.elpis-skin-llamacpp .text-violet-600,
 body.elpis-skin-llamacpp .text-violet-700,
 body.elpis-skin-llamacpp .text-violet-900\/70 { color: var(--lc-foreground) !important; }
 
-  /* bordures accent → border */
+  /* accent borders → border */
 body.elpis-skin-llamacpp .border-amber-300,
 body.elpis-skin-llamacpp .border-amber-400,
 body.elpis-skin-llamacpp .border-amber-500\/30,
@@ -301,7 +288,7 @@ body.elpis-skin-llamacpp .border-violet-200\/60,
 body.elpis-skin-llamacpp .border-yellow-500,
 body.elpis-skin-llamacpp .outline-blue-400 { border-color: var(--lc-border) !important; }
 
-  /* anneaux accent → ring */
+  /* accent rings → ring */
 body.elpis-skin-llamacpp .ring-amber-400,
 body.elpis-skin-llamacpp .ring-amber-500,
 body.elpis-skin-llamacpp .ring-blue-500\/20,
@@ -310,32 +297,25 @@ body.elpis-skin-llamacpp .ring-blue-500\/60,
 body.elpis-skin-llamacpp .ring-indigo-500,
 body.elpis-skin-llamacpp .ring-purple-500 { --tw-ring-color: var(--lc-ring) !important; }
 
-  /* stops de dégradé accent → gris foncé (texte blanc lisible) */
-body.elpis-skin-llamacpp .from-blue-500,
-body.elpis-skin-llamacpp .to-indigo-400,
-body.elpis-skin-llamacpp .to-indigo-500,
-body.elpis-skin-llamacpp .to-indigo-600,
-body.elpis-skin-llamacpp .to-purple-600 { --tw-gradient-from: #2e2e2e !important; --tw-gradient-to: #1c1c1c !important; --tw-gradient-stops: #2e2e2e, #1c1c1c !important; }
 
-  /* accent-color (range/checkbox) → primary (accent-blue-600 : via bridge) */
+  /* accent-color (range/checkbox) → primary (accent-blue-600: through the bridge) */
 body.elpis-skin-llamacpp .accent-purple-500,
 body.elpis-skin-llamacpp .accent-purple-600 { accent-color: var(--lc-primary) !important; }
 
-
-/* ════════════════════════ DIRECTION ARTISTIQUE (formes) ═════════════════════
- *  Au-delà des couleurs : on prend toute la DA (rayons, ombres, dégradés,
- *  valeurs arbitraires) pour le look « shadcn / llama.cpp » plat et arrondi.
+/* ════════════════════════════ ART DIRECTION (shapes) ═══════════════════════
+ *  Beyond colours: radii, shadows, gradients and arbitrary values follow the
+ *  flat, rounded look of shadcn and llama.cpp.
  * ========================================================================== */
 
-/* Rayons : échelle llama.cpp (base 10px) normalisée sur toute l'app.
- * rounded-full conservé (avatars, pastilles, toggles, switches). */
+/* Radii: the llama.cpp scale (base 10px) over the whole application.
+ * rounded-full stays (avatars, dots, toggles). */
 body.elpis-skin-llamacpp .rounded     { border-radius: var(--radius-sm) !important; }
 body.elpis-skin-llamacpp .rounded-md  { border-radius: var(--radius-md) !important; }
 body.elpis-skin-llamacpp .rounded-lg  { border-radius: var(--radius-lg) !important; }
 body.elpis-skin-llamacpp .rounded-xl  { border-radius: var(--radius-lg) !important; }
 body.elpis-skin-llamacpp .rounded-2xl { border-radius: var(--radius-xl) !important; }
 
-/* Ombres : llama.cpp est PLAT → on atténue fortement (pas de halos). */
+/* Shadows: llama.cpp is FLAT, they are strongly toned down (no halos). */
 body.elpis-skin-llamacpp .shadow-sm,
 body.elpis-skin-llamacpp .shadow,
 body.elpis-skin-llamacpp .shadow-md   { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important; }
@@ -346,36 +326,33 @@ body.elpis-skin-llamacpp.elpis-app-dark .shadow-lg,
 body.elpis-skin-llamacpp.elpis-app-dark .shadow-xl,
 body.elpis-skin-llamacpp.elpis-app-dark .shadow-2xl { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45) !important; }
 
-/* Valeurs arbitraires : le navy du rail et le bg-[#f8fafc] admin ont disparu
- * du markup (tokens --rail-* + bg-slate-50 bridgé).
- * On NE touche PAS les arbitraires #1e1e1e/#252526/#3c3c3c (chrome Monaco). */
+/* The arbitrary #1e1e1e/#252526/#3c3c3c stay: they are Monaco's. */
 body.elpis-skin-llamacpp .bg-\[rgba\(255\2c 255\2c 255\2c 0\.05\)\],
 body.elpis-skin-llamacpp .bg-\[rgba\(255\2c 255\2c 255\2c 0\.08\)\] { background-color: var(--lc-accent) !important; }
 
-/* Inputs / selects : forme outline arrondie cohérente. */
+/* Inputs and selects: the same rounded outline. */
 body.elpis-skin-llamacpp input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
 body.elpis-skin-llamacpp textarea,
 body.elpis-skin-llamacpp select { border-radius: var(--radius-md); }
 
-/* Anneau de focus : on monochrome UNIQUEMENT les ring (box-shadow, via le
- * bucket --tw-ring-color du bloc généré). On NE force PLUS ``outline-color``
- * globalement : ``outline-none`` de Tailwind = un outline 2px TRANSPARENT, et
- * le forcer en gris faisait apparaître une « box » visible autour du textarea
- * au focus (bug). Les focus pertinents passent par les ring, déjà grisés. */
+/* Focus ring: ONLY the rings turn grey (box-shadow, through --tw-ring-color in
+ * the generated block). ``outline-color`` is not forced: ``outline-none`` of
+ * Tailwind is a TRANSPARENT 2px outline, which would show as a box around the
+ * textarea. */
 
-/* ════════════════════════════ LAYOUT / RELAYOUT ═════════════════════════════
- *  Sélecteurs ENRACINÉS uniquement (jamais d'utilitaire nu) pour ne pas
- *  toucher l'éditeur Monaco ni les autres surfaces hors chat.
+/* ════════════════════════════════ LAYOUT ════════════════════════════════════
+ *  ROOTED selectors only (never a bare utility): neither Monaco nor anything
+ *  outside the chat is touched.
  * ========================================================================== */
 
-/* §A — Colonne de lecture centrée ~768px. Le :style inline (maxWidth) bat le
- * CSS sans !important → on force. Neutralise volontairement chat_width. */
+/* §A — Reading column centred at about 768px. The inline max-width needs an
+ * !important to be beaten: chat_width is overridden on purpose. */
 body.elpis-skin-llamacpp .elpis-chat-col,
 body.elpis-skin-llamacpp .elpis-compose-col { max-width: 48rem !important; }
 
-/* §7 — Bulle UTILISATEUR (à droite) / assistant pleine largeur sans bulle.
- * La rangée = ``.flex.gap-4`` avec avatar (.shrink-0) + contenu (.flex-1).
- * On masque l'avatar côté user et on transforme le contenu en pill. */
+/* §7 — USER bubble on the right, full-width assistant without a bubble. The row
+ * is ``.flex.gap-4``: avatar (.shrink-0), content (.flex-1). On the user side
+ * the avatar goes and the content becomes a pill. */
 body.elpis-skin-llamacpp .elpis-msg-user > .shrink-0 { display: none; }
 body.elpis-skin-llamacpp .elpis-msg-user > .flex-1 {
     flex: 0 1 auto;
@@ -388,16 +365,15 @@ body.elpis-skin-llamacpp .elpis-msg-user > .flex-1 {
 }
 body.elpis-skin-llamacpp .elpis-msg-assistant > .flex-1 { background: transparent; }
 
-/* §9 — Zone de saisie : carte arrondie 14px, bordure --input, ombre douce.
- * Le textarea interne est déjà transparent/sans bordure (rien à faire). */
+/* §9 — Composer: rounded 14px card, --input border, soft shadow. */
 body.elpis-skin-llamacpp .elpis-compose-card {
     background: var(--lc-card) !important;
     border-color: var(--lc-input) !important;
     border-radius: var(--radius-xl) !important;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.05) !important;
 }
-/* Bouton envoyer = --primary plein (scopé à la carte pour ne pas toucher les
- * autres boutons bleus de l'app). Le bouton stop reste rouge (destructif). */
+/* Send button = solid --primary (scoped to the card, other blue buttons stay).
+ * The stop button stays red (destructive). */
 body.elpis-skin-llamacpp .elpis-compose-card .bg-blue-600 {
     background-color: var(--lc-primary) !important;
     color: var(--lc-primary-foreground) !important;
@@ -407,25 +383,17 @@ body.elpis-skin-llamacpp .elpis-compose-card .hover\:bg-blue-700:hover {
     filter: brightness(1.15);
 }
 
-/* §5 — Sidebar : couleurs pilotées par les tokens --rail-* (bloc tokens
- * ci-dessus) via la section rail de style.css. Restent ici les SIGNATURES
- * llama.cpp que les tokens ne peuvent pas porter : bouton « Nouveau chat »
- * en --sidebar-primary (s'INVERSE en sombre) et item actif BLEU en sombre
- * (seule couleur du skin, cf. spec §5). */
-body.elpis-skin-llamacpp aside.elpis-slide-panel .bg-blue-700 {
-    background-color: var(--lc-sidebar-primary) !important;
-    color: var(--lc-sidebar-primary-foreground) !important;
-}
-body.elpis-skin-llamacpp aside.elpis-slide-panel .hover\:bg-blue-600:hover {
-    background-color: var(--lc-sidebar-primary) !important;
-    filter: brightness(1.25);
-}
-body.elpis-skin-llamacpp.elpis-app-dark aside.elpis-slide-panel .bg-blue-600\/20 {
-    background-color: var(--lc-sidebar-primary) !important;
-    color: var(--lc-sidebar-primary-foreground) !important;
+/* §5 — Sidebar: colours come from the --rail-* tokens above. Left here, what
+ * tokens cannot carry: "New chat" in --sidebar-primary (inverted in dark) and
+ * the open item in blue in dark, the only colour of this skin (spec §5). */
+body.elpis-skin-llamacpp .elpis-rail-new,
+body.elpis-skin-llamacpp.elpis-app-dark .elpis-rail-row[aria-current] {
+    --rail-icon: currentColor;
+    background-color: var(--lc-sidebar-primary);
+    color: var(--lc-sidebar-primary-foreground);
 }
 
-/* §8 — Bloc « thinking » repliable (hook existant [data-think]). */
+/* §8 — Folding thinking block ([data-think]). */
 body.elpis-skin-llamacpp [data-think] {
     background: var(--lc-muted);
     border: 1px solid var(--lc-border);
@@ -436,18 +404,17 @@ body.elpis-skin-llamacpp [data-think] {
 body.elpis-skin-llamacpp [data-think] [class*="text-violet"] { color: var(--lc-muted-foreground) !important; }
 body.elpis-skin-llamacpp [data-think] [class*="border-violet"] { border-color: var(--lc-border) !important; }
 
-/* §12 — Blocs de code : laissés sombres ; on harmonise juste le rayon. */
+/* §12 — Code blocks: left dark, only their radius follows. */
 body.elpis-skin-llamacpp .code-wrapper { border-radius: var(--radius-md); }
 
-/* §10 — Drag-over : remplace le voile bleu (style inline) par un voile gris. */
+/* §10 — Drag-over: a grey veil instead of the blue one (inline style). */
 body.elpis-skin-llamacpp .elpis-dragover { background: color-mix(in oklab, var(--lc-foreground) 7%, transparent) !important; }
 body.elpis-skin-llamacpp .elpis-dragover .border-blue-500 { border-color: var(--lc-ring) !important; }
 
-/* §11 — Primitives : sliders/checkbox suivent ``body { accent-color }``
- * (→ --accent = --lc-primary via le bridge). Règle dédiée retirée. */
+/* §11 — Sliders and checkboxes follow ``body { accent-color }`` (--accent = --lc-primary). */
 
-/* §14 — Scrollbars « signature » : fines (6px), invisibles au repos, grises au
- * survol du conteneur. Surclasse les scrollbars de base par spécificité. */
+/* §14 — Signature scrollbars: thin (6px), invisible at rest, grey when their
+ * container is hovered. */
 body.elpis-skin-llamacpp * { scrollbar-width: thin; scrollbar-color: transparent transparent; }
 body.elpis-skin-llamacpp *:hover { scrollbar-color: color-mix(in oklab, var(--lc-muted-foreground) 40%, transparent) transparent; }
 body.elpis-skin-llamacpp *::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -456,50 +423,33 @@ body.elpis-skin-llamacpp *::-webkit-scrollbar-thumb { background: transparent; b
 body.elpis-skin-llamacpp *:hover::-webkit-scrollbar-thumb { background: color-mix(in oklab, var(--lc-muted-foreground) 35%, transparent); }
 body.elpis-skin-llamacpp *::-webkit-scrollbar-thumb:hover { background: color-mix(in oklab, var(--lc-muted-foreground) 55%, transparent); }
 
-/* ═══════════════════ COULEURS D'ÉTAT (statuts) — Routines ═══════════════════
- *  llama.cpp garde les couleurs PORTEUSES DE SENS (cf. spec §1/§5). Un statut
- *  doit rester lisible « d'un coup d'œil » : succès=vert, en cours=bleu,
- *  orphelin=ambre, erreur=rouge.
+/* ═══════════════════════ STATE COLOURS — Routines ═══════════════════════════
+ *  llama.cpp keeps the colours that CARRY A MEANING (spec §1/§5). A status is
+ *  read at a glance: success=green, running=blue, orphan=amber, error=red.
  *
- *  - Le VERT (emerald/green) est désormais conservé GLOBALEMENT (retiré du bloc
- *    monochrome) : dans cette app il ne sert qu'aux états (actif/ok/en ligne).
- *  - Le ROUGE (erreur) n'a jamais été grisé (destructif).
- *  - Le BLEU (en cours) et l'AMBRE (orphelin) sont décoratifs ailleurs → on ne
- *    les ressort QUE sur la page Routines (.elpis-routines-page), pour ne pas
- *    casser le monochrome du reste de l'app. Spécificité 0,3,1 > généré 0,2,1.
+ *  GREEN is kept everywhere: it only serves states here. RED was never turned
+ *  grey. BLUE and AMBER are decoration elsewhere: they come back ONLY on the
+ *  Routines page (.elpis-routines-page).
  * ========================================================================== */
-/* « En cours » — badge + point + libellé bleus */
+/* "Running": blue badge, dot and label */
 body.elpis-skin-llamacpp .elpis-routines-page .bg-blue-100  { background-color: #dbeafe !important; }
 body.elpis-skin-llamacpp .elpis-routines-page .bg-blue-500  { background-color: #3b82f6 !important; }
 body.elpis-skin-llamacpp .elpis-routines-page .text-blue-700 { color: #1d4ed8 !important; }
 body.elpis-skin-llamacpp .elpis-routines-page .text-blue-600 { color: #2563eb !important; }
-/* « Orphelin / interrompu » — badge ambre */
+/* "Orphan / interrupted": amber badge */
 body.elpis-skin-llamacpp .elpis-routines-page .bg-amber-100  { background-color: #fef3c7 !important; }
 body.elpis-skin-llamacpp .elpis-routines-page .text-amber-700 { color: #b45309 !important; }
 
-/* ⚠ Les six règles ci-dessus n'avaient AUCUN gate : en mode sombre elles
-   posaient des fonds très clairs (#dbeafe, #fef3c7) et des textes foncés
-   (#1d4ed8, #b45309) au milieu d'une page sombre — les statuts de routines
-   devenaient illisibles. La signature colorée est conservée, mais déclinée
-   claire-sur-sombre (fond translucide, texte clair). */
+/* ⚠ In dark, the six rules above would set very light backgrounds and dark
+   texts on a dark page: the same signature, light on dark. */
 body.elpis-skin-llamacpp.elpis-app-dark .elpis-routines-page .bg-blue-100   { background-color: rgba(59, 130, 246, 0.18) !important; }
 body.elpis-skin-llamacpp.elpis-app-dark .elpis-routines-page .text-blue-700 { color: #93c5fd !important; }
 body.elpis-skin-llamacpp.elpis-app-dark .elpis-routines-page .text-blue-600 { color: #60a5fa !important; }
 body.elpis-skin-llamacpp.elpis-app-dark .elpis-routines-page .bg-amber-100  { background-color: rgba(245, 158, 11, 0.18) !important; }
 body.elpis-skin-llamacpp.elpis-app-dark .elpis-routines-page .text-amber-700 { color: #fcd34d !important; }
 
-/* ═══════════════════════ Correctifs UX (lisibilité) ════════════════════════ */
-/* (span.text-white du rail : couvert par le remap rail .text-white →
- *  --rail-text-strong = --lc-sidebar-foreground. Règle dédiée retirée.) */
+/* ══════════════════════════════ Readability ════════════════════════════════ */
 
-/* Avatar utilisateur (initiales) : llama.cpp garde des avatars EN COULEUR.
- * Le bloc monochrome grise les stops `from-blue-500/to-indigo-500` (vars
- * --tw-gradient-*) → on REPOSE le dégradé bleu→indigo directement en
- * background-image (sélecteur enraciné = seul cet avatar le porte). */
-body.elpis-skin-llamacpp .bg-gradient-to-tr.from-blue-500.to-indigo-500 {
-    background-image: linear-gradient(to top right, #3b82f6, #6366f1) !important;
-}
 
-/* Logo de l'écran d'accueil : on garde ses couleurs (les logos restent en
- * couleur côté llama.cpp), juste un léger retrait d'opacité pour l'intégrer. */
+/* Logo of the welcome screen: its colours stay, slightly less opaque. */
 body.elpis-skin-llamacpp .elpis-welcome img { filter: none; opacity: 0.95; }

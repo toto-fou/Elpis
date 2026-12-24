@@ -1,7 +1,6 @@
 {
   "notifications": {
     "just_now": "à l'instant",
-    "this_week": "Cette semaine",
     "load_more_failed": "Les notifications suivantes n'ont pas pu être chargées. Réessayez, ou demandez à votre administrateur si le problème persiste.",
     "cleared_one": "{{count}} notification effacée",
     "cleared_many": "{{count}} notifications effacées",
@@ -28,12 +27,6 @@
   },
   "agents_page": {
     "load_failed": "La page Agents n'a pas pu être chargée entièrement. Réessayez, ou demandez à votre administrateur si le problème persiste."
-  },
-  "history": {
-    "today": "Aujourd'hui",
-    "yesterday": "Hier",
-    "last_7_days": "7 derniers jours",
-    "older": "Plus ancien"
   },
   "tab_session": {
     "restore_failed": "Votre conversation en cours n'a pas pu être restaurée. Rouvrez-la depuis l'historique, ou demandez à votre administrateur si le problème persiste."

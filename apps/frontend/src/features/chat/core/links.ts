@@ -119,7 +119,6 @@ export interface ChatLinks {
   pinnedServers(): { id?: unknown; name?: string; type?: string; shared?: boolean }[];
   pinnedSkillNames(): string[];
   clearPinnedSkills(): void;
-  cancelPendingChatSearch(): void;
   resetDiffCardState(): void;
   autoResize(): void;
 }

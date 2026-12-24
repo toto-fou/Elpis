@@ -1,151 +1,410 @@
-/* ── Side rail (chat and console) ───────────────────────────────────────
-   Only on `aside.elpis-slide-panel`: the panels that share the class (MCP,
-   generation) are light <div>s. Colours come from the --rail-* tokens (:root
-   and skins). The remaps (0,2,1) cover the utilities of the markup written for
-   a dark rail (text-white, white-alpha), light rails included.
-   Visible keyboard focus ring (WCAG 2.4.7) on everything focusable; its offset
-   follows the local background through --sb-ring-offset. */
-aside.elpis-slide-panel {
-    --sb-ring-offset: var(--rail-bg);
-    background: var(--rail-bg);
+/* SPDX-License-Identifier: MIT */
+/* apps/frontend/css/rail.css — side rails (console, chat), what glides beside them, and a few surfaces of the editor. */
+
+/* ── Side rail of the console: colours from the --rail-* tokens (:root and skins).
+   The focus ring keeps an offset of the local background (--sb-ring-offset). ── */
+aside.adm-rail { --sb-ring-offset: var(--rail-bg); background: var(--rail-bg); color: var(--rail-text); border-right-color: var(--rail-border); }
+aside.adm-rail :is(button, [role="button"], input):focus-visible { outline: none; box-shadow: 0 0 0 2px var(--sb-ring-offset), 0 0 0 4px var(--accent-400); }
+aside.adm-rail input { background-color: var(--rail-input-bg); border-color: var(--rail-input-border); color: var(--rail-text-strong); }
+aside.adm-rail input::placeholder { color: var(--rail-muted); }
+
+/* ── Sidebar of the chat ─────────────────────────────────────────────────
+   One grid. Rows and icon buttons are 32 px tall, New chat and
+   the account 40; filled shapes stop 8 px from the
+   edges. Icons are centred at 24 px and texts start at 44 px; on the right,
+   columns centred at 24, 56 and 88 px from the edge. Folded, the first column
+   stays, 4 px further in a rail of 56 px. Colours: the --rail-* tokens of the skin,
+   its fills one tint of text and accent; a skin also sets --rail-fill (a
+   gradient) and --rail-radius. A transparent border insets a shape, whose
+   background and focus ring stop at the padding. */
+.elpis-rail,
+.elpis-bubble {
+    --rail-fill: var(--rail-bg);
+    --rail-radius: 8px;
+    --rail-tint: color-mix(in srgb, var(--rail-text) 42%, var(--accent-500));
+    --rail-hover: color-mix(in srgb, var(--rail-tint) 8%, transparent);
+    --rail-active-bg: color-mix(in srgb, var(--rail-tint) 15%, transparent);
+    --rail-accent: var(--accent-400);
+    --rail-accent-ink: color-mix(in srgb, var(--rail-accent) 62%, var(--rail-text-strong));
+    --rail-danger: color-mix(in srgb, #dc2626 45%, var(--rail-text-strong));
+    --bubble-line: color-mix(in srgb, var(--rail-text) 15%, var(--rail-bg));
+    color: color-mix(in srgb, var(--rail-text-strong) 84%, var(--rail-bg));
+    font-size: 13.5px;
+    line-height: 20px;
+}
+.elpis-rail { position: relative; z-index: 50; flex: none; width: 314px; height: 100%; overflow: clip; background: var(--rail-fill); }
+:where(body[class*="elpis-skin-"]:not(.elpis-dark-surface)) :is(.elpis-rail, .elpis-bubble) { --rail-accent: var(--accent-text-strong); }
+/* Skin made by people: its own fills, and an accent that leans on its text, readable whatever the colour of the rail. */
+:where(head:has(#elpis-plugin-skin) + body) :is(.elpis-rail, .elpis-bubble) {
+    --rail-hover: inherit;
+    --rail-active-bg: inherit;
+    --rail-accent: color-mix(in srgb, var(--accent-500) 35%, var(--rail-text));
+    --rail-accent-ink: var(--rail-text);
+    --rail-danger: var(--rail-text);
     color: var(--rail-text);
-    border-right-color: var(--rail-border);
 }
-aside.elpis-slide-panel :is(button, [role="button"], input):focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--sb-ring-offset), 0 0 0 4px var(--accent-400);
+.elpis-rail-body { display: flex; flex-direction: column; width: 314px; height: 100%; background: var(--rail-fill); }
+:is(.elpis-rail, .elpis-bubble) :focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--rail-accent); }
+:is(.elpis-rail, .elpis-bubble) b { color: var(--rail-text-strong); font-weight: 600; }
+
+/* Row: page or conversation. Icon, label, then what lines up on the right. */
+.elpis-rail-row {
+    display: grid;
+    grid-template-columns: 32px 234px 32px;
+    align-items: center;
+    width: 100%;
+    height: 32px;
+    border: solid transparent;
+    border-width: 1px 8px;
+    border-radius: calc(8px + var(--rail-radius)) / calc(1px + var(--rail-radius));
+    background-clip: padding-box;
+    text-align: left;
+    transition: background-color 120ms;
 }
-/* Foot of the rail (account, bulk bar): one step denser. */
-aside.elpis-slide-panel .elpis-rail-foot {
-    background: var(--rail-bg-2);
-    --sb-ring-offset: var(--rail-bg-2);
+/* No fade on the text colour: inherited, each of its frames would restyle the whole row. */
+.elpis-rail-row > *,
+.elpis-rail-head > * { transition: opacity 120ms; }
+:where(.elpis-rail-row) > :not(:first-child),
+.elpis-rail-head > :not(.elpis-rail-fold) { opacity: var(--rail-label); }
+.elpis-rail-row > i { justify-self: center; margin-top: -1px; color: var(--rail-icon, var(--rail-muted)); font-size: 16px; }
+.elpis-rail-row > i + span { grid-area: 1 / 2; overflow: hidden; padding-left: 4px; text-overflow: ellipsis; white-space: nowrap; }
+.elpis-rail-row > :is(kbd, .elpis-beta) { grid-area: 1 / 2 / auto / 4; justify-self: end; margin-right: 8px; }
+.elpis-rail-row > .elpis-beta { border-color: var(--rail-accent); background: color-mix(in srgb, var(--rail-accent) 10%, transparent); color: var(--rail-accent-ink); }
+.elpis-rail-row:hover,
+:where(.elpis-rail-chat:is(:hover, [data-menu])) > .elpis-rail-row { --rail-icon: currentColor; background-color: var(--rail-hover); color: var(--rail-text-strong); }
+.elpis-rail-row:is([aria-current], [aria-expanded="true"]) { --rail-icon: currentColor; background-color: var(--rail-active-bg); color: var(--rail-text-strong); }
+/* The one action of the rail: the solid accent of the skin. */
+.elpis-rail-row.elpis-rail-new {
+    --rail-icon: currentColor;
+    flex: none;
+    height: 40px;
+    border-width: 0 8px;
+    border-radius: calc(8px + var(--rail-radius)) / var(--rail-radius);
+    background-color: var(--accent-strong);
+    color: var(--accent-fg);
+    font-size: 14px;
+    font-weight: 600;
 }
-/* Texts */
-aside.elpis-slide-panel .text-white { color: var(--rail-text-strong); }
-aside.elpis-slide-panel .text-slate-200,
-aside.elpis-slide-panel .text-slate-300 { color: var(--rail-text); }
-aside.elpis-slide-panel .text-slate-400,
-aside.elpis-slide-panel .text-slate-500 { color: var(--rail-muted); }
-aside.elpis-slide-panel .hover\:text-white:hover { color: var(--rail-text-strong); }
-aside.elpis-slide-panel .group:hover .group-hover\:text-slate-200 { color: var(--rail-text); }
-aside.elpis-slide-panel input::placeholder,
-aside.elpis-slide-panel .placeholder\:text-slate-400::placeholder { color: var(--rail-muted); }
-/* Hover surfaces, chips, separators (white-alpha of the markup) */
-aside.elpis-slide-panel .hover\:bg-white\/10:hover,
-aside.elpis-slide-panel .hover\:bg-white\/5:hover,
-aside.elpis-slide-panel .hover\:bg-white\/\[0\.05\]:hover,
-aside.elpis-slide-panel .hover\:bg-white\/\[0\.06\]:hover,
-aside.elpis-slide-panel .hover\:bg-white\/\[0\.12\]:hover { background-color: var(--rail-hover); }
-aside.elpis-slide-panel .bg-white\/10,
-aside.elpis-slide-panel .bg-white\/\[0\.06\],
-aside.elpis-slide-panel .bg-white\/\[0\.08\] { background-color: var(--rail-chip); }
-aside.elpis-slide-panel .bg-slate-800 { background-color: var(--rail-chip); }
-/* Borders, inner rings */
-aside.elpis-slide-panel .border-white\/5,
-aside.elpis-slide-panel .border-white\/10,
-aside.elpis-slide-panel .border-white\/\[0\.06\],
-aside.elpis-slide-panel .border-white\/\[0\.07\] { border-color: var(--rail-border); }
-aside.elpis-slide-panel .ring-white\/10 { --tw-ring-color: var(--rail-border); }
-aside.elpis-slide-panel .ring-\[\#0f172a\] { --tw-ring-color: var(--rail-bg); }
-aside.elpis-slide-panel .ring-\[\#0b1120\] { --tw-ring-color: var(--rail-bg-2); }
-/* ACTIVE item or page (translucent accent) */
-aside.elpis-slide-panel .bg-blue-600\/20 { background-color: var(--rail-active-bg); }
-/* Solid accent backgrounds in the rail ("New chat", initials): the text follows
-   --accent-fg. After the .text-white remap, which it beats at equal specificity
-   (the markup puts both classes on the element). */
-aside.elpis-slide-panel .bg-blue-700,
-aside.elpis-slide-panel .bg-blue-600 { color: var(--accent-fg); }
-/* Search field of the rail */
-aside.elpis-slide-panel input {
-    background-color: var(--rail-input-bg);
-    border-color: var(--rail-input-border);
-    color: var(--rail-text-strong);
-}
-aside.elpis-slide-panel .focus\:border-blue-500\/60:focus { border-color: color-mix(in srgb, var(--accent-500) 60%, transparent); }
-/* Multiple selection: boxes and "Delete" readable on a light rail as on a dark one */
-aside.elpis-slide-panel .border-white\/25 { border-color: color-mix(in srgb, var(--rail-muted) 75%, transparent); }
-aside.elpis-slide-panel .text-red-300 { color: color-mix(in srgb, #dc2626 45%, var(--rail-text-strong)); }
-/* Admin button (privilege, semantic green), suited to the rail through --rail-ok */
-aside.elpis-slide-panel .text-emerald-400 { color: var(--rail-ok); }
-aside.elpis-slide-panel .hover\:text-emerald-300:hover { color: var(--rail-ok-strong); }
-/* Discreet scrollbar matching the rail */
-aside.elpis-slide-panel .custom-scrollbar::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--rail-muted) 30%, transparent); }
-aside.elpis-slide-panel .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--rail-muted) 50%, transparent); }
-/* Notifications popover: DOM child of the rail but a LIGHT surface of the app
-   (bg-white bridged to --surface). Surface tokens set again for the classes the
-   remaps above would touch (0,3,1 > 0,2,1). Keep this list in line with the text
-   remaps of the rail. */
-aside.elpis-slide-panel .elpis-notif-pop .text-slate-300 { color: var(--text-300); }
-aside.elpis-slide-panel .elpis-notif-pop .text-slate-400 { color: var(--text-400); }
-aside.elpis-slide-panel .elpis-notif-pop .text-slate-500 { color: var(--text-500); }
-/* Chat being generated: accent dot with a breathing halo. A sign of activity, not
-   a decoration: it keeps its pulse under reduced motion (a still dot reads as a
-   freeze), without moving. The halo is a pseudo-element: only transform and
-   opacity animate (compositor). */
-.elpis-run-dot {
+.elpis-rail-new:hover { background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 100%); }
+.elpis-rail-row.elpis-rail-new:focus-visible { box-shadow: inset 0 0 0 2px currentColor; }
+.elpis-rail-new > kbd { font: inherit; font-size: 11.5px; font-weight: 400; opacity: 0; }
+.elpis-rail-new:is(:hover, :focus-visible) > kbd { opacity: 0.75; }
+
+/* Icon button. */
+.elpis-rail-tool {
     position: relative;
-    width: 6px;
-    height: 6px;
-    border-radius: 9999px;
-    background: var(--accent);
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 2px solid transparent;
+    border-radius: calc(2px + var(--rail-radius));
+    background-clip: padding-box;
+    color: var(--rail-muted);
+    font-size: 16px;
+    transition: background-color 120ms, opacity 120ms;
 }
-.elpis-run-dot::after {
-    content: "";
-    position: absolute;
-    inset: -3px;
-    border-radius: 9999px;
-    background: color-mix(in srgb, var(--accent) 24%, transparent);
-    animation: elpis-run-dot 1.8s ease-in-out infinite;
-}
-@keyframes elpis-run-dot {
-    50% { transform: scale(1.17); opacity: 0.25; }
-}
-/* "More" submenu (Library, Agents): DOM child of the rail, fixed to its right;
-   same background and remaps as the rail it extends. */
-aside.elpis-slide-panel .elpis-rail-flyout {
-    --sb-ring-offset: var(--rail-bg);
-    background: var(--rail-bg);
-    border-color: var(--rail-border);
-    color: var(--rail-text);
+.elpis-rail-tool:is(:hover, [aria-pressed="true"]) { background-color: var(--rail-active-bg); color: var(--rail-text-strong); }
+.elpis-rail-admin { color: var(--rail-ok); }
+.elpis-rail-admin:hover { color: var(--rail-ok-strong); }
+
+/* Texts whose font changes with the skin, beside a shape: an invisible strut sets their baseline, the same in every browser. */
+:is(.elpis-rail-head, .elpis-rail-account) > b,
+.elpis-rail-disc,
+.elpis-rail-unread { line-height: 0; }
+:is(.elpis-rail-head, .elpis-rail-account) > b::before,
+.elpis-rail-disc::before,
+.elpis-rail-unread::before { content: ""; display: inline-block; height: var(--strut); }
+:is(.elpis-rail-head, .elpis-rail-account) > b {
+    --strut: 15px;
+    overflow: hidden;
+    height: 22px;
+    font-family: var(--font-titre, inherit);
+    font-size: 15px;
+    letter-spacing: -0.01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-/* Scroll fade of the history: the content dissolves at the top and bottom instead
-   of being cut. The fade script sets .fade-top / .fade-bottom FROM the scroll
-   position: no fade at the very top or bottom (the last line stays sharp once
-   reached). @property makes the size of the fade animatable. Without mask-image:
-   no fade, never any content cut. */
-@property --sb-fade-top    { syntax: '<length>'; inherits: false; initial-value: 0px; }
-@property --sb-fade-bottom { syntax: '<length>'; inherits: false; initial-value: 0px; }
-.chat-history-scroll {
-  --sb-fade-top: 0px;
-  --sb-fade-bottom: 0px;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--sb-fade-top), #000 calc(100% - var(--sb-fade-bottom)), transparent 100%);
-          mask-image: linear-gradient(to bottom, transparent 0, #000 var(--sb-fade-top), #000 calc(100% - var(--sb-fade-bottom)), transparent 100%);
-  transition: --sb-fade-top 0.18s ease, --sb-fade-bottom 0.18s ease;
-  /* No scrollbar: wheel, trackpad and keyboard scroll, the fade tells there is more. */
-  scrollbar-width: none;
+.elpis-rail-head { position: relative; display: flex; flex: none; align-items: center; height: 48px; padding-right: 8px; }
+.elpis-rail-head > img { flex: none; width: 28px; height: 28px; margin: 0 6px 0 10px; border-radius: 8px; object-fit: cover; }
+.elpis-rail-head > b { --strut: 19px; flex: 1; height: 28px; font-size: 17px; }
+
+/* Pages, then conversations, scroll together; the bar of the conversations stays at the top. */
+.elpis-rail-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.elpis-rail-top { display: contents; }
+.elpis-rail-top > nav { position: relative; padding: 8px 0 16px; }
+.elpis-rail-top > nav .elpis-rail-row:is([aria-pressed="true"], [aria-current]) { --rail-icon: var(--rail-accent); color: var(--rail-text-strong); }
+.elpis-rail-top > nav .elpis-rail-row[aria-pressed="true"]::after {
+    content: "";
+    justify-self: center;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--rail-accent);
+    opacity: var(--rail-label);
 }
-.chat-history-scroll::-webkit-scrollbar { display: none; }
-.chat-history-scroll.fade-top    { --sb-fade-top: 22px; }
-.chat-history-scroll.fade-bottom { --sb-fade-bottom: 28px; }
+.elpis-rail-row > small { grid-area: 1 / 2; justify-self: end; color: var(--rail-muted); font-size: 12px; }
+.elpis-rail-row > .ph-caret-right { font-size: 12px; }
+.elpis-rail-bar {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) 32px 32px;
+    align-items: center;
+    height: 32px;
+    padding: 0 8px;
+    background: var(--rail-fill);
+}
+.elpis-rail-bar > :is(span, b) { grid-area: 1 / 1 / auto / 3; padding-left: 9px; }
+.elpis-rail-bar > span { color: var(--rail-muted); font-size: 12px; font-weight: 500; }
+.elpis-rail-bar > button { grid-area: 1 / 3; }
+.elpis-rail-bar > button:last-child { grid-area: 1 / 4; }
+.elpis-rail-bar > small { grid-area: 1 / 2 / auto / 5; justify-self: end; margin-right: 8px; color: var(--rail-muted); font-size: 12px; }
+.elpis-rail .elpis-rail-bar > input {
+    grid-area: 1 / 1 / auto / 5;
+    height: 32px;
+    padding: 0 36px;
+    border-radius: var(--rail-radius);
+    background: var(--rail-active-bg);
+    color: var(--rail-text-strong);
+}
+.elpis-rail-bar > input:focus { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rail-accent) 55%, transparent); }
+.elpis-rail .elpis-rail-bar > input::placeholder { color: color-mix(in srgb, var(--rail-muted) 72%, var(--rail-text-strong)); }
+.elpis-rail-bar > input + .elpis-rail-find { grid-area: 1 / 1; color: var(--rail-accent); }
+.elpis-rail-note { padding: 6px 16px 0 44px; color: var(--rail-muted); }
+
+/* The list fades under its bar and above the foot, by layers of the rail's own background: nothing to follow while it scrolls. */
+.elpis-rail-list { position: relative; contain-intrinsic-height: auto 100px; }
+.elpis-rail-list::before,
+.elpis-rail-list::after { content: ""; position: sticky; z-index: 1; display: block; background: var(--rail-fill); pointer-events: none; }
+.elpis-rail-list::before {
+    top: 32px;
+    height: 8px;
+    margin-bottom: -8px;
+    -webkit-mask-image: linear-gradient(#000, transparent);
+    mask-image: linear-gradient(#000, transparent);
+}
+.elpis-rail-list::after { bottom: 0; height: 24px; -webkit-mask-image: linear-gradient(transparent, #000 90%); mask-image: linear-gradient(transparent, #000 90%); }
+.elpis-rail-list > :first-child { z-index: 1; }
+
+/* Conversation: on the right, always in the same column, the feather of a reply being written. */
+.elpis-rail-chat { position: relative; }
+.elpis-rail-chat > [aria-current] { font-weight: 500; }
+.elpis-rail-row > .elpis-rail-feather { color: var(--rail-accent); transform-origin: 12% 88%; animation: elpis-rail-feather 1.8s ease-in-out infinite; }
+@keyframes elpis-rail-feather {
+    0%, 100% { transform: rotate(-7deg); }
+    18% { transform: rotate(6deg); }
+    36% { transform: rotate(-5deg); }
+    54% { transform: rotate(8deg); }
+    74% { transform: rotate(-3deg); }
+}
+.elpis-rail-row > .elpis-rail-check {
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid color-mix(in srgb, var(--rail-muted) 80%, transparent);
+    border-radius: 4px;
+    color: transparent;
+    font-size: 11px;
+}
+.elpis-rail-row[aria-pressed="true"] > .elpis-rail-check { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
+
+/* Foot: account, notifications, settings, console; the actions of a selection take its place. */
+.elpis-rail-foot { display: flex; flex: none; align-items: center; height: 48px; padding: 0 8px; }
+.elpis-rail-foot > :first-child { min-width: 0; margin-right: auto; }
+.elpis-rail-tools { display: flex; }
+.elpis-rail-account {
+    display: flex;
+    align-items: center;
+    max-width: calc(100% + 4px);
+    height: 40px;
+    margin-left: -4px;
+    padding: 0 12px 0 4px;
+    border-radius: 20px;
+    color: var(--rail-text-strong);
+    transition: background-color 120ms;
+}
+.elpis-rail-account:hover { background-color: var(--rail-hover); }
+.elpis-rail-account[aria-expanded="true"] { background-color: var(--rail-active-bg); }
+.elpis-rail-account > :is(img, .elpis-rail-disc) { flex: none; width: 32px; max-width: none; height: 32px; margin-right: 8px; border-radius: 50%; object-fit: cover; }
+.elpis-rail-account > i { flex: none; margin-left: 6px; color: var(--rail-muted); font-size: 12px; }
+.elpis-rail-disc {
+    --strut: 20px;
+    background: var(--accent-strong);
+    color: var(--accent-fg);
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+}
+.elpis-rail-unread {
+    --strut: 11px;
+    position: absolute;
+    top: 1px;
+    right: -3px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--rail-accent-ink);
+    box-shadow: 0 0 0 1.5px var(--rail-bg);
+    color: var(--rail-bg);
+    font-size: 9.5px;
+    font-weight: 700;
+    text-align: center;
+}
+.elpis-rail-bulk { gap: 8px; }
+.elpis-rail-bulk > button {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 32px;
+    border-radius: var(--rail-radius);
+    background: var(--rail-active-bg);
+    color: var(--rail-text-strong);
+    font-size: 12.5px;
+    font-weight: 500;
+}
+.elpis-rail-bulk > button:disabled { opacity: 0.45; }
+.elpis-rail-bulk > :last-child { color: var(--rail-danger); }
+.elpis-rail-bulk i { font-size: 16px; }
+
+/* Bubble: more pages, account, notifications. A card in the colours of the rail, held by a
+   tip to its button: beside the rail, or above the foot. `--tip`: from its foot, or from its top with `--tip-top`. */
+.elpis-bubble {
+    --rail-label: 1;
+    position: fixed;
+    z-index: 100;
+    left: 324px;
+    display: flex;
+    flex-direction: column;
+    width: 232px;
+    padding: 6px 0;
+    border: 1px solid var(--bubble-line);
+    border-radius: calc(6px + var(--rail-radius));
+    background: var(--rail-bg);
+    box-shadow: 0 10px 30px -8px rgb(0 0 0 / 0.3);
+}
+.elpis-bubble::after {
+    content: "";
+    position: absolute;
+    top: var(--tip-top, auto);
+    bottom: var(--tip, auto);
+    left: -6px;
+    width: 11px;
+    height: 11px;
+    border: solid var(--bubble-line);
+    border-width: 0 0 1px 1px;
+    background: inherit;
+    rotate: 45deg;
+}
+.elpis-bubble--up { --tip: 9px; bottom: 48px; left: 8px; }
+.elpis-bubble--up::after { bottom: -6px; left: 9px; border-width: 0 1px 1px 0; }
+.elpis-bubble .elpis-rail-row { grid-template-columns: 32px minmax(0, 1fr) auto; border-width: 1px 6px; }
+.elpis-bubble hr { height: 1px; margin: 6px 14px; border: 0; background: var(--rail-border); }
+.elpis-bubble > header { display: flex; align-items: center; height: 40px; padding: 0 6px 0 16px; }
+.elpis-bubble > header > b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.elpis-bubble > header > small { margin: 0 10px; color: var(--rail-muted); font-size: 12px; }
+.elpis-bubble > header + hr { margin-top: 0; }
+
+/* Notifications: from the bell to the right, over the page. The two buttons of a row take the place of its time. */
+.elpis-notif-pop { left: auto; width: 272px; margin-left: -8px; }
+.elpis-notif-pop::after { left: 17px; }
+.elpis-notif-pop > div { max-height: min(212px, 100vh - 130px); }
+.elpis-bubble .elpis-rail-notif { grid-template-columns: 32px minmax(0, 1fr); height: auto; padding: 5px 10px 6px 0; }
+.elpis-rail-notif > i { align-self: start; margin-top: 2px; }
+.elpis-rail-notif > .ph-warning-circle { --rail-icon: var(--rail-danger); }
+.elpis-rail-notif > .ph-check-circle { --rail-icon: var(--rail-ok); }
+.elpis-rail-notif > .ph-chat-circle-dots { --rail-icon: var(--rail-accent-ink); }
+.elpis-rail-notif > span > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.elpis-rail-notif small { float: right; margin-left: 8px; text-align: right; color: var(--rail-muted); font-size: 12px; font-weight: 400; }
+.elpis-rail-notif[data-unread] .elpis-rail-notif-title { color: var(--rail-text-strong); font-weight: 600; }
+.elpis-rail-notif-title + span { color: color-mix(in srgb, var(--rail-muted) 50%, var(--rail-text-strong)); font-size: 12.5px; line-height: 18px; }
+.elpis-rail-chat:is(:hover, :focus-within) > .elpis-rail-notif small { min-width: 44px; visibility: hidden; }
+.elpis-rail-notif ~ .elpis-rail-tool { position: absolute; top: 0; right: 6px; width: 28px; }
+.elpis-rail-chat:not(:hover) > .elpis-rail-tool:not(:focus-visible) { opacity: 0; pointer-events: none; }
+.elpis-rail-notif + .elpis-rail-tool { right: 32px; }
+
+/* Menu of a conversation, at the pointer, shared with the header of the chat: its entries become rows of the rail. */
+#custom-context-menu.elpis-bubble { z-index: 8000; }
+#custom-context-menu.elpis-bubble::after { display: none; }
+#custom-context-menu.elpis-bubble [role="menuitem"] { height: 32px; margin: 0 6px; padding: 0 10px 0 8px; width: calc(100% - 12px); border-radius: var(--rail-radius); background: none; color: inherit; font-size: inherit; }
+#custom-context-menu.elpis-bubble [role="menuitem"]:is(:hover, :focus-visible) { background: var(--rail-hover); color: var(--rail-text-strong); }
+#custom-context-menu.elpis-bubble [role="menuitem"] > i:first-child { flex: none; width: 16px; font-size: 16px; }
+#custom-context-menu.elpis-bubble [role="menuitem"] > :is(i, kbd) { color: var(--rail-muted); }
+#custom-context-menu.elpis-bubble [data-conv-action="supprimer"],
+#custom-context-menu.elpis-bubble [data-conv-action="supprimer"] > i { color: var(--rail-danger); }
+#custom-context-menu.elpis-bubble [role="separator"] { margin: 6px 14px; background: var(--rail-border); }
+
+/* Folded: the list keeps its scroll position and its layout, out of sight; the pages come back over it.
+   Each rule ends on a class of its own and nothing here is inherited by the rows: a gesture restyles none of them. */
+@media (min-width: 1024px) {
+    .elpis-rail[data-folded] { width: 56px; }
+    .elpis-rail[data-folded] .elpis-rail-body { padding-left: 4px; }
+    .elpis-rail[data-folded] .elpis-rail-top { width: 48px; }
+    .elpis-rail[data-folded] :is(.elpis-rail-head, .elpis-rail-new, .elpis-rail-top) { --rail-label: 0; }
+    .elpis-rail[data-folded] .elpis-rail-new { grid-template-columns: 40px 234px 32px; width: 56px; margin-left: -4px; }
+    .elpis-rail[data-folded] .chat-history-scroll { overflow: hidden; }
+    .elpis-rail[data-folded] .elpis-rail-top { position: sticky; z-index: 2; top: 0; display: block; }
+    .elpis-rail[data-folded] .chat-history-scroll > .elpis-rail-list { content-visibility: hidden; }
+    .elpis-rail[data-folded] .chat-history-scroll :is(.elpis-rail-bar, .elpis-rail-note) { visibility: hidden; }
+    .elpis-rail[data-folded] .elpis-rail-find { grid-area: 1 / 1; visibility: visible; }
+    .elpis-rail[data-folded] .elpis-rail-head { margin-left: -4px; }
+    .elpis-rail[data-folded] .elpis-rail-fold { position: absolute; left: 12px; }
+    .elpis-rail[data-folded] .elpis-rail-foot { flex-direction: column-reverse; align-items: flex-start; height: auto; padding-bottom: 4px; }
+    .elpis-rail[data-folded] .elpis-rail-tools { flex-direction: column; }
+    .elpis-rail[data-folded] :is(.elpis-rail-fold, .elpis-rail-find, .elpis-rail-tools) { animation: fadeIn 120ms; }
+    .elpis-rail[data-folded] .elpis-rail-account { width: 40px; max-width: none; margin-top: 4px; overflow: clip; }
+    .elpis-rail[data-folded] .elpis-bubble { left: 66px; margin-left: 0; }
+    .elpis-rail[data-folded] .elpis-rail-foot > :first-child > .elpis-bubble { --tip: 14px; }
+    .elpis-rail[data-folded] :is([data-notif-pop], .elpis-rail-foot > :first-child) { display: flex; align-items: flex-end; }
+    /* The flex line gives them their static position: their feet are level with their button. */
+    .elpis-rail[data-folded] .elpis-bubble--up { bottom: auto; }
+    .elpis-rail[data-folded] .elpis-bubble--up::after { bottom: var(--tip); left: -6px; border-width: 0 0 1px 1px; }
+}
+/* No room beside the drawer: the bubbles come over it, without their tip. */
+@media (max-width: 563.98px) {
+    .elpis-bubble:not(.elpis-bubble--up) { left: max(8px, 100vw - 240px); }
+    .elpis-notif-pop { right: 8px; margin: 0; }
+    .elpis-bubble:not(.elpis-bubble--up)::after,
+    .elpis-notif-pop::after { display: none; }
+}
+/* Away, folded or not: the editor fills the screen. */
+.elpis-rail[inert] { width: 0; }
+/* Narrow window: a drawer over the page. */
+@media (max-width: 1023.98px) {
+    .elpis-rail {
+        position: fixed;
+        top: 0;
+        left: 0;
+        box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+        transition: translate var(--duree-longue) var(--courbe-volet), opacity var(--duree-courte), visibility var(--duree-longue);
+    }
+    .elpis-rail[data-folded] { visibility: hidden; translate: -100%; transition-duration: var(--duree); }
+}
+@media (max-width: 1023.98px) and (prefers-reduced-motion: reduce) {
+    .elpis-rail { transition-duration: var(--duree-courte); }
+    .elpis-rail[data-folded] { opacity: 0; translate: none; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .chat-history-scroll { transition: none; }
+    .elpis-rail-row > .elpis-rail-feather { animation-duration: 3.6s; }
 }
-/* Veil of the panel in a narrow window: above the chat column (z 40), under the panel (z 50). */
-.elpis-voile-volet { z-index: 45; }
+
 /* History rows (TransitionGroup "elpis-ligne"): a row that goes fades out of the flow, the next ones
-   glide to their place; under reduced motion, fade in place then removal. Classes doubled: they beat
-   `transition-colors` and `relative` of the Tailwind sheet, loaded after. */
-.elpis-ligne-enter-active.elpis-ligne-enter-active,
-.elpis-ligne-leave-active.elpis-ligne-leave-active { transition: opacity var(--duree-courte) var(--courbe-fondu); }
-.elpis-ligne-enter-from,
-.elpis-ligne-leave-to { opacity: 0; }
-/* Exit: the final state is set from `-leave-active`, the fade starts on the first frame (without the two frames `-leave-to` waits). */
-.elpis-ligne-leave-active.elpis-ligne-leave-active { opacity: 0; }
-.elpis-ligne-leave-active { pointer-events: none; }
+   glide to their place; under reduced motion, fade in place then removal. Its final state is set from
+   `-leave-active`: the fade starts on the first frame (without the two frames `-leave-to` waits). */
+.elpis-ligne-enter-active,
+.elpis-ligne-leave-active { transition: opacity var(--duree-courte) var(--courbe-fondu); }
+.elpis-ligne-enter-from { opacity: 0; }
+.elpis-ligne-leave-active { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .elpis-ligne-move.elpis-ligne-move { transition: transform var(--duree-courte) var(--courbe-fondu); }
-  .elpis-ligne-leave-active.elpis-ligne-leave-active { position: absolute; left: 0; right: 0; }
+    .elpis-ligne-move { transition: transform var(--duree-courte) var(--courbe-fondu); }
+    .elpis-ligne-leave-active { position: absolute; left: 0; right: 0; }
 }
 
 /* ── FLOATING chat header ────────────────────────────────────────────────
@@ -239,7 +498,7 @@ body.elpis-dark-surface .elpis-changed-line-highlight {
    layout once, then the panel and the blocks it moves aside glide to it on
    the compositor (`features/common/glide.ts`), at the same pace. A panel
    that leaves is out of the flow, above the page already in place.
-   The rail of the chat (`data-slide-rail`) does the same from the left: its
+   The sidebar of the chat (`data-slide-rail`) does the same from the left: its
    content stays in place, uncovered by its edge. The rail of the console: its
    width glides, its content keeps its final width and slides in. Direct
    children of that content carry `.volet-contenu`: a `> *` rule, or a variable
@@ -252,24 +511,16 @@ body.elpis-dark-surface .elpis-changed-line-highlight {
 .volet-contenu { --volet-duree: inherit; }
 .volet-enter-active { --volet-duree: var(--duree-longue); transition: opacity var(--volet-duree) var(--courbe-volet); }
 .volet-leave-active { --volet-duree: var(--duree); transition: opacity var(--volet-duree) var(--courbe-volet); }
-.volet-enter-from,
-.volet-leave-to {
-    opacity: 0;
-}
 /* Exit: the final state is set from `-leave-active`, it starts on the first frame (without the two frames `-leave-to` waits). */
+.volet-enter-from,
 .volet-leave-active { opacity: 0; }
-aside.elpis-slide-panel { --volet-decalage: -1.5rem; }
 @media (prefers-reduced-motion: no-preference) {
-    .volet-enter-active > .volet-contenu { transition: transform var(--volet-duree) var(--courbe-volet); }
+    .volet-enter-active > .volet-contenu,
     .volet-leave-active > .volet-contenu { transition: transform var(--volet-duree) var(--courbe-volet); }
     .volet-enter-from > .volet-contenu,
-    .volet-leave-to > .volet-contenu {
-        transform: translateX(var(--volet-decalage, 1.5rem));
-    }
-    .volet-leave-active > .volet-contenu { transform: translateX(var(--volet-decalage, 1.5rem)); }
-    aside.elpis-slide-panel { transition: width var(--duree-longue) var(--courbe-volet); }
-    /* A width held for the time of a slide; no transition of its own for the rail of the chat meanwhile. */
-    aside.elpis-slide-panel[data-slide-still] { transition-property: opacity; }
+    .volet-leave-active > .volet-contenu { transform: translateX(-1.5rem); }
+    aside.adm-rail { transition: width var(--duree-longue) var(--courbe-volet); }
+    /* A width held for the time of a slide. */
     [data-slide-full], [data-slide-out] { flex: none; width: var(--slide-width) !important; }
     .elpis-slide-panel[data-slide-out] { position: absolute; top: 0; bottom: 0; left: 0; }
 }

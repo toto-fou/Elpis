@@ -241,7 +241,12 @@ function chatAction(action: ChatAction): void {
       id="custom-context-menu"
       role="menu"
       :aria-label="t('shell:chrome.menu.label')"
-      class="menu-ancre-gauche fixed z-[8000] bg-white border border-slate-200 shadow-xl rounded-xl py-1 min-w-[180px] overflow-y-auto"
+      class="menu-ancre-gauche"
+      :class="
+        c.contextMenu.type === 'chat'
+          ? 'elpis-bubble'
+          : 'fixed z-[8000] bg-white border border-slate-200 shadow-xl rounded-xl py-1 min-w-[180px] overflow-y-auto'
+      "
       :style="{
         left: c.contextMenu.x + 'px',
         ...(c.contextMenu.bottom === null
@@ -253,7 +258,7 @@ function chatAction(action: ChatAction): void {
       }"
       @keydown="c.onContextMenuKeydown"
     >
-      <div v-if="c.contextMenu.type === 'chat'" class="px-1 w-56">
+      <div v-if="c.contextMenu.type === 'chat'" class="elpis-rail-scroll">
         <ChatMenu
           :key="c.contextMenu.item?.id"
           :chat-id="String(c.contextMenu.item?.id ?? '')"

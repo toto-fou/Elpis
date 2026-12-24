@@ -61,7 +61,7 @@ const FALLBACK_SKINS: readonly SkinApp[] = [
     label: FALLBACK_SKIN_NAMES.elpis,
     desc: "",
     builtin: true,
-    sw: ["#f3efe8", "#fcfbf9", "#b88a3d"],
+    sw: ["#efe7da", "#f7f1e7", "#b88a3d"],
   },
   {
     id: "",

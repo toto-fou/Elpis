@@ -33,11 +33,6 @@
     "validation_field": "{{field}} : {{message}}",
     "validation_join": " ; "
   },
-  "time": {
-    "today": "Aujourd'hui",
-    "yesterday": "Hier",
-    "older": "Plus ancien"
-  },
   "crop": {
     "errors": {
       "unreadable": "Image illisible : choisissez un fichier PNG, JPEG, WebP ou GIF.",

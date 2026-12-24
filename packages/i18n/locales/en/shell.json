@@ -1,7 +1,6 @@
 {
   "notifications": {
     "just_now": "Just now",
-    "this_week": "This week",
     "load_more_failed": "The next notifications could not be loaded. Try again, or ask your administrator if the problem persists.",
     "cleared_one": "{{count}} notification cleared",
     "cleared_other": "{{count}} notifications cleared",
@@ -27,12 +26,6 @@
   },
   "agents_page": {
     "load_failed": "The Agents page could not be fully loaded. Try again, or ask your administrator if the problem persists."
-  },
-  "history": {
-    "today": "Today",
-    "yesterday": "Yesterday",
-    "last_7_days": "Last 7 days",
-    "older": "Older"
   },
   "tab_session": {
     "restore_failed": "Your current chat could not be restored. Reopen it from the history, or ask your administrator if the problem persists."

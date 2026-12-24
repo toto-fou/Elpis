@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/page/ChatMenu.vue — "Conversation" menu entries: Rename… (F2), Search, Export › (expanded in place), Move to › (panel beside), Archive, Delete; the parent carries role="menu". -->
+<!-- apps/frontend/src/components/chat/page/ChatMenu.vue — "Conversation" menu entries: Rename… (F2), Search, Export › (expanded in place), Move to › (likewise), Archive, Delete; the parent carries role="menu". -->
 <script setup lang="ts">
 import { ref } from "vue";
 

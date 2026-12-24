@@ -6,7 +6,7 @@ import path from "node:path";
 import { warnThrottled } from "@elpis/common";
 import { inodesVerrouilles, JOUR_S, retirerVerrousLibres } from "@elpis/locks";
 
-import { cacheRoot } from "./apercu";
+import { cacheRoot } from "./preview";
 import { dossierVerrous, officePreview } from "./conversion";
 import { redactedCause, warnUnlessAbsent, fallbackUnlessAbsent } from "../redacted-cause";
 
@@ -46,11 +46,11 @@ interface EntreeCache {
 }
 
 /** `_entries` : dossiers de clé d'un compte avec leur dernier usage (date du manifeste, sinon du dossier) et leur taille, du plus ancien au plus récent. */
-async function entreesCache(dossierCompte: string): Promise<EntreeCache[]> {
+async function entreesCache(accountDir: string): Promise<EntreeCache[]> {
   const sortie: EntreeCache[] = [];
-  for (const nom of await listerNoms(dossierCompte)) {
+  for (const nom of await listerNoms(accountDir)) {
     if (!KEY_RE.test(nom)) continue;
-    const chemin = path.join(dossierCompte, nom);
+    const chemin = path.join(accountDir, nom);
     let utilise: number;
     try {
       utilise = (await stat(path.join(chemin, MANIFEST))).mtimeMs / 1000;
@@ -95,18 +95,18 @@ async function retirerDossierCle(
 
 /** `prune_user` : tmp de plus d'une heure, puis dossiers de clé périmés (TTL) ou au-delà du plafond du compte. */
 async function elaguerCompte(
-  dossierCompte: string,
+  accountDir: string,
   capOctets: number,
   ttlS: number,
   maintenant: number,
   verrouilles: ReadonlySet<string>,
 ): Promise<number> {
   let retires = 0;
-  for (const nom of await listerNoms(dossierCompte)) {
+  for (const nom of await listerNoms(accountDir)) {
     if (!nom.startsWith(".tmp-")) continue;
     try {
-      if (maintenant - (await stat(path.join(dossierCompte, nom))).mtimeMs / 1000 > 3600) {
-        await rm(path.join(dossierCompte, nom), { recursive: true, force: true }).catch((e: unknown) =>
+      if (maintenant - (await stat(path.join(accountDir, nom))).mtimeMs / 1000 > 3600) {
+        await rm(path.join(accountDir, nom), { recursive: true, force: true }).catch((e: unknown) =>
           warnThrottled("office: removing a temporary folder", redactedCause(e)),
         );
         retires += 1;
@@ -116,7 +116,7 @@ async function elaguerCompte(
       continue;
     }
   }
-  const entrees = await entreesCache(dossierCompte);
+  const entrees = await entreesCache(accountDir);
   let total = entrees.reduce((n, e) => n + e.taille, 0);
   for (const e of entrees) {
     if (

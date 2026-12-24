@@ -24,7 +24,7 @@ import { emit } from "./evenements";
 import type { SurEvenement } from "./evenements";
 import type { PreparedCall } from "./prepared-call";
 import { executionEnCours, logMetric } from "./ports";
-import { watchToolCall } from "./surveillance";
+import { watchToolCall } from "./watch";
 
 const log = journal("boucle.execution-outils");
 

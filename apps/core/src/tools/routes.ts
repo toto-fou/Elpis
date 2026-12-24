@@ -14,7 +14,7 @@ import type { CycleDeVie } from "../cycle";
 import type { Journal } from "../journal";
 import { annulerEnFondDuCompte } from "./builtin/task/fond";
 import { fermerNavigateursEnfantsOrphelins } from "./builtin/task/controles";
-import { brancherInvalidationOutils, brancherOutilsMcp } from "./mcp/clients";
+import { wireToolInvalidation, wireMcpTools } from "./mcp/clients";
 
 /** UTF-8 that refuses invalid bytes and keeps a BOM as U+FEFF; a file that is not UTF-8 is read as Latin-1. */
 const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -83,8 +83,8 @@ export const module: CoreModule = {
   wire: {
     scheduler: (ctx) => brancherNettoyageNavigateursEnfants(ctx.cycle, ctx.journal, process.env, ctx.base),
     jobs: () => {
-      brancherOutilsMcp();
-      brancherInvalidationOutils();
+      wireMcpTools();
+      wireToolInvalidation();
     },
   },
   routes: () => familleOutils,

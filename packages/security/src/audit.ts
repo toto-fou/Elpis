@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/src/audit.ts — journal de sécurité JSONL quotidien : format v1 à champs fixes, ligne signée (HMAC) et numérotée par écrivain, écriture O_APPEND atomique. */
+/** packages/security/src/audit.ts — daily JSONL security log: v1 format with fixed fields, each line signed (HMAC) and numbered per writer, atomic O_APPEND write. */
 import { createHash, createHmac, createSecretKey, randomBytes } from "node:crypto";
 import type { KeyObject } from "node:crypto";
 import {
@@ -35,45 +35,45 @@ import { journalDe } from "./ports";
 import { errnoIn } from "./trace";
 
 const PIPE_BUF = 4096;
-const DOSSIER_PROD = "/var/lib/elpis/audit";
-const BLANCS_ASCII = new Set([0x20, 0x09, 0x0a, 0x0d, 0x0b, 0x0c]);
-/** Version du format des lignes (champ `v`) : incrémentée à tout changement de syntaxe ou de sens. */
-const VERSION_AUDIT = 1;
-const BATTEMENT_MS = 3_600_000;
-/** Longueur maximale (points de code) d'`action`, `username` et `ip`. */
-const CHAMP_MAX = 256;
-/** Ouvertures sans attendre : un FIFO posé à la place d'un fichier ne bloque pas le process (ENXIO sans lecteur, refusé ensuite). */
-const OUVERTURE_AJOUT = constants.O_WRONLY | constants.O_APPEND | constants.O_NOFOLLOW | constants.O_NONBLOCK;
-const OUVERTURE_CREATION = OUVERTURE_AJOUT | constants.O_CREAT | constants.O_EXCL;
-const OUVERTURE_LECTURE = constants.O_RDONLY | constants.O_NONBLOCK;
+const PROD_DIR = "/var/lib/elpis/audit";
+const ASCII_BLANKS = new Set([0x20, 0x09, 0x0a, 0x0d, 0x0b, 0x0c]);
+/** Version of the line format (field `v`): incremented at any change of syntax or meaning. */
+const AUDIT_VERSION = 1;
+const HEARTBEAT_MS = 3_600_000;
+/** Maximum length (code points) of `action`, `username` and `ip`. */
+const MAX_FIELD = 256;
+/** Non-blocking opens: a FIFO put in place of a file does not block the process (ENXIO without a reader, refused afterwards). */
+const APPEND_FLAGS = constants.O_WRONLY | constants.O_APPEND | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+const CREATE_FLAGS = APPEND_FLAGS | constants.O_CREAT | constants.O_EXCL;
+const READ_FLAGS = constants.O_RDONLY | constants.O_NONBLOCK;
 
-export type IssueAudit = "success" | "failure" | "unknown";
+export type AuditOutcome = "success" | "failure" | "unknown";
 
-/** Nom d'un fichier du journal (jour UTC en groupe 1) et forme d'un jour AAAA-MM-JJ. */
-export const FICHIER_AUDIT = /^audit-(\d{4}-\d{2}-\d{2})\.jsonl$/u;
-export const JOUR_AUDIT = /^\d{4}-\d{2}-\d{2}$/u;
+/** Name of a log file (UTC day in group 1) and shape of a YYYY-MM-DD day. */
+export const AUDIT_FILE = /^audit-(\d{4}-\d{2}-\d{2})\.jsonl$/u;
+export const AUDIT_DAY = /^\d{4}-\d{2}-\d{2}$/u;
 
-export interface ReglagesAudit {
+export interface AuditSettings {
   service?: string;
   auditDir: string;
   hmacKeyPath: string;
-  /** Posé par l'installation (`ELPIS_AUDIT_KEY_REQUIRED=1`) : une clé inutilisable déclenche alors le signal critique. */
+  /** Set by the installation (`ELPIS_AUDIT_KEY_REQUIRED=1`): an unusable key then raises the critical signal. */
   cleRequise?: boolean;
   maintenant?: () => number;
   hote?: string;
 }
 
-export interface EvenementAudit {
+export interface AuditEvent {
   userId: number | null;
   username: string | null;
   action: string;
   details?: unknown;
-  /** Absent : `failure` si l'action finit par `.denied` ou `.failed`, `success` sinon. */
-  outcome?: IssueAudit;
+  /** Absent: `failure` if the action ends with `.denied` or `.failed`, `success` otherwise. */
+  outcome?: AuditOutcome;
   ip?: string | null;
 }
 
-interface Etat {
+interface State {
   service: string;
   dossier: string;
   cle: Buffer | null;
@@ -83,8 +83,8 @@ interface Etat {
   maintenant: () => number;
 }
 
-/** Écrivain de ce process : identifiant tiré au hasard, numéro de la dernière ligne écrite, échecs d'écriture. */
-interface Ecrivain {
+/** Writer of this process: random identifier, number of the last written line, write failures. */
+interface Writer {
   boot: string;
   seq: number;
   echecs: number;
@@ -92,19 +92,19 @@ interface Ecrivain {
   battement: ReturnType<typeof setInterval> | null;
 }
 
-let etat: Etat | null = null;
-/** Fichier du jour gardé ouvert (une ouverture par jour au lieu d'une par événement). */
-let fichier: { chemin: string; fd: number } | null = null;
-const nouvelEcrivain = (): Ecrivain => ({
+let state: State | null = null;
+/** Today's file kept open (one open per day instead of one per event). */
+let dayFile: { chemin: string; fd: number } | null = null;
+const newWriter = (): Writer => ({
   boot: randomBytes(8).toString("hex"),
   seq: 0,
   echecs: 0,
   derniereErreur: null,
   battement: null,
 });
-let ecrivain: Ecrivain = nouvelEcrivain();
+let writer: Writer = newWriter();
 
-function erreurDeDroits(e: unknown): boolean {
+function isPermissionError(e: unknown): boolean {
   const code = (e as { code?: unknown }).code;
   return code === "EACCES" || code === "EPERM";
 }
@@ -112,9 +112,9 @@ function erreurDeDroits(e: unknown): boolean {
 const DIRECTORY_UNUSABLE = errnoIn("EACCES", "EPERM", "EROFS", "ENOENT", "ENOTDIR", "ELOOP", "ENOSPC");
 const BAD_DESCRIPTOR = errnoIn("EBADF");
 
-function inscriptible(dossier: string): boolean {
-  if (!existsSync(dossier)) return false;
-  const test = join(dossier, ".write_test");
+function isWritable(dir: string): boolean {
+  if (!existsSync(dir)) return false;
+  const test = join(dir, ".write_test");
   return (
     bestEffort(
       "audit: write probe of the audit directory",
@@ -131,14 +131,12 @@ function inscriptible(dossier: string): boolean {
 }
 
 /** Folder of the journal, never created here: `ELPIS_AUDIT_DIR`, else /var/lib/elpis/audit when `usable` (a service writes in it, a command only looks), else `<data>/logs/audit`. */
-export function defaultAuditDir(env: NodeJS.ProcessEnv, usable = inscriptible): string {
-  return (
-    env["ELPIS_AUDIT_DIR"] || (usable(DOSSIER_PROD) ? DOSSIER_PROD : join(config.DATA_DIR, "logs", "audit"))
-  );
+export function defaultAuditDir(env: NodeJS.ProcessEnv, usable = isWritable): string {
+  return env["ELPIS_AUDIT_DIR"] || (usable(PROD_DIR) ? PROD_DIR : join(config.DATA_DIR, "logs", "audit"));
 }
 
-/** Vrai quand l'installation exige une clé de signature (`ELPIS_AUDIT_KEY_REQUIRED=1`, posé avec `ELPIS_AUDIT_DIR` par `elpis`). */
-export function auditCleRequise(env: NodeJS.ProcessEnv): boolean {
+/** True when the installation requires a signing key (`ELPIS_AUDIT_KEY_REQUIRED=1`, set with `ELPIS_AUDIT_DIR` by `elpis`). */
+export function auditKeyRequired(env: NodeJS.ProcessEnv): boolean {
   return env["ELPIS_AUDIT_KEY_REQUIRED"] === "1";
 }
 
@@ -147,59 +145,59 @@ export function defaultAuditKeyPath(env: NodeJS.ProcessEnv): string {
 }
 
 function stripAscii(b: Buffer): Buffer {
-  let debut = 0;
-  let fin = b.length;
-  while (debut < fin && BLANCS_ASCII.has(b[debut] ?? 0)) debut++;
-  while (fin > debut && BLANCS_ASCII.has(b[fin - 1] ?? 0)) fin--;
-  return b.subarray(debut, fin);
+  let start = 0;
+  let end = b.length;
+  while (start < end && ASCII_BLANKS.has(b[start] ?? 0)) start++;
+  while (end > start && ASCII_BLANKS.has(b[end - 1] ?? 0)) end--;
+  return b.subarray(start, end);
 }
 
-/** Identifiant public d'une clé (8 premiers chiffres hexadécimaux de son SHA-256) : désigne la clé sans la révéler. */
-export function identifiantCle(cle: Buffer): string {
+/** Public identifier of a key (first 8 hex digits of its SHA-256): names the key without revealing it. */
+export function keyId(cle: Buffer): string {
   return createHash("sha256").update(cle).digest("hex").slice(0, 8);
 }
 
-/** Clés dont la lecture a été refusée (toute erreur autre qu'une absence), signalée une fois par chemin. */
-const clesRefusees = new Set<string>();
+/** Keys whose read was refused (any error other than absence), reported once per path. */
+const refusedKeys = new Set<string>();
 
-const MOTIFS_FR = { missing: "absente", unreadable: "illisible", too_short: "trop courte" } as const;
+const REASON_TEXTS = { missing: "absente", unreadable: "illisible", too_short: "trop courte" } as const;
 
-type MotifSansCle = "missing" | "unreadable" | "too_short";
+type NoKeyReason = "missing" | "unreadable" | "too_short";
 
-/** Lecture de la clé : la clé (au moins 32 octets après retrait des blancs ASCII) ou le motif pour lequel il n'y en a pas. */
-function lireCle(chemin: string): { cle: Buffer | null; motif: MotifSansCle | null } {
-  let lue: Buffer;
+/** Reads the key: the key (at least 32 bytes once ASCII blanks are stripped) or why there is none. */
+function readKey(filePath: string): { cle: Buffer | null; motif: NoKeyReason | null } {
+  let content: Buffer;
   try {
-    lue = readFileSync(chemin);
+    content = readFileSync(filePath);
   } catch (e) {
     const code = (e as { code?: unknown }).code;
     if (code === "ENOENT" || code === "ENOTDIR") return { cle: null, motif: "missing" };
-    if (!clesRefusees.has(chemin)) {
-      clesRefusees.add(chemin);
+    if (!refusedKeys.has(filePath)) {
+      refusedKeys.add(filePath);
       journalDe("audit").warn(
-        `clé HMAC de ${chemin} illisible (${String(code)}) : audit sans HMAC` +
-          (erreurDeDroits(e)
+        `clé HMAC de ${filePath} illisible (${String(code)}) : audit sans HMAC` +
+          (isPermissionError(e)
             ? " (groupe de la clé absent de ce process ? le relancer depuis une nouvelle session)"
             : ""),
       );
     }
     return { cle: null, motif: "unreadable" };
   }
-  const brute = stripAscii(lue);
-  if (brute.length >= 32) return { cle: brute, motif: null };
+  const raw = stripAscii(content);
+  if (raw.length >= 32) return { cle: raw, motif: null };
   journalDe("audit").warn(
-    `clé HMAC de ${chemin} trop courte (${brute.length} octet(s) < 32) : audit sans HMAC`,
+    `clé HMAC de ${filePath} trop courte (${raw.length} octet(s) < 32) : audit sans HMAC`,
   );
   return { cle: null, motif: "too_short" };
 }
 
-/** Clé HMAC d'un fichier : au moins 32 octets après retrait des blancs ASCII, `null` sinon (absente, refusée, trop courte). */
-export function lireCleAudit(chemin: string): Buffer | null {
-  return lireCle(chemin).cle;
+/** HMAC key of a file: at least 32 bytes once ASCII blanks are stripped, `null` otherwise (absent, refused, too short). */
+export function readAuditKey(filePath: string): Buffer | null {
+  return readKey(filePath).cle;
 }
 
-/** Vrai quand stderr est le flux du journal systemd (`dev:ino` de JOURNAL_STREAM = ceux du descripteur 2). */
-function fluxJournalSysteme(): boolean {
+/** True when stderr is the systemd journal stream (`dev:ino` of JOURNAL_STREAM = those of descriptor 2). */
+function isJournaldStream(): boolean {
   return (
     bestEffort(
       "audit: stat of stderr",
@@ -212,35 +210,35 @@ function fluxJournalSysteme(): boolean {
   );
 }
 
-/** Le signal « journal non signé » n'est émis qu'une fois par process. */
-let signalCleEmis = false;
+/** The "unsigned log" signal is emitted only once per process. */
+let keySignalSent = false;
 
-/** `configure` : service, dossier (créé en 0750, 0770 sous le groupe des données ; jamais rechmodé : il peut porter un groupe de lecture) et clé HMAC (illisible = sans HMAC). */
-export function configureAudit(r: ReglagesAudit): void {
-  fermerFichier();
-  const cree = mkdirSync(r.auditDir, { recursive: true, mode: modePartage(0o750) });
-  if (cree !== undefined) {
+/** Service, folder (created 0750, 0770 under the data group; never chmodded again: it may carry a read group) and HMAC key (unreadable = no HMAC). */
+export function configureAudit(r: AuditSettings): void {
+  closeDayFile();
+  const created = mkdirSync(r.auditDir, { recursive: true, mode: modePartage(0o750) });
+  if (created !== undefined) {
     try {
       chmodSync(r.auditDir, modePartage(0o750));
     } catch (e) {
-      if (!erreurDeDroits(e)) throw e;
+      if (!isPermissionError(e)) throw e;
     }
   }
-  const { cle, motif } = lireCle(r.hmacKeyPath);
-  etat = {
+  const { cle, motif } = readKey(r.hmacKeyPath);
+  state = {
     service: r.service || "main",
     dossier: r.auditDir,
     cle,
     cleHmac: cle ? createSecretKey(cle) : null,
-    kid: cle ? identifiantCle(cle) : null,
+    kid: cle ? keyId(cle) : null,
     hote: r.hote ?? hostname(),
     maintenant: r.maintenant ?? (() => Date.now() / 1000),
   };
-  if (motif !== null && r.cleRequise && !signalCleEmis) {
-    signalCleEmis = true;
-    const prefixe = fluxJournalSysteme() ? "<2>" : "";
+  if (motif !== null && r.cleRequise && !keySignalSent) {
+    keySignalSent = true;
+    const prefix = isJournaldStream() ? "<2>" : "";
     process.stderr.write(
-      `\n${prefixe}[CRITICAL] Elpis journal de sécurité NON SIGNÉ (clé HMAC ${MOTIFS_FR[motif]} : ${r.hmacKeyPath}) — les lignes s'écrivent sans signature. ` +
+      `\n${prefix}[CRITICAL] Elpis journal de sécurité NON SIGNÉ (clé HMAC ${REASON_TEXTS[motif]} : ${r.hmacKeyPath}) — les lignes s'écrivent sans signature. ` +
         "Redonner la clé à ce service (./elpis doctor), puis le redémarrer.\n\n",
     );
     auditEvent({
@@ -253,18 +251,18 @@ export function configureAudit(r: ReglagesAudit): void {
   }
 }
 
-/** Oublie la configuration et l'écrivain (tests) : le prochain événement se reconfigure depuis l'environnement. */
-export function oublierConfigurationAudit(): void {
-  if (ecrivain.battement) clearInterval(ecrivain.battement);
-  fermerFichier();
-  etat = null;
-  signalCleEmis = false;
-  ecrivain = nouvelEcrivain();
+/** Forgets the configuration and the writer (tests): the next event reconfigures from the environment. */
+export function forgetAuditConfiguration(): void {
+  if (writer.battement) clearInterval(writer.battement);
+  closeDayFile();
+  state = null;
+  keySignalSent = false;
+  writer = newWriter();
 }
 
-/** Sans `configureAudit`, réglages de l'environnement comme `_auto_configure` : un échec garde l'audit, sans HMAC. */
-function etatCourant(): Etat {
-  if (etat === null) {
+/** Without `configureAudit`, settings of the environment: a failure keeps the audit, without HMAC. */
+function currentState(): State {
+  if (state === null) {
     const service = (process.env["APP_SERVICE"] ?? "main").toLowerCase() || "main";
     const auditDir = defaultAuditDir(process.env);
     try {
@@ -272,10 +270,10 @@ function etatCourant(): Etat {
         service,
         auditDir,
         hmacKeyPath: defaultAuditKeyPath(process.env),
-        cleRequise: auditCleRequise(process.env),
+        cleRequise: auditKeyRequired(process.env),
       });
     } catch {
-      etat = {
+      state = {
         service,
         dossier: auditDir,
         cle: null,
@@ -286,47 +284,47 @@ function etatCourant(): Etat {
       };
     }
   }
-  return etat as Etat;
+  return state as State;
 }
 
-/** Jour UTC (nom du fichier) et horodatage RFC 3339 en millisecondes, en UTC (`Z`). */
-function horodatage(t: number): { jour: string; time: string } {
+/** UTC day (file name) and RFC 3339 timestamp in milliseconds, in UTC (`Z`). */
+function timestamps(t: number): { jour: string; time: string } {
   const time = new Date(Math.round(t * 1000)).toISOString();
   return { jour: time.slice(0, 10), time };
 }
 
-interface Enregistrement {
+interface LogRecord {
   time: string;
   ts: number;
-  /** `"host":…,"service":…,"boot":…` déjà sérialisés (voir `enteteJson`). */
+  /** `"host":…,"service":…,"boot":…` already serialized (see `headerJson`). */
   entete: string;
   seq: number;
   action: string;
-  outcome: IssueAudit;
+  outcome: AuditOutcome;
   userId: number | null;
   username: string | null;
   ip: string | null;
 }
 
-/** Hôte, service et écrivain sérialisés une fois par configuration et par écrivain. */
-let entete: { etat: Etat; ecrivain: Ecrivain; texte: string } | null = null;
-function enteteJson(s: Etat): string {
-  if (entete?.etat !== s || entete.ecrivain !== ecrivain)
+/** Host, service and writer serialized once per configuration and per writer. */
+let entete: { etat: State; ecrivain: Writer; texte: string } | null = null;
+function headerJson(s: State): string {
+  if (entete?.etat !== s || entete.ecrivain !== writer)
     entete = {
       etat: s,
-      ecrivain,
-      texte: `"host":${canonicalJson(s.hote)},"service":${canonicalJson(s.service)},"boot":${canonicalJson(ecrivain.boot)}`,
+      ecrivain: writer,
+      texte: `"host":${canonicalJson(s.hote)},"service":${canonicalJson(s.service)},"boot":${canonicalJson(writer.boot)}`,
     };
   return entete.texte;
 }
 
-/** `JSON.rawJSON` (Node 21+), absent des déclarations de TypeScript 6. */
-const rawJSON = (JSON as unknown as { rawJSON(texte: string): unknown }).rawJSON;
-const HORS_DOMAINE = new Error("détails hors du domaine de JSON.stringify");
-const SUBSTITUTION = /[\uD800-\uDFFF]/;
+/** `JSON.rawJSON` (Node 21+), missing from the TypeScript 6 declarations. */
+const rawJSON = (JSON as unknown as { rawJSON(text: string): unknown }).rawJSON;
+const OUT_OF_DOMAIN = new Error("détails hors du domaine de JSON.stringify");
+const SURROGATE = /[\uD800-\uDFFF]/;
 
-/** `propre` et tri des clés en une copie que JSON.stringify écrit comme `json` ; lève HORS_DOMAINE (clé entière, `__proto__` ou à demi-paire, objet non simple, BigInt). */
-function propreTrie(v: unknown, profondeur: number): unknown {
+/** `clean` and key sorting in one copy that JSON.stringify writes as canonical JSON; throws OUT_OF_DOMAIN (integer, `__proto__` or lone-surrogate key, non-plain object, BigInt). */
+function cleanSorted(v: unknown, depth: number): unknown {
   if (typeof v === "string") return v.isWellFormed() ? v : v.toWellFormed();
   if (typeof v === "number") {
     if (!Number.isFinite(v)) return null;
@@ -336,38 +334,38 @@ function propreTrie(v: unknown, profondeur: number): unknown {
   if (v instanceof DecimalJson) return Number.isFinite(v.valeur) ? rawJSON(floatLiteral(v.valeur)) : null;
   if (v === null || v === undefined || typeof v === "boolean") return v;
   if (typeof v === "function" || typeof v === "symbol") return undefined;
-  if (typeof v !== "object") throw HORS_DOMAINE;
-  if (profondeur >= 16) return "[…]";
+  if (typeof v !== "object") throw OUT_OF_DOMAIN;
+  if (depth >= 16) return "[…]";
   const proto: unknown = Object.getPrototypeOf(v);
   if (Array.isArray(v)) {
-    if (proto !== Array.prototype) throw HORS_DOMAINE;
-    const sortie = new Array<unknown>(v.length);
-    for (let i = 0; i < v.length; i++) sortie[i] = propreTrie(v[i], profondeur + 1);
-    return sortie;
+    if (proto !== Array.prototype) throw OUT_OF_DOMAIN;
+    const out = new Array<unknown>(v.length);
+    for (let i = 0; i < v.length; i++) out[i] = cleanSorted(v[i], depth + 1);
+    return out;
   }
   if (
     (proto !== Object.prototype && proto !== null) ||
     typeof (v as { toJSON?: unknown }).toJSON === "function"
   )
-    throw HORS_DOMAINE;
-  const cles = Object.keys(v);
-  for (const k of cles) if (estCleEntiere(k) || k === "__proto__" || SUBSTITUTION.test(k)) throw HORS_DOMAINE;
-  cles.sort();
-  const sortie: Record<string, unknown> = {};
-  for (const k of cles) sortie[k] = propreTrie((v as Record<string, unknown>)[k], profondeur + 1);
-  return sortie;
+    throw OUT_OF_DOMAIN;
+  const keys = Object.keys(v);
+  for (const k of keys) if (estCleEntiere(k) || k === "__proto__" || SURROGATE.test(k)) throw OUT_OF_DOMAIN;
+  keys.sort();
+  const out: Record<string, unknown> = {};
+  for (const k of keys) out[k] = cleanSorted((v as Record<string, unknown>)[k], depth + 1);
+  return out;
 }
 
-/** Chemin rapide de `jsonDetails` (exporté pour les tests) : `propreTrie` puis JSON.stringify ; `null` hors du domaine simple ou à la moindre exception. */
-export function jsonDetailsRapide(details: unknown): string | null {
+/** Fast path of `jsonDetails` (exported for tests): `cleanSorted` then JSON.stringify; `null` outside the simple domain or on any exception. */
+export function fastJsonDetails(details: unknown): string | null {
   return (
     bestEffort(
       "audit: fast serialization of details",
       () => {
         try {
-          return (JSON.stringify(propreTrie(details, 0)) as string | undefined) ?? null;
+          return (JSON.stringify(cleanSorted(details, 0)) as string | undefined) ?? null;
         } catch (e) {
-          if (e === HORS_DOMAINE) return null;
+          if (e === OUT_OF_DOMAIN) return null;
           throw e;
         }
       },
@@ -376,157 +374,156 @@ export function jsonDetailsRapide(details: unknown): string | null {
   );
 }
 
-/** Details as JSON text: the fast path, else `canonicalJson(propre(details))`, which returns its bytes or throws. */
-const jsonDetails = (details: unknown): string =>
-  jsonDetailsRapide(details) ?? canonicalJson(propre(details));
+/** Details as JSON text: the fast path, else `canonicalJson(clean(details))`, which returns its bytes or throws. */
+const jsonDetails = (details: unknown): string => fastJsonDetails(details) ?? canonicalJson(clean(details));
 
-/** Ligne v1 : champs dans un ordre fixe, JSON compact, `details` déjà sérialisés ; `kid` présent quand la ligne est signée. */
-function corpsV1(r: Enregistrement, details: string, kid: string | null): string {
-  return `{"v":${VERSION_AUDIT},"time":${canonicalJson(r.time)},"ts":${floatLiteral(r.ts)},${r.entete},"seq":${r.seq},"action":${canonicalJson(r.action)},"outcome":${canonicalJson(r.outcome)},"user_id":${canonicalJson(r.userId)},"username":${canonicalJson(r.username)},"ip":${canonicalJson(r.ip)},"details":${details}${kid === null ? "" : `,"kid":${canonicalJson(kid)}`}}`;
+/** v1 line: fields in a fixed order, compact JSON, `details` already serialized; `kid` present when the line is signed. */
+function bodyV1(r: LogRecord, details: string, kid: string | null): string {
+  return `{"v":${AUDIT_VERSION},"time":${canonicalJson(r.time)},"ts":${floatLiteral(r.ts)},${r.entete},"seq":${r.seq},"action":${canonicalJson(r.action)},"outcome":${canonicalJson(r.outcome)},"user_id":${canonicalJson(r.userId)},"username":${canonicalJson(r.username)},"ip":${canonicalJson(r.ip)},"details":${details}${kid === null ? "" : `,"kid":${canonicalJson(kid)}`}}`;
 }
 
-/** Signature HMAC-SHA256 du corps, ajoutée en dernier champ : la vérification retire `,"hmac":"…"` et recalcule, sans re-sérialiser. */
-function ligneV1(r: Enregistrement, details: string, cle: KeyObject | null, kid: string | null): Buffer {
-  const corps = corpsV1(r, details, cle ? kid : null);
-  if (!corps.isWellFormed()) throw new Error("demi-paire UTF-16 : ligne non encodable en UTF-8");
-  if (!cle) return Buffer.from(`${corps}\n`, "utf8");
-  const hmac = createHmac("sha256", cle).update(corps, "utf8").digest("hex");
-  return Buffer.from(`${corps.slice(0, -1)},"hmac":"${hmac}"}\n`, "utf8");
+/** HMAC-SHA256 signature of the body, added as the last field: verification removes `,"hmac":"…"` and recomputes without re-serializing. */
+function lineV1(r: LogRecord, details: string, cle: KeyObject | null, kid: string | null): Buffer {
+  const body = bodyV1(r, details, cle ? kid : null);
+  if (!body.isWellFormed()) throw new Error("demi-paire UTF-16 : ligne non encodable en UTF-8");
+  if (!cle) return Buffer.from(`${body}\n`, "utf8");
+  const hmac = createHmac("sha256", cle).update(body, "utf8").digest("hex");
+  return Buffer.from(`${body.slice(0, -1)},"hmac":"${hmac}"}\n`, "utf8");
 }
 
-/** Issue d'une action sans issue explicite : `.denied` et `.failed` échouent. */
-export function issueParDefaut(action: string): IssueAudit {
+/** Outcome of an action without an explicit one: `.denied` and `.failed` fail. */
+export function defaultOutcome(action: string): AuditOutcome {
   return /\.(denied|failed)$/u.test(action) ? "failure" : "success";
 }
 
-/** Valeur prête à sérialiser : textes bien formés (clés comprises), nombres non finis en `null`, profondeur bornée. */
-function propre(v: unknown, profondeur = 0): unknown {
+/** Value ready to serialize: well-formed texts (keys included), non-finite numbers as `null`, bounded depth. */
+function clean(v: unknown, depth = 0): unknown {
   if (typeof v === "string") return v.isWellFormed() ? v : v.toWellFormed();
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
   if (v instanceof DecimalJson) return Number.isFinite(v.valeur) ? v : null;
   if (v === null || typeof v !== "object") return v;
-  if (profondeur >= 16) return "[…]";
-  if (Array.isArray(v)) return v.map((x) => propre(x, profondeur + 1));
+  if (depth >= 16) return "[…]";
+  if (Array.isArray(v)) return v.map((x) => clean(x, depth + 1));
   if (Object.getPrototypeOf(v) !== Object.prototype && Object.getPrototypeOf(v) !== null) return v;
-  const sortie: Record<string, unknown> = {};
-  for (const [k, x] of Object.entries(v))
-    sortie[k.isWellFormed() ? k : k.toWellFormed()] = propre(x, profondeur + 1);
-  return sortie;
+  const out: Record<string, unknown> = {};
+  for (const [k, x] of Object.entries(v)) out[k.isWellFormed() ? k : k.toWellFormed()] = clean(x, depth + 1);
+  return out;
 }
 
-const borne = (v: string | null | undefined): string | null => (v == null ? null : texteBorne(v, CHAMP_MAX));
+const bounded = (v: string | null | undefined): string | null =>
+  v == null ? null : boundedText(v, MAX_FIELD);
 
-function fermerFichier(): void {
-  if (fichier === null) return;
-  const ouvert = fichier.fd;
-  fichier = null;
-  bestEffort("audit: close of the day file", () => closeSync(ouvert), BAD_DESCRIPTOR);
+function closeDayFile(): void {
+  if (dayFile === null) return;
+  const openFd = dayFile.fd;
+  dayFile = null;
+  bestEffort("audit: close of the day file", () => closeSync(openFd), BAD_DESCRIPTOR);
 }
 
-/** Fichier du jour ouvert sans suivre de lien : créé en 0640 (0660 sous le groupe des données : les trois services y ajoutent ; rendu au propriétaire du dossier si root) ou rouvert s'il a été retiré ; refusé s'il n'est pas un fichier régulier à un seul lien. */
-function fdDuJour(dossier: string, jour: string): number {
-  const chemin = `${dossier}/audit-${jour}.jsonl`;
-  if (fichier !== null && fichier.chemin === chemin) {
-    const ouvert = fichier.fd;
-    if (bestEffort("audit: stat of the open day file", () => fstatSync(ouvert).nlink > 0, BAD_DESCRIPTOR))
-      return ouvert;
+/** Today's file opened without following a link: created 0640 (0660 under the data group: the three services append; given to the folder's owner if root) or reopened if removed; refused unless a regular file with a single link. */
+function dayFd(dir: string, day: string): number {
+  const filePath = `${dir}/audit-${day}.jsonl`;
+  if (dayFile !== null && dayFile.chemin === filePath) {
+    const openFd = dayFile.fd;
+    if (bestEffort("audit: stat of the open day file", () => fstatSync(openFd).nlink > 0, BAD_DESCRIPTOR))
+      return openFd;
   }
-  fermerFichier();
+  closeDayFile();
   let fd: number;
-  let cree = false;
+  let created = false;
   try {
-    fd = openSync(chemin, OUVERTURE_CREATION, modePartage(0o640));
-    cree = true;
+    fd = openSync(filePath, CREATE_FLAGS, modePartage(0o640));
+    created = true;
   } catch (e) {
     const code = (e as { code?: unknown }).code;
     if (code === "ENOENT") {
-      mkdirSync(dossier, { recursive: true, mode: modePartage(0o750) });
-      fd = openSync(chemin, OUVERTURE_CREATION, modePartage(0o640));
-      cree = true;
-    } else if (code === "EEXIST") fd = openSync(chemin, OUVERTURE_AJOUT);
+      mkdirSync(dir, { recursive: true, mode: modePartage(0o750) });
+      fd = openSync(filePath, CREATE_FLAGS, modePartage(0o640));
+      created = true;
+    } else if (code === "EEXIST") fd = openSync(filePath, APPEND_FLAGS);
     else throw e;
   }
   const st = fstatSync(fd);
   if (!st.isFile() || st.nlink !== 1) {
     closeSync(fd);
-    throw new Error(`${chemin} : pas un fichier régulier à un seul lien`);
+    throw new Error(`${filePath} : pas un fichier régulier à un seul lien`);
   }
-  if (cree) {
+  if (created) {
     bestEffort(
       "audit: permissions of the new day file",
       () => {
         fchmodSync(fd, modePartage(0o640));
-        // Créé par un process root (commande d'administration) : rendu au propriétaire du dossier.
+        // Created by a root process (administration command): given to the folder's owner.
         if (process.getuid?.() === 0) {
-          const d = statSync(dossier);
+          const d = statSync(dir);
           fchownSync(fd, d.uid, d.gid);
         }
       },
       errnoIn("EPERM"),
     );
   }
-  fichier = { chemin, fd };
+  dayFile = { chemin: filePath, fd };
   return fd;
 }
 
-/** `audit_event` : une ligne v1 dans audit-AAAA-MM-JJ.jsonl (jour UTC), en un seul write O_APPEND ; ne lève jamais. */
-export function auditEvent(e: EvenementAudit): void {
+/** One v1 line in audit-YYYY-MM-DD.jsonl (UTC day), in a single O_APPEND write; never throws. */
+export function auditEvent(e: AuditEvent): void {
   try {
-    const s = etatCourant();
+    const s = currentState();
     const t = s.maintenant();
-    const { jour, time } = horodatage(t);
-    const r: Enregistrement = {
+    const { jour: day, time } = timestamps(t);
+    const r: LogRecord = {
       time,
       ts: t,
-      entete: enteteJson(s),
-      seq: ecrivain.seq + 1,
-      action: borne(e.action) ?? "",
-      outcome: e.outcome ?? issueParDefaut(e.action),
+      entete: headerJson(s),
+      seq: writer.seq + 1,
+      action: bounded(e.action) ?? "",
+      outcome: e.outcome ?? defaultOutcome(e.action),
       userId: typeof e.userId === "number" && Number.isFinite(e.userId) ? e.userId : null,
-      username: borne(e.username),
-      ip: borne(e.ip ?? null),
+      username: bounded(e.username),
+      ip: bounded(e.ip ?? null),
     };
-    let octets: Buffer;
+    let bytes: Buffer;
     try {
       const detailsText = jsonDetails(e.details ?? {});
-      octets = ligneV1(r, detailsText, s.cleHmac, s.kid);
-      if (octets.length > PIPE_BUF) {
-        const resumes = {
+      bytes = lineV1(r, detailsText, s.cleHmac, s.kid);
+      if (bytes.length > PIPE_BUF) {
+        const summary = {
           _truncated: true,
-          _orig_len: octets.length,
-          summary: texteBorne(detailsText, 500),
+          _orig_len: bytes.length,
+          summary: boundedText(detailsText, 500),
         };
-        octets = ligneV1(r, canonicalJson(resumes), s.cleHmac, s.kid);
+        bytes = lineV1(r, canonicalJson(summary), s.cleHmac, s.kid);
       }
-      if (octets.length > PIPE_BUF) {
-        r.username = texteBorne(r.username ?? "", 32) || null;
-        r.ip = texteBorne(r.ip ?? "", 64) || null;
-        r.action = texteBorne(r.action, 64);
-        octets = ligneV1(r, canonicalJson({ _truncated: true, _orig_len: octets.length }), s.cleHmac, s.kid);
+      if (bytes.length > PIPE_BUF) {
+        r.username = boundedText(r.username ?? "", 32) || null;
+        r.ip = boundedText(r.ip ?? "", 64) || null;
+        r.action = boundedText(r.action, 64);
+        bytes = lineV1(r, canonicalJson({ _truncated: true, _orig_len: bytes.length }), s.cleHmac, s.kid);
       }
-    } catch (erreur) {
-      // Ligne impossible à sérialiser : une ligne minimale garde la trace (et le numéro) de l'événement.
+    } catch (error) {
+      // Line impossible to serialize: a minimal line keeps the trace (and number) of the event.
       r.action = "audit.event.lost";
       r.outcome = "unknown";
       r.username = null;
       r.ip = null;
-      const perdu = {
-        action: texteBorne(e.action, 64),
-        error: texteBorne(erreur instanceof Error ? erreur.message : String(erreur), 200),
+      const lost = {
+        action: boundedText(e.action, 64),
+        error: boundedText(error instanceof Error ? error.message : String(error), 200),
       };
-      octets = ligneV1(r, canonicalJson(perdu), s.cleHmac, s.kid);
+      bytes = lineV1(r, canonicalJson(lost), s.cleHmac, s.kid);
     }
-    const ecrits = writeSync(fdDuJour(s.dossier, jour), octets);
-    if (ecrits !== octets.length) throw new Error(`écriture partielle (${ecrits}/${octets.length} octets)`);
-    ecrivain.seq = r.seq;
-  } catch (erreur) {
-    ecrivain.echecs += 1;
-    ecrivain.derniereErreur = erreur instanceof Error ? erreur.message : String(erreur);
+    const written = writeSync(dayFd(s.dossier, day), bytes);
+    if (written !== bytes.length) throw new Error(`écriture partielle (${written}/${bytes.length} octets)`);
+    writer.seq = r.seq;
+  } catch (error) {
+    writer.echecs += 1;
+    writer.derniereErreur = error instanceof Error ? error.message : String(error);
     try {
-      // Ligne de repli sur stderr : l'événement perdu reste au moins visible dans le journal du process.
+      // Fallback line on stderr: the lost event stays at least visible in the process log.
       journalDe("audit").error(
         `audit_event a échoué (non-bloquant) : action=${e.action} user_id=${String(e.userId)}`,
-        erreur,
+        error,
       );
     } catch {
       process.stderr.write("audit: an event failed and the journal is unavailable\n");
@@ -534,8 +531,8 @@ export function auditEvent(e: EvenementAudit): void {
   }
 }
 
-/** État de l'écrivain pour la console : dossier, signature, numéro de la dernière ligne, échecs. */
-export function etatEcritureAudit(): {
+/** State of the writer for the console: folder, signature, number of the last line, failures. */
+export function auditWriteState(): {
   dossier: string;
   service: string;
   signe: boolean;
@@ -545,72 +542,72 @@ export function etatEcritureAudit(): {
   echecs: number;
   derniereErreur: string | null;
 } {
-  const s = etatCourant();
+  const s = currentState();
   return {
     dossier: s.dossier,
     service: s.service,
     signe: s.cle !== null,
     kid: s.kid,
-    boot: ecrivain.boot,
-    seq: ecrivain.seq,
-    echecs: ecrivain.echecs,
-    derniereErreur: ecrivain.derniereErreur,
+    boot: writer.boot,
+    seq: writer.seq,
+    echecs: writer.echecs,
+    derniereErreur: writer.derniereErreur,
   };
 }
 
-/** Texte bien formé (demi-paires remplacées) coupé à `max` points de code : jamais de caractère coupé en deux. */
-export function texteBorne(texte: string, max: number): string {
-  const propre = texte.toWellFormed();
-  if (propre.length <= max) return propre;
+/** Well-formed text (lone surrogates replaced) cut at `max` code points: never a split character. */
+export function boundedText(text: string, max: number): string {
+  const clean = text.toWellFormed();
+  if (clean.length <= max) return clean;
   let n = 0;
-  let fin = 0;
-  for (const c of propre) {
+  let end = 0;
+  for (const c of clean) {
     if (n === max) break;
     n += 1;
-    fin += c.length;
+    end += c.length;
   }
-  return propre.slice(0, fin);
+  return clean.slice(0, end);
 }
 
-/** Clé de signature de ce process (vérification du journal par la console) ; `null` sans clé. */
-export function cleAuditCourante(): Buffer | null {
-  return etatCourant().cle;
+/** Signing key of this process (log verification by the console); `null` without a key. */
+export function currentAuditKey(): Buffer | null {
+  return currentState().cle;
 }
 
-/** Empreinte d'un identifiant saisi qui ne correspond à aucun compte : les tentatives se recoupent sans garder le texte (souvent un mot de passe tapé au mauvais endroit). */
-export function empreinteIdentifiant(nom: string): string {
-  const cle = etatCourant().cleHmac;
+/** Fingerprint of a typed identifier matching no account: attempts can be correlated without keeping the text (often a password typed in the wrong field). */
+export function identifierFingerprint(nom: string): string {
+  const cle = currentState().cleHmac;
   const h = cle ? createHmac("sha256", cle) : createHash("sha256");
   return h.update(`identifiant:${nom}`, "utf8").digest("hex").slice(0, 16);
 }
 
-/** Dernière ligne v1 d'un écrivain précédent de cet hôte et de ce service dans la fin des fichiers du jour et de la veille (256 Kio lus au plus par fichier). */
-function derniereLigneConnue(s: Etat): { boot: string; seq: number } | null {
+/** Last v1 line of a previous writer of this host and service at the end of today's and yesterday's files (at most 256 KiB read per file). */
+function lastKnownLine(s: State): { boot: string; seq: number } | null {
   const t = s.maintenant();
-  for (const jour of [horodatage(t).jour, horodatage(t - 86_400).jour]) {
-    const chemin = `${s.dossier}/audit-${jour}.jsonl`;
+  for (const day of [timestamps(t).jour, timestamps(t - 86_400).jour]) {
+    const filePath = `${s.dossier}/audit-${day}.jsonl`;
     let fd: number;
     try {
-      fd = openSync(chemin, OUVERTURE_LECTURE);
+      fd = openSync(filePath, READ_FLAGS);
     } catch {
       continue;
     }
     try {
       const st = fstatSync(fd);
       if (!st.isFile()) continue;
-      const taille = st.size;
-      const n = Math.min(taille, 256 * 1024);
-      const tampon = Buffer.alloc(n);
-      readSync(fd, tampon, 0, n, taille - n);
-      for (const texte of tampon.toString("utf8").split("\n").reverse()) {
-        if (!texte.startsWith('{"v":')) continue;
+      const size = st.size;
+      const n = Math.min(size, 256 * 1024);
+      const buffer = Buffer.alloc(n);
+      readSync(fd, buffer, 0, n, size - n);
+      for (const text of buffer.toString("utf8").split("\n").reverse()) {
+        if (!text.startsWith('{"v":')) continue;
         try {
-          const rec = JSON.parse(texte) as Record<string, unknown>;
+          const rec = JSON.parse(text) as Record<string, unknown>;
           if (
             rec["host"] === s.hote &&
             rec["service"] === s.service &&
             typeof rec["boot"] === "string" &&
-            rec["boot"] !== ecrivain.boot
+            rec["boot"] !== writer.boot
           )
             return { boot: rec["boot"], seq: Number(rec["seq"]) };
         } catch {
@@ -626,49 +623,49 @@ function derniereLigneConnue(s: Etat): { boot: string; seq: number } | null {
   return null;
 }
 
-/** Début d'écriture de ce process (`audit.writer.start`, avec la dernière ligne connue du précédent), puis un battement par heure. */
-export function demarrerAudit(): void {
-  const s = etatCourant();
-  const precedent = derniereLigneConnue(s);
+/** Start of this process's writing (`audit.writer.start`, with the last known line of the previous one), then a heartbeat per hour. */
+export function startAudit(): void {
+  const s = currentState();
+  const previous = lastKnownLine(s);
   auditEvent({
     userId: null,
     username: null,
     action: "audit.writer.start",
-    details: { pid: process.pid, prev: precedent },
+    details: { pid: process.pid, prev: previous },
   });
-  if (ecrivain.battement) clearInterval(ecrivain.battement);
-  ecrivain.battement = setInterval(() => {
+  if (writer.battement) clearInterval(writer.battement);
+  writer.battement = setInterval(() => {
     auditEvent({
       userId: null,
       username: null,
       action: "audit.writer.heartbeat",
-      details: { pid: process.pid, failures: ecrivain.echecs },
+      details: { pid: process.pid, failures: writer.echecs },
     });
-  }, BATTEMENT_MS);
-  ecrivain.battement.unref?.();
+  }, HEARTBEAT_MS);
+  writer.battement.unref?.();
 }
 
-const avantArret = new Set<() => void>();
+const beforeStop = new Set<() => void>();
 
-/** Rappel lancé par `arreterAudit` avant la ligne de fin (résumés de rafales en attente) ; rend sa désinscription. */
-export function avantArretAudit(f: () => void): () => void {
-  avantArret.add(f);
-  return () => avantArret.delete(f);
+/** Callback run by `stopAudit` before the end line (pending burst summaries); returns its unregistration. */
+export function beforeAuditStop(f: () => void): () => void {
+  beforeStop.add(f);
+  return () => beforeStop.delete(f);
 }
 
-/** Fin d'écriture propre (`audit.writer.stop`) : un écrivain sans elle s'est arrêté brutalement ou tourne encore. */
-export function arreterAudit(): void {
-  if (ecrivain.battement) clearInterval(ecrivain.battement);
-  ecrivain.battement = null;
+/** Clean end of writing (`audit.writer.stop`): a writer without it stopped abruptly or is still running. */
+export function stopAudit(): void {
+  if (writer.battement) clearInterval(writer.battement);
+  writer.battement = null;
   try {
-    for (const f of avantArret) bestEffort("audit: before-stop callback", f);
+    for (const f of beforeStop) bestEffort("audit: before-stop callback", f);
   } finally {
     auditEvent({ userId: null, username: null, action: "audit.writer.stop", details: { pid: process.pid } });
-    fermerFichier();
+    closeDayFile();
   }
 }
 
-/** `audit_code_exec` : empreinte SHA-256 et taille du code, jamais le code. */
+/** SHA-256 fingerprint and size of the code, never the code. */
 export function auditCodeExec(e: {
   userId: number;
   username: string;
@@ -680,7 +677,7 @@ export function auditCodeExec(e: {
   executor: string;
   extra?: Record<string, unknown> | null;
 }): void {
-  const empreinte = createHash("sha256")
+  const fingerprint = createHash("sha256")
     .update(e.code.replace(/[\uD800-\uDFFF]/gu, "?"), "utf8")
     .digest("hex");
   auditEvent({
@@ -688,7 +685,7 @@ export function auditCodeExec(e: {
     username: e.username,
     action: `code.exec.${e.kind}`,
     details: {
-      code_sha256: empreinte,
+      code_sha256: fingerprint,
       code_len: Array.from(e.code).length,
       pipeline_id: e.pipelineId,
       run_id: e.runId,
@@ -699,7 +696,7 @@ export function auditCodeExec(e: {
   });
 }
 
-/** `audit_login` : connexion réussie ou refusée, déconnexion ; user-agent borné à 200 caractères. */
+/** Successful or refused login, logout; user agent bounded to 200 characters. */
 export function auditLogin(e: {
   userId: number | null;
   username: string | null;
@@ -707,9 +704,9 @@ export function auditLogin(e: {
   userAgent?: string | null;
   success?: boolean;
   reason?: string | null;
-  /** Méthode d'une connexion réussie (`password`, `oidc:<id>`). */
+  /** Method of a successful login (`password`, `oidc:<id>`). */
   loginMethod?: string | null;
-  /** Empreinte du compte saisi quand il n'existe pas (voir `empreinteIdentifiant`). */
+  /** Fingerprint of the typed account when it does not exist (see `identifierFingerprint`). */
   identifierHash?: string | null;
 }): void {
   auditEvent({

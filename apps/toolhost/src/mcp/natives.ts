@@ -22,7 +22,7 @@ import type { ToolDefinition } from "@elpis/mcp-tools";
 import type { ToolhostConfig } from "../config";
 import type { Journal } from "../journal";
 import { familleDuChemin, HTTP_MOUNT_PATH, SSE_MOUNT_PATH } from "../porte";
-import type { ClientRappel } from "../rappel";
+import type { CallbackClient } from "../callback";
 
 /** Famille portée en TS servie par l'hôte : ses outils (définitions du golden, traitements). */
 export interface FamilleNative {
@@ -33,14 +33,14 @@ export interface FamilleNative {
 /** Fabrique d'une famille native, appelée seulement si la configuration la demande. */
 export type FabriqueNative = (o: {
   tc: ToolhostConfig;
-  rappel: ClientRappel;
+  rappel: CallbackClient;
   journal: Journal;
 }) => FamilleNative;
 
 interface OptionsNatives {
   readonly tc: ToolhostConfig;
   readonly fabriques: Readonly<Record<string, FabriqueNative>>;
-  readonly rappel: ClientRappel;
+  readonly rappel: CallbackClient;
   readonly journal: Journal;
 }
 

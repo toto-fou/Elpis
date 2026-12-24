@@ -8,7 +8,7 @@ import goldenFs from "./fs.golden.json" with { type: "json" };
 
 import { gardeDisque, politiqueFs, sousGardeDisque } from "../disque";
 import type { GardeDisque } from "../disque";
-import { brancherRappelProfil } from "../espace";
+import { setProfileCallback } from "../space";
 import { enrichirErreur } from "./edition";
 import { editFile, writeFile } from "./ecriture";
 import {
@@ -63,6 +63,6 @@ export function familleFs(o: { readonly rappel?: PortProfilRappel | null } = {})
   famille: string;
   outils: readonly ToolDefinition[];
 } {
-  if (o.rappel) brancherRappelProfil(o.rappel);
+  if (o.rappel) setProfileCallback(o.rappel);
   return { famille: "fs", outils: outilsFs(gardeDisque(o.rappel ?? null)) };
 }

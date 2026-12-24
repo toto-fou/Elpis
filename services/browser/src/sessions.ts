@@ -6,7 +6,7 @@ import { chromium } from "playwright";
 import type { Browser, LaunchOptions } from "playwright";
 
 import { cleanupSessionScreenshots, SCREENSHOT_SID_RE } from "./captures.ts";
-import type { ServiceContext, Session } from "./contexte.ts";
+import type { ServiceContext, Session } from "./context.ts";
 import { giveFile } from "./handover.ts";
 import type { GivenFile } from "./handover.ts";
 import { RECORDINGS_DIR, SCREENSHOT_DIR } from "./settings.ts";
@@ -152,14 +152,14 @@ export async function gracefulShutdown(ctx: ServiceContext, signal: string, code
   const { sessions } = ctx;
   console.log(`\n[SHUTDOWN] ${signal} received. Closing ${sessions.size} session(s)…`);
   await Promise.all([...sessions.keys()].map((sid) => closeSession(ctx, sid, "shutdown")));
-  if (ctx.navigateur) {
+  if (ctx.browser) {
     try {
-      await ctx.navigateur.close();
+      await ctx.browser.close();
     } catch (e) {
       noteFailure("sessions.gracefulShutdown", e);
       /* already closed */
     }
-    ctx.navigateur = null;
+    ctx.browser = null;
   }
   console.log(code ? `[SHUTDOWN] Exit ${code}.` : "[SHUTDOWN] Clean exit.");
   process.exit(code);
@@ -183,21 +183,21 @@ function buildLaunchOptions(ctx: ServiceContext): LaunchOptions {
 
 // One launch promise: two simultaneous /start no longer launch two browsers (the second overwrote the first, left orphan).
 export async function ensureBrowser(ctx: ServiceContext): Promise<Browser> {
-  if (ctx.navigateur && ctx.navigateur.isConnected()) return ctx.navigateur;
-  if (ctx.lancement) return ctx.lancement;
-  ctx.lancement = _launchBrowser(ctx).finally(() => {
-    ctx.lancement = null;
+  if (ctx.browser && ctx.browser.isConnected()) return ctx.browser;
+  if (ctx.launch) return ctx.launch;
+  ctx.launch = _launchBrowser(ctx).finally(() => {
+    ctx.launch = null;
   });
-  return ctx.lancement;
+  return ctx.launch;
 }
 
 async function _launchBrowser(ctx: ServiceContext): Promise<Browser> {
   console.log("[GLOBAL] Starting Chromium (headless shell)");
   const browser = await chromium.launch(buildLaunchOptions(ctx));
-  ctx.navigateur = browser;
+  ctx.browser = browser;
   browser.on("disconnected", () => {
     console.warn("[GLOBAL] Browser disconnected, reset...");
-    ctx.navigateur = null;
+    ctx.browser = null;
     const lost = [...ctx.sessions.values()];
     ctx.sessions.clear();
     // A video is complete some 25 ms after Chromium is gone (measured): a second leaves a margin.

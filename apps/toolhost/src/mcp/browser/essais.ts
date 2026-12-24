@@ -4,8 +4,8 @@ import type { Dict } from "@elpis/common";
 import { dslToSelector, errPw, first } from "@elpis/browser";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
-import { borne, ouvrirAppel } from "./appel";
-import type { ServicesBrowser } from "./appel";
+import { clamp, openCall } from "./call";
+import type { ServicesBrowser } from "./call";
 import type {
   pwA11yArgumentsSchema,
   pwMockArgumentsSchema,
@@ -24,7 +24,7 @@ type VisualArgs = z.output<typeof pwVisualArgumentsSchema>;
 /** `pw_mock` : réponses réseau simulées (add, list, clear, remove). */
 export function pwMock(s: ServicesBrowser) {
   return async (a: MockArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await ouvrirAppel(ctx, s, a.session_id);
+    const o = await openCall(ctx, s, a.session_id);
     if (o.refus !== null) return o.refus;
     const { client } = o.appel;
     const sid = a.session_id;
@@ -59,7 +59,7 @@ export function pwMock(s: ServicesBrowser) {
 /** `pw_recorder` : enregistrement des gestes et export en script de test. */
 export function pwRecorder(s: ServicesBrowser) {
   return async (a: RecorderArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await ouvrirAppel(ctx, s, a.session_id);
+    const o = await openCall(ctx, s, a.session_id);
     if (o.refus !== null) return o.refus;
     const { client } = o.appel;
     const sid = a.session_id;
@@ -76,7 +76,7 @@ export function pwRecorder(s: ServicesBrowser) {
 /** `pw_observe` : observation indexée, AX ou Set-of-Mark (`action` synonyme de `mode`). */
 export function pwObserve(s: ServicesBrowser) {
   return async (a: ObserveArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await ouvrirAppel(ctx, s, a.session_id);
+    const o = await openCall(ctx, s, a.session_id);
     if (o.refus !== null) return o.refus;
     const { client } = o.appel;
     const mode = first(a.action, a.mode) || "indexed";
@@ -84,7 +84,7 @@ export function pwObserve(s: ServicesBrowser) {
       session_id: a.session_id,
       mode: ["indexed", "ax", "som"].includes(mode) ? mode : "indexed",
       viewport_only: a.viewport_only ? "true" : "false",
-      max_items: borne(a.max_items, 1, 200),
+      max_items: clamp(a.max_items, 1, 200),
     };
     if (a.since_step > 0) params["since_step"] = a.since_step;
     if (!a.pierce_shadow) params["pierce_shadow"] = "false";
@@ -95,7 +95,7 @@ export function pwObserve(s: ServicesBrowser) {
 /** `pw_a11y` : audit WCAG d'une portée CSS (`scope`, `selector` ou cible DSL ; `body` par défaut). */
 export function pwA11y(s: ServicesBrowser) {
   return async (a: A11yArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await ouvrirAppel(ctx, s, a.session_id);
+    const o = await openCall(ctx, s, a.session_id);
     if (o.refus !== null) return o.refus;
     const { client } = o.appel;
     const portee = first(a.scope, a.selector) || dslToSelector(a.target) || "body";
@@ -109,7 +109,7 @@ export function pwA11y(s: ServicesBrowser) {
 /** `pw_visual` : comparaison de la page (ou d'un élément) à sa référence. */
 export function pwVisual(s: ServicesBrowser) {
   return async (a: VisualArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await ouvrirAppel(ctx, s, a.session_id);
+    const o = await openCall(ctx, s, a.session_id);
     if (o.refus !== null) return o.refus;
     const { client } = o.appel;
     const corps: Dict = {

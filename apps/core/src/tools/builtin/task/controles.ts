@@ -5,12 +5,12 @@ import { BUILTIN_SENTINEL } from "@elpis/mcp";
 import { sousAgentEnDict } from "@elpis/security";
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
-import type { ConfigMcp } from "@elpis/mcp";
+import type { McpConfig } from "@elpis/mcp";
 
 import { appelerHote } from "../../../admin/pilote-bac";
 import { sandboxHostFor } from "../../../relay/hotes";
 import { collectMcpTools } from "../../catalogue";
-import { executerOutilMcp } from "../../mcp/clients";
+import { runMcpTool } from "../../mcp/clients";
 
 /** Ce que le harnais demande à l'hôte d'outils (doublé par les tests). */
 export interface PortsHoteTache {
@@ -56,7 +56,7 @@ async function appelLocal(
   delaiS: number,
   enfant?: SousAgent,
 ): Promise<Dict | "absent" | null> {
-  let carte: ReadonlyMap<string, ConfigMcp>;
+  let carte: ReadonlyMap<string, McpConfig>;
   try {
     const cat = await collectMcpTools(
       [
@@ -77,7 +77,7 @@ async function appelLocal(
     return null;
   }
   if (!carte.has(nom)) return "absent";
-  const brut = await executerOutilMcp(carte, nom, args, {
+  const brut = await runMcpTool(carte, nom, args, {
     meta: metaDe(o, enfant),
     timeoutS: delaiS,
     queueTimeoutS: 5,

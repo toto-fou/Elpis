@@ -11,7 +11,7 @@ import {
   avecIdentite,
   egauxEnTempsConstant,
   IDENTITY_HEADER,
-  texteBorne,
+  boundedText,
   verify,
 } from "@elpis/security";
 import type { Identity } from "@elpis/security";
@@ -110,7 +110,7 @@ function porteMcp(requete: FastifyRequest, reponse: FastifyReply, chemin: string
 /** Refus de la porte au journal de sécurité (`toolhost.gate.denied`), agrégé par IP du client (celle du core), raison et chemin : jamais le jeton reçu. */
 function refusDeLaPorte(requete: FastifyRequest, chemin: string, raison: string): void {
   const ip = ipDuClient(requete);
-  const route = texteBorne(chemin, 200);
+  const route = boundedText(chemin, 200);
   auditRafale(`${ip}|${raison}|${route}`, {
     userId: null,
     username: null,

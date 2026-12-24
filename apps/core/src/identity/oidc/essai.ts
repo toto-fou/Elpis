@@ -6,7 +6,7 @@ import { etape, PHRASES_SORTANT } from "../etapes";
 import type { EtapeEssai } from "../etapes";
 import { hotePortHttps } from "../reglages";
 import type { Fournisseur } from "../reglages";
-import { classerErreur } from "../sortant";
+import { classifyError } from "../outbound";
 import { USERINFO_HORS_ORIGINE } from "./metadonnees";
 
 const ALGOS_REFUSES = /^(none|HS(256|384|512))$/u;
@@ -136,7 +136,7 @@ async function etapeCles(
     }
     return jugerCles(f, m, jeu, cible);
   } catch (e) {
-    return echec(PHRASES_SORTANT[classerErreur(e)]);
+    return echec(PHRASES_SORTANT[classifyError(e)]);
   }
 }
 

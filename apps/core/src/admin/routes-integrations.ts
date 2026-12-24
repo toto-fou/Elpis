@@ -32,8 +32,8 @@ import { modelesVoix, testerVoix } from "./voix";
 import { countTokensExact, estTokensText } from "../context/tokens";
 import type { Journal } from "../journal";
 import { getToolCategoriesDict } from "../tools/categories";
-import { serviceJoignable } from "../tools/mcp/clients";
-import { assembleSystemMessages, listKnownCategories, preview } from "../prompts/systeme";
+import { isServiceReachable } from "../tools/mcp/clients";
+import { assembleSystemMessages, listKnownCategories, preview } from "../prompts/system";
 import { hostFromSpec } from "../relay/hotes";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import type { CoreModule } from "../core-module";
@@ -125,7 +125,7 @@ async function vueManifeste(): Promise<Dict> {
     const url = ligne["url"];
     ligne["reachable"] =
       typeof url === "string" && url !== "" && (ligne["type"] === "http" || ligne["type"] === "sse")
-        ? await serviceJoignable(url, 400)
+        ? await isServiceReachable(url, 400)
         : null;
   }
   try {

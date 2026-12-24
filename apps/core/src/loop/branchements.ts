@@ -19,7 +19,7 @@ import {
   modelSupportsVision,
   trackLastScreenshotForVision,
 } from "../llm/vision";
-import { buildCapabilityBlock, capabilityWantsRuntimeContext } from "../prompts/systeme";
+import { buildCapabilityBlock, capabilityWantsRuntimeContext } from "../prompts/system";
 import { buildViewImageTool } from "../tools/builtin/view-image";
 import { appelPromptImage } from "./appels-uniques";
 import { installerCompteSuspendu, installerTodos, installerVisionBureau, installImageViewer } from "./ports";

@@ -23,9 +23,9 @@ import type { SkillSpec } from "@elpis/skills";
 import { userIdFor } from "@elpis/security";
 import type { z } from "zod";
 
-import { strErreurAnglais } from "../anglais";
-import { uidFor, WorkChanges } from "../changements";
-import { brancherRappelProfil } from "../espace";
+import { errorTextInEnglish } from "../english";
+import { uidFor, WorkChanges } from "../changes";
+import { setProfileCallback } from "../space";
 import { noteSavedOutput, plancherDebord, spillFile, spillOptions } from "../shell/budget";
 import { enveloppeAnnulee, PontExec } from "../shell/pont";
 import type { OptionsShell } from "../shell/pont";
@@ -159,7 +159,7 @@ async function scriptDuSkill(
   try {
     [spec] = await resoudreSkill(a.dossierPerso(username), args.name);
   } catch (e) {
-    return enveloppe("skill_run_failed", `resolution failed: ${strErreurAnglais(e)}`, { retryable: true });
+    return enveloppe("skill_run_failed", `resolution failed: ${errorTextInEnglish(e)}`, { retryable: true });
   }
   if (spec === null)
     return enveloppe("skill_not_found", `no skill named '${asStr(args.name)}'.`, {
@@ -201,7 +201,7 @@ async function archiveDuSkill(dossier: string): Promise<Dict | Buffer> {
       });
     archive = await archiverDossier(dossier);
   } catch (e) {
-    const texte = e instanceof ErreurArchive ? e.message : strErreurAnglais(e);
+    const texte = e instanceof ErreurArchive ? e.message : errorTextInEnglish(e);
     return enveloppe("skill_run_failed", `staging failed: ${texte}`, { retryable: true });
   }
   return archive;
@@ -266,7 +266,7 @@ export async function skillRunScript(
     });
   } catch (e) {
     if (ctx.signal?.aborted) return enveloppeAnnulee("skill_run_script");
-    return enveloppe("skill_run_failed", `execution failed: ${strErreurAnglais(e)}`, { retryable: true });
+    return enveloppe("skill_run_failed", `execution failed: ${errorTextInEnglish(e)}`, { retryable: true });
   } finally {
     await wc.fin();
   }
@@ -298,8 +298,8 @@ function appuisParDefaut(pont: PontExec): AppuisSkillRun {
     releve: (uid, username) => {
       const wc = new WorkChanges(uid, username, "shell");
       return {
-        debut: async () => void (await wc.entrer()),
-        fin: () => wc.sortir(),
+        debut: async () => void (await wc.enter()),
+        fin: () => wc.leave(),
         attacher: (r) => wc.attach(r),
       };
     },
@@ -333,7 +333,7 @@ export function familleSkillRun(o: {
   readonly rappel?: PortProfilRappel | null;
   readonly journal?: Pick<Journal, "info" | "warn"> | null;
 }): { famille: string; outils: readonly ToolDefinition[] } {
-  if (o.rappel) brancherRappelProfil(o.rappel);
+  if (o.rappel) setProfileCallback(o.rappel);
   const pont = new PontExec({ rappel: o.rappel ?? null, journal: o.journal ?? null });
   return { famille: "skill_run", outils: outilsSkillRun(appuisParDefaut(pont)) };
 }

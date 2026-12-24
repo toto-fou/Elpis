@@ -4,7 +4,7 @@ import { lookup } from "node:dns/promises";
 
 import { adresseIpOuNul, dansReseau, parseNetwork, texteIp } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
-import { adresseCritique, hostAddresses, surLaMachine } from "@elpis/security";
+import { criticalAddress, hostAddresses, surLaMachine } from "@elpis/security";
 import type { HoteMachine } from "@elpis/security";
 
 /** Réseau Docker des bacs : un pont à part, sans trafic entre conteneurs (ICC). */
@@ -62,7 +62,7 @@ const RESEAUX_METADONNEES: readonly Reseau[] = PLAGES_METADONNEES.map((p) => par
 function epinglableSansListe(a: AdresseIp, h: HoteMachine): boolean {
   const m = surLaMachine(a, h);
   return (
-    !adresseCritique(a) && !RESEAUX_METADONNEES.some((r) => dansReseau(a, r)) && !m.adresse && !m.conteneurs
+    !criticalAddress(a) && !RESEAUX_METADONNEES.some((r) => dansReseau(a, r)) && !m.adresse && !m.conteneurs
   );
 }
 

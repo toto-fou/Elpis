@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/config/src/contexte.ts — where context_config.json is, and the fallback chars-per-token ratio, shared by the core and the tool host (the file's schema: context-config-schema.ts). */
-import { resolveRel } from "./brut";
+import { resolveRel } from "./raw";
 import { envText } from "./env";
 import { bootConfigFile, config } from "./instance";
 

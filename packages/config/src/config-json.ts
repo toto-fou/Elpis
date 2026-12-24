@@ -7,9 +7,9 @@ import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { avecVerrou, cheminVerrou } from "@elpis/locks";
 
-import { isDecodeError, STRICT_UTF8 } from "./brut";
+import { isDecodeError, STRICT_UTF8 } from "./raw";
 import { config } from "./instance";
-import { writeConfigJson } from "./vivant";
+import { writeConfigJson } from "./live";
 
 /** Copie gardée avant chaque réécriture par la console (et l'assistant) : `Path.with_suffix(".json.bak")`, soit config.json.bak. */
 export function cheminCopieConfigJson(chemin: string = config.CONFIG_JSON_PATH): string {

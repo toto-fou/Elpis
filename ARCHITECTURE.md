@@ -95,7 +95,7 @@ A chat turn, from the request to the last event:
    go through that container's agent
    (`services/sandbox-agent/`, client `apps/toolhost/src/files/`), under the same
    UID; network Git operations launched by Elpis go through the host's
-   authenticating relay (`apps/toolhost/src/files/relais-git.ts`).
+   authenticating relay (`apps/toolhost/src/files/git-relay.ts`).
 8. **End of turn.** The turn is recorded (`turn/persistance.ts` then
    `apps/core/src/chat/stockage.ts`, optimistic check on `updated_at`: a
    conflict is reported, nothing is overwritten), then the `kv_cache` and
@@ -263,7 +263,7 @@ write there (files 0644, folders 0755). The host neither reads nor writes `/work
 (exceptions: `du` for the quota, account deletion, creation of
 `P/work`; see `docs/sandbox-gateway.md`). Git runs in the container, through the agent
 (`apps/toolhost/src/files/git.ts`); its network operations go through the host's
-authenticating relay (`apps/toolhost/src/files/relais-git.ts`): one ticket per operation,
+authenticating relay (`apps/toolhost/src/files/git-relay.ts`): one ticket per operation,
 only the operation's repository reachable, the connector's credential added
 by the host, never in the sandbox.
 
@@ -294,7 +294,7 @@ client's token never leaves the relay. The account-bound families
 exposes the same tools over plain HTTP. The **browser** (`services/browser/`)
 runs inside each account's sandbox: its local filtering relay (`proxy_guard.ts`)
 reaches the sandbox loopback directly and sends everything else to the account's
-secret relay in the tool host (`packages/browser/src/relais.ts`).
+secret relay in the tool host (`packages/browser/src/relay.ts`).
 
 ## Invariants
 
@@ -316,7 +316,7 @@ secret relay in the tool host (`packages/browser/src/relais.ts`).
   the MCP pool never replays a call that may already have acted.
 - **Configuration**: environment variable > `config.json` > default; a
   console-editable setting is reread live (`configFile()`, the typed view, or
-  `configView()` of `packages/config/src/vivant.ts`, lint rule
+  `configView()` of `packages/config/src/live.ts`, lint rule
   `elpis/reglages-vifs`), otherwise the console announces it as "Restart
   required"; never modify the dictionary returned by `configView()`.
 - **State shared between processes** (main, admin, tool host):

@@ -2,16 +2,16 @@
 /** packages/mcp/src/invalidation.ts — registre de rappels d'invalidation des caches MCP du process (réglages d'un compte, rechargement du manifeste). */
 import { isDeepStrictEqual } from "node:util";
 
-import type { ConfigMcp } from "./manifeste";
+import type { McpConfig } from "./manifest";
 
-import { oublierManifeste } from "./manifeste";
+import { forgetManifest } from "./manifest";
 import type { PoolMcp } from "./pool";
 import { deConfiance, journalDe, marquerConfiance } from "./ports";
 
 /** `reglages` : configs résolues (secrets du coffre compris) des serveurs perso d'un compte avant et après sauvegarde ; `partage` : serveur de la bibliothèque écrit (config résolue d'avant, `null` à la création) ; `manifeste` : `mcp.json` relu par l'administration. */
 export type EvenementMcp =
-  | { type: "reglages"; avant: ConfigMcp[]; apres: ConfigMcp[] }
-  | { type: "partage"; avant: ConfigMcp | null }
+  | { type: "reglages"; avant: McpConfig[]; apres: McpConfig[] }
+  | { type: "partage"; avant: McpConfig | null }
   | { type: "manifeste" };
 
 export type RappelInvalidation = (e: EvenementMcp) => void | Promise<void>;
@@ -39,8 +39,8 @@ export async function invaliderMcp(e: EvenementMcp): Promise<void> {
 }
 
 /** Configs keyed by their `id` (a non-empty text or a non-zero whole number); a config without one is left out. */
-function parId(liste: readonly ConfigMcp[]): Map<string, ConfigMcp> {
-  const out = new Map<string, ConfigMcp>();
+function parId(liste: readonly McpConfig[]): Map<string, McpConfig> {
+  const out = new Map<string, McpConfig>();
   for (const s of liste) {
     const id = s.id;
     if ((typeof id === "string" && id !== "") || (typeof id === "number" && id !== 0)) out.set(String(id), s);
@@ -49,7 +49,7 @@ function parId(liste: readonly ConfigMcp[]): Map<string, ConfigMcp> {
 }
 
 /** Ferme la connexion de la config sous ses deux clés de pool : de confiance et gardée. */
-async function invaliderVariantes(pool: PoolMcp, cfg: ConfigMcp): Promise<void> {
+async function invaliderVariantes(pool: PoolMcp, cfg: McpConfig): Promise<void> {
   await pool.invalidate(cfg);
   await pool.invalidate(deConfiance(cfg) ? { ...cfg } : marquerConfiance({ ...cfg }));
 }
@@ -57,8 +57,8 @@ async function invaliderVariantes(pool: PoolMcp, cfg: ConfigMcp): Promise<void> 
 /** Invalidation ciblée des serveurs perso modifiés, secret compris (ancienne et nouvelle clé) : configs résolues d'avant et d'après ; recyclage large si l'une n'a pas d'id. */
 export async function invaliderServeursPerso(
   pool: PoolMcp,
-  avant: readonly ConfigMcp[],
-  apres: readonly ConfigMcp[],
+  avant: readonly McpConfig[],
+  apres: readonly McpConfig[],
 ): Promise<void> {
   if (isDeepStrictEqual(avant, apres)) return;
   const anciens = parId(avant);
@@ -91,7 +91,7 @@ export function brancherInvalidationPool(pool: PoolMcp): () => void {
     else if (e.type === "partage") {
       if (e.avant !== null) await invaliderVariantes(pool, e.avant);
     } else {
-      oublierManifeste();
+      forgetManifest();
       await pool.reset({ keepPersistent: false });
     }
   });

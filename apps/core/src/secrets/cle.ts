@@ -7,7 +7,7 @@ import { chiffrerSecret, dechiffrerSecret, kidDe } from "@elpis/security";
 import type { CleCoffre } from "@elpis/security";
 
 import { contexteSecretTeste, hmacAvecCle, nomSecret } from "../identity/fournisseurs";
-import { estGenre } from "./portee";
+import { isSecretKind } from "./scope";
 import { aadLigne, COLONNES_SECRET, colonneWebhooks, dechiffrerLigne, lireLigneParNom } from "./stockage";
 import type { LigneSecret } from "./stockage";
 
@@ -141,7 +141,7 @@ export async function rechiffrerCoffre(
     [ancienne.kid],
   );
   for (const l of lignes) {
-    if (!estGenre(l.kind)) {
+    if (!isSecretKind(l.kind)) {
       r.echecs += 1;
       (r.echoues ??= []).push(`secret:${l.id}`);
       continue;

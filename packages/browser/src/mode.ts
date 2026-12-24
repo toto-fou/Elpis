@@ -1,107 +1,107 @@
 // SPDX-License-Identifier: MIT
-/** packages/browser/src/mode.ts — service navigateur d'un compte, dans son bac (socket de `<P>/.elpis-agent`, jeton du bac), et la requête qui le joint. */
+/** packages/browser/src/mode.ts — browser service of an account, in its sandbox (socket of `<P>/.elpis-agent`, sandbox token), and the request that reaches it. */
 import { closeSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { AGENT_RUN_DIR, BROWSER_HOST_NAMES, BROWSER_STATES_DIR, BROWSER_UID } from "@elpis/sandbox";
 import { isErrno, warnThrottled } from "@elpis/common";
 import { config, inUserDb, safeSandboxName } from "@elpis/config";
-import { saisirSocket } from "@elpis/security";
+import { grabSocket } from "@elpis/security";
 import { Agent, request } from "undici";
 
 import { warnNameOnly } from "./trace";
 
-/** Sous-dossier des jetons dans le dossier d'exécution de l'hôte d'outils. */
-const DOSSIER_JETONS = "navigateur";
+/** Sub-folder of the tokens in the tool host's runtime folder. */
+const TOKENS_DIR = "navigateur";
 
 /** Folder of the sandbox browser tokens, private to the tool host (0700): `RUNTIME_DIRECTORY` (its systemd unit), else `<data>/user_db/run`; never in `<P>`. */
-export function dossierJetonsNavigateur(): string {
+export function browserTokensDir(): string {
   const run = process.env["RUNTIME_DIRECTORY"]?.split(":")[0];
-  return path.posix.join(run || inUserDb("run"), DOSSIER_JETONS);
+  return path.posix.join(run || inUserDb("run"), TOKENS_DIR);
 }
 
-/** Bornes des lectures au service d'un bac (le bac est hostile) ; réglables par les tests. */
-export const reglagesServiceBac = {
-  /** Octets d'une réponse du service du bac lus au plus (captures et PDF compris) ; au-delà, la requête échoue. */
-  reponseMax: 64 * 1024 * 1024,
+/** Bounds of the reads from a sandbox service (the sandbox is hostile); tests can set them. */
+export const sandboxServiceSettings = {
+  /** Most bytes read from a reply of the sandbox service (screenshots and PDF included); beyond, the request fails. */
+  maxResponse: 64 * 1024 * 1024,
   /** Account of a service whose start did not say it. */
   uid: BROWSER_UID,
 };
 
-/** Service navigateur d'un compte, dans son bac : socket unix sur l'hôte et jeton du bac. */
-export interface ServiceNavigateur {
+/** Browser service of an account, in its sandbox: unix socket on the host and sandbox token. */
+export interface BrowserService {
   readonly socket: string;
-  readonly jeton: string;
+  readonly token: string;
   /** Account of the service on this host: a token never goes to a socket that another one made, the agent's shell writing in that folder too. */
   readonly uid?: number;
 }
 
-/** Chemins sur l'hôte du navigateur d'un compte : `<P>` (`<SANDBOX_DIR>/<nom sûr>`), socket du service, socket du relais, certificat, états de session sauvés, jetons du service et du relais (dossier d'exécution de l'hôte). */
-export function cheminsNavigateurBac(username: string): {
+/** Paths on the host of an account's browser: `<P>` (`<SANDBOX_DIR>/<safe name>`), service socket, relay socket, certificate, saved session states, service and relay tokens (host runtime folder). */
+export function sandboxBrowserPaths(username: string): {
   socket: string;
-  relais: string;
+  relay: string;
   ca: string;
-  etats: string;
-  jeton: string;
-  jetonRelais: string;
+  states: string;
+  token: string;
+  relayToken: string;
 } {
-  const dossier = path.posix.join(config.SANDBOX_DIR, safeSandboxName(username));
-  const run = path.posix.join(dossier, AGENT_RUN_DIR);
+  const folder = path.posix.join(config.SANDBOX_DIR, safeSandboxName(username));
+  const run = path.posix.join(folder, AGENT_RUN_DIR);
   return {
     socket: path.posix.join(run, BROWSER_HOST_NAMES.socket),
-    relais: path.posix.join(run, BROWSER_HOST_NAMES.relay),
+    relay: path.posix.join(run, BROWSER_HOST_NAMES.relay),
     ca: path.posix.join(run, BROWSER_HOST_NAMES.ca),
-    etats: path.posix.join(dossier, BROWSER_STATES_DIR),
-    jeton: path.posix.join(dossierJetonsNavigateur(), `${safeSandboxName(username)}.service.token`),
-    jetonRelais: path.posix.join(dossierJetonsNavigateur(), `${safeSandboxName(username)}.relay.token`),
+    states: path.posix.join(folder, BROWSER_STATES_DIR),
+    token: path.posix.join(browserTokensDir(), `${safeSandboxName(username)}.service.token`),
+    relayToken: path.posix.join(browserTokensDir(), `${safeSandboxName(username)}.relay.token`),
   };
 }
 
-/** Jeton lu dans un fichier de l'hôte (première ligne, `""` s'il manque) et, pour celui du service, son compte sur cet hôte (deuxième ligne). */
-export function jetonDuBac(chemin: string): [jeton: string, uid: string] {
+/** Token read from a host file (first line, `""` when missing) and, for the service's, its account on this host (second line). */
+export function sandboxToken(path: string): [token: string, uid: string] {
   try {
-    const [jeton = "", uid = ""] = readFileSync(chemin, "utf8").split("\n");
-    return [jeton.trim(), uid.trim()];
+    const [token = "", uid = ""] = readFileSync(path, "utf8").split("\n");
+    return [token.trim(), uid.trim()];
   } catch (e) {
     if (!isErrno(e, "ENOENT")) warnNameOnly("[browser] relay token file unreadable", e);
     return ["", ""];
   }
 }
 
-/** LE résolveur : service navigateur du bac du compte `username` ; ne démarre rien. */
-export function serviceNavigateur(username: string): ServiceNavigateur {
-  const c = cheminsNavigateurBac(username);
-  const [jeton, uid] = jetonDuBac(c.jeton);
-  return { socket: c.socket, jeton, ...(uid === "" ? {} : { uid: Number(uid) }) };
+/** THE resolver: browser service of the sandbox of the account `username`; starts nothing. */
+export function browserService(username: string): BrowserService {
+  const c = sandboxBrowserPaths(username);
+  const [token, uid] = sandboxToken(c.token);
+  return { socket: c.socket, token, ...(uid === "" ? {} : { uid: Number(uid) }) };
 }
 
-interface OptionsRequeteService {
+interface ServiceRequestOptions {
   readonly methode?: string;
   readonly entetes?: Record<string, string>;
   readonly corps?: string | Buffer;
   readonly delaiMs: number;
 }
 
-/** Requête au service d'un compte (`chemin` avec sa requête) : statut et corps ; les échecs de transport lèvent comme undici (codes `E…`, `UND_ERR_*`). */
-export async function requeteService(
-  s: ServiceNavigateur,
-  chemin: string,
-  o: OptionsRequeteService,
+/** Request to an account's service (`path` with its query): status and body; transport failures throw like undici (codes `E…`, `UND_ERR_*`). */
+export async function serviceRequest(
+  s: BrowserService,
+  path: string,
+  o: ServiceRequestOptions,
 ): Promise<{ statut: number; corps: Buffer }> {
   const options = {
     method: (o.methode ?? "GET") as "GET",
-    headers: { ...o.entetes, authorization: `Bearer ${s.jeton}` },
+    headers: { ...o.entetes, authorization: `Bearer ${s.token}` },
     body: o.corps,
     headersTimeout: o.delaiMs,
     bodyTimeout: o.delaiMs,
   };
-  const fd = saisirSocket(s.socket, s.uid ?? reglagesServiceBac.uid);
+  const fd = grabSocket(s.socket, s.uid ?? sandboxServiceSettings.uid);
   const agent = new Agent({
     connect: { socketPath: `/proc/self/fd/${fd}`, timeout: 5_000 },
-    maxResponseSize: reglagesServiceBac.reponseMax,
+    maxResponseSize: sandboxServiceSettings.maxResponse,
   });
   try {
-    const r = await request(`http://browser${chemin}`, { ...options, dispatcher: agent });
+    const r = await request(`http://browser${path}`, { ...options, dispatcher: agent });
     return { statut: r.statusCode, corps: Buffer.from(await r.body.arrayBuffer()) };
   } finally {
     await agent.close().catch((e: unknown) => warnThrottled("[browser] service connection not closed", e));

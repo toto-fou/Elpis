@@ -247,7 +247,7 @@ Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `githu
   The public view carries `to_verify` for an account whose token was imported from the sandbox
   file and not verified yet. A path is plain
   segments (`[A-Za-z0-9._~-]`, no `.git`, eight at most; `cheminDepot`,
-  `apps/core/src/secrets/portee.ts`), stored in lower case, except for a `generic` account,
+  `apps/core/src/secrets/scope.ts`), stored in lower case, except for a `generic` account,
   whose server may tell paths apart by case (`pathForType`).
 - **Resolution** (`compteDuDepot`): among the accounts of the exact host of the remote, the one
   with the longest path that covers the repository path on a segment boundary, compared in the
@@ -303,7 +303,7 @@ Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `githu
 - **Anti-SSRF** (`packages/security/src/ssrf.ts`, `apps/core/src/git/guard.ts`)
   on remote URLs.
 - Authentication is added by the host's Git relay
-  (`apps/toolhost/src/files/relais-git.ts`) — no credential enters the
+  (`apps/toolhost/src/files/git-relay.ts`) — no credential enters the
   sandbox.
 
 ### LLM connector and image engine keys

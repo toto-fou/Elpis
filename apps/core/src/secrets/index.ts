@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/secrets/index.ts — API du coffre « Secrets » pour le reste du core (connecteurs, outils, commandes). */
+/** apps/core/src/secrets/index.ts — API of the "Secrets" vault for the rest of the core (connectors, tools, commands). */
 export { ErreurSecret, refusDeCle } from "./erreurs";
-export { aadSecret, hoteExact, normaliserPortee, origineExacte, validerNom } from "./portee";
-export type { ColonnesLiees } from "./portee";
+export { secretAad, exactHost, normalizeScope, exactHttpOrigin, validateName } from "./scope";
+export type { BoundColumns } from "./scope";
 export {
   aadLigne,
   creerSecret,
@@ -13,7 +13,7 @@ export {
   verifierSecret,
 } from "./stockage";
 export type { Acteur, DonneesSecret, ModifSecret, Proprietaire } from "./stockage";
-export { estAttache, lireSecretPourUsage } from "./usage";
-export type { ContexteUsage, DemandeUsage, SecretResolu } from "./usage";
+export { isAttached, readSecretForUse } from "./usage";
+export type { UsageContext, UsageRequest, ResolvedSecret } from "./usage";
 export { rechiffrerCoffre, secretsParCle } from "./cle";
 export type { RapportRechiffrement } from "./cle";

@@ -15,5 +15,5 @@ export {
   renderSiteContextual,
   wipeAll,
 } from "./ax";
-export type { IdentifiantSite, IdentifiantsDesSites, LireUrlSession } from "./ax";
+export type { SiteCredential, SiteCredentials, LireUrlSession } from "./ax";
 export { extractPwScreenshotUrl, extractPwVisionCapture, pwVerbOf, trackPwSessionOwnership } from "./session";

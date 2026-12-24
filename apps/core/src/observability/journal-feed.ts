@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/journal-feed.ts — module feeding the recent-logs history of the system events stream. */
 import type { CoreModule } from "../core-module";
-import { brancherHistoriqueJournal } from "./journal-acces";
+import { setLogHistory } from "./access-log";
 
 /** Recent log lines of the process feed the system events stream; wired before the engines that log. */
 export const module: CoreModule = {
   name: "journal-feed",
   wire: {
     jobs: (ctx) =>
-      brancherHistoriqueJournal((niveau, message, date) =>
+      setLogHistory((niveau, message, date) =>
         ctx.events.systemEvents.noterLigneJournal(niveau, message, date),
       ),
   },

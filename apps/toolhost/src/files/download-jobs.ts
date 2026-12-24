@@ -10,8 +10,8 @@ import type { ArchiveAgent } from "@elpis/sandbox";
 
 import type { DefinitionRoute } from "../app";
 import { ARCHIVE_MAX_FILES, ARCHIVE_TOO_MANY, ARCHIVE_WALK_S, ouvrirArchive, relayer } from "./aides";
-import { parAgent, relEditeur, reponseJson, uidDe } from "./commun";
-import type { ContexteFichiers } from "./commun";
+import { viaAgent, relEditeur, jsonReply, uidDe } from "./common";
+import type { FilesContext } from "./common";
 import { nomDe } from "./lecture";
 
 const PICKUP_MS = 60_000;
@@ -37,7 +37,7 @@ function parentOf(rels: readonly string[]): string {
   return first.slice(0, n).join("/");
 }
 
-export function routesDownloadJobs(ctx: ContexteFichiers): DefinitionRoute[] {
+export function routesDownloadJobs(ctx: FilesContext): DefinitionRoute[] {
   const jobs = new Map<string, Job>();
 
   const take = (id: string): Job | undefined => {
@@ -62,7 +62,7 @@ export function routesDownloadJobs(ctx: ContexteFichiers): DefinitionRoute[] {
       throw new HttpError(429, "Trop de téléchargements en attente : réessayez dans une minute.");
     const racineNom = nomDe(racine);
     const base = parentOf(rels);
-    const agent = await parAgent("Archive", () => ctx.bac.agent(uid));
+    const agent = await viaAgent("Archive", () => ctx.bac.agent(uid));
     const archive = await ouvrirArchive(agent, rels, "Archive", ARCHIVE_TOO_MANY, {
       base,
       prefix: rels.includes("") ? racineNom : "",
@@ -80,7 +80,7 @@ export function routesDownloadJobs(ctx: ContexteFichiers): DefinitionRoute[] {
     const timer = setTimeout(() => drop(id), PICKUP_MS);
     timer.unref();
     jobs.set(id, { uid, name, archive, timer });
-    return reponseJson(r, { id, name, files: archive.debut.files, bytes: archive.debut.bytes });
+    return jsonReply(r, { id, name, files: archive.debut.files, bytes: archive.debut.bytes });
   };
 
   const fetch: Traitement = async (q, r) => {

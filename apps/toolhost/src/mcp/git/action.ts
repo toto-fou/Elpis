@@ -5,7 +5,7 @@ import { AgentError, overwriting, overwrittenBy, overwrittenByStash, untrackedIn
 import type { PullMode } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
-import { agentEnAnglais } from "../anglais";
+import { agentErrorText } from "../english";
 import { gitClone } from "./clone";
 import { branchName, SWITCH, tracking } from "../../git/branches";
 import { nulFields, splitWords } from "../../git/outputs";
@@ -124,7 +124,7 @@ async function initOrClone(c: GitAccount, a: GitActionArguments): Promise<Dict> 
     exists = (await c.space.stat(repo))["kind"] !== "missing";
   } catch (e) {
     if (!(e instanceof AgentError)) throw e;
-    return gitError(e.code, agentEnAnglais(e.code, e.message));
+    return gitError(e.code, agentErrorText(e.code, e.message));
   }
   if (exists)
     return gitError(
@@ -135,7 +135,7 @@ async function initOrClone(c: GitAccount, a: GitActionArguments): Promise<Dict> 
   const cmd = ["git", "init", "-q", "-b", branch, "--", repo];
   if (a.dry_run)
     return ok({ dry_run: true, action: "init", repo, would_run: cmd, would_create: containerCwd(repo) });
-  const lookalike = await c.space.jumeauUnicode(repo);
+  const lookalike = await c.space.unicodeTwin(repo);
   const r = await runGit(c, "", cmd);
   if (succeeded(r)) {
     await ensureConfig(c, repo);

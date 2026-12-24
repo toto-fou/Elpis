@@ -4,30 +4,30 @@ import fs from "fs";
 import path from "path";
 import type { Application, Request, Response } from "express";
 import type { Page } from "playwright";
-import type { ServiceContext } from "../contexte.ts";
-import { recordEvent } from "../enregistrement.ts";
-import { DIALOG_DEFAULT_WHEN_UNARMED } from "../evenements.ts";
+import type { ServiceContext } from "../context.ts";
+import { recordEvent } from "../recording.ts";
+import { DIALOG_DEFAULT_WHEN_UNARMED } from "../events.ts";
 import { giveFile } from "../handover.ts";
-import { INDICE_PLAFOND, PLAFOND_SORTIE, locatorFromParams, smartResolveLocator } from "../localisateur.ts";
+import { CEILING_HINT, OUTPUT_CEILING, locatorFromParams, smartResolveLocator } from "../locator.ts";
 import { RECORDINGS_DIR } from "../settings.ts";
-import { detailsErreur, erreurCodee, intercepteurs, repondreErreur } from "../requete.ts";
-import type { ErreurCodee } from "../requete.ts";
-import { bornerValeur, describeLocator, paramsDe } from "../result_util.ts";
-import type { ParamsCible } from "../result_util.ts";
+import { errorDetails, codedError, interceptors, replyError } from "../request.ts";
+import type { CodedError } from "../request.ts";
+import { boundValue, describeLocator, paramsOf } from "../result_util.ts";
+import type { TargetParams } from "../result_util.ts";
 import { groupOccupancy, ownerFromRequest, childSlots, sessionSummary } from "../session_util.ts";
 import { MAX_SESSIONS_PER_GROUP, SESSION_TTL_MS, closeSession } from "../sessions.ts";
 import { tolerated, transient } from "../best-effort.ts";
 
 // Result of a script held under the shared cap: string cut, list or object reduced to its first items, with what is missing and a hint.
 function boundedResult(value: unknown) {
-  const b = bornerValeur(value, PLAFOND_SORTIE);
+  const b = boundValue(value, OUTPUT_CEILING);
   return {
     result: b.value,
     ...(b.truncated
       ? {
           truncated: true,
           omitted: b.omitted,
-          hint: `${INDICE_PLAFOND} Return only what you need: .slice(0, N), the fields you need, a count.`,
+          hint: `${CEILING_HINT} Return only what you need: .slice(0, N), the fields you need, a count.`,
         }
       : {}),
   };
@@ -54,7 +54,7 @@ async function evaluateWithTimeout(page: Page, script: string): Promise<unknown>
     timer = setTimeout(
       () =>
         reject(
-          erreurCodee(
+          codedError(
             "eval_timeout",
             `The script did not finish within ${EVAL_TIMEOUT_MS / 1000} s (a promise that never settles?); it was abandoned and may still run in the page.`,
             {
@@ -94,7 +94,7 @@ interface ProbeState {
 }
 
 /** Body of /wait_for_dynamic: the condition, and the target (selector, ref or by_*). */
-interface WaitDynamicBody extends ParamsCible {
+interface WaitDynamicBody extends TargetParams {
   condition?: string;
   expected_text?: string;
   attribute?: string;
@@ -113,7 +113,7 @@ interface DialogBody {
 }
 
 export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
-  const { getSession, autoSnapshot } = intercepteurs(ctx);
+  const { getSession, autoSnapshot } = interceptors(ctx);
   const { sessions } = ctx;
   app.post(
     "/evaluate",
@@ -131,8 +131,8 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
         res.json(boundedResult(result));
       } catch (e) {
         res
-          .status((e as ErreurCodee).code === "eval_timeout" ? 408 : 500)
-          .json({ error: (e as Error).message, ...detailsErreur(e) });
+          .status((e as CodedError).code === "eval_timeout" ? 408 : 500)
+          .json({ error: (e as Error).message, ...errorDetails(e) });
       }
     },
   );
@@ -143,7 +143,7 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
     async (req: Request<SessionBody>, res: Response): Promise<Response | void> => {
       try {
         // Cookies of a session opened for a secret never reach the disk; the others are kept by the tool host.
-        if (req.session!.tls || req.session!._aConnecte)
+        if (req.session!.tls || req.session!._hasLoggedIn)
           return res.status(403).json({
             error: "This session was used with a vault secret: its cookies and storage are not saved.",
             code: "secret_session_not_saved",
@@ -162,7 +162,7 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
       const recordings = await closeSession(ctx, req.sessionId!, "stop", { lockHeld: true });
       res.json({ status: "closed", ...(recordings.length ? { recordings } : {}) });
     } catch (e) {
-      repondreErreur(res, e);
+      replyError(res, e);
     }
   });
 
@@ -217,7 +217,7 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
           }
         : {}),
       session_ttl_min: SESSION_TTL_MS / 60000,
-      browser_connected: ctx.navigateur?.isConnected() || false,
+      browser_connected: ctx.browser?.isConnected() || false,
     });
   });
 
@@ -240,7 +240,7 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
         } = req.body;
 
         const start = Date.now();
-        const params = paramsDe(req.body);
+        const params = paramsOf(req.body);
         let loc = await locatorFromParams(ctx, page, params, req.sessionId, { first: false });
         let via = loc ? "official" : null;
         if (!loc && selector) {

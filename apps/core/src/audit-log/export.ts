@@ -3,7 +3,7 @@
 import { join } from "node:path";
 
 import { sansFormule, warnThrottled } from "@elpis/common";
-import { FICHIER_AUDIT } from "@elpis/security";
+import { AUDIT_FILE } from "@elpis/security";
 
 import {
   entreeDepuis,
@@ -122,7 +122,7 @@ async function* copieBrute(
   for (const nom of noms) {
     if (signal?.aborted) return;
     let dernier = 0x0a;
-    const enCours = FICHIER_AUDIT.exec(nom)?.[1] === aujourdhui;
+    const enCours = AUDIT_FILE.exec(nom)?.[1] === aujourdhui;
     let retenu: Buffer = Buffer.alloc(0);
     try {
       for await (const m of await fluxDuFichier(join(dossier, nom), signal)) {
@@ -175,7 +175,7 @@ export async function* exporterJournal(
   const avant = prefiltreJournal(filtres, true);
   for (const nom of noms) {
     if (signal?.aborted) return;
-    const jour = FICHIER_AUDIT.exec(nom)?.[1] ?? "";
+    const jour = AUDIT_FILE.exec(nom)?.[1] ?? "";
     let lot: Buffer[] = [];
     let taille = 0;
     const it = lignes(join(dossier, nom), signal);

@@ -8,10 +8,10 @@ import { estDict, estErreurAnnulation, safeSlice, warnThrottled } from "@elpis/c
 import type { Dict } from "@elpis/common";
 import { err, getUsername, readMetaField } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
-import { ErreurCheminBac, lexicalRel, toContainer } from "@elpis/security";
+import { SandboxPathError, lexicalRel, toContainer } from "@elpis/security";
 
-import type { CompteSigne } from "../../../rappel";
-import { strErreurAnglais } from "../../anglais";
+import type { SignedAccount } from "../../../callback";
+import { errorTextInEnglish } from "../../english";
 import { verifierRegexSure } from "../../fs/edition";
 import { PatternError } from "../../fs/pattern";
 import { ENV_BASE } from "../pont";
@@ -56,16 +56,16 @@ export const reglagesShellJob = {
   graceKillS: 5,
 };
 
-/** Rappels au core dont se sert l'outil (`ClientRappel`). */
+/** Rappels au core dont se sert l'outil (`CallbackClient`). */
 export interface PortRappelJobs {
-  enregistrerJob(compte: CompteSigne, corps: Dict, statut?: { code: number }): Promise<Dict | null>;
-  etatJob(
-    compte: CompteSigne,
+  registerJob(compte: SignedAccount, corps: Dict, statut?: { code: number }): Promise<Dict | null>;
+  reportJobState(
+    compte: SignedAccount,
     corps: { job_id: string; state: "running" | "failed"; pid?: number | null; error?: string },
   ): Promise<Dict | null>;
-  jobsDuCompte(compte: CompteSigne, chatId: string | null): Promise<Dict | null>;
+  accountJobs(compte: SignedAccount, chatId: string | null): Promise<Dict | null>;
   /** Marque livrés les événements du job (le résultat de l'outil les a portés) ; absente : le réveil ordinaire a lieu. */
-  jobLivre?(compte: CompteSigne, jobId: string): Promise<Dict | null>;
+  markJobDelivered?(compte: SignedAccount, jobId: string): Promise<Dict | null>;
 }
 
 /** Appels de l'agent du bac dont se sert l'outil (`AgentClient`). */
@@ -197,7 +197,7 @@ function declencheur(s: string, racine: string): string {
       try {
         rel = lexicalRel(racine, val);
       } catch (e) {
-        if (e instanceof ErreurCheminBac)
+        if (e instanceof SandboxPathError)
           throw new Refus(
             "path_outside_sandbox",
             `wake_on file: path outside the sandbox: ${safeSlice(val, 0, 200)}`,
@@ -261,7 +261,7 @@ const REGISTRE_MUET = (): Dict =>
   });
 
 const BAC_MUET = (e: unknown): Dict =>
-  err("sandbox_unavailable", `executor unavailable: ${strErreurAnglais(e)}`, {
+  err("sandbox_unavailable", `executor unavailable: ${errorTextInEnglish(e)}`, {
     fix: REDEMARRER,
     retryable: true,
   });
@@ -278,7 +278,7 @@ async function dossierDeTravail(
   try {
     rel = lexicalRel(racine, cwd);
   } catch (e) {
-    if (e instanceof ErreurCheminBac)
+    if (e instanceof SandboxPathError)
       throw new Refus(
         "path_outside_sandbox",
         "cwd outside sandbox",
@@ -301,16 +301,16 @@ async function dossierDeTravail(
 /** État posé auprès du core ; un échec est repris en arrière-plan (sinon le job resterait `starting`). */
 async function poserEtat(
   a: AppuisJobs,
-  compte: CompteSigne,
+  compte: SignedAccount,
   corps: { job_id: string; state: "running" | "failed"; pid?: number | null; error?: string },
 ): Promise<void> {
-  if ((await a.rappel.etatJob(compte, corps)) !== null) return;
+  if ((await a.rappel.reportJobState(compte, corps)) !== null) return;
   void (async () => {
     for (let i = 0; i < reglagesShellJob.reprisesEtat; i++) {
       await attendre(reglagesShellJob.repriseEtatMs * 2 ** i, undefined, { ref: false });
       if (
         ((await bestEffortQuiet("shell job: retrying the state report", () =>
-          a.rappel.etatJob(compte, corps),
+          a.rappel.reportJobState(compte, corps),
         )) ?? null) !== null
       )
         return;
@@ -376,7 +376,7 @@ export interface Lance {
 export async function lancer(
   args: Pick<ShellJobArguments, "command" | "cwd" | "env" | "label" | "wake_on" | "resume_note" | "wake">,
   a: AppuisJobs,
-  compte: CompteSigne,
+  compte: SignedAccount,
   chatId: string,
   ctx: ContexteAppel,
 ): Promise<Lance | { readonly refus: Dict }> {
@@ -391,7 +391,7 @@ export async function lancer(
   const cwd = await dossierDeTravail(a, args.cwd, racine, compte.username);
   const label = libelle(args.label, args.command);
   const statut = { code: 0 };
-  const reg = await a.rappel.enregistrerJob(
+  const reg = await a.rappel.registerJob(
     compte,
     {
       chat_id: chatId,
@@ -497,7 +497,7 @@ export function chaineDeReveils(reg: Dict): Dict {
 async function demarrer(
   args: ShellJobArguments,
   a: AppuisJobs,
-  compte: CompteSigne,
+  compte: SignedAccount,
   chatId: string,
   ctx: ContexteAppel,
 ): Promise<Dict> {
@@ -524,14 +524,14 @@ async function demarrer(
 }
 
 /** Jobs de la conversation selon le core ; `null` : core injoignable. */
-async function jobsDuChat(a: AppuisJobs, compte: CompteSigne, chatId: string): Promise<Dict | null> {
-  return a.rappel.jobsDuCompte(compte, chatId);
+async function jobsDuChat(a: AppuisJobs, compte: SignedAccount, chatId: string): Promise<Dict | null> {
+  return a.rappel.accountJobs(compte, chatId);
 }
 
 /** Job de CETTE conversation (contrôle de propriété avant `kill`, `logs`, `status`). */
 async function jobDuChat(
   a: AppuisJobs,
-  compte: CompteSigne,
+  compte: SignedAccount,
   chatId: string,
   jobId: string,
   connue: Dict | null = null,
@@ -562,7 +562,7 @@ async function jobDuChat(
 async function tuer(
   args: ShellJobArguments,
   a: AppuisJobs,
-  compte: CompteSigne,
+  compte: SignedAccount,
   chatId: string,
 ): Promise<Dict> {
   await jobDuChat(a, compte, chatId, args.job_id);
@@ -606,7 +606,7 @@ async function tuer(
 }
 
 /** Fiches de l'agent par id ; lève si le conteneur est arrêté ou l'agent muet (l'appelant le dit au modèle). */
-async function fichesAgent(a: AppuisJobs, compte: CompteSigne, jobId: string): Promise<Map<string, Dict>> {
+async function fichesAgent(a: AppuisJobs, compte: SignedAccount, jobId: string): Promise<Map<string, Dict>> {
   const sb = await a.bac(compte.user_id, compte.username);
   const agent = agentJobs(sb.agent);
   const fiches = jobId
@@ -637,7 +637,7 @@ function entree(j: Dict, f: Dict | undefined): Dict {
 async function etat(
   args: ShellJobArguments,
   a: AppuisJobs,
-  compte: CompteSigne,
+  compte: SignedAccount,
   chatId: string,
 ): Promise<Dict> {
   const un = args.action === "status" && args.job_id !== "";
@@ -673,7 +673,7 @@ function vue(ligne: string): [string, boolean] {
 async function lire(
   args: ShellJobArguments,
   a: AppuisJobs,
-  compte: CompteSigne,
+  compte: SignedAccount,
   chatId: string,
 ): Promise<Dict> {
   await jobDuChat(a, compte, chatId, args.job_id);
@@ -770,7 +770,7 @@ async function queue(agent: AgentJobs, rel: string, n: number): Promise<Dict> {
 export async function compteDuChat(
   ctx: ContexteAppel,
   a: AppuisJobs,
-): Promise<{ compte: CompteSigne; chatId: string } | null> {
+): Promise<{ compte: SignedAccount; chatId: string } | null> {
   const username = getUsername(ctx);
   const chatId = readMetaField(ctx, "chat_id");
   if (!chatId) return null;

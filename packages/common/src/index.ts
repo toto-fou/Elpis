@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/index.ts — point d'entrée des utilitaires partagés. */
+/** packages/common/src/index.ts — entry point of the shared utilities. */
 export { canonicalJson, floatLiteral, suffixSignatureJson } from "./canonical-json";
 export { trimKeyText } from "./code-points";
 export {
@@ -15,7 +15,7 @@ export { DecimalJson } from "./json";
 export { ErreurValidation, HttpError } from "./erreurs-http";
 export type { Emplacement, ErreurPydantic } from "./erreurs-http";
 export { hostname, percentDecode, port, urljoin, urlparse, urlsplit, urlunparse, urlunsplit } from "./url";
-export type { UrlDecoupee } from "./url";
+export type { SplitUrl } from "./url";
 export { estDict } from "./dict";
 export type { Dict } from "./dict";
 export {

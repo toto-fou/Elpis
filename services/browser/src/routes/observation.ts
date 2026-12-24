@@ -5,26 +5,26 @@ import path from "path";
 import type { Application, Request, Response } from "express";
 
 import { explicitScreenshotName, callStep, screenshotOnFailure } from "../captures.ts";
-import type { ServiceContext } from "../contexte.ts";
-import { locatorFromParams } from "../localisateur.ts";
+import type { ServiceContext } from "../context.ts";
+import { locatorFromParams } from "../locator.ts";
 import { compilerMotif } from "../motif.ts";
-import { selecteurUnique, sourceDe } from "../page_util.ts";
-import type { Boite } from "../page_util.ts";
+import { uniqueSelector, sourceOf } from "../page_util.ts";
+import type { Box } from "../page_util.ts";
 import { SCREENSHOT_DIR } from "../settings.ts";
-import { intercepteurs } from "../requete.ts";
-import { echapperDsl, paramsDe } from "../result_util.ts";
-import type { ParamsCible } from "../result_util.ts";
+import { interceptors } from "../request.ts";
+import { echapperDsl, paramsOf } from "../result_util.ts";
+import type { TargetParams } from "../result_util.ts";
 import { bestEffort, tolerated, transient } from "../best-effort.ts";
 
 /** Body of /expect: assertion, expected value (or attr / attr_value for attr-equals) and target (ref or by_*). */
-interface CorpsExpect extends ParamsCible {
+interface ExpectBody extends TargetParams {
   assertion?: string;
   value?: string;
   timeout_ms?: number;
 }
 
 /** Result of /expect; a failed assertion adds its image and a hint. */
-interface ResultatExpect {
+interface ExpectResult {
   pass: boolean;
   assertion: string;
   expected: string;
@@ -35,7 +35,7 @@ interface ResultatExpect {
 }
 
 /** Body of /element_screenshot: the target and the session. */
-interface CorpsCaptureElement extends ParamsCible {
+interface ElementCaptureBody extends TargetParams {
   session_id?: string;
 }
 
@@ -50,7 +50,7 @@ interface QueryObserve {
 }
 
 /** Element read in the page: the form control fields are undefined on the other elements. */
-type Champ = Element &
+type Field = Element &
   Partial<Pick<HTMLInputElement, "type" | "value">> &
   Partial<Pick<HTMLSelectElement, "options">> & { onclick?: unknown };
 
@@ -61,7 +61,7 @@ interface ItemObserve {
   text: string;
   selector: string;
   target_dsl: string;
-  rect: Boite;
+  rect: Box;
   in_viewport: boolean;
   detected_by?: string;
   in_shadow?: boolean;
@@ -72,12 +72,12 @@ interface ItemObserve {
 }
 
 export function registerObserveRoutes(app: Application, ctx: ServiceContext): void {
-  const { getSession, autoSnapshot } = intercepteurs(ctx);
+  const { getSession, autoSnapshot } = interceptors(ctx);
   app.post(
     "/expect",
     getSession,
     autoSnapshot,
-    async (req: Request<CorpsExpect>, res: Response): Promise<Response | void> => {
+    async (req: Request<ExpectBody>, res: Response): Promise<Response | void> => {
       const startMs = Date.now();
       try {
         const { page } = req.session!;
@@ -85,7 +85,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
 
         if (!assertion) return res.status(400).json({ error: "assertion= required" });
 
-        const params = paramsDe(req.body);
+        const params = paramsOf(req.body);
         const hasTarget = Object.values(params).some((v) => v !== undefined && v !== null && v !== "");
 
         // ── Page-level assertions (no target needed) ──
@@ -141,7 +141,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
 
         let pass = false,
           actual: string | number | boolean | null = null,
-          champSecret = false;
+          secretField = false;
         const expected = value;
         try {
           // Most assertions tolerate a short wait: a loop, since Playwright's `expect` is not loaded in the service.
@@ -213,11 +213,11 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
               case "value-equals": {
                 // Value and nature of the field read together: the mask does not depend on a second reading.
                 const lu = await loc
-                  .evaluate((el: Champ) => ({ v: el.value ?? "", pw: el.type === "password" }), undefined, {
+                  .evaluate((el: Field) => ({ v: el.value ?? "", pw: el.type === "password" }), undefined, {
                     timeout: POLL,
                   })
                   .catch(() => ({ v: "", pw: false }));
-                champSecret = lu.pw;
+                secretField = lu.pw;
                 actual = lu.v;
                 return actual === value;
               }
@@ -238,8 +238,8 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
                   .catch(transient("observation.getAttribute", null));
                 // Value attribute of a password field (copied by React): masked, and masked too when the check fails.
                 if (String(attrName).toLowerCase() === "value" && got !== null) {
-                  champSecret = await loc
-                    .evaluate((el: Champ) => el.type === "password", undefined, { timeout: POLL })
+                  secretField = await loc
+                    .evaluate((el: Field) => el.type === "password", undefined, { timeout: POLL })
                     .catch(tolerated("observation.evaluate", true));
                 }
                 actual = got;
@@ -261,8 +261,8 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
         }
 
         // Value of a password field: compared, never returned.
-        if (champSecret && actual) actual = "[password value hidden]";
-        const out: ResultatExpect = { pass, assertion, expected, actual, duration_ms: Date.now() - startMs };
+        if (secretField && actual) actual = "[password value hidden]";
+        const out: ExpectResult = { pass, assertion, expected, actual, duration_ms: Date.now() - startMs };
         if (!pass) {
           // Always attach a screenshot on failed assertion — invaluable for debugging.
           Object.assign(out, await screenshotOnFailure(ctx, page, req.sessionId));
@@ -279,7 +279,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
     "/element_screenshot",
     getSession,
     autoSnapshot,
-    async (req: Request<CorpsCaptureElement>, res: Response): Promise<Response | void> => {
+    async (req: Request<ElementCaptureBody>, res: Response): Promise<Response | void> => {
       try {
         const { page } = req.session!;
         const params = req.body;
@@ -321,7 +321,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
 
         const data = await page.evaluate(
           ({ viewportOnly, maxItems, wantAnnotation, pierceShadow, srcUnique }) => {
-            const unique: typeof selecteurUnique = new Function(`return (${srcUnique})`)();
+            const unique: typeof uniqueSelector = new Function(`return (${srcUnique})`)();
             // Mirror buildBestSelector from smart_inspect (kept inline for self-containment).
             function buildSel(el: Element) {
               const tag = el.tagName.toLowerCase();
@@ -369,7 +369,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
             // Same heuristic pass as smart_inspect, for the apps built on <div>.
             const WIDGET_CLASS =
               /(^|\s)(gwt-|x-btn|x-grid|x-tool|x-tab|v-button|v-select|dijit|z-button|ui-button|ui-menu-item|mdc-button|mat-button|ant-btn|el-button|btn|button|clickable|link|menu-item|list-item|option|tab)/i;
-            const _semantic = Array.from(document.querySelectorAll<Champ>(interactiveQuery));
+            const _semantic = Array.from(document.querySelectorAll<Field>(interactiveQuery));
             // Open shadow roots, as in smart_inspect.
             const _shadowHosts: Element[] = [];
             const _inShadow = new WeakMap<Element, string>();
@@ -381,7 +381,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
                   if (!sr) continue;
                   _shadowHosts.push(host);
                   const hostSel = buildSel(host);
-                  for (const el of sr.querySelectorAll<Champ>(interactiveQuery)) {
+                  for (const el of sr.querySelectorAll<Field>(interactiveQuery)) {
                     if (!_inShadow.has(el)) {
                       _inShadow.set(el, hostSel);
                       _semantic.push(el);
@@ -397,8 +397,8 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
               }
             }
             const _semSet = new WeakSet<Element>(_semantic);
-            const _pool: { el: Champ; why: string }[] = [];
-            for (const el of document.querySelectorAll<Champ>(
+            const _pool: { el: Field; why: string }[] = [];
+            for (const el of document.querySelectorAll<Field>(
               "div, span, td, li, i, img, p, label, section, a",
             )) {
               if (_semSet.has(el)) continue;
@@ -513,10 +513,10 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
                 lbl.style.cssText = `position:fixed;z-index:99999;background:#FF0000;color:#FFF;font-size:11px;font-weight:bold;padding:1px 4px;border-radius:3px;pointer-events:none;line-height:1.2;left:${r.left}px;top:${Math.max(0, r.top - 16)}px;`;
                 lbl.className = "__pw_annotation__";
                 document.body.appendChild(lbl);
-                const brd = document.createElement("div");
-                brd.style.cssText = `position:fixed;z-index:99998;border:2px solid #FF0000;pointer-events:none;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;`;
-                brd.className = "__pw_annotation__";
-                document.body.appendChild(brd);
+                const border = document.createElement("div");
+                border.style.cssText = `position:fixed;z-index:99998;border:2px solid #FF0000;pointer-events:none;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;`;
+                border.className = "__pw_annotation__";
+                document.body.appendChild(border);
               }
             }
             return {
@@ -533,7 +533,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
             maxItems,
             wantAnnotation,
             pierceShadow,
-            srcUnique: sourceDe(selecteurUnique),
+            srcUnique: sourceOf(uniqueSelector),
           },
         );
         for (const it of data.items) it.target_dsl = `css=${echapperDsl(it.selector)}`;

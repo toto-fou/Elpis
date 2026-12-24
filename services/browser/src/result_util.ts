@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** services/browser/src/result_util.ts — shaping of the results: console and network logs, error codes, target expressions, escapes, suggestions, bounded values (pure). */
-import { celluleRobot } from "./recorder_util.ts";
+import { robotCell } from "./recorder_util.ts";
 
 /** Entry of a page's network log: request (`REQ`) or response (`RES`). */
-export interface EntreeReseau {
+export interface NetworkEntry {
   ts: number;
   dir: "REQ" | "RES";
   url: string;
@@ -15,8 +15,8 @@ export interface EntreeReseau {
   postData?: string | null;
 }
 
-interface ResumeReseau {
-  logs: EntreeReseau[];
+interface NetworkSummary {
+  logs: NetworkEntry[];
   count: number;
   total: number;
   by_host: Record<string, number>;
@@ -24,7 +24,7 @@ interface ResumeReseau {
 }
 
 /** Fields that resolve a target (`by_*`, `ref`, `selector`, `nth`, `filter_has_text`). */
-export interface ParamsCible {
+export interface TargetParams {
   ref?: string;
   by_role?: string;
   by_name?: string;
@@ -43,7 +43,7 @@ export interface ParamsCible {
 }
 
 /** Target fields of a request body (`ref`, `by_*`, `nth`), the others left out. */
-export const paramsDe = (b: ParamsCible): ParamsCible => ({
+export const paramsOf = (b: TargetParams): TargetParams => ({
   ref: b.ref,
   by_role: b.by_role,
   by_name: b.by_name,
@@ -59,13 +59,13 @@ export const paramsDe = (b: ParamsCible): ParamsCible => ({
 });
 
 /** Whether a request body designates an element by `ref` or `by_*` (a name or a rank alone does not). */
-export function aUneCible(b: ParamsCible): boolean {
-  const { by_name: _name, nth: _nth, ...criteria } = paramsDe(b);
+export function hasTarget(b: TargetParams): boolean {
+  const { by_name: _name, nth: _nth, ...criteria } = paramsOf(b);
   return Object.values(criteria).some((v) => v !== undefined && v !== null && v !== "");
 }
 
 /** What `selectOptionArg` reads of a recorded `select` event. */
-export interface EvenementSelect {
+export interface SelectEvent {
   selected?: { value?: unknown; label?: unknown; labels?: unknown[] } | null;
   option_label?: unknown;
   option_value?: unknown;
@@ -73,24 +73,24 @@ export interface EvenementSelect {
 }
 
 /** Actionable node of an ARIA snapshot. */
-interface NoeudAria {
+interface AriaNode {
   role: string;
   name: string;
 }
 
 /** Target offered for one that is not found, with its DSL form. */
-export interface SuggestionCible extends NoeudAria {
+export interface TargetSuggestion extends AriaNode {
   target: string;
 }
 
 /** Value held under a cap: cut or not, and what is missing. */
-interface ValeurBornee<T> {
+interface BoundedValue<T> {
   value: T | null;
   truncated: boolean;
   omitted?: string;
 }
 
-type CorpsErreur = { error?: unknown; code?: unknown; status?: unknown };
+type ErrorBody = { error?: unknown; code?: unknown; status?: unknown };
 
 /** Host of an address (host:port), '' when it cannot be read. */
 export const hostOf = (url: unknown): string => URL.parse(String(url))?.host ?? "";
@@ -116,10 +116,10 @@ export function compactConsole(lines: readonly unknown[] | null | undefined, n =
 
 /** Summary of a network log: filter (types, substring of the address), `by_host` over ALL that matches, then at most `last` entries, documents and same-origin calls kept before the third-party noise. */
 export function summarizeNetwork(
-  logs: EntreeReseau[] | null | undefined,
+  logs: NetworkEntry[] | null | undefined,
   { last = 50, filter = "" }: { last?: number | string; filter?: string } = {},
-): ResumeReseau {
-  let l: EntreeReseau[] = Array.isArray(logs) ? logs : [];
+): NetworkSummary {
+  let l: NetworkEntry[] = Array.isArray(logs) ? logs : [];
   if (filter) l = l.filter((e) => String(e.url || "").includes(filter));
   const total = l.length;
   const by_host: Record<string, number> = {};
@@ -132,7 +132,7 @@ export function summarizeNetwork(
     prioritized = false;
   if (l.length > n) {
     prioritized = true;
-    const isPrio = (e: EntreeReseau): boolean => e.type === "document" || e.same_origin === true;
+    const isPrio = (e: NetworkEntry): boolean => e.type === "document" || e.same_origin === true;
     const prio = l.filter(isPrio),
       rest = l.filter((e) => !isPrio(e));
     picked = prio.slice(-n);
@@ -151,10 +151,10 @@ function _escapeRegex(s: unknown): string {
 
 /** READABLE Playwright expression of the target that was used, a mirror of resolveOfficialLocator: the name is a case-insensitive RegExp unless `exact`. */
 export function describeLocator(
-  params: ParamsCible | null | undefined,
+  params: TargetParams | null | undefined,
   { first = true, scope = "page" }: { first?: boolean; scope?: string } = {},
 ): string | null {
-  const p: ParamsCible = params || {};
+  const p: TargetParams = params || {};
   let expr: string;
   if (p.ref) expr = `ref(${_q(p.ref)})`;
   else if (p.by_role) {
@@ -177,8 +177,8 @@ export function describeLocator(
 }
 
 /** Selection argument of a recorded `select` event, by format: the option that was really chosen (`selected: {value, label}`). */
-export function selectOptionArg(evt: EvenementSelect | null | undefined, fmt = "playwright"): string {
-  const e: EvenementSelect = evt || {};
+export function selectOptionArg(evt: SelectEvent | null | undefined, fmt = "playwright"): string {
+  const e: SelectEvent = evt || {};
   const sel = e.selected || {};
   const label = e.option_label ?? sel.label;
   const hasValue = (v: unknown): boolean => v !== undefined && v !== null && v !== "";
@@ -187,7 +187,7 @@ export function selectOptionArg(evt: EvenementSelect | null | undefined, fmt = "
   if (Array.isArray(sel.labels) && sel.labels.length > 1) {
     if (fmt === "playwright") return `[${sel.labels.map((l) => `{ label: ${_q(l)} }`).join(", ")}]`;
     if (fmt === "cypress") return `[${sel.labels.map(_q).join(", ")}]`;
-    if (fmt === "robot") return `label    ${sel.labels.map(celluleRobot).join("    ")}`;
+    if (fmt === "robot") return `label    ${sel.labels.map(robotCell).join("    ")}`;
     return sel.labels.join(", ");
   }
   if (fmt === "playwright") {
@@ -197,8 +197,8 @@ export function selectOptionArg(evt: EvenementSelect | null | undefined, fmt = "
   }
   if (fmt === "cypress") return _q(hasValue(label) ? label : hasValue(value) ? value : "");
   if (fmt === "robot") {
-    if (hasValue(label)) return `label    ${celluleRobot(label)}`;
-    return `value    ${celluleRobot(hasValue(value) ? value : "")}`;
+    if (hasValue(label)) return `label    ${robotCell(label)}`;
+    return `value    ${robotCell(hasValue(value) ? value : "")}`;
   }
   return hasValue(label) ? String(label) : hasValue(value) ? String(value) : "";
 }
@@ -207,8 +207,8 @@ export function selectOptionArg(evt: EvenementSelect | null | undefined, fmt = "
 const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]/g;
 
 /** Text without ANSI sequences (colours of Playwright's call logs). */
-export function sansAnsi(texte: unknown): string {
-  return String(texte ?? "").replace(ANSI, "");
+export function withoutAnsi(text: unknown): string {
+  return String(text ?? "").replace(ANSI, "");
 }
 
 // Stable code of an error message without one: known pattern, else `browser_error` (never a piece of the message).
@@ -246,15 +246,15 @@ const CODES_MESSAGE: [RegExp, string][] = [
 ];
 
 /** Short machine code of an error: a clean code is kept, else the table of messages, else `browser_error`. */
-export function codeErreur(message: unknown): string {
-  const m = sansAnsi(message).trim();
+export function errorCode(message: unknown): string {
+  const m = withoutAnsi(message).trim();
   if (/^[a-z][a-z0-9_]*$/.test(m)) return m;
-  for (const [motif, code] of CODES_MESSAGE) if (motif.test(m)) return code;
+  for (const [pattern, code] of CODES_MESSAGE) if (pattern.test(m)) return code;
   return "browser_error";
 }
 
 // Keys whose value comes from the service (message, host path), never from the page; `result` (evaluate) is never walked.
-const CLES_MESSAGES = new Set([
+const MESSAGE_KEYS = new Set([
   "error",
   "fix",
   "warning",
@@ -264,41 +264,39 @@ const CLES_MESSAGES = new Set([
   "tab_hint",
   "fail_reason",
 ]);
-const estCleService = (k: string): boolean => CLES_MESSAGES.has(k) || k === "path" || k.endsWith("_path");
+const isServiceKey = (k: string): boolean => MESSAGE_KEYS.has(k) || k === "path" || k.endsWith("_path");
 
 /** JSON reply without ANSI sequences in its messages and paths; page content and non-plain objects (Date, URL) untouched. */
-export function nettoyerSortie(valeur: unknown, profondeur = 0, cle = ""): unknown {
-  if (typeof valeur === "string")
-    return estCleService(cle) && valeur.includes("\x1b") ? sansAnsi(valeur) : valeur;
-  if (profondeur > 40 || valeur === null || typeof valeur !== "object") return valeur;
-  if (Array.isArray(valeur)) return (valeur as unknown[]).map((v) => nettoyerSortie(v, profondeur + 1, cle));
-  const proto: unknown = Object.getPrototypeOf(valeur);
-  if (proto !== Object.prototype && proto !== null) return valeur;
+export function cleanOutput(value: unknown, depth = 0, key = ""): unknown {
+  if (typeof value === "string")
+    return isServiceKey(key) && value.includes("\x1b") ? withoutAnsi(value) : value;
+  if (depth > 40 || value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return (value as unknown[]).map((v) => cleanOutput(v, depth + 1, key));
+  const proto: unknown = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return value;
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(valeur as Record<string, unknown>))
-    out[k] = k === "result" ? v : nettoyerSortie(v, profondeur + 1, k);
+  for (const [k, v] of Object.entries(value as Record<string, unknown>))
+    out[k] = k === "result" ? v : cleanOutput(v, depth + 1, k);
   return out;
 }
 
 /** Body of an error reply: a stable `code` added when missing (except 404/410 without code, session envelopes of the client). */
-export function normaliserErreur(corps: unknown, status: number): unknown {
-  if (status < 400 || !corps || typeof corps !== "object" || Array.isArray(corps)) return corps;
+export function normalizeError(body: unknown, status: number): unknown {
+  if (status < 400 || !body || typeof body !== "object" || Array.isArray(body)) return body;
   if (
-    typeof (corps as CorpsErreur).error !== "string" ||
-    (typeof (corps as CorpsErreur).code === "string" && (corps as CorpsErreur).code)
+    typeof (body as ErrorBody).error !== "string" ||
+    (typeof (body as ErrorBody).code === "string" && (body as ErrorBody).code)
   )
-    return corps;
-  if (status === 404 || status === 410) return corps;
+    return body;
+  if (status === 404 || status === 410) return body;
   return {
-    ...corps,
+    ...body,
     code:
-      (corps as CorpsErreur).status === "nav_error"
-        ? "navigation_failed"
-        : codeErreur((corps as CorpsErreur).error),
+      (body as ErrorBody).status === "nav_error" ? "navigation_failed" : errorCode((body as ErrorBody).error),
   };
 }
 
-const ROLES_CIBLES = new Set<string>([
+const TARGET_ROLES = new Set<string>([
   "button",
   "link",
   "checkbox",
@@ -320,11 +318,11 @@ const ROLES_CIBLES = new Set<string>([
 ]);
 
 /** Actionable `{role, name}` nodes of a Playwright ARIA snapshot (`locator.ariaSnapshot()`), without duplicates. */
-export function noeudsAria(yaml: unknown): NoeudAria[] {
-  const out: NoeudAria[] = [];
-  const vus = new Set();
-  for (const ligne of String(yaml || "").split("\n")) {
-    let s = ligne.trim();
+export function ariaNodes(yaml: unknown): AriaNode[] {
+  const out: AriaNode[] = [];
+  const seen = new Set();
+  for (const line of String(yaml || "").split("\n")) {
+    let s = line.trim();
     if (!s.startsWith("- ")) continue;
     s = s.slice(2);
     if (s.startsWith("'")) {
@@ -333,7 +331,7 @@ export function noeudsAria(yaml: unknown): NoeudAria[] {
       s = s.slice(1, fin).replace(/''/g, "'");
     }
     const m = /^([a-z]+)(?: "((?:[^"\\]|\\.)*)")?/.exec(s);
-    if (!m || !ROLES_CIBLES.has(m[1]!)) continue;
+    if (!m || !TARGET_ROLES.has(m[1]!)) continue;
     let name = m[2] || "";
     try {
       name = JSON.parse(`"${name}"`) as string;
@@ -341,15 +339,15 @@ export function noeudsAria(yaml: unknown): NoeudAria[] {
       if (!(e instanceof SyntaxError)) throw e;
       /* name kept as it is */
     }
-    const cle = `${m[1]}\u0000${name}`;
-    if (vus.has(cle)) continue;
-    vus.add(cle);
+    const key = `${m[1]}\u0000${name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
     out.push({ role: m[1]!, name });
   }
   return out;
 }
 
-function _plat(s: unknown): string {
+function _flat(s: unknown): string {
   return String(s || "")
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -359,42 +357,43 @@ function _plat(s: unknown): string {
 }
 
 // Length beyond which two names are no longer compared letter by letter.
-const LONGUEUR_COMPAREE = 80;
+const COMPARED_LENGTH = 80;
 
-/** Edit distance of two bounded strings; out of bounds (never from `ressemblance`), the largest. */
+/** Edit distance of two bounded strings; out of bounds (never from `similarity`), the largest. */
 function _distance(a: unknown, b: unknown): number {
   if (
     typeof a !== "string" ||
     typeof b !== "string" ||
-    a.length > LONGUEUR_COMPAREE ||
-    b.length > LONGUEUR_COMPAREE
+    a.length > COMPARED_LENGTH ||
+    b.length > COMPARED_LENGTH
   )
-    return LONGUEUR_COMPAREE;
+    return COMPARED_LENGTH;
   let prec = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
-    const cour = [i];
+    const row = [i];
     for (let j = 1; j <= b.length; j++)
-      cour[j] = Math.min(prec[j]! + 1, cour[j - 1]! + 1, prec[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
-    prec = cour;
+      row[j] = Math.min(prec[j]! + 1, row[j - 1]! + 1, prec[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prec = row;
   }
   return prec[b.length]!;
 }
 
 /** Likeness of two names between 0 and 1: accents and case ignored; equality, inclusion, shared words, edit distance. */
-export function ressemblance(a: unknown, b: unknown): number {
-  const x = _plat(a).slice(0, LONGUEUR_COMPAREE),
-    y = _plat(b).slice(0, LONGUEUR_COMPAREE);
+export function similarity(a: unknown, b: unknown): number {
+  const x = _flat(a).slice(0, COMPARED_LENGTH),
+    y = _flat(b).slice(0, COMPARED_LENGTH);
   if (!x || !y) return 0;
   if (x === y) return 1;
   // Inclusion: a name of one or two Latin letters is in nearly all the others, it brings nothing closer.
-  const [court, long] = x.length <= y.length ? [x, y] : [y, x];
-  const parlant = court.length >= 3 || (court.length === 2 && /(?!\p{Script=Latin})\p{L}/u.test(court));
-  if (parlant && long.includes(court)) return 0.8;
+  const [shorter, long] = x.length <= y.length ? [x, y] : [y, x];
+  const meaningful =
+    shorter.length >= 3 || (shorter.length === 2 && /(?!\p{Script=Latin})\p{L}/u.test(shorter));
+  if (meaningful && long.includes(shorter)) return 0.8;
   const mx = new Set(x.split(" ")),
     my = y.split(" ");
-  const communs = my.filter((w) => w.length > 2 && mx.has(w)).length;
-  const mots = communs ? 0.5 + (0.3 * communs) / Math.max(mx.size, my.length) : 0;
-  return Math.max(mots, 1 - _distance(x, y) / Math.max(x.length, y.length));
+  const shared = my.filter((w) => w.length > 2 && mx.has(w)).length;
+  const words = shared ? 0.5 + (0.3 * shared) / Math.max(mx.size, my.length) : 0;
+  return Math.max(words, 1 - _distance(x, y) / Math.max(x.length, y.length));
 }
 
 // A `|` that would separate two keys of the target DSL (packages/browser, parseTargetDsl): not escaped, followed by a known key and `=`.
@@ -402,44 +401,44 @@ const SEPARATEUR_DSL =
   /(?<!\\)\|(?=\s*(?:role|name|text|label|placeholder|test_id|css|xpath|ref|alt|title|nth)\s*=)/gi;
 
 /** Value put in a DSL target: a `|` that would announce a key there is escaped (`\|`), the others stay readable. */
-export function echapperDsl(valeur: unknown): string {
-  return String(valeur ?? "").replace(SEPARATEUR_DSL, "\\|");
+export function echapperDsl(value: unknown): string {
+  return String(value ?? "").replace(SEPARATEUR_DSL, "\\|");
 }
 
 /** Value between double quotes in a CSS or Playwright selector: backslash and quote escaped (as Playwright does). */
-export function echapperCss(valeur: unknown): string {
-  return String(valeur ?? "").replace(/[\\"]/g, "\\$&");
+export function escapeCss(value: unknown): string {
+  return String(value ?? "").replace(/[\\"]/g, "\\$&");
 }
 
 /** XPath 1.0 literal, which has no escape: between apostrophes, between quotes, else concat(). */
-export function litteralXPath(valeur: unknown): string {
-  const s = String(valeur ?? "");
+export function xpathLiteral(value: unknown): string {
+  const s = String(value ?? "");
   if (!s.includes("'")) return `'${s}'`;
   if (!s.includes('"')) return `"${s}"`;
   return `concat('${s.split("'").join(`', "'", '`)}')`;
 }
 
 /** Targets offered for one that is not found: close names first (same role favoured), else the elements of the requested role. */
-export function classerSuggestions(
-  noeuds: readonly NoeudAria[] | null | undefined,
+export function rankSuggestions(
+  nodes: readonly AriaNode[] | null | undefined,
   { name = "", role = "" }: { name?: string; role?: string } = {},
   max = 5,
-): SuggestionCible[] {
-  const cible = (n: NoeudAria): SuggestionCible => ({
+): TargetSuggestion[] {
+  const target = (n: AriaNode): TargetSuggestion => ({
     role: n.role,
     name: n.name,
     target: n.name ? `role=${n.role}|name=${echapperDsl(n.name)}` : `role=${n.role}`,
   });
-  const liste = Array.isArray(noeuds) ? noeuds : [];
+  const list = Array.isArray(nodes) ? nodes : [];
   if (name) {
-    const notes = liste
-      .map((n) => ({ n, s: ressemblance(name, n.name) + (role && n.role === role ? 0.1 : 0) }))
+    const notes = list
+      .map((n) => ({ n, s: similarity(name, n.name) + (role && n.role === role ? 0.1 : 0) }))
       .filter((x) => x.s >= 0.5)
       .sort((a, b) => b.s - a.s);
-    if (notes.length) return notes.slice(0, max).map((x) => cible(x.n));
+    if (notes.length) return notes.slice(0, max).map((x) => target(x.n));
   }
-  const memeRole = role ? liste.filter((n) => n.role === role) : [];
-  return (memeRole.length ? memeRole : liste).slice(0, max).map(cible);
+  const sameRole = role ? list.filter((n) => n.role === role) : [];
+  return (sameRole.length ? sameRole : list).slice(0, max).map(target);
 }
 
 /** Length of a value's JSON text as the client measures it (`JSON.stringify`); Infinity when it has none. */
@@ -461,7 +460,7 @@ function jsonWidth(code: number): number {
 }
 
 /** Longest start of `text` whose JSON text fits in `max` characters, counted as `jsonLength` counts them; a surrogate pair is never cut. */
-export function couperTexte(text: string, max: number): string {
+export function cutText(text: string, max: number): string {
   let n = 2;
   let i = 0;
   while (i < text.length) {
@@ -475,41 +474,41 @@ export function couperTexte(text: string, max: number): string {
 }
 
 /** Value held in `max` JSON characters: string cut, list or object reduced to its first items (the first one cut when it exceeds alone); `omitted` says what is missing. */
-export function bornerValeur<T>(valeur: T, max: number): ValeurBornee<T> {
-  if (jsonLength(valeur) <= max) return { value: valeur, truncated: false };
-  if (typeof valeur === "string") {
-    const garde = couperTexte(valeur, max);
+export function boundValue<T>(value: T, max: number): BoundedValue<T> {
+  if (jsonLength(value) <= max) return { value, truncated: false };
+  if (typeof value === "string") {
+    const kept = cutText(value, max);
     return {
-      value: garde as T,
+      value: kept as T,
       truncated: true,
-      omitted: `${valeur.length - garde.length} of ${valeur.length} characters`,
+      omitted: `${value.length - kept.length} of ${value.length} characters`,
     };
   }
-  const liste = Array.isArray(valeur);
-  if (!liste && (valeur === null || typeof valeur !== "object"))
+  const list = Array.isArray(value);
+  if (!list && (value === null || typeof value !== "object"))
     return { value: null, truncated: true, omitted: "the whole value" };
-  const cles = liste ? null : Object.keys(valeur as object);
-  const total = liste ? (valeur as unknown[]).length : cles!.length;
-  const debut = (k: number): T =>
-    (liste
-      ? (valeur as unknown[]).slice(0, k)
-      : Object.fromEntries(cles!.slice(0, k).map((c) => [c, (valeur as Record<string, unknown>)[c]]))) as T;
-  let bas = 0,
-    haut = total;
-  while (bas < haut) {
-    const m = (bas + haut + 1) >> 1;
-    if (jsonLength(debut(m)) <= max) bas = m;
-    else haut = m - 1;
+  const keys = list ? null : Object.keys(value as object);
+  const total = list ? (value as unknown[]).length : keys!.length;
+  const start = (k: number): T =>
+    (list
+      ? (value as unknown[]).slice(0, k)
+      : Object.fromEntries(keys!.slice(0, k).map((c) => [c, (value as Record<string, unknown>)[c]]))) as T;
+  let low = 0,
+    high = total;
+  while (low < high) {
+    const m = (low + high + 1) >> 1;
+    if (jsonLength(start(m)) <= max) low = m;
+    else high = m - 1;
   }
-  const unite = liste ? "items" : "keys";
-  if (bas === 0 && total > 0) {
-    const premier = liste ? (valeur as unknown[])[0] : (valeur as Record<string, unknown>)[cles![0]!];
-    const coupe = bornerValeur(premier, Math.max(0, max - (liste ? 2 : jsonLength(cles![0]) + 4)));
+  const unite = list ? "items" : "keys";
+  if (low === 0 && total > 0) {
+    const first = list ? (value as unknown[])[0] : (value as Record<string, unknown>)[keys![0]!];
+    const cut = boundValue(first, Math.max(0, max - (list ? 2 : jsonLength(keys![0]) + 4)));
     return {
-      value: (liste ? [coupe.value] : { [cles![0]!]: coupe.value }) as T,
+      value: (list ? [cut.value] : { [keys![0]!]: cut.value }) as T,
       truncated: true,
       omitted: `${total - 1} of ${total} ${unite}, and part of the first one`,
     };
   }
-  return { value: debut(bas), truncated: true, omitted: `${total - bas} of ${total} ${unite}` };
+  return { value: start(low), truncated: true, omitted: `${total - low} of ${total} ${unite}` };
 }

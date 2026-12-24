@@ -10,7 +10,7 @@ LOOPBACK.addSubnet("127.0.0.0", 8, "ipv4");
 LOOPBACK.addSubnet("::1", 128, "ipv6");
 
 /** Why an address cannot be opened, `null` when it can: its shape only, the relay judges the destination. */
-export function refusUrl(url: unknown): string | null {
+export function urlRefusal(url: unknown): string | null {
   const s = String(url || "").trim();
   if (!s) return "empty address";
   if (/^about:blank$/i.test(s)) return null;
@@ -22,15 +22,15 @@ export function refusUrl(url: unknown): string | null {
 }
 
 /** Message of a refused address, for the model, the user and the page shown in its place. */
-export const messageRefus = (url: unknown, motif: string): string =>
-  `Address refused by the browser policy: ${motif}. ` +
+export const refusalMessage = (url: unknown, reason: string): string =>
+  `Address refused by the browser policy: ${reason}. ` +
   `URL: ${String(url || "").slice(0, 200)}. ` +
   "The browser reaches only http(s) sites allowed by the sandbox network profile and sites served inside the sandbox (localhost).";
 
-/** Judge of the local relay: the sandbox loopback is reached directly, without DNS; everything else goes to the host relay (`amont`), which resolves, judges and injects the secrets. */
-export const verifierBac: Verifier = async (host) => {
+/** Judge of the local relay: the sandbox loopback is reached directly, without DNS; everything else goes to the host relay (`upstream`), which resolves, judges and injects the secrets. */
+export const checkSandbox: Verifier = async (host) => {
   const type = net.isIP(host);
   if (type ? !LOOPBACK.check(host, type === 4 ? "ipv4" : "ipv6") : !/(^|\.)localhost$/i.test(host))
-    return { ok: true, amont: true };
+    return { ok: true, upstream: true };
   return { ok: true, adresse: type ? host : "127.0.0.1" };
 };

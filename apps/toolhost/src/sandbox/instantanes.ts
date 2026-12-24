@@ -19,7 +19,7 @@ import type { FileHandle } from "node:fs/promises";
 import { open } from "node:fs/promises";
 import path from "node:path";
 
-import { agentFor, BAC_A_RELANCER, estErreurAgent, PANNES_AGENT } from "@elpis/sandbox";
+import { agentFor, RESTART_SANDBOX, estErreurAgent, PANNES_AGENT } from "@elpis/sandbox";
 import type { ArchiveAgent, ErreurAgent, ExtractReport } from "@elpis/sandbox";
 import {
   fixedText,
@@ -40,7 +40,7 @@ import { usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
-import { reponseJson } from "../socle";
+import { jsonReply } from "../base";
 import { uidDe } from "./routes-me";
 import { redactedCause, warnUnlessAbsent } from "../redacted-cause";
 import { creationEventSchema, readSnapshotCounts, readSnapshotMeta, SNAP_ID_RE } from "./snapshot-schema";
@@ -147,7 +147,7 @@ function racineInstantanes(): string {
 }
 
 /** `_user_snap_dir` : dossier du compte sous `_snapshots` (un seul composant), créé à la demande ; lien à sa place : 403. */
-async function dossierCompte(uid: number): Promise<string> {
+async function accountDir(uid: number): Promise<string> {
   const p = path.posix.join(racineInstantanes(), nomDossierInstantanes(await usernameFor(uid), uid));
   try {
     mkdirSync(p);
@@ -183,7 +183,7 @@ function lireMeta(chemin: string): unknown {
 
 /** Readable snapshots whose archive exists, newest first; a metadata file that does not read is left out of the list, so retention never prunes it. */
 async function listEntries(uid: number): Promise<SnapshotMeta[]> {
-  const dossier = await dossierCompte(uid);
+  const dossier = await accountDir(uid);
   const out: SnapshotMeta[] = [];
   const d = opendirSync(dossier);
   try {
@@ -209,7 +209,7 @@ function maxInstantanes(): number {
 /** `_prune_old_snapshots` : les plus anciennes au-delà de la rétention supprimées, au mieux. */
 async function elaguer(uid: number): Promise<number> {
   const garder = maxInstantanes();
-  const dossier = await dossierCompte(uid);
+  const dossier = await accountDir(uid);
   let n = 0;
   for (const { id } of (await listEntries(uid)).slice(garder)) {
     try {
@@ -243,7 +243,7 @@ function messageAgent(e: ErreurAgent, quoi: string): string {
   }
   if (e.code === "bad_archive") return `Archive invalide : ${e.message}`;
   if (e.code === "timeout") return `Erreur ${quoi} : délai dépassé`;
-  if (e.code === "agent_outdated") return BAC_A_RELANCER;
+  if (e.code === "agent_outdated") return RESTART_SANDBOX;
   if (PANNES_AGENT.includes(e.code)) return "Environnement sandbox indisponible — réessayez dans un instant.";
   return `Erreur ${quoi} : ${e.code}${e.message ? " — " + e.message : ""}`;
 }
@@ -276,7 +276,7 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
   let flux: ArchiveAgent | null = null;
   try {
     const snapId = randomUUID().replaceAll("-", "");
-    const dossier = await dossierCompte(uid);
+    const dossier = await accountDir(uid);
     const final = path.posix.join(dossier, `${snapId}.tar.gz`);
     provisoire = path.posix.join(
       dossier,
@@ -437,7 +437,7 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
   let tache: Promise<ExtractReport> | null = null;
   try {
     exigerId(snapId);
-    const dossier = await dossierCompte(uid);
+    const dossier = await accountDir(uid);
     const chemin = path.posix.join(dossier, `${snapId}.tar.gz`);
     if (!estFichier(chemin)) {
       yield ev({ event: "error", message: "Snapshot introuvable" });
@@ -554,14 +554,14 @@ export function routesInstantanes(arret?: AbortSignal): DefinitionRoute[] {
     route("GET", "/api/sandbox/snapshots", async (q, r) => {
       const uid = uidDe(q);
       const items = (await listEntries(uid)).map((m) => m.meta);
-      const marqueur = path.posix.join(await dossierCompte(uid), RESTORE_MARKER_NAME);
+      const marqueur = path.posix.join(await accountDir(uid), RESTORE_MARKER_NAME);
       let incomplet: unknown;
       try {
         incomplet = JSON.parse(decoderUtf8(lireFichier(marqueur)));
       } catch (e) {
         incomplet = (e as { code?: unknown }).code === "ENOENT" ? null : {};
       }
-      return reponseJson(r.header("cache-control", "no-cache"), {
+      return jsonReply(r.header("cache-control", "no-cache"), {
         items,
         max: maxInstantanes(),
         last_restore_incomplete: incomplet,
@@ -574,20 +574,20 @@ export function routesInstantanes(arret?: AbortSignal): DefinitionRoute[] {
       await diffuser(r, fluxRestauration(uid, snapId), arret);
     }),
     route("DELETE", "/api/sandbox/snapshots/restore-marker", async (q, r) => {
-      const chemin = path.posix.join(await dossierCompte(uidDe(q)), RESTORE_MARKER_NAME);
+      const chemin = path.posix.join(await accountDir(uidDe(q)), RESTORE_MARKER_NAME);
       try {
         unlinkSync(chemin);
       } catch (e) {
         if ((e as { code?: unknown }).code !== "ENOENT")
           throw new HttpError(500, `Impossible d'effacer le marqueur : ${messageErreurOs(e, chemin)}`);
       }
-      return reponseJson(r, { ok: true });
+      return jsonReply(r, { ok: true });
     }),
     route("DELETE", "/api/sandbox/snapshots/:snap_id", async (q, r) => {
       const uid = uidDe(q);
       const snapId = idChemin(q);
       exigerId(snapId);
-      const dossier = await dossierCompte(uid);
+      const dossier = await accountDir(uid);
       const fichiers = [
         path.posix.join(dossier, `${snapId}.tar.gz`),
         path.posix.join(dossier, `${snapId}.json`),
@@ -602,7 +602,7 @@ export function routesInstantanes(arret?: AbortSignal): DefinitionRoute[] {
         }
       }
       if (erreur !== null) throw new HttpError(500, `Delete error: ${erreur}`);
-      return reponseJson(r, { ok: true, id: snapId });
+      return jsonReply(r, { ok: true, id: snapId });
     }),
   ];
 }

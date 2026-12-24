@@ -7,8 +7,8 @@ import path from "node:path";
 
 import { bestEffort, isErrno, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
-import { ErreurCheminBac, ouvrirFeuille, parcourirSous, supprimerEntreeSous } from "@elpis/security";
-import type { DossierParcouru } from "@elpis/security";
+import { SandboxPathError, openLeaf, walkUnder, deleteEntryUnder } from "@elpis/security";
+import type { WalkedFolder } from "@elpis/security";
 
 import { journal } from "../journal";
 import { LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR, safeUsername } from "./portee";
@@ -31,8 +31,8 @@ const PLAFOND_FICHIER = 16 * 1024 * 1024;
 
 /** Ancien magasin `rel` sous `base` parcouru par descripteurs (sans suivre de lien : dossiers et fichiers ordinaires seuls ; avec `aCeCompte`, seulement si le dossier ouvert est à ce compte) recopié dans `cible`, dates gardées ; nombre de fichiers, 0 s'il est absent, vide, un lien ou écarté. */
 async function recopier(base: string, rel: string, cible: string, aCeCompte: boolean): Promise<number> {
-  const parcours = parcourirSous(base, rel);
-  let suivant: IteratorResult<DossierParcouru>;
+  const parcours = walkUnder(base, rel);
+  let suivant: IteratorResult<WalkedFolder>;
   try {
     suivant = parcours.next();
   } catch (e) {
@@ -56,9 +56,9 @@ async function recopier(base: string, rel: string, cible: string, aCeCompte: boo
       for (const nom of d.fichiers) {
         let fd: number;
         try {
-          fd = ouvrirFeuille(d.fd, nom);
+          fd = openLeaf(d.fd, nom);
         } catch (e) {
-          if (e instanceof ErreurCheminBac) continue;
+          if (e instanceof SandboxPathError) continue;
           throw e;
         }
         try {
@@ -110,7 +110,7 @@ export async function migrateLegacyMemory(
         journal("memory").info(`store migré ${path.posix.join(r, rel)} → ${neuf}`);
         break;
       } finally {
-        await bestEffort("[memory] migration temp cleanup", () => supprimerEntreeSous(tmp));
+        await bestEffort("[memory] migration temp cleanup", () => deleteEntryUnder(tmp));
       }
     }
     await mkdir(neuf, { recursive: true });

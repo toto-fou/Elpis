@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/profils.ts — profil de chaque type de moteur déclaré (llama.cpp, vLLM, SGLang, générique) : adresses, capacités, métriques, drapeaux de lancement, dialecte ; aucune détection, le type déclaré fait foi. */
-import { typeMoteurLlama } from "@elpis/config";
+import { llamaEngineType } from "@elpis/config";
 import { estDict } from "@elpis/common";
 
 export type TypeMoteur = "llamacpp" | "vllm" | "sglang" | "generic";
@@ -411,7 +411,7 @@ export function profilDuType(type: string): ProfilMoteur {
 
 /** Profil d'un type déclaré (`llama.engine` avec ses alias, ou `provider_type` d'un connecteur) ; un fournisseur cloud ou inconnu est générique. */
 export function profilDe(type: string | null | undefined): ProfilMoteur {
-  const t = typeMoteurLlama(type || "llamacpp");
+  const t = llamaEngineType(type || "llamacpp");
   return PROFILS[t as TypeMoteur] ?? PROFILS.generic;
 }
 

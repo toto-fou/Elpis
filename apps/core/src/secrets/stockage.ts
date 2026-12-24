@@ -14,25 +14,25 @@ import {
   kidCoffre,
   kidDe,
 } from "@elpis/security";
-import type { CleCoffre, IssueAudit } from "@elpis/security";
+import type { CleCoffre, AuditOutcome } from "@elpis/security";
 
 import { ErreurSecret, refusDeCle } from "./erreurs";
 import {
-  aadSecret,
-  elargit,
-  estGenre,
-  exigerPolitiqueApplicable,
-  fusionnerPolitique,
-  lirePolitique,
-  nomReserveAuth,
-  normaliserPortee,
-  objetJson,
-  validerIdentifiant,
-  validerMeta,
-  validerNom,
-  validerValeur,
-} from "./portee";
-import type { ColonnesLiees } from "./portee";
+  secretAad,
+  widensScope,
+  isSecretKind,
+  requireApplicablePolicy,
+  mergePolicy,
+  readPolicy,
+  isReservedAuthName,
+  normalizeScope,
+  parseJsonObject,
+  validateUsername,
+  validateMeta,
+  validateName,
+  validateValue,
+} from "./scope";
+import type { BoundColumns } from "./scope";
 
 /** Propriétaire d'un secret : un compte, ou `null` pour un secret d'instance (connecteurs partagés, moteur d'images). */
 export type Proprietaire = number | null;
@@ -81,7 +81,7 @@ export function journaliser(
   acteur: Acteur,
   action: string,
   details: Record<string, unknown>,
-  outcome?: IssueAudit,
+  outcome?: AuditOutcome,
 ): void {
   auditEvent({
     userId: acteur.userId,
@@ -116,14 +116,14 @@ function kidCourant(): string | null {
 const nombreOuNul = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
 function genreDe(l: LigneSecret): GenreSecret {
-  if (!estGenre(l.kind)) throw new ErreurSecret(409, "secret_request_invalid", "Unknown secret kind.");
+  if (!isSecretKind(l.kind)) throw new ErreurSecret(409, "secret_request_invalid", "Unknown secret kind.");
   return l.kind;
 }
 
 /** Portée enregistrée relue selon le genre ; illisible : `{}`. */
 export function porteeDe(l: LigneSecret): PorteeSecret {
   try {
-    return normaliserPortee(genreDe(l), objetJson(l.scope_json), {
+    return normalizeScope(genreDe(l), parseJsonObject(l.scope_json), {
       proprietaire: nombreOuNul(l.user_id),
       nom: l.name,
     });
@@ -145,8 +145,8 @@ export function vueSecret(l: LigneSecret, kid: string | null = kidCourant()): Se
     username: l.username ?? null,
     state: l.state === "unverified" ? "unverified" : "active",
     version: Number(l.version),
-    policy: lirePolitique(l.policy_json),
-    meta: objetJson(l.meta_json),
+    policy: readPolicy(l.policy_json),
+    meta: parseJsonObject(l.meta_json),
     key_current: kid !== null && l.kid === kid,
     use_count: Number(l.use_count ?? 0),
     last_used_at: nombreOuNul(l.last_used_at),
@@ -187,7 +187,7 @@ export async function lignesDe(x: Executeur, p: Proprietaire, genre?: GenreSecre
     `SELECT ${COLONNES_SECRET} FROM vault_secrets WHERE ${c.sql}${genre ? " AND kind = ?" : ""} ORDER BY name`,
     genre ? [...c.params, genre] : c.params,
   );
-  return lignes.filter((l) => estGenre(l.kind));
+  return lignes.filter((l) => isSecretKind(l.kind));
 }
 
 /** `listerSecrets` : métadonnées des secrets d'un compte (ou de l'instance), sans valeur ni chiffré. */
@@ -202,7 +202,7 @@ function introuvable(): ErreurSecret {
 
 /** Secret d'instance d'un fournisseur d'identité : invisible des routes ordinaires du coffre. */
 function estSecretAuth(l: Pick<LigneSecret, "user_id" | "name">): boolean {
-  return l.user_id === null && nomReserveAuth(l.name);
+  return l.user_id === null && isReservedAuthName(l.name);
 }
 
 function nomPris(nom: string): ErreurSecret {
@@ -217,7 +217,7 @@ const proprio = (p: Proprietaire): "user" | "instance" => (p === null ? "instanc
 
 /** AAD d'une ligne telle qu'enregistrée : propriétaire, genre, nom et colonnes liées. */
 export function aadLigne(l: LigneSecret): string {
-  return aadSecret(l.user_id, genreDe(l), l.name, l);
+  return secretAad(l.user_id, genreDe(l), l.name, l);
 }
 
 /** Colonne des secrets de webhook des routines posée (absente entre la mise à jour du code et le redémarrage qui pose le schéma) ; lue sans requête en échec, qui romprait une transaction PostgreSQL. */
@@ -261,10 +261,10 @@ function chiffrer(
   p: Proprietaire,
   genre: GenreSecret,
   nom: string,
-  liees: ColonnesLiees,
+  liees: BoundColumns,
 ): string {
   try {
-    return chiffrerSecret(valeur, aadSecret(p, genre, nom, liees), cle);
+    return chiffrerSecret(valeur, secretAad(p, genre, nom, liees), cle);
   } catch (e) {
     throw refusDeCle(e, nom) ?? e;
   }
@@ -325,17 +325,17 @@ export async function creerSecret(
   d: DonneesSecret,
   acteur: Acteur,
 ): Promise<Secret> {
-  if (!estGenre(d.kind)) throw new ErreurSecret(422, "secret_request_invalid", "Invalid secret kind.");
+  if (!isSecretKind(d.kind)) throw new ErreurSecret(422, "secret_request_invalid", "Invalid secret kind.");
   const genre = d.kind;
-  const nom = validerNom(d.name);
-  const portee = normaliserPortee(genre, d.scope, { proprietaire: p, nom });
-  const identifiant = validerIdentifiant(d.username);
-  const valeur = validerValeur(d.value);
-  exigerPolitiqueApplicable(d.policy);
-  const politique = fusionnerPolitique(POLITIQUE_SECRET_DEFAUT, d.policy);
-  const meta = validerMeta(d.meta);
+  const nom = validateName(d.name);
+  const portee = normalizeScope(genre, d.scope, { proprietaire: p, nom });
+  const identifiant = validateUsername(d.username);
+  const valeur = validateValue(d.value);
+  requireApplicablePolicy(d.policy);
+  const politique = mergePolicy(POLITIQUE_SECRET_DEFAUT, d.policy);
+  const meta = validateMeta(d.meta);
   const etat: EtatSecret = d.state === "unverified" ? "unverified" : "active";
-  const liees: ColonnesLiees = {
+  const liees: BoundColumns = {
     scope_json: JSON.stringify(portee),
     policy_json: JSON.stringify(politique),
     state: etat,
@@ -401,11 +401,11 @@ export async function modifierSecret(
   acteur: Acteur,
   o: OptionsRoute = {},
 ): Promise<Secret> {
-  const nom = m.name === undefined ? null : validerNom(m.name);
-  const identifiant = m.username === undefined ? undefined : validerIdentifiant(m.username);
-  const valeur = m.value === undefined || m.value === "" ? null : validerValeur(m.value);
-  const meta = m.meta === undefined ? null : validerMeta(m.meta);
-  exigerPolitiqueApplicable(m.policy);
+  const nom = m.name === undefined ? null : validateName(m.name);
+  const identifiant = m.username === undefined ? undefined : validateUsername(m.username);
+  const valeur = m.value === undefined || m.value === "" ? null : validateValue(m.value);
+  const meta = m.meta === undefined ? null : validateMeta(m.meta);
+  requireApplicablePolicy(m.policy);
   const t = maintenant();
   const r = await ecrire(base, nom ?? "", async (x) => {
     const l = await lireLigne(x, p, id);
@@ -420,11 +420,11 @@ export async function modifierSecret(
     const portee =
       m.scope === undefined
         ? porteeDe(l)
-        : normaliserPortee(genre, m.scope, { proprietaire: p, nom: nom ?? l.name });
-    const avant = lirePolitique(l.policy_json);
-    const politique = fusionnerPolitique(avant, m.policy);
+        : normalizeScope(genre, m.scope, { proprietaire: p, nom: nom ?? l.name });
+    const avant = readPolicy(l.policy_json);
+    const politique = mergePolicy(avant, m.policy);
     const insecure = politique.tls === "insecure" && avant.tls !== "insecure";
-    if (valeur === null && (elargit(genre, porteeDe(l), portee) || insecure))
+    if (valeur === null && (widensScope(genre, porteeDe(l), portee) || insecure))
       throw new ErreurSecret(
         422,
         "secret_value_required",
@@ -432,7 +432,7 @@ export async function modifierSecret(
       );
     const nouveauNom = nom ?? l.name;
     if (nouveauNom !== l.name) await exigerNomLibre(x, p, nouveauNom, id);
-    const liees: ColonnesLiees = {
+    const liees: BoundColumns = {
       scope_json:
         JSON.stringify(portee) === JSON.stringify(porteeDe(l)) ? l.scope_json : JSON.stringify(portee),
       policy_json:
@@ -453,7 +453,7 @@ export async function modifierSecret(
     if (liees.scope_json !== l.scope_json) poser("scope", "scope_json", liees.scope_json);
     if (liees.username !== (l.username ?? null)) poser("username", "username", liees.username);
     if (liees.policy_json !== l.policy_json) poser("policy", "policy_json", liees.policy_json);
-    if (meta !== null && JSON.stringify(meta) !== JSON.stringify(objetJson(l.meta_json)))
+    if (meta !== null && JSON.stringify(meta) !== JSON.stringify(parseJsonObject(l.meta_json)))
       poser("meta", "meta_json", JSON.stringify(meta));
     if (valeur !== null) {
       champs.push("value");
@@ -489,7 +489,7 @@ export async function modifierSecret(
       fields: r.champs,
       version: Number(r.ligne.version),
       ...(r.champs.includes("scope") ? { scope: porteeDe(r.ligne) } : {}),
-      ...(r.champs.includes("policy") ? { tls: lirePolitique(r.ligne.policy_json).tls } : {}),
+      ...(r.champs.includes("policy") ? { tls: readPolicy(r.ligne.policy_json).tls } : {}),
     });
   return vueSecret(r.ligne);
 }
@@ -521,7 +521,7 @@ export async function rotation(
   acteur: Acteur,
   o: OptionsRoute = {},
 ): Promise<Secret> {
-  const v = validerValeur(valeur);
+  const v = validateValue(valeur);
   const t = maintenant();
   const ligne = await base.ecriture(async (x) => {
     const l = await lireLigne(x, p, id);

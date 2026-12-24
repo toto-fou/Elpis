@@ -13,7 +13,7 @@ import {
   markUnread,
 } from "./stockage";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import { intParam, parseParams } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { installerPublicationNotifications } from "./envoi";
@@ -36,7 +36,7 @@ export function creerFamilleNotifications(dep: DependancesNotifications): Famill
     nom: "notifications",
     routes: [
       route("GET", "/api/notifications", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const { query } = parseParams(req, {
           query: { before: intParam().optional(), limit: intParam().default(50) },
         });
@@ -45,31 +45,31 @@ export function creerFamilleNotifications(dep: DependancesNotifications): Famill
         return { items, unread: await countUnread(base, uid) };
       }),
       route("GET", "/api/notifications/unread-count", async (req) => ({
-        count: await countUnread(base, utilisateur(req)),
+        count: await countUnread(base, requestAccountId(req)),
       })),
       route("PATCH", "/api/notifications/:notif_id/read", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         await markRead(base, uid, idNotification(req));
         return { ok: true, unread: await countUnread(base, uid) };
       }),
       route("PATCH", "/api/notifications/:notif_id/unread", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         await markUnread(base, uid, idNotification(req));
         return { ok: true, unread: await countUnread(base, uid) };
       }),
       route("POST", "/api/notifications/read-all", async (req) => ({
         ok: true,
-        marked: await markAllRead(base, utilisateur(req)),
+        marked: await markAllRead(base, requestAccountId(req)),
         unread: 0,
       })),
       route("DELETE", "/api/notifications/:notif_id", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         await deleteNotification(base, uid, idNotification(req));
         return { ok: true, unread: await countUnread(base, uid) };
       }),
       route("POST", "/api/notifications/clear", async (req) => ({
         ok: true,
-        cleared: await clearAll(base, utilisateur(req)),
+        cleared: await clearAll(base, requestAccountId(req)),
         unread: 0,
       })),
     ],

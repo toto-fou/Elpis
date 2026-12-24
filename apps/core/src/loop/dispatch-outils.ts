@@ -17,7 +17,7 @@ import {
   stringifyExactInts,
   trimChars,
 } from "@elpis/common";
-import type { ConfigMcp } from "@elpis/mcp";
+import type { McpConfig } from "@elpis/mcp";
 import { parseToolArguments } from "@elpis/mcp-tools";
 import { REFUS_TACHE_SOUS_AGENT, restaurerArgsOutil, sousAgentEnDict } from "@elpis/security";
 import type { SousAgent } from "@elpis/security";
@@ -48,7 +48,7 @@ import { categorize, isHidden } from "../tools/categories";
 import { toolTimeoutS } from "../tools/delais";
 import { err } from "../tools/erreur-outil";
 import {
-  executerOutilMcp,
+  runMcpTool,
   flattenExceptionMessage,
   TOOL_QUEUE_WAIT_S,
   toolTimeoutJson,
@@ -397,7 +397,7 @@ function coupureEcheanceJson(toolName: string, demarre: boolean, conclu = false)
 async function appelerOutil(
   toolName: string,
   finalArgs: Dict,
-  toolCfgMap: ReadonlyMap<string, ConfigMcp>,
+  toolCfgMap: ReadonlyMap<string, McpConfig>,
   builtinHandlers: ReadonlyMap<string, OutilIntegre["handler"]>,
   o: RappelsOutil,
 ): Promise<unknown> {
@@ -426,7 +426,7 @@ async function appelerOutil(
       return JSON.stringify({ error: flattenExceptionMessage(e) });
     }
   }
-  return executerOutilMcp(
+  return runMcpTool(
     toolCfgMap,
     toolName,
     isLocalTool(toolCfgMap, toolName) ? finalArgs : restaurerArgsOutil(toolName, finalArgs),
@@ -445,7 +445,7 @@ async function appelerOutil(
 export async function executeSingleToolCall(
   toolName: string,
   finalArgs: Dict,
-  toolCfgMap: ReadonlyMap<string, ConfigMcp>,
+  toolCfgMap: ReadonlyMap<string, McpConfig>,
   builtinHandlers: ReadonlyMap<string, OutilIntegre["handler"]>,
   o: RappelsOutil = {},
 ): Promise<unknown> {
@@ -566,7 +566,7 @@ export function sansAlerteDisque(resultat: string): string {
 }
 
 /** Outil du serveur LOCAL, reconnu par sa configuration (jamais par son nom). */
-export function isLocalTool(toolCfgMap: ReadonlyMap<string, ConfigMcp>, toolName: string): boolean {
+export function isLocalTool(toolCfgMap: ReadonlyMap<string, McpConfig>, toolName: string): boolean {
   const c = toolCfgMap.get(toolName) ?? {};
   return c["command"] === "DEFAULT_LOCAL_PYTHON" || c["identity"] === "meta";
 }

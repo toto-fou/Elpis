@@ -1,0 +1,343 @@
+// SPDX-License-Identifier: MIT
+/** services/browser/src/routes/locate.ts — /locator and /handle_dropdown: targets found by pw_find (refs, candidates) and dropdown lists. */
+import type { Application, Request, Response } from "express";
+
+import type { ServiceContext } from "../context.ts";
+import { recordEvent } from "../recording.ts";
+import { selectOptionSmart } from "../gestures.ts";
+import { smartClick } from "../interaction.ts";
+import {
+  ACTION_TIMEOUT_MS,
+  REF_TTL_MS,
+  describeNode,
+  resolveOfficialLocator,
+  resolveTarget,
+  resolveFallback,
+  shadowDOMQueryByText,
+  storeLocatorRef,
+} from "../locator.ts";
+import type { DescribedNode, LocatorParams } from "../locator.ts";
+import { describeElement } from "../recorder_util.ts";
+import { interceptors, replyError } from "../request.ts";
+import { handleExpected, tolerated } from "../best-effort.ts";
+
+/** Body of /locator: the by_* criteria, the number of matches, visible ones only, iframes searched too. */
+interface LocatorBody extends LocatorParams {
+  max?: number;
+  visible_only?: boolean;
+  include_frames?: boolean;
+}
+
+/** Body of /handle_dropdown: the list, the wanted option (text or value), the text typed in a combobox. */
+interface ListBody {
+  selector: string;
+  option_text?: string;
+  option_value?: string;
+  search_text?: string;
+}
+
+/** Element found by /locator, with its ref for pw_act. */
+type Match = DescribedNode & {
+  visible: boolean;
+  enabled: boolean;
+  ref: string;
+  frame?: { name: string; url: string };
+};
+
+export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
+  const { getSession, autoSnapshot } = interceptors(ctx);
+  // Finds by the official API (getByRole, getByText…) and returns an opaque `ref` that pw_act uses without building a selector again.
+  app.post(
+    "/locator",
+    getSession,
+    autoSnapshot,
+    async (req: Request<LocatorBody>, res: Response): Promise<Response | void> => {
+      try {
+        const { page } = req.session!;
+        const params = req.body;
+        const max = Math.min(params.max || 5, 20);
+        const visible_only = params.visible_only !== false;
+
+        const includeFrames = params.include_frames === true;
+
+        // Criteria checked, whatever the scope.
+        if (!resolveOfficialLocator(page, params)) {
+          return res.status(400).json({
+            error:
+              "Au moins un critère requis: by_role, by_text, by_label, by_placeholder, by_test_id, by_alt, by_title, by_css, by_xpath",
+          });
+        }
+
+        // A frame has the same Locator API as the page: the same search runs on each scope. mainFrame(), not the page, which the comparison below would not recognize.
+        const scopes = includeFrames ? page.frames() : [page.mainFrame()];
+        const matches: Match[] = [];
+        // Elements found but hidden, returned apart (with their ref) when none is visible.
+        const caches: Match[] = [];
+        let total = 0;
+        let nameMatch: string | null = null;
+
+        for (const scope of scopes) {
+          if (matches.length >= max) break;
+          // Same resolution as pw_act, pw_expect and pw_chain (whole name first, nth on the kept list).
+          const c = await resolveTarget(scope, params);
+          if (!c) continue;
+          const loc = c.loc;
+          const count = c.nth === null ? c.n : await loc.count().catch(tolerated("localiser.count", 0));
+          if (count === 0) continue;
+          total += count;
+          if (!nameMatch && (c.nameMatch === "substring" || c.partial! > c.n)) nameMatch = c.nameMatch;
+          const isMain = scope === page.mainFrame();
+          const frameInfo = isMain ? null : { name: scope.name() || "", url: scope.url() || "" };
+          // The ref remembers its frame: pw_act can act on an element of an iframe.
+          const baseRef = storeLocatorRef(ctx, req.sessionId!, loc, c.params, frameInfo);
+
+          for (let i = 0; i < Math.min(count, max); i++) {
+            if (matches.length >= max) break;
+            const item = loc.nth(i);
+            try {
+              const visible = await item
+                .isVisible({ timeout: 200 })
+                .catch(tolerated("localiser.isVisible", false));
+              const cache = visible_only && !visible;
+              if (cache && (matches.length > 0 || caches.length >= max)) continue;
+
+              const info = await item
+                .evaluate(describeNode, { xpath: true })
+                .catch(tolerated("localiser.evaluate", null));
+
+              if (!info) continue;
+              // getByRole found the element by THIS role: it is its effective role.
+              if (params.by_role) info.role = params.by_role;
+              // Hidden element: neither its name nor its text is returned (an invisible content does not talk to the model).
+              if (cache) Object.assign(info, { name: "", text: "" });
+              (cache ? caches : matches).push({
+                ...info,
+                visible,
+                enabled: await item.isEnabled().catch(tolerated("localiser.isEnabled", true)),
+                ref: count > 1 ? `${baseRef}#${i}` : baseRef,
+                ...(frameInfo ? { frame: frameInfo } : {}),
+              });
+            } catch (e) {
+              handleExpected("localiser.item", e);
+            }
+          }
+        }
+
+        const ttlS = Math.round(REF_TTL_MS / 1000);
+        res.json({
+          count: matches.length,
+          total,
+          matches,
+          ...(matches.length === 0 && caches.length ? { hidden_matches: caches } : {}),
+          ...(nameMatch ? { name_match: nameMatch } : {}),
+          ...(includeFrames ? { frames_searched: scopes.length } : {}),
+          // Lifetime of the ref, TOLD: replaying one on a content that is gone is the usual trap of unstable pages.
+          ref_ttl_s: ttlS,
+          ref_reusable: true,
+          usage_hint:
+            matches.length === 1
+              ? `Pass ref="${matches[0]!.ref}" to pw_act for this element (reusable for ${ttlS}s — re-run pw_find on content that shifts/disappears)`
+              : matches.length > 1
+                ? `Multiple matches. Use refs above, or refine with filter_has_text/nth (refs reusable for ${ttlS}s).`
+                : caches.length
+                  ? `No visible match: the ${caches.length} element(s) listed in hidden_matches exist but are hidden (zero size, display:none…). Their ref can be waited on: pw_wait(target="ref=…", condition="visible").`
+                  : "No visible matches found.",
+        });
+      } catch (e) {
+        res.status(500).json({ error: (e as Error).message });
+      }
+    },
+  );
+
+  app.post(
+    "/handle_dropdown",
+    getSession,
+    autoSnapshot,
+    async (req: Request<ListBody>, res: Response): Promise<Response | void> => {
+      try {
+        const { page } = req.session!;
+        const { selector, option_text, option_value, search_text } = req.body;
+
+        const { locator } = await resolveFallback(page, selector);
+        const tag = await locator
+          .evaluate((el) => el.tagName.toLowerCase())
+          .catch(tolerated("localiser.evaluate", ""));
+
+        // 1. Native select (same choice as select, the kept option is returned).
+        if (tag === "select") {
+          const selected = await selectOptionSmart(locator, {
+            option_value,
+            option_label: option_value ? undefined : option_text,
+            timeout: ACTION_TIMEOUT_MS,
+          });
+          await recordEvent(
+            req.session,
+            {
+              action: "select",
+              selector,
+              value: selected.value,
+              option_label: selected.label,
+              selected,
+              url: page.url(),
+            },
+            locator,
+          );
+          return res.json({ status: "success", type: "native-select", selected });
+        }
+
+        // 2. Combobox or input with a datalist.
+        const inputType = await locator
+          .evaluate((el) => el.getAttribute("type") || "")
+          .catch(tolerated("localiser.evaluate", ""));
+        if (tag === "input" && inputType !== "hidden") {
+          await locator.fill(search_text || option_text || option_value || "");
+          await page.waitForTimeout(400);
+          // Among its suggestions (datalist, autocomplete).
+          const suggestions = [
+            `[role="option"]:has-text("${option_text || option_value}")`,
+            `datalist option[value="${option_value || option_text}"]`,
+            `li:has-text("${option_text || option_value}")`,
+            `.autocomplete-suggestion:has-text("${option_text || option_value}")`,
+          ];
+          for (const s of suggestions) {
+            const sl = page.locator(s).first();
+            if ((await sl.count().catch(tolerated("localiser.count", 0))) > 0) {
+              const label = (
+                await sl.innerText({ timeout: 1000 }).catch(tolerated("localiser.innerText", ""))
+              ).trim();
+              const describedOption = await sl
+                .evaluate(describeElement, null, { timeout: 1000 })
+                .catch(tolerated("localiser.evaluate", null));
+              await sl.click();
+              await recordEvent(
+                req.session,
+                {
+                  action: "pick",
+                  kind: "autocomplete",
+                  selector,
+                  url: page.url(),
+                  value: search_text || option_text || option_value || "",
+                  option: label,
+                  ...(describedOption ? { option_locator: describedOption } : {}),
+                },
+                locator,
+              );
+              const value = await locator
+                .inputValue({ timeout: 1000 })
+                .catch(tolerated("localiser.inputValue", null));
+              return res.json({
+                status: "success",
+                type: "input-autocomplete",
+                selected: { label, value },
+              });
+            }
+          }
+          await page.keyboard.press("Enter");
+          const value = await locator
+            .inputValue({ timeout: 1000 })
+            .catch(tolerated("localiser.inputValue", null));
+          await recordEvent(
+            req.session,
+            {
+              action: "pick",
+              kind: "enter",
+              selector,
+              url: page.url(),
+              value: search_text || option_text || option_value || "",
+            },
+            locator,
+          );
+          return res.json({ status: "success", type: "input-enter", selected: { value } });
+        }
+
+        // 3. Custom dropdown (div/button); the trigger is described before the list opens.
+        const trigger = req.session!._recorder?.recording
+          ? await locator
+              .evaluate(describeElement, null, { timeout: 1000 })
+              .catch(tolerated("localiser.evaluate", null))
+          : null;
+        await smartClick(page, selector);
+        await page.waitForTimeout(350);
+
+        // The option in the open list.
+        const optionText = option_text || option_value || "";
+        const optionSelectors = [
+          `[role="option"]:has-text("${optionText}")`,
+          `[role="listbox"] *:has-text("${optionText}")`,
+          `[role="menu"] *:has-text("${optionText}")`,
+          `[class*="option"]:has-text("${optionText}")`,
+          `[class*="item"]:has-text("${optionText}")`,
+          `[class*="choice"]:has-text("${optionText}")`,
+          `li:has-text("${optionText}")`,
+          `td:has-text("${optionText}")`,
+        ];
+
+        for (const s of optionSelectors) {
+          const optLoc = page.locator(s).first();
+          if (
+            (await optLoc.count().catch(tolerated("localiser.count", 0))) > 0 &&
+            (await optLoc.isVisible({ timeout: 500 }).catch(tolerated("localiser.isVisible", false)))
+          ) {
+            const label = (await optLoc.innerText({ timeout: 1000 }).catch(() => optionText)).trim();
+            const describedOption = req.session!._recorder?.recording
+              ? await optLoc
+                  .evaluate(describeElement, null, { timeout: 1000 })
+                  .catch(tolerated("localiser.evaluate", null))
+              : null;
+            await optLoc.click();
+            await recordEvent(
+              req.session,
+              {
+                action: "pick",
+                kind: "custom",
+                selector,
+                url: page.url(),
+                option: label,
+                ...(trigger ? { locator: trigger } : {}),
+                ...(describedOption ? { option_locator: describedOption } : {}),
+              },
+              locator,
+            );
+            return res.json({
+              status: "success",
+              type: "custom-dropdown",
+              matched_by: s,
+              selected: { label },
+            });
+          }
+        }
+
+        // Else by text in the shadow DOM.
+        const shadowOpt = await shadowDOMQueryByText(page, optionText);
+        if (shadowOpt?.found) {
+          await page.mouse.click(shadowOpt.x, shadowOpt.y);
+          await recordEvent(
+            req.session,
+            {
+              action: "pick",
+              kind: "custom",
+              selector,
+              url: page.url(),
+              option: optionText,
+              ...(trigger ? { locator: trigger } : {}),
+            },
+            locator,
+          );
+          return res.json({
+            status: "success",
+            type: "shadow-dom-dropdown",
+            selected: { label: optionText },
+          });
+        }
+
+        return res.status(404).json({
+          error: `Option "${optionText}" not found in the dropdown.`,
+          code: "option_not_found",
+          fix: 'Open the dropdown and read its options with pw_page(action="inspect"), then pass the visible text as option_label=.',
+        });
+      } catch (e) {
+        replyError(res, e);
+      }
+    },
+  );
+}

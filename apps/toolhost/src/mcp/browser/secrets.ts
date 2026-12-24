@@ -6,22 +6,22 @@ import { errPw } from "@elpis/browser";
 import { getAccessToken } from "@elpis/mcp-tools";
 import { current } from "@elpis/security";
 
-import type { IdentifiantsRelais } from "@elpis/browser";
+import type { RelayCredentials } from "@elpis/browser";
 
-import type { AppelSigne, ReponseCoffre, SecretApplicable, SecretResolu } from "../../rappel";
+import type { SignedCall, VaultReply, ApplicableSecret, ResolvedSecret } from "../../callback";
 
-/** Ce que les outils pw_* demandent au core (`ClientRappel`). */
+/** Ce que les outils pw_* demandent au core (`CallbackClient`). */
 export interface PortSecrets {
-  readonly actif: boolean;
-  resoudreSecret(
-    appel: AppelSigne,
+  readonly enabled: boolean;
+  resolveSecret(
+    appel: SignedCall,
     demande: { usage: "web-login" | "http-auth"; origin: string; name?: string | null },
-  ): Promise<ReponseCoffre<SecretResolu>>;
-  secretsApplicables(
-    appel: AppelSigne,
+  ): Promise<VaultReply<ResolvedSecret>>;
+  matchingSecrets(
+    appel: SignedCall,
     demande: { origin: string; name?: string | null },
-  ): Promise<ReponseCoffre<SecretApplicable[]>>;
-  declencheur(appel: AppelSigne, name: string): Promise<ReponseCoffre<boolean>>;
+  ): Promise<VaultReply<ApplicableSecret[]>>;
+  tripwire(appel: SignedCall, name: string): Promise<VaultReply<boolean>>;
 }
 
 /** Refus d'un secret `http-auth` sans nom d'utilisateur (aucune résolution, aucun usage compté). */
@@ -69,7 +69,7 @@ export function refusSecret(code: string, message: string, fix: string = FIX_SEC
 export async function declencheurSecret(port: PortSecrets | null, nom: string | null): Promise<Dict> {
   const appel = appelSigne();
   const r =
-    nom !== null && port !== null && port.actif && appel !== null ? await port.declencheur(appel, nom) : null;
+    nom !== null && port !== null && port.enabled && appel !== null ? await port.tripwire(appel, nom) : null;
   const qui = nom === null ? "The secret" : `Secret '${nom}'`;
   const suite =
     r !== null && r.ok
@@ -98,7 +98,7 @@ export const HORS_APPLICATION = refusSecret(
 );
 
 /** Enveloppe de l'appel en cours : compte et conversation de l'identité vérifiée ; `null` hors de l'application (client externe, stdio) ou sans conversation. */
-function appelSigne(): AppelSigne | null {
+function appelSigne(): SignedCall | null {
   if (getAccessToken()?.claims["trusted_meta"] !== true) return null;
   const id = current();
   if (id === null || id.user_id <= 0 || !id.username || !id.chat_id) return null;
@@ -106,7 +106,7 @@ function appelSigne(): AppelSigne | null {
 }
 
 /** Réponse du coffre en valeur, ou son refus rendu au modèle. */
-function lue<T>(r: ReponseCoffre<T>): { valeur: T } | { refus: Dict } {
+function lue<T>(r: VaultReply<T>): { valeur: T } | { refus: Dict } {
   if (r === null)
     return {
       refus: refusSecret(
@@ -131,11 +131,11 @@ export async function applicables(
   port: PortSecrets | null,
   origine: string,
   nom: string | null,
-): Promise<{ valeur: SecretApplicable[] } | { refus: Dict } | null> {
+): Promise<{ valeur: ApplicableSecret[] } | { refus: Dict } | null> {
   const appel = appelSigne();
-  if (port === null || !port.actif || appel === null)
+  if (port === null || !port.enabled || appel === null)
     return nom === null ? null : { refus: HORS_APPLICATION };
-  return lue(await port.secretsApplicables(appel, { origin: origine, name: nom }));
+  return lue(await port.matchingSecrets(appel, { origin: origine, name: nom }));
 }
 
 /** Résolution différée pour le relais du bac : enveloppe de l'appel saisie maintenant, valeur demandée au core (et journalisée par lui) au premier besoin du relais ; `null` hors de l'application. */
@@ -144,11 +144,11 @@ export function resolutionDifferee(
   usage: "web-login" | "http-auth",
   origine: string,
   nom: string,
-): (() => Promise<IdentifiantsRelais | null>) | null {
+): (() => Promise<RelayCredentials | null>) | null {
   const appel = appelSigne();
-  if (port === null || !port.actif || appel === null) return null;
+  if (port === null || !port.enabled || appel === null) return null;
   return async () => {
-    const r = await port.resoudreSecret(appel, { usage, origin: origine, name: nom });
+    const r = await port.resolveSecret(appel, { usage, origin: origine, name: nom });
     return r !== null && r.ok ? { username: r.valeur.username ?? "", secret: r.valeur.secret } : null;
   };
 }

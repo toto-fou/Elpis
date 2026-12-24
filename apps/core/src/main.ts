@@ -1,34 +1,34 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/main.ts — point d'entrée d'un process du core (`APP_MODE`, écoute sur `BIND`, arrêt gracieux 300 s). */
+/** apps/core/src/main.ts — entry point of a core process (`APP_MODE`, listens on `BIND`, 300 s graceful stop). */
 import { config, corsOrigins } from "@elpis/config";
-import { arreterAudit, demarrerAudit, viderRafalesAudit } from "@elpis/security";
+import { stopAudit, startAudit, viderRafalesAudit } from "@elpis/security";
 
 import { creerApp } from "./app";
 import { base, demarrerBase } from "./base";
-import { composer, serviceDuProcess } from "./composition";
+import { composeCore, processService } from "./composition";
 import { codeDeSortie, CycleDeVie, DELAI_ARRET_MS } from "./cycle";
 import { adresseEcoute, hoteParDefaut } from "./ecoute";
-import { cheminJournalCommun } from "./events";
+import { sharedLogPath } from "./events";
 import { journal } from "./journal";
 import { resoudreModeApp } from "./mode";
-import { configurerJournalProcess, ecrivainDuProcess } from "./observability/journal-acces";
+import { configureProcessLog, processWriter } from "./observability/access-log";
 import { configurerSecuriteDuCore } from "./securite";
 
-const GRACE_APRES_FORCAGE_MS = 5_000;
+const FORCED_EXIT_GRACE_MS = 5_000;
 
-async function principal(): Promise<void> {
+async function main(): Promise<void> {
   const log = journal("startup");
   const mode = resoudreModeApp(process.env["APP_MODE"], log);
-  configurerJournalProcess(serviceDuProcess(mode), cheminJournalCommun());
+  configureProcessLog(processService(mode), sharedLogPath());
   const cycle = new CycleDeVie(journal("cycle"));
   configurerSecuriteDuCore();
   await demarrerBase(mode);
-  const composition = await composer(mode, base(), log, undefined, { cycle });
-  // Journal de sécurité : début et fin d'écriture de ce process (un écrivain sans fin s'est arrêté brutalement).
-  demarrerAudit();
-  cycle.alArret("journal de sécurité", arreterAudit);
+  const composition = await composeCore(mode, base(), log, undefined, { cycle });
+  // Security log: start and end of this process's writing (a writer without an end stopped abruptly).
+  startAudit();
+  cycle.alArret("journal de sécurité", stopAudit);
   cycle.alArret("base", () => base().fermer());
-  cycle.alArret("journal commun", () => ecrivainDuProcess()?.fermer());
+  cycle.alArret("journal commun", () => processWriter()?.close());
   const app = await creerApp({
     mode,
     arretEnCours: () => cycle.arretEnCours,
@@ -36,58 +36,58 @@ async function principal(): Promise<void> {
     ...composition,
   });
   await cycle.demarrer(mode);
-  const { hote, port } = adresseEcoute(
+  const { hote: host, port } = adresseEcoute(
     process.env["BIND"],
     mode,
     hoteParDefaut(config.CONFIG_JSON_PATH, log),
   );
-  await app.listen({ host: hote, port });
-  log.info(`process ${mode} à l'écoute sur ${hote}:${port} (${app.elpis.routes.length} routes)`);
+  await app.listen({ host, port });
+  log.info(`process ${mode} à l'écoute sur ${host}:${port} (${app.elpis.routes.length} routes)`);
 
-  let arretDemande = false;
-  let redemarrage = false;
+  let stopRequested = false;
+  let restart = false;
   /** SIGHUP too: the process stops cleanly (exit 75) and systemd or relance.sh restarts it. */
-  const arreter = (signal: NodeJS.Signals): void => {
-    // Résumés de rafales en attente écrits dès le signal : un arrêt forcé ne les perd pas.
+  const stop = (signal: NodeJS.Signals): void => {
+    // Pending burst summaries are written as soon as the signal arrives: a forced stop does not lose them.
     viderRafalesAudit();
-    if (arretDemande) {
+    if (stopRequested) {
       log.warn(`${signal} reçu pendant l'arrêt : sortie immédiate`);
-      process.exit(codeDeSortie(redemarrage && signal === "SIGHUP", false));
+      process.exit(codeDeSortie(restart && signal === "SIGHUP", false));
     }
-    arretDemande = true;
-    redemarrage = signal === "SIGHUP";
+    stopRequested = true;
+    restart = signal === "SIGHUP";
     log.info(`${signal} reçu : arrêt gracieux (jusqu'à ${DELAI_ARRET_MS / 1000} s)`);
     cycle.annoncerArret();
-    const balayage = setInterval(() => app.server.closeIdleConnections(), 1_000);
+    const sweep = setInterval(() => app.server.closeIdleConnections(), 1_000);
     const force = setTimeout(() => {
       log.warn("délai d'arrêt dépassé : connexions fermées de force");
       app.server.closeAllConnections();
       setTimeout(() => {
         viderRafalesAudit();
-        process.exit(codeDeSortie(redemarrage, false));
-      }, GRACE_APRES_FORCAGE_MS).unref();
+        process.exit(codeDeSortie(restart, false));
+      }, FORCED_EXIT_GRACE_MS).unref();
     }, DELAI_ARRET_MS);
     void app
       .close()
       .then(() => cycle.executerArrets())
       .then(() => {
-        clearInterval(balayage);
+        clearInterval(sweep);
         clearTimeout(force);
         log.info("arrêt terminé");
-        process.exit(codeDeSortie(redemarrage, true));
+        process.exit(codeDeSortie(restart, true));
       })
       .catch((e: unknown) => {
         log.error({ err: e }, "arrêt en échec");
-        process.exit(codeDeSortie(redemarrage, false));
+        process.exit(codeDeSortie(restart, false));
       });
   };
-  process.on("SIGTERM", arreter);
-  process.on("SIGINT", arreter);
-  process.on("SIGHUP", arreter);
+  process.on("SIGTERM", stop);
+  process.on("SIGINT", stop);
+  process.on("SIGHUP", stop);
   cycle.brancherRedemarrage(() => process.kill(process.pid, "SIGHUP"));
 }
 
-principal().catch((e: unknown) => {
+main().catch((e: unknown) => {
   journal("startup").fatal({ err: e }, "démarrage impossible");
   process.exit(1);
 });

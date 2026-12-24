@@ -12,25 +12,25 @@ import {
   readFileSync,
 } from "node:fs";
 
-import { browserMounts, ErreurLancement } from "@elpis/sandbox";
+import { browserMounts, LaunchError } from "@elpis/sandbox";
 import type { EtatBac, UserSandbox } from "@elpis/sandbox";
 import { ecrireSecret, isErrno, journalDe, warnThrottled } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import {
-  autoriteARenouveler,
-  chargerAutorite,
-  cheminsNavigateurBac,
-  dossierJetonsNavigateur,
-  jetonDuBac,
+  authorityNeedsRenewal,
+  loadAuthority,
+  sandboxBrowserPaths,
+  browserTokensDir,
+  sandboxToken,
   jugeRelaisBac,
-  RelaisNavigateur,
-  requeteService,
-  serviceNavigateur,
+  BrowserRelay,
+  serviceRequest,
+  browserService,
 } from "@elpis/browser";
-import type { Autorite, JugeRelais, LiaisonRelais, ServiceNavigateur } from "@elpis/browser";
+import type { Authority, RelayJudge, RelayBinding, BrowserService } from "@elpis/browser";
 
 import type { AgentClient } from "../../files";
-import { bacDuCompteOutil } from "../espace";
+import { toolAccountSandbox } from "../space";
 import { takeOverFormerData } from "./saved-states";
 import { redactedCause } from "../../redacted-cause";
 import { bestEffortQuiet } from "../../best-effort";
@@ -53,28 +53,28 @@ export const browserTimings = {
 
 /** Test overrides: judge of the relay destinations, authority (else the instance's), an account's already reachable service (no sandbox nor relay started). */
 export const browserOverrides: {
-  judge: ((username: string) => JugeRelais) | null;
-  authority: Autorite | null;
+  judge: ((username: string) => RelayJudge) | null;
+  authority: Authority | null;
   upstreamCa: readonly string[] | null;
-  service: ((username: string) => ServiceNavigateur) | null;
+  service: ((username: string) => BrowserService) | null;
 } = { judge: null, authority: null, upstreamCa: null, service: null };
 
 interface AccountState {
-  relay: RelaisNavigateur | null;
+  relay: BrowserRelay | null;
   /** Sandbox of the account at its last call: its current network profile judges the destinations. */
   sandbox: UserSandbox | null;
   /** Judge of the destinations, shared by the relay and the tool that is given an address (one name resolution for both). */
-  readonly judge: JugeRelais;
+  readonly judge: RelayJudge;
   /** Service of the last launch and token of its relay. */
-  tokens: { service: ServiceNavigateur; relay: string } | null;
-  starting: Promise<ServiceNavigateur> | null;
+  tokens: { service: BrowserService; relay: string } | null;
+  starting: Promise<BrowserService> | null;
   activity: number;
   /** Last pw_* tool of the account (ms). */
   lastCall: number;
 }
 
 const states = new Map<string, AccountState>();
-let authority: Autorite | null = null;
+let authority: Authority | null = null;
 
 /** What the tool returns when the browser cannot serve: never the mechanism; the cause goes to the host log, where the administrator reads it. */
 const UNAVAILABLE = "The browser is not available on this Elpis server.";
@@ -108,7 +108,7 @@ function unavailable(username: string, cause: string): BrowserUnavailable {
 
 /** Sandbox that does not start: Docker absent or stopped, image absent (probed), else the failure detail. */
 export async function sandboxUnavailable(sb: UserSandbox, failure: unknown): Promise<BrowserUnavailable> {
-  if (failure instanceof ErreurLancement || !(await sb.daemonReachable())[0])
+  if (failure instanceof LaunchError || !(await sb.daemonReachable())[0])
     return unavailable(sb.username, "Docker is absent or stopped");
   const [image] = await sb.cli.call(["image", "inspect", sb.cfg.image], { timeoutS: 10 });
   if (image !== 0)
@@ -138,20 +138,20 @@ function stateOf(username: string): AccountState {
 }
 
 /** Judge of the destinations that an account's browser may reach. */
-export const accountJudge = (username: string): JugeRelais =>
+export const accountJudge = (username: string): RelayJudge =>
   browserOverrides.judge?.(username) ?? stateOf(username).judge;
 
 /** Authority of the instance (loaded or created once per process, renewed when its term nears). */
-export function instanceAuthority(): Autorite {
-  if (authority !== null && browserOverrides.authority === null && autoriteARenouveler(authority))
+export function instanceAuthority(): Authority {
+  if (authority !== null && browserOverrides.authority === null && authorityNeedsRenewal(authority))
     authority = null;
-  authority ??= browserOverrides.authority ?? chargerAutorite();
+  authority ??= browserOverrides.authority ?? loadAuthority();
   return authority;
 }
 
 /** Token file (0600) written in the host's private runtime folder (0700). */
 function writeToken(file: string, token: string): void {
-  const folder = dossierJetonsNavigateur();
+  const folder = browserTokensDir();
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   if (!lstatSync(folder).isDirectory()) throw new Error("runtime token directory is not a directory");
   chmodSync(folder, 0o700);
@@ -191,33 +191,33 @@ export function bindingLifetimeMs(): number {
 
 /** The account's relay, listening: opened with `token`, or again if the sandbox removed its socket. */
 async function openRelay(e: AccountState, username: string, token: string): Promise<void> {
-  if (e.relay?.ecoute()) return;
-  if (e.relay !== null) return e.relay.rouvrir();
-  e.relay = new RelaisNavigateur({
-    socket: cheminsNavigateurBac(username).relais,
-    jeton: token,
-    juger: accountJudge(username),
-    autorite: instanceAuthority(),
+  if (e.relay?.listening()) return;
+  if (e.relay !== null) return e.relay.reopen();
+  e.relay = new BrowserRelay({
+    socket: sandboxBrowserPaths(username).relay,
+    token,
+    judge: accountJudge(username),
+    authority: instanceAuthority(),
     journal: (m) => log().warn(`[relay ${username}] ${m}`),
-    ...(browserOverrides.upstreamCa ? { caAmont: browserOverrides.upstreamCa } : {}),
+    ...(browserOverrides.upstreamCa ? { upstreamCa: browserOverrides.upstreamCa } : {}),
   });
-  await e.relay.ouvrir();
+  await e.relay.open();
 }
 
 /** What answers on the account's socket: its service, one that refuses these tokens, or nothing. */
-async function health(s: ServiceNavigateur): Promise<"up" | "refused" | "down"> {
+async function health(s: BrowserService): Promise<"up" | "refused" | "down"> {
   const r = await bestEffortQuiet(
     "browser: health probe",
-    () => requeteService(s, "/health", { delaiMs: 3_000 }),
+    () => serviceRequest(s, "/health", { delaiMs: 3_000 }),
     (e) => isErrno(e, "ENOENT") || isErrno(e, "ECONNREFUSED") || isErrno(e, "ECONNRESET"),
   );
   return r === undefined ? "down" : r.statut === 200 ? "up" : "refused";
 }
 
 /** Runs the account's sandbox service: container and certificate, then the service of the last launch (its tokens read back after a restart of this host), else a new one with fresh tokens, hence a fresh relay. */
-async function ensureService(username: string, e: AccountState): Promise<ServiceNavigateur> {
+async function ensureService(username: string, e: AccountState): Promise<BrowserService> {
   if (browserMounts() === null) throw unavailable(username, "browser service not installed or not built");
-  const sb = await bacDuCompteOutil(username);
+  const sb = await toolAccountSandbox(username);
   e.sandbox = sb;
   let st: EtatBac;
   try {
@@ -226,9 +226,9 @@ async function ensureService(username: string, e: AccountState): Promise<Service
     throw await sandboxUnavailable(sb, x);
   }
   if (!st.running) throw await sandboxUnavailable(sb, null);
-  const c = cheminsNavigateurBac(username);
+  const c = sandboxBrowserPaths(username);
   const rotation = writeCertificate(c.ca, instanceAuthority().certPem);
-  const last = (e.tokens ??= { service: serviceNavigateur(username), relay: jetonDuBac(c.jetonRelais)[0] });
+  const last = (e.tokens ??= { service: browserService(username), relay: sandboxToken(c.relayToken)[0] });
   let seen = await health(last.service);
   if (seen === "up" && !rotation && last.relay) {
     await openRelay(e, username, last.relay);
@@ -239,23 +239,23 @@ async function ensureService(username: string, e: AccountState): Promise<Service
     await new Promise((ok) => setTimeout(ok, 100));
     seen = await health(last.service);
   }
-  const jeton = randomBytes(32).toString("hex");
+  const token = randomBytes(32).toString("hex");
   const relay = randomBytes(32).toString("hex");
-  await e.relay?.fermer();
+  await e.relay?.close();
   e.relay = null;
   await openRelay(e, username, relay);
   const t0 = performance.now();
   const [uid] = await Promise.all([
-    sb.startBrowser(idleSeconds(), [jeton, relay]),
+    sb.startBrowser(idleSeconds(), [token, relay]),
     bestEffortQuiet("browser: taking over the data kept in /work", () =>
       takeOverFormerData(sb.agent as AgentClient, username),
     ),
   ]);
-  const service = { socket: c.socket, jeton, uid };
+  const service = { socket: c.socket, token, uid };
   e.tokens = { service, relay };
   // For this host once restarted, and for the readers that start nothing.
-  writeToken(c.jeton, `${jeton}\n${uid}`);
-  writeToken(c.jetonRelais, relay);
+  writeToken(c.token, `${token}\n${uid}`);
+  writeToken(c.relayToken, relay);
   for (const end = Date.now() + browserTimings.startMs; Date.now() < end;) {
     await new Promise((ok) => setTimeout(ok, browserTimings.probeMs));
     if ((await health(service)) !== "up") continue;
@@ -268,12 +268,12 @@ async function ensureService(username: string, e: AccountState): Promise<Service
 }
 
 /** The account's browser service in its sandbox, without starting it (captures); the tests' one when injected. */
-export function readService(username: string): ServiceNavigateur {
-  return browserOverrides.service?.(username) ?? serviceNavigateur(username);
+export function readService(username: string): BrowserService {
+  return browserOverrides.service?.(username) ?? browserService(username);
 }
 
 /** The account's browser service for a pw_* tool: sandbox, service and relay ensured, activity counted at the sandbox; `BrowserUnavailable` when the sandbox cannot serve. */
-export async function accountService(username: string): Promise<ServiceNavigateur> {
+export async function accountService(username: string): Promise<BrowserService> {
   const injected = browserOverrides.service?.(username);
   if (injected !== undefined) return injected;
   const e = stateOf(username);
@@ -283,30 +283,30 @@ export async function accountService(username: string): Promise<ServiceNavigateu
     e.starting = null;
   });
   const service = await e.starting;
-  e.relay?.prolonger(bindingLifetimeMs());
+  e.relay?.extend(bindingLifetimeMs());
   if (Date.now() - e.activity > browserTimings.activityMs) {
     e.activity = Date.now();
-    e.sandbox?.marquerActivite();
+    e.sandbox?.markActivity();
   }
   return service;
 }
 
 /** Binds a secret in use to the account's relay (its origins are decrypted there); false without relay. */
-export function bindToRelay(username: string, l: LiaisonRelais): boolean {
+export function bindToRelay(username: string, l: RelayBinding): boolean {
   const relay = relayOf(username);
-  relay?.lier(l);
+  relay?.bind(l);
   return relay !== null;
 }
 
 /** The account's relay (arming a login, summary), `null` without relay. */
-export function relayOf(username: string): RelaisNavigateur | null {
+export function relayOf(username: string): BrowserRelay | null {
   return states.get(username)?.relay ?? null;
 }
 
 /** Forgets bindings of an account's relay. */
 export function forgetAtRelay(username: string, ids: readonly string[]): void {
   const relay = relayOf(username);
-  for (const id of ids) relay?.oublier(id);
+  for (const id of ids) relay?.forget(id);
 }
 
 let sweepTimer: NodeJS.Timeout | null = null;
@@ -326,7 +326,7 @@ export async function sweepIdleRelays(now = Date.now()): Promise<string[]> {
     states.delete(u);
     released.push(u);
     await bestEffortQuiet("browser: closing the secret relay", async () => {
-      await e.relay?.fermer();
+      await e.relay?.close();
     });
     log().info(`[browser] ${u}: idle, secret relay released`);
   }
@@ -338,7 +338,7 @@ export async function sweepIdleRelays(now = Date.now()): Promise<string[]> {
 }
 
 /** Tests: sets an account's relay as after a start, last call at `lastCall`. */
-export function setRelayForTests(username: string, relay: RelaisNavigateur, lastCall: number): void {
+export function setRelayForTests(username: string, relay: BrowserRelay, lastCall: number): void {
   const e = stateOf(username);
   e.relay = relay;
   e.lastCall = lastCall;
@@ -351,5 +351,5 @@ export async function closeBrowserRelays(): Promise<void> {
   authority = null;
   if (sweepTimer !== null) clearInterval(sweepTimer);
   sweepTimer = null;
-  await Promise.all(all.map((e) => e.relay?.fermer() ?? Promise.resolve()));
+  await Promise.all(all.map((e) => e.relay?.close() ?? Promise.resolve()));
 }

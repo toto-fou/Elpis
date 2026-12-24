@@ -16,14 +16,14 @@ export type { AppelInterne, OptionsAbonnement } from "./canal";
 export { cronMatches } from "./cron";
 export { ABANDON, DELAI, FileAttente } from "./file";
 export {
-  cheminJournalCommun,
-  ecrivainJournalCommun,
+  sharedLogPath,
+  sharedLogWriter,
   KEPT_ROTATIONS,
-  ligneJournal,
+  logLine,
   LOG_MAX_BYTES,
-  tournerSiPlein,
-} from "./journal-commun";
-export type { EcrivainJournal } from "./journal-commun";
+  rotateIfFull,
+} from "./shared-log";
+export type { LogWriter } from "./shared-log";
 export { FileTail, logRecordToEvent, SuiviJournalStaff } from "./journal-staff";
 export {
   digest,

@@ -22,12 +22,12 @@ import type { ContexteAppel } from "@elpis/mcp-tools";
 import { current, lireSousAgent } from "@elpis/security";
 import type { SousAgentHote } from "@elpis/security";
 
-import { agentEnAnglais, enAnglais, strErreurAnglais } from "../anglais";
-import type { Espace } from "../espace";
+import { agentErrorText, toEnglish, errorTextInEnglish } from "../english";
+import type { Space } from "../space";
 import { defaultBranch, isBranchName } from "../../git/branches";
 import type { RunGit } from "../../git/branches";
 import { ToolRefusal } from "../../tool-refusal";
-import { avecChangements } from "../changements";
+import { withChanges } from "../changes";
 import { textLines } from "../fs/lines";
 import { parseGitPolicyFile } from "./git-policy-schema";
 
@@ -176,8 +176,8 @@ export async function guard(f: () => Promise<Dict>): Promise<Dict> {
     return await f();
   } catch (e) {
     if (e instanceof ToolRefusal || e instanceof Utf8EncodeError) return gitError(e.message);
-    if (e instanceof RelayRefused) return gitError(e.code, enAnglais(e.message));
-    return gitError(`unexpected: ${strErreurAnglais(e)}`);
+    if (e instanceof RelayRefused) return gitError(e.code, toEnglish(e.message));
+    return gitError(`unexpected: ${errorTextInEnglish(e)}`);
   }
 }
 
@@ -188,12 +188,12 @@ export class GitAccount {
     identityForUsername?: (u: string) => Promise<{ readonly user_id: number } | null>;
   };
   readonly caller: GitCaller;
-  readonly space: Espace;
+  readonly space: Space;
   private knownId: number | null = null;
   /** The last network operation of the call was given a stored token. */
   credentialed = false;
 
-  constructor(username: string, space: Espace, source: GitAccount["source"], caller: GitCaller = NO_CALLER) {
+  constructor(username: string, space: Space, source: GitAccount["source"], caller: GitCaller = NO_CALLER) {
     this.username = username;
     this.space = space;
     this.source = source;
@@ -217,14 +217,14 @@ export class GitAccount {
 
 /** Body of a tool that changes the working tree: its reply says which files changed, the history keeps them. */
 export const recordingChanges = (c: GitAccount, f: () => Promise<Dict>): Promise<Dict> =>
-  avecChangements(
+  withChanges(
     "git",
     async () => [(await c.uid()) || null, c.username],
     () => guard(f),
   );
 
 /** Repo `repo` (relative to /work, or the legacy `git_repos/` layout) holding `.git`, as seen by the agent; returns its path relative to /work. */
-export async function safeRepo(space: Espace, repo: string): Promise<string> {
+export async function safeRepo(space: Space, repo: string): Promise<string> {
   if (!repo)
     throw new ToolRefusal(
       "repo required — pass repo='<path>' (relative to sandbox root, e.g. 'myproject' or 'code/web-app'). Use git_query(action='repos') to discover existing repos.",
@@ -315,7 +315,7 @@ export async function runGit(
     r = await c.space.git(rel, cmd.slice(1), { timeoutS: timeout, maxOut: maxOut * 4 });
   } catch (e) {
     if (!(e instanceof AgentError)) throw e;
-    return gitError(e.code, agentEnAnglais(e.code, e.message), { cmd: [...cmd], returncode: 1 });
+    return gitError(e.code, agentErrorText(e.code, e.message), { cmd: [...cmd], returncode: 1 });
   }
   return envelope(cmd, rel, r, timeout, maxOut);
 }
@@ -332,12 +332,12 @@ async function networkEnvelope(
     const onCredential = (found: boolean): void => void (c.credentialed = found);
     const own = { account: c.callbackAccount(await c.uid()), source: c.source, onCredential };
     const r = await run({ ...own, timeoutS: timeout, maxOut: MAX_OUT * 4 });
-    r.stderr = enAnglais(r.stderr);
+    r.stderr = toEnglish(r.stderr);
     return envelope(cmd, rel, r, timeout, MAX_OUT);
   } catch (e) {
-    if (e instanceof RelayRefused) return gitError(e.code, enAnglais(e.message), { cmd, returncode: 1 });
+    if (e instanceof RelayRefused) return gitError(e.code, toEnglish(e.message), { cmd, returncode: 1 });
     if (e instanceof AgentError)
-      return gitError(e.code, agentEnAnglais(e.code, e.message), { cmd, returncode: 1 });
+      return gitError(e.code, agentErrorText(e.code, e.message), { cmd, returncode: 1 });
     throw e;
   }
 }
@@ -373,7 +373,7 @@ export async function runGitRemote(
   try {
     url = await remoteUrl(c.space.agent, rp, remote);
   } catch (e) {
-    if (e instanceof RelayRefused) return gitError(e.code, enAnglais(e.message));
+    if (e instanceof RelayRefused) return gitError(e.code, toEnglish(e.message));
     throw e;
   }
   return runGitNetwork(c, rp, args, { url, timeout });
@@ -466,7 +466,7 @@ export async function repoPolicy(c: GitAccount, rp: string, network = false): Pr
   let parsed: unknown;
   try {
     const rel = `${rp || "."}/.git-tool-policy.json`;
-    const raw = (await c.space.lire(rel, { maxBytes: 64 * 1024 })).data;
+    const raw = (await c.space.read(rel, { maxBytes: 64 * 1024 })).data;
     parsed = parseJsonNonFinite(new TextDecoder("utf-8", { ignoreBOM: true }).decode(raw));
   } catch (e) {
     if (e instanceof AgentError) {

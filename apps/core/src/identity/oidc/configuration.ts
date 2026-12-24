@@ -17,8 +17,8 @@ import type { Base } from "@elpis/db";
 
 import { empreinteFournisseur, secretFournisseur } from "../fournisseurs";
 import type { Fournisseur } from "../reglages";
-import { clientHttps, ErreurSortant } from "../sortant";
-import type { ClientHttps, OptionsSortant } from "../sortant";
+import { httpsClient, OutboundError } from "../outbound";
+import type { ClientHttps, OutboundOptions } from "../outbound";
 import { adresseDecouverte, lireMetadonnees } from "./metadonnees";
 import { RefusOidc } from "./refus";
 import { memoKey } from "../../core-module";
@@ -59,7 +59,7 @@ export interface ConfigurationOuverte {
 interface OptionsConfigurations {
   readonly base: Base;
   readonly maintenant: () => number;
-  readonly sortant?: OptionsSortant;
+  readonly sortant?: OutboundOptions;
 }
 
 /** Relance l'échec gardé de ces réglages tant qu'il n'est pas périmé. */
@@ -135,7 +135,7 @@ export class FabriqueConfigurations {
       rep = await client.fetch(url, { headers: { accept: "application/json" } });
       texte = await rep.text();
     } catch (e) {
-      throw new RefusOidc("unavailable", `${prefixe}:${e instanceof ErreurSortant ? e.code : "reseau"}`);
+      throw new RefusOidc("unavailable", `${prefixe}:${e instanceof OutboundError ? e.code : "reseau"}`);
     }
     if (rep.status !== 200) throw new RefusOidc("unavailable", `${prefixe}:status_${rep.status}`);
     try {
@@ -179,7 +179,7 @@ export class FabriqueConfigurations {
 
   /** Client sortant des réglages du fournisseur (autorités du fournisseur, adresses jugées et épinglées). */
   private client(f: Fournisseur): ClientHttps {
-    return clientHttps({ ...this.o.sortant, caPem: f.ca_pem });
+    return httpsClient({ ...this.o.sortant, caPem: f.ca_pem });
   }
 
   private async decouvrir(
@@ -252,7 +252,7 @@ export class FabriqueConfigurations {
 }
 
 /** Key under which a caller of the composition gives the SSO outbound client options (fake provider in tests). */
-export const SORTANT_OIDC = memoKey<OptionsSortant>("oidc-outbound-options");
+export const SORTANT_OIDC = memoKey<OutboundOptions>("oidc-outbound-options");
 const OIDC = memoKey<FabriqueConfigurations>("oidc-configurations");
 
 /** SSO provider configurations shared by the login, console and logout routes and the discovery refresh. */

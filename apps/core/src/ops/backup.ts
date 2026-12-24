@@ -22,18 +22,18 @@ import type { Base } from "@elpis/db";
 import Database from "better-sqlite3";
 
 import { logMetric } from "../loop/ports";
-import { root as racineImages } from "../images/magasin";
+import { root as imagesRoot } from "../images/magasin";
 import type { Journal } from "../journal";
 import { LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR } from "../memory/portee";
 import { cibleActive } from "./bascule";
 import { errorLine, errorText, estErreurOs } from "./erreurs-os";
 import {
   encryptionKeyPath,
-  ErreurCheminBac,
-  etatEcritureAudit,
-  lireDossierBrut,
-  ouvrirFeuille,
-  parcourirSous,
+  SandboxPathError,
+  auditWriteState,
+  readRawFolder,
+  openLeaf,
+  walkUnder,
   reglagesCoffreDeLEnvironnement,
   REPLI_CLE_COFFRE,
 } from "@elpis/security";
@@ -443,7 +443,7 @@ async function build(
       const top = stack.pop() as string;
       let entries;
       try {
-        entries = lireDossierBrut(top);
+        entries = readRawFolder(top);
       } catch (e) {
         if (!estErreurOs(e)) throw e;
         noteError(top, e);
@@ -505,7 +505,7 @@ async function build(
     if (!statIfPresent(p)?.isDirectory()) return;
     const workOwners: string[] = [];
     try {
-      for (const d of parcourirSous(p)) {
+      for (const d of walkUnder(p)) {
         if (!d.relDir) d.dossiers = d.dossiers.filter((x) => !TOOL_HOST_DIRS.has(x));
         if (d.relDir && !d.relDir.includes("/")) {
           for (const x of [WORK_SUBDIR, AGENT_RUN_DIR]) {
@@ -518,20 +518,20 @@ async function build(
         for (const name of d.fichiers) {
           const rel = d.relDir ? `${d.relDir}/${name}` : name;
           try {
-            const fd = ouvrirFeuille(d.fd, name);
+            const fd = openLeaf(d.fd, name);
             try {
               await copyOpen(`${arcroot}/${rel}`, fd);
             } finally {
               closeSync(fd);
             }
           } catch (e) {
-            if (!estErreurOs(e) && !(e instanceof ErreurCheminBac)) throw e;
+            if (!estErreurOs(e) && !(e instanceof SandboxPathError)) throw e;
             noteError(path.posix.join(p, rel), e);
           }
         }
       }
     } catch (e) {
-      if (!estErreurOs(e) && !(e instanceof ErreurCheminBac)) throw e;
+      if (!estErreurOs(e) && !(e instanceof SandboxPathError)) throw e;
       noteError(p, e);
     }
     const accounts = workOwners.length ? await accountsOfSandboxes(base, journal) : new Map<string, number>();
@@ -630,7 +630,7 @@ async function build(
         await addPath(userDb, "user_db", excluded, kept, true);
         for (const [dir, name] of movable) await addMovable(dir, name, userDb);
       }
-      const images = racineImages();
+      const images = imagesRoot();
       const insideUserDb =
         bestEffort(
           "[backup] resolve images folder",
@@ -657,7 +657,7 @@ async function build(
       await addPath(config.USER_SKILLS_DIR, "user_skills");
       // The security journal goes with the full backup and is never restored over the one in use.
       if (options.includeAudit ?? configFile().backup.include_audit) {
-        const auditFolder = etatEcritureAudit().dossier;
+        const auditFolder = auditWriteState().dossier;
         startPart("journal de sécurité");
         try {
           critical.push(auditFolder);

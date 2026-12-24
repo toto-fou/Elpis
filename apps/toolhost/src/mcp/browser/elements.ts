@@ -19,9 +19,9 @@ import {
 } from "@elpis/browser";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
-import { ouvrirAppel, rappelOngletActif, refusUrlAppel, urlApres } from "./appel";
-import type { ServicesBrowser } from "./appel";
-import { fichiersUpload } from "./fichiers";
+import { openCall, activeTabReminder, callUrlRefusal, urlAfter } from "./call";
+import type { ServicesBrowser } from "./call";
+import { uploadFiles } from "./fichiers";
 import type {
   pwActArgumentsSchema,
   pwChainArgumentsSchema,
@@ -39,7 +39,7 @@ const NAV: Readonly<Record<string, string>> = {
   forward: "forward",
   reload: "reload",
 };
-const GESTES: Readonly<Record<string, string>> = {
+const GESTURES: Readonly<Record<string, string>> = {
   click: "click",
   fill: "fill",
   type: "type",
@@ -87,24 +87,24 @@ const BY_ACT = [
 ] as const;
 
 /** Non-null `by_*` fields of a DSL target. */
-export function byNonNuls(target: string): Dict {
+export function byNonNull(target: string): Dict {
   return Object.fromEntries(Object.entries(dslToByKw(target)).filter(([, v]) => v !== null));
 }
 
 /** `pw_find`: light inspection without a target; else `/locator` (the DSL first, `max_items` over `max`). */
 export function pwFind(s: ServicesBrowser) {
   return async (a: FindArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await ouvrirAppel(ctx, s, a.session_id);
+    const o = await openCall(ctx, s, a.session_id);
     if (o.refus !== null) return o.refus;
     const { client } = o.appel;
     const target = mergeTarget(a.target, a.selector);
-    const seuls = [a.role, a.text, a.label, a.placeholder, a.test_id, a.css, a.xpath, a.alt, a.title];
-    if (!target && !seuls.some((v) => v)) {
+    const singles = [a.role, a.text, a.label, a.placeholder, a.test_id, a.css, a.xpath, a.alt, a.title];
+    if (!target && !singles.some((v) => v)) {
       const params: Dict = { session_id: a.session_id, level: "lite" };
       if (a.max_items) params["max_items"] = clampItems(a.max_items);
       return client.req("GET", "/smart_inspect", { params });
     }
-    const [charge] = buildLocatorPayload({
+    const [payload] = buildLocatorPayload({
       target,
       role: a.role,
       name: a.name,
@@ -119,54 +119,54 @@ export function pwFind(s: ServicesBrowser) {
       nth: a.nth,
       max: a.max_items ? clampItems(a.max_items) : a.max,
     });
-    charge["session_id"] = a.session_id;
-    if (a.include_frames) charge["include_frames"] = true;
-    return client.req("POST", "/locator", { json: charge });
+    payload["session_id"] = a.session_id;
+    if (a.include_frames) payload["include_frames"] = true;
+    return client.req("POST", "/locator", { json: payload });
   };
 }
 
 /** A value as text: itself when it is one, `""` otherwise. */
-const texte = (v: unknown): string => (typeof v === "string" ? v : "");
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
 
-/** The first non-empty text among the `cles` of `d` (a locator resolved from the arguments or a target), `""` otherwise. */
-function texteDe(d: Dict, ...cles: string[]): string {
-  for (const k of cles) if (texte(d[k])) return texte(d[k]);
+/** The first non-empty text among the `keys` of `d` (a locator resolved from the arguments or a target), `""` otherwise. */
+function textOf(d: Dict, ...keys: string[]): string {
+  for (const k of keys) if (text(d[k])) return text(d[k]);
   return "";
 }
 
 /** Role and name kept for the AX memory of a gesture: its fields, then what the gesture implies. */
-function roleEtNom(geste: string, resolus: Dict): [string, string] {
-  let role = texteDe(resolus, "role");
-  let nom = texteDe(resolus, "name", "text", "label", "placeholder", "test_id");
+function roleAndName(gesture: string, resolved: Dict): [string, string] {
+  let role = textOf(resolved, "role");
+  let name = textOf(resolved, "name", "text", "label", "placeholder", "test_id");
   if (!role) {
-    if (geste === "fill" || geste === "type") role = "textbox";
+    if (gesture === "fill" || gesture === "type") role = "textbox";
     else if (
-      (geste === "click" || geste === "dblclick") &&
-      texteDe(resolus, "text", "label", "test_id", "css")
+      (gesture === "click" || gesture === "dblclick") &&
+      textOf(resolved, "text", "label", "test_id", "css")
     )
       role = "button";
-    else if (geste === "select") role = "combobox";
-    else if (geste === "check" || geste === "uncheck") role = "checkbox";
+    else if (gesture === "select") role = "combobox";
+    else if (gesture === "check" || gesture === "uncheck") role = "checkbox";
     else role = "generic";
   }
-  if (!nom)
-    nom = texteDe(resolus, "css", "xpath") || (texteDe(resolus, "ref") && `ref:${texteDe(resolus, "ref")}`);
-  return [role, nom];
+  if (!name)
+    name = textOf(resolved, "css", "xpath") || (textOf(resolved, "ref") && `ref:${textOf(resolved, "ref")}`);
+  return [role, name];
 }
 
 /** `pw_act`: `pick` (any dropdown list), navigation (address guard; neither element nor AX transition), gestures on a target (`nth`, `strict`, files of the sandbox for `upload`; AX transition when they change page); the page is joined to the result. */
 export function pwAct(s: ServicesBrowser) {
   return async (a: ActArgs, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await ouvrirAppel(ctx, s, a.session_id);
+    const o = await openCall(ctx, s, a.session_id);
     if (o.refus !== null) return o.refus;
     const { client, ax } = o.appel;
     const sid = a.session_id;
-    const geste = first(a.action, a.do);
+    const gesture = first(a.action, a.do);
     const v = mergeValue(a.value, a.v);
     const target = mergeTarget(a.target, a.selector);
-    const urlAvant = ax !== null ? await client.axGetCurrentUrl(sid) : "";
+    const urlBefore = ax !== null ? await client.axGetCurrentUrl(sid) : "";
     const observe = a.observe;
-    if (geste === "pick") {
+    if (gesture === "pick") {
       const sel = dslToSelector(target);
       if (!sel)
         return errPw("target_required", "", {
@@ -178,42 +178,42 @@ export function pwAct(s: ServicesBrowser) {
           message: "pick needs the option to choose.",
           fix: "pass option_label='<visible text>' (or option_value=).",
         });
-      const texte = a.option_label || v || "";
+      const text = a.option_label || v || "";
       const r = await client.req("POST", "/handle_dropdown", {
         json: {
           session_id: sid,
           selector: sel,
-          option_text: texte,
+          option_text: text,
           option_value: a.option_value || "",
-          search_text: texte,
+          search_text: text,
         },
         timeout: Math.max(client.delaiS, 25),
       });
-      return client.finishAct(await rappelOngletActif(client, sid, r), sid, observe, a.max_items);
+      return client.finishAct(await activeTabReminder(client, sid, r), sid, observe, a.max_items);
     }
-    if (Object.hasOwn(NAV, geste)) {
+    if (Object.hasOwn(NAV, gesture)) {
       const url = a.url;
-      if (geste === "goto") {
-        const bloque = await refusUrlAppel(o.appel, url);
-        if (bloque !== null) return bloque;
+      if (gesture === "goto") {
+        const blocked = await callUrlRefusal(o.appel, url);
+        if (blocked !== null) return blocked;
       }
       const r = await client.req("POST", "/action", {
-        json: { session_id: sid, type: NAV[geste], url, ...waitPayload(a.wait_after) },
+        json: { session_id: sid, type: NAV[gesture], url, ...waitPayload(a.wait_after) },
         timeout: Math.max(client.delaiS, 75),
       });
       return client.finishAct(r, sid, observe, a.max_items);
     }
-    if (!geste)
+    if (!gesture)
       return errPw("action_required", "", {
         message: "pw_act needs to know WHICH gesture to perform.",
         fix: "pw_act(session_id, action='click'|'fill'|'press'|'goto'|…, target='role=button|name=Login'). action= (legacy synonym: do=) is required.",
       });
-    if (!Object.hasOwn(GESTES, geste))
+    if (!Object.hasOwn(GESTURES, gesture))
       return errPw(
-        `action=${JSON.stringify(geste)} unknown`,
-        `use: ${[...Object.keys(GESTES), ...Object.keys(NAV), "pick"].join("|")}`,
+        `action=${JSON.stringify(gesture)} unknown`,
+        `use: ${[...Object.keys(GESTURES), ...Object.keys(NAV), "pick"].join("|")}`,
       );
-    const [charge, resolus] = buildLocatorPayload({
+    const [payload, resolved] = buildLocatorPayload({
       target,
       role: a.role,
       name: a.name,
@@ -230,54 +230,54 @@ export function pwAct(s: ServicesBrowser) {
     const direction = a.direction;
     const amount = a.amount;
     const type =
-      geste === "scroll" && target && !direction && amount === 0 ? "scroll_into_view" : GESTES[geste];
-    const corps: Dict = { session_id: sid, type, ref: charge["ref"] };
-    for (const by of BY_ACT) corps[by] = charge[by];
-    Object.assign(corps, {
+      gesture === "scroll" && target && !direction && amount === 0 ? "scroll_into_view" : GESTURES[gesture];
+    const body: Dict = { session_id: sid, type, ref: payload["ref"] };
+    for (const by of BY_ACT) body[by] = payload[by];
+    Object.assign(body, {
       text: v || null,
       value: v || null,
       key: v || null,
       ...waitPayload(a.wait_after),
     });
-    if (a.option_label) corps["option_label"] = a.option_label;
-    if (a.option_value) corps["option_value"] = a.option_value;
-    if (typeof charge["nth"] === "number") corps["nth"] = charge["nth"];
-    if (a.strict === true) corps["strict"] = true;
-    if (geste === "upload") {
-      const f = await fichiersUpload(a.files, o.appel.username);
+    if (a.option_label) body["option_label"] = a.option_label;
+    if (a.option_value) body["option_value"] = a.option_value;
+    if (typeof payload["nth"] === "number") body["nth"] = payload["nth"];
+    if (a.strict === true) body["strict"] = true;
+    if (gesture === "upload") {
+      const f = await uploadFiles(a.files, o.appel.username);
       if ("refus" in f) return f.refus;
-      corps["files"] = f.fichiers;
+      body["files"] = f.fichiers;
     }
-    if (direction) corps["direction"] = direction;
-    if (amount !== 0) corps["amount"] = amount;
-    if (a.position !== null) corps["position"] = a.position;
-    if (geste === "drag") {
-      const vers = mergeTarget(a.to, "");
-      if (vers) {
-        corps["to"] = byNonNuls(vers);
-        const selVers = dslToSelector(vers);
-        if (selVers) corps["target_selector"] = selVers;
+    if (direction) body["direction"] = direction;
+    if (amount !== 0) body["amount"] = amount;
+    if (a.position !== null) body["position"] = a.position;
+    if (gesture === "drag") {
+      const target_ = mergeTarget(a.to, "");
+      if (target_) {
+        body["to"] = byNonNull(target_);
+        const selTo = dslToSelector(target_);
+        if (selTo) body["target_selector"] = selTo;
       } else if (!(direction || amount !== 0))
         return errPw("drag_destination_required", "", {
           message: "drag needs WHERE to drop.",
           fix: "pw_act(session_id, action='drag', target='css=#a', to='css=#b') — or direction=/amount= for an offset.",
         });
     }
-    const repli = dslToSelector(target);
-    if (repli) corps["selector"] = repli;
-    const r = await rappelOngletActif(client, sid, await client.req("POST", "/action", { json: corps }));
+    const fallback = dslToSelector(target);
+    if (fallback) body["selector"] = fallback;
+    const r = await activeTabReminder(client, sid, await client.req("POST", "/action", { json: body }));
     if (ax !== null) {
       try {
-        const apres = await urlApres(client, r, sid);
-        const [role, nom] = roleEtNom(geste, resolus);
-        if (nom)
+        const after = await urlAfter(client, r, sid);
+        const [role, name] = roleAndName(gesture, resolved);
+        if (name)
           await recordAction(ax, {
-            url: apres,
+            url: after,
             role,
-            name: nom,
+            name,
             result: r,
-            locatorKw: resolus,
-            urlBefore: urlAvant,
+            locatorKw: resolved,
+            urlBefore,
             ancestors: estDict(r) && Array.isArray(r["ancestors"]) ? r["ancestors"] : [],
           });
       } catch (e) {
@@ -289,66 +289,68 @@ export function pwAct(s: ServicesBrowser) {
 }
 
 /** Step of `pw_chain` for the service: verb as `type`, DSL target as `by_*` plus the fallback selector, `v`/`value` to `key`, `value` or `text`. */
-function etape(brute: Dict): Dict {
-  const e: Dict = { ...brute };
-  const prendre = (k: string): unknown => {
+function step(rawStep: Dict): Dict {
+  const e: Dict = { ...rawStep };
+  const acquire = (k: string): unknown => {
     const v = Object.hasOwn(e, k) ? e[k] : null;
     delete e[k];
     return v;
   };
-  const verbe = texte(prendre("do")) || texte(prendre("type")) || texte(prendre("action"));
-  if (verbe) e["type"] = verbe;
-  const cible = e["target"];
-  if (typeof cible === "string" && cible) {
-    const d = parseTargetDsl(cible);
-    const champ = (k: string): string => texte(d[k]);
-    if (champ("ref")) e["ref"] = champ("ref");
-    for (const [k, by] of BY_DSL) if (champ(k)) e[by] = champ(k);
+  const verb = text(acquire("do")) || text(acquire("type")) || text(acquire("action"));
+  if (verb) e["type"] = verb;
+  const target = e["target"];
+  if (typeof target === "string" && target) {
+    const d = parseTargetDsl(target);
+    const field = (k: string): string => text(d[k]);
+    if (field("ref")) e["ref"] = field("ref");
+    for (const [k, by] of BY_DSL) if (field(k)) e[by] = field(k);
     if (typeof d["nth"] === "number") e["nth"] = d["nth"];
-    const repli = champ("ref")
-      ? `ref:${champ("ref")}`
-      : champ("test_id")
-        ? `[data-testid="${champ("test_id")}"]`
-        : champ("label")
-          ? `label=${champ("label")}`
-          : champ("placeholder")
-            ? `placeholder=${champ("placeholder")}`
-            : champ("text") ||
-              champ("css") ||
-              (champ("xpath") ? `xpath=${champ("xpath")}` : champ("role") && champ("name"));
+    const fallback = field("ref")
+      ? `ref:${field("ref")}`
+      : field("test_id")
+        ? `[data-testid="${field("test_id")}"]`
+        : field("label")
+          ? `label=${field("label")}`
+          : field("placeholder")
+            ? `placeholder=${field("placeholder")}`
+            : field("text") ||
+              field("css") ||
+              (field("xpath") ? `xpath=${field("xpath")}` : field("role") && field("name"));
     // Target without a key (`#results`, a text): the service reads it as a selector or a text, it is never lost.
-    const nue = Object.keys(d).length === 0 ? cible.trim() : "";
-    if ((repli || nue) && !Object.hasOwn(e, "selector")) e["selector"] = repli || nue;
+    const bare = Object.keys(d).length === 0 ? target.trim() : "";
+    if ((fallback || bare) && !Object.hasOwn(e, "selector")) e["selector"] = fallback || bare;
     delete e["target"];
   }
-  const choix = e["type"] === "select" || e["type"] === "select_option";
-  let v = prendre("v");
-  if (v === null && !choix) v = prendre("value");
+  const choice = e["type"] === "select" || e["type"] === "select_option";
+  let v = acquire("v");
+  if (v === null && !choice) v = acquire("value");
   if (v !== null) {
-    const cle = e["type"] === "press" ? "key" : choix ? "value" : "text";
-    if (e[cle] === undefined || e[cle] === null || e[cle] === "") e[cle] = v;
+    const key = e["type"] === "press" ? "key" : choice ? "value" : "text";
+    if (e[key] === undefined || e[key] === null || e[key] === "") e[key] = v;
   }
   return e;
 }
 
 /** Steps of `/chain` that changed page (`navigated`, `url_before`, `url`), learnt by the AX memory as a pw_act gesture is. */
-async function apprendreEtapes(s: ServicesBrowser, ax: Base, actions: Dict[], r: unknown): Promise<void> {
+async function learnSteps(s: ServicesBrowser, ax: Base, actions: Dict[], r: unknown): Promise<void> {
   if (!estDict(r) || !Array.isArray(r["results"])) return;
   for (const res of r["results"] as unknown[]) {
     if (!estDict(res) || res["navigated"] !== true || res["success"] === false) continue;
-    const brute = actions[Number(res["step"])];
-    if (!estDict(brute)) continue;
+    const rawStep = actions[Number(res["step"])];
+    if (!estDict(rawStep)) continue;
     try {
-      const resolus = parseTargetDsl(mergeTarget(brute["target"] as string, brute["selector"] as string));
-      const geste = String(first(brute["do"], brute["action"], brute["type"]) || res["action"] || "");
-      const [role, nom] = roleEtNom(geste, resolus);
-      if (nom)
+      const resolved = parseTargetDsl(
+        mergeTarget(rawStep["target"] as string, rawStep["selector"] as string),
+      );
+      const gesture = String(first(rawStep["do"], rawStep["action"], rawStep["type"]) || res["action"] || "");
+      const [role, name] = roleAndName(gesture, resolved);
+      if (name)
         await recordAction(ax, {
           url: String(res["url"] ?? ""),
           role,
-          name: nom,
+          name,
           result: res,
-          locatorKw: resolus,
+          locatorKw: resolved,
           urlBefore: String(res["url_before"] ?? ""),
         });
     } catch (e) {
@@ -359,22 +361,22 @@ async function apprendreEtapes(s: ServicesBrowser, ax: Base, actions: Dict[], r:
 
 /** `pw_chain`: steps translated and played in one round trip (`/chain`), those that navigated learnt (AX memory), the page joined to the result. */
 export function pwChain(s: ServicesBrowser) {
-  return async (a: ChainArgs, ctx: ContexteAppel, brut: Dict): Promise<unknown> => {
-    const o = await ouvrirAppel(ctx, s, a.session_id);
+  return async (a: ChainArgs, ctx: ContexteAppel, rawArgs: Dict): Promise<unknown> => {
+    const o = await openCall(ctx, s, a.session_id);
     if (o.refus !== null) return o.refus;
     const { client, ax } = o.appel;
-    const actions = (Array.isArray(brut["actions"]) ? brut["actions"] : a.actions) as Dict[];
+    const actions = (Array.isArray(rawArgs["actions"]) ? rawArgs["actions"] : a.actions) as Dict[];
     if (!actions.length) return errPw("actions[] required", "pass a non-empty list of action steps");
     const r = await client.req("POST", "/chain", {
       json: {
         session_id: a.session_id,
-        actions: actions.map(etape),
+        actions: actions.map(step),
         stop_on_error: a.stop_on_error,
         screenshot_on_fail: a.screenshot_on_fail,
       },
       timeout: Math.max(client.delaiS, 60),
     });
-    if (ax !== null) await apprendreEtapes(s, ax, actions, r);
+    if (ax !== null) await learnSteps(s, ax, actions, r);
     return client.finishAct(r, a.session_id, a.observe, a.max_items);
   };
 }

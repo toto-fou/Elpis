@@ -4,7 +4,7 @@ import { createHash, X509Certificate } from "node:crypto";
 
 import { DUREE_MAX_SESSION_S } from "@elpis/auth";
 import { estDict, HttpError, warnThrottled } from "@elpis/common";
-import { configFile, gelerProfond } from "@elpis/config";
+import { configFile, deepFreeze } from "@elpis/config";
 import { REGEX_ID_FOURNISSEUR } from "@elpis/contracts";
 
 export const FOURNISSEURS_MAX = 5;
@@ -449,7 +449,7 @@ export function lireReglagesAuth(): ReglagesAuthLus {
   const file = configFile();
   let r = lus.get(file);
   if (r === undefined) {
-    r = gelerProfond(reglagesAuthDepuis(file.auth ?? {}));
+    r = deepFreeze(reglagesAuthDepuis(file.auth ?? {}));
     lus.set(file, r);
   }
   return r;

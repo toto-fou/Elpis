@@ -15,7 +15,7 @@ export const log = (): ReturnType<typeof journalDe> => journalDe("ax");
 export const texte = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /** `_DB_LOCK` : les écritures AX de ce processus passent une à une. */
-export const verrouAx = new Verrou();
+export const axLock = new Verrou();
 
 const ID_DANS_CHEMIN: readonly (readonly [RegExp, string])[] = [
   [/\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?=\/|$)/gu, "/*"],
@@ -106,7 +106,7 @@ export function normalizeUrl(url: string): [string, string] {
 }
 
 /** Origine exacte (schéma, hôte, port) d'une URL http(s), vide sinon : clé des identifiants de sites, sans alias ni réduction d'IP. */
-export function origineExacte(url: string): string {
+export function exactOrigin(url: string): string {
   try {
     const u = new URL(url);
     return u.protocol === "http:" || u.protocol === "https:" ? u.origin : "";
@@ -124,7 +124,7 @@ const siteDeCle = (cle: unknown): string =>
   cleAvecOrigine(cle) ? normalizeUrl(String(cle))[0] : String(cle);
 
 /** Identifiant d'un site montré par la console : nom de connexion, origine exacte, usages ; jamais de valeur. */
-export interface IdentifiantSite {
+export interface SiteCredential {
   readonly username: string | null;
   readonly origin: string;
   readonly use_count: number;
@@ -132,7 +132,7 @@ export interface IdentifiantSite {
 }
 
 /** Identifiant connu d'un site AX (secret du coffre du compte qui consulte), `undefined` sinon. */
-export type IdentifiantsDesSites = (site: string) => IdentifiantSite | undefined;
+export type SiteCredentials = (site: string) => SiteCredential | undefined;
 
 /** Identifiants rattachés à un site AX retirés (d'un compte, ou de tous) ; nombre de lignes retirées. */
 async function retirerIdentifiantsDuSite(
@@ -155,14 +155,14 @@ async function retirerIdentifiantsDuSite(
 
 // ── Lecture ──────────────────────────────────────────────────────────────
 
-export interface Selecteur {
+export interface Selector {
   strategy: string;
   value: string;
   success_count: number;
   failure_count: number;
 }
 
-export interface NoeudDom {
+export interface DomNode {
   id: number;
   parent_id: number | null;
   role: string;
@@ -173,17 +173,17 @@ export interface NoeudDom {
   verified_count: number;
   last_ok: number | null;
   stale: boolean;
-  selectors: Selecteur[];
-  children: NoeudDom[];
+  selectors: Selector[];
+  children: DomNode[];
 }
 
 export interface PageDom {
-  roots: NoeudDom[];
-  byId: Map<number, NoeudDom>;
+  roots: DomNode[];
+  byId: Map<number, DomNode>;
 }
 
 /** `_top_selectors` : les meilleurs sélecteurs d'un nœud (taux de succès, succès, stratégie). */
-export async function topSelecteurs(x: Executeur, idNoeud: number, limite: number): Promise<Selecteur[]> {
+export async function topSelecteurs(x: Executeur, idNoeud: number, limite: number): Promise<Selector[]> {
   const d = x.dialecte;
   const rows = await x.all(
     `SELECT strategy, value, success_count, failure_count FROM ax_selectors WHERE node_id = ? ORDER BY (${castFloat("success_count", d)} / ${greatest(["success_count + failure_count", "1"], d)}) DESC, success_count DESC, strategy ASC LIMIT ?`,
@@ -251,7 +251,7 @@ function cheminsTries(chemins: Iterable<string>): string[] {
   return [...chemins].sort((a, b) => Number(a !== "/") - Number(b !== "/") || (a < b ? -1 : a > b ? 1 : 0));
 }
 
-function serialiserNoeud(n: NoeudDom): Record<string, unknown> {
+function serialiserNoeud(n: DomNode): Record<string, unknown> {
   return {
     id: n.id,
     role: n.role,
@@ -309,7 +309,7 @@ function borner(texte: string, max: number): string {
 }
 
 /** Rôle ARIA connu, `generic` sinon : la colonne vient d'un attribut de page ou d'un argument d'outil. */
-export function roleInerte(role: unknown): string {
+export function inertRole(role: unknown): string {
   const r = String(role ?? "")
     .trim()
     .toLowerCase();
@@ -322,40 +322,40 @@ function valeurInerte(valeur: string): string {
 }
 
 /** Nom ou libellé inerte et borné, `&` et `"` gardés : une seule ligne, aucune balise ni marqueur. */
-export function nomInerte(nom: unknown): string {
+export function inertName(nom: unknown): string {
   const inerte = neutraliserMarqueursTour(neutraliserJetonsRole(valeurInerte(String(nom ?? ""))));
   return borner(inerte.trim(), NOM_MAX);
 }
 
 /** Chemin ou site inerte et borné. */
-export function cheminInerte(chemin: unknown): string {
+export function inertPath(chemin: unknown): string {
   return borner(valeurInerte(String(chemin ?? "")), CHEMIN_MAX);
 }
 
 /** Sélecteur rendu tel quel par `pw_memory` : valeur inerte, écarté (`null`) au-delà du plafond d'écriture. */
-export function selecteurInerte<T extends { value?: unknown }>(sel: T | null | undefined): T | null {
+export function inertSelector<T extends { value?: unknown }>(sel: T | null | undefined): T | null {
   if (!sel) return null;
   const v = valeurInerte(String(sel.value ?? ""));
   return v.length > SELECTEUR_MAX ? null : { ...sel, value: v };
 }
 
 /** Cible DSL rendue par `pw_memory` : inerte, écartée (`null`) au-delà du plafond. */
-export function cibleInerte(cible: unknown): string | null {
+export function inertTarget(cible: unknown): string | null {
   if (cible === null || cible === undefined) return null;
   const v = valeurInerte(String(cible));
   return v.length > SELECTEUR_MAX + NOM_MAX ? null : v;
 }
 
-function libelleElement(n: NoeudDom): string {
-  return `${roleInerte(n.role)} "${nomInerte(n.name)}"`;
+function libelleElement(n: DomNode): string {
+  return `${inertRole(n.role)} "${inertName(n.name)}"`;
 }
 
-function libelleNoeud(n: NoeudDom): string {
-  return n.name ? libelleElement(n) : roleInerte(n.role);
+function libelleNoeud(n: DomNode): string {
+  return n.name ? libelleElement(n) : inertRole(n.role);
 }
 
 /** `_render_selector` : sélecteur compact pour le modèle, avec son taux de succès dès deux essais ; texte coupé (le service cherche une sous-chaîne), `""` pour ce qu'une coupe casserait ou un rôle inconnu. */
-export function renderSelector(sel: Selecteur): string {
+export function renderSelector(sel: Selector): string {
   const sc = sel.success_count;
   const total = sc + sel.failure_count;
   const tag = total >= 2 ? `(${sc}/${total}, ${Math.trunc((100 * sc) / Math.max(total, 1))}%)` : "";
@@ -376,12 +376,12 @@ export function renderSelector(sel: Selecteur): string {
 }
 
 /** Meilleur sélecteur rendable d'un nœud, `""` sans aucun. */
-function premierSelecteur(n: NoeudDom): string {
+function premierSelecteur(n: DomNode): string {
   return n.selectors.map((s) => renderSelector(s)).find((r) => r) ?? "";
 }
 
 /** `_render_dom_subtree` : branches `|-` / `` `- ``, sélecteurs sous les éléments, usage au-delà d'une vérification. */
-function rendreSousArbre(noeud: NoeudDom, lignes: string[], dernier: boolean, prefixes: string[]): void {
+function rendreSousArbre(noeud: DomNode, lignes: string[], dernier: boolean, prefixes: string[]): void {
   const retrait = prefixes.join("");
   const branche = dernier ? "`- " : "|- ";
   const vc = noeud.verified_count || 0;
@@ -416,14 +416,14 @@ export async function renderFullDomForPrompt(
   for (const page of dom.values())
     for (const n of page.byId.values()) if (n.node_type === "element") elements++;
   const lignes = [
-    `KNOWN UI: ${cheminInerte(site)}`,
+    `KNOWN UI: ${inertPath(site)}`,
     `(${elements} elements across ${dom.size} paths, full DOM hierarchy)`,
     "",
   ];
   for (const chemin of cheminsTries(dom.keys())) {
     const racines = dom.get(chemin)?.roots ?? [];
     if (racines.length === 0) continue;
-    lignes.push(`[${cheminInerte(chemin)}]`);
+    lignes.push(`[${inertPath(chemin)}]`);
     racines.forEach((r, i) => {
       rendreSousArbre(r, lignes, i === racines.length - 1, ["  "]);
     });
@@ -511,9 +511,9 @@ export async function renderFocusedDomForPrompt(
   if (!site || !currentPath) return "";
   const page = (await loadDomTree(x, site, { path: currentPath })).get(currentPath);
   if (page === undefined || page.byId.size === 0)
-    return `KNOWN UI: ${cheminInerte(site)}\nFOCUSED ON: [${cheminInerte(currentPath)}] (no DOM recorded yet, use pw_page(op='inspect') to discover)`;
+    return `KNOWN UI: ${inertPath(site)}\nFOCUSED ON: [${inertPath(currentPath)}] (no DOM recorded yet, use pw_page(op='inspect') to discover)`;
   const byId = page.byId;
-  let courant: NoeudDom | undefined;
+  let courant: DomNode | undefined;
   if ((options.currentNodeId ?? 0) !== 0 && byId.has(options.currentNodeId as number))
     courant = byId.get(options.currentNodeId as number);
   else
@@ -522,11 +522,11 @@ export async function renderFocusedDomForPrompt(
       .sort((a, b) => (b.last_ok || 0) - (a.last_ok || 0))[0];
   if (courant === undefined) return renderFullDomForPrompt(x, site, maxChars);
   const lignes = [
-    `KNOWN UI: ${cheminInerte(site)}`,
-    `FOCUSED ON: [${cheminInerte(currentPath)}] ${libelleElement(courant)}`,
+    `KNOWN UI: ${inertPath(site)}`,
+    `FOCUSED ON: [${inertPath(currentPath)}] ${libelleElement(courant)}`,
     "",
   ];
-  const ancetres: NoeudDom[] = [];
+  const ancetres: DomNode[] = [];
   for (let n = courant; ancetres.length < 2;) {
     const parent = n.parent_id === null ? undefined : byId.get(n.parent_id);
     if (parent === undefined) break;
@@ -554,8 +554,8 @@ export async function renderFocusedDomForPrompt(
       lignes.push("");
     }
   }
-  const descendants: [NoeudDom, number][] = [];
-  const descendre = (n: NoeudDom, profondeur: number): void => {
+  const descendants: [DomNode, number][] = [];
+  const descendre = (n: DomNode, profondeur: number): void => {
     if (profondeur >= 2) return;
     for (const c of n.children) {
       descendants.push([c, profondeur + 1]);
@@ -601,7 +601,7 @@ function reel(v: unknown): number | null {
 /** `list_sites_with_stats` : sites connus et leurs compteurs ; identifiants donnés par l'appelant (coffre du compte qui consulte), aucun sans lui. */
 export async function listSitesWithStats(
   x: Executeur,
-  identifiants: IdentifiantsDesSites | null = null,
+  identifiants: SiteCredentials | null = null,
 ): Promise<Record<string, unknown>[]> {
   try {
     const lignes = await x.all(
@@ -643,7 +643,7 @@ export async function listSitesWithStats(
 export async function getSiteStats(
   x: Executeur,
   site: string,
-  identifiants: IdentifiantsDesSites | null = null,
+  identifiants: SiteCredentials | null = null,
 ): Promise<Record<string, unknown> | null> {
   if (!site) return null;
   try {
@@ -692,7 +692,7 @@ export async function getSiteStats(
 
 // ── Écriture ─────────────────────────────────────────────────────────────
 
-export interface Suppressions {
+export interface Removals {
   nodes: number;
   selectors: number;
   transitions: number;
@@ -704,10 +704,10 @@ export async function deleteSite(
   x: Executeur,
   site: string,
   includeCredentials = false,
-): Promise<{ deleted: Suppressions } | { error: string }> {
+): Promise<{ deleted: Removals } | { error: string }> {
   if (!site) return { deleted: { nodes: 0, selectors: 0, transitions: 0, credentials: 0 } };
   try {
-    const d = await verrouAx.avec(async () => {
+    const d = await axLock.avec(async () => {
       const sel = await x.get(
         "SELECT COUNT(*) AS n FROM ax_selectors s JOIN ax_nodes n ON s.node_id = n.id WHERE n.site = ?",
         [site],
@@ -735,7 +735,7 @@ export async function deleteSitesBulk(
   x: Executeur,
   sites: readonly string[],
   includeCredentials = false,
-): Promise<{ deleted: Suppressions & { sites_processed: number } }> {
+): Promise<{ deleted: Removals & { sites_processed: number } }> {
   const bilan = { nodes: 0, selectors: 0, transitions: 0, credentials: 0, sites_processed: 0 };
   for (const s of sites) {
     const r = await deleteSite(x, s, includeCredentials);
@@ -757,7 +757,7 @@ export async function markSiteStale(
 ): Promise<{ marked: number } | { error: string }> {
   if (!site) return { marked: 0 };
   try {
-    const n = await verrouAx.avec(
+    const n = await axLock.avec(
       async () =>
         (
           await x.run(
@@ -784,7 +784,7 @@ export async function deleteCredentials(
   const site = urlOuSite.startsWith("http") ? normalizeUrl(urlOuSite)[0] : urlOuSite;
   if (!site) return false;
   try {
-    return (await verrouAx.avec(() => retirerIdentifiantsDuSite(x, site, proprietaire))) > 0;
+    return (await axLock.avec(() => retirerIdentifiantsDuSite(x, site, proprietaire))) > 0;
   } catch (e) {
     warnNameOnly("[browser] site credentials not removed", e);
     return false;
@@ -794,14 +794,14 @@ export async function deleteCredentials(
 /** Identifiants de sites d'un compte supprimé, tous sites confondus ; nombre de lignes retirées. */
 export async function deleteOwnerCredentials(x: Executeur, proprietaire: string): Promise<number> {
   if (!proprietaire) return 0;
-  return (await verrouAx.avec(() => x.run("DELETE FROM ax_credentials WHERE owner = ?", [proprietaire])))
+  return (await axLock.avec(() => x.run("DELETE FROM ax_credentials WHERE owner = ?", [proprietaire])))
     .changes;
 }
 
 /** `wipe_all` : toutes les tables AX vidées (administration). */
-export async function wipeAll(x: Executeur): Promise<{ deleted: Suppressions } | { error: string }> {
+export async function wipeAll(x: Executeur): Promise<{ deleted: Removals } | { error: string }> {
   try {
-    const d = await verrouAx.avec(async () => {
+    const d = await axLock.avec(async () => {
       const selectors = (await x.run("DELETE FROM ax_selectors")).changes;
       const transitions = (await x.run("DELETE FROM ax_transitions")).changes;
       const nodes = (await x.run("DELETE FROM ax_nodes")).changes;

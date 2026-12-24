@@ -41,7 +41,7 @@ import {
 import type { Famille } from "../routes";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesInterne {
+export interface InternalDeps {
   readonly auth: DependancesAuth & DependancesJetons;
   readonly journal: Journal;
   /** JSON client of the forge APIs (default: the one of the Git accounts). */
@@ -49,14 +49,14 @@ export interface DependancesInterne {
 }
 
 /** The only account whose canonical form (folder names and old tool keys) equals `name`, `null` otherwise. */
-async function canonicalId(base: DependancesInterne["auth"]["base"], name: string): Promise<number | null> {
+async function canonicalId(base: InternalDeps["auth"]["base"], name: string): Promise<number | null> {
   const accounts = await base.all<{ id: number; username: string }>("SELECT id, username FROM users");
   const matches = accounts.filter((c) => nomCanonique(String(c.username ?? "")) === name);
   return matches.length === 1 && matches[0] ? matches[0].id : null;
 }
 
 /** Account, effective network profile, full admin only (`is_admin == 1`); `null` when the account is missing or suspended. */
-async function identityOf(dep: DependancesInterne, uid: number): Promise<Dict | null> {
+async function identityOf(dep: InternalDeps, uid: number): Promise<Dict | null> {
   const row = await ligneUtilisateur(dep.auth.base, uid);
   if (!row || compteSuspendu(row) || typeof row.username !== "string") return null;
   let settings: StoredSettings;
@@ -75,16 +75,16 @@ async function identityOf(dep: DependancesInterne, uid: number): Promise<Dict | 
 }
 
 /** Account of the `X-Elpis-Identity` envelope signed with the service token, re-read from the database: never from the body or the request; the verified envelope follows (conversation, sub-agent). */
-export async function compteSigne(
-  dep: Pick<DependancesInterne, "auth">,
+export async function signedAccount(
+  dep: Pick<InternalDeps, "auth">,
   req: FastifyRequest,
-): Promise<{ uid: number; username: string; identite: Identity }> {
+): Promise<{ uid: number; username: string; identity: Identity }> {
   const ident = verify(premierEntete(req, IDENTITY_HEADER), jetonServiceDuManifeste());
   if (ident === null || ident.user_id <= 0) throw new HttpError(401, "identity envelope missing or invalid");
   const row = await ligneUtilisateur(dep.auth.base, ident.user_id);
   if (!row || compteSuspendu(row) || row.username !== ident.username)
     throw new HttpError(403, "unknown account");
-  return { uid: ident.user_id, username: ident.username, identite: ident };
+  return { uid: ident.user_id, username: ident.username, identity: ident };
 }
 
 /** Conversation of a routine run (`runChatKey`: `routine:<id>:run:<id>`), the run's sub-agents included (`…#task-<id>`); group 1: the run key. */
@@ -102,7 +102,7 @@ function signedContext(uid: number, username: string, identity: Identity): GitCo
   };
 }
 
-export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
+export function createInternalToolhostRoutes(dep: InternalDeps): Famille {
   const base = dep.auth.base;
   return {
     nom: "interne-toolhost",
@@ -146,12 +146,12 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         processus: ["main"],
         acces: "service",
         traiter: async (req, rep) => {
-          const { uid, username, identite } = await compteSigne(dep, req);
+          const { uid, username, identity } = await signedAccount(dep, req);
           const { remote_url } = parseParams(req, { query: { remote_url: textParam().default("") } }).query;
           if (!remote_url) throw new HttpError(400, "remote_url requis");
           let cred: Awaited<ReturnType<typeof resolveGitCredential>> = null;
           try {
-            cred = await resolveGitCredential(base, uid, remote_url, signedContext(uid, username, identite));
+            cred = await resolveGitCredential(base, uid, remote_url, signedContext(uid, username, identity));
           } catch (e) {
             const name = e instanceof Error ? e.name : typeof e;
             dep.journal.warn(`[internal] résolution d'identifiant git impossible : ${name}`);
@@ -174,7 +174,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         processus: ["main"],
         acces: "service",
         traiter: async (req) => {
-          const { uid } = await compteSigne(dep, req);
+          const { uid } = await signedAccount(dep, req);
           return { ok: true, scopes: await listConnectorScopes(base, uid) };
         },
       },
@@ -184,7 +184,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         processus: ["main"],
         acces: "service",
         traiter: async (req) => {
-          const { uid, username, identite } = await compteSigne(dep, req);
+          const { uid, username, identity } = await signedAccount(dep, req);
           const d = parseBody(req, pullRequestRequestSchema);
           // the Git rule of the profile also bounds PRs: never on a repo the relay would refuse
           if (!ruleCovers(await accountGitRule(base, uid), d.remote_url))
@@ -197,7 +197,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
               },
             };
           const result = await openPrForHost(base, uid, d, {
-            context: signedContext(uid, username, identite),
+            context: signedContext(uid, username, identity),
             report: (e) =>
               dep.journal.warn(
                 `[internal] résolution d'identifiant git impossible : ${e instanceof Error ? e.name : typeof e}`,
@@ -216,7 +216,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         processus: ["main"],
         acces: "service",
         traiter: async (req) => {
-          const { username } = await compteSigne(dep, req);
+          const { username } = await signedAccount(dep, req);
           const q = parseParams(req, {
             query: { target: textParam({ max: 200 }), query: textParam({ min: 1, max: 2000 }) },
           }).query;
@@ -230,7 +230,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         processus: ["main"],
         acces: "service",
         traiter: async (req) => {
-          const { username } = await compteSigne(dep, req);
+          const { username } = await signedAccount(dep, req);
           const a = parseBody(req, anchorRequestSchema);
           await ancresDeLaBase(base).recordActionAnchor(obsKey(username, a.target), a.query, a.auto_id, {
             role: a.role,
@@ -257,7 +257,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         processus: ["main"],
         acces: "service",
         traiter: async (req) => {
-          const { uid, username } = await compteSigne(dep, req);
+          const { uid, username } = await signedAccount(dep, req);
           const c = parseBody(req, typedCredentialRequestSchema);
           // only the editor clone (origin set by the host, typed by the human) saves: no agent tool receives a token
           if (c.origine !== "editeur")
@@ -292,7 +292,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         processus: ["main"],
         acces: "service",
         traiter: async (req) => {
-          const { uid, username } = await compteSigne(dep, req);
+          const { uid, username } = await signedAccount(dep, req);
           const data = base64Strict(parseBody(req, legacyCredentialsRequestSchema).data_b64);
           if (data === null) throw new HttpError(400, "data_b64 requis");
           let refusals = 0;
@@ -328,5 +328,5 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
 export const module: CoreModule = {
   name: "internal-toolhost",
   routes: (ctx) =>
-    creerFamilleInterneToolhost({ auth: ctx.auth, journal: ctx.journal.child({ domaine: "interne" }) }),
+    createInternalToolhostRoutes({ auth: ctx.auth, journal: ctx.journal.child({ domaine: "interne" }) }),
 };

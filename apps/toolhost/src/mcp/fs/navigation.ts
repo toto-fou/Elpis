@@ -6,7 +6,7 @@ import { getUsername, globMatch, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
-import { Espace } from "../espace";
+import { Space } from "../space";
 import {
   errAgent,
   errAgentLien,
@@ -52,7 +52,7 @@ export function plusLongFragment(s: string): string {
 }
 
 /** `_outline_one` : plan d'un fichier ; refus du chemin, de l'agent ou de la taille en enveloppe d'erreur. */
-async function planDe(chemin: string, a: CodeArguments, esp: Espace): Promise<Dict> {
+async function planDe(chemin: string, a: CodeArguments, esp: Space): Promise<Dict> {
   let rel: string;
   try {
     rel = relDe(esp.racine, chemin);
@@ -69,7 +69,7 @@ async function planDe(chemin: string, a: CodeArguments, esp: Espace): Promise<Di
     const taille = sizeOf(e);
     if (taille > MAX_EDIT_BYTES)
       return errFs("too_large", "File too large for outline.", { size: taille, max: MAX_EDIT_BYTES });
-    texte = decodeText((await esp.lire(rel, { maxBytes: MAX_EDIT_BYTES })).data, "utf-8", "replace");
+    texte = decodeText((await esp.read(rel, { maxBytes: MAX_EDIT_BYTES })).data, "utf-8", "replace");
   } catch (x) {
     if (estErreurAgent(x)) return await errAgentLien(esp, x, rel);
     throw x;
@@ -96,7 +96,7 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
   const username = getUsername(ctx);
   let lieu = "";
   try {
-    const esp = await Espace.pour(username);
+    const esp = await Space.forUser(username);
     const act = (a.action || "").trim().toLowerCase();
     const chemins = a.paths;
     const exclus = a.exclude.filter((e) => e !== "");
@@ -135,7 +135,7 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
       const pp = toContainer(rel);
       let texte: string;
       try {
-        texte = decodeText((await esp.lire(rel, { maxBytes: MAX_EDIT_BYTES })).data, "utf-8", "replace");
+        texte = decodeText((await esp.read(rel, { maxBytes: MAX_EDIT_BYTES })).data, "utf-8", "replace");
       } catch (x) {
         if (estErreurAgent(x) && ["not_found", "is_dir", "not_file"].includes(x.code))
           return errFs("not_a_file", "", { path: pp });
@@ -163,7 +163,7 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
     lieu = srel;
     if ((await esp.stat(srel)).kind !== "dir")
       return errFs("scope_not_a_dir", "", { scope: toContainer(srel) });
-    const liste = await esp.lister(srel, {
+    const liste = await esp.list(srel, {
       depth: a.recursive ? PROFONDEUR : 1,
       maxEntries: MAX_WALK,
       hidden: false,

@@ -4,8 +4,8 @@ import { realpathLenient, UnresolvablePathError } from "@elpis/common";
 import { asStr } from "@elpis/mcp-tools";
 
 import { partiesRelatives } from "./chemins";
-import { discoverSkills, slugifyName } from "./decouverte";
-import type { SkillSpec } from "./decouverte";
+import { discoverSkills, slugifyName } from "./discovery";
+import type { SkillSpec } from "./discovery";
 
 /** `PATH_MAX` de Linux : au-delà, le noyau refuse le chemin (ENAMETOOLONG). */
 export const PATH_MAX = 4096;

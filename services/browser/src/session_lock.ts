@@ -9,22 +9,22 @@ export interface Verrou {
 }
 
 /** Releases the acquired lock (idempotent). */
-export type Liberer = () => void;
+export type Release = () => void;
 
 /** Bounded wait, bounded queue and safety net of an acquisition. */
-interface OptionsVerrou {
+interface LockOptions {
   waitMs?: number;
   maxWaiters?: number;
   safetyMs?: number;
 }
 
 /** Rejected acquisition: 429 queue full, 423 wait over. */
-export interface ErreurVerrou extends Error {
+export interface LockError extends Error {
   code: 429 | 423;
 }
 
 /** The rejection `acquireLock` produces (queue full, wait expired), as opposed to any other failure. */
-export function isLockRejection(e: unknown): e is ErreurVerrou {
+export function isLockRejection(e: unknown): e is LockError {
   return e instanceof Error && "code" in e && (e.code === 429 || e.code === 423);
 }
 
@@ -36,13 +36,13 @@ export function makeLock(): Verrou {
 export const lockIdle = (lock: Verrou): boolean => lock.waiters === 0 && lock.held === 0;
 
 /** Acquires the lock (FIFO): resolves to an idempotent `release()`, rejects with `err.code` 429 (queue full) or 423 (wait over). */
-export function acquireLock(lock: Verrou, opts: OptionsVerrou = {}): Promise<Liberer> {
+export function acquireLock(lock: Verrou, opts: LockOptions = {}): Promise<Release> {
   const waitMs = opts.waitMs ?? 90000;
   const maxWaiters = opts.maxWaiters ?? 8;
   const safetyMs = opts.safetyMs ?? 120000;
 
   if (lock.waiters >= maxWaiters) {
-    const err = new Error("queue_full") as ErreurVerrou;
+    const err = new Error("queue_full") as LockError;
     err.code = 429;
     return Promise.reject(err);
   }
@@ -58,7 +58,7 @@ export function acquireLock(lock: Verrou, opts: OptionsVerrou = {}): Promise<Lib
 
   let abandoned = false;
 
-  const acquired = prev.then((): Liberer | null => {
+  const acquired = prev.then((): Release | null => {
     if (abandoned) {
       // The waiter left meanwhile: its turn passes at once.
       releaseTurn();
@@ -79,11 +79,11 @@ export function acquireLock(lock: Verrou, opts: OptionsVerrou = {}): Promise<Lib
     return release;
   });
 
-  return new Promise<Liberer>((resolve, reject) => {
+  return new Promise<Release>((resolve, reject) => {
     const timer = setTimeout(() => {
       abandoned = true;
       lock.waiters--;
-      const err = new Error("session_busy") as ErreurVerrou;
+      const err = new Error("session_busy") as LockError;
       err.code = 423;
       reject(err);
     }, waitMs);

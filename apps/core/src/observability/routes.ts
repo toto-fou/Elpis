@@ -14,7 +14,7 @@ import { lireConfigPourEcrire } from "../admin/aides";
 import { sectionDict } from "../admin/securite";
 import { localDatetime, walCheckpoint } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
-import { etatEcritureAudit } from "@elpis/security";
+import { auditWriteState } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
 import { journal } from "../journal";
@@ -545,7 +545,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
             utilisateur: query.filter_user_id === undefined ? null : String(query.filter_user_id),
           };
           const page = await rechercheSousPlafond(() =>
-            chercherJournal({ dossier: etatEcritureAudit().dossier, filtres, limite }),
+            chercherJournal({ dossier: auditWriteState().dossier, filtres, limite }),
           );
           // Lecture tracée comme une recherche de la page Audit, après coup ; mêmes filtres dans la minute : comptés.
           const actifs = {

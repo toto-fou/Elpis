@@ -13,7 +13,7 @@ import {
   WORK_SUBDIR,
 } from "@elpis/sandbox/shared";
 import { config, safeSandboxName } from "@elpis/config";
-import { supprimerEntreeSous } from "@elpis/security";
+import { deleteEntryUnder } from "@elpis/security";
 
 import { journal } from "../journal";
 import { safeUsername } from "../memory/portee";
@@ -170,7 +170,7 @@ export async function mettreBacDeCoteDuCompte(
         }
       let erreurMemoire: string | null = null;
       try {
-        if (memoire !== null) await supprimerEntreeSous(memoire[1]);
+        if (memoire !== null) await deleteEntryUnder(memoire[1]);
       } catch (e) {
         erreurMemoire = echecSuppression(e);
       }

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/page_util.ts — functions run IN the page (serialized by `sourceDe`): selector that designates one element (shadow DOM included), checked click point, changed regions of a visual diff. */
+/** services/browser/src/page_util.ts — functions run IN the page (serialized by `sourceOf`): selector that designates one element (shadow DOM included), checked click point, changed regions of a visual diff. */
 
-/** Element that `pointDeClic` describes (short CSS, role, text). */
-export interface ElementDecrit {
+/** Element that `clickPoint` describes (short CSS, role, text). */
+export interface DescribedElement {
   css: string;
   role?: string;
   text?: string;
@@ -10,112 +10,112 @@ export interface ElementDecrit {
 }
 
 /** Click point of a visible element: touched or not, what covers it, off screen. */
-export interface PointDeClic {
+export interface ClickPoint {
   x: number;
   y: number;
   hit: boolean;
-  element: ElementDecrit;
+  element: DescribedElement;
   offscreen?: true;
   disabled?: boolean;
-  cover?: ElementDecrit | null;
+  cover?: DescribedElement | null;
 }
 
 /** Changed region of a visual diff (pixels), and box of a region. */
-export interface Boite {
+export interface Box {
   x: number;
   y: number;
   w: number;
   h: number;
 }
-interface ZoneModifiee extends Boite {
+interface ModifiedZone extends Box {
   pixels: number;
 }
 
 /** Busiest changed regions, their number and the box of them all. */
-export interface RegionsModifiees {
-  regions: ZoneModifiee[];
+export interface ModifiedRegions {
+  regions: ModifiedZone[];
   total: number;
-  bbox: Boite | null;
+  bbox: Box | null;
 }
 
 /** Cache of the walked roots (document, shadow roots), kept on the function in the page. */
-type CacheRacines = { racines?: WeakMap<Node, ParentNode[]> };
+type RootsCache = { roots?: WeakMap<Node, ParentNode[]> };
 
 /** Source of a self-contained function, to rebuild in the page with `new Function('return (' + src + ')')()`. */
-export function sourceDe(fn: (...args: never[]) => unknown): string {
+export function sourceOf(fn: (...args: never[]) => unknown): string {
   return fn.toString();
 }
 
-// Unique for Playwright, which pierces open shadow roots: the candidate is kept when it designates `el` alone, else an `nth-of-type` path from the ancestor with a unique id; in a shadow root, `<unique host> >> <inside>` (`candidatDe` gives the candidate of the host).
-export function selecteurUnique(
+// Unique for Playwright, which pierces open shadow roots: the candidate is kept when it designates `el` alone, else an `nth-of-type` path from the ancestor with a unique id; in a shadow root, `<unique host> >> <inside>` (`candidateOf` gives the candidate of the host).
+export function uniqueSelector(
   el: Element,
-  candidat?: string | null,
-  candidatDe: ((hote: Element) => string | null) | null = null,
+  candidate?: string | null,
+  candidateOf: ((host: Element) => string | null) | null = null,
 ): string {
-  const racine: Node = el.getRootNode ? el.getRootNode() : document;
-  const hote: Element | null = racine && (racine as ShadowRoot).host ? (racine as ShadowRoot).host : null;
-  const portee: Element | Document = hote || document;
+  const root: Node = el.getRootNode ? el.getRootNode() : document;
+  const host: Element | null = root && (root as ShadowRoot).host ? (root as ShadowRoot).host : null;
+  const scope: Element | Document = host || document;
   const cache =
-    (selecteurUnique as CacheRacines).racines || ((selecteurUnique as CacheRacines).racines = new WeakMap());
-  if (!cache.has(portee)) {
-    const liste: ParentNode[] = (portee as Element).shadowRoot
-      ? [portee, (portee as Element).shadowRoot!]
-      : [portee];
-    for (let i = 0; i < liste.length; i++)
-      for (const e of liste[i]!.querySelectorAll("*")) if (e.shadowRoot) liste.push(e.shadowRoot);
-    cache.set(portee, liste);
+    (uniqueSelector as RootsCache).roots || ((uniqueSelector as RootsCache).roots = new WeakMap());
+  if (!cache.has(scope)) {
+    const list: ParentNode[] = (scope as Element).shadowRoot
+      ? [scope, (scope as Element).shadowRoot!]
+      : [scope];
+    for (let i = 0; i < list.length; i++)
+      for (const e of list[i]!.querySelectorAll("*")) if (e.shadowRoot) list.push(e.shadowRoot);
+    cache.set(scope, list);
   }
-  const tous = (sel: string): Element[] => {
-    const vus = new Set<Element>();
-    for (const r of cache.get(portee)!) for (const e of r.querySelectorAll(sel)) vus.add(e);
-    return [...vus];
+  const all = (sel: string): Element[] => {
+    const seen = new Set<Element>();
+    for (const r of cache.get(scope)!) for (const e of r.querySelectorAll(sel)) seen.add(e);
+    return [...seen];
   };
-  const seul = (sel: string, cible: Element): boolean => {
+  const isUnique = (sel: string, target: Element): boolean => {
     try {
-      const m = tous(sel);
-      return m.length === 1 && m[0] === cible;
+      const m = all(sel);
+      return m.length === 1 && m[0] === target;
     } catch (e) {
       if (!(e instanceof DOMException && e.name === "SyntaxError")) throw e;
       return false;
     }
   };
-  const prefixe = hote
-    ? `${selecteurUnique(hote, candidatDe ? candidatDe(hote) : null, candidatDe)} >> `
+  const prefix = host
+    ? `${uniqueSelector(host, candidateOf ? candidateOf(host) : null, candidateOf)} >> `
     : "";
-  const texte = /^([a-z][a-z0-9-]*):(has-text|text-is)\("((?:[^"\\]|\\.)*)"\)$/i.exec(candidat || "");
-  if (texte) {
-    const exact = texte[2]!.toLowerCase() === "text-is";
-    const voulu = texte[3]!.replace(/\\(.)/g, "$1").replace(/\s+/g, " ").trim();
-    const norme = (e: Element): string => (e.textContent || "").replace(/\s+/g, " ").trim();
-    const memes = tous(texte[1]!).filter((e) =>
-      exact ? norme(e) === voulu : norme(e).toLowerCase().includes(voulu.toLowerCase()),
+  const text = /^([a-z][a-z0-9-]*):(has-text|text-is)\("((?:[^"\\]|\\.)*)"\)$/i.exec(candidate || "");
+  if (text) {
+    const exact = text[2]!.toLowerCase() === "text-is";
+    const wanted = text[3]!.replace(/\\(.)/g, "$1").replace(/\s+/g, " ").trim();
+    const normalized = (e: Element): string => (e.textContent || "").replace(/\s+/g, " ").trim();
+    const same = all(text[1]!).filter((e) =>
+      exact ? normalized(e) === wanted : normalized(e).toLowerCase().includes(wanted.toLowerCase()),
     );
-    if (memes.length === 1 && memes[0] === el) return prefixe + candidat!;
-  } else if (candidat && seul(candidat, el)) return prefixe + candidat;
-  const parties: string[] = [];
+    if (same.length === 1 && same[0] === el) return prefix + candidate!;
+  } else if (candidate && isUnique(candidate, el)) return prefix + candidate;
+  const parts: string[] = [];
   for (let cur: Element | null = el; cur && cur.nodeType === 1; cur = cur.parentElement) {
-    if (cur.id && seul("#" + CSS.escape(cur.id), cur)) {
-      parties.unshift("#" + CSS.escape(cur.id));
+    if (cur.id && isUnique("#" + CSS.escape(cur.id), cur)) {
+      parts.unshift("#" + CSS.escape(cur.id));
       break;
     }
     const tag = cur.tagName.toLowerCase();
     if (cur === document.body || !cur.parentElement) {
-      parties.unshift(tag);
+      parts.unshift(tag);
       break;
     }
-    const freres = Array.from(cur.parentElement.children).filter((c) => c.tagName === cur!.tagName);
-    parties.unshift(freres.length > 1 ? `${tag}:nth-of-type(${freres.indexOf(cur) + 1})` : tag);
+    const siblings = Array.from(cur.parentElement.children).filter((c) => c.tagName === cur!.tagName);
+    parts.unshift(siblings.length > 1 ? `${tag}:nth-of-type(${siblings.indexOf(cur) + 1})` : tag);
   }
-  return prefixe + parties.join(" > ");
+  return prefix + parts.join(" > ");
 }
 
 // Click point of a visible element (scrolled into view; `pos` from its corner, else the centre): touched when the element at the point is itself, a descendant (shadow included) or its <label>; else what covers it. null when it is not visible.
-export function pointDeClic(el: Element, pos: { x?: number; y?: number } | null = null): PointDeClic | null {
-  const decrire = (e: Element): ElementDecrit => {
+export function clickPoint(el: Element, pos: { x?: number; y?: number } | null = null): ClickPoint | null {
+  const describe = (e: Element): DescribedElement => {
     const tag = e.tagName.toLowerCase();
     const classes =
       typeof e.className === "string" ? e.className.trim().split(/\s+/).filter(Boolean).slice(0, 2) : [];
-    const texte = String((e as HTMLElement).innerText || e.textContent || "")
+    const text = String((e as HTMLElement).innerText || e.textContent || "")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 60);
@@ -123,7 +123,7 @@ export function pointDeClic(el: Element, pos: { x?: number; y?: number } | null 
     return {
       css: tag + (e.id ? `#${e.id}` : "") + classes.map((c) => `.${c}`).join(""),
       ...(role ? { role } : {}),
-      ...(texte ? { text: texte } : {}),
+      ...(text ? { text } : {}),
     };
   };
   const cs = getComputedStyle(el);
@@ -131,59 +131,59 @@ export function pointDeClic(el: Element, pos: { x?: number; y?: number } | null 
   if (cs.display === "none" || cs.visibility === "hidden" || r.width <= 0 || r.height <= 0) return null;
   const dx = pos && Number.isFinite(pos.x) ? pos.x! : r.width / 2;
   const dy = pos && Number.isFinite(pos.y) ? pos.y! : r.height / 2;
-  const dehors = (): boolean =>
+  const outside = (): boolean =>
     r.left + dx < 0 || r.top + dy < 0 || r.left + dx >= innerWidth || r.top + dy >= innerHeight;
-  if (dehors()) {
+  if (outside()) {
     el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
     r = el.getBoundingClientRect();
   }
   const x = r.left + dx,
     y = r.top + dy,
-    element = decrire(el);
-  const inactif =
+    element = describe(el);
+  const inactive =
     (el as HTMLButtonElement).disabled === true ||
     el.getAttribute("aria-disabled") === "true" ||
     Boolean(el.closest && el.closest("fieldset:disabled"));
-  if (inactif) element.disabled = true;
-  if (dehors()) return { x, y, hit: false, offscreen: true, element };
-  let touche = document.elementFromPoint(x, y);
-  while (touche && touche.shadowRoot) {
-    const d = touche.shadowRoot.elementFromPoint(x, y);
-    if (!d || d === touche) break;
-    touche = d;
+  if (inactive) element.disabled = true;
+  if (outside()) return { x, y, hit: false, offscreen: true, element };
+  let hit = document.elementFromPoint(x, y);
+  while (hit && hit.shadowRoot) {
+    const d = hit.shadowRoot.elementFromPoint(x, y);
+    if (!d || d === hit) break;
+    hit = d;
   }
-  for (let n: Node | null = touche; n; n = n.parentNode || (n as ShadowRoot).host)
-    if (n === el) return { x, y, hit: true, element, disabled: inactif };
-  if (touche && touche.tagName === "LABEL" && (touche as HTMLLabelElement).control === el)
-    return { x, y, hit: true, element, disabled: inactif };
-  return { x, y, hit: false, cover: touche ? decrire(touche) : null, element };
+  for (let n: Node | null = hit; n; n = n.parentNode || (n as ShadowRoot).host)
+    if (n === el) return { x, y, hit: true, element, disabled: inactive };
+  if (hit && hit.tagName === "LABEL" && (hit as HTMLLabelElement).control === el)
+    return { x, y, hit: true, element, disabled: inactive };
+  return { x, y, hit: false, cover: hit ? describe(hit) : null, element };
 }
 
 // Marked cells grouped by 8-neighbourhood: boxes to the pixel, busiest first (`max` at most), plus the box of them all.
-export function regionsModifiees(
+export function modifiedRegions(
   cols: number,
   rows: number,
-  compte: ArrayLike<number>,
+  account: ArrayLike<number>,
   x0: ArrayLike<number>,
   y0: ArrayLike<number>,
   x1: ArrayLike<number>,
   y1: ArrayLike<number>,
   max: number,
-): RegionsModifiees {
-  const vu = new Uint8Array(cols * rows);
-  const zones: ZoneModifiee[] = [];
+): ModifiedRegions {
+  const seen = new Uint8Array(cols * rows);
+  const zones: ModifiedZone[] = [];
   for (let c = 0; c < cols * rows; c++) {
-    if (!compte[c] || vu[c]) continue;
+    if (!account[c] || seen[c]) continue;
     let gx = Infinity,
       gy = Infinity,
       dx = -1,
       dy = -1,
       pixels = 0;
     const pile = [c];
-    vu[c] = 1;
+    seen[c] = 1;
     while (pile.length) {
       const k = pile.pop()!;
-      pixels += compte[k]!;
+      pixels += account[k]!;
       gx = Math.min(gx, x0[k]!);
       gy = Math.min(gy, y0[k]!);
       dx = Math.max(dx, x1[k]!);
@@ -196,8 +196,8 @@ export function regionsModifiees(
             ny = cy + oy;
           if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
           const v = ny * cols + nx;
-          if (compte[v] && !vu[v]) {
-            vu[v] = 1;
+          if (account[v] && !seen[v]) {
+            seen[v] = 1;
             pile.push(v);
           }
         }

@@ -61,7 +61,7 @@ import type { ResumeRequest, ResumeState } from "./reprise";
 import { AUCUNE_REPRISE } from "./reprise";
 import { clipThinkingHistory } from "./run";
 import type { LoopDeps, RunContext, RunRecord } from "./run";
-import { watchLlmCall } from "./surveillance";
+import { watchLlmCall } from "./watch";
 import { LiveText } from "./texte-direct";
 import { usageRequeteCoupee } from "./usage-requete";
 import type { FluxCoupe } from "./usage-requete";

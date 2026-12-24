@@ -5,7 +5,7 @@ import { readFileSync, statSync } from "node:fs";
 import { isErrno, safeSlice, trimChars, warnThrottled } from "@elpis/common";
 
 import { journal } from "../journal";
-import { promptFile } from "../prompts/systeme";
+import { promptFile } from "../prompts/system";
 import { appelEnrichissement } from "./ports";
 import type { AppelLlmEnrichissement, MessageLlm } from "./ports";
 

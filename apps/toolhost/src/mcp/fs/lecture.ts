@@ -8,7 +8,7 @@ import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
 import { SessionCalcul } from "../../files/calcul-execution";
-import { Espace } from "../espace";
+import { Space } from "../space";
 import { errAgentLien, HASH_MAX, mime, relDe, sha256, statEntree, strErreur } from "./acces";
 import { decodeText } from "./codecs";
 import { errFs, estValueError, verifierRegexSure } from "./edition";
@@ -28,7 +28,7 @@ const PREVIEW_TAIL_LINES = 20;
 const MINIFIED_LINE_MIN = 5_000;
 const BIN_PREVIEW_BYTES = 512;
 const BIN_BASE64_MAX = 4096;
-const LIGNE_MAX = 2000;
+const LINE_MAX = 2000;
 const MAX_CHARS_DEFAUT = 20_000;
 const MARQUEUR_COUPE = /…\[\+\d+ chars\]/gu;
 /** Caractères de lignes d'un gros fichier passés d'un coup au thread de recherche. */
@@ -42,7 +42,7 @@ function coupeLigne(l: string, limite: number): string {
 }
 
 /** Plus petit préfixe qu'une coupe de `coupeLigne` laisse devant le marqueur : `LIGNE_MAX`, moins une unité quand une paire de substitution chevauche la coupe. */
-const PREFIXE_COUPE_MIN = LIGNE_MAX - 1;
+const PREFIXE_COUPE_MIN = LINE_MAX - 1;
 
 /** Vrai si une ligne de `v` porte le marqueur de coupe tel que `read_file` le pose (au moins `PREFIXE_COUPE_MIN` unités puis `…[+N chars]` en fin de ligne). */
 export function porteLigneCoupee(v: unknown): boolean {
@@ -59,7 +59,7 @@ function noterCoupes(r: Dict): Dict {
   if (n) {
     const h = typeof r["hint"] === "string" ? `${r["hint"]} ` : "";
     r["hint"] =
-      `${h}${n} line(s) were cut at ${LIGNE_MAX} chars (marker …[+N chars]); to read a whole line pass max_chars above ${MAX_CHARS_DEFAUT} (at least the line length).`;
+      `${h}${n} line(s) were cut at ${LINE_MAX} chars (marker …[+N chars]); to read a whole line pass max_chars above ${MAX_CHARS_DEFAUT} (at least the line length).`;
   }
   return r;
 }
@@ -99,7 +99,7 @@ function tranche(b: Buffer, a: number, z: number): Buffer {
 
 /** `_FluxAgent` + `BufferedReader` : lecture séquentielle par plages de l'agent, jamais le fichier entier. */
 class Flux {
-  private readonly esp: Espace;
+  private readonly esp: Space;
   private readonly rel: string;
   private pos = 0;
   private tampon: Buffer = Buffer.alloc(0);
@@ -111,7 +111,7 @@ class Flux {
 
   private readonly taille: number;
 
-  constructor(esp: Espace, rel: string, debut = 0, bloc = BLOC_FLUX) {
+  constructor(esp: Space, rel: string, debut = 0, bloc = BLOC_FLUX) {
     this.esp = esp;
     this.rel = rel;
     this.pos = debut;
@@ -126,7 +126,7 @@ class Flux {
   private async remplir(): Promise<boolean> {
     if (this.fini) return false;
     const d = (
-      await this.esp.lire(this.rel, { offset: this.pos, length: this.taille, maxBytes: this.taille })
+      await this.esp.read(this.rel, { offset: this.pos, length: this.taille, maxBytes: this.taille })
     ).data;
     if (!d.length) {
       this.fini = true;
@@ -237,7 +237,7 @@ type Rang = [number, string];
 
 /** `_read_large_text` : gros fichier texte en flux, mémoire bornée par ce qui est rendu (queue gardée dans le budget, contexte avant relu à son décalage). */
 async function lireGrosTexte(
-  esp: Espace,
+  esp: Space,
   rel: string,
   infoAppelant: Dict,
   a: ReadFileArguments,
@@ -309,7 +309,7 @@ async function lireGrosTexte(
 
   const rendre = (rangs: readonly Rang[]): string => {
     if (!rangs.length) return "";
-    const vue = (t: string): string => coupeLigne(t, maxChars > MAX_CHARS_DEFAUT ? maxChars : LIGNE_MAX);
+    const vue = (t: string): string => coupeLigne(t, maxChars > MAX_CHARS_DEFAUT ? maxChars : LINE_MAX);
     if (!a.with_line_numbers) return rangs.map(([, t]) => vue(t)).join("\n");
     const largeur = String((rangs[rangs.length - 1] as Rang)[0]).length;
     return rangs.map(([i, t]) => `${String(i).padStart(largeur)}\t${vue(t)}`).join("\n");
@@ -560,7 +560,7 @@ async function lireUn(
   chemin: string,
   a: ReadFileArguments,
   plages: readonly (readonly number[])[],
-  esp: Espace,
+  esp: Space,
   fil: SessionCalcul,
 ): Promise<Dict> {
   const rel = relDe(esp.racine, chemin);
@@ -587,9 +587,9 @@ async function lireUn(
     info = statEntree(esp, rel, e);
     info["mime"] = mime(esp, rel, e);
     const taille = info["size"] as number;
-    brut = taille <= STREAM_READ_OVER ? (await esp.lire(rel, { maxBytes: STREAM_READ_OVER })).data : null;
+    brut = taille <= STREAM_READ_OVER ? (await esp.read(rel, { maxBytes: STREAM_READ_OVER })).data : null;
     const tete =
-      brut !== null ? brut.subarray(0, 8192) : (await esp.lire(rel, { length: 8192, maxBytes: 8192 })).data;
+      brut !== null ? brut.subarray(0, 8192) : (await esp.read(rel, { length: 8192, maxBytes: 8192 })).data;
     const texte = estTexte(tete);
     info["type"] = texte ? "text" : "binary";
 
@@ -605,7 +605,7 @@ async function lireUn(
         const data =
           brut !== null
             ? tranche(brut, debut, debut + n)
-            : (await esp.lire(rel, { offset: debut, length: n, maxBytes: n })).data;
+            : (await esp.read(rel, { offset: debut, length: n, maxBytes: n })).data;
         return ok({
           ...info,
           format: "bytes_range",
@@ -665,7 +665,7 @@ async function lireUn(
   if (minifie) info["minified"] = true;
   const maxChars = Math.max(1, Math.min(a.max_chars, MAX_READ_CHARS));
   const numeros = a.with_line_numbers;
-  const limiteLigne = maxChars > MAX_CHARS_DEFAUT ? maxChars : LIGNE_MAX;
+  const limiteLigne = maxChars > MAX_CHARS_DEFAUT ? maxChars : LINE_MAX;
   const vue = (l: string): string => coupeLigne(l, limiteLigne);
 
   if (a.format === "json" || a.format === "yaml") {
@@ -854,7 +854,7 @@ export async function readFile(a: ReadFileArguments, ctx: ContexteAppel): Promis
   const username = getUsername(ctx);
   const fil = new SessionCalcul();
   try {
-    const esp = await Espace.pour(username);
+    const esp = await Space.forUser(username);
     const plages = a.line_ranges;
     const chemins = a.paths;
     if (chemins.length) {

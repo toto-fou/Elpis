@@ -38,7 +38,7 @@ import { currentRun, heureJournal, listActiveChatIds } from "../turn/journal-run
 import { ENTETES_NDJSON, ligneNdjson } from "../turn/ndjson";
 import { jobsTour } from "../turn/ports-jobs";
 import { evenementsDuRun, preparerSuivi } from "../turn/suivi-run";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 
 const log = journal("uvicorn.error");
@@ -61,7 +61,7 @@ function chatDuChemin(req: FastifyRequest): string {
 
 /** Closes the reasoning of the running completion on the server that carries it (resolved again for the caller); `ok: false` and a reason otherwise. */
 async function reasoningEnd(dep: DependancesChatControle, req: FastifyRequest): Promise<Dict> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const chatId = parseBody(req, schemaCorpsFinRaisonnement.optional())?.chat_id ?? "";
   if (!chatId) return { ok: false, reason: "no_chat" };
   if (!(await getChat(dep.base, uid, chatId))) throw new HttpError(404, "chat_not_found");
@@ -99,7 +99,7 @@ async function arreterRoutine(base: Base, uid: number, chatId: string): Promise<
 }
 
 async function cancel(dep: DependancesChatControle, req: FastifyRequest): Promise<Dict> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const chatId = parseBody(req, schemaCorpsAnnulation.optional())?.chat_id;
   if (chatId) {
     markChatCancelled(uid, chatId);
@@ -128,7 +128,7 @@ async function cancel(dep: DependancesChatControle, req: FastifyRequest): Promis
 }
 
 async function taskCancel(dep: DependancesChatControle, req: FastifyRequest): Promise<Dict> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const childId = parseBody(req, schemaCorpsAnnulationTache).child_id;
   if (!childId) throw new HttpError(400, "child_id requis");
   const username = (await getUsernameById(dep.base, uid)) || `user_${uid}`;
@@ -139,7 +139,7 @@ async function taskCancel(dep: DependancesChatControle, req: FastifyRequest): Pr
 
 /** Obsolete: the server compresses during the stream; gives the messages back as they are. */
 function compress(req: FastifyRequest): Dict {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const body = parseBody(req, schemaCorpsCompressionObsolete.optional());
   const messages = body !== undefined && Object.hasOwn(body, "messages") ? body.messages : [];
   log.info(
@@ -156,7 +156,7 @@ function compress(req: FastifyRequest): Dict {
 
 /** Whether a generation runs, and what it takes to reattach to the run (journal not finished), with the server's clock to read its timestamps. */
 function generationStatus(req: FastifyRequest): Dict {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const chatId = chatDuChemin(req);
   let running = isGenerationActive(uid, chatId);
   const out: Dict = { generation_running: running, run_id: null, resumable: false };
@@ -187,7 +187,7 @@ async function runEvents(
   req: FastifyRequest,
   rep: FastifyReply,
 ): Promise<void> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const { path, query } = parseParams(req, {
     path: { chat_id: textParam() },
     query: { run_id: textParam().optional(), from: textParam().optional() },
@@ -222,7 +222,9 @@ export function creerFamilleChatControle(dep: DependancesChatControle): Famille 
       route("POST", "/api/chat/task-cancel", (req) => taskCancel(dep, req)),
       route("POST", "/api/chat/compress", (req) => compress(req)),
       route("GET", "/api/chat/:chat_id/generation-status", (req) => generationStatus(req)),
-      route("GET", "/api/chats/active-runs", (req) => ({ chat_ids: listActiveChatIds(utilisateur(req)) })),
+      route("GET", "/api/chats/active-runs", (req) => ({
+        chat_ids: listActiveChatIds(requestAccountId(req)),
+      })),
       route("GET", "/api/chat/:chat_id/run/events", (req, rep) => runEvents(dep, req, rep)),
     ],
   };

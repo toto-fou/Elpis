@@ -6,7 +6,7 @@ import { err, getUsername } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { userIdFor } from "@elpis/security";
 
-import type { RappelFichiers } from "../files/commun";
+import type { FilesCallback } from "../files/common";
 import { alerteRemplissage, bornee, refusRemplissage } from "../files/quota";
 import { warnThrottled } from "@elpis/common";
 import { redactedCause } from "../redacted-cause";
@@ -31,9 +31,9 @@ export function auPlus<T>(p: Promise<T | null>, ms = ATTENTE_DISQUE_MS): Promise
 }
 
 /** Rappel au core qui donne le quota du compte, sinon `null`. */
-export function rappelQuota(rappel: unknown): Pick<RappelFichiers, "quotaCompte"> | null {
-  const r = rappel as Partial<RappelFichiers> | null | undefined;
-  return r && typeof r.quotaCompte === "function" ? (r as Pick<RappelFichiers, "quotaCompte">) : null;
+export function rappelQuota(rappel: unknown): Pick<FilesCallback, "accountQuota"> | null {
+  const r = rappel as Partial<FilesCallback> | null | undefined;
+  return r && typeof r.accountQuota === "function" ? (r as Pick<FilesCallback, "accountQuota">) : null;
 }
 
 /** Garde réelle : `/work` du compte sur l'hôte, quota par le rappel au core s'il le donne, seuils de `executors.disk`. */

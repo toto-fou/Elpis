@@ -2,7 +2,7 @@
 /** apps/core/src/tools/catalogue.ts — catalogue d'outils d'un tour : outils de tous les serveurs MCP et outils intégrés, filtrés (refus, catégories, lecture seule, mémoire). */
 import { estDict, warnThrottled } from "@elpis/common";
 import { BUILTIN_SENTINEL, builtinClientCfgs, raisonAnnulation, sharedId } from "@elpis/mcp";
-import type { ConfigMcp, PoolMcp } from "@elpis/mcp";
+import type { McpConfig, PoolMcp } from "@elpis/mcp";
 import { outilPermisSousAgent } from "@elpis/security";
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -10,7 +10,7 @@ import type { Dict } from "@elpis/common";
 import { CTX } from "../context/config-contexte";
 import { journal } from "../journal";
 import { categorize, getHiddenCategories, manifestSource } from "./categories";
-import { friendlyMcpError, masquerAdresse, mcpToolToOpenai, poolMcp, resoudreClientMcp } from "./mcp/clients";
+import { friendlyMcpError, maskAddress, mcpToolToOpenai, poolMcp, resolveMcpClient } from "./mcp/clients";
 import { retirerGraphiquesOffice } from "./office-sans-graphiques";
 import { readToolDescriptors } from "./tool-descriptor-schema";
 import { toolTraits } from "./traits";
@@ -77,36 +77,36 @@ export function applyMemoryGate<T extends { readonly name: string }>(
 }
 
 /** Serveur d'outils intégré (sentinelle développée ou hôte d'outils du manifeste), jamais un serveur tiers. */
-function serveurIntegre(cfg: ConfigMcp): boolean {
+function serveurIntegre(cfg: McpConfig): boolean {
   return cfg.command === BUILTIN_SENTINEL || cfg.identity === "meta";
 }
 
 /** Name of a server for the messages that name it. */
-function serverName(cfg: ConfigMcp, fallback: string): string {
+function serverName(cfg: McpConfig, fallback: string): string {
   return cfg.name ?? fallback;
 }
 
 /** Categories a server may offer (`filter_categories`): null without a filter; a filter that is no list of names is unreadable. */
-function allowedCategories(cfg: ConfigMcp): { declared: number; names: string[] } | null {
+function allowedCategories(cfg: McpConfig): { declared: number; names: string[] } | null {
   const filtre = cfg.filter_categories;
   if (filtre === null || filtre === undefined) return null;
   if (!Array.isArray(filtre)) throw new TypeError("filter_categories must be a list of category names");
   return { declared: filtre.length, names: filtre.filter((c): c is string => typeof c === "string") };
 }
 
-const estSentinelle = (cfg: ConfigMcp): boolean =>
+const estSentinelle = (cfg: McpConfig): boolean =>
   (cfg.type ?? "sse") === "stdio" && cfg.command === BUILTIN_SENTINEL;
 
 /** Développe chaque sentinelle en une config par entrée intégrée du manifeste (dédoublonnées par nom d'entrée). */
-export function expandBuiltinConfigs(configs: readonly ConfigMcp[] | null | undefined): ConfigMcp[] {
-  const out: ConfigMcp[] = [];
+export function expandBuiltinConfigs(configs: readonly McpConfig[] | null | undefined): McpConfig[] {
+  const out: McpConfig[] = [];
   const vus = new Set<string>();
   for (const cfg of configs ?? []) {
     if (!estSentinelle(cfg)) {
       out.push(cfg);
       continue;
     }
-    let developpees: ConfigMcp[];
+    let developpees: McpConfig[];
     try {
       const filtre = cfg.filter_categories;
       developpees = builtinClientCfgs(Array.isArray(filtre) ? filtre : null);
@@ -171,7 +171,7 @@ function pourSousAgent(nom: string, definition: Dict): Dict {
 
 interface Catalogue {
   /** Outil → config du serveur qui l'exécute. */
-  toolCfgMap: Map<string, ConfigMcp>;
+  toolCfgMap: Map<string, McpConfig>;
   toolsPayload: Dict[];
   builtinHandlers: Map<string, OutilIntegre["handler"]>;
   connectedServerNames: string[];
@@ -219,14 +219,14 @@ function estAbandon(e: unknown): boolean {
 
 /** Connecte chaque serveur (en parallèle), filtre leurs outils et ajoute les intégrés ; un serveur en panne est un avertissement, pas une erreur de tour. */
 export async function collectMcpTools(
-  configs: readonly ConfigMcp[] | null | undefined,
+  configs: readonly McpConfig[] | null | undefined,
   builtinTools: ReadonlyMap<string, OutilIntegre> | Readonly<Record<string, OutilIntegre>> | null | undefined,
   surEvenement: SurEvenement,
   options: OptionsCatalogue = {},
 ): Promise<Catalogue> {
   const refus = new Set(options.denyToolNames ?? []);
   const memoire = options.memoryEnabled ?? true;
-  const toolCfgMap = new Map<string, ConfigMcp>();
+  const toolCfgMap = new Map<string, McpConfig>();
   let toolsPayload: Dict[] = [];
   const connectes: string[] = [];
   let cachees = new Set(getHiddenCategories());
@@ -248,7 +248,7 @@ export async function collectMcpTools(
   const connexions =
     cfgs.length > 0
       ? await Promise.allSettled(
-          cfgs.map((cfg) => pool.getOrConnect(cfg, resoudreClientMcp, { signal: options.signal })),
+          cfgs.map((cfg) => pool.getOrConnect(cfg, resolveMcpClient, { signal: options.signal })),
         )
       : [];
   if (options.signal?.aborted) throw raisonAnnulation(options.signal);
@@ -305,7 +305,7 @@ export async function collectMcpTools(
         type: "warning",
         text:
           `Serveur d'outils « ${nomSrv} » injoignable — ses outils sont absents de ce tour. ` +
-          (sharedId(cfg["id"]) === null ? cause : masquerAdresse(cause, cfg["url"])),
+          (sharedId(cfg["id"]) === null ? cause : maskAddress(cause, cfg["url"])),
       });
     }
   }

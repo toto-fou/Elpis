@@ -12,7 +12,7 @@ import {
   reloadDesktopConfigFromDisk,
 } from "@elpis/config";
 import type { Base } from "@elpis/db";
-import { infoBase } from "@elpis/db";
+import { dbInfo } from "@elpis/db";
 import { load as chargerManifeste } from "@elpis/mcp";
 
 import { passwordPolicy } from "../accounts/aides";
@@ -22,7 +22,7 @@ import { getSharedSecret, listSharedConnectors } from "../llm/connecteurs";
 import { testConnector } from "../llm/providers/decouverte";
 import { relireMoteurIntegre } from "../llm/relecture-moteur";
 import { getLlmHealth } from "../llm/sante";
-import { getRemoteConfig } from "../ops/sauvegarde-distante";
+import { getRemoteConfig } from "../ops/remote-backup";
 import { allToolNames } from "../tools/categories";
 import { configVoix, drapeauxVoix } from "../voice/config";
 
@@ -309,7 +309,7 @@ export function sondesParDefaut(dep: DependancesSondes): Sondes {
     async base() {
       let info;
       try {
-        info = await infoBase(dep.base, { location: "", cheminSqlite: config.DB_PATH });
+        info = await dbInfo(dep.base, { location: "", cheminSqlite: config.DB_PATH });
       } catch (e) {
         const message = Array.from(e instanceof Error ? e.message : String(e))
           .slice(0, 80)

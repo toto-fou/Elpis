@@ -14,7 +14,7 @@ import {
 } from "@elpis/common/repo-url";
 import type { Base } from "@elpis/db";
 
-import { hoteExact } from "../secrets/portee";
+import { exactHost } from "../secrets/scope";
 import type { Acteur } from "../secrets/stockage";
 import {
   awaitsVerification,
@@ -102,7 +102,7 @@ export async function importLegacyGitCredentials(
       const name = key.toLowerCase();
       const [server, type] = (Object.hasOwn(LEGACY_FORGES, name) && LEGACY_FORGES[name]) || ["", "generic"];
       const host = url ? readScope(url)?.host : server;
-      if (!host || hoteExact(host) === null) {
+      if (!host || exactHost(host) === null) {
         if (url) options.onRefused?.();
         continue;
       }

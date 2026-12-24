@@ -7,7 +7,7 @@ import { brancherCoffreMcp, SecretMcpIndisponible, secretsDeJson, secretsEnJson 
 import type { ActeurMcp, CoffreMcp, ContexteSecretMcp, MotifSecretMcp, SecretsServeur } from "@elpis/mcp";
 
 import { ErreurSecret } from "./erreurs";
-import { lirePolitique } from "./portee";
+import { readPolicy } from "./scope";
 import {
   creerSecret,
   dechiffrerLigne,
@@ -64,7 +64,7 @@ export async function lireSecretMcp(
   const l = await lireLigne(base, p, id);
   if (!duServeur(l, serveur) || l.state !== "active")
     throw new SecretMcpIndisponible("missing", `secret ${id} absent du coffre ou d'un autre serveur`);
-  const politique = lirePolitique(l.policy_json);
+  const politique = readPolicy(l.policy_json);
   if (
     (contexte.routine === true && !politique.routines) ||
     (contexte.sousAgent === true && !politique.subagents)

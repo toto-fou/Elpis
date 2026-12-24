@@ -1,31 +1,31 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/index.ts — point d'entrée de @elpis/sandbox : bac à sable partagé par le core, l'hôte d'outils et les familles d'outils. */
+/** packages/sandbox/src/index.ts — entry point of @elpis/sandbox: sandbox shared by the core, the tool host and the tool families. */
 export * from "./agent";
 export * as bwrap from "./bwrap";
 export * from "./capture";
-export * from "./chargeur-image";
+export * from "./image-loader";
 export * from "./cli";
 export {
-  BAC_A_RELANCER,
+  RESTART_SANDBOX,
   CAPABILITIES,
   ExecError,
   loadAdminConfig,
-  racinePrivee,
-  reglagesBac,
-  resolveNetworkProfileIdReglages,
+  privateRoot,
+  sandboxSettings,
+  resolveNetworkProfileIdFromSettings,
   resolveProfileDomains,
   RUN_SPEC,
-  sandboxAdminConfigDepuis,
+  sandboxAdminConfigFrom,
   UserSandbox,
-} from "./conteneur";
+} from "./container";
 export type {
-  ChargeurImage,
-  ConfigSandbox,
+  ImageLoader,
+  SandboxConfig,
   ExecResult,
-  OptionsExec,
-  OptionsUserSandbox,
-  ResolveurDomaines,
-} from "./conteneur";
+  ExecOptions,
+  UserSandboxOptions,
+  DomainResolver,
+} from "./container";
 export * from "./cycle";
 export { arreterReadinessCache, getReadinessCache, ReadinessCache } from "./disponibilite";
 export * from "./docker";
@@ -34,8 +34,8 @@ export {
   AGENT_MOUNT,
   AGENT_SOCKET,
   agentDir,
-  agentEmpreinte,
-  reglagesMontages,
+  agentFingerprint,
+  mountSettings,
   RELAY_DIR,
   RELAY_MOUNT,
 } from "./montages";
@@ -46,7 +46,7 @@ export {
   browserMounts,
   browserMountSources,
 } from "./browser";
-export { entreePermise, FORMAT_ENTREE, PATH_COMPTE, PREFIXE_NPM, profilFiltre } from "./durcissement";
+export { isEntryAllowed, ENTRY_FORMAT, ACCOUNT_PATH, NPM_PREFIX, filteredProfile } from "./hardening";
 export {
   adressesEpinglables,
   FORMAT_RESEAU,
@@ -59,7 +59,7 @@ export {
   RESEAU_CONFORME,
   resoudreIpv4,
 } from "./reseau";
-export * from "./options-run";
+export * from "./run-options";
 export * from "./suppression";
 export {
   ACCES_GIT,
@@ -94,4 +94,4 @@ export {
   AGENT_RUN_DIR,
   BROWSER_STATES_DIR,
   WORK_SUBDIR,
-} from "./travail";
+} from "./work";

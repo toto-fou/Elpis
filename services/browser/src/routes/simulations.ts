@@ -2,13 +2,13 @@
 /** services/browser/src/routes/simulations.ts — /mock/*: simulated responses for the requests of a session. */
 import type { Application, Request, Response } from "express";
 
-import type { ServiceContext, Session, Simulation } from "../contexte.ts";
+import type { ServiceContext, Session, Simulation } from "../context.ts";
 import { compilerMotif } from "../motif.ts";
-import { intercepteurs } from "../requete.ts";
+import { interceptors } from "../request.ts";
 import { handleExpected, tolerated } from "../best-effort.ts";
 
-/** Body of /mock/add, each field checked by mockValide. */
-interface CorpsMockAjout {
+/** Body of /mock/add, each field checked by validMock. */
+interface MockAddBody {
   url_pattern?: unknown;
   is_regex?: unknown;
   method?: unknown;
@@ -21,23 +21,23 @@ interface CorpsMockAjout {
 }
 
 /** Body of /mock/remove. */
-interface CorpsMockRetrait {
+interface MockRemoveBody {
   url_pattern?: string;
   id?: string;
 }
 
 /** The invalid_mock error of the first invalid field. */
-interface RefusMock {
+interface MockRefusal {
   error: string;
   code: "invalid_mock";
   field: string;
   fix: string;
 }
 
-/** Outcome of mockValide: the checked mock (and a warning), or the error. */
-type MockVerifie =
-  | { erreur: RefusMock; mock?: undefined; warning?: undefined }
-  | { erreur?: undefined; mock: Omit<Simulation, "id" | "created_at">; warning?: string };
+/** Outcome of validMock: the checked mock (and a warning), or the error. */
+type CheckedMock =
+  | { error: MockRefusal; mock?: undefined; warning?: undefined }
+  | { error?: undefined; mock: Omit<Simulation, "id" | "created_at">; warning?: string };
 
 // Registered ONCE per session, at its first mock: adding and removing then only change its list; none applies during a vault login.
 async function ensureMockHandler(session: Session) {
@@ -46,7 +46,7 @@ async function ensureMockHandler(session: Session) {
   session._mocks = session._mocks || [];
   // Use context.route so it covers all pages in the session (incl. new tabs).
   await context.route("**/*", async (route, request) => {
-    if (session._mocksSuspendus) return route.fallback().catch(tolerated("simulations.fallback"));
+    if (session._mocksSuspended) return route.fallback().catch(tolerated("simulations.fallback"));
     const url = request.url();
     const method = request.method();
     const mocks = session._mocks || [];
@@ -80,82 +80,82 @@ async function ensureMockHandler(session: Session) {
   session._mockHandlerRegistered = true;
 }
 
-const METHODES_HTTP = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
-const NOTE_PRIORITE =
+const HTTP_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
+const PRIORITY_NOTE =
   "When several mocks match a request, the first added (still active) wins: add the most specific first, a catch-all last.";
 
 // Checked mock: pattern (substring; regular expression with is_regex, raw or /…/flags), status 100-599, delay, times, method, text body and headers; else the invalid_mock error of the first wrong field.
-function mockValide(b: CorpsMockAjout): MockVerifie {
-  const refus = (champ: string, message: string): MockVerifie => ({
-    erreur: {
+function validMock(b: MockAddBody): CheckedMock {
+  const refusal = (field: string, message: string): CheckedMock => ({
+    error: {
       error: message,
       code: "invalid_mock",
-      field: champ,
+      field,
       fix: "Fix that field and call add again: url_pattern (substring, or regular expression with is_regex=true), status 100-599, delay_ms 0-60000, times -1 (unlimited) or 1 and more.",
     },
   });
-  const entier = (v: unknown, defaut: number): number =>
+  const integer = (v: unknown, fallback: number): number =>
     v === undefined || v === null
-      ? defaut
+      ? fallback
       : (typeof v === "number" || (typeof v === "string" && /^-?\d+$/.test(v.trim()))) &&
           Number.isInteger(Number(v))
         ? Number(v)
         : NaN;
   const {
-    url_pattern: motif,
+    url_pattern: pattern,
     is_regex = false,
     method = "",
     body = "",
     content_type = "application/json",
     headers = {},
   } = b;
-  if (typeof motif !== "string" || !motif)
-    return refus("url_pattern", "url_pattern is required (a non-empty string).");
-  if (typeof is_regex !== "boolean") return refus("is_regex", "is_regex must be true or false.");
+  if (typeof pattern !== "string" || !pattern)
+    return refusal("url_pattern", "url_pattern is required (a non-empty string).");
+  if (typeof is_regex !== "boolean") return refusal("is_regex", "is_regex must be true or false.");
   let re = null;
   if (is_regex) {
-    const delimite = /^\/(.+)\/([a-z]*)$/s.exec(motif);
+    const delimite = /^\/(.+)\/([a-z]*)$/s.exec(pattern);
     try {
-      re = delimite ? compilerMotif(delimite[1]!, delimite[2]!.replace(/[gy]/g, "")) : compilerMotif(motif);
+      re = delimite ? compilerMotif(delimite[1]!, delimite[2]!.replace(/[gy]/g, "")) : compilerMotif(pattern);
     } catch (e) {
-      return refus("url_pattern", `url_pattern is not a valid regular expression: ${(e as Error).message}`);
+      return refusal("url_pattern", `url_pattern is not a valid regular expression: ${(e as Error).message}`);
     }
   }
-  const status = entier(b.status, 200),
-    delai = entier(b.delay_ms, 0),
-    fois = entier(b.times, -1);
+  const status = integer(b.status, 200),
+    delay = integer(b.delay_ms, 0),
+    times = integer(b.times, -1);
   if (!(status >= 100 && status <= 599))
-    return refus(
+    return refusal(
       "status",
       `status must be an HTTP status between 100 and 599 (got ${JSON.stringify(b.status)}).`,
     );
-  if (!(delai >= 0 && delai <= 60000))
-    return refus("delay_ms", `delay_ms must be between 0 and 60000 (got ${JSON.stringify(b.delay_ms)}).`);
-  if (!(fois === -1 || fois >= 1))
-    return refus("times", `times must be -1 (unlimited) or at least 1 (got ${JSON.stringify(b.times)}).`);
-  if (typeof method !== "string" || (method && !METHODES_HTTP.has(method.toUpperCase())))
-    return refus("method", `method must be empty (any) or one of ${[...METHODES_HTTP].join(", ")}.`);
+  if (!(delay >= 0 && delay <= 60000))
+    return refusal("delay_ms", `delay_ms must be between 0 and 60000 (got ${JSON.stringify(b.delay_ms)}).`);
+  if (!(times === -1 || times >= 1))
+    return refusal("times", `times must be -1 (unlimited) or at least 1 (got ${JSON.stringify(b.times)}).`);
+  if (typeof method !== "string" || (method && !HTTP_METHODS.has(method.toUpperCase())))
+    return refusal("method", `method must be empty (any) or one of ${[...HTTP_METHODS].join(", ")}.`);
   if (body !== null && typeof body !== "string")
-    return refus("body", "body must be a string (serialize JSON yourself).");
-  if (typeof content_type !== "string") return refus("content_type", "content_type must be a string.");
+    return refusal("body", "body must be a string (serialize JSON yourself).");
+  if (typeof content_type !== "string") return refusal("content_type", "content_type must be a string.");
   if (
     !headers ||
     typeof headers !== "object" ||
     Array.isArray(headers) ||
     Object.values(headers).some((v) => typeof v !== "string")
   )
-    return refus("headers", "headers must be an object of strings.");
-  const airRegex = !is_regex && /\.[*+]|\\[dwsDWS.?/]|^\^|\$$/.test(motif);
+    return refusal("headers", "headers must be an object of strings.");
+  const airRegex = !is_regex && /\.[*+]|\\[dwsDWS.?/]|^\^|\$$/.test(pattern);
   return {
     mock: {
-      url_pattern: motif,
+      url_pattern: pattern,
       is_regex,
       _re: re,
       status,
       body: body || "",
       content_type,
-      delay_ms: delai,
-      times: fois,
+      delay_ms: delay,
+      times,
       method: method.toUpperCase(),
       headers: headers as Record<string, string>,
     },
@@ -169,14 +169,14 @@ function mockValide(b: CorpsMockAjout): MockVerifie {
 }
 
 export function registerMockRoutes(app: Application, ctx: ServiceContext) {
-  const { getSession } = intercepteurs(ctx);
+  const { getSession } = interceptors(ctx);
   app.post(
     "/mock/add",
     getSession,
-    async (req: Request<CorpsMockAjout>, res: Response): Promise<Response | void> => {
+    async (req: Request<MockAddBody>, res: Response): Promise<Response | void> => {
       try {
-        const v = mockValide(req.body);
-        if (v.erreur) return res.status(400).json(v.erreur);
+        const v = validMock(req.body);
+        if (v.error) return res.status(400).json(v.error);
         await ensureMockHandler(req.session!);
         req.session!._mocks = req.session!._mocks || [];
         const id = `mock_${Math.random().toString(36).substring(2, 10)}`;
@@ -187,7 +187,7 @@ export function registerMockRoutes(app: Application, ctx: ServiceContext) {
           id,
           mocks_count: n,
           is_regex: v.mock.is_regex,
-          ...(n > 1 ? { note: NOTE_PRIORITE } : {}),
+          ...(n > 1 ? { note: PRIORITY_NOTE } : {}),
           ...(v.warning ? { warning: v.warning } : {}),
         });
       } catch (e) {
@@ -208,7 +208,7 @@ export function registerMockRoutes(app: Application, ctx: ServiceContext) {
       method: m.method || "ANY",
       is_regex: !!m.is_regex,
     }));
-    res.json({ count: list.length, mocks: list, precedence: NOTE_PRIORITE });
+    res.json({ count: list.length, mocks: list, precedence: PRIORITY_NOTE });
   });
 
   app.post("/mock/clear", getSession, async (req: Request, res: Response) => {
@@ -217,7 +217,7 @@ export function registerMockRoutes(app: Application, ctx: ServiceContext) {
     res.json({ status: "cleared", removed: n });
   });
 
-  app.post("/mock/remove", getSession, async (req: Request<CorpsMockRetrait>, res: Response) => {
+  app.post("/mock/remove", getSession, async (req: Request<MockRemoveBody>, res: Response) => {
     const { url_pattern, id } = req.body;
     const before = (req.session!._mocks || []).length;
     req.session!._mocks = (req.session!._mocks || []).filter((m) =>

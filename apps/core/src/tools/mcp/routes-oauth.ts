@@ -44,13 +44,13 @@ import {
 import { httpsEnabled, httpsPorts } from "@elpis/config";
 import { isFamilyName } from "@elpis/mcp";
 import type { Dict } from "@elpis/common";
-import { auditRafale, signClaims, texteBorne, urlsafeB64Decode, verifyClaims } from "@elpis/security";
+import { auditRafale, signClaims, boundedText, urlsafeB64Decode, verifyClaims } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { urlDeBase } from "../../accounts/aides";
 import { auditerRefus, auditerRequete, ipDeRequete } from "../../audit-log/auditer";
 import type { Famille } from "../../routes";
-import { utilisateur } from "../../accounts/routes";
+import { requestAccountId } from "../../accounts/routes";
 import {
   analyserRequete,
   corpsLu,
@@ -292,7 +292,7 @@ const ADRESSES_SUIVIES = 1024;
 
 /** Texte venu du client, borné à 100 caractères pour le journal. */
 function borner(v: unknown): string {
-  return texteBorne(strPy(v ?? ""), 100);
+  return boundedText(strPy(v ?? ""), 100);
 }
 
 export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
@@ -768,7 +768,7 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req, rep) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const items = await listGrants(base, uid, instant());
           return reponseJsonPy(
             rep,
@@ -783,7 +783,7 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const { grant_id } = req.params as { grant_id: string };
           const lot = await base.get<{ client_id: string }>(
             "SELECT client_id FROM oauth_tokens WHERE grant_id=? AND user_id=? LIMIT 1",

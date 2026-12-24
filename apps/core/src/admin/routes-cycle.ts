@@ -20,7 +20,7 @@ import {
 } from "../ops/redemarrage";
 import type { ReponseMain, SourceGenerations } from "../ops/redemarrage";
 import type { Famille } from "../routes";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import { HttpError, warnThrottled } from "@elpis/common";
 
 interface DependancesAdminCycle {
@@ -133,7 +133,7 @@ export function creerFamilleAdminCycle(dep: DependancesAdminCycle): Famille {
         processus: ["admin"],
         acces: "admin",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           let resume: Record<string, unknown>;
           try {
             resume = (dep.invaliderCaches ?? invalidateAllModelCaches)();

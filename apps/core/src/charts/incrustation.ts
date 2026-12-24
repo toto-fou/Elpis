@@ -9,7 +9,7 @@ import { getUsernameById } from "@elpis/auth";
 import { estDict, isErrno, isFolderNameAlnum, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
-import { supprimerEntreeSous } from "@elpis/security";
+import { deleteEntryUnder } from "@elpis/security";
 
 import { getChat } from "../chat/stockage";
 import { journal } from "../journal";
@@ -165,7 +165,7 @@ export async function purgerCacheGraphique(nom: string): Promise<void> {
   if (base === null) return;
   if (nomSur(nom) === "guest" && nom !== "guest") return closeSync(base);
   try {
-    await supprimerEntreeSous(sous(base, nomSur(nom)));
+    await deleteEntryUnder(sous(base, nomSur(nom)));
   } finally {
     closeSync(base);
   }

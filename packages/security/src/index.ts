@@ -20,26 +20,26 @@ export { brancherComptes, brancherJournal } from "./ports";
 export type { ComptesEnBase, FabriqueJournal, Journal } from "./ports";
 export { Base64DecodeError, urlsafeB64Decode } from "./base64";
 export {
-  arreterAudit,
+  stopAudit,
   auditCodeExec,
   auditEvent,
   auditLogin,
-  cleAuditCourante,
+  currentAuditKey,
   configureAudit,
   defaultAuditDir,
-  auditCleRequise,
+  auditKeyRequired,
   defaultAuditKeyPath,
-  demarrerAudit,
-  empreinteIdentifiant,
-  etatEcritureAudit,
-  FICHIER_AUDIT,
-  issueParDefaut,
-  JOUR_AUDIT,
-  lireCleAudit,
-  oublierConfigurationAudit,
-  texteBorne,
+  startAudit,
+  identifierFingerprint,
+  auditWriteState,
+  AUDIT_FILE,
+  defaultOutcome,
+  AUDIT_DAY,
+  readAuditKey,
+  forgetAuditConfiguration,
+  boundedText,
 } from "./audit";
-export type { EvenementAudit, IssueAudit, ReglagesAudit } from "./audit";
+export type { AuditEvent, AuditOutcome, AuditSettings } from "./audit";
 export { auditLecture, auditRafale, viderRafalesAudit } from "./audit-agregat";
 export { verifierJournalAudit } from "./audit-verification";
 export type { ResultatVerificationAudit } from "./audit-verification";

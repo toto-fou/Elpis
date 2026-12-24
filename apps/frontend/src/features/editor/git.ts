@@ -15,7 +15,7 @@ import {
   gitStatusResponseSchema,
   gitTreeResponseSchema,
   sandboxReposResponseSchema,
-  schemaReponseDepotsGit,
+  gitConnectorReposResponseSchema,
 } from "@elpis/contracts";
 import type { SandboxGitCommit } from "@elpis/contracts";
 import { t } from "../../platform/i18n";
@@ -187,7 +187,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   }
 
   const gq = (): string => (gitCurrentRepo.value ? "?repo=" + encodeURIComponent(gitCurrentRepo.value) : "");
-  const gqEt = (rest: string): string => {
+  const gqAnd = (rest: string): string => {
     const qp = gq();
     return qp + (qp ? "&" : "?") + rest;
   };
@@ -439,7 +439,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
       const r = await http.request(
         "/api/git/connectors/" + encodeURIComponent(connectorId) + "/repos",
         {},
-        { schema: schemaReponseDepotsGit },
+        { schema: gitConnectorReposResponseSchema },
       );
       if (connectorId !== gitCloneConnectorId.value) return;
       if (r.type === "ok" && r.value.ok) {
@@ -691,7 +691,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     gitMergeBranch.value = branch;
     await runBusy(async () => {
       const r = await http.request(
-        "/api/sandbox/git/merge-preview" + gqEt("branch=" + encodeURIComponent(branch)),
+        "/api/sandbox/git/merge-preview" + gqAnd("branch=" + encodeURIComponent(branch)),
         {},
         { schema: gitMergePreviewResponseSchema },
       );
@@ -819,7 +819,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     if (!gitCurrentRepo.value) return;
     const r = await load(
       "log",
-      "log" + gqEt("n=40"),
+      "log" + gqAnd("n=40"),
       t("editor:git.log_not_refreshed"),
       gitLogResponseSchema,
     );
@@ -835,7 +835,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     const repo = gitCurrentRepo.value;
     await runBusy(async () => {
       const r = await http.request(
-        "/api/sandbox/git/commit-diff" + gqEt("hash=" + encodeURIComponent(hash)),
+        "/api/sandbox/git/commit-diff" + gqAnd("hash=" + encodeURIComponent(hash)),
         {},
         { schema: gitCommitDiffResponseSchema },
       );
@@ -849,7 +849,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
   async function readVersion(hash: string, filePath: string): Promise<string> {
     const r = await http.request(
       "/api/sandbox/git/show-file" +
-        gqEt("hash=" + encodeURIComponent(hash) + "&path=" + encodeURIComponent(filePath)),
+        gqAnd("hash=" + encodeURIComponent(hash) + "&path=" + encodeURIComponent(filePath)),
       {},
       { schema: gitFileResponseSchema },
     );
@@ -965,7 +965,7 @@ export function setupEditorGit(refs: RefsGit, ctx: GitContext, callbacks: GitCal
     gitCommitSuggesting.value = true;
     try {
       const diffRes = await http.request(
-        "/api/sandbox/git/diff" + gqEt("staged=1"),
+        "/api/sandbox/git/diff" + gqAnd("staged=1"),
         {},
         { schema: gitDiffResponseSchema },
       );

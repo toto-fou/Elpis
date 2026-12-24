@@ -20,7 +20,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
 import {
-  avecVerrouEcriture,
+  withWriteLock,
   deleteGlobalSkill,
   deleteLearnedSkill,
   deleteUserSkill,
@@ -34,7 +34,7 @@ import {
   invalidateSkillsScanCache,
   parseTags,
   promoteLearnedSkill,
-  racineSkillsGlobale,
+  globalSkillsRoot,
   resumeSkill,
   saveGlobalSkill,
   saveLearnedSkill,
@@ -51,7 +51,7 @@ import type { SkillSpec } from "./bibliotheque";
 import { estErreurOs, estSous, nomDe, stemDe } from "./chemins";
 import { splitFrontmatter, strFrontmatter, veriteFrontmatter } from "./frontmatter";
 import type { Famille } from "../routes";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import {
   boolParam,
   contentDisposition,
@@ -243,7 +243,7 @@ async function scopeEtDestination(base: Base, uid: number, brut: string): Promis
     throw new HttpError(400, "import vers 'learned' non supporté (scope: user|global)");
   if (scope === "global") {
     await exigerAdmin(base, uid);
-    return [scope, racineSkillsGlobale()];
+    return [scope, globalSkillsRoot()];
   }
   return [scope, await dossierPerso(uid)];
 }
@@ -336,7 +336,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const brut = parametre(req, "scope");
           const scope = brut ? scopeValide(brut) : null;
           const dossier = await userSkillsDir(uid);
@@ -350,7 +350,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const q = parseParams(req, {
             query: { id: textParam(), path: textParam().default("SKILL.md"), scope: textParam().optional() },
           }).query;
@@ -392,7 +392,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const brut = parametre(req, "scope");
           const scope = brut ? scopeValide(brut) : null;
           const ident = (parametre(req, "id") || nomDuChemin(req)).trim();
@@ -407,14 +407,14 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const data = parseBody(req, schemaCorpsSkill);
           const scope = scopeValide(data.scope);
           if (scope !== "user") await exigerAdmin(base, uid);
           const charge = lireCharge(data);
           const slug = slugDe(charge);
           const [dest, name] = await enHttp(400, () =>
-            avecVerrouEcriture(async () => {
+            withWriteLock(async () => {
               invalidateSkillsScanCache();
               if (slug && (await skillExiste(scope, uid, slug)))
                 throw new HttpError(
@@ -434,7 +434,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const corps = parseBody(req, schemaCorpsSkill);
           const ident = trimChars((parametre(req, "id") || nomDuChemin(req)).trim(), "/");
           const feuille = ident.slice(ident.lastIndexOf("/") + 1);
@@ -444,7 +444,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
           const charge = lireCharge(data);
           const nouveau = slugDe(charge);
           const [dest, name] = await enHttp(400, () =>
-            avecVerrouEcriture(async () => {
+            withWriteLock(async () => {
               invalidateSkillsScanCache();
               if (nouveau && nouveau !== slugifyName(feuille) && (await skillExiste(scope, uid, nouveau)))
                 throw new HttpError(
@@ -464,7 +464,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const scope = scopeValide(parametre(req, "scope"));
           const ident = (parametre(req, "id") || nomDuChemin(req)).trim();
           let supprime: boolean;
@@ -499,7 +499,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req, rep) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const formulaire = await lireFormulaire(req);
           const options = optionsImport(req);
           const fichier = parseInput("body", importForm, { file: formulaire.get("file") }).file;
@@ -519,7 +519,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req, rep) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const formulaire = await lireFormulaire(req);
           const options = optionsImport(req);
           const { files, paths } = parseInput("body", folderForm, {
@@ -565,7 +565,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req, rep) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const brut = parametre(req, "scope");
           const ident = (parametre(req, "id") || nomDuChemin(req)).trim();
           const spec = await trouverSpec(ident, uid, brut ? scopeValide(brut) : null);

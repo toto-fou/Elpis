@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/terminal/pty.ts — PTY de l'hôte (terminal/pty.py) : `docker exec -it` du bac du compte sous node-pty, registre par (compte, session), éviction, nettoyage. */
 import {
-  appelDocker,
-  binaireDocker,
+  callDocker,
+  dockerBinary,
   containerName,
   decoderRemplace,
-  entreePermise,
-  FORMAT_ENTREE,
-  PATH_COMPTE,
-  PREFIXE_NPM,
+  isEntryAllowed,
+  ENTRY_FORMAT,
+  ACCOUNT_PATH,
+  NPM_PREFIX,
   racineTravail,
 } from "@elpis/sandbox";
 import { HttpError, isErrno, warnThrottled } from "@elpis/common";
@@ -21,7 +21,7 @@ import type * as NodePtyModule from "node-pty";
 import type { IPty } from "node-pty";
 
 import type { Journal } from "../journal";
-import { bacDuCompteConnu } from "../mcp/espace";
+import { knownAccountSandbox } from "../mcp/space";
 import { redactedCause } from "../redacted-cause";
 
 export const DEFAULT_SID = "default";
@@ -89,9 +89,9 @@ export function construireCommandePty(conteneur: string): string[] {
     "-e",
     "LC_ALL=C.UTF-8",
     "-e",
-    `PATH=${PATH_COMPTE}`,
+    `PATH=${ACCOUNT_PATH}`,
     "-e",
-    `NPM_CONFIG_PREFIX=${PREFIXE_NPM}`,
+    `NPM_CONFIG_PREFIX=${NPM_PREFIX}`,
     "-e",
     "GIT_CONFIG_COUNT=1",
     "-e",
@@ -401,7 +401,7 @@ export class Terminaux {
       victime.tuer();
       this.table.delete(Terminaux.cle(uid, victime.sid));
     }
-    const pty = this.lanceur(binaireDocker(), argv.slice(1), {
+    const pty = this.lanceur(dockerBinary(), argv.slice(1), {
       PATH: PATH_ENFANT,
       TERM: "xterm-256color",
       HOME: "/tmp",
@@ -457,8 +457,8 @@ export class Terminaux {
 /** `docker inspect --format {{.State.Running}}` (5 s) : seul « true » compte ; binaire absent ou délai : arrêté. */
 async function enMarche(conteneur: string): Promise<boolean> {
   try {
-    const r = await appelDocker(["inspect", "--format", "{{.State.Running}}", conteneur], 5_000);
-    return r.code === 0 && decoderRemplace(r.sortie).trim().toLowerCase() === "true";
+    const r = await callDocker(["inspect", "--format", "{{.State.Running}}", conteneur], 5_000);
+    return r.code === 0 && decoderRemplace(r.output).trim().toLowerCase() === "true";
   } catch (e) {
     warnThrottled("terminal: inspecting the container state", redactedCause(e));
     return false;
@@ -467,16 +467,16 @@ async function enMarche(conteneur: string): Promise<boolean> {
 
 /** Conteneur du compte remis à jour des réglages (sudo, profil, protections) avant d'y entrer ; rend le durcissement attendu. */
 async function reconcilierBac(uid: number, username: string): Promise<boolean> {
-  const bac = await bacDuCompteConnu(uid, username);
+  const bac = await knownAccountSandbox(uid, username);
   await bac.ensureRunning();
-  return bac.durci(bac.networkProfile);
+  return bac.hardened(bac.networkProfile);
 }
 
-/** Entrée directe permise dans ce conteneur (`entreePermise` de @elpis/sandbox ; `durci` : no-new-privileges exigé) ; `null` : inspection impossible. */
+/** Entrée directe permise dans ce conteneur (`isEntryAllowed` de @elpis/sandbox ; `durci` : no-new-privileges exigé) ; `null` : inspection impossible. */
 async function entreeSure(conteneur: string, durci: boolean): Promise<boolean | null> {
   try {
-    const r = await appelDocker(["inspect", "--format", FORMAT_ENTREE, conteneur], 5_000);
-    return r.code === 0 ? entreePermise(decoderRemplace(r.sortie), PTY_EXEC_USER, durci) : null;
+    const r = await callDocker(["inspect", "--format", ENTRY_FORMAT, conteneur], 5_000);
+    return r.code === 0 ? isEntryAllowed(decoderRemplace(r.output), PTY_EXEC_USER, durci) : null;
   } catch (e) {
     warnThrottled("terminal: inspecting the container entry rules", redactedCause(e));
     return null;

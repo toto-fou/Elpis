@@ -14,7 +14,7 @@ import {
   texteIp,
   urlsplit,
 } from "@elpis/common";
-import type { AdresseIp, UrlDecoupee } from "@elpis/common";
+import type { AdresseIp, SplitUrl } from "@elpis/common";
 import { INTERNAL_SUFFIXES } from "@elpis/common/repo-url";
 
 import { traceFailure } from "./trace";
@@ -38,22 +38,22 @@ const LOOPBACK_HOSTS: ReadonlySet<string> = new Set([
 export const GIT_REMOTE_SCHEMES: ReadonlySet<string> = new Set(["http", "https", "git"]);
 
 /** Addresses of a host in the order of the system; throws when the name does not resolve. */
-export type Resolveur = (host: string, port: number | null) => Promise<string[]>;
+export type Resolver = (host: string, port: number | null) => Promise<string[]>;
 
 export interface UrlGuardOptions {
   allowSchemes?: Iterable<string>;
   allowHosts?: Iterable<string>;
   criticalOnly?: boolean;
-  resoudre?: Resolveur;
+  resoudre?: Resolver;
 }
 
 /** Addresses of a host name, in the order of the system. */
-export async function resoudreSysteme(host: string): Promise<string[]> {
+export async function resolveSystem(host: string): Promise<string[]> {
   return (await lookup(host, { all: true, order: "verbatim" })).map((r) => r.address);
 }
 
 /** Loopback, link-local (metadata), unspecified or multicast; an embedded IPv4 is judged by its IPv4. */
-export function adresseCritique(ip: AdresseIp): boolean {
+export function criticalAddress(ip: AdresseIp): boolean {
   return estBoucleIp(ip) || estLienLocalIp(ip) || estNonSpecifieeIp(ip) || estMulticastIp(ip);
 }
 
@@ -69,10 +69,10 @@ function embeddedIpv4(ip: AdresseIp): AdresseIp[] {
   return found;
 }
 
-/** Strict: anything not globally routable; `criticalOnly`: `adresseCritique`; either way, an IPv4 carried by the address is judged as an IPv4 address. */
+/** Strict: anything not globally routable; `criticalOnly`: `criticalAddress`; either way, an IPv4 carried by the address is judged as an IPv4 address. */
 function isBlocked(ip: AdresseIp, critical: boolean): boolean {
-  const own = critical ? adresseCritique(ip) : !estGlobaleIp(ip);
-  return own || embeddedIpv4(ip).some((v4) => (critical ? adresseCritique(v4) : !estGlobaleIp(v4)));
+  const own = critical ? criticalAddress(ip) : !estGlobaleIp(ip);
+  return own || embeddedIpv4(ip).some((v4) => (critical ? criticalAddress(v4) : !estGlobaleIp(v4)));
 }
 
 /** Reason for blocking, or `null` when the URL is safe; an unreadable port throws. */
@@ -82,7 +82,7 @@ export async function blockRemoteUrlReason(
 ): Promise<string | null> {
   const u = (url || "").trim();
   if (!u) return "empty_url";
-  let p: UrlDecoupee;
+  let p: SplitUrl;
   try {
     p = urlsplit(u);
   } catch (e) {
@@ -100,9 +100,9 @@ export async function blockRemoteUrlReason(
   }
   if (!host) return "no_host";
   const permitted = new Set([...(options.allowHosts ?? [])].filter(Boolean).map((h) => h.toLowerCase()));
-  const portUrl = port(p);
+  const urlPort = port(p);
   const name = host.includes(":") ? `[${host}]` : host;
-  const candidates = [name, ...(portUrl ? [`${name}:${portUrl}`] : [])];
+  const candidates = [name, ...(urlPort ? [`${name}:${urlPort}`] : [])];
   const allowed = candidates.some((c) => permitted.has(c));
   const schemes = new Set([...(options.allowSchemes ?? ["https"])].map((s) => s.toLowerCase()));
   if (allowed) for (const s of GIT_REMOTE_SCHEMES) schemes.add(s);
@@ -118,7 +118,7 @@ export async function blockRemoteUrlReason(
   }
   let addresses: string[];
   try {
-    addresses = await (options.resoudre ?? resoudreSysteme)(host, portUrl || null);
+    addresses = await (options.resoudre ?? resolveSystem)(host, urlPort || null);
   } catch (e) {
     traceFailure("ssrf: host resolution failed", e, isResolutionFailure);
     return "unresolvable_host";

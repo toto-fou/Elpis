@@ -1,36 +1,36 @@
 // SPDX-License-Identifier: MIT
 /** packages/contracts/src/rest/routes/admin-securite.ts — REST route contracts of the admin-securite domain. */
-import * as adminSecurite from "../admin-securite";
+import * as adminSecurity from "../admin-securite";
 import { c } from "../contrat";
 import type { ContratRoute } from "../contrat";
 
 export const routes: readonly ContratRoute[] = [
-  c("admin-securite", "GET", "/api/admin/security/sessions", adminSecurite.schemaReponseSessionsConsole),
+  c("admin-securite", "GET", "/api/admin/security/sessions", adminSecurity.schemaConsoleSessionsResponse),
   c(
     "admin-securite",
     "POST",
     "/api/admin/security/sessions/revoke-all",
-    adminSecurite.schemaReponseRevocationGlobale,
+    adminSecurity.schemaGlobalRevocationResponse,
   ),
   c(
     "admin-securite",
     "POST",
     "/api/admin/security/sessions/revoke-user/:user_id",
-    adminSecurite.schemaReponseRevocationCompte,
+    adminSecurity.schemaAccountRevocationResponse,
   ),
-  c("admin-securite", "GET", "/api/admin/security/https", adminSecurite.schemaReponseEtatHttps),
+  c("admin-securite", "GET", "/api/admin/security/https", adminSecurity.schemaHttpsStatusResponse),
   c(
     "admin-securite",
     "POST",
     "/api/admin/security/https",
-    adminSecurite.schemaReponseBasculeHttps,
-    adminSecurite.schemaCorpsHttps,
+    adminSecurity.schemaHttpsToggleResponse,
+    adminSecurity.schemaHttpsBody,
   ),
   c(
     "admin-securite",
     "POST",
     "/api/admin/security/listen",
-    adminSecurite.schemaReponseEcoute,
-    adminSecurite.schemaCorpsEcoute,
+    adminSecurity.schemaListenResponse,
+    adminSecurity.schemaListenBody,
   ),
 ];

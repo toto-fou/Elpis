@@ -2,8 +2,8 @@
 /** apps/core/src/audit-log/auditer.ts — journal de sécurité d'une requête : compte et IP du client (X-Forwarded-For lu de droite à gauche, mandataires de confiance sautés), refus répétés agrégés par source et route, lectures d'un admin dédupliquées à part. */
 import { ipDuClient } from "@elpis/auth";
 import type { MotifRefus } from "@elpis/auth";
-import { auditEvent, auditLecture, auditRafale, texteBorne } from "@elpis/security";
-import type { IssueAudit } from "@elpis/security";
+import { auditEvent, auditLecture, auditRafale, boundedText } from "@elpis/security";
+import type { AuditOutcome } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
 const SANS_ROUTE = "(no route)";
@@ -15,7 +15,7 @@ export function ipDeRequete(req: FastifyRequest): string {
 }
 
 interface OptionsAuditRequete {
-  issue?: IssueAudit;
+  issue?: AuditOutcome;
   /** Compte à inscrire quand la requête n'en porte pas encore (connexion, déconnexion). */
   userId?: number | null;
   username?: string | null;
@@ -76,7 +76,7 @@ export function auditerRefus(
     details: {
       method: req.method,
       route,
-      ...(motif === undefined ? { path: texteBorne(req.url.split("?")[0] ?? "", 200) } : {}),
+      ...(motif === undefined ? { path: boundedText(req.url.split("?")[0] ?? "", 200) } : {}),
       ...details,
     },
   });

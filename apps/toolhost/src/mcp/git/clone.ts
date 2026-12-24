@@ -4,7 +4,7 @@ import type { Dict } from "@elpis/common";
 import { AgentError } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
-import { agentEnAnglais, strErreurAnglais } from "../anglais";
+import { agentErrorText, errorTextInEnglish } from "../english";
 import {
   containerCwd,
   gitError,
@@ -71,7 +71,7 @@ export async function gitClone(c: GitAccount, a: CloneRequest): Promise<Dict> {
         : gitError("path_exists", `${dest} already exists. Pick a different folder or clean up first.`);
     const args = cloneArgs(url, rel, { branch: a.branch && validBranch(a.branch), depth: a.depth });
     if (a.dry_run) return ok({ dry_run: true, would_run: ["git", ...args], would_create: containerCwd(rel) });
-    const lookalike = await c.space.jumeauUnicode(rel);
+    const lookalike = await c.space.unicodeTwin(rel);
     const r = await runGitNetwork(c, "", args, { url, timeout: gitSettings.cloneTimeoutS });
     if (!succeeded(r)) {
       await removeFailedClone(c.space, rel);
@@ -98,7 +98,7 @@ export async function gitClone(c: GitAccount, a: CloneRequest): Promise<Dict> {
     });
   } catch (e) {
     if (e instanceof ToolRefusal) return gitError(e.message);
-    if (e instanceof AgentError) return gitError(e.code, agentEnAnglais(e.code, e.message));
-    return gitError(`unexpected: ${strErreurAnglais(e)}`);
+    if (e instanceof AgentError) return gitError(e.code, agentErrorText(e.code, e.message));
+    return gitError(`unexpected: ${errorTextInEnglish(e)}`);
   }
 }

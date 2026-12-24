@@ -40,7 +40,7 @@ import type { Routine } from "./rows-schema";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { builtinEngine } from "../llm/moteurs";
 import { refusDeCle } from "../secrets/erreurs";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 
 interface RoutinesDeps {
@@ -129,7 +129,7 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
     nom: "routines",
     routes: [
       route("GET", "/api/routines", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const policy = routinesPolicy();
         return {
           items: await listRoutines(base, uid),
@@ -141,18 +141,18 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
         };
       }),
       route("POST", "/api/routines", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         await requireAllowed(uid);
         const p = await buildRoutineFields(base, parseBody(req, routineBodySchema), uid);
         return { id: await createRoutine(base, uid, p), ok: true };
       }),
       route("GET", "/api/routines/:routine_id", async (req) => {
         const rid = routineIdOf(req);
-        return requireRoutine(rid, utilisateur(req));
+        return requireRoutine(rid, requestAccountId(req));
       }),
       route("PUT", "/api/routines/:routine_id", async (req) => {
         const rid = routineIdOf(req);
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         await requireAllowed(uid);
         const fields = await changedFields(base, parseBody(req, routineUpdateBodySchema), uid, rid);
         if (!(await updateRoutine(base, rid, uid, fields))) throw new HttpError(404, NOT_FOUND);
@@ -161,26 +161,26 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
       }),
       route("POST", "/api/routines/:routine_id/enable", async (req) => {
         const rid = routineIdOf(req);
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         await requireAllowed(uid);
         if (!(await setRoutineEnabled(base, rid, uid, true))) throw new HttpError(404, NOT_FOUND);
         return { ok: true, enabled: true };
       }),
       route("POST", "/api/routines/:routine_id/disable", async (req) => {
         const rid = routineIdOf(req);
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         if (!(await setRoutineEnabled(base, rid, uid, false))) throw new HttpError(404, NOT_FOUND);
         await scheduler.stopRoutine(uid, rid);
         return { ok: true, enabled: false };
       }),
       route("DELETE", "/api/routines/:routine_id", async (req) => {
         const rid = routineIdOf(req);
-        if (!(await deleteRoutine(base, rid, utilisateur(req)))) throw new HttpError(404, NOT_FOUND);
+        if (!(await deleteRoutine(base, rid, requestAccountId(req)))) throw new HttpError(404, NOT_FOUND);
         return { ok: true };
       }),
       route("POST", "/api/routines/:routine_id/run-now", async (req) => {
         const rid = routineIdOf(req);
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const r = await requireRoutine(rid, uid);
         if (!r.enabled) throw new HttpError(400, "Routine désactivée — réactivez-la pour l'exécuter");
         await requireAllowed(uid);
@@ -201,7 +201,7 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
           path: { routine_id: intParam() },
           query: { limit: intParam().default(50), offset: intParam().default(0) },
         });
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         await requireRoutine(path.routine_id, uid);
         return {
           items: await listRuns(base, path.routine_id, uid, { limit: query.limit, offset: query.offset }),
@@ -209,7 +209,7 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
       }),
       route("POST", "/api/routines/:routine_id/runs/:run_id/stop", async (req) => {
         const { path } = parseParams(req, { path: { routine_id: intParam(), run_id: intParam() } });
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const rid = path.routine_id;
         await requireRoutine(rid, uid);
         const run = await getRun(base, path.run_id, uid);
@@ -219,7 +219,7 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
       }),
       route("POST", "/api/routines/:routine_id/webhook/rotate", async (req) => {
         const rid = routineIdOf(req);
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         await requireRoutine(rid, uid);
         await requireAllowed(uid);
         if (!routinesPolicy().publicWebhooks) throw new HttpError(403, WEBHOOKS_OFF);
@@ -240,7 +240,7 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
       }),
       route("POST", "/api/routines/:routine_id/webhook/disable", async (req) => {
         const rid = routineIdOf(req);
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         await requireRoutine(rid, uid);
         if (!(await setRoutineWebhook(base, rid, uid, { enabled: false })))
           throw new HttpError(404, NOT_FOUND);
@@ -248,7 +248,7 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
       }),
       route("POST", "/api/routines/:routine_id/webhook/filter", async (req) => {
         const rid = routineIdOf(req);
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         await requireRoutine(rid, uid);
         const flt = webhookFilter(parseBody(req, webhookFilterBodySchema));
         if (!(await setRoutineWebhook(base, rid, uid, { filter: flt }))) throw new HttpError(404, NOT_FOUND);

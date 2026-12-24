@@ -6,7 +6,7 @@ import type { Base } from "@elpis/db";
 import type { Extension } from "./app";
 import type { CycleDeVie } from "./cycle";
 import type { Evenements } from "./events";
-import type { OptionsSortant } from "./identity/sortant";
+import type { OutboundOptions } from "./identity/outbound";
 import type { lecteurActifs } from "./identity/fraicheur";
 import type { ServiceJobs } from "./jobs/service";
 import type { Journal } from "./journal";
@@ -19,7 +19,7 @@ export interface OptionsComposition {
   /** Process lifecycle: stopping streams, main fingerprint, relay closing; absent, a lifecycle that never starts. */
   readonly cycle?: CycleDeVie;
   /** Resolution, judge and authorities of the SSO outbound client; tests slip in a fake provider. */
-  readonly sortantOidc?: OptionsSortant;
+  readonly oidcOutbound?: OutboundOptions;
   /** Modules to compose; absent, the core modules of `modules.ts`. */
   readonly modules?: readonly CoreModule[];
 }

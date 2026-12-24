@@ -8,8 +8,8 @@ import { pathToFileURL } from "node:url";
 import { chromium, type Page } from "playwright-core";
 
 import { SCRIPT_CURSEUR, deplacer, pause } from "./curseur.mts";
-import { MODELE } from "./moteur.mts";
-import { COMPTE, demarrerInstance, RACINE, URL_MAIN, type OptionsInstance } from "./instance.mts";
+import { MODEL } from "./engine.mts";
+import { ACCOUNT, startInstance, ROOT, MAIN_URL, type InstanceOptions } from "./instance.mts";
 
 const LARGEUR = 1440;
 const HAUTEUR = 900;
@@ -125,7 +125,7 @@ async function filmer(
   brut: string,
 ): Promise<void> {
   // Fenêtre d'application (--app) : ni onglets ni barre d'adresse ; profil jetable sous .instance/.
-  const ctx = await chromium.launchPersistentContext(path.join(RACINE, "chromium"), {
+  const ctx = await chromium.launchPersistentContext(path.join(ROOT, "chromium"), {
     headless: false,
     viewport: null,
     env: {
@@ -134,7 +134,7 @@ async function filmer(
     },
     args: [
       "--ozone-platform=x11",
-      `--app=${URL_MAIN}/`,
+      `--app=${MAIN_URL}/`,
       `--window-size=${LARGEUR},${HAUTEUR}`,
       "--window-position=0,0",
       "--force-device-scale-factor=1",
@@ -144,10 +144,10 @@ async function filmer(
   });
   try {
     await ctx.addInitScript(SCRIPT_CURSEUR);
-    const r = await ctx.request.post(`${URL_MAIN}/api/login-lite`, { data: COMPTE });
+    const r = await ctx.request.post(`${MAIN_URL}/api/login-lite`, { data: ACCOUNT });
     if (!r.ok()) throw new Error(`connexion : ${r.status()}`);
     const page = ctx.pages()[0] ?? (await ctx.newPage());
-    await page.goto(`${URL_MAIN}/`);
+    await page.goto(`${MAIN_URL}/`);
     const taille = await page.evaluate(() => [innerWidth, innerHeight]);
     if (taille[0] !== LARGEUR || taille[1] !== HAUTEUR)
       throw new Error(`fenêtre ${taille.join("x")}, attendu ${LARGEUR}x${HAUTEUR}`);
@@ -155,7 +155,7 @@ async function filmer(
     for (let essai = 0; ; essai++) {
       await page.locator("textarea").first().waitFor();
       try {
-        await page.locator(`button[title='${MODELE}']`).waitFor({ timeout: 10_000 });
+        await page.locator(`button[title='${MODEL}']`).waitFor({ timeout: 10_000 });
         break;
       } catch (e) {
         if (essai >= 2) throw e;
@@ -187,7 +187,7 @@ async function main(): Promise<void> {
   const scene = (await import(pathToFileURL(fichierScene).href)) as {
     jouer(page: Page): Promise<void>;
     avant?(page: Page): Promise<void>;
-  } & OptionsInstance;
+  } & InstanceOptions;
   // Écran plus grand que la fenêtre : à taille égale, X la rogne d'un pixel.
   const xvfb = spawn(
     "Xvfb",
@@ -197,11 +197,11 @@ async function main(): Promise<void> {
   const brut = path.join(SORTIE, `${nom}-brut.mkv`);
   try {
     await attendreFichier(`/tmp/.X11-unix/X${ECRAN.slice(1)}`);
-    const instance = await demarrerInstance(fichierScene, scene);
+    const instance = await startInstance(fichierScene, scene);
     try {
       await filmer(scene, brut);
     } finally {
-      await instance.arreter();
+      await instance.stop();
     }
   } finally {
     xvfb.kill();

@@ -18,7 +18,7 @@ import type { LigneRattachementPrepare, RaisonRefusPrepare } from "../identity/r
 import type { Fournisseur } from "../identity/reglages";
 import type { Journal } from "../journal";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 
 interface DependancesAdminRattachement {
@@ -62,7 +62,7 @@ export function creerFamilleAdminRattachement(dep: DependancesAdminRattachement)
     parseParams(req, { path: { id: textParam() } }).path.id;
 
   async function detacherCompte(req: FastifyRequest): Promise<unknown> {
-    const operateur = utilisateur(req);
+    const operateur = requestAccountId(req);
     const cible = parseParams(req, { path: { target_id: intParam() } }).path.target_id;
     const { new_password: motDePasse } = parseBody(req, schemaCorpsDetachement);
     if (cible === operateur) throw new HttpError(400, "Vous ne pouvez pas détacher votre propre compte.");
@@ -115,7 +115,7 @@ export function creerFamilleAdminRattachement(dep: DependancesAdminRattachement)
     const corps = parseBody(req, schemaCorpsRattachementPrepare);
     const attendu = attenduValide(corps.expected);
     if (attendu === null) throw new HttpError(400, REQUETE_INVALIDE);
-    const operateur = utilisateur(req);
+    const operateur = requestAccountId(req);
     const t = maintenant();
     const r = await base.ecriture((x) =>
       preparerRattachement(x, {
@@ -164,7 +164,7 @@ export function creerFamilleAdminRattachement(dep: DependancesAdminRattachement)
     auditer(req, "auth.prelink.delete", {
       target_user_id: cible,
       provider_id: id,
-      by: `admin:${utilisateur(req)}`,
+      by: `admin:${requestAccountId(req)}`,
     });
     return { ok: true };
   }

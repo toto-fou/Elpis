@@ -16,7 +16,7 @@ import { dirname, isAbsolute, join } from "node:path";
 
 import { avecVerrouSync } from "@elpis/locks";
 
-import { identifiantCle } from "./audit";
+import { keyId } from "./audit";
 import { fsyncDirectory } from "./fsync-directory";
 import { journalDe } from "./ports";
 
@@ -101,7 +101,7 @@ export function validerCleCoffre(texte: string): { octets: Buffer; kid: string }
   if (octets === null) return { motif: ATTENDU };
   const premier = octets[0];
   if (octets.every((o) => o === premier)) return { motif: "clé dégénérée (un seul octet répété)" };
-  return { octets, kid: identifiantCle(octets) };
+  return { octets, kid: keyId(octets) };
 }
 
 /** Octets d'une clé valide (`validerCleCoffre`), `null` sinon. */
@@ -111,7 +111,7 @@ export function octetsCleCoffre(texte: string): Buffer | null {
 }
 
 function cleDe(octets: Buffer, source: SourceCleCoffre, chemin: string | null): CleCoffre {
-  return { cle: createSecretKey(octets), kid: identifiantCle(octets), source, chemin };
+  return { cle: createSecretKey(octets), kid: keyId(octets), source, chemin };
 }
 
 function codeErreur(e: unknown): unknown {

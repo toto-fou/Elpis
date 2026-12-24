@@ -13,7 +13,7 @@ import { pythonInterpreter } from "@elpis/mcp";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
-import { reponseJson } from "./commun";
+import { jsonReply } from "./common";
 import { nomDe } from "./lecture";
 import { parseRuffDiagnostics } from "./ruff-schema";
 import { warnUnlessAbsent } from "../redacted-cause";
@@ -132,7 +132,7 @@ async function formater(q: FastifyRequest): Promise<Dict> {
 
 export function routesOutils(): DefinitionRoute[] {
   return [
-    route("/api/sandbox/lint", async (q, r) => reponseJson(r, await analyser(q))),
-    route("/api/sandbox/format", async (q, r) => reponseJson(r, await formater(q))),
+    route("/api/sandbox/lint", async (q, r) => jsonReply(r, await analyser(q))),
+    route("/api/sandbox/format", async (q, r) => jsonReply(r, await formater(q))),
   ];
 }

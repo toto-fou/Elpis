@@ -80,7 +80,7 @@ now knows `task` only through its own bound (`bornesDuLot`) and the refusal of a
   the administrator forbids it (Admin console › Subagents › Browser, `agents.user_browser_session_allowed`);
   read at launch, kept on resume, prohibition reread at each launch. Isolation is
   enforced by the tool host: it talks to the browser service of the account's sandbox under a **derived owner**
-  (`pwOwnerEnfant`, prefix `s_`, `proprietaireDe` in `apps/toolhost/src/mcp/browser/appel.ts`);
+  (`pwOwnerEnfant`, prefix `s_`, `proprietaireDe` in `apps/toolhost/src/mcp/browser/call.ts`);
   `pwOwner` reserves this namespace (`[sur]_` + 32 hex is itself hashed into `r_…`). Quotas, per sandbox service:
   `MAX_SESSIONS_PER_OWNER` (3) per owner, `MAX_SESSIONS_PER_GROUP` (4) for the
   account and its children, one place of which stays with the account (`childSlots`); at the cap, the requester's

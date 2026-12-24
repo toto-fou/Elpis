@@ -7,7 +7,7 @@ import type { Dict } from "@elpis/common";
 import { forgeOfHost, readRepoUrl, webAddress } from "@elpis/common/repo-url";
 import type { Base } from "@elpis/db";
 import { GIT_REMOTE_SCHEMES } from "@elpis/security";
-import type { Resolveur } from "@elpis/security";
+import type { Resolver } from "@elpis/security";
 
 import { resolveGitCredential } from "./connectors";
 import type { GitContext, GitCredential } from "./connectors";
@@ -44,7 +44,7 @@ export async function openPrForHost(
   o: {
     /** Token read from the vault: actor and conversation of the signed envelope. */
     readonly context: GitContext;
-    readonly resoudre?: Resolveur;
+    readonly resolve?: Resolver;
     readonly report?: (e: unknown) => void;
     readonly deadlineMs?: number;
   },
@@ -82,18 +82,18 @@ export async function openPrForHost(
     if (address.path === null || names.length === 0 || (names.length > 1 && type !== "gitlab"))
       return { ...unsafe, fallback_url: fallback };
     const allowed = [host];
-    const resolution = o.resoudre ? { resoudre: o.resoudre } : {};
+    const resolution = o.resolve ? { resolve: o.resolve } : {};
     const verdict = await gitGuard(apiBase, {
       allowSchemes: GIT_REMOTE_SCHEMES,
       allowHosts: allowed,
       criticalOnly: true,
       ...resolution,
     });
-    if (verdict.motif)
+    if (verdict.reason)
       return {
         outcome: "blocked_api_base",
         api_base: withoutCredentials(apiBase),
-        reason: verdict.motif,
+        reason: verdict.reason,
         fallback_url: fallback,
       };
     const http: Http = (url, a) =>

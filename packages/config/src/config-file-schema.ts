@@ -4,7 +4,7 @@ import { decimalFromText, integerFromText, trimWhiteSpace } from "@elpis/common"
 import { DEFAULT_INSTANCE_LANGUAGE, INSTANCE_LANGUAGE_CODES } from "@elpis/i18n";
 import { z } from "zod";
 
-import { gelerProfond } from "./brut";
+import { deepFreeze } from "./raw";
 
 /** Configuration text read as a boolean, trimmed and in any case: the words `deploy/configure.py` `as_bool` accepts, and their opposites. */
 const BOOLEAN_WORDS: ReadonlyMap<string, boolean> = new Map([
@@ -144,7 +144,7 @@ export function int(fallback: number) {
   return z.preprocess(absentWhenUnset, INTEGER_FORMS.default(fallback));
 }
 
-/** Integer whose default follows other settings: `null` when unset, resolved by `calculerReglages`. */
+/** Integer whose default follows other settings: `null` when unset, resolved by `computeSettings`. */
 export function intOrUnset() {
   return z.preprocess(absentWhenUnset, INTEGER_FORMS.nullable().default(null));
 }
@@ -158,7 +158,7 @@ function text(fallback: string) {
   return z.preprocess(absentWhenUnset, TEXT_FORM.default(fallback));
 }
 
-/** Text whose default follows other settings or the filesystem: `null` when unset, resolved by `calculerReglages`. */
+/** Text whose default follows other settings or the filesystem: `null` when unset, resolved by `computeSettings`. */
 export function textOrUnset() {
   return z.preprocess(absentWhenUnset, TEXT_FORM.nullable().default(null));
 }
@@ -689,7 +689,7 @@ const maintenance = section({
   hour: int(6),
 });
 
-/** Remote backup target and schedule; clamps and trims are applied by the reader (`ops/sauvegarde-distante.ts`). */
+/** Remote backup target and schedule; clamps and trims are applied by the reader (`ops/remote-backup.ts`). */
 const backupRemote = section({
   /** Sending is on: an unreadable value keeps it off. */
   enabled: guardFlag(false, false),
@@ -1101,7 +1101,7 @@ export function parseJsonFile<S extends z.ZodObject>(
   }
   fallbacks.push(...prototypeKeys(input, schema, []));
   const first = schema.safeParse(input);
-  if (first.success) return { file: gelerProfond(first.data), fallbacks };
+  if (first.success) return { file: deepFreeze(first.data), fallbacks };
   const copy = isPlainObject(input) ? input : {};
   for (const issue of first.error.issues) {
     const replacement = replacementOf(issue);
@@ -1114,7 +1114,7 @@ export function parseJsonFile<S extends z.ZodObject>(
     replaceAt(copy, issue.path, (replacement ?? restrictive)?.value ?? null);
   }
   const second = schema.safeParse(copy);
-  if (second.success) return { file: gelerProfond(second.data), fallbacks };
+  if (second.success) return { file: deepFreeze(second.data), fallbacks };
   throw new Error(
     `[config] ${name} schema: ${declaredPath(schema, second.error.issues[0]?.path ?? [])} still fails after its fallback`,
   );

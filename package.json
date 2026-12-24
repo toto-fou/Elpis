@@ -1,6 +1,6 @@
 {
   "name": "elpis-workspace",
-  "version": "0.4.14",
+  "version": "0.4.15",
   "private": true,
   "description": "Elpis TypeScript workspace (core, tool host, shared packages, frontend)",
   "license": "MIT",

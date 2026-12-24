@@ -6,6 +6,16 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.15 — 2026-12-24
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.** The agent of each sandbox restarts once, at its next use, because its code changed.
+
+### Changed
+
+- **Code in English**: comments, identifiers and file names of the data, browser, Git, sandbox, tool host and core files reworked in 0.4.8. Messages, stored keys, REST fields, tool names and commands keep their names, so nothing changes in use; the messages shown to users stay in French until the server catalogues.
+
 ## 0.4.14 — 2026-12-24
 
 ### Upgrading

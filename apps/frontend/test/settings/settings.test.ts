@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/settings/reglages.test.ts — surface plate de `setupSettings` : toutes les clés de l'ancien `setupSettings`, document complété de ses défauts, enregistrement ciblé et instantané. */
+/** apps/frontend/test/settings/settings.test.ts — flat surface of `setupSettings`: every key of the former one, document completed with defaults, targeted save and snapshot. */
 import { nextTick, ref } from "vue";
 import * as Vue from "vue";
 import { describe, expect, it } from "vitest";
@@ -10,7 +10,7 @@ import type { SettingsContext, SettingsRefs, AppSettings } from "../../src/featu
 import { HttpClient } from "../../src/platform/http/client";
 import { json } from "../aides";
 
-const CLES_ANCIENNE_SURFACE = [
+const FORMER_SURFACE_KEYS = [
   "persistAgentsEnabled",
   "persistLiveShell",
   "persistCompressionEnabled",
@@ -140,7 +140,10 @@ const CLES_ANCIENNE_SURFACE = [
   "mcpApplyTemplate",
   "mcpSetType",
   "mcpSetScope",
-  "mcpClearError",
+  "mcpSetUrl",
+  "mcpSetName",
+  "mcpPlaceholderLeft",
+  "mcpInactive",
   "mcpSave",
   "mcpRunTest",
   "mcpRequestDelete",
@@ -223,14 +226,14 @@ const CLES_ANCIENNE_SURFACE = [
   "restartSandboxContainer",
 ] as const;
 
-function monter(route: (url: string, init?: RequestInit) => Response) {
-  const appels: { url: string; methode: string; corps: string; brut?: unknown }[] = [];
-  const fetchFaux = (url: string, init?: RequestInit): Promise<Response> => {
-    appels.push({
+function mount(route: (url: string, init?: RequestInit) => Response) {
+  const calls: { url: string; method: string; body: string; raw?: unknown }[] = [];
+  const fakeFetch = (url: string, init?: RequestInit): Promise<Response> => {
+    calls.push({
       url,
-      methode: init?.method ?? "GET",
-      corps: typeof init?.body === "string" ? init.body : "",
-      brut: init?.body,
+      method: init?.method ?? "GET",
+      body: typeof init?.body === "string" ? init.body : "",
+      raw: init?.body,
     });
     return Promise.resolve(route(url, init));
   };
@@ -243,7 +246,7 @@ function monter(route: (url: string, init?: RequestInit) => Response) {
     inputMessage: ref(""),
     inputRef: ref(null),
   };
-  const http = new HttpClient(new SessionManager(), fetchFaux);
+  const http = new HttpClient(new SessionManager(), fakeFetch);
   const ctx: SettingsContext = {
     showToast: (m) => toasts.push(m),
     http,
@@ -251,26 +254,26 @@ function monter(route: (url: string, init?: RequestInit) => Response) {
     openPrompt: () => Promise.resolve(null),
   };
   const R = setupSettings(Vue, refs, ctx, http);
-  return { R, appels, toasts, settings, user: refs.user };
+  return { R, calls, toasts, settings, user: refs.user };
 }
 
-/** Champ fichier portant `fichier`, comme le `<input type="file">` de Paramètres › Profil. */
-function champFichier(fichier: File): Event {
-  const champ = document.createElement("input");
-  champ.type = "file";
-  Object.defineProperty(champ, "files", { value: [fichier] });
-  return { target: champ } as unknown as Event;
+/** File input holding `file`, like the `<input type="file">` of Settings › Profile. */
+function fileInput(file: File): Event {
+  const input = document.createElement("input");
+  input.type = "file";
+  Object.defineProperty(input, "files", { value: [file] });
+  return { target: input } as unknown as Event;
 }
 
 describe("setupSettings", () => {
-  it("expose toutes les clés de l'ancienne surface de setupSettings", () => {
-    const { R } = monter(() => json({}));
-    const absentes = CLES_ANCIENNE_SURFACE.filter((k) => !(k in R));
-    expect(absentes).toEqual([]);
+  it("exposes every key of the former setupSettings surface", () => {
+    const { R } = mount(() => json({}));
+    const missing = FORMER_SURFACE_KEYS.filter((k) => !(k in R));
+    expect(missing).toEqual([]);
   });
 
   it("desktop machines: on the surface, forgotten when the account changes", async () => {
-    const { R, user } = monter((url) =>
+    const { R, user } = mount((url) =>
       url === "/api/desktop/targets"
         ? json({ targets: [{ name: "vm1", os: "linux", default: true }], count: 1 })
         : json({ target: "vm1" }),
@@ -282,8 +285,8 @@ describe("setupSettings", () => {
     expect([R.desktopTargets.value.length, R.desktopActiveTarget.value]).toEqual([0, ""]);
   });
 
-  it("complète les défauts au chargement et leur applique le défaut serveur", async () => {
-    const { R, settings } = monter((url) =>
+  it("completes the defaults on load and applies the server default", async () => {
+    const { R, settings } = mount((url) =>
       url === "/api/settings" ? json({ assistant_name: "Zoe" }) : json({}),
     );
     await R.loadSettingsData();
@@ -298,55 +301,53 @@ describe("setupSettings", () => {
     });
   });
 
-  it("réveil par les tâches de fond : actif par défaut, l'interrupteur n'envoie que jobs_wake", async () => {
-    const { R, appels, settings } = monter((url) =>
-      url === "/api/settings" ? json({}) : json({ ok: true }),
-    );
+  it("wake by background jobs: on by default, the switch sends only jobs_wake", async () => {
+    const { R, calls, settings } = mount((url) => (url === "/api/settings" ? json({}) : json({ ok: true })));
     await R.loadSettingsData();
     expect(settings.value.jobs_wake).toBe(true);
     settings.value.jobs_wake = false;
     await R.persistJobsWake();
-    const put = appels.filter((a) => a.methode === "PUT").at(-1);
-    expect(JSON.parse(put?.corps ?? "{}")).toEqual({ jobs_wake: false });
+    const put = calls.filter((a) => a.method === "PUT").at(-1);
+    expect(JSON.parse(put?.body ?? "{}")).toEqual({ jobs_wake: false });
   });
 
-  it("une écriture ciblée n'envoie que ses clés, met l'instantané à jour et rejoue le retour arrière en cas d'échec", async () => {
-    let refuser = false;
-    const { R, appels, settings, toasts } = monter((url, init) => {
+  it("a targeted write sends only its keys, updates the snapshot and rolls back on failure", async () => {
+    let refuse = false;
+    const { R, calls, settings, toasts } = mount((url, init) => {
       if (url === "/api/settings" && init?.method === "PUT")
-        return refuser ? json({ detail: "non" }, 500) : json({ ok: true });
+        return refuse ? json({ detail: "no" }, 500) : json({ ok: true });
       if (url === "/api/settings") return json({ skin: "elpis" });
       return json({});
     });
     await R.loadSettingsData();
     await R.openSettings();
     expect(R.settingsDirty.value).toBe(false);
-    expect(await R.setAppSkin("inconnu")).toBe(false);
-    refuser = true;
+    expect(await R.setAppSkin("unknown")).toBe(false);
+    refuse = true;
     expect(await R.setThemeMode("dark")).toBe(false);
     expect(settings.value.dark_mode).toBe(false);
     expect(toasts.at(-1)).toContain("demandez à votre administrateur");
-    refuser = false;
+    refuse = false;
     expect(await R.setThemeMode("dark")).toBe(true);
-    const put = appels.filter((a) => a.methode === "PUT").at(-1);
-    expect(JSON.parse(put?.corps ?? "{}")).toEqual({ dark_mode: true, dark_mode_auto: false });
+    const put = calls.filter((a) => a.method === "PUT").at(-1);
+    expect(JSON.parse(put?.body ?? "{}")).toEqual({ dark_mode: true, dark_mode_auto: false });
     await nextTick();
     expect(R.settingsDirty.value).toBe(false);
   });
 
-  it("après « Ajouter » un serveur MCP perso, la liste relue du core remplace les secrets saisis", async () => {
-    let stockes: Record<string, unknown>[] = [];
-    let relectureKo = false;
-    const { R, appels, settings } = monter((url, init) => {
+  it("after adding a personal MCP server, the list reread from the core replaces the typed secrets", async () => {
+    let stored: Record<string, unknown>[] = [];
+    let rereadDown = false;
+    const { R, calls, settings } = mount((url, init) => {
       if (url !== "/api/settings") return json({});
       if (init?.method === "PUT") {
-        const corps = JSON.parse(String(init.body)) as { mcp_servers?: Record<string, unknown>[] };
-        if (corps.mcp_servers) stockes = corps.mcp_servers;
+        const body = JSON.parse(String(init.body)) as { mcp_servers?: Record<string, unknown>[] };
+        if (body.mcp_servers) stored = body.mcp_servers;
         return json({ ok: true });
       }
-      if (relectureKo) return json({ detail: "non" }, 500);
+      if (rereadDown) return json({ detail: "no" }, 500);
       return json({
-        mcp_servers: stockes.map(({ auth_secret, headers, ...s }) => ({
+        mcp_servers: stored.map(({ auth_secret, headers, ...s }) => ({
           ...s,
           has_auth: !!auth_secret,
           headers: ((headers ?? []) as { name: string; value: string }[]).map((h) => ({
@@ -359,70 +360,70 @@ describe("setupSettings", () => {
     });
     await R.loadSettingsData();
     await R.openSettings();
-    const saisir = (nom: string): void => {
+    const fill = (name: string): void => {
       R.mcpNew();
       Object.assign(R.mcpForm.value ?? {}, {
-        name: nom,
+        name: name,
         type: "http",
         url: "http://lan:4445/mcp",
         auth_mode: "bearer",
-        auth_secret: "LE-BEARER",
-        headers: [{ name: "X-Api-Key", value: "LA-CLE-API", has_value: false }],
+        auth_secret: "THE-BEARER",
+        headers: [{ name: "X-Api-Key", value: "THE-API-KEY", has_value: false }],
       });
     };
-    saisir("Wiki");
+    fill("Wiki");
     expect(await R.mcpSave()).toBe(true);
-    const put = appels.filter((a) => a.methode === "PUT").at(-1);
-    expect(put?.corps).toContain("LE-BEARER");
-    expect(put?.corps).toContain("LA-CLE-API");
-    expect(JSON.stringify(settings.value)).not.toMatch(/LE-BEARER|LA-CLE-API/);
+    const put = calls.filter((a) => a.method === "PUT").at(-1);
+    expect(put?.body).toContain("THE-BEARER");
+    expect(put?.body).toContain("THE-API-KEY");
+    expect(JSON.stringify(settings.value)).not.toMatch(/THE-BEARER|THE-API-KEY/);
     await nextTick();
     expect(R.settingsDirty.value).toBe(false);
     const id = settings.value.mcp_servers?.[0]?.id ?? "";
     expect(R.mcpSel.value).toBe("p:" + id);
-    expect(R.mcpForm.value).toMatchObject({ scope: "perso", id, has_auth: true, auth_secret: "" });
+    expect(R.mcpForm.value).toMatchObject({ scope: "personal", id, has_auth: true, auth_secret: "" });
     expect(R.mcpForm.value?.headers).toEqual([{ name: "X-Api-Key", value: "", has_value: true }]);
     expect(R.mcpDirty.value).toBe(false);
-    relectureKo = true;
-    saisir("Wiki 2");
+    rereadDown = true;
+    fill("Wiki 2");
     await R.mcpSave();
     expect(settings.value.mcp_servers).toHaveLength(2);
-    expect(JSON.stringify(settings.value)).not.toMatch(/LE-BEARER|LA-CLE-API/);
+    expect(JSON.stringify(settings.value)).not.toMatch(/THE-BEARER|THE-API-KEY/);
     expect(settings.value.mcp_servers?.[1]).toMatchObject({ has_auth: true });
     await nextTick();
     expect(R.settingsDirty.value).toBe(false);
   });
 
-  it("photo de profil : le choix ouvre le recadrage sans rien envoyer ; l'image validée part seule à la route existante", async () => {
-    const { R, appels, toasts } = monter((url) =>
+  it("profile picture: picking opens the cropper without sending; the validated image alone goes to the existing route", async () => {
+    const { R, calls, toasts } = mount((url) =>
       url === "/api/settings/avatar" ? json({ ok: true, avatar: "1_5.png" }) : json({}),
     );
-    const brute = new File([new Uint8Array(64)], "photo.jpg", { type: "image/jpeg" });
-    R.uploadAvatar(champFichier(brute));
-    expect(R.avatarToCrop.value).toBe(brute);
-    expect(appels.filter((a) => a.url === "/api/settings/avatar")).toEqual([]);
+    const original = new File([new Uint8Array(64)], "photo.jpg", { type: "image/jpeg" });
+    R.uploadAvatar(fileInput(original));
+    expect(R.avatarToCrop.value).toBe(original);
+    expect(calls.filter((a) => a.url === "/api/settings/avatar")).toEqual([]);
     R.cancelAvatarCrop();
     expect(R.avatarToCrop.value).toBeNull();
-    R.uploadAvatar(champFichier(brute));
-    const recadree = new File([new Uint8Array(16)], "avatar.webp", { type: "image/webp" });
-    await R.saveAvatar(recadree);
+    R.uploadAvatar(fileInput(original));
+    const cropped = new File([new Uint8Array(16)], "avatar.webp", { type: "image/webp" });
+    await R.saveAvatar(cropped);
     expect(R.avatarToCrop.value).toBeNull();
-    const envoi = appels.find((a) => a.url === "/api/settings/avatar");
-    expect(envoi?.methode).toBe("POST");
-    const part = envoi?.brut instanceof FormData ? envoi.brut.get("file") : null;
+    const upload = calls.find((a) => a.url === "/api/settings/avatar");
+    expect(upload?.method).toBe("POST");
+    const part = upload?.raw instanceof FormData ? upload.raw.get("file") : null;
     expect(part instanceof File && [part.name, part.size, part.type]).toEqual([
       "avatar.webp",
       16,
       "image/webp",
     ]);
     expect(toasts).toEqual([]);
-    R.uploadAvatar(champFichier(brute));
-    R.avatarCropError("Image illisible.");
-    expect([R.avatarToCrop.value, toasts]).toEqual([null, ["Image illisible."]]);
+    R.uploadAvatar(fileInput(original));
+    R.avatarCropError("Unreadable image.");
+    expect([R.avatarToCrop.value, toasts]).toEqual([null, ["Unreadable image."]]);
   });
 
-  it("avatar de l'assistant : plus de choix d'icône ni d'image, valeurs héritées du serveur ignorées", async () => {
-    const { R, settings } = monter((url) =>
+  it("assistant avatar: no more icon or image choice, legacy server values ignored", async () => {
+    const { R, settings } = mount((url) =>
       url === "/api/settings"
         ? json({ assistant_name: "Iris", assistant_icon: "ph-cat", assistant_avatar: "bot_1_2.png" })
         : json({}),

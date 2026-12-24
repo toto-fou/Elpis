@@ -1,57 +1,57 @@
 // SPDX-License-Identifier: MIT
-/** tests/frontend/clips/scenes/45-mcp.mjs — clips du bloc « Le panneau MCP » : catégories d'outils d'une conversation, serveur partagé affiché dans le panneau puis activé, paramètres de génération */
+/** tests/frontend/clips/scenes/45-mcp.mjs — clips of the "MCP panel" block: tool categories of a conversation, shared server pinned to the panel then switched on, generation settings */
 import { Client } from '../../lib/core-reel.mjs';
 import { demarrerFauxMcp } from '../../lib/faux-mcp.mjs';
 import { CONVERSATIONS, ouvrirAvecOutils, repartir } from './40-routines.mjs';
 
-const PANNEAU = '.elpis-slide-panel';
-const FENETRE = '[role="dialog"][aria-labelledby="mcp-titre"]';
-const CONVERSATION = CONVERSATIONS[CONVERSATIONS.length - 1];
-/** Réglages du compte que ces clips modifient, remis à neuf avant chacun. */
-const REGLAGES_NEUFS = { mcp_servers: [], shared_mcp_visible: [], sampling_override: {} };
-const SERVEUR = 'Wiki interne';
+const PANEL = '.elpis-slide-panel';
+const WINDOW = '[role="dialog"][aria-labelledby="mcp-titre"]';
+const CHAT = CONVERSATIONS[CONVERSATIONS.length - 1];
+/** Account settings these clips change, reset before each one. */
+const FRESH_SETTINGS = { mcp_servers: [], shared_mcp_visible: [], sampling_override: {} };
+const SERVER = 'Wiki interne';
 
-const OUTILS_WIKI = [
-    { name: 'rechercher_pages', description: 'Cherche des pages du wiki par mots-clés.' },
-    { name: 'lire_page', description: 'Lit une page du wiki.' },
-    { name: 'lister_espaces', description: 'Liste les espaces du wiki.' },
+const WIKI_TOOLS = [
+    { name: 'search_pages', description: 'Searches wiki pages by keywords.' },
+    { name: 'read_page', description: 'Reads a wiki page.' },
+    { name: 'list_spaces', description: 'Lists the wiki spaces.' },
 ];
 
-// Ouvre la conversation de démonstration et attend son dernier message.
-async function ouvrirConversation(page) {
-    await page.locator('[data-chat-row]', { hasText: CONVERSATION.titre }).first().click();
+// Opens the demo conversation and waits for its last message.
+async function openChat(page) {
+    await page.locator('[data-chat-row]', { hasText: CHAT.titre }).first().click();
     await page.locator('#app', { hasText: 'sauvegarde complète' }).first().waitFor();
 }
 
-// Ouvre le panneau MCP et attend la fin de son glissement.
-async function ouvrirPanneau(page) {
+// Opens the MCP panel and waits for the end of its slide.
+async function openPanel(page) {
     await page.locator('button[title="MCP"]:visible').first().click();
-    await page.locator(`${PANNEAU}:visible`, { hasText: 'Externes' }).first().waitFor();
+    await page.locator(`${PANEL}:visible`, { hasText: 'Externes' }).first().waitFor();
     await page.waitForTimeout(500);
 }
 
-// Bibliothèque partagée remise à un seul serveur, publié par l'administrateur à l'adresse `url` ; rend son identifiant.
-async function publierServeur({ admin }, url) {
+// Resets the shared library to a single server, published by the administrator at `url`; returns its id.
+async function publishServer({ admin }, url) {
     for (const srv of (await admin.req('GET', '/api/mcp/shared-servers')).servers) await admin.req('DELETE', `/api/mcp/shared-servers/${srv.id}`);
-    const { server } = await admin.req('POST', '/api/mcp/shared-servers', { name: SERVEUR, type: 'http', url, auth_mode: 'bearer', auth_secret: 'jeton-de-lecture-du-wiki', enabled: true });
+    const { server } = await admin.req('POST', '/api/mcp/shared-servers', { name: SERVER, type: 'http', url, auth_mode: 'bearer', auth_secret: 'wiki-read-token', enabled: true });
     return server.id;
 }
 
-const ligne = (page, nom) => page.locator(`${PANNEAU} label`, { hasText: nom }).first();
+const panelRow = (page, name) => page.locator(`${PANEL} label`, { hasText: name }).first();
 
 export default {
-    // Le serveur du wiki est un faux serveur MCP, publié pour tous par le compte administrateur.
+    // The wiki server is a fake MCP server, published for everyone by the administrator account.
     async ouvrir() {
-        const wiki = await demarrerFauxMcp({ nom: 'wiki', outils: OUTILS_WIKI });
-        let plateau = null;
+        const wiki = await demarrerFauxMcp({ nom: 'wiki', outils: WIKI_TOOLS });
+        let stage = null;
         try {
-            plateau = await ouvrirAvecOutils();
-            const admin = new Client(plateau.core.urlMain);
-            await admin.req('POST', '/api/login-lite', plateau.core.comptes.admin);
-            const fermer = plateau.fermer;
-            return { ...plateau, wiki, admin, fermer: async () => { await fermer(); await wiki.arreter(); } };
+            stage = await ouvrirAvecOutils();
+            const admin = new Client(stage.core.urlMain);
+            await admin.req('POST', '/api/login-lite', stage.core.comptes.admin);
+            const close = stage.fermer;
+            return { ...stage, wiki, admin, fermer: async () => { await close(); await wiki.arreter(); } };
         } catch (e) {
-            if (plateau) await plateau.fermer();
+            if (stage) await stage.fermer();
             await wiki.arreter();
             throw e;
         }
@@ -60,90 +60,91 @@ export default {
         {
             nom: 'mcp-categories',
             max: 6,
-            async preparer(plateau) {
-                const { api, page } = plateau;
-                const { chats } = await repartir(plateau);
-                await api.req('PUT', '/api/settings', REGLAGES_NEUFS);
-                await api.req('PUT', `/api/saved/chats/${chats[CONVERSATION.titre]}/tools`, { tools: ['fs'] });
+            async preparer(stage) {
+                const { api, page } = stage;
+                const { chats } = await repartir(stage);
+                await api.req('PUT', '/api/settings', FRESH_SETTINGS);
+                await api.req('PUT', `/api/saved/chats/${chats[CHAT.titre]}/tools`, { tools: ['fs'] });
                 await page.reload();
-                await ouvrirConversation(page);
+                await openChat(page);
                 await page.mouse.move(1276, 796);
                 await page.waitForTimeout(400);
             },
             async jouer({ page }, { pause }) {
                 await pause(300);
                 await page.locator('button[title="MCP"]:visible').first().click();
-                await page.locator(`${PANNEAU}:visible`, { hasText: 'Externes' }).first().waitFor();
+                await page.locator(`${PANEL}:visible`, { hasText: 'Externes' }).first().waitFor();
                 await pause(400);
-                await ligne(page, 'Terminal').locator('.set-switch-track').click();
+                await panelRow(page, 'Terminal').locator('.set-switch-track').click();
                 await pause(350);
-                await ligne(page, 'Git').locator('.set-switch-track').click();
+                await panelRow(page, 'Git').locator('.set-switch-track').click();
                 await pause(350);
-                await ligne(page, 'Fichiers').locator('[title="Choisir les outils"]').click();
-                const ecriture = page.locator(`${PANNEAU} label`, { hasText: 'write_file' }).locator('input');
-                await ecriture.waitFor();
+                await panelRow(page, 'Fichiers').locator('[title="Choisir les outils"]').click();
+                const writeTool = page.locator(`${PANEL} label`, { hasText: 'write_file' }).locator('input');
+                await writeTool.waitFor();
                 await pause(350);
-                await ecriture.click();
+                await writeTool.click();
             },
         },
         {
             nom: 'mcp-serveur-externe',
             max: 8,
-            async preparer(plateau) {
-                const { api, page, wiki } = plateau;
-                await repartir(plateau);
-                await api.req('PUT', '/api/settings', REGLAGES_NEUFS);
-                await publierServeur(plateau, wiki.url);
+            async preparer(stage) {
+                const { api, page, wiki } = stage;
+                await repartir(stage);
+                await api.req('PUT', '/api/settings', FRESH_SETTINGS);
+                await publishServer(stage, wiki.url);
                 await page.reload();
-                await ouvrirConversation(page);
-                await ouvrirPanneau(page);
+                await openChat(page);
+                await openPanel(page);
                 await page.mouse.move(1276, 796);
                 await page.waitForTimeout(400);
             },
             async jouer({ page }, { pause }) {
-                const fen = page.locator(FENETRE);
+                const win = page.locator(WINDOW);
                 await pause(300);
                 await page.locator('[title="Gérer / ajouter un serveur"]:visible').first().click();
-                const partage = fen.locator('[data-mcp-ligne]', { hasText: SERVEUR });
-                await partage.waitFor();
+                const shared = win.locator('[data-mcp-row]', { hasText: SERVER });
+                await shared.waitFor();
                 await pause(400);
-                await partage.click();
-                const afficher = fen.locator('label', { hasText: 'Afficher dans le panneau' }).locator('.set-switch-track');
-                await afficher.hover();
+                await shared.click();
+                const pin = win.locator('label', { hasText: 'Afficher dans le panneau' }).locator('.set-switch-track');
+                await pin.hover();
                 await pause(400);
-                await afficher.click();
-                await partage.locator('.ph-push-pin').waitFor();
+                await pin.click();
+                // The row drops its "not in the panel" mark once pinned.
+                await shared.locator('.ph-eye-slash').waitFor({ state: 'detached' });
                 await pause(400);
-                const fermer = fen.locator('button[title="Fermer"]');
-                await fermer.hover();
+                const closeButton = win.locator('button[title="Fermer"]');
+                await closeButton.hover();
                 await pause(300);
-                await fermer.click();
-                await fen.waitFor({ state: 'detached' });
-                const interrupteur = ligne(page, SERVEUR).locator('.set-switch-track');
-                await interrupteur.hover();
+                await closeButton.click();
+                await win.waitFor({ state: 'detached' });
+                const toggle = panelRow(page, SERVER).locator('.set-switch-track');
+                await toggle.hover();
                 await pause(400);
-                await interrupteur.click();
-                await ligne(page, SERVEUR).locator('input:checked').waitFor({ state: 'attached' });
+                await toggle.click();
+                await panelRow(page, SERVER).locator('input:checked').waitFor({ state: 'attached' });
             },
         },
         {
             nom: 'generation-reglages',
             max: 6,
-            async preparer(plateau) {
-                const { api, page } = plateau;
-                await api.req('PUT', '/api/settings', REGLAGES_NEUFS);
-                await repartir(plateau);
-                await ouvrirConversation(page);
+            async preparer(stage) {
+                const { api, page } = stage;
+                await api.req('PUT', '/api/settings', FRESH_SETTINGS);
+                await repartir(stage);
+                await openChat(page);
                 await page.mouse.move(1276, 796);
                 await page.waitForTimeout(400);
             },
             async jouer({ page }, { pause }) {
                 await pause(300);
                 await page.locator('[data-menu-modele] button:visible').first().click();
-                const entree = page.locator('[data-reglages-generation]:visible').first();
-                await entree.waitFor();
+                const entry = page.locator('[data-reglages-generation]:visible').first();
+                await entry.waitFor();
                 await pause(400);
-                await entree.click();
+                await entry.click();
                 const temperature = page.locator('[data-panneau-generation] [data-reglage="temperature"] input');
                 await temperature.waitFor();
                 await pause(500);

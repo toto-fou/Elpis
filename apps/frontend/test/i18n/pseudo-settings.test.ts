@@ -114,12 +114,12 @@ describe("pseudo-language, Settings", () => {
         sharedMcpServers: [],
         pinnedServers: [],
         user: { role: "admin" },
-        mcpSel: "nouveau",
+        mcpSel: "new",
         mcpSearch: "",
         mcpPersonalList: [],
         mcpSharedList: [],
         mcpForm: {
-          portee: "perso",
+          scope: "personal",
           id: "",
           name: "",
           type: "http",
@@ -141,6 +141,8 @@ describe("pseudo-language, Settings", () => {
         mcpGuard: null,
         mcpConfirming: false,
         mcpFlash: "",
+        mcpAuto: { name: true, type: true },
+        mcpPlaceholder: "",
       }),
     );
     await nextTick();

@@ -6,8 +6,8 @@
  *  with the mode and the skin: one rule covers light AND dark.
  *  ONLY the solid utilities whose light default == the native Tailwind
  *  colour are bridged (known exception: text-slate-400/500, set to AA
- *  through the ramp). hover/focus/disabled states stay in the dark
- *  block below (light keeps its native colour).
+ *  through the ramp). Disabled states stay native in light; the dark
+ *  mode sets its own states (dark-surface.css, dark-gaps.css).
  * ================================================================ */
 body .bg-white          { background-color: var(--surface); }
 body .bg-slate-50       { background-color: var(--surface-2); }
@@ -25,6 +25,16 @@ body .text-slate-600    { color: var(--text-600); }
 body .text-slate-500    { color: var(--text-500); }
 body .text-slate-400    { color: var(--text-400); }
 body .text-slate-300    { color: var(--text-300); }
+/* Under the pointer, or focused by the keyboard. */
+body :is(.hover\:bg-white:hover, .focus\:bg-white:focus) { background-color: var(--surface); }
+body .hover\:bg-white\/60:hover { background-color: color-mix(in srgb, var(--surface) 60%, transparent); }
+body .hover\:bg-slate-50:hover  { background-color: var(--surface-2); }
+body :is(.hover\:bg-slate-100:hover, .focus\:bg-slate-100:focus) { background-color: var(--surface-3); }
+body .hover\:bg-slate-200:hover { background-color: var(--surface-4); }
+body .hover\:text-slate-900:hover { color: var(--text-900); }
+body .hover\:text-slate-800:hover { color: var(--text-800); }
+body .hover\:text-slate-700:hover { color: var(--text-700); }
+body .hover\:text-slate-600:hover { color: var(--text-600); }
 /* EDITOR chrome (``bg-[#1e1e1e]`` root, dark by default): the --text-300/400
    ramp is meant for light surfaces, so the original light greys are set again.
    ``.elpis-editor-light`` (below, same specificity) takes over in the light
@@ -60,8 +70,14 @@ body .hover\:border-blue-300:hover { border-color: var(--accent-300); }
 body .text-blue-600      { color: var(--accent-text); }
 body .hover\:text-blue-600:hover { color: var(--accent-text); }
 body .text-blue-700      { color: var(--accent-text-strong); }
+body .hover\:text-blue-700:hover { color: var(--accent-text-strong); }
 body .bg-blue-50         { background-color: var(--accent-surface); }
+body .hover\:bg-blue-50:hover { background-color: var(--accent-surface); }
+body .bg-blue-50\/40      { background-color: color-mix(in srgb, var(--accent-surface) 40%, transparent); }
+body .bg-blue-50\/50      { background-color: color-mix(in srgb, var(--accent-surface) 50%, transparent); }
+body .bg-blue-50\/60      { background-color: color-mix(in srgb, var(--accent-surface) 60%, transparent); }
 body .bg-blue-100        { background-color: var(--accent-surface-2); }
+body .hover\:bg-blue-100:hover { background-color: var(--accent-surface-2); }
 body .border-blue-100    { border-color: var(--accent-surface-2); }
 body .ring-blue-100      { --tw-ring-color: var(--accent-surface-2); }
 body .border-blue-200    { border-color: var(--accent-border); }

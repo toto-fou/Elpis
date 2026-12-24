@@ -4,7 +4,7 @@
  * ----------------------------------------------------------------------------
  *  A museum: editorial serif headings, warm light, shadows almost invisible.
  *
- *  One structure, several palettes: "Or" (ivory and gold, by default, the base
+ *  One structure, several palettes: "Or" (beige and gold, by default, the base
  *  tokens) and "Argile" (cream paper and clay, class ``elpis-palette-argile``).
  *  A palette only sets tokens.
  *
@@ -16,25 +16,25 @@
 
 /* ───────────────────────────── TOKENS — LIGHT ───────────────────────────── */
 body.elpis-skin-elpis {
-    --cl-bg:        #f8f5f0;          /* main warm ivory */
-    --cl-sidebar:   #f3efe8;          /* secondary surface, one step denser */
-    --cl-surface-2: #f3efe8;
-    --cl-surface-3: #efeae1;
-    --cl-surface-4: #e7e0d3;
-    --cl-ink:       #262626;          /* warm ink, never pure black */
-    --cl-ink-2:     #3a3833;
-    --cl-muted:     #615c52;          /* AA */
+    --cl-bg:        #f4ede2;          /* light beige, never white */
+    --cl-sidebar:   #efe7da;          /* secondary surface, one step denser */
+    --cl-surface-2: #efe7da;
+    --cl-surface-3: #eae1d2;
+    --cl-surface-4: #e2d8c7;
+    --cl-ink:       #363129;          /* warm brown ink, never black: 11.5:1 on the page */
+    --cl-ink-2:     #464037;          /* body text: 9.1:1 */
+    --cl-muted:     #5e574b;          /* AA */
     --cl-border:    rgba(184,138,61,0.22);   /* decorative gold edge, low opacity */
     --cl-border-2:  rgba(184,138,61,0.30);
     --cl-clay:      #b88a3d;          /* GOLD, the signature accent (decoration, borders, dots) */
-    --cl-clay-deep: #8d6834;          /* dark gold (links, accent text) */
+    --cl-clay-deep: #7e5c29;          /* dark gold (links, accent text) */
     --cl-clay-fg:   #fbf8f2;          /* ivory text on solid gold */
     /* ACTION backgrounds (filled buttons): the signature gold #b88a3d gives
-       only 2.9:1 under ivory, so fills use the deep gold (4.76:1), one step
+       only 2.9:1 under ivory, so fills use the deep gold (5.7:1), one step
        darker on hover. Decoration keeps --cl-clay. */
     --cl-action:       var(--cl-clay-deep);
-    --cl-action-hover: #74542a;
-    --cl-user-bubble: #f1eadd;        /* soft beige (card of a user message) */
+    --cl-action-hover: #6a4c22;
+    --cl-user-bubble: #efe5d5;        /* soft beige (card of a user message) */
     --cl-selection: rgba(184,138,61,0.22);
     /* Warm diffuse light: a very subtle radial gradient from the top. */
     --cl-light: radial-gradient(115% 80% at 50% -12%, rgba(184,138,61,0.06), transparent 62%);
@@ -55,32 +55,32 @@ body.elpis-skin-elpis {
     --radius-xl: calc(var(--radius) + 4px);
 
     --app-bg:    var(--cl-bg);
-    --surface:   #fcfbf9;             /* cards: paper, almost white */
+    --surface:   #f7f1e7;             /* the page and the cards: beige paper */
     --surface-2: var(--cl-surface-2);
     --surface-3: var(--cl-surface-3);
     --surface-4: var(--cl-surface-4);
-    --surface-5: #ddd3c0;
+    --surface-5: #d7cbb4;
     --border:            var(--cl-border);
     --border-soft:       rgba(184,138,61,0.12);
     --table-cell-border: rgba(184,138,61,0.16);
     --text-900: var(--cl-ink);
     --text-800: var(--cl-ink);
     --text-700: var(--cl-ink-2);
-    --text-600: #5c564d;
+    --text-600: #5a5348;
     --text-500: var(--cl-muted);
-    --text-400: #706b63;              /* 5.1:1 on --surface */
-    --text-max: #1a1a1a;
+    --text-400: #645d50;              /* 5.3:1 on --surface-2 */
+    --text-max: #2b261f;
     --prose-body:       var(--cl-ink-2);
     --prose-heading:    var(--cl-ink);
     --prose-strong:     var(--cl-ink);
     --prose-link:       var(--cl-clay-deep);
     --prose-link-hover: var(--cl-clay);
-    --code-inline-bg:     #f1eadd;
-    --code-inline-fg:     #9a6a2e;
+    --code-inline-bg:     #efe5d5;
+    --code-inline-fg:     #7b5020;
     --code-inline-border: var(--cl-border);
-    --scrollbar-thumb:        #ddd3c0;
-    --scrollbar-thumb-hover:  #c9bca0;
-    --scrollbar-thumb-custom: #ddd3c0;
+    --scrollbar-thumb:        #d7cbb4;
+    --scrollbar-thumb-hover:  #c2b393;
+    --scrollbar-thumb-custom: #d7cbb4;
 
     /* ── ACCENT family: gold for EVERY blue shade. Fills = action gold (AA),
        decoration and text = deep gold. */
@@ -102,8 +102,8 @@ body.elpis-skin-elpis {
     --ok-strong:      #5a5b33;
     --ok-soft:        #7c7a45;
     --ok-400:         #9fa065;
-    --ok-text:        #6f7040;
-    --ok-text-strong: #5a5b33;
+    --ok-text:        #5e5f35;
+    --ok-text-strong: #51532e;
     --ok-surface:     rgba(124, 122, 69, 0.10);
     --ok-surface-2:   rgba(124, 122, 69, 0.16);
     --ok-border:      rgba(124, 122, 69, 0.40);
@@ -162,25 +162,14 @@ body.elpis-skin-elpis.elpis-app-dark {
     --danger-icon-bg:     rgba(224, 138, 106, 0.18);
     --danger-icon-fg:     #e08a6a;
 
-    --app-bg:    var(--cl-bg);
     --surface:   #262320;
-    --surface-2: var(--cl-surface-2);
-    --surface-3: var(--cl-surface-3);
-    --surface-4: var(--cl-surface-4);
     --surface-5: #4a443d;
-    --border:            var(--cl-border);
     --border-soft:       rgba(216,178,122,0.09);
     --table-cell-border: rgba(216,178,122,0.12);
-    --text-900: var(--cl-ink);
-    --text-800: var(--cl-ink);
-    --text-700: var(--cl-ink-2);
     --text-600: #c9c2b4;
-    --text-500: var(--cl-muted);
     --text-400: #a89e8a;              /* 4.4:1 measured on
                                          --surface-2/-3 */
     --text-max: #fffdf8;
-    --prose-body:       var(--cl-ink-2);
-    --prose-heading:    var(--cl-ink);
     --prose-strong:     #fffdf8;
     --prose-link:       var(--cl-clay);
     --prose-link-hover: #e6c892;
@@ -215,60 +204,36 @@ body.elpis-skin-elpis.elpis-app-dark {
 /*  Cream paper and clay. The light block also serves in dark for what the dark
  *  one does not set: same specificity as the dark block above, placed after. */
 body.elpis-skin-elpis.elpis-palette-argile {
-    --cl-bg:        #faf9f5;          /* main cream paper */
-    --cl-sidebar:   #f0eee6;          /* cream, one step denser */
-    --cl-surface-2: #f3f1e9;
-    --cl-surface-3: #ece9df;
-    --cl-surface-4: #e3dfd2;
-    --cl-ink:       #1f1e1d;          /* warm brown-black */
-    --cl-ink-2:     #3d3a35;
-    --cl-muted:     #64615a;          /* AA */
+    --cl-bg:        #f5ede6;          /* light cream, never white */
+    --cl-sidebar:   #f0e6dd;          /* cream, one step denser */
+    --cl-surface-2: #f0e7df;
+    --cl-surface-3: #ebe0d6;
+    --cl-surface-4: #e3d6ca;
+    --cl-ink:       #342f2a;          /* warm brown-black */
+    --cl-ink-2:     #454039;
+    --cl-muted:     #5c584e;          /* AA */
     --cl-border:    #e3ded2;
     --cl-border-2:  #d9d3c4;
     --cl-clay:      #d97757;          /* clay/coral, the signature accent */
     --cl-clay-deep: #c2603f;
     --cl-clay-fg:   #ffffff;
-    --cl-user-bubble: #efece2;
+    --cl-user-bubble: #eee3d8;
 
     /* Danger: brick rather than raw red, in tune with the warm palette. */
-    --danger-surface:     rgba(176, 60, 42, 0.07);
-    --danger-border:      #e3b7ab;
-    --danger-border-soft: #eecfc6;
-    --danger-text:        #b0402a;
-    --danger-strong:      #8f3320;
-    --danger-icon-bg:     #f0d8ce;
-    --danger-icon-fg:     #c2603f;
 
     --radius:    0.7rem;
-    --radius-sm: calc(var(--radius) - 4px);
-    --radius-md: calc(var(--radius) - 2px);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) + 4px);
 
-    --app-bg:    var(--cl-bg);
-    --surface:   #fffdf8;
-    --surface-2: var(--cl-surface-2);
-    --surface-3: var(--cl-surface-3);
-    --surface-4: var(--cl-surface-4);
-    --surface-5: #d6d0c0;
-    --border:            var(--cl-border);
-    --border-soft:       #efece2;
+    --surface:   #f7f0ea;
+    --surface-5: #d9c8b8;
+    --border-soft:       #f0e7df;
     --table-cell-border: var(--cl-border);
-    --text-900: var(--cl-ink);
-    --text-800: var(--cl-ink);
-    --text-700: var(--cl-ink-2);
-    --text-600: #57534d;
-    --text-500: var(--cl-muted);
-    --text-400: #73706a;              /* 4.9:1 on --surface */
-    --text-max: #000000;
-    --prose-body:       var(--cl-ink-2);
-    --prose-heading:    var(--cl-ink);
-    --prose-strong:     var(--cl-ink);
-    --prose-link:       var(--cl-clay-deep);
-    --prose-link-hover: var(--cl-clay);
-    --code-inline-bg:     #efece2;
-    --code-inline-fg:     #ad5034;
-    --code-inline-border: var(--cl-border);
+    --text-600: #575249;
+    --text-400: #635e55;              /* 5.2:1 on --surface-2 */
+    --text-max: #27231f;
+    --prose-link:       var(--accent-text);
+    --prose-link-hover: var(--cl-clay-deep);
+    --code-inline-bg:     #eee3d8;
+    --code-inline-fg:     #9d4529;
     --scrollbar-thumb:        #cfc9ba;
     --scrollbar-thumb-hover:  #b9b2a0;
     --scrollbar-thumb-custom: #cfc9ba;
@@ -281,29 +246,17 @@ body.elpis-skin-elpis.elpis-palette-argile {
     --accent-400:         #e08a6a;
     --accent-300:         #efa588;
     --accent-fg:          #1f1e1d;
-    --accent-text:        #ad5034;
-    --accent-text-strong: #8f3f26;
+    --accent-text:        #9d4529;
+    --accent-text-strong: #813521;
     --accent-surface:     rgba(217, 119, 87, 0.10);
     --accent-surface-2:   rgba(217, 119, 87, 0.16);
     --accent-border:      rgba(217, 119, 87, 0.35);
-    --accent-ring:        var(--cl-clay);
 
     /* ── Rail (cream sidebar). */
-    --rail-bg:           var(--cl-sidebar);
-    --rail-bg-2:         var(--cl-surface-3);
-    --rail-border:       var(--cl-border-2);
-    --rail-text:         var(--cl-ink);
-    --rail-text-strong:  var(--cl-ink);
-    --rail-muted:        var(--cl-muted);
-    --rail-hover:        var(--cl-surface-3);
-    --rail-chip:         var(--cl-surface-3);
     --rail-active-bg:    color-mix(in srgb, var(--cl-clay) 18%, transparent);
-    --rail-input-bg:     var(--surface);
-    --rail-input-border: var(--cl-border-2);
-    --rail-ok:           #059669;            /* green, readable on cream */
-    --rail-ok-strong:    #047857;
+    --rail-ok:           #047857;            /* green, readable on cream */
+    --rail-ok-strong:    #065f46;
 
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Apple Color Emoji", sans-serif;
     --cl-action:       var(--cl-clay);
     --cl-action-hover: var(--cl-clay-deep);
     --cl-selection: rgba(217,119,87,0.22);
@@ -312,13 +265,13 @@ body.elpis-skin-elpis.elpis-palette-argile {
     /* Success: base values, olive belongs to the gold. */
     --ok: #047857;
     --ok-400: #34d399;
-    --ok-border: #a7f3d0;
+    --ok-border: rgba(4, 120, 87, 0.35);
     --ok-fg: #ffffff;
     --ok-soft: #10b981;
     --ok-strong: #065f46;
-    --ok-surface: #ecfdf5;
-    --ok-surface-2: #d1fae5;
-    --ok-text: #047857;
+    --ok-surface: rgba(16, 185, 129, 0.10);
+    --ok-surface-2: rgba(16, 185, 129, 0.16);
+    --ok-text: #046c4e;
     --ok-text-strong: #065f46;
 }
 
@@ -347,24 +300,13 @@ body.elpis-skin-elpis.elpis-palette-argile.elpis-app-dark {
     --danger-icon-bg:     rgba(224, 138, 106, 0.18);
     --danger-icon-fg:     #e08a6a;
 
-    --app-bg:    var(--cl-bg);
     --surface:   #2b2a27;
-    --surface-2: var(--cl-surface-2);
-    --surface-3: var(--cl-surface-3);
-    --surface-4: var(--cl-surface-4);
     --surface-5: #4a473f;
-    --border:            var(--cl-border);
     --border-soft:       rgba(255,250,235,0.06);
     --table-cell-border: rgba(255,250,235,0.08);
-    --text-900: var(--cl-ink);
-    --text-800: var(--cl-ink);
-    --text-700: var(--cl-ink-2);
     --text-600: #c2bcae;
-    --text-500: var(--cl-muted);
     --text-400: #9b9585;              /* 4.8:1 on --surface */
     --text-max: #ffffff;
-    --prose-body:       var(--cl-ink-2);
-    --prose-heading:    var(--cl-ink);
     --prose-strong:     #ffffff;
     --prose-link:       var(--cl-clay);
     --prose-link-hover: #efa588;
@@ -388,17 +330,30 @@ body.elpis-skin-elpis.elpis-palette-argile.elpis-app-dark {
     --cl-selection: rgba(224,138,106,0.22);
 
     /* Success: base values in dark. */
-    --ok: #047857;
-    --ok-400: #34d399;
     --ok-border: rgba(16, 185, 129, 0.40);
-    --ok-fg: #ffffff;
-    --ok-soft: #10b981;
-    --ok-strong: #065f46;
     --ok-surface: rgba(16, 185, 129, 0.15);
     --ok-surface-2: rgba(16, 185, 129, 0.18);
     --ok-text: #34d399;
     --ok-text-strong: #6ee7b7;
 }
+
+/* ─────────────────────────────── LIGHT ONLY ─────────────────────────────── */
+/*  Nothing black nor blue-grey on beige: code blocks and the veil behind the
+ *  dialogs turn warm brown, placeholders take the quiet ink, warnings a tint. */
+body.elpis-skin-elpis:not(.elpis-app-dark) {
+    --text-300:       #a39780;
+    --code-bg:        #2e2822;
+    --code-fg:        #e6ddcf;
+    --code-border:    #453d34;
+    --code-header-bg: #383129;
+    --code-header-fg: #b3a894;
+    --warn-text:      #984407;
+    --warn-surface:   rgba(217, 119, 6, 0.09);
+    --warn-surface-2: rgba(217, 119, 6, 0.16);
+    --warn-border:    rgba(180, 83, 9, 0.30);
+}
+body.elpis-skin-elpis:not(.elpis-app-dark) :is(.bg-slate-900\/80, .bg-slate-900\/60, .bg-slate-900\/50, .bg-slate-900\/40) { background-color: rgb(54 49 41 / 0.5); }
+body.elpis-skin-elpis:not(.elpis-app-dark) :is(input, textarea)::placeholder { color: var(--text-400); }
 
 /* ────────────────────────────── SOFT SHADOWS ────────────────────────────── */
 /*  The interface rests on light, not on shadows: almost invisible, blurred, warm. */
@@ -428,43 +383,12 @@ body.elpis-skin-elpis .elpis-welcome h2 {
 
 /* ─────────────────────── ACCENT: BLUE/INDIGO → GOLD ─────────────────────── */
 /*  BLUE utilities go through the bridge and the --accent-* tokens above. Left
- *  here: INDIGO, too rare for a token, and gradients. */
-body.elpis-skin-elpis .bg-indigo-600,
-body.elpis-skin-elpis .bg-indigo-500 {
-    background-color: var(--cl-action) !important;
-    color: var(--cl-clay-fg) !important;
-}
-body.elpis-skin-elpis .hover\:bg-indigo-700:hover,
-body.elpis-skin-elpis .hover\:bg-indigo-600:hover {
-    background-color: var(--cl-action-hover) !important;
-}
+ *  here: INDIGO, too rare for a token. */
 body.elpis-skin-elpis .text-indigo-600,
 body.elpis-skin-elpis .text-indigo-500 { color: var(--cl-clay-deep) !important; }
 body.elpis-skin-elpis.elpis-app-dark .text-indigo-600,
 body.elpis-skin-elpis.elpis-app-dark .text-indigo-500 { color: var(--cl-clay) !important; }
-body.elpis-skin-elpis .border-indigo-400 { border-color: var(--cl-clay) !important; }
-body.elpis-skin-elpis .ring-indigo-500,
-body.elpis-skin-elpis .focus\:ring-indigo-500:focus,
-body.elpis-skin-elpis .focus\:border-indigo-400:focus {
-    --tw-ring-color: var(--cl-clay);
-    border-color: var(--cl-clay) !important;
-}
 body.elpis-skin-elpis .bg-indigo-50 { background-color: var(--accent-surface) !important; }
-
-/* Accent gradients (avatars, badges, initials) → gold: the gradient variables
-   of Tailwind take new colours. */
-body.elpis-skin-elpis .from-blue-500,
-body.elpis-skin-elpis .from-blue-600,
-body.elpis-skin-elpis .from-indigo-500 {
-    --tw-gradient-from: var(--cl-clay) var(--tw-gradient-from-position, 0%) !important;
-    --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, transparent) !important;
-}
-body.elpis-skin-elpis .to-indigo-500,
-body.elpis-skin-elpis .to-indigo-600,
-body.elpis-skin-elpis .to-purple-600,
-body.elpis-skin-elpis .to-blue-600 {
-    --tw-gradient-to: var(--cl-clay-deep) var(--tw-gradient-to-position, 100%) !important;
-}
 
 /* Native controls follow ``body { accent-color: var(--accent) }``. Text selection: */
 body.elpis-skin-elpis ::selection { background: var(--cl-selection); color: var(--cl-ink); }

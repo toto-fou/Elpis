@@ -56,7 +56,7 @@ export function wrapBlock(lang: string, classes: string, body: string): string {
     '<div class="code-wrapper relative group mb-4"><div class="copy-sticky"><div class="code-actions">' +
     (language === "html" ? previewButton() : "") +
     copyButton() +
-    '</div></div><div class="code-header flex justify-between items-center px-3 py-1.5"><span class="text-xs font-bold text-gray-400 font-mono">' +
+    '</div></div><div class="code-header flex justify-between items-center px-3 py-1.5"><span class="text-xs font-bold font-mono">' +
     escapeHtml((language || "code").toUpperCase()) +
     '</span></div><pre class="custom-style-applied" data-cb-done="1"><code class="' +
     classes +

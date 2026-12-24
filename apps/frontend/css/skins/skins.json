@@ -6,18 +6,18 @@
       "label": "Elpis",
       "desc": "Titres serif, lumière chaude, ambiance éditoriale. Calme et lumineux.",
       "sw": [
-        "#f3efe8",
-        "#fcfbf9",
+        "#efe7da",
+        "#f7f1e7",
         "#b88a3d"
       ],
       "palettes": [
         {
           "id": "",
           "label": "Or",
-          "desc": "Ivoire chaud et or.",
+          "desc": "Beige léger et or.",
           "sw": [
-            "#f3efe8",
-            "#fcfbf9",
+            "#efe7da",
+            "#f7f1e7",
             "#b88a3d"
           ]
         },
@@ -26,8 +26,8 @@
           "label": "Argile",
           "desc": "Papier crème chaud et argile.",
           "sw": [
-            "#f0eee6",
-            "#faf9f5",
+            "#f0e6dd",
+            "#f7f0ea",
             "#d97757"
           ]
         }

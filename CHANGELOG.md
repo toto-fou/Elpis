@@ -6,6 +6,18 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.13 — 2026-12-24
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.** The new folder checks apply at the next `sudo ./elpis service install` or `sudo ./elpis sandbox-dir`.
+
+### Fixed
+
+- **Folders set in `.env` outside the data folder** (the sandboxes on `/data`, for example): `service install` and `sandbox-dir` refuse one that a closed folder hides from the service accounts, before changing anything, and `./elpis doctor` names the closed folder. Before, the installation went through and the sandboxes failed at use.
+- **`./elpis doctor` right after an installation**, from the operator's session: no more false problems while the session has not taken the data group yet; it says once that `sudo ./elpis doctor` checks the services' files.
+- **Installer as root without sudo** (`su -` on a minimal Debian): a clone made as root runs under the account that opened the session, with no `ELPIS_USER` to export.
+
 ## 0.4.12 — 2026-12-23
 
 ### Upgrading

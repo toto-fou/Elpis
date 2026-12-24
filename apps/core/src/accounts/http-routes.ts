@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/accounts/http-routes.ts — `/api/config` : configuration JSON du compte (sections publiques de config.json seulement), diagnostics de session, 200 Ko au plus (routes/config.py). */
+/** apps/core/src/accounts/http-routes.ts — `/api/config`: JSON configuration of the account (public sections of config.json only) with session diagnostics, 200 KB at most. */
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import type { BigIntStats } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
@@ -27,54 +27,54 @@ import { existe } from "../skills/chemins";
 import { parseBody } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
-const TAILLE_MAX_CONFIG = 200_000;
+const MAX_CONFIG_SIZE = 200_000;
 /** JSON files are read as strict UTF-8 with a leading BOM kept, so a file starting with one does not parse. */
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 /** PUT /api/config body cap: the config is at most 200,000 characters of compact JSON; margin for UTF-8 and escapes. */
-const CORPS_CONFIG_MAX = 2 * 1024 * 1024;
+const MAX_CONFIG_BODY = 2 * 1024 * 1024;
 
-/** Sections de config.json que `/api/public-config` rend déjà sans session : les seules qu'un compte reçoit ou garde dans son fichier. */
-const SECTIONS_COMPTE: readonly string[] = ["welcome", "app_info", "login_page"];
+/** Sections of config.json that `/api/public-config` already returns without a session: the only ones an account receives or keeps in its file. */
+const ACCOUNT_SECTIONS: readonly string[] = ["welcome", "app_info", "login_page"];
 
-/** Copie réduite à `SECTIONS_COMPTE` : toute autre section, présente ou future, reste côté instance. */
-function sectionsCompte(cfg: Dict): Dict {
+/** Copy reduced to `ACCOUNT_SECTIONS`: any other section, present or future, stays on the instance side. */
+function accountSections(cfg: Dict): Dict {
   const out: Dict = {};
-  for (const cle of Object.keys(cfg)) if (SECTIONS_COMPTE.includes(cle)) out[cle] = cfg[cle];
+  for (const key of Object.keys(cfg)) if (ACCOUNT_SECTIONS.includes(key)) out[key] = cfg[key];
   return out;
 }
 
 /** The account id of a session (a positive whole number, as the `@elpis/auth` guard reads it): `undefined` when the session holds none, `null` when what it holds is not an account id. */
-export function uidDeSession(lire: (cle: string) => unknown): number | null | undefined {
-  const v = lire("user_id");
+export function sessionAccountId(read: (key: string) => unknown): number | null | undefined {
+  const v = read("user_id");
   if (v === null || v === undefined) return undefined;
   const parsed = sessionUserIdSchema.safeParse(v);
   return parsed.success ? parsed.data : null;
 }
 
-/** `_session_uid_any` : session valide (portes de deps.py) et, sur une écriture, mot de passe à jour (panne de base = 503) ; `null` sinon. */
-export async function sessionUidAny(req: FastifyRequest, dep: DependancesAuth): Promise<number | null> {
-  const uid = uidDeSession((cle) => req.session.get(cle));
+/** Valid session and, on a write, an up-to-date password (database failure = 503); `null` otherwise. */
+export async function sessionUidAny(req: FastifyRequest, deps: DependancesAuth): Promise<number | null> {
+  const uid = sessionAccountId((key) => req.session.get(key));
   if (uid === null || uid === undefined) return null;
-  if (!(await validerSession(req.session, uid, dependancesSession(dep))).valide) return null;
+  if (!(await validerSession(req.session, uid, dependancesSession(deps))).valide) return null;
   if (!METHODES_MUTANTES.has(req.method)) return uid;
-  let ligne: Awaited<ReturnType<typeof ligneUtilisateur>>;
+  let row: Awaited<ReturnType<typeof ligneUtilisateur>>;
   try {
-    ligne = await ligneUtilisateur(dep.base, uid);
+    row = await ligneUtilisateur(deps.base, uid);
   } catch (e) {
     warnThrottled("[auth] account row unreadable on a write", e);
     throw new HttpError(503, "Service momentanément indisponible, réessayez.");
   }
-  const chemin = req.url.split("?")[0] ?? "";
-  if (ligne && mustChangePassword(ligne.must_change_pwd) && !CHEMINS_SI_MOT_DE_PASSE_A_CHANGER.has(chemin))
+  const filePath = req.url.split("?")[0] ?? "";
+  if (row && mustChangePassword(row.must_change_pwd) && !CHEMINS_SI_MOT_DE_PASSE_A_CHANGER.has(filePath))
     return null;
   return uid;
 }
 
 /** `read_config_json()`: the object of config.json, `{}` when it is missing, unreadable or not an object. */
-export async function lireConfigInstance(chemin: string = config.CONFIG_JSON_PATH): Promise<Dict> {
-  if (!(await existe(chemin))) return {};
+export async function readInstanceConfig(filePath: string = config.CONFIG_JSON_PATH): Promise<Dict> {
+  if (!(await existe(filePath))) return {};
   try {
-    const v: unknown = parseJsonNonFinite(STRICT_UTF8.decode(await readFile(chemin)));
+    const v: unknown = parseJsonNonFinite(STRICT_UTF8.decode(await readFile(filePath)));
     return estDict(v) ? v : {};
   } catch (e) {
     warnThrottled("[accounts] config.json unreadable, using {}", e);
@@ -82,32 +82,32 @@ export async function lireConfigInstance(chemin: string = config.CONFIG_JSON_PAT
   }
 }
 
-const PEREMPTION_MS = 1000;
-let cacheInstance: { cle: string; valeur: Dict; a: number } | null = null;
+const STALE_AFTER_MS = 1000;
+let instanceCache: { key: string; value: Dict; a: number } | null = null;
 
 /** `config_view()`: re-read when the `stat` key changes or after a second; a shared view, never modified. */
-async function vueConfigInstance(chemin: string = config.CONFIG_JSON_PATH): Promise<Dict> {
+async function instanceConfigView(filePath: string = config.CONFIG_JSON_PATH): Promise<Dict> {
   let st: BigIntStats;
   try {
-    st = await stat(chemin, { bigint: true });
+    st = await stat(filePath, { bigint: true });
   } catch {
-    cacheInstance = null;
+    instanceCache = null;
     return {};
   }
-  const cle = `${chemin}\u0000${st.mtimeNs}:${st.size}:${st.ino}`;
-  const maintenant = performance.now();
-  if (cacheInstance !== null && cacheInstance.cle === cle && maintenant - cacheInstance.a < PEREMPTION_MS)
-    return cacheInstance.valeur;
-  const valeur = await lireConfigInstance(chemin);
-  cacheInstance = { cle, valeur, a: maintenant };
-  return valeur;
+  const key = `${filePath}\u0000${st.mtimeNs}:${st.size}:${st.ino}`;
+  const now = performance.now();
+  if (instanceCache !== null && instanceCache.key === key && now - instanceCache.a < STALE_AFTER_MS)
+    return instanceCache.value;
+  const value = await readInstanceConfig(filePath);
+  instanceCache = { key, value, a: now };
+  return value;
 }
 
-/** `_read_json_file` des routes : toute valeur JSON, `{}` si le fichier manque ou se lit mal. */
-export async function lireJsonFichier(chemin: string): Promise<unknown> {
-  if (!(await existe(chemin))) return {};
+/** Any JSON value of the file, `{}` if it is missing or cannot be read. */
+export async function readJsonValue(filePath: string): Promise<unknown> {
+  if (!(await existe(filePath))) return {};
   try {
-    return parseJsonNonFinite(STRICT_UTF8.decode(await readFile(chemin)));
+    return parseJsonNonFinite(STRICT_UTF8.decode(await readFile(filePath)));
   } catch (e) {
     warnThrottled("[accounts] JSON file unreadable, using {}", e);
     return {};
@@ -115,36 +115,36 @@ export async function lireJsonFichier(chemin: string): Promise<unknown> {
 }
 
 /** `_write_json_atomic`: indented JSON written to `<file>.tmp`, then renamed over the file. */
-function ecrireJsonAtomique(chemin: string, valeur: unknown): void {
-  const text = JSON.stringify(valeur, null, 2);
-  mkdirSync(dirname(chemin), { recursive: true });
-  const tmp = `${chemin}.tmp`;
+function writeJsonAtomically(filePath: string, value: unknown): void {
+  const text = JSON.stringify(value, null, 2);
+  mkdirSync(dirname(filePath), { recursive: true });
+  const tmp = `${filePath}.tmp`;
   writeFileSync(tmp, text, "utf8");
-  renameSync(tmp, chemin);
+  renameSync(tmp, filePath);
 }
 
-interface DependancesConfig {
+interface ConfigDependencies {
   readonly auth: DependancesAuth;
-  /** Lecture de l'uid de session (défaut : `_session_uid_any`). */
-  readonly uidSession?: (req: FastifyRequest) => Promise<number | null>;
+  /** Reads the session's uid (default: `sessionUidAny`). */
+  readonly sessionUid?: (req: FastifyRequest) => Promise<number | null>;
 }
 
-export function cheminConfigCompte(uid: number): string {
+export function accountConfigPath(uid: number): string {
   return inUserDb("configs", `${uid}.json`);
 }
 
-export function creerFamilleConfig(dep: DependancesConfig): Famille {
-  const uidSession = dep.uidSession ?? ((req: FastifyRequest) => sessionUidAny(req, dep.auth));
-  const nomDe = async (uid: number | null): Promise<string | null> =>
-    uid === null ? null : getUsernameById(dep.auth.base, uid);
-  const connectes = new WeakMap<FastifyRequest, number>();
+export function createConfigFamily(deps: ConfigDependencies): Famille {
+  const sessionUid = deps.sessionUid ?? ((req: FastifyRequest) => sessionUidAny(req, deps.auth));
+  const nameOf = async (uid: number | null): Promise<string | null> =>
+    uid === null ? null : getUsernameById(deps.auth.base, uid);
+  const loggedIn = new WeakMap<FastifyRequest, number>();
   /** Session account (401 otherwise), checked before the body is read, once per request. */
-  const compteConnecte = async (req: FastifyRequest): Promise<number> => {
-    const connu = connectes.get(req);
-    if (connu !== undefined) return connu;
-    const uid = await uidSession(req);
-    if (uid === null || !(await nomDe(uid))) throw new HttpError(401, "not logged in");
-    connectes.set(req, uid);
+  const loggedInAccount = async (req: FastifyRequest): Promise<number> => {
+    const known = loggedIn.get(req);
+    if (known !== undefined) return known;
+    const uid = await sessionUid(req);
+    if (uid === null || !(await nameOf(uid))) throw new HttpError(401, "not logged in");
+    loggedIn.set(req, uid);
     return uid;
   };
   return {
@@ -156,15 +156,15 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
         processus: ["main"],
         acces: "public",
         traiter: async (req, rep) => {
-          const uid = await uidSession(req);
-          const defaut = sectionsCompte(await vueConfigInstance());
-          const username = await nomDe(uid);
+          const uid = await sessionUid(req);
+          const fallback = accountSections(await instanceConfigView());
+          const username = await nameOf(uid);
           if (uid === null || !username) throw new HttpError(401, "not logged in");
-          const chemin = cheminConfigCompte(uid);
-          if (!(await existe(chemin))) ecrireJsonAtomique(chemin, defaut);
-          const fichier = await lireJsonFichier(chemin);
-          let cfgCompte: Dict = estDict(fichier) ? sectionsCompte(fichier) : {};
-          if (Object.keys(cfgCompte).length === 0) cfgCompte = defaut;
+          const filePath = accountConfigPath(uid);
+          if (!(await existe(filePath))) writeJsonAtomically(filePath, fallback);
+          const stored = await readJsonValue(filePath);
+          let accountCfg: Dict = estDict(stored) ? accountSections(stored) : {};
+          if (Object.keys(accountCfg).length === 0) accountCfg = fallback;
           void rep.headers({ "cache-control": "no-cache" });
           return {
             mode: "user",
@@ -174,7 +174,7 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
             db_user_found: true,
             username,
             session_keys: Object.keys(req.session.contenu()),
-            config: cfgCompte,
+            config: accountCfg,
           };
         },
       },
@@ -184,17 +184,17 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
         processus: ["main"],
         acces: "public",
         corps: {
-          limite: CORPS_CONFIG_MAX,
+          limite: MAX_CONFIG_BODY,
           message: "config too large",
-          avant: async (req) => void (await compteConnecte(req)),
+          avant: async (req) => void (await loggedInAccount(req)),
         },
         traiter: async (req) => {
-          const uid = await compteConnecte(req);
+          const uid = await loggedInAccount(req);
           const { config: cfg } = parseBody(req, schemaCorpsConfigCompte);
-          if (JSON.stringify(cfg).length > TAILLE_MAX_CONFIG) throw new HttpError(413, "config too large");
-          const chemin = cheminConfigCompte(uid);
-          ecrireJsonAtomique(chemin, sectionsCompte(cfg));
-          return { ok: true, path: chemin };
+          if (JSON.stringify(cfg).length > MAX_CONFIG_SIZE) throw new HttpError(413, "config too large");
+          const filePath = accountConfigPath(uid);
+          writeJsonAtomically(filePath, accountSections(cfg));
+          return { ok: true, path: filePath };
         },
       },
     ],
@@ -203,5 +203,5 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
 
 export const module: CoreModule = {
   name: "config",
-  routes: (ctx) => creerFamilleConfig({ auth: ctx.auth }),
+  routes: (ctx) => createConfigFamily({ auth: ctx.auth }),
 };

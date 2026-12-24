@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/config/src/index.ts — point d'entrée de @elpis/config : objet `config`, rechargement, surcharge de test et fonctions de config.py. */
+/** packages/config/src/index.ts — entry point of @elpis/config: `config` object, reload, test override and the functions of config.py. */
 import { config, remplacerConfig } from "./instance";
-import type { Reglages } from "./reglages";
-import { invalidateConfigCache, reinitialiserCaches } from "./vivant";
+import type { Settings } from "./settings";
+import { invalidateConfigCache, resetCaches } from "./live";
 
 export { bootConfigFile, config, racineDepot } from "./instance";
 export {
@@ -44,42 +44,43 @@ export type { ConfigFile, ExecutorsSection, NetworkProfileEntry } from "./config
 export { envFlag, envFloat, envInt, envText } from "./env";
 export * from "./contexte";
 export {
-  buildIdDepuis,
-  buildIdValide,
-  builtinLocalMcpDepuis,
-  builtinLocalMcpUrlDepuis,
-  calculerReglages,
+  buildIdFrom,
+  isValidBuildId,
+  builtinLocalMcpFrom,
+  builtinLocalMcpUrlFrom,
+  computeSettings,
   DB_BACKENDS_RETIRED,
   HOT_RELOAD_PATHS,
   HOT_RELOAD_PREFIXES,
   parseClientTokenFamilies,
   parseClientTokens,
-  propagerEnv,
+  propagateEnv,
   retiredBackendMessage,
-  typeMoteurLlama,
-  urlChatLlama,
+  llamaEngineType,
+  llamaChatUrl,
   WEAK_SESSION_SECRETS,
-} from "./reglages";
-export type { CibleDesktop, Reglages } from "./reglages";
-export { gelerProfond, readJsonFile, resolveConfigJsonPath, resolveRel } from "./brut";
-export type { Dict, Env } from "./brut";
-export * from "./vivant";
+} from "./settings";
+export type { DesktopTarget, Settings } from "./settings";
+export { deepFreeze, readJsonFile, resolveConfigJsonPath, resolveRel } from "./raw";
+export type { Dict, Env } from "./raw";
+export * from "./live";
 export { promptFolders, promptSource } from "./system-prompts";
 
-/** Recalcule `config` depuis l'env et le disque, caches remis à neuf, comme `importlib.reload` (l'env déjà propagée prime). */
-export function rechargerConfig(): void {
-  reinitialiserCaches();
+/** Recomputes `config` from env and disk with fresh caches, like `importlib.reload` (the env already propagated wins). */
+export function reloadConfig(): void {
+  resetCaches();
   remplacerConfig();
 }
 
-/** Aide de test : remplace des réglages et rend la fonction qui remet les précédents. */
-export function surchargerConfig(partiel: Partial<Reglages>): () => void {
-  const avant: Partial<Reglages> = {};
-  for (const cle of Object.keys(partiel) as (keyof Reglages)[]) Object.assign(avant, { [cle]: config[cle] });
-  Object.assign(config, partiel);
+/** Test helper: replaces settings and returns the function that restores the previous ones. */
+export function overrideConfig(partial: Partial<Settings>): () => void {
+  const previous: Partial<Settings> = {};
+  for (const key of Object.keys(partial) as (keyof Settings)[])
+    Object.assign(previous, { [key]: config[key] });
+  Object.assign(config, partial);
   invalidateConfigCache();
   return () => {
-    Object.assign(config, avant);
+    Object.assign(config, previous);
     invalidateConfigCache();
   };
 }

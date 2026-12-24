@@ -7,7 +7,7 @@ import type { FastifyRequest } from "fastify";
 
 import type { ServiceJobs } from "./service";
 import type { Famille } from "../routes";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 import { jobsOf } from "../core-module";
 
@@ -37,7 +37,7 @@ export function creerFamilleJobs(dep: DependancesFamilleJobs): Famille {
             },
           }).query;
           if (!q.chat_id && q.scope !== "all") throw new HttpError(400, "chat_id ou scope=all requis");
-          return s.liste(utilisateur(req), q.scope === "all" ? null : q.chat_id);
+          return s.liste(requestAccountId(req), q.scope === "all" ? null : q.chat_id);
         },
       },
       {
@@ -49,7 +49,7 @@ export function creerFamilleJobs(dep: DependancesFamilleJobs): Famille {
           const { ids, chat_id: chatId, all } = parseBody(req, schemaCorpsArretJobs);
           const tous = all === true;
           if (ids === undefined && !chatId && !tous) throw new HttpError(400, "ids, chat_id ou all requis");
-          return s.arreterJobs(utilisateur(req), {
+          return s.arreterJobs(requestAccountId(req), {
             ...(ids === undefined ? {} : { ids: ids.slice(0, 200) }),
             ...(chatId && !tous ? { chatId } : {}),
             tous,
@@ -64,7 +64,7 @@ export function creerFamilleJobs(dep: DependancesFamilleJobs): Famille {
         traiter: async (req) => {
           const chatId = chatDuChemin(req);
           const { wake_disabled: disabled } = parseBody(req, schemaCorpsReveilChat);
-          if (!(await s.poserReveil(utilisateur(req), chatId, disabled)))
+          if (!(await s.poserReveil(requestAccountId(req), chatId, disabled)))
             throw new HttpError(404, "chat not found");
           return { ok: true, wake_disabled: disabled };
         },
@@ -75,7 +75,7 @@ export function creerFamilleJobs(dep: DependancesFamilleJobs): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          await s.saisie(utilisateur(req), chatDuChemin(req));
+          await s.saisie(requestAccountId(req), chatDuChemin(req));
           return { ok: true };
         },
       },

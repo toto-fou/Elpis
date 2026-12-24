@@ -105,14 +105,14 @@ const SOURCES = ["apps", "packages"].flatMap((d) =>
         .map((f) => new URL(`${d}/${e.name}/src/${f}`, import.meta.url)),
     ),
 );
-/** Keys the hot reloads assign: the properties of the object each `…HotSettings` function of packages/config/src/reglages.ts returns. */
+/** Keys the hot reloads assign: the properties of the object each `…HotSettings` function of packages/config/src/settings.ts returns. */
 function hotSettingKeys(file) {
   const { ast } = tseslint.parser.parseForESLint(readFileSync(file, "utf-8"), {});
   const groups = ast.body
     .map((n) => (n.type === "ExportNamedDeclaration" ? n.declaration : n))
     .filter((f) => f?.type === "FunctionDeclaration" && /HotSettings$/u.test(f.id?.name ?? ""));
   if (groups.length === 0)
-    throw new Error("invariant 7: no hot settings group in packages/config/src/reglages.ts");
+    throw new Error("invariant 7: no hot settings group in packages/config/src/settings.ts");
   return groups.flatMap((f) => {
     const returned = f.body.body.find((s) => s.type === "ReturnStatement")?.argument;
     if (returned?.type !== "ObjectExpression")
@@ -125,7 +125,7 @@ function hotSettingKeys(file) {
   });
 }
 const CLES_VIVES = new Set([
-  ...hotSettingKeys(new URL("packages/config/src/reglages.ts", import.meta.url)),
+  ...hotSettingKeys(new URL("packages/config/src/settings.ts", import.meta.url)),
   ...SOURCES.flatMap((f) =>
     [...readFileSync(f, "utf-8").matchAll(/\bconfig\.([A-Z][A-Z0-9_]*)\s*=(?!=)/gu)].map((m) => m[1]),
   ),
@@ -147,15 +147,12 @@ const LECTEURS_CONFIG = [
 ];
 /** Source d'import → lecteurs vivants qu'elle exporte (chemins relatifs : à l'intérieur du paquet). */
 const LECTEURS_VIFS = new Map([
-  ...["@elpis/config", "./instance", "./vivant", "./config-json"].map((src) => [
-    src,
-    new Set(LECTEURS_CONFIG),
-  ]),
+  ...["@elpis/config", "./instance", "./live", "./config-json"].map((src) => [src, new Set(LECTEURS_CONFIG)]),
   ["@elpis/sandbox", new Set(["chargerConfigBac", "loadAdminConfig"])],
   ["./profils", new Set(["chargerConfigBac"])],
-  ["./conteneur", new Set(["loadAdminConfig"])],
+  ["./container", new Set(["loadAdminConfig"])],
 ]);
-const SOURCES_CONFIG = new Set(["@elpis/config", "./instance", "./vivant", "./config-json"]);
+const SOURCES_CONFIG = new Set(["@elpis/config", "./instance", "./live", "./config-json"]);
 const FONCTIONS = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);
 const ENVELOPPES_TS = new Set([
   "TSAsExpression",

@@ -6,7 +6,7 @@ import { integerFromText, warnThrottled, safeSlice } from "@elpis/common";
 import { AgentError, findRepos } from "../../files";
 import { globMatch, ok, unquote } from "@elpis/mcp-tools";
 
-import type { Espace } from "../espace";
+import type { Space } from "../space";
 import { PROFONDEUR, sizeOf } from "../fs/acces";
 import { MAX_WALK } from "../fs/liste";
 import { textLines } from "../fs/lines";
@@ -118,14 +118,14 @@ function queryFailure(act: string, r: Dict): Dict {
 }
 
 /** Bytes of a sandbox file read by the agent, bounded; an agent refusal becomes a `ToolRefusal` carrying its code. */
-export async function bytesUnder(space: Espace, rel: string, maxBytes: number): Promise<Buffer> {
+export async function bytesUnder(space: Space, rel: string, maxBytes: number): Promise<Buffer> {
   try {
     const e = await space.stat(rel);
     if (e["kind"] === "missing") throw new ToolRefusal("not_found");
     if (e["kind"] === "dir") throw new ToolRefusal("is_dir");
     const size = sizeOf(e);
     if (size > maxBytes) throw new ToolRefusal(`too_large: ${size}B`);
-    return (await space.lire(rel, { maxBytes })).data;
+    return (await space.read(rel, { maxBytes })).data;
   } catch (x) {
     if (x instanceof AgentError) throw new ToolRefusal(x.code);
     throw x;
@@ -133,7 +133,7 @@ export async function bytesUnder(space: Espace, rel: string, maxBytes: number): 
 }
 
 /** Tolerant read (invalid bytes replaced, line ends brought back to `\n`). */
-async function tolerantText(space: Espace, rel: string, maxBytes: number): Promise<string> {
+async function tolerantText(space: Space, rel: string, maxBytes: number): Promise<string> {
   const t = new TextDecoder("utf-8", { ignoreBOM: true }).decode(await bytesUnder(space, rel, maxBytes));
   return t.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
 }
@@ -170,7 +170,7 @@ async function repos(c: GitAccount): Promise<Dict> {
 async function files(c: GitAccount, rp: string, pattern: string, maxCount: number): Promise<Dict> {
   const cap = Math.max(1, Math.min(maxCount, MAX_FILES));
   const pat = pattern || "**/*";
-  const listing = await c.space.lister(rp, {
+  const listing = await c.space.list(rp, {
     depth: PROFONDEUR,
     maxEntries: MAX_WALK,
     hidden: true,

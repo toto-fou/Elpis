@@ -3,7 +3,7 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 
-import { cheminsNavigateurBac } from "@elpis/browser";
+import { sandboxBrowserPaths } from "@elpis/browser";
 import { ecrireSecret, estDict, modePartage, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -21,7 +21,7 @@ const tooOld = (file: string): boolean => Date.now() - statSync(file).mtimeMs > 
 const stateName = (owner: string, id: string): string => `state_${owner}__${id}.json`;
 
 function writeState(username: string, name: string, content: Buffer): void {
-  const folder = cheminsNavigateurBac(username).etats;
+  const folder = sandboxBrowserPaths(username).states;
   mkdirSync(folder, { recursive: true, mode: modePartage(0o700, true) });
   for (const old of readdirSync(folder))
     if (tooOld(path.join(folder, old))) rmSync(path.join(folder, old), { force: true });
@@ -42,7 +42,7 @@ export function keepState(username: string, owner: string, id: string, state: Di
 /** State this owner saved; `null` when there is none, past its age, or when it does not read (cause in the log). */
 export function savedState(username: string, owner: string, id: string): Dict | null {
   if (!STATE_ID.test(id)) return null;
-  const file = path.join(cheminsNavigateurBac(username).etats, stateName(owner, id));
+  const file = path.join(sandboxBrowserPaths(username).states, stateName(owner, id));
   try {
     const state: unknown = tooOld(file) ? null : JSON.parse(readFileSync(file, "utf8"));
     return estDict(state) ? state : null;

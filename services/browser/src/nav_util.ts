@@ -2,7 +2,7 @@
 /** services/browser/src/nav_util.ts — outcome of a navigation (page.goto): success, partial success (nav_warning) when the tab changed page although goto threw, else a 502 that tells what the tab shows. */
 
 /** Body of the reply to a navigation; the caller adds `http_status` and `auth_hint`. */
-interface CorpsNavigation {
+interface NavigationBody {
   status: "success" | "nav_error";
   url?: string | null;
   nav_warning?: string;
@@ -16,7 +16,7 @@ interface CorpsNavigation {
 /** Outcome of a navigation: HTTP status of the service's reply and its body. */
 interface IssueNavigation {
   httpStatus: 200 | 502;
-  body: CorpsNavigation;
+  body: NavigationBody;
 }
 
 /** TLS details of a response (Playwright's `Response.securityDetails()`). */
@@ -29,7 +29,7 @@ interface DetailsTls {
 }
 
 /** Warning about the certificate of an HTTPS page loaded all the same. */
-export interface AvertissementTls {
+export interface TlsWarning {
   problems: string[];
   message: string;
   issuer: string | null;
@@ -42,12 +42,12 @@ export interface AvertissementTls {
 // Playwright error brought back to its cause: ANSI sequences, "page.goto: " prefix and call log removed.
 export function cleanNavError(message: unknown): string {
   // eslint-disable-next-line no-control-regex
-  const texte = String(message ?? "").replace(/\u001b\[[0-9;]*[A-Za-z]/g, "");
-  return (texte.split(/\r?\n/)[0] ?? "").replace(/^(page|frame)\.goto:\s*/i, "").trim();
+  const text = String(message ?? "").replace(/\u001b\[[0-9;]*[A-Za-z]/g, "");
+  return (text.split(/\r?\n/)[0] ?? "").replace(/^(page|frame)\.goto:\s*/i, "").trim();
 }
 
 /** Error page of Chromium committed after a failed navigation. */
-export function estPageErreur(url: unknown): boolean {
+export function isErrorPage(url: unknown): boolean {
   return /^chrome-error:/i.test(String(url ?? ""));
 }
 
@@ -69,7 +69,7 @@ export function classifyNavOutcome(
     landedUrl !== "about:blank" &&
     landedUrl !== "" &&
     landedUrl !== previousUrl &&
-    !estPageErreur(landedUrl) &&
+    !isErrorPage(landedUrl) &&
     !restored;
   if (moved) {
     // Partial success: the navigation ended despite the error of its load state.
@@ -77,15 +77,15 @@ export function classifyNavOutcome(
   }
   // Real failure: a stable code and what the tab shows.
   const retry = "check the address (or the network), then retry pw_act(action='goto', url=...)";
-  const avant = previousUrl && previousUrl !== "about:blank" ? previousUrl : "";
+  const before = previousUrl && previousUrl !== "about:blank" ? previousUrl : "";
   let fix;
   if (restored)
     fix = `The tab went back to the page it showed before (${landedUrl || previousUrl}), reloaded: unsaved input on it may be lost. C${retry.slice(1)}.`;
-  else if (estPageErreur(landedUrl))
+  else if (isErrorPage(landedUrl))
     fix =
       `The tab now shows the browser error page (${landedUrl})` +
-      (avant
-        ? `, no longer ${avant}: go back to it with pw_act(action='back'), or ${retry}.`
+      (before
+        ? `, no longer ${before}: go back to it with pw_act(action='back'), or ${retry}.`
         : `: ${retry}.`);
   else if (landedUrl && landedUrl === previousUrl)
     fix = `The tab still shows the page it showed before (${previousUrl}): ${retry}, or keep working on that page.`;
@@ -105,36 +105,36 @@ export function classifyNavOutcome(
 // Final address of a navigation when it differs from the requested one (redirect), else null.
 export function finalUrl(targetUrl: unknown, landedUrl: string | null | undefined): string | null {
   if (!landedUrl) return null;
-  let demandee = String(targetUrl ?? "");
+  let requested = String(targetUrl ?? "");
   try {
-    demandee = new URL(demandee).href;
+    requested = new URL(requested).href;
   } catch (e) {
     if (!(e instanceof TypeError)) throw e;
     /* adresse brute */
   }
-  return landedUrl === demandee ? null : landedUrl;
+  return landedUrl === requested ? null : landedUrl;
 }
 
 // Warning about the certificate of an HTTPS page loaded all the same (expired, not yet valid, self-signed), else null.
 export function tlsWarning(
   details: DetailsTls | null | undefined,
   nowS: number = Date.now() / 1000,
-): AvertissementTls | null {
+): TlsWarning | null {
   if (!details || typeof details !== "object") return null;
   const { issuer = null, subjectName = null, validFrom = null, validTo = null, protocol = null } = details;
   const date = (s: unknown): string | null =>
     typeof s === "number" && Number.isFinite(s) ? new Date(s * 1000).toISOString() : null;
-  const problemes: [string, string][] = [];
+  const problems: [string, string][] = [];
   if (typeof validTo === "number" && validTo > 0 && validTo < nowS)
-    problemes.push(["expired", `certificate expired on ${date(validTo)}`]);
+    problems.push(["expired", `certificate expired on ${date(validTo)}`]);
   if (typeof validFrom === "number" && validFrom > nowS)
-    problemes.push(["not_yet_valid", `certificate not valid before ${date(validFrom)}`]);
+    problems.push(["not_yet_valid", `certificate not valid before ${date(validFrom)}`]);
   if (issuer && subjectName && issuer === subjectName)
-    problemes.push(["self_signed", `self-signed certificate (issuer ${issuer})`]);
-  if (!problemes.length) return null;
+    problems.push(["self_signed", `self-signed certificate (issuer ${issuer})`]);
+  if (!problems.length) return null;
   return {
-    problems: problemes.map(([p]) => p),
-    message: `${problemes.map(([, m]) => m).join("; ")} - the page was loaded anyway (certificate errors are not blocking).`,
+    problems: problems.map(([p]) => p),
+    message: `${problems.map(([, m]) => m).join("; ")} - the page was loaded anyway (certificate errors are not blocking).`,
     issuer,
     subject: subjectName,
     valid_from: date(validFrom),

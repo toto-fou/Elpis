@@ -8,7 +8,7 @@ import { POLITIQUE_SECRET_DEFAUT, schemaPolitiqueSecret } from "@elpis/contracts
 import type { GenreSecret } from "@elpis/contracts";
 import {
   apresValidation,
-  avecEffacementSur,
+  withSecureDelete,
   cleHeritee,
   cleImagesHeritee,
   genreCleImages,
@@ -26,7 +26,7 @@ import type {
   PortFernet,
   PortsMigration,
   PortsReprise,
-  RapportInit,
+  InitReport,
   SecretARanger,
 } from "@elpis/db";
 import {
@@ -46,17 +46,17 @@ import type { Journal } from "../journal";
 import { lireCle, SELECT_CONNECTEUR } from "../llm/cle-coffre";
 import { ErreurSecret } from "./erreurs";
 import {
-  aadSecret,
-  estGenre,
-  fusionnerPolitique,
-  normaliserPortee,
-  origines,
-  validerIdentifiant,
-  validerMeta,
-  validerNom,
-  validerValeur,
-} from "./portee";
-import type { ColonnesLiees } from "./portee";
+  secretAad,
+  isSecretKind,
+  mergePolicy,
+  normalizeScope,
+  listOrigins,
+  validateUsername,
+  validateMeta,
+  validateName,
+  validateValue,
+} from "./scope";
+import type { BoundColumns } from "./scope";
 import {
   chiffresExistants,
   dechiffrerLigne,
@@ -92,14 +92,14 @@ async function cleExigee(x: Executeur): Promise<CleCoffre> {
 /** Champs d'un secret repris passés par les règles du coffre (nom, portée, valeur, identifiant, méta) ; refusés : `null`. */
 function champsRepris(s: SecretARanger, genre: GenreSecret) {
   try {
-    const nom = validerNom(s.nom);
-    const portee = normaliserPortee(genre, s.portee, { proprietaire: s.proprietaire, nom });
+    const nom = validateName(s.nom);
+    const portee = normalizeScope(genre, s.portee, { proprietaire: s.proprietaire, nom });
     return {
       nom,
       portee,
-      valeur: validerValeur(s.valeur),
-      meta: validerMeta(s.meta ?? {}),
-      username: validerIdentifiant(s.username ?? null),
+      valeur: validateValue(s.valeur),
+      meta: validateMeta(s.meta ?? {}),
+      username: validateUsername(s.username ?? null),
     };
   } catch (e) {
     if (e instanceof ErreurSecret) return null;
@@ -107,24 +107,24 @@ function champsRepris(s: SecretARanger, genre: GenreSecret) {
   }
 }
 
-/** Secret repris rangé comme `creerSecret` le crée (actif, version 1, AAD de `aadSecret` liée aux colonnes enregistrées), politique donnée complétée par les défauts, `vault.secret.created` journalisé après la validation ; refusé par les règles du coffre : `null`, rien d'écrit ; clé indisponible : erreur explicite. */
+/** Secret repris rangé comme `creerSecret` le crée (actif, version 1, AAD de `secretAad` liée aux colonnes enregistrées), politique donnée complétée par les défauts, `vault.secret.created` journalisé après la validation ; refusé par les règles du coffre : `null`, rien d'écrit ; clé indisponible : erreur explicite. */
 async function insererSecretRepris(x: Executeur, s: SecretARanger): Promise<number | null> {
-  if (!estGenre(s.genre)) throw new Error(`genre de secret inconnu : ${s.genre}`);
+  if (!isSecretKind(s.genre)) throw new Error(`genre de secret inconnu : ${s.genre}`);
   const genre = s.genre;
-  const politique = fusionnerPolitique(
+  const politique = mergePolicy(
     POLITIQUE_SECRET_DEFAUT,
     schemaPolitiqueSecret.partial().parse(s.politique ?? {}),
   );
   const c = champsRepris(s, genre);
   if (c === null) return null;
-  const liees: ColonnesLiees = {
+  const liees: BoundColumns = {
     scope_json: JSON.stringify(c.portee),
     policy_json: JSON.stringify(politique),
     state: "active",
     version: 1,
     username: c.username,
   };
-  const enc = chiffrerSecret(c.valeur, aadSecret(s.proprietaire, genre, c.nom, liees), await cleExigee(x));
+  const enc = chiffrerSecret(c.valeur, secretAad(s.proprietaire, genre, c.nom, liees), await cleExigee(x));
   const t = maintenant();
   const id = await x.insertId(
     "INSERT INTO vault_secrets (user_id, kind, name, scope_json, username, secret_enc, kid, version, state, " +
@@ -236,7 +236,11 @@ async function retirerCleImagesHeritee(base: Base, log: Journal): Promise<void> 
       return;
     }
     const ancienne = ouvrirSceauImages(enc, FERNET_SANS_CREATION);
-    if (!("cle" in ancienne) || ancienne.cle !== coffre || !origines(porteeDe(l)).includes(ancienne.origine))
+    if (
+      !("cle" in ancienne) ||
+      ancienne.cle !== coffre ||
+      !listOrigins(porteeDe(l)).includes(ancienne.origine)
+    )
       log.warn(
         "coffre : clé du moteur d'images de config.json (version antérieure ? retour en arrière non pris en charge) " +
           "différente de celle du coffre ou illisible : celle du coffre est gardée, l'autre retirée",
@@ -256,11 +260,7 @@ async function clesRestantes(base: Base): Promise<number> {
 }
 
 /** Suite de 0028 au démarrage de main (sous le verrou de schéma), migration faite à un démarrage précédent et seulement s'il en reste : clés gardées réessayées, clés réécrites confrontées au coffre, clé du moteur d'images semée, sous `secure_delete`, journal après validation ; puis ancienne clé du moteur d'images retirée de config.json (par la console quand chaque service a son compte) ; rend les tables dont d'anciennes valeurs sont parties (à compacter) ; jamais d'échec du démarrage. */
-export async function reprendreAuDemarrage(
-  base: Base,
-  rapport: RapportInit,
-  log: Journal,
-): Promise<string[]> {
+export async function reprendreAuDemarrage(base: Base, rapport: InitReport, log: Journal): Promise<string[]> {
   const effacees: string[] = [];
   try {
     if (!(await base.get("SELECT 1 AS un FROM schema_migrations WHERE name = ?", [MIGRATION])))
@@ -270,7 +270,7 @@ export async function reprendreAuDemarrage(
     if (!rapport.appliquees.includes(MIGRATION) && (avant > 0 || image)) {
       const ports: PortsReprise = { coffre: COFFRE_DU_CORE, fernet: FERNET_SANS_CREATION };
       const bilans = await base.ecriture((x) =>
-        avecEffacementSur(x, async () => [
+        withSecureDelete(x, async () => [
           await reprendreReecritures(x),
           await reprendreClesLlm(x, ports),
           await semerCleImages(x, ports),

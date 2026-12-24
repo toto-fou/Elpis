@@ -38,7 +38,7 @@ import { manualCompressionActive, manualCompressionBegin, manualCompressionEnd }
 import { isGenerationActive } from "../turn/etat";
 import { countOf, wholeNumber } from "../turn/fields";
 import { expandHistoryForLlm } from "../turn/historique";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 
 const log = journal("uvicorn.error");
@@ -93,7 +93,7 @@ const roundOf = (etat: Dict | null | undefined): number => wholeNumber((etat ?? 
 
 /** État pour le bouton manuel : tour, plafond, possibilité et raison, tours et estimation de l'historique seul. */
 async function etatCompression(dep: DependancesChatCompression, req: FastifyRequest, rep: FastifyReply) {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const chatId = chatIdOf(req);
   const chat = await getChat(dep.base, uid, chatId);
   if (!chat) throw new HttpError(404, "chat not found");
@@ -135,7 +135,7 @@ const milliers = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/
 
 /** Compaction manuelle du chat persisté (seuils ignorés) ; état et jalon persistés sous la garde optimiste ; un échec métier reste un 200. */
 async function compresser(dep: DependancesChatCompression, req: FastifyRequest, rep: FastifyReply) {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const chatId = chatIdOf(req);
   const chat = await getChat(dep.base, uid, chatId);
   if (!chat) throw new HttpError(404, "chat not found");

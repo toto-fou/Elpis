@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/tools/categories.ts — registre des catégories d'outils MCP, bâti sur la liste vivante (`list_tools`) et publié sur disque pour l'admin. */
+/** apps/core/src/tools/categories.ts — registry of the MCP tool categories, built from the live list (`list_tools`) and published on disk for the admin. */
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -39,7 +39,7 @@ const GENERIC_DISPLAY = { icon: "ph-package", color: "slate", hidden: false } as
 const DISK_TTL_SEC = 5;
 
 /** `s` with each run of white space (Unicode White_Space) as one space, cut at `n` UTF-16 units (never inside a surrogate pair). */
-function resumer(s: string, n: number): string {
+function summarize(s: string, n: number): string {
   return safeSlice(
     s
       .split(/\p{White_Space}+/u)
@@ -50,43 +50,43 @@ function resumer(s: string, n: number): string {
   );
 }
 
-let cheminCache = expandHome(
+let cachePath = expandHome(
   process.env["TOOL_CATEGORIES_CACHE_PATH"] || inUserDb(".tool_categories_cache.json"),
 );
-let registre: CategoryRegistry | null = null;
+let registry: CategoryRegistry | null = null;
 const sources = new Map<string, CategoryRegistry>();
-let disque: { at: number; reg: CategoryRegistry | null } = { at: 0, reg: null };
+let disk: { at: number; reg: CategoryRegistry | null } = { at: 0, reg: null };
 
-function maintenant(): number {
+function now(): number {
   return Date.now() / 1000;
 }
 
-function registreVide(): CategoryRegistry {
+function emptyRegistry(): CategoryRegistry {
   return { descriptors: {}, tool_to_category: {}, tool_descriptions: {}, tool_policy: {}, source: "empty" };
 }
 
-/** Registre, sources et cache remis à zéro (tests) ; `cheminCache` redirige le fichier partagé. */
-export function reinitialiserRegistre(options: { cheminCache?: string } = {}): void {
-  registre = null;
+/** Registry, sources and cache reset (tests); `cachePath` redirects the shared file. */
+export function resetRegistry(options: { cachePath?: string } = {}): void {
+  registry = null;
   sources.clear();
-  disque = { at: 0, reg: null };
-  if (options.cheminCache !== undefined) cheminCache = options.cheminCache;
+  disk = { at: 0, reg: null };
+  if (options.cachePath !== undefined) cachePath = options.cachePath;
 }
 
-export function cheminCacheCategories(): string {
-  return cheminCache;
+export function categoriesCachePath(): string {
+  return cachePath;
 }
 
-/** Publie le registre pour les process qui n'ont pas connecté le pool (l'admin) : temporaire propre au process, puis renommage. */
-function ecrireCache(reg: CategoryRegistry): void {
+/** Publishes the registry for the processes that have not connected the pool (the admin): temporary file of this process, then rename. */
+function writeCache(reg: CategoryRegistry): void {
   try {
-    mkdirSync(path.dirname(cheminCache), { recursive: true });
-    const tmp = `${cheminCache}.${process.pid}.tmp`;
+    mkdirSync(path.dirname(cachePath), { recursive: true });
+    const tmp = `${cachePath}.${process.pid}.tmp`;
     try {
       writeFileSync(tmp, JSON.stringify(reg), "utf8");
-      renameSync(tmp, cheminCache);
+      renameSync(tmp, cachePath);
     } finally {
-      supprimerSansErreur(tmp);
+      removeQuietly(tmp);
     }
   } catch (e) {
     log.debug({ err: e }, "cache write skipped");
@@ -94,17 +94,17 @@ function ecrireCache(reg: CategoryRegistry): void {
 }
 
 /** `unlink()` whose OSError is ignored, as when cleaning up the temporary file. */
-function supprimerSansErreur(chemin: string): void {
+function removeQuietly(file: string): void {
   try {
-    rmSync(chemin, { force: true });
+    rmSync(file, { force: true });
   } catch (e) {
     warnThrottled("[tools] temporary file removal failed", e);
   }
 }
 
-function lireCache(): CategoryRegistry | null {
+function readCache(): CategoryRegistry | null {
   try {
-    return parseCategoryRegistry(readJsonFile(cheminCache));
+    return parseCategoryRegistry(readJsonFile(cachePath));
   } catch (e) {
     log.debug({ err: e }, "cache read skipped");
     return null;
@@ -133,12 +133,12 @@ function policyFlag(key: string, v: unknown, restrictive: boolean): boolean {
   return restrictive;
 }
 
-/** Titre lisible et lecture seule déclarés dans `annotations` (spec MCP) ; `{}` si rien. */
+/** Readable title and read-only declared in `annotations` (MCP spec); `{}` when none. */
 export function extractAnnotations(tool: ToolDescriptor): ToolAnnotations {
   const ann = toolAnnotationsOf(tool) ?? {};
   const out: ToolAnnotations = {};
-  const titre = ann["title"];
-  if (typeof titre === "string" && titre !== "") out.title = resumer(titre, 80);
+  const title = ann["title"];
+  if (typeof title === "string" && title !== "") out.title = summarize(title, 80);
   const declared = ann["readOnlyHint"];
   if (declared !== undefined && declared !== null) {
     const flag = declaredFlag(declared);
@@ -153,16 +153,16 @@ export function extractAnnotations(tool: ToolDescriptor): ToolAnnotations {
 }
 
 /** The policy a key and its value stand for; empty when the value does not read (the key is then ignored). */
-function normaliserPolitique(cle: keyof ToolPolicy, v: unknown): ToolPolicy {
-  switch (cle) {
+function normalizePolicy(key: keyof ToolPolicy, v: unknown): ToolPolicy {
+  switch (key) {
     case "timeout_s": {
       const s = typeof v === "number" ? v : typeof v === "string" ? decimalFromText(v) : undefined;
       return s !== undefined && Number.isFinite(s) && s > 0 ? { timeout_s: s } : {};
     }
     case "serial":
-      return { serial: policyFlag(cle, v, true) };
+      return { serial: policyFlag(key, v, true) };
     case "replay_safe":
-      return { replay_safe: policyFlag(cle, v, false) };
+      return { replay_safe: policyFlag(key, v, false) };
     case "prune":
       return typeof v === "string" ? { prune: v.trim().toLowerCase() } : {};
     case "deny_for": {
@@ -176,17 +176,17 @@ function normaliserPolitique(cle: keyof ToolPolicy, v: unknown): ToolPolicy {
 
 const POLICY_KEYS = ["timeout_s", "serial", "replay_safe", "prune", "deny_for"] as const;
 
-/** `_meta.policy` déclaré par le serveur (timeout, sériel, rejeu, élagage, rôles exclus), clés inconnues ignorées. */
+/** `_meta.policy` declared by the server (timeout, serial, replay, pruning, excluded roles), unknown keys ignored. */
 export function extractPolicy(tool: ToolDescriptor): ToolPolicy {
   const meta = toolMeta(tool);
   if (meta === null) return {};
   const pol = meta["policy"];
   if (!estDict(pol)) return {};
   let out: ToolPolicy = {};
-  for (const cle of POLICY_KEYS) {
-    const v = pol[cle];
+  for (const key of POLICY_KEYS) {
+    const v = pol[key];
     if (v === null || v === undefined) continue;
-    out = { ...out, ...normaliserPolitique(cle, v) };
+    out = { ...out, ...normalizePolicy(key, v) };
   }
   return out;
 }
@@ -196,61 +196,61 @@ function displayText(v: unknown, fallback: string): string {
   return typeof v === "string" ? v : fallback;
 }
 
-/** Descripteur canonique d'une catégorie : expédié, sinon table statique, sinon générique ; `tools` à remplir. */
+/** Canonical descriptor of a category: shipped, else static table, else generic; `tools` left to fill. */
 export function normalizeDescriptor(name: string, shipped: Dict | null | undefined): CategoryDescriptor {
   const s = shipped ?? {};
-  const statique = Object.hasOwn(STATIC_DISPLAY, name) ? (STATIC_DISPLAY[name] ?? {}) : {};
+  const fixed = Object.hasOwn(STATIC_DISPLAY, name) ? (STATIC_DISPLAY[name] ?? {}) : {};
   // only a JSON `true` hides a category: a hidden category passes every filter of a server
-  const masque = Object.hasOwn(s, "hidden") ? s["hidden"] === true : statique["hidden"] === true;
+  const hidden = Object.hasOwn(s, "hidden") ? s["hidden"] === true : fixed["hidden"] === true;
   return {
     name,
-    label: displayText(s["label"], displayText(statique["label"], name)),
-    icon: displayText(s["icon"], displayText(statique["icon"], GENERIC_DISPLAY.icon)),
-    color: displayText(s["color"], displayText(statique["color"], GENERIC_DISPLAY.color)),
-    hidden: masque,
+    label: displayText(s["label"], displayText(fixed["label"], name)),
+    icon: displayText(s["icon"], displayText(fixed["icon"], GENERIC_DISPLAY.icon)),
+    color: displayText(s["color"], displayText(fixed["color"], GENERIC_DISPLAY.color)),
+    hidden,
     tools: [],
   };
 }
 
-/** Union de deux registres, `neuf` gagnant sur les clés communes ; rien de ce que connaît `ancien` ne disparaît. */
-function mergeRegistries(ancien: CategoryRegistry, neuf: CategoryRegistry): CategoryRegistry {
-  const toolToCategory = { ...ancien.tool_to_category, ...neuf.tool_to_category };
+/** Union of two registries, `next` winning on shared keys; nothing `previous` knows disappears. */
+function mergeRegistries(previous: CategoryRegistry, next: CategoryRegistry): CategoryRegistry {
+  const toolToCategory = { ...previous.tool_to_category, ...next.tool_to_category };
   return {
     descriptors: Object.fromEntries(
-      [ancien, neuf].flatMap((reg) =>
+      [previous, next].flatMap((reg) =>
         Object.entries(reg.descriptors).map(([k, d]): [string, CategoryDescriptor] => [k, { ...d }]),
       ),
     ),
     tool_to_category: toolToCategory,
-    tool_descriptions: { ...ancien.tool_descriptions, ...neuf.tool_descriptions },
-    tool_policy: { ...ancien.tool_policy, ...neuf.tool_policy },
-    tool_annotations: { ...ancien.tool_annotations, ...neuf.tool_annotations },
+    tool_descriptions: { ...previous.tool_descriptions, ...next.tool_descriptions },
+    tool_policy: { ...previous.tool_policy, ...next.tool_policy },
+    tool_annotations: { ...previous.tool_annotations, ...next.tool_annotations },
     source: Object.keys(toolToCategory).length > 0 ? "live" : "static",
   };
 }
 
 /** Union of the built-in service registries: a category served by two of them (`skill` and `skill_run`) keeps the tools of both. */
-function unirSources(registres: readonly CategoryRegistry[]): CategoryRegistry {
-  return registres.reduce((fusion, partie) => {
-    const reg = mergeRegistries(fusion, partie);
-    for (const [nom, ancien] of Object.entries(fusion.descriptors)) {
-      const d = Object.hasOwn(partie.descriptors, nom) ? reg.descriptors[nom] : undefined;
-      if (d !== undefined) d.tools = [...new Set([...ancien.tools, ...d.tools])];
+function mergeSources(registries: readonly CategoryRegistry[]): CategoryRegistry {
+  return registries.reduce((merged, part) => {
+    const reg = mergeRegistries(merged, part);
+    for (const [name, previous] of Object.entries(merged.descriptors)) {
+      const d = Object.hasOwn(part.descriptors, name) ? reg.descriptors[name] : undefined;
+      if (d !== undefined) d.tools = [...new Set([...previous.tools, ...d.tools])];
     }
     return reg;
   });
 }
 
-/** Registre en mémoire si ce process a connecté le pool, sinon le cache disque d'un autre process (mémorisé 5 s), sinon vide. */
+/** In-memory registry when this process connected the pool, else another process's disk cache (kept 5 s), else empty. */
 export function getRegistry(): CategoryRegistry {
-  if (registre !== null) return registre;
-  if (disque.reg !== null && maintenant() - disque.at < DISK_TTL_SEC) return disque.reg;
-  const lu = lireCache();
-  disque = { at: maintenant(), reg: lu };
-  return lu ?? registreVide();
+  if (registry !== null) return registry;
+  if (disk.reg !== null && now() - disk.at < DISK_TTL_SEC) return disk.reg;
+  const read = readCache();
+  disk = { at: now(), reg: read };
+  return read ?? emptyRegistry();
 }
 
-/** Reconstruit le registre depuis une réponse `list_tools()` : union par `source`, jamais amputé par une ingestion vide ou partielle. */
+/** Rebuilds the registry from a `list_tools()` reply: union by `source`, never cut down by an empty or partial ingestion. */
 export function ingestTools(
   tools: Iterable<unknown> | null | undefined,
   source: string | null = null,
@@ -263,7 +263,7 @@ export function ingestTools(
   for (const tool of readToolDescriptors(tools ?? [], source ?? "")) {
     const tname = tool.name;
     const description = toolText(tool, "description");
-    if (description !== null && description !== "") toolDescriptions.set(tname, resumer(description, 220));
+    if (description !== null && description !== "") toolDescriptions.set(tname, summarize(description, 220));
     const pol = extractPolicy(tool);
     if (Object.keys(pol).length > 0) toolPolicy.set(tname, pol);
     const ann = extractAnnotations(tool);
@@ -292,19 +292,19 @@ export function ingestTools(
   };
   if (source) {
     sources.set(source, reg);
-    reg = unirSources([...sources.values()]);
+    reg = mergeSources([...sources.values()]);
   }
-  const existant = getRegistry();
+  const existing = getRegistry();
   if (
-    Object.keys(existant.tool_to_category).length > 0 &&
-    descriptors.size < Object.keys(existant.descriptors).length
+    Object.keys(existing.tool_to_category).length > 0 &&
+    descriptors.size < Object.keys(existing.descriptors).length
   ) {
-    reg = mergeRegistries(existant, reg);
+    reg = mergeRegistries(existing, reg);
     log.info("ingestion partielle → mergée avec le registre existant");
   }
-  registre = reg;
-  disque = { at: maintenant(), reg };
-  ecrireCache(reg);
+  registry = reg;
+  disk = { at: now(), reg };
+  writeCache(reg);
   log.info(
     `ingested ${Object.keys(reg.tool_to_category).length} tools across ` +
       `${Object.keys(reg.descriptors).length} categories (source=${reg.source})`,
@@ -312,13 +312,13 @@ export function ingestTools(
   return reg;
 }
 
-function descripteurs(): Record<string, CategoryDescriptor> {
+function categoryDescriptors(): Record<string, CategoryDescriptor> {
   return getRegistry().descriptors;
 }
 
-/** Catégories découvertes triées par nom, cachées exclues par défaut ; `default_on` vient du manifeste `mcp.json`. */
+/** Discovered categories sorted by name, hidden ones left out by default; `default_on` comes from the `mcp.json` manifest. */
 export function getCategories(includeHidden = false): (CategoryDescriptor & { default_on: boolean })[] {
-  let descs = Object.values(descripteurs());
+  let descs = Object.values(categoryDescriptors());
   if (!includeHidden) descs = descs.filter((d) => !d.hidden);
   let actives: Set<string>;
   try {
@@ -331,28 +331,28 @@ export function getCategories(includeHidden = false): (CategoryDescriptor & { de
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
-/** `{catégorie: [outils]}` vivant ; vide tant qu'aucun pool n'a parlé : « inconnu », jamais « tout filtrer ». */
+/** Live `{category: [tools]}`; empty while no pool has spoken: "unknown", never "filter everything". */
 export function getToolCategoriesDict(includeHidden = true): Record<string, string[]> {
   return Object.fromEntries(
-    Object.entries(descripteurs())
+    Object.entries(categoryDescriptors())
       .filter(([, d]) => includeHidden || !d.hidden)
-      .map(([nom, d]): [string, string[]] => [nom, [...d.tools]]),
+      .map(([name, d]): [string, string[]] => [name, [...d.tools]]),
   );
 }
 
-/** Tous les noms d'outils connus ; vide = inconnu (ne rien rejeter). */
+/** Every known tool name; empty = unknown (reject nothing). */
 export function allToolNames(includeHidden = true): Set<string> {
   const reg = getRegistry();
   const t2c = reg.tool_to_category;
   if (includeHidden) return new Set(Object.keys(t2c));
-  const caches = new Set(
+  const hiddenNames = new Set(
     Object.entries(reg.descriptors)
       .filter(([, d]) => d.hidden)
-      .map(([nom]) => nom),
+      .map(([name]) => name),
   );
   return new Set(
     Object.entries(t2c)
-      .filter(([, c]) => !caches.has(c))
+      .filter(([, c]) => !hiddenNames.has(c))
       .map(([t]) => t),
   );
 }
@@ -364,53 +364,53 @@ export function categorize(toolName: string | null | undefined): string {
 }
 
 export function isHidden(category: string | null | undefined): boolean {
-  const descs = descripteurs();
-  const nom = (category || "").trim().toLowerCase();
-  return Object.hasOwn(descs, nom) && descs[nom]?.hidden === true;
+  const descs = categoryDescriptors();
+  const name = (category || "").trim().toLowerCase();
+  return Object.hasOwn(descs, name) && descs[name]?.hidden === true;
 }
 
 export function getHiddenCategories(): string[] {
-  return Object.entries(descripteurs())
+  return Object.entries(categoryDescriptors())
     .filter(([, d]) => d.hidden)
-    .map(([nom]) => nom)
+    .map(([name]) => name)
     .sort();
 }
 
-/** Politique d'exécution déclarée pour l'outil, `{}` si inconnue (les appelants gardent leurs replis). */
+/** Execution policy declared for the tool, `{}` when unknown (callers keep their fallbacks). */
 export function toolPolicy(toolName: string | null | undefined): ToolPolicy {
   if (!toolName) return {};
-  const politiques = getRegistry().tool_policy;
-  return Object.hasOwn(politiques, toolName) ? { ...politiques[toolName] } : {};
+  const policies = getRegistry().tool_policy;
+  return Object.hasOwn(policies, toolName) ? { ...policies[toolName] } : {};
 }
 
-/** Fiche d'un outil pour le panneau : nom, titre, description courte, lecture seule (champs absents = non déclarés). */
+/** Card of a tool for the panel: name, title, short description, read-only (absent fields = not declared). */
 export function toolInfo(toolName: string | null | undefined): ToolInfo {
   const reg = getRegistry();
-  const nom = toolName || "";
-  const fiche: ToolInfo = { name: nom };
+  const name = toolName || "";
+  const info: ToolInfo = { name };
   const annotations = reg.tool_annotations ?? {};
-  const ann = Object.hasOwn(annotations, nom) ? annotations[nom] : undefined;
-  if (ann?.title) fiche.title = ann.title;
-  if (ann?.read_only !== undefined) fiche.read_only = ann.read_only;
-  const desc = Object.hasOwn(reg.tool_descriptions, nom) ? reg.tool_descriptions[nom] : undefined;
-  if (desc) fiche.description = desc;
-  return fiche;
+  const ann = Object.hasOwn(annotations, name) ? annotations[name] : undefined;
+  if (ann?.title) info.title = ann.title;
+  if (ann?.read_only !== undefined) info.read_only = ann.read_only;
+  const desc = Object.hasOwn(reg.tool_descriptions, name) ? reg.tool_descriptions[name] : undefined;
+  if (desc) info.description = desc;
+  return info;
 }
 
-/** Outils retirés au rôle (`subagent`, `routine`…) par leur politique ; registre vide ou sans politique = `fallback`. */
+/** Tools withdrawn from a role (`subagent`, `routine`…) by their policy; empty registry or no policy = `fallback`. */
 export function toolsDeniedFor(
   role: string | null | undefined,
   fallback: Iterable<string> | null = [],
 ): Set<string> {
   const reg = getRegistry();
-  const politiques = Object.entries(reg.tool_policy);
-  if (politiques.length === 0 || reg.source === "empty" || Object.keys(reg.tool_to_category).length === 0)
+  const policies = Object.entries(reg.tool_policy);
+  if (policies.length === 0 || reg.source === "empty" || Object.keys(reg.tool_to_category).length === 0)
     return new Set(fallback ?? []);
   const r = (role || "").trim().toLowerCase();
-  return new Set(politiques.filter(([, p]) => p.deny_for?.includes(r) === true).map(([outil]) => outil));
+  return new Set(policies.filter(([, p]) => p.deny_for?.includes(r) === true).map(([tool]) => tool));
 }
 
-/** `"live"` (outils réels), `"static"` (outils sans catégorie) ou `"empty"` (rien encore). */
+/** `"live"` (real tools), `"static"` (tools without category) or `"empty"` (nothing yet). */
 export function registrySource(): string {
   return getRegistry().source;
 }

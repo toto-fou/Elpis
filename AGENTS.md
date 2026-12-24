@@ -81,7 +81,7 @@ main and admin; `apps/toolhost`: tool host), shared packages in
 (`services/browser/`, run only inside each sandbox) is typed with the same
 rules but keeps its own npm dependencies (`services/browser/package.json`,
 mounted in the sandboxes): sources in `services/browser/src` (one module per
-route family in `src/routes`, shared state in `src/contexte.ts`), bundled
+route family in `src/routes`, shared state in `src/context.ts`), bundled
 into `services/browser/dist/main.mjs` by `npm run build:browser`.
 
 <!-- REUSE-IgnoreStart -->
@@ -306,7 +306,7 @@ short, a change must never:
 - route a cancellation through system events: a Stop goes through
   the turn's AbortSignal;
 - read a console-editable setting into a constant frozen at
-  import (`config` key reloaded by `packages/config/src/vivant.ts`,
+  import (`config` key reloaded by `packages/config/src/live.ts`,
   `configFile()`, `maxRecentChats()`…): lint rule
   `elpis/reglages-vifs`;
 - reorganize the chat flow (`apps/core/src/chat/routes.ts` and

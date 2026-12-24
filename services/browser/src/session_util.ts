@@ -3,7 +3,7 @@
 
 import type { Page } from "playwright";
 
-import type { Session } from "./contexte.ts";
+import type { Session } from "./context.ts";
 import { lockIdle } from "./session_lock.ts";
 
 /** Verdict of a page probe. */
@@ -160,7 +160,7 @@ export function childSlots(occupancy: Occupancy, maxPerGroup: number): number {
 // Session that can give up its slot: no request running or waiting, no login, not opened for a vault secret.
 const sessionEvictable = (s: SlotSession): boolean => lockIdle(s._lock) && !s._connexionEnCours && !s.tls;
 
-// Slot of a new session: at the limit (owner, group), an evictable session of the requester gives way (isolated before main, oldest first), never another owner's; otherwise refusal (`protegees`, `groupe`).
+// Slot of a new session: at the limit (owner, group), an evictable session of the requester gives way (isolated before main, oldest first), never another owner's; otherwise refusal (`protegees`, `group`).
 export function planSessionSlot(
   sessions: ReadonlyMap<string, SlotSession>,
   owner: string,

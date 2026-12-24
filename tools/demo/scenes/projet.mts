@@ -166,7 +166,7 @@ function commit(
 }
 
 /** Écrit search-service sous `work` : lundi l'index, mardi la doc, jeudi la régression (index reconstruit à chaque requête). */
-export function semer(work: string): void {
+export function seed(work: string): void {
   const dossier = path.join(work, "search-service");
   mkdirSync(dossier, { recursive: true });
   execFileSync("git", ["init", "-q", "-b", "main", dossier]);

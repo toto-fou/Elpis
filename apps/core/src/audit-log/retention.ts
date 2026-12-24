@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { isErrno, warnThrottled } from "@elpis/common";
 import { lireConfigDisque } from "@elpis/config";
-import { auditEvent, etatEcritureAudit, FICHIER_AUDIT } from "@elpis/security";
+import { auditEvent, auditWriteState, AUDIT_FILE } from "@elpis/security";
 
 import type { Journal } from "../journal";
 import { detecterCentralisation } from "./centralisation";
@@ -45,7 +45,7 @@ export function jourLimite(maintenantS: number, jours: number): string {
   return new Date((maintenantS - jours * 86_400) * 1000).toISOString().slice(0, 10);
 }
 
-const jourDe = (nom: string): string => FICHIER_AUDIT.exec(nom)?.[1] ?? "";
+const jourDe = (nom: string): string => AUDIT_FILE.exec(nom)?.[1] ?? "";
 
 function systeme(action: string, details: Record<string, unknown>): void {
   auditEvent({ userId: null, username: null, action, details });
@@ -89,7 +89,7 @@ export async function purgerJournalSecurite(o: OptionsPurge = {}): Promise<Resul
     return res;
   };
   try {
-    const dossier = o.dossier ?? etatEcritureAudit().dossier;
+    const dossier = o.dossier ?? auditWriteState().dossier;
     const lire = (): ReglagesJournalLus | null => o.reglages ?? reglagesStricts(dossier);
     const r = lire();
     if (r === null) return echouer("config.json absent ou illisible");
@@ -112,7 +112,7 @@ export async function purgerJournalSecurite(o: OptionsPurge = {}): Promise<Resul
         return [] as string[];
       })
     )
-      .filter((n) => FICHIER_AUDIT.test(n))
+      .filter((n) => AUDIT_FILE.test(n))
       .sort();
     // Les `retention_days` fichiers les plus récents restent toujours : une horloge en avance ne vide pas le journal.
     const recents = new Set(noms.slice(-r.retention_days));
@@ -169,7 +169,7 @@ export async function purgerJournalSecurite(o: OptionsPurge = {}): Promise<Resul
       systeme("audit.purge.skipped", { ...resume, reason: "hold", hold_reason: relu.hold_reason });
       return res;
     }
-    const echecsAvant = etatEcritureAudit().echecs;
+    const echecsAvant = auditWriteState().echecs;
     systeme("audit.purge", {
       ...resume,
       kept_from: jourDe(noms.find((n) => !lot.includes(n)) ?? "") || null,
@@ -178,7 +178,7 @@ export async function purgerJournalSecurite(o: OptionsPurge = {}): Promise<Resul
       ...(centralisation ? { agent: centralisation.agent, rule: centralisation.regle } : {}),
     });
     // Sans trace écrite de la purge, rien n'est supprimé.
-    if (etatEcritureAudit().echecs > echecsAvant) return echouer("audit.purge non écrit");
+    if (auditWriteState().echecs > echecsAvant) return echouer("audit.purge non écrit");
     const restes: string[] = [];
     for (const n of lot) {
       try {

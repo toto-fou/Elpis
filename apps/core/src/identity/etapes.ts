@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/identity/etapes.ts — étape d'un test de fournisseur (liste blanche, détail borné) et phrases fixes des erreurs du client sortant. */
-import type { CodeSortant } from "./sortant";
+import type { OutboundCode } from "./outbound";
 
 const DETAIL_MAX = 300;
 
@@ -13,7 +13,7 @@ export interface EtapeEssai {
   target: string | null;
 }
 
-export const PHRASES_SORTANT: Readonly<Record<CodeSortant, string>> = {
+export const PHRASES_SORTANT: Readonly<Record<OutboundCode, string>> = {
   ca_illisible: "L'autorité de certification collée est illisible : collez-la à nouveau au format PEM.",
   magasin_illisible:
     "Les autorités de certification de ce serveur sont illisibles : collez celle de votre organisation ou demandez à votre administrateur.",

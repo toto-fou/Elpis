@@ -7,8 +7,8 @@ import { getUsername, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
-import { Espace } from "../espace";
-import type { FoundEntry } from "../espace";
+import { Space } from "../space";
+import type { FoundEntry } from "../space";
 import {
   avecVerrou,
   avecVerrous,
@@ -48,7 +48,7 @@ export async function manageFiles(a: ManageFilesArguments, ctx: ContexteAppel): 
   const username = getUsername(ctx);
   let rel = "";
   try {
-    const esp = await Espace.pour(username);
+    const esp = await Space.forUser(username);
     const act = (a.action || "").trim().toLowerCase();
     const suivi = esp.uid > 0;
 
@@ -160,7 +160,7 @@ export async function manageFiles(a: ManageFilesArguments, ctx: ContexteAppel): 
       if (e.kind !== "missing" && e.kind !== "dir")
         return errFs("exists_not_dir", `${p} already exists and is not a directory.`);
       const existait = e.kind === "dir";
-      const jumeau = await esp.jumeauUnicode(rel);
+      const jumeau = await esp.unicodeTwin(rel);
       const avert: Dict = jumeau ? { warning: jumeau } : {};
       if (a.dry_run)
         return ok({ path: p, action: "mkdir", dry_run: true, would_create: !existait, ...avert });
@@ -180,7 +180,7 @@ export async function manageFiles(a: ManageFilesArguments, ctx: ContexteAppel): 
       if (a.dry_run) {
         const info: Dict = { path: p, type: genre(e) };
         if (e.kind === "dir") {
-          const liste = await esp.lister(rel, { depth: PROFONDEUR, maxEntries: MAX_WALK, hidden: true });
+          const liste = await esp.list(rel, { depth: PROFONDEUR, maxEntries: MAX_WALK, hidden: true });
           info["items_inside"] = liste.entries.length;
           if (liste.truncated) info["truncated"] = true;
         } else info["size"] = sizeOf(e);
@@ -248,7 +248,7 @@ export async function manageFiles(a: ManageFilesArguments, ctx: ContexteAppel): 
             { dest: etiquette },
           );
       }
-      const jumeau = await esp.jumeauUnicode(drel);
+      const jumeau = await esp.unicodeTwin(drel);
       const avert: Dict = jumeau ? { warning: jumeau } : {};
       if (a.dry_run) {
         if (lien) return ok({ action: "move", dry_run: true, symlink: true, dest: etiquette, ...avert });

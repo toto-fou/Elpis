@@ -22,7 +22,7 @@ import { lireReglagesAuth } from "../identity/reglages";
 import { identifiantAffichable, propre } from "./sortie-propre";
 import { baseALaDemande } from "./commun";
 import type { Sorties } from "./commun";
-import type { RetenirAudit } from "./journal-cli";
+import type { RetainAudit } from "./log-cli";
 
 const USAGE =
   "usage : ./elpis auth status | ./elpis auth doctor | ./elpis auth off | ./elpis auth reactivate <compte>\n";
@@ -31,7 +31,7 @@ interface OptionsAuth {
   env?: NodeJS.ProcessEnv;
   /** Base à ouvrir (défaut : celle de la configuration, ouverte au premier usage). */
   ouvrir?: () => Base;
-  retenir?: RetenirAudit;
+  retenir?: RetainAudit;
   maintenant?: () => number;
 }
 

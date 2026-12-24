@@ -22,10 +22,10 @@ import {
   BASELINE_COVERS,
   bytesOrder,
   createAll,
-  decrireEmplacement,
+  describeLocation,
   ouvrirBase,
   q,
-  registreMigrations,
+  migrationRegistry,
   TABLES,
   tableColumns,
   tableNames,
@@ -125,7 +125,7 @@ export function parseTarget(texte: string | null, password?: string): Cible {
 
 /** Forme lisible sans mot de passe (journaux, rapport). */
 export function describe(cible: Cible): string {
-  return decrireEmplacement(cible as Parameters<typeof decrireEmplacement>[0]);
+  return describeLocation(cible as Parameters<typeof describeLocation>[0]);
 }
 
 /** Connexion neuve hors du pool de l'application ; sans mot de passe, celui de la configuration (`connect_server`). */
@@ -299,7 +299,7 @@ export function orderSelfRef(
 }
 
 async function missingMigrations(x: Executeur): Promise<string[]> {
-  const connues = registreMigrations();
+  const connues = migrationRegistry();
   if (!(await tableNames(x)).includes("schema_migrations")) return connues;
   const faites = new Set((await x.valeurs("SELECT name FROM schema_migrations")).map((r) => String(r[0])));
   return connues.filter((n) => !faites.has(n));

@@ -5,10 +5,10 @@ import { chatProjectSchema, projectCreateSchema, projectUpdateSchema } from "@el
 import { ErreurIntegrite } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
-import { ErreurCheminBac, lexicalRel } from "@elpis/security";
+import { SandboxPathError, lexicalRel } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 import { eraseProjectMemory } from "../memory/routes";
 import type { Famille } from "../routes";
@@ -30,7 +30,7 @@ function sandboxFolder(typed: string): string {
   try {
     return lexicalRel("/work", typed, { tilde: false, allowRoot: false });
   } catch (e) {
-    if (e instanceof ErreurCheminBac) throw new HttpError(422, "project_folder_outside");
+    if (e instanceof SandboxPathError) throw new HttpError(422, "project_folder_outside");
     throw e;
   }
 }
@@ -56,7 +56,7 @@ export function projectRoutes(base: Base): Famille {
         acces: "session",
         traiter: async (req, rep) => {
           rep.header("cache-control", "no-cache");
-          return { items: await listProjects(base, utilisateur(req)) };
+          return { items: await listProjects(base, requestAccountId(req)) };
         },
       },
       {
@@ -65,7 +65,7 @@ export function projectRoutes(base: Base): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const project = await named(createProject(base, uid, parseBody(req, projectCreateSchema).name));
           await eraseProjectMemory(base, uid, project.id);
           return project;
@@ -77,7 +77,7 @@ export function projectRoutes(base: Base): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const id = projectIdOf(req);
           const edit = parseBody(req, projectUpdateSchema);
           if (edit.folder) edit.folder = sandboxFolder(edit.folder);
@@ -95,7 +95,7 @@ export function projectRoutes(base: Base): Famille {
         acces: "session",
         traiter: async (req) => {
           const { chats } = parseParams(req, { query: { chats: textParam().default("keep") } }).query;
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const id = projectIdOf(req);
           const archived = await deleteProject(base, uid, id, chats === "delete");
           if (archived === null) throw new HttpError(404, "project not found");
@@ -111,7 +111,7 @@ export function projectRoutes(base: Base): Famille {
         traiter: async (req) => {
           const { chat_id } = parseParams(req, { path: { chat_id: textParam() } }).path;
           const { project_id } = parseBody(req, chatProjectSchema);
-          const archived = await setChatProject(base, utilisateur(req), chat_id, project_id);
+          const archived = await setChatProject(base, requestAccountId(req), chat_id, project_id);
           if (archived === null) throw new HttpError(404, "chat or project not found");
           return { archived };
         },

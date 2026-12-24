@@ -5,7 +5,7 @@ import fs from "fs";
 import path from "path";
 import type { CDPSession, Page } from "playwright";
 
-import type { ServiceContext } from "./contexte.ts";
+import type { ServiceContext } from "./context.ts";
 import { SCREENSHOT_DIR } from "./settings.ts";
 import { ignoreErrno, tolerated } from "./best-effort.ts";
 

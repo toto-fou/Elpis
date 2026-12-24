@@ -8,7 +8,7 @@ import type { FastifyRequest } from "fastify";
 import { enfants, exporter, runAccessible, timeline } from "./chronologie";
 import { getRun } from "./registre";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import { parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
@@ -24,7 +24,7 @@ function route(chemin: string, traiter: Traitement): DefinitionRoute {
 
 /** Réservé au compte propriétaire : identifiant inconnu, mal formé ou d'un autre compte → 404, sans distinction. */
 async function runDuCompte(base: Base, req: FastifyRequest): Promise<Dict> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const runId = parseParams(req, { path: { run_id: textParam() } }).path.run_id;
   if (!ID.test(runId)) throw new HttpError(404, "Exécution introuvable");
   const run = await getRun(base, runId);

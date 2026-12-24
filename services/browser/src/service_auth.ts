@@ -7,7 +7,7 @@ import type { RequestHandler } from "express";
 const digest = (text: string): Buffer => createHash("sha256").update(text).digest();
 
 /** Refuses (401) a call without the token; set before every route, static files included. */
-export function gardeJeton(token: string): RequestHandler {
+export function tokenGuard(token: string): RequestHandler {
   const expected = digest(`Bearer ${token}`);
   return (req, res, next) => {
     if (timingSafeEqual(digest(req.get("authorization") ?? ""), expected)) return next();

@@ -2,12 +2,12 @@
 /** apps/core/src/secrets/import-ax.ts — reprise des anciens identifiants AX (`ax_credentials`) en secrets `http-auth` à vérifier : lignes remises par l'hôte d'outils pour un compte (valeurs telles que stockées : le core déchiffre un jeton Fernet avec sa clé, que l'hôte n'a pas), et lignes de la base du core reprises à chaque démarrage tant qu'il en reste (Fernet déchiffré) ; nom tiré de l'hôte, doublons écartés, clés sans origine listées, lignes effacées sans trace, journal sans valeur. */
 import { nomCanonique } from "@elpis/auth";
 import type { IssueImportAx, LigneAx, ResultatImportAx } from "@elpis/contracts";
-import { hasTable, supprimerSansTrace } from "@elpis/db";
+import { hasTable, deleteWithoutTrace } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { cleFernetPresente, decryptStrict, estJetonFernet, InvalidToken } from "@elpis/security";
 
 import { ErreurSecret } from "./erreurs";
-import { normaliserPortee, origines, validerIdentifiant } from "./portee";
+import { normalizeScope, listOrigins, validateUsername } from "./scope";
 import { creerSecret, journaliser, lignesDe, porteeDe } from "./stockage";
 import type { Acteur } from "./stockage";
 
@@ -18,7 +18,7 @@ const LISTE_MAX = 10;
 export function origineDeCle(site: string): string | null {
   if (!site.includes("://")) return null;
   try {
-    return origines(normaliserPortee("http-auth", { origins: [site] }))[0] ?? null;
+    return listOrigins(normalizeScope("http-auth", { origins: [site] }))[0] ?? null;
   } catch (e) {
     if (!(e instanceof ErreurSecret)) throw e;
     return null;
@@ -63,7 +63,7 @@ async function importerPourCompte(
   const pris = new Set(existants.map((l) => l.name));
   const http = existants
     .filter((l) => l.kind === "http-auth")
-    .map((l) => ({ name: l.name, username: l.username ?? null, origines: origines(porteeDe(l)) }));
+    .map((l) => ({ name: l.name, username: l.username ?? null, origines: listOrigins(porteeDe(l)) }));
   const results: ResultatImportAx[] = [];
   for (const l of lignes) {
     const origine = origineDeCle(l.site);
@@ -77,7 +77,7 @@ async function importerPourCompte(
     }
     let identifiant: string | null;
     try {
-      identifiant = validerIdentifiant(l.username);
+      identifiant = validateUsername(l.username);
     } catch (e) {
       if (!(e instanceof ErreurSecret)) throw e;
       results.push(issue(l.site, "skipped", "invalid_username"));
@@ -196,7 +196,7 @@ function compteDe<T extends { username: string }>(comptes: readonly T[], owner: 
 
 /** Lignes d'`ax_credentials` effacées sans trace (même mot de passe qu'à la lecture). */
 async function effacer(base: Base, lignes: readonly LigneBrute[]): Promise<{ propre: boolean }> {
-  return supprimerSansTrace(base, "ax_credentials", async (x) => {
+  return deleteWithoutTrace(base, "ax_credentials", async (x) => {
     let n = 0;
     for (const l of lignes)
       n += (

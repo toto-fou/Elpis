@@ -4,7 +4,7 @@ import type { Base } from "@elpis/db";
 
 import { fenetreJours, usageDuCompte } from "./usage-compte";
 import type { Famille } from "../routes";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import { parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
@@ -22,7 +22,7 @@ export function creerFamilleUsage(dep: DependancesUsage): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req, rep) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const { query } = parseParams(req, { query: { days: textParam().default("30") } });
           const corps = await usageDuCompte(dep.base, uid, fenetreJours(query.days));
           void rep.header("cache-control", "no-cache");

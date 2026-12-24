@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/agent-save.ts — outil `agent_save` du tour : enregistre un agent personnel toujours désactivé, par la validation partagée des réglages (`custom_agents`). */
-import type { ConfigMcp } from "@elpis/mcp";
+import type { McpConfig } from "@elpis/mcp";
 import { mergeUserSettings } from "@elpis/auth";
 import { estDict, Utf8EncodeError } from "@elpis/common";
 import type { Base } from "@elpis/db";
@@ -123,7 +123,7 @@ function isWellFormed(v: unknown): boolean {
 }
 
 /** Fiche demandée, contrôlée champ par champ (messages en anglais) avant la validation partagée des réglages. */
-function ficheDemandee(a: AgentSaveArguments, serveurs: readonly ConfigMcp[]): Dict {
+function ficheDemandee(a: AgentSaveArguments, serveurs: readonly McpConfig[]): Dict {
   const name = a.name.trim().toLowerCase();
   if (!AGENT_NAME_RE.test(name))
     throw new Refus(
@@ -178,7 +178,7 @@ async function agentSave(
   base: Base,
   uid: number,
   decoded: Dict,
-  serveurs: () => Promise<readonly ConfigMcp[]>,
+  serveurs: () => Promise<readonly McpConfig[]>,
 ): Promise<Dict> {
   const parsed = parseToolArguments(TOOL_NAME, agentSaveArgumentsSchema, decoded);
   if (!parsed.ok) return parsed.refusal;
@@ -231,7 +231,7 @@ interface OptionsOutilAgent {
   readonly base: Base;
   readonly userId: number;
   /** Serveurs MCP du compte ouverts aux agents (ceux de la page Agents). */
-  readonly serveurs: () => Promise<readonly ConfigMcp[]>;
+  readonly serveurs: () => Promise<readonly McpConfig[]>;
   /** Tour de réveil : outil proposé (outils du tour inchangés, préfixe en cache) mais appel refusé (une injection ne réécrit pas un agent). */
   readonly reveil?: boolean;
 }

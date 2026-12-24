@@ -9,9 +9,9 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import path from "node:path";
 
 import type { DefinitionRoute } from "../app";
-import { reponseJson, uidDe } from "../files/commun";
-import type { ContexteFichiers } from "../files/commun";
-import { KEY_RE, kindOf, pdfFile, prepare, refusAgent, sheetChunk, wantSheet } from "./apercu";
+import { jsonReply, uidDe } from "../files/common";
+import type { FilesContext } from "../files/common";
+import { KEY_RE, kindOf, pdfFile, prepare, refusAgent, sheetChunk, wantSheet } from "./preview";
 import { ErreurOffice } from "./conversion";
 
 const IMMUTABLE = "private, max-age=86400, immutable";
@@ -54,12 +54,12 @@ async function servir(...args: Parameters<typeof reponseFichier>): Promise<Fasti
 }
 
 /** `_user_dir` : nom du dossier du compte (`P` de `P/work`). */
-async function dossierCompte(ctx: ContexteFichiers, uid: number): Promise<string> {
+async function accountDir(ctx: FilesContext, uid: number): Promise<string> {
   return path.basename(path.dirname(await ctx.bac.racine(uid)));
 }
 
 async function preparer(
-  ctx: ContexteFichiers,
+  ctx: FilesContext,
   requete: FastifyRequest,
   reponse: FastifyReply,
 ): Promise<FastifyReply> {
@@ -81,20 +81,23 @@ async function preparer(
     throw e;
   }
   const rendu = await traduire(() =>
-    prepare({ uid, userDir: path.basename(path.dirname(racine)), racine, chemin, vue, agent }),
+    prepare({
+      uid,
+      userDir: path.basename(path.dirname(racine)),
+      root: racine,
+      path: chemin,
+      view: vue,
+      agent,
+    }),
   );
-  return reponseJson(reponse, rendu);
+  return jsonReply(reponse, rendu);
 }
 
-async function pdf(
-  ctx: ContexteFichiers,
-  requete: FastifyRequest,
-  reponse: FastifyReply,
-): Promise<FastifyReply> {
+async function pdf(ctx: FilesContext, requete: FastifyRequest, reponse: FastifyReply): Promise<FastifyReply> {
   const uid = uidDe(requete);
   const p = parseParams(requete, { path: { key: textParam(), name: textParam() } }).path;
   if (!KEY_RE.test(p.key)) throw invalide("Clé d'aperçu invalide");
-  const fichier = await traduire(async () => pdfFile(await dossierCompte(ctx, uid), p.key));
+  const fichier = await traduire(async () => pdfFile(await accountDir(ctx, uid), p.key));
   if (fichier === null) throw http(new ErreurOffice("expired", 404, "Aperçu expiré"));
   const nom = p.name.toLowerCase().endsWith(".pdf") && !p.name.includes("/") ? p.name : "document.pdf";
   return servir(requete, reponse, fichier, {
@@ -110,7 +113,7 @@ async function pdf(
 }
 
 async function morceau(
-  ctx: ContexteFichiers,
+  ctx: FilesContext,
   requete: FastifyRequest,
   reponse: FastifyReply,
 ): Promise<FastifyReply> {
@@ -118,7 +121,7 @@ async function morceau(
   const p = parseParams(requete, { path: { key: textParam(), sheet: intParam(), chunk: intParam() } }).path;
   if (!KEY_RE.test(p.key)) throw invalide("Clé d'aperçu invalide");
   const [fichier, taille] = await traduire(async () => {
-    const dossier = await dossierCompte(ctx, uid);
+    const dossier = await accountDir(ctx, uid);
     wantSheet(dossier, p.key, p.sheet);
     return sheetChunk(dossier, p.key, p.sheet, p.chunk);
   });
@@ -132,11 +135,11 @@ async function morceau(
   return servir(requete, reponse, fichier, { mediaType: "application/json", headers: entetes });
 }
 
-export function routesOffice(ctx: ContexteFichiers): DefinitionRoute[] {
+export function routesOffice(ctx: FilesContext): DefinitionRoute[] {
   const route = (
     methode: "GET" | "POST",
     chemin: string,
-    f: (ctx: ContexteFichiers, q: FastifyRequest, r: FastifyReply) => Promise<FastifyReply>,
+    f: (ctx: FilesContext, q: FastifyRequest, r: FastifyReply) => Promise<FastifyReply>,
   ): DefinitionRoute => ({
     methode,
     chemin,

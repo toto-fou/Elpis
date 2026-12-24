@@ -2,7 +2,7 @@
 /** packages/common/src/url.ts — `urlsplit` / `urlunsplit` URL splitting and joining (the JS URL class normalizes, this does not). */
 import { isIP } from "node:net";
 
-export interface UrlDecoupee {
+export interface SplitUrl {
   scheme: string;
   netloc: string;
   path: string;
@@ -10,7 +10,7 @@ export interface UrlDecoupee {
   fragment: string;
 }
 
-const CARACTERES_SCHEMA = /^[A-Za-z0-9+\-.]+$/;
+const SCHEME_CHARS = /^[A-Za-z0-9+\-.]+$/;
 const USES_NETLOC = new Set([
   "",
   "ftp",
@@ -41,13 +41,13 @@ const USES_NETLOC = new Set([
   "itms-services",
 ]);
 
-function sansEspacesC0EnTete(s: string): string {
+function stripLeadingC0(s: string): string {
   let i = 0;
   while (i < s.length && s.charCodeAt(i) <= 0x20) i++;
   return s.slice(i);
 }
 
-function estAscii(s: string): boolean {
+function isAscii(s: string): boolean {
   for (let i = 0; i < s.length; i++) if (s.charCodeAt(i) > 0x7f) return false;
   return true;
 }
@@ -62,70 +62,70 @@ function rpartition(s: string, sep: string): [string, string, string] {
   return i < 0 ? ["", "", s] : [s.slice(0, i), sep, s.slice(i + sep.length)];
 }
 
-/** `ipaddress.ip_address` : une zone IPv6 (`%eth0`) est admise si elle est non vide et sans `%`. */
-function versionIp(hote: string): number {
-  const i = hote.indexOf("%");
-  if (i < 0) return isIP(hote);
-  const zone = hote.slice(i + 1);
-  return zone && !zone.includes("%") && isIP(hote.slice(0, i)) === 6 ? 6 : 0;
+/** `ipaddress.ip_address`: an IPv6 zone (`%eth0`) is accepted if non-empty and without `%`. */
+function ipVersion(host: string): number {
+  const i = host.indexOf("%");
+  if (i < 0) return isIP(host);
+  const zone = host.slice(i + 1);
+  return zone && !zone.includes("%") && isIP(host.slice(0, i)) === 6 ? 6 : 0;
 }
 
-function verifierHoteCrochets(hote: string): void {
-  if (hote.startsWith("v")) {
-    if (!/^v[a-fA-F0-9]+\..+$/s.test(hote)) throw new RangeError("IPvFuture address is invalid");
+function checkBracketedHost(host: string): void {
+  if (host.startsWith("v")) {
+    if (!/^v[a-fA-F0-9]+\..+$/s.test(host)) throw new RangeError("IPvFuture address is invalid");
     return;
   }
-  const version = versionIp(hote);
-  if (version === 0) throw new RangeError(`'${hote}' does not appear to be an IPv4 or IPv6 address`);
+  const version = ipVersion(host);
+  if (version === 0) throw new RangeError(`'${host}' does not appear to be an IPv4 or IPv6 address`);
   if (version === 4) throw new RangeError("An IPv4 address cannot be in brackets");
 }
 
-function verifierNetlocCrochets(netloc: string): void {
-  const [avant, crochet, entre] = partition(rpartition(netloc, "@")[2], "[");
-  if (!crochet) return verifierHoteCrochets(partition(avant, ":")[0]);
-  if (avant) throw new RangeError("Invalid IPv6 URL");
-  const [hote, , port] = partition(entre, "]");
+function checkBracketedNetloc(netloc: string): void {
+  const [before, bracket, inside] = partition(rpartition(netloc, "@")[2], "[");
+  if (!bracket) return checkBracketedHost(partition(before, ":")[0]);
+  if (before) throw new RangeError("Invalid IPv6 URL");
+  const [host, , port] = partition(inside, "]");
   if (port && !port.startsWith(":")) throw new RangeError("Invalid IPv6 URL");
-  verifierHoteCrochets(hote);
+  checkBracketedHost(host);
 }
 
-function verifierNetloc(netloc: string): void {
-  if (!netloc || estAscii(netloc)) return;
+function checkNetloc(netloc: string): void {
+  if (!netloc || isAscii(netloc)) return;
   const n = netloc.replace(/[@:#?]/g, "");
-  const normalise = n.normalize("NFKC");
-  if (n === normalise) return;
-  if (/[/?#@:]/.test(normalise))
+  const normalized = n.normalize("NFKC");
+  if (n === normalized) return;
+  if (/[/?#@:]/.test(normalized))
     throw new RangeError(`netloc '${netloc}' contains invalid characters under NFKC normalization`);
 }
 
 /** `urlsplit(url)`; throws `RangeError` on an invalid URL. */
-export function urlsplit(entree: string): UrlDecoupee {
-  let url = sansEspacesC0EnTete(entree).replace(/[\t\r\n]/g, "");
+export function urlsplit(input: string): SplitUrl {
+  let url = stripLeadingC0(input).replace(/[\t\r\n]/g, "");
   let scheme = "";
   let netloc = "";
   let query = "";
   let fragment = "";
   const i = url.indexOf(":");
-  if (i > 0 && /^[A-Za-z]/.test(url) && CARACTERES_SCHEMA.test(url.slice(0, i))) {
+  if (i > 0 && /^[A-Za-z]/.test(url) && SCHEME_CHARS.test(url.slice(0, i))) {
     scheme = url.slice(0, i).toLowerCase();
     url = url.slice(i + 1);
   }
   if (url.startsWith("//")) {
-    const fins = ["/", "?", "#"].map((c) => url.indexOf(c, 2)).filter((p) => p >= 0);
-    const fin = fins.length ? Math.min(...fins) : url.length;
-    netloc = url.slice(2, fin);
-    url = url.slice(fin);
+    const ends = ["/", "?", "#"].map((c) => url.indexOf(c, 2)).filter((p) => p >= 0);
+    const end = ends.length ? Math.min(...ends) : url.length;
+    netloc = url.slice(2, end);
+    url = url.slice(end);
     if (netloc.includes("[") !== netloc.includes("]")) throw new RangeError("Invalid IPv6 URL");
-    if (netloc.includes("[")) verifierNetlocCrochets(netloc);
+    if (netloc.includes("[")) checkBracketedNetloc(netloc);
   }
   if (url.includes("#")) [url, , fragment] = partition(url, "#");
   if (url.includes("?")) [url, , query] = partition(url, "?");
-  verifierNetloc(netloc);
+  checkNetloc(netloc);
   return { scheme, netloc, path: url, query, fragment };
 }
 
 /** `urlunsplit((scheme, netloc, path, query, fragment))`. */
-export function urlunsplit(u: UrlDecoupee): string {
+export function urlunsplit(u: SplitUrl): string {
   let url = u.path;
   if (u.netloc) {
     if (url && !url.startsWith("/")) url = "/" + url;
@@ -141,35 +141,35 @@ export function urlunsplit(u: UrlDecoupee): string {
   return url;
 }
 
-function infoHote(netloc: string): [string, string | null] {
-  const infos = rpartition(netloc, "@")[2];
-  const [, crochet, entre] = partition(infos, "[");
-  let hote: string;
+function hostInfo(netloc: string): [string, string | null] {
+  const info = rpartition(netloc, "@")[2];
+  const [, bracket, inside] = partition(info, "[");
+  let host: string;
   let port: string;
-  if (crochet) {
-    let reste: string;
-    [hote, , reste] = partition(entre, "]");
-    port = partition(reste, ":")[2];
+  if (bracket) {
+    let rest: string;
+    [host, , rest] = partition(inside, "]");
+    port = partition(rest, ":")[2];
   } else {
-    [hote, , port] = partition(infos, ":");
+    [host, , port] = partition(info, ":");
   }
-  return [hote, port ? port : null];
+  return [host, port ? port : null];
 }
 
-/** Propriété `.hostname` : en minuscules sauf l'identifiant de zone IPv6, `null` si vide. */
-export function hostname(u: UrlDecoupee): string | null {
-  const hote = infoHote(u.netloc)[0];
-  if (!hote) return null;
-  const [nom, pourcent, zone] = partition(hote, "%");
-  return nom.toLowerCase() + pourcent + zone;
+/** `.hostname` property: lowercased except the IPv6 zone identifier, `null` when empty. */
+export function hostname(u: SplitUrl): string | null {
+  const host = hostInfo(u.netloc)[0];
+  if (!host) return null;
+  const [name, percent, zone] = partition(host, "%");
+  return name.toLowerCase() + percent + zone;
 }
 
 /** `.port` property: integer or `null`; throws for a non-numeric port or one outside 0–65535. */
-export function port(u: UrlDecoupee): number | null {
-  const brut = infoHote(u.netloc)[1];
-  if (brut === null) return null;
-  if (!/^[0-9]+$/.test(brut)) throw new RangeError(`Port could not be cast to integer value as '${brut}'`);
-  const n = Number(brut);
+export function port(u: SplitUrl): number | null {
+  const raw = hostInfo(u.netloc)[1];
+  if (raw === null) return null;
+  if (!/^[0-9]+$/.test(raw)) throw new RangeError(`Port could not be cast to integer value as '${raw}'`);
+  const n = Number(raw);
   if (n > 65_535) throw new RangeError("Port out of range 0-65535");
   return n;
 }
@@ -186,14 +186,14 @@ const USES_RELATIVE = new Set(["", "ftp", "http", "gopher", "nntp", "imap", "wai
 
 const USES_PARAMS = new Set(["", "ftp", "hdl", "prospero", "http", "imap", "https", "shttp", "rtsp", "rtsps", "rtspu", "sip", "sips", "mms", "sftp", "tel"]); // prettier-ignore
 
-interface UrlParsee extends UrlDecoupee {
+interface ParsedUrl extends SplitUrl {
   params: string;
 }
 
-/** `urlparse(url, schema)` : `urlsplit` puis `;params` du dernier segment. */
-export function urlparse(url: string, schemaParDefaut = ""): UrlParsee {
+/** `urlparse(url, scheme)`: `urlsplit`, then the `;params` of the last segment. */
+export function urlparse(url: string, defaultScheme = ""): ParsedUrl {
   const s = urlsplit(url);
-  const scheme = s.scheme || schemaParDefaut;
+  const scheme = s.scheme || defaultScheme;
   let path = s.path;
   let params = "";
   if (USES_PARAMS.has(scheme) && path.includes(";")) {
@@ -206,7 +206,7 @@ export function urlparse(url: string, schemaParDefaut = ""): UrlParsee {
   return { ...s, scheme, path, params };
 }
 
-export function urlunparse(u: UrlParsee): string {
+export function urlunparse(u: ParsedUrl): string {
   return urlunsplit({ ...u, path: u.params ? `${u.path};${u.params}` : u.path });
 }
 
@@ -234,12 +234,12 @@ export function urljoin(base: string, url: string): string {
     if (segments.length > 2)
       segments = [segments[0] ?? "", ...segments.slice(1, -1).filter(Boolean), segments.at(-1) ?? ""];
   }
-  const resolu: string[] = [];
+  const resolved: string[] = [];
   for (const seg of segments) {
-    if (seg === "..") resolu.pop();
-    else if (seg !== ".") resolu.push(seg);
+    if (seg === "..") resolved.pop();
+    else if (seg !== ".") resolved.push(seg);
   }
-  const dernier = segments.at(-1);
-  if (dernier === "." || dernier === "..") resolu.push("");
-  return urlunparse({ ...u, netloc, path: resolu.join("/") || "/" });
+  const last = segments.at(-1);
+  if (last === "." || last === "..") resolved.push("");
+  return urlunparse({ ...u, netloc, path: resolved.join("/") || "/" });
 }

@@ -28,7 +28,7 @@ export type ResolveurJetonPersonnel = (jeton: string) => Promise<IdentiteJeton |
 
 /** `toolhost.client.introspect_token` : rappel vers `/api/internal/tokens/introspect` (hôte distant). */
 export interface PortIntrospection {
-  readonly actif: boolean;
+  readonly enabled: boolean;
   introspectToken(jeton: string): Promise<IdentiteJeton | null>;
 }
 
@@ -177,7 +177,7 @@ export class VerificateurJetons {
       };
     if (!jeton || !jeton.startsWith(TOOLS_TOKEN_PREFIX)) return null;
     let ident = await this.personnel(jeton);
-    if (ident === null && this.introspection?.actif) {
+    if (ident === null && this.introspection?.enabled) {
       try {
         const d = await this.introspection.introspectToken(jeton);
         ident = d !== null && d.username.trim() !== "" ? d : null;

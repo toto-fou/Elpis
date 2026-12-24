@@ -7,8 +7,8 @@ import { decryptStrict, EncryptionUnavailable, InvalidToken } from "@elpis/secur
 
 import { coffreMcp, estVide, SecretMcpIndisponible, secretsVides, serveurDePortee } from "./coffre";
 import type { ActeurMcp, ContexteSecretMcp, MotifSecretMcp, SecretsServeur } from "./coffre";
-import { BUILTIN_SENTINEL } from "./manifeste";
-import type { ConfigMcp } from "./manifeste";
+import { BUILTIN_SENTINEL } from "./manifest";
+import type { McpConfig } from "./manifest";
 import { gardeUrlBranchee, journalDe, marquerConfiance } from "./ports";
 import { vaultSecretSchema } from "./vault-secret-schema";
 import { readSharedRow } from "./shared-server-row-schema";
@@ -800,7 +800,7 @@ export async function deleteShared(base: Base, rid: number, acteur: ActeurMcp): 
 
 /** Pose le créneau d'auth principal ; le mode prime sur un en-tête homonyme de la liste. */
 function appliquerModeAuth(
-  cfg: ConfigMcp,
+  cfg: McpConfig,
   mode: string | undefined,
   user: string | undefined,
   secret: string,
@@ -819,8 +819,8 @@ function appliquerModeAuth(
 }
 
 /** Ligne → config MCP de confiance, secrets lus au coffre, paires revérifiées. */
-export function ligneEnConfig(r: SharedServerRow, secrets: SecretsServeur = secretsVides()): ConfigMcp {
-  const cfg: ConfigMcp = marquerConfiance({
+export function ligneEnConfig(r: SharedServerRow, secrets: SecretsServeur = secretsVides()): McpConfig {
+  const cfg: McpConfig = marquerConfiance({
     id: publicId(r.id),
     name: r.name,
     type: r.type,
@@ -843,7 +843,7 @@ async function ligneResolue(
   base: Base,
   brut: Ligne,
   contexte?: ContexteSecretMcp,
-): Promise<ConfigMcp | null> {
+): Promise<McpConfig | null> {
   const r = readSharedRow(brut);
   if (r === null) return null;
   const etat = await secretsPartage(base, brut, contexte);
@@ -858,7 +858,7 @@ export async function resolveConfig(
   base: Base,
   serverId: number,
   contexte?: ContexteSecretMcp,
-): Promise<ConfigMcp | null> {
+): Promise<McpConfig | null> {
   const r = await base.get("SELECT * FROM mcp_shared_servers WHERE id=? AND enabled=1", [serverId]);
   return r ? ligneResolue(base, r, contexte) : null;
 }
@@ -868,7 +868,7 @@ export async function resolveMany(
   base: Base,
   publicIds: unknown,
   contexte?: ContexteSecretMcp,
-): Promise<ConfigMcp[]> {
+): Promise<McpConfig[]> {
   const rids: number[] = [];
   for (const pid of Array.isArray(publicIds) ? publicIds : []) {
     const rid = sharedId(pid);
@@ -885,7 +885,7 @@ export async function resolveMany(
     const row = readSharedRow(r);
     if (row !== null) parId.set(row.id, r);
   }
-  const out: ConfigMcp[] = [];
+  const out: McpConfig[] = [];
   for (const rid of rids) {
     const r = parId.get(rid);
     const cfg = r ? await ligneResolue(base, r, contexte) : null;
@@ -982,11 +982,11 @@ export async function prechaufferGardeUrl(
 export async function personalToConfig(
   e: StoredServer,
   options: { confiance?: boolean; secrets?: SecretsServeur | null },
-): Promise<ConfigMcp> {
+): Promise<McpConfig> {
   const confiance = options.confiance ?? false;
   if ((e.type ?? "").toLowerCase() === "stdio" && !confiance) return {};
   if (estHttp(e.type) && !confiance && (await personalUrlBlockReason(e.url ?? "")) !== null) return {};
-  const cfg: ConfigMcp = confiance ? marquerConfiance({}) : {};
+  const cfg: McpConfig = confiance ? marquerConfiance({}) : {};
   if (e.id !== undefined) cfg.id = e.id;
   if (e.name !== undefined) cfg.name = e.name;
   if (e.type !== undefined) cfg.type = e.type;
@@ -1195,10 +1195,10 @@ export async function appliquerSecretsPerso(
 }
 
 /** Entrée « outils locaux » reçue d'un client → sentinelle reconstruite (nom et catégories seulement). */
-export function clientBuiltinRef(raw: unknown): ConfigMcp | null {
+export function clientBuiltinRef(raw: unknown): McpConfig | null {
   if (!estDict(raw) || raw["command"] !== BUILTIN_SENTINEL) return null;
   const name = textOf(raw["name"]);
-  const cfg: ConfigMcp = {
+  const cfg: McpConfig = {
     type: "stdio",
     name: prefixe(name || "Outils Locaux", 120),
     command: BUILTIN_SENTINEL,
@@ -1221,7 +1221,7 @@ async function persoResolue(
   proprietaire: number | null,
   e: StoredServer,
   options: { confiance?: boolean; contexte?: ContexteSecretMcp },
-): Promise<ConfigMcp | null> {
+): Promise<McpConfig | null> {
   const etat = await secretsPerso(base, proprietaire, e, options.contexte);
   const motif = etat.erreur ?? drapeauSecret(e);
   if (motif !== null) {
@@ -1239,7 +1239,7 @@ export async function resolvePersonal(
   userSettings: PersonalServerSettings,
   serverId: unknown,
   options: { confiance?: boolean; contexte?: ContexteSecretMcp } = {},
-): Promise<ConfigMcp | null> {
+): Promise<McpConfig | null> {
   if (typeof serverId !== "string" && typeof serverId !== "number") return null;
   const wanted = String(serverId);
   for (const e of readStoredServers(userSettings.mcp_servers))
@@ -1252,8 +1252,8 @@ export async function resolveForAgents(
   base: Base,
   userSettings: PersonalServerSettings,
   options: { confiance?: boolean; proprietaire?: number | null; contexte?: ContexteSecretMcp } = {},
-): Promise<ConfigMcp[]> {
-  const propres: ConfigMcp[] = [];
+): Promise<McpConfig[]> {
+  const propres: McpConfig[] = [];
   for (const e of readStoredServers(userSettings.mcp_servers)) {
     const cfg = await persoResolue(base, options.proprietaire ?? null, e, options);
     if (cfg !== null) propres.push(cfg);

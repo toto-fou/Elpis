@@ -3,11 +3,11 @@
 import { HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { readRepoUrl, readScope, serverKey, typedPath } from "@elpis/common/repo-url";
-import { schemaCorpsConnecteurGit, schemaCorpsMajConnecteurGit } from "@elpis/contracts";
+import { gitConnectorBodySchema, gitConnectorUpdateBodySchema } from "@elpis/contracts";
 import type { CodeErreurSecret } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import { auditEvent } from "@elpis/security";
-import type { Resolveur } from "@elpis/security";
+import type { Resolver } from "@elpis/security";
 import { scopeCovers } from "@elpis/sandbox/shared";
 import type { GitScope } from "@elpis/sandbox/shared";
 import type { FastifyRequest } from "fastify";
@@ -33,7 +33,7 @@ import type { HttpOptions } from "./http";
 import type { Famille } from "../routes";
 import { refusDeCle } from "../secrets/erreurs";
 import { acteurDe } from "../secrets/routes";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import { intParam, parseBody, parseParams } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
@@ -45,7 +45,7 @@ interface GitDeps {
   /** JSON client of the git APIs (default: `httpJson`). */
   readonly http?: (url: string, options: HttpOptions) => Promise<Dict>;
   /** DNS resolution of the SSRF guard (default: system). */
-  readonly resoudre?: Resolveur;
+  readonly resolve?: Resolver;
   readonly audit?: typeof auditEvent;
 }
 
@@ -73,10 +73,10 @@ async function apiCall(
 ): Promise<ApiCall | { error: string }> {
   const apiBase = apiBaseOf(row.provider_type, row.host, row.api_base);
   if (!apiBase || row.provider_type === "generic") return { error: "no_api" };
-  const resolution = dep.resoudre ? { resoudre: dep.resoudre } : {};
+  const resolution = dep.resolve ? { resolve: dep.resolve } : {};
   const guarded = { allowSchemes: ["https"], allowHosts: [row.host], ...resolution };
-  const { motif } = await gitGuard(apiBase, guarded);
-  if (motif) return { error: `blocked: ${motif}` };
+  const { reason } = await gitGuard(apiBase, guarded);
+  if (reason) return { error: `blocked: ${reason}` };
   const token = await connectorToken(dep.base, row, context);
   if (!token) return { error: "no usable token: enter it again" };
   const options = { ssrfAllowHosts: [row.host], ssrfAllowSchemes: ["https"], ...resolution };
@@ -185,12 +185,12 @@ export function createGitFamily(dep: GitDeps): Famille {
     nom: "git",
     routes: [
       route("GET", "/api/git/connectors", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         return { connectors: await listConnectors(base, uid), provider_types: PROVIDER_TYPES };
       }),
       route("POST", "/api/git/connectors", async (req) => {
-        const uid = utilisateur(req);
-        const data = parseBody(req, schemaCorpsConnecteurGit);
+        const uid = requestAccountId(req);
+        const data = parseBody(req, gitConnectorBodySchema);
         const type = clean(data.provider_type);
         const host = readScope(clean(data.host, 400))?.host;
         const token = data.token.trim();
@@ -222,9 +222,9 @@ export function createGitFamily(dep: GitDeps): Famille {
         return { ok: true, id };
       }),
       route("PUT", "/api/git/connectors/:cid", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const id = cid(req);
-        const data = parseBody(req, schemaCorpsMajConnecteurGit);
+        const data = parseBody(req, gitConnectorUpdateBodySchema);
         const fields: ConnectorFields = {};
         for (const k of EDITABLE_FIELDS)
           if (data[k] !== undefined) fields[k] = clean(data[k], k === "api_base" || k === "host" ? 400 : MAX);
@@ -245,7 +245,7 @@ export function createGitFamily(dep: GitDeps): Famille {
         return { ok: true };
       }),
       route("DELETE", "/api/git/connectors/:cid", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const id = cid(req);
         if (!(await withVault(() => deleteConnector(base, uid, id, acteurDe(req)))))
           throw new HttpError(404, "Account not found");
@@ -253,7 +253,7 @@ export function createGitFamily(dep: GitDeps): Famille {
         return { ok: true };
       }),
       route("GET", "/api/git/connectors/:cid/repos", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const id = cid(req);
         const row = await getConnector(base, uid, id);
         if (!row) throw new HttpError(404, "Account not found");
@@ -267,7 +267,7 @@ export function createGitFamily(dep: GitDeps): Famille {
         return { ...list, host: row.host, repos };
       }),
       route("POST", "/api/git/connectors/:cid/test", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const id = cid(req);
         const row = await getConnector(base, uid, id);
         if (!row) throw new HttpError(404, "Account not found");

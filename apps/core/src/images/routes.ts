@@ -32,7 +32,7 @@ import { storeUpload, UPLOAD_BODY_MAX } from "./upload";
 import { prepareVideo, startVideo, stopVideo, videoOf } from "./video";
 import type { SessionWatch } from "../relay/session-watch";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import {
   boolParam,
   intParam,
@@ -145,12 +145,12 @@ export function creerFamilleImages(dep: ImageRoutesDeps): Famille {
     nom: "images",
     routes: [
       route("GET", "/api/image/status", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const { query } = parseParams(req, { query: { known: boolParam().default(false) } });
         return statusFor(base, uid, query.known);
       }),
       route("GET", "/api/images", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const { query } = parseParams(req, {
           query: {
             before: numberParam().optional(),
@@ -167,7 +167,7 @@ export function creerFamilleImages(dep: ImageRoutesDeps): Famille {
       }),
       {
         ...route("POST", "/api/images", async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const cfg = getImageConfig();
           if (!(await readyFor(base, uid, cfg)))
             throw new HttpError(403, { code: "forbidden", message: "Images are not open to your account." });
@@ -178,45 +178,49 @@ export function creerFamilleImages(dep: ImageRoutesDeps): Famille {
         corps: { limite: UPLOAD_BODY_MAX, message: "Image too large." },
       },
       route("POST", "/api/images/generate", async (req, rep) => {
-        const job = await prepareCreation(base, utilisateur(req), parseBody(req, imageGenerateBodySchema));
+        const job = await prepareCreation(
+          base,
+          requestAccountId(req),
+          parseBody(req, imageGenerateBodySchema),
+        );
         await streamJob(job, req, rep, dep);
       }),
-      route("GET", "/api/images/video", (req) => videoOf(utilisateur(req))),
+      route("GET", "/api/images/video", (req) => videoOf(requestAccountId(req))),
       route("POST", "/api/images/video", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const job = await prepareVideo(base, uid, parseBody(req, videoGenerateBodySchema));
         if (job === null) throw new HttpError(404, NOT_FOUND);
         startVideo(job, dep.stop);
         return videoOf(uid);
       }),
       route("DELETE", "/api/images/video", (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         stopVideo(uid);
         return videoOf(uid);
       }),
       route("GET", "/api/images/:image_id/versions", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const { path } = parseParams(req, { path: { image_id: textParam() } });
         const versions = await listVersions(base, uid, path.image_id);
         if (versions === null) throw new HttpError(404, NOT_FOUND);
         return versions;
       }),
       route("POST", "/api/images/:image_id/edit", async (req, rep) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const { path } = parseParams(req, { path: { image_id: textParam() } });
         const job = await prepareEdit(base, uid, path.image_id, parseBody(req, imageEditBodySchema));
         if (job === null) throw new HttpError(404, NOT_FOUND);
         await streamJob(job, req, rep, dep);
       }),
       route("POST", "/api/images/:image_id/keep", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const { path } = parseParams(req, { path: { image_id: textParam() } });
         const kept = await keepVariant(base, uid, path.image_id, getImageConfig().keep_per_user);
         if (kept === null) throw new HttpError(404, NOT_FOUND);
         return kept;
       }),
       route("GET", "/api/images/:image_id", async (req, rep) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const { path, query } = parseParams(req, {
           path: { image_id: textParam() },
           query: { thumb: intParam().default(0) },
@@ -238,7 +242,7 @@ export function creerFamilleImages(dep: ImageRoutesDeps): Famille {
         });
       }),
       route("DELETE", "/api/images/:image_id", async (req) => {
-        const uid = utilisateur(req);
+        const uid = requestAccountId(req);
         const { path } = parseParams(req, { path: { image_id: textParam() } });
         if (!(await deleteImage(base, uid, path.image_id))) throw new HttpError(404, NOT_FOUND);
         return { ok: true };

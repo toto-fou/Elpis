@@ -24,7 +24,7 @@ import {
   config,
   CONFIG_ILLISIBLE,
   invalidateConfigCache,
-  marquerCompressionAJour,
+  markCompressionCurrent,
   reloadCompressionConfigFromDisk,
   sousVerrouConfigJson,
   writeConfigJson,
@@ -242,7 +242,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
           compaction[cle] = champs[cle];
         writeConfigJson(cfg);
       });
-      marquerCompressionAJour();
+      markCompressionCurrent();
     } catch (e) {
       if (e instanceof HttpError) throw e;
       dep.journal.warn(

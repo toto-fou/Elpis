@@ -10,7 +10,7 @@ import type { CleCoffre } from "@elpis/security";
 
 import { journal } from "../journal";
 import { ErreurSecret } from "../secrets/erreurs";
-import { autoriteDePortee, empreinteAutorite, hote, hoteExact } from "../secrets/portee";
+import { scopeAuthority, authorityFingerprint, scopeHost, exactHost } from "../secrets/scope";
 import {
   creerSecret,
   dechiffrerLigne,
@@ -126,14 +126,14 @@ export async function testReussiCourant(
 /** Hôte `hôte:port` du fournisseur, sous la forme de la portée de son secret. */
 export function hoteDuFournisseur(f: Fournisseur): string {
   const h = hotePortHttps(f.issuer);
-  return hoteExact(h) ?? h;
+  return exactHost(h) ?? h;
 }
 
 /** Portée du secret d'un fournisseur : adresse et autorité de certification. */
 export function porteeDuFournisseur(f: Fournisseur): { host: string; ca: string } {
   return {
     host: hoteDuFournisseur(f),
-    ca: empreinteAutorite(f.ca_pem),
+    ca: authorityFingerprint(f.ca_pem),
   };
 }
 
@@ -143,8 +143,8 @@ export async function secretFournisseur(x: Executeur, f: Fournisseur): Promise<s
   if (l === null || l.kind !== "token") return null;
   const rangee = porteeDe(l);
   const attendue = porteeDuFournisseur(f);
-  if (hote(rangee) !== attendue.host) return null;
-  if (autoriteDePortee(rangee) !== attendue.ca) return null;
+  if (scopeHost(rangee) !== attendue.host) return null;
+  if (scopeAuthority(rangee) !== attendue.ca) return null;
   try {
     const v = dechiffrerLigne(l);
     return v === "" ? null : v;

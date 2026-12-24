@@ -6,7 +6,7 @@ import { constants } from "node:fs";
 import { open, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import { FICHIER_AUDIT as FICHIER, identifiantCle, JOUR_AUDIT as JOUR } from "./audit";
+import { AUDIT_FILE as FICHIER, keyId, AUDIT_DAY as JOUR } from "./audit";
 
 /** Signature v1 : dernier champ de la ligne. */
 const SIGNATURE_V1 = /,"hmac":"([0-9a-f]{64})"\}$/u;
@@ -224,7 +224,7 @@ export async function verifierJournalAudit(o: {
   maintenant?: () => number;
   signal?: AbortSignal;
 }): Promise<ResultatVerificationAudit> {
-  const cles = new Map((o.cles ?? []).map((c) => [identifiantCle(c), createSecretKey(c)]));
+  const cles = new Map((o.cles ?? []).map((c) => [keyId(c), createSecretKey(c)]));
   const du = o.du ?? null;
   const au = o.au ?? null;
   const tous = (await readdir(o.dossier).catch(() => [] as string[])).filter((n) => FICHIER.test(n)).sort();

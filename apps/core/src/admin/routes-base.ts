@@ -6,7 +6,7 @@ import { HttpError } from "@elpis/common";
 import { besideDatabase, config, configFile, DB_BACKENDS_RETIRED, dbPassword } from "@elpis/config";
 import { schemaCorpsCibleBase } from "@elpis/contracts";
 import type { CorpsCibleBase } from "@elpis/contracts";
-import { infoBase } from "@elpis/db";
+import { dbInfo } from "@elpis/db";
 import type { Base } from "@elpis/db";
 
 import type { Journal } from "../journal";
@@ -16,7 +16,7 @@ import type { SourceGenerations } from "../ops/redemarrage";
 import { checkTarget, describe, ErreurTransfert, transferer } from "../ops/transfert";
 import type { Cible, CibleServeur } from "../ops/transfert";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import { parseBody } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
 
@@ -114,7 +114,7 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
         let info: Dict;
         try {
           info = {
-            ...(await infoBase(dep.base, {
+            ...(await dbInfo(dep.base, {
               location: describe(cibleActive()),
               ...(dep.base.dialecte === "sqlite" ? { cheminSqlite: config.DB_PATH } : {}),
               generation: config.DB_GENERATION,
@@ -141,7 +141,7 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
       route("POST", "/api/admin/database/save", async (req) => {
         const cible = targetOfRequest(req);
         await writeDatabaseConfig(cible, false);
-        dep.journal.info(`[database] réglages enregistrés par uid=${utilisateur(req)}`);
+        dep.journal.info(`[database] réglages enregistrés par uid=${requestAccountId(req)}`);
         return { ok: true, saved: saved(env()) };
       }),
       route("POST", "/api/admin/database/simulate", async (req) => {
@@ -162,7 +162,7 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
         if (env()["APP_DB_BACKEND"])
           throw new HttpError(409, "Moteur imposé par APP_DB_BACKEND : retirer la variable d'abord");
         dep.journal.warn(
-          `[database] bascule ${config.DB_BACKEND} → ${String(cible["backend"])} demandée par uid=${utilisateur(req)}`,
+          `[database] bascule ${config.DB_BACKEND} → ${String(cible["backend"])} demandée par uid=${requestAccountId(req)}`,
         );
         return startJob("migrate", cible, bascule);
       }),

@@ -18,7 +18,7 @@ import { nomDeriveCoffre } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 
 import { ErreurSecret } from "../secrets/erreurs";
-import { hoteExact, porteeGit, validerIdentifiant } from "../secrets/portee";
+import { exactHost, gitScope, validateUsername } from "../secrets/scope";
 import {
   creerSecret,
   dechiffrerLigne,
@@ -30,7 +30,7 @@ import {
   verifierSecret,
 } from "../secrets/stockage";
 import type { Acteur, LigneSecret } from "../secrets/stockage";
-import { lireSecretPourUsage } from "../secrets/usage";
+import { readSecretForUse } from "../secrets/usage";
 import { parseConnectorRow, parseConnectorRows } from "./connector-row-schema";
 import type { ConnectorRow } from "./connector-row-schema";
 import { apiBaseOf } from "./providers";
@@ -86,8 +86,8 @@ function tokenTarget(l: AccountScope, path?: string | null): string {
 /** Secret this git account can use: kind `git`, active, scoped to its host and path (an account without a path keeps the secret's), decryptable by the current key. */
 function tokenState(s: LigneSecret | undefined, l: AccountScope): "readable" | "absent" | "unreadable" {
   if (s === undefined || s.kind !== "git" || s.state !== "active") return "absent";
-  const p = porteeGit(porteeDe(s));
-  if (p.host !== hoteExact(l.host) || (l.path !== null && p.path !== l.path)) return "absent";
+  const p = gitScope(porteeDe(s));
+  if (p.host !== exactHost(l.host) || (l.path !== null && p.path !== l.path)) return "absent";
   try {
     return dechiffrerLigne(s) !== "" ? "readable" : "absent";
   } catch (e) {
@@ -144,7 +144,7 @@ export async function getConnector(x: Executeur, uid: number, cid: number): Prom
 /** Username (not secret) copied into the vault; refused by its rules: none. */
 function vaultUsername(u: string): string | null {
   try {
-    return validerIdentifiant(u);
+    return validateUsername(u);
   } catch (e) {
     if (e instanceof ErreurSecret) return null;
     throw e;
@@ -204,7 +204,7 @@ async function writeToken(
   const s = await secretOf(base, l);
   if (s !== null) {
     if (source !== undefined) return;
-    const hostChanged = porteeGit(porteeDe(s)).host !== hoteExact(l.host);
+    const hostChanged = gitScope(porteeDe(s)).host !== exactHost(l.host);
     const name = hostChanged ? await freeName(base, l, s.name) : s.name;
     const toVerify = s.state === "unverified";
     await modifierSecret(
@@ -413,7 +413,7 @@ export async function connectorToken(
   const s = await secretOf(base, l);
   if (s === null) return "";
   try {
-    const r = await lireSecretPourUsage(
+    const r = await readSecretForUse(
       base,
       { usage: "git", cible: tokenTarget(l, path), nom: s.name },
       { ...context, proprietaire: l.owner_user_id, exigeAttachement: false },
@@ -437,7 +437,7 @@ export async function listConnectorScopes(
   const scopes = new Map<string, { host: string; path: string; exact: boolean }>();
   for (const l of rows) {
     const s = l.secret_id === null ? undefined : secrets.get(l.secret_id);
-    const path = l.path ?? (s?.kind === "git" ? porteeGit(porteeDe(s)).path : null);
+    const path = l.path ?? (s?.kind === "git" ? gitScope(porteeDe(s)).path : null);
     if (!l.host || path === null || s?.state === "unverified") continue;
     const exact = l.provider_type === "generic";
     scopes.set(JSON.stringify([l.host, path, exact]), { host: l.host, path, exact });

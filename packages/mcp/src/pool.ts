@@ -15,8 +15,8 @@ import {
   signalBorne,
   VerrouAsyncio,
 } from "./concurrence";
-import { BUILTIN_SENTINEL } from "./manifeste";
-import type { ConfigMcp } from "./manifeste";
+import { BUILTIN_SENTINEL } from "./manifest";
+import type { McpConfig } from "./manifest";
 import { deConfiance, journalDe } from "./ports";
 import type { ToolCallResult } from "./tool-result";
 
@@ -61,7 +61,7 @@ export interface ClientMcp {
   incomplet?(): boolean;
 }
 
-export type ResoudreClient = (cfg: ConfigMcp) => ClientMcp | null;
+export type ResoudreClient = (cfg: McpConfig) => ClientMcp | null;
 
 /** L'appel n'a pas été exécuté : attente en file ou (re)connexion au-delà de sa borne ; jamais imputé à l'outil. */
 export class McpFileSaturee extends Error {
@@ -184,7 +184,7 @@ function maintenant(): number {
 }
 
 /** Entrée de service intégré : sentinelle `DEFAULT_LOCAL_PYTHON` ou MCP interne de l'app (`inprocess`). */
-export function estConfigIntegree(cfg: ConfigMcp): boolean {
+export function estConfigIntegree(cfg: McpConfig): boolean {
   const type = cfg.type ?? "sse";
   return type === "inprocess" || (type === "stdio" && cfg.command === BUILTIN_SENTINEL);
 }
@@ -198,7 +198,7 @@ function hmacHex(value: unknown): string {
 }
 
 /** Fingerprint of the auth elements (headers, authorization, basic_auth, env), stable inside the process: two different identities, two entries. Held in memory only. */
-export function authFingerprint(cfg: ConfigMcp): string {
+export function authFingerprint(cfg: McpConfig): string {
   return hmacHex({
     headers: cfg.headers ?? null,
     authorization: cfg.authorization ?? null,
@@ -208,7 +208,7 @@ export function authFingerprint(cfg: ConfigMcp): string {
 }
 
 /** Pool key of a config: one entry per built-in manifest entry, otherwise type + address + auth fingerprint (+ trust). Held in memory only. */
-export function makeKey(cfg: ConfigMcp): string {
+export function makeKey(cfg: McpConfig): string {
   const ctype = cfg.type ?? "sse";
   let parts: unknown[];
   if (ctype === "inprocess") {
@@ -240,7 +240,7 @@ export function makeKey(cfg: ConfigMcp): string {
   return createHash("sha256").update(canonicalJson(parts), "utf8").digest("hex").slice(0, 16);
 }
 
-function nomCfg(cfg: ConfigMcp, defaut: string): string {
+function nomCfg(cfg: McpConfig, defaut: string): string {
   return cfg.name ?? defaut;
 }
 
@@ -308,7 +308,7 @@ export class PoolMcp {
   }
 
   /** Lecture seule pour le diagnostic et les tests. */
-  entree(cfg: ConfigMcp): Readonly<Entree> | undefined {
+  entree(cfg: McpConfig): Readonly<Entree> | undefined {
     return this.pool.get(makeKey(cfg));
   }
 
@@ -344,7 +344,7 @@ export class PoolMcp {
 
   /** `(client, outils)` : entrée saine réutilisée (outils rafraîchis après le TTL), sinon connexion neuve sous le verrou de sa clé. */
   async getOrConnect(
-    cfg: ConfigMcp,
+    cfg: McpConfig,
     resolveClient: ResoudreClient | null | undefined,
     options: { signal?: AbortSignal | undefined } = {},
   ): Promise<[ClientMcp, OutilMcp[]]> {
@@ -394,7 +394,7 @@ export class PoolMcp {
 
   /** Appel d'outil : garde bornée (file), exécution bornée, reconnexion sur rupture de tuyau seulement, rejeu si sûr. */
   async callTool(
-    cfg: ConfigMcp,
+    cfg: McpConfig,
     toolName: string,
     args: Dict,
     options: OptionsAppel = {},
@@ -630,7 +630,7 @@ export class PoolMcp {
 
   private async connecterNeuf(
     key: string,
-    cfg: ConfigMcp,
+    cfg: McpConfig,
     resolveClient: ResoudreClient | null | undefined,
     signal: AbortSignal | undefined,
   ): Promise<[ClientMcp, OutilMcp[]]> {
@@ -690,7 +690,7 @@ export class PoolMcp {
   /** Reconnection under the key lock; a healthy entry put there meanwhile by another call is reused. */
   private reconnecter(
     key: string,
-    cfg: ConfigMcp,
+    cfg: McpConfig,
     resolveClient: ResoudreClient | null | undefined,
     signal: AbortSignal | undefined,
     tombee: Entree,
@@ -712,7 +712,7 @@ export class PoolMcp {
   }
 
   /** Ferme et retire l'entrée d'une config. */
-  async invalidate(cfg: ConfigMcp): Promise<void> {
+  async invalidate(cfg: McpConfig): Promise<void> {
     const key = makeKey(cfg);
     await this.verrouCle(key).avec(() => this.fermerEntreeSansVerrou(key, undefined));
   }

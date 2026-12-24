@@ -8,7 +8,7 @@ import { getUsername, globMatch, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
-import { Espace } from "../espace";
+import { Space } from "../space";
 import {
   errAgent,
   errAgentLien,
@@ -41,7 +41,7 @@ export const DEFAULT_DEP_EXCLUDES = [
 ] as const; // prettier-ignore
 
 /** `_git_status_map` : statut porcelain des chemins relatifs au dossier listé, ou la raison de son absence. */
-async function etatGit(esp: Espace, rel: string): Promise<[Map<string, string>, string | null]> {
+async function etatGit(esp: Space, rel: string): Promise<[Map<string, string>, string | null]> {
   const pourquoi = (r: { timed_out: boolean; stderr: string; returncode: number }): string => {
     if (r.timed_out) return "git status timed out";
     const lastLine = r.stderr
@@ -82,7 +82,7 @@ async function etatGit(esp: Espace, rel: string): Promise<[Map<string, string>, 
 type Entree = [string, ListEntry];
 
 /** `stat` groupé des liens d'une page, coupé en deux quand la réponse dépasse la borne du client. */
-async function statsLiens(esp: Espace, rels: readonly string[]): Promise<StatEntry[]> {
+async function statsLiens(esp: Space, rels: readonly string[]): Promise<StatEntry[]> {
   try {
     return await esp.stats(rels);
   } catch (e) {
@@ -104,9 +104,9 @@ function lienDe(e: StatEntry | undefined): Dict {
 export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Promise<Dict> {
   const username = getUsername(ctx);
   let relRacine = "";
-  let espace: Espace | null = null;
+  let espace: Space | null = null;
   try {
-    const esp = await Espace.pour(username);
+    const esp = await Space.forUser(username);
     espace = esp;
     relRacine = relDe(esp.racine, a.path);
     const racine = toContainer(relRacine);
@@ -121,7 +121,7 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
           "FIFOs, sockets, device files and symlinks leaving /work are not read.",
         );
       const taille = Number(eRacine.size);
-      const tete = (await esp.lire(relRacine, { length: 8192, maxBytes: 8192 })).data;
+      const tete = (await esp.read(relRacine, { length: 8192, maxBytes: 8192 })).data;
       if (a.search_text) {
         const aiguille = a.ignore_case ? a.search_text.toLowerCase() : a.search_text;
         if (taille > 300_000 || !estTexte(tete))
@@ -130,7 +130,7 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
             "Binary file or > 300 KB — use read_file(grep=…) or execute_shell grep.",
           );
         const data = decodeText(
-          (await esp.lire(relRacine, { maxBytes: 300_000 + (1 << 16) })).data,
+          (await esp.read(relRacine, { maxBytes: 300_000 + (1 << 16) })).data,
           "utf-8",
           "replace",
         );
@@ -170,7 +170,7 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
     const motifs = explicites.length ? explicites : [...DEFAULT_DEP_EXCLUDES];
     const recursif =
       a.recursive || Boolean(a.pattern && (a.pattern.includes("/") || a.pattern.includes("**")));
-    const brute = await esp.lister(relRacine, {
+    const brute = await esp.list(relRacine, {
       depth: recursif || a.search_text ? PROFONDEUR : 1,
       maxEntries: MAX_WALK,
       hidden: a.include_hidden,

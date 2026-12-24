@@ -5,21 +5,21 @@ import { setTimeout as attendre } from "node:timers/promises";
 import { estErreurAgent, getUserSandbox, racineTravail } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 
-import type { CompteSigne } from "../../../rappel";
+import type { SignedAccount } from "../../../callback";
 import { estErreurAnnulation } from "@elpis/common";
 
 /** Appels de l'agent du bac dont se sert la veille (`AgentClient`). */
 interface AgentVeille {
   jobsWatch(
     sinceSeq: number,
-    o?: { waitS?: number; arret?: AbortSignal },
+    o?: { waitS?: number; stop?: AbortSignal },
   ): Promise<{ events: Dict[]; done: Dict }>;
 }
 
-/** Relais vers le core (`ClientRappel.evenementsJobs`) : acquittement, ou `null` si le lot n'est pas acquitté (`statut` : code HTTP reçu, 0 sans réponse). */
+/** Relais vers le core (`CallbackClient.evenementsJobs`) : acquittement, ou `null` si le lot n'est pas acquitté (`statut` : code HTTP reçu, 0 sans réponse). */
 interface RelaisJobs {
-  evenementsJobs(
-    compte: CompteSigne,
+  relayJobEvents(
+    compte: SignedAccount,
     events: readonly Dict[],
     lastSeq: number,
     statut?: { code: number },
@@ -55,7 +55,7 @@ const refusDefinitif = (code: number): boolean => code >= 400 && code < 500 && c
 const ID_JOB = /^j-[0-9a-f]{8}$/u;
 
 interface Veille {
-  readonly compte: CompteSigne;
+  readonly compte: SignedAccount;
   curseur: number;
   readonly vivants: Set<string>;
   /** Incrémenté à chaque job confié : une veille ne s'arrête pas sur un tour antérieur à un ajout. */
@@ -64,7 +64,7 @@ interface Veille {
 
 interface DependancesVeilleur {
   /** Agent du bac du compte, sans démarrer le conteneur. */
-  readonly agent: (compte: CompteSigne) => Promise<AgentVeille>;
+  readonly agent: (compte: SignedAccount) => Promise<AgentVeille>;
   readonly relais: RelaisJobs;
   readonly journal?: JournalVeille | null;
   /** Arrêt du process : toutes les veilles se ferment. */
@@ -95,7 +95,7 @@ function evenementPerdu(jobId: string, maintenant = Date.now() / 1000): Dict {
 }
 
 /** Agent du bac d'un compte pour la veille : l'instance du registre, profil inchangé, jamais démarrée ici. */
-export async function agentVeilleDuCompte(compte: CompteSigne): Promise<AgentVeille> {
+export async function agentVeilleDuCompte(compte: SignedAccount): Promise<AgentVeille> {
   const sb = getUserSandbox(compte.user_id, compte.username, await racineTravail(compte.username));
   return sb.agent as unknown as AgentVeille;
 }
@@ -119,7 +119,7 @@ export class VeilleurJobs {
   }
 
   /** Veille du compte (re)démarrée si elle ne tourne pas, jobs confiés ajoutés ; curseur : celui retenu, sinon `sinceSeq`, sinon 0. */
-  veiller(compte: CompteSigne, jobIds: readonly string[], sinceSeq: number | null = null): boolean {
+  veiller(compte: SignedAccount, jobIds: readonly string[], sinceSeq: number | null = null): boolean {
     if (this.signal.aborted || compte.user_id <= 0 || !compte.username) return false;
     const deja = this.veilles.get(compte.user_id);
     const v = deja ?? {
@@ -156,10 +156,10 @@ export class VeilleurJobs {
   }
 
   /** `lost` synthétisés et relayés une fois (jobs inconnus de l'agent, conteneur arrêté) ; vrai si le core a acquitté. */
-  async declarerPerdus(compte: CompteSigne, jobIds: readonly string[]): Promise<boolean> {
+  async declarerPerdus(compte: SignedAccount, jobIds: readonly string[]): Promise<boolean> {
     const ids = jobIds.filter((id) => ID_JOB.test(id) && !this.lancements.has(id));
     if (!ids.length) return true;
-    const ack = await this.dep.relais.evenementsJobs(
+    const ack = await this.dep.relais.relayJobEvents(
       compte,
       ids.map((id) => evenementPerdu(id)),
       this.curseur(compte.user_id) ?? 0,
@@ -246,7 +246,7 @@ export class VeilleurJobs {
         const agent = await this.dep.agent(v.compte);
         r = await agent.jobsWatch(v.curseur, {
           waitS: calme ? reglagesVeille.confirmationS : reglagesVeille.attenteS,
-          arret: this.signal,
+          stop: this.signal,
         });
       } catch (e) {
         if (this.signal.aborted) return;
@@ -278,7 +278,7 @@ export class VeilleurJobs {
       const aRelayer = r.events.filter((e) => this.aRelayer(uid, e));
       if (aRelayer.length) {
         const statut = { code: 0 };
-        const ack = await this.dep.relais.evenementsJobs(v.compte, aRelayer, dernier, statut);
+        const ack = await this.dep.relais.relayJobEvents(v.compte, aRelayer, dernier, statut);
         if (ack === null) {
           refus = refusDefinitif(statut.code) ? refus + 1 : 0;
           if (refus >= reglagesVeille.essaisRefus) {

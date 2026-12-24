@@ -14,7 +14,7 @@ import type { Dict, Reseau } from "@elpis/common";
 import {
   ACCES_GIT,
   adressesEpinglables,
-  argsRunPermis,
+  allowedRunArgs,
   assainirSeuilsDisque,
   configBacDepuis,
   DEFAULT_IMAGE,
@@ -28,7 +28,7 @@ import {
   netcfgHash,
   networkProfileFrom,
   PROFILE_ID_RE,
-  profilFiltre,
+  filteredProfile,
   protectionsDe,
   resolveurValide,
   resoudreIpv4,
@@ -112,7 +112,7 @@ export function vueExecuteurs(section: ExecutorsSection, jobs: ReglagesJobs): Di
   const storedItems =
     section.extra_run_args === UNREADABLE ? null : section.extra_run_args.filter((x) => x.trim() !== "");
   const storedOptions =
-    storedItems !== null && argsRunPermis(storedItems).refus.length === 0 ? storedItems : null;
+    storedItems !== null && allowedRunArgs(storedItems).refused.length === 0 ? storedItems : null;
   return {
     config: {
       limits: { ...section.limits },
@@ -343,7 +343,7 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
   if (unreadableOptions && extra.length === 0)
     throw new HttpError(400, "extra_run_args doit être une liste de chaînes");
   if (extra.length > 32) throw new HttpError(400, "extra_run_args : trop d'arguments (max 32)");
-  const refuses = argsRunPermis(extra).refus;
+  const refuses = allowedRunArgs(extra).refused;
   if (refuses.length > 0) throw new HttpError(400, `extra_run_args refusé : ${refuses.join(", ")}`);
   const limites: Record<string, number> = { ...settings.limits };
   const assainie: Dict = {
@@ -406,7 +406,7 @@ export async function conteneursPerimes(
       if (uid === null) continue;
       const profil = parId.get(profilDe(await reglagesDe(uid))) ?? parId.get("isolated");
       if (profil === undefined) continue;
-      const options = spec === RUN_SPEC && durci === (!sudo || profilFiltre(profil) ? "1" : "0");
+      const options = spec === RUN_SPEC && durci === (!sudo || filteredProfile(profil) ? "1" : "0");
       const actuels = domaines[profil.id];
       const adresses =
         profil.mode !== "allowlist_ip" ||
@@ -418,7 +418,7 @@ export async function conteneursPerimes(
           ? etiquette === netcfgHash(profil)
           : etiquette.startsWith(`${netcfgHash(profil)}-`);
       if (options && adresses && reseau) continue;
-      if (options && !etiquette && !profilFiltre(profil)) continue;
+      if (options && !etiquette && !filteredProfile(profil)) continue;
       perimes.push({
         user_id: uid,
         username: nomCompte || null,

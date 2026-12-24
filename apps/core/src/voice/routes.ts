@@ -23,7 +23,7 @@ import type { SttConfig, TtsConfig } from "./config";
 import { VoiceError } from "./erreurs";
 import { estBruit } from "./filtre";
 import { estPrononcable, pourLaVoix } from "./texte";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import { lireFormulaire, parseBody, parseInput, receivedFile } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { CLIENT_VOIX } from "./client";
@@ -236,7 +236,7 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
   const moteur: MoteurVoix = dep.moteur ?? { transcribe, synthesize: (t, cfg) => synthesize(t, cfg) };
 
   const statut = async (req: FastifyRequest): Promise<Dict> => {
-    const uid = utilisateur(req);
+    const uid = requestAccountId(req);
     const cfg = configVoix();
     const [stt, tts] = drapeauxVoix(cfg);
     const r = await reglages(dep.base, uid);
@@ -255,7 +255,7 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
   };
 
   const transcrire = async (req: FastifyRequest): Promise<Dict> => {
-    const uid = utilisateur(req);
+    const uid = requestAccountId(req);
     const form = await lireFormulaire(req);
     const { file } = parseInput("body", transcribeForm, { file: form.get("file") });
     const cfg = configVoix();
@@ -307,7 +307,7 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
   };
 
   const parler = async (req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> => {
-    const uid = utilisateur(req);
+    const uid = requestAccountId(req);
     const cfg = configVoix();
     const [, ttsActif] = drapeauxVoix(cfg);
     if (!ttsActif) throw new HttpError(403, "La synthèse vocale est désactivée sur cette instance.");

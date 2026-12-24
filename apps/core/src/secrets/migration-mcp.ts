@@ -3,9 +3,9 @@
 import { reglagesDepuis, reglagesEnJson } from "@elpis/auth";
 import { estDict, readOne } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { avecEffacementSur } from "@elpis/db";
+import { withSecureDelete } from "@elpis/db";
 import { z } from "zod";
-import type { Base, Executeur, Migration, NotesMigration, PortFernet, RapportInit } from "@elpis/db";
+import type { Base, Executeur, Migration, NotesMigration, PortFernet, InitReport } from "@elpis/db";
 import {
   CLES_HERITEES,
   completerSecrets,
@@ -322,7 +322,7 @@ async function resteMcp(base: Base): Promise<boolean> {
 /** Suite de 0029 au démarrage de main (sous le verrou de schéma), migration faite à un démarrage précédent et seulement s'il en reste : entrées et lignes restées hors du coffre réessayées sous `secure_delete`, journal après validation ; rend les tables dont d'anciennes valeurs sont parties (à compacter) ; jamais d'échec du démarrage. */
 export async function reprendreMcpAuDemarrage(
   base: Base,
-  rapport: RapportInit,
+  rapport: InitReport,
   j: Journal,
 ): Promise<string[]> {
   try {
@@ -330,7 +330,7 @@ export async function reprendreMcpAuDemarrage(
     if (!(await base.get("SELECT 1 AS un FROM schema_migrations WHERE name = ?", [NOM]))) return [];
     if (!(await resteMcp(base))) return [];
     const lire = lecteurDe(FERNET_SANS_CREATION);
-    const bilan = await base.ecriture((x) => avecEffacementSur(x, () => migrerSecretsMcp(x, base, lire)));
+    const bilan = await base.ecriture((x) => withSecureDelete(x, () => migrerSecretsMcp(x, base, lire)));
     const n = notes(bilan);
     for (const i of n.infos ?? []) j.info(`${NOM} : ${i}`);
     for (const a of n.avertissements ?? []) j.warn(`${NOM} : ${a}`);

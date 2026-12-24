@@ -3,7 +3,7 @@
 import { getCloseMatches, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { err } from "@elpis/mcp-tools";
-import { ErreurCheminBac } from "@elpis/security";
+import { SandboxPathError } from "@elpis/security";
 
 import type { SessionCalcul } from "../../files/calcul-execution";
 import { ErreurCodec } from "./codecs";
@@ -55,7 +55,7 @@ export function estValueError(e: unknown): e is Error {
   return (
     e instanceof ToolRefusal ||
     (e instanceof ErreurCodec && e.kind !== "lookup") ||
-    e instanceof ErreurCheminBac
+    e instanceof SandboxPathError
   );
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/bureau/src/detection.ts — annotation d'une capture par un détecteur dédié (OmniParser, Florence-2, GroundingDINO…) ou un LLM multimodal ; boîtes en pixels natifs. */
+/** packages/bureau/src/detection.ts — annotation of a capture by a dedicated detector (OmniParser, Florence-2, GroundingDINO…) or a multimodal LLM; boxes in native pixels. */
 import { statSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -48,9 +48,9 @@ import type { FichierRequests, Poster, ReponsePost } from "./requetes";
 
 const log = journal("detect");
 
-const largeurEnv = process.env["APP_DETECT_MAX_WIDTH"] ?? "1920";
-/** Largeur la plus grande envoyée au détecteur (au-delà, la capture est réduite). */
-export const DETECT_MAX_WIDTH = Math.max(320, veritePy(largeurEnv) ? intPy(largeurEnv) : 1920);
+const widthEnv = process.env["APP_DETECT_MAX_WIDTH"] ?? "1920";
+/** Largest width sent to the detector (above it, the capture is reduced). */
+export const DETECT_MAX_WIDTH = Math.max(320, veritePy(widthEnv) ? intPy(widthEnv) : 1920);
 
 const OMNIPARSER: Dict = {
   items: ["parsed_content_list", "elements", "items", "data", "result"],
@@ -93,7 +93,7 @@ const LOCATE_ANYTHING: Dict = {
   coords: "auto",
 };
 
-/** Préréglages par format (alias de la console compris) : clés où chercher éléments, boîtes, libellés et scores. */
+/** Presets per format (console aliases included): keys where elements, boxes, labels and scores are looked up. */
 export const PRESETS: Readonly<Record<string, Dict>> = {
   omniparser: OMNIPARSER,
   florence: FLORENCE,
@@ -105,7 +105,7 @@ export const PRESETS: Readonly<Record<string, Dict>> = {
   groundingdino: GROUNDING_DINO,
 };
 
-/** Formats servis par un LLM multimodal (`/v1/chat/completions`) plutôt que par un détecteur. */
+/** Formats served by a multimodal LLM (`/v1/chat/completions`) rather than by a detector. */
 export const LLM_FORMATS: ReadonlySet<string> = new Set(["llm-chat", "llm", "openai-chat", "vlm"]);
 
 export const LLM_BASE_PROMPT =
@@ -144,7 +144,7 @@ export const LLM_READ_PROMPT =
   "preserving the reading order and line breaks. Do not translate, summarize, or " +
   "add any comment. If there is no readable text, reply exactly: (no text).";
 
-/** Prompts éditables en console (`apps/core/systems/VISION_*.md`) et leur repli embarqué. */
+/** Prompts editable in the console (`apps/core/systems/VISION_*.md`) and their embedded fallback. */
 export const PROMPT_FILES: Readonly<Record<string, string>> = {
   VISION_DETECT: LLM_BASE_PROMPT,
   VISION_DETECT_EDGE: LLM_EDGE_PROMPT,
@@ -152,29 +152,29 @@ export const PROMPT_FILES: Readonly<Record<string, string>> = {
   VISION_READ: LLM_READ_PROMPT,
 };
 
-const cachePrompts = new Map<string, [number, string]>();
+const promptCache = new Map<string, [number, string]>();
 
-/** `apps/core/systems/<categorie>.md` relu si sa date change ; vide, absent ou illisible : repli embarqué. */
-export function promptText(categorie: string): string {
-  const repli = Object.hasOwn(PROMPT_FILES, categorie) ? (PROMPT_FILES[categorie] ?? "") : "";
+/** `apps/core/systems/<category>.md` reread when its date changes; empty, missing or unreadable: embedded fallback. */
+export function promptText(category: string): string {
+  const fallback = Object.hasOwn(PROMPT_FILES, category) ? (PROMPT_FILES[category] ?? "") : "";
   try {
     const folders = promptFolders(config);
-    const chemin = promptSource(join(folders.shipped, `${categorie}.md`), folders);
-    const mtime = statSync(chemin).mtimeMs;
-    const connu = cachePrompts.get(chemin);
-    if (connu !== undefined && connu[0] === mtime) return connu[1];
-    const brut = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(chemin));
-    const texte = stripPy(brut.replace(/\r\n?/g, "\n"));
-    if (!texte) return repli;
-    cachePrompts.set(chemin, [mtime, texte]);
-    return texte;
+    const filePath = promptSource(join(folders.shipped, `${category}.md`), folders);
+    const mtime = statSync(filePath).mtimeMs;
+    const known = promptCache.get(filePath);
+    if (known !== undefined && known[0] === mtime) return known[1];
+    const raw = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(filePath));
+    const text = stripPy(raw.replace(/\r\n?/g, "\n"));
+    if (!text) return fallback;
+    promptCache.set(filePath, [mtime, text]);
+    return text;
   } catch {
-    return repli;
+    return fallback;
   }
 }
 
-/** Élément annoté, en pixels de la capture native. */
-export type ElementVision = {
+/** Annotated element, in pixels of the native capture. */
+export type VisionElement = {
   label: string;
   box: number[];
   center: number[];
@@ -182,28 +182,28 @@ export type ElementVision = {
   source: "vision";
 };
 
-/** Résultat d'une détection ; `erreur` porte le diagnostic (le `last_error()` de Python, propre à cet appel). */
-export type ResultatDetection = { elements: ElementVision[]; erreur: string };
+/** Result of a detection; `erreur` carries the diagnostic (Python's `last_error()`, local to this call). */
+export type DetectionResult = { elements: VisionElement[]; erreur: string };
 
-/** Taille native (PNG, JPEG ou WEBP lus sur l'en-tête) ; `[0, 0]` si illisible. */
+/** Native size (PNG, JPEG or WEBP read from the header); `[0, 0]` if unreadable. */
 export function nativeSize(png: Uint8Array): [number, number] {
   const t = imagesBureau().dimensions(png);
   return t === null ? [0, 0] : [t[0], t[1]];
 }
 
-/** MIME d'après les octets magiques : JPEG si `\xff\xd8`, PNG sinon. */
+/** MIME from the magic bytes: JPEG if `\xff\xd8`, else PNG. */
 export function sniffMime(data: Uint8Array): string {
   return data.length >= 2 && data[0] === 0xff && data[1] === 0xd8 ? "image/jpeg" : "image/png";
 }
 
-function dataUrl(octets: Uint8Array): string {
-  return `data:${sniffMime(octets)};base64,${Buffer.from(octets).toString("base64")}`;
+function dataUrl(bytes: Uint8Array): string {
+  return `data:${sniffMime(bytes)};base64,${Buffer.from(bytes).toString("base64")}`;
 }
 
-/** Valeur de la première clé présente et non nulle. */
-function premier(obj: unknown, noms: readonly unknown[]): unknown {
+/** Value of the first key present and not null. */
+function firstValue(obj: unknown, names: readonly unknown[]): unknown {
   if (!estDict(obj)) return null;
-  for (const n of noms) {
+  for (const n of names) {
     if (typeof n !== "string") continue;
     const v = lire(obj, n);
     if (v !== null && v !== undefined) return v;
@@ -211,79 +211,79 @@ function premier(obj: unknown, noms: readonly unknown[]): unknown {
   return null;
 }
 
-/** Liste d'éléments (dicts) sous l'une des `cles`, en descendant les enveloppes sur trois niveaux. */
-export function findListOfDicts(charge: unknown, cles: readonly unknown[], profondeur = 0): unknown[] | null {
-  if (profondeur > 3 || charge === null || charge === undefined) return null;
-  if (Array.isArray(charge)) return charge.length > 0 && estDict(charge[0]) ? charge : null;
-  if (estDict(charge)) {
-    for (const k of cles) {
-      const v = typeof k === "string" ? lire(charge, k) : undefined;
+/** List of elements (dicts) under one of the `keys`, descending the envelopes up to three levels. */
+export function findListOfDicts(payload: unknown, keys: readonly unknown[], depth = 0): unknown[] | null {
+  if (depth > 3 || payload === null || payload === undefined) return null;
+  if (Array.isArray(payload)) return payload.length > 0 && estDict(payload[0]) ? payload : null;
+  if (estDict(payload)) {
+    for (const k of keys) {
+      const v = typeof k === "string" ? lire(payload, k) : undefined;
       if (Array.isArray(v) && v.length > 0 && estDict(v[0])) return v;
     }
-    for (const v of Object.values(charge)) {
+    for (const v of Object.values(payload)) {
       if (!estDict(v) && !Array.isArray(v)) continue;
-      const trouve = findListOfDicts(v, cles, profondeur + 1);
-      if (trouve !== null && trouve.length > 0) return trouve;
+      const found = findListOfDicts(v, keys, depth + 1);
+      if (found !== null && found.length > 0) return found;
     }
   }
   return null;
 }
 
-/** Tableau parallèle (Florence : `bboxes`, `labels`…) sous l'une des `cles`. */
-export function findArray(charge: unknown, cles: readonly unknown[], profondeur = 0): unknown[] | null {
-  if (profondeur > 3 || charge === null || charge === undefined || !estDict(charge)) return null;
-  for (const k of cles) {
-    const v = typeof k === "string" ? lire(charge, k) : undefined;
+/** Parallel array (Florence: `bboxes`, `labels`…) under one of the `keys`. */
+export function findArray(payload: unknown, keys: readonly unknown[], depth = 0): unknown[] | null {
+  if (depth > 3 || payload === null || payload === undefined || !estDict(payload)) return null;
+  for (const k of keys) {
+    const v = typeof k === "string" ? lire(payload, k) : undefined;
     if (Array.isArray(v)) return v;
   }
-  for (const v of Object.values(charge)) {
+  for (const v of Object.values(payload)) {
     if (!estDict(v) && !Array.isArray(v)) continue;
-    const trouve = findArray(v, cles, profondeur + 1);
-    if (trouve !== null) return trouve;
+    const found = findArray(v, keys, depth + 1);
+    if (found !== null) return found;
   }
   return null;
 }
 
-const JEUX_BOITE = [
+const BOX_KEY_SETS = [
   ["x1", "y1", "x2", "y2"],
   ["left", "top", "right", "bottom"],
   ["x", "y", "w", "h"],
   ["x", "y", "width", "height"],
 ] as const;
 
-function erreurConversion(e: unknown): boolean {
+function isConversionError(e: unknown): boolean {
   return e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError");
 }
 
-/** Boîte brute → 4 flottants (dict nommé ou liste) ; un dict aux valeurs invalides lève comme `float()`. */
-export function coerceBox(brute: unknown): number[] | null {
-  if (estDict(brute)) {
-    for (const jeu of JEUX_BOITE)
-      if (jeu.every((k) => Object.hasOwn(brute, k))) return jeu.map((k) => floatPy(brute[k]));
+/** Raw box → 4 floats (named dict or list); a dict with invalid values raises like `float()`. */
+export function coerceBox(rawBox: unknown): number[] | null {
+  if (estDict(rawBox)) {
+    for (const keySet of BOX_KEY_SETS)
+      if (keySet.every((k) => Object.hasOwn(rawBox, k))) return keySet.map((k) => floatPy(rawBox[k]));
     return null;
   }
-  if (Array.isArray(brute) && brute.length >= 4) {
+  if (Array.isArray(rawBox) && rawBox.length >= 4) {
     try {
-      return brute.slice(0, 4).map(floatPy);
+      return rawBox.slice(0, 4).map(floatPy);
     } catch (e) {
-      if (erreurConversion(e)) return null;
+      if (isConversionError(e)) return null;
       throw e;
     }
   }
   return null;
 }
 
-/** `int(round(x))` : NaN et infinis lèvent comme Python. */
-function entierArrondi(x: number): number {
+/** `int(round(x))`: NaN and infinities raise like Python. */
+function roundToInt(x: number): number {
   if (Number.isNaN(x)) throw new ErreurPython("ValueError", "cannot convert float NaN to integer");
   if (!Number.isFinite(x))
     throw new ErreurPython("OverflowError", "cannot convert float infinity to integer");
   return arrondiEntierPy(x);
 }
 
-/** Boîte (format, normalisée ou en pixels envoyés) → `[x1, y1, x2, y2]` entiers en pixels natifs, bornés ; `null` si dégénérée. */
+/** Box (format, normalized or in sent pixels) → integer `[x1, y1, x2, y2]` in native pixels, clamped; `null` if degenerate. */
 export function toXyxyNative(
-  boite: readonly number[],
+  box: readonly number[],
   format: string,
   coords: string,
   sentW: number,
@@ -291,7 +291,7 @@ export function toXyxyNative(
   nativeW: number,
   nativeH: number,
 ): number[] | null {
-  const [a = 0, b = 0, c = 0, d = 0] = boite;
+  const [a = 0, b = 0, c = 0, d = 0] = box;
   let [x1, y1, x2, y2] =
     format === "xywh"
       ? [a, b, a + c, b + d]
@@ -315,25 +315,25 @@ export function toXyxyNative(
   if (nativeW) [x1, x2] = [maxPy(0, minPy(nativeW, x1)), maxPy(0, minPy(nativeW, x2))];
   if (nativeH) [y1, y2] = [maxPy(0, minPy(nativeH, y1)), maxPy(0, minPy(nativeH, y2))];
   if (x2 - x1 < 1 || y2 - y1 < 1) return null;
-  return [entierArrondi(x1), entierArrondi(y1), entierArrondi(x2), entierArrondi(y2)];
+  return [roundToInt(x1), roundToInt(y1), roundToInt(x2), roundToInt(y2)];
 }
 
-export function labelOf(item: unknown, cles: readonly unknown[]): string {
-  let v = premier(item, cles);
+export function labelOf(item: unknown, keys: readonly unknown[]): string {
+  let v = firstValue(item, keys);
   if (estDict(v)) v = ou(ou(lire(v, "text") ?? null, lire(v, "name") ?? null), lire(v, "label") ?? null);
   return v !== null && v !== undefined ? stripPy(strPy(v)) : "element";
 }
 
-export function scoreOf(item: unknown, cles: readonly unknown[]): number {
+export function scoreOf(item: unknown, keys: readonly unknown[]): number {
   try {
-    return arrondiPy(floatPy(premier(item, cles)), 3);
+    return arrondiPy(floatPy(firstValue(item, keys)), 3);
   } catch (e) {
-    if (erreurConversion(e)) return 0;
+    if (isConversionError(e)) return 0;
     throw e;
   }
 }
 
-/** Adresse de base, `…/v1` ou route complète → `…/v1/chat/completions`. */
+/** Base address, `…/v1` or full route → `…/v1/chat/completions`. */
 export function chatCompletionsUrl(endpoint: string | null | undefined): string {
   const url = rstripPy(endpoint || "", "/");
   if (url.includes("/chat/completions")) return url;
@@ -341,29 +341,29 @@ export function chatCompletionsUrl(endpoint: string | null | undefined): string 
   return url + "/v1/chat/completions";
 }
 
-/** Retire les blocs `<think>…</think>` (comme /<think>[\s\S]*?<\/think>/g) en temps linéaire. */
-function sansThink(texte: string): string {
-  let sortie = "";
+/** Removes the `<think>…</think>` blocks (like /<think>[\s\S]*?<\/think>/g) in linear time. */
+function stripThink(text: string): string {
+  let output = "";
   for (let i = 0; ;) {
-    const debut = texte.indexOf("<think>", i);
-    const fin = debut === -1 ? -1 : texte.indexOf("</think>", debut + 7);
-    if (fin === -1) return sortie + texte.slice(i);
-    sortie += texte.slice(i, debut);
-    i = fin + 8;
+    const start = text.indexOf("<think>", i);
+    const end = start === -1 ? -1 : text.indexOf("</think>", start + 7);
+    if (end === -1) return output + text.slice(i);
+    output += text.slice(i, start);
+    i = end + 8;
   }
 }
-const FENCE_JSON = /```(?:json)?/g;
+const JSON_FENCE = /```(?:json)?/g;
 
-/** Tableau JSON d'une réponse de LLM (bloc `<think>`, clôtures markdown et texte autour tolérés). */
-export function extractJsonArray(texte: unknown): unknown[] | null {
-  if (typeof texte !== "string" || !stripPy(texte)) return null;
-  const t = sansThink(texte).replace(FENCE_JSON, "");
-  const debut = t.indexOf("[");
-  const fin = t.lastIndexOf("]");
-  if (debut === -1 || fin <= debut) return null;
+/** JSON array of an LLM answer (`<think>` block, markdown fences and surrounding text tolerated). */
+export function extractJsonArray(text: unknown): unknown[] | null {
+  if (typeof text !== "string" || !stripPy(text)) return null;
+  const t = stripThink(text).replace(JSON_FENCE, "");
+  const start = t.indexOf("[");
+  const end = t.lastIndexOf("]");
+  if (start === -1 || end <= start) return null;
   let v: unknown;
   try {
-    v = pyJsonLoads(t.slice(debut, fin + 1));
+    v = pyJsonLoads(t.slice(start, end + 1));
   } catch {
     return null;
   }
@@ -371,33 +371,33 @@ export function extractJsonArray(texte: unknown): unknown[] | null {
 }
 
 const B = BLANC_PY;
-const NOMBRE = "(\\p{Nd}+(?:\\.\\p{Nd}+)?)";
-const PAIRE = `\\(?${B}*${NOMBRE}${B}*,${B}*${NOMBRE}${B}*\\)?`;
-const BALISES = [
+const NUMBER = "(\\p{Nd}+(?:\\.\\p{Nd}+)?)";
+const PAIR = `\\(?${B}*${NUMBER}${B}*,${B}*${NUMBER}${B}*\\)?`;
+const TAG_PATTERNS = [
   new RegExp(
-    `(?:<\\|object_ref_start\\|>(?<label>[\\s\\S]*?)<\\|object_ref_end\\|>${B}*)?<\\|box_start\\|>${B}*${PAIRE}${B}*,${B}*${PAIRE}${B}*<\\|box_end\\|>`,
+    `(?:<\\|object_ref_start\\|>(?<label>[\\s\\S]*?)<\\|object_ref_end\\|>${B}*)?<\\|box_start\\|>${B}*${PAIR}${B}*,${B}*${PAIR}${B}*<\\|box_end\\|>`,
     "gu",
   ),
   new RegExp(
-    `(?:<ref>(?<label>[\\s\\S]*?)<\\/ref>${B}*)?<box>${B}*${PAIRE}${B}*,${B}*${PAIRE}${B}*<\\/box>`,
+    `(?:<ref>(?<label>[\\s\\S]*?)<\\/ref>${B}*)?<box>${B}*${PAIR}${B}*,${B}*${PAIR}${B}*<\\/box>`,
     "gu",
   ),
 ];
 
-/** Repli : boîtes balisées des VL (`<box>(x1,y1),(x2,y2)</box>`, 0–1000) → fractions 0–1. */
-export function extractTagItems(texte: unknown): Dict[] {
-  if (typeof texte !== "string" || !texte) return [];
+/** Fallback: tagged boxes of VL models (`<box>(x1,y1),(x2,y2)</box>`, 0–1000) → fractions 0–1. */
+export function extractTagItems(text: unknown): Dict[] {
+  if (typeof text !== "string" || !text) return [];
   const items: Dict[] = [];
-  for (const motif of BALISES) {
-    for (const m of texte.matchAll(motif)) {
-      let boite: number[];
+  for (const pattern of TAG_PATTERNS) {
+    for (const m of text.matchAll(pattern)) {
+      let box: number[];
       try {
-        boite = [m[2], m[3], m[4], m[5]].map((g) => floatPy(g) / 1000);
+        box = [m[2], m[3], m[4], m[5]].map((g) => floatPy(g) / 1000);
       } catch (e) {
-        if (erreurConversion(e)) continue;
+        if (isConversionError(e)) continue;
         throw e;
       }
-      items.push({ label: stripPy(m.groups?.["label"] ?? "") || "element", box: boite });
+      items.push({ label: stripPy(m.groups?.["label"] ?? "") || "element", box: box });
     }
     if (items.length > 0) break;
   }
@@ -414,47 +414,47 @@ export function iouXyxy(a: readonly number[], b: readonly number[]): number {
   return union > 0 ? inter / union : 0;
 }
 
-/** `float(v)` réussit-il ? */
+/** Does `float(v)` succeed? */
 export function isNum(v: unknown): boolean {
   try {
     floatPy(v);
     return true;
   } catch (e) {
-    if (erreurConversion(e)) return false;
+    if (isConversionError(e)) return false;
     throw e;
   }
 }
 
-function element(label: string, xyxy: number[], confiance: number): ElementVision {
+function element(label: string, xyxy: number[], confidence: number): VisionElement {
   const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = xyxy;
   return {
     label,
     box: xyxy,
     center: [Math.floor((x1 + x2) / 2), Math.floor((y1 + y2) / 2)],
-    confidence: confiance,
+    confidence: confidence,
     source: "vision",
   };
 }
 
-type Appel = { poster: Poster; signal?: AbortSignal; erreur: string };
+type Call = { poster: Poster; signal?: AbortSignal; error: string };
 
-/** `requests.post` : validations dans l'ordre de requests (URL, en-têtes, schéma), puis transport. */
-async function envoyer(
-  c: Appel,
+/** `requests.post`: validations in the order of requests (URL, headers, scheme), then transport. */
+async function send(
+  c: Call,
   url: string,
-  corps: { corps: Uint8Array; typeContenu: string },
-  entetes: Readonly<Record<string, string>>,
-  delai: number,
+  body: { corps: Uint8Array; typeContenu: string },
+  headers: Readonly<Record<string, string>>,
+  timeoutSec: number,
 ): Promise<ReponsePost> {
-  const propre = validerUrl(url);
-  validerEntetes(entetes);
-  verifierSchema(propre);
+  const cleanUrl = validerUrl(url);
+  validerEntetes(headers);
+  verifierSchema(cleanUrl);
   return c.poster({
-    url: propre,
-    corps: corps.corps,
-    typeContenu: corps.typeContenu,
-    entetes,
-    delai,
+    url: cleanUrl,
+    corps: body.corps,
+    typeContenu: body.typeContenu,
+    entetes: headers,
+    delai: timeoutSec,
     signal: c.signal,
   });
 }
@@ -463,8 +463,8 @@ function json(v: unknown): { corps: Uint8Array; typeContenu: string } {
   return { corps: corpsJsonRequests(v), typeContenu: "application/json" };
 }
 
-/** Message d'erreur d'un serveur compatible OpenAI (`error.message` ou `error`), sinon début du corps. */
-function detailErreur(r: ReponsePost): string {
+/** Error message of an OpenAI-compatible server (`error.message` or `error`), else the start of the body. */
+function errorDetail(r: ReponsePost): string {
   try {
     const j = jsonReponse(r);
     const err = lire(exigerDict(j), "error") ?? null;
@@ -480,35 +480,35 @@ function detailErreur(r: ReponsePost): string {
   }
 }
 
-/** `payload["choices"][0]["message"]["content"]` ; `null` là où Python lève (KeyError, IndexError, TypeError). */
-function contenuChat(p: unknown): { contenu: unknown } | null {
+/** `payload["choices"][0]["message"]["content"]`; `null` where Python raises (KeyError, IndexError, TypeError). */
+function chatContent(p: unknown): { content: unknown } | null {
   if (!estDict(p) || !Object.hasOwn(p, "choices")) return null;
-  const choix = p["choices"];
-  if (!Array.isArray(choix) || choix.length === 0) return null;
-  const c0 = choix[0];
+  const choices = p["choices"];
+  if (!Array.isArray(choices) || choices.length === 0) return null;
+  const c0 = choices[0];
   if (!estDict(c0) || !Object.hasOwn(c0, "message")) return null;
   const msg = c0["message"];
   if (!estDict(msg) || !Object.hasOwn(msg, "content")) return null;
-  return { contenu: msg["content"] };
+  return { content: msg["content"] };
 }
 
 /** `" ".join(p.get("text", "") for p in content if isinstance(p, dict))`. */
-function joindreParties(parties: readonly unknown[]): string {
-  const morceaux: string[] = [];
-  for (const p of parties) {
+function joinParts(parts: readonly unknown[]): string {
+  const chunks: string[] = [];
+  for (const p of parts) {
     if (!estDict(p)) continue;
     const t = Object.hasOwn(p, "text") ? p["text"] : "";
     if (typeof t !== "string")
       throw new ErreurPython(
         "TypeError",
-        `sequence item ${morceaux.length}: expected str instance, ${nomType(t)} found`,
+        `sequence item ${chunks.length}: expected str instance, ${typeName(t)} found`,
       );
-    morceaux.push(t);
+    chunks.push(t);
   }
-  return morceaux.join(" ");
+  return chunks.join(" ");
 }
 
-function nomType(v: unknown): string {
+function typeName(v: unknown): string {
   if (v === null || v === undefined) return "NoneType";
   if (typeof v === "boolean") return "bool";
   if (typeof v === "bigint") return "int";
@@ -520,19 +520,19 @@ function nomType(v: unknown): string {
 
 type Dimensions = { sentW: number; sentH: number; nativeW: number; nativeH: number };
 
-/** Une requête chat/completions → éléments natifs ; `null` = échec dur (diagnostic posé), `[]` = aucune boîte. */
-async function passeLlm(
-  c: Appel,
+/** One chat/completions request → native elements; `null` = hard failure (diagnostic set), `[]` = no box. */
+async function llmPass(
+  c: Call,
   png: Uint8Array,
-  consigne: string,
-  o: { url: string; model: string; entetes: Record<string, string>; timeout: number } & Dimensions,
-): Promise<ElementVision[] | null> {
-  const corps: Dict = {
+  instruction: string,
+  o: { url: string; model: string; headers: Record<string, string>; timeout: number } & Dimensions,
+): Promise<VisionElement[] | null> {
+  const body: Dict = {
     messages: [
       {
         role: "user",
         content: [
-          { type: "text", text: consigne },
+          { type: "text", text: instruction },
           { type: "image_url", image_url: { url: dataUrl(png) } },
         ],
       },
@@ -541,48 +541,48 @@ async function passeLlm(
     max_tokens: 3000,
     stream: false,
   };
-  if (o.model) corps["model"] = o.model;
+  if (o.model) body["model"] = o.model;
   let r: ReponsePost;
   try {
-    r = await envoyer(c, o.url, json(corps), o.entetes, o.timeout);
+    r = await send(c, o.url, json(body), o.headers, o.timeout);
   } catch (e) {
     if (!(e instanceof ErreurRequests)) throw e;
     log.warn(`llm : request to ${o.url} failed: ${e.message}`);
-    c.erreur = `endpoint LLM injoignable (${e.name})`;
+    c.error = `endpoint LLM injoignable (${e.name})`;
     return null;
   }
   if (r.statut !== 200) {
     log.warn(`llm : ${o.url} returned ${r.statut}: ${prefixePy(texteReponse(r), 300)}`);
-    const detail = detailErreur(r);
-    c.erreur = `endpoint LLM → HTTP ${r.statut}` + (detail ? ` : ${prefixePy(detail, 200)}` : "");
+    const detail = errorDetail(r);
+    c.error = `endpoint LLM → HTTP ${r.statut}` + (detail ? ` : ${prefixePy(detail, 200)}` : "");
     return null;
   }
-  let lu: { contenu: unknown } | null;
+  let parsed: { content: unknown } | null;
   try {
-    lu = contenuChat(jsonReponse(r));
+    parsed = chatContent(jsonReponse(r));
   } catch {
-    lu = null;
+    parsed = null;
   }
-  if (lu === null) {
+  if (parsed === null) {
     log.warn(`llm : unexpected response shape from ${o.url}: ${prefixePy(texteReponse(r), 300)}`);
-    c.erreur = "réponse LLM inattendue (pas un chat/completions ?)";
+    c.error = "réponse LLM inattendue (pas un chat/completions ?)";
     return null;
   }
-  const contenu = Array.isArray(lu.contenu) ? joindreParties(lu.contenu) : lu.contenu;
-  const items = extractJsonArray(contenu);
-  const balises = items !== null && items.length > 0 ? [] : extractTagItems(contenu);
+  const content = Array.isArray(parsed.content) ? joinParts(parsed.content) : parsed.content;
+  const items = extractJsonArray(content);
+  const balises = items !== null && items.length > 0 ? [] : extractTagItems(content);
   if ((items === null || items.length === 0) && balises.length === 0) {
     log.info(
-      `llm : no boxes in this pass (model=${o.model || "?"}). Sample=${prefixePy(strPy(contenu), 200)}`,
+      `llm : no boxes in this pass (model=${o.model || "?"}). Sample=${prefixePy(strPy(content), 200)}`,
     );
     return [];
   }
-  const elements: ElementVision[] = [];
+  const elements: VisionElement[] = [];
   for (const it of items ?? []) {
     if (!estDict(it)) continue;
-    const brute = coerceBox(premier(it, ["box", "bbox", "bbox_2d", "box_2d", "coordinates"]));
-    if (brute === null) continue;
-    const xyxy = toXyxyNative(brute, "xyxy", "auto", o.sentW, o.sentH, o.nativeW, o.nativeH);
+    const rawBox = coerceBox(firstValue(it, ["box", "bbox", "bbox_2d", "box_2d", "coordinates"]));
+    if (rawBox === null) continue;
+    const xyxy = toXyxyNative(rawBox, "xyxy", "auto", o.sentW, o.sentH, o.nativeW, o.nativeH);
     if (xyxy === null) continue;
     elements.push(
       element(labelOf(it, ["label", "name", "text", "content"]), xyxy, scoreOf(it, ["confidence", "score"])),
@@ -596,63 +596,63 @@ async function passeLlm(
   return elements;
 }
 
-/** LLM multimodal : requête ciblée en une passe, sinon balayage plein écran puis barre système, fusionnés par IoU. */
-async function detecterLlm(
-  c: Appel,
+/** Multimodal LLM: targeted query in one pass, else full-screen scan then system bar, merged by IoU. */
+async function detectWithLlm(
+  c: Call,
   png: Uint8Array,
   o: {
     endpoint: string;
     model: string;
     prompt: string;
-    entetes: Record<string, string>;
+    headers: Record<string, string>;
     timeout: number;
     passes: number;
   } & Dimensions,
-): Promise<ElementVision[]> {
+): Promise<VisionElement[]> {
   const url = chatCompletionsUrl(o.endpoint);
-  const commun = {
+  const common = {
     url,
     model: o.model,
-    entetes: o.entetes,
+    headers: o.headers,
     timeout: o.timeout,
     sentW: o.sentW,
     sentH: o.sentH,
     nativeW: o.nativeW,
     nativeH: o.nativeH,
   };
-  const requete = stripPy(o.prompt || "");
-  let elements: ElementVision[];
-  if (requete) {
-    const gabarit = promptText("VISION_DETECT_QUERY");
-    const consigne = gabarit.includes("{query}")
-      ? gabarit.split("{query}").join(requete)
-      : gabarit + `\nRequest: ${requete}`;
-    const premiere = await passeLlm(c, png, consigne, commun);
-    if (premiere === null) return [];
-    elements = premiere;
+  const query = stripPy(o.prompt || "");
+  let elements: VisionElement[];
+  if (query) {
+    const template = promptText("VISION_DETECT_QUERY");
+    const instruction = template.includes("{query}")
+      ? template.split("{query}").join(query)
+      : template + `\nRequest: ${query}`;
+    const first = await llmPass(c, png, instruction, common);
+    if (first === null) return [];
+    elements = first;
   } else {
-    const premiere = await passeLlm(c, png, promptText("VISION_DETECT"), commun);
-    if (premiere === null) return [];
-    elements = premiere;
+    const first = await llmPass(c, png, promptText("VISION_DETECT"), common);
+    if (first === null) return [];
+    elements = first;
     if (o.passes >= 2) {
-      const seconde = await passeLlm(c, png, promptText("VISION_DETECT_EDGE"), commun);
-      for (const el of seconde ?? [])
+      const second = await llmPass(c, png, promptText("VISION_DETECT_EDGE"), common);
+      for (const el of second ?? [])
         if (elements.every((k) => iouXyxy(el.box, k.box) < 0.5)) elements.push(el);
     }
   }
   if (elements.length > 0) {
-    c.erreur = "";
+    c.error = "";
     log.info(
       `llm : ${url} → ${elements.length} elements (native ${o.nativeW}x${o.nativeH}, ${Math.max(1, o.passes)} passe(s))`,
     );
-  } else if (!c.erreur) {
+  } else if (!c.error) {
     log.warn(`llm : 0 box exploitable depuis ${url}`);
-    c.erreur = "le modèle n'a renvoyé aucune box exploitable (ni JSON, ni tags <box>)";
+    c.error = "le modèle n'a renvoyé aucune box exploitable (ni JSON, ni tags <box>)";
   }
   return elements;
 }
 
-export type OptionsDetection = {
+export type DetectionOptions = {
   endpoint: string;
   fmt?: string | null;
   prompt?: string;
@@ -668,77 +668,77 @@ export type OptionsDetection = {
   poster?: Poster;
 };
 
-function valeurOu(d: Dict, cle: string, defaut: unknown): unknown {
-  return Object.hasOwn(d, cle) ? d[cle] : defaut;
+function valueOr(d: Dict, key: string, fallbackValue: unknown): unknown {
+  return Object.hasOwn(d, key) ? d[key] : fallbackValue;
 }
 
-/** `list(x)` : liste, texte (caractères) ou clés d'un dict ; TypeError sinon. */
-function listePy(v: unknown): unknown[] {
+/** `list(x)`: list, text (characters) or keys of a dict; else TypeError. */
+function pyList(v: unknown): unknown[] {
   const it = iterPy(v);
-  if (it === null) throw new ErreurPython("TypeError", `'${nomType(v)}' object is not iterable`);
+  if (it === null) throw new ErreurPython("TypeError", `'${typeName(v)}' object is not iterable`);
   return [...it];
 }
 
-/** Capture → éléments annotés en pixels natifs ; jamais d'exception réseau (diagnostic dans `erreur`). */
-export async function detect(png: Uint8Array, o: OptionsDetection): Promise<ResultatDetection> {
-  const c: Appel = { poster: o.poster ?? posterUndici, signal: o.signal, erreur: "" };
+/** Capture → annotated elements in native pixels; never a network exception (diagnostic in `erreur`). */
+export async function detect(png: Uint8Array, o: DetectionOptions): Promise<DetectionResult> {
+  const c: Call = { poster: o.poster ?? posterUndici, signal: o.signal, error: "" };
   if (!o.endpoint || png.length === 0) return { elements: [], erreur: "" };
   let nativeW = o.nativeW ?? 0;
   let nativeH = o.nativeH ?? 0;
   if (!nativeW || !nativeH) [nativeW, nativeH] = nativeSize(png);
-  const { octets: envoye, largeur: sentW } = await imagesBureau().reduireLargeur(
+  const { octets: sent, largeur: sentW } = await imagesBureau().reduireLargeur(
     png,
     DETECT_MAX_WIDTH,
     nativeW,
   );
   const sentH = nativeW && sentW ? Math.trunc(nativeH * (sentW / nativeW)) : nativeH;
-  const entete = o.authHeader ?? "Authorization";
-  const entetes: Record<string, string> =
-    o.authToken && entete ? Object.fromEntries([[entete, o.authToken]]) : {};
+  const headerName = o.authHeader ?? "Authorization";
+  const headers: Record<string, string> =
+    o.authToken && headerName ? Object.fromEntries([[headerName, o.authToken]]) : {};
   const timeout = o.timeout ?? 30;
   const fmt = o.fmt === undefined ? "omniparser" : o.fmt;
   const prompt = o.prompt ?? "";
   const dims = { sentW, sentH, nativeW, nativeH };
   if (LLM_FORMATS.has(lowerPy(stripPy(fmt ?? "")))) {
-    const elements = await detecterLlm(c, envoye, {
+    const elements = await detectWithLlm(c, sent, {
       endpoint: o.endpoint,
       model: o.model ?? "",
       prompt,
-      entetes,
+      headers,
       timeout,
       passes: o.passes ?? 2,
       ...dims,
     });
-    return { elements, erreur: c.erreur };
+    return { elements, erreur: c.error };
   }
   const preset = PRESETS[lowerPy(stripPy(fmt ?? ""))] ?? OMNIPARSER;
   const spec: Dict = { ...preset };
   if (veritePy(o.responseMap) && estDict(o.responseMap))
     for (const [k, v] of Object.entries(o.responseMap)) poserCle(spec, k, v);
-  const mode = lowerPy(strPy(valeurOu(spec, "request_mode", "json")));
-  const champImage = strPy(valeurOu(spec, "image_field", "image"));
+  const mode = lowerPy(strPy(valueOr(spec, "request_mode", "json")));
+  const imageField = strPy(valueOr(spec, "image_field", "image"));
   let r: ReponsePost;
   try {
-    let corps: { corps: Uint8Array; typeContenu: string };
+    let body: { corps: Uint8Array; typeContenu: string };
     if (mode === "multipart") {
-      const champ = valeurOu(spec, "file_field", "file");
-      const fichier: FichierRequests = {
-        champ: strPy(champ),
+      const field = valueOr(spec, "file_field", "file");
+      const file: FichierRequests = {
+        champ: strPy(field),
         nom: "screenshot.png",
         type: "image/png",
-        data: envoye,
+        data: sent,
       };
-      corps = multipartRequests(prompt ? [["prompt", prompt]] : [], [fichier]);
+      body = multipartRequests(prompt ? [["prompt", prompt]] : [], [file]);
     } else {
-      const charge: Dict = {};
-      poserCle(charge, champImage, dataUrl(envoye));
+      const payload: Dict = {};
+      poserCle(payload, imageField, dataUrl(sent));
       if (prompt) {
-        poserCle(charge, "prompt", prompt);
-        poserCle(charge, "text", prompt);
+        poserCle(payload, "prompt", prompt);
+        poserCle(payload, "text", prompt);
       }
-      corps = json(charge);
+      body = json(payload);
     }
-    r = await envoyer(c, o.endpoint, corps, entetes, timeout);
+    r = await send(c, o.endpoint, body, headers, timeout);
   } catch (e) {
     if (!(e instanceof ErreurRequests)) throw e;
     log.warn(`request to ${o.endpoint} failed: ${e.message}`);
@@ -751,61 +751,65 @@ export async function detect(png: Uint8Array, o: OptionsDetection): Promise<Resu
       erreur: `endpoint → HTTP ${r.statut} — un serveur llama.cpp se configure avec le format « LLM multimodal », pas un format détecteur dédié`,
     };
   }
-  let charge: unknown;
+  let payload: unknown;
   try {
-    charge = jsonReponse(r);
+    payload = jsonReponse(r);
   } catch {
     log.warn(`non-JSON response from ${o.endpoint}`);
     return { elements: [], erreur: "réponse non-JSON de l'endpoint" };
   }
-  const format = lowerPy(strPy(valeurOu(spec, "box_format", "xyxy")));
-  const coords = lowerPy(strPy(valeurOu(spec, "coords", "auto")));
-  const elements: ElementVision[] = [];
-  const items = findListOfDicts(charge, listePy(valeurOu(spec, "items", [])));
+  const format = lowerPy(strPy(valueOr(spec, "box_format", "xyxy")));
+  const coords = lowerPy(strPy(valueOr(spec, "coords", "auto")));
+  const elements: VisionElement[] = [];
+  const items = findListOfDicts(payload, pyList(valueOr(spec, "items", [])));
   if (items !== null && items.length > 0) {
     for (const it of items) {
-      const brute = coerceBox(premier(it, listePy(valeurOu(spec, "box", []))));
-      if (brute === null) continue;
-      const xyxy = toXyxyNative(brute, format, coords, sentW, sentH, nativeW, nativeH);
+      const rawBox = coerceBox(firstValue(it, pyList(valueOr(spec, "box", []))));
+      if (rawBox === null) continue;
+      const xyxy = toXyxyNative(rawBox, format, coords, sentW, sentH, nativeW, nativeH);
       if (xyxy === null) continue;
       elements.push(
         element(
-          labelOf(it, listePy(valeurOu(spec, "label", []))),
+          labelOf(it, pyList(valueOr(spec, "label", []))),
           xyxy,
-          scoreOf(it, listePy(valeurOu(spec, "score", []))),
+          scoreOf(it, pyList(valueOr(spec, "score", []))),
         ),
       );
     }
   } else {
-    const tableaux = exigerDict(ou(valeurOu(spec, "arrays", {}), {}));
-    const boites = findArray(charge, listePy(valeurOu(tableaux, "box", []))) ?? [];
-    const libelles = findArray(charge, listePy(valeurOu(tableaux, "label", []))) ?? [];
-    const scores = findArray(charge, listePy(valeurOu(tableaux, "score", []))) ?? [];
-    boites.forEach((brut, i) => {
-      const boite = coerceBox(brut);
-      if (boite === null) return;
-      const xyxy = toXyxyNative(boite, format, coords, sentW, sentH, nativeW, nativeH);
+    const arrays = exigerDict(ou(valueOr(spec, "arrays", {}), {}));
+    const boxes = findArray(payload, pyList(valueOr(arrays, "box", []))) ?? [];
+    const labels = findArray(payload, pyList(valueOr(arrays, "label", []))) ?? [];
+    const scores = findArray(payload, pyList(valueOr(arrays, "score", []))) ?? [];
+    boxes.forEach((raw, i) => {
+      const box = coerceBox(raw);
+      if (box === null) return;
+      const xyxy = toXyxyNative(box, format, coords, sentW, sentH, nativeW, nativeH);
       if (xyxy === null) return;
-      const lab = i < libelles.length ? libelles[i] : "element";
+      const labelValue = i < labels.length ? labels[i] : "element";
       const score = i < scores.length && isNum(scores[i]) ? arrondiPy(floatPy(scores[i]), 3) : 0;
       elements.push(
-        element(lab !== null && lab !== undefined ? stripPy(strPy(lab)) : "element", xyxy, score),
+        element(
+          labelValue !== null && labelValue !== undefined ? stripPy(strPy(labelValue)) : "element",
+          xyxy,
+          score,
+        ),
       );
     });
   }
   if (elements.length === 0) {
-    const cles = estDict(charge) ? reprPy(Object.keys(charge)) : nomType(charge);
-    log.warn(`no boxes parsed from ${o.endpoint} (format=${strPy(fmt)}). Top-level=${cles}`);
+    const keys = estDict(payload) ? reprPy(Object.keys(payload)) : typeName(payload);
+    log.warn(`no boxes parsed from ${o.endpoint} (format=${strPy(fmt)}). Top-level=${keys}`);
     return {
       elements,
-      erreur: `réponse 200 mais aucune box parsée (format=${strPy(fmt)}, clés=${cles}) — voir vision.response_map`,
+      erreur: `réponse 200 mais aucune box parsée (format=${strPy(fmt)}, clés=${keys}) — voir vision.response_map`,
     };
   }
   log.info(`${o.endpoint} → ${elements.length} elements (native ${nativeW}x${nativeH})`);
   return { elements, erreur: "" };
 }
 
-export type OptionsLecture = {
+export type ReadOptions = {
   endpoint: string;
   model?: string;
   instruction?: string;
@@ -816,24 +820,24 @@ export type OptionsLecture = {
   poster?: Poster;
 };
 
-/** OCR par LLM multimodal : texte visible (`""` si « (no text) »), `null` sur échec dur avec le diagnostic. */
+/** OCR by multimodal LLM: visible text (`""` if "(no text)"), `null` on hard failure with the diagnostic. */
 export async function readText(
   png: Uint8Array,
-  o: OptionsLecture,
+  o: ReadOptions,
 ): Promise<{ texte: string | null; erreur: string }> {
-  const c: Appel = { poster: o.poster ?? posterUndici, signal: o.signal, erreur: "" };
+  const c: Call = { poster: o.poster ?? posterUndici, signal: o.signal, error: "" };
   if (!o.endpoint || png.length === 0) return { texte: null, erreur: "endpoint vision non configuré" };
   const url = chatCompletionsUrl(o.endpoint);
-  const consigne = stripPy(o.instruction || "") || LLM_READ_PROMPT;
-  const entete = o.authHeader ?? "Authorization";
-  const entetes: Record<string, string> =
-    o.authToken && entete ? Object.fromEntries([[entete, o.authToken]]) : {};
-  const corps: Dict = {
+  const instruction = stripPy(o.instruction || "") || LLM_READ_PROMPT;
+  const headerName = o.authHeader ?? "Authorization";
+  const headers: Record<string, string> =
+    o.authToken && headerName ? Object.fromEntries([[headerName, o.authToken]]) : {};
+  const body: Dict = {
     messages: [
       {
         role: "user",
         content: [
-          { type: "text", text: consigne },
+          { type: "text", text: instruction },
           { type: "image_url", image_url: { url: dataUrl(png) } },
         ],
       },
@@ -842,31 +846,31 @@ export async function readText(
     max_tokens: 2000,
     stream: false,
   };
-  if (o.model) corps["model"] = o.model;
+  if (o.model) body["model"] = o.model;
   let r: ReponsePost;
   try {
-    r = await envoyer(c, url, json(corps), entetes, o.timeout ?? 60);
+    r = await send(c, url, json(body), headers, o.timeout ?? 60);
   } catch (e) {
     if (!(e instanceof ErreurRequests)) throw e;
     log.warn(`lecture : request to ${url} failed: ${e.message}`);
     return { texte: null, erreur: `endpoint LLM injoignable (${e.name})` };
   }
   if (r.statut !== 200) {
-    const detail = detailErreur(r);
+    const detail = errorDetail(r);
     return {
       texte: null,
       erreur: `endpoint LLM → HTTP ${r.statut}` + (detail ? ` : ${prefixePy(detail, 200)}` : ""),
     };
   }
-  let lu: { contenu: unknown } | null;
+  let parsed: { content: unknown } | null;
   try {
-    lu = contenuChat(jsonReponse(r));
+    parsed = chatContent(jsonReponse(r));
   } catch {
-    lu = null;
+    parsed = null;
   }
-  if (lu === null) return { texte: null, erreur: "réponse LLM inattendue (pas un chat/completions ?)" };
-  const brut = Array.isArray(lu.contenu) ? joindreParties(lu.contenu) : lu.contenu;
-  let texte = stripPy(sansThink(strPy(brut)));
-  if (texte.startsWith("```")) texte = stripPy(texte.replace(/^```[a-zA-Z]*\n?|\n?```$/g, ""));
-  return { texte: texte === "(no text)" ? "" : texte, erreur: "" };
+  if (parsed === null) return { texte: null, erreur: "réponse LLM inattendue (pas un chat/completions ?)" };
+  const raw = Array.isArray(parsed.content) ? joinParts(parsed.content) : parsed.content;
+  let text = stripPy(stripThink(strPy(raw)));
+  if (text.startsWith("```")) text = stripPy(text.replace(/^```[a-zA-Z]*\n?|\n?```$/g, ""));
+  return { texte: text === "(no text)" ? "" : text, erreur: "" };
 }

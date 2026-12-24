@@ -6,7 +6,7 @@ import type { Dict } from "@elpis/common";
 import { warnThrottled, safeSlice } from "@elpis/common";
 import { ok } from "@elpis/mcp-tools";
 
-import type { Espace } from "../espace";
+import type { Space } from "../space";
 import { lireLots, PROFONDEUR } from "../fs/acces";
 import { pythonIdentifier, lireExpression, litteral, unparse } from "../fs/code/expr-py";
 import { ErreurSource } from "../fs/code/jetons-py";
@@ -66,8 +66,8 @@ function isCandidate(repoRel: string): boolean {
 }
 
 /** (/work path, text, folder with `__init__.py`) of the candidate files under `scan`, listed and read by the agent. */
-async function* sources(esp: Espace, scan: string, rp: string): AsyncGenerator<[string, string, boolean]> {
-  const listing = await esp.lister(scan, {
+async function* sources(space: Space, scan: string, rp: string): AsyncGenerator<[string, string, boolean]> {
+  const listing = await space.list(scan, {
     depth: PROFONDEUR,
     maxEntries: MAX_WALK,
     hidden: true,
@@ -84,7 +84,7 @@ async function* sources(esp: Espace, scan: string, rp: string): AsyncGenerator<[
     .filter((e) => Number(e.size) <= MAX_LIB_FILE_BYTES && isCandidate(stripRepo(rp, e.path)))
     .map((e) => e.path)
     .sort();
-  for await (const [rel, data] of lireLots(esp, candidates, MAX_LIB_FILE_BYTES))
+  for await (const [rel, data] of lireLots(space, candidates, MAX_LIB_FILE_BYTES))
     if (data !== null)
       yield [
         rel,
@@ -388,9 +388,9 @@ function robotLibrary(file: string, content: string): Library {
 }
 
 /** Libraries under `scan` that have keywords. */
-async function readLibraries(esp: Espace, scan: string, rp: string): Promise<Library[]> {
+async function readLibraries(space: Space, scan: string, rp: string): Promise<Library[]> {
   const libraries: Library[] = [];
-  for await (const [path, content, init] of sources(esp, scan, rp)) {
+  for await (const [path, content, init] of sources(space, scan, rp)) {
     const file = stripRepo(rp, path);
     const python = posix.extname(file).toLowerCase() === ".py";
     const l = python ? pythonLibrary(file, content, init) : robotLibrary(file, content);

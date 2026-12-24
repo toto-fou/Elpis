@@ -8,8 +8,8 @@ import {
   readScope,
   webAddress,
 } from "@elpis/common/repo-url";
-import { schemaReponseConnecteursGit, schemaReponseEssaiGit } from "@elpis/contracts";
-import type { ConnecteurGit } from "@elpis/contracts";
+import { gitConnectorsResponseSchema, gitConnectorTestResponseSchema } from "@elpis/contracts";
+import type { GitConnector } from "@elpis/contracts";
 import { ref } from "vue";
 import type { Ref } from "vue";
 
@@ -32,7 +32,7 @@ export function gitTypeName(type: string): string {
 }
 
 interface GitForm {
-  id?: ConnecteurGit["id"];
+  id?: GitConnector["id"];
   provider_type: string;
   /** « URL » field: the server, organization or repository URL. */
   repo_url: string;
@@ -63,7 +63,7 @@ export function setupGitConnectors(
   afterChange: () => void = () => undefined,
 ) {
   const toast = (m: string, type?: string): void => ctx?.showToast?.(m, type);
-  const gitConnectors: Ref<ConnecteurGit[]> = ref([]);
+  const gitConnectors: Ref<GitConnector[]> = ref([]);
   const gitConnTypes: Ref<string[]> = ref([]);
   const gitConnForm: Ref<GitForm | null> = ref(null);
   const gitConnBusy = ref(false);
@@ -72,7 +72,7 @@ export function setupGitConnectors(
 
   async function loadGitConnectors(): Promise<void> {
     const d = valueOrNull(
-      await http.request("/api/git/connectors", {}, { schema: schemaReponseConnecteursGit }),
+      await http.request("/api/git/connectors", {}, { schema: gitConnectorsResponseSchema }),
     );
     if (!d) return;
     gitConnectors.value = d.connectors;
@@ -135,7 +135,7 @@ export function setupGitConnectors(
     if (untouched) f.initialScope = f.scope;
   }
 
-  function editGitConnector(c: ConnecteurGit): void {
+  function editGitConnector(c: GitConnector): void {
     const scope = c.path === null ? "" : accountTarget(c);
     const api = readRepoUrl(c.api_base);
     const scheme = api === null ? "" : `${api.host === c.host ? api.scheme : "https"}://`;
@@ -213,7 +213,7 @@ export function setupGitConnectors(
     }
   }
 
-  async function deleteGitConnector(c: ConnecteurGit): Promise<void> {
+  async function deleteGitConnector(c: GitConnector): Promise<void> {
     const ok = await ctx?.openConfirm?.(
       t("settings:git.delete_title"),
       gitTypeName(c.provider_type) + " · " + accountTarget(c) + (c.label ? " · " + c.label : ""),
@@ -228,7 +228,7 @@ export function setupGitConnectors(
     }
   }
 
-  async function testGitConnector(c: ConnecteurGit): Promise<void> {
+  async function testGitConnector(c: GitConnector): Promise<void> {
     const setTest = (result: Record<string, unknown>): void => {
       gitConnTest.value = { ...gitConnTest.value, [c.id]: result };
     };
@@ -236,7 +236,7 @@ export function setupGitConnectors(
     const r = await http.request(
       `/api/git/connectors/${c.id}/test`,
       { method: "POST" },
-      { schema: schemaReponseEssaiGit },
+      { schema: gitConnectorTestResponseSchema },
     );
     if (r.type === "ok") setTest(r.value);
     else if (r.type === "invalid") setTest({ ok: false, error: "parse" });

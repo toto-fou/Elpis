@@ -4,22 +4,22 @@ import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { messageErreur } from "@elpis/mcp";
 import {
-  cheminInerte,
-  cibleInerte,
+  inertPath,
+  inertTarget,
   errPw,
   findPath,
   first,
   listSitesWithStats,
   loadDomTree,
-  nomInerte,
-  roleInerte,
+  inertName,
+  inertRole,
   searchNodes,
-  selecteurInerte,
+  inertSelector,
 } from "@elpis/browser";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
-import { borne } from "./appel";
-import type { ServicesBrowser } from "./appel";
+import { clamp } from "./call";
+import type { ServicesBrowser } from "./call";
 import type { pwMemoryArgumentsSchema } from "./browser-arguments-schema";
 import type { z } from "zod";
 
@@ -32,19 +32,19 @@ async function elementsDePage(ax: Base, site: string, chemin: string, limit: num
   for (const n of page?.byId.values() ?? [])
     if (n.node_type === "element")
       elements.push({
-        role: roleInerte(n.role),
-        name: nomInerte(n.name),
+        role: inertRole(n.role),
+        name: inertName(n.name),
         region_tag: n.region_tag,
         verified_count: n.verified_count,
         stale: n.stale,
-        selector: selecteurInerte(n.selectors[0]),
+        selector: inertSelector(n.selectors[0]),
       });
   elements.sort(
     (p, q) =>
       Number(p["stale"]) - Number(q["stale"]) ||
       (Number(q["verified_count"]) || 0) - (Number(p["verified_count"]) || 0),
   );
-  const cap = borne(limit, 1, 200);
+  const cap = clamp(limit, 1, 200);
   return {
     op: "page",
     site,
@@ -60,36 +60,36 @@ async function interroger(ax: Base, op: string, a: MemoryArgs): Promise<unknown>
   const site = a.site;
   if (op === "sites") {
     // Sites venus des pages visitées : rendus inertes et bornés ; les identifiants sont au coffre (bloc `<secrets>`), jamais ici.
-    const sites = (await listSitesWithStats(ax)).map((r) => ({ ...r, site: cheminInerte(r["site"]) }));
+    const sites = (await listSitesWithStats(ax)).map((r) => ({ ...r, site: inertPath(r["site"]) }));
     return { op: "sites", count: sites.length, sites };
   }
   if (op === "path") {
     if (!site || !a.to_path) return errPw("path requires site= and to_path=");
-    const r = await findPath(ax, site, a.to_path, a.from_path || null, borne(a.max_depth, 1, 12));
+    const r = await findPath(ax, site, a.to_path, a.from_path || null, clamp(a.max_depth, 1, 12));
     const steps = (r["steps"] as Dict[]).map((e) => ({
       ...e,
-      from: cheminInerte(e["from"]),
-      to: cheminInerte(e["to"]),
-      action_role: roleInerte(e["action_role"]),
-      action_name: nomInerte(e["action_name"]),
-      action_selector: selecteurInerte(e["action_selector"] as { value?: unknown } | null),
-      action_target: cibleInerte(e["action_target"]),
+      from: inertPath(e["from"]),
+      to: inertPath(e["to"]),
+      action_role: inertRole(e["action_role"]),
+      action_name: inertName(e["action_name"]),
+      action_selector: inertSelector(e["action_selector"] as { value?: unknown } | null),
+      action_target: inertTarget(e["action_target"]),
     }));
     return {
       op: "path",
       ...r,
-      from_path: r["from_path"] ? cheminInerte(r["from_path"]) : r["from_path"],
+      from_path: r["from_path"] ? inertPath(r["from_path"]) : r["from_path"],
       steps,
     };
   }
   if (op === "find") {
     if (!site || !a.query) return errPw("find requires site= and query=");
-    const matches = (await searchNodes(ax, site, a.query, borne(a.limit, 1, 100))).map((m) => ({
+    const matches = (await searchNodes(ax, site, a.query, clamp(a.limit, 1, 100))).map((m) => ({
       ...m,
-      path: cheminInerte(m["path"]),
-      role: roleInerte(m["role"]),
-      name: nomInerte(m["name"]),
-      selector: selecteurInerte(m["selector"] as { value?: unknown } | null),
+      path: inertPath(m["path"]),
+      role: inertRole(m["role"]),
+      name: inertName(m["name"]),
+      selector: inertSelector(m["selector"] as { value?: unknown } | null),
     }));
     return { op: "find", site, query: a.query, count: matches.length, matches };
   }

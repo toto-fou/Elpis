@@ -5,14 +5,14 @@ import type { Dict } from "@elpis/common";
 import { envInt } from "@elpis/config";
 import { clipText, err } from "@elpis/mcp-tools";
 
-import { requeteService } from "./mode";
+import { serviceRequest } from "./mode";
 import {
   parseInspection,
   parsePageState,
   parseScreenshotReply,
   parseServiceError,
 } from "./service-reply-schema";
-import type { ServiceNavigateur } from "./mode";
+import type { BrowserService } from "./mode";
 import { getPwSessionOwner } from "./session";
 import { warnNameOnly } from "./trace";
 
@@ -23,8 +23,8 @@ const SLUG = /[^a-z0-9]+/gu;
 const ANSI = new RegExp(`${String.fromCharCode(0x1b)}\\[[0-?]*[ -/]*[@-~]`, "gu");
 
 /** Text without ANSI sequences (coloured call logs of Playwright). */
-export function sansAnsi(texte: string): string {
-  return texte.replace(ANSI, "");
+export function withoutAnsi(text: string): string {
+  return text.replace(ANSI, "");
 }
 
 // Messages that carry a piece of data (action, condition, time): a fixed code in place of the slug.
@@ -39,26 +39,26 @@ const CODES_MESSAGE: readonly (readonly [RegExp, string])[] = [
 ];
 
 /** Code of an error: a clean code is kept, a known pattern (message with data), else the slug of the fixed message. */
-export function codeNavigateur(msg: string): string {
+export function browserCode(msg: string): string {
   if (/^[a-z][a-z0-9_]{0,39}$/u.test(msg)) return msg;
-  for (const [motif, code] of CODES_MESSAGE) if (motif.test(msg)) return code;
+  for (const [pattern, code] of CODES_MESSAGE) if (pattern.test(msg)) return code;
   const slug = trimChars(msg.toLowerCase().replace(SLUG, "_"), "_").slice(0, 40);
   return slug || "browser_error";
 }
 
-/** `_err`: stable code (`codeNavigateur`, deliberately distinct from the slug for data-carrying messages), ANSI-free message, fix hint. */
+/** `_err`: stable code (`browserCode`, deliberately distinct from the slug for data-carrying messages), ANSI-free message, fix hint. */
 export function errPw(
   msg: string,
   hint: string | null = "",
-  options: { code?: string; message?: string; fix?: string | null; [cle: string]: unknown } = {},
+  options: { code?: string; message?: string; fix?: string | null; [key: string]: unknown } = {},
 ): Dict {
-  const { code, message, fix, ...contexte } = options;
-  const correctif = (fix ? fix : hint) || null;
-  return err(code || codeNavigateur(msg), sansAnsi(message || msg), { ...contexte, fix: correctif });
+  const { code, message, fix, ...context } = options;
+  const hintedFix = (fix ? fix : hint) || null;
+  return err(code || browserCode(msg), withoutAnsi(message || msg), { ...context, fix: hintedFix });
 }
 
 /** Fields of a service error outside the envelope (suggestions, candidates, options…), without the envelope's own keys. */
-function contexteDuService(c: Record<string, unknown>): Dict {
+function serviceContext(c: Record<string, unknown>): Dict {
   const out: Dict = {};
   for (const [k, v] of Object.entries(c))
     if (!["error", "code", "fix", "message", "ok", "status", "owner", "tab_hint"].includes(k)) out[k] = v;
@@ -66,12 +66,12 @@ function contexteDuService(c: Record<string, unknown>): Dict {
 }
 
 /** `PLAYWRIGHT_RESULT_BUDGET` read at each call: 24,000 by default, 4,000 at least; an unreadable value is ignored with a warning. */
-export function budgetResultat(): number {
+export function resultBudget(): number {
   return Math.max(4000, envInt(process.env, "PLAYWRIGHT_RESULT_BUDGET") ?? 24000);
 }
 
 /** Length of the result as JSON text, or `null` with a warning. */
-function longueurJson(obj: unknown): number | null {
+function jsonLength(obj: unknown): number | null {
   try {
     return JSON.stringify(obj).length;
   } catch (e) {
@@ -82,45 +82,45 @@ function longueurJson(obj: unknown): number | null {
 
 /** Nothing when the result fits the budget; else text fields cut (12 levels deep), then a partial envelope beyond the double. */
 export function clipResult(obj: unknown, strCap = 2000): unknown {
-  const budget = budgetResultat();
-  const n = longueurJson(obj);
+  const budget = resultBudget();
+  const n = jsonLength(obj);
   if (n === null || n <= budget) return obj;
-  const parcourir = (o: unknown, profondeur: number): unknown => {
-    if (profondeur > 12) return o;
+  const walk = (o: unknown, depth: number): unknown => {
+    if (depth > 12) return o;
     if (typeof o === "string") return o.length > strCap ? clipText(o, strCap, { label: "field" }) : o;
     if (estDict(o)) {
-      return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, parcourir(v, profondeur + 1)]));
+      return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, walk(v, depth + 1)]));
     }
-    if (Array.isArray(o)) return o.map((v) => parcourir(v, profondeur + 1));
+    if (Array.isArray(o)) return o.map((v) => walk(v, depth + 1));
     return o;
   };
-  const rogne = parcourir(obj, 0);
-  const m = longueurJson(rogne);
+  const clip = walk(obj, 0);
+  const m = jsonLength(clip);
   if (m !== null && m > budget * 2)
     return {
       ok: true,
       _truncated: true,
       note: "page result too large even after clipping — use level='lite', viewport_only=True, or a narrower selector/target",
-      partial: safeSlice(JSON.stringify(rogne), 0, budget),
+      partial: safeSlice(JSON.stringify(clip), 0, budget),
     };
-  return rogne;
+  return clip;
 }
 
 /** `_avec_proprietaire`, but ENFORCED: `owner` always overrides the one of a caller. */
-export function avecProprietaire(
+export function withOwner(
   owner: string,
-  corps: unknown,
+  body: unknown,
   params: Dict | null,
-  methode: string,
+  method: string,
 ): [unknown, Dict | null] {
-  if (!owner) return [corps, params];
-  if (methode === "GET") return [corps, { ...(params ?? {}), owner }];
-  if (corps === null || corps === undefined || estDict(corps)) return [{ ...(corps ?? {}), owner }, params];
-  return [corps, params];
+  if (!owner) return [body, params];
+  if (method === "GET") return [body, { ...(params ?? {}), owner }];
+  if (body === null || body === undefined || estDict(body)) return [{ ...(body ?? {}), owner }, params];
+  return [body, params];
 }
 
 /** Active tab that the service repeats on an error (`tab_hint`): completed message, active tab and number of tabs; else `{}`. */
-export function rappelOnglet(c: Dict, message: string): Dict {
+export function tabReminder(c: Dict, message: string): Dict {
   if (typeof c["tab_hint"] !== "string" || !c["tab_hint"]) return {};
   return {
     message: `${message} [${c["tab_hint"]}]`,
@@ -130,19 +130,19 @@ export function rappelOnglet(c: Dict, message: string): Dict {
 }
 
 /** A session that is unknown or belongs to another account is refused (the service checks the owner again). */
-export async function refusSessionDAutrui(sessionId: unknown, username: string): Promise<Dict | null> {
+export async function foreignSessionRefusal(sessionId: unknown, username: string): Promise<Dict | null> {
   if (sessionId === undefined || sessionId === null || sessionId === "") return null;
-  let proprio: string | null = null;
+  let sessionOwner: string | null = null;
   if (typeof sessionId === "string")
     try {
-      proprio = await getPwSessionOwner(sessionId);
+      sessionOwner = await getPwSessionOwner(sessionId);
     } catch (e) {
       warnNameOnly("[browser] session owner lookup failed, session refused", e);
     }
-  if (proprio !== null && proprio === username) return null;
+  if (sessionOwner !== null && sessionOwner === username) return null;
   return errPw("not_your_session", "", {
     message:
-      proprio === null
+      sessionOwner === null
         ? "unknown browser session for this account"
         : "this browser session belongs to another user",
     fix: "pw_session(action='start', url=…) opens (or finds) your own",
@@ -172,25 +172,25 @@ export function encoderParams(params: Dict | null): string {
   return query.toString();
 }
 
-export interface OptionsClientNavigateur {
+export interface BrowserClientOptions {
   /** Owner sent with each request (`pw_owner` of the account); required. */
   owner: string;
   /** `PLAYWRIGHT_TIMEOUT` in seconds, 10 by default. */
   delaiS?: number;
-  /** Service of the account's sandbox given by `serviceNavigateur`, reached through its socket. */
-  service: ServiceNavigateur;
+  /** Service of the account's sandbox given by `browserService`, reached through its socket. */
+  service: BrowserService;
   /** Step images asked of the service (setting of the account, `_meta.web_captures`). */
   captures?: boolean;
   /** Vision of the turn's model (`_meta.vision`): reduced image asked of the requests that want it. */
   vision?: boolean;
 }
 
-export interface OptionsRequete {
+export interface RequestOptions {
   json?: unknown;
   params?: Dict | null;
   timeout?: number | null;
   /** Side request of a tool (joined page, current address): never a step image. */
-  annexe?: boolean;
+  auxiliary?: boolean;
   /** Request that wants the vision image (`pw_page inspect`). */
   vision?: boolean;
   /** Reply for the host, not for the model: not cut to the result budget. */
@@ -198,42 +198,42 @@ export interface OptionsRequete {
 }
 
 /** Image headers from the tool host to the service: the only source of its step and vision images. */
-const ENTETE_CAPTURES = "x-elpis-captures";
-const ENTETE_VISION = "x-elpis-vision";
+const CAPTURES_HEADER = "x-elpis-captures";
+const VISION_HEADER = "x-elpis-vision";
 
-export type Echec = { genre: "connexion" | "delai" | "autre"; message: string };
+export type Failure = { genre: "connexion" | "delai" | "autre"; message: string };
 
-const CODES_DELAI: ReadonlySet<string> = new Set(["UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"]);
+const TIMEOUT_CODES: ReadonlySet<string> = new Set(["UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"]);
 // Connection failures: system errors, undici sockets, name resolution, certificates; the rest is told by its message.
-const CODES_CONNEXION: ReadonlySet<string> = new Set([
+const CONNECTION_CODES: ReadonlySet<string> = new Set([
   "UND_ERR_SOCKET",
   "UND_ERR_CONNECT_TIMEOUT",
   "UND_ERR_CLOSED",
   "ERR_SOCKET_CONNECTION_TIMEOUT",
 ]);
-const CODES_CONNEXION_MOTIF =
+const CONNECTION_CODE_PATTERN =
   /^(E(?!RR_)[A-Z_]+|ERR_(TLS|SSL)_[A-Z_]+|CERT_[A-Z_]+|UNABLE_TO_[A-Z_]+|(DEPTH_ZERO_)?SELF_SIGNED_[A-Z_]+)$/u;
 
 /** An undici failure by kind: read timeout, connection impossible ("service absent"), other. */
-export function classerErreur(e: unknown): Echec {
+export function classifyError(e: unknown): Failure {
   const code = (e as { code?: unknown } | null)?.code;
   const message = e instanceof Error ? e.message : String(e);
-  if (typeof code === "string" && CODES_DELAI.has(code)) return { genre: "delai", message };
-  if (typeof code === "string" && (CODES_CONNEXION_MOTIF.test(code) || CODES_CONNEXION.has(code)))
+  if (typeof code === "string" && TIMEOUT_CODES.has(code)) return { genre: "delai", message };
+  if (typeof code === "string" && (CONNECTION_CODE_PATTERN.test(code) || CONNECTION_CODES.has(code)))
     return { genre: "connexion", message };
   return { genre: "autre", message };
 }
 
 /** Client of a tool call: the owner is set when it is built and added to each request. */
-export class ClientNavigateur {
+export class BrowserClient {
   readonly owner: string;
   readonly delaiS: number;
   /** Service of the account's sandbox. */
-  readonly service: ServiceNavigateur;
+  readonly service: BrowserService;
   readonly captures: boolean;
   readonly vision: boolean;
 
-  constructor(o: OptionsClientNavigateur) {
+  constructor(o: BrowserClientOptions) {
     if (!o.owner) throw new Error("client du service navigateur sans propriétaire");
     this.owner = o.owner;
     this.service = o.service;
@@ -243,27 +243,27 @@ export class ClientNavigateur {
   }
 
   /** Headers of a request: JSON, step images (except a side request), vision (a request that wants it). */
-  private entetes(o: OptionsRequete, json: boolean): Record<string, string> {
+  private entetes(o: RequestOptions, json: boolean): Record<string, string> {
     const e: Record<string, string> = json ? { "content-type": "application/json" } : {};
-    if (this.captures && o.annexe !== true) e[ENTETE_CAPTURES] = "1";
-    if (this.vision && o.vision === true) e[ENTETE_VISION] = "1";
+    if (this.captures && o.auxiliary !== true) e[CAPTURES_HEADER] = "1";
+    if (this.vision && o.vision === true) e[VISION_HEADER] = "1";
     return e;
   }
 
   /** One request to the service: status and text, or the failure by kind (connection, timeout, other). */
-  private async envoyer(
-    methode: string,
+  private async send(
+    method: string,
     endpoint: string,
-    o: OptionsRequete,
-  ): Promise<{ statut: number; texte: string } | Echec> {
+    o: RequestOptions,
+  ): Promise<{ status: number; texte: string } | Failure> {
     const t = o.timeout ?? this.delaiS;
-    const [corps, params] = avecProprietaire(this.owner, o.json ?? null, o.params ?? null, methode);
-    let chemin: string;
-    let charge: string | undefined;
+    const [body, params] = withOwner(this.owner, o.json ?? null, o.params ?? null, method);
+    let path: string;
+    let payload: string | undefined;
     try {
-      const query = methode === "GET" ? encoderParams(params) : "";
-      chemin = `${endpoint}${query ? `?${query}` : ""}`;
-      if (methode !== "GET" && corps !== null) charge = stringifyExactInts(corps);
+      const query = method === "GET" ? encoderParams(params) : "";
+      path = `${endpoint}${query ? `?${query}` : ""}`;
+      if (method !== "GET" && body !== null) payload = stringifyExactInts(body);
     } catch (e) {
       return { genre: "autre", message: e instanceof Error ? e.message : String(e) };
     }
@@ -273,22 +273,22 @@ export class ClientNavigateur {
         message: `Attempted to set connect timeout to ${t}, but the timeout cannot be set to a value less than or equal to 0.`,
       };
     try {
-      const r = await requeteService(this.service, chemin, {
-        methode: methode === "GET" ? "GET" : "POST",
-        entetes: this.entetes(o, charge !== undefined),
-        ...(charge === undefined ? {} : { corps: charge }),
+      const r = await serviceRequest(this.service, path, {
+        methode: method === "GET" ? "GET" : "POST",
+        entetes: this.entetes(o, payload !== undefined),
+        ...(payload === undefined ? {} : { corps: payload }),
         delaiMs: t * 1000,
       });
-      return { statut: r.statut, texte: r.corps.toString("utf8") };
+      return { status: r.statut, texte: r.corps.toString("utf8") };
     } catch (e) {
-      return classerErreur(e);
+      return classifyError(e);
     }
   }
 
   /** `_req`: trimmed JSON result, or error envelope (410, the service's stable code at any status, other status, missing service, timeout). */
-  async req(methode: string, endpoint: string, o: OptionsRequete = {}): Promise<unknown> {
+  async req(method: string, endpoint: string, o: RequestOptions = {}): Promise<unknown> {
     const t = o.timeout ?? this.delaiS;
-    const r = await this.envoyer(methode, endpoint, o);
+    const r = await this.send(method, endpoint, o);
     if ("genre" in r) {
       if (r.genre === "connexion")
         return errPw("browser_service_unreachable", "", {
@@ -302,14 +302,14 @@ export class ClientNavigateur {
         );
       return errPw(r.message, "", { code: "browser_error" });
     }
-    if (r.statut === 410) return errPw("Session expired", "reopen with pw_session(action='start')");
-    if (r.statut !== 200) {
+    if (r.status === 410) return errPw("Session expired", "reopen with pw_session(action='start')");
+    if (r.status !== 200) {
       const decoded = decodeBody(r.texte);
       const c = decoded === undefined ? null : parseServiceError(decoded);
       const msg = c !== null && c.fields.error !== "" ? c.fields.error : null;
       const tab =
         c !== null && msg
-          ? rappelOnglet(
+          ? tabReminder(
               {
                 tab_hint: c.fields.tab_hint,
                 active_tab: c.raw["active_tab"],
@@ -323,11 +323,11 @@ export class ClientNavigateur {
         return errPw(c.fields.code, "", {
           message: msg,
           fix: c.fields.fix ?? "",
-          ...contexteDuService(c.raw),
+          ...serviceContext(c.raw),
           ...tab,
         });
-      if (r.statut === 404) return errPw("Session not found", "start one with pw_session(action='start')");
-      return errPw(msg || `Playwright error (${r.statut})`, msg ? null : safeSlice(r.texte, 0, 500) || null, {
+      if (r.status === 404) return errPw("Session not found", "start one with pw_session(action='start')");
+      return errPw(msg || `Playwright error (${r.status})`, msg ? null : safeSlice(r.texte, 0, 500) || null, {
         code: "service_error",
         ...tab,
       });
@@ -341,19 +341,19 @@ export class ClientNavigateur {
   }
 
   /** `[status, body]` without an envelope (408 "not yet" told from an error); -1 on a transport failure. */
-  async reqStatus(methode: string, endpoint: string, o: OptionsRequete = {}): Promise<[number, Dict]> {
-    const r = await this.envoyer(methode, endpoint, o);
+  async reqStatus(method: string, endpoint: string, o: RequestOptions = {}): Promise<[number, Dict]> {
+    const r = await this.send(method, endpoint, o);
     if ("genre" in r) {
       if (r.genre === "connexion") return [-1, { error: "connection_refused" }];
       if (r.genre === "delai") return [-1, { error: "client_timeout" }];
       return [-1, { error: r.message }];
     }
     try {
-      const corps: unknown = JSON.parse(r.texte);
-      return [r.statut, estDict(corps) ? corps : { value: corps }];
+      const body: unknown = JSON.parse(r.texte);
+      return [r.status, estDict(body) ? body : { value: body }];
     } catch (e) {
       warnNameOnly("[browser] service response is not JSON", e);
-      return [r.statut, { error: safeSlice(r.texte || "", 0, 500) }];
+      return [r.status, { error: safeSlice(r.texte || "", 0, 500) }];
     }
   }
 
@@ -369,7 +369,7 @@ export class ClientNavigateur {
             viewport_only: "true",
             max_items: clampItems(maxItems, 25),
           },
-          annexe: true,
+          auxiliary: true,
         });
         const after = parsePageState(snap);
         if (after !== null && !after.fields.error) result = { ...before.raw, page_after: snap };
@@ -382,7 +382,7 @@ export class ClientNavigateur {
 
   /** Address of the session's page, `""` when the service does not give it. */
   async axGetCurrentUrl(sessionId: string): Promise<string> {
-    const r = await this.req("GET", "/url", { params: { session_id: sessionId }, annexe: true });
+    const r = await this.req("GET", "/url", { params: { session_id: sessionId }, auxiliary: true });
     return parsePageState(r)?.fields.url ?? "";
   }
 }
@@ -407,19 +407,19 @@ export const DSL_KEYS: ReadonlySet<string> = new Set([
 const SEPARATEUR_DSL = new RegExp(String.raw`(?<!\\)\|(?=\s*(?:${[...DSL_KEYS].join("|")})\s*=)`, "giu");
 
 /** Value put in a DSL target: a `|` that would announce a key there is escaped (`\|`). */
-export function echapperDsl(valeur: string): string {
-  return valeur.replace(SEPARATEUR_DSL, "\\|");
+export function escapeDsl(value: string): string {
+  return value.replace(SEPARATEUR_DSL, "\\|");
 }
 
 /** The first `=` separates, keys trimmed and lower case, values kept as they are (`\|` gives `|`), `nth` an integer; a `|` only cuts the target in front of `key=`. */
 export function parseTargetDsl(target: string): Dict {
   if (!target) return {};
   const out: Dict = {};
-  for (const morceau of target.split(SEPARATEUR_DSL)) {
-    const i = morceau.indexOf("=");
+  for (const chunk of target.split(SEPARATEUR_DSL)) {
+    const i = chunk.indexOf("=");
     if (i < 0) continue;
-    const k = morceau.slice(0, i).trim().toLowerCase();
-    const v = morceau.slice(i + 1).replace(/\\\|/gu, "|");
+    const k = chunk.slice(0, i).trim().toLowerCase();
+    const v = chunk.slice(i + 1).replace(/\\\|/gu, "|");
     if (!DSL_KEYS.has(k)) continue;
     if (k !== "nth") out[k] = v;
     else {
@@ -455,8 +455,8 @@ export function waitPayload(waitAfter: string): Dict {
 }
 
 /** Integer held in [1, 200], the default value when it cannot be read. */
-export function clampItems(n: number, defaut = 25): number {
-  return Number.isFinite(n) ? Math.max(1, Math.min(Math.trunc(n), 200)) : defaut;
+export function clampItems(n: number, fallback = 25): number {
+  return Number.isFinite(n) ? Math.max(1, Math.min(Math.trunc(n), 200)) : fallback;
 }
 
 /** Stable shape of `pw_page(action='screenshot')` (file, address in the application, step); an error goes through as it is. */
@@ -481,7 +481,7 @@ export function screenshotResult(r: unknown, o: { fullPage?: boolean; target?: s
   return out;
 }
 
-export interface Locateur {
+export interface TargetLocator {
   role?: string;
   name?: string;
   text?: string;
@@ -499,9 +499,10 @@ export interface Locateur {
 }
 
 /** The DSL wins over the separate fields; `by_*` body and resolved fields (AX memory). */
-export function buildLocatorPayload(o: Locateur = {}): [Dict, Dict] {
+export function buildLocatorPayload(o: TargetLocator = {}): [Dict, Dict] {
   const dsl = parseTargetDsl(o.target ?? "");
-  const pris = (k: keyof Locateur, defaut: unknown): unknown => (Object.hasOwn(dsl, k) ? dsl[k] : defaut);
+  const taken = (k: keyof TargetLocator, fallback: unknown): unknown =>
+    Object.hasOwn(dsl, k) ? dsl[k] : fallback;
   const r: Record<string, string> = {};
   for (const k of [
     "role",
@@ -516,30 +517,30 @@ export function buildLocatorPayload(o: Locateur = {}): [Dict, Dict] {
     "title",
     "ref",
   ] as const) {
-    const v = pris(k, o[k] ?? "");
+    const v = taken(k, o[k] ?? "");
     r[k] = typeof v === "string" ? v : "";
   }
-  const nth = pris("nth", o.nth ?? -1);
-  const ou = (v: string | undefined): string | null => (v ? v : null);
-  const entierPositif =
+  const nth = taken("nth", o.nth ?? -1);
+  const orNull = (v: string | undefined): string | null => (v ? v : null);
+  const positiveInteger =
     typeof nth === "boolean" ||
     ((typeof nth === "number" || typeof nth === "bigint") && Number.isInteger(Number(nth)) && nth >= 0);
-  const charge: Dict = {
-    by_role: ou(r["role"]),
-    by_name: ou(r["name"]),
-    by_text: ou(r["text"]),
-    by_label: ou(r["label"]),
-    by_placeholder: ou(r["placeholder"]),
-    by_test_id: ou(r["test_id"]),
-    by_css: ou(r["css"]),
-    by_xpath: ou(r["xpath"]),
-    by_alt: ou(r["alt"]),
-    by_title: ou(r["title"]),
-    ref: ou(r["ref"]),
-    nth: entierPositif ? nth : null,
+  const payload: Dict = {
+    by_role: orNull(r["role"]),
+    by_name: orNull(r["name"]),
+    by_text: orNull(r["text"]),
+    by_label: orNull(r["label"]),
+    by_placeholder: orNull(r["placeholder"]),
+    by_test_id: orNull(r["test_id"]),
+    by_css: orNull(r["css"]),
+    by_xpath: orNull(r["xpath"]),
+    by_alt: orNull(r["alt"]),
+    by_title: orNull(r["title"]),
+    ref: orNull(r["ref"]),
+    nth: positiveInteger ? nth : null,
     max: o.max ?? 5,
   };
-  const resolus: Dict = {
+  const resolved: Dict = {
     role: r["role"],
     name: r["name"],
     text: r["text"],
@@ -551,18 +552,18 @@ export function buildLocatorPayload(o: Locateur = {}): [Dict, Dict] {
     ref: r["ref"],
     nth,
   };
-  return [charge, resolus];
+  return [payload, resolved];
 }
 
 /** First non-empty text synonym, trimmed. */
-export function first(...candidats: unknown[]): string {
-  for (const c of candidats) if (typeof c === "string" && c.trim()) return c.trim();
+export function first(...candidates: unknown[]): string {
+  for (const c of candidates) if (typeof c === "string" && c.trim()) return c.trim();
   return "";
 }
 
 /** First non-empty text synonym, NOT trimmed (what is typed can end with a space). */
-export function mergeValue(...candidats: unknown[]): string {
-  for (const c of candidats) if (typeof c === "string" && c !== "") return c;
+export function mergeValue(...candidates: unknown[]): string {
+  for (const c of candidates) if (typeof c === "string" && c !== "") return c;
   return "";
 }
 

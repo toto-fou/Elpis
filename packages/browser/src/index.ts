@@ -2,31 +2,25 @@
 /** packages/browser/src/index.ts — browser code shared by the core and the tool host: ownership of the Playwright sessions, guard of the destinations, AX memory of the sites, client of the browser service. */
 export * from "./session";
 export * from "./url";
+export { sandboxBrowserPaths, browserTokensDir, sandboxToken, serviceRequest, browserService } from "./mode";
+export type { BrowserService } from "./mode";
+export * from "./authority";
 export {
-  cheminsNavigateurBac,
-  dossierJetonsNavigateur,
-  jetonDuBac,
-  requeteService,
-  serviceNavigateur,
-} from "./mode";
-export type { ServiceNavigateur } from "./mode";
-export * from "./autorite";
-export {
-  defisAuth,
-  formesValeur,
-  Purgeur,
-  reglagesRelaisNavigateur,
-  RelaisNavigateur,
-  remplacerOctets,
-  reponseDigest,
-  valeurPourCorps,
-} from "./relais";
-export type { IdentifiantsRelais, JugeRelais, LiaisonRelais, VerdictRelais } from "./relais";
+  authChallenges,
+  valueForms,
+  Purger,
+  browserRelaySettings,
+  BrowserRelay,
+  replaceBytes,
+  digestResponse,
+  valueForBody,
+} from "./relay";
+export type { RelayCredentials, RelayJudge, RelayBinding, RelayVerdict } from "./relay";
 export * from "./url-session";
 export {
   AX_INJECT_MIN_SIGNAL,
-  cheminInerte,
-  cibleInerte,
+  inertPath,
+  inertTarget,
   deleteCredentials,
   deleteOwnerCredentials,
   deleteSite,
@@ -38,56 +32,56 @@ export {
   listSitesWithStats,
   loadDomTree,
   markSiteStale,
-  nomInerte,
+  inertName,
   normalizeUrl,
-  origineExacte,
+  exactOrigin,
   renderFocusedDomForPrompt,
   renderFullDomForPrompt,
   renderSelector,
   renderSiteContextual,
-  roleInerte,
-  selecteurInerte,
+  inertRole,
+  inertSelector,
   siteSignal,
-  verrouAx,
+  axLock,
   wipeAll,
 } from "./ax";
 export type {
   LireUrlSession,
-  IdentifiantSite,
-  IdentifiantsDesSites,
-  NoeudDom,
+  SiteCredential,
+  SiteCredentials,
+  DomNode,
   PageDom,
-  Selecteur,
-  Suppressions,
+  Selector,
+  Removals,
 } from "./ax";
 export * from "./ax-actions";
 export {
-  avecProprietaire,
+  withOwner,
   axExtractNodesFromInspect,
-  budgetResultat,
+  resultBudget,
   buildLocatorPayload,
   clampItems,
-  classerErreur,
-  ClientNavigateur,
+  classifyError,
+  BrowserClient,
   clipResult,
-  codeNavigateur,
+  browserCode,
   DSL_KEYS,
   dslToByKw,
   dslToSelector,
-  echapperDsl,
+  escapeDsl,
   encoderParams,
   errPw,
   first,
   mergeTarget,
   mergeValue,
   parseTargetDsl,
-  rappelOnglet,
-  refusSessionDAutrui,
-  sansAnsi,
+  tabReminder,
+  foreignSessionRefusal,
+  withoutAnsi,
   screenshotResult,
   waitPayload,
 } from "./client";
-export type { Echec, Locateur, OptionsClientNavigateur, OptionsRequete } from "./client";
+export type { Failure, TargetLocator, BrowserClientOptions, RequestOptions } from "./client";
 export {
   parsePageState,
   parseServiceError,

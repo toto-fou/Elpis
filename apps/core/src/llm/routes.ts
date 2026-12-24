@@ -71,7 +71,7 @@ import { contexteAnnonce, getLlmHealth, setLoadedModelCache } from "./sante";
 import { infosServeur } from "./sonde-moteur";
 import type { Famille } from "../routes";
 import { auditer, refusStockage } from "../admin/routes-llm";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import { acteurDe } from "../secrets/routes";
 import { boolParam, intParam, ouvrirFlux, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
@@ -144,7 +144,7 @@ function estModeleLocal(modelId: string): boolean {
 // ── Connecteurs du compte (routes_connectors.py) ───────────────────────────
 
 async function listerConnecteurs(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const ouverts = await autorises(dep.base, uid);
   const permis = new Set(ouverts);
   const propres = await listUserConnectors(dep.base, uid);
@@ -160,7 +160,7 @@ async function listerConnecteurs(dep: DependancesLlm, req: FastifyRequest): Prom
 }
 
 async function creerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const data = parseBody(req, schemaCorpsCreationConnecteurLlm);
   const ouverts = await autorises(dep.base, uid);
   const champs = champsDeCreation(data, false, () => ouverts);
@@ -196,7 +196,7 @@ async function creerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promis
 }
 
 async function modifierConnecteur(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const { cid } = parseParams(req, { path: CONNECTOR_PATH }).path;
   const data = parseBody(req, schemaCorpsMajConnecteurLlm);
   const champs: ChampsMiseAJour = {};
@@ -220,7 +220,7 @@ async function modifierConnecteur(dep: DependancesLlm, req: FastifyRequest): Pro
 }
 
 async function supprimerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const { cid } = parseParams(req, { path: CONNECTOR_PATH }).path;
   if (!(await deleteUserConnector(dep.base, uid, cid, acteurDe(req))))
     throw new HttpError(404, "Connecteur introuvable");
@@ -230,7 +230,7 @@ async function supprimerConnecteur(dep: DependancesLlm, req: FastifyRequest): Pr
 }
 
 async function testerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const { path, query } = parseParams(req, {
     path: CONNECTOR_PATH,
     query: { sonde: boolParam().default(false) },
@@ -249,7 +249,7 @@ async function testerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promi
 }
 
 async function modelesDuConnecteur(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const { path, query } = parseParams(req, { path: CONNECTOR_PATH, query: FRESH_QUERY });
   const cid = path.cid;
   const ligne = await getSecretForUser(dep.base, uid, cid);
@@ -363,7 +363,7 @@ const CATALOGUE_INJOIGNABLE = {
 };
 
 async function listerModeles(dep: DependancesLlm, req: FastifyRequest, rep: FastifyReply): Promise<unknown> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const { query } = parseParams(req, { query: { ...ENGINE_QUERY, ...FRESH_QUERY } });
   void rep.headers(SANS_CACHE);
   if ((query.engine || "builtin") !== "builtin") return modelesDuServeur(dep, uid, query.engine, query.fresh);
@@ -493,7 +493,7 @@ async function proprietes(
   modelId: string,
   engine: string,
 ): Promise<unknown> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const eng = await moteurPour(dep, uid, engine);
   void rep.headers(SANS_CACHE);
   if (eng.profil.capacites.contexte === "modeles") return proprietesAnnoncees(eng, modelId);
@@ -551,7 +551,7 @@ async function parametresEffectifs(
   modelId: string,
   query: { readonly engine: string; readonly task: string; readonly degraded: boolean },
 ): Promise<unknown> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const task = query.task;
   if (!TACHES.includes(task)) throw new HttpError(400, `task invalide : ${task}`);
   const eng = await moteurPour(dep, uid, query.engine);
@@ -601,7 +601,7 @@ function errorText(error: unknown): string {
 }
 
 async function chargerModele(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const nom = await nomDe(dep, uid);
   const { query } = parseParams(req, { query: ENGINE_QUERY });
   const data = parseBody(req, schemaCorpsChargementModele);
@@ -647,7 +647,7 @@ async function chargerSurConnecteur(
 }
 
 async function dechargerModele(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const nom = await nomDe(dep, uid);
   const { query } = parseParams(req, { query: ENGINE_QUERY });
   const data = parseBody(req, schemaCorpsDechargementModele);
@@ -712,7 +712,7 @@ async function progressionChargement(
   req: FastifyRequest,
   rep: FastifyReply,
 ): Promise<void> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   const { query } = parseParams(req, { query: { ...ENGINE_QUERY, model_id: textParam().default("") } });
   const modelId = query.model_id.trim();
   if (!modelId) throw new HttpError(400, "model_id requis");
@@ -776,7 +776,7 @@ async function progressionChargement(
 // ── Infill ──────────────────────────────────────────────────────────────────
 
 async function infill(dep: DependancesLlm, req: FastifyRequest): Promise<unknown> {
-  const uid = utilisateur(req);
+  const uid = requestAccountId(req);
   await nomDe(dep, uid);
   await moteurPour(dep, uid, BUILTIN_KEY);
   const data = parseBody(req, schemaCorpsInfill);
@@ -811,7 +811,7 @@ export function creerFamilleLlm(dep: DependancesLlm): Famille {
       route("GET", "/api/llm/models", (req, rep) => listerModeles(dep, req, rep)),
       route("GET", "/api/llm/models/*", (req, rep) => routeModele(dep, req, rep)),
       route("GET", "/api/llm/health", async (req, rep) => {
-        utilisateur(req);
+        requestAccountId(req);
         const sante = await getLlmHealth();
         void rep.headers(SANS_CACHE);
         return sante;

@@ -20,7 +20,7 @@ import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/sandbox/shared";
 import type { ProfilReseau } from "@elpis/sandbox/shared";
 import { configFile, UNREADABLE } from "@elpis/config";
 import { hostAddresses } from "@elpis/security";
-import type { HoteMachine, Resolveur } from "@elpis/security";
+import type { HoteMachine, Resolver } from "@elpis/security";
 
 import { warnNameOnly } from "./trace";
 
@@ -49,7 +49,7 @@ export interface OptionsGardeNavigateur {
   /** Allowlist of the local network, as `browser.url_allowlist` reads; absent: that key, read live. */
   allowlist?: readonly string[] | typeof UNREADABLE;
   hote?: HoteNavigateur;
-  resoudre?: Resolveur;
+  resoudre?: Resolver;
 }
 
 interface ListeBlanche {

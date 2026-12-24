@@ -19,7 +19,7 @@ import type { DefinitionRoute, Famille } from "../app";
 import { uidDe } from "../sandbox/routes-me";
 import type { Journal } from "../journal";
 import { introuvable } from "../porte";
-import { reponseJson } from "../socle";
+import { jsonReply } from "../base";
 import { lireTaille } from "./control-frame-schema";
 import { DEFAULT_SID, MAX_SESSIONS_PER_USER } from "./pty";
 import type { Consommateur, Terminaux } from "./pty";
@@ -48,16 +48,16 @@ async function entree(
 ): Promise<FastifyReply> {
   const uid = uidDe(requete);
   const texte = parseBody(requete, schemaCorpsSaisieTerminal).data ?? "";
-  if (!texte) return reponseJson(reponse, { ok: true });
+  if (!texte) return jsonReply(reponse, { ok: true });
   const term = await ctx.terminaux.obtenir(uid);
   try {
     term.ecrire(Buffer.from(texte, "utf-8"));
   } catch (e) {
     if (!(e instanceof Error && e.message === "terminal closed"))
       warnThrottled("terminal: writing to the PTY", redactedCause(e));
-    return reponseJson(reponse, { ok: false, error: "terminal closed" });
+    return jsonReply(reponse, { ok: false, error: "terminal closed" });
   }
-  return reponseJson(reponse, { ok: true });
+  return jsonReply(reponse, { ok: true });
 }
 
 /** `POST /api/terminal/resize` : lignes et colonnes validées (400) avant la création éventuelle du PTY. */
@@ -70,7 +70,7 @@ async function taille(
   const [lignes, colonnes] = lireTaille(parseBody(requete, schemaCorpsTailleTerminal));
   const term = await ctx.terminaux.obtenir(uid);
   term.redimensionner(lignes, colonnes);
-  return reponseJson(reponse, { ok: true });
+  return jsonReply(reponse, { ok: true });
 }
 
 /** `GET /api/terminal/stream` : sortie du PTY par défaut en SSE (base64), battement toutes les 15 s, quota sondé toutes les 33 trames. */
@@ -179,7 +179,7 @@ async function creerSession(
     }
   }
   const ligne = await ctx.sessions.inserer(uid, null, nom);
-  return reponseJson(reponse, { ok: true, session: ligne, max: MAX_SESSIONS_PER_USER });
+  return jsonReply(reponse, { ok: true, session: ligne, max: MAX_SESSIONS_PER_USER });
 }
 
 /** Name asked for at creation, trimmed and bounded (empty: the default name); an absent body asks for none. */
@@ -202,7 +202,7 @@ async function renommer(
   const nom = parseBody(requete, schemaCorpsRenommerSessionTerminal).name.trim();
   if (!nom) throw new HttpError(400, "name required");
   if (!(await ctx.sessions.renommer(sid, uid, nom))) throw new HttpError(404, "session not found");
-  return reponseJson(reponse, { ok: true });
+  return jsonReply(reponse, { ok: true });
 }
 
 /** `DELETE /api/terminal/sessions/{sid}` : ligne supprimée puis PTY de ce process tué (même sans ligne). */
@@ -217,7 +217,7 @@ async function supprimer(
   const supprimee = await ctx.sessions.supprimer(sid, uid);
   ctx.terminaux.tuerSession(uid, sid);
   if (!supprimee) throw new HttpError(404, "session not found");
-  return reponseJson(reponse, { ok: true });
+  return jsonReply(reponse, { ok: true });
 }
 
 /** `/ws/terminal[/{sid}]` : accepté puis fermé avec un code lisible (4003 inter-site, 4002 sid invalide, 4004 session inconnue, 1011 PTY impossible). */
@@ -287,11 +287,11 @@ export function creerFamilleTerminal(ctx: ContexteTerminal): Famille {
       route("GET", "/api/terminal/stream", flux),
       route("POST", "/api/terminal/kill", (c, q, r) => {
         c.terminaux.tuerSession(uidDe(q), DEFAULT_SID);
-        return reponseJson(r, { ok: true });
+        return jsonReply(r, { ok: true });
       }),
       route("POST", "/api/terminal/sessions", creerSession),
       route("GET", "/api/terminal/sessions", async (c, q, r) =>
-        reponseJson(r, { sessions: await c.sessions.lister(uidDe(q)), max: MAX_SESSIONS_PER_USER }),
+        jsonReply(r, { sessions: await c.sessions.lister(uidDe(q)), max: MAX_SESSIONS_PER_USER }),
       ),
       route("PATCH", "/api/terminal/sessions/:sid", renommer),
       route("DELETE", "/api/terminal/sessions/:sid", supprimer),

@@ -27,7 +27,7 @@ import {
   supprimerSkillPerso,
   syncUserSkillsMirror,
   verifierTexte,
-  verrouEcriture,
+  writeLock,
 } from "./bibliotheque";
 import type { FichierSkill, SkillSpec } from "./bibliotheque";
 import { pousserMiroirDuCompte } from "./miroir-distant";
@@ -249,7 +249,7 @@ export async function skillSave(args: ArgsSkillSave, a: AppelSkill): Promise<Dic
   let magasin = "";
   try {
     magasin = await magasinPerso(a.username);
-    res = await verrouEcriture.avec(() => enregistrer(magasin, args));
+    res = await writeLock.avec(() => enregistrer(magasin, args));
   } catch (e) {
     if (e instanceof SkillSaveError)
       return enveloppe("skill_save_rejected", e.en, {
@@ -269,7 +269,7 @@ export async function skillDelete(args: { name: string }, a: AppelSkill): Promis
   let res: Dict;
   try {
     magasin = await magasinPerso(a.username);
-    res = await verrouEcriture.avec(async () => {
+    res = await writeLock.avec(async () => {
       const [spec, visibles] = await resoudreSkill(magasin, nom);
       if (spec === null) return inconnu(nom, visibles);
       if (spec.source !== "user")

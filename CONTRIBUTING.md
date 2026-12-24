@@ -26,7 +26,7 @@ npm ci          # Node ≥ 24 (.nvmrc): TypeScript development tools
 | the context, the scheduling | `apps/core/src/context/`, `apps/core/src/llm/scheduler/` |
 | an agent tool | native family: `apps/toolhost/src/mcp/` (+ `packages/mcp-tools`); Office family: `apps/toolhost/src/mcp/office/` (host, files and conversions) and the Python engine `services/office/elpis_office/` |
 | an operation on a sandbox's files | host side: `packages/sandbox`, `apps/toolhost/src/files/`; inside the container: the agent `services/sandbox-agent/server.py` (`/v1` API); never direct host access |
-| a sandbox's Git | `apps/toolhost/src/files/git.ts` (through the agent), `relais-git.ts` (network), routes `apps/toolhost/src/git/` |
+| a sandbox's Git | `apps/toolhost/src/files/git.ts` (through the agent), `git-relay.ts` (network), routes `apps/toolhost/src/git/` |
 | the database | `packages/db/` (schema, migrations, dialects) |
 | the interface | `apps/frontend/src/`: `features/<domain>/` (TS logic), `components/<domain>/` (Vue SFCs), `entries/` (entry points), `app/root/`; styles `apps/frontend/css/`, images `apps/frontend/assets/` |
 | installation, launch | `install.sh`, `elpis`, `deploy/` |

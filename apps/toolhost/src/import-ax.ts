@@ -2,12 +2,12 @@
 /** apps/toolhost/src/import-ax.ts — reprise au démarrage, en arrière-plan, des anciens identifiants AX de la base de l'hôte (`ax_credentials`) dans le coffre du core : comptes retrouvés par leur nom ou leur forme canonique, valeurs remises telles que stockées (le core déchiffre un jeton Fernet avec sa clé : l'hôte n'en a pas), compte par compte (`/api/internal/secrets/import-ax`, enveloppe signée), effacées sans trace après accusé de réception (`secure_delete`, WAL tronqué sous le verrou de schéma, jamais de `VACUUM` de la base) ; reprise retentée tant que des lignes attendent, puis au démarrage suivant. */
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { prendreVerrouSchema, supprimerSansTrace } from "@elpis/db";
+import { takeSchemaLock, deleteWithoutTrace } from "@elpis/db";
 import type { Base } from "@elpis/db";
-import { verrouAx } from "@elpis/browser";
+import { axLock } from "@elpis/browser";
 
 import type { Journal } from "./journal";
-import type { ClientRappel, LigneAxRemise } from "./rappel";
+import type { CallbackClient, HandedAxRow } from "./callback";
 import { estErreurAnnulation } from "@elpis/common";
 
 /** Lignes remises en un appel, au plus (`IMPORT_AX_MAX` du contrat). */
@@ -38,8 +38,8 @@ async function effacer(base: Base, lignes: readonly LigneAx[], verrou: PrendreVe
   if (!lignes.length) return true;
   const v = await verrou();
   try {
-    const r = await verrouAx.avec(() =>
-      supprimerSansTrace(base, "ax_credentials", async (x) => {
+    const r = await axLock.avec(() =>
+      deleteWithoutTrace(base, "ax_credentials", async (x) => {
         let n = 0;
         for (const l of lignes)
           n += (
@@ -60,19 +60,19 @@ async function effacer(base: Base, lignes: readonly LigneAx[], verrou: PrendreVe
 
 /** Compte d'un propriétaire : nom exact, sinon la seule forme canonique égale (anciennes clés assainies des outils) ; inconnu des deux : compte disparu. */
 async function compteDuProprietaire(
-  rappel: Pick<ClientRappel, "compteParNom">,
+  rappel: Pick<CallbackClient, "accountByName">,
   owner: string,
-): ReturnType<ClientRappel["compteParNom"]> {
-  const exact = await rappel.compteParNom(owner);
-  return exact.etat === "inconnu" ? rappel.compteParNom(owner, true) : exact;
+): ReturnType<CallbackClient["accountByName"]> {
+  const exact = await rappel.accountByName(owner);
+  return exact.etat === "inconnu" ? rappel.accountByName(owner, true) : exact;
 }
 
 /** Une passe : chaque compte connu du core reçoit ses lignes telles que stockées ; compte inconnu du core (supprimé), ou valeur indéchiffrable pour le core : lignes retirées ; jamais une valeur au journal. */
 export async function reprendreIdentifiantsAx(
   base: Base,
-  rappel: Pick<ClientRappel, "actif" | "compteParNom" | "importerAx">,
+  rappel: Pick<CallbackClient, "enabled" | "accountByName" | "importAx">,
   journal: Journal,
-  verrou: PrendreVerrou = () => prendreVerrouSchema(),
+  verrou: PrendreVerrou = () => takeSchemaLock(),
 ): Promise<BilanRepriseAx> {
   const lignes = (
     await base.all<Record<string, unknown>>(
@@ -85,7 +85,7 @@ export async function reprendreIdentifiantsAx(
     password: String(r["password"] ?? ""),
   }));
   if (!lignes.length) return { retirees: 0, gardees: 0 };
-  if (!rappel.actif) return { retirees: 0, gardees: lignes.length };
+  if (!rappel.enabled) return { retirees: 0, gardees: lignes.length };
   const parCompte = new Map<string, LigneAx[]>();
   for (const l of lignes) parCompte.set(l.owner, [...(parCompte.get(l.owner) ?? []), l]);
   let gardees = 0;
@@ -102,13 +102,13 @@ export async function reprendreIdentifiantsAx(
       ecartees.push(...siennes.map((l) => `${l.site} (account gone)`));
       continue;
     }
-    const remises: { brute: LigneAx; remise: LigneAxRemise }[] = siennes.map((l) => ({
+    const remises: { brute: LigneAx; remise: HandedAxRow }[] = siennes.map((l) => ({
       brute: l,
       remise: { site: l.site, username: l.username, password: l.password },
     }));
     for (let i = 0; i < remises.length; i += LOT_MAX) {
       const lot = remises.slice(i, i + LOT_MAX);
-      const issues = await rappel.importerAx(
+      const issues = await rappel.importAx(
         c.compte,
         lot.map((l) => l.remise),
       );
@@ -141,14 +141,14 @@ export async function reprendreIdentifiantsAx(
 /** Reprise au démarrage, retentée tant que des lignes attendent (core injoignable, clé Fernet absente du core, limite du compte), au plus `ESSAIS_MAX` fois, puis au démarrage suivant ; s'arrête avec le process. */
 export async function boucleRepriseAx(
   base: () => Base | null,
-  rappel: Pick<ClientRappel, "actif" | "compteParNom" | "importerAx">,
+  rappel: Pick<CallbackClient, "enabled" | "accountByName" | "importAx">,
   journal: Journal,
   arret: AbortSignal,
   verrou?: PrendreVerrou,
 ): Promise<void> {
   for (let essai = 0; essai < ESSAIS_MAX && !arret.aborted; essai++) {
     const b = base();
-    if (b === null || !rappel.actif) return;
+    if (b === null || !rappel.enabled) return;
     let bilan: BilanRepriseAx;
     try {
       bilan = await reprendreIdentifiantsAx(b, rappel, journal, verrou);

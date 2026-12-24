@@ -15,12 +15,12 @@ import {
   TOO_BIG,
   verrouillageActif,
 } from ".";
-import type { AgentClient, ContenuHistorique, EcritureHistorique, ReadStat, StatEntry } from ".";
+import type { AgentClient, HistoryContent, HistoryWrite, ReadStat, StatEntry } from ".";
 import type { ArchiveAgent, OptionsArchive } from "@elpis/sandbox";
 import type { FastifyReply } from "fastify";
 
 import type { Journal } from "../journal";
-import { mtimeS, parAgent, une } from "./commun";
+import { mtimeS, viaAgent, firstEntry } from "./common";
 import { looksBinary, SNIFF_BYTES } from "./types";
 
 export const DOWNLOAD_SHA_MAX = 64 * 1024 * 1024;
@@ -43,8 +43,8 @@ export type Etat =
 
 /** `_etat_agent` : un refus sur le fichier n'est pas levé ; un lien sous /work est suivi ; `sha256` jusqu'à `shaMax` octets. */
 export async function etatAgent(agent: AgentClient, rel: string, shaMax: number): Promise<Etat> {
-  const e = une(
-    await parAgent("Lecture", () => agent.stat([rel], { hash: shaMax > 0, hashMax: Math.max(shaMax, 1) })),
+  const e = firstEntry(
+    await viaAgent("Lecture", () => agent.stat([rel], { hash: shaMax > 0, hashMax: Math.max(shaMax, 1) })),
   );
   if (e.kind === "missing") return { kind: "missing" };
   if (e.kind === "error") {
@@ -94,7 +94,7 @@ export async function histAvant(
   agent: AgentClient,
   rel: string,
   st: { kind: string; size?: number | string },
-): Promise<ContenuHistorique> {
+): Promise<HistoryContent> {
   if (st.kind !== "file") return null;
   if (Number(st.size ?? 0) > MAX_FILE) return TOO_BIG;
   try {
@@ -109,8 +109,8 @@ export async function histAvant(
 export async function histEcrire(
   uid: number,
   rel: string,
-  avant: ContenuHistorique,
-  apres: ContenuHistorique,
+  avant: HistoryContent,
+  apres: HistoryContent,
   source: string,
 ): Promise<void> {
   await recordWrite(uid, rel, avant, apres, source);
@@ -119,7 +119,7 @@ export async function histEcrire(
 /** Several writes noted at once (one lock, one index rewrite), as `histEcrire`. */
 export async function histEcrireLot(
   uid: number,
-  ecritures: readonly EcritureHistorique[],
+  ecritures: readonly HistoryWrite[],
   source: string,
 ): Promise<void> {
   await recordWrites(uid, ecritures, source);

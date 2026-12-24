@@ -9,7 +9,7 @@ import {
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, Fraicheurs } from "@elpis/auth";
 import type { Base } from "@elpis/db";
-import { auditCleRequise, configureAudit, defaultAuditDir, defaultAuditKeyPath } from "@elpis/security";
+import { auditKeyRequired, configureAudit, defaultAuditDir, defaultAuditKeyPath } from "@elpis/security";
 
 import type { Extension } from "./app";
 import {
@@ -28,7 +28,7 @@ import { jetonServiceDuManifeste } from "./identity/service-token";
 import { fraicheursDe, lecteurActifs } from "./identity/fraicheur";
 import { lireReglagesAuth } from "./identity/reglages";
 import { sessionAdmise } from "./identity/session";
-import { brancherEvenements, cheminJournalCommun, ecrivainJournalCommun, SOURCE_REDEMARRAGE } from "./events";
+import { brancherEvenements, sharedLogPath, sharedLogWriter, SOURCE_REDEMARRAGE } from "./events";
 import type { Evenements } from "./events";
 import type { BusHooks } from "./core-module";
 import { brancherJobs } from "./jobs/branchements";
@@ -36,7 +36,7 @@ import type { ServiceJobs } from "./jobs/service";
 import type { Journal } from "./journal";
 import { installerRefusGeneriques, signalerRefusAuth } from "./audit-log/auditer";
 import type { ModeApp } from "./mode";
-import { ecrivainDuProcess, journalAcces } from "./observability/journal-acces";
+import { processWriter, accessLog } from "./observability/access-log";
 import { installerMaintenance } from "./ops/bascule";
 import { creerRelais } from "./relay";
 import type { Relais } from "./relay";
@@ -51,94 +51,94 @@ export interface Composition {
   readonly extensions: readonly Extension[];
   readonly gardes: Gardes;
   readonly familles: readonly Famille[];
-  /** Bus du process : flux `/api/system-events`, canal interne, révocation, diffusion à tous les process. */
-  readonly evenements: Evenements;
+  /** Process bus: `/api/system-events` stream, internal channel, revocation, broadcast to every process. */
+  readonly events: Evenements;
 }
 
-/** `APP_SERVICE` (posé par `elpis`) en minuscules, sinon le mode : étiquette du process dans l'audit et le journal commun. */
-export function serviceDuProcess(mode: ModeApp, env: NodeJS.ProcessEnv = process.env): string {
+/** `APP_SERVICE` (set by `elpis`) in lower case, else the mode: label of the process in the audit and the shared log. */
+export function processService(mode: ModeApp, env: NodeJS.ProcessEnv = process.env): string {
   return (env["APP_SERVICE"] ?? mode).toLowerCase() || mode;
 }
 
 /** Security journal of the process: the service is `APP_SERVICE` (set by `elpis`) or the mode, the fallback folder is in the data folder. */
-export function configurerAuditDuCore(
+export function configureCoreAudit(
   mode: ModeApp,
   journal: Journal,
   env: NodeJS.ProcessEnv = process.env,
 ): void {
   try {
     configureAudit({
-      service: serviceDuProcess(mode, env),
+      service: processService(mode, env),
       auditDir: defaultAuditDir(env),
       hmacKeyPath: defaultAuditKeyPath(env),
-      cleRequise: auditCleRequise(env),
+      cleRequise: auditKeyRequired(env),
     });
   } catch (e) {
     journal.warn({ err: e }, "[audit] configuration impossible : audit sans signature HMAC");
   }
 }
 
-/** Bus du process : journal commun écrit et suivi pour le staff, accès aux `model_status` ; dans main seul, sonde des modèles (flux et canal de l'admin) et révocation jusqu'aux terminaux relayés. */
-function brancherBus(
+/** Process bus: shared log written and followed for the staff, `model_status` access; in main only, model probe (admin stream and channel) and revocation down to relayed terminals. */
+function wireBus(
   mode: ModeApp,
   cycle: CycleDeVie,
   auth: DependancesAuth,
   journal: Journal,
-  relais: Relais | undefined,
+  relay: Relais | undefined,
   hooks: BusHooks,
-  arreterExecutions: (uid: number) => number,
+  stopExecutions: (uid: number) => number,
 ): Evenements {
-  const cheminJournal = cheminJournalCommun();
-  let ecrireJournal = ecrivainDuProcess(cheminJournal);
-  if (ecrireJournal === null) {
-    const propre = ecrivainJournalCommun(cheminJournal, serviceDuProcess(mode));
-    cycle.alArret("journal commun", () => propre.fermer());
-    ecrireJournal = propre;
+  const logPath = sharedLogPath();
+  let writeLog = processWriter(logPath);
+  if (writeLog === null) {
+    const ownWriter = sharedLogWriter(logPath, processService(mode));
+    cycle.alArret("journal commun", () => ownWriter.close());
+    writeLog = ownWriter;
   }
-  const commun = {
+  const shared = {
     cycle,
     auth,
     journal: journal.child({ domaine: "evenements" }),
-    cheminJournal,
-    ecrireJournal,
+    cheminJournal: logPath,
+    ecrireJournal: writeLog,
     ...(hooks.canSeeModels === undefined ? {} : { peutVoirModeles: hooks.canSeeModels }),
   };
-  if (mode === "admin") return brancherEvenements({ ...commun, mode });
+  if (mode === "admin") return brancherEvenements({ ...shared, mode });
   return brancherEvenements({
-    ...commun,
+    ...shared,
     mode,
     ...(hooks.onStreamOpen === undefined ? {} : { surOuvertureFlux: hooks.onStreamOpen }),
     redemarrage: SOURCE_REDEMARRAGE,
-    fermerTerminaux: (uid, sid) => relais?.fermerTerminauxDuCompte(uid, sid) ?? 0,
-    arreterExecutions,
+    fermerTerminaux: (uid, sid) => relay?.fermerTerminauxDuCompte(uid, sid) ?? 0,
+    arreterExecutions: stopExecutions,
     ...(hooks.onModelsRefresh === undefined ? {} : { rafraichirModeles: hooks.onModelsRefresh }),
   });
 }
 
-/** Planificateur des routines : dans main seul, leader unique entre process (verrou rendu dès l'annonce de l'arrêt), démarré au cycle, runs drainés à l'arrêt. */
-function brancherPlanificateur(
+/** Routine scheduler: in main only, one leader across processes (lock released as soon as the stop is announced), started with the lifecycle, runs drained at stop. */
+function wireScheduler(
   mode: ModeApp,
   base: Base,
   cycle: CycleDeVie,
-  fraicheurs?: () => Promise<Fraicheurs>,
-  localReserve?: () => boolean,
+  freshness?: () => Promise<Fraicheurs>,
+  localReserved?: () => boolean,
 ): Scheduler {
-  const meneur = new ProcessLeader({ stopSignal: cycle.signalArret });
-  const planificateur = new Scheduler({
+  const leader = new ProcessLeader({ stopSignal: cycle.signalArret });
+  const scheduler = new Scheduler({
     base,
-    leader: meneur,
-    ...(fraicheurs === undefined ? {} : { freshness: fraicheurs }),
-    ...(localReserve === undefined ? {} : { localReserved: localReserve }),
+    leader,
+    ...(freshness === undefined ? {} : { freshness }),
+    ...(localReserved === undefined ? {} : { localReserved }),
   });
-  if (mode !== "main") return planificateur;
-  installLeader(meneur);
-  installScheduler(planificateur);
-  cycle.auDemarrage("planificateur des routines", () => planificateur.start(cycle.signalArret), {
+  if (mode !== "main") return scheduler;
+  installLeader(leader);
+  installScheduler(scheduler);
+  cycle.auDemarrage("planificateur des routines", () => scheduler.start(cycle.signalArret), {
     modes: ["main"],
     arrierePlan: true,
   });
-  cycle.alArret("planificateur des routines", () => planificateur.stop());
-  return planificateur;
+  cycle.alArret("planificateur des routines", () => scheduler.stop());
+  return scheduler;
 }
 
 type EagerContext = Pick<
@@ -147,7 +147,7 @@ type EagerContext = Pick<
 >;
 
 /** The context of one composition and the slots the base fills as its boot advances. */
-function creerContexte(eager: EagerContext): {
+function createContext(eager: EagerContext): {
   ctx: CoreContext;
   built: { scheduler?: Scheduler; relay?: Relais; events?: Evenements; jobs?: ServiceJobs | null };
   reach: (stage: WireStage) => void;
@@ -201,22 +201,22 @@ function notReached(field: string, stage: WireStage): never {
 }
 
 /** What `creerApp` mounts for this mode: the base, then the ports, extensions and route families of the modules. */
-export async function composer(
+export async function composeCore(
   mode: ModeApp,
   base: Base,
   journal: Journal,
   dep: DependancesAuth & DependancesJetons = dependancesParDefaut(base, jetonServiceDuManifeste),
   options: OptionsComposition = {},
 ): Promise<Composition> {
-  configurerAuditDuCore(mode, journal);
-  const jc = journal.child({ domaine: "comptes" });
-  const localReserveAuxAdmins = (): boolean => lireReglagesAuth().local.mode === "admins";
-  const fournisseursActifs = lecteurActifs(base, () => dep.attributsCookie().https_only === true);
+  configureCoreAudit(mode, journal);
+  const accountsLog = journal.child({ domaine: "comptes" });
+  const isLocalLoginReserved = (): boolean => lireReglagesAuth().local.mode === "admins";
+  const activeProviders = lecteurActifs(base, () => dep.attributsCookie().https_only === true);
   const auth: DependancesAuth & DependancesJetons = {
-    fraicheursFournisseurs: fraicheursDe(fournisseursActifs),
-    localReserveAuxAdmins,
-    avertir: (message, erreur) => jc.warn({ err: erreur }, message),
-    informer: (message) => jc.info(message),
+    fraicheursFournisseurs: fraicheursDe(activeProviders),
+    localReserveAuxAdmins: isLocalLoginReserved,
+    avertir: (message, error) => accountsLog.warn({ err: error }, message),
+    informer: (message) => accountsLog.info(message),
     signalerRefus: signalerRefusAuth,
     sessionAdmise,
     ...dep,
@@ -224,28 +224,22 @@ export async function composer(
   const cycle = options.cycle ?? new CycleDeVie(journal.child({ domaine: "cycle" }));
   const modules = options.modules ?? CORE_MODULES;
   validateModules(modules);
-  const { ctx, built, reach } = creerContexte({
+  const { ctx, built, reach } = createContext({
     mode,
     base,
     journal,
     auth,
     cycle,
-    isLocalLoginAdminsOnly: localReserveAuxAdmins,
-    activeProviders: fournisseursActifs,
+    isLocalLoginAdminsOnly: isLocalLoginReserved,
+    activeProviders,
   });
-  if (options.sortantOidc !== undefined) ctx.provide(SORTANT_OIDC, options.sortantOidc);
+  if (options.oidcOutbound !== undefined) ctx.provide(SORTANT_OIDC, options.oidcOutbound);
   reach("auth");
   wireModules(modules, ctx, "auth");
-  built.scheduler = brancherPlanificateur(
-    mode,
-    base,
-    cycle,
-    async () => lireFraicheurs(auth),
-    localReserveAuxAdmins,
-  );
+  built.scheduler = wireScheduler(mode, base, cycle, async () => lireFraicheurs(auth), isLocalLoginReserved);
   reach("scheduler");
   wireModules(modules, ctx, "scheduler");
-  const relais =
+  const relay =
     mode === "main"
       ? creerRelais({
           journal: journal.child({ domaine: "sandbox-relay" }),
@@ -253,13 +247,13 @@ export async function composer(
           auth,
         })
       : undefined;
-  if (relais !== undefined) {
-    built.relay = relais;
-    cycle.alArret("relais vers l'hôte d'outils", () => relais.fermer());
+  if (relay !== undefined) {
+    built.relay = relay;
+    cycle.alArret("relais vers l'hôte d'outils", () => relay.fermer());
   }
   reach("relay");
   wireModules(modules, ctx, "relay");
-  const bus = brancherBus(mode, cycle, auth, journal, relais, moduleBusHooks(modules, ctx), (uid) =>
+  const bus = wireBus(mode, cycle, auth, journal, relay, moduleBusHooks(modules, ctx), (uid) =>
     stopAccountEverywhere(modules, ctx, uid),
   );
   built.events = bus;
@@ -268,16 +262,19 @@ export async function composer(
   built.jobs =
     mode === "main"
       ? brancherJobs(base, cycle, (m) => bus.diffuserPartout(m), {
-          acces: { fraicheursFournisseurs: async () => lireFraicheurs(auth), localReserveAuxAdmins },
+          acces: {
+            fraicheursFournisseurs: async () => lireFraicheurs(auth),
+            localReserveAuxAdmins: isLocalLoginReserved,
+          },
         })
       : null;
   reach("jobs");
   wireModules(modules, ctx, "jobs");
   return {
     extensions: [
-      ...(ecrivainDuProcess() === null
+      ...(processWriter() === null
         ? []
-        : [journalAcces({ service: serviceDuProcess(mode), mandataires: mandatairesDuJournal() })]),
+        : [accessLog({ service: processService(mode), trustedProxies: mandatairesDuJournal() })]),
       (app) => installerMaintenance(app),
       (app) => installerAuth(app, auth),
       (app) => installerRefusGeneriques(app),
@@ -285,6 +282,6 @@ export async function composer(
     ],
     gardes: creerGardes(auth),
     familles: moduleRoutes(modules, ctx),
-    evenements: bus,
+    events: bus,
   };
 }

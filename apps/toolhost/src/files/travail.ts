@@ -10,8 +10,8 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
 import { ouvrirArchive } from "./aides";
-import { parAgent, reponseJson, uidDe } from "./commun";
-import type { ContexteFichiers } from "./commun";
+import { viaAgent, jsonReply, uidDe } from "./common";
+import type { FilesContext } from "./common";
 import { redactedCause, warnUnlessAbsent } from "../redacted-cause";
 
 const MIO = 1024 * 1024;
@@ -68,11 +68,7 @@ async function* trames(flux: ArchiveAgent, liberer: () => Promise<void>): AsyncG
 }
 
 /** `POST /api/internal/sandbox/backup-work` : /work lu en flux ; un bac arrêté est démarré puis arrêté de nouveau si personne ne s'en est servi entre-temps. */
-async function sauvegarderTravail(
-  ctx: ContexteFichiers,
-  q: FastifyRequest,
-  r: FastifyReply,
-): Promise<unknown> {
+async function sauvegarderTravail(ctx: FilesContext, q: FastifyRequest, r: FastifyReply): Promise<unknown> {
   const uid = uidDe(q);
   let travail = "";
   let arretee = false;
@@ -105,7 +101,7 @@ async function sauvegarderTravail(
   ctx.arret?.addEventListener("abort", couper, { once: true });
   if (r.raw.destroyed || ctx.arret?.aborted) annule = true;
   try {
-    const agent = await parAgent("Sauvegarde", () => ctx.bac.agent(uid));
+    const agent = await viaAgent("Sauvegarde", () => ctx.bac.agent(uid));
     const bac = agent.sandbox;
     travail = bac.sandboxPath;
     arretee = !(await bac.status()).running;
@@ -141,9 +137,9 @@ function texteChamp(v: unknown): string {
 }
 
 /** `POST /api/internal/sandbox/work-file` : champs `path` et `size` puis fichier `data`, envoyé en flux à l'agent sans copie locale ; un refus de l'agent est rendu avec son code. */
-async function restaurerFichier(ctx: ContexteFichiers, q: FastifyRequest): Promise<Record<string, unknown>> {
+async function restaurerFichier(ctx: FilesContext, q: FastifyRequest): Promise<Record<string, unknown>> {
   const uid = uidDe(q);
-  const agent = await parAgent("Restauration", () => ctx.bac.agent(uid));
+  const agent = await viaAgent("Restauration", () => ctx.bac.agent(uid));
   let rel = "";
   let taille = -1;
   let vu = false;
@@ -190,7 +186,7 @@ async function restaurerFichier(ctx: ContexteFichiers, q: FastifyRequest): Promi
   return { ok: true };
 }
 
-export function routesTravail(ctx: ContexteFichiers): DefinitionRoute[] {
+export function routesTravail(ctx: FilesContext): DefinitionRoute[] {
   const route = (chemin: string, traiter: DefinitionRoute["traiter"]): DefinitionRoute => ({
     methode: "POST",
     chemin,
@@ -200,6 +196,6 @@ export function routesTravail(ctx: ContexteFichiers): DefinitionRoute[] {
   });
   return [
     route("/api/internal/sandbox/backup-work", (q, r) => sauvegarderTravail(ctx, q, r)),
-    route("/api/internal/sandbox/work-file", async (q, r) => reponseJson(r, await restaurerFichier(ctx, q))),
+    route("/api/internal/sandbox/work-file", async (q, r) => jsonReply(r, await restaurerFichier(ctx, q))),
   ];
 }

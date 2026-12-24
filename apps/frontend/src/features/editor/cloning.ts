@@ -11,15 +11,15 @@ import {
   refusedInClear,
 } from "@elpis/common/repo-url";
 import type { RepoUrl } from "@elpis/common/repo-url";
-import type { ConnecteurGit } from "@elpis/contracts";
+import type { GitConnector } from "@elpis/contracts";
 
 import { t } from "../../platform/i18n";
 import { accountTarget, scopeLevels } from "../../utils/git-scope";
 
 /** What the window reads from a git account. */
-export type CloneAccount = Pick<ConnecteurGit, "id" | "host" | "path"> &
+export type CloneAccount = Pick<GitConnector, "id" | "host" | "path"> &
   Partial<
-    Pick<ConnecteurGit, "provider_type" | "api_base" | "label" | "has_token" | "to_verify" | "last_used">
+    Pick<GitConnector, "provider_type" | "api_base" | "label" | "has_token" | "to_verify" | "last_used">
   >;
 
 /** Repo access for the typed address: nothing typed, non-http(s) address, git account the server will use (usable, without token, or with an imported token to verify: it tries no other), or no account; `cleartext`: http address, so what leaves is not encrypted. */

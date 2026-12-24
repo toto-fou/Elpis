@@ -33,7 +33,7 @@ import { tokenUrlsafe } from "@elpis/security";
 import { agentReq, noTargetErr, ok, resolveTarget } from "./agent";
 import type { Cible } from "./agent";
 import { detect, promptText, readText } from "./detection";
-import type { ElementVision } from "./detection";
+import type { VisionElement } from "./detection";
 import { b64decodePy, cropForRegion, frameSig, pngSize, stripDataUrl } from "./image";
 import { err } from "./ports";
 import type { PrimitivesBureau } from "./ports";
@@ -72,7 +72,7 @@ export const REGLAGES_BUREAU = {
   uiTreeMaxNodes: 400,
 };
 
-type Memo = { sig: string; ts: number; elements?: unknown[]; vision?: ElementVision[]; cible?: string };
+type Memo = { sig: string; ts: number; elements?: unknown[]; vision?: VisionElement[]; cible?: string };
 const memoA11y = new Map<string, Memo>();
 const memoVision = new Map<string, Memo>();
 const memoVisionPrompt = new Map<string, Memo>();
@@ -363,7 +363,7 @@ export async function observeCore(username: string, target = "", o: OptionsObser
     }
     arbreTronque = a11y.length >= plafond && plafond > 0;
   }
-  let vision: ElementVision[] = [];
+  let vision: VisionElement[] = [];
   let erreurVision = "";
   const seuil = intPy(config.VISION_A11Y_SKIP_MIN || 0);
   const a11yRiche = seuil > 0 && !prompt && a11y.length >= seuil;

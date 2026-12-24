@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/ops/http-routes.ts — familles d'administration (2/2) et d'exploitation pour `composer`, et tâches de fond d'exploitation de main. */
+/** apps/core/src/ops/http-routes.ts — familles d'administration (2/2) et d'exploitation pour `composeCore`, et tâches de fond d'exploitation de main. */
 import type { Base } from "@elpis/db";
 import { balayerVerrousPerimes } from "@elpis/locks";
 
@@ -15,7 +15,7 @@ import { purgeToolCallMetrics } from "../observability/outils-metriques";
 import { purgeUsageEvents } from "../observability/usage-registre";
 import { demarrerEntretien, inscrirePurge, purgeSessionMessages } from "./entretien";
 import { activeGenerations, lireGenerationsMain, redemarrerMainPuisSoi } from "./redemarrage";
-import { demarrerSauvegardes } from "./sauvegarde-distante";
+import { startBackups } from "./remote-backup";
 import type { Famille } from "../routes";
 import { purgeRoutineRuns, purgeWebhookDeliveries } from "../routines/store";
 import { processLeader } from "../routines/leader";
@@ -68,7 +68,7 @@ export function creerFamillesExploitation(dep: DependancesExploitation): Famille
   });
   inscrirePurges(dep.base, dep.journal.child({ domaine: "maintenance" }));
   demarrerEntretien(dep.cycle, dep.base, dep.journal.child({ domaine: "maintenance" }), estMeneur);
-  demarrerSauvegardes(dep.cycle, dep.base, dep.journal.child({ domaine: "backup" }), estMeneur);
+  startBackups(dep.cycle, dep.base, dep.journal.child({ domaine: "backup" }), estMeneur);
   return [
     creerFamilleAdminCycle({
       base: dep.base,

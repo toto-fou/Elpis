@@ -2,8 +2,8 @@
 /** packages/security/src/audit-agregat.ts — rafales d'un même événement (refus répétés) résumées par fenêtre et bornées par source ; lectures d'un admin dédupliquées à part. */
 import { adresseIpOuNul } from "@elpis/common";
 
-import { auditEvent, avantArretAudit, texteBorne } from "./audit";
-import type { EvenementAudit } from "./audit";
+import { auditEvent, beforeAuditStop, boundedText } from "./audit";
+import type { AuditEvent } from "./audit";
 
 interface OptionsAgregat {
   /** Durée d'une fenêtre, depuis la première occurrence d'une rafale (60 s). */
@@ -20,18 +20,18 @@ interface OptionsAgregat {
   maxClesParCompte?: number;
   /** Clés sans compte d'une même action (128) : le bruit d'un refus n'évince pas les autres. */
   maxClesParAction?: number;
-  ecrire?: (e: EvenementAudit) => void;
+  ecrire?: (e: AuditEvent) => void;
   maintenant?: () => number;
 }
 
 interface AgregatAudit {
-  signaler(cle: string, e: EvenementAudit): void;
+  signaler(cle: string, e: AuditEvent): void;
   /** Résumés des rafales en cours écrits, clés oubliées. */
   vider(): void;
 }
 
 interface Rafale {
-  e: EvenementAudit;
+  e: AuditEvent;
   n: number;
   premier: number;
   dernier: number;
@@ -77,10 +77,10 @@ function groupeAdresses(ip: string | null): string {
 }
 
 const textePropre = (v: unknown, max: number): string | null =>
-  typeof v === "string" ? texteBorne(v, max) : null;
+  typeof v === "string" ? boundedText(v, max) : null;
 
 /** Résumé d'une rafale répétée : champs de la première occurrence, nombre et bornes de la fenêtre. */
-function resume(r: Rafale, fenetreS: number): EvenementAudit {
+function resume(r: Rafale, fenetreS: number): AuditEvent {
   return {
     ...r.e,
     details: {
@@ -140,7 +140,7 @@ export function creerAgregatAudit(o: OptionsAgregat = {}): AgregatAudit {
   };
 
   /** Occurrence non suivie : comptée sous son groupe d'adresses (256 au plus, puis « _other »), par action (20 au plus), compte et échantillon gardés. */
-  const deborder = (groupe: string, e: EvenementAudit): void => {
+  const deborder = (groupe: string, e: AuditEvent): void => {
     const cle = debordements.has(groupe) || debordements.size < MAX_GROUPES_DEBORDEMENT ? groupe : AUTRES;
     let d = debordements.get(cle);
     if (d === undefined) {
@@ -277,26 +277,26 @@ let commun: AgregatAudit | null = null;
 let lectures: AgregatAudit | null = null;
 
 /** Clé d'agrégation : action, `cle` de l'appelant, puis cause (`reason`) et fournisseur (`provider_id`) de l'événement, pour ne jamais fondre deux refus de causes différentes. */
-function cleRafale(cle: string, e: EvenementAudit): string {
+function cleRafale(cle: string, e: AuditEvent): string {
   const d = detailsObjet(e.details);
-  const champ = (v: unknown): string | null => (typeof v === "string" ? texteBorne(v, 128) : null);
+  const champ = (v: unknown): string | null => (typeof v === "string" ? boundedText(v, 128) : null);
   return `${e.action}|${cle}|${JSON.stringify([champ(d["reason"]), champ(d["provider_id"])])}`;
 }
 
 /** Événement d'une rafale possible (refus répétés), agrégé par action, `cle`, cause et fournisseur dans l'agrégat du process ; résumés écrits avant `audit.writer.stop`. */
-export function auditRafale(cle: string, e: EvenementAudit): void {
+export function auditRafale(cle: string, e: AuditEvent): void {
   if (!commun) {
     commun = creerAgregatAudit();
-    avantArretAudit(() => commun?.vider());
+    beforeAuditStop(() => commun?.vider());
   }
   commun.signaler(cleRafale(cle, e), e);
 }
 
 /** Lecture d'un admin (recherche dans le journal) dédupliquée par action et `cle` dans la minute, hors des quotas des refus ; résumés écrits avant `audit.writer.stop`. */
-export function auditLecture(cle: string, e: EvenementAudit): void {
+export function auditLecture(cle: string, e: AuditEvent): void {
   if (!lectures) {
     lectures = creerLecturesAudit();
-    avantArretAudit(() => lectures?.vider());
+    beforeAuditStop(() => lectures?.vider());
   }
   lectures.signaler(`${e.action}|${cle}`, e);
 }

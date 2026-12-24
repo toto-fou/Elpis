@@ -2,15 +2,15 @@
 /** apps/core/src/base.ts — base de l'application : ouverture depuis la config, garde de génération, initialisation au démarrage (migrations du coffre appliquées par main seulement), puis suites du coffre et un compactage sous le verrou de schéma. */
 import { config } from "@elpis/config";
 import {
-  compacterApresMigrations,
-  creerGardeGeneration,
-  demarrerBase as demarrerBaseCommune,
+  compactAfterMigrations,
+  createGenerationGuard,
+  startDb as demarrerBaseCommune,
   MIGRATIONS_DB,
-  nettoyerSousVerrou,
-  prendreVerrouSchema,
+  cleanUpUnderLock,
+  takeSchemaLock,
   walCheckpoint,
 } from "@elpis/db";
-import type { Base, Migration, RapportInit } from "@elpis/db";
+import type { Base, Migration, InitReport } from "@elpis/db";
 
 import { journal } from "./journal";
 import type { ModeApp } from "./mode";
@@ -22,7 +22,7 @@ import { portsMigrationsDuCore, reprendreAuDemarrage, retirerCleImagesParLaConso
 /** Implémentations des migrations du registre (`MIGRATIONS_TS` de @elpis/db) que main applique avec les ports du core ; admin, l'hôte d'outils et les commandes les lui laissent. */
 export const MIGRATIONS_DU_CORE: readonly Migration[] = [...MIGRATIONS_DB, MIGRATION_MCP];
 
-export { creerGardeGeneration, generationPubliee, reglagesBase } from "@elpis/db";
+export { createGenerationGuard, publishedGeneration, dbSettings } from "@elpis/db";
 
 let courante: Base | undefined;
 
@@ -44,7 +44,7 @@ async function nettoyer(b: Base): Promise<void> {
 
 /** `_run_startup_cleanup` : purge et WAL par un seul process (`.startup_cleanup.lock`, délai nul) ; déjà pris → on passe (faux). */
 export function nettoyerAuDemarrage(b: Base): Promise<boolean> {
-  return nettoyerSousVerrou(b, nettoyer, journal);
+  return cleanUpUnderLock(b, nettoyer, journal);
 }
 
 /** Anciens identifiants AX de la base du core repris dans le coffre ; une panne n'empêche pas le démarrage, les lignes restantes attendent le suivant. */
@@ -67,7 +67,7 @@ async function reprendreAx(b: Base): Promise<void> {
 async function compacter(b: Base, tables: readonly string[]): Promise<void> {
   const log = journal("coffre");
   try {
-    const propre = await compacterApresMigrations(b, tables);
+    const propre = await compactAfterMigrations(b, tables);
     log.info(
       `base compactée après les migrations du coffre (${b.dialecte === "sqlite" ? "VACUUM" : `VACUUM FULL ${tables.join(", ")}`})`,
     );
@@ -82,8 +82,8 @@ async function compacter(b: Base, tables: readonly string[]): Promise<void> {
 }
 
 /** Suites du coffre au démarrage de main, après les migrations et sous le verrou de schéma (un seul process) : anciennes clés LLM et du moteur d'images, secrets MCP et anciens identifiants AX restés hors du coffre ; chacune ne fait rien sans reste, efface sous `secure_delete` et journalise après validation ; puis un seul compactage des tables des migrations appliquées et de celles dont une suite a retiré d'anciennes valeurs. */
-async function reprendreCoffreAuDemarrage(b: Base, rapport: RapportInit): Promise<void> {
-  const verrou = await prendreVerrouSchema(journal);
+async function reprendreCoffreAuDemarrage(b: Base, rapport: InitReport): Promise<void> {
+  const verrou = await takeSchemaLock(journal);
   try {
     const tables = new Set(rapport.aCompacter);
     for (const t of await reprendreAuDemarrage(b, rapport, journal("coffre"))) tables.add(t);
@@ -96,9 +96,9 @@ async function reprendreCoffreAuDemarrage(b: Base, rapport: RapportInit): Promis
 }
 
 /** `init_db` : droits des fichiers SQLite, schéma et migrations sous verrou (rapport journalisé) ; main seul applique les migrations du coffre (journal de sécurité écrit après validation), puis nettoyage et suites du coffre ; la console, l'ancienne clé d'images de config.json en comptes séparés. */
-export async function demarrerBase(mode: ModeApp): Promise<RapportInit> {
+export async function demarrerBase(mode: ModeApp): Promise<InitReport> {
   const { base: nouvelle, rapport } = await demarrerBaseCommune({
-    garde: creerGardeGeneration({ journal }),
+    garde: createGenerationGuard({ journal }),
     ...(mode === "main"
       ? { apres: nettoyerAuDemarrage, migrations: MIGRATIONS_DU_CORE, ports: portsMigrationsDuCore() }
       : {}),

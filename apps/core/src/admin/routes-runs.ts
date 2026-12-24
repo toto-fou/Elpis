@@ -10,7 +10,7 @@ import { CacheLecture } from "../observability/cache-lecture";
 import { clauseTri, conditionRecherche, decalage } from "./liste-paginee";
 import { auditerRequete } from "../audit-log/auditer";
 import type { Famille } from "../routes";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import { exigerLectureConsole } from "./garde-console";
 import { intParam, parseParams, textParam } from "@elpis/http";
 
@@ -217,7 +217,7 @@ export function creerFamilleAdminRuns(dep: DependancesAdminRuns): Famille {
   const comptes = new CacheLecture<Dict[]>(TTL_COMPTES_MS, dep.horlogeCache);
   /** `_run_admin` : identifiant au format, exécution existante (l'admin voit celles de tous les comptes). */
   const runAdmin = async (req: FastifyRequest): Promise<Dict> => {
-    const uid = utilisateur(req);
+    const uid = requestAccountId(req);
     const runId = parseParams(req, { path: { run_id: textParam() } }).path.run_id;
     if (!ID.test(runId)) throw new HttpError(404, "Exécution introuvable");
     const run = await getRun(dep.base, runId);

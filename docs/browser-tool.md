@@ -142,7 +142,7 @@ ignored (one info line from the tool host at start).
   sandbox loopback directly (`localhost`, `127.0.0.0/8`, `::1`: sites served in `/work`), and
   sends everything else to the **secret relay** of the host over `/run/elpis/browser-relay.sock`
   (`CONNECT` for https, absolute-form requests for http, a relay token). The relay
-  (`packages/browser/src/relais.ts`, one per account, in the tool host) judges each
+  (`packages/browser/src/relay.ts`, one per account, in the tool host) judges each
   destination: the account's network profile first (no network: only the sandbox loopback,
   with a clear `url_blocked` before navigation; IP allowlist: its addresses, domains and ports),
   then the browser policy (never the Elpis host, its container networks, loopback or link-local;

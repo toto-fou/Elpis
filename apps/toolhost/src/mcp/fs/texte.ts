@@ -3,7 +3,7 @@
 import { safeSlice, unifiedDiff } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-import { compterDiff } from "../changements";
+import { countDiff } from "../changes";
 import { decodeText, ErreurCodec } from "./codecs";
 import { textLines, textLinesWithEnds } from "./lines";
 
@@ -121,7 +121,7 @@ export function faireDiff(ancien: string, nouveau: string, rel: string, n = 3): 
 /** `_line_diff_stats` : (ajoutées, retirées). */
 export function statsDiff(ancien: string, nouveau: string): [number, number] {
   if (ancien === nouveau) return [0, 0];
-  return compterDiff(textLines(ancien), textLines(nouveau));
+  return countDiff(textLines(ancien), textLines(nouveau));
 }
 
 type Cle = [number, string][];

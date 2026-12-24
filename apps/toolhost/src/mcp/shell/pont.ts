@@ -6,8 +6,8 @@ import path from "node:path";
 
 import { bacDeLOutil, erreurAgent, estErreurAgent } from "@elpis/sandbox";
 import type { PortProfilRappel } from "@elpis/sandbox";
-import type { AgentBac, DonneesEnvoi, ExecResult, OptionsExec } from "@elpis/sandbox";
-import { decoderRemplace, PATH_COMPTE, PREFIXE_NPM } from "@elpis/sandbox";
+import type { AgentBac, DonneesEnvoi, ExecResult, ExecOptions } from "@elpis/sandbox";
+import { decoderRemplace, ACCOUNT_PATH, NPM_PREFIX } from "@elpis/sandbox";
 import { fixedText, journalDe, safeSlice, warnThrottled } from "@elpis/common";
 import type { Dict, Journal } from "@elpis/common";
 import {
@@ -21,7 +21,7 @@ import {
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { auditCodeExec, masquerArgv, toContainer } from "@elpis/security";
 
-import { strErreurAnglais } from "../anglais";
+import { errorTextInEnglish } from "../english";
 import { redactedCause } from "../../redacted-cause";
 
 /** Réglages du pont (modifiables par les tests). */
@@ -56,13 +56,13 @@ export const SCRIPT_PURGE =
 const MARQUE_STDERR = Buffer.from("\n--- STDERR ---\n");
 /** Environnement de base des commandes de l'outil (`execute_shell`, jobs de fond). */
 export const ENV_BASE: Readonly<Record<string, string>> = {
-  PATH: PATH_COMPTE,
+  PATH: ACCOUNT_PATH,
   HOME: "/work",
   LANG: "C.UTF-8",
   LC_ALL: "C.UTF-8",
   TZ: "UTC",
   PYTHONUSERBASE: "/work/.python-user",
-  NPM_CONFIG_PREFIX: PREFIXE_NPM,
+  NPM_CONFIG_PREFIX: NPM_PREFIX,
   PIP_DISABLE_PIP_VERSION_CHECK: "1",
   PIP_BREAK_SYSTEM_PACKAGES: "1",
 };
@@ -74,7 +74,7 @@ export interface BacShell {
   readonly sandboxPath: string;
   readonly networkProfileId: string | null;
   readonly agent: AgentBac;
-  exec(cmd: readonly string[], options?: OptionsExec): Promise<ExecResult>;
+  exec(cmd: readonly string[], options?: ExecOptions): Promise<ExecResult>;
 }
 
 /** Appels de l'agent du conteneur dont se servent les outils (`AgentClient` de files/agent). */
@@ -538,7 +538,7 @@ export async function saveOutputs(
       await ecrire(o.saveStdoutRel, out !== null ? out.envoi() : r.stdout);
       formatted["saved_bytes"] = n;
     } catch (e) {
-      formatted["save_error"] = safeSlice(strErreurAnglais(e), 0, 200);
+      formatted["save_error"] = safeSlice(errorTextInEnglish(e), 0, 200);
     }
     return true;
   }
@@ -571,7 +571,7 @@ export async function saveOutputs(
       formatted["saved_bytes"] = n;
       formatted["auto_saved"] = true;
     } catch (e) {
-      formatted["save_error"] = safeSlice(strErreurAnglais(e), 0, 200);
+      formatted["save_error"] = safeSlice(errorTextInEnglish(e), 0, 200);
     }
     return true;
   }

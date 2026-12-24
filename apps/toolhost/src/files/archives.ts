@@ -18,8 +18,8 @@ import { z } from "zod";
 import type { DefinitionRoute } from "../app";
 import { creerSnapshot } from "../sandbox/instantanes";
 import { ouvrirArchive, relayer } from "./aides";
-import { parAgent, reponseJson, uidDe } from "./commun";
-import type { ContexteFichiers } from "./commun";
+import { viaAgent, jsonReply, uidDe } from "./common";
+import type { FilesContext } from "./common";
 import { quotaOctetsImport } from "./quota";
 import { ArchiveTropGrosse, ErreurTar, extraireTarBorne } from "./tar";
 
@@ -54,7 +54,7 @@ function nomInstantaneImport(d = new Date()): string {
 }
 
 /** `api_sandbox_skills_mirror` : `<compte>/skills` (hors du montage /work) remplacé par l'archive tar(.gz) du store de skills de main ; skill_run_script le relit aussitôt (cache de scan vidé). */
-async function miroirSkills(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> {
+async function miroirSkills(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
   const P = path.posix.dirname(await ctx.bac.racine(uid));
   const archive = await archiveRecue(q, MIROIR_MAX);
@@ -82,7 +82,7 @@ async function miroirSkills(ctx: ContexteFichiers, q: FastifyRequest): Promise<D
 }
 
 /** `api_sandbox_import` : un instantané d'abord (import annulé s'il échoue), puis `/work` remplacé par l'archive, extraite par l'agent dans les bornes du compte. */
-async function importer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> {
+async function importer(ctx: FilesContext, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
   const archive = await archiveRecue(q, IMPORT_MAX_BYTES);
   if (archive.taille > IMPORT_MAX_BYTES) throw new HttpError(413, "archive trop volumineuse");
@@ -125,12 +125,12 @@ async function importer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict>
   };
 }
 
-export function routesArchives(ctx: ContexteFichiers): DefinitionRoute[] {
+export function routesArchives(ctx: FilesContext): DefinitionRoute[] {
   return [
-    route("POST", "/api/sandbox/skills-mirror", async (q, r) => reponseJson(r, await miroirSkills(ctx, q))),
+    route("POST", "/api/sandbox/skills-mirror", async (q, r) => jsonReply(r, await miroirSkills(ctx, q))),
     route("GET", "/api/sandbox/export", async (q, r) => {
       const uid = uidDe(q);
-      const agent = await parAgent("Export", () => ctx.bac.agent(uid));
+      const agent = await viaAgent("Export", () => ctx.bac.agent(uid));
       const flux = await ouvrirArchive(agent, [""], "Export", TROP_WORK, {
         format: "tgz",
         maxBytes: WORK_MAX_BYTES,
@@ -141,6 +141,6 @@ export function routesArchives(ctx: ContexteFichiers): DefinitionRoute[] {
         "cache-control": "no-store",
       });
     }),
-    route("POST", "/api/sandbox/import", async (q, r) => reponseJson(r, await importer(ctx, q))),
+    route("POST", "/api/sandbox/import", async (q, r) => jsonReply(r, await importer(ctx, q))),
   ];
 }

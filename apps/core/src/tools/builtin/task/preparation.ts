@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/preparation.ts — ce qu'un enfant reçoit à son départ : sources d'outils, messages (neuf ou repris), échantillonnage et réflexion fixés à son lancement. */
 import { BUILTIN_SENTINEL, builtinClientCfg } from "@elpis/mcp";
-import type { ConfigMcp } from "@elpis/mcp";
+import type { McpConfig } from "@elpis/mcp";
 import { estErreurAnnulation } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../../journal";
 import { reflexionPossible } from "../../../llm/parametres";
-import { buildSkillsBlock, loadAgentPersona } from "../../../prompts/systeme";
+import { buildSkillsBlock, loadAgentPersona } from "../../../prompts/system";
 import type { AppelIntegre } from "../../catalogue";
 import {
   blocHerite,
@@ -41,10 +41,10 @@ async function reflexionEnfant(mode: ModeReflexion, parent: boolean, model: stri
 const REGLAGES_REFLEXION = ["reasoning_effort", "thinking_budget_tokens"] as const;
 
 /** Sources d'outils de l'enfant : le serveur local filtré par les catégories de son type, ses serveurs MCP du compte, sinon le socle ; le serveur intégré toujours (familles natives). */
-function configsMcpEnfant(c: Cadre): ConfigMcp[] {
+function configsMcpEnfant(c: Cadre): McpConfig[] {
   const { s, agentType } = c;
   const userMcp = c.t.o.userMcpConfigs;
-  const configs: ConfigMcp[] = [];
+  const configs: McpConfig[] = [];
   if (s.filterCategories === null || s.filterCategories.length)
     configs.push({
       type: "stdio",

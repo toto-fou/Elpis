@@ -16,7 +16,7 @@ import {
   sousVerrouConfigJson,
   writeConfigJson,
 } from "@elpis/config";
-import { infoBase, ouvrirBase, reglagesBase } from "@elpis/db";
+import { dbInfo, ouvrirBase, dbSettings } from "@elpis/db";
 
 import { cibleActive } from "../ops/bascule";
 import { errorLine } from "../ops/erreurs-os";
@@ -26,7 +26,7 @@ import { helpExit, parseCommandLine, usageExit } from "./arguments";
 import type { CommandText, Exit } from "./arguments";
 import { sortieArguments, sortiesProcessus } from "./commun";
 import type { Sorties } from "./commun";
-import type { RetenirAudit } from "./journal-cli";
+import type { RetainAudit } from "./log-cli";
 
 const USAGE_DB =
   "./elpis db [-h] [--password-env PASSWORD_ENV]\n                  {info,check,transfer,use} ...";
@@ -149,7 +149,7 @@ export interface DependancesBase {
   /** Saisie masquée (`getpass`). */
   readonly demanderMotDePasse?: (invite: string) => Promise<string>;
   /** Détails de la ligne du journal de sécurité (`cli.db.transfer`, `cli.db.use`). */
-  readonly retenirAudit?: RetenirAudit;
+  readonly retenirAudit?: RetainAudit;
 }
 
 /** Ctrl+C pendant la saisie du mot de passe (`KeyboardInterrupt`) : code 130, rien d'écrit. */
@@ -243,10 +243,10 @@ export async function commandeBase(argv: readonly string[], dep: DependancesBase
 
 /** `cmd_info` : moteur actif, emplacement, génération, version, taille, migrations, pool. */
 async function info(s: Sorties): Promise<number> {
-  const reglages = reglagesBase();
+  const reglages = dbSettings();
   const base = ouvrirBase(reglages);
   try {
-    const out = await infoBase(base, {
+    const out = await dbInfo(base, {
       location: describe(cibleActive()),
       ...(reglages.backend === "sqlite" ? { cheminSqlite: reglages.path } : {}),
       generation: Math.trunc(config.DB_GENERATION || 0),
@@ -268,7 +268,7 @@ async function transfert(
   cible: (texte: string) => Promise<Cible>,
   s: Sorties,
   terminal: boolean,
-  retenir?: RetenirAudit,
+  retenir?: RetainAudit,
 ): Promise<number> {
   retenir?.({ to_backend: moteurDe(String(v["to"])), dry_run: v["dry_run"] === true }, "cli.db.transfer");
   const source = typeof v["source"] === "string" && v["source"] ? await cible(v["source"]) : cibleActive();
@@ -299,7 +299,7 @@ async function utiliser(
   cible: (texte: string) => Promise<Cible>,
   s: Sorties,
   env: NodeJS.ProcessEnv,
-  retenir?: RetenirAudit,
+  retenir?: RetainAudit,
 ): Promise<number> {
   const texte = String(v["target"]);
   retenir?.({ backend: texte === "sqlite" ? "sqlite" : moteurDe(texte) }, "cli.db.use");

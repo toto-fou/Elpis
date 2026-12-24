@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: MIT
 /** services/browser/src/routes/action.ts — /action: one gesture on a target, with the navigation and the downloads it starts. */
 import type { Application, Request, Response } from "express";
-import type { Locator, Response as ReponsePw } from "playwright";
+import type { Locator, Response as PwResponse } from "playwright";
 
 import { screenshotOnFailure } from "../captures.ts";
-import type { ServiceContext } from "../contexte.ts";
-import { repondreRefus } from "../destinations.ts";
-import { refusUrl } from "../url_guard.ts";
-import { cheminCadres, recordEvent } from "../enregistrement.ts";
-import { detailsNavigation } from "../evenements.ts";
+import type { ServiceContext } from "../context.ts";
+import { replyRefusal } from "../destinations.ts";
+import { urlRefusal } from "../url_guard.ts";
+import { framePath, recordEvent } from "../recording.ts";
+import { detailsNavigation } from "../events.ts";
 import {
-  decalage,
+  offset,
   expandTreeItem,
   fichiersUpload,
   performDrag,
   postActionWait,
-  revenirApresEchec,
+  revertAfterFailure,
   selectOptionSmart,
-  urlApresEchec,
+  urlAfterFailure,
   WaitAfterError,
-} from "../gestes.ts";
+} from "../gestures.ts";
 import {
   captureAncestors,
   resolveFormInput,
@@ -27,37 +27,37 @@ import {
   scrollIntoViewIfNeeded,
   smartClick,
 } from "../interaction.ts";
-import type { ElementClique } from "../interaction.ts";
+import type { ClickedElement } from "../interaction.ts";
 import {
   ACTION_TIMEOUT_MS,
   NOT_FOUND_GRACE_MS,
-  attendrePresence,
-  candidatsCible,
-  cocherParScript,
-  decrireNoeud,
-  erreurIntrouvable,
+  waitForPresence,
+  targetCandidates,
+  checkByScript,
+  describeNode,
+  notFoundError,
   findAlternatives,
   resolveRef,
-  resoudreCible,
-  resoudreRepli,
-  trouveParRepli,
-} from "../localisateur.ts";
-import type { CibleResolue } from "../localisateur.ts";
-import { authHint, classifyNavOutcome, estPageErreur } from "../nav_util.ts";
+  resolveTarget,
+  resolveFallback,
+  foundByFallback,
+} from "../locator.ts";
+import type { ResolvedTarget } from "../locator.ts";
+import { authHint, classifyNavOutcome, isErrorPage } from "../nav_util.ts";
 import {
-  detailsErreur,
-  intercepteurs,
-  repondreErreur,
-  suiviNavigationGeste,
-  suiviTelechargements,
-} from "../requete.ts";
-import { aUneCible, codeErreur, describeLocator, paramsDe } from "../result_util.ts";
-import type { ParamsCible } from "../result_util.ts";
+  errorDetails,
+  interceptors,
+  replyError,
+  gestureNavigationTracking,
+  downloadTracking,
+} from "../request.ts";
+import { hasTarget, errorCode, describeLocator, paramsOf } from "../result_util.ts";
+import type { TargetParams } from "../result_util.ts";
 import { OFFICIAL_TRY_MS } from "../sessions.ts";
 import { networkQuiet, tolerated } from "../best-effort.ts";
 
 /** Body of /action: the gesture, its target (ref, by_*, fallback selector) and its options (drag fields read by performDrag). */
-interface CorpsAction extends ParamsCible {
+interface ActionBody extends TargetParams {
   type: string;
   text?: string;
   key?: string;
@@ -74,19 +74,19 @@ interface CorpsAction extends ParamsCible {
   direction?: string;
   amount?: number;
   strict?: boolean;
-  to?: ParamsCible;
+  to?: TargetParams;
 }
 
-/** Target counted before the gesture: by ref, or resolved from by_* (resoudreCible). */
-type CibleComptee = Pick<CibleResolue, "loc" | "n" | "nameMatch" | "partial" | "params" | "refBase">;
+/** Target counted before the gesture: by ref, or resolved from by_* (resolveTarget). */
+type CountedTarget = Pick<ResolvedTarget, "loc" | "n" | "nameMatch" | "partial" | "params" | "refBase">;
 
 /** Text field filled by script: React keeps its last value in `_valueTracker`. */
-type ChampReact = (HTMLInputElement | HTMLTextAreaElement) & {
+type ReactField = (HTMLInputElement | HTMLTextAreaElement) & {
   _valueTracker?: { setValue(v: string): void };
 };
 
 /** One way tried to reach the target, listed in the reply. */
-interface Tentative {
+interface Attempt {
   via: string;
   ok: boolean;
   ms?: number;
@@ -94,14 +94,14 @@ interface Tentative {
 }
 
 export function registerActionRoutes(app: Application, ctx: ServiceContext) {
-  const { getSession, autoSnapshot } = intercepteurs(ctx);
+  const { getSession, autoSnapshot } = interceptors(ctx);
   app.post(
     "/action",
     getSession,
     autoSnapshot,
-    suiviTelechargements,
-    suiviNavigationGeste,
-    async (req: Request<CorpsAction>, res: Response): Promise<Response | void> => {
+    downloadTracking,
+    gestureNavigationTracking,
+    async (req: Request<ActionBody>, res: Response): Promise<Response | void> => {
       try {
         const { page } = req.session!;
         const {
@@ -120,7 +120,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           direction,
           amount,
         } = req.body;
-        const { ref, nth: _nth, ...by } = paramsDe(req.body);
+        const { ref, nth: _nth, ...by } = paramsOf(req.body);
         const strict = req.body.strict === true;
         const nth =
           Number.isInteger(req.body.nth) && req.body.nth! >= 0 && !String(ref || "").includes("#")
@@ -140,7 +140,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             error: "position must be {x, y}: pixels from the top-left corner of the target, 0 or more.",
             code: "invalid_position",
           });
-        const auPoint = point ? { position: { x: point.x, y: point.y } } : {};
+        const atPoint = point ? { position: { x: point.x, y: point.y } } : {};
         let selectedOption: Awaited<ReturnType<typeof selectOptionSmart>> | null = null;
         let officialError: string | null = null; // set when the fallback takes over
         let extra: Record<string, unknown> = {}; // extra fields of the result (expanded, drag…)
@@ -149,11 +149,11 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
         // NAVIGATION
         if (type === "goto") {
           // An error of goto is classified (classifyNavOutcome): success, partial success (page reached despite a load timeout) or navigation error.
-          const _motif = refusUrl(targetUrl);
-          if (_motif) return repondreRefus(res, targetUrl, _motif);
+          const _pattern = urlRefusal(targetUrl);
+          if (_pattern) return replyRefusal(res, targetUrl, _pattern);
           const prevUrl = page.url();
           let navError: string | null = null,
-            gotoResp: ReponsePw | null = null;
+            gotoResp: PwResponse | null = null;
           try {
             gotoResp = await page.goto(targetUrl!, { waitUntil: "domcontentloaded", timeout: 60000 });
           } catch (e) {
@@ -174,10 +174,10 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           // On a failure Chromium shows its error page in place of the current one: the tab goes back to it.
           let restored = false;
           if (navError) {
-            landed = await urlApresEchec(page, prevUrl);
-            if (estPageErreur(landed) && prevUrl && prevUrl !== "about:blank" && !estPageErreur(prevUrl)) {
-              landed = await revenirApresEchec(page, landed, req.recuA! + 70000);
-              restored = !estPageErreur(landed);
+            landed = await urlAfterFailure(page, prevUrl);
+            if (isErrorPage(landed) && prevUrl && prevUrl !== "about:blank" && !isErrorPage(prevUrl)) {
+              landed = await revertAfterFailure(page, landed, req.receivedAt! + 70000);
+              restored = !isErrorPage(landed);
             }
           }
           const outcome = classifyNavOutcome(targetUrl!, prevUrl, landed, navError, { restored });
@@ -207,15 +207,15 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           try {
             uploadFiles = fichiersUpload(files);
           } catch (e) {
-            return res.status(400).json({ error: (e as Error).message, ...detailsErreur(e) });
+            return res.status(400).json({ error: (e as Error).message, ...errorDetails(e) });
           }
         }
 
         // A ref or by_* goes straight to Playwright's official API instead of smartClick, which parses an ambiguous CSS string.
         let officialLocator: Locator | null = null;
         // Target COUNTED before the gesture: absent → fast element_not_found; several → matched + warning, or a strict refusal.
-        let cible: CibleComptee | null = null;
-        let cibleParams: ParamsCible | null = null;
+        let target: CountedTarget | null = null;
+        let targetParams: TargetParams | null = null;
         // Wait for its presence: the explicit time of the caller (who can lengthen it), else 2 s.
         const graceMs = Number(req.body.timeout) > 0 ? Number(req.body.timeout) : NOT_FOUND_GRACE_MS;
         if (ref) {
@@ -228,73 +228,82 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
               .status(404)
               .json({ error: `Ref expired or invalid: ${ref}. Re-call pw_find.`, code: "ref_expired" });
           }
-          cible = {
+          target = {
             loc,
-            n: await attendrePresence(loc, graceMs),
+            n: await waitForPresence(loc, graceMs),
             nameMatch: null,
             params: {},
             refBase: baseRef!,
           };
-          if (cible.n === 0)
+          if (target.n === 0)
             return res.status(404).json({
               error: `The element of ref ${ref} is no longer on the page. Re-call pw_find.`,
               code: "ref_expired",
             });
-        } else if (aUneCible(req.body)) {
-          cibleParams = by;
-          cible = await resoudreCible(page, cibleParams, graceMs);
+        } else if (hasTarget(req.body)) {
+          targetParams = by;
+          target = await resolveTarget(page, targetParams, graceMs);
         }
-        if (cible && cible.n === 0) {
-          if (!(rawSelector && (await trouveParRepli(page, rawSelector)))) {
-            const e = await erreurIntrouvable(page, cibleParams, rawSelector);
-            return res.status(404).json({ error: e.message, ...detailsErreur(e), url: page.url() });
+        if (target && target.n === 0) {
+          if (!(rawSelector && (await foundByFallback(page, rawSelector)))) {
+            const e = await notFoundError(page, targetParams, rawSelector);
+            return res.status(404).json({ error: e.message, ...errorDetails(e), url: page.url() });
           }
           officialError = "no element matches the official locator";
-        } else if (cible) {
-          const expr = ref ? `ref ${ref}` : describeLocator(cible.params, { first: false });
-          if (nth !== null && nth >= cible.n) {
+        } else if (target) {
+          const expr = ref ? `ref ${ref}` : describeLocator(target.params, { first: false });
+          if (nth !== null && nth >= target.n) {
             return res.status(404).json({
-              error: `nth=${nth} but only ${cible.n} element(s) match ${expr}.`,
+              error: `nth=${nth} but only ${target.n} element(s) match ${expr}.`,
               code: "element_not_found",
-              matched: cible.n,
-              fix: `Use nth between 0 and ${cible.n - 1}.`,
+              matched: target.n,
+              fix: `Use nth between 0 and ${target.n - 1}.`,
             });
           }
-          if (cible.n > 1 && nth === null && strict) {
-            const candidates = await candidatsCible(ctx, cible.loc, req.sessionId!, cible.params, cible.n, {
-              refBase: cible.refBase,
-            });
+          if (target.n > 1 && nth === null && strict) {
+            const candidates = await targetCandidates(
+              ctx,
+              target.loc,
+              req.sessionId!,
+              target.params,
+              target.n,
+              {
+                refBase: target.refBase,
+              },
+            );
             return res.status(409).json({
-              error: `${cible.n} elements match ${expr}; strict=true refuses to pick one.`,
+              error: `${target.n} elements match ${expr}; strict=true refuses to pick one.`,
               code: "ambiguous_target",
-              matched: cible.n,
+              matched: target.n,
               candidates,
               fix: "Pass ref= of the right candidate, add |nth=K (0-based) to the target, or use a more precise target.",
             });
           }
-          officialLocator = nth !== null ? cible.loc.nth(nth) : cible.loc.first();
-          const avis: string[] = [];
-          if (cible.n > 1 && nth === null)
-            avis.push(
-              `${cible.n} elements match ${expr}; acted on the first. Pass strict=true to refuse ambiguous targets, or add |nth=K / use a ref from pw_find.`,
+          officialLocator = nth !== null ? target.loc.nth(nth) : target.loc.first();
+          const notice: string[] = [];
+          if (target.n > 1 && nth === null)
+            notice.push(
+              `${target.n} elements match ${expr}; acted on the first. Pass strict=true to refuse ambiguous targets, or add |nth=K / use a ref from pw_find.`,
             );
-          else if (cible.n > 1)
-            avis.push(
-              `${cible.n} elements match ${expr}; acted on nth=${nth} (0-based). A position breaks when the list changes: prefer a ref from pw_find or a more precise target.`,
+          else if (target.n > 1)
+            notice.push(
+              `${target.n} elements match ${expr}; acted on nth=${nth} (0-based). A position breaks when the list changes: prefer a ref from pw_find or a more precise target.`,
             );
-          if (cible.nameMatch === "substring") {
-            const vu = await officialLocator.evaluate(decrireNoeud).catch(tolerated("action.evaluate", null));
-            avis.push(
-              `No ${by.by_role} is named exactly "${by.by_name}"; matched by substring${vu && vu.name ? ` ("${vu.name}")` : ""}.`,
+          if (target.nameMatch === "substring") {
+            const seen = await officialLocator
+              .evaluate(describeNode)
+              .catch(tolerated("action.evaluate", null));
+            notice.push(
+              `No ${by.by_role} is named exactly "${by.by_name}"; matched by substring${seen && seen.name ? ` ("${seen.name}")` : ""}.`,
             );
           }
           extra = {
             ...extra,
-            matched: cible.n,
-            ...(cible.nameMatch === "substring" || cible.partial! > cible.n
-              ? { name_match: cible.nameMatch }
+            matched: target.n,
+            ...(target.nameMatch === "substring" || target.partial! > target.n
+              ? { name_match: target.nameMatch }
               : {}),
-            ...(avis.length ? { warning: avis.join(" ") } : {}),
+            ...(notice.length ? { warning: notice.join(" ") } : {}),
           };
         }
 
@@ -304,7 +313,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           if (type === "scroll" || type === "scroll_into_view") {
             const dir = direction || "down";
             const amt = amount === undefined ? 500 : amount;
-            const [dxs, dys] = decalage(dir, amt);
+            const [dxs, dys] = offset(dir, amt);
             // window.scrollBy, not mouse.wheel: the wheel scrolls what is under the pointer, which a former click may have left on a panel.
             await page.evaluate(([x, y]: [number, number]) => window.scrollBy(x, y), [dxs, dys] as [
               number,
@@ -349,13 +358,13 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
                           parts.unshift("body");
                           break;
                         }
-                        const par: Element | null = cur.parentElement;
-                        if (!par) {
+                        const parent: Element | null = cur.parentElement;
+                        if (!parent) {
                           parts.unshift(tag);
                           break;
                         }
-                        parts.unshift(`${tag}:nth-child(${Array.from(par.children).indexOf(cur) + 1})`);
-                        cur = par;
+                        parts.unshift(`${tag}:nth-child(${Array.from(parent.children).indexOf(cur) + 1})`);
+                        cur = parent;
                         d++;
                       }
                       return parts.join(" > ");
@@ -424,21 +433,21 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           // With a fallback `selector` the official try fails fast: otherwise it burns the client's budget and the fallback never runs.
           const officialTimeout = rawSelector ? Math.min(timeout, OFFICIAL_TRY_MS) : timeout;
           const _t = officialTimeout;
-          const cadresAvant = req.session!._recorder?.recording ? await cheminCadres(officialLocator) : [];
+          const framesBefore = req.session!._recorder?.recording ? await framePath(officialLocator) : [];
           try {
             if (type === "click") {
-              await officialLocator.click({ timeout: _t, ...auPoint });
+              await officialLocator.click({ timeout: _t, ...atPoint });
               // A tree item or a disclosure says whether it opened: a click that only SELECTED it would pass for an expansion.
               const _ae = await officialLocator
                 .getAttribute("aria-expanded", { timeout: 500 })
                 .catch(tolerated("action.getAttribute", null));
               if (_ae !== null && _ae !== undefined) extra.expanded = _ae === "true";
             } else if (type === "dblclick") {
-              await officialLocator.dblclick({ timeout: _t, ...auPoint });
+              await officialLocator.dblclick({ timeout: _t, ...atPoint });
             } else if (type === "right_click") {
-              await officialLocator.click({ timeout: _t, button: "right", ...auPoint });
+              await officialLocator.click({ timeout: _t, button: "right", ...atPoint });
             } else if (type === "hover") {
-              await officialLocator.hover({ timeout: _t, ...auPoint });
+              await officialLocator.hover({ timeout: _t, ...atPoint });
             } else if (type === "check") {
               await officialLocator.check({ timeout: _t });
             } else if (type === "uncheck") {
@@ -452,7 +461,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
               // Target + direction = scroll INSIDE that container, not bring it on screen.
               await officialLocator.evaluate(
                 (el, [x, y]) => el.scrollBy(x, y),
-                decalage(direction, amount ?? 500),
+                offset(direction, amount ?? 500),
               );
             } else if (type === "scroll_into_view" || type === "scroll") {
               await officialLocator.scrollIntoViewIfNeeded({ timeout: _t });
@@ -524,7 +533,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
                     }
                   : {}),
                 ...(uploadFiles ? { files: uploadFiles.map((f) => f.name) } : {}),
-                ...(cadresAvant.length ? { frames: cadresAvant } : {}),
+                ...(framesBefore.length ? { frames: framesBefore } : {}),
                 url: page.url(),
                 ref,
               },
@@ -535,14 +544,14 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
               strategy: ref ? "ref" : "by_official",
               // What was really resolved, and by which way: a success by fallback is told from a direct one.
               resolved_selector: describeLocator(
-                ref ? { ref } : { ...cible!.params, ...(nth !== null ? { nth } : {}) },
+                ref ? { ref } : { ...target!.params, ...(nth !== null ? { nth } : {}) },
                 { first: true },
               ),
               attempts: [{ via: ref ? "ref" : "official", ok: true, ms: Date.now() - _t0 }],
               url: page.url(),
               ...(selectedOption ? { selected: selectedOption } : {}),
               ...extra,
-              ancestors: ancestors,
+              ancestors,
             });
           } catch (e) {
             // The official locator failed and the caller gave a fallback `selector`: the smart ladder climbs from a text to the ancestor that carries the handler, looks in the iframes and tries aria-label, placeholder and title. `notASelect` is a diagnosis ("not a <select>, use pick"): not tried again.
@@ -554,21 +563,21 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
               officialError = (e as Error).message;
             } else {
               const shot = await screenshotOnFailure(ctx, page, req.sessionId);
-              return res.status(500).json({ error: (e as Error).message, ...shot, ...detailsErreur(e) });
+              return res.status(500).json({ error: (e as Error).message, ...shot, ...errorDetails(e) });
             }
           }
         }
 
         const selector = rawSelector;
         // Reached AFTER the failure of an official locator: it is said, so that a wrong target does not go unseen.
-        const _fb: { fallback_after?: string; attempts?: Tentative[] } = officialError
+        const _fb: { fallback_after?: string; attempts?: Attempt[] } = officialError
           ? {
               fallback_after: officialError.slice(0, 200),
               attempts: [{ via: "official", ok: false, error: officialError.slice(0, 120) }],
             }
           : {};
         // Each fallback reply completes the list of tries: the last one is the one that landed (via = strategy of smartResolve).
-        const _landed = (via: string, element: ElementClique | null = null) => ({
+        const _landed = (via: string, element: ClickedElement | null = null) => ({
           ..._fb,
           attempts: [
             ...(_fb.attempts || []),
@@ -582,7 +591,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
 
         // Bring on screen (target without direction).
         if (type === "scroll_into_view") {
-          const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
+          const { locator } = await resolveFallback(page, selector!, { params: targetParams });
           await scrollIntoViewIfNeeded(locator);
           await postActionWait(page, wait_after);
           return res.json({
@@ -595,24 +604,24 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
         // CLIC SMART (via smartClick)
         if (type === "click") {
           const {
-            locator: cliqueSur,
-            cadre,
+            locator: clickedOn,
+            frame,
             element,
             ...result
           } = await smartClick(page, selector!, {
             timeout: _lt,
-            params: cibleParams,
+            params: targetParams,
             position: point,
           });
-          const ancestors = cliqueSur
-            ? await captureAncestors(cliqueSur).catch(tolerated("action.captureAncestors", []))
+          const ancestors = clickedOn
+            ? await captureAncestors(clickedOn).catch(tolerated("action.captureAncestors", []))
             : [];
           await postActionWait(page, wait_after);
-          const cadres = req.session!._recorder?.recording && cadre ? await cheminCadres(cadre) : [];
+          const frames = req.session!._recorder?.recording && frame ? await framePath(frame) : [];
           await recordEvent(
             req.session,
-            { action: "click", selector, url: page.url(), ...(cadres.length ? { frames: cadres } : {}) },
-            cliqueSur,
+            { action: "click", selector, url: page.url(), ...(frames.length ? { frames } : {}) },
+            clickedOn,
           );
           return res.json({
             status: "success",
@@ -625,34 +634,34 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
 
         // DOUBLE-CLIC
         if (type === "dblclick") {
-          const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
+          const { locator } = await resolveFallback(page, selector!, { params: targetParams });
           await scrollIntoViewIfNeeded(locator);
-          await locator.dblclick({ timeout: _lt, ...auPoint });
+          await locator.dblclick({ timeout: _lt, ...atPoint });
           await postActionWait(page, wait_after);
           return res.json({ status: "success" });
         }
 
         // CLIC DROIT
         if (type === "right_click") {
-          const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
+          const { locator } = await resolveFallback(page, selector!, { params: targetParams });
           await scrollIntoViewIfNeeded(locator);
-          await locator.click({ timeout: _lt, button: "right", ...auPoint });
+          await locator.click({ timeout: _lt, button: "right", ...atPoint });
           await postActionWait(page, wait_after);
           return res.json({ status: "success" });
         }
 
         // HOVER
         if (type === "hover") {
-          const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
+          const { locator } = await resolveFallback(page, selector!, { params: targetParams });
           await scrollIntoViewIfNeeded(locator);
-          await locator.hover({ timeout: _lt, ...auPoint });
+          await locator.hover({ timeout: _lt, ...atPoint });
           await postActionWait(page, wait_after);
           return res.json({ status: "success" });
         }
 
         // FILL: native input, contentEditable, React/Vue/Angular.
         if (type === "fill") {
-          const resolved = await resoudreRepli(page, selector!, { params: cibleParams });
+          const resolved = await resolveFallback(page, selector!, { params: targetParams });
           let loc = resolved.locator;
           let fillMethod = "";
 
@@ -725,7 +734,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
 
           // 3. JS value and the native setter of React/Vue, on a real field only
           try {
-            await loc.evaluate((el: ChampReact, val: string) => {
+            await loc.evaluate((el: ReactField, val: string) => {
               if (!["INPUT", "TEXTAREA"].includes(el.tagName))
                 throw new Error(`<${el.tagName.toLowerCase()}> is not a text field`);
               // React native setter (works with React 16+, 17, 18)
@@ -761,7 +770,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
 
         // TYPE (frappe humaine)
         if (type === "type") {
-          const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
+          const { locator } = await resolveFallback(page, selector!, { params: targetParams });
           await locator.click({ timeout: 3000 });
           await locator.type(text!, { delay: 50 });
           await postActionWait(page, wait_after);
@@ -771,7 +780,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
         // CLAVIER
         if (type === "press") {
           if (selector) {
-            const { locator } = await resoudreRepli(page, selector, { params: cibleParams });
+            const { locator } = await resolveFallback(page, selector, { params: targetParams });
             await locator.press(key!, { timeout: _lt });
           } else {
             await page.keyboard.press(key!);
@@ -783,7 +792,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
 
         // SELECT (natif)
         if (type === "select") {
-          const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
+          const { locator } = await resolveFallback(page, selector!, { params: targetParams });
           // Same choice as the official path: the <option> are read, then one is selected.
           const picked = await selectOptionSmart(locator, {
             option_value,
@@ -806,21 +815,21 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
 
         // CHECK/UNCHECK
         if (type === "check") {
-          const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
+          const { locator } = await resolveFallback(page, selector!, { params: targetParams });
           try {
             await locator.check({ timeout: _lt });
           } catch (e) {
-            await cocherParScript(locator, true, e);
+            await checkByScript(locator, true, e);
           }
           void recordEvent(req.session, { action: "check", selector, url: page.url() });
           return res.json({ status: "success" });
         }
         if (type === "uncheck") {
-          const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
+          const { locator } = await resolveFallback(page, selector!, { params: targetParams });
           try {
             await locator.uncheck({ timeout: _lt });
           } catch (e) {
-            await cocherParScript(locator, false, e);
+            await checkByScript(locator, false, e);
           }
           void recordEvent(req.session, { action: "uncheck", selector, url: page.url() });
           return res.json({ status: "success" });
@@ -828,7 +837,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
 
         // Expand or collapse (tree, accordion).
         if (type === "expand" || type === "collapse") {
-          const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
+          const { locator } = await resolveFallback(page, selector!, { params: targetParams });
           const r = await expandTreeItem(page, locator, type === "expand", _lt);
           await postActionWait(page, wait_after);
           return res.json({ status: "success", ...r, ..._landed(type) });
@@ -836,7 +845,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
 
         // Drag and drop (same engine as the official path: dragTo → HTML5 → offset).
         if (type === "drag") {
-          const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
+          const { locator } = await resolveFallback(page, selector!, { params: targetParams });
           const r = await performDrag(ctx, page, locator, req.body, _lt);
           await postActionWait(page, wait_after);
           return res.json({ status: "success", ...r, ..._landed("drag") });
@@ -844,7 +853,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
 
         // UPLOAD
         if (type === "upload") {
-          const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
+          const { locator } = await resolveFallback(page, selector!, { params: targetParams });
           await locator.setInputFiles(uploadFiles!, { timeout: _lt });
           await recordEvent(
             req.session,
@@ -860,22 +869,22 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
 
         // SCROLL
         if (type === "scroll") {
-          const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
-          await locator.evaluate((el, [x, y]) => el.scrollBy(x, y), decalage(direction, amount ?? 500));
+          const { locator } = await resolveFallback(page, selector!, { params: targetParams });
+          await locator.evaluate((el, [x, y]) => el.scrollBy(x, y), offset(direction, amount ?? 500));
           return res.json({ status: "success" });
         }
 
         return res.status(400).json({ error: `Type d'action inconnu: "${type}"` });
       } catch (e) {
-        const code = detailsErreur(e).code || codeErreur((e as Error).message);
-        const proches =
+        const code = errorDetails(e).code || errorCode((e as Error).message);
+        const close_ =
           ["timeout", "element_not_visible", "element_disabled", "click_failed"].includes(code) &&
           req.body.selector
             ? await findAlternatives(req.session!.page, req.body.selector, 3).catch(
                 tolerated("action.findAlternatives", []),
               )
             : [];
-        repondreErreur(res, e, proches.length ? { alternatives: proches } : {});
+        replyError(res, e, close_.length ? { alternatives: close_ } : {});
       }
     },
   );

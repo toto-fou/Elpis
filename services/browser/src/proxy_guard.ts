@@ -7,11 +7,11 @@ import path from "path";
 import type { Socket } from "net";
 import { noteFailure } from "./best-effort.ts";
 
-/** Judgement of a destination: joined directly at `adresse`, handed to the host relay (`amont`), or refused with its `motif`. */
+/** Judgement of a destination: joined directly at `address`, handed to the host relay (`upstream`), or refused with its `pattern`. */
 export interface Verdict {
   ok: boolean;
   adresse?: string;
-  amont?: boolean;
+  upstream?: boolean;
   motif?: string;
 }
 
@@ -36,7 +36,7 @@ export interface Relay {
   close: () => Promise<void>;
 }
 
-/** Settings of the local relay; `upstream` is the host relay that gets the connections `verify` marks `amont: true`. */
+/** Settings of the local relay; `upstream` is the host relay that gets the connections `verify` marks `upstream: true`. */
 interface RelayOptions {
   verify: Verifier;
   log?: (message: string) => void;
@@ -142,7 +142,7 @@ export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): 
   async function judge(host: string, port: number): Promise<Verdict> {
     try {
       const v = await verify(host, port);
-      return v.amont && !(upstream && ofTheHost(upstream.socket))
+      return v.upstream && !(upstream && ofTheHost(upstream.socket))
         ? { ok: false, motif: "the Elpis server does not answer" }
         : v;
     } catch (e) {
@@ -172,8 +172,8 @@ export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): 
       if (!_HOP_BY_HOP.has(k.toLowerCase())) headers[k] = val;
     }
     headers.host = target.host;
-    if (v.amont) headers["proxy-authorization"] = `Bearer ${upstream!.token}`;
-    const destination = v.amont
+    if (v.upstream) headers["proxy-authorization"] = `Bearer ${upstream!.token}`;
+    const destination = v.upstream
       ? { socketPath: upstream!.socket, path: target.href }
       : { host: v.adresse, port: hp!.port, path: target.pathname + target.search };
     const outgoing = http.request(
@@ -213,7 +213,7 @@ export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): 
       client.end("HTTP/1.1 403 Forbidden\r\ncontent-length: 0\r\n\r\n");
       return;
     }
-    if (v.amont) {
+    if (v.upstream) {
       let s;
       try {
         s = await upstreamTunnel(
@@ -274,7 +274,7 @@ export function startRelay({ verify, log = () => {}, upstream }: RelayOptions): 
       client.end("HTTP/1.1 403 Forbidden\r\ncontent-length: 0\r\n\r\n");
       return;
     }
-    const relayed = Boolean(v.amont);
+    const relayed = Boolean(v.upstream);
     const open = (fn: () => void) =>
       relayed ? net.connect(upstream!.socket, fn) : net.connect(hp!.port, v.adresse!, fn);
     const upstreamWs = open(() => {

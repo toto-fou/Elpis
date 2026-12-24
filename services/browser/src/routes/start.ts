@@ -6,18 +6,18 @@ import path from "path";
 import { devices } from "playwright";
 import type { BrowserContextOptions, Page } from "playwright";
 import type { Application, Request, Response } from "express";
-import type { ServiceContext, Session } from "../contexte.ts";
-import { USER_AGENT, installerGarde, repondreRefus } from "../destinations.ts";
-import { refusUrl } from "../url_guard.ts";
-import { brancherOnglet, detailsNavigation, makeDialogState } from "../evenements.ts";
+import type { ServiceContext, Session } from "../context.ts";
+import { USER_AGENT, installGuard, replyRefusal } from "../destinations.ts";
+import { urlRefusal } from "../url_guard.ts";
+import { wireTab, detailsNavigation, makeDialogState } from "../events.ts";
 import { giveFile } from "../handover.ts";
 import { safeRemoveOverlays } from "../interaction.ts";
 import { authHint, cleanNavError } from "../nav_util.ts";
 import { LOCK_MAX_W, LOCK_WAIT_MS, RECORDINGS_DIR } from "../settings.ts";
-import { sansAnsi } from "../result_util.ts";
-import { origineDe } from "../secret_util.ts";
+import { withoutAnsi } from "../result_util.ts";
+import { originOf } from "../secret_util.ts";
 import { acquireLock, isLockRejection, makeLock } from "../session_lock.ts";
-import type { ErreurVerrou, Liberer } from "../session_lock.ts";
+import type { LockError, Release } from "../session_lock.ts";
 import { planSessionSlot, safeDownloadName, safeOwner } from "../session_util.ts";
 import type { SlotPlan } from "../session_util.ts";
 import {
@@ -83,7 +83,7 @@ function relayBinding(b: StartBody): RelayBinding | null | undefined {
     !/^[0-9a-f]{32,128}$/.test(l.key) ||
     !Array.isArray(l.origins) ||
     !l.origins.length ||
-    l.origins.some((o) => origineDe(o) !== o)
+    l.origins.some((o) => originOf(o) !== o)
   )
     return undefined;
   return { key: l.key, origins: new Set(l.origins) };
@@ -179,7 +179,7 @@ function protectedSessionsRefusal(ctx: ServiceContext, slot: Extract<SlotPlan, {
 export function registerStartRoutes(app: Application, ctx: ServiceContext) {
   const { sessions } = ctx;
   app.post("/start", async (req: Request<StartBody>, res: Response): Promise<Response | void> => {
-    let _startRelease: Liberer | null = null;
+    let _startRelease: Release | null = null;
     try {
       const {
         url,
@@ -205,15 +205,15 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
       if (refusal) return res.status(400).json(refusal);
       const tls = req.body.tls || null;
       if (url) {
-        const reason = refusUrl(url);
-        if (reason) return repondreRefus(res, url, reason);
+        const reason = urlRefusal(url);
+        if (reason) return replyRefusal(res, url, reason);
       }
 
       if (!isolated && !tls) {
         try {
           _startRelease = await acquireLock(_ownerStartLock(ctx, owner), { waitMs: LOCK_WAIT_MS });
         } catch (e) {
-          return res.status((e as ErreurVerrou).code === 429 ? 429 : 423).json({
+          return res.status((e as LockError).code === 429 ? 429 : 423).json({
             error: "A session start is already in progress for this user: try again.",
             retryable: true,
           });
@@ -237,7 +237,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
             });
           }
           // The tabs/page mutation runs UNDER the lock of the reused session: a running operation on that page must not see s.page change under its feet.
-          let release: Liberer;
+          let release: Release;
           try {
             release = await acquireLock(s._lock, { waitMs: LOCK_WAIT_MS, maxWaiters: LOCK_MAX_W });
           } catch (e) {
@@ -250,7 +250,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
             let nav: StartNav = {};
             if (url) {
               const reusePage = await s.context.newPage();
-              brancherOnglet(s, reusePage);
+              wireTab(s, reusePage);
               nav = await navigate(reusePage, url);
               s.tabs.push(reusePage);
               s.page = reusePage;
@@ -319,11 +319,11 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
       if (record_video) contextOpts.recordVideo = { dir: recordings };
 
       const context = await browser.newContext(contextOpts);
-      await installerGarde(context);
+      await installGuard(context);
       const binding = relayBinding(req.body);
       if (binding) {
         await context.route(
-          (u) => binding.origins.has(origineDe(u.href)),
+          (u) => binding.origins.has(originOf(u.href)),
           (route) =>
             route
               .fallback({ headers: { ...route.request().headers(), [BINDING_HEADER]: binding.key } })
@@ -365,11 +365,11 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
             return given;
           })().catch((e: unknown) => ({
             file: name,
-            error: sansAnsi(e instanceof Error ? e.message : String(e)).split("\n")[0],
+            error: withoutAnsi(e instanceof Error ? e.message : String(e)).split("\n")[0],
           }));
           const s = sessions.get(sessionId);
           if (s) {
-            s.downloads.push({ debut: Date.now(), nom: name, fini: finished });
+            s.downloads.push({ start: Date.now(), nom: name, done: finished });
             if (s.downloads.length > 20) s.downloads.shift();
           }
         }),
@@ -413,13 +413,13 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
         createdAt: now,
         lastActivity: now,
         traceActive: _traceActive,
-        _enregistre: !!(record_har || trace),
+        _recorded: !!(record_har || trace),
         _lock: makeLock(),
         dialogState: makeDialogState(),
         tls,
       };
       sessions.set(sessionId, session);
-      brancherOnglet(session, page);
+      wireTab(session, page);
 
       const nav = await navigate(page, url);
 

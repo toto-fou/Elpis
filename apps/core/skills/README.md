@@ -69,9 +69,9 @@ grouping.
 Skills are native: every conversation, routine and subagent gets them. Bodies are never
 all injected. On each request:
 
-1. `discoverSkills()` (`packages/skills/src/decouverte.ts`) recursively scans the sources and
+1. `discoverSkills()` (`packages/skills/src/discovery.ts`) recursively scans the sources and
    merges them. `learned/` is an admin airlock, never shown to the model.
-2. `buildSkillsBlock()` (`apps/core/src/prompts/systeme.ts`) writes an **index** of the
+2. `buildSkillsBlock()` (`apps/core/src/prompts/system.ts`) writes an **index** of the
    level-0 skills (user + global), **grouped by domain** (`name — description`), with the
    markers `· sub-skills` (package) and `· files` (bundle). Beyond `skills.index_budget`
    characters, descriptions are shortened evenly, then dropped; every name stays.

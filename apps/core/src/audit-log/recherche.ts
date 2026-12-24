@@ -7,8 +7,8 @@ import { isIP } from "node:net";
 import { join } from "node:path";
 
 import { HttpError, isErrno, warnThrottled, integerFromText } from "@elpis/common";
-import { FICHIER_AUDIT, issueParDefaut, JOUR_AUDIT } from "@elpis/security";
-import type { IssueAudit } from "@elpis/security";
+import { AUDIT_FILE, defaultOutcome, AUDIT_DAY } from "@elpis/security";
+import type { AuditOutcome } from "@elpis/security";
 import type { EvenementJournal, PageJournal as PageJournalContrat } from "@elpis/contracts";
 
 const BLOC = 64 * 1024;
@@ -18,7 +18,7 @@ const LIMITE_MAX = 500;
 /** Bornes de `Date` en secondes : au-delà, `toISOString` lève. */
 const TS_MAX = 8.64e12;
 
-export type IssueFiltre = IssueAudit;
+export type IssueFiltre = AuditOutcome;
 
 export interface FiltresJournal {
   /** Jours UTC inclus (AAAA-MM-JJ). */
@@ -59,7 +59,7 @@ const entierOuNul = (v: unknown): number | null => (Number.isSafeInteger(v) ? (v
 function issueDe(rec: Record<string, unknown>): IssueFiltre {
   const o = rec["outcome"];
   if (o === "success" || o === "failure" || o === "unknown") return o;
-  return issueParDefaut(String(rec["action"] ?? ""));
+  return defaultOutcome(String(rec["action"] ?? ""));
 }
 
 /** Ligne v1 ou v0 rendue sous une forme commune, sans sa signature ; `null` si ce n'est pas un objet. */
@@ -166,7 +166,7 @@ function decoderCurseur(c: string, f: FiltresJournal): { jour: string; offset: n
     };
     if (
       typeof d.j === "string" &&
-      JOUR_AUDIT.test(d.j) &&
+      AUDIT_DAY.test(d.j) &&
       d.j >= f.du &&
       d.j <= f.au &&
       typeof d.o === "number" &&
@@ -190,7 +190,7 @@ export async function fichiersDeLaPeriode(dossier: string, du: string, au: strin
     })
   )
     .filter((n) => {
-      const j = FICHIER_AUDIT.exec(n)?.[1];
+      const j = AUDIT_FILE.exec(n)?.[1];
       return j !== undefined && j >= du && j <= au;
     })
     .sort()
@@ -215,7 +215,7 @@ async function octetAvant(fh: FileHandle, position: number): Promise<number> {
   return b[0] ?? 0;
 }
 
-const jourDuFichier = (nom: string): string => FICHIER_AUDIT.exec(nom)?.[1] ?? "";
+const jourDuFichier = (nom: string): string => AUDIT_FILE.exec(nom)?.[1] ?? "";
 
 /** Lignes écartées par le préfiltre gardées avant d'être relues (la plus récente lisible d'abord) : `last_ts` reste exact. */
 const ECARTEES_MAX = 64;

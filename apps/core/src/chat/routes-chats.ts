@@ -48,7 +48,7 @@ import { embedChartConfigs } from "../charts/incrustation";
 import { contentParts, partText, roleOf, textContent } from "../context/history-message";
 import { journal } from "../journal";
 import type { Famille } from "../routes";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 import { isGenerationActive } from "../turn/etat";
 
@@ -123,7 +123,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req, rep) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const { archived } = parseParams(req, { query: { archived: intParam().default(0) } }).query;
           rep.header("cache-control", "no-cache");
           return { items: (await listChats(base, uid, archived)).map(spelledSummary) };
@@ -135,7 +135,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const { q, archived, deep } = parseParams(req, {
             query: { q: textParam(), archived: intParam().default(0), deep: intParam().default(0) },
           }).query;
@@ -149,7 +149,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const body = parseBody(req, schemaCorpsNouveauChat.optional()) ?? {};
           const chatId = randomBytes(12).toString("hex");
           await upsertChat(base, uid, chatId, TITRE_PAR_DEFAUT, [], maintenant());
@@ -168,7 +168,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req, rep) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const c = await getChat(base, uid, chatIdOf(req));
           if (!c) throw new HttpError(404, "chat not found");
           const answer: Dict = { ...c };
@@ -185,7 +185,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const chatId = chatIdOf(req);
           const { title } = parseBody(req, schemaCorpsRenommage);
           if (!(await renameChat(base, uid, chatId, title)))
@@ -199,7 +199,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const chatId = chatIdOf(req);
           const { tools } = parseBody(req, schemaCorpsOutilsChat);
           if (!(await setChatTools(base, uid, chatId, tools))) throw new HttpError(404, "chat not found");
@@ -212,7 +212,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const chatId = chatIdOf(req);
           const { plan_mode } = parseBody(req, schemaCorpsModePlan);
           if (!(await setChatPlanMode(base, uid, chatId, plan_mode)))
@@ -226,7 +226,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const chatId = chatIdOf(req);
           const body = parseBody(req, schemaCorpsSauvegardeMessages);
           if (dep.generationEnCours?.(uid, chatId)) {
@@ -272,7 +272,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           if (!(await deleteChat(base, uid, chatIdOf(req)))) throw new HttpError(404, "chat not found");
           return { ok: true };
         },
@@ -282,7 +282,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         chemin: "/api/saved/chats/clear-all",
         processus: ["main"],
         acces: "session",
-        traiter: async (req) => ({ ok: true, deleted: await deleteAllChats(base, utilisateur(req), 0) }),
+        traiter: async (req) => ({ ok: true, deleted: await deleteAllChats(base, requestAccountId(req), 0) }),
       },
       {
         methode: "POST",
@@ -290,7 +290,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const { ids } = parseBody(req, schemaCorpsIdsChats);
           return { ok: true, deleted: await deleteChatsByIds(base, uid, ids) };
         },
@@ -301,7 +301,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const { ids } = parseBody(req, schemaCorpsIdsChats);
           let n = 0;
           for (const cid of ids) if (await archiveChat(base, uid, cid)) n++;
@@ -315,7 +315,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           if (!(await archiveChat(base, uid, chatIdOf(req)))) throw new HttpError(404, "chat not found");
           await enforceRecentChatsCap(base, uid);
           return { ok: true };
@@ -327,7 +327,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           if (!(await unarchiveChat(base, uid, chatIdOf(req)))) throw new HttpError(404, "chat not found");
           await enforceRecentChatsCap(base, uid);
           return { ok: true };
@@ -339,7 +339,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const n = (await listSharedPrompts(base, utilisateur(req))).length;
+          const n = (await listSharedPrompts(base, requestAccountId(req))).length;
           return { count: n, prompts: n };
         },
       },

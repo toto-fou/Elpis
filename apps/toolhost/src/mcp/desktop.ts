@@ -22,7 +22,7 @@ import goldenBrut from "./desktop/desktop-raw.golden.json" with { type: "json" }
 import goldenDesktop from "./desktop/desktop.golden.json" with { type: "json" };
 
 import { avecFilCalcul } from "../files/calcul-execution";
-import type { ClientRappel, CompteSigne } from "../rappel";
+import type { CallbackClient, SignedAccount } from "../callback";
 import type { ModelPattern } from "./fs/pattern";
 import type { FabriqueNative } from "./natives";
 
@@ -64,8 +64,8 @@ function decouperPortee(scope: string): [string, string] {
 }
 
 /** Mémoire des ancres par rappel au core, au nom du compte de la portée (identité résolue puis signée). */
-function ancresParRappel(rappel: ClientRappel): PortAncres {
-  const compte = async (nom: string): Promise<CompteSigne | null> => {
+function ancresParRappel(rappel: CallbackClient): PortAncres {
+  const compte = async (nom: string): Promise<SignedAccount | null> => {
     const id = await rappel.identityForUsername(nom);
     return id === null ? null : { user_id: id.user_id, username: id.username };
   };
@@ -73,19 +73,19 @@ function ancresParRappel(rappel: ClientRappel): PortAncres {
     lookupActionAnchor: async (scope, requete) => {
       const [nom, cible] = decouperPortee(scope);
       const c = await compte(nom);
-      return c === null ? null : ((await rappel.ancre(c, cible, requete)) as AncreEpinglee | null);
+      return c === null ? null : ((await rappel.anchor(c, cible, requete)) as AncreEpinglee | null);
     },
     recordActionAnchor: async (scope, requete, autoId, o) => {
       const [nom, cible] = decouperPortee(scope);
       const c = await compte(nom);
       if (c !== null)
-        await rappel.noterAncre(c, cible, requete, { auto_id: autoId, role: o.role, center: o.center });
+        await rappel.saveAnchor(c, cible, requete, { auto_id: autoId, role: o.role, center: o.center });
     },
   };
 }
 
 /** Ports of @elpis/bureau set for the host: pixels of @elpis/images, `err` of the MCP base, accounts and anchors by call back. */
-function brancherBureau(rappel: ClientRappel): void {
+function brancherBureau(rappel: CallbackClient): void {
   installerSocleBureau({
     images: {
       dimensions: dimensionsImage,

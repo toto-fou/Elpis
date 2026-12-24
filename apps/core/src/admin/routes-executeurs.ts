@@ -2,11 +2,11 @@
 /** apps/core/src/admin/routes-executeurs.ts — `/api/admin` des exécuteurs et des hôtes d'outils : réglages des bacs à sable, santé Docker, conteneurs des comptes, GC ; affectations et migration entre hôtes (shared_infra/routes/admin/executors.py, toolhosts.py). */
 import { getUsernameById, readUserSettings, storedSettingsFromText } from "@elpis/auth";
 import {
-  argsRunPermis,
+  allowedRunArgs,
   chargerConfigBac,
   effectiveImage,
   releveHote,
-  verifierMontages,
+  checkMounts,
 } from "@elpis/sandbox/shared";
 import { configFile } from "@elpis/config";
 import { HttpError, warnThrottled, safeSlice } from "@elpis/common";
@@ -64,8 +64,9 @@ const idCompte = (req: FastifyRequest): number =>
 async function exigerMontages(bruts: unknown): Promise<void> {
   if (!Array.isArray(bruts)) return;
   const textes = bruts.filter((x): x is string => typeof x === "string").map((x) => x.trim());
-  const v = await verifierMontages(argsRunPermis(textes.filter(Boolean)).gardes);
-  if (v.refus.length > 0) throw new HttpError(400, `extra_run_args : montage refusé : ${v.refus.join(", ")}`);
+  const v = await checkMounts(allowedRunArgs(textes.filter(Boolean)).allowed);
+  if (v.refused.length > 0)
+    throw new HttpError(400, `extra_run_args : montage refusé : ${v.refused.join(", ")}`);
 }
 
 /** Compte de la session admin, au nom duquel l'hôte d'outils est appelé. */

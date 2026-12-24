@@ -6,26 +6,26 @@ import { rateLimit } from "express-rate-limit";
 import fs from "fs";
 
 import { safeDetail } from "./best-effort.ts";
-import { creerContexte } from "./contexte.ts";
+import { createContext } from "./context.ts";
 import { startRelay } from "./proxy_guard.ts";
 import { createFolders, SCREENSHOT_DIR } from "./settings.ts";
-import { nettoyerSortie, normaliserErreur } from "./result_util.ts";
+import { cleanOutput, normalizeError } from "./result_util.ts";
 import { registerActionRoutes } from "./routes/action.ts";
 import { registerAdminRoutes } from "./routes/administration.ts";
-import { registerChainRoutes } from "./routes/chaine.ts";
-import { registerLoginRoutes } from "./routes/connexion.ts";
+import { registerChainRoutes } from "./routes/chain.ts";
+import { registerLoginRoutes } from "./routes/login.ts";
 import { registerStartRoutes } from "./routes/start.ts";
 import { registerMiscRoutes } from "./routes/misc.ts";
-import { registerRecorderRoutes } from "./routes/enregistreur.ts";
+import { registerRecorderRoutes } from "./routes/recorder.ts";
 import { registerInspectRoutes } from "./routes/inspection.ts";
-import { registerLocatorRoutes } from "./routes/localiser.ts";
+import { registerLocatorRoutes } from "./routes/locate.ts";
 import { registerObserveRoutes } from "./routes/observation.ts";
-import { registerTabRoutes } from "./routes/onglets.ts";
+import { registerTabRoutes } from "./routes/tabs.ts";
 import { registerPageRoutes } from "./routes/page.ts";
 import { registerMockRoutes } from "./routes/simulations.ts";
 import { startCleanups, gracefulShutdown } from "./sessions.ts";
-import { gardeJeton } from "./service_auth.ts";
-import { verifierBac } from "./url_guard.ts";
+import { tokenGuard } from "./service_auth.ts";
+import { checkSandbox } from "./url_guard.ts";
 
 // Socket of the service in the sandbox; its loopback is reached directly, everything else through the host relay.
 const LISTEN_SOCKET = process.env.FIREFOX_SERVICE_SOCKET || "/run/elpis/browser.sock";
@@ -62,7 +62,7 @@ app.use(
   }),
 );
 // Call token checked before the rest, static files included.
-app.use(gardeJeton(TOKEN));
+app.use(tokenGuard(TOKEN));
 app.use((_req, _res, next) => {
   idle?.refresh();
   next();
@@ -81,14 +81,14 @@ createFolders();
 
 // Every JSON response: errors with a stable code; messages and paths without ANSI sequences (page content untouched).
 app.use((req, res, next) => {
-  req.recuA = Date.now();
+  req.receivedAt = Date.now();
   const json = res.json.bind(res);
-  res.json = (body?: unknown) => json(nettoyerSortie(normaliserErreur(body, res.statusCode)));
+  res.json = (body?: unknown) => json(cleanOutput(normalizeError(body, res.statusCode)));
   next();
 });
 
 const relay = await startRelay({
-  verify: verifierBac,
+  verify: checkSandbox,
   upstream: {
     socket: process.env.BROWSER_RELAY_SOCKET || "/run/elpis/browser-relay.sock",
     token: RELAY_TOKEN,
@@ -96,7 +96,7 @@ const relay = await startRelay({
   log: (m) => console.warn(`[GUARD] ${m}`),
 });
 console.log(`[GUARD] filtering relay on 127.0.0.1:${relay.port}`);
-const ctx = creerContexte(relay.port);
+const ctx = createContext(relay.port);
 
 startCleanups(ctx);
 process.on("SIGTERM", () => {

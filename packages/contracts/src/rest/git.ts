@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { dictionnaire, entier, horodatage } from "./commun";
 
-export const schemaConnecteurGit = z.object({
+export const gitConnectorSchema = z.object({
   id: entier,
   owner_user_id: entier,
   provider_type: z.string(),
@@ -24,14 +24,14 @@ export const schemaConnecteurGit = z.object({
   /** Token imported from the sandbox, to be verified by its owner before it serves. */
   to_verify: z.boolean().optional(),
 });
-export type ConnecteurGit = z.infer<typeof schemaConnecteurGit>;
-export const schemaReponseConnecteursGit = z.object({
-  connectors: z.array(schemaConnecteurGit),
+export type GitConnector = z.infer<typeof gitConnectorSchema>;
+export const gitConnectorsResponseSchema = z.object({
+  connectors: z.array(gitConnectorSchema),
   provider_types: z.array(z.string()),
 });
 
 /** `null` stands for an absent optional field (`path`: the whole host). */
-export const schemaCorpsConnecteurGit = z.object({
+export const gitConnectorBodySchema = z.object({
   provider_type: z.string(),
   host: z.string(),
   path: z.string().nullable().optional(),
@@ -41,7 +41,7 @@ export const schemaCorpsConnecteurGit = z.object({
   username: z.string().nullable().optional(),
 });
 /** Partial update: an absent field is unchanged; `null` clears a text field, keeps `path` and `token`. */
-export const schemaCorpsMajConnecteurGit = z.object({
+export const gitConnectorUpdateBodySchema = z.object({
   provider_type: z.string().nullable().optional(),
   host: z.string().nullable().optional(),
   path: z.string().nullable().optional(),
@@ -50,16 +50,16 @@ export const schemaCorpsMajConnecteurGit = z.object({
   label: z.string().nullable().optional(),
   username: z.string().nullable().optional(),
 });
-export const schemaReponseConnecteurGitCree = z.object({ ok: z.literal(true), id: entier });
+export const gitConnectorCreatedResponseSchema = z.object({ ok: z.literal(true), id: entier });
 
 /** Repos visible to the token; outside the SSRF guard or API absent: `{ok: false, error}`. */
-export const schemaReponseDepotsGit = z.looseObject({
+export const gitConnectorReposResponseSchema = z.looseObject({
   ok: z.boolean(),
   error: z.string().optional(),
   host: z.string().optional(),
   repos: z.array(dictionnaire).optional(),
 });
-export const schemaReponseEssaiGit = z.looseObject({
+export const gitConnectorTestResponseSchema = z.looseObject({
   ok: z.boolean(),
   error: z.string().optional(),
   hint: z.string().optional(),

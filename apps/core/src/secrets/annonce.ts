@@ -6,7 +6,7 @@ import type { Secret } from "@elpis/contracts";
 
 import { userSuffixSig } from "../context/elagage";
 import { inertInTaggedBlock } from "./inert-text";
-import { origines } from "./portee";
+import { listOrigins } from "./scope";
 
 const OUVERTURE = "<secrets";
 const SELECTION = /^<secrets selection="([0-9a-f]{12}|none)">/u;
@@ -22,7 +22,7 @@ function objet(v: unknown): Record<string, unknown> | null {
 
 /** Ligne d'un secret : nom, genre, origines (trois au plus), identifiant échappé et borné, sous-agents exclus par la politique. */
 function ligne(s: Secret): string {
-  const o = origines(s.scope);
+  const o = listOrigins(s.scope);
   const vues =
     o.slice(0, ORIGINES_MONTREES).join(" ") +
     (o.length > ORIGINES_MONTREES ? ` (+${o.length - ORIGINES_MONTREES} more)` : "");

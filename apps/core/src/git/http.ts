@@ -9,7 +9,7 @@ import { hostname, port, urlsplit, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { autoritesTls, rechercheEpinglee } from "@elpis/http";
 import { cibleNonAmbigue } from "@elpis/security";
-import type { Resolveur } from "@elpis/security";
+import type { Resolver } from "@elpis/security";
 
 import { gitGuard } from "./guard";
 
@@ -143,7 +143,7 @@ export interface HttpOptions {
   /** First hop judged as `criticalOnly` (an already validated connector `api_base`, LAN allowed); redirects stay strict. */
   readonly ssrfCriticalOnly?: boolean;
   /** DNS resolution (default: system), once per request, addresses pinned for the connection. */
-  readonly resoudre?: Resolveur;
+  readonly resolve?: Resolver;
 }
 
 /** `{ok, status, body}` or `{ok: false, status, body?, error}`; SSRF guard before every request, redirects included; a redirected POST is an HTTP error that names the new address, nothing is sent again. */
@@ -151,7 +151,7 @@ export async function httpJson(url: string, options: HttpOptions = {}): Promise<
   const guard = {
     allowSchemes: [...(options.ssrfAllowSchemes ?? ["https"])],
     allowHosts: [...(options.ssrfAllowHosts ?? [])],
-    ...(options.resoudre ? { resoudre: options.resoudre } : {}),
+    ...(options.resolve ? { resolve: options.resolve } : {}),
   };
   let headers: Record<string, string> = {
     Accept: "application/json",
@@ -162,11 +162,11 @@ export async function httpJson(url: string, options: HttpOptions = {}): Promise<
   let current = url;
   try {
     let verdict = await gitGuard(current, { ...guard, criticalOnly: options.ssrfCriticalOnly === true });
-    if (verdict.motif) return failed(`blocked: ${verdict.motif}`);
+    if (verdict.reason) return failed(`blocked: ${verdict.reason}`);
     for (let hops = 0; ; hops++) {
       const target = whatwgTarget(current);
       if (typeof target === "string") return failed(target);
-      if (verdict.adresses !== null) pin(target.hostname.toLowerCase(), verdict.adresses);
+      if (verdict.addresses !== null) pin(target.hostname.toLowerCase(), verdict.addresses);
       const r = await request(target, {
         method: options.method ?? "GET",
         headers,
@@ -186,7 +186,7 @@ export async function httpJson(url: string, options: HttpOptions = {}): Promise<
       if (options.method === "POST") return httpError(r.statusCode, `${reason}: moved to ${next}`, raw);
       if (hops === MAX_REDIRECTS) return httpError(r.statusCode, `${reason} - too many redirects`, raw);
       verdict = await gitGuard(next, guard);
-      if (verdict.motif) return httpError(r.statusCode, `SSRF blocked redirect: ${verdict.motif}`, raw);
+      if (verdict.reason) return httpError(r.statusCode, `SSRF blocked redirect: ${verdict.reason}`, raw);
       if (shouldDropCredentials(current, next))
         headers = Object.fromEntries(
           Object.entries(headers).filter(([k]) => !SECRET_HEADERS.has(k.toLowerCase())),

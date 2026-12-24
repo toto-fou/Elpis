@@ -3,13 +3,13 @@
 import type { Readable, Writable } from "node:stream";
 
 import { arreterReadinessCache, definirFabriqueAgent } from "@elpis/sandbox";
-import { rechargerConfig } from "@elpis/config";
+import { reloadConfig } from "@elpis/config";
 import { AgentClient } from "./files";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { Agent } from "undici";
 
 import { fermerBaseHote, ouvrirBaseHote } from "./base-hote";
-import { appliquerEnvironnement } from "./config";
+import { applyEnvironment } from "./config";
 import type { ToolhostConfig } from "./config";
 import { journal as fabriqueJournal } from "./journal";
 import type { Journal } from "./journal";
@@ -17,8 +17,8 @@ import { avertirFamillesIgnorees, creerServeurNatif, famillesNativesActives } fr
 import type { FabriqueNative } from "./mcp/natives";
 import { arreterWorkerOffice } from "./mcp/office/famille";
 import { FABRIQUES_NATIVES } from "./mcp/registre";
-import { arreterOffice } from "./office/apercu";
-import { ClientRappel } from "./rappel";
+import { stopOffice } from "./office/preview";
+import { CallbackClient } from "./callback";
 
 const SIGNAUX: readonly NodeJS.Signals[] = ["SIGTERM", "SIGINT", "SIGHUP"];
 
@@ -41,8 +41,8 @@ export async function servirStdio(tc: ToolhostConfig, o: OptionsStdio): Promise<
   }
   tc.transport = "stdio";
   tc.transports = [];
-  appliquerEnvironnement(tc);
-  rechargerConfig();
+  applyEnvironment(tc);
+  reloadConfig();
   for (const w of tc.warnings) o.journal.warn(w);
   return servirNatives(tc, natives, fabriques, o);
 }
@@ -55,7 +55,7 @@ async function servirNatives(
   o: OptionsStdio,
 ): Promise<number> {
   const agent = new Agent({ connect: { timeout: 5_000 }, keepAliveTimeout: 4_000 });
-  const rappel = new ClientRappel({ appUrl: tc.app_url, jeton: tc.token, journal: o.journal, agent });
+  const rappel = new CallbackClient({ appUrl: tc.app_url, jeton: tc.token, journal: o.journal, agent });
   definirFabriqueAgent((bac) => new AgentClient(bac));
   await ouvrirBaseHote(fabriqueJournal);
   const { serveur } = creerServeurNatif({ tc, fabriques, rappel, journal: o.journal }, natives);
@@ -71,7 +71,7 @@ async function servirNatives(
   await ferme;
   for (const s of SIGNAUX) process.off(s, fermer);
   arreterReadinessCache();
-  await arreterOffice();
+  await stopOffice();
   await arreterWorkerOffice();
   definirFabriqueAgent(null);
   await fermerBaseHote();

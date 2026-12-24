@@ -44,9 +44,9 @@ import { getProject } from "../projects/store";
 import { rmtree } from "../skills/chemins";
 import { journal } from "../journal";
 import type { Famille } from "../routes";
-import { utilisateur } from "../accounts/routes";
+import { requestAccountId } from "../accounts/routes";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
-import { supprimerEntreeSous } from "@elpis/security";
+import { deleteEntryUnder } from "@elpis/security";
 import type { CoreModule } from "../core-module";
 import { getUser } from "@elpis/auth";
 import { installerComptesMemoire, installerIndexSessions } from ".";
@@ -111,7 +111,7 @@ async function findWrite(dossier: string, op: string): Promise<{ folder: string;
 /** Erases the memory of a project deleted, or created on a number that a restored database gives again; what cannot be removed is logged. */
 export async function eraseProjectMemory(base: Base, uid: number, projectId: number): Promise<void> {
   await bestEffort("[memory] project memory erase", async () => {
-    await supprimerEntreeSous(
+    await deleteEntryUnder(
       scopeFolder(await dossierMemoire(await nomDuCompte(base, uid)), projectScope(projectId)),
     );
   });
@@ -389,7 +389,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           return etatMemoire(base, uid, await nomDuCompte(base, uid), await scopeOf(base, uid, req));
         },
       },
@@ -399,7 +399,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const kind = pathKind(req);
           if (kind !== "user" && kind !== "memory") throw new HttpError(404, "magasin inconnu");
           const username = await nomDuCompte(base, uid);
@@ -478,7 +478,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const { limit } = parseParams(req, { query: { limit: intParam().default(50) } }).query;
           const username = await nomDuCompte(base, uid);
           const lim = Math.max(1, Math.min(1000, limit));
@@ -492,7 +492,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const scope = await scopeOf(base, uid, req);
           const dossier = scopeFolder(await dossierMemoire(await nomDuCompte(base, uid)), scope);
           const removed: string[] = [];
@@ -525,7 +525,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const op = opValide(pathOp(req));
           const username = await nomDuCompte(base, uid);
           const { folder, rec } = await findWrite(await dossierMemoire(username), op);
@@ -538,7 +538,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const uid = utilisateur(req);
+          const uid = requestAccountId(req);
           const op = opValide(pathOp(req));
           const username = await nomDuCompte(base, uid);
           const { folder: dossier, rec } = await findWrite(await dossierMemoire(username), op);

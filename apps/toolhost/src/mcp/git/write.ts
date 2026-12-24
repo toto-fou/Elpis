@@ -3,11 +3,11 @@
 import type { Dict } from "@elpis/common";
 import { encodeUtf8Strict, warnThrottled } from "@elpis/common";
 import { AgentError, MAX_FILE, TOO_BIG } from "../../files";
-import type { ContenuHistorique } from "../../files";
+import type { HistoryContent } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
 import { avecFilCalcul } from "../../files/calcul-execution";
-import { Espace } from "../espace";
+import { Space } from "../space";
 import { avecVerrou, dansDossierGit, entreeChangee, modeEcrit, noterEcriture } from "../fs/acces";
 import { verifierRegexSure } from "../fs/edition";
 import { compilePattern, PatternError } from "../fs/pattern";
@@ -21,8 +21,8 @@ import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
 /** STRICT UTF-8 text, line endings kept; a non-UTF-8 file is never rewritten. */
-async function exactText(esp: Espace, rel: string): Promise<string> {
-  const raw = await bytesUnder(esp, rel, MAX_FILE_READ);
+async function exactText(space: Space, rel: string): Promise<string> {
+  const raw = await bytesUnder(space, rel, MAX_FILE_READ);
   try {
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(raw);
   } catch {
@@ -33,9 +33,9 @@ async function exactText(esp: Espace, rel: string): Promise<string> {
 }
 
 /** Content before a write, for the history: bytes, `null`, `TOO_BIG`. */
-async function contentBefore(esp: Espace, rel: string): Promise<ContenuHistorique> {
+async function contentBefore(space: Space, rel: string): Promise<HistoryContent> {
   try {
-    return (await esp.lire(rel, { maxBytes: MAX_FILE })).data;
+    return (await space.read(rel, { maxBytes: MAX_FILE })).data;
   } catch (e) {
     const code = e instanceof AgentError ? e.code : "";
     if (code === "too_large") return TOO_BIG;
@@ -46,12 +46,12 @@ async function contentBefore(esp: Espace, rel: string): Promise<ContenuHistoriqu
 }
 
 /** Atomic write under the shared file lock, mode of the replaced file kept; an agent refusal becomes a `ToolRefusal` carrying its code. */
-async function writeAtomic(esp: Espace, rel: string, data: Buffer): Promise<void> {
+async function writeAtomic(space: Space, rel: string, data: Buffer): Promise<void> {
   if (data.length > MAX_FILE_WRITE) throw new ToolRefusal(`too_large: ${data.length}B`);
   try {
-    await avecVerrou(esp, rel, async () => {
-      const mode = modeEcrit(await esp.stat(rel));
-      await esp.ecrire(rel, data, { parents: true, ...(mode === undefined ? {} : { mode }) });
+    await avecVerrou(space, rel, async () => {
+      const mode = modeEcrit(await space.stat(rel));
+      await space.write(rel, data, { parents: true, ...(mode === undefined ? {} : { mode }) });
     });
   } catch (e) {
     if (e instanceof AgentError) throw new ToolRefusal(e.code);
@@ -60,7 +60,7 @@ async function writeAtomic(esp: Espace, rel: string, data: Buffer): Promise<void
 }
 
 /** `files_changed` (/work path, hashes of the versions, ± lines); any failure gives nothing. */
-function filesChanged(rel: string, before: ContenuHistorique, after: Uint8Array): Dict {
+function filesChanged(rel: string, before: HistoryContent, after: Uint8Array): Dict {
   try {
     const entry = entreeChangee(rel, before === null ? "created" : "modified", before, after);
     const text = (b: Uint8Array): string => new TextDecoder("utf-8", { ignoreBOM: true }).decode(b);
@@ -75,11 +75,11 @@ function filesChanged(rel: string, before: ContenuHistorique, after: Uint8Array)
 
 /** Writes, then notes the write in the account's session history (resolved account id, never 0 on the host). */
 async function writeAndNote(c: GitAccount, rel: string, content: string): Promise<Dict> {
-  const esp = new Espace(c.space.racine, await c.uid(), c.space.agent);
-  const before = await contentBefore(esp, rel);
+  const space = new Space(c.space.racine, await c.uid(), c.space.agent);
+  const before = await contentBefore(space, rel);
   const after = encodeUtf8Strict(content);
-  await writeAtomic(esp, rel, after);
-  await noterEcriture(esp, rel, before, after);
+  await writeAtomic(space, rel, after);
+  await noterEcriture(space, rel, before, after);
   return filesChanged(rel, before, after);
 }
 

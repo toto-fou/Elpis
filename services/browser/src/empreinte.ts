@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { verifierEmpreinteBundle } from "@elpis/common/empreinte";
 
-const dossier = import.meta.dirname;
-process.exitCode = verifierEmpreinteBundle(dossier, path.resolve(dossier, "..", "..", ".."), (ligne) => {
-  process.stdout.write(`${ligne}\n`);
+const folder = import.meta.dirname;
+process.exitCode = verifierEmpreinteBundle(folder, path.resolve(folder, "..", "..", ".."), (line) => {
+  process.stdout.write(`${line}\n`);
 });

@@ -58,7 +58,7 @@ CLOUD_PROVIDERS = ["anthropic", "openai", "mistral", "groq", "openrouter",
                    "deepseek", "moonshot"]
 ENGINES = {"llamacpp": "llama.cpp", "vllm": "vLLM", "sglang": "SGLang",
            "generic": "autre serveur OpenAI-compatible (Ollama, LM Studio, TGI…)"}
-# Alias de llama.engine, ceux de ALIAS_MOTEUR_LLAMA (packages/config/src/reglages.ts) ; toute autre valeur vaut generic.
+# Alias de llama.engine, ceux de ALIAS_MOTEUR_LLAMA (packages/config/src/settings.ts) ; toute autre valeur vaut generic.
 ENGINE_ALIASES = {"": "llamacpp", "llamacpp": "llamacpp", "llama.cpp": "llamacpp", "llama-cpp": "llamacpp",
                   "llama_cpp": "llamacpp", "llama": "llamacpp", "vllm": "vllm", "sglang": "sglang",
                   "generic": "generic", "openai": "generic", "openai_compat": "generic",
@@ -237,8 +237,8 @@ def _lire_racine(p: Path) -> str:
     d = _droits()
     dossier, nom = _cible_racine(p)
     try:
-        dfd = d.ouvrir_dossier(d._net(dossier))
-    except d.Refus as e:
+        dfd = d.open_folder(d._clean(dossier))
+    except d.Refusal as e:
         raise PermissionError(errno.EPERM, str(e), dossier) from None
     try:
         fd = os.open(nom, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dfd)
@@ -260,17 +260,17 @@ def _ecrire_racine(p: Path, content: str, mode: Optional[int]) -> None:
     dossier, nom = _cible_racine(p)
     try:
         try:
-            dfd = d.ouvrir_dossier(d._net(dossier))
+            dfd = d.open_folder(d._clean(dossier))
         except FileNotFoundError:
-            parent = d.ouvrir_dossier(d._net(os.path.dirname(dossier) or "/"))
+            parent = d.open_folder(d._clean(os.path.dirname(dossier) or "/"))
             try:
                 st_p = os.fstat(parent)
                 os.mkdir(os.path.basename(dossier), 0o700, dir_fd=parent)
                 os.chown(os.path.basename(dossier), st_p.st_uid, st_p.st_gid, dir_fd=parent, follow_symlinks=False)
             finally:
                 os.close(parent)
-            dfd = d.ouvrir_dossier(d._net(dossier))
-    except d.Refus as e:
+            dfd = d.open_folder(d._clean(dossier))
+    except d.Refusal as e:
         raise PermissionError(errno.EPERM, str(e), dossier) from None
     try:
         try:
@@ -1175,7 +1175,7 @@ def keep_sqlite_after_failed_transfer(cfg: Dict[str, Any]) -> None:
          "(rapport : user_db/db-transfer-report.json).")
 
 
-# Valeurs d'exemple que le core ignore (WEAK_SESSION_SECRETS de packages/config/src/reglages.ts).
+# Valeurs d'exemple que le core ignore (WEAK_SESSION_SECRETS de packages/config/src/settings.ts).
 WEAK_SESSION_SECRETS = {"mysecretsessiontomodify", "changeme", "secret", "session_secret"}
 
 

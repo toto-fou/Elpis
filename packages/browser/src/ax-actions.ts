@@ -6,9 +6,9 @@ import { ciLike } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 
 import { axEdgeRowSchema, axSearchRowSchema } from "./ax-rows-schema";
-import { log, normalizeUrl, texte, topSelecteurs, verrouAx } from "./ax";
-import type { Selecteur } from "./ax";
-import { echapperDsl } from "./client";
+import { log, normalizeUrl, texte, topSelecteurs, axLock } from "./ax";
+import type { Selector } from "./ax";
+import { escapeDsl } from "./client";
 import type { InspectedNodes } from "./client";
 import { parseAncestors, parsePageState } from "./service-reply-schema";
 
@@ -158,7 +158,7 @@ export async function recordAction(b: Base, a: Action): Promise<"saved" | "stale
     }
     const nom = safeSlice(a.name, 0, 200);
     const ancestors = a.ancestors === undefined || a.ancestors === null ? [] : parseAncestors(a.ancestors);
-    return await verrouAx.avec(() =>
+    return await axLock.avec(() =>
       b.transaction(async (x) => {
         if (!ok) {
           const existant = await x.get(
@@ -230,7 +230,7 @@ export async function recordInspection(
   const complete = presents.complete;
   for (const n of presents.nodes) if (n.role) cles.add(nodeKey(n.role, n.name));
   try {
-    return await verrouAx.avec(() =>
+    return await axLock.avec(() =>
       b.transaction(async (x) => {
         const perimes = await x.all<{ id: number; node_key: string }>(
           "SELECT id, node_key FROM ax_nodes WHERE site=? AND path=? AND stale=1 AND node_type='element'",
@@ -305,15 +305,15 @@ function navigationDirecte(role: string, nom: string): boolean {
 }
 
 /** Cible DSL de pw_act tirée du meilleur sélecteur d'une étape (`role=…|name=…`, `label=…`, `css=…`…), `null` sinon. */
-function cibleDsl(sel: Selecteur): string | null {
+function cibleDsl(sel: Selector): string | null {
   if (sel.strategy === "role_name") {
     const i = sel.value.indexOf("|");
     const role = i < 0 ? sel.value : sel.value.slice(0, i);
     const nom = i < 0 ? "" : sel.value.slice(i + 1);
-    return nom ? `role=${role}|name=${echapperDsl(nom)}` : `role=${role}`;
+    return nom ? `role=${role}|name=${escapeDsl(nom)}` : `role=${role}`;
   }
   return ["text", "label", "placeholder", "test_id", "css", "xpath"].includes(sel.strategy)
-    ? `${sel.strategy}=${echapperDsl(sel.value)}`
+    ? `${sel.strategy}=${escapeDsl(sel.value)}`
     : null;
 }
 
@@ -372,7 +372,7 @@ export async function findPath(
     chaineAretes.reverse();
     const steps: Dict[] = [];
     for (const a of chaineAretes) {
-      const sels: Selecteur[] = await topSelecteurs(x, a.action_node_id, 1);
+      const sels: Selector[] = await topSelecteurs(x, a.action_node_id, 1);
       steps.push({
         from: a.from,
         to: a.to,

@@ -34,8 +34,8 @@ import {
   parseTags,
   parseValue,
   partiesRelatives,
-  racineSkillsApprises,
-  racineSkillsGlobale,
+  learnedSkillsRoot,
+  globalSkillsRoot,
   rglob,
   rglobTrie,
   rmtree,
@@ -48,7 +48,7 @@ import {
   strFrontmatter,
   validateFrontmatter,
   veriteFrontmatter,
-  verrouEcriture,
+  writeLock,
 } from "@elpis/skills";
 import type { Frontmatter, ValeurFrontmatter } from "@elpis/skills";
 
@@ -58,17 +58,17 @@ import { pousserMiroir } from "./miroir-distant";
 import { comptesSkills } from "./ports";
 
 export {
-  avecVerrouEcriture,
+  withWriteLock,
   discoverSkills,
   discoverSkillsBySource,
   invalidateSkillsScanCache,
   parseTags,
-  racineSkillsApprises,
-  racineSkillsGlobale,
+  learnedSkillsRoot,
+  globalSkillsRoot,
   SCAN_CACHE_TTL_S,
   SkillSpec,
   slugifyName,
-  verrouEcriture,
+  writeLock,
 } from "@elpis/skills";
 
 const log = (): ReturnType<typeof journal> => journal("skills");
@@ -427,7 +427,7 @@ async function globalNameExists(name: string): Promise<boolean> {
 
 /** Global skill by ident with its origin: the instance library copy, else the shipped one. */
 export async function findGlobalEntry(ident: string): Promise<SkillSpec | null> {
-  const instance = await trouverEntree(racineSkillsGlobale(), "global", ident, ["learned"]);
+  const instance = await trouverEntree(globalSkillsRoot(), "global", ident, ["learned"]);
   const shipped = await findShippedEntry(ident);
   if (instance !== null)
     return new SkillSpec({ ...instance, origin: shipped?.id === instance.id ? "modified" : "instance" });
@@ -436,7 +436,7 @@ export async function findGlobalEntry(ident: string): Promise<SkillSpec | null> 
 
 /** Skill LEARNED par ident (`_find_learned_entry`). */
 export function findLearnedEntry(ident: string): Promise<SkillSpec | null> {
-  return trouverEntree(racineSkillsApprises(), "learned", ident);
+  return trouverEntree(learnedSkillsRoot(), "learned", ident);
 }
 
 /** Skill PERSO par ident (`find_user_entry`). */
@@ -464,7 +464,7 @@ async function purgerEntreesSlug(
 ): Promise<void> {
   if (!(await estDossier(racine))) return;
   const garderReel = realpathLenient(garder);
-  const apprises = exclureApprises ? realpathLenient(racineSkillsApprises()) : null;
+  const apprises = exclureApprises ? realpathLenient(learnedSkillsRoot()) : null;
   for (const p of await rglobTrie(racine, (n) => n === `${slug}.md`)) {
     if (!(await estFichier(p)) || dansApprises(p, apprises)) continue;
     if (realpathLenient(p) === garderReel) continue;
@@ -483,7 +483,7 @@ async function purgerEntreesSlug(
 /** `_delete_slug_copies` : toutes les copies `<slug>.md` (hors `learned` si demandé). */
 async function supprimerCopiesSlug(racine: string, slug: string, exclureApprises = false): Promise<boolean> {
   if (!(await estDossier(racine))) return false;
-  const apprises = exclureApprises ? realpathLenient(racineSkillsApprises()) : null;
+  const apprises = exclureApprises ? realpathLenient(learnedSkillsRoot()) : null;
   let supprime = false;
   for (const p of await rglobTrie(racine, (n) => n === `${slug}.md`)) {
     if (!(await estFichier(p)) || dansApprises(p, apprises)) continue;
@@ -526,7 +526,7 @@ async function supprimerEntreesSlug(
   const slug = slugifyName(id);
   if (!slug) return false;
   let supprime = await supprimerCopiesSlug(racine, slug, exclureApprises);
-  const apprises = exclureApprises ? realpathLenient(racineSkillsApprises()) : null;
+  const apprises = exclureApprises ? realpathLenient(learnedSkillsRoot()) : null;
   const racineReelle = realpathLenient(racine);
   for (const sm of await rglobTrie(racine, (n) => n === "SKILL.md")) {
     const d = path.posix.dirname(sm);
@@ -655,13 +655,13 @@ export async function saveLearnedSkill(
   options: OptionsSauvegarde = {},
 ): Promise<string> {
   const [slug, desc, corps, etiquettes] = preparerChamps(name, description, body, tags);
-  const dest = await verrouEcriture.avec(async () => {
+  const dest = await writeLock.avec(async () => {
     if (await globalNameExists(slug))
       throw new SkillSaveError(
         `un skill global '${slug}' existe déjà — édite-le directement ou choisis un autre name (les learned ne peuvent pas masquer un skill curé)`,
         `a global skill '${slug}' already exists: edit it directly or choose another name (learned skills cannot shadow a curated skill)`,
       );
-    return enregistrerEntree(racineSkillsApprises(), "learned", slug, desc, corps, etiquettes, domain, {
+    return enregistrerEntree(learnedSkillsRoot(), "learned", slug, desc, corps, etiquettes, domain, {
       prevName: options.prevName,
       interdireApprises: true,
     });
@@ -674,7 +674,7 @@ export async function saveLearnedSkill(
 export async function promoteLearnedSkill(name: string): Promise<string> {
   const slug = slugifyName(name);
   if (!slug) throw new SkillSaveError("name invalide");
-  const dest = await verrouEcriture.avec(async () => {
+  const dest = await writeLock.avec(async () => {
     const spec = await findLearnedEntry(name);
     if (spec === null) throw new SkillSaveError(`skill learned introuvable : ${slug}`);
     if (spec.depth > 0)
@@ -684,10 +684,10 @@ export async function promoteLearnedSkill(name: string): Promise<string> {
     if (await globalNameExists(spec.name))
       throw new SkillSaveError(`un skill global '${spec.name}' existe déjà — résous le conflit à la main`);
     const src = spec.skillDir ?? spec.path ?? "";
-    const rel = partiesRelatives(src, racineSkillsApprises());
+    const rel = partiesRelatives(src, learnedSkillsRoot());
     if (rel === null) throw new SkillSaveError(`'${spec.id}' est hors du dossier des skills appris`);
     const relatif = rel.join("/") || ".";
-    const cible = path.posix.join(racineSkillsGlobale(), relatif);
+    const cible = path.posix.join(globalSkillsRoot(), relatif);
     if (await existe(cible))
       throw new SkillSaveError(`'${relatif}' existe déjà côté global — résous le conflit à la main`);
     await mkdir(path.posix.dirname(cible), { recursive: true });
@@ -709,7 +709,7 @@ export async function saveUserSkill(
   domain: string | null = null,
   options: OptionsSauvegarde = {},
 ): Promise<string> {
-  const dest = await verrouEcriture.avec(() =>
+  const dest = await writeLock.avec(() =>
     enregistrerEntree(userSkillsDir, "user", name, description, body, tags, domain, {
       prevName: options.prevName,
     }),
@@ -720,7 +720,7 @@ export async function saveUserSkill(
 
 /** Deletes a personal skill (qualified id: that sub-skill only; slug: all its copies) with the kept versions of what it deleted: a delete from the interface is final. */
 export async function deleteUserSkill(userSkillsDir: string, name: string): Promise<boolean> {
-  const supprime = await verrouEcriture.avec(async () => {
+  const supprime = await writeLock.avec(async () => {
     const cible = name.includes("/") ? await trouverEntree(userSkillsDir, "user", name) : null;
     if (!(await supprimerEntreesSlug(userSkillsDir, "user", name))) return false;
     const zips =
@@ -751,8 +751,8 @@ export async function saveGlobalSkill(
   domain: string | null = null,
   options: OptionsSauvegarde = {},
 ): Promise<string> {
-  const dest = await verrouEcriture.avec(() =>
-    enregistrerEntree(racineSkillsGlobale(), "global", name, description, body, tags, domain, {
+  const dest = await writeLock.avec(() =>
+    enregistrerEntree(globalSkillsRoot(), "global", name, description, body, tags, domain, {
       prevName: options.prevName,
       exclureApprises: true,
       interdireApprises: true,
@@ -764,17 +764,15 @@ export async function saveGlobalSkill(
 
 /** Rejette un learned non promu. */
 export async function deleteLearnedSkill(name: string): Promise<boolean> {
-  const supprime = await verrouEcriture.avec(() =>
-    supprimerEntreesSlug(racineSkillsApprises(), "learned", name),
-  );
+  const supprime = await writeLock.avec(() => supprimerEntreesSlug(learnedSkillsRoot(), "learned", name));
   if (supprime) log().info(`learned skill deleted: ${name}`);
   return supprime;
 }
 
 /** Deletes the instance copy of a global skill (never under `learned/`); a shipped skill without one is refused. */
 export async function deleteGlobalSkill(name: string): Promise<boolean> {
-  const supprime = await verrouEcriture.avec(async () => {
-    if (await supprimerEntreesSlug(racineSkillsGlobale(), "global", name, true)) return true;
+  const supprime = await writeLock.avec(async () => {
+    if (await supprimerEntreesSlug(globalSkillsRoot(), "global", name, true)) return true;
     if ((await findShippedEntry(name)) === null) return false;
     throw new SkillSaveError(
       "skill livré avec l'application : il ne peut pas être supprimé",
@@ -796,7 +794,7 @@ export async function ensureUserSkillsStore(
   try {
     const ancien = sandboxDir && groupeDonnees() === null ? path.posix.join(sandboxDir, "skills") : null;
     if (ancien !== null && !(await existe(store)) && (await estDossier(ancien))) {
-      await verrouEcriture.avec(async () => {
+      await writeLock.avec(async () => {
         if (!(await existe(store)) && (await estDossier(ancien))) {
           await mkdir(path.posix.dirname(store), { recursive: true });
           await deplacer(ancien, store);
@@ -822,7 +820,7 @@ export async function syncUserSkillsMirror(
   const store = storeDir || null;
   const tmp = path.posix.join(sandboxDir, ".skills-mirror.tmp");
   try {
-    await verrouEcriture.avec(async () => {
+    await writeLock.avec(async () => {
       await rmtree(tmp, true);
       if (store !== null && (await estDossier(store)) && (await readdir(store)).length > 0) {
         await copytree(store, tmp);
@@ -1323,7 +1321,7 @@ export async function installSkillZip(
     dossiersSkills.some((d) => arc === `${d}/SKILL.md` || arc.startsWith(`${d}/`)),
   );
   const racineReelle = realpathLenient(destRoot);
-  await verrouEcriture.avec(async () => {
+  await writeLock.avec(async () => {
     const cibles: [string, string][] = [];
     for (const r of [...new Set(dossiersSkills.map((d) => d.split("/")[0] ?? ""))].sort()) {
       const cible = realpathLenient(path.posix.join(racineReelle, r));

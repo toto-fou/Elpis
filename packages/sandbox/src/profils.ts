@@ -17,7 +17,7 @@ import { configFile, UNREADABLE } from "@elpis/config";
 import type { ExecutorsSection, NetworkProfileEntry } from "@elpis/config";
 
 import { pinnedAddressesSchema } from "./docker-inspect-schema";
-import { argsRunPermis } from "./options-run";
+import { allowedRunArgs } from "./run-options";
 
 /** Console rules (POST /api/admin/executors); `[a-zA-Z]` keeps the ASCII case-insensitive match. */
 export const PROFILE_ID_RE = /^[a-z0-9_-]+$/u;
@@ -260,9 +260,9 @@ export function networkProfileFrom(
 
 /** Options `docker run` de l'administrateur : celles hors de la liste permise sont retirées et signalées (config.json édité à la main). */
 function optionsPermises(args: readonly string[], avertir: Avertir): string[] {
-  const { gardes, refus } = argsRunPermis(args.filter((x) => trimWhiteSpace(x) !== ""));
-  for (const r of refus) avertir(`executors.extra_run_args : ${r} ignoré`);
-  return gardes;
+  const { allowed, refused } = allowedRunArgs(args.filter((x) => trimWhiteSpace(x) !== ""));
+  for (const r of refused) avertir(`executors.extra_run_args : ${r} ignoré`);
+  return allowed;
 }
 
 /** `uid:gid` numérique des commandes du compte ; toute autre forme, ou root quand sudo est refusé, revient à l'utilisateur de l'image avec un avertissement. */

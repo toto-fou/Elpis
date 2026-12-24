@@ -3,24 +3,24 @@
 import { adresseIpOuNul, hostname, port, texteIp, urlsplit, warnThrottled } from "@elpis/common";
 import type { AdresseIp } from "@elpis/common";
 import {
-  adresseCritique,
+  criticalAddress,
   blockRemoteUrlReason,
   hostAddressesRecent,
-  resoudreSysteme,
+  resolveSystem,
   surLaMachine,
 } from "@elpis/security";
-import type { HoteMachine, Resolveur } from "@elpis/security";
+import type { HoteMachine, Resolver } from "@elpis/security";
 
-let forbidden: (ip: AdresseIp) => boolean = adresseCritique;
+let forbidden: (ip: AdresseIp) => boolean = criticalAddress;
 
 /** Survey of the machine whose container networks are refused (adjustable by the tests). */
 export const gitGuardSettings: { machine: () => Promise<HoteMachine> } = {
   machine: () => hostAddressesRecent(),
 };
 
-/** Addresses refused even for a registered host; `null` restores `adresseCritique` (tests only). */
+/** Addresses refused even for a registered host; `null` restores `criticalAddress` (tests only). */
 export function setForbiddenAddresses(policy: ((ip: AdresseIp) => boolean) | null): void {
-  forbidden = policy ?? adresseCritique;
+  forbidden = policy ?? criticalAddress;
 }
 
 interface GitGuardOptions {
@@ -28,20 +28,20 @@ interface GitGuardOptions {
   readonly allowHosts: Iterable<string>;
   /** LAN allowed, only critical addresses refused (agent tools). */
   readonly criticalOnly?: boolean;
-  readonly resoudre?: Resolveur;
+  readonly resolve?: Resolver;
 }
 
 interface GitVerdict {
-  readonly motif: string | null;
+  readonly reason: string | null;
   /** Validated addresses of the host name, to reuse for the connection; `null` for a literal IP or a refusal. */
-  readonly adresses: readonly string[] | null;
+  readonly addresses: readonly string[] | null;
 }
 
-const UNRESOLVED: GitVerdict = { motif: "unresolvable_host", adresses: null };
+const UNRESOLVED: GitVerdict = { reason: "unresolvable_host", addresses: null };
 
 /** `blockRemoteUrlReason` then loopback, link-local and container networks refused for every host; a single resolution, kept; no readable address: `unresolvable_host`. */
 export async function gitGuard(url: string, options: GitGuardOptions): Promise<GitVerdict> {
-  const resolve: Resolveur = options.resoudre ?? resoudreSysteme;
+  const resolve: Resolver = options.resolve ?? resolveSystem;
   const machine = await gitGuardSettings.machine();
   const refused = (ip: AdresseIp): boolean => forbidden(ip) || surLaMachine(ip, machine).conteneurs;
   const seen: { addresses: string[] | null } = { addresses: null };
@@ -51,11 +51,11 @@ export async function gitGuard(url: string, options: GitGuardOptions): Promise<G
     criticalOnly: options.criticalOnly === true,
     resoudre: async (h, p) => (seen.addresses = await resolve(h, p)),
   });
-  if (reason) return { motif: reason, adresses: null };
+  if (reason) return { reason, addresses: null };
   const p = urlsplit(url);
   const literal = adresseIpOuNul((hostname(p) ?? "").toLowerCase());
   if (literal !== null)
-    return { motif: refused(literal) ? `blocked_ip (${texteIp(literal)})` : null, adresses: null };
+    return { reason: refused(literal) ? `blocked_ip (${texteIp(literal)})` : null, addresses: null };
   if (seen.addresses === null) {
     try {
       seen.addresses = await resolve((hostname(p) ?? "").toLowerCase(), port(p) || null);
@@ -68,8 +68,8 @@ export async function gitGuard(url: string, options: GitGuardOptions): Promise<G
   for (const raw of seen.addresses) {
     const ip = adresseIpOuNul(raw);
     if (ip === null) continue;
-    if (refused(ip)) return { motif: `resolves_to_blocked (${texteIp(ip)})`, adresses: null };
+    if (refused(ip)) return { reason: `resolves_to_blocked (${texteIp(ip)})`, addresses: null };
     if (!addresses.includes(raw)) addresses.push(raw);
   }
-  return addresses.length ? { motif: null, adresses: addresses } : UNRESOLVED;
+  return addresses.length ? { reason: null, addresses } : UNRESOLVED;
 }

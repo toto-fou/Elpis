@@ -4,7 +4,7 @@ import { estDict } from "@elpis/common";
 import { getPy, pyJsonLoads, rstripPy, stripPy, strPy, veritePy } from "@elpis/common/legacy";
 import type { Dict } from "@elpis/common";
 import { config, getDesktopTargets, reloadDesktopConfigFromDisk } from "@elpis/config";
-import type { CibleDesktop } from "@elpis/config";
+import type { DesktopTarget } from "@elpis/config";
 import { Agent, request } from "undici";
 
 import { agentUtilisateur, err } from "./ports";
@@ -19,7 +19,7 @@ import {
 } from "./requetes";
 import { getActiveTarget } from "./session";
 
-export type Cible = CibleDesktop;
+export type Cible = DesktopTarget;
 
 /** Comptes vus du bureau (`get_user` : administrateur ?) ; absent, personne n'est administrateur (le `except` de Python). */
 export interface ComptesBureau {

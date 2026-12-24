@@ -129,7 +129,6 @@ describe("mcpTestSummary / mcpFormErrors", () => {
     busy: false,
     ok: null,
     msg: "",
-    tools: 0,
     ms: 0,
     names: [],
     ...e,
@@ -137,8 +136,11 @@ describe("mcpTestSummary / mcpFormErrors", () => {
   it("reports the state of the last test, short or long", () => {
     expect(mcpTestSummary(undefined)).toEqual({ kind: "none", text: "Non testé" });
     expect(mcpTestSummary(t({ busy: true }))).toEqual({ kind: "busy", text: "Test…" });
-    expect(mcpTestSummary(t({ ok: true, tools: 1, ms: 9 }))).toEqual({ kind: "ok", text: "1 outil" });
-    expect(mcpTestSummary(t({ ok: true, tools: 14, ms: 62 }), true).text).toBe("14 outils · 62 ms");
+    expect(mcpTestSummary(t({ ok: true, ms: 9, names: ["a"] }))).toEqual({ kind: "ok", text: "1 outil" });
+    expect(
+      mcpTestSummary(t({ ok: true, ms: 62, names: Array.from({ length: 14 }, (_, i) => `tool_${i}`) }), true)
+        .text,
+    ).toBe("14 outils · 62 ms");
     expect(mcpTestSummary(t({ ok: false, msg: "401" }))).toEqual({ kind: "err", text: "Échec" });
     expect(mcpTestSummary(t({ ok: false, msg: "401" }), true).text).toBe("Échec · 401");
   });
@@ -256,7 +258,7 @@ describe("two-pane MCP manager", () => {
     expect(await R.mcpSave()).toBe(false);
     expect(R.mcpErrors.value).toMatchObject({ name: "Nom requis" });
     expect(calls.filter((a) => a.method === "PUT")).toEqual([]);
-    R.mcpClearError("name");
+    R.mcpSetName("Wiki");
     expect(R.mcpErrors.value["name"]).toBeUndefined();
   });
 
@@ -265,11 +267,11 @@ describe("two-pane MCP manager", () => {
     R.mcpNew();
     Object.assign(R.mcpForm.value ?? {}, { name: "Wiki", url: "http://wiki.lan/mcp" });
     await R.mcpRunTest();
-    expect(R.mcpTests.value["new"]).toMatchObject({ ok: true, tools: 2, ms: 42 });
+    expect(R.mcpTests.value["new"]).toMatchObject({ ok: true, ms: 42, names: ["a", "b"] });
     expect(await R.mcpSave()).toBe(true);
     const id = settings.value.mcp_servers?.at(-1)?.id ?? "";
     expect(R.mcpSel.value).toBe("p:" + id);
-    expect(R.mcpTests.value[id]).toMatchObject({ ok: true, tools: 2 });
+    expect(R.mcpTests.value[id]).toMatchObject({ ok: true, names: ["a", "b"] });
     expect(R.mcpFlash.value).toBe("Ajouté");
     if (R.mcpForm.value) R.mcpForm.value.url = "http://bad";
     await R.mcpRunTest();
@@ -340,7 +342,7 @@ describe("two-pane MCP manager", () => {
     const id = settings.value.mcp_servers?.at(-1)?.id ?? "";
     release();
     await inFlight;
-    expect(R.mcpTests.value[id]).toMatchObject({ busy: false, ok: true, tools: 2 });
+    expect(R.mcpTests.value[id]).toMatchObject({ busy: false, ok: true, names: ["a", "b"] });
     expect(R.mcpTests.value["new"]).toBeUndefined();
   });
 

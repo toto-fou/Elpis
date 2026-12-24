@@ -4,7 +4,7 @@
 import { computed, nextTick, ref, watch } from "vue";
 
 import { useSettingsDomain } from "../../features/settings/domain";
-import { MCP_TEMPLATES, MCP_ICONS, mcpTypeLabel } from "../../features/settings/mcp";
+import { MCP_TEMPLATES, MCP_ICONS, NEW_KEY, mcpTypeLabel } from "../../features/settings/mcp";
 import { t } from "../../platform/i18n";
 import McpFields from "./McpFields.vue";
 import McpStatus from "./McpStatus.vue";
@@ -16,12 +16,8 @@ const shared = computed(() => f.value?.scope === "shared");
 const fresh = computed(() => !!f.value && !f.value.id);
 const editable = computed(() => !shared.value || admin.value);
 const modifiable = computed(() => editable.value && f.value?.type !== "stdio");
-const testKey = computed(() => f.value?.id || "new");
+const testKey = computed(() => f.value?.id || NEW_KEY);
 const test = computed(() => settings.mcpTests[testKey.value]);
-const sharedServer = computed(() =>
-  shared.value && f.value?.id ? settings.sharedMcpServers.find((s) => s.id === f.value?.id) : undefined,
-);
-const inactive = computed(() => !!sharedServer.value && !sharedServer.value.enabled);
 const verb = computed(() => (shared.value ? t("settings:mcp.detail.unpublish") : t("common:actions.delete")));
 const saveLabel = computed(() =>
   settings.mcpBusy
@@ -33,12 +29,7 @@ const saveLabel = computed(() =>
       : t("common:actions.save"),
 );
 const canSave = computed(() => settings.mcpDirty && !settings.mcpBusy);
-const canTest = computed(
-  () =>
-    !test.value?.busy &&
-    !!f.value?.url.trim() &&
-    !(settings.mcpPlaceholder && f.value.url.includes(settings.mcpPlaceholder)),
-);
+const canTest = computed(() => !test.value?.busy && !!f.value?.url.trim() && !settings.mcpPlaceholderLeft);
 // Result of the last test, shown beside Test once there is one.
 const result = computed(() =>
   modifiable.value && test.value && (test.value.busy || test.value.ok !== null) ? test.value : null,
@@ -86,8 +77,9 @@ function remove(): void {
 
 async function save(): Promise<void> {
   if (!canSave.value) return;
-  if (!(await settings.mcpSave()) && Object.keys(settings.mcpErrors).length)
-    void nextTick(() => root.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+  if (await settings.mcpSave()) return;
+  const field = ["url", "command", "name"].find((k) => settings.mcpErrors[k]);
+  if (field) void nextTick(() => root.value?.querySelector<HTMLElement>(`#mcp-${field}`)?.focus());
 }
 
 // Enter in a field saves, as in any form.
@@ -131,7 +123,7 @@ async function applyTemplate(key: string): Promise<void> {
                 <i v-if="shared" class="ph ph-users-three" aria-hidden="true"></i>
                 {{ shared ? t("settings:mcp.detail.shared") : t("settings:mcp.list.mine") }} ·
                 {{ mcpTypeLabel(f.type)
-                }}<template v-if="inactive"> · {{ t("settings:mcp.state.disabled") }}</template>
+                }}<template v-if="settings.mcpInactive"> · {{ t("settings:mcp.state.disabled") }}</template>
               </template>
             </p>
           </header>
@@ -185,7 +177,7 @@ async function applyTemplate(key: string): Promise<void> {
               >{{ t("settings:mcp.detail.published_by_admin") }}
             </p>
             <label
-              v-if="!inactive"
+              v-if="!settings.mcpInactive"
               class="inline-flex items-center gap-2.5 cursor-pointer text-[13px] text-slate-700"
             >
               <span class="relative inline-flex items-center">
@@ -264,6 +256,14 @@ async function applyTemplate(key: string): Promise<void> {
               ? t(shared ? "settings:mcp.detail.confirm_unpublish" : "settings:mcp.detail.confirm_delete")
               : verb
           }}
+        </button>
+        <button
+          v-if="settings.mcpConfirming"
+          type="button"
+          class="adm-btn adm-btn--quiet"
+          @click="settings.mcpCancelDelete()"
+        >
+          {{ t("common:actions.cancel") }}
         </button>
         <span v-if="settings.mcpConfirming" id="mcp-delete-question" class="sr-only">{{
           t(shared ? "settings:mcp.detail.confirm_shared" : "settings:mcp.detail.confirm_private", {

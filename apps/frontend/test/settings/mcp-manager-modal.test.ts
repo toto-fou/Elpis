@@ -57,7 +57,7 @@ const form = (o: Record<string, unknown> = {}) => ({
   enabled: true,
   ...o,
 });
-const passed = { busy: false, ok: true, msg: "", tools: 2, ms: 62, names: ["list_repos", "get_file"] };
+const passed = { busy: false, ok: true, msg: "", ms: 62, names: ["list_repos", "get_file"] };
 
 function mount(values: Record<string, unknown>): Record<string, unknown> {
   const domain = fakeDomain<Record<string, unknown>>({
@@ -74,6 +74,8 @@ function mount(values: Record<string, unknown>): Record<string, unknown> {
     mcpTests: { server_1: passed, server_2: { ...passed, ok: false, msg: "boom", names: [] } },
     mcpAuto: { name: false, type: false },
     mcpPlaceholder: "",
+    mcpPlaceholderLeft: false,
+    mcpInactive: false,
     mcpDirty: false,
     mcpGuard: null,
     mcpConfirming: false,
@@ -165,13 +167,13 @@ describe("two-pane MCP manager", () => {
 
   it("a refused test is read under the authentication, any other failure under the address", () => {
     mount({
-      mcpTests: { server_1: { busy: false, ok: false, msg: "HTTP 401", tools: 0, ms: 0, names: [] } },
+      mcpTests: { server_1: { busy: false, ok: false, msg: "HTTP 401", ms: 0, names: [] } },
     });
     expect(document.body.textContent).toContain("Le serveur refuse l'accès (HTTP 401) : vérifiez le secret.");
     app?.unmount();
     mount({
       mcpTests: {
-        server_1: { busy: false, ok: false, msg: "connexion refusée", tools: 0, ms: 0, names: [] },
+        server_1: { busy: false, ok: false, msg: "connexion refusée", ms: 0, names: [] },
       },
     });
     expect(document.body.textContent).toContain("Échec du test : connexion refusée");
@@ -183,6 +185,7 @@ describe("two-pane MCP manager", () => {
       mcpSel: "new",
       mcpForm: form({ id: "", name: "Jenkins", url: "https://VOTRE-JENKINS/mcp-server/sse", type: "sse" }),
       mcpPlaceholder: "VOTRE-JENKINS",
+      mcpPlaceholderLeft: true,
       mcpTests: {},
     });
     expect(document.body.textContent).toContain("Remplacez VOTRE-JENKINS par l'adresse de votre service.");
@@ -261,6 +264,34 @@ describe("two-pane MCP manager", () => {
     await new Promise((r) => setTimeout(r, 420));
     after?.click();
     expect(calls.map((c) => c[0])).toContain("mcpDelete");
+    expect(after?.nextElementSibling?.textContent?.trim()).toBe("Annuler");
+    button("Annuler")?.click();
+    expect(calls.map((c) => c[0])).toContain("mcpCancelDelete");
+  });
+
+  it("a refused save puts the cursor on the first field in error, in the order of the form", async () => {
+    const domain = mount({
+      mcpDirty: true,
+      mcpTests: { server_1: { busy: false, ok: false, msg: "boom", ms: 0, names: [] } },
+    });
+    domain["mcpSave"] = async () => {
+      domain["mcpErrors"] = { name: "Nom requis" };
+      return false;
+    };
+    button("Enregistrer")?.click();
+    await new Promise((r) => setTimeout(r, 0));
+    await nextTick();
+    expect(document.activeElement?.id).toBe("mcp-name");
+  });
+
+  it("a shared server the administrator turned off cannot be shown in the panel", () => {
+    mount({
+      mcpSel: "s:shared:3",
+      mcpForm: form({ scope: "shared", id: "shared:3", name: "Directory", enabled: false }),
+      mcpInactive: true,
+    });
+    expect(document.body.textContent).not.toContain("Afficher dans le panneau MCP");
+    expect(document.body.textContent).toContain("Actif pour tous");
   });
 
   for (const [role, expected] of [

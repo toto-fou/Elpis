@@ -4,7 +4,7 @@
 import { computed, nextTick, ref, watch } from "vue";
 
 import { useSettingsDomain } from "../../features/settings/domain";
-import { mcpTypeLabel } from "../../features/settings/mcp";
+import { NEW_KEY, mcpTypeLabel } from "../../features/settings/mcp";
 import { t } from "../../platform/i18n";
 import type { TextKey } from "../../platform/i18n";
 
@@ -54,11 +54,8 @@ const secretError = computed(() => {
       : "settings:mcp.fields.secret_reenter",
   );
 });
-const placeholderLeft = computed(
-  () => !!settings.mcpPlaceholder && !!f.value?.url.includes(settings.mcpPlaceholder),
-);
 // A failed test is read under the field it points to: a refusal under the authentication, anything else under the address.
-const test = computed(() => settings.mcpTests[f.value?.id || "new"]);
+const test = computed(() => settings.mcpTests[f.value?.id || NEW_KEY]);
 const refused = computed(() => test.value?.ok === false && /\b40[13]\b/.test(test.value.msg));
 const testFailure = computed(() => (test.value?.ok === false && !refused.value ? test.value.msg : ""));
 const otherType = computed(() => (f.value?.type === "sse" ? "http" : "sse"));
@@ -77,15 +74,17 @@ watch(
     pairsOpen.value = false;
   },
 );
-const pairsShown = computed(() => pairsOpen.value || !!f.value?.[listKey.value].length);
+const pairs = computed(() => f.value?.[listKey.value] ?? []);
+const pairsShown = computed(() => pairsOpen.value || !!pairs.value.length);
 const root = ref<HTMLElement | null>(null);
 async function openPairs(): Promise<void> {
   pairsOpen.value = true;
-  if (!f.value?.[listKey.value].length) settings.mcpAddPair(f.value, listKey.value);
+  settings.mcpAddPair(f.value, listKey.value);
   await nextTick();
   root.value?.querySelector<HTMLInputElement>("[data-mcp-pair] input")?.focus();
 }
 const value = (e: Event): string => (e.target as HTMLInputElement).value;
+const ROW = "grid sm:grid-cols-[120px_minmax(0,1fr)] gap-x-4 gap-y-1.5";
 </script>
 
 <template>
@@ -99,7 +98,7 @@ const value = (e: Event): string => (e.target as HTMLInputElement).value;
     </p>
 
     <div class="flex flex-col gap-3">
-      <div class="grid sm:grid-cols-[120px_minmax(0,1fr)] items-start gap-x-4 gap-y-1.5">
+      <div :class="ROW" class="items-start">
         <label :for="local ? 'mcp-command' : 'mcp-url'" class="text-[13px] text-slate-500 sm:pt-1.5">{{
           local ? t("settings:mcp.fields.command") : t("settings:mcp.fields.address")
         }}</label>
@@ -119,8 +118,10 @@ const value = (e: Event): string => (e.target as HTMLInputElement).value;
             class="elpis-mcp-champ font-mono"
             :placeholder="t('settings:mcp.fields.address_placeholder')"
             autocomplete="off"
-            :aria-invalid="settings.mcpErrors.url || placeholderLeft || testFailure ? 'true' : undefined"
-            :aria-describedby="local ? undefined : 'mcp-url-note'"
+            :aria-invalid="
+              settings.mcpErrors.url || settings.mcpPlaceholderLeft || testFailure ? 'true' : undefined
+            "
+            aria-describedby="mcp-url-note"
             @input="settings.mcpSetUrl(value($event))"
           />
           <p
@@ -131,7 +132,7 @@ const value = (e: Event): string => (e.target as HTMLInputElement).value;
             {{ settings.mcpErrors.url || settings.mcpErrors.command }}
           </p>
           <p
-            v-else-if="placeholderLeft"
+            v-else-if="settings.mcpPlaceholderLeft"
             id="mcp-url-note"
             class="flex items-center gap-1.5 text-xs font-medium text-amber-700"
           >
@@ -158,7 +159,7 @@ const value = (e: Event): string => (e.target as HTMLInputElement).value;
         </div>
       </div>
 
-      <div class="grid sm:grid-cols-[120px_minmax(0,1fr)] items-start gap-x-4 gap-y-1.5">
+      <div :class="ROW" class="items-start">
         <label for="mcp-name" class="text-[13px] text-slate-500 sm:pt-1.5">{{
           t("settings:mcp.fields.name")
         }}</label>
@@ -182,10 +183,7 @@ const value = (e: Event): string => (e.target as HTMLInputElement).value;
         </div>
       </div>
 
-      <div
-        v-if="fresh && admin"
-        class="grid sm:grid-cols-[120px_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5"
-      >
+      <div v-if="fresh && admin" :class="ROW" class="items-center">
         <span id="mcp-scope-label" class="text-[13px] text-slate-500">{{
           t("settings:mcp.fields.scope")
         }}</span>
@@ -206,7 +204,7 @@ const value = (e: Event): string => (e.target as HTMLInputElement).value;
       </div>
     </div>
 
-    <div v-if="!local" class="grid sm:grid-cols-[120px_minmax(0,1fr)] items-start gap-x-4 gap-y-1.5">
+    <div v-if="!local" :class="ROW" class="items-start">
       <label for="mcp-auth" class="text-[13px] text-slate-500 sm:pt-1.5">{{
         t("settings:mcp.fields.auth")
       }}</label>
@@ -249,13 +247,13 @@ const value = (e: Event): string => (e.target as HTMLInputElement).value;
       </div>
     </div>
 
-    <div v-if="pairsShown" class="grid sm:grid-cols-[120px_minmax(0,1fr)] items-start gap-x-4 gap-y-1.5">
+    <div v-if="pairsShown" :class="ROW" class="items-start">
       <span class="text-[13px] text-slate-500 sm:pt-1.5">{{
         local ? t("settings:mcp.fields.variables") : t("settings:mcp.fields.headers")
       }}</span>
       <div class="flex flex-col gap-2 min-w-0">
         <div
-          v-for="(p, i) in f[listKey]"
+          v-for="(p, i) in pairs"
           :key="listKey + i"
           data-mcp-pair
           class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_2rem] gap-2 items-center"
@@ -322,7 +320,10 @@ const value = (e: Event): string => (e.target as HTMLInputElement).value;
     </div>
 
     <div class="flex flex-col items-start gap-2.5 sm:pl-[136px]">
-      <label v-if="f.id" class="inline-flex items-center gap-2.5 cursor-pointer text-[13px] text-slate-700">
+      <label
+        v-if="f.id && !settings.mcpInactive"
+        class="inline-flex items-center gap-2.5 cursor-pointer text-[13px] text-slate-700"
+      >
         <span class="relative inline-flex items-center">
           <input type="checkbox" class="sr-only peer" :checked="pinned" @change="settings.mcpTogglePanel()" />
           <span class="set-switch-track block peer-checked:bg-blue-600 peer-checked:border-blue-600"></span>

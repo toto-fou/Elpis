@@ -25,7 +25,7 @@ const FLASH_MS = 1600;
 
 type McpScope = "personal" | "shared";
 /** Selection key of a server not saved yet. */
-const NEW_KEY = "new";
+export const NEW_KEY = "new";
 
 /** Single form for the detail: a personal or published server, `id` empty for a new one. */
 interface McpForm {
@@ -60,11 +60,12 @@ export interface McpTestState {
   busy: boolean;
   ok: boolean | null;
   msg: string;
-  tools: number;
   ms: number;
   /** Names of the tools the last successful test listed. */
   names: string[];
 }
+
+const failed = (msg: string): McpTestState => ({ busy: false, ok: false, msg, ms: 0, names: [] });
 
 type McpStateKind = "ok" | "err" | "none" | "busy";
 
@@ -199,7 +200,7 @@ export function mcpTestSummary(
   if (test?.busy) return { kind: "busy", text: t("settings:mcp.test.running") };
   if (!test || test.ok === null) return { kind: "none", text: t("settings:mcp.test.not_tested") };
   if (test.ok) {
-    const tools = t("settings:mcp.test.tools", { count: test.tools });
+    const tools = t("settings:mcp.test.tools", { count: test.names.length });
     return {
       kind: "ok",
       text: long ? t("settings:mcp.test.tools_ms", { tools, ms: test.ms }) : tools,
@@ -276,6 +277,14 @@ export function createMcp(
   const mcpAuto = ref({ name: false, type: false });
   const mcpPlaceholder = ref("");
   const sharedMcpServers: Ref<ServeurPartage[]> = ref([]);
+  const mcpPlaceholderLeft = computed(
+    () => !!mcpPlaceholder.value && !!mcpForm.value?.url.includes(mcpPlaceholder.value),
+  );
+  /** A shared server the administrator turned off: nobody can show it in the panel. */
+  const mcpInactive = computed(() => {
+    const f = mcpForm.value;
+    return f?.scope === "shared" && sharedMcpServers.value.find((s) => s.id === f.id)?.enabled === false;
+  });
   let flashTimer: ReturnType<typeof setTimeout> | null = null;
   const inFlightTests = new Map<number, string | null>();
   const testedConfig: Record<string, string> = {};
@@ -401,7 +410,7 @@ export function createMcp(
       const srv = sharedMcpServers.value.find((s) => s.id === id);
       mcpForm.value = srv ? formFrom(srv, "shared") : null;
     } else mcpForm.value = null;
-    mcpOrig.value = key === NEW_KEY ? snapshotOf(emptyForm()) : snapshotOf(mcpForm.value);
+    mcpOrig.value = snapshotOf(mcpForm.value);
   }
 
   const firstKey = (): string => {
@@ -610,7 +619,7 @@ export function createMcp(
     const n = ++testNumber;
     inFlightTests.set(n, key);
     testedConfig[key] = fingerprint(f);
-    mcpTests.value[key] = { busy: true, ok: null, msg: "", tools: 0, ms: 0, names: [] };
+    mcpTests.value[key] = { busy: true, ok: null, msg: "", ms: 0, names: [] };
     let state: McpTestState;
     const r = await http.request(
       "/api/mcp/test",
@@ -619,46 +628,16 @@ export function createMcp(
     );
     if (r.type === "ok")
       state = r.value.ok
-        ? {
-            busy: false,
-            ok: true,
-            msg: "",
-            tools: r.value.tools.length,
-            ms: r.value.ms,
-            names: r.value.tools,
-          }
-        : {
-            busy: false,
-            ok: false,
-            msg: r.value.error || t("settings:mcp.test.failed"),
-            tools: 0,
-            ms: 0,
-            names: [],
-          };
-    else if (r.type === "invalid")
-      state = { busy: false, ok: false, msg: t("settings:mcp.test.failed"), tools: 0, ms: 0, names: [] };
+        ? { busy: false, ok: true, msg: "", ms: r.value.ms, names: r.value.tools }
+        : failed(r.value.error || t("settings:mcp.test.failed"));
+    else if (r.type === "invalid") state = failed(t("settings:mcp.test.failed"));
     else if (r.type === "rejected" || r.type === "forbidden" || r.type === "conflict")
-      state = {
-        busy: false,
-        ok: false,
-        msg:
-          failureMessage(r, t("settings:mcp.test.refused"), { detail: true }) ??
+      state = failed(
+        failureMessage(r, t("settings:mcp.test.refused"), { detail: true }) ??
           t("settings:mcp.test.request_failed"),
-        tools: 0,
-        ms: 0,
-        names: [],
-      };
-    else if (r.type === "server")
-      state = { busy: false, ok: false, msg: legacyErrorMessage(r), tools: 0, ms: 0, names: [] };
-    else
-      state = {
-        busy: false,
-        ok: false,
-        msg: t("settings:mcp.test.request_failed"),
-        tools: 0,
-        ms: 0,
-        names: [],
-      };
+      );
+    else if (r.type === "server") state = failed(legacyErrorMessage(r));
+    else state = failed(t("settings:mcp.test.request_failed"));
     const target = inFlightTests.get(n);
     inFlightTests.delete(n);
     if (target) mcpTests.value[target] = state;
@@ -781,6 +760,8 @@ export function createMcp(
     mcpSearch,
     mcpAuto,
     mcpPlaceholder,
+    mcpPlaceholderLeft,
+    mcpInactive,
     mcpPersonalList,
     mcpSharedList,
     sharedMcpServers,
@@ -798,7 +779,6 @@ export function createMcp(
     mcpSetScope,
     mcpSetUrl,
     mcpSetName,
-    mcpClearError,
     mcpAddPair,
     mcpRemovePair,
     mcpSave,

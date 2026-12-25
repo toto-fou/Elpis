@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/modeles.ts — fenêtre par slot, nombre de slots et slots occupés du serveur de la cible (caches du process à TTL) ; invalidation globale par registre. */
-import { warnThrottled } from "@elpis/common";
+import { setBounded, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envInt } from "@elpis/config";
 
@@ -22,8 +22,8 @@ export const cachedContextSize = new Map<string, number>();
 export const cachedContextSizeTs = new Map<string, number>();
 
 function setCtxCache(cle: string, valeur: number): void {
-  cachedContextSize.set(cle, valeur);
-  cachedContextSizeTs.set(cle, monotonic());
+  setBounded(cachedContextSize, cle, valeur);
+  setBounded(cachedContextSizeTs, cle, monotonic());
 }
 
 /** `"&autoload=false"` quand le moteur sait sonder SANS charger, `""` sinon (sans preuve, la sonde historique). */

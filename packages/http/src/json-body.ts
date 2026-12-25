@@ -71,7 +71,8 @@ const depthOnly = z.unknown().superRefine((value, ctx) => {
       });
       return;
     }
-    for (const child of Array.isArray(v) ? v : Object.values(v)) stack.push([child, depth + 1]);
+    for (const child of Array.isArray(v) ? v : Object.values(v))
+      if (child !== null && typeof child === "object") stack.push([child, depth + 1]);
   }
 });
 

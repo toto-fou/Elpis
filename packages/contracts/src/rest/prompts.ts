@@ -15,7 +15,10 @@ export type Prompt = z.infer<typeof schemaPrompt>;
 export const schemaReponsePrompts = z.object({ items: z.array(schemaPrompt) });
 
 /** `title` vide : le serveur le tire du contenu. */
-export const schemaCorpsPrompt = z.object({ content: z.string(), title: z.string().optional() });
+export const schemaCorpsPrompt = z.object({
+  content: z.string().max(100_000),
+  title: z.string().max(500).optional(),
+});
 export const schemaReponseNouveauPrompt = z.object({ id: entier, ok: z.literal(true) });
 
 export const schemaPromptPartage = z.object({
@@ -31,7 +34,7 @@ export const schemaReponsePromptsPartages = z.object({ items: z.array(schemaProm
 export const schemaCorpsPartagePrompt = z.object({ prompt_id: entier, user_ids: z.array(entier) });
 export const schemaReponsePartagePrompt = z.object({ ok: z.literal(true), shared_count: entier });
 /** `ids` absent: nothing to delete. */
-export const schemaCorpsIdsPrompts = z.object({ ids: z.array(entier).optional() });
+export const schemaCorpsIdsPrompts = z.object({ ids: z.array(entier).max(1000).optional() });
 export const schemaReponseSuppressionPrompts = z.object({ ok: z.literal(true), deleted: entier });
 
 export const schemaModelePrompt = z.object({

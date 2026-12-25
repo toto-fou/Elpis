@@ -196,7 +196,7 @@ const AUTORISATION =
   /\b((?:proxy-)?authorization["']?[ \t]*[:=][ \t]*["']?)(?:([A-Za-z][\w-]*[ \t]+)([A-Za-z0-9._~+/=-]{4,})|([A-Za-z0-9._~+/=-]{8,}))/giu;
 /** En-tête `Cookie` ou `Set-Cookie` : ses paires `nom=valeur` (RFC 6265), jusqu'au premier blanc, guillemet ou opérateur de shell (`echo cookie: && …` reste lisible). */
 const COOKIE =
-  /\b((?:set-)?cookie["']?[ \t]*:[ \t]*)([^\s"'`;&|<>()$\\=]+=[^\s"'`;&|<>()$\\]*(?:;[ \t]*[^\s"'`;&|<>()$\\=]+=[^\s"'`;&|<>()$\\]*)*)/giu;
+  /\b((?:set-)?cookie["']?[ \t]*:[ \t]*)([^\s"'`;&|<>()$\\=]{1,256}=[^\s"'`;&|<>()$\\]*(?:;[ \t]*[^\s"'`;&|<>()$\\=]{1,256}=[^\s"'`;&|<>()$\\]*)*)/giu;
 /** Identifiants d'une URL (`https://alice:mdp@hote`, `postgresql://u:mdp@db`) : le mot de passe masqué, le nom aussi s'il ressemble à un jeton ; ni blanc ni opérateur de shell. */
 const IDENTIFIANTS_URL = /:\/\/((?:[^\s/?#@:"'<>`;&|()$]|\$(?!\())*):((?:[^\s/?#@"'<>`;&|()$]|\$(?!\())+)@/gu;
 /** Jeton seul en nom d'utilisateur d'une URL (`https://<40 hexadécimaux>@gitea/r.git`). */

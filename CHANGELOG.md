@@ -6,6 +6,42 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.17 — 2026-12-25
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.** The agent of each sandbox restarts once, at its next use, because its code changed.
+- **Pull requests on a forge of the local network**: the API address of the Git account must be on the same host as the repository.
+
+### Changed
+
+- **Prompts**: up to 100,000 characters each, 200 per account and 200 received. Sharing with several people skips a full inbox.
+- **Revoke all** also closes the personal tokens and authorized applications of every account, yours included. A password reset by `./elpis configure` does the same for its account.
+- **Password attempts** are counted per network and per account, the password change included.
+
+### Fixed
+
+- **Long files**: outlines, edits and diffs no longer hold the tool host for the other users; a diff that takes too long no longer holds or fails the write.
+- **SVG previews**: the styles of a drawing no longer change the page around it.
+
+### Security
+
+- **Hardening** of the accounts, the sandbox's Git, the previews and the size of requests. Upgrading is recommended.
+
+## 0.4.16 — 2026-12-24
+
+### Upgrading
+
+- **Nothing to run after `./elpis upgrade`.**
+
+### Changed
+
+- **MCP servers window**, simpler: the address comes first and suggests the name and the type (HTTP or SSE); a template leaves its placeholder selected, and Add waits until it is replaced. Authentication is named in plain words; headers stay folded until asked for. Delete, the test result (it opens the list of tools found), Test and Add or Save sit in a bar at the bottom, which also asks about unsaved changes. A failed test shows under the field it points to; the list marks only a failed test, a server left out of the panel or one turned off. The MCP panel does not change.
+
+### Security
+
+- **MCP library 1.32.3**: upstream fixes only (validation errors capped, event replay kept within its own session, compressed request bodies refused).
+
 ## 0.4.15 — 2026-12-24
 
 ### Upgrading

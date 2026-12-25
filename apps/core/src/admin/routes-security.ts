@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-security.ts — console: session revocation, HTTPS mode and listening. */
-import { dureeMaxSession, estLocalDirect, leverMinSession, ligneUtilisateur } from "@elpis/auth";
+import {
+  dureeMaxSession,
+  estLocalDirect,
+  leverMinSession,
+  ligneUtilisateur,
+  revokeEveryAccess,
+} from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { SERVICE_ACCOUNT_MODES, schemaListenBody, schemaHttpsBody } from "@elpis/contracts";
 import { HttpError, warnThrottled } from "@elpis/common";
@@ -137,6 +143,7 @@ export function createAdminSecurityFamily(deps: AdminSecurityDependencies): Fami
     );
     auditer(req, "admin.security.sessions.revoke_all", { global_min_ts: t });
     await publishRevocation(null);
+    await revokeEveryAccess(base);
     return { ok: true, global_min_ts: t };
   }
 

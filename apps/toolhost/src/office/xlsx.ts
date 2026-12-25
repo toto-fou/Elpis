@@ -248,7 +248,7 @@ export function colOf(ref: string): number {
   if (col === undefined) {
     col = lettres ? colIndex(lettres) : 0;
     if (COLONNES.size >= 4096) COLONNES.clear();
-    COLONNES.set(lettres, col);
+    if (lettres.length <= 3) COLONNES.set(lettres, col);
   }
   return col;
 }

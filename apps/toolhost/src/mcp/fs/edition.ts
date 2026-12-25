@@ -14,7 +14,7 @@ import { redactedCause } from "../../redacted-cause";
 import { ToolRefusal } from "../../tool-refusal";
 
 /** Refusal of the edit engine (message read by `_edit_err`). */
-class ErreurEdition extends ToolRefusal {
+export class ErreurEdition extends ToolRefusal {
   override name = "ErreurEdition";
 
   readonly extra: Dict;
@@ -258,7 +258,7 @@ export function trouverAvecContexte(
   apres: readonly string[],
 ): number[] {
   if (!cible) return [];
-  const nAvant = avant.map(normCtx);
+  const nAvant = avant.map(normCtx).reverse();
   const nApres = apres.map(normCtx);
   if (!nAvant.length && !nApres.length) {
     const offs: number[] = [];
@@ -282,9 +282,7 @@ export function trouverAvecContexte(
   for (let j = texte.indexOf(cible); j >= 0; j = texte.indexOf(cible, j + Math.max(1, cible.length))) {
     const l0 = ligneDe(j);
     const l1 = cible.length > 0 ? ligneDe(j + cible.length - 1) : l0;
-    const okAvant = [...nAvant]
-      .reverse()
-      .every((v, k) => l0 - 1 - k >= 0 && normCtx(lignes[l0 - 1 - k] as string) === v);
+    const okAvant = nAvant.every((v, k) => l0 - 1 - k >= 0 && normCtx(lignes[l0 - 1 - k] as string) === v);
     if (!okAvant) continue;
     const okApres = nApres.every(
       (v, k) => l1 + 1 + k < lignes.length && normCtx(lignes[l1 + 1 + k] as string) === v,
@@ -294,8 +292,11 @@ export function trouverAvecContexte(
   return sortie;
 }
 
-function indentDe(s: string): string {
-  return s.slice(0, s.length - s.replace(/^[ \t]+/u, "").length);
+/** Each line without its trailing blanks, cut into its indentation and its text. */
+function splitIndents(lines: readonly string[]): { indents: string[]; bodies: string[] } {
+  const kept = lines.map((l) => l.trimEnd());
+  const bodies = kept.map((l) => l.replace(/^[ \t]+/u, ""));
+  return { bodies, indents: kept.map((l, i) => l.slice(0, l.length - bodies[i]!.length)) };
 }
 
 /** `_flexible_block_matches`: blocks aligned on the lines (ended by `\r\n`, `\r` or `\n`), tolerating trailing blanks and a uniform indentation shift; a block stops before the line end of its last line unless `cible` ends with one. */
@@ -308,6 +309,7 @@ export function blocsSouples(texte: string, cible: string): [number, number, str
   if (corps.length < debuts.length) corps.push("");
   const [n, nt] = [corps.length, tl.length];
   if (nt === 0 || nt > n) return [];
+  const [file, wanted] = [splitIndents(corps), splitIndents(tl)];
   const sortie: [number, number, string, string][] = [];
   let i = 0;
   while (i + nt <= n) {
@@ -315,14 +317,13 @@ export function blocsSouples(texte: string, cible: string): [number, number, str
     let prefixe = "";
     let ok = true;
     for (let k = 0; k < nt; k++) {
-      const w = (corps[i + k] as string).trimEnd();
-      const t = (tl[k] as string).trimEnd();
-      if (w === "" && t === "") continue;
-      if (w.replace(/^[ \t]+/u, "") !== t.replace(/^[ \t]+/u, "")) {
+      const body = file.bodies[i + k];
+      if (body !== wanted.bodies[k]) {
         ok = false;
         break;
       }
-      const [wi, ti] = [indentDe(w), indentDe(t)];
+      if (body === "") continue;
+      const [wi, ti] = [file.indents[i + k]!, wanted.indents[k]!];
       let kop: string;
       let kpre: string;
       if (wi === ti) [kop, kpre] = ["", ""];
@@ -397,7 +398,7 @@ export function candidatProche(texte: string, ancien: string): string {
 async function resoudreAncre(
   texte: string,
   o: { str?: string; re?: string; pos?: string; occurrence?: number },
-  fil: SessionCalcul,
+  fil: SessionCalcul | null,
 ): Promise<[number, number]> {
   let corr: ArrayLike<number>;
   if (o.re) {
@@ -409,7 +410,7 @@ async function resoudreAncre(
       if (e instanceof PatternError) throw new ErreurEdition(`anchor: bad regex (${e.message})`);
       throw e;
     }
-    corr = await fil.occurrences(m, texte);
+    corr = await fil!.occurrences(m, texte);
   } else if (o.str) {
     const paires: number[] = [];
     for (let i = texte.indexOf(o.str); i >= 0; i = texte.indexOf(o.str, i + 1))
@@ -490,13 +491,23 @@ export function ordonnerMulti(edits: readonly Edit[]): [number, Edit][] {
   return [...parLigne.map(([, i, ed]): [number, Edit] => [i, ed]), ...autres];
 }
 
+/** Edits done in one pass whatever the text: by line numbers, or one short literal that is there. */
+function isLinear(text: string, edit: Edit): boolean {
+  if (text.length > 262_144) return false;
+  if (isLineEdit(edit.action)) return true;
+  const old = edit.action === "str_replace" && (edit.count ?? 1) === 1 ? (edit.old_str ?? "") : "";
+  return old !== "" && old.length <= 2000 && text.includes(old);
+}
+
 /** `_apply_one_edit` : (nouveau texte, info) ou `ErreurEdition` avec l'indice de correction ; motifs exécutés dans `fil`. */
 export async function appliquerEdition(
   ancien: string,
   edit: Edit,
-  fil: SessionCalcul,
+  fil: SessionCalcul | null,
 ): Promise<[string, Dict]> {
   const act = edit.action;
+  if (fil !== null && act !== "regex" && !edit.anchor_re && !isLinear(ancien, edit))
+    return fil.text("edit", ancien, edit);
   if (act === "str_replace") {
     const old = edit.old_str ?? "";
     const neu = edit.new_str ?? "";
@@ -599,7 +610,7 @@ export async function appliquerEdition(
     }
     let resultat: [string, number];
     try {
-      resultat = await fil.subn(m, repl, ancien, count);
+      resultat = await fil!.subn(m, repl, ancien, count);
     } catch (e) {
       if (e instanceof PatternError) throw new ErreurEdition(`regex: bad replacement (${e.message})`);
       throw e;

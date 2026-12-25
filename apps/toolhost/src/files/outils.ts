@@ -86,7 +86,18 @@ async function analyser(q: FastifyRequest): Promise<Dict> {
   try {
     const stdin = encodeUtf8Strict(d.content);
     const p = await executer(
-      [ruff, "check", "--stdin-filename", nom, "--output-format", "json", "--select", "E,F,W,I", "-"],
+      [
+        ruff,
+        "check",
+        "--isolated",
+        "--stdin-filename",
+        nomDe(nom),
+        "--output-format",
+        "json",
+        "--select",
+        "E,F,W,I",
+        "-",
+      ],
       stdin,
       10,
     );

@@ -8,6 +8,7 @@ import {
   stringifyExactInts,
   warnThrottled,
   trimEndChars,
+  setBounded,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -326,7 +327,7 @@ export async function claudeLimits(target: CibleAnthropic, model: string): Promi
   } catch (e) {
     warnThrottled("[llm] Anthropic Models API unreachable, model limits unknown", e, log);
   }
-  limitsCache.set(cle, [limits, maintenant]);
+  setBounded(limitsCache, cle, [limits, maintenant]);
   return limits;
 }
 

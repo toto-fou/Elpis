@@ -141,26 +141,25 @@ function derniereMeta(texte: string): RegExpExecArray | null {
 
 /** Retire les blocs résumé (META, marqueurs, note jusqu'au séparateur de fold suivant) en gardant le reste. */
 export function stripSummarySpan(content: string): string {
-  let out = content;
-  while (out.includes(SUMMARY_MARKER_START)) {
-    const s = out.indexOf(SUMMARY_MARKER_START);
-    let blockStart = s;
-    const meta = derniereMeta(out.slice(0, s));
-    if (meta !== null && !out.slice(meta.index + meta[0].length, s).trim()) blockStart = meta.index;
-    const sepPrev =
-      blockStart >= FOLD_SEP.length ? out.lastIndexOf(FOLD_SEP, blockStart - FOLD_SEP.length) : -1;
-    if (sepPrev !== -1 && !out.slice(sepPrev + FOLD_SEP.length, blockStart).trim()) blockStart = sepPrev;
-    const e = out.indexOf(SUMMARY_MARKER_END, s);
-    let blockEnd: number;
-    if (e === -1) blockEnd = out.length;
-    else {
-      const sepNext = out.indexOf(FOLD_SEP, e + SUMMARY_MARKER_END.length);
-      blockEnd = sepNext === -1 ? out.length : sepNext;
-    }
-    if (blockStart === 0 && blockEnd < out.length) blockEnd += FOLD_SEP.length;
-    out = out.slice(0, blockStart) + out.slice(blockEnd);
+  let out = "";
+  let pos = 0;
+  for (
+    let s = content.indexOf(SUMMARY_MARKER_START);
+    s !== -1;
+    s = content.indexOf(SUMMARY_MARKER_START, pos)
+  ) {
+    let kept = content.slice(pos, s);
+    const meta = derniereMeta(kept);
+    if (meta !== null && !kept.slice(meta.index + meta[0].length).trim()) kept = kept.slice(0, meta.index);
+    const sep = kept.lastIndexOf(FOLD_SEP);
+    if (sep !== -1 && !kept.slice(sep + FOLD_SEP.length).trim()) kept = kept.slice(0, sep);
+    out += kept;
+    const e = content.indexOf(SUMMARY_MARKER_END, s);
+    const next = e === -1 ? -1 : content.indexOf(FOLD_SEP, e + SUMMARY_MARKER_END.length);
+    if (next === -1) return out.trim();
+    pos = out ? next : next + FOLD_SEP.length;
   }
-  return out.trim();
+  return (out + content.slice(pos)).trim();
 }
 
 /** Retire tout bloc résumé : porteur autonome retiré entier, contenu fusionné réduit à son socle (copie). */

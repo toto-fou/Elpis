@@ -1866,7 +1866,7 @@ _GIT_CONFIG = (("core.hooksPath", "/dev/null"), ("core.fsmonitor", "false"),
                ("commit.gpgsign", "false"), ("tag.gpgsign", "false"),
                ("core.sshCommand", ""), ("core.editor", ""), ("sequence.editor", ""),
                ("gpg.program", ""), ("gpg.ssh.program", ""),
-               ("safe.directory", "*"),
+               ("safe.directory", "*"), ("safe.bareRepository", "explicit"),
                # Repositories created by the host's former git may carry ``core.sharedRepository = 0666``, which reopened .git to everyone.
                ("core.sharedRepository", "false"))
 # An empty ``diff.external`` breaks every diff, so ``--no-ext-diff --no-textconv`` are injected after diff subcommands; named filter drivers remain, as writing into ``.git`` is refused.
@@ -1909,6 +1909,9 @@ def _git_env(extra: Any, system_config: str, root: str) -> Dict[str, str]:
     env = {k: v for k, v in os.environ.items()
            if not k.startswith("GIT_") and k != "XDG_CONFIG_HOME"}
     env["HOME"] = root
+    # The file tools can write under /work: only the guarded ``.gitconfig`` is read there, and git comes from the system.
+    env["GIT_CONFIG_GLOBAL"] = f"{root}/.gitconfig"
+    env["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
     if extra:
         if not isinstance(extra, dict):
             raise Refusal(400, "bad_request", "env : objet attendu")

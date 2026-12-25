@@ -917,7 +917,7 @@
       "scope_none": "none — requiert HTTPS",
       "restart_help": "Nécessite un redémarrage.",
       "cookie_name": "Nom du cookie",
-      "revoke_help": "Déconnecte tout le monde sauf vous, immédiatement.",
+      "revoke_help": "Déconnecte tout le monde sauf vous, immédiatement, et révoque tous les jetons personnels et applications autorisées, les vôtres compris.",
       "revoke": "Révoquer les sessions",
       "revoke_all": "Révoquer toutes les sessions",
       "individual": "Révocations individuelles",

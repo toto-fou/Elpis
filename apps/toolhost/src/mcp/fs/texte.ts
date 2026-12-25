@@ -3,7 +3,6 @@
 import { safeSlice, unifiedDiff } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-import { countDiff } from "../changes";
 import { decodeText, ErreurCodec } from "./codecs";
 import { textLines, textLinesWithEnds } from "./lines";
 
@@ -116,6 +115,17 @@ export function faireDiff(ancien: string, nouveau: string, rel: string, n = 3): 
     tofile: `b/${rel}`,
     n,
   }).join("");
+}
+
+/** `+X/-Y` of a diff without context: the `+++`/`---` headers (and the lines that look like them) do not count. */
+export function countDiff(a: readonly string[], b: readonly string[]): [number, number] {
+  let added = 0;
+  let removed = 0;
+  for (const line of unifiedDiff(a, b, { n: 0 })) {
+    if (line.startsWith("+") && !line.startsWith("+++")) added++;
+    else if (line.startsWith("-") && !line.startsWith("---")) removed++;
+  }
+  return [added, removed];
 }
 
 /** `_line_diff_stats` : (ajoutées, retirées). */

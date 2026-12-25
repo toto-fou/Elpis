@@ -6,7 +6,7 @@ import type { FichierBilan } from "./bilan";
 
 /** Rapport interrompu en pleine génération (délai dur, limite de sortie du moteur) : le mot inachevé retiré (coupe au dernier blanc), sauf s'il finit déjà une phrase, puis la note du harnais. */
 export function rapportCoupe(texte: string, note: string): string {
-  const t = texte.replace(/\s+$/u, "");
+  const t = texte.trimEnd();
   if (!t) return t;
   const blanc = /[.!?:;)\]`*|>]$/u.test(t) ? -1 : t.search(/\s\S*$/u);
   return blanc > 0 ? `${t.slice(0, blanc).trimEnd()} …\n\n[${note}]` : `${t}\n\n[${note}]`;

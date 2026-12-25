@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/fs/code/autres.ts — plans sans tree-sitter de code_intel.py : JavaScript/TypeScript, Robot Framework, Bash (expressions régulières), JSON et Markdown. */
 import { parseJsonNonFinite } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { nestedDeeperThan } from "@elpis/contracts";
+import { nestedDeeperThan } from "@elpis/contracts/nesting";
 
 import { escapeLiteral } from "../pattern";
 import { lineStarts, textLines } from "../lines";
@@ -510,7 +510,7 @@ export function outlineJson(texte: string): Dict[] {
     return Object.keys(objet).map((k) => ({
       kind: "key",
       name: k,
-      line: localiserCle(texte, k),
+      line: 1,
       type: typeJson(objet[k]),
     }));
   }
@@ -519,8 +519,15 @@ export function outlineJson(texte: string): Dict[] {
   return [{ kind: "root", name: "<value>", line: 1, type: typeJson(donnees) }];
 }
 
-/** A heading of one line: `.` takes every character of it (U+2028 included), `$` is the end of the line. */
-const MD_TITRE = new RegExp(String.raw`^(?<hash>#{1,6})\s+(?<text>.+?)\s*#*\s*$`, "su");
+/** Start of a heading: `.` takes any character (U+2028 included). */
+const MD_TITRE = /^(#{1,6})\s+./su;
+
+/** Text of a heading without its closing `#`s; a heading made of `#` only keeps one. */
+function headingText(body: string): string {
+  let end = body.length;
+  while (body[end - 1] === "#") end--;
+  return body.slice(0, end).trim() || body.slice(0, 1);
+}
 
 /** `_outline_markdown` : titres imbriqués, blocs de code ``` sautés. */
 export function outlineMarkdown(texte: string, maxDepth = 4, fidele = true): Dict[] {
@@ -533,10 +540,10 @@ export function outlineMarkdown(texte: string, maxDepth = 4, fidele = true): Dic
     }
     if (code) return;
     const c = MD_TITRE.exec(ln);
-    if (c === null || c.index !== 0) return;
-    const niveau = (groupe(c, "hash") as string).length;
+    if (c === null) return;
+    const niveau = c[1]!.length;
     if (niveau > maxDepth) return;
-    plats.push({ niveau, kind: `h${niveau}`, name: (groupe(c, "text") as string).trim(), line: k + 1 });
+    plats.push({ niveau, kind: `h${niveau}`, name: headingText(ln.slice(niveau).trim()), line: k + 1 });
   });
   const racine: Dict[] = [];
   const pile: [number, Dict][] = [];

@@ -860,6 +860,7 @@
     "editor_disabled": "The editor is turned off in the settings",
     "not_in_sandbox": "File not found in the sandbox: {{path}}",
     "terminal_unavailable": "Terminal unavailable",
+    "unsafe_name": "Name with control characters: rename it first",
     "enable_preview": "Turn on the Web preview in the settings",
     "no_run_command": "No run command for .{{ext}}"
   },

@@ -270,8 +270,7 @@ export function globMatch(rel: string, motif: string): boolean {
     let r: boolean;
     if (i === psegs.length) r = j === rsegs.length;
     else if (psegs[i] === "**") {
-      r = false;
-      for (let k = j; k <= rsegs.length && !r; k++) r = m(i + 1, k);
+      r = m(i + 1, j) || (j < rsegs.length && m(i, j + 1));
     } else r = j < rsegs.length && matchesWildcard(rsegs[j] ?? "", psegs[i] ?? "") && m(i + 1, j + 1);
     memo.set(cle, r);
     return r;

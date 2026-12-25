@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/erreurs-http.ts — HTTP errors in the `{"detail"}` format (422 validation errors). */
-import { STATUS_CODES } from "node:http";
 
 /** Équivalent de `HTTPException` ; sans `detail`, le libellé du code (« Not Found »). */
 export class HttpError extends Error {
@@ -9,7 +8,7 @@ export class HttpError extends Error {
   readonly entetes: Readonly<Record<string, string>> | undefined;
 
   constructor(statusCode: number, detail?: unknown, entetes?: Record<string, string>) {
-    const texte = detail ?? STATUS_CODES[statusCode] ?? "Error";
+    const texte = detail ?? process.getBuiltinModule("node:http").STATUS_CODES[statusCode] ?? "Error";
     super(typeof texte === "string" ? texte : JSON.stringify(texte));
     this.name = "HttpError";
     this.statusCode = statusCode;

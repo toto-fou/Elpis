@@ -8,9 +8,13 @@ import { HttpError } from "@elpis/common";
 
 import { ToolRefusal } from "../tool-refusal";
 
+import { ErreurEdition } from "../mcp/fs/edition";
+import { nombreLignes } from "../mcp/fs/texte";
 import { parseTemplate } from "../mcp/fs/pattern";
 import type { ModelPattern } from "../mcp/fs/pattern";
 import { traiter } from "./calcul-fil";
+import { TEXT_CALLS } from "./text-calls";
+import type { TextCall } from "./text-calls";
 import type { ActionRegex, RequeteFil, ReponseFil, ResultatFil, ResultatRegex } from "./calcul-fil";
 import type { SpecRemplacement } from "./remplacement";
 
@@ -22,6 +26,15 @@ const DELAI_UN_MS = 30_000;
 const DELAI_DOCX_MS = 60_000;
 /** Délai d'une recherche de motif (un fichier, ou un paquet de lignes d'un gros fichier). */
 const DELAI_REGEX_MS = 10_000;
+/** Time limit for the work of a tool on one text. */
+const DELAI_TEXT_MS = 10_000;
+/** Below these sizes the work of a tool on a text stays in place: starting a thread would cost more. */
+const IN_PLACE_MAX = 16_384;
+const IN_PLACE_EDIT_MAX = 32_768;
+const IN_PLACE_DIFF_MAX = 262_144;
+const IN_PLACE_LINES = 2000;
+/** Threads alive at once, all accounts together. */
+const MAX_THREADS = 24;
 /** Temps de thread d'un appel d'outil, en délais de recherche (gros fichier en flux, lot de fichiers). */
 const BUDGET_REGEX_DELAIS = 12;
 export const REGEX_LENTE =
@@ -89,11 +102,13 @@ export class SessionCalcul {
   /** Requête au thread (démarré à la demande), tué si elle dépasse `delaiMs`. */
   private executer(r: SansId<RequeteFil>, delaiMs: number): Promise<ReponseFil> {
     const requete = { ...r, id: (this.suivant += 1) } as RequeteFil;
+    if (this.w === null && vivantes.size >= MAX_THREADS)
+      throw new HttpError(429, "Too many calculations at once: try again shortly.");
     this.w ??= this.demarrer();
     const w = this.w;
     if (w === null) {
       if (requete.op === "regex") throw new ToolRefusal(REGEX_SANS_FIL);
-      return Promise.resolve(traiter(requete));
+      return traiter(requete);
     }
     vivantes.add(this);
     return new Promise<ReponseFil>((ok, ko) => {
@@ -147,6 +162,31 @@ export class SessionCalcul {
     return resultat(await this.executer({ op: "docx", donnees }, delaiMs), "docx");
   }
 
+  /** Work on a text (first argument), in the thread when its strings are long; too slow: refusal read by the model. */
+  async text<K extends TextCall>(
+    call: K,
+    ...args: Parameters<(typeof TEXT_CALLS)[K]>
+  ): Promise<Awaited<ReturnType<(typeof TEXT_CALLS)[K]>>> {
+    type Result = Awaited<ReturnType<(typeof TEXT_CALLS)[K]>>;
+    const max = call.startsWith("diff")
+      ? IN_PLACE_DIFF_MAX
+      : call === "edit"
+        ? IN_PLACE_EDIT_MAX
+        : IN_PLACE_MAX;
+    const isSmall = (a: unknown): boolean =>
+      typeof a === "string"
+        ? a.length < max && nombreLignes(a) <= IN_PLACE_LINES
+        : JSON.stringify(a).length < IN_PLACE_MAX;
+    if (args.every(isSmall))
+      return (await (TEXT_CALLS[call] as (...a: typeof args) => unknown)(...args)) as Result;
+    try {
+      return resultat<Result>(await this.executer({ op: "text", call, args }, DELAI_TEXT_MS), "text");
+    } catch (e) {
+      if (e instanceof DelaiCalcul) throw new ToolRefusal(`${call}: this text takes too long to process.`);
+      throw e;
+    }
+  }
+
   /** Recherche d'un motif compilé ; échéance dépassée : thread tué, `ToolRefusal` lue par le modèle, et plus aucune recherche pour cet appel. */
   private async regex<T extends ResultatRegex>(motif: ModelPattern, action: ActionRegex): Promise<T> {
     if (this.budgetRegex <= 0) throw new ToolRefusal(REGEX_LENTE);
@@ -195,10 +235,11 @@ export class SessionCalcul {
   }
 }
 
-function resultat<T>(m: ReponseFil, cle: "lot" | "un" | "docx" | "regex"): T {
+function resultat<T>(m: ReponseFil, cle: "lot" | "un" | "docx" | "regex" | "text"): T {
   if ("erreur" in m) {
     const e = m.erreur;
     if (e.statut !== undefined) throw new HttpError(e.statut, e.detail);
+    if (e.extra !== undefined) throw new ErreurEdition(e.message, e.extra);
     throw Object.assign(new Error(e.message), { name: e.nom });
   }
   return (m as Record<string, unknown>)[cle] as T;

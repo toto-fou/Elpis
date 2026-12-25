@@ -151,7 +151,7 @@ export interface PortRappelIdentite {
   readonly enabled: boolean;
   identityForUsername(username: string): Promise<IdentiteDistante | null>;
   /** Le cœur refuse ce compte (inconnu ou suspendu) ; faux si le cœur est injoignable. */
-  compteRefuse?(username: string): Promise<boolean>;
+  isAccountRefused(username: string): Promise<boolean>;
 }
 
 /** Compte refusé par le cœur : l'appel n'est pas servi. */
@@ -515,7 +515,7 @@ export class ServeurOutils {
     if (ident !== null && !ident.user_id && this.rappel?.enabled) {
       try {
         const d = await this.rappel.identityForUsername(ident.username);
-        if (!d && (await this.rappel.compteRefuse?.(ident.username)) === true) throw new CompteRefuse();
+        if (!d && (await this.rappel.isAccountRefused(ident.username))) throw new CompteRefuse();
         if (d)
           ident = creerIdentite({
             user_id: d.user_id,

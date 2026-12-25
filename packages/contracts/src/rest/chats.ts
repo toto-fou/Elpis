@@ -2,7 +2,8 @@
 /** packages/contracts/src/rest/chats.ts — historique des conversations (`/api/saved/chats*`) et boîte de réception. */
 import { z } from "zod";
 
-import { dictionnaire, entier, horodatage, nestedDeeperThan } from "./commun";
+import { dictionnaire, entier, horodatage } from "./commun";
+import { nestedDeeperThan } from "./nesting";
 
 export const schemaResumeChat = z.object({
   id: z.string(),
@@ -90,7 +91,7 @@ export const schemaReponseSauvegardeMessages = z.object({
   ok: z.literal(true),
   skipped: z.enum(["generation_running", "absent", "stale"]).optional(),
 });
-export const schemaCorpsIdsChats = z.object({ ids: z.array(z.string()) });
+export const schemaCorpsIdsChats = z.object({ ids: z.array(z.string()).max(10_000) });
 export const schemaReponseSuppressions = z.object({ ok: z.literal(true), deleted: entier });
 export const schemaReponseArchivages = z.object({ ok: z.literal(true), archived: entier });
 

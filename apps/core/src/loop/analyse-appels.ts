@@ -112,7 +112,7 @@ export function stripParamValue(v: string): string {
 }
 
 const CLOTURE_DEBUT = new RegExp(`^${B}*\`\`\`(?i:json)?${B}*`, "u");
-const CLOTURE_FIN = new RegExp(`${B}*\`\`\`${B}*${FIN_PY}`, "u");
+const CLOTURE_FIN = new RegExp(`(?<!${B})${B}*\`\`\`${B}*${FIN_PY}`, "u");
 const BALISE_TOOL_CALL = /<\/?tool_call>/gu;
 const BORDS_JSON = "` \n\r\t";
 

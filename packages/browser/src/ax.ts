@@ -441,12 +441,12 @@ const SESSION_DANS_RESULTAT = /"session_id"\s*:\s*"([a-zA-Z0-9_-]{6,})"/u;
 /** `detect_sites_from_text` : sites normalisés des URL `http(s)://` du texte, sans doublon, dans l'ordre. */
 export function detectSitesFromText(text: string | null | undefined): string[] {
   if (!text) return [];
-  const out: string[] = [];
+  const out = new Set<string>();
   for (const m of text.matchAll(URL_DANS_TEXTE)) {
     const [site] = normalizeUrl(m[0]);
-    if (site && !out.includes(site)) out.push(site);
+    if (site) out.add(site);
   }
-  return out;
+  return [...out];
 }
 
 /** Lecture de l'URL courante d'une session auprès du service navigateur du compte (hôte d'outils) ; `null` au moindre échec. */

@@ -149,11 +149,17 @@ function pax(donnees: Buffer): { path?: string | null; size?: number } {
     const cle = enreg.toString("utf8", 0, egal);
     const valeur = enreg.subarray(egal + 1);
     if (cle === "path") sortie.path = nts(valeur);
-    else if (cle === "size") sortie.size = Number(valeur.toString("latin1"));
+    else if (cle === "size") {
+      sortie.size = Number(valeur.toString("latin1"));
+      if (!Number.isSafeInteger(sortie.size) || sortie.size < 0) throw new ErreurTar("invalid header");
+    }
     pos += longueur;
   }
   return sortie;
 }
+
+/** Longest extended header read (it is held in memory). */
+const EXTENSION_MAX = 1 << 20;
 
 const arrondi = (n: number): number => Math.ceil(n / BLOC) * BLOC;
 
@@ -186,6 +192,7 @@ async function* membres(source: AsyncIterable<Buffer>): AsyncGenerator<[Membre, 
       }
       premier = false;
       if (e.type === "x" || e.type === "g" || e.type === "L" || e.type === "K") {
+        if (e.taille > EXTENSION_MAX) throw new ErreurTar("extended header too large");
         const donnees = await l.lire(arrondi(e.taille));
         if (donnees.length < e.taille) throw new ErreurTar("unexpected end of data");
         const utiles = donnees.subarray(0, e.taille);

@@ -2,7 +2,7 @@
 /** apps/core/src/llm/providers/llama-flux.ts — flux reprenable de llama-server : session nommée (HMAC), reprise, arrêt explicite, fin du raisonnement, signe de vie observé. */
 import { createHmac } from "node:crypto";
 
-import { warnThrottled, trimEndChars } from "@elpis/common";
+import { setBounded, warnThrottled, trimEndChars } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -121,7 +121,7 @@ function aliveKey(model: string): string {
 }
 
 export function noteAliveSignal(model: string): void {
-  if (model) ALIVE_SIGNAL.set(aliveKey(model), true);
+  if (model) setBounded(ALIVE_SIGNAL, aliveKey(model), true);
 }
 
 export function hasAliveSignal(model: string): boolean {

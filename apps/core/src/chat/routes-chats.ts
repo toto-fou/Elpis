@@ -31,13 +31,14 @@ import {
   searchChats,
   setChatPlanMode,
   setChatTools,
+  storedTitle,
   TITRE_PAR_DEFAUT,
   unarchiveChat,
   upsertChat,
 } from "./stockage";
 import type { StoredChat } from "./stockage";
 import type { ChatSummaryRow } from "./rows-schema";
-import { listSharedPrompts } from "./prompts";
+import { countSharedPrompts } from "./prompts";
 import { setChatProject } from "../projects/store";
 import {
   buildStateSystemMessage,
@@ -242,7 +243,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
             );
             return { ok: true, skipped: "absent" };
           }
-          const titre = body.title || existant.title;
+          const titre = storedTitle(body.title ?? "") || existant.title;
           const stored = Array.isArray(existant.messages) ? existant.messages : [];
           if (longueurContenu(body.messages) < longueurContenu(stored)) {
             log.info(
@@ -339,7 +340,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const n = (await listSharedPrompts(base, requestAccountId(req))).length;
+          const n = await countSharedPrompts(base, requestAccountId(req));
           return { count: n, prompts: n };
         },
       },

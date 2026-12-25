@@ -12,7 +12,7 @@ import { avecVerrou, dansDossierGit, entreeChangee, modeEcrit, noterEcriture } f
 import { verifierRegexSure } from "../fs/edition";
 import { compilePattern, PatternError } from "../fs/pattern";
 import type { ModelPattern } from "../fs/pattern";
-import { statsDiff } from "../fs/texte";
+import { lineCounts } from "../fs/ecriture";
 import { gitError, guard, MAX_FILE_READ, MAX_FILE_WRITE, repoFile, safeRepo } from "./common";
 import type { GitAccount } from "./common";
 import type { GitWriteArguments } from "./git-arguments-schema";
@@ -60,12 +60,15 @@ async function writeAtomic(space: Space, rel: string, data: Buffer): Promise<voi
 }
 
 /** `files_changed` (/work path, hashes of the versions, ± lines); any failure gives nothing. */
-function filesChanged(rel: string, before: HistoryContent, after: Uint8Array): Dict {
+async function filesChanged(rel: string, before: HistoryContent, after: Uint8Array): Promise<Dict> {
   try {
     const entry = entreeChangee(rel, before === null ? "created" : "modified", before, after);
     const text = (b: Uint8Array): string => new TextDecoder("utf-8", { ignoreBOM: true }).decode(b);
     if (before === null || before instanceof Uint8Array)
-      [entry["lines_added"], entry["lines_removed"]] = statsDiff(before ? text(before) : "", text(after));
+      [entry["lines_added"], entry["lines_removed"]] = await lineCounts(
+        before ? text(before) : "",
+        text(after),
+      );
     return { files_changed: [entry] };
   } catch (e) {
     warnThrottled("git: computing the changed-file summary", redactedCause(e));

@@ -462,6 +462,7 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
     nom: "oauth",
     contexte: (app) => {
       installerCorpsBorne(app, (req) => {
+        if (req.method === "OPTIONS") return { limite: 0, avant: () => false };
         if (req.method !== "POST") return null;
         const url = req.routeOptions.url;
         if (url === "/oauth/register") return { limite: CORPS_MAX, avant: () => exigerActive().dcr_enabled };

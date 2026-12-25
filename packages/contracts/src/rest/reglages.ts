@@ -4,7 +4,8 @@ import { LANGUAGES } from "@elpis/i18n";
 import { z } from "zod";
 
 import { modeReflexionAgent, schemaLectureSeuleAgents, schemaReflexionAgents } from "./admin-agents";
-import { dictionnaire, entier, nestedDeeperThan } from "./commun";
+import { dictionnaire, entier } from "./commun";
+import { nestedDeeperThan } from "./nesting";
 
 /** A beta feature: `accountDefault` is the state of an account that has not chosen. */
 export interface BetaDefinition {

@@ -6,6 +6,7 @@ import { getUsername, globMatch, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
+import { SessionCalcul } from "../../files/calcul-execution";
 import { Space } from "../space";
 import {
   errAgent,
@@ -18,15 +19,7 @@ import {
   sizeOf,
   strErreur,
 } from "./acces";
-import {
-  detecterLangage,
-  EXTENSIONS_CODE,
-  listerSymboles,
-  outline,
-  resumer,
-  trouverDefinition,
-  trouverReferences,
-} from "./code";
+import { detecterLangage, EXTENSIONS_CODE } from "./code";
 import { decodeText } from "./codecs";
 import { errFs, estValueError } from "./edition";
 import type { CodeArguments } from "./fs-arguments-schema";
@@ -52,7 +45,7 @@ export function plusLongFragment(s: string): string {
 }
 
 /** `_outline_one` : plan d'un fichier ; refus du chemin, de l'agent ou de la taille en enveloppe d'erreur. */
-async function planDe(chemin: string, a: CodeArguments, esp: Space): Promise<Dict> {
+async function planDe(chemin: string, a: CodeArguments, esp: Space, fil: SessionCalcul): Promise<Dict> {
   let rel: string;
   try {
     rel = relDe(esp.racine, chemin);
@@ -86,8 +79,7 @@ async function planDe(chemin: string, a: CodeArguments, esp: Space): Promise<Dic
   return ok({
     path: pp,
     language: langage,
-    outline: outline(texte, langage, a.max_depth),
-    summary: resumer(texte, langage),
+    ...(await fil.text("outline", texte, langage, a.max_depth)),
   });
 }
 
@@ -95,6 +87,7 @@ async function planDe(chemin: string, a: CodeArguments, esp: Space): Promise<Dic
 export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<Dict> {
   const username = getUsername(ctx);
   let lieu = "";
+  const fil = new SessionCalcul();
   try {
     const esp = await Space.forUser(username);
     const act = (a.action || "").trim().toLowerCase();
@@ -113,7 +106,7 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
             fichiers.set(rp, errFs("bad_path"));
             continue;
           }
-          const r = await planDe(rp, a, esp);
+          const r = await planDe(rp, a, esp, fil);
           fichiers.set(rp, r);
           if (r["ok"] === true) reussis++;
         }
@@ -126,7 +119,7 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
         });
       }
       if (!a.path) return errFs("path_required", "Pass path=<file> or paths=[<file1>, ...].");
-      return await planDe(a.path, a, esp);
+      return await planDe(a.path, a, esp, fil);
     }
 
     if (act === "symbols") {
@@ -145,7 +138,7 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
       const langage = detecterLangage(nomDe(esp, rel));
       if (langage === "unknown")
         return ok({ action: "symbols", path: pp, language: "unknown", count: 0, matches: [] });
-      const symboles = listerSymboles(texte, langage);
+      const symboles = await fil.text("symbols", texte, langage);
       return ok({
         action: "symbols",
         path: pp,
@@ -221,8 +214,8 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
       const texte = decodeText(data, "utf-8", "replace");
       const trouves =
         act === "definition"
-          ? trouverDefinition(texte, langage, a.symbol)
-          : trouverReferences(texte, langage, a.symbol, cap - hits.length);
+          ? await fil.text("definition", texte, langage, a.symbol)
+          : await fil.text("references", texte, langage, a.symbol, cap - hits.length);
       for (const it of trouves) {
         hits.push({ file: rel, rel: chemin, path: toContainer(chemin), ...it });
         if (hits.length >= cap) return fin(true);
@@ -233,5 +226,7 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
     if (estErreurAgent(e)) return errAgent(e, lieu);
     if (estValueError(e)) return errFs(e.message);
     return errFs(`unexpected: ${strErreur(e)}`);
+  } finally {
+    await fil.fermer();
   }
 }

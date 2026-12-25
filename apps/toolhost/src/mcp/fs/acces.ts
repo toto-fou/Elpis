@@ -195,6 +195,7 @@ export async function dansDossierGit(esp: Space, rel: string): Promise<boolean> 
   const temoins = (r: string): string[] =>
     parents(r).flatMap((d) => [sous(d, "HEAD"), sous(d, "objects"), sous(d, "refs")]);
   const forme = (r: string, st: readonly StatEntry[]): boolean =>
+    r.toLowerCase() === ".gitconfig" ||
     r.split("/").some((n) => n.toLowerCase() === ".git") ||
     parents(r).some(
       (_, i) => st[3 * i]?.kind === "file" && st[3 * i + 1]?.kind === "dir" && st[3 * i + 2]?.kind === "dir",

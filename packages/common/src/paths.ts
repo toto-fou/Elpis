@@ -193,8 +193,11 @@ function translate(pattern: string): Token[] {
   return res;
 }
 
+const MAX_PATTERN = 1024;
+
 /** Whole-name wildcard match as the sandbox agent's fnmatch reads it: `*` any run (`/` included), `?` one character, `[…]` and `[!…]` classes, no escape character; linear, no backtracking blow-up. */
 export function matchesWildcard(name: string, pattern: string): boolean {
+  if (pattern.length > MAX_PATTERN) throw new Error("wildcard pattern too long");
   const tokens = translate(pattern);
   const s = Array.from(name, (c) => pointOf(c));
   let i = 0;

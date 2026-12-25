@@ -110,8 +110,9 @@ export function parseJsonNonFinite(
     return JSON.parse(text, reviver) as unknown;
   } catch (first) {
     if (!(first instanceof SyntaxError) || !BARE_NON_FINITE.test(text)) throw first;
-    let mark = "non-finite:";
-    while (text.includes(mark)) mark += "~";
+    let run = -1;
+    for (const m of text.matchAll(/non-finite:(~*)/gu)) run = Math.max(run, m[1]!.length);
+    const mark = `non-finite:${"~".repeat(run + 1)}`;
     const literals = new Map<string, number>([
       [`"${mark}NaN"`, Number.NaN],
       [`"${mark}Infinity"`, Infinity],

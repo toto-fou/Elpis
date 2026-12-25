@@ -40,6 +40,7 @@ const HOP_BY_HOP = new Set([
   "proxy-authenticate",
   "proxy-authorization",
   "te",
+  "trailer",
   "trailers",
   "transfer-encoding",
   "upgrade",

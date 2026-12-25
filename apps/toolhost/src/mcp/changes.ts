@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/changes.ts — files changed by a command (shell, script of a skill, git action): before and after readings by the agent, session history and `files_changed`. */
-import { base64Strict, estDict, journalDe, unifiedDiff, warnThrottled, trimEndChars } from "@elpis/common";
+import { base64Strict, estDict, journalDe, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
 import { AgentError, currentSession, MAX_FILE, recordWrite, shaOf, TOO_BIG, UNKNOWN } from "../files";
 import type { HistoryContent } from "../files";
 import { userIdFor } from "@elpis/security";
 
+import { countDiff } from "./fs/texte";
 import { Space } from "./space";
 import { typeAffiche } from "./fs/acces";
 import { redactedCause } from "../redacted-cause";
@@ -82,17 +83,6 @@ function splitLines(text: string): string[] {
   const l = text.split(/\r\n|\r|\n/u);
   if (l.at(-1) === "") l.pop();
   return l;
-}
-
-/** `+X/-Y` of a diff without context: the `+++`/`---` headers (and the lines that look like them) do not count. */
-export function countDiff(a: readonly string[], b: readonly string[]): [number, number] {
-  let added = 0;
-  let removed = 0;
-  for (const line of unifiedDiff(a, b, { n: 0 })) {
-    if (line.startsWith("+") && !line.startsWith("+++")) added++;
-    else if (line.startsWith("-") && !line.startsWith("---")) removed++;
-  }
-  return [added, removed];
 }
 
 /** `files_changed` entry of a link or a special file: type, target, and what changed (`old_type`, `old_target`). */

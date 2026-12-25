@@ -600,7 +600,13 @@ export async function findRepos(
     if (i < 0 || p.slice(i + 1) !== ".git") continue;
     if (e.kind === "dir" || e.kind === "file") repos.add(p.slice(0, i));
   }
-  const sorted = [...repos].sort();
-  const tops = sorted.filter((d) => !sorted.some((x) => d.startsWith(x + "/")));
-  return tops.slice(0, o.limit ?? 50);
+  const isNested = (d: string): boolean => {
+    for (let i = d.lastIndexOf("/"); i > 0; i = d.lastIndexOf("/", i - 1))
+      if (repos.has(d.slice(0, i))) return true;
+    return false;
+  };
+  return [...repos]
+    .filter((d) => !isNested(d))
+    .sort()
+    .slice(0, o.limit ?? 50);
 }

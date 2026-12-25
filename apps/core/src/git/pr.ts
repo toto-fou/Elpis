@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/git/pr.ts — pull request opening for the tool host (PR block of `git_submit`): account credential resolved by host, repository checked before the API, api_base guarded as `criticalOnly`, call by the hardened client under a deadline, fallback URL; the API token never leaves main. */
+/** apps/core/src/git/pr.ts — pull request opening for the tool host (PR block of `git_submit`): account credential resolved by host, repository checked before the API, api_base under the strict guard, call by the hardened client under a deadline, fallback URL; the API token never leaves main. */
 import { setTimeout as after } from "node:timers/promises";
 
 import { safeSlice, Utf8EncodeError } from "@elpis/common";
@@ -86,7 +86,6 @@ export async function openPrForHost(
     const verdict = await gitGuard(apiBase, {
       allowSchemes: GIT_REMOTE_SCHEMES,
       allowHosts: allowed,
-      criticalOnly: true,
       ...resolution,
     });
     if (verdict.reason)
@@ -101,7 +100,6 @@ export async function openPrForHost(
         ...a,
         ssrfAllowHosts: allowed,
         ssrfAllowSchemes: ["https", "http"],
-        ssrfCriticalOnly: true,
         ...resolution,
       });
     const ms = o.deadlineMs ?? DEADLINE_MS;

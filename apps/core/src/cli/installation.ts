@@ -8,6 +8,9 @@ import {
   ErreurSansMotDePasseLocal,
   resetUserPassword,
   validerNomUtilisateur,
+  leverMinSession,
+  supprimerJetonsCompte,
+  supprimerOauthCompte,
 } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
 import { startDb } from "@elpis/db";
@@ -102,6 +105,9 @@ export function commandeAdmin(entree: string, s: Sorties): Promise<number> {
               return { ok: false, error: `compte « ${nom} » sans mot de passe local` };
             throw e;
           }
+          await leverMinSession(base, Number(ligne.id), Date.now() / 1000);
+          await supprimerJetonsCompte(base, Number(ligne.id));
+          await supprimerOauthCompte(base, Number(ligne.id));
           return { ok: true };
         }
         default:

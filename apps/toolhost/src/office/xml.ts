@@ -592,8 +592,7 @@ export class AnalyseurXml {
 
   private fermer(contenu: string): void {
     const qnom = this.nom(contenu, 0);
-    if (contenu.slice(qnom.length).replace(/[ \t\n]+$/u, "") !== "")
-      throw new ErreurXml("not well-formed (invalid token)");
+    if (/[^ \t\n]/u.test(contenu.slice(qnom.length))) throw new ErreurXml("not well-formed (invalid token)");
     const el = this.pile[this.pile.length - 1];
     if (!el || this.noms[this.noms.length - 1] !== qnom) throw new ErreurXml("mismatched tag");
     this.clore(el);

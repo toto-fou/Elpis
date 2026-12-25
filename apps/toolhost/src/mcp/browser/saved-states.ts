@@ -21,6 +21,7 @@ const tooOld = (file: string): boolean => Date.now() - statSync(file).mtimeMs > 
 const stateName = (owner: string, id: string): string => `state_${owner}__${id}.json`;
 
 function writeState(username: string, name: string, content: Buffer): void {
+  if (!STATE_FILE.test(name)) throw new Error("invalid saved state name");
   const folder = sandboxBrowserPaths(username).states;
   mkdirSync(folder, { recursive: true, mode: modePartage(0o700, true) });
   for (const old of readdirSync(folder))

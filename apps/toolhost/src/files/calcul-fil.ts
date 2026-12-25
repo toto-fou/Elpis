@@ -3,7 +3,9 @@
 import { parentPort, workerData } from "node:worker_threads";
 
 import { HttpError } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
+import type { TextCall } from "./text-calls";
 import { matcher, matches, substitute } from "../mcp/fs/pattern";
 import type { ModelPattern, TemplatePiece } from "../mcp/fs/pattern";
 import { texteDocx } from "../office/docx";
@@ -40,6 +42,7 @@ export type RequeteFil =
       brut: Uint8Array | null;
     }
   | { id: number; op: "docx"; donnees: Uint8Array }
+  | { id: number; op: "text"; call: TextCall; args: readonly unknown[] }
   | { id: number; op: "regex"; motif: ModelPattern; action: ActionRegex };
 
 /** Erreur transmise ; `statut` et `detail` pour une `HttpError`. */
@@ -48,12 +51,15 @@ interface ErreurFil {
   message: string;
   statut?: number;
   detail?: unknown;
+  /** Details of a refused edit. */
+  extra?: Dict;
 }
 
 export type ReponseFil =
   | { id: number; lot: [string, ResultatFil][] }
   | { id: number; un: ResultatFil }
   | { id: number; docx: string }
+  | { id: number; text: unknown }
   | { id: number; regex: ResultatRegex }
   | { id: number; erreur: ErreurFil }
   | { pret: true };
@@ -109,8 +115,16 @@ function traiterRegex(m: ModelPattern, a: ActionRegex): ResultatRegex {
 }
 
 /** Une requête traitée : son résultat, ou l'erreur levée. */
-export function traiter(r: RequeteFil): ReponseFil {
+export async function traiter(r: RequeteFil): Promise<ReponseFil> {
   try {
+    if (r.op === "text") {
+      // Loaded on demand: a search of a pattern needs none of it.
+      const { TEXT_CALLS } = await import("./text-calls");
+      return {
+        id: r.id,
+        text: await (TEXT_CALLS[r.call] as (...a: readonly unknown[]) => unknown)(...r.args),
+      };
+    }
     if (r.op === "lot") return { id: r.id, lot: traiterLot(r) };
     if (r.op === "un") return { id: r.id, un: traiterUn(r) };
     if (r.op === "regex") return { id: r.id, regex: traiterRegex(r.motif, r.action) };
@@ -119,15 +133,12 @@ export function traiter(r: RequeteFil): ReponseFil {
       docx: texteDocx(Buffer.from(r.donnees.buffer, r.donnees.byteOffset, r.donnees.byteLength)),
     };
   } catch (e) {
+    const id = r.id;
     if (e instanceof HttpError)
-      return {
-        id: r.id,
-        erreur: { nom: e.name, message: e.message, statut: e.statusCode, detail: e.detail },
-      };
-    return {
-      id: r.id,
-      erreur: e instanceof Error ? { nom: e.name, message: e.message } : { nom: "Error", message: String(e) },
-    };
+      return { id, erreur: { nom: e.name, message: e.message, statut: e.statusCode, detail: e.detail } };
+    if (!(e instanceof Error)) return { id, erreur: { nom: "Error", message: String(e) } };
+    const extra = "extra" in e ? { extra: e.extra as Dict } : {};
+    return { id, erreur: { nom: e.name, message: e.message, ...extra } };
   }
 }
 
@@ -135,7 +146,7 @@ export function traiter(r: RequeteFil): ReponseFil {
 function servir(): void {
   const port = parentPort;
   if (port === null) return;
-  port.on("message", (r: RequeteFil) => port.postMessage(traiter(r)));
+  port.on("message", (r: RequeteFil) => void traiter(r).then((m) => port.postMessage(m)));
   port.postMessage({ pret: true } satisfies ReponseFil);
 }
 

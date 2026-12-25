@@ -2,7 +2,8 @@
 /** packages/contracts/src/rest/chats.ts — historique des conversations (`/api/saved/chats*`) et boîte de réception. */
 import { z } from "zod";
 
-import { dictionnaire, entier, horodatage, nestedDeeperThan } from "./commun";
+import { dictionnaire, entier, horodatage } from "./commun";
+import { nestedDeeperThan } from "./nesting";
 
 export const schemaResumeChat = z.object({
   id: z.string(),

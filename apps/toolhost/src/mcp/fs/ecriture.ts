@@ -3,14 +3,15 @@
 import { spawn } from "node:child_process";
 
 import { estErreurAgent, which } from "@elpis/sandbox";
-import { estDict } from "@elpis/common";
+import { estDict, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { TOO_BIG } from "../../files";
 import { err, estContenuElide, getUsername, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
-import { SessionCalcul } from "../../files/calcul-execution";
+import { ToolRefusal } from "../../tool-refusal";
+import { avecFilCalcul, SessionCalcul } from "../../files/calcul-execution";
 import { Space } from "../space";
 import {
   actuel,
@@ -37,7 +38,7 @@ import {
 } from "./edition";
 import type { Edit, EditFileArguments, WriteFileArguments } from "./fs-arguments-schema";
 import { MAX_FILE_BIN, porteLigneCoupee } from "./lecture";
-import { b64Strict, crlfDominant, ErreurB64, faireDiff, nombreLignes, statsDiff } from "./texte";
+import { b64Strict, crlfDominant, ErreurB64, nombreLignes, statsDiff } from "./texte";
 
 const MAX_WRITE_CHARS = 2_000_000;
 export const MAX_EDIT_BYTES = 5_000_000;
@@ -147,6 +148,27 @@ async function essayerFormat(nom: string, contenu: string): Promise<[string, str
 /** `encoding_mismatch` message: position of the faulty byte or character when known. */
 function position(e: ErreurCodec): number | null {
   return e.kind === "lookup" ? null : e.start;
+}
+
+type LineCounts = [number, number] | [null, null];
+
+/** `work`, or `fallback` when it is refused or takes too long: a diff never fails a write. */
+async function unlessTooSlow<T>(work: Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await work;
+  } catch (e) {
+    if (e instanceof ToolRefusal || e instanceof HttpError) return fallback;
+    throw e;
+  }
+}
+
+/** Lines added and removed; `null` when they cannot be counted in time. */
+export async function lineCounts(before: string, after: string): Promise<LineCounts> {
+  if (!before) return statsDiff(before, after);
+  return unlessTooSlow<LineCounts>(
+    avecFilCalcul((fil) => fil.text("diffStats", before, after)),
+    [null, null],
+  );
 }
 
 /** `write_file` : écriture atomique (write, append, b64), conventions gardées, verrou optimiste. */
@@ -306,7 +328,7 @@ export async function writeFile(a: WriteFileArguments, ctx: ContexteAppel): Prom
     }
     const nouveauSha = sha256(octets);
     if (a.dry_run) {
-      const [la, lr] = statsDiff(ancienTexte, nouveau);
+      const [la, lr] = await lineCounts(ancienTexte, nouveau);
       return ok({
         path: p,
         action: mode,
@@ -343,7 +365,7 @@ export async function writeFile(a: WriteFileArguments, ctx: ContexteAppel): Prom
       strict: baseStricte,
     });
     if (refus !== null) return refus;
-    const [ajoutees, retirees] = statsDiff(ancienTexte, nouveau);
+    const [ajoutees, retirees] = await lineCounts(ancienTexte, nouveau);
     return ok({
       path: p,
       bytes: Number((r as Dict)["size"]),
@@ -514,7 +536,6 @@ export async function editFile(a: EditFileArguments, ctx: ContexteAppel): Promis
     let bilanFormat: BilanFormat | null = null;
     if (a.auto_format && !a.dry_run)
       [nouveau, formateur, bilanFormat] = await essayerFormat(rel.split("/").pop() ?? "", nouveau);
-    const diff = faireDiff(ancien, nouveau, rel);
     const sortie = fichierCrlf ? nouveau.replaceAll("\n", "\r\n") : nouveau;
     const octets = encodeText(sortie, bom ? "utf-8-sig" : "utf-8");
     if (octets.length > MAX_EDIT_BYTES)
@@ -523,7 +544,13 @@ export async function editFile(a: EditFileArguments, ctx: ContexteAppel): Promis
         max: MAX_EDIT_BYTES,
       });
     const nouveauSha = sha256(octets);
-    const [ajoutees, retirees] = statsDiff(ancien, nouveau);
+    const {
+      diff,
+      counts: [ajoutees, retirees],
+    } = await unlessTooSlow<{ diff: string; counts: LineCounts }>(fil.text("diff", ancien, nouveau, rel), {
+      diff: "",
+      counts: [null, null],
+    });
     const resultat: Dict = {
       path: p,
       action: act,

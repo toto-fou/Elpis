@@ -377,8 +377,7 @@ const ORDRE_RESUME = [
 ];
 
 /** `summarize_structure` : décompte des genres du plan (profondeur 3). */
-export function resumer(texte: string, langage: string): string {
-  const items = outline(texte, langage, 3);
+export function resumer(texte: string, langage: string, items = outline(texte, langage, 3)): string {
   if (!items.length) return `(${langage}: no outline available)`;
   const comptes = new Map<unknown, number>();
   const compter = (its: readonly Dict[]): void => {

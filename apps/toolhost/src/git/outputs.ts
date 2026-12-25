@@ -19,7 +19,7 @@ export const firstNames = (files: Iterable<string>): string => [...new Set(files
 
 /** Addresses `git remote -v` gives to fetch from, by remote. */
 export function readRemotes(output: string): Map<string, string> {
-  const lines = textLines(output).map((l) => /^(.+?)\t(.*) \(fetch\)/u.exec(l));
+  const lines = textLines(output).map((l) => /^([^\t]+)\t(.*) \(fetch\)/u.exec(l));
   return new Map(lines.flatMap((m) => (m ? [[m[1] ?? "", m[2] ?? ""]] : [])));
 }
 
